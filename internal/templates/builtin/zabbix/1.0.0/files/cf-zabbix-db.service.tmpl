@@ -1,0 +1,27 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende uitrol overschreven.
+
+[Unit]
+Description=Database en schema van Zabbix klaarzetten (ClusterForge)
+After=network-online.target mariadb.service
+Wants=network-online.target
+# Bug 13/12: een crash gaf 56896 herstarts in 20 dagen. Hoogstens 10
+# starts per uur; daarna gefaald, en dan meldt ClusterForge het (ntfy met
+# de laatste fout uit de journal).
+StartLimitIntervalSec=1h
+StartLimitBurst=10
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/clusterforge/zabbix-db.sh
+Restart=on-failure
+RestartSec=30
+# Elke herstart wacht langer: 30 s oplopend tot 30 min.
+RestartSteps=6
+RestartMaxDelaySec=30min
+# Code 2: iets dat een mens moet nakijken (zie de log); dan gefaald in
+# plaats van een crashlus.
+RestartPreventExitStatus=2
+
+[Install]
+WantedBy=multi-user.target

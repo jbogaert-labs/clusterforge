@@ -1,0 +1,82 @@
+# Changelog
+
+All notable changes to ClusterForge are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/):
+
+- **MAJOR** — a change that needs manual steps or breaks the API or templates,
+- **MINOR** — new features and new templates, with automatic migrations,
+- **PATCH** — fixes only.
+
+A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z` on `main`). The release workflow then builds the images and attaches the agents; when the release has no notes, it fills them from this file (the `## [X.Y.Z]` section).
+
+## [Unreleased]
+
+### Added
+- One-line install and update: `curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash` (Linux) and `irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex` (Windows with Docker Desktop). They check CPU, RAM and disk against the minimum requirements, offer to install Docker, download `compose.yaml`, create `.env` with random secrets (never overwritten, so the same line updates), back up the database before an update and offer to create the first admin account.
+- `compose.yaml` in the repository root: the published images, without building. The image ships the same file for updates from the web interface.
+- Documentation: `docs/` + `mkdocs.yml` in the root (site `https://docs.jbogaert.be/clusterforge/`), new page Security, Update renamed to Updating, minimum and recommended requirements in the README and on Installation, measured on a fresh install (core only and with everything); the installers check the core minimum (1 GB RAM, 10 GB disk; Windows 4 GB RAM).
+
+### Fixed
+- `install.sh` never stops silently: started with `sh` instead of `bash` it says so, any unexpected failure names the line and command, and inside an LXC container where Docker cannot start it points to the Proxmox options `nesting=1,keyctl=1`.
+- Test install 14/12: the command line (`clusterforge-server admin create`, `user ...`, `db selfheal`) speaks English; `admin create` asks for the password also without a terminal and explains what to do when standard input is empty; the old Dutch flags (`-rol`, `-geldig`, `-gebruiker`, `aan|uit`) keep working next to `-role`, `-valid`, `-user`, `on|off`.
+- An admin created with `admin create` must set up two-factor authentication at the first sign-in before it can do anything else.
+- The sign-in page follows the installation's default language before you sign in (and sets `<html lang>`); the "session expired" notice and the return to the previous page work again in English.
+
+- GitHub start page: new README (EN/NL) with logo, screenshots with demo data (overview, clusters, nodes, updates, backups), `.env.example` next to `compose.yaml`, documentation page Clusters & HA.
+- Settings → About & updates: "Sponsor on GitHub" and "Buy me a coffee" buttons (a coffee link in the settings still wins).
+- Plugins that are not stable yet carry the label **Experimental** (Kubernetes, Cloudflare, firewall requirements, config files, the AI plugins, ModLab, Local AI).
+
+### Changed
+- The release workflow runs when you publish a release on GitHub and no longer creates one itself; `deploy/install.sh` is replaced by the one-line installers.
+
+### Fixed
+- Web check 14/12 round 2 (template `nginx-proxy-manager`): TLS 1.2/1.3 with ECDHE ciphers only and `ssl_prefer_server_ciphers on` (NPM ships it off, the pentest flagged "cipher order not enforced"); the file replaces NPM's `ssl-ciphers.conf` through compose, so Apply restarts NPM once on the VIP node.
+- Web check 14/12 round 2 (template `nginx-proxy-manager`): central security headers for every proxy host and NPM's own default/403/404 pages, each exactly once: `Strict-Transport-Security: max-age=31536000; includeSubDomains` (https only, no preload), `Permissions-Policy: camera=(), microphone=(), geolocation=()` and a `Content-Security-Policy-Report-Only` when the app sends none. An upstream that sends HSTS twice is collapsed to one, and NPM's per-host HSTS toggle no longer adds a second one. New parameters `security_headers`, `hsts`, `permissions_policy`, `permissions_allow` (hostname regex that keeps camera/mic, default media, rustdesk, remote, gaming, moonlight, Home Assistant) and `csp_report_only`. The block lives between markers in `/data/nginx/custom/http.conf`, checked with `nginx -t` and rolled back on error.
+- Web check 14/12 round 2: the Publish scan reports a host whose response (through NPM, https) carries a security header more than once (`dubbele_header`), checked hourly from the NPM node; needs the agent update. The Authentik theme template no longer adds its own HSTS (NPM sets it centrally); apply the theme again to remove it from hosts that already have it.
+- Web check 14/12 round 2: nginx on cluster nodes (Vault-X, cssthema, homepage, Zabbix, keepalived-nginx) gets TLS 1.2/1.3, ECDHE ciphers and `ssl_prefer_server_ciphers on` in `nginx.conf` (hardening step, `nginx -t` with rollback). A site that sets its own `ssl_*` (an app's TLS config) still wins.
+- Web check 14/12 round 2 (plugin `cloudflare`): the zone's Minimum TLS Version is checked with the records; "Fix" sets it to 1.2 (needs Zone Settings: Edit on the token, otherwise a notice says what to do).
+- Web check 14/12 round 2: ClusterForge's own UI sends HSTS, Permissions-Policy and Cross-Origin-Opener-Policy. The Let's Encrypt OCSP hosts are no longer allowed out from NPM (Let's Encrypt stopped OCSP in 2025).
+- The login page and the Authentik re-confirm page are translated (English/Dutch).
+- Web check 14/12: the Firewall page no longer hangs on "loading" (blocked traffic is summed once instead of per node; after 20 s a clear error with a retry button).
+- Web check 14/12: "Apply firewall" no longer rolls back across whole clusters after an update. Only one automatic apply per cluster runs at a time, the check after applying skips a member that is applying itself and retries a missed probe three times, and the agent retries the new connection to the server three times.
+- Web check 14/12: "Apply Zabbix agent" is no longer scheduled every hour on TrueNAS, OPNsense or FreeBSD agents (or after "managed cron jobs only run on Linux").
+- Web check 14/12: the Zabbix trigger "DB-VIP …:5432 not reachable" (cssthema, homepage, Vault-X, media) is now measured from the cluster nodes (pg_isready via the DB-VIP) instead of by the Zabbix server, which the firewall rightly keeps away from 5432.
+- Web check 14/12: a database server that is installed but stopped and disabled (Kali) no longer makes a node a database node.
+- Web check 14/12: a forward proxy (squid, tinyproxy, privoxy) is no longer offered as a web service in Publish and Homepage apps.
+- Web check 14/12: one HAProxy server that is down in many backends is one line on the Overview instead of one per backend.
+- Web check 14/12 (plugin `centrale-meldingen`): an alarm without its own "resolved" message now gets a "Resolved" under the same problem ID after 6 hours without a repeat, so notification centres downstream close it too.
+- A VIP stayed unreachable from other VLANs after a failover because the router kept the old MAC (incident 13/12). Every template keepalived.conf now repeats its gratuitous ARP every minute (`vrrp_garp_master_refresh 60`, repeat 2) and sends one more GARP once the stack is healthy (`cf-vip-garp.sh` notify script); `iputils-arping` is installed with keepalived.
+- Pentest 13/12 round 3 (firewall per node): MariaDB 3306 on the `zabbix` and `home-assistant` templates only from the cluster nodes; the Zabbix agent port 10050 only from the Zabbix server and proxies (the addresses under Server of Zabbix agents plus the nodes of clusters with template `zabbix`, LAN when none are known); SMTP 25 on `postfix-relay` only from `mynetworks`, with a warning when it allows a /16 or wider. New firewall source `param:<name>` for template ports that follow a cluster parameter.
+- Zabbix web interface: new parameters `web_url` (plain-http browsers are redirected to the HTTPS address behind Nginx Proxy Manager; the API and `/cf-health` stay reachable for ClusterForge) and `web_toegang` (ports 80/443 only from these networks; empty = LAN). `composer.json`, dotfiles and the `app`, `local` and `tests` folders are no longer served.
+- Automatic updates no longer update the node that holds a VIP (or the database VIP), so the VIP and the database leader never move to a freshly updated node.
+
+### Added
+- Signed agents: every image carries `cf-agent.manifest` (version, protocol, sha256 per binary) with a minisign signature (secret `CF_AGENT_SIGNING_KEY`, tool `cf-release-sign`). `agent.sh` checks the sha256 and the signature (minisign or openssl 3) and installs a pinned version (`--version`, `--pubkey`); releases attach the signed agents and an `agent.sh` with key and version built in. The server checks the signature at startup and offers no agent updates when it fails (`CF_AGENT_PUBKEY` pins the key).
+- Agent compatibility: the server refuses agents below protocol 23 (`CF_AGENT_MIN_PROTOCOL` can raise it) with "update agent": enrolling returns HTTP 426, a connected old agent gets no commands except the update. See the new docs page Agents.
+- AI vulnerability check (plugin `ai-diagnose`): every night the local AI weighs the open vulnerabilities (apt, images, pip/npm in app folders via Trivy, pentest, network scan) — exploitable here, priority in five levels and a fix — under Vulnerabilities → AI advice, KEV and critical first, with a Fix button (rolling update per cluster with only the affected packages and a snapshot first; Proxmox hosts, PBS, OPNsense and TrueNAS get advice only). A notification per new critical finding goes to the ntfy channel `beveiliging`. The pentest can push its findings to `POST /api/v1/pentest/findings` with an API token with scope `pentest`.
+- Plugin `ai-diagnose` (off by default, needs plugin `ai`): AI → Diagnosis reads the whole system (read-only) and reports findings in five levels (critical, high, medium, low, info), each with cause, impact and the exact command or diff. Every fix has a Yes/No button; after Yes ClusterForge runs it as a normal task with a snapshot first where possible. Guard rails for every AI action: never more than one cluster member at a time, never while other members are unhealthy or busy, never firewall, SSH, user or network changes, and a kill switch (also `CF_AI_KILL_SWITCH=1`). Optional cloud API (Anthropic) next to the local Ollama; the key is stored encrypted and only its last 4 characters are shown.
+- Plugin `vip-bereik`: the server probes every VIP over TCP each minute; when it answers on its holder but not from outside, the holder sends a gratuitous ARP, and an alarm follows if that does not help. It also installs arping on all nodes of clusters with a VIP.
+
+## [0.9.0] - unreleased
+
+First public release. ClusterForge manages clusters of Proxmox containers and VMs (Keepalived, Patroni, Galera, Docker and more) from one web interface with a small agent on each node.
+
+### Added
+- Settings → About & updates (plugin `over-updates`): version, commit and build date, new releases with their notes, one-click update with backup, health check and automatic rollback, links to the documentation and an optional "buy me a coffee" link. Installations managed by ClusterForge show the exact steps instead of the button.
+- Multilingual web interface (English and Dutch) with translation files, a language per user and a default language per installation.
+- `install.sh` for a one-line installation and update with Docker Compose, and `clusterforge-server update-script`.
+- Release workflow: semver tags, images for amd64 and arm64 on GHCR, GitHub Release with notes from this file.
+- Documentation site (`website/`, English and Dutch), SECURITY.md, CONTRIBUTING.md and issue templates.
+- Demo data and a Playwright script (`web/demo`) for screenshots and the demo GIF without a real environment.
+
+### Fixed
+- About & updates: the documentation, coffee and release links were never shown (only internal links were accepted).
+
+### Legal
+- Licensed under the GNU Affero General Public License v3.0 (`LICENSE`).
+
+### Privacy
+- No telemetry. The only outgoing call is the optional release check to the configured GitHub Releases URL.
+
+## [0.5.0]
+
+First tagged version (internal).

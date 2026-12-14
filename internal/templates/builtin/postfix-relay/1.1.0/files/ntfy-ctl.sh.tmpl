@@ -1,0 +1,184 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+#
+# ntfy op de nodes van de Postfix-relay (parameter ntfy). ntfy luistert op
+# poort 80, dus ook op het VIP {{ .params.vip }}. Gebruikers, rechten en het
+# token van ClusterForge zet voorstart bij elke start uit ntfy.conf, dus elke
+# node kent dezelfde. Het VIP volgt alleen Postfix.
+#
+#   ntfy-ctl.sh apply | applied        ntfy installeren en starten (aan) of stilzetten (uit)
+#   ntfy-ctl.sh voorstart              (cf-ntfy, als root) /etc/cf-ntfy/ntfy.env schrijven
+#   ntfy-ctl.sh status | status-json   wat er op deze node staat
+#   ntfy-ctl.sh testbericht            bericht op het topic van ClusterForge via deze node
+#
+# Geheimen komen nooit in de uitvoer.
+set -u
+umask 022
+# CF_NT_* zijn er alleen voor de tests van ClusterForge.
+ETC=${CF_NT_ETC:-/etc/cf-ntfy}
+STATE=${CF_NT_STATE:-/var/lib/cf-ntfy}
+YML=${CF_NT_YML:-/etc/ntfy/cf-server.yml}
+UNIT=${CF_NT_UNIT:-/etc/systemd/system/cf-ntfy.service}
+NTFY=${CF_NT_BIN:-/usr/bin/ntfy}
+HTTP=${CF_NT_HTTP:-http://127.0.0.1}
+LIST=${CF_NT_LIST:-/etc/apt/sources.list.d/ntfy.list}
+# shellcheck disable=SC1091
+. "$ETC/ntfy.conf"
+ENVF=$ETC/ntfy.env
+HASH=$STATE/started
+
+say() { echo "== $*"; }
+fail() { echo "FOUT: $*" >&2; exit 1; }
+has_ip() { ip -o addr show 2>/dev/null | grep -q " $1/"; }
+sysctl_() { ${CF_NT_SYSTEMCTL:-systemctl} "$@"; }
+healthy() { curl -fsS -m 4 "$HTTP/v1/health" 2>/dev/null | grep -q '"healthy":true'; }
+version() { "$NTFY" --version 2>/dev/null | sed -n 's/^ntfy \([0-9][0-9.]*\).*/\1/p' | head -n 1; }
+on() { [ "$NTFY_ON" = true ]; }
+
+# bcrypt van een wachtwoord, één keer per wachtwoord (de hash heeft een
+# zout, dus elke keer een andere): zo blijft ntfy.env gelijk zolang het
+# wachtwoord niet verandert.
+hash_of() {
+  name=$1 pw=$2
+  sum=$(printf '%s' "$pw" | sha256sum | cut -c1-16)
+  if [ "$(cat "$STATE/$name.sum" 2>/dev/null)" != "$sum" ] || [ ! -s "$STATE/$name.hash" ]; then
+    h=$(htpasswd -nbBC 10 x "$pw" | cut -d: -f2) || return 1
+    [ -n "$h" ] || return 1
+    (umask 077 && printf '%s' "$h" > "$STATE/$name.hash" && printf '%s' "$sum" > "$STATE/$name.sum") || return 1
+  fi
+  cat "$STATE/$name.hash"
+}
+
+# Wat ntfy bij de start las: verandert het, dan herstart apply ntfy.
+fingerprint() {
+  cat "$ETC/ntfy.conf" "$YML" "$UNIT" 2>/dev/null | sha256sum | cut -d' ' -f1
+  version
+}
+
+voorstart() {
+  mkdir -p "$STATE" && chmod 700 "$STATE"
+  admin=$(hash_of admin "$ADMIN_PASSWORD") || fail "hash van het wachtwoord maken (htpasswd)"
+  cf=$(hash_of clusterforge "$CF_TOKEN") || fail "hash voor ClusterForge maken (htpasswd)"
+  # Per app: gebruiker app-<naam>, alleen sturen op <naam> en <naam>-*.
+  users="$ADMIN_USER:$admin:admin,clusterforge:$cf:user"
+  access="clusterforge:*:wo"
+  tokens="clusterforge:$CF_TOKEN:ClusterForge"
+  for a in ${APPS:-}; do
+    name=${a%%:*} tok=${a#*:}
+    h=$(hash_of "app-$name" "$tok") || fail "hash voor app-$name maken (htpasswd)"
+    users="$users,app-$name:$h:user"
+    access="$access,app-$name:$name:wo,app-$name:$name-*:wo"
+    tokens="$tokens,app-$name:$tok:$name"
+  done
+  # Per lezer (ntfy_readers): gebruiker read-<naam>, alleen lezen op het
+  # topic van ClusterForge en op <app> en <app>-* van elke app hierboven.
+  for r in ${READERS:-}; do
+    name=${r%%:*} tok=${r#*:}
+    h=$(hash_of "read-$name" "$tok") || fail "hash voor read-$name maken (htpasswd)"
+    users="$users,read-$name:$h:user"
+    access="$access,read-$name:$TOPIC:ro"
+    for a in ${APPS:-}; do
+      app=${a%%:*}
+      [ "$app" = "$TOPIC" ] || access="$access,read-$name:$app:ro"
+      access="$access,read-$name:$app-*:ro"
+    done
+    tokens="$tokens,read-$name:$tok:lezen-$name"
+  done
+  tmp=$ENVF.tmp
+  (
+    umask 077
+    {
+      echo "# Beheerd door ClusterForge (ntfy-ctl.sh voorstart); niet aanpassen."
+      echo "NTFY_AUTH_USERS='$users'"
+      echo "NTFY_AUTH_ACCESS='$access'"
+      echo "NTFY_AUTH_TOKENS='$tokens'"
+    } > "$tmp"
+  ) || fail "$ENVF schrijven"
+  mv -f "$tmp" "$ENVF"
+  fingerprint > "$HASH"
+}
+
+installed() {
+  [ -x "$NTFY" ] && [ -s "$LIST" ] && command -v htpasswd >/dev/null 2>&1 &&
+    [ "$(sysctl_ is-enabled ntfy 2>/dev/null)" = masked ] && id ntfy >/dev/null 2>&1
+}
+install_() {
+  arch=$(dpkg --print-architecture) || fail "architectuur"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -q curl ca-certificates apache2-utils >/dev/null || fail "curl en apache2-utils installeren"
+  mkdir -p /etc/apt/keyrings
+  curl -fsSL -o /etc/apt/keyrings/ntfy.gpg.tmp https://archive.ntfy.sh/apt/keyring.gpg || fail "sleutel van archive.ntfy.sh ophalen"
+  mv -f /etc/apt/keyrings/ntfy.gpg.tmp /etc/apt/keyrings/ntfy.gpg
+  echo "deb [arch=$arch signed-by=/etc/apt/keyrings/ntfy.gpg] https://archive.ntfy.sh/apt stable main" > "$LIST"
+  apt-get update -q >/dev/null || fail "apt-get update"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -q ntfy || fail "ntfy installeren"
+  id ntfy >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin ntfy || fail "gebruiker ntfy"
+  # cf-ntfy neemt het over: de eigen dienst van het pakket nooit starten.
+  sysctl_ disable --now ntfy >/dev/null 2>&1
+  sysctl_ mask ntfy >/dev/null 2>&1 || fail "ntfy.service maskeren"
+  say "ntfy $(version) geïnstalleerd"
+}
+
+unchanged() { [ "$(cat "$HASH" 2>/dev/null)" = "$(fingerprint)" ]; }
+
+applied() {
+  if on; then
+    installed && sysctl_ is-enabled --quiet cf-ntfy && sysctl_ is-active --quiet cf-ntfy && unchanged
+  else
+    ! sysctl_ is-enabled --quiet cf-ntfy 2>/dev/null
+  fi
+}
+apply() {
+  if ! on; then
+    sysctl_ disable --now cf-ntfy >/dev/null 2>&1
+    say "ntfy staat uit (parameter ntfy); het pakket blijft staan"
+    return 0
+  fi
+  installed || install_
+  sysctl_ daemon-reload || fail "systemctl daemon-reload"
+  sysctl_ enable cf-ntfy >/dev/null 2>&1 || fail "cf-ntfy inschakelen"
+  if sysctl_ is-active --quiet cf-ntfy; then
+    unchanged || { sysctl_ restart cf-ntfy || fail "cf-ntfy herstarten"; say "ntfy herstart met de nieuwe instellingen"; }
+  else
+    sysctl_ start cf-ntfy || fail "cf-ntfy starten (journalctl -u cf-ntfy)"
+    say "ntfy gestart"
+  fi
+}
+
+testbericht() {
+  on || fail "ntfy staat uit (parameter ntfy)"
+  out=$(curl -fsS -m 10 -H "Authorization: Bearer $CF_TOKEN" -H "Title: Testbericht" -H "Tags: white_check_mark" \
+    -d "Testbericht van ClusterForge via $(hostname)" "$HTTP/$TOPIC" 2>&1) || fail "ntfy weigert het bericht: $out"
+  say "verstuurd op topic $TOPIC via $(hostname)"
+}
+
+status() {
+  if ! on; then echo "ntfy:       uit (parameter ntfy)"; return 0; fi
+  echo "node:       $(hostname)"
+  if has_ip "$VIP"; then echo "VIP:        $VIP staat hier"; else echo "VIP:        $VIP staat elders"; fi
+  echo "cf-ntfy:    $(sysctl_ is-active cf-ntfy 2>/dev/null)"
+  if healthy; then echo "ntfy:       antwoordt gezond ($(version))"; else echo "ntfy:       antwoordt NIET op $HTTP"; fi
+  echo "topic:      $TOPIC (ClusterForge mag alleen sturen)"
+  n=0; for a in ${APPS:-}; do n=$((n + 1)); done
+  echo "apps:       $n met een eigen gebruiker app-<naam>: $(for a in ${APPS:-}; do printf '%s ' "${a%%:*}"; done)"
+  echo "lezers:     $(for r in ${READERS:-}; do printf 'read-%s ' "${r%%:*}"; done)(lezen alle app-topics)"
+  return 0
+}
+
+b() { if "$@"; then echo true; else echo false; fi; }
+status_json() {
+  printf 'CFNT {"on":%s,"active":%s,"healthy":%s,"version":"%s"}\n' \
+    "$(b on)" "$(b sysctl_ is-active --quiet cf-ntfy)" "$(b healthy)" "$(version)"
+}
+
+case "${1:-}" in
+  apply) apply ;;
+  applied) applied ;;
+  voorstart) voorstart ;;
+  status) status ;;
+  status-json) status_json ;;
+  testbericht) testbericht ;;
+  *)
+    echo "gebruik: $0 apply|applied|voorstart|status|status-json|testbericht" >&2
+    exit 2
+    ;;
+esac

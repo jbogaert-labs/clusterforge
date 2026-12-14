@@ -1,0 +1,31 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende uitrol overschreven.
+#
+# RustDesk-webclient: de RustDesk-desktopclient op een virtueel scherm (Xvfb),
+# in de browser via noVNC. Start alleen via cf-rdweb op de node met het VIP.
+# Afspraak met het image (media-platform, plugin "Op afstand"):
+#   RUSTDESK_ID_SERVER, RUSTDESK_RELAY_SERVER  host:poort van hbbs en hbbr
+#   RUSTDESK_API_SERVER                        de API-server (adresboek, login)
+#   RUSTDESK_KEY                               de publieke sleutel van hbbs
+#   WEBCLIENT_PORT                             poort van noVNC (host-netwerk)
+#   WEBCLIENT_TOKEN                            het token dat de browser meegeeft
+# De sleutel staat ook als bestand in /etc/rustdesk-server/id_ed25519.pub.
+services:
+  webclient:
+    image: {{ with .params.webclient_image }}{{ . }}{{ else }}cf-rdweb-geen-image:onbekend{{ end }}
+    container_name: cf-rdweb
+    restart: "no"
+    network_mode: host
+    shm_size: 256m
+    env_file:
+      - /etc/cf-rdweb/token.env
+      - /run/cf-rdweb/key.env
+    environment:
+      TZ: "{{ .params.timezone }}"
+      RUSTDESK_ID_SERVER: "{{ with .params.webclient_id_server }}{{ . }}{{ else }}{{ .params.vip }}{{ end }}:21116"
+      RUSTDESK_RELAY_SERVER: "{{ with .params.webclient_id_server }}{{ . }}{{ else }}{{ .params.vip }}{{ end }}:21117"
+      RUSTDESK_API_SERVER: "{{ with .params.api_url }}{{ . }}{{ else }}http://{{ .params.vip }}:21114{{ end }}"
+      WEBCLIENT_PORT: "{{ .params.webclient_port }}"
+    volumes:
+      - /opt/cf-rdweb/data:/data
+      - /opt/cf-rustdesk/data/id_ed25519.pub:/etc/rustdesk-server/id_ed25519.pub:ro

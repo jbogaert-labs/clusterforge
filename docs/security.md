@@ -1,0 +1,31 @@
+# Security
+
+ClusterForge manages infrastructure with root access through its agents. These are the defaults and the steps that keep it safe.
+
+## Reporting a vulnerability
+
+Do not open a public issue. Report it privately on GitHub: **Security → Report a vulnerability** on [the repository](https://github.com/jbogaert-labs/clusterforge/security). The full policy (response times, supported versions, scope) is in [SECURITY.md](https://github.com/jbogaert-labs/clusterforge/blob/main/SECURITY.md).
+
+## Ports and firewall
+
+| Port | Service | Who needs it |
+| --- | --- | --- |
+| 8080/tcp | Web interface and API (plain HTTP) | Only your reverse proxy, or your own PC while you test |
+| 4222/tcp | NATS with TLS, for the agents | Only the networks your agents live in |
+| 8428/tcp | VictoriaMetrics (no login) | Nobody by default: bound to `127.0.0.1`; open it only to your Grafana (`CF_VM_BIND`) |
+
+The installers bind the web interface to `0.0.0.0` on Linux (`127.0.0.1` on Windows). When a reverse proxy on the same machine serves ClusterForge, set `CF_BIND=127.0.0.1` in `.env` and run `docker compose up -d`.
+
+## TLS and security headers
+
+ClusterForge itself speaks plain HTTP on port 8080: put it behind a reverse proxy (Nginx Proxy Manager, Nginx, Caddy, Traefik) that terminates TLS, then set `CF_SECURE_COOKIES=true` (and `CF_TRUST_PROXY_HEADERS=true` when the server is only reachable through the proxy). Let the proxy add HSTS and the usual security headers; turn on WebSockets for the live views.
+
+## Accounts and secrets
+
+- Every account signs in with a password and can (admins: should) use two-factor authentication. Single sign-on through OIDC is an addition; the local login keeps working.
+- `.env` holds the database password and `CF_MASTER_KEY`, which encrypts stored secrets such as Proxmox and Git tokens. The installers make it readable only by its owner. Keep a copy outside the machine, but never in an unencrypted backup that leaves your network.
+- Agents are signed (minisign) and pinned to a version; the server refuses agents that are too old. See [Agents](agents.md).
+
+## No telemetry
+
+ClusterForge sends nothing about your installation anywhere. See [Privacy](privacy.md) for every outgoing connection it can make.

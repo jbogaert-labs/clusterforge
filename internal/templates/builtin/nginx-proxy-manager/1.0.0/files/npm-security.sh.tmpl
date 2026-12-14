@@ -1,0 +1,115 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+#
+# Beveiligingsheaders voor alle proxy hosts van NPM, centraal (webcheck
+# 14/12). Het blok staat tussen markeringen in /data/nginx/custom/http.conf:
+# NPM sluit dat bestand als laatste in, in http, dus na de proxy hosts. De
+# rest van het bestand blijft zoals het is.
+#
+#   npm-security.sh apply     blok schrijven; draait NPM hier: nginx -t
+#                             (bij een fout de vorige inhoud terug) en herladen
+#   npm-security.sh ok        staat het blok er zoals het hoort?
+#   npm-security.sh install   alleen schrijven (npm-ctl.sh up, vóór NPM start)
+#
+# Waarom zo:
+# - more_set_headers (headers-more, zit in OpenResty van NPM) vervangt een
+#   header van de dienst achter NPM, ook als die hem twee keer stuurt. Zo
+#   komt elke header één keer, en geldt hij ook voor de standaardpagina's
+#   van NPM (niet geconfigureerd, 403, 404).
+# - add_header van NPM zelf (HSTS per proxy host: 2 jaar + preload) komt
+#   ná more_set_headers en zou een tweede HSTS geven. De variabelen die
+#   NPM daarvoor gebruikt, krijgen hier een lege waarde (deze map staat
+#   na die van NPM en wint); een lege add_header stuurt niets.
+# - Permissions-Policy en Content-Security-Policy-Report-Only alleen als de
+#   dienst er zelf geen stuurt: een app die het beter weet, wint.
+set -u
+BASE=${CF_NPM_BASE:-/opt/cf-npm}
+DIR=$BASE/data/nginx/custom
+F=$DIR/http.conf
+B='# >>> ClusterForge beveiligingsheaders'
+E='# <<< ClusterForge beveiligingsheaders'
+
+block() {
+{{- if .params.security_headers }}
+  cat <<'CONF'
+# >>> ClusterForge beveiligingsheaders (beheerd door ClusterForge, template nginx-proxy-manager; niet met de hand aanpassen)
+map $scheme $hsts_header_plain { default ""; }
+map $scheme $hsts_header_subdomains { default ""; }
+map $scheme $cf_hsts { https "{{ .params.hsts }}"; default ""; }
+more_set_headers "Strict-Transport-Security: $cf_hsts";
+map $host $cf_pp_default {
+{{- if .params.permissions_allow }}
+  "~*{{ .params.permissions_allow }}" "";
+{{- end }}
+  default "{{ .params.permissions_policy }}";
+}
+map $upstream_http_permissions_policy $cf_pp { "" $cf_pp_default; default $upstream_http_permissions_policy; }
+more_set_headers "Permissions-Policy: $cf_pp";
+{{- if .params.csp_report_only }}
+map "$upstream_http_content_security_policy$upstream_http_content_security_policy_report_only" $cf_csp_ro {
+  "" "{{ .params.csp_report_only }}";
+  default $upstream_http_content_security_policy_report_only;
+}
+more_set_headers "Content-Security-Policy-Report-Only: $cf_csp_ro";
+{{- end }}
+# <<< ClusterForge beveiligingsheaders
+CONF
+{{- else }}
+  :
+{{- end }}
+}
+
+# want: het bestand zoals het hoort (de rest + het blok).
+want() {
+  if [ -f "$F" ]; then
+    awk -v b="$B" -v e="$E" 'index($0,b)==1{skip=1;next} index($0,e)==1{skip=0;next} !skip' "$F"
+  fi
+  block
+}
+
+ctr() { docker ps --filter name=^cf-npm$ --format '{{"{{"}}.Names{{"}}"}}' 2>/dev/null | head -n 1; }
+
+write() {
+  new=$(mktemp) || exit 1
+  want > "$new"
+  if [ -f "$F" ] && cmp -s "$F" "$new"; then rm -f "$new"; echo "ongewijzigd"; return 1; fi
+  if [ ! -f "$F" ] && [ ! -s "$new" ]; then rm -f "$new"; echo "niets te doen"; return 1; fi
+  mkdir -p "$DIR"
+  rm -f "$F.cf-bak"
+  [ -f "$F" ] && cp -p "$F" "$F.cf-bak"
+  cat "$new" > "$F"
+  rm -f "$new"
+  [ -s "$F" ] || rm -f "$F"
+  return 0
+}
+
+case "${1:-}" in
+  ok)
+    new=$(mktemp) || exit 1
+    want > "$new"
+    if [ -f "$F" ]; then cmp -s "$F" "$new"; r=$?; else [ ! -s "$new" ]; r=$?; fi
+    rm -f "$new"
+    exit $r
+    ;;
+  install)
+    write >/dev/null || true
+    exit 0
+    ;;
+  apply)
+    write || exit 0
+    c=$(ctr)
+    if [ -z "$c" ]; then echo "geschreven (NPM draait hier niet; de sync brengt dezelfde inhoud)"; exit 0; fi
+    if ! out=$(docker exec "$c" nginx -t 2>&1); then
+      if [ -f "$F.cf-bak" ]; then cat "$F.cf-bak" > "$F"; else rm -f "$F"; fi
+      printf '%s\n' "$out" | tail -n 5 >&2
+      echo "FOUT: nginx -t faalt met de beveiligingsheaders; de vorige inhoud staat terug" >&2
+      exit 1
+    fi
+    docker exec "$c" nginx -s reload || exit 1
+    echo "herladen"
+    ;;
+  *)
+    echo "gebruik: $0 apply|ok|install" >&2
+    exit 2
+    ;;
+esac

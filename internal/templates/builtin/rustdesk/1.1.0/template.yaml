@@ -1,0 +1,414 @@
+name: rustdesk
+version: 1.1.0
+title: Remote & Gaming (RustDesk + Moonlight Web)
+description: >-
+  De open-source RustDesk-server (hbbs voor ID en hole punching, hbbr als
+  relay) op twee of meer nodes met een VIP van keepalived, met de
+  open-source API-server lejianwen/rustdesk-api ernaast (accounts, adresboek,
+  OIDC-login, webbeheer, verbindings- en bestandslogs, webclient). Alles draait
+  alleen op de node met het VIP; de andere nodes staan klaar. De VIP-node maakt
+  elke paar minuten een consistente kopie van de sleutels en beide databases
+  (sqlite3 .backup) en ClusterForge zet die met een sync op de andere nodes, dus
+  na een failover is de sleutel dezelfde en hoeven de clients niets te
+  veranderen. Draaien er al hbbs/hbbr-containers op de nodes, dan neemt de
+  eerste node hun sleutel en database vanzelf over.
+
+  Met Moonlight Web aan draait op dezelfde VIP-node ook Moonlight Web: de
+  webbrug naar Sunshine op je game-pc of game-VM. Je speelt dan in de browser
+  via WebRTC, zonder Moonlight-app. Gebruikers en gekoppelde pc's reizen met
+  dezelfde kopie mee naar de andere nodes. Een haperende Moonlight Web neemt
+  RustDesk nooit mee: het VIP volgt alleen RustDesk.
+
+  Met de RustDesk-webclient aan draait er ook een container met de
+  RustDesk-desktopclient op een virtueel scherm, in de browser te zien via
+  noVNC. Die staat vooraf op de eigen ID-server, relay en sleutel (de
+  sleutel leest de node uit de eigen RustDesk-server, nooit uit de template).
+cluster_type: generic
+
+# Terugspringen zou alle sessies zonder reden verbreken.
+failback: false
+
+params:
+  - name: vip
+    type: ipv4
+    label: VIP
+    immutable: true
+    help: >-
+      Het interne adres van RustDesk. Zet de NAT van je router naar dit adres
+      (TCP 21115-21117 en UDP 21116). Neem je een bestaand keepalived-cluster
+      over, geef dan het VIP dat het nu heeft.
+  - name: nodes
+    type: int
+    label: Aantal nodes
+    help: RustDesk draait op één node tegelijk; de andere staan klaar met een kopie.
+    default: 2
+    min: 2
+    max: 5
+  - name: public_host
+    type: string
+    label: Publiek adres
+    help: >-
+      De hostnaam of het publieke IP waarmee clients van buiten RustDesk
+      bereiken (zoals rustdesk.jouwdomein.be), zonder poort. hbbs geeft dit
+      adres door als relay.
+    pattern: '[A-Za-z0-9][A-Za-z0-9.-]{0,252}'
+  - name: api_url
+    type: string
+    label: Publiek adres van de API
+    help: >-
+      Zoals https://rustdesk-api.jouwdomein.be, de proxy host in NPM naar
+      http://VIP:21114. Leeg laten gebruikt http://VIP:21114 (alleen in je LAN).
+      Dit adres zet je in de client bij API-server.
+    optional: true
+    pattern: 'https?://[A-Za-z0-9.:-]+'
+  - name: trusted_proxies
+    type: string
+    label: IP's van Nginx Proxy Manager
+    help: Komma-gescheiden. Dan ziet de API het echte adres van de bezoeker (logs, blokkeren na foute logins).
+    optional: true
+    pattern: '[0-9./]+(,[0-9./]+)*'
+  - name: admin_password
+    type: secret
+    label: Wachtwoord van admin (API)
+    help: >-
+      Voor de gebruiker admin van de API-server (webbeheer op /_admin/).
+      Leeg laten maakt er een; je ziet het bij de parameters van het cluster.
+      Een ander wachtwoord hier zet het opnieuw.
+    length: 20
+  - name: jwt_key
+    type: secret
+    label: JWT-sleutel (API)
+    immutable: true
+    help: Leeg laten maakt er een. Op elke node dezelfde, anders moeten clients na een failover opnieuw inloggen.
+    length: 64
+  - name: always_relay
+    type: bool
+    label: Altijd via de relay
+    help: Uit is sneller (rechtstreeks waar het kan). Aan als rechtstreekse verbindingen vaak mislukken.
+    default: false
+  - name: server_image
+    type: string
+    label: Image van de RustDesk-server
+    help: Met een dubbele punt voor de versie, zoals rustdesk/rustdesk-server:1.1.14. Een andere waarde start RustDesk opnieuw op de VIP-node.
+    default: rustdesk/rustdesk-server:latest
+    pattern: '[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+  - name: api_image
+    type: string
+    label: Image van de API-server
+    default: lejianwen/rustdesk-api:latest
+    pattern: '[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+  - name: sync_minutes
+    type: int
+    label: Sync elke zoveel minuten
+    help: Zo oud is een kopie hoogstens als de VIP-node wegvalt. Clients melden zich na een failover vanzelf opnieuw aan; wat je in de API aanpaste, kan zo lang missen.
+    default: 1
+    choices: [1, 2, 5, 10, 15, 30, 60]
+  - name: timezone
+    type: string
+    label: Tijdzone
+    default: Europe/Brussels
+    pattern: '[A-Za-z]+(/[A-Za-z0-9_+-]+)*'
+  - name: moonlight
+    type: bool
+    label: Moonlight Web erbij
+    help: >-
+      Aan installeert Moonlight Web (de webbrug naar Sunshine, streamen in de
+      browser) op elke node; het draait op de node met het VIP. Uit zet het
+      stil; de gegevens blijven staan. Staat Moonlight Web al op het
+      media-platform (parameter Gaming daar), laat dit dan uit.
+    default: false
+  - name: sunshine_host
+    type: string
+    label: Sunshine-host (game-pc of game-VM)
+    help: >-
+      Het IP of de hostnaam van de pc met Sunshine, zoals 192.168.10.101 voor
+      game-VM 101. Moonlight Web koppel je daarmee via de webinterface
+      (pincode in Sunshine); ClusterForge controleert of Sunshine er
+      bereikbaar is. Een andere pc later: hier aanpassen en Toepassen, en in
+      Moonlight Web de nieuwe pc toevoegen.
+    optional: true
+    pattern: '[A-Za-z0-9][A-Za-z0-9.-]{0,252}'
+  - name: moonlight_port
+    type: int
+    label: Poort van Moonlight Web
+    help: De webinterface op http://VIP:poort. Publiceer ze via NPM met https (gamepads en toetsenbord werken alleen in https).
+    default: 8080
+    min: 1024
+    max: 65535
+  - name: moonlight_udp_min
+    type: int
+    label: WebRTC UDP-poorten van
+    help: Begin van de UDP-poortreeks voor WebRTC. Voor spelen van buitenaf zet je deze reeks in de NAT naar het VIP.
+    default: 40000
+    min: 1024
+    max: 65535
+  - name: moonlight_udp_max
+    type: int
+    label: WebRTC UDP-poorten tot
+    help: Einde van de reeks (inbegrepen). Twee poorten per gelijktijdige stream volstaan; 100 is ruim.
+    default: 40100
+    min: 1024
+    max: 65535
+  - name: moonlight_nat_ip
+    type: ipv4
+    label: Adres in de WebRTC-kandidaat
+    help: >-
+      Het adres dat Moonlight Web aan de browser geeft om de stream naar te
+      sturen. Leeg laten gebruikt het VIP (spelen in je eigen netwerk).
+      Je publieke IP alleen als je van buitenaf speelt en je router de
+      UDP-reeks naar het VIP zet.
+    optional: true
+  - name: moonlight_image
+    type: string
+    label: Image van Moonlight Web
+    help: Met een dubbele punt voor de versie. Een andere waarde start Moonlight Web opnieuw op de VIP-node.
+    default: mrcreativ3001/moonlight-web-stream:v3.0.2
+    pattern: '[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+  - name: webclient
+    type: bool
+    label: RustDesk-webclient erbij
+    help: >-
+      Aan start op de VIP-node een container met de RustDesk-desktopclient op
+      een virtueel scherm (Xvfb), in de browser via noVNC, voor de plugin
+      "Op afstand" van het media-platform. Vraagt een image.
+    default: false
+  - name: webclient_image
+    type: string
+    label: Image van de webclient
+    help: Het image van de RustDesk-client met Xvfb en noVNC, met een dubbele punt voor de versie (het media-platform levert het).
+    optional: true
+    pattern: '[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+  - name: webclient_port
+    type: int
+    label: Poort van de webclient
+    help: noVNC op http://VIP:poort. Zet er NPM met https voor, of laat het media-platform er rechtstreeks naartoe gaan.
+    default: 6080
+    min: 1024
+    max: 65535
+  - name: webclient_id_server
+    type: string
+    label: ID-server voor de webclient
+    help: >-
+      Waar de client in de container zich aanmeldt. Leeg laten gebruikt het
+      VIP (hij draait in je eigen netwerk); de relay is dezelfde host.
+    optional: true
+    pattern: '[A-Za-z0-9][A-Za-z0-9.-]{0,252}'
+  - name: webclient_token
+    type: secret
+    label: Token van de webclient
+    help: Leeg laten maakt er een. Het media-platform geeft dit token mee om noVNC te openen; tonen kan bij de parameters van het cluster.
+    length: 32
+  - name: vrid
+    type: int
+    label: VRRP-id
+    immutable: true
+    help: Uniek per keepalived-groep in hetzelfde netwerk. Leeg laten kiest een vrij nummer.
+    optional: true
+    min: 1
+    max: 255
+  - name: auth_pass
+    type: secret
+    label: VRRP-wachtwoord
+    help: Leeg laten maakt er een. Keepalived gebruikt hoogstens 8 tekens.
+    length: 8
+  - name: cpu
+    type: int
+    label: vCPU per node
+    default: 1
+    min: 1
+    max: 16
+  - name: memory
+    type: size
+    label: Geheugen per node
+    default: 1G
+    min: 512M
+    max: 32G
+  - name: disk
+    type: size
+    label: Schijf per node
+    default: 8G
+    min: 4G
+    max: 500G
+
+roles:
+  - name: node
+    network:
+      egress_fqdn: [api.rustdesk.com]
+      wan_forward:
+        - {proto: tcp, port: 21115-21117, note: RustDesk hbbs/hbbr}
+        - {proto: udp, port: 21116, note: RustDesk hbbs (ID)}
+        - {proto: tcp, port: 21118-21119, note: RustDesk websocket (webclient)}
+      ingress_lan:
+        - {proto: tcp, port: "{{ .params.moonlight_port }}", when: "{{ .params.moonlight }}", note: Moonlight Web (alleen LAN)}
+        - {proto: udp, port: "{{ .params.moonlight_udp_min }}-{{ .params.moonlight_udp_max }}", when: "{{ .params.moonlight }}", note: Moonlight WebRTC (alleen LAN)}
+    count: "{{ .params.nodes }}"
+    vm:
+      cpu: "{{ .params.cpu }}"
+      memory: "{{ .params.memory }}"
+      disk: "{{ .params.disk }}"
+    steps:
+      # sqlite3 voor de kopie, rsync en sshd voor de sync van ClusterForge.
+      # nftables: UDP 21116 en de WebRTC-reeks antwoorden vanaf het VIP.
+      # jq controleert de gegevens van Moonlight Web vóór de kopie.
+      - package: { names: [keepalived, sqlite3, rsync, openssh-server, curl, iputils-arping, iputils-ping, iproute2, nftables, jq] }
+      # Docker alleen op een node zonder Docker. Een bestaande Docker CE of
+      # docker.io blijft zoals hij is (docker.io zou Docker CE verdringen).
+      - command:
+          title: Docker
+          run: |-
+            set -e
+            export DEBIAN_FRONTEND=noninteractive
+            ce() { dpkg-query -W -f='${Status}' docker-ce 2>/dev/null | grep -q 'ok installed'; }
+            if command -v dockerd >/dev/null 2>&1 || ce; then
+              if ! docker compose version >/dev/null 2>&1; then
+                if ce; then apt-get install -y docker-compose-plugin; else apt-get install -y docker-compose; fi
+              fi
+              systemctl is-active --quiet docker || systemctl start docker
+            else
+              apt-get install -y docker.io docker-compose
+              systemctl enable --now docker
+            fi
+          unless: command -v dockerd >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 && systemctl is-active --quiet docker
+      - directory: { path: /usr/local/lib/clusterforge, mode: "0755" }
+      - directory: { path: /etc/cf-rustdesk, mode: "0700" }
+      - directory: { path: /opt/cf-rustdesk, mode: "0755" }
+      - directory: { path: /opt/cf-rustdesk/data, mode: "0700" }
+      - directory: { path: /opt/cf-rustdesk/api, mode: "0700" }
+      # outgoing: de kopie van de VIP-node; incoming: wat de sync brengt.
+      - directory: { path: /var/lib/cf-rustdesk, mode: "0700" }
+      - directory: { path: /var/lib/cf-rustdesk/incoming, mode: "0700" }
+      - file:
+          path: /etc/cf-rustdesk/api.env
+          content: "RUSTDESK_API_JWT_KEY={{ .params.jwt_key }}\n"
+          mode: "0600"
+      - file:
+          path: /etc/cf-rustdesk/admin.pw
+          content: "{{ .params.admin_password }}\n"
+          mode: "0600"
+      - file:
+          path: /opt/cf-rustdesk/compose.yaml
+          template: compose.yaml.tmpl
+      - file:
+          path: /usr/local/lib/clusterforge/rustdesk-ctl.sh
+          template: rustdesk-ctl.sh.tmpl
+          mode: "0755"
+      - command:
+          title: images van RustDesk
+          run: /usr/local/lib/clusterforge/rustdesk-ctl.sh pull
+          unless: /usr/local/lib/clusterforge/rustdesk-ctl.sh pulled
+      # Oude hbbs/hbbr-containers (van vóór ClusterForge) houden de poorten
+      # vast: niet meer vanzelf laten starten en stoppen. Hun mappen blijven
+      # staan; node 1 neemt sleutel en database eruit over bij de eerste start.
+      - command:
+          title: oude RustDesk-containers stoppen
+          run: /usr/local/lib/clusterforge/rustdesk-ctl.sh oude-stoppen
+          unless: /usr/local/lib/clusterforge/rustdesk-ctl.sh geen-oude
+      # cf-rustdesk is niet enabled: keepalived start het op de node met het VIP.
+      - file:
+          path: /etc/systemd/system/cf-rustdesk.service
+          template: cf-rustdesk.service.tmpl
+      - command:
+          title: RustDesk herstarten na een wijziging
+          run: /usr/local/lib/clusterforge/rustdesk-ctl.sh restart-if-changed
+          unless: /usr/local/lib/clusterforge/rustdesk-ctl.sh unchanged
+      - file:
+          path: /etc/keepalived/keepalived.conf
+          template: keepalived.conf.tmpl
+          mode: "0640"
+          notify: [service:keepalived:reload]
+      - service: { name: keepalived, enabled: true, state: started }
+      # Moonlight Web (parameter moonlight): de bestanden staan er altijd, het
+      # image en de dienst alleen als het aan staat. Het VIP volgt alleen
+      # RustDesk; rustdesk-ctl.sh start en stopt Moonlight Web mee met het VIP.
+      - directory: { path: /opt/cf-moonlight, mode: "0755" }
+      - file:
+          path: /opt/cf-moonlight/compose.yaml
+          template: moonlight-compose.yaml.tmpl
+      - file:
+          path: /usr/local/lib/clusterforge/moonlight-ctl.sh
+          template: moonlight-ctl.sh.tmpl
+          mode: "0755"
+      - file:
+          path: /etc/systemd/system/cf-moonlight.service
+          template: cf-moonlight.service.tmpl
+      - command:
+          title: Moonlight Web {{ if .params.moonlight }}installeren en (her)starten{{ else }}uit{{ end }}
+          run: /usr/local/lib/clusterforge/moonlight-ctl.sh apply
+          unless: /usr/local/lib/clusterforge/moonlight-ctl.sh applied
+      # RustDesk-webclient (parameter webclient): zelfde opzet, zonder eigen
+      # gegevens. De sleutel komt bij de start uit /opt/cf-rustdesk/data.
+      - directory: { path: /opt/cf-rdweb, mode: "0755" }
+      - directory: { path: /etc/cf-rdweb, mode: "0700" }
+      - file:
+          path: /etc/cf-rdweb/token.env
+          content: "WEBCLIENT_TOKEN={{ .params.webclient_token }}\n"
+          mode: "0600"
+      - file:
+          path: /opt/cf-rdweb/compose.yaml
+          template: rdweb-compose.yaml.tmpl
+      - file:
+          path: /usr/local/lib/clusterforge/rdweb-ctl.sh
+          template: rdweb-ctl.sh.tmpl
+          mode: "0755"
+      - file:
+          path: /etc/systemd/system/cf-rdweb.service
+          template: cf-rdweb.service.tmpl
+      - command:
+          title: RustDesk-webclient {{ if .params.webclient }}installeren en (her)starten{{ else }}uit{{ end }}
+          run: /usr/local/lib/clusterforge/rdweb-ctl.sh apply
+          unless: /usr/local/lib/clusterforge/rdweb-ctl.sh applied
+
+# De kopie gaat van de VIP-node naar de andere nodes. ClusterForge zet deze
+# sync na de uitrol zelf bij Cronjobs.
+syncs:
+  - name: RustDesk-sleutels en data
+    schedule: "{{ if eq .params.sync_minutes 60 }}0 * * * *{{ else if eq .params.sync_minutes 1 }}* * * * *{{ else }}*/{{ .params.sync_minutes }} * * * *{{ end }}"
+    before: /usr/local/lib/clusterforge/rustdesk-ctl.sh snapshot
+    source: /var/lib/cf-rustdesk/outgoing/
+    target: /var/lib/cf-rustdesk/incoming/
+    delete: true
+    alert: true
+    timeout_seconds: 600
+
+checks:
+  - vip_owned: { vip: "{{ .params.vip }}", within: 120s }
+  - http: { url: "http://{{ .params.vip }}:21114/_admin/", expect: 200, within: 300s }
+  # Een echte registratie bij hbbs over UDP: het antwoord moet van het VIP
+  # komen, anders blijft de client "not ready".
+  - udp: { addr: "{{ .params.vip }}:21116", probe: rustdesk, within: 120s }
+
+services:
+  - { name: rustdesk, kind: app, unit: cf-rustdesk, port: 21116, depends_on: [keepalived], strength: hard }
+  - { name: rustdesk-api, kind: web, unit: cf-rustdesk, port: 21114, depends_on: [keepalived], strength: hard }
+  - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    RustDesk (cf-rustdesk) draait alleen op de node met het VIP; op de andere nodes
+    staat het bewust stil. Herstart het alleen daar.
+  failover: >-
+    Krijgt een node het VIP, dan zet hij eerst de nieuwste geldige kopie op
+    zijn plaats en start dan RustDesk. De sleutel blijft na een failover dezelfde, dus de clients merken niets.
+  backup: >-
+    De node met het VIP maakt elke paar minuten een consistente kopie in
+    /var/lib/cf-rustdesk/outgoing; de sync RustDesk-sleutels en data zet die op de andere nodes.
+  commands:
+    - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/rustdesk-ctl.sh status", on: all }
+    - { title: "Logboek", run: "journalctl -u cf-rustdesk -n 200 --no-pager", on: vip }
+    - { title: "Moonlight Web: stand en Sunshine bereikbaar?", run: "/usr/local/lib/clusterforge/moonlight-ctl.sh status", on: all }
+    - { title: "Moonlight Web: logboek", run: "journalctl -u cf-moonlight -n 200 --no-pager", on: vip }
+    - { title: "Webclient: stand", run: "/usr/local/lib/clusterforge/rdweb-ctl.sh status", on: all }
+    - { title: "Webclient: logboek", run: "journalctl -u cf-rdweb -n 200 --no-pager", on: vip }
+  alarms:
+    - alarm: "Sync RustDesk-sleutels en data mislukt"
+      do: >-
+        De andere nodes krijgen geen verse kopie meer, dus een failover zou
+        oude gegevens geven. Open de run bij Cronjobs: de log zegt of de kopie
+        faalde of rsync.
+    - alarm: "Moonlight Web draait niet"
+      do: >-
+        RustDesk loopt gewoon door: het VIP volgt alleen RustDesk. Kijk wat de
+        stand en het logboek van Moonlight Web zeggen; bereikt het Sunshine
+        niet, controleer dan of de game-pc aan staat en Sunshine draait.
+      run: "/usr/local/lib/clusterforge/moonlight-ctl.sh status\njournalctl -u cf-moonlight -n 50 --no-pager"

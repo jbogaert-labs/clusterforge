@@ -1,0 +1,21 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende uitrol overschreven.
+#
+# Moonlight Web: de webbrug naar Sunshine{{ with .params.sunshine_host }} op {{ . }}{{ end }}.
+# Start alleen via cf-moonlight (systemd), op de node met het VIP. Docker
+# start het nooit zelf (restart: "no"). network_mode host: de WebRTC-poorten
+# {{ .params.moonlight_udp_min }}-{{ .params.moonlight_udp_max }}/udp liggen
+# rechtstreeks op de node, zonder duizend Docker-proxy's.
+services:
+  moonlight-web:
+    image: {{ .params.moonlight_image }}
+    container_name: cf-moonlight-web
+    restart: "no"
+    network_mode: host
+    environment:
+      TZ: "{{ .params.timezone }}"
+      BIND_ADDRESS: "0.0.0.0:{{ .params.moonlight_port }}"
+      WEBRTC_PORT_RANGE: "{{ .params.moonlight_udp_min }}:{{ .params.moonlight_udp_max }}"
+      WEBRTC_NAT_1TO1_HOST: "{{ with .params.moonlight_nat_ip }}{{ . }}{{ else }}{{ .params.vip }}{{ end }}"
+    volumes:
+      - /opt/cf-moonlight/server:/moonlight-web/server

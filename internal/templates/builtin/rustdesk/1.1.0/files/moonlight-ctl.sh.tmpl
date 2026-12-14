@@ -1,0 +1,260 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+#
+# Moonlight Web (de webbrug naar Sunshine) draait naast RustDesk op de node
+# met het VIP ({{ .params.vip }}). rustdesk-ctl.sh roept dit script aan als
+# de node het VIP krijgt of verliest en bij elke check; het VIP zelf hangt
+# alleen van RustDesk af. De gebruikers en gekoppelde pc's (server/data.json)
+# reizen mee in de kopie van RustDesk (map moonlight), dus na een failover
+# hoef je niet opnieuw te koppelen.
+#
+#   moonlight-ctl.sh apply | applied     de parameter moonlight toepassen (image, starten of stilzetten)
+#   moonlight-ctl.sh up | down           Moonlight Web starten of stoppen (via cf-moonlight)
+#   moonlight-ctl.sh check               start of stopt het naargelang het VIP (vanuit rustdesk-ctl.sh check)
+#   moonlight-ctl.sh start-if-vip | stop vanuit rustdesk-ctl.sh master en backup
+#   moonlight-ctl.sh snapshot-into <map> [<vorige map>]
+#                                        de gegevens voor de kopie (vanuit rustdesk-ctl.sh snapshot)
+#   moonlight-ctl.sh status              wat er op deze node staat, en of Sunshine bereikbaar is
+set -u
+# CF_ML_* en CF_RD_STATE zijn er alleen voor de tests van ClusterForge.
+BASE=${CF_ML_BASE:-/opt/cf-moonlight}
+SERVER=$BASE/server
+STATE=${CF_RD_STATE:-/var/lib/cf-rustdesk}
+IN=$STATE/incoming
+STAMP=$STATE/moonlight-stamp
+APPLIED=$STATE/moonlight-applied
+HASH=${CF_ML_HASH:-/run/cf-moonlight.hash}
+VIP='{{ .params.vip }}'
+ENABLED='{{ if .params.moonlight }}1{{ else }}0{{ end }}'
+IMAGE='{{ .params.moonlight_image }}'
+PORT='{{ .params.moonlight_port }}'
+UMIN='{{ .params.moonlight_udp_min }}'
+UMAX='{{ .params.moonlight_udp_max }}'
+SUNSHINE='{{ with .params.sunshine_host }}{{ . }}{{ end }}'
+# De gebruiker in het image (moonlight, uid 999) schrijft in server/.
+OWNER=999:999
+
+compose() { docker compose -p cf-moonlight --project-directory "$BASE" -f "$BASE/compose.yaml" "$@"; }
+has_vip() { ip -o addr show | grep -q " $VIP/"; }
+active() { systemctl is-active --quiet cf-moonlight; }
+running() { [ "$(docker inspect -f '{{"{{"}}.State.Running{{"}}"}}' cf-moonlight-web 2>/dev/null)" = true ]; }
+say() { echo "== $*"; }
+warn() { echo "WAARSCHUWING: $*" >&2; }
+fail() { echo "FOUT: $*" >&2; exit 1; }
+log() { logger -t cf-moonlight "$*" 2>/dev/null; echo "$*" >&2; }
+when() { date -d "@$1" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "$1"; }
+field() { sed -n "s/^$1=//p" "$2" 2>/dev/null | head -n 1; }
+valid_json() { [ -s "$1" ] && jq empty "$1" >/dev/null 2>&1; }
+fingerprint() {
+  {
+    echo "enabled=$ENABLED"
+    cat "$BASE/compose.yaml" 2>/dev/null
+    [ "$ENABLED" = 1 ] && docker image inspect -f '{{"{{"}}.Id{{"}}"}}' "$IMAGE" 2>/dev/null
+  } | sha256sum | cut -d' ' -f1
+}
+
+# Poorten die niet samen kunnen: de reeks moet kloppen en de webpoort mag
+# niet op die van RustDesk (21114-21119) vallen.
+sane() {
+  [ "$UMIN" -le "$UMAX" ] || fail "WebRTC UDP-poorten: $UMIN is groter dan $UMAX; pas de parameters aan"
+  if [ "$PORT" -ge 21114 ] && [ "$PORT" -le 21119 ]; then
+    fail "poort $PORT van Moonlight Web valt samen met RustDesk (21114-21119); kies een andere"
+  fi
+  return 0
+}
+
+# Moonlight Web luistert op 0.0.0.0 (host-netwerk). Een UDP-pakket van WebRTC
+# vertrekt dan van het IP van de node, maar de browser kreeg het VIP als
+# kandidaat en verwerpt het. Op de VIP-node zet nft het bronadres van de
+# reeks op het VIP, zoals bij UDP 21116 van RustDesk.
+udp_vip_on() {
+  command -v nft >/dev/null 2>&1 || { warn "nft ontbreekt (pakket nftables): WebRTC antwoordt van het IP van de node"; return 0; }
+  if ! nft -f - <<NFT
+table ip cf_moonlight
+delete table ip cf_moonlight
+table ip cf_moonlight {
+  chain pre {
+    type filter hook prerouting priority raw; policy accept;
+    ip daddr $VIP udp dport $UMIN-$UMAX notrack
+  }
+  chain out {
+    type filter hook output priority raw; policy accept;
+    oifname != "lo" udp sport $UMIN-$UMAX ip saddr != $VIP notrack ip saddr set $VIP
+  }
+}
+NFT
+  then
+    log "nft-regel voor WebRTC via $VIP niet gezet"
+  fi
+  return 0
+}
+udp_vip_off() { command -v nft >/dev/null 2>&1 && nft delete table ip cf_moonlight >/dev/null 2>&1; return 0; }
+
+# De gegevens uit de ontvangen kopie van RustDesk op hun plaats zetten, als
+# ze nieuwer zijn dan wat hier staat en de kopie klopt.
+install_incoming() {
+  [ -f "$IN/MANIFEST" ] && [ -s "$IN/moonlight/data.json" ] || return 0
+  created=$(field created "$IN/MANIFEST")
+  from=$(field host "$IN/MANIFEST")
+  case "$created" in '' | *[!0-9]*) return 0 ;; esac
+  stamp=$(cat "$STAMP" 2>/dev/null || echo 0)
+  case "$stamp" in '' | *[!0-9]*) stamp=0 ;; esac
+  [ "$created" -gt "$stamp" ] || return 0
+  if ! (cd "$IN" && sha256sum --quiet --strict -c SHA256SUMS >/dev/null 2>&1); then
+    warn "de kopie van $from is onvolledig (sync onderbroken?); Moonlight Web start met wat hier staat"
+    return 0
+  fi
+  valid_json "$IN/moonlight/data.json" || { warn "data.json in de kopie van $from is geen geldige JSON; Moonlight Web start met wat hier staat"; return 0; }
+  say "Gegevens van Moonlight Web van $from ($(when "$created")) op hun plaats zetten"
+  cp -p "$IN/moonlight/data.json" "$SERVER/data.json" || fail "data.json kopiëren"
+  [ -s "$IN/moonlight/config.json" ] && cp -p "$IN/moonlight/config.json" "$SERVER/config.json"
+  chown "$OWNER" "$SERVER"/*.json 2>/dev/null
+  echo "$created" > "$STAMP"
+}
+
+# Een geldige kopie van data.json (en config.json) in $1. Moonlight Web kan
+# data.json net herschrijven: twee keer proberen, anders de vorige kopie ($2)
+# houden zodat de sync van RustDesk nooit hierop faalt.
+snapshot_into() {
+  dst=$1
+  prev=${2:-}
+  mkdir -p "$dst" || return 0
+  [ -s "$SERVER/data.json" ] || return 0
+  for _ in 1 2; do
+    cp -p "$SERVER/data.json" "$dst/data.json.new" 2>/dev/null
+    if valid_json "$dst/data.json.new"; then
+      mv "$dst/data.json.new" "$dst/data.json"
+      [ -s "$SERVER/config.json" ] && cp -p "$SERVER/config.json" "$dst/config.json"
+      date +%s > "$STAMP"
+      return 0
+    fi
+    sleep 1
+  done
+  rm -f "$dst/data.json.new"
+  if [ -n "$prev" ] && [ -s "$prev/data.json" ]; then
+    cp -p "$prev/data.json" "$dst/data.json"
+    [ -s "$prev/config.json" ] && cp -p "$prev/config.json" "$dst/config.json"
+  fi
+  log "data.json van Moonlight Web is geen geldige JSON; de vorige kopie blijft"
+  return 0
+}
+
+start_if_vip() {
+  [ "$ENABLED" = 1 ] && has_vip || return 0
+  active && return 0
+  systemctl reset-failed cf-moonlight 2>/dev/null
+  systemctl start --no-block cf-moonlight
+  return 0
+}
+
+sunshine() {
+  [ -n "$SUNSHINE" ] || { echo "Sunshine:  (geen host ingesteld; parameter Sunshine-host)"; return 0; }
+  # /serverinfo op 47989 antwoordt altijd, ook zonder koppeling.
+  code=$(curl -s -m 4 -o /dev/null -w '%{http_code}' "http://$SUNSHINE:47989/serverinfo" 2>/dev/null)
+  case "$code" in
+    '' | 000) echo "Sunshine:  $SUNSHINE niet bereikbaar op poort 47989 (staat de game-pc aan en draait Sunshine?)" ;;
+    *) echo "Sunshine:  $SUNSHINE antwoordt op poort 47989 (http $code)" ;;
+  esac
+}
+
+status() {
+  echo "node:      $(hostname)"
+  if [ "$ENABLED" = 1 ]; then echo "Moonlight: aan (parameter moonlight)"; else echo "Moonlight: uit (parameter moonlight)"; fi
+  if has_vip; then echo "VIP:       $VIP staat hier"; else echo "VIP:       $VIP staat elders (Moonlight Web hoort hier stil te staan)"; fi
+  echo "cf-moonlight: $(systemctl is-active cf-moonlight 2>/dev/null)"
+  if running; then
+    if curl -fsS -m 4 -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null; then
+      echo "web:       http://$VIP:$PORT antwoordt"
+    else
+      echo "web:       de container draait, maar poort $PORT antwoordt niet"
+    fi
+  fi
+  echo "WebRTC:    UDP $UMIN-$UMAX, kandidaat {{ with .params.moonlight_nat_ip }}{{ . }}{{ else }}$VIP{{ end }}"
+  if [ -s "$SERVER/data.json" ]; then echo "gegevens:  $SERVER/data.json"; else echo "gegevens:  (nog geen; de eerste login wordt beheerder)"; fi
+  sunshine
+  return 0
+}
+
+case "${1:-}" in
+  up)
+    [ "$ENABLED" = 1 ] || fail "Moonlight Web staat uit (parameter moonlight)"
+    sane
+    mkdir -p "$SERVER" || fail "map $SERVER"
+    chown "$OWNER" "$SERVER" 2>/dev/null || warn "chown $OWNER $SERVER lukte niet"
+    compose rm -sf >/dev/null 2>&1
+    install_incoming
+    udp_vip_on
+    fingerprint > "$HASH"
+    exec docker compose -p cf-moonlight --project-directory "$BASE" -f "$BASE/compose.yaml" up --no-build --remove-orphans
+    ;;
+  down)
+    if running; then date +%s > "$STAMP"; fi
+    compose stop
+    udp_vip_off
+    rm -f "$HASH"
+    ;;
+  check)
+    if [ "$ENABLED" = 1 ] && has_vip; then
+      start_if_vip
+    elif active || running; then
+      systemctl stop --no-block cf-moonlight
+      udp_vip_off
+    fi
+    exit 0
+    ;;
+  start-if-vip)
+    start_if_vip
+    ;;
+  stop)
+    systemctl stop --no-block cf-moonlight
+    udp_vip_off
+    ;;
+  snapshot-into)
+    shift
+    snapshot_into "$@"
+    ;;
+  apply)
+    systemctl daemon-reload
+    if [ "$ENABLED" != 1 ]; then
+      if active || running; then say "Moonlight Web stilzetten (parameter moonlight staat uit)"; fi
+      systemctl stop cf-moonlight 2>/dev/null
+      compose stop >/dev/null 2>&1
+      udp_vip_off
+    else
+      sane
+      mkdir -p "$SERVER" || fail "map $SERVER"
+    chown "$OWNER" "$SERVER" 2>/dev/null || warn "chown $OWNER $SERVER lukte niet"
+      docker image inspect "$IMAGE" >/dev/null 2>&1 || docker pull "$IMAGE" || fail "docker pull $IMAGE"
+      if has_vip; then
+        if active && [ "$(cat "$HASH" 2>/dev/null)" != "$(fingerprint)" ]; then
+          say "Moonlight Web herstarten (image of instellingen veranderd)"
+          systemctl restart cf-moonlight || fail "systemctl restart cf-moonlight (journalctl -u cf-moonlight)"
+        elif ! active; then
+          say "Moonlight Web starten op deze VIP-node"
+          systemctl reset-failed cf-moonlight 2>/dev/null
+          systemctl start cf-moonlight || fail "systemctl start cf-moonlight (journalctl -u cf-moonlight)"
+        fi
+      else
+        echo "Klaar; Moonlight Web start hier pas als deze node het VIP krijgt."
+      fi
+    fi
+    fingerprint > "$APPLIED"
+    ;;
+  applied)
+    [ "$(cat "$APPLIED" 2>/dev/null)" = "$(fingerprint)" ] || exit 1
+    if [ "$ENABLED" = 1 ]; then
+      docker image inspect "$IMAGE" >/dev/null 2>&1 || exit 1
+      if has_vip; then active || exit 1; fi
+    else
+      active && exit 1
+    fi
+    exit 0
+    ;;
+  status)
+    status
+    ;;
+  *)
+    echo "gebruik: $0 apply|applied|up|down|check|start-if-vip|stop|snapshot-into|status" >&2
+    exit 2
+    ;;
+esac

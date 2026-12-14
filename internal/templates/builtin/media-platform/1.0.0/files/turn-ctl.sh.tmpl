@@ -1,0 +1,145 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). De TURN-server van
+# Gesprekken (7/12): infra/turn/compose.yaml van de gekozen versie van het
+# platform, compose-project cf-turn, network_mode host. Op elke node klaar,
+# alleen actief op de node met het VIP {{ .params.vip }}: de relay-poorten
+# openen op het VIP (TURN_RELAY_IP), en de router stuurt 3478 UDP+TCP en
+# 49160-49200 UDP naar het VIP, dus na een failover gaat het daar verder.
+#
+#   turn-ctl.sh klaar [--check]   overnemen van een handmatige /opt/cf-turn, de
+#                                 timer aan en meteen het VIP volgen (stap van Toepassen)
+#   turn-ctl.sh mag               mag hij hier draaien? (ExecCondition van cf-turn)
+#   turn-ctl.sh up | down         ExecStart en ExecStop van cf-turn
+#   turn-ctl.sh volg              starten met het VIP, stoppen zonder (notify, timer)
+#   turn-ctl.sh status            de stand op deze node
+set -u
+SRC=/opt/cf-platform/src
+DIR=$SRC/infra/turn
+ENV=/etc/clusterforge/turn.env
+VIP='{{ .params.vip }}'
+# Een handmatige installatie (zoals in infra/turn/compose.yaml uitgelegd).
+OUD=/opt/cf-turn
+STAND=/var/lib/cf-platform/turn
+UNIT=cf-turn
+TIMER=cf-turn-volg.timer
+
+env_get() { sed -n "s/^$1=//p" "$ENV" 2>/dev/null | tail -n 1; }
+aan() { [ "$(env_get TURN)" = aan ]; }
+heeft_code() { [ -f "$DIR/compose.yaml" ] && [ -f "$DIR/turn.py" ]; }
+has_vip() { ip -o addr show | grep -q " $VIP/"; }
+tc() { docker compose -p cf-turn --project-directory "$DIR" --env-file "$ENV" -f "$DIR/compose.yaml" "$@"; }
+# De stand van wat draait: instellingen en code. Verandert hij, dan herstart volg.
+stand() { { cat "$ENV" 2>/dev/null; cat "$DIR/turn.py" "$DIR/compose.yaml" 2>/dev/null; } | sha256sum | cut -d' ' -f1; }
+actief() { systemctl is-active --quiet "$UNIT"; }
+
+mag() { aan && heeft_code && has_vip; }
+
+# De handmatige installatie in /opt/cf-turn stoppen en opzij zetten (niet
+# wissen): hetzelfde compose-project cf-turn, en dezelfde poorten.
+overnemen() {
+  [ -d "$OUD" ] || return 0
+  [ "${1:-}" = --check ] && return 1
+  f=""
+  for x in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
+    [ -f "$OUD/$x" ] && { f=$OUD/$x; break; }
+  done
+  if [ -n "$f" ]; then
+    (cd "$OUD" && docker compose -f "$f" down) </dev/null || docker compose -p cf-turn down </dev/null || true
+  fi
+  naar=$OUD.overgenomen-$(date +%Y%m%d-%H%M%S)
+  mv "$OUD" "$naar" || { echo "TURN: $OUD kon niet opzij ($naar)" >&2; return 1; }
+  chmod 0700 "$naar" 2>/dev/null || true
+  echo "TURN: de handmatige installatie in $OUD is gestopt en staat nu in $naar (met de oude .env); ClusterForge beheert hem voortaan"
+}
+
+klaar() {
+  if [ "${1:-}" = --check ]; then
+    if ! aan; then
+      ! actief && ! systemctl is-enabled --quiet "$TIMER" 2>/dev/null
+      return $?
+    fi
+    heeft_code || return 0
+    overnemen --check || return 1
+    systemctl is-enabled --quiet "$TIMER" && systemctl is-active --quiet "$TIMER" || return 1
+    if has_vip; then
+      actief && [ "$(cat "$STAND/stand" 2>/dev/null)" = "$(stand)" ]
+      return $?
+    fi
+    ! actief
+    return $?
+  fi
+  if ! aan; then
+    systemctl disable --now "$TIMER" 2>/dev/null || true
+    systemctl stop "$UNIT" 2>/dev/null || true
+    echo "TURN staat uit (parameter TURN-server); er draait hier niets. Een handmatige $OUD blijft ongemoeid."
+    return 0
+  fi
+  if ! heeft_code; then
+    echo "Deze versie van het platform heeft geen infra/turn (Gesprekken); niets gestart."
+    return 0
+  fi
+  overnemen || return 1
+  mkdir -p "$STAND"
+  systemctl daemon-reload
+  systemctl enable --now "$TIMER" || return 1
+  volg
+  if ! has_vip; then
+    echo "TURN klaar op $(hostname); hij start pas als deze node het VIP $VIP krijgt"
+    return 0
+  fi
+  i=0
+  while ! actief && [ $i -lt 30 ]; do sleep 2; i=$((i + 1)); done
+  if actief; then
+    echo "TURN draait op $(hostname) met het VIP $VIP (3478 UDP+TCP, relay 49160-49200 UDP)"
+    return 0
+  fi
+  echo "TURN start niet op $(hostname) (journalctl -u $UNIT, docker compose -p cf-turn logs)" >&2
+  return 1
+}
+
+volg() {
+  if mag; then
+    if ! actief; then
+      systemctl reset-failed "$UNIT" 2>/dev/null || true
+      systemctl start --no-block "$UNIT"
+    elif [ "$(cat "$STAND/stand" 2>/dev/null)" != "$(stand)" ]; then
+      echo "TURN: andere instellingen of code; opnieuw starten"
+      systemctl restart --no-block "$UNIT"
+    fi
+  elif actief || systemctl is-failed --quiet "$UNIT"; then
+    systemctl stop --no-block "$UNIT"
+    systemctl reset-failed "$UNIT" 2>/dev/null || true
+  fi
+  return 0
+}
+
+up() {
+  mag || { echo "TURN mag hier niet draaien (uit, geen infra/turn of geen VIP $VIP)" >&2; exit 0; }
+  mkdir -p "$STAND"
+  stand >"$STAND/stand"
+  exec docker compose -p cf-turn --project-directory "$DIR" --env-file "$ENV" -f "$DIR/compose.yaml" up --no-build --remove-orphans
+}
+
+down() {
+  tc down --timeout 20 || docker compose -p cf-turn down --timeout 20
+}
+
+status() {
+  echo "TURN op $(hostname): $(if aan; then echo aan; else echo uit; fi), VIP $VIP $(if has_vip; then echo hier; else echo elders; fi)"
+  heeft_code || echo "Deze versie van het platform heeft geen infra/turn"
+  [ -d "$OUD" ] && echo "Handmatige installatie nog in $OUD (Toepassen neemt ze over zodra TURN aan staat)"
+  echo "cf-turn: $(systemctl is-active "$UNIT" 2>/dev/null), timer: $(systemctl is-active "$TIMER" 2>/dev/null)"
+  docker ps --filter label=com.docker.compose.project=cf-turn --format '{{"{{"}}.Names{{"}}"}} {{"{{"}}.Status{{"}}"}}' 2>/dev/null
+  if command -v ss >/dev/null; then ss -lnu "sport = :3478" 2>/dev/null | tail -n +2; ss -lnt "sport = :3478" 2>/dev/null | tail -n +2; fi
+  return 0
+}
+
+case "${1:-}" in
+klaar) shift; klaar "$@" ;;
+mag) mag ;;
+up) up ;;
+down) down ;;
+volg) volg ;;
+status) status ;;
+*) echo "gebruik: turn-ctl.sh klaar [--check] | mag | up | down | volg | status" >&2; exit 2 ;;
+esac

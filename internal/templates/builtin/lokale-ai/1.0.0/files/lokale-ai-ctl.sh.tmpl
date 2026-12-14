@@ -1,0 +1,434 @@
+#!/bin/bash
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+#
+# Lokale AI op één host (plugin lokale-ai, 13/12). Lokale AI installeert en
+# werkt zichzelf bij met deploy/install.sh uit een release-bundel; dit script
+# haalt die bundel (vaste versie, sha256 gecontroleerd), roept install.sh aan
+# met --managed-by clusterforge en de instellingen, en zet de geheimen uit
+# ClusterForge in /etc/lokale-ai.env zonder ze ooit op een opdrachtregel of in
+# een logboek te zetten. Vóór elke versiewissel en vóór een overname maakt
+# het een eigen kopie (database, lokale-ai.env, catalogusdiensten).
+#
+# Wat dit script nooit doet: Docker of Ollama herstarten, een model laden,
+# ontladen of wissen, en /root/lokale-ai-admin.txt lezen of tonen.
+#
+#   lokale-ai-ctl.sh overnemen | overgenomen   een bestaande installatie overnemen
+#   lokale-ai-ctl.sh apply | unchanged         installeren/bijwerken/instellingen
+#   lokale-ai-ctl.sh geheimen | geheimen-gelijk  alleen de geheimen
+#   lokale-ai-ctl.sh kopie [reden] | kopieen   een kopie maken / tonen
+#   lokale-ai-ctl.sh terug                     vorige versie + database (install.sh --terug)
+#   lokale-ai-ctl.sh status                    wat er draait
+set -uo pipefail
+umask 077
+
+# Aan in deze cluster? De template lokale-ai altijd; modlab alleen met de
+# parameter lokale_ai.
+ON='{{ $on := index .params "lokale_ai" }}{{ if or (eq (printf "%v" $on) "<nil>") $on }}ja{{ end }}'
+VERSION='{{ .params.lai_version }}'
+GIT_REF='{{ with .params.lai_git_ref }}{{ . }}{{ end }}'
+REPO='{{ .params.lai_repo }}'
+PORT='{{ .params.lai_port }}'
+FIREWALL='{{ if .params.lai_firewall }}ja{{ end }}'
+KEEP='{{ .params.lai_copies_keep }}'
+# De oudste versie waarvan install.sh --managed-by, --set en --no-firewall kent.
+MIN_VERSION=0.2.3
+
+# CF_LAI_* zijn er alleen voor de tests van ClusterForge.
+CONF=${CF_LAI_CONF:-/etc/cf-lokale-ai}
+STATE=${CF_LAI_STATE:-/var/lib/cf-lokale-ai}
+COPIES=${CF_LAI_COPIES:-/var/backups/cf-lokale-ai}
+WORK=${CF_LAI_WORK:-/var/cache/cf-lokale-ai}
+ENVF=${CF_LAI_ENVF:-/etc/lokale-ai.env}
+PREFIX=${CF_LAI_PREFIX:-/opt/lokale-ai}
+DATA=${CF_LAI_DATA:-/var/lib/lokale-ai}
+SERVICES=${CF_LAI_SERVICES:-/var/lib/lokale-ai-services}
+BASE_URL=${CF_LAI_BASE_URL:-https://github.com}
+SETTINGS=$CONF/instellingen.env
+SECRETS=$CONF/secrets.env
+HASH=$STATE/hash
+PIN=$STATE/vastgezet
+NAMES=$STATE/geheimen-namen
+if [ -n "$GIT_REF" ]; then WANT="git:$GIT_REF"; else WANT="release:$VERSION"; fi
+
+say() { echo "== $*"; }
+warn() { echo "WAARSCHUWING: $*" >&2; }
+fail() { echo "FOUT: $*" >&2; exit 1; }
+log() { logger -t cf-lokale-ai "$*" 2>/dev/null; echo "$*"; }
+
+# Uitvoer van install.sh: wat op een wachtwoord, geheim of token lijkt, gaat
+# eruit (install.sh toont ze niet, dit is een tweede slot).
+mask() { sed -E 's/((PASSWORD|SECRET|TOKEN|[Pp]assword|[Ss]ecret|[Tt]oken)[A-Za-z_]*[[:space:]]*[=:][[:space:]]*)[^[:space:]]+/\1***/g'; }
+
+envport() { sed -n 's/^LAI_PORT=//p' "$ENVF" 2>/dev/null | tail -n 1; }
+installed() { [ -f "$ENVF" ] && [ -e "$PREFIX/current" ]; }
+# De versie die nu antwoordt op /healthz (leeg als er niets antwoordt).
+running_version() {
+  local p
+  p=$(envport)
+  curl -fsS -m 5 "http://127.0.0.1:${p:-$PORT}/healthz" 2>/dev/null |
+    sed -n 's/.*"ok"[[:space:]]*:[[:space:]]*true.*/&/p' |
+    sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
+}
+active() { systemctl is-active --quiet lokale-ai.service; }
+# a >= b in versienummers.
+ver_ge() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$2" ]; }
+
+files() {
+  mkdir -p "$CONF" "$STATE" "$COPIES" "$WORK"
+  chmod 700 "$CONF" "$STATE" "$COPIES" "$WORK"
+  for f in "$SETTINGS" "$SECRETS"; do
+    [ -e "$f" ] || : >"$f"
+    chmod 600 "$f"
+  done
+  # Een vastgezette versie (na Terugdraaien of een mislukte update) geldt
+  # alleen zolang de Versie in ClusterForge dezelfde blijft.
+  if [ -s "$PIN" ] && [ "$(cut -d' ' -f1 "$PIN")" != "$WANT" ]; then rm -f "$PIN"; fi
+}
+
+pinned() { [ -s "$PIN" ] && [ "$(cut -d' ' -f1 "$PIN")" = "$WANT" ]; }
+
+fingerprint() {
+  {
+    echo "$WANT $FIREWALL"
+    cat "$SETTINGS" "$SECRETS" 2>/dev/null
+  } | sha256sum | cut -d' ' -f1
+}
+
+# merge zet de regels NAAM=waarde uit een bestand in /etc/lokale-ai.env
+# (bestaande regel vervangen, anders erbij), zoals install.sh --set, maar
+# zonder de waarden op een opdrachtregel. Met een namenlijst: namen die er
+# vroeger in stonden en nu niet meer, worden leeggemaakt. Drukt "gewijzigd"
+# af als het bestand veranderde.
+merge() {
+  python3 - "$ENVF" "$1" "${2:-}" <<'PYEOF'
+import os, re, sys
+envf, src, names = sys.argv[1], sys.argv[2], sys.argv[3]
+want = {}
+for ln in open(src, encoding="utf-8").read().splitlines():
+    m = re.match(r"^(LAI_[A-Z0-9_]+)=(.*)$", ln)
+    if m:
+        want[m.group(1)] = m.group(2)
+if names:
+    old = set()
+    if os.path.exists(names):
+        old = {n for n in open(names).read().split() if re.match(r"^LAI_[A-Z0-9_]+$", n)}
+    for n in old - set(want):
+        want[n] = ""
+with open(envf, encoding="utf-8") as f:
+    lines = f.read().splitlines()
+out, seen = [], set()
+for ln in lines:
+    key = ln.split("=", 1)[0] if "=" in ln and not ln.startswith("#") else None
+    if key in want:
+        out.append(f"{key}={want[key]}")
+        seen.add(key)
+    else:
+        out.append(ln)
+for k, v in want.items():
+    if k not in seen and v != "":
+        out.append(f"{k}={v}")
+if out != lines:
+    # In place: eigenaar en rechten (root:lokaleai 0640) blijven.
+    with open(envf, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    print("gewijzigd")
+if names:
+    tmp = names + ".tmp"
+    with open(tmp, "w") as f:
+        f.write("\n".join(sorted(k for k in want if want[k] != "")) + "\n")
+    os.replace(tmp, names)
+PYEOF
+}
+
+# Alleen de web-app herstarten (nooit de helper zonder reden, nooit Docker
+# of Ollama) en wachten op /healthz.
+restart_app() {
+  systemctl restart lokale-ai.service || return 1
+  local i=0
+  while [ $i -lt 30 ]; do
+    [ -n "$(running_version)" ] && return 0
+    sleep 2
+    i=$((i + 1))
+  done
+  return 1
+}
+
+# Een kopie: de database (online, consistent), lokale-ai.env en de
+# catalogusdiensten (compose + .env). De gegevens van Ollama (modellen) en de
+# Docker-volumes zitten er niet in.
+kopie() {
+  local reden k
+  reden=$(printf '%s' "${1:-hand}" | tr -c 'A-Za-z0-9._-' '-' | cut -c1-60)
+  files
+  k="$COPIES/$(date +%Y%m%d-%H%M%S)-$reden"
+  mkdir -p "$k" && chmod 700 "$k"
+  if [ -f "$DATA/lokaleai.db" ]; then
+    python3 - "$DATA/lokaleai.db" "$k/lokaleai.db" <<'PYEOF' || { rm -rf "$k"; fail "kopie van lokaleai.db mislukt"; }
+import sqlite3, sys
+src = sqlite3.connect(sys.argv[1], timeout=30)
+dst = sqlite3.connect(sys.argv[2])
+src.backup(dst)
+ok = dst.execute("PRAGMA integrity_check").fetchone()[0]
+dst.close(); src.close()
+sys.exit(0 if ok == "ok" else 1)
+PYEOF
+  fi
+  [ -f "$ENVF" ] && cp -p "$ENVF" "$k/lokale-ai.env"
+  if [ -d "$SERVICES" ]; then
+    tar -czf "$k/diensten.tar.gz" -C "$(dirname "$SERVICES")" "$(basename "$SERVICES")" || { rm -rf "$k"; fail "kopie van $SERVICES mislukt"; }
+  fi
+  {
+    echo "versie=$(running_version)"
+    echo "gewenst=$WANT"
+    echo "tijd=$(date -Is)"
+  } >"$k/meta"
+  log "kopie gemaakt: $k ($(du -sh "$k" | cut -f1))"
+  # Opruimen: de nieuwste KEEP blijven.
+  ls -1d "$COPIES"/*/ 2>/dev/null | sort -r | tail -n +"$((KEEP + 1))" | while read -r d; do rm -rf "$d"; done
+}
+
+newest() { ls -1d "$COPIES"/*/ 2>/dev/null | sort -r | head -n 1 | sed 's#/$##'; }
+
+# De bron van de gewenste versie: de release-bundel (sha256 gecontroleerd)
+# of, met een Git-commit, de broncode. Zet SRC.
+fetch() {
+  files
+  if [ -n "$GIT_REF" ]; then
+    local g=$WORK/git
+    if [ ! -d "$g/.git" ]; then
+      rm -rf "$g" && git clone --quiet "$BASE_URL/$REPO" "$g" || fail "git clone $BASE_URL/$REPO mislukt"
+    fi
+    git -C "$g" remote set-url origin "$BASE_URL/$REPO"
+    git -C "$g" fetch --quiet --tags origin "+refs/heads/*:refs/remotes/origin/*" || fail "git fetch mislukt"
+    git -C "$g" -c advice.detachedHead=false checkout --quiet --force "$GIT_REF" 2>/dev/null ||
+      git -C "$g" -c advice.detachedHead=false checkout --quiet --force "origin/$GIT_REF" || fail "$GIT_REF niet gevonden in $REPO"
+    SRC=$g
+  else
+    local name="lokale-ai-bundle-$VERSION.tar.gz" d="$WORK/$VERSION"
+    local url="$BASE_URL/$REPO/releases/download/v$VERSION"
+    if [ ! -x "$d/lokale-ai-$VERSION/deploy/install.sh" ]; then
+      rm -rf "$d" && mkdir -p "$d"
+      say "release v$VERSION halen"
+      curl -fsSL -o "$d/$name" "$url/$name" || fail "download van $url/$name mislukt (is release v$VERSION gepubliceerd?)"
+      curl -fsSL -o "$d/$name.sha256" "$url/$name.sha256" || fail "download van $name.sha256 mislukt"
+      (cd "$d" && sha256sum -c --quiet "$name.sha256") || { rm -rf "$d"; fail "sha256 van $name klopt niet"; }
+      # Alleen paden binnen lokale-ai-<versie>/.
+      if tar -tzf "$d/$name" | grep -qvE "^lokale-ai-$VERSION(/|$)"; then rm -rf "$d"; fail "$name bevat paden buiten lokale-ai-$VERSION/"; fi
+      tar -xzf "$d/$name" -C "$d" --no-same-owner || fail "uitpakken van $name mislukt"
+    fi
+    SRC=$d/lokale-ai-$VERSION
+  fi
+  [ -x "$SRC/deploy/install.sh" ] || chmod 0755 "$SRC/deploy/install.sh" 2>/dev/null
+  [ -f "$SRC/deploy/install.sh" ] || fail "geen deploy/install.sh in $SRC"
+}
+
+src_version() { sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' "$SRC/lokaleai/__init__.py" 2>/dev/null | head -n 1; }
+
+# De oude downloads weg; de huidige blijft (opnieuw toepassen zonder download).
+cleanup() {
+  local keep
+  [ -n "$GIT_REF" ] && keep=git || keep=$VERSION
+  for d in "$WORK"/*/; do
+    [ -d "$d" ] || continue
+    [ "$(basename "$d")" = "$keep" ] || rm -rf "$d"
+  done
+}
+
+# Na een mislukte update: install.sh zette de vorige release al terug, maar
+# als de nieuwe versie gestart was kan ze de database al omgezet hebben.
+# Dan gaat de kopie van vóór de update terug (met de app even gestopt).
+restore_db() {
+  local k=$1
+  [ -f "$k/lokaleai.db" ] || return 0
+  systemctl stop lokale-ai.service || true
+  [ -f "$DATA/lokaleai.db" ] && mv "$DATA/lokaleai.db" "$DATA/lokaleai.db.mislukte-update-$(date +%Y%m%d-%H%M%S)"
+  rm -f "$DATA/lokaleai.db-wal" "$DATA/lokaleai.db-shm"
+  cp "$k/lokaleai.db" "$DATA/lokaleai.db"
+  chown lokaleai:lokaleai "$DATA/lokaleai.db" 2>/dev/null || true
+  chmod 0640 "$DATA/lokaleai.db"
+  restart_app || warn "lokale-ai start niet na het terugzetten van de database"
+}
+
+install_version() {
+  local was tv out rc k="" args
+  was=$(running_version)
+  fetch
+  tv=$(src_version)
+  [ -n "$tv" ] || fail "geen versie gevonden in $SRC/lokaleai/__init__.py"
+  if [ -n "$GIT_REF" ] && [ "$tv" != "$VERSION" ]; then
+    fail "commit $GIT_REF is Lokale AI $tv, niet $VERSION: zet de Versie in ClusterForge op $tv"
+  fi
+  ver_ge "$tv" "$MIN_VERSION" || fail "Lokale AI $tv is te oud voor ClusterForge (vanaf $MIN_VERSION kent install.sh --managed-by)"
+  if [ -n "$was" ] && ! ver_ge "$tv" "$was"; then
+    fail "er draait $was; $tv is ouder. Terug naar een oudere versie gaat met Terugdraaien in het draaiboek (met de database van toen)"
+  fi
+  if installed; then
+    # Instellingen en geheimen eerst: install.sh herstart de app met die van nu.
+    merge "$SETTINGS" >/dev/null
+    merge "$SECRETS" "$NAMES" >/dev/null
+    kopie "voor-$tv"
+    k=$(newest)
+  fi
+  args=(--managed-by clusterforge --port "$PORT")
+  [ -n "$FIREWALL" ] || args+=(--no-firewall)
+  # Alleen de instellingen (geen geheimen) als --set; die staan in een
+  # bestand van ClusterForge zonder geheimen.
+  while IFS= read -r ln; do
+    case "$ln" in
+      LAI_PORT=* | LAI_MANAGED_BY=*) ;;
+      LAI_[A-Z0-9_]*=*) args+=(--set "$ln") ;;
+    esac
+  done <"$SETTINGS"
+  say "Lokale AI $tv installeren (${was:-nieuw})"
+  out=$(mktemp)
+  "$SRC/deploy/install.sh" "${args[@]}" 2>&1 | mask | tee "$out"
+  rc=${PIPESTATUS[0]}
+  if [ "$rc" -ne 0 ]; then
+    if [ -n "$k" ] && grep -q "Rolling back" "$out"; then
+      warn "Lokale AI $tv start niet gezond: de database van vóór de update gaat terug"
+      restore_db "$k"
+    fi
+    rm -f "$out"
+    if [ -n "$was" ]; then
+      echo "$WANT $was" >"$PIN"
+      fingerprint >"$HASH"
+      fail "update naar $tv mislukt en teruggedraaid naar $was (zie journalctl -u lokale-ai); zet de Versie in ClusterForge terug of kies een andere"
+    fi
+    fail "installatie van Lokale AI $tv mislukt (zie journalctl -u lokale-ai)"
+  fi
+  rm -f "$out"
+  # Bij een nieuwe installatie bestaat lokale-ai.env pas nu: geheimen erin.
+  if [ -n "$(merge "$SECRETS" "$NAMES")" ]; then restart_app || fail "lokale-ai start niet met de geheimen"; fi
+  echo "$tv" >"$STATE/versie"
+  [ -f "/root/lokale-ai-admin.txt" ] && [ -z "$was" ] && log "eerste beheerder: lees het wachtwoord op de host in /root/lokale-ai-admin.txt (ClusterForge toont het nooit)"
+  cleanup
+}
+
+apply() {
+  if [ -z "$ON" ]; then
+    say "Lokale AI staat uit in dit cluster; een bestaande installatie blijft zoals ze is"
+    return 0
+  fi
+  files
+  local now
+  now=$(running_version)
+  if pinned; then
+    say "versie vastgezet op $(cut -d' ' -f2 "$PIN") (tot de Versie in ClusterForge verandert)"
+  elif ! installed || [ -z "$now" ] || [ "$(cat "$STATE/bron" 2>/dev/null)" != "$WANT" ] || [ "$now" != "$(cat "$STATE/versie" 2>/dev/null)" ]; then
+    install_version
+    echo "$WANT" >"$STATE/bron"
+    fingerprint >"$HASH"
+    log "Lokale AI draait gezond: $(running_version)"
+    return 0
+  fi
+  # Zelfde versie: alleen instellingen en geheimen, en herstarten als ze veranderden.
+  installed || fail "Lokale AI is niet geïnstalleerd"
+  local ch
+  ch="$(merge "$SETTINGS")$(merge "$SECRETS" "$NAMES")"
+  if [ -n "$ch" ] || [ -z "$(running_version)" ]; then
+    restart_app || fail "lokale-ai start niet gezond na het aanpassen van de instellingen (zie journalctl -u lokale-ai)"
+    log "instellingen van Lokale AI aangepast"
+  fi
+  fingerprint >"$HASH"
+}
+
+unchanged() {
+  [ -z "$ON" ] && return 0
+  [ -f "$HASH" ] && [ "$(cat "$HASH")" = "$(fingerprint)" ] || return 1
+  pinned || [ "$(cat "$STATE/bron" 2>/dev/null)" = "$WANT" ] || return 1
+  active && [ -n "$(running_version)" ]
+}
+
+geheimen() {
+  [ -z "$ON" ] && return 0
+  installed || return 0
+  files
+  if [ -n "$(merge "$SECRETS" "$NAMES")" ]; then
+    restart_app || fail "lokale-ai start niet gezond met de nieuwe geheimen"
+    log "geheimen van Lokale AI bijgewerkt"
+  fi
+  [ -f "$HASH" ] && fingerprint >"$HASH"
+  return 0
+}
+
+# Staan alle geheimen al zo in lokale-ai.env? (zonder iets te schrijven)
+geheimen_gelijk() {
+  [ -z "$ON" ] && return 0
+  installed || return 0
+  local tmp ch
+  tmp=$(mktemp) && cp "$ENVF" "$tmp"
+  cp "$NAMES" "$tmp.n" 2>/dev/null || : >"$tmp.n"
+  ch=$(ENVF=$tmp merge "$SECRETS" "$tmp.n")
+  rm -f "$tmp" "$tmp.n"
+  [ -z "$ch" ]
+}
+
+overgenomen() {
+  [ -z "$ON" ] && return 0
+  [ -f "$STATE/overgenomen" ]
+}
+
+# Een bestaande installatie (zoals op CT 151): eerst een kopie, niets wissen.
+# install.sh houdt lokale-ai.env, de database en de releases; de versie
+# wissel zelf doet apply.
+overnemen() {
+  [ -z "$ON" ] && return 0
+  files
+  [ -f "$STATE/overgenomen" ] && return 0
+  if installed || [ -f "$DATA/lokaleai.db" ]; then
+    local v
+    v=$(running_version)
+    kopie overname
+    log "bestaande Lokale AI ${v:-(antwoordt niet)} overgenomen; data blijft in $DATA, instellingen in $ENVF"
+  fi
+  date -Is >"$STATE/overgenomen"
+}
+
+terug() {
+  files
+  [ -x "$PREFIX/current/deploy/install.sh" ] || fail "geen installatie in $PREFIX"
+  [ -L "$PREFIX/previous" ] || fail "er is geen vorige versie om naar terug te gaan"
+  "$PREFIX/current/deploy/install.sh" --terug 2>&1 | mask
+  [ "${PIPESTATUS[0]}" -eq 0 ] || fail "terugdraaien mislukt (zie journalctl -u lokale-ai)"
+  local v
+  v=$(running_version)
+  echo "$WANT ${v:-?}" >"$PIN"
+  echo "${v:-}" >"$STATE/versie"
+  fingerprint >"$HASH"
+  log "teruggedraaid naar ${v:-?} (versie en database). Zet de Versie in ClusterForge op $v; tot dan blijft deze versie vast"
+}
+
+status() {
+  say "Lokale AI (gewenst $WANT)"
+  [ -z "$ON" ] && echo "in dit cluster:   uit"
+  echo "draait:           $(running_version || true)"
+  [ -s "$PIN" ] && echo "vastgezet:        $(cat "$PIN") (tot de Versie in ClusterForge verandert)"
+  for u in lokale-ai lokale-ai-helper; do echo "$u: $(systemctl is-active "$u.service" 2>/dev/null)"; done
+  echo "beheerd door:     $(sed -n 's/^LAI_MANAGED_BY=//p' "$ENVF" 2>/dev/null)"
+  echo "poort:            $(envport)"
+  # Ollama alleen lezen (versie); nooit iets laden of herstarten.
+  local o
+  o=$(sed -n 's/^LAI_OLLAMA_URL=//p' "$ENVF" 2>/dev/null | tail -n 1)
+  if curl -fsS -m 5 "${o:-http://127.0.0.1:11434}/api/version" >/dev/null 2>&1; then echo "Ollama:           bereikbaar"; else echo "Ollama:           geen antwoord op ${o:-http://127.0.0.1:11434}"; fi
+  if [ -f /root/lokale-ai-admin.txt ]; then echo "eerste beheerder: wachtwoord staat op de host in /root/lokale-ai-admin.txt (hier nooit getoond)"; fi
+  # Van de geheimen alleen de namen.
+  echo "geheimen:         $(sed -n 's/^\(LAI_[A-Z0-9_]*\)=.*/\1/p' "$SECRETS" 2>/dev/null | tr '\n' ' ')"
+  echo "kopieën:          $(ls -1d "$COPIES"/*/ 2>/dev/null | wc -l) in $COPIES"
+}
+
+case "${1:-}" in
+  overnemen) overnemen ;;
+  overgenomen) overgenomen ;;
+  apply) apply ;;
+  unchanged) unchanged ;;
+  geheimen) geheimen ;;
+  geheimen-gelijk) geheimen_gelijk ;;
+  kopie) kopie "${2:-hand}" ;;
+  kopieen) ls -1d "$COPIES"/*/ 2>/dev/null | sort -r | while read -r d; do echo "$(basename "$d")  $(sed -n 's/^versie=//p' "$d/meta")  $(du -sh "$d" | cut -f1)"; done ;;
+  terug) terug ;;
+  status) status ;;
+  *)
+    echo "gebruik: $0 overnemen|overgenomen|apply|unchanged|geheimen|geheimen-gelijk|kopie|kopieen|terug|status" >&2
+    exit 2
+    ;;
+esac

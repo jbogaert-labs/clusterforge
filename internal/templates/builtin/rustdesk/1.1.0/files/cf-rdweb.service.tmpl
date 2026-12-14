@@ -1,0 +1,17 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# RustDesk-webclient. Niet enabled: rustdesk-ctl.sh start het op de node met
+# het VIP en stopt het op de andere. Het VIP hangt er niet van af.
+[Unit]
+Description=RustDesk-webclient van {{ .cluster.slug }} (actief op de node met het VIP)
+Requires=docker.service
+BindsTo=keepalived.service
+After=docker.service keepalived.service cf-rustdesk.service network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/local/lib/clusterforge/rdweb-ctl.sh up
+ExecStop=/usr/local/lib/clusterforge/rdweb-ctl.sh down
+Restart=on-failure
+RestartSec=15
+TimeoutStartSec=300
+TimeoutStopSec=60

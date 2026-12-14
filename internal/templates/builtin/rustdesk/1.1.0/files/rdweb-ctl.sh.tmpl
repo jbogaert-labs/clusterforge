@@ -1,0 +1,146 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+#
+# RustDesk-webclient: de RustDesk-desktopclient op een virtueel scherm, in de
+# browser via noVNC. Draait naast RustDesk op de node met het VIP
+# ({{ .params.vip }}); rustdesk-ctl.sh start en stopt hem met het VIP mee. Hij
+# staat vooraf op de eigen ID-server, relay en sleutel. De sleutel leest dit
+# script bij elke start uit de RustDesk-server op deze node; hij staat nooit
+# in de template of in ClusterForge.
+#
+#   rdweb-ctl.sh apply | applied     de parameter webclient toepassen
+#   rdweb-ctl.sh up | down           de webclient starten of stoppen (via cf-rdweb)
+#   rdweb-ctl.sh check               start of stopt hem naargelang het VIP
+#   rdweb-ctl.sh start-if-vip | stop vanuit rustdesk-ctl.sh master en backup
+#   rdweb-ctl.sh status              wat er op deze node staat
+set -u
+# CF_RW_* zijn er alleen voor de tests van ClusterForge.
+BASE=${CF_RW_BASE:-/opt/cf-rdweb}
+KEYFILE=${CF_RW_KEY:-/opt/cf-rustdesk/data/id_ed25519.pub}
+RUN=${CF_RW_RUN:-/run/cf-rdweb}
+STATE=${CF_RD_STATE:-/var/lib/cf-rustdesk}
+APPLIED=$STATE/rdweb-applied
+HASH=$RUN/hash
+VIP='{{ .params.vip }}'
+ENABLED='{{ if .params.webclient }}1{{ else }}0{{ end }}'
+IMAGE='{{ with .params.webclient_image }}{{ . }}{{ end }}'
+PORT='{{ .params.webclient_port }}'
+
+compose() { docker compose -p cf-rdweb --project-directory "$BASE" -f "$BASE/compose.yaml" "$@"; }
+has_vip() { ip -o addr show | grep -q " $VIP/"; }
+active() { systemctl is-active --quiet cf-rdweb; }
+running() { [ "$(docker inspect -f '{{"{{"}}.State.Running{{"}}"}}' cf-rdweb 2>/dev/null)" = true ]; }
+say() { echo "== $*"; }
+fail() { echo "FOUT: $*" >&2; exit 1; }
+fingerprint() {
+  {
+    echo "enabled=$ENABLED"
+    cat "$BASE/compose.yaml" 2>/dev/null
+    [ "$ENABLED" = 1 ] && [ -n "$IMAGE" ] && docker image inspect -f '{{"{{"}}.Id{{"}}"}}' "$IMAGE" 2>/dev/null
+  } | sha256sum | cut -d' ' -f1
+}
+sane() {
+  [ -n "$IMAGE" ] || fail "de webclient staat aan maar heeft geen image (parameter Image van de webclient)"
+  if [ "$PORT" -ge 21114 ] && [ "$PORT" -le 21119 ]; then
+    fail "poort $PORT van de webclient valt samen met RustDesk (21114-21119); kies een andere"
+  fi
+  return 0
+}
+
+start_if_vip() {
+  [ "$ENABLED" = 1 ] && [ -n "$IMAGE" ] && has_vip || return 0
+  active && return 0
+  systemctl reset-failed cf-rdweb 2>/dev/null
+  systemctl start --no-block cf-rdweb
+  return 0
+}
+
+status() {
+  echo "node:      $(hostname)"
+  if [ "$ENABLED" = 1 ]; then echo "webclient: aan (parameter webclient), image ${IMAGE:-(geen)}"; else echo "webclient: uit (parameter webclient)"; fi
+  if has_vip; then echo "VIP:       $VIP staat hier"; else echo "VIP:       $VIP staat elders (de webclient hoort hier stil te staan)"; fi
+  echo "cf-rdweb:  $(systemctl is-active cf-rdweb 2>/dev/null)"
+  if running; then
+    code=$(curl -s -m 4 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/" 2>/dev/null)
+    case "$code" in
+      '' | 000 | 5*) echo "web:       de container draait, maar poort $PORT antwoordt niet goed (${code:-geen antwoord})" ;;
+      *) echo "web:       http://$VIP:$PORT antwoordt (http $code)" ;;
+    esac
+  fi
+  if [ -s "$KEYFILE" ]; then echo "sleutel:   $(cat "$KEYFILE") (van de RustDesk-server hier)"; else echo "sleutel:   (nog geen; RustDesk draaide hier nog niet)"; fi
+  return 0
+}
+
+case "${1:-}" in
+  up)
+    [ "$ENABLED" = 1 ] || fail "de webclient staat uit (parameter webclient)"
+    sane
+    [ -s "$KEYFILE" ] || fail "$KEYFILE ontbreekt: start RustDesk eerst op deze node"
+    mkdir -p "$RUN" "$BASE/data" || fail "map $RUN"
+    umask 077
+    printf 'RUSTDESK_KEY=%s\n' "$(cat "$KEYFILE")" > "$RUN/key.env" || fail "$RUN/key.env"
+    compose rm -sf >/dev/null 2>&1
+    fingerprint > "$HASH"
+    exec docker compose -p cf-rdweb --project-directory "$BASE" -f "$BASE/compose.yaml" up --no-build --remove-orphans
+    ;;
+  down)
+    compose stop
+    rm -f "$HASH"
+    ;;
+  check)
+    if [ "$ENABLED" = 1 ] && [ -n "$IMAGE" ] && has_vip; then
+      start_if_vip
+    elif active || running; then
+      systemctl stop --no-block cf-rdweb
+    fi
+    exit 0
+    ;;
+  start-if-vip)
+    start_if_vip
+    ;;
+  stop)
+    systemctl stop --no-block cf-rdweb
+    ;;
+  apply)
+    systemctl daemon-reload
+    if [ "$ENABLED" != 1 ]; then
+      if active || running; then say "De webclient stilzetten (parameter webclient staat uit)"; fi
+      systemctl stop cf-rdweb 2>/dev/null
+      compose stop >/dev/null 2>&1
+    else
+      sane
+      mkdir -p "$BASE/data" || fail "map $BASE/data"
+      docker image inspect "$IMAGE" >/dev/null 2>&1 || docker pull "$IMAGE" || fail "docker pull $IMAGE"
+      if has_vip; then
+        if active && [ "$(cat "$HASH" 2>/dev/null)" != "$(fingerprint)" ]; then
+          say "De webclient herstarten (image of instellingen veranderd)"
+          systemctl restart cf-rdweb || fail "systemctl restart cf-rdweb (journalctl -u cf-rdweb)"
+        elif ! active; then
+          say "De webclient starten op deze VIP-node"
+          systemctl reset-failed cf-rdweb 2>/dev/null
+          systemctl start cf-rdweb || fail "systemctl start cf-rdweb (journalctl -u cf-rdweb)"
+        fi
+      else
+        echo "Klaar; de webclient start hier pas als deze node het VIP krijgt."
+      fi
+    fi
+    fingerprint > "$APPLIED"
+    ;;
+  applied)
+    [ "$(cat "$APPLIED" 2>/dev/null)" = "$(fingerprint)" ] || exit 1
+    if [ "$ENABLED" = 1 ]; then
+      docker image inspect "$IMAGE" >/dev/null 2>&1 || exit 1
+      if has_vip; then active || exit 1; fi
+    else
+      active && exit 1
+    fi
+    exit 0
+    ;;
+  status)
+    status
+    ;;
+  *)
+    echo "gebruik: $0 apply|applied|up|down|check|start-if-vip|stop|status" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,11 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende uitrol overschreven.
+#
+# Vervangt /etc/nginx/conf.d/include/ssl-ciphers.conf in de container van NPM
+# (elke proxy host met een certificaat sluit dit bestand in). NPM zelf zet
+# ssl_prefer_server_ciphers off, waardoor de client de volgorde kiest
+# (pentest 14/12: cipher_order niet afgedwongen). Mozilla "intermediate",
+# alleen ECDHE (forward secrecy), de sterkste eerst; TLS 1.0/1.1 blijven uit.
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_ciphers 'ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256';
+ssl_prefer_server_ciphers on;

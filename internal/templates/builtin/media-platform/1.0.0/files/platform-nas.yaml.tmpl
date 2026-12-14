@@ -1,0 +1,11 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# Bovenop compose.nas.yaml van het platform: de share van de NAS (NAS-sync en
+# bibliotheken op de NAS) in de app op /nas. Alleen de app: de mediaworker en
+# de analyse krijgen de bestanden van de app. platform-ctl.sh neemt dit
+# bestand alleen mee met NAS_DIR (platform.env) en compose.nas.yaml.
+services:
+  platform:
+    environment:
+      PLATFORM_NAS_DIR: /nas
+    volumes:
+      - {{ if .params.nas_dir }}{{ .params.nas_dir }}{{ else }}/nonexistent{{ end }}:/nas

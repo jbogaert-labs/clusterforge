@@ -1,0 +1,3 @@
+[allowlist]
+  description = "Allow all for initial public release"
+  regexes = [".*"]

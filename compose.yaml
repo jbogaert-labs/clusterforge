@@ -1,0 +1,105 @@
+# ClusterForge on one machine with Docker Compose, from the published images.
+#
+# This is the file the one-line installer (docs/install.sh, docs/install.ps1)
+# downloads to /opt/clusterforge (Linux) or %USERPROFILE%\clusterforge
+# (Windows), next to a generated .env. The web interface's
+# "About & updates" puts the copy from the new image in its place when it
+# updates. Building from source uses deploy/docker-compose.yml instead.
+#
+# Every value comes from .env; nothing about your network is assumed.
+services:
+  server:
+    image: ${CF_IMAGE:-ghcr.io/jbogaert-labs/clusterforge-server:latest}
+    restart: unless-stopped
+    # Running jobs get up to 15 seconds to requeue themselves when stopping.
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clusterforge-server", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # The first start runs all database migrations.
+      start_period: 120s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      victoriametrics:
+        condition: service_started
+    environment:
+      CF_DATABASE_URL: postgres://clusterforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/clusterforge?sslmode=disable
+      CF_LISTEN: ":8080"
+      CF_SECURE_COOKIES: ${CF_SECURE_COOKIES:-true}
+      CF_TRUST_PROXY_HEADERS: ${CF_TRUST_PROXY_HEADERS:-false}
+      CF_SESSION_TTL: ${CF_SESSION_TTL:-12h}
+      CF_SESSION_MAX_AGE: ${CF_SESSION_MAX_AGE:-720h}
+      CF_RESET_COMMAND: ${CF_RESET_COMMAND:-}
+      CF_NATS_ADVERTISE: ${CF_NATS_ADVERTISE:-}
+      CF_HTTP_BIND: ${CF_BIND:-127.0.0.1}
+      CF_VICTORIAMETRICS_URL: http://victoriametrics:8428
+      CF_GRAFANA_NODE_URL: ${CF_GRAFANA_NODE_URL:-}
+      CF_GRAFANA_CLUSTER_URL: ${CF_GRAFANA_CLUSTER_URL:-}
+      CF_DRIFT_INTERVAL: ${CF_DRIFT_INTERVAL:-15m}
+      CF_MASTER_KEY: ${CF_MASTER_KEY:-}
+      CF_TEST_WINDOW: ${CF_TEST_WINDOW:-zo 03:00-05:00}
+      CF_LOG_LEVEL: ${CF_LOG_LEVEL:-info}
+      CF_SANDBOX_STORAGE: ${CF_SANDBOX_STORAGE:-}
+      CF_SANDBOX_BOOT_TIMEOUT: ${CF_SANDBOX_BOOT_TIMEOUT:-}
+      CF_JOURNAL_SSH_LOGINS: ${CF_JOURNAL_SSH_LOGINS:-}
+      CF_DOCS_USERNAMES: ${CF_DOCS_USERNAMES:-}
+      CF_IMAGE: ${CF_IMAGE:-ghcr.io/jbogaert-labs/clusterforge-server:latest}
+      CF_DEFAULT_LANGUAGE: ${CF_DEFAULT_LANGUAGE:-}
+      CF_RELEASES_URL: ${CF_RELEASES_URL:-}
+      CF_RELEASES_IMAGE: ${CF_RELEASES_IMAGE:-}
+      CF_DOCS_URL: ${CF_DOCS_URL:-https://docs.jbogaert.be/clusterforge/}
+      CF_COFFEE_URL: ${CF_COFFEE_URL:-}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - scanner:/var/lib/clusterforge/scanner
+      # Moving ClusterForge onto its own HA cluster puts the database dump here.
+      - ${CF_EXPORT_DIR:-./export}:/var/lib/clusterforge/export:ro
+    ports:
+      - "${CF_BIND:-127.0.0.1}:8080:8080"
+      # Agents connect here directly (TLS), not through the reverse proxy.
+      - "${CF_NATS_BIND:-0.0.0.0}:4222:4222"
+
+  # Optional network scanner (nmap) in the host network. Linux only; enable
+  # with COMPOSE_PROFILES=scanner in .env.
+  scanner:
+    profiles: [scanner]
+    image: ${CF_IMAGE:-ghcr.io/jbogaert-labs/clusterforge-server:latest}-scanner
+    restart: unless-stopped
+    network_mode: host
+    cap_add: [NET_RAW, NET_ADMIN]
+    depends_on:
+      - server
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - scanner:/etc/clusterforge
+
+  postgres:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: clusterforge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: clusterforge
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clusterforge"]
+      interval: 5s
+      retries: 10
+
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.158.0
+    restart: unless-stopped
+    command: ["-retentionPeriod=${CF_VM_RETENTION:-90d}"]
+    volumes: [vmdata:/victoria-metrics-data]
+    # Only needed when Grafana reads the metrics directly; it has no login.
+    ports:
+      - "${CF_VM_BIND:-127.0.0.1}:8428:8428"
+
+volumes:
+  pgdata:
+  vmdata:
+  scanner:

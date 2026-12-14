@@ -1,0 +1,17 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende uitrol overschreven. Rechten 0600 (root): de
+# geheimen voor ntfy-ctl.sh, die ze in /etc/cf-ntfy/ntfy.env zet.
+NTFY_ON='{{ .params.ntfy }}'
+VIP='{{ .params.vip }}'
+ADMIN_USER='{{ .params.ntfy_user }}'
+ADMIN_PASSWORD='{{ .params.ntfy_password }}'
+# Het token van ClusterForge: tk_ en 29 tekens, afgeleid van ntfy_token
+# (ClusterForge rekent hetzelfde uit).
+CF_TOKEN='tk_{{ slice (sha256 (printf "cf-ntfy:%s" .params.ntfy_token)) 0 29 }}'
+TOPIC='{{ .params.ntfy_topic }}'
+# Apps met een eigen gebruiker app-<naam>: per app "naam:token", het token
+# afgeleid van ntfy_token en de naam (ClusterForge rekent hetzelfde uit).
+APPS='{{ range names .params.ntfy_apps }}{{ . }}:tk_{{ slice (sha256 (printf "cf-ntfy:%s:%s" $.params.ntfy_token .)) 0 29 }} {{ end }}'
+# Lezers met een gebruiker read-<naam> die alle app-topics mag lezen (zoals
+# het Meldingscentrum van media): "naam:token", afgeleid van ntfy_token.
+READERS='{{ range names .params.ntfy_readers }}{{ . }}:tk_{{ slice (sha256 (printf "cf-ntfy:%s:read:%s" $.params.ntfy_token .)) 0 29 }} {{ end }}'

@@ -1,0 +1,270 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Moonlight Web voor
+# Gaming (8/12): infra/gaming/compose.yaml van de gekozen versie van het
+# platform, compose-project cf-moonlight. Op elke node klaar, alleen actief
+# op de node met het VIP {{ .params.vip }}; LAN_ADDRESS is het IP van die node.
+#
+# De gebruikers en koppelingen met Sunshine (data.json, config.json) staan
+# lokaal in $LOKAAL. De VIP-node legt elke wijziging (geldige JSON) ook op
+# SeaweedFS ($GEDEELD); een node die het VIP krijgt, haalt een nieuwere kopie
+# daar eerst op. Zo hoef je na een failover niet opnieuw te koppelen.
+#
+#   gaming-ctl.sh klaar [--check]   overnemen van een handmatige /opt/cf-moonlight,
+#                                   de timer aan en meteen het VIP volgen (stap van Toepassen)
+#   gaming-ctl.sh mag               mag het hier draaien? (ExecCondition van cf-moonlight)
+#   gaming-ctl.sh up | down         ExecStart en ExecStop van cf-moonlight
+#   gaming-ctl.sh volg              starten met het VIP, stoppen zonder, data bewaren (notify, timer)
+#   gaming-ctl.sh status            de stand op deze node
+set -u
+# CF_GM_* zijn er alleen voor de tests van ClusterForge.
+SRC=${CF_GM_SRC:-/opt/cf-platform/src}
+DIR=$SRC/infra/gaming
+ENV=${CF_GM_ENV:-/etc/clusterforge/gaming.env}
+VIP='{{ .params.vip }}'
+# Een handmatige installatie (zoals in infra/gaming/compose.yaml uitgelegd).
+OUD=${CF_GM_OUD:-/opt/cf-moonlight}
+LOKAAL=${CF_GM_LOKAAL:-/var/lib/cf-platform/gaming}
+STAND=${CF_GM_STAND:-/var/lib/cf-platform/gaming-stand}
+GEDEELD=${CF_GM_GEDEELD:-/srv/platform-data/.cf-gaming}
+UNIT=cf-moonlight
+TIMER=cf-moonlight-volg.timer
+# De gebruiker in het image (moonlight, uid 999) schrijft in de datamap.
+EIGENAAR=999:999
+
+env_get() { sed -n "s/^$1=//p" "$ENV" 2>/dev/null | tail -n 1; }
+aan() { [ "$(env_get GAMING)" = aan ]; }
+heeft_code() { [ -f "$DIR/compose.yaml" ]; }
+has_vip() { ip -o addr show | grep -q " $VIP/"; }
+mc() { docker compose -p cf-moonlight --project-directory "$DIR" --env-file "$ENV" -f "$DIR/compose.yaml" "$@"; }
+# De stand van wat draait: instellingen en code. Verandert hij, dan herstart volg.
+stand() { { cat "$ENV" 2>/dev/null; cat "$DIR/compose.yaml" 2>/dev/null; } | sha256sum | cut -d' ' -f1; }
+actief() { systemctl is-active --quiet "$UNIT"; }
+mag() { aan && heeft_code && has_vip; }
+# SeaweedFS kan haperen: elke stap op de mount met een harde tijdslimiet, als
+# de gebruiker van het platform (zoals de andere mappen op de mount): als_app.
+fuse() { timeout -k 2 10 "$@"; }
+als_app() { if [ "$(id -u)" = 0 ] && [ -z "${CF_GM_GEEN_SETPRIV:-}" ]; then timeout -k 2 10 setpriv --reuid=10001 --regid=10001 --clear-groups "$@"; else timeout -k 2 10 "$@"; fi; }
+geldig() { [ -s "$1" ] && jq empty "$1" >/dev/null 2>&1; }
+nu() { date +%s; }
+getal() { case "$1" in '' | *[!0-9]*) echo 0 ;; *) echo "$1" ;; esac; }
+lokale_stempel() { getal "$(cat "$STAND/stempel" 2>/dev/null)"; }
+gedeelde_stempel() { getal "$(fuse cat "$GEDEELD/stempel" 2>/dev/null)"; }
+data_hash() { cat "$LOKAAL/data.json" "$LOKAAL/config.json" 2>/dev/null | sha256sum | cut -d' ' -f1; }
+
+# De lokale data op SeaweedFS zetten (alleen geldige JSON), met een stempel.
+bewaren() {
+  geldig "$LOKAAL/data.json" || return 0
+  h=$(data_hash)
+  [ "$(cat "$STAND/bewaard" 2>/dev/null)" = "$h" ] && return 0
+  # Altijd nieuwer dan de vorige stempel, ook binnen dezelfde seconde.
+  t=$(nu)
+  l=$(lokale_stempel)
+  [ "$t" -gt "$l" ] || t=$((l + 1))
+  als_app mkdir -p "$GEDEELD" || return 0
+  als_app sh -c 'cat >"$1.deel" && mv -f "$1.deel" "$1"' sh "$GEDEELD/data.json" <"$LOKAAL/data.json" || return 0
+  if [ -s "$LOKAAL/config.json" ]; then
+    als_app sh -c 'cat >"$1.deel" && mv -f "$1.deel" "$1"' sh "$GEDEELD/config.json" <"$LOKAAL/config.json" || return 0
+  fi
+  echo "$t" | als_app sh -c 'cat >"$1"' sh "$GEDEELD/stempel" || return 0
+  echo "$h" >"$STAND/bewaard"
+  echo "$t" >"$STAND/stempel"
+}
+
+# Een nieuwere kopie van SeaweedFS ophalen (vóór de start op de VIP-node).
+ophalen() {
+  g=$(gedeelde_stempel)
+  [ "$g" -gt "$(lokale_stempel)" ] || return 0
+  tmp=$STAND/ophalen
+  rm -rf "$tmp" && mkdir -p "$tmp" || return 0
+  fuse cat "$GEDEELD/data.json" >"$tmp/data.json" 2>/dev/null
+  if ! geldig "$tmp/data.json"; then
+    echo "Gaming: de kopie op SeaweedFS is onleesbaar of geen geldige JSON; Moonlight Web start met wat hier staat" >&2
+    rm -rf "$tmp"
+    return 0
+  fi
+  fuse cat "$GEDEELD/config.json" >"$tmp/config.json" 2>/dev/null
+  cp -p "$tmp/data.json" "$LOKAAL/data.json"
+  if geldig "$tmp/config.json"; then cp -p "$tmp/config.json" "$LOKAAL/config.json"; fi
+  chown "$EIGENAAR" "$LOKAAL"/*.json 2>/dev/null
+  rm -rf "$tmp"
+  echo "$g" >"$STAND/stempel"
+  data_hash >"$STAND/bewaard"
+  echo "Gaming: gebruikers en koppelingen van SeaweedFS opgehaald (kopie van $(date -d "@$g" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "$g"))"
+}
+
+# Standaardinstellingen van de stream (testronde 8/12): relatieve muis met
+# pointer lock zoals Moonlight desktop, hoge bitrate, beste codec, native
+# resolutie. Moonlight Web kent ze alleen per rol in data.json
+# (default_settings); de server leest data.json bij het starten, dus dit
+# gebeurt vlak voor de start. Een instelling die al in de rol staat (de
+# beheerder koos ze in het adminpaneel) blijft, tenzij ze nog die van
+# ClusterForge is. Wat een gebruiker in de browser bewaarde, wint altijd.
+standaarden() {
+  geldig "$LOKAAL/data.json" || return 0
+  [ "$(jq -r '.version // ""' "$LOKAAL/data.json" 2>/dev/null)" = 3 ] || return 0
+  nieuw=$(jq -c -n --arg muis "$(env_get GAMING_MUIS)" --argjson bitrate "$(getal "$(env_get GAMING_BITRATE)")" \
+    --arg codec "$(env_get GAMING_CODEC)" --arg res "$(env_get GAMING_RESOLUTIE)" \
+    '{mouseMode: $muis, bitrate: $bitrate, videoCodec: $codec, videoSize: $res, fps: 60}') || return 0
+  vorig=$(cat "$STAND/standaarden" 2>/dev/null || echo '{}')
+  jq --argjson nieuw "$nieuw" --argjson vorig "$vorig" '
+    .roles |= map_values(.default_settings = (
+      (.default_settings // {}) as $d
+      | reduce ($nieuw | keys[]) as $k ($d;
+          if (has($k) | not) or (.[$k] == $vorig[$k]) then .[$k] = $nieuw[$k] else . end)))
+  ' "$LOKAAL/data.json" >"$LOKAAL/data.json.cf" 2>/dev/null || { rm -f "$LOKAAL/data.json.cf"; return 0; }
+  if geldig "$LOKAAL/data.json.cf" && ! cmp -s "$LOKAAL/data.json.cf" "$LOKAAL/data.json"; then
+    chown --reference="$LOKAAL/data.json" "$LOKAAL/data.json.cf" 2>/dev/null
+    mv -f "$LOKAAL/data.json.cf" "$LOKAAL/data.json"
+    echo "Gaming: standaardinstellingen van de stream gezet ($nieuw)"
+  fi
+  rm -f "$LOKAAL/data.json.cf"
+  echo "$nieuw" >"$STAND/standaarden"
+}
+
+# De handmatige installatie in /opt/cf-moonlight stoppen en opzij zetten (niet
+# wissen). Haar data komt hier en op SeaweedFS, ook als deze node het VIP niet
+# heeft: de VIP-node haalt ze dan op.
+overnemen() {
+  [ -d "$OUD" ] || return 0
+  [ "${1:-}" = --check ] && return 1
+  f=""
+  for x in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
+    [ -f "$OUD/$x" ] && { f=$OUD/$x; break; }
+  done
+  data=$(sed -n 's/^MOONLIGHT_WEB_DATA=//p' "$OUD/.env" 2>/dev/null | tail -n 1)
+  case "$data" in
+    '') data=$OUD/data ;;
+    /*) ;;
+    *) data=$OUD/${data#./} ;;
+  esac
+  if [ -n "$f" ]; then
+    (cd "$OUD" && docker compose -f "$f" down) </dev/null || true
+  fi
+  if geldig "$data/data.json"; then
+    if geldig "$LOKAAL/data.json" && [ "$(lokale_stempel)" -gt 0 ]; then
+      echo "Gaming: hier staat al data van ClusterForge; die van $data blijft in de opzij gezette map"
+    else
+      cp -p "$data/data.json" "$LOKAAL/data.json" || { echo "Gaming: data.json uit $data kopiëren lukte niet" >&2; return 1; }
+      [ -s "$data/config.json" ] && cp -p "$data/config.json" "$LOKAAL/config.json"
+      chown "$EIGENAAR" "$LOKAAL"/*.json 2>/dev/null
+      rm -f "$STAND/bewaard"
+      bewaren
+      if [ "$(gedeelde_stempel)" -gt 0 ]; then
+        echo "Gaming: gebruikers en koppelingen uit $data overgenomen en op SeaweedFS gezet"
+      else
+        echo "Gaming: gebruikers en koppelingen uit $data overgenomen; SeaweedFS was niet bereikbaar, dus de VIP-node krijgt ze pas als deze node het VIP heeft" >&2
+      fi
+    fi
+  fi
+  naar=$OUD.overgenomen-$(date +%Y%m%d-%H%M%S)
+  mv "$OUD" "$naar" || { echo "Gaming: $OUD kon niet opzij ($naar)" >&2; return 1; }
+  chmod 0700 "$naar" 2>/dev/null || true
+  echo "Gaming: de handmatige installatie in $OUD is gestopt en staat nu in $naar; ClusterForge beheert Moonlight Web voortaan"
+}
+
+klaar() {
+  if [ "${1:-}" = --check ]; then
+    if ! aan; then
+      ! actief && ! systemctl is-enabled --quiet "$TIMER" 2>/dev/null
+      return $?
+    fi
+    heeft_code || return 0
+    overnemen --check || return 1
+    systemctl is-enabled --quiet "$TIMER" && systemctl is-active --quiet "$TIMER" || return 1
+    if has_vip; then
+      actief && [ "$(cat "$STAND/stand" 2>/dev/null)" = "$(stand)" ]
+      return $?
+    fi
+    ! actief
+    return $?
+  fi
+  if ! aan; then
+    systemctl disable --now "$TIMER" 2>/dev/null || true
+    systemctl stop "$UNIT" 2>/dev/null || true
+    echo "Gaming staat uit (parameter Moonlight Web); er draait hier niets. Een handmatige $OUD blijft ongemoeid."
+    return 0
+  fi
+  if ! heeft_code; then
+    echo "Deze versie van het platform heeft geen infra/gaming; niets gestart."
+    return 0
+  fi
+  mkdir -p "$LOKAAL" "$STAND" || return 1
+  chown "$EIGENAAR" "$LOKAAL" 2>/dev/null || true
+  overnemen || return 1
+  systemctl daemon-reload
+  systemctl enable --now "$TIMER" || return 1
+  volg
+  if ! has_vip; then
+    echo "Moonlight Web klaar op $(hostname); het start pas als deze node het VIP $VIP krijgt"
+    return 0
+  fi
+  i=0
+  while ! actief && [ $i -lt 30 ]; do sleep 2; i=$((i + 1)); done
+  if actief; then
+    echo "Moonlight Web draait op $(hostname): http://$VIP:$(env_get MOONLIGHT_WEB_PORT) (WebRTC UDP 40000-40100 op $(env_get LAN_ADDRESS))"
+    return 0
+  fi
+  echo "Moonlight Web start niet op $(hostname) (journalctl -u $UNIT, docker compose -p cf-moonlight logs)" >&2
+  return 1
+}
+
+volg() {
+  if mag; then
+    if ! actief; then
+      systemctl reset-failed "$UNIT" 2>/dev/null || true
+      systemctl start --no-block "$UNIT"
+    elif [ "$(cat "$STAND/stand" 2>/dev/null)" != "$(stand)" ]; then
+      echo "Gaming: andere instellingen of code; opnieuw starten"
+      systemctl restart --no-block "$UNIT"
+    else
+      bewaren
+    fi
+  elif actief || systemctl is-failed --quiet "$UNIT"; then
+    systemctl stop --no-block "$UNIT"
+    systemctl reset-failed "$UNIT" 2>/dev/null || true
+  elif [ -n "$(docker ps -q --filter label=com.docker.compose.project=cf-moonlight 2>/dev/null)" ]; then
+    # restart: unless-stopped in infra/gaming: na een herstart van de node
+    # start Docker de container zelf, ook zonder VIP. Hier niet.
+    echo "Gaming: Moonlight Web draait hier zonder VIP (Docker startte het na een herstart); stoppen"
+    docker compose -p cf-moonlight down --timeout 20 >/dev/null 2>&1 || true
+  fi
+  return 0
+}
+
+up() {
+  mag || { echo "Moonlight Web mag hier niet draaien (uit, geen infra/gaming of geen VIP $VIP)" >&2; exit 0; }
+  mkdir -p "$LOKAAL" "$STAND"
+  chown "$EIGENAAR" "$LOKAAL" 2>/dev/null || true
+  ophalen
+  standaarden
+  stand >"$STAND/stand"
+  exec docker compose -p cf-moonlight --project-directory "$DIR" --env-file "$ENV" -f "$DIR/compose.yaml" up --no-build --remove-orphans
+}
+
+down() {
+  bewaren
+  mc down --timeout 20 || docker compose -p cf-moonlight down --timeout 20
+}
+
+status() {
+  echo "Moonlight Web op $(hostname): $(if aan; then echo aan; else echo uit; fi), VIP $VIP $(if has_vip; then echo hier; else echo elders; fi)"
+  heeft_code || echo "Deze versie van het platform heeft geen infra/gaming"
+  [ -d "$OUD" ] && echo "Handmatige installatie nog in $OUD (Toepassen neemt ze over zodra Gaming aan staat)"
+  echo "cf-moonlight: $(systemctl is-active "$UNIT" 2>/dev/null), timer: $(systemctl is-active "$TIMER" 2>/dev/null)"
+  echo "adres: http://$VIP:$(env_get MOONLIGHT_WEB_PORT) (in het platform: Beheer, Plugins, Gaming); WebRTC op $(env_get LAN_ADDRESS) UDP 40000-40100"
+  if geldig "$LOKAAL/data.json"; then echo "data: $LOKAAL/data.json"; else echo "data: nog geen (de eerste login wordt beheerder)"; fi
+  g=$(gedeelde_stempel)
+  if [ "$g" -gt 0 ]; then echo "kopie op SeaweedFS: $(date -d "@$g" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "$g")"; else echo "kopie op SeaweedFS: nog geen (of de mount antwoordt niet)"; fi
+  docker ps --filter label=com.docker.compose.project=cf-moonlight --format '{{"{{"}}.Names{{"}}"}} {{"{{"}}.Status{{"}}"}}' 2>/dev/null
+  return 0
+}
+
+case "${1:-}" in
+klaar) shift; klaar "$@" ;;
+mag) mag ;;
+up) up ;;
+down) down ;;
+volg) volg ;;
+status) status ;;
+*) echo "gebruik: gaming-ctl.sh klaar [--check] | mag | up | down | volg | status" >&2; exit 2 ;;
+esac

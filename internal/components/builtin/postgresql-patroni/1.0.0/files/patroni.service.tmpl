@@ -1,0 +1,35 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}): Patroni start en
+# bewaakt PostgreSQL. Deze unit gaat voor die van het Debian-pakket.
+{{- $pg := "17" }}{{ if eq .node.os_version "12" }}{{ $pg = "15" }}{{ end }}
+[Unit]
+Description=Patroni met PostgreSQL (ClusterForge, cluster {{ .cluster.slug }})
+After=network-online.target etcd.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=postgres
+Group=postgres
+# De wachtwoorden; systemd leest dit bestand als root.
+EnvironmentFile=/etc/patroni/clusterforge.env
+ExecStart=/usr/bin/patroni /etc/patroni/clusterforge.yml
+ExecReload=/bin/kill -HUP $MAINPID
+# Alleen Patroni stoppen; hij stopt PostgreSQL zelf, netjes.
+KillMode=process
+TimeoutStartSec=60
+# Incident 6/12: na 60 s kreeg Patroni SIGKILL terwijl PostgreSQL nog een
+# checkpoint schreef, en de postmaster bleef achter. Meer tijd, en daarna
+# ruimt cf-patroni-stop-post.sh een achtergebleven postmaster op (eerst fast,
+# dan immediate), zodat een nieuwe Patroni niet als standby blijft hangen.
+TimeoutStopSec=120
+ExecStopPost=/usr/local/lib/clusterforge/patroni-stop-post.sh /var/lib/postgresql/{{ $pg }}/clusterforge /usr/lib/postgresql/{{ $pg }}/bin
+# Onder geheugendruk niet Patroni en de postmaster als eerste: de OOM-killer
+# kiest eerder iets anders. De backends van PostgreSQL zetten zichzelf
+# terug op 0, zoals PostgreSQL aanraadt; zo sneuvelt hoogstens één query.
+OOMScoreAdjust=-900
+Environment=PG_OOM_ADJUST_FILE=/proc/self/oom_score_adj
+Environment=PG_OOM_ADJUST_VALUE=0
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

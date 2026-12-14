@@ -1,0 +1,184 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende uitrol overschreven.
+#
+# Zet de database zabbix, de gebruiker zabbix en het schema van Zabbix klaar
+# zodra MariaDB Galera op deze node Synced is. De database komt na de uitrol;
+# tot dan wacht dit script. Alleen de node met het VIP {{ .params.vip }} schrijft, de
+# andere zien het resultaat via Galera. Is het schema er, dan stopt het.
+#
+# Testronde 30/11, punt 4: een fout die vanzelf over kan gaan (de gebruiker
+# bijwerken, de database maken) probeert het script zelf opnieuw, met de
+# melding van MariaDB in de log, in plaats van te stoppen; dat gaf een
+# crashlus. Alleen wat een mens moet nakijken (tabellen zonder gebruikers)
+# stopt met code 2: dan staat de dienst op gefaald, niet in een lus.
+set -u
+
+VIP={{ .params.vip }}
+PASSWORD={{ .params.db_password }}
+# De gebruiker zabbix mag verbinden vanaf elke server en vanaf het VIP (een
+# verbinding van de node met het VIP naar het VIP komt van het VIP zelf).
+HOSTS="{{ range .nodes }}{{ if eq .role "server" }}{{ .address }} {{ end }}{{ end }}$VIP"
+
+# De proxy's met hun PSK: met versleuteling psk zet de node met het VIP de
+# sleutel en identiteit bij elke proxy die in Zabbix al bestaat (op naam).
+PROXIES="{{ range .nodes }}{{ if eq .role "proxy" }}{{ .hostname }} {{ end }}{{ end }}"
+ENCRYPTION={{ .params.proxy_encryption }}
+PSK_IDENTITY='{{ .params.proxy_psk_identity }}'
+PSK={{ sha256 (print .params.db_password "/zabbix-proxy-psk") }}
+
+sql() { mariadb --protocol=socket -N -B -e "$1" 2>/dev/null; }
+# sqlv is sql met de foutmelding van MariaDB in de log.
+sqlv() { mariadb --protocol=socket -N -B -e "$1"; }
+
+has_vip() { ip -o -4 addr show | grep -q " $VIP/"; }
+
+ready() {
+	[ -e "${CF_GALERA_CNF:-/etc/mysql/mariadb.conf.d/99-clusterforge-galera.cnf}" ] || return 1
+	[ "$(sql "SHOW STATUS LIKE 'wsrep_local_state_comment'" | cut -f2)" = Synced ]
+}
+
+# dbversion: de schemaversie van Zabbix (dbversion.mandatory), leeg als
+# de tabel er niet is. Elke Zabbix sinds 2.x heeft die tabel; 8.0 zet er
+# 8000000 in.
+dbversion() {
+	v=$(sql "SELECT mandatory FROM zabbix.dbversion LIMIT 1")
+	case "$v" in
+	'' | *[!0-9]*) echo "" ;;
+	*) echo "$v" ;;
+	esac
+}
+
+# done: het schema staat er. Bug 13/12: Zabbix 8.0 heeft geen tabel config
+# meer (sinds 7.4 settings); een controle op config gaf ERROR 1146 en een
+# crashlus van 20 dagen op een gezonde database. Het eerste teken is daarom
+# dbversion met mandatory > 0, versie-onafhankelijk. Daarna, voor een schema
+# dat half geladen werd, een rij in users, settings (7.x+) of config (ouder).
+done_() {
+	v=$(dbversion)
+	if [ -n "$v" ] && [ "$v" -gt 0 ]; then
+		return 0
+	fi
+	for t in users settings config; do
+		case "$(sql "SELECT COUNT(*) FROM zabbix.$t")" in
+		'' | 0) ;;
+		*) return 0 ;;
+		esac
+	done
+	return 1
+}
+
+# healthy: de Zabbix server op deze node draait en de database heeft
+# tabellen. Dan is de database in gebruik; wat de controle ook zegt,
+# ClusterForge laadt daar nooit een schema over en wist nooit iets
+# (zelfherstel 13/12: de dienst telt als geslaagd en de PSK van de
+# proxy's gaat gewoon door).
+healthy() {
+	systemctl is-active --quiet cf-zabbix-server 2>/dev/null || return 1
+	n=$(sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'zabbix'")
+	[ "${n:-0}" != 0 ]
+}
+
+users() {
+	for h in $HOSTS; do
+		sqlv "CREATE USER IF NOT EXISTS 'zabbix'@'$h' IDENTIFIED BY '$PASSWORD'" &&
+			sqlv "ALTER USER 'zabbix'@'$h' IDENTIFIED BY '$PASSWORD'" &&
+			sqlv "GRANT ALL PRIVILEGES ON zabbix.* TO 'zabbix'@'$h'" || {
+			echo "gebruiker zabbix@$h bijwerken mislukt (zie de melding van MariaDB hierboven)" >&2
+			return 1
+		}
+	done
+}
+
+proxies() {
+	[ "$ENCRYPTION" = psk ] || return 0
+	for p in $PROXIES; do
+		sql "UPDATE zabbix.proxy SET tls_connect = 2, tls_accept = 2, tls_psk_identity = '$PSK_IDENTITY', tls_psk = '$PSK'
+			WHERE name = '$p' AND (tls_connect <> 2 OR tls_accept <> 2 OR tls_psk_identity <> '$PSK_IDENTITY' OR tls_psk <> '$PSK')"
+	done
+}
+
+schema() {
+	if [ -e /usr/share/zabbix/sql-scripts/mysql/server.sql.gz ]; then
+		set -- /usr/share/zabbix/sql-scripts/mysql/server.sql.gz
+	elif [ -e /usr/share/zabbix-server-mysql/schema.sql.gz ]; then
+		d=/usr/share/zabbix-server-mysql
+		set -- "$d/schema.sql.gz" "$d/images.sql.gz" "$d/data.sql.gz"
+	else
+		echo "het schema van Zabbix staat niet waar het hoort (zabbix-server-mysql)" >&2
+		return 1
+	fi
+	echo "schema van Zabbix laden uit $*"
+	zcat "$@" | mariadb --protocol=socket zabbix
+}
+
+setup() {
+	sqlv "CREATE DATABASE IF NOT EXISTS zabbix CHARACTER SET utf8mb4 COLLATE utf8mb4_bin" || {
+		echo "database zabbix maken mislukt" >&2
+		return 1
+	}
+	users || {
+		echo "gebruiker zabbix maken mislukt" >&2
+		return 1
+	}
+	n=$(sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'zabbix'")
+	if [ "${n:-0}" != 0 ]; then
+		# Nooit iets wissen en nooit aanraden om te wissen: bestaande
+		# tabellen zijn misschien echte data (bug 13/12: het oude advies
+		# "verwijder de database" stond bij een gezonde productie-DB).
+		echo "de database zabbix heeft al $n tabellen, maar ClusterForge herkent het schema niet (geen dbversion en geen gebruikers). ClusterForge laadt geen schema over bestaande tabellen en wist niets. Verwijder de database NIET: kijk na wat erin staat (mariadb zabbix -e 'SELECT * FROM dbversion')" >&2
+		return 2
+	fi
+	schema || {
+		echo "schema laden mislukt" >&2
+		return 1
+	}
+	echo "database zabbix staat klaar"
+}
+
+waited=""
+while :; do
+	if ready; then
+		if done_ || { healthy && echo "het schema van Zabbix is niet herkend, maar de Zabbix server draait op een database met tabellen; die blijft zoals ze is" >&2; }; then
+			v=$(dbversion)
+			echo "database en schema van Zabbix zijn klaar${v:+ (dbversion $v)}"
+			# Blijven draaien: de dienst staat zo active, en daar wachten
+			# een uitrol en een herstel op. Elke minuut de PSK van de
+			# proxy's bijwerken, ook voor een proxy die je later in Zabbix
+			# toevoegt. De gebruiker zabbix zet de node met het VIP één
+			# keer goed; mislukt dat, dan de volgende minuut opnieuw.
+			users_ok=""
+			while :; do
+				if has_vip; then
+					if [ -z "$users_ok" ] && users; then
+						users_ok=1
+					fi
+					proxies
+				else
+					users_ok=""
+				fi
+				sleep 60
+			done
+		fi
+		if has_vip; then
+			setup
+			case $? in
+			0) continue ;;
+			2) exit 2 ;;
+			esac
+			msg="database klaarzetten mislukt; over 30 seconden opnieuw"
+			echo "$msg" >&2
+			waited=$msg
+			sleep 30
+			continue
+		fi
+		msg="wachten tot de node met $VIP het schema laadt"
+	else
+		msg="wachten op MariaDB Galera; die zet ClusterForge er na de uitrol op"
+	fi
+	if [ "$msg" != "$waited" ]; then
+		echo "$msg"
+		waited=$msg
+	fi
+	sleep 15
+done

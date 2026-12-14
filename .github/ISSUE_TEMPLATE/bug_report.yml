@@ -1,0 +1,47 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Security problems: do not use this form**, see SECURITY.md.
+        Remove addresses, hostnames and secrets from logs before you paste them.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings → About & updates, or `clusterforge-server version`.
+      placeholder: v1.2.3
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How does ClusterForge run?
+      options:
+        - Docker Compose (install.sh)
+        - Docker Compose (by hand)
+        - As its own ClusterForge cluster
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`docker compose logs server --since 10m` and the job log, if any."
+      render: text

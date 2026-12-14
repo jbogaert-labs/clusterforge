@@ -1,0 +1,51 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende uitrol overschreven.
+
+global_defs {
+    router_id {{ .node.hostname }}
+    enable_script_security
+    script_user root
+}
+
+# Zonder de bestanden (mount van SeaweedFS), of als het platform hier faalt,
+# geeft deze node het VIP af. check zelf wacht hoogstens 5 s op de mount;
+# timeout 30 en fall 6 (fixlijst 26-11, punt 10): een trage of even
+# herstartende mount (±20 s) laat het VIP nog niet verhuizen.
+vrrp_script chk_platform {
+    script "/usr/local/lib/clusterforge/platform-ctl.sh check"
+    interval 3
+    timeout 30
+    fall 6
+    rise 2
+}
+
+vrrp_instance VI_{{ .params.vrid }} {
+    state BACKUP
+    nopreempt
+    interface {{ .node.interface }}
+    virtual_router_id {{ .params.vrid }}
+    priority {{ sub 160 (mul .node.index 10) }}
+    advert_int 1
+    unicast_src_ip {{ .node.address }}
+    unicast_peer {
+{{- range .peers }}
+        {{ .address }}
+{{- end }}
+    }
+    authentication {
+        auth_type PASS
+        auth_pass {{ .params.auth_pass }}
+    }
+    virtual_ipaddress {
+        {{ .params.vip }}/{{ .node.prefix }} dev {{ .node.interface }}
+    }
+    track_script {
+        chk_platform
+    }
+    notify_master "/usr/local/lib/clusterforge/platform-ctl.sh master"
+    notify_backup "/usr/local/lib/clusterforge/platform-ctl.sh backup"
+    notify_fault "/usr/local/lib/clusterforge/platform-ctl.sh backup"
+}
+
+# Het eigen VIP van PostgreSQL (ClusterForge, Database).
+include /etc/keepalived/conf.d/*.conf

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# cssthema-demo: demothema's en demohosts (verzonnen, onder demo.example.com)
+# voor een test- of labcluster, zoals deploy/debian/cssthema-demo.sh van
+# cssthema, met de instellingen en de venv van het cluster. Op elke node; de
+# demodata komt in de gedeelde database.
+#
+#   cssthema-demo            toevoegen wat ontbreekt
+#   cssthema-demo --lijst    alleen tonen (--reset wist eerst de demodata)
+set -eu
+ENV_FILE=${CF_CT_ACCOUNT_ENV:-/etc/cf-cssthema/cssthema.env}
+VENV=${CF_CT_ACCOUNT_VENV:-/usr/local/lib/cssthema/venv}
+[ "$(id -u)" -eq 0 ] || [ -n "${CF_CT_TEST:-}" ] || { echo "cssthema-demo: draai dit als root" >&2; exit 1; }
+[ -r "$ENV_FILE" ] || { echo "cssthema-demo: $ENV_FILE ontbreekt; start cssthema eerst (cf-cssthema-api schrijft hem)" >&2; exit 1; }
+[ -x "$VENV/bin/cssthema-demo" ] || { echo "cssthema-demo: deze versie van cssthema kent geen demodata ($VENV/bin/cssthema-demo ontbreekt); kies een nieuwere Versie" >&2; exit 1; }
+set -a
+# shellcheck disable=SC1090
+. "$ENV_FILE"
+set +a
+exec "$VENV/bin/cssthema-demo" "$@"

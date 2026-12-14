@@ -1,0 +1,27 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende uitrol overschreven.
+#
+# De gebruikers, hun rechten en het token van ClusterForge staan niet hier
+# maar in /etc/cf-ntfy/ntfy.env (0600), dat ntfy-ctl.sh voorstart schrijft
+# (NTFY_AUTH_USERS, NTFY_AUTH_ACCESS, NTFY_AUTH_TOKENS): op elke node
+# dezelfde. De berichten bewaart elke node zelf.
+listen-http: ":80"
+{{- if .params.ntfy_public_url }}
+base-url: "{{ .params.ntfy_public_url }}"
+# Achter Nginx Proxy Manager: het IP van de bezoeker komt uit X-Forwarded-For.
+behind-proxy: true
+{{- else }}
+base-url: "http://{{ .params.vip }}"
+{{- end }}
+cache-file: "/var/lib/ntfy/cache.db"
+cache-duration: "{{ .params.ntfy_cache_hours }}h"
+auth-file: "/var/lib/ntfy/user.db"
+# Zonder login mag niemand iets lezen of sturen.
+auth-default-access: "deny-all"
+enable-login: true
+enable-signup: false
+{{- if and .params.ntfy_ios .params.ntfy_public_url }}
+# iOS: een leeg seintje via ntfy.sh maakt de app wakker; de inhoud blijft hier.
+upstream-base-url: "https://ntfy.sh"
+{{- end }}
+log-level: info

@@ -1,0 +1,1437 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 4f3f9ea434c24292a27c0388bace9559
+    name: Templates/cssthema
+  templates:
+  - uuid: 174f928269ea4d9881ee094dc5cf18ae
+    template: cssthema node by Zabbix agent
+    name: cssthema node by Zabbix agent
+    description: Bewaking van een cssthema-HA-node (api, worker op VIP-node, /readyz met database/redis, commit, back-up, keepalived/VIP's, Patroni/PostgreSQL, geheugen/OOM). Vereist cssthema-zbx (collector + UserParameter) op de node. Gemaakt 7/12/2026.
+    groups:
+    - name: Templates/cssthema
+    items:
+    - uuid: 2fee081ac731493a8467656b94000bdb
+      name: 'cssthema: status (ruw)'
+      type: ZABBIX_ACTIVE
+      key: cssthema.status
+      delay: '{$CT.STATUS.INTERVAL}'
+      history: 1d
+      value_type: TEXT
+      description: JSON van /run/cssthema-zbx/status.json (UserParameter). Master voor alle afhankelijke items.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 56c8ce3d4121400189c9db291ae4c73b
+      name: 'cssthema: leeftijd statusbestand'
+      type: DEPENDENT
+      key: cssthema.status.age
+      delay: '0'
+      units: s
+      value_type: UNSIGNED
+      master_item:
+        key: cssthema.status
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var s = JSON.parse(value); var a = Math.floor(Date.now()/1000) - (s.ts || 0); return a < 0 ? 0 : a;'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: a780267fcb494da8b0e30b148848162c
+      name: 'cssthema: app-VIP op deze node'
+      type: DEPENDENT
+      key: cssthema.vip.app
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_app
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: vip
+      description: 1 = deze node draagt de app-VIP ({$CT.APP.VIP}).
+      valuemap:
+        name: CT ja/nee
+    - uuid: a26a9667a6bf4551b53be182d2a0935a
+      name: 'cssthema: DB-VIP op deze node'
+      type: DEPENDENT
+      key: cssthema.vip.db
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_db
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: vip
+      description: 1 = deze node draagt de DB-VIP ({$CT.DB.VIP}).
+      valuemap:
+        name: CT ja/nee
+    - uuid: e4a0d4f3f2644e32b2eddc49547df886
+      name: 'cssthema: keepalived-service'
+      type: DEPENDENT
+      key: cssthema.keepalived.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: keepalived
+      valuemap:
+        name: CT systemd
+      triggers:
+      - uuid: 2fb152ff70bf4f3a833ee07bf376375d
+        expression: min(/cssthema node by Zabbix agent/cssthema.keepalived.service,2m)<>1
+        name: 'cssthema-node: keepalived draait niet'
+        priority: HIGH
+        description: Zonder keepalived kan deze node geen VIP's (app .160 / DB .161) overnemen.
+        dependencies: &id002
+        - &id001
+          name: 'cssthema-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/cssthema node by Zabbix agent/cssthema.status,5m)=1 or last(/cssthema node by Zabbix agent/cssthema.status.age)>{$CT.STATUS.MAXAGE}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 75081fb8cbf64ed895b263bd236c5550
+      name: 'cssthema: keepalived-instances in FAULT'
+      type: DEPENDENT
+      key: cssthema.keepalived.fault
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_fault
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: keepalived
+      triggers:
+      - uuid: 668e2e7d2ab749dc9eb8350ab239228f
+        expression: min(/cssthema node by Zabbix agent/cssthema.keepalived.fault,1m)>0
+        name: 'cssthema-node: keepalived-instance in FAULT'
+        priority: HIGH
+        description: Een VRRP-instance staat in FAULT (checkscript faalt of interface weg). Zie journalctl -u keepalived.
+        dependencies:
+        - *id001
+        - name: 'cssthema-node: keepalived draait niet'
+          expression: min(/cssthema node by Zabbix agent/cssthema.keepalived.service,2m)<>1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: e503a0b267a44e488ef0dedf70dd8268
+      name: 'cssthema: keepalived-instances MASTER'
+      type: DEPENDENT
+      key: cssthema.keepalived.master
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_master
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: keepalived
+    - uuid: 64c574ab64f44955950f91436bc63b07
+      name: 'cssthema: keepalived-toestand per instance'
+      type: DEPENDENT
+      key: cssthema.keepalived.instances
+      delay: '0'
+      value_type: TEXT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_instances
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: keepalived
+    - uuid: 1c5854eadeca46a980ac6c1a2cce8bcd
+      name: 'cssthema: service cf-cssthema-api'
+      type: DEPENDENT
+      key: cssthema.api.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.api_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: api
+      valuemap:
+        name: CT systemd
+      triggers:
+      - uuid: 0320db57c1294b3aa16dcbd5e89c6506
+        expression: max(/cssthema node by Zabbix agent/cssthema.api.service,3m)<>1
+        name: 'cssthema-node: cf-cssthema-api draait niet'
+        priority: HIGH
+        description: cf-cssthema-api hoort op alle 3 de nodes te draaien. systemctl status cf-cssthema.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 301c956de8b549859feb0a28a6985a8f
+      name: 'cssthema: herstarts cf-cssthema-api'
+      type: DEPENDENT
+      key: cssthema.api.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.api_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: api
+    - uuid: 9a7d031ee95149b6b06e569d5efe32d6
+      name: 'cssthema: service cf-cssthema-worker'
+      type: DEPENDENT
+      key: cssthema.worker.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.worker_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: worker
+      valuemap:
+        name: CT systemd
+      triggers:
+      - uuid: 742579143ea14ec09dba301793e31695
+        expression: min(/cssthema node by Zabbix agent/cssthema.worker.service,{$CT.FAILED.TIME})=2
+        name: 'cssthema-node: worker staat op failed'
+        priority: AVERAGE
+        description: Ook op standby-nodes hoort de worker niet op 'failed' te staan.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: e38780493a654824baeb4e9efea7ae04
+      name: 'cssthema: herstarts worker'
+      type: DEPENDENT
+      key: cssthema.worker.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.worker_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: worker
+    - uuid: f9e7a0be8ac14bc2af6e2c030f6705dc
+      name: 'cssthema: ready HTTP-code (lokaal)'
+      type: DEPENDENT
+      key: cssthema.health.http
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_http
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: health
+    - uuid: 9d12fa12a4d247b7939dd9a44d3ddca9
+      name: 'cssthema: ready-responstijd (lokaal)'
+      type: DEPENDENT
+      key: cssthema.health.ms
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_ms
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: health
+      units: ms
+    - uuid: a01af3c5f2984375a0d179cd0e79c834
+      name: 'cssthema: ready OK (lokaal)'
+      type: DEPENDENT
+      key: cssthema.health.ok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: CT ja/nee
+    - uuid: 35dfa299cba546d38ff1a48a93ab71bd
+      name: 'cssthema: database ok (readyz)'
+      type: DEPENDENT
+      key: cssthema.health.dbok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_db_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: CT ja/nee
+    - uuid: c69451b0d403400b89daf665b9956992
+      name: 'cssthema: redis ok (readyz)'
+      type: DEPENDENT
+      key: cssthema.health.redis
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_redis_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: CT ja/nee
+    - uuid: be8a840b25e54ec6abc9543ae9cd1f25
+      name: 'cssthema: falende readyz-checks'
+      type: DEPENDENT
+      key: cssthema.health.failed
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_failed_checks
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: health
+    - uuid: c0c7934a97df4d1791ba68dd48141bec
+      name: 'cssthema: versie'
+      type: DEPENDENT
+      key: cssthema.version
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.version
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: version
+    - uuid: b564386a59834160be03f70946f72fd2
+      name: 'cssthema: commit'
+      type: DEPENDENT
+      key: cssthema.commit
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.commit
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: commit
+      triggers:
+      - uuid: abbec03b34fe4841a7346debfd19fa31
+        expression: change(/cssthema node by Zabbix agent/cssthema.commit)<>0 and length(last(/cssthema node by Zabbix agent/cssthema.commit))>0
+        name: 'cssthema-node: andere commit actief'
+        priority: INFO
+        description: 'Informatief: nieuwe cssthema-build actief op deze node.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 074bb53bcf35460daa41ec156eca305a
+      name: 'cssthema: leeftijd nieuwste back-up op deze node'
+      type: DEPENDENT
+      key: cssthema.backup.age
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_age_s
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: backup
+      units: s
+    - uuid: d98fc8be8ced4dd2825df2c6686212eb
+      name: 'cssthema: grootte nieuwste back-up'
+      type: DEPENDENT
+      key: cssthema.backup.size
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_size
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: backup
+      units: B
+    - uuid: 2a29e3b02ff8462c924d93a7c11bf384
+      name: 'cssthema: laatste back-uprun mislukt'
+      type: DEPENDENT
+      key: cssthema.backup.failed
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: backup
+      valuemap:
+        name: CT ja/nee
+      triggers:
+      - uuid: f58e3818a6f448b3b3426ea00b2c218b
+        expression: min(/cssthema node by Zabbix agent/cssthema.backup.failed,5m)=1
+        name: 'cssthema-node: back-uprun mislukt'
+        priority: HIGH
+        description: cf-cssthema-backup.service eindigde niet met success. journalctl -u cf-cssthema-backup.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 3fd86a8c3695435ab25c6221f39669cc
+      name: 'cssthema: database via DB-VIP bereikbaar'
+      type: DEPENDENT
+      key: cssthema.db.vipready
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.db_vip_ready
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: db
+      valuemap:
+        name: CT ja/nee
+      triggers:
+      - uuid: d8ca57eede8f4b52bef7bbfb42156919
+        expression: max(/cssthema node by Zabbix agent/cssthema.db.vipready,2m)=0
+        name: 'cssthema-node: database via DB-VIP niet bereikbaar'
+        priority: HIGH
+        description: pg_isready naar {$CT.DB.VIP}:5432 faalt vanaf deze node.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 14ee2cce0d9c47628d2bb6444fd38e56
+      name: 'Patroni: service'
+      type: DEPENDENT
+      key: cssthema.patroni.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CT systemd
+      triggers:
+      - uuid: e3772e46f7fa45b79a64d064a8f1dbf6
+        expression: min(/cssthema node by Zabbix agent/cssthema.patroni.service,2m)<>1
+        name: 'cssthema-node: Patroni-service draait niet'
+        priority: HIGH
+        description: 'Patroni beheert PostgreSQL. Status: systemctl status patroni; journalctl -u patroni.'
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: bb9be5bff6d44a54835501aab3053faa
+      name: 'Patroni: herstarts'
+      type: DEPENDENT
+      key: cssthema.patroni.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: f98671175b2a466ca8fafcfb610edb27
+      name: 'Patroni: REST API bereikbaar'
+      type: DEPENDENT
+      key: cssthema.patroni.api
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_api_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CT ja/nee
+      triggers:
+      - uuid: 529afa1d24264e97a129f9adb27aa647
+        expression: max(/cssthema node by Zabbix agent/cssthema.patroni.api,3m)=0
+        name: 'cssthema-node: Patroni REST API antwoordt niet'
+        priority: AVERAGE
+        description: GET /patroni op de lokale Patroni-API faalt (poort uit restapi.listen).
+        dependencies:
+        - *id001
+        - &id003
+          name: 'cssthema-node: Patroni-service draait niet'
+          expression: min(/cssthema node by Zabbix agent/cssthema.patroni.service,2m)<>1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: a600ba45d5aa4e70a4ea1d6d6bab75f2
+      name: 'Patroni: rol'
+      type: DEPENDENT
+      key: cssthema.patroni.role
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_role
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CT Patroni-rol
+    - uuid: 41e7e6d07aac415bad45f565ed273aa0
+      name: 'Patroni: toestand'
+      type: DEPENDENT
+      key: cssthema.patroni.state
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_state
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+      triggers:
+      - uuid: 088f8e4031f849ab88091c4c7c151a3e
+        expression: count(/cssthema node by Zabbix agent/cssthema.patroni.state,{$CT.PG.STUCK.TIME},"regexp","^(running|streaming)$")=0 and count(/cssthema node by Zabbix agent/cssthema.patroni.state,{$CT.PG.STUCK.TIME})>0
+        name: 'cssthema-node: Patroni blijft hangen in starting/stopping'
+        priority: HIGH
+        description: Patroni meldt al {$CT.PG.STUCK.TIME} geen 'running' (bv. 'starting as standby' zonder leider, 6/12).
+        dependencies: &id004
+        - *id001
+        - *id003
+        - &id005
+          name: 'cssthema-node: Patroni REST API antwoordt niet'
+          expression: max(/cssthema node by Zabbix agent/cssthema.patroni.api,3m)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c61f5346e27d474fb2d9c4b30616db4e
+      name: 'Patroni: replica streamt'
+      type: DEPENDENT
+      key: cssthema.patroni.streaming
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.replica_streaming
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CT ja/nee
+    - uuid: 01412f3fbadc4033a1615f3d69114f3a
+      name: 'Patroni: timeline'
+      type: DEPENDENT
+      key: cssthema.patroni.timeline
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.timeline
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: 022d221df3bb417fbd1ff850beb88ebb
+      name: 'Patroni: andere timeline dan leider'
+      type: DEPENDENT
+      key: cssthema.patroni.timeline_diff
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.timeline_diff
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CT ja/nee
+      triggers:
+      - uuid: 4dc7d36ef18a40f0a38008ccc22815d3
+        expression: min(/cssthema node by Zabbix agent/cssthema.patroni.timeline_diff,5m)=1
+        name: 'cssthema-node: replica zit op andere timeline dan de leider'
+        priority: HIGH
+        description: 'Timeline-fork (zoals cf-03 op 6/12). Lost zichzelf niet op: reinit nodig.'
+        dependencies: *id004
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 757bbdca8f54469cabe5f41f6b01dc18
+      name: 'Patroni: aantal leiders (zicht van deze node)'
+      type: DEPENDENT
+      key: cssthema.patroni.leaders
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cluster_leaders
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+      triggers:
+      - uuid: 185cb6efaa5b49a9a202a62da20b4ab6
+        expression: max(/cssthema node by Zabbix agent/cssthema.patroni.leaders,2m)=0
+        name: 'cssthema-node: Patroni ziet geen leider'
+        priority: AVERAGE
+        description: Volgens /cluster op deze node is er geen leader. Clusterbrede alarmering zit in de cluster-template.
+        dependencies: *id004
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: adf4fc54c31042e5818616cda58d8374
+      name: 'Patroni: aantal leden'
+      type: DEPENDENT
+      key: cssthema.patroni.members
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cluster_members
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: 3b202772f934499db76399ecbf853548
+      name: 'Patroni: replicatie-achterstand deze node'
+      type: DEPENDENT
+      key: cssthema.patroni.lag
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.own_lag_bytes
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+      units: B
+      triggers:
+      - uuid: f64c68f4e4e24343bdea3f07a4fb48ca
+        expression: min(/cssthema node by Zabbix agent/cssthema.patroni.lag,5m)>{$CT.PG.LAG.WARN}
+        name: 'cssthema-node: replica-achterstand > {$CT.PG.LAG.WARN}'
+        priority: WARNING
+        description: Replica loopt achter op de leider.
+        dependencies:
+        - *id001
+        - *id003
+        - *id005
+        - name: 'cssthema-node: PostgreSQL-replica repliceert niet'
+          expression: max(/cssthema node by Zabbix agent/cssthema.patroni.role,5m)=0 and max(/cssthema node by Zabbix agent/cssthema.patroni.streaming,{$CT.PG.STREAM.TIME})=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: c3423cad079e4be3932f197a4ac31b64
+        expression: min(/cssthema node by Zabbix agent/cssthema.patroni.lag,10m)>{$CT.PG.LAG.HIGH}
+        name: 'cssthema-node: replica-achterstand > {$CT.PG.LAG.HIGH}'
+        priority: HIGH
+        description: 'Grote achterstand: WAL kan wegvallen, dan helpt alleen nog reinit.'
+        dependencies:
+        - *id001
+        - *id003
+        - *id005
+        - name: 'cssthema-node: PostgreSQL-replica repliceert niet'
+          expression: max(/cssthema node by Zabbix agent/cssthema.patroni.role,5m)=0 and max(/cssthema node by Zabbix agent/cssthema.patroni.streaming,{$CT.PG.STREAM.TIME})=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: d142eb2c95a5486da3fbad4b237a56a2
+      name: 'Patroni: grootste replica-achterstand cluster'
+      type: DEPENDENT
+      key: cssthema.patroni.maxlag
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.max_lag_bytes
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+      units: B
+    - uuid: 16fc515baee741a1bf5a0ceff6325893
+      name: 'PostgreSQL: pg_isready'
+      type: DEPENDENT
+      key: cssthema.pg.isready
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_isready
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: pg
+      valuemap:
+        name: CT pg_isready
+      triggers:
+      - uuid: a4be3c72aa384552920cda2d536c4445
+        expression: min(/cssthema node by Zabbix agent/cssthema.pg.isready,{$CT.PG.STUCK.TIME})>=1
+        name: 'cssthema-node: PostgreSQL weigert verbindingen of antwoordt niet'
+        priority: HIGH
+        description: pg_isready = 'weigert' of 'geen antwoord' sinds {$CT.PG.STUCK.TIME}. Op 6/12 bleef een oude postmaster hangen in 'shutting down' na een OOM-kill van Patroni; alleen pg_ctl stop -m immediate hielp.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: db03f6872d5e4df3ae067892cd64a8f7
+      name: 'PostgreSQL: alleen checkpointer actief'
+      type: DEPENDENT
+      key: cssthema.pg.only_checkpointer
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_only_checkpointer
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: pg
+      valuemap:
+        name: CT ja/nee
+    - uuid: 6b8df111c9cf449ca7188be0d6c5424c
+      name: OOM-kills (cgroup, teller)
+      type: DEPENDENT
+      key: cssthema.oom.kills
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.oom_kills
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: oom
+    - uuid: 837f850461c04984b5cb1ff59b5ffd08
+      name: OOM-kills nieuw
+      type: DEPENDENT
+      key: cssthema.oom.new
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.oom_kills
+        error_handler: DISCARD_VALUE
+      - type: SIMPLE_CHANGE
+        parameters:
+        - ''
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: oom
+      triggers:
+      - uuid: e65d00779b374d18afc019b9e7117032
+        expression: max(/cssthema node by Zabbix agent/cssthema.oom.new,30m)>0
+        name: 'cssthema-node: OOM-kill in container'
+        priority: AVERAGE
+        description: 'De kernel heeft in deze CT een proces gekild wegens geheugengebrek (6/12: Patroni). Zie journalctl en het geheugengebruik. Lost vanzelf op na 30 min zonder nieuwe kills.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 269194997d674a74a92402dc57590a15
+      name: 'Patroni: laatste stop was OOM-kill'
+      type: DEPENDENT
+      key: cssthema.patroni.oom
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_oom_result
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CT ja/nee
+    - uuid: 1be275b4c2944f17848ba17c1216db92
+      name: Geheugen beschikbaar (%)
+      type: DEPENDENT
+      key: cssthema.mem.pavailable
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mem_available_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: mem
+      units: '%'
+      triggers:
+      - uuid: ea2bf4d6eeb44cb19939cd898c9dbdf7
+        expression: max(/cssthema node by Zabbix agent/cssthema.mem.pavailable,5m)<{$CT.MEM.WARN}
+        name: 'cssthema-node: weinig geheugen (< {$CT.MEM.WARN}%)'
+        priority: WARNING
+        description: CT's hebben 3 GB. Bij te weinig geheugen sneuvelt Patroni als eerste (6/12).
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 12644ebbc368474c8b9cb55fcef6fb30
+        expression: max(/cssthema node by Zabbix agent/cssthema.mem.pavailable,2m)<{$CT.MEM.CRIT}
+        name: 'cssthema-node: bijna geen geheugen (< {$CT.MEM.CRIT}%)'
+        priority: HIGH
+        description: OOM-kill dreigt.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 46ba353300174a76a8c155520ea5f97d
+      name: Load (5 min)
+      type: DEPENDENT
+      key: cssthema.load5
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.load5
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: cssthema.status
+      tags:
+      - tag: component
+        value: load5
+      triggers:
+      - uuid: a9ae5c388773458abea84fee3c47cbb5
+        expression: min(/cssthema node by Zabbix agent/cssthema.load5,10m)>{$CT.LOAD.MAX}
+        name: 'cssthema-node: hoge load (> {$CT.LOAD.MAX})'
+        priority: WARNING
+        description: 'Hoge load (6/12: 18 tijdens drift-herstel). Geen updates/herstel op de DB-primary nu.'
+        tags:
+        - tag: scope
+          value: availability
+    macros:
+    - macro: '{$CT.APP.VIP}'
+      value: 192.168.114.160
+      description: App-VIP (alleen ter info in beschrijvingen; collector leest eigen config)
+    - macro: '{$CT.DB.VIP}'
+      value: 192.168.114.161
+      description: DB-VIP (ter info)
+    - macro: '{$CT.HEALTH.PATH}'
+      value: /readyz
+      description: Health-pad
+    - macro: '{$CT.STATUS.INTERVAL}'
+      value: 30s
+      description: Hoe vaak de agent het statusbestand leest
+    - macro: '{$CT.STATUS.MAXAGE}'
+      value: '180'
+      description: Max. leeftijd statusbestand (s)
+    - macro: '{$CT.FAILED.TIME}'
+      value: 10m
+      description: Hoe lang de worker op failed mag staan
+    - macro: '{$CT.PG.STREAM.TIME}'
+      value: 5m
+      description: Hoe lang een replica niet mag streamen
+    - macro: '{$CT.PG.STUCK.TIME}'
+      value: 3m
+      description: Hoe lang Patroni/PostgreSQL in een tussentoestand mag hangen
+    - macro: '{$CT.PG.LAG.WARN}'
+      value: '67108864'
+      description: Replica-achterstand waarschuwing (bytes, 64 MB)
+    - macro: '{$CT.PG.LAG.HIGH}'
+      value: '1073741824'
+      description: Replica-achterstand hoog (bytes, 1 GB)
+    - macro: '{$CT.MEM.WARN}'
+      value: '15'
+      description: Beschikbaar geheugen waarschuwing (%)
+    - macro: '{$CT.MEM.CRIT}'
+      value: '5'
+      description: Beschikbaar geheugen kritiek (%)
+    - macro: '{$CT.LOAD.MAX}'
+      value: '6'
+      description: Load-drempel (5 min)
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: cssthema
+    valuemaps:
+    - uuid: 88c87a1cd6e24921996075f2650b0cdb
+      name: CT ja/nee
+      mappings:
+      - value: '0'
+        newvalue: nee
+      - value: '1'
+        newvalue: ja
+    - uuid: d59e39140b304a728d4c33137ee724ee
+      name: CT systemd
+      mappings:
+      - value: '0'
+        newvalue: inactief
+      - value: '1'
+        newvalue: actief
+      - value: '2'
+        newvalue: failed
+      - value: '3'
+        newvalue: bezig
+      - value: '4'
+        newvalue: onbekend
+    - uuid: 96e09dab482945a3b5833701cfa796b4
+      name: CT Patroni-rol
+      mappings:
+      - value: '-1'
+        newvalue: onbekend
+      - value: '0'
+        newvalue: replica
+      - value: '1'
+        newvalue: leider
+      - value: '2'
+        newvalue: standby-leider
+    - uuid: 3b7734566ef940069f77d8aa63a9e927
+      name: CT pg_isready
+      mappings:
+      - value: '0'
+        newvalue: aanvaardt
+      - value: '1'
+        newvalue: weigert
+      - value: '2'
+        newvalue: geen antwoord
+      - value: '3'
+        newvalue: geen poging
+  - uuid: a0ffdfaa81af4be7b66939ccd2034175
+    template: cssthema cluster
+    name: cssthema cluster
+    description: 'Clusterbrede cssthema-checks: /readyz via VIP, DB-VIP, en tellingen over de nodes in hostgroep ''cssthema'' (VIP precies op één node, één Patroni-leider, streamende replica''s). Koppel aan een hulphost zonder agent, bv. ''cssthema-cluster''.'
+    groups:
+    - name: Templates/cssthema
+    items:
+    - uuid: ee08060c38cf470ab7d97fa1e30af7f0
+      name: 'cssthema: health via app-VIP'
+      type: HTTP_AGENT
+      key: cssthema.vip.health
+      delay: 1m
+      history: 7d
+      value_type: TEXT
+      url: '{$CT.URL}{$CT.HEALTH.PATH}'
+      timeout: 10s
+      status_codes: '200'
+      description: Body van de health-endpoint via de app-VIP. Geen 200 = item onbeschikbaar = nodata-alarm.
+      tags:
+      - tag: component
+        value: health
+    - uuid: 9ae50d39d0f24fbea9932930d6594848
+      name: 'cssthema: health OK via VIP'
+      type: DEPENDENT
+      key: cssthema.vip.health.ok
+      delay: '0'
+      value_type: UNSIGNED
+      valuemap:
+        name: CT ja/nee
+      master_item:
+        key: cssthema.vip.health
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'try { var j = JSON.parse(value); } catch (e) { return 0; } var c = j.checks || {}; return (String(j.status).toLowerCase() === ''ok'' && c.database === ''ok'' && c.redis === ''ok'') ? 1 : 0;'
+      tags:
+      - tag: component
+        value: health
+    - uuid: 4e998a976a064834a21a07f222711683
+      name: 'cssthema: DB-VIP bereikbaar vanaf de nodes (5432)'
+      type: CALCULATED
+      key: cssthema.cluster.dbvipready
+      delay: 1m
+      params: max(last_foreach(/*/cssthema.db.vipready?[group="cssthema"]))
+      value_type: UNSIGNED
+      valuemap:
+        name: CT ja/nee
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: 99ae826fe3164a6ea87c9481162287e2
+        expression: max(/cssthema cluster/cssthema.cluster.dbvipready,3m)=0
+        name: 'cssthema: DB-VIP {$CT.DB.VIP}:5432 niet bereikbaar'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Geen enkele node bereikt de database via de DB-VIP (pg_isready op de nodes). De Zabbix-server meet 5432 niet zelf; de firewall laat 5432 alleen voor de clusternodes toe.
+    - uuid: cdf3be9e43594334962701043f82ca29
+      name: 'Cluster: nodes met app-VIP'
+      type: CALCULATED
+      key: cssthema.cluster.appvip
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/cssthema.vip.app?[group="cssthema"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: ad9be37e54ee4c73b258807f527334e9
+        expression: min(/cssthema cluster/cssthema.cluster.appvip,1m)>1
+        name: 'cssthema: app-VIP op meer dan één node (split-brain)'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: 'Twee nodes claimen {$CT.APP.VIP}: VRRP-verkeer tussen de nodes geblokkeerd?'
+      - uuid: 84d4b7b5714e4e9281c37a1e8e412522
+        expression: max(/cssthema cluster/cssthema.cluster.appvip,2m)=0
+        name: 'cssthema: app-VIP op geen enkele node'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'cssthema: niet bereikbaar of niet gezond via app-VIP'
+          expression: nodata(/cssthema cluster/cssthema.vip.health,3m)=1 or max(/cssthema cluster/cssthema.vip.health.ok,2m)=0
+    - uuid: f511f224c480445890329e37e628f7a2
+      name: 'Cluster: nodes met DB-VIP'
+      type: CALCULATED
+      key: cssthema.cluster.dbvip
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/cssthema.vip.db?[group="cssthema"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: d53a594810e6433e8dac88e95c7fd4c9
+        expression: min(/cssthema cluster/cssthema.cluster.dbvip,1m)>1
+        name: 'cssthema: DB-VIP op meer dan één node (split-brain)'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 14669cf8e00f4df1a17f9db33ab0fede
+        expression: max(/cssthema cluster/cssthema.cluster.dbvip,2m)=0
+        name: 'cssthema: DB-VIP op geen enkele node'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Zie keepalived conf.d-include en script cf_pg.
+        dependencies:
+        - name: 'cssthema: DB-VIP {$CT.DB.VIP}:5432 niet bereikbaar'
+          expression: max(/cssthema cluster/cssthema.cluster.dbvipready,3m)=0
+    - uuid: 410b75c1f598497f88d93615819ea4ba
+      name: 'Cluster: Patroni-leiders'
+      type: CALCULATED
+      key: cssthema.cluster.leaders
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/cssthema.patroni.role?[group="cssthema"]),"eq",1)
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 06ee89c9f4cc466184068fbd441126f2
+        expression: max(/cssthema cluster/cssthema.cluster.leaders,1m)=0
+        name: 'cssthema: geen Patroni-leider in het cluster'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: 'Geen enkele node is Patroni-leider: de database is alleen-lezen of weg.'
+      - uuid: 3099058f6e534a3e94e6e28d4a7c97c6
+        expression: min(/cssthema cluster/cssthema.cluster.leaders,1m)>1
+        name: 'cssthema: meer dan één Patroni-leider'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Split-brain in de database.
+    - uuid: 93bd3134ed614c90b356e0bed7384dd4
+      name: 'Cluster: streamende replica''s'
+      type: CALCULATED
+      key: cssthema.cluster.streaming
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/cssthema.patroni.streaming?[group="cssthema"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 400e3da1edbc467891aeaab86625d08a
+        expression: max(/cssthema cluster/cssthema.cluster.streaming,10m)<{$CT.PG.REPLICAS.MIN}
+        name: 'cssthema: minder dan {$CT.PG.REPLICAS.MIN} streamende replica''s (DB-HA gedegradeerd)'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Op 6/12 bleek DB-HA feitelijk weg (cf-01 lag 30 GB, cf-03 timeline-fork) zonder dat iemand het zag.
+        dependencies:
+        - name: 'cssthema: geen Patroni-leider in het cluster'
+          expression: max(/cssthema cluster/cssthema.cluster.leaders,1m)=0
+    - uuid: ebe2a0d361aa4626a9cb36559dffbd68
+      name: 'Cluster: actieve workers'
+      type: CALCULATED
+      key: cssthema.cluster.workers
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/cssthema.worker.service?[group="cssthema"]),"eq",1)
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 04a462476e394361b60361b3db7cc646
+        expression: max(/cssthema cluster/cssthema.cluster.workers,5m)=0
+        name: 'cssthema: geen actieve worker in het cluster'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Geen achtergrondtaken (checks, meldingen). Worker hoort op de VIP-node.
+        dependencies:
+        - name: 'cssthema: niet bereikbaar of niet gezond via app-VIP'
+          expression: nodata(/cssthema cluster/cssthema.vip.health,3m)=1 or max(/cssthema cluster/cssthema.vip.health.ok,2m)=0
+      - uuid: b65678e60c064734a4c1fab3d4cffa7e
+        expression: min(/cssthema cluster/cssthema.cluster.workers,5m)>1
+        name: 'cssthema: meer dan één actieve worker'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: availability
+        description: Dubbele taken/meldingen.
+    - uuid: 9864be1521c0426fb42c774ed43f6a8c
+      name: 'Cluster: actieve cf-cssthema-api'
+      type: CALCULATED
+      key: cssthema.cluster.api
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/cssthema.api.service?[group="cssthema"]),"eq",1)
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: bce247481f0c4147a32736bf52120143
+      name: 'Cluster: leeftijd nieuwste back-up (alle nodes)'
+      type: CALCULATED
+      key: cssthema.cluster.backupage
+      delay: 1m
+      value_type: FLOAT
+      params: min(last_foreach(/*/cssthema.backup.age?[group="cssthema"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 0bb29e93ded04920b503c07e8b2fdd92
+        expression: min(/cssthema cluster/cssthema.cluster.backupage,30m)>{$CT.BACKUP.MAXAGE}
+        name: 'cssthema: geen back-up jonger dan {$CT.BACKUP.MAXAGE}'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Geen enkele node heeft een recente dump in /var/backups/cf-cssthema. De back-up draait alleen op de node met de DB-VIP en (cssthema-ctl.sh backup).
+    - uuid: 8cd5c6b5e67e4cf1b97f9952a847abdc
+      name: 'Cluster: nodes met verse status'
+      type: CALCULATED
+      key: cssthema.cluster.nodesup
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/cssthema.status.age?[group="cssthema"]),"lt",{$CT.STATUS.MAXAGE})
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 8ea4ebd3596249ab82b0c0f4fe785730
+        expression: max(/cssthema cluster/cssthema.cluster.nodesup,5m)<{$CT.NODES.MIN}
+        name: 'cssthema: minder dan {$CT.NODES.MIN} nodes leveren status'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Een of meer cssthema-nodes ligt plat of de collector draait niet. Met 2 nodes geen quorum-marge.
+    macros:
+    - macro: '{$CT.URL}'
+      value: http://192.168.114.160
+      description: Basis-URL via app-VIP
+    - macro: '{$CT.APP.VIP}'
+      value: 192.168.114.160
+      description: App-VIP
+    - macro: '{$CT.DB.VIP}'
+      value: 192.168.114.161
+      description: DB-VIP
+    - macro: '{$CT.HEALTH.PATH}'
+      value: /readyz
+      description: Health-pad
+    - macro: '{$CT.PG.REPLICAS.MIN}'
+      value: '2'
+      description: Minimaal aantal streamende replica's
+    - macro: '{$CT.BACKUP.MAXAGE}'
+      value: '93600'
+      description: Max. leeftijd nieuwste back-up (s, 26 u)
+    - macro: '{$CT.NODES.MIN}'
+      value: '3'
+      description: Minimaal aantal nodes met verse status
+    - macro: '{$CT.STATUS.MAXAGE}'
+      value: '180'
+      description: Max. leeftijd statusbestand (s)
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: cssthema
+    valuemaps:
+    - uuid: d995b751f2274863ac9c3a850e062c69
+      name: CT ja/nee
+      mappings:
+      - value: '0'
+        newvalue: nee
+      - value: '1'
+        newvalue: ja
+  triggers:
+  - uuid: ad3534c421e949378c2905bd95755e12
+    expression: min(/cssthema node by Zabbix agent/cssthema.vip.app,3m)=1 and max(/cssthema node by Zabbix agent/cssthema.worker.service,3m)<>1
+    name: 'cssthema-node: VIP-node zonder worker'
+    priority: HIGH
+    description: De worker draait (zo bedoeld) alleen op de VIP-node; hier hoort hij actief te zijn.
+    dependencies: *id002
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 7bc76cbfeb2642258093467594c8ea40
+    expression: max(/cssthema node by Zabbix agent/cssthema.vip.app,5m)=0 and min(/cssthema node by Zabbix agent/cssthema.worker.service,5m)=1
+    name: 'cssthema-node: worker draait op node zonder app-VIP'
+    priority: WARNING
+    description: Twee workers tegelijk = dubbele taken/meldingen. Hoort alleen op de VIP-node.
+    dependencies: *id002
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 407f47d58b5d4ed0b1a0d747bf3412a7
+    expression: min(/cssthema node by Zabbix agent/cssthema.vip.db,2m)=1 and max(/cssthema node by Zabbix agent/cssthema.patroni.role,2m)<>1
+    name: 'cssthema-node: DB-VIP staat op node die geen Patroni-leider is'
+    priority: HIGH
+    description: De DB-VIP hoort op de Patroni-leider (keepalived-script cf_pg). Anders schrijft cssthema naar een replica of niets.
+    dependencies: *id004
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: bd35c171e27042feb138464251467938
+    expression: min(/cssthema node by Zabbix agent/cssthema.patroni.role,3m)=1 and max(/cssthema node by Zabbix agent/cssthema.vip.db,3m)=0
+    name: 'cssthema-node: Patroni-leider zonder DB-VIP'
+    priority: HIGH
+    description: 'Leider heeft de DB-VIP niet: o.a. ontbrekende ''include /etc/keepalived/conf.d/*.conf'' (6/12).'
+    dependencies:
+    - *id001
+    - *id003
+    - *id005
+    - name: 'cssthema-node: keepalived draait niet'
+      expression: min(/cssthema node by Zabbix agent/cssthema.keepalived.service,2m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 72c8a0c015924056bd2203acef8cb39a
+    expression: nodata(/cssthema cluster/cssthema.vip.health,3m)=1 or max(/cssthema cluster/cssthema.vip.health.ok,2m)=0
+    name: 'cssthema: niet bereikbaar of niet gezond via app-VIP'
+    priority: DISASTER
+    tags:
+    - tag: scope
+      value: availability
+    description: GET {$CT.URL}{$CT.HEALTH.PATH} geeft al 2-3 min geen 200 met status ok. cssthema.jbogaert.be is dan plat.
+  - uuid: 5ca2edfd85b2449aac04a357612b26fc
+    expression: nodata(/cssthema node by Zabbix agent/cssthema.status,5m)=1 or last(/cssthema node by Zabbix agent/cssthema.status.age)>{$CT.STATUS.MAXAGE}
+    name: 'cssthema-node: geen verse statusgegevens (collector of agent ligt stil)'
+    priority: AVERAGE
+    description: 'De timer cssthema-zbx.timer schrijft elke 30 s /run/cssthema-zbx/status.json. Controleer: systemctl status cssthema-zbx.timer cssthema-zbx.service'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 3558b51c229e44c7ad4711157a4e2b97
+    expression: min(/cssthema node by Zabbix agent/cssthema.vip.app,2m)=1 and max(/cssthema node by Zabbix agent/cssthema.health.ok,2m)=0
+    name: 'cssthema-node: VIP-node meldt ready niet OK'
+    priority: HIGH
+    description: GET {$CT.HEALTH.PATH} op 127.0.0.1 geeft geen 200 met status ok op de node met de app-VIP.
+    dependencies:
+    - *id001
+    - name: 'cssthema-node: cf-cssthema-api draait niet'
+      expression: max(/cssthema node by Zabbix agent/cssthema.api.service,3m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: bee0c3d247d8470f8f88300123a1b111
+    expression: min(/cssthema node by Zabbix agent/cssthema.vip.app,2m)=1 and max(/cssthema node by Zabbix agent/cssthema.health.dbok,2m)=0
+    name: 'cssthema-node: ready meldt database niet up'
+    priority: HIGH
+    description: '/readyz op de VIP-node: database niet ok.'
+    dependencies:
+    - *id001
+    - name: 'cssthema-node: cf-cssthema-api draait niet'
+      expression: max(/cssthema node by Zabbix agent/cssthema.api.service,3m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: cfbc43e9a4874b62bc10164c251154a3
+    expression: min(/cssthema node by Zabbix agent/cssthema.vip.app,3m)=1 and max(/cssthema node by Zabbix agent/cssthema.health.redis,3m)=0
+    name: 'cssthema-node: readyz meldt redis niet ok'
+    priority: HIGH
+    description: '/readyz op de VIP-node: redis niet ok.'
+    dependencies:
+    - *id001
+    - name: 'cssthema-node: cf-cssthema-api draait niet'
+      expression: max(/cssthema node by Zabbix agent/cssthema.api.service,3m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 359a46a68f7f468d8144c4800ac28f05
+    expression: max(/cssthema node by Zabbix agent/cssthema.patroni.role,5m)=0 and max(/cssthema node by Zabbix agent/cssthema.patroni.streaming,{$CT.PG.STREAM.TIME})=0
+    name: 'cssthema-node: PostgreSQL-replica repliceert niet'
+    priority: HIGH
+    description: 'Deze node is replica maar streamt niet van de leader (bv. WAL al weg, timeline-fork). DB-HA bestaat dan feitelijk niet. Herstel: patronictl reinit (CF mag dit automatisch).'
+    dependencies: *id004
+    tags:
+    - tag: scope
+      value: availability

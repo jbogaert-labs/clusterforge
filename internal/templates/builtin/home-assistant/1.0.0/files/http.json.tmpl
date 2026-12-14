@@ -1,0 +1,1 @@
+{"server_port": {{ .params.port }}, "use_x_frame_options": {{ if .params.x_frame_options }}true{{ else }}false{{ end }}{{ with .params.trusted_proxies }}, "use_x_forwarded_for": true, "trusted_proxies": [{{ range $i, $p := fields . }}{{ if $i }}, {{ end }}"{{ $p }}"{{ end }}]{{ end }}}

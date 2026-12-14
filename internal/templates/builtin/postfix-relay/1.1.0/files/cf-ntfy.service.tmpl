@@ -1,0 +1,38 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# ntfy op elke node van de Postfix-relay (parameter ntfy). Het VIP volgt
+# alleen Postfix; valt ntfy om, dan start systemd het elke 10 s opnieuw.
+[Unit]
+Description=ntfy van {{ .cluster.slug }}
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=ntfy
+Group=ntfy
+# Als root: gebruikers en token in /etc/cf-ntfy/ntfy.env zetten.
+ExecStartPre=+/usr/local/lib/clusterforge/ntfy-ctl.sh voorstart
+EnvironmentFile=-/etc/cf-ntfy/ntfy.env
+ExecStart=/usr/bin/ntfy serve --config /etc/ntfy/cf-server.yml
+Restart=always
+RestartSec=10
+StateDirectory=ntfy
+StateDirectoryMode=0700
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,83 @@
+package store_test
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/url"
+	"os"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Jonasz1996/clusterforge/internal/store"
+)
+
+// TestReadOnlyMonitor (HA 6/12, punt 2): laat de database alleen lezen toe,
+// dan ziet de monitor het; kan ze weer schrijven, dan gooit hij de oude
+// verbindingen weg en draait OnWritable.
+func TestReadOnlyMonitor(t *testing.T) {
+	base := os.Getenv("CF_TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("CF_TEST_DATABASE_URL is niet gezet")
+	}
+	ctx := context.Background()
+	admin, err := pgx.Connect(ctx, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = admin.Close(ctx) }()
+	name := fmt.Sprintf("cf_alleenlezen_%d", time.Now().UnixNano())
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		t.Skipf("eigen database maken lukt niet: %v", err)
+	}
+	u, _ := url.Parse(base)
+	u.Path = "/" + name
+	pool, err := store.Open(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		pool.Close()
+		_, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+	})
+	if _, err := pool.Exec(ctx, "CREATE TABLE t (x int)"); err != nil {
+		t.Fatal(err)
+	}
+	m := store.NewReadOnlyMonitor(pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	var writable atomic.Int32
+	m.OnWritable(func(context.Context) { writable.Add(1) })
+
+	m.Check(ctx)
+	if m.ReadOnly() {
+		t.Fatal("een gewone database geldt als alleen lezen")
+	}
+	set := func(on string) {
+		if _, err := admin.Exec(ctx, "ALTER DATABASE "+name+" SET default_transaction_read_only = "+on); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("on")
+	pool.Reset()
+	_, err = pool.Exec(ctx, "INSERT INTO t VALUES (1)")
+	if !store.IsReadOnly(err) {
+		t.Fatalf("schrijven in alleen-lezen gaf %v, wil 25006", err)
+	}
+	m.Check(ctx)
+	if !m.ReadOnly() || m.Since().IsZero() {
+		t.Fatal("alleen lezen niet gezien")
+	}
+	// Terug: de oude verbindingen zijn nog alleen-lezen; de monitor ziet
+	// dat een nieuwe kan schrijven en gooit ze weg.
+	set("off")
+	m.Check(ctx)
+	if m.ReadOnly() || writable.Load() != 1 {
+		t.Fatalf("na herstel: alleen-lezen=%v, OnWritable %d keer", m.ReadOnly(), writable.Load())
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO t VALUES (2)"); err != nil {
+		t.Fatalf("schrijven na herstel: %v", err)
+	}
+}

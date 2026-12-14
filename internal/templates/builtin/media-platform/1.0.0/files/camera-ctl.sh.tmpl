@@ -1,0 +1,130 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). De camera-node
+# (7/12): alleen de opnemer van de camera-plugin van het platform
+# (infra/camera/compose.yaml van de gekozen versie, compose-project
+# cf-camera). Geen platform, database, SeaweedFS of VIP.
+#
+#   camera-ctl.sh opslag [--check]   is de opslagmap (de SSD) een mountpoint, van uid 10001?
+#   camera-ctl.sh src [--check]      de code van het platform op de gekozen versie
+#                                    (alleen ophalen; het platform zelf bouwt hier niet)
+#   camera-ctl.sh up [--check]       de opnemer bouwen (op deze node, ook arm64) en starten
+#   camera-ctl.sh status             de stand op deze node
+set -u
+REPO='{{ .params.platform_repo }}'
+REF='{{ .params.platform_ref }}'
+SRC=/opt/cf-platform/src
+DIR=$SRC/infra/camera
+ENV=/etc/clusterforge/camera.env
+STAND=/var/lib/cf-platform/camera/stand
+OPSLAG='{{ .params.camera_opslag }}'
+PORT='{{ .params.camera_port }}'
+# De opnemer draait als uid 10001 (infra/camera/Dockerfile).
+UID_OPNEMER=10001
+
+is_commit() { printf '%s' "$REF" | grep -Eqx '[0-9a-f]{7,40}'; }
+want() {
+  if is_commit; then
+    git -C "$SRC" rev-parse -q --verify "$REF^{commit}" 2>/dev/null && return 0
+    echo "$REF"
+    return 0
+  fi
+  git ls-remote "$REPO" "refs/heads/$REF" "refs/tags/$REF^{}" "refs/tags/$REF" | head -n 1 | cut -f1
+}
+
+opslag() {
+  if [ "${1:-}" = --check ]; then
+    timeout -k 2 5 mountpoint -q "$OPSLAG" && [ "$(stat -c %u "$OPSLAG" 2>/dev/null)" = "$UID_OPNEMER" ]
+    return $?
+  fi
+  if timeout -k 2 5 mountpoint -q "$OPSLAG"; then
+    if [ "$(stat -c %u "$OPSLAG" 2>/dev/null)" != "$UID_OPNEMER" ] && ! chown "$UID_OPNEMER:$UID_OPNEMER" "$OPSLAG" 2>/dev/null; then
+      echo "De opnemer (uid $UID_OPNEMER) kan niet schrijven in $OPSLAG en chown lukt hier niet." >&2
+      echo "In een unprivileged CT: op de Proxmox-host chown 110001:110001 <map van de SSD>." >&2
+      return 1
+    fi
+    echo "Opslag: $OPSLAG is een mountpoint van uid $UID_OPNEMER ($(df -h --output=size,avail "$OPSLAG" 2>/dev/null | tail -n 1 | tr -s ' '))"
+    return 0
+  fi
+  echo "De opslagmap $OPSLAG is geen mountpoint: de SSD hangt niet aan deze CT." >&2
+  echo "Geef de SSD op de Proxmox-host als mountpoint door, bv. pct set <id> -mp0 /mnt/camera,mp=$OPSLAG" >&2
+  echo "(of in Proxmox: CT, Resources, Add, Mount Point) en herstart de CT. Daarna opnieuw Toepassen." >&2
+  return 1
+}
+
+src() {
+  if [ "${1:-}" = --check ]; then
+    rev=$(want) || return 1
+    head=$(git -C "$SRC" rev-parse HEAD 2>/dev/null) || return 1
+    [ -n "$rev" ] || return 1
+    case "$head" in "$rev"*) return 0 ;; esac
+    return 1
+  fi
+  set -e
+  mkdir -p /opt/cf-platform
+  [ -d "$SRC/.git" ] || git clone --filter=blob:none "$REPO" "$SRC"
+  if is_commit; then
+    if [ "${#REF}" = 40 ]; then
+      git -C "$SRC" fetch --tags origin "$REF"
+    else
+      git -C "$SRC" fetch --tags origin '+refs/heads/*:refs/remotes/origin/*'
+    fi
+    git -C "$SRC" checkout -q --detach "$REF^{commit}"
+  else
+    git -C "$SRC" fetch --tags origin "$REF"
+    git -C "$SRC" checkout -q --detach FETCH_HEAD
+  fi
+  set +e
+  echo "platform $REF op $(git -C "$SRC" rev-parse --short HEAD) (alleen de code; hier draait alleen de opnemer)"
+}
+
+ids() { docker ps -q --filter "label=com.docker.compose.project=cf-camera" 2>/dev/null; }
+cc() { docker compose -p cf-camera --project-directory "$DIR" --env-file "$ENV" -f "$DIR/compose.yaml" "$@"; }
+gezond() { curl -fsS --max-time 4 -o /dev/null "http://127.0.0.1:$PORT/health" 2>/dev/null; }
+stand() { { cat "$ENV"; git -C "$SRC" rev-parse HEAD 2>/dev/null; uname -m; } | sha256sum | cut -d' ' -f1; }
+
+up() {
+  if [ ! -f "$DIR/compose.yaml" ]; then
+    # Een versie zonder camera-plugin: niets te doen (geen fout).
+    [ "${1:-}" = --check ] && return 0
+    echo "Deze versie van het platform heeft nog geen camera-opnemer (infra/camera/compose.yaml); niets gestart."
+    return 0
+  fi
+  if [ "${1:-}" = --check ]; then
+    [ "$(cat "$STAND" 2>/dev/null)" = "$(stand)" ] && [ -n "$(ids)" ] && gezond
+    return $?
+  fi
+  opslag --check || opslag || return 1
+  mkdir -p "$(dirname "$STAND")"
+  if cc up -d --build --remove-orphans </dev/null; then
+    stand >"$STAND"
+    i=0
+    while ! gezond && [ $i -lt 30 ]; do sleep 2; i=$((i + 1)); done
+    if gezond; then
+      echo "Opnemer draait op $(uname -m), poort $PORT, opnames in $OPSLAG"
+      return 0
+    fi
+    echo "De opnemer start, maar /health op poort $PORT antwoordt niet (docker compose -p cf-camera logs)" >&2
+    return 1
+  fi
+  echo "De opnemer kon niet starten (docker compose -p cf-camera logs)" >&2
+  return 1
+}
+
+status() {
+  echo "Camera-node $(hostname) ($(uname -m))"
+  opslag
+  if [ -f "$DIR/compose.yaml" ]; then
+    cc ps 2>/dev/null || echo "docker compose ps faalde"
+    curl -fsS --max-time 4 "http://127.0.0.1:$PORT/health" 2>/dev/null || echo "/health op poort $PORT antwoordt niet"
+  else
+    echo "Versie zonder camera-opnemer"
+  fi
+}
+
+case "${1:-}" in
+opslag) shift; opslag "$@" ;;
+src) shift; src "$@" ;;
+up) shift; up "$@" ;;
+status) status ;;
+*) echo "gebruik: camera-ctl.sh opslag|src|up [--check] | status" >&2; exit 2 ;;
+esac

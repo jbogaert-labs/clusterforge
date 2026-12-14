@@ -1,0 +1,22 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# cssthema-account: de lokale accounts van het dashboard (AUTH_MODE lokaal of
+# oidc als noodweg), zoals deploy/debian/cssthema-account.sh van cssthema,
+# met de instellingen en de venv van het cluster. Op elke node; de accounts
+# staan in de gedeelde database.
+#
+#   cssthema-account nieuw <e-mail> [--rol admin|editor|viewer]
+#   cssthema-account reset <e-mail>
+#   cssthema-account lijst
+#   cssthema-account uitschakelen <e-mail> | inschakelen <e-mail>
+set -eu
+ENV_FILE=${CF_CT_ACCOUNT_ENV:-/etc/cf-cssthema/cssthema.env}
+VENV=${CF_CT_ACCOUNT_VENV:-/usr/local/lib/cssthema/venv}
+[ "$(id -u)" -eq 0 ] || [ -n "${CF_CT_TEST:-}" ] || { echo "cssthema-account: draai dit als root" >&2; exit 1; }
+[ -r "$ENV_FILE" ] || { echo "cssthema-account: $ENV_FILE ontbreekt; start cssthema eerst (cf-cssthema-api schrijft hem)" >&2; exit 1; }
+[ -x "$VENV/bin/cssthema-account" ] || { echo "cssthema-account: deze versie van cssthema kent geen accounts ($VENV/bin/cssthema-account ontbreekt); kies een nieuwere Versie" >&2; exit 1; }
+set -a
+# shellcheck disable=SC1090
+. "$ENV_FILE"
+set +a
+exec "$VENV/bin/cssthema-account" "$@"

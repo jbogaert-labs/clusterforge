@@ -1,0 +1,54 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende uitrol overschreven.
+
+global_defs {
+    router_id {{ .node.hostname }}
+    enable_script_security
+    script_user root
+}
+
+# Zonder Docker, als de server van ClusterForge hier faalt, of als een node met een hogere
+# prioriteit het VIP ook heeft (split-brain), geeft deze node het VIP af.
+# HA 6/12, punt 3: elke seconde, met een echte check (health met
+# schrijftest, 2 s); na 3 mislukkingen gaat het VIP weg, ook als de host
+# vastzit en de agent nog leeft. Doel: failover binnen 10 s.
+vrrp_script chk_clusterforge {
+    script "/usr/local/lib/clusterforge/clusterforge-ctl.sh check"
+    interval 1
+    timeout 3
+    fall 3
+    rise 2
+}
+
+vrrp_instance VI_{{ .params.vrid }} {
+    state BACKUP
+    nopreempt
+    interface {{ .node.interface }}
+    virtual_router_id {{ .params.vrid }}
+    priority {{ sub 160 (mul .node.index 10) }}
+    advert_int 1
+    unicast_src_ip {{ .node.address }}
+    unicast_peer {
+{{- range .peers }}
+        {{ .address }}
+{{- end }}
+    }
+    authentication {
+        auth_type PASS
+        auth_pass {{ .params.auth_pass }}
+    }
+    virtual_ipaddress {
+        {{ .params.vip }}/{{ .node.prefix }} dev {{ .node.interface }}
+    }
+    track_script {
+        chk_clusterforge
+    }
+    notify_master "/usr/local/lib/clusterforge/clusterforge-ctl.sh master"
+    notify_backup "/usr/local/lib/clusterforge/clusterforge-ctl.sh backup"
+    notify_fault "/usr/local/lib/clusterforge/clusterforge-ctl.sh backup"
+}
+
+
+# Het eigen VIP van PostgreSQL (ClusterForge, Database). Incident 6/12: zonder
+# deze regel viel het DB-VIP weg bij de reload na Drift herstellen.
+include /etc/keepalived/conf.d/*.conf

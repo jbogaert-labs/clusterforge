@@ -1,0 +1,12 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# Volle of stille volumes van SeaweedFS naar de replicatie van het cluster
+# (platform-ctl.sh replicatie): alleen de leider van de masters doet iets,
+# en alleen als alle volume servers er zijn. Het omzetten zelf loopt in
+# cf-platform-replicatie.
+[Unit]
+Description=SeaweedFS: ontbrekende kopieën bijmaken
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/clusterforge/platform-ctl.sh replicatie
+TimeoutStartSec=300

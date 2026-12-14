@@ -1,0 +1,22 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# Moonlight Web voor Gaming (infra/gaming van het platform, compose-project
+# cf-moonlight). Niet enabled: gaming-ctl.sh volg (keepalived notify en de
+# timer cf-moonlight-volg) start het alleen op de node met het VIP en stopt
+# het elders. ExecCondition: zonder VIP, met Gaming uit of een versie zonder
+# infra/gaming start het niet, zonder fout.
+[Unit]
+Description=Moonlight Web van {{ .cluster.slug }} (actief op de node met het VIP)
+Requires=docker.service
+BindsTo=keepalived.service
+After=docker.service keepalived.service
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+ExecCondition=/usr/local/lib/clusterforge/gaming-ctl.sh mag
+ExecStart=/usr/local/lib/clusterforge/gaming-ctl.sh up
+ExecStop=/usr/local/lib/clusterforge/gaming-ctl.sh down
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=300
+TimeoutStopSec=60

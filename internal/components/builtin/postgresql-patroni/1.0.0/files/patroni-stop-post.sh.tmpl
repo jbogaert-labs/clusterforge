@@ -1,0 +1,21 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}): na het stoppen van
+# Patroni. Patroni stopt PostgreSQL zelf; draait de postmaster daarna nog
+# (Patroni kreeg SIGKILL, door de OOM-killer of de stop-time-out), dan stopt
+# dit script hem: eerst fast, lukt dat niet in 30 s, dan immediate.
+# Incident 6/12: een achtergebleven postmaster in "shutting down" hield de
+# nieuwe Patroni als standby vast, zonder leader.
+data="$1"
+bin="$2"
+pidfile="$data/postmaster.pid"
+[ -f "$pidfile" ] || exit 0
+pid=$(head -n 1 "$pidfile" 2>/dev/null)
+case "$pid" in ''|*[!0-9]*) exit 0 ;; esac
+kill -0 "$pid" 2>/dev/null || exit 0
+echo "cf: postmaster $pid draait nog na het stoppen van Patroni; stoppen (fast)" >&2
+if "$bin/pg_ctl" stop -D "$data" -m fast -t 30 >/dev/null 2>&1; then
+	exit 0
+fi
+echo "cf: fast lukte niet in 30 s; stoppen met immediate" >&2
+"$bin/pg_ctl" stop -D "$data" -m immediate -t 30 >/dev/null 2>&1 || kill -QUIT "$pid" 2>/dev/null
+exit 0

@@ -1,0 +1,417 @@
+name: modlab
+version: 1.1.0
+title: ModLab (game-modding, één host)
+description: >-
+  ModLab, de werkbank voor game-modding (repo game-modding), op één
+  standalone host: geen cluster en geen VIP. ClusterForge zet Docker, de
+  compose van ModLab en een systemd-dienst cf-modlab neer. De versie is een
+  commit-tag van het image in GHCR (of ClusterForge bouwt die commit zelf uit
+  Git). Vóór elke versiewissel maakt de host een kopie van modlab.db en de
+  kleine gegevens (registers, instellingen, sleutels); start de nieuwe versie
+  niet gezond, dan zet hij de kopie en de vorige versie vanzelf terug. De
+  grote gegevens (uploads, banks, opnames) blijven altijd staan; voor die
+  map is Snapshot vooraf bij Bijwerken het terugvalpunt.
+
+  De geheimen uit .env (zoals de Freesound-sleutel of het SMB-wachtwoord naar
+  de game-pc) vul je in bij Apps → ModLab: versleuteld in ClusterForge, je
+  ziet alleen de laatste 4 tekens. Een bestaande installatie (map met
+  docker-compose.yaml en data/) neem je over met Bestaande installatie: de
+  data blijft waar ze staat en de oude .env geldt verder voor wat je nog niet
+  in ClusterForge zette.
+
+  Lokale AI op dezelfde host (1.1.0): zet Lokale AI aan. ClusterForge
+  installeert dan ook Lokale AI (release met install.sh, vaste versie, kopie
+  vooraf), precies zoals de template lokale-ai; Ollama moet er al staan en
+  ClusterForge herstart nooit Ollama of Docker.
+cluster_type: generic
+autostart: true
+
+params:
+  - name: modlab_ref
+    type: string
+    label: Versie (commit-tag)
+    help: >-
+      De tag van het image, zoals de korte commit a7e0fc6, of een branch als
+      main. Een andere waarde maakt eerst een kopie, haalt de nieuwe versie en
+      herstart ModLab; start die niet gezond, dan staat de vorige versie met
+      de kopie vanzelf terug. Neem bij voorkeur een commit-tag: main haalt
+      ClusterForge niet opnieuw zolang dat image er al staat.
+    default: main
+    rebuild: true
+    pattern: '[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+  - name: modlab_image
+    type: string
+    label: Image (zonder tag)
+    help: Het image in GHCR, in kleine letters. De tag is de Versie hierboven.
+    default: ghcr.io/jonasz1996/modlab
+    pattern: '[a-z0-9]+([._-][a-z0-9]+)*(:[0-9]{1,5})?(/[a-z0-9]+([._-][a-z0-9]+)*)+'
+  - name: bouwen
+    type: bool
+    label: Zelf bouwen uit Git
+    help: >-
+      Aan bouwt de host de Versie zelf uit de Git-repo (docker build), voor
+      zolang er nog geen image in GHCR staat of als GHCR niet bereikbaar is.
+      Uit haalt het image uit GHCR.
+    default: false
+  - name: repo_url
+    type: string
+    label: Git-repo
+    help: Alleen bij Zelf bouwen. Een publieke https-URL.
+    default: https://github.com/Jonasz1996/game-modding
+    pattern: 'https://[A-Za-z0-9.-]+(/[A-Za-z0-9._-]+)+'
+  - name: data_dir
+    type: string
+    label: Datamap
+    help: >-
+      De map met modlab.db, uploads/, banks/ en de rest. Leeg is
+      /opt/cf-modlab/data. Neem je een bestaande installatie over, zet hier haar
+      data/ (zoals /srv/modlab/data): de data blijft dan waar ze staat.
+    optional: true
+    pattern: '/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*'
+  - name: overnemen_van
+    type: string
+    label: Bestaande installatie
+    help: >-
+      De map van een ModLab die er al draait (met docker-compose.yaml), zoals
+      /srv/modlab. Vóór de eerste start maakt de host een kopie, bewaart de
+      .env van die map versleuteld-alleen-leesbaar voor root als terugval
+      voor geheimen die je nog niet in ClusterForge zette, en stopt de oude
+      containers (zonder iets te wissen). Leeg bij een nieuwe installatie.
+    optional: true
+    pattern: '/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*'
+  - name: port
+    type: int
+    label: Poort van de webinterface
+    help: ModLab heeft geen eigen login. Publiceer via NPM met Authentik en zet deze poort niet open naar buiten.
+    default: 8000
+    min: 1024
+    max: 65535
+  - name: telemetry_port
+    type: int
+    label: UDP-poort telemetrie (FH6 Data Out)
+    help: Waar de game-pc de telemetrie naartoe stuurt. 0 is uit.
+    default: 5685
+    min: 0
+    max: 65535
+  - name: game_pc
+    type: ipv4
+    label: Game-pc
+    help: Het IP van de game-pc. Alleen voor de firewall-vereisten (SMB 445 vanaf deze host); de SMB-gegevens zelf zet je in ModLab of als geheim.
+    optional: true
+  - name: analysis_mb
+    type: int
+    label: Geheugen voor audio-analyses (MB)
+    help: MODLAB_ANALYSIS_MB. Zware analyses daarboven lopen na elkaar.
+    default: 2000
+    min: 256
+    max: 65536
+  - name: ollama_url
+    type: string
+    label: Ollama
+    help: MODLAB_OLLAMA_URL, nu Ollama op de AI-machine (CT 151). Leeg laat ModLab zijn eigen standaard nemen.
+    default: http://192.168.10.151:11434
+    optional: true
+    pattern: 'https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
+  - name: ai_worker_url
+    type: string
+    label: AI-worker
+    help: MODLAB_AI_WORKER_URL, zoals http://192.168.10.151:7860. Leeg is niet gezet (ook in te stellen op /ai.html).
+    optional: true
+    pattern: 'https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
+  - name: upscale_url
+    type: string
+    label: AI-opschaling
+    help: MODLAB_UPSCALE_URL, de GPU-container voor texturen. Leeg is niet gezet.
+    optional: true
+    pattern: 'https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
+  - name: timezone
+    type: string
+    label: Tijdzone
+    help: Voor het GPU-venster in lokale tijd.
+    default: Europe/Brussels
+    pattern: '[A-Za-z]+(/[A-Za-z0-9_+-]+)*'
+  - name: copies_keep
+    type: int
+    label: Kopieën vooraf bewaren
+    help: Zoveel kopieën van vóór een update of overname blijven staan in /var/backups/cf-modlab; de oudste vallen weg.
+    default: 5
+    min: 1
+    max: 30
+  - name: lokale_ai
+    type: bool
+    label: Lokale AI op deze host
+    help: >-
+      Aan installeert en beheert ook Lokale AI (zoals de template lokale-ai)
+      op dezelfde host. Ollama moet er al draaien. Zet dan Ollama hierboven
+      op het IP van deze host (niet 127.0.0.1: ModLab draait in Docker). Uit
+      laat een bestaande Lokale AI zoals ze is (niets wordt verwijderd).
+    default: false
+  - name: lai_version
+    type: string
+    label: Versie
+    help: >-
+      De release van Lokale AI (zonder v), zoals 0.2.3. Altijd een vaste
+      versie, nooit latest. Een andere waarde maakt eerst een kopie en werkt
+      bij met install.sh; mislukt dat, dan staan versie en database vanzelf
+      terug. Vanaf 0.2.3 (install.sh met --managed-by).
+    default: 0.2.3
+    rebuild: true
+    pattern: '[0-9]+\.[0-9]+\.[0-9]+'
+  - name: lai_git_ref
+    type: string
+    label: Uit Git (commit)
+    help: >-
+      Leeg: de release-bundel van de Versie hierboven (offline, sha256). Een
+      commit of tag: de host haalt die broncode uit Git en installeert ze
+      (pip van PyPI, internet nodig), zolang de release er nog niet is. De
+      commit moet de Versie hierboven zijn.
+    optional: true
+    rebuild: true
+    pattern: '[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+  - name: lai_repo
+    type: string
+    label: GitHub-repo
+    help: Eigenaar/naam van de repo met de releases.
+    default: Jonasz1996/lokale-ai
+    pattern: '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
+  - name: lai_port
+    type: int
+    label: Poort van de webinterface
+    help: LAI_PORT. Publiceer via NPM; de poort alleen open voor het eigen netwerk.
+    default: 8095
+    min: 1024
+    max: 65535
+  - name: lai_public_url
+    type: string
+    label: Publieke URL
+    help: LAI_PUBLIC_URL, zoals https://lokaleai.jbogaert.be. Leeg laat de waarde op de host staan.
+    optional: true
+    pattern: 'https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
+  - name: lai_secure_cookies
+    type: bool
+    label: Alleen via HTTPS (veilige cookies)
+    help: LAI_SECURE_COOKIES=1. Aan als de app alleen via NPM met https bereikt wordt.
+    default: false
+  - name: lai_oidc_issuer
+    type: string
+    label: OIDC-issuer
+    help: >-
+      LAI_OIDC_ISSUER, zoals https://auth.jbogaert.be/application/o/lokale-ai/.
+      Lokale login blijft altijd werken; SSO koppelt alleen aan een bestaand
+      account. Het client secret (alleen voor een confidential client) zet je
+      als geheim LAI_OIDC_CLIENT_SECRET bij Apps → Lokale AI.
+    optional: true
+    pattern: 'https://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
+  - name: lai_oidc_client_id
+    type: string
+    label: OIDC client-ID
+    help: LAI_OIDC_CLIENT_ID (public client met PKCE, of confidential met het geheim).
+    optional: true
+    pattern: '[A-Za-z0-9._-]{1,128}'
+  - name: lai_oidc_label
+    type: string
+    label: Tekst van de SSO-knop
+    help: LAI_OIDC_LABEL, zoals Authentik.
+    optional: true
+    pattern: '[A-Za-z0-9 ._-]{1,40}'
+  - name: lai_proxy
+    type: bool
+    label: Meetproxy voor Ollama
+    help: LAI_PROXY_ENABLED. Telt tokens per client als die via de proxypoort naar Ollama gaan.
+    default: false
+  - name: lai_proxy_port
+    type: int
+    label: Poort van de meetproxy
+    help: LAI_PROXY_PORT.
+    default: 11435
+    min: 1024
+    max: 65535
+  - name: lai_ollama_url
+    type: string
+    label: Ollama
+    help: LAI_OLLAMA_URL. Leeg laat de waarde op de host staan (standaard http://127.0.0.1:11434). ClusterForge leest Ollama alleen; laden, ontladen en herstarten nooit.
+    optional: true
+    pattern: 'https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
+  - name: lai_models_dir
+    type: string
+    label: Map met de modellen van Ollama
+    help: LAI_OLLAMA_MODELS_DIR, voor de schatting van vrije schijfruimte. Leeg = wat install.sh vond.
+    optional: true
+    pattern: '/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*'
+  - name: lai_firewall
+    type: bool
+    label: install.sh zet ufw-regels
+    help: >-
+      Uit (standaard) geeft --no-firewall: de firewall van de node beheert
+      ClusterForge (poort 8095 alleen het eigen netwerk). Aan laat install.sh
+      zelf de poort openzetten voor de privénetwerken als ufw actief is.
+    default: false
+  - name: lai_copies_keep
+    type: int
+    label: Kopieën vooraf bewaren
+    help: Zoveel kopieën van vóór een update of overname blijven staan in /var/backups/cf-lokale-ai (install.sh houdt er zelf ook 5 in /var/lib/lokale-ai/backups).
+    default: 5
+    min: 1
+    max: 30
+  - name: cpu
+    type: int
+    label: vCPU
+    default: 4
+    min: 1
+    max: 32
+  - name: memory
+    type: size
+    label: Geheugen
+    default: 8G
+    min: 2G
+    max: 128G
+  - name: disk
+    type: size
+    label: Schijf
+    default: 100G
+    min: 20G
+    max: 4T
+
+roles:
+  # Eén host. Lokale AI (parameter lokale_ai) is een extra onderdeel op
+  # dezelfde host met hetzelfde script en dezelfde paden als de template
+  # lokale-ai, geen extra rol: een rol is een eigen node.
+  - name: modlab
+    count: "1"
+    network:
+      egress_ports:
+        # yt-dlp, Freesound, Nexus Mods, cloud-AI (optioneel) en GHCR/GitHub.
+        - {proto: tcp, port: 80, to: any, note: "downloads en API's: Freesound, YouTube, Nexus Mods"}
+        - {proto: tcp, port: 443, to: any, note: "downloads en API's, GHCR en GitHub"}
+        - {proto: tcp, port: 11434, to: 192.168.10.151, note: Ollama (AI-machine)}
+        - {proto: tcp, port: 7860, to: 192.168.10.151, note: ModLab-AI-worker (AI-machine)}
+        - {proto: tcp, port: 445, to: "{{ index .params \"game_pc\" }}", when: "{{ if index .params \"game_pc\" }}true{{ end }}", note: SMB naar de game-pc}
+      ingress_lan:
+        - {proto: tcp, port: "{{ .params.port }}", target: nodes, note: webinterface (via NPM met Authentik)}
+        - {proto: udp, port: "{{ .params.telemetry_port }}", target: nodes, when: "{{ if gt .params.telemetry_port 0 }}true{{ end }}", note: FH6 Data Out van de game-pc}
+        - {proto: tcp, port: "{{ .params.lai_port }}", target: nodes, when: "{{ .params.lokale_ai }}", note: Lokale AI (via NPM)}
+        - {proto: tcp, port: "{{ .params.lai_proxy_port }}", target: nodes, when: "{{ if and .params.lokale_ai .params.lai_proxy }}true{{ else }}false{{ end }}", note: Lokale AI meetproxy naar Ollama}
+      publish_npm:
+        - {port: "{{ .params.port }}"}
+    vm:
+      cpu: "{{ .params.cpu }}"
+      memory: "{{ .params.memory }}"
+      disk: "{{ .params.disk }}"
+    steps:
+      # sqlite3 voor de kopie, curl voor de gezondheidscontrole, git voor Zelf bouwen.
+      - package: { names: [sqlite3, curl, git, ca-certificates, tar, gzip] }
+      # Docker alleen op een node zonder Docker. Een bestaande Docker CE of
+      # docker.io blijft zoals hij is (docker.io zou Docker CE verdringen).
+      - command:
+          title: Docker
+          run: |-
+            set -e
+            export DEBIAN_FRONTEND=noninteractive
+            ce() { dpkg-query -W -f='${Status}' docker-ce 2>/dev/null | grep -q 'ok installed'; }
+            if command -v dockerd >/dev/null 2>&1 || ce; then
+              if ! docker compose version >/dev/null 2>&1; then
+                if ce; then apt-get install -y docker-compose-plugin; else apt-get install -y docker-compose; fi
+              fi
+              systemctl is-active --quiet docker || systemctl start docker
+            else
+              apt-get install -y docker.io docker-compose
+              systemctl enable --now docker
+            fi
+          unless: command -v dockerd >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 && systemctl is-active --quiet docker
+      - directory: { path: /usr/local/lib/clusterforge, mode: "0755" }
+      # /etc/cf-modlab: modlab.env (parameters), secrets.env (de geheimen uit
+      # ClusterForge, gezet door de plugin) en overgenomen.env (de .env van
+      # een overgenomen installatie). Alleen root leest ze.
+      - directory: { path: /etc/cf-modlab, mode: "0700" }
+      - directory: { path: /var/lib/cf-modlab, mode: "0700" }
+      - directory: { path: /var/backups/cf-modlab, mode: "0700" }
+      - directory: { path: /opt/cf-modlab, mode: "0755" }
+      - file:
+          path: /etc/cf-modlab/modlab.env
+          template: modlab.env.tmpl
+          mode: "0600"
+      - file:
+          path: /opt/cf-modlab/compose.yaml
+          template: compose.yaml.tmpl
+      - file:
+          path: /usr/local/lib/clusterforge/modlab-ctl.sh
+          template: modlab-ctl.sh.tmpl
+          mode: "0755"
+      - file:
+          path: /etc/systemd/system/cf-modlab.service
+          template: cf-modlab.service.tmpl
+      # Een bestaande installatie: kopie, .env bewaren, oude containers stoppen.
+      - command:
+          title: bestaande ModLab overnemen
+          run: /usr/local/lib/clusterforge/modlab-ctl.sh overnemen
+          unless: /usr/local/lib/clusterforge/modlab-ctl.sh overgenomen
+      - command:
+          title: image van ModLab {{ .params.modlab_ref }}
+          run: /usr/local/lib/clusterforge/modlab-ctl.sh pull
+          unless: /usr/local/lib/clusterforge/modlab-ctl.sh pulled
+      - service: { name: cf-modlab, enabled: true }
+      # Bij een andere versie eerst een kopie; een mislukte start zet de
+      # kopie en de vorige versie terug (en deze stap faalt).
+      - command:
+          title: ModLab (her)starten na een wijziging
+          run: /usr/local/lib/clusterforge/modlab-ctl.sh restart-if-changed
+          unless: /usr/local/lib/clusterforge/modlab-ctl.sh unchanged
+      # Lokale AI (parameter lokale_ai): de bestanden staan er altijd, het
+      # script doet niets als het uit staat. Zelfde paden als de template
+      # lokale-ai, zodat een host van de ene naar de andere kan.
+      - package: { names: [python3, python3-venv] }
+      - directory: { path: /etc/cf-lokale-ai, mode: "0700" }
+      - directory: { path: /var/lib/cf-lokale-ai, mode: "0700" }
+      - directory: { path: /var/backups/cf-lokale-ai, mode: "0700" }
+      - file:
+          path: /etc/cf-lokale-ai/instellingen.env
+          template: instellingen.env.tmpl
+          mode: "0600"
+      - file:
+          path: /usr/local/lib/clusterforge/lokale-ai-ctl.sh
+          template: lokale-ai-ctl.sh.tmpl
+          mode: "0755"
+      - command:
+          title: bestaande Lokale AI overnemen
+          run: /usr/local/lib/clusterforge/lokale-ai-ctl.sh overnemen
+          unless: /usr/local/lib/clusterforge/lokale-ai-ctl.sh overgenomen
+      - command:
+          title: Lokale AI {{ if .params.lokale_ai }}{{ .params.lai_version }} installeren of bijwerken{{ else }}uit{{ end }}
+          run: /usr/local/lib/clusterforge/lokale-ai-ctl.sh apply
+          unless: /usr/local/lib/clusterforge/lokale-ai-ctl.sh unchanged
+
+checks:
+  # Eén host: het adres van de enige node (er is geen VIP).
+  - http: { url: "http://{{ range $i, $n := .nodes }}{{ if eq $i 0 }}{{ $n.address }}{{ end }}{{ end }}:{{ .params.port }}/api/health", expect: 200, within: 300s }
+
+services:
+  - { name: modlab, kind: web, unit: cf-modlab, port: "{{ .params.port }}", depends_on: [docker], strength: hard }
+  - { name: docker, kind: container, unit: docker }
+
+runbook:
+  restart: >-
+    ModLab draait als compose-project cf-modlab onder de dienst cf-modlab.
+    Herstarten kan gewoon; lopende bouw-jobs in ModLab breken dan af.
+  backup: >-
+    Vóór elke versiewissel en vóór een overname maakt de host een kopie van
+    modlab.db (sqlite3 .backup) en van alle kleine bestanden uit de datamap in
+    /var/backups/cf-modlab. De grote gegevens (uploads, banks, opnames) zitten
+    niet in die kopie: daarvoor is Snapshot vooraf bij Bijwerken, of PBS.
+    De back-ups van de game zelf maakt ModLab op de game-pc (ModLab-backups).
+  commands:
+    - { title: "Stand van ModLab", run: "/usr/local/lib/clusterforge/modlab-ctl.sh status", on: all }
+    - { title: "Logboek", run: "journalctl -u cf-modlab -n 200 --no-pager; docker logs --tail 200 cf-modlab 2>&1", on: all }
+    - { title: "Kopie nu maken", run: "/usr/local/lib/clusterforge/modlab-ctl.sh kopie hand", on: all }
+    - { title: "Kopieën tonen", run: "/usr/local/lib/clusterforge/modlab-ctl.sh kopieen", on: all }
+    - { title: "Terugzetten naar de nieuwste kopie (met haar versie)", run: "/usr/local/lib/clusterforge/modlab-ctl.sh terugzetten", on: all }
+    - { title: "Lokale AI: stand", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh status", on: all }
+    - { title: "Lokale AI: logboek", run: "journalctl -u lokale-ai -u lokale-ai-helper -n 200 --no-pager", on: all }
+    - { title: "Lokale AI: kopie nu maken", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh kopie hand", on: all }
+    - { title: "Lokale AI: terugdraaien naar de vorige versie (met haar database)", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh terug", on: all }
+  alarms:
+    - alarm: "ModLab draait niet"
+      do: >-
+        Kijk naar de stand en het logboek. Mislukte een update, dan staat de
+        vorige versie al terug; zet de Versie in ClusterForge terug of kies
+        een andere commit-tag.
+      run: "/usr/local/lib/clusterforge/modlab-ctl.sh status\njournalctl -u cf-modlab -n 50 --no-pager"

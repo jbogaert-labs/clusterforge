@@ -1,0 +1,68 @@
+# Agents
+
+Every node runs a small `cf-agent`. This page covers installing it, how releases are signed, and which agents a server still accepts.
+
+## Install on a node
+
+Create an enrollment token in ClusterForge (Nodes → Add node). The dialog shows the exact command for your server. To install with a script you got from GitHub instead of from your server (recommended when you want to check the release yourself):
+
+```sh
+curl -fsSLO https://github.com/jbogaert-labs/clusterforge/releases/download/vX.Y.Z/agent.sh
+sudo sh agent.sh --server https://clusterforge.example --token cfe_...
+```
+
+That `agent.sh` has the public signing key and the version `vX.Y.Z` built in. It downloads the agent from **your** server and stops unless:
+
+- the binary matches its `.sha256`, and
+- `cf-agent.manifest` carries a valid minisign signature from that key, and lists this binary with the same sha256, and
+- the manifest version is the pinned version.
+
+Options:
+
+| Option | Meaning |
+| --- | --- |
+| `--version V` | Install exactly version V, otherwise stop. Default: the version your server offers (or the release of the script). |
+| `--pubkey RW...` | Require a signature with this key. Default: the key of your server (or of the release). |
+| `--skip-signature` | Only check the sha256. Not recommended. |
+| `--upgrade` | Update an enrolled agent; the enrollment stays. |
+| `--allow-http` | Allow an `http://` server, only on a trusted network. |
+
+The signature is checked with `minisign` when it is installed, otherwise with `openssl` 3 (Debian 12+, Ubuntu 22.04+). On Debian 11, run `apt install minisign` first.
+
+A server built without a signing key (your own build) offers unsigned agents. The script then says so and checks only the sha256, unless you passed `--pubkey`.
+
+## Signed releases
+
+Each release ships `cf-agent.manifest` (version, protocol and the sha256 of every agent binary) and `cf-agent.manifest.minisig`, a [minisign](https://jedisct1.github.io/minisign/) signature. The public key is in the release notes and in `minisign.pub`. Check by hand:
+
+```sh
+minisign -Vm cf-agent.manifest -P RW...
+sha256sum cf-agent-linux-amd64   # must match the line in cf-agent.manifest
+```
+
+The server checks the same signature at startup. If it does not match, the server logs an error and offers no agent updates. Set `CF_AGENT_PUBKEY` on the server to pin the key instead of trusting the `minisign.pub` that comes with the image.
+
+### Signing your own builds
+
+```sh
+go run ./cmd/cf-release-sign keygen -out cf-agent-signing
+```
+
+Put the full contents of `cf-agent-signing.key` in the repository secret `CF_AGENT_SIGNING_KEY` (GitHub → Settings → Secrets and variables → Actions → New repository secret). A key made with `minisign -G` with a password also works; put the password in `CF_AGENT_SIGNING_PASSWORD`. Keep an offline copy of the key and delete the local file. CI then signs the agents in every image; a release tag fails without the secret. The private key never enters the repository or an image layer (BuildKit secret).
+
+## Compatibility between agent and server
+
+Every agent reports its protocol version. A server accepts agents from protocol **23** on (the first that can update itself from the web interface); `CF_AGENT_MIN_PROTOCOL` can raise that, never lower it.
+
+An older agent is refused with **"update agent"**:
+
+- enrolling returns HTTP 426 with `update agent: ...`, which the agent prints;
+- a connected older agent stays visible under Nodes, but the server ignores its facts, metrics and journal and sends it no commands except the agent update; the event log shows "Update agent on ...".
+
+Update such an agent once by hand:
+
+```sh
+curl -fsSL https://clusterforge.example/install/agent.sh | sudo sh -s -- --server https://clusterforge.example --upgrade
+```
+
+From protocol 23 on, Nodes → Update agents does it from the web interface, with a rollback to the previous agent when the new one does not reconnect within 3 minutes.

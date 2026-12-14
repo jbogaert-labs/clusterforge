@@ -1,0 +1,21 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# ModLab (compose-project cf-modlab). modlab-ctl.sh up kiest het image en de
+# datamap en start de container; down stopt hem (de data blijft staan).
+[Unit]
+Description=ModLab van {{ .cluster.slug }}
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/clusterforge/modlab-ctl.sh up
+ExecStop=/usr/local/lib/clusterforge/modlab-ctl.sh down
+TimeoutStartSec=600
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

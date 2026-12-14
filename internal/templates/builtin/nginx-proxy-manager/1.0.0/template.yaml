@@ -1,0 +1,271 @@
+name: nginx-proxy-manager
+version: 1.0.0
+title: Nginx Proxy Manager (HA)
+description: >-
+  Nginx Proxy Manager (Docker, SQLite) op twee of meer nodes met een VIP van
+  keepalived. NPM draait alleen op de node met het VIP; de andere nodes staan
+  klaar. Elke paar minuten maakt de VIP-node een consistente kopie van de
+  database (sqlite3 .backup, nooit het open bestand), de rest van /data en de
+  certificaten, en ClusterForge zet die met een sync op de andere nodes. Krijgt
+  een andere node het VIP, dan zet die de nieuwste geldige kopie op zijn
+  plaats en start NPM. Een kopie die half aankwam of niet klopt
+  (sha256, integrity_check), komt er nooit in.
+cluster_type: generic
+
+# Terugspringen zou NPM zonder reden stoppen en elders starten.
+failback: false
+
+params:
+  - name: vip
+    type: ipv4
+    label: VIP
+    immutable: true
+    help: Het adres van NPM (poort 80 en 443, beheer op de beheerpoort). Stuur je router hierheen.
+  - name: nodes
+    type: int
+    label: Aantal nodes
+    help: NPM draait op één node tegelijk; de andere staan klaar met een kopie.
+    default: 2
+    min: 2
+    max: 5
+  - name: npm_image
+    type: string
+    label: Image van NPM
+    help: Met een dubbele punt voor de versie, zoals jc21/nginx-proxy-manager:2.12.6. Een andere waarde start NPM opnieuw op de VIP-node.
+    default: jc21/nginx-proxy-manager:latest
+    pattern: '[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+  - name: sync_minutes
+    type: int
+    label: Sync elke zoveel minuten
+    help: Zo oud is een kopie hoogstens als de VIP-node wegvalt; wat je daarna aanpaste, mist de andere node na een failover. Een kopie is klein, elke minuut kan gerust.
+    default: 1
+    choices: [1, 2, 5, 10, 15, 30, 60]
+  - name: admin_port
+    type: int
+    label: Beheerpoort
+    help: De webinterface van NPM, op het VIP.
+    default: 81
+    min: 1
+    max: 65535
+  - name: admin_allow
+    type: string
+    label: Beheer-UI alleen vanaf
+    help: >-
+      Adressen of netwerken (gescheiden door spaties) die de beheer-UI mogen
+      openen, naast localhost, de NPM-nodes en het VIP. Die poort heeft geen
+      TLS. Standaard het beheer-VLAN (90), ClusterForge en de homepage (113)
+      en Vault-X (115). Leeg = alleen de nodes zelf.
+    default: 192.168.90.0/24 192.168.113.0/24 192.168.115.0/24
+    optional: true
+    pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)( [0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*'
+  - name: security_headers
+    type: bool
+    label: Beveiligingsheaders centraal
+    help: >-
+      HSTS, Permissions-Policy en Content-Security-Policy-Report-Only op elke
+      proxy host en op de standaardpagina's van NPM, elk één keer (ook als de
+      dienst erachter hem twee keer stuurt). De HSTS-knop per proxy host in
+      NPM stuurt dan niets meer: deze waarde geldt overal.
+    default: true
+  - name: hsts
+    type: string
+    label: HSTS
+    help: Strict-Transport-Security, alleen over https. Preload pas als alle subdomeinen https hebben.
+    default: max-age=31536000; includeSubDomains
+    pattern: 'max-age=[0-9]{1,9}(; ?includeSubDomains)?(; ?preload)?'
+  - name: permissions_policy
+    type: string
+    label: Permissions-Policy
+    help: Alleen voor een dienst die zelf geen Permissions-Policy stuurt.
+    default: camera=(), microphone=(), geolocation=()
+    pattern: '[a-z-]+=\([a-z *.:/0-9-]*\)(, ?[a-z-]+=\([a-z *.:/0-9-]*\))*'
+  - name: permissions_allow
+    type: string
+    label: Geen Permissions-Policy voor
+    help: >-
+      Reguliere expressie op de hostnaam van hosts die camera, microfoon of
+      locatie nodig hebben (videogesprek, remote desktop, Home Assistant).
+      Leeg = alle hosts.
+    default: ^(media|rustdesk|remote|gaming|moonlight|homeassistant|ha)\.
+    optional: true
+    pattern: '[A-Za-z0-9.^$|()*+?\\-]{1,200}'
+  - name: csp_report_only
+    type: string
+    label: CSP (Report-Only)
+    help: >-
+      Content-Security-Policy-Report-Only voor een dienst die zelf geen CSP
+      stuurt. Report-Only blokkeert niets: de browser meldt alleen wat de
+      regel zou tegenhouden (console). Leeg = niet zetten.
+    default: "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https: wss:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https:"
+    optional: true
+    pattern: "[A-Za-z0-9 ;:'*./_+=-]{1,200}"
+  - name: timezone
+    type: string
+    label: Tijdzone
+    default: Europe/Brussels
+    pattern: '[A-Za-z]+(/[A-Za-z0-9_+-]+)*'
+  - name: vrid
+    type: int
+    label: VRRP-id
+    immutable: true
+    help: Uniek per keepalived-groep in hetzelfde netwerk. Leeg laten kiest een vrij nummer.
+    optional: true
+    min: 1
+    max: 255
+  - name: auth_pass
+    type: secret
+    label: VRRP-wachtwoord
+    help: Leeg laten maakt er een. Keepalived gebruikt hoogstens 8 tekens.
+    length: 8
+  - name: cpu
+    type: int
+    label: vCPU per node
+    default: 1
+    min: 1
+    max: 16
+  - name: memory
+    type: size
+    label: Geheugen per node
+    default: 1G
+    min: 512M
+    max: 32G
+  - name: disk
+    type: size
+    label: Schijf per node
+    default: 10G
+    min: 4G
+    max: 500G
+
+roles:
+  - name: node
+    network:
+      # Let's Encrypt (ACME); de backends komen uit publish_npm van de apps.
+      # Let's Encrypt stopte in 2025 met OCSP: geen r10/r11.o.lencr.org meer.
+      egress_fqdn: [acme-v02.api.letsencrypt.org]
+    count: "{{ .params.nodes }}"
+    vm:
+      cpu: "{{ .params.cpu }}"
+      memory: "{{ .params.memory }}"
+      disk: "{{ .params.disk }}"
+    steps:
+      # sqlite3 voor de kopie, rsync en sshd voor de sync van ClusterForge.
+      - package: { names: [keepalived, sqlite3, rsync, openssh-server, curl, iputils-arping, iputils-ping] }
+      - command:
+          title: Docker
+          run: DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose && systemctl enable --now docker
+          unless: command -v docker && docker compose version && systemctl is-active --quiet docker
+      - directory: { path: /usr/local/lib/clusterforge, mode: "0755" }
+      - directory: { path: /opt/cf-npm, mode: "0755" }
+      - directory: { path: /opt/cf-npm/data, mode: "0755" }
+      - directory: { path: /opt/cf-npm/letsencrypt, mode: "0755" }
+      # outgoing: de kopie van de VIP-node; incoming: wat de sync brengt.
+      - directory: { path: /var/lib/cf-npm, mode: "0700" }
+      - directory: { path: /var/lib/cf-npm/incoming, mode: "0700" }
+      - file:
+          path: /opt/cf-npm/compose.yaml
+          template: compose.yaml.tmpl
+      - file:
+          path: /usr/local/lib/clusterforge/npm-ctl.sh
+          template: npm-ctl.sh.tmpl
+          mode: "0755"
+      # TLS: de server kiest de cipher (pentest 14/12); compose.yaml zet dit
+      # bestand over dat van NPM.
+      - file:
+          path: /opt/cf-npm/ssl-ciphers.conf
+          template: ssl-ciphers.conf.tmpl
+      # Beveiligingsheaders voor alle proxy hosts (webcheck 14/12).
+      - file:
+          path: /usr/local/lib/clusterforge/npm-security.sh
+          template: npm-security.sh.tmpl
+          mode: "0755"
+      - command:
+          title: beveiligingsheaders van NPM
+          run: /usr/local/lib/clusterforge/npm-security.sh apply
+          unless: /usr/local/lib/clusterforge/npm-security.sh ok
+      # De beheer-UI alleen vanaf admin_allow, in DOCKER-USER (Docker
+      # omzeilt ufw; pentest 13/12).
+      - file:
+          path: /usr/local/lib/clusterforge/npm-adminfw.sh
+          template: npm-adminfw.sh.tmpl
+          mode: "0755"
+      - command:
+          title: beheer-UI van NPM afschermen
+          run: /usr/local/lib/clusterforge/npm-adminfw.sh apply
+          unless: /usr/local/lib/clusterforge/npm-adminfw.sh ok
+      - command:
+          title: image van NPM
+          run: /usr/local/lib/clusterforge/npm-ctl.sh pull
+          unless: /usr/local/lib/clusterforge/npm-ctl.sh pulled
+      # cf-npm is niet enabled: keepalived start NPM op de node met het VIP.
+      - file:
+          path: /etc/systemd/system/cf-npm.service
+          template: cf-npm.service.tmpl
+      # Veranderde image of compose.yaml terwijl NPM hier draait: opnieuw
+      # starten (alleen hier, nooit elders).
+      - command:
+          title: NPM herstarten na een wijziging
+          run: /usr/local/lib/clusterforge/npm-ctl.sh restart-if-changed
+          unless: /usr/local/lib/clusterforge/npm-ctl.sh unchanged
+      - file:
+          path: /etc/keepalived/keepalived.conf
+          template: keepalived.conf.tmpl
+          mode: "0640"
+          notify: [service:keepalived:reload]
+      - service: { name: keepalived, enabled: true, state: started }
+
+# De kopie gaat van de VIP-node naar de andere nodes. ClusterForge zet deze
+# sync na de uitrol zelf bij Cronjobs; een volgende uitrol of wijziging past
+# hem aan. Een doel met het VIP weigert altijd.
+syncs:
+  - name: NPM-configuratie
+    schedule: "{{ if eq .params.sync_minutes 60 }}0 * * * *{{ else if eq .params.sync_minutes 1 }}* * * * *{{ else }}*/{{ .params.sync_minutes }} * * * *{{ end }}"
+    before: /usr/local/lib/clusterforge/npm-ctl.sh snapshot
+    source: /var/lib/cf-npm/outgoing/
+    target: /var/lib/cf-npm/incoming/
+    delete: true
+    alert: true
+    timeout_seconds: 900
+
+checks:
+  - vip_owned: { vip: "{{ .params.vip }}", within: 120s }
+  - http: { url: "http://{{ .params.vip }}:{{ .params.admin_port }}/", expect: 200, within: 300s }
+
+services:
+  - { name: npm, kind: web, unit: cf-npm, port: 443, depends_on: [keepalived], strength: hard }
+  - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    NPM (cf-npm) draait alleen op de node met het VIP; op de andere nodes
+    staat het bewust stil. Herstart het alleen daar. Start het nooit met de
+    hand op een andere node: die ontvangt kopieën van de database.
+  failover: >-
+    Krijgt een node het VIP, dan zet hij eerst de nieuwste geldige kopie van
+    de configuratie op zijn plaats en start dan NPM. Wat je in de laatste
+    minuten voor de uitval aanpaste, kan ontbreken (zo oud is de kopie
+    hoogstens: de parameter sync). Het VIP keert niet vanzelf terug.
+  backup: >-
+    De node met het VIP maakt elke paar minuten een consistente kopie van
+    de database, /data en de certificaten in /var/lib/cf-npm/outgoing; de
+    sync NPM-configuratie zet die op de andere nodes in
+    /var/lib/cf-npm/incoming. Zo heeft elke node een kopie.
+  commands:
+    - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/npm-ctl.sh status", on: all }
+    - { title: "Logboek van NPM", run: "journalctl -u cf-npm -n 200 --no-pager", on: vip }
+  alarms:
+    - alarm: "Poort 80/443 is bezet (niet NPM)"
+      do: >-
+        Een ander proces, meestal nginx op de host, houdt de poorten vast.
+        Deze node neemt het VIP dan niet. Zet dat proces uit.
+      run: "ss -ltnp '( sport = :80 or sport = :443 )'\nsystemctl disable --now nginx"
+    - alarm: "Sync NPM-configuratie mislukt"
+      do: >-
+        De andere nodes krijgen geen verse kopie meer, dus een failover zou
+        oude instellingen geven. Open de run bij Cronjobs: de log zegt of de
+        kopie (snapshot) faalde of rsync. Een kopie die niet klopt, komt er
+        nooit in.
+    - alarm: "502 Bad Gateway op een proxy host"
+      do: >-
+        NPM draait, maar de dienst achter de proxy host antwoordt niet. Kijk
+        of die dienst draait en of NPM het adres en de poort bereikt.

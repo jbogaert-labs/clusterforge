@@ -1,0 +1,309 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+#
+# ModLab op één host: compose-project cf-modlab in /opt/cf-modlab, data in
+# de datamap (bind mount op /data). Vóór elke versiewissel en vóór een
+# overname een kopie van modlab.db (sqlite3 .backup) en van de kleine
+# bestanden in /var/backups/cf-modlab; start een nieuwe versie niet gezond,
+# dan zet dit script de kopie en de vorige versie terug.
+#
+#   modlab-ctl.sh up | down            starten of stoppen (via cf-modlab)
+#   modlab-ctl.sh pull | pulled        het image halen of bouwen / staat het er?
+#   modlab-ctl.sh overnemen | overgenomen
+#                                      een bestaande installatie overnemen
+#   modlab-ctl.sh unchanged            draait ModLab met de huidige instellingen?
+#   modlab-ctl.sh restart-if-changed   (her)starten, met kopie bij een andere versie
+#   modlab-ctl.sh kopie [reden]        nu een kopie maken
+#   modlab-ctl.sh kopieen              de kopieën tonen
+#   modlab-ctl.sh terugzetten [kopie]  de kopie (standaard de nieuwste) en haar
+#                                      versie terugzetten
+#   modlab-ctl.sh status               wat er draait
+set -u
+# CF_ML_* zijn er alleen voor de tests van ClusterForge.
+APP=${CF_ML_APP:-/opt/cf-modlab}
+DATA=${CF_ML_DATA:-'{{ with .params.data_dir }}{{ . }}{{ else }}/opt/cf-modlab/data{{ end }}'}
+OLD='{{ with .params.overnemen_van }}{{ . }}{{ end }}'
+CONF=${CF_ML_CONF:-/etc/cf-modlab}
+STATE=${CF_ML_STATE:-/var/lib/cf-modlab}
+COPIES=${CF_ML_COPIES:-/var/backups/cf-modlab}
+KEEP='{{ .params.copies_keep }}'
+PORT='{{ .params.port }}'
+REF='{{ .params.modlab_ref }}'
+BUILD='{{ if .params.bouwen }}ja{{ end }}'
+REPO='{{ .params.repo_url }}'
+if [ -n "$BUILD" ]; then WANT="cf-modlab:$REF"; else WANT='{{ .params.modlab_image }}':"$REF"; fi
+# Na Terugzetten: zolang de Versie in ClusterForge dezelfde blijft, draait de
+# versie van de kopie ("<versie in ClusterForge> <image>").
+PIN=$STATE/vastgezet
+IMAGE_ENV=$STATE/image.env
+HASH=$STATE/hash
+RUNNING_IMAGE=$STATE/draait
+UID_APP=10001
+
+say() { echo "== $*"; }
+warn() { echo "WAARSCHUWING: $*" >&2; }
+fail() { echo "FOUT: $*" >&2; exit 1; }
+log() { logger -t cf-modlab "$*" 2>/dev/null; echo "$*"; }
+compose() { docker compose -p cf-modlab --project-directory "$APP" -f "$APP/compose.yaml" --env-file "$IMAGE_ENV" "$@"; }
+running() { [ -n "$(docker ps -q --filter name='^cf-modlab$' --filter status=running 2>/dev/null)" ]; }
+healthy() { curl -fsS -m 5 -o /dev/null "http://127.0.0.1:$PORT/api/health" 2>/dev/null; }
+
+# Het image dat moet draaien: de Versie, of het vastgezette van Terugzetten.
+image() {
+  if [ -s "$PIN" ]; then
+    pin_ref=$(cut -d' ' -f1 "$PIN")
+    pin_img=$(cut -d' ' -f2 "$PIN")
+    if [ "$pin_ref" = "$REF" ] && [ -n "$pin_img" ]; then
+      echo "$pin_img"
+      return
+    fi
+  fi
+  echo "$WANT"
+}
+
+files() {
+  mkdir -p "$CONF" "$STATE" "$COPIES"
+  chmod 700 "$CONF" "$STATE" "$COPIES"
+  for f in overgenomen.env modlab.env secrets.env; do
+    [ -e "$CONF/$f" ] || : >"$CONF/$f"
+    chmod 600 "$CONF/$f"
+  done
+  # Een vastgezette versie geldt alleen zolang de Versie dezelfde is.
+  if [ -s "$PIN" ] && [ "$(cut -d' ' -f1 "$PIN")" != "$REF" ]; then rm -f "$PIN"; fi
+  printf 'MODLAB_IMAGE=%s\nMODLAB_DATA_DIR=%s\n' "$(image)" "$DATA" >"$IMAGE_ENV.tmp" && mv "$IMAGE_ENV.tmp" "$IMAGE_ENV"
+}
+
+# De datamap: bestaat ze niet, dan een nieuwe voor uid 10001 (de app).
+datadir() {
+  if [ ! -d "$DATA" ]; then
+    # Bij een overname nooit een lege datamap: dan zou ModLab leeg starten.
+    if [ -n "$OLD" ] && [ -d "$OLD/data" ] && [ "$OLD/data" != "$DATA" ]; then
+      fail "de datamap $DATA bestaat niet, maar $OLD/data wel: zet de parameter Datamap op $OLD/data (de data blijft dan staan waar ze is)"
+    fi
+    mkdir -p "$DATA" && chown "$UID_APP:$UID_APP" "$DATA" && chmod 750 "$DATA"
+  fi
+}
+
+fingerprint() {
+  {
+    image
+    echo "$DATA"
+    cat "$APP/compose.yaml" "$CONF/overgenomen.env" "$CONF/modlab.env" "$CONF/secrets.env" 2>/dev/null
+  } | sha256sum | cut -d' ' -f1
+}
+
+have_image() { docker image inspect "$1" >/dev/null 2>&1; }
+
+pull() {
+  img=$(image)
+  have_image "$img" && return 0
+  case "$img" in
+    cf-modlab:*)
+      ref=${img#cf-modlab:}
+      say "ModLab $ref bouwen uit $REPO"
+      src=$APP/src
+      if [ ! -d "$src/.git" ]; then
+        rm -rf "$src" && git clone --quiet "$REPO" "$src" || fail "git clone $REPO mislukt"
+      fi
+      git -C "$src" remote set-url origin "$REPO"
+      git -C "$src" fetch --quiet --tags origin "+refs/heads/*:refs/remotes/origin/*" || fail "git fetch mislukt"
+      git -C "$src" -c advice.detachedHead=false checkout --quiet --force "origin/$ref" 2>/dev/null ||
+        git -C "$src" -c advice.detachedHead=false checkout --quiet --force "$ref" || fail "versie $ref niet gevonden in $REPO"
+      docker build --pull -t "$img" "$src" || fail "docker build mislukt"
+      ;;
+    *)
+      say "image $img halen"
+      docker pull "$img" || fail "docker pull $img mislukt (bestaat de tag in GHCR? Zet anders Zelf bouwen aan)"
+      ;;
+  esac
+}
+
+# Een kopie: modlab.db (consistent, ook terwijl ModLab draait) en alle
+# bestanden onder 2 MB uit de datamap (registers, instellingen, sleutels).
+kopie() {
+  reden=$(printf '%s' "${1:-hand}" | tr -c 'A-Za-z0-9._-' '-' | cut -c1-60)
+  [ -d "$DATA" ] || { warn "geen datamap $DATA: geen kopie"; return 0; }
+  k="$COPIES/$(date +%Y%m%d-%H%M%S)-$reden"
+  mkdir -p "$k" && chmod 700 "$k"
+  if [ -f "$DATA/modlab.db" ]; then
+    sqlite3 "$DATA/modlab.db" ".timeout 30000" ".backup '$k/modlab.db'" || { rm -rf "$k"; fail "kopie van modlab.db mislukt"; }
+    [ "$(sqlite3 "$k/modlab.db" 'PRAGMA integrity_check;' 2>&1)" = ok ] || { rm -rf "$k"; fail "de kopie van modlab.db is niet in orde"; }
+  fi
+  (cd "$DATA" && find . -type f -size -2M ! -name '*.db' ! -name '*.db-wal' ! -name '*.db-shm' ! -name '*.tmp' -print0 |
+    tar --null -czf "$k/klein.tar.gz" -T -) || { rm -rf "$k"; fail "kopie van de kleine bestanden mislukt"; }
+  {
+    echo "image=$(cat "$RUNNING_IMAGE" 2>/dev/null || image)"
+    echo "versie=$REF"
+    echo "datamap=$DATA"
+    echo "tijd=$(date -Is)"
+  } >"$k/meta"
+  log "kopie gemaakt: $k ($(du -sh "$k" | cut -f1))"
+  # Opruimen: de nieuwste KEEP blijven.
+  ls -1d "$COPIES"/*/ 2>/dev/null | sort -r | tail -n +"$((KEEP + 1))" | while read -r d; do rm -rf "$d"; done
+}
+
+newest() { ls -1d "$COPIES"/*/ 2>/dev/null | sort -r | head -n 1 | sed 's#/$##'; }
+
+# Kopie terugzetten: de huidige toestand eerst zelf nog in een kopie.
+restore() {
+  k=$1
+  [ -f "$k/meta" ] || fail "geen kopie in $k"
+  compose down >/dev/null 2>&1 || true
+  if [ -f "$k/modlab.db" ]; then
+    [ -f "$DATA/modlab.db" ] && mv "$DATA/modlab.db" "$DATA/modlab.db.voor-terugzetten-$(date +%Y%m%d-%H%M%S)"
+    rm -f "$DATA/modlab.db-wal" "$DATA/modlab.db-shm"
+    cp "$k/modlab.db" "$DATA/modlab.db" && chown "$UID_APP:$UID_APP" "$DATA/modlab.db"
+  fi
+  tar -xzf "$k/klein.tar.gz" -C "$DATA" --same-owner || fail "kleine bestanden terugzetten mislukt"
+}
+
+up() {
+  files
+  datadir
+  pull
+  compose up -d --force-recreate --remove-orphans || return 1
+  image >"$RUNNING_IMAGE"
+}
+
+# (Her)starten; bij een andere versie eerst een kopie, en bij een mislukte
+# start terug naar de vorige versie met de kopie.
+apply() {
+  prev=$(cat "$RUNNING_IMAGE" 2>/dev/null || true)
+  files
+  datadir
+  new=$(image)
+  k=""
+  if [ -n "$prev" ] && [ "$prev" != "$new" ]; then
+    kopie "voor-${new##*:}"
+    k=$(newest)
+  fi
+  pull
+  systemctl daemon-reload 2>/dev/null
+  if ! systemctl restart cf-modlab; then
+    warn "cf-modlab start niet"
+  fi
+  i=0
+  while [ $i -lt 60 ]; do
+    if healthy; then
+      fingerprint >"$HASH"
+      log "ModLab draait gezond met $new"
+      docker image prune -f >/dev/null 2>&1 || true
+      return 0
+    fi
+    sleep 2
+    i=$((i + 1))
+  done
+  if [ -n "$k" ]; then
+    warn "ModLab $new start niet gezond: de kopie en $prev gaan terug"
+    restore "$k"
+    echo "$REF $prev" >"$PIN"
+    systemctl restart cf-modlab || true
+    sleep 5
+    if healthy; then
+      image >"$RUNNING_IMAGE"
+      fingerprint >"$HASH"
+      log "ModLab draait weer met $prev; de update naar $new is teruggedraaid"
+    else
+      warn "ook $prev start niet gezond"
+    fi
+    fail "update naar $new mislukt en teruggedraaid naar $prev (zie het logboek); zet de Versie in ClusterForge terug of kies een andere"
+  fi
+  fail "ModLab start niet gezond (geen antwoord op http://127.0.0.1:$PORT/api/health)"
+}
+
+unchanged() {
+  running && healthy && [ -f "$HASH" ] && [ "$(cat "$HASH")" = "$(fingerprint)" ]
+}
+
+# Containers van een ModLab buiten ClusterForge (de map overnemen_van).
+old_ids() {
+  [ -n "$OLD" ] || return 0
+  {
+    docker ps -aq --filter "label=com.docker.compose.project.working_dir=$OLD" 2>/dev/null
+    # Ook een container die de poort van ModLab al vasthoudt (gestart van
+    # een ander pad), behalve die van ClusterForge zelf.
+    docker ps -q --filter "publish=$PORT" 2>/dev/null | while read -r id; do
+      [ "$(docker ps -q --filter "id=$id" --filter name='^cf-modlab$')" = "" ] && echo "$id"
+    done
+  } | sort -u
+}
+
+overgenomen() {
+  [ -z "$OLD" ] && return 0
+  [ -f "$STATE/overgenomen" ] && [ -z "$(old_ids)" ]
+}
+
+overnemen() {
+  [ -z "$OLD" ] && return 0
+  files
+  [ -d "$OLD" ] || fail "de bestaande installatie $OLD bestaat niet"
+  datadir
+  if [ ! -f "$STATE/overgenomen" ]; then
+    kopie overname
+    if [ -f "$OLD/.env" ]; then
+      install -m 0600 "$OLD/.env" "$CONF/overgenomen.env"
+      log "de .env van $OLD geldt verder als terugval ($CONF/overgenomen.env, alleen root); zet de geheimen in ClusterForge bij Apps → ModLab"
+    fi
+  fi
+  ids=$(old_ids)
+  if [ -n "$ids" ]; then
+    say "oude ModLab-containers in $OLD stoppen (niets wordt gewist)"
+    # Nooit "down -v": de data is een bind mount en blijft hoe dan ook staan.
+    docker stop $ids >/dev/null && docker rm $ids >/dev/null || fail "oude containers stoppen mislukt"
+  fi
+  date -Is >"$STATE/overgenomen"
+  log "ModLab uit $OLD overgenomen; data blijft in $DATA"
+}
+
+status() {
+  say "ModLab ($REF)"
+  echo "image gewenst:  $(image)"
+  echo "image draait:   $(cat "$RUNNING_IMAGE" 2>/dev/null || echo '-')"
+  [ -s "$PIN" ] && echo "vastgezet:      $(cat "$PIN") (tot de Versie in ClusterForge verandert)"
+  echo "datamap:        $DATA ($(du -sh "$DATA" 2>/dev/null | cut -f1))"
+  if running; then echo "container:      draait"; else echo "container:      draait NIET"; fi
+  if healthy; then echo "gezondheid:     in orde (:$PORT/api/health)"; else echo "gezondheid:     geen antwoord op :$PORT/api/health"; fi
+  # Van de geheimen alleen de namen, nooit de waarden.
+  for f in secrets.env overgenomen.env; do
+    n=$(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$CONF/$f" 2>/dev/null | tr '\n' ' ')
+    echo "$f: ${n:--}"
+  done
+  echo "kopieën:        $(ls -1d "$COPIES"/*/ 2>/dev/null | wc -l) in $COPIES"
+}
+
+case "${1:-}" in
+  up) up ;;
+  down)
+    files
+    [ -f "$APP/compose.yaml" ] && compose down || true
+    ;;
+  pull)
+    files
+    pull
+    ;;
+  pulled) have_image "$(image)" ;;
+  overnemen) overnemen ;;
+  overgenomen) overgenomen ;;
+  unchanged) unchanged ;;
+  restart-if-changed) apply ;;
+  kopie) kopie "${2:-hand}" ;;
+  kopieen) ls -1d "$COPIES"/*/ 2>/dev/null | sort -r | while read -r d; do echo "$(basename "$d")  $(sed -n 's/^image=//p' "$d/meta")  $(du -sh "$d" | cut -f1)"; done ;;
+  terugzetten)
+    k=${2:-}
+    if [ -z "$k" ]; then k=$(newest); else k="$COPIES/$(basename "$k")"; fi
+    [ -n "$k" ] || fail "er is nog geen kopie"
+    img=$(sed -n 's/^image=//p' "$k/meta")
+    restore "$k"
+    [ -n "$img" ] && echo "$REF $img" >"$PIN"
+    files
+    systemctl restart cf-modlab || fail "cf-modlab start niet"
+    image >"$RUNNING_IMAGE"
+    fingerprint >"$HASH"
+    log "teruggezet: $(basename "$k") met $img. Zet de Versie in ClusterForge op ${img##*:} (tot dan blijft deze versie vast)"
+    ;;
+  status) status ;;
+  *)
+    echo "gebruik: $0 up|down|pull|pulled|overnemen|overgenomen|unchanged|restart-if-changed|kopie|kopieen|terugzetten|status" >&2
+    exit 2
+    ;;
+esac

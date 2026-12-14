@@ -1,0 +1,1822 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 764b5938da164380962fccc0622a14d8
+    name: Templates/Media
+  templates:
+  - uuid: bce5253437b14fa4a621c706415129da
+    template: Media platform node by Zabbix agent
+    name: Media platform node by Zabbix agent
+    description: Bewaking van een mediaplatform-node (SeaweedFS, weed mount, cf-platform op VIP-node, qBittorrent, ClamAV, GPU-helpers, /health/ready met database/data, commit, back-up, keepalived/VIP's, Patroni/PostgreSQL, geheugen/OOM). Vereist media-zbx (collector + UserParameter) op de node. Gemaakt 7/12/2026.
+    groups:
+    - name: Templates/Media
+    items:
+    - uuid: 9441d5bdd9f04360ba499ec98e961f76
+      name: 'Media: status (ruw)'
+      type: ZABBIX_ACTIVE
+      key: media.status
+      delay: '{$MD.STATUS.INTERVAL}'
+      history: 1d
+      value_type: TEXT
+      description: JSON van /run/media-zbx/status.json (UserParameter). Master voor alle afhankelijke items.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: cd40f4c25ccf47b79815a44964a24008
+      name: 'Media: leeftijd statusbestand'
+      type: DEPENDENT
+      key: media.status.age
+      delay: '0'
+      units: s
+      value_type: UNSIGNED
+      master_item:
+        key: media.status
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var s = JSON.parse(value); var a = Math.floor(Date.now()/1000) - (s.ts || 0); return a < 0 ? 0 : a;'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: f5826255ef5246dd86bb381504e05fee
+      name: 'Media: app-VIP op deze node'
+      type: DEPENDENT
+      key: media.vip.app
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_app
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: vip
+      description: 1 = deze node draagt de app-VIP ({$MD.APP.VIP}).
+      valuemap:
+        name: MD ja/nee
+    - uuid: 073f7cf7f70945788b9a6da2c5e31756
+      name: 'Media: DB-VIP op deze node'
+      type: DEPENDENT
+      key: media.vip.db
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_db
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: vip
+      description: 1 = deze node draagt de DB-VIP ({$MD.DB.VIP}).
+      valuemap:
+        name: MD ja/nee
+    - uuid: be02a944669240e4baac1abdb51eb94c
+      name: 'Media: keepalived-service'
+      type: DEPENDENT
+      key: media.keepalived.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: keepalived
+      valuemap:
+        name: MD systemd
+      triggers:
+      - uuid: ad037d6ee5bd4744bb12cf826c58e059
+        expression: min(/Media platform node by Zabbix agent/media.keepalived.service,2m)<>1
+        name: 'Media-node: keepalived draait niet'
+        priority: HIGH
+        description: Zonder keepalived kan deze node geen VIP's (platform .145 / DB .144) overnemen.
+        dependencies: &id002
+        - &id001
+          name: 'Media-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/Media platform node by Zabbix agent/media.status,5m)=1 or last(/Media platform node by Zabbix agent/media.status.age)>{$MD.STATUS.MAXAGE}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: a00fba22766c4a25ab229088ce90defe
+      name: 'Media: keepalived-instances in FAULT'
+      type: DEPENDENT
+      key: media.keepalived.fault
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_fault
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: keepalived
+      triggers:
+      - uuid: 427b99bba9fe4b8382d5893269cf0abd
+        expression: min(/Media platform node by Zabbix agent/media.keepalived.fault,1m)>0
+        name: 'Media-node: keepalived-instance in FAULT'
+        priority: HIGH
+        description: Een VRRP-instance staat in FAULT (checkscript faalt of interface weg). Zie journalctl -u keepalived.
+        dependencies:
+        - *id001
+        - name: 'Media-node: keepalived draait niet'
+          expression: min(/Media platform node by Zabbix agent/media.keepalived.service,2m)<>1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 6a6b73cfc7c24f90b2b42fc26869221b
+      name: 'Media: keepalived-instances MASTER'
+      type: DEPENDENT
+      key: media.keepalived.master
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_master
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: keepalived
+    - uuid: 06a367a35aeb4254ab036c8a7ee806ad
+      name: 'Media: keepalived-toestand per instance'
+      type: DEPENDENT
+      key: media.keepalived.instances
+      delay: '0'
+      value_type: TEXT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_instances
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: keepalived
+    - uuid: 6052ff9043d245c2b7d40e5a19885937
+      name: 'Media: service cf-seaweedfs'
+      type: DEPENDENT
+      key: media.api.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.api_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: api
+      valuemap:
+        name: MD systemd
+      triggers:
+      - uuid: fa3a711de5f3435798c0d31929b29691
+        expression: max(/Media platform node by Zabbix agent/media.api.service,3m)<>1
+        name: 'Media-node: SeaweedFS (cf-seaweedfs) draait niet'
+        priority: HIGH
+        description: cf-seaweedfs hoort op alle 3 de nodes te draaien. systemctl status cf-media.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: dab4856493094a899c9b8bf829eb04e5
+      name: 'Media: herstarts cf-seaweedfs'
+      type: DEPENDENT
+      key: media.api.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.api_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: api
+    - uuid: ff2c28fe75864b54939bc1514949e3c6
+      name: 'Media: service cf-platform'
+      type: DEPENDENT
+      key: media.platform.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.platform_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: platform
+      valuemap:
+        name: MD systemd
+      triggers:
+      - uuid: cfc07c1056ee45d58452937e7ef2e97f
+        expression: min(/Media platform node by Zabbix agent/media.platform.service,{$MD.FAILED.TIME})=2
+        name: 'Media-node: cf-platform staat op failed (ook op standby)'
+        priority: AVERAGE
+        description: Op standby-nodes hoort cf-platform inactief te zijn, niet 'failed' (gezien 6/12). systemctl reset-failed cf-platform.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 171096600f2e49728c93cf713a2673a9
+      name: 'Media: herstarts platform'
+      type: DEPENDENT
+      key: media.platform.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.platform_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: platform
+    - uuid: 24fef93d0dc34aaaa2fa1c353083b5f0
+      name: 'Media: ready HTTP-code (lokaal)'
+      type: DEPENDENT
+      key: media.health.http
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_http
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: health
+    - uuid: cb01a440384045d8a99db2c0ac6fd1a5
+      name: 'Media: ready-responstijd (lokaal)'
+      type: DEPENDENT
+      key: media.health.ms
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_ms
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: health
+      units: ms
+    - uuid: 04fba938c62b4bb5b17cfcee85f76dfd
+      name: 'Media: ready OK (lokaal)'
+      type: DEPENDENT
+      key: media.health.ok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: MD ja/nee
+    - uuid: 1d24e55c725f4f22923b00d02a1d28b8
+      name: 'Media: database ok (ready)'
+      type: DEPENDENT
+      key: media.health.dbok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_db_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: MD ja/nee
+    - uuid: b75387f12bb44957924a7612afe258cc
+      name: 'Media: gedeelde opslag ok (ready: data)'
+      type: DEPENDENT
+      key: media.health.data
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_data_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: MD ja/nee
+    - uuid: c9803fa3f470431596342fb9bce4c85f
+      name: 'Media: falende ready-checks'
+      type: DEPENDENT
+      key: media.health.failed
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_failed_checks
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: health
+    - uuid: 2a21bfa8b37d4bdc8d381f5995bcc456
+      name: 'Media: versie'
+      type: DEPENDENT
+      key: media.version
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.version
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: version
+    - uuid: 7cacf0b3f61b42388233ddae0c1f7bda
+      name: 'Media: commit'
+      type: DEPENDENT
+      key: media.commit
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.commit
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: commit
+      triggers:
+      - uuid: be6675fc90534e78b95d6d2824f85b71
+        expression: change(/Media platform node by Zabbix agent/media.commit)<>0 and length(last(/Media platform node by Zabbix agent/media.commit))>0
+        name: 'Media-node: andere commit actief'
+        priority: INFO
+        description: 'Informatief: nieuwe platform-build actief op deze node.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: d5ba2bb0dfd04bdb890804111e0e24b4
+      name: 'Media: leeftijd nieuwste back-up op deze node'
+      type: DEPENDENT
+      key: media.backup.age
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_age_s
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: backup
+      units: s
+    - uuid: c83d855219424b6bac9d33f9d80f0a20
+      name: 'Media: grootte nieuwste back-up'
+      type: DEPENDENT
+      key: media.backup.size
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_size
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: backup
+      units: B
+    - uuid: 4a1b6769df55424d869ddafc6c4bf657
+      name: 'Media: laatste back-uprun mislukt'
+      type: DEPENDENT
+      key: media.backup.failed
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: backup
+      valuemap:
+        name: MD ja/nee
+      triggers:
+      - uuid: 2cfcd70a4c724846870a50ed5ab4382c
+        expression: min(/Media platform node by Zabbix agent/media.backup.failed,5m)=1
+        name: 'Media-node: back-uprun mislukt'
+        priority: HIGH
+        description: cf-platform-backup.service eindigde niet met success. journalctl -u cf-platform-backup.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 71c639764df343ffb857b1e93887381d
+      name: 'weed mount: service'
+      type: DEPENDENT
+      key: media.mount.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mount_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: mount
+      valuemap:
+        name: MD systemd
+    - uuid: 1d6aa77c0cce42aabcff0df485da5ead
+      name: 'weed mount: aanwezig en antwoordt'
+      type: DEPENDENT
+      key: media.mount.ok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mount_responsive
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: mount
+      valuemap:
+        name: MD ja/nee
+      triggers:
+      - uuid: 780199f10e074bc0b3eaef7bf793559b
+        expression: max(/Media platform node by Zabbix agent/media.mount.ok,3m)=0
+        name: 'Media-node: weed mount (/srv/platform-data) weg of hangt'
+        priority: HIGH
+        description: De FUSE-mount van SeaweedFS ontbreekt of 'stat' hangt > 5 s (bevroor 29/11). Bestanden onbereikbaar.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 0d3f7e1a976a4d978274e347e49e9bd7
+      name: 'weed mount: herstarts'
+      type: DEPENDENT
+      key: media.mount.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mount_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: mount
+      triggers:
+      - uuid: c679533716c545d7ba5291e33dcff8e5
+        expression: change(/Media platform node by Zabbix agent/media.mount.restarts)>0
+        name: 'Media-node: weed mount herstart (geheugenlek/OOM?)'
+        priority: WARNING
+        description: 'cf-platform-mount is herstart: meestal MemoryMax 2G bereikt door het bekende geheugenlek.'
+        manual_close: 'YES'
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 0026424792654ab287832c690af615df
+      name: 'weed mount: geheugen'
+      type: DEPENDENT
+      key: media.mount.mem
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mount_mem
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: mount
+      units: B
+    - uuid: f8ccf22b2f5c4a2bb0dbd96bec390f08
+      name: 'weed mount: geheugen t.o.v. MemoryMax'
+      type: DEPENDENT
+      key: media.mount.mempct
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mount_mem_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: mount
+      units: '%'
+      triggers:
+      - uuid: de069030c7e049098309ded388800c73
+        expression: min(/Media platform node by Zabbix agent/media.mount.mempct,15m)>{$MD.MOUNT.MEM.WARN}
+        name: 'Media-node: weed mount gebruikt > {$MD.MOUNT.MEM.WARN}% van MemoryMax'
+        priority: WARNING
+        description: Het bekende geheugenlek van weed mount; bij 100% wordt hij gekild en hangt de mount even.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 2541b22f914a44bdb2f82b2896127cbb
+      name: 'etcd: service'
+      type: DEPENDENT
+      key: media.etcd.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.etcd_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: etcd
+      valuemap:
+        name: MD systemd
+      triggers:
+      - uuid: 8aff0a103f5846719b3132980701f62d
+        expression: max(/Media platform node by Zabbix agent/media.etcd.service,3m)<>1
+        name: 'Media-node: etcd draait niet'
+        priority: HIGH
+        description: etcd (Patroni-DCS) ontbreekt op deze node.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c137938c745840018032e5023eba2c9d
+      name: 'ClamAV: clamav-daemon'
+      type: DEPENDENT
+      key: media.clamd.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.clamd_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: clamd
+      valuemap:
+        name: MD systemd
+    - uuid: 5e32f0603aad44b6b3772a417e9f3f79
+      name: 'ClamAV: PING op 172.17.0.1:3310'
+      type: DEPENDENT
+      key: media.clamd.ping
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.clamd_ping
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: clamd
+      valuemap:
+        name: MD ja/nee
+    - uuid: 71311414450b4ac2ba82e7eda357aed2
+      name: qBittorrent-container draait
+      type: DEPENDENT
+      key: media.qbit.running
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.qbit_running
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: qbit
+      valuemap:
+        name: MD ja/nee
+    - uuid: c7089ef1701546a9a7669abd6118a1bf
+      name: Platform-container draait
+      type: DEPENDENT
+      key: media.platform.app
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.platform_running
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: platform
+      valuemap:
+        name: MD ja/nee
+    - uuid: 8936e4c72c7840beaa2b82e3a019eccf
+      name: Draaiende cf-platform-containers
+      type: DEPENDENT
+      key: media.platform.containers
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.platform_containers_running
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: platform
+    - uuid: 2320632f7a3a4ac19c02948527a2ab5e
+      name: GPU-helpers aanwezig (ondertitelaar/upscaler)
+      type: DEPENDENT
+      key: media.gpuhelpers.total
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpu_helpers_total
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: gpuhelpers
+    - uuid: 9f5f5e1922824ca9bd6196fa3f6e11a2
+      name: GPU-helpers actief
+      type: DEPENDENT
+      key: media.gpuhelpers.running
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpu_helpers_running
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: gpuhelpers
+    - uuid: 7e29c25f8445453e81287934df04d11a
+      name: GPU zichtbaar (nvidia-smi)
+      type: DEPENDENT
+      key: media.gpu.present
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpu_present
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: gpu
+      valuemap:
+        name: MD GPU
+    - uuid: 17dd885490f0423db14d3e03763ba1c5
+      name: GPU-temperatuur
+      type: DEPENDENT
+      key: media.gpu.temp
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpu_temp
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: gpu
+      units: °C
+    - uuid: 277d32da3d3441f3849d16d264810836
+      name: GPU-belasting
+      type: DEPENDENT
+      key: media.gpu.util
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpu_util
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: gpu
+      units: '%'
+    - uuid: e7602e00bc344fbda4208c42010f67f0
+      name: GPU-geheugen
+      type: DEPENDENT
+      key: media.gpu.mem
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpu_mem_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: gpu
+      units: '%'
+    - uuid: 4c624132c56c48378ac3dc7df71a3c99
+      name: 'Media: database via DB-VIP bereikbaar'
+      type: DEPENDENT
+      key: media.db.vipready
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.db_vip_ready
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: db
+      valuemap:
+        name: MD ja/nee
+      triggers:
+      - uuid: 528f34f3385b41f6b9e01340262948cf
+        expression: max(/Media platform node by Zabbix agent/media.db.vipready,2m)=0
+        name: 'Media-node: database via DB-VIP niet bereikbaar'
+        priority: HIGH
+        description: pg_isready naar {$MD.DB.VIP}:5432 faalt vanaf deze node.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 4c63b0c8df9341219420ebfa5cb8dce5
+      name: 'Patroni: service'
+      type: DEPENDENT
+      key: media.patroni.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: MD systemd
+      triggers:
+      - uuid: 0ec1868c53284eac835e69669f9f2dd7
+        expression: min(/Media platform node by Zabbix agent/media.patroni.service,2m)<>1
+        name: 'Media-node: Patroni-service draait niet'
+        priority: HIGH
+        description: 'Patroni beheert PostgreSQL. Status: systemctl status patroni; journalctl -u patroni.'
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: b938d9cf19084dc1ba4ed1b16dfe2c81
+      name: 'Patroni: herstarts'
+      type: DEPENDENT
+      key: media.patroni.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: 63d50318e028466f81fd5c6a132d60d9
+      name: 'Patroni: REST API bereikbaar'
+      type: DEPENDENT
+      key: media.patroni.api
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_api_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: MD ja/nee
+      triggers:
+      - uuid: c729ee33611c41b8ae3a231aeab7b004
+        expression: max(/Media platform node by Zabbix agent/media.patroni.api,3m)=0
+        name: 'Media-node: Patroni REST API antwoordt niet'
+        priority: AVERAGE
+        description: GET /patroni op de lokale Patroni-API faalt (poort uit restapi.listen).
+        dependencies:
+        - *id001
+        - &id003
+          name: 'Media-node: Patroni-service draait niet'
+          expression: min(/Media platform node by Zabbix agent/media.patroni.service,2m)<>1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 4a1393edb6074a2790fec013fd88da78
+      name: 'Patroni: rol'
+      type: DEPENDENT
+      key: media.patroni.role
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_role
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: MD Patroni-rol
+    - uuid: 665e42bb31dd436cb2325f40b537a77b
+      name: 'Patroni: toestand'
+      type: DEPENDENT
+      key: media.patroni.state
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_state
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+      triggers:
+      - uuid: 0753451eab504658904c6d7d22e743aa
+        expression: count(/Media platform node by Zabbix agent/media.patroni.state,{$MD.PG.STUCK.TIME},"regexp","^(running|streaming)$")=0 and count(/Media platform node by Zabbix agent/media.patroni.state,{$MD.PG.STUCK.TIME})>0
+        name: 'Media-node: Patroni blijft hangen in starting/stopping'
+        priority: HIGH
+        description: Patroni meldt al {$MD.PG.STUCK.TIME} geen 'running' (bv. 'starting as standby' zonder leider, 6/12).
+        dependencies: &id004
+        - *id001
+        - *id003
+        - &id005
+          name: 'Media-node: Patroni REST API antwoordt niet'
+          expression: max(/Media platform node by Zabbix agent/media.patroni.api,3m)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 94081143f68e43dcbe01ca0e1ac350c3
+      name: 'Patroni: replica streamt'
+      type: DEPENDENT
+      key: media.patroni.streaming
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.replica_streaming
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: MD ja/nee
+    - uuid: 3c6414377ec7457b9131e8f13b83c2f4
+      name: 'Patroni: timeline'
+      type: DEPENDENT
+      key: media.patroni.timeline
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.timeline
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: 34ac4ad6f77e477a90b2be6958223965
+      name: 'Patroni: andere timeline dan leider'
+      type: DEPENDENT
+      key: media.patroni.timeline_diff
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.timeline_diff
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: MD ja/nee
+      triggers:
+      - uuid: 5621e2b93f634237818b4c189c842c3b
+        expression: min(/Media platform node by Zabbix agent/media.patroni.timeline_diff,5m)=1
+        name: 'Media-node: replica zit op andere timeline dan de leider'
+        priority: HIGH
+        description: 'Timeline-fork (zoals cf-03 op 6/12). Lost zichzelf niet op: reinit nodig.'
+        dependencies: *id004
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: bd9fe2da51db4fc0b45f92a7fda130d0
+      name: 'Patroni: aantal leiders (zicht van deze node)'
+      type: DEPENDENT
+      key: media.patroni.leaders
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cluster_leaders
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+      triggers:
+      - uuid: 7e816681246a4e4cb9786c4a6492fd81
+        expression: max(/Media platform node by Zabbix agent/media.patroni.leaders,2m)=0
+        name: 'Media-node: Patroni ziet geen leider'
+        priority: AVERAGE
+        description: Volgens /cluster op deze node is er geen leader. Clusterbrede alarmering zit in de cluster-template.
+        dependencies: *id004
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 7f5dd04e14d646f99d5f36b58c86888d
+      name: 'Patroni: aantal leden'
+      type: DEPENDENT
+      key: media.patroni.members
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cluster_members
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: cbc69eb519094e0c9d648bd220c51305
+      name: 'Patroni: replicatie-achterstand deze node'
+      type: DEPENDENT
+      key: media.patroni.lag
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.own_lag_bytes
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+      units: B
+      triggers:
+      - uuid: a7dec102351c4901b53979dd475219e8
+        expression: min(/Media platform node by Zabbix agent/media.patroni.lag,5m)>{$MD.PG.LAG.WARN}
+        name: 'Media-node: replica-achterstand > {$MD.PG.LAG.WARN}'
+        priority: WARNING
+        description: Replica loopt achter op de leider.
+        dependencies:
+        - *id001
+        - *id003
+        - *id005
+        - name: 'Media-node: PostgreSQL-replica repliceert niet'
+          expression: max(/Media platform node by Zabbix agent/media.patroni.role,5m)=0 and max(/Media platform node by Zabbix agent/media.patroni.streaming,{$MD.PG.STREAM.TIME})=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 63b02f9a57b34c50b9af56c44442cf40
+        expression: min(/Media platform node by Zabbix agent/media.patroni.lag,10m)>{$MD.PG.LAG.HIGH}
+        name: 'Media-node: replica-achterstand > {$MD.PG.LAG.HIGH}'
+        priority: HIGH
+        description: 'Grote achterstand: WAL kan wegvallen, dan helpt alleen nog reinit.'
+        dependencies:
+        - *id001
+        - *id003
+        - *id005
+        - name: 'Media-node: PostgreSQL-replica repliceert niet'
+          expression: max(/Media platform node by Zabbix agent/media.patroni.role,5m)=0 and max(/Media platform node by Zabbix agent/media.patroni.streaming,{$MD.PG.STREAM.TIME})=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 100ebe306e0044099b288dcc56e23ca3
+      name: 'Patroni: grootste replica-achterstand cluster'
+      type: DEPENDENT
+      key: media.patroni.maxlag
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.max_lag_bytes
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+      units: B
+    - uuid: 84db8c439b344b39b7919048dc14f28b
+      name: 'PostgreSQL: pg_isready'
+      type: DEPENDENT
+      key: media.pg.isready
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_isready
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: pg
+      valuemap:
+        name: MD pg_isready
+      triggers:
+      - uuid: 23e3995313ab4bac8ee9edb7067ca877
+        expression: min(/Media platform node by Zabbix agent/media.pg.isready,{$MD.PG.STUCK.TIME})>=1
+        name: 'Media-node: PostgreSQL weigert verbindingen of antwoordt niet'
+        priority: HIGH
+        description: pg_isready = 'weigert' of 'geen antwoord' sinds {$MD.PG.STUCK.TIME}. Op 6/12 bleef een oude postmaster hangen in 'shutting down' na een OOM-kill van Patroni; alleen pg_ctl stop -m immediate hielp.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 091bece80125476c924c8b366becbbf9
+      name: 'PostgreSQL: alleen checkpointer actief'
+      type: DEPENDENT
+      key: media.pg.only_checkpointer
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_only_checkpointer
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: pg
+      valuemap:
+        name: MD ja/nee
+    - uuid: 56aac738d7fa4077b527a36a9f6d2f74
+      name: OOM-kills (cgroup, teller)
+      type: DEPENDENT
+      key: media.oom.kills
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.oom_kills
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: oom
+    - uuid: 4549bdbe75eb48989c900be9c14c8780
+      name: OOM-kills nieuw
+      type: DEPENDENT
+      key: media.oom.new
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.oom_kills
+        error_handler: DISCARD_VALUE
+      - type: SIMPLE_CHANGE
+        parameters:
+        - ''
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: oom
+      triggers:
+      - uuid: 8e793106f75d4500ab8e9cb38a2d3abf
+        expression: max(/Media platform node by Zabbix agent/media.oom.new,30m)>0
+        name: 'Media-node: OOM-kill in container'
+        priority: AVERAGE
+        description: 'De kernel heeft in deze CT een proces gekild wegens geheugengebrek (6/12: Patroni). Zie journalctl en het geheugengebruik. Lost vanzelf op na 30 min zonder nieuwe kills.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: b41478b2a6634c89af4b84ac1d12dcef
+      name: 'Patroni: laatste stop was OOM-kill'
+      type: DEPENDENT
+      key: media.patroni.oom
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_oom_result
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: MD ja/nee
+    - uuid: 9cdc373dd2054b1e8b419af07201c469
+      name: Geheugen beschikbaar (%)
+      type: DEPENDENT
+      key: media.mem.pavailable
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mem_available_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: mem
+      units: '%'
+      triggers:
+      - uuid: 88bcff0ada774746a73df5e246be4905
+        expression: max(/Media platform node by Zabbix agent/media.mem.pavailable,5m)<{$MD.MEM.WARN}
+        name: 'Media-node: weinig geheugen (< {$MD.MEM.WARN}%)'
+        priority: WARNING
+        description: CT's hebben 3 GB. Bij te weinig geheugen sneuvelt Patroni als eerste (6/12).
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: d34301c66268430aad5dc790a25ebd65
+        expression: max(/Media platform node by Zabbix agent/media.mem.pavailable,2m)<{$MD.MEM.CRIT}
+        name: 'Media-node: bijna geen geheugen (< {$MD.MEM.CRIT}%)'
+        priority: HIGH
+        description: OOM-kill dreigt.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 2079fe25d57b4e51a6b226835db71d3a
+      name: Load (5 min)
+      type: DEPENDENT
+      key: media.load5
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.load5
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: media.status
+      tags:
+      - tag: component
+        value: load5
+      triggers:
+      - uuid: c6e4b0a2a4234a688e9ba8931d374f3b
+        expression: min(/Media platform node by Zabbix agent/media.load5,10m)>{$MD.LOAD.MAX}
+        name: 'Media-node: hoge load (> {$MD.LOAD.MAX})'
+        priority: WARNING
+        description: 'Hoge load (6/12: 18 tijdens drift-herstel). Geen updates/herstel op de DB-primary nu.'
+        tags:
+        - tag: scope
+          value: availability
+    macros:
+    - macro: '{$MD.MOUNT.MEM.WARN}'
+      value: '85'
+      description: weed mount geheugen t.o.v. MemoryMax (%)
+    - macro: '{$MD.GPU.LOSTTIME}'
+      value: 5m
+      description: Hoe lang de GPU weg mag zijn
+    - macro: '{$MD.APP.VIP}'
+      value: 192.168.10.145
+      description: App-VIP (alleen ter info in beschrijvingen; collector leest eigen config)
+    - macro: '{$MD.DB.VIP}'
+      value: 192.168.10.144
+      description: DB-VIP (ter info)
+    - macro: '{$MD.HEALTH.PATH}'
+      value: /health/ready
+      description: Health-pad
+    - macro: '{$MD.STATUS.INTERVAL}'
+      value: 30s
+      description: Hoe vaak de agent het statusbestand leest
+    - macro: '{$MD.STATUS.MAXAGE}'
+      value: '180'
+      description: Max. leeftijd statusbestand (s)
+    - macro: '{$MD.FAILED.TIME}'
+      value: 10m
+      description: Hoe lang de platform op failed mag staan
+    - macro: '{$MD.PG.STREAM.TIME}'
+      value: 5m
+      description: Hoe lang een replica niet mag streamen
+    - macro: '{$MD.PG.STUCK.TIME}'
+      value: 3m
+      description: Hoe lang Patroni/PostgreSQL in een tussentoestand mag hangen
+    - macro: '{$MD.PG.LAG.WARN}'
+      value: '67108864'
+      description: Replica-achterstand waarschuwing (bytes, 64 MB)
+    - macro: '{$MD.PG.LAG.HIGH}'
+      value: '1073741824'
+      description: Replica-achterstand hoog (bytes, 1 GB)
+    - macro: '{$MD.MEM.WARN}'
+      value: '15'
+      description: Beschikbaar geheugen waarschuwing (%)
+    - macro: '{$MD.MEM.CRIT}'
+      value: '5'
+      description: Beschikbaar geheugen kritiek (%)
+    - macro: '{$MD.LOAD.MAX}'
+      value: '6'
+      description: Load-drempel (5 min)
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: media
+    valuemaps:
+    - uuid: 5c30e0910eb843cdb5cac54ad59cdb5d
+      name: MD ja/nee
+      mappings:
+      - value: '0'
+        newvalue: nee
+      - value: '1'
+        newvalue: ja
+    - uuid: 3ef8dceed35e4142aa3849656eb876ec
+      name: MD systemd
+      mappings:
+      - value: '0'
+        newvalue: inactief
+      - value: '1'
+        newvalue: actief
+      - value: '2'
+        newvalue: failed
+      - value: '3'
+        newvalue: bezig
+      - value: '4'
+        newvalue: onbekend
+    - uuid: 8e8e441b5a5f498baea70247f5f59cf3
+      name: MD Patroni-rol
+      mappings:
+      - value: '-1'
+        newvalue: onbekend
+      - value: '0'
+        newvalue: replica
+      - value: '1'
+        newvalue: leider
+      - value: '2'
+        newvalue: standby-leider
+    - uuid: bed54fc746f946dd86b883a7a80f89e3
+      name: MD GPU
+      mappings:
+      - value: '-1'
+        newvalue: geen nvidia-smi
+      - value: '0'
+        newvalue: weg
+      - value: '1'
+        newvalue: ok
+    - uuid: 73da56e2c4904df0a44ec1b984c961ab
+      name: MD pg_isready
+      mappings:
+      - value: '0'
+        newvalue: aanvaardt
+      - value: '1'
+        newvalue: weigert
+      - value: '2'
+        newvalue: geen antwoord
+      - value: '3'
+        newvalue: geen poging
+  - uuid: dd9d3d7128c047ca9e144e3ef482f8af
+    template: Media platform cluster
+    name: Media platform cluster
+    description: 'Clusterbrede media-checks: /health/ready via VIP, DB-VIP, en tellingen over de nodes in hostgroep ''Media'' (VIP precies op één node, één Patroni-leider, streamende replica''s). Koppel aan een hulphost zonder agent, bv. ''media-cluster-zbx''.'
+    groups:
+    - name: Templates/Media
+    items:
+    - uuid: 68c979c764f445ca969780f8f61cb1d0
+      name: 'Media: health via app-VIP'
+      type: HTTP_AGENT
+      key: media.vip.health
+      delay: 1m
+      history: 7d
+      value_type: TEXT
+      url: '{$MD.URL}{$MD.HEALTH.PATH}'
+      timeout: 10s
+      status_codes: '200'
+      description: Body van de health-endpoint via de app-VIP. Geen 200 = item onbeschikbaar = nodata-alarm.
+      tags:
+      - tag: component
+        value: health
+    - uuid: 0007fd64515b433fb609c74f8db0135a
+      name: 'Media: health OK via VIP'
+      type: DEPENDENT
+      key: media.vip.health.ok
+      delay: '0'
+      value_type: UNSIGNED
+      valuemap:
+        name: MD ja/nee
+      master_item:
+        key: media.vip.health
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'try { var j = JSON.parse(value); } catch (e) { return 0; } var c = j.checks || {}; return (String(j.status).toLowerCase() === ''ok'' && c.database === ''ok'' && c.data === ''ok'') ? 1 : 0;'
+      tags:
+      - tag: component
+        value: health
+    - uuid: a2a7b6733867472a8fde1cd19dc74ee7
+      name: 'Media: DB-VIP bereikbaar vanaf de nodes (5432)'
+      type: CALCULATED
+      key: media.cluster.dbvipready
+      delay: 1m
+      params: max(last_foreach(/*/media.db.vipready?[group="Media"]))
+      value_type: UNSIGNED
+      valuemap:
+        name: MD ja/nee
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: 08d0993f07b040dfb427a84eca255f45
+        expression: max(/Media platform cluster/media.cluster.dbvipready,3m)=0
+        name: 'Media: DB-VIP {$MD.DB.VIP}:5432 niet bereikbaar'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Geen enkele node bereikt de database via de DB-VIP (pg_isready op de nodes). De Zabbix-server meet 5432 niet zelf; de firewall laat 5432 alleen voor de clusternodes toe.
+    - uuid: d8fab7ffeb5143d5b11466504776254c
+      name: 'Cluster: nodes met app-VIP'
+      type: CALCULATED
+      key: media.cluster.appvip
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/media.vip.app?[group="Media"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 9e08412dd5b44ef2bd39d2d28d152b89
+        expression: min(/Media platform cluster/media.cluster.appvip,1m)>1
+        name: 'Media: app-VIP op meer dan één node (split-brain)'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: 'Twee nodes claimen {$MD.APP.VIP}: VRRP-verkeer tussen de nodes geblokkeerd?'
+      - uuid: 765690f8dbef4c1f974242fe614d9897
+        expression: max(/Media platform cluster/media.cluster.appvip,2m)=0
+        name: 'Media: app-VIP op geen enkele node'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'Media: niet bereikbaar of niet gezond via app-VIP'
+          expression: nodata(/Media platform cluster/media.vip.health,3m)=1 or max(/Media platform cluster/media.vip.health.ok,2m)=0
+    - uuid: 67ce87cb7b9b4c2f8ae333ddd9b937e6
+      name: 'Cluster: nodes met DB-VIP'
+      type: CALCULATED
+      key: media.cluster.dbvip
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/media.vip.db?[group="Media"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: e46a491767624bea9498d70d5eba1186
+        expression: min(/Media platform cluster/media.cluster.dbvip,1m)>1
+        name: 'Media: DB-VIP op meer dan één node (split-brain)'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: f6468f6718ca44098defc52ce3234284
+        expression: max(/Media platform cluster/media.cluster.dbvip,2m)=0
+        name: 'Media: DB-VIP op geen enkele node'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Zie keepalived conf.d-include en script cf_pg.
+        dependencies:
+        - name: 'Media: DB-VIP {$MD.DB.VIP}:5432 niet bereikbaar'
+          expression: max(/Media platform cluster/media.cluster.dbvipready,3m)=0
+    - uuid: 3471a88ca2664613a1556ad32f1ab59d
+      name: 'Cluster: Patroni-leiders'
+      type: CALCULATED
+      key: media.cluster.leaders
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/media.patroni.role?[group="Media"]),"eq",1)
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 05db412010714e269f2c921cad71893d
+        expression: max(/Media platform cluster/media.cluster.leaders,1m)=0
+        name: 'Media: geen Patroni-leider in het cluster'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: 'Geen enkele node is Patroni-leider: de database is alleen-lezen of weg.'
+      - uuid: c2753fbff2854e9e8080b996f1d5ce05
+        expression: min(/Media platform cluster/media.cluster.leaders,1m)>1
+        name: 'Media: meer dan één Patroni-leider'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Split-brain in de database.
+    - uuid: c3df125c6a844a6f826d0bd7e4466da6
+      name: 'Cluster: streamende replica''s'
+      type: CALCULATED
+      key: media.cluster.streaming
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/media.patroni.streaming?[group="Media"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 5946f1913153407b96cf44fb9ec3cd9c
+        expression: max(/Media platform cluster/media.cluster.streaming,10m)<{$MD.PG.REPLICAS.MIN}
+        name: 'Media: minder dan {$MD.PG.REPLICAS.MIN} streamende replica''s (DB-HA gedegradeerd)'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Op 6/12 bleek DB-HA feitelijk weg (cf-01 lag 30 GB, cf-03 timeline-fork) zonder dat iemand het zag.
+        dependencies:
+        - name: 'Media: geen Patroni-leider in het cluster'
+          expression: max(/Media platform cluster/media.cluster.leaders,1m)=0
+    - uuid: 86d114f3627c4a2aa52403bbc296fef4
+      name: 'Cluster: actieve platforms'
+      type: CALCULATED
+      key: media.cluster.platforms
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/media.platform.service?[group="Media"]),"eq",1)
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: e67ba4ac7ceb4b3ea890bfbacf0f500a
+        expression: max(/Media platform cluster/media.cluster.platforms,5m)=0
+        name: 'Media: geen actieve platform in het cluster'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: 'cf-platform draait nergens: het mediaplatform is plat.'
+        dependencies:
+        - name: 'Media: niet bereikbaar of niet gezond via app-VIP'
+          expression: nodata(/Media platform cluster/media.vip.health,3m)=1 or max(/Media platform cluster/media.vip.health.ok,2m)=0
+      - uuid: d235007a145c43eba96013a903a9f25d
+        expression: min(/Media platform cluster/media.cluster.platforms,5m)>1
+        name: 'Media: meer dan één actieve platform'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: availability
+        description: Dubbele taken/meldingen.
+    - uuid: 6345fe4e04724b83870303f04058c6b5
+      name: 'Cluster: actieve cf-seaweedfs'
+      type: CALCULATED
+      key: media.cluster.api
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/media.api.service?[group="Media"]),"eq",1)
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: b967751d945449d0b395c21e51dcf15c
+      name: 'Cluster: leeftijd nieuwste back-up (alle nodes)'
+      type: CALCULATED
+      key: media.cluster.backupage
+      delay: 1m
+      value_type: FLOAT
+      params: min(last_foreach(/*/media.backup.age?[group="Media"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: c45f4158d7b9496f82c083f2f10af405
+        expression: min(/Media platform cluster/media.cluster.backupage,30m)>{$MD.BACKUP.MAXAGE}
+        name: 'Media: geen back-up jonger dan {$MD.BACKUP.MAXAGE}'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Geen enkele node heeft een recente dump in /var/backups/cf-media. De back-up draait alleen op de node met de DB-VIP en (platform-ctl.sh backup).
+    - uuid: 21781c08f4d44298b8631ecd959d4c31
+      name: 'Cluster: nodes met verse status'
+      type: CALCULATED
+      key: media.cluster.nodesup
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/media.status.age?[group="Media"]),"lt",{$MD.STATUS.MAXAGE})
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: c3226ded38d0418ab4e9403e842c6e8e
+        expression: max(/Media platform cluster/media.cluster.nodesup,5m)<{$MD.NODES.MIN}
+        name: 'Media: minder dan {$MD.NODES.MIN} nodes leveren status'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Een of meer media-nodes ligt plat of de collector draait niet. Met 2 nodes geen quorum-marge.
+    macros:
+    - macro: '{$MD.URL}'
+      value: http://192.168.10.145
+      description: Basis-URL via app-VIP
+    - macro: '{$MD.APP.VIP}'
+      value: 192.168.10.145
+      description: App-VIP
+    - macro: '{$MD.DB.VIP}'
+      value: 192.168.10.144
+      description: DB-VIP
+    - macro: '{$MD.HEALTH.PATH}'
+      value: /health/ready
+      description: Health-pad
+    - macro: '{$MD.PG.REPLICAS.MIN}'
+      value: '2'
+      description: Minimaal aantal streamende replica's
+    - macro: '{$MD.BACKUP.MAXAGE}'
+      value: '93600'
+      description: Max. leeftijd nieuwste back-up (s, 26 u)
+    - macro: '{$MD.NODES.MIN}'
+      value: '3'
+      description: Minimaal aantal nodes met verse status
+    - macro: '{$MD.STATUS.MAXAGE}'
+      value: '180'
+      description: Max. leeftijd statusbestand (s)
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: media
+    valuemaps:
+    - uuid: f6e392288d7346d988fed0646f6fe554
+      name: MD ja/nee
+      mappings:
+      - value: '0'
+        newvalue: nee
+      - value: '1'
+        newvalue: ja
+  triggers:
+  - uuid: 38c5275982d24fda820a3537e2e25b76
+    expression: min(/Media platform node by Zabbix agent/media.vip.app,5m)=1 and max(/Media platform node by Zabbix agent/media.clamd.ping,5m)=0
+    name: 'Media-node: ClamAV (virusscan) antwoordt niet op de VIP-node'
+    priority: AVERAGE
+    description: clamd antwoordt niet op 172.17.0.1:3310 (socket-drop-in clusterforge-tcp.conf?); uploads worden niet gescand.
+    dependencies: *id002
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 1d799778f0594e65b89da14bef311ef2
+    expression: min(/Media platform node by Zabbix agent/media.vip.app,5m)=1 and max(/Media platform node by Zabbix agent/media.qbit.running,5m)=0
+    name: 'Media-node: qBittorrent draait niet op de VIP-node'
+    priority: AVERAGE
+    description: cf-platform-qbittorrent-1 hoort op de VIP-node te draaien.
+    dependencies: *id002
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 45fc5b427ed54f9bbfc1ed6234a1a089
+    expression: min(/Media platform node by Zabbix agent/media.gpuhelpers.total,10m)>0 and max(/Media platform node by Zabbix agent/media.gpuhelpers.running,10m)<last(/Media platform node by Zabbix agent/media.gpuhelpers.total)
+    name: 'Media-node: GPU-helper (ondertitelaar/upscaler) gestopt'
+    priority: WARNING
+    description: Een van de GPU-containers op de GPU-node draait niet.
+    dependencies: *id002
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 55dca01d3ea844f1a07f7e68c411a83f
+    expression: min(/Media platform node by Zabbix agent/media.gpuhelpers.total,5m)>0 and max(/Media platform node by Zabbix agent/media.gpu.present,{$MD.GPU.LOSTTIME})=0
+    name: 'Media-node: GPU niet meer zichtbaar'
+    priority: HIGH
+    description: nvidia-smi faalt op de GPU-node (Xid 79 zoals 25/11?). Ondertitels en upscaling liggen stil.
+    dependencies: *id002
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 5334a210bc854a7192db8138b349acfc
+    expression: min(/Media platform node by Zabbix agent/media.vip.app,3m)=1 and max(/Media platform node by Zabbix agent/media.platform.service,3m)<>1
+    name: 'Media-node: VIP-node zonder platform'
+    priority: HIGH
+    description: cf-platform (compose-stack) draait alleen op de VIP-node; hier hoort hij actief te zijn.
+    dependencies: *id002
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 850d0127b84b4a928735ca9418f116fb
+    expression: max(/Media platform node by Zabbix agent/media.vip.app,5m)=0 and min(/Media platform node by Zabbix agent/media.platform.service,5m)=1
+    name: 'Media-node: platform draait op node zonder app-VIP'
+    priority: WARNING
+    description: cf-platform op twee nodes tegelijk = dubbele taken, twee qBittorrents. Hoort alleen op de VIP-node.
+    dependencies: *id002
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 7b0be84eee3846c5aa1a5fb238629d0d
+    expression: min(/Media platform node by Zabbix agent/media.vip.db,2m)=1 and max(/Media platform node by Zabbix agent/media.patroni.role,2m)<>1
+    name: 'Media-node: DB-VIP staat op node die geen Patroni-leider is'
+    priority: HIGH
+    description: De DB-VIP hoort op de Patroni-leider (keepalived-script cf_pg). Anders schrijft het platform naar een replica of niets.
+    dependencies: *id004
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 8bcec1d2de5f4f119c2fa13dd16b8f3d
+    expression: min(/Media platform node by Zabbix agent/media.patroni.role,3m)=1 and max(/Media platform node by Zabbix agent/media.vip.db,3m)=0
+    name: 'Media-node: Patroni-leider zonder DB-VIP'
+    priority: HIGH
+    description: 'Leider heeft de DB-VIP niet: o.a. ontbrekende ''include /etc/keepalived/conf.d/*.conf'' (6/12).'
+    dependencies:
+    - *id001
+    - *id003
+    - *id005
+    - name: 'Media-node: keepalived draait niet'
+      expression: min(/Media platform node by Zabbix agent/media.keepalived.service,2m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: a9a4ad0299174a9a89d649f725cd9784
+    expression: nodata(/Media platform cluster/media.vip.health,3m)=1 or max(/Media platform cluster/media.vip.health.ok,2m)=0
+    name: 'Media: niet bereikbaar of niet gezond via app-VIP'
+    priority: DISASTER
+    tags:
+    - tag: scope
+      value: availability
+    description: GET {$MD.URL}{$MD.HEALTH.PATH} geeft al 2-3 min geen 200 met status ok. media.jbogaert.be is dan plat.
+  - uuid: 845f94af4d7a44cd82dbc93d052c185f
+    expression: nodata(/Media platform node by Zabbix agent/media.status,5m)=1 or last(/Media platform node by Zabbix agent/media.status.age)>{$MD.STATUS.MAXAGE}
+    name: 'Media-node: geen verse statusgegevens (collector of agent ligt stil)'
+    priority: AVERAGE
+    description: 'De timer media-zbx.timer schrijft elke 30 s /run/media-zbx/status.json. Controleer: systemctl status media-zbx.timer media-zbx.service'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: e74fb793e39c40cdbe305b2f4e3606bc
+    expression: min(/Media platform node by Zabbix agent/media.vip.app,2m)=1 and max(/Media platform node by Zabbix agent/media.health.ok,2m)=0
+    name: 'Media-node: VIP-node meldt ready niet OK'
+    priority: HIGH
+    description: GET {$MD.HEALTH.PATH} op 127.0.0.1 geeft geen 200 met status ok op de node met de app-VIP.
+    dependencies:
+    - *id001
+    - name: 'Media-node: SeaweedFS (cf-seaweedfs) draait niet'
+      expression: max(/Media platform node by Zabbix agent/media.api.service,3m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: a8d1dc84dd594b8f9fc0d40f8b24cf36
+    expression: min(/Media platform node by Zabbix agent/media.vip.app,2m)=1 and max(/Media platform node by Zabbix agent/media.health.dbok,2m)=0
+    name: 'Media-node: ready meldt database niet up'
+    priority: HIGH
+    description: '/health/ready op de VIP-node: database niet ok.'
+    dependencies:
+    - *id001
+    - name: 'Media-node: SeaweedFS (cf-seaweedfs) draait niet'
+      expression: max(/Media platform node by Zabbix agent/media.api.service,3m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 74e040d82d824e479424d58c32750ab2
+    expression: min(/Media platform node by Zabbix agent/media.vip.app,3m)=1 and max(/Media platform node by Zabbix agent/media.health.data,3m)=0
+    name: 'Media-node: ready meldt gedeelde opslag (data) niet ok'
+    priority: HIGH
+    description: '/health/ready op de VIP-node: ''data'' niet ok (SeaweedFS/NAS).'
+    dependencies:
+    - *id001
+    - name: 'Media-node: SeaweedFS (cf-seaweedfs) draait niet'
+      expression: max(/Media platform node by Zabbix agent/media.api.service,3m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 840562e64a754094a3cfd93e6d92db67
+    expression: max(/Media platform node by Zabbix agent/media.patroni.role,5m)=0 and max(/Media platform node by Zabbix agent/media.patroni.streaming,{$MD.PG.STREAM.TIME})=0
+    name: 'Media-node: PostgreSQL-replica repliceert niet'
+    priority: HIGH
+    description: 'Deze node is replica maar streamt niet van de leader (bv. WAL al weg, timeline-fork). DB-HA bestaat dan feitelijk niet. Herstel: patronictl reinit (CF mag dit automatisch).'
+    dependencies: *id004
+    tags:
+    - tag: scope
+      value: availability

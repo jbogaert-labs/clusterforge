@@ -1,0 +1,1062 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 024d9d1867cd466cb7ab11b862931b16
+    name: Templates/aiverslag
+  templates:
+  - uuid: a68b833f7fc04fdc80a5a38dc6fb18ec
+    template: aiverslag by Zabbix agent
+    name: aiverslag by Zabbix agent
+    description: 'aiverslag op CT 151 (LokaleAI-1): webapp, meldwachter, Ollama, de 4 periodieke taken, GPU (3060 Ti), schijf/geheugen/OOM. Vereist aiverslag-zbx (collector + UserParameter). Actieve checks, eigen keys (past naast ''Linux by Zabbix agent active''). Gemaakt 7/12/2026.'
+    groups:
+    - name: Templates/aiverslag
+    items:
+    - uuid: 98da8b9dfed24b49a1685bb20022277e
+      name: 'aiverslag: status (ruw)'
+      type: ZABBIX_ACTIVE
+      key: aiverslag.status
+      delay: '{$AIV.STATUS.INTERVAL}'
+      history: 1d
+      value_type: TEXT
+      description: JSON van /run/aiverslag-zbx/status.json (UserParameter).
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 19c5d1acbf074ffda33bbdcdb9994426
+      name: 'aiverslag: leeftijd statusbestand'
+      type: DEPENDENT
+      key: aiverslag.status.age
+      delay: '0'
+      units: s
+      value_type: UNSIGNED
+      master_item:
+        key: aiverslag.status
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var s = JSON.parse(value); var a = Math.floor(Date.now()/1000) - (s.ts || 0); return a < 0 ? 0 : a;'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 90f9924c92694281b1076187b3fd0f78
+      name: Service aiverslag-web
+      type: DEPENDENT
+      key: aiverslag.svc[aiverslag-web]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.services['aiverslag-web'].state
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: service
+      valuemap:
+        name: AIV systemd
+      triggers:
+      - uuid: 5356c85b3aba4c6c89f1fae27c37ab12
+        expression: max(/aiverslag by Zabbix agent/aiverslag.svc[aiverslag-web],3m)<>1
+        name: 'aiverslag: webapp (uvicorn :8088) draait niet'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: De webinterface en de API's. systemctl status aiverslag-web
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: b964ff83df024f1f805a5953920510e9
+      name: Herstarts aiverslag-web
+      type: DEPENDENT
+      key: aiverslag.svc.restarts[aiverslag-web]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.services['aiverslag-web'].restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: service
+    - uuid: 0e59c14c03174a68b4da25e112934fc6
+      name: Service aiverslag-meldwachter
+      type: DEPENDENT
+      key: aiverslag.svc[aiverslag-meldwachter]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.services['aiverslag-meldwachter'].state
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: service
+      valuemap:
+        name: AIV systemd
+      triggers:
+      - uuid: 607306ddab0a44188e6a9bdb0c39575f
+        expression: max(/aiverslag by Zabbix agent/aiverslag.svc[aiverslag-meldwachter],3m)<>1
+        name: 'aiverslag: meldwachter (escalatie, syslog, SNMP-traps) draait niet'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Zonder meldwachter geen escalaties en geen traps/syslogregels. systemctl status aiverslag-meldwachter
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: 4c7f738a6a6142838de7a8f71f77c4b1
+      name: Herstarts aiverslag-meldwachter
+      type: DEPENDENT
+      key: aiverslag.svc.restarts[aiverslag-meldwachter]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.services['aiverslag-meldwachter'].restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: service
+    - uuid: 16fba836dcca477e84c468b63a97dc65
+      name: Service ollama
+      type: DEPENDENT
+      key: aiverslag.svc[ollama]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.services['ollama'].state
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: service
+      valuemap:
+        name: AIV systemd
+      triggers:
+      - uuid: ddf07c9e7901499299b8d8e4a69a5e15
+        expression: max(/aiverslag by Zabbix agent/aiverslag.svc[ollama],3m)<>1
+        name: 'aiverslag: Ollama (lokale AI) draait niet'
+        priority: AVERAGE
+        tags:
+        - tag: scope
+          value: availability
+        description: Zonder Ollama geen AI-analyse (analist, verslag). systemctl status ollama
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: 6f1f70ac9b2348c0b5dda060cf3b23b1
+      name: Herstarts ollama
+      type: DEPENDENT
+      key: aiverslag.svc.restarts[ollama]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.services['ollama'].restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: service
+    - uuid: afc3c0fae8834cfe828b882f0b59bf79
+      name: Timer aiverslag-run
+      type: DEPENDENT
+      key: aiverslag.job.timer[aiverslag-run]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-run'].timer
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      valuemap:
+        name: AIV systemd
+      triggers:
+      - uuid: b009f0e702b64fb3a71cbb43a63a368b
+        expression: max(/aiverslag by Zabbix agent/aiverslag.job.timer[aiverslag-run],5m)<>1
+        name: 'aiverslag: timer van uurlijkse analyse staat niet aan'
+        priority: AVERAGE
+        tags:
+        - tag: scope
+          value: availability
+        description: systemctl enable --now aiverslag-run.timer
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: 5bf253e7edcc4bbeb342ca8c12845490
+      name: Laatste run aiverslag-run (geleden)
+      type: DEPENDENT
+      key: aiverslag.job.age[aiverslag-run]
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-run'].age
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      units: s
+      triggers:
+      - uuid: fe2aa3c2c88e41ab9c8e49261b0b290b
+        expression: min(/aiverslag by Zabbix agent/aiverslag.job.age[aiverslag-run],10m)>{$AIV.RUN.MAXAGE} or max(/aiverslag by Zabbix agent/aiverslag.job.age[aiverslag-run],10m)=-1
+        name: 'aiverslag: uurlijkse analyse heeft te lang niet gedraaid'
+        priority: AVERAGE
+        tags:
+        - tag: scope
+          value: availability
+        description: Laatste einde van aiverslag-run.service is ouder dan {$AIV.RUN.MAXAGE} s (of nooit).
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+        - name: 'aiverslag: timer van uurlijkse analyse staat niet aan'
+          expression: max(/aiverslag by Zabbix agent/aiverslag.job.timer[aiverslag-run],5m)<>1
+    - uuid: 82754a1ae43a4ad9ba355c1ed7609fc4
+      name: Laatste run aiverslag-run mislukt
+      type: DEPENDENT
+      key: aiverslag.job.failed[aiverslag-run]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-run'].failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      valuemap:
+        name: AIV ja/nee
+      triggers:
+      - uuid: 1becc1df89da40eaa1c897c27027309c
+        expression: min(/aiverslag by Zabbix agent/aiverslag.job.failed[aiverslag-run],{$AIV.JOB.FAILTIME})=1
+        name: 'aiverslag: uurlijkse analyse mislukt'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: availability
+        description: De laatste run van aiverslag-run.service eindigde niet met success. journalctl -u aiverslag-run.
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: cf1d2126b6b14d1e88a16fe01bdf4555
+      name: Exitcode aiverslag-run
+      type: DEPENDENT
+      key: aiverslag.job.exit[aiverslag-run]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-run'].exit
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+    - uuid: afc0e060b30b41a5b17f6b46f317e457
+      name: Timer aiverslag-inzicht
+      type: DEPENDENT
+      key: aiverslag.job.timer[aiverslag-inzicht]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-inzicht'].timer
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      valuemap:
+        name: AIV systemd
+      triggers:
+      - uuid: 36e96f1707b7475485ae7df9c351a65d
+        expression: max(/aiverslag by Zabbix agent/aiverslag.job.timer[aiverslag-inzicht],5m)<>1
+        name: 'aiverslag: timer van Inzicht (elke 10 min) staat niet aan'
+        priority: AVERAGE
+        tags:
+        - tag: scope
+          value: availability
+        description: systemctl enable --now aiverslag-inzicht.timer
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: 8bc4385dbe7e455eaf9729ace5806639
+      name: Laatste run aiverslag-inzicht (geleden)
+      type: DEPENDENT
+      key: aiverslag.job.age[aiverslag-inzicht]
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-inzicht'].age
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      units: s
+      triggers:
+      - uuid: 53193d7d1bcc4c5e9782bd92005e1664
+        expression: min(/aiverslag by Zabbix agent/aiverslag.job.age[aiverslag-inzicht],10m)>{$AIV.INZICHT.MAXAGE} or max(/aiverslag by Zabbix agent/aiverslag.job.age[aiverslag-inzicht],10m)=-1
+        name: 'aiverslag: Inzicht (elke 10 min) heeft te lang niet gedraaid'
+        priority: AVERAGE
+        tags:
+        - tag: scope
+          value: availability
+        description: Laatste einde van aiverslag-inzicht.service is ouder dan {$AIV.INZICHT.MAXAGE} s (of nooit).
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+        - name: 'aiverslag: timer van Inzicht (elke 10 min) staat niet aan'
+          expression: max(/aiverslag by Zabbix agent/aiverslag.job.timer[aiverslag-inzicht],5m)<>1
+    - uuid: a5921818d7a6405598d69f7867ef1804
+      name: Laatste run aiverslag-inzicht mislukt
+      type: DEPENDENT
+      key: aiverslag.job.failed[aiverslag-inzicht]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-inzicht'].failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      valuemap:
+        name: AIV ja/nee
+      triggers:
+      - uuid: dee3f0c34c8342b6b9c59f5c186eccf9
+        expression: min(/aiverslag by Zabbix agent/aiverslag.job.failed[aiverslag-inzicht],{$AIV.JOB.FAILTIME})=1
+        name: 'aiverslag: Inzicht (elke 10 min) mislukt'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: availability
+        description: De laatste run van aiverslag-inzicht.service eindigde niet met success. journalctl -u aiverslag-inzicht.
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: f4c51fc41f2f4b0c9969f45321cde413
+      name: Exitcode aiverslag-inzicht
+      type: DEPENDENT
+      key: aiverslag.job.exit[aiverslag-inzicht]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-inzicht'].exit
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+    - uuid: 9724ff64680b48e99fff48e4adef65bd
+      name: Timer aiverslag-werker
+      type: DEPENDENT
+      key: aiverslag.job.timer[aiverslag-werker]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-werker'].timer
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      valuemap:
+        name: AIV systemd
+      triggers:
+      - uuid: dfe2cde721a74e1996cf32d6c803c2f7
+        expression: max(/aiverslag by Zabbix agent/aiverslag.job.timer[aiverslag-werker],5m)<>1
+        name: 'aiverslag: timer van werker (elke 5 min) staat niet aan'
+        priority: AVERAGE
+        tags:
+        - tag: scope
+          value: availability
+        description: systemctl enable --now aiverslag-werker.timer
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: f64b324b7143472abb7566deb1e67f5c
+      name: Laatste run aiverslag-werker (geleden)
+      type: DEPENDENT
+      key: aiverslag.job.age[aiverslag-werker]
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-werker'].age
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      units: s
+      triggers:
+      - uuid: 413945fb74a6472aa9c817bcee659dfe
+        expression: min(/aiverslag by Zabbix agent/aiverslag.job.age[aiverslag-werker],10m)>{$AIV.WERKER.MAXAGE} or max(/aiverslag by Zabbix agent/aiverslag.job.age[aiverslag-werker],10m)=-1
+        name: 'aiverslag: werker (elke 5 min) heeft te lang niet gedraaid'
+        priority: AVERAGE
+        tags:
+        - tag: scope
+          value: availability
+        description: Laatste einde van aiverslag-werker.service is ouder dan {$AIV.WERKER.MAXAGE} s (of nooit).
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+        - name: 'aiverslag: timer van werker (elke 5 min) staat niet aan'
+          expression: max(/aiverslag by Zabbix agent/aiverslag.job.timer[aiverslag-werker],5m)<>1
+    - uuid: 17356fd83a3a4748ac1e0741b4e27617
+      name: Laatste run aiverslag-werker mislukt
+      type: DEPENDENT
+      key: aiverslag.job.failed[aiverslag-werker]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-werker'].failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      valuemap:
+        name: AIV ja/nee
+      triggers:
+      - uuid: 19b106090ab3406482930d885350977d
+        expression: min(/aiverslag by Zabbix agent/aiverslag.job.failed[aiverslag-werker],{$AIV.JOB.FAILTIME})=1
+        name: 'aiverslag: werker (elke 5 min) mislukt'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: availability
+        description: De laatste run van aiverslag-werker.service eindigde niet met success. journalctl -u aiverslag-werker.
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: ec6d8bab2fa24261a34166d282f7f666
+      name: Exitcode aiverslag-werker
+      type: DEPENDENT
+      key: aiverslag.job.exit[aiverslag-werker]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-werker'].exit
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+    - uuid: cb2eaa69eba44eec8628b1c0689a648a
+      name: Timer aiverslag-github
+      type: DEPENDENT
+      key: aiverslag.job.timer[aiverslag-github]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-github'].timer
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      valuemap:
+        name: AIV systemd
+      triggers:
+      - uuid: 948cfe3622294f7f93a362e973ced455
+        expression: max(/aiverslag by Zabbix agent/aiverslag.job.timer[aiverslag-github],5m)<>1
+        name: 'aiverslag: timer van GitHub-momentopname (nacht) staat niet aan'
+        priority: AVERAGE
+        tags:
+        - tag: scope
+          value: availability
+        description: systemctl enable --now aiverslag-github.timer
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: dfc42f82e63644f491069298e2f28a48
+      name: Laatste run aiverslag-github (geleden)
+      type: DEPENDENT
+      key: aiverslag.job.age[aiverslag-github]
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-github'].age
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      units: s
+      triggers:
+      - uuid: b63f05fc888f4e7fb4600ad6af3a774a
+        expression: min(/aiverslag by Zabbix agent/aiverslag.job.age[aiverslag-github],10m)>{$AIV.GITHUB.MAXAGE} or max(/aiverslag by Zabbix agent/aiverslag.job.age[aiverslag-github],10m)=-1
+        name: 'aiverslag: GitHub-momentopname (nacht) heeft te lang niet gedraaid'
+        priority: AVERAGE
+        tags:
+        - tag: scope
+          value: availability
+        description: Laatste einde van aiverslag-github.service is ouder dan {$AIV.GITHUB.MAXAGE} s (of nooit).
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+        - name: 'aiverslag: timer van GitHub-momentopname (nacht) staat niet aan'
+          expression: max(/aiverslag by Zabbix agent/aiverslag.job.timer[aiverslag-github],5m)<>1
+    - uuid: b51547d196cd464d8662d77563b0f649
+      name: Laatste run aiverslag-github mislukt
+      type: DEPENDENT
+      key: aiverslag.job.failed[aiverslag-github]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-github'].failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+      valuemap:
+        name: AIV ja/nee
+      triggers:
+      - uuid: dd84fbd0b8454942bae472afdc1cdd8e
+        expression: min(/aiverslag by Zabbix agent/aiverslag.job.failed[aiverslag-github],{$AIV.JOB.FAILTIME})=1
+        name: 'aiverslag: GitHub-momentopname (nacht) mislukt'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: availability
+        description: De laatste run van aiverslag-github.service eindigde niet met success. journalctl -u aiverslag-github.
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: 680112866ae14dd4ba6f358df64c2789
+      name: Exitcode aiverslag-github
+      type: DEPENDENT
+      key: aiverslag.job.exit[aiverslag-github]
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.jobs['aiverslag-github'].exit
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: job
+    - uuid: 8e18f5fd3e41434587f931b0e6c96b56
+      name: Webapp ping OK
+      type: DEPENDENT
+      key: aiverslag.web.ok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.web_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: web
+      valuemap:
+        name: AIV ja/nee
+      triggers:
+      - uuid: 742d9774f1984c4f8ef4194408763a65
+        expression: max(/aiverslag by Zabbix agent/aiverslag.web.ok,3m)=0
+        name: 'aiverslag: webapp antwoordt niet op /api/inzicht/ping'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: GET http://127.0.0.1:8088/api/inzicht/ping geeft geen 200 met ok:true.
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+        - name: 'aiverslag: webapp (uvicorn :8088) draait niet'
+          expression: max(/aiverslag by Zabbix agent/aiverslag.svc[aiverslag-web],3m)<>1
+    - uuid: fb2840780eb34044809539e8f4f2ea48
+      name: Webapp responstijd
+      type: DEPENDENT
+      key: aiverslag.web.ms
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.web_ms
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: web
+      units: ms
+      triggers:
+      - uuid: 4c14596da9224140b19739af203c905c
+        expression: min(/aiverslag by Zabbix agent/aiverslag.web.ms,10m)>{$AIV.WEB.SLOW}
+        name: 'aiverslag: webapp traag (> {$AIV.WEB.SLOW} ms)'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: 3c29d9e67ee54d9f9896c232a50a265e
+      name: Versie (Inzicht)
+      type: DEPENDENT
+      key: aiverslag.version
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.version
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: web
+      triggers:
+      - uuid: 117afb7006da4b7fbf1456f881f87572
+        expression: change(/aiverslag by Zabbix agent/aiverslag.version)<>0 and length(last(/aiverslag by Zabbix agent/aiverslag.version))>0
+        name: 'aiverslag: nieuwe versie actief'
+        priority: INFO
+        tags:
+        - tag: scope
+          value: availability
+        description: 'Informatief: nieuwe ext/Inzicht-versie geïnstalleerd.'
+        manual_close: 'YES'
+    - uuid: 7f7fb547dc764356b3a4a816fe57ec85
+      name: Guard-modus
+      type: DEPENDENT
+      key: aiverslag.guard
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.guard
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: web
+    - uuid: 717f3cbfb8784c1db34fd2123fc1e91c
+      name: Ollama API OK
+      type: DEPENDENT
+      key: aiverslag.ollama.ok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.ollama_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: ollama
+      valuemap:
+        name: AIV ja/nee
+      triggers:
+      - uuid: f0f576bb1f9946a5b2c73ad070db3f76
+        expression: max(/aiverslag by Zabbix agent/aiverslag.ollama.ok,5m)=0
+        name: 'aiverslag: Ollama-API antwoordt niet'
+        priority: AVERAGE
+        tags:
+        - tag: scope
+          value: availability
+        description: GET :11434/api/tags faalt.
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: 2f2c3cf1ed3b45cd9f771e0c6b33d1cc
+      name: 'Ollama: geïnstalleerde modellen'
+      type: DEPENDENT
+      key: aiverslag.ollama.models
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.ollama_models
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: ollama
+    - uuid: 844ebb91283a4c9db2088b5949698d55
+      name: 'Ollama: geladen modellen'
+      type: DEPENDENT
+      key: aiverslag.ollama.loaded
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.ollama_loaded
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: ollama
+    - uuid: 236ba02b8708421dae33afb55c7f2a8f
+      name: GPU zichtbaar (nvidia-smi)
+      type: DEPENDENT
+      key: aiverslag.gpu.present
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpu_present
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: gpu
+      valuemap:
+        name: AIV GPU
+      triggers:
+      - uuid: 2b165107ab2b419d91236811c2fd9699
+        expression: max(/aiverslag by Zabbix agent/aiverslag.gpu.present,{$AIV.GPU.LOSTTIME})=0
+        name: 'aiverslag: GPU niet meer zichtbaar in CT 151'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: 'nvidia-smi faalt: de 3060 Ti is weggevallen (zoals Xid 79 op 25/11) of de passthrough is weg. Kijk op I9: dmesg | grep -i xid. Herstel vraagt meestal een herstart van I9 (Jonas).'
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: 4217b57133764e51b5c2a2b7fd97bd01
+      name: GPU-temperatuur
+      type: DEPENDENT
+      key: aiverslag.gpu.temp
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpu_temp
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: gpu
+      units: °C
+      triggers:
+      - uuid: 9e4ce1825b264e04aa4b6cfd552565d0
+        expression: min(/aiverslag by Zabbix agent/aiverslag.gpu.temp,5m)>{$AIV.GPU.TEMP.MAX}
+        name: 'aiverslag: GPU te warm (> {$AIV.GPU.TEMP.MAX} °C)'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: 155316f836864afab38bac3e0afe3250
+      name: GPU-belasting
+      type: DEPENDENT
+      key: aiverslag.gpu.util
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpu_util
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: gpu
+      units: '%'
+    - uuid: 5e97b17f5c33410b82fa62c1b666a27d
+      name: GPU-geheugen gebruikt
+      type: DEPENDENT
+      key: aiverslag.gpu.mem
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpu_mem_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: gpu
+      units: '%'
+    - uuid: f98e38dc49f4402ba168116139cf6355
+      name: GPU-vermogen
+      type: DEPENDENT
+      key: aiverslag.gpu.power
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpu_power
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: gpu
+      units: W
+    - uuid: d2b2d1cf36e44ee5a92f1d4596512e3e
+      name: Vrije ruimte /opt/aiverslag
+      type: DEPENDENT
+      key: aiverslag.data.pfree
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data_free_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      triggers:
+      - uuid: ec7ec0e2a03b47908e39d1ad3e795fc0
+        expression: max(/aiverslag by Zabbix agent/aiverslag.data.pfree,10m)<{$AIV.DISK.MIN}
+        name: 'aiverslag: weinig vrije ruimte op /opt/aiverslag (< {$AIV.DISK.MIN}%)'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: availability
+        description: Exports, captures en databases groeien; ruim op of vergroot de schijf.
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: e093e043a41f4e23bd404f883a57befb
+      name: Geheugen beschikbaar
+      type: DEPENDENT
+      key: aiverslag.mem.pavailable
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mem_available_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      triggers:
+      - uuid: cb3a4508f0af4efb84ad33e103d0edc7
+        expression: max(/aiverslag by Zabbix agent/aiverslag.mem.pavailable,5m)<{$AIV.MEM.WARN}
+        name: 'aiverslag: weinig geheugen (< {$AIV.MEM.WARN}%)'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+          expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    - uuid: 724670e7ed6c4ffa857794b05e60e4f3
+      name: OOM-kills nieuw
+      type: DEPENDENT
+      key: aiverslag.oom.new
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.oom_kills
+        error_handler: DISCARD_VALUE
+      - type: SIMPLE_CHANGE
+        parameters:
+        - ''
+      master_item:
+        key: aiverslag.status
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: 70ad0ab8e0f049fa8cbb668de8d5794d
+        expression: max(/aiverslag by Zabbix agent/aiverslag.oom.new,30m)>0
+        name: 'aiverslag: OOM-kill in CT 151'
+        priority: AVERAGE
+        tags:
+        - tag: scope
+          value: availability
+        description: Een proces (vaak Ollama of de werker) is gekild wegens geheugengebrek. Lost vanzelf op na 30 min.
+    macros:
+    - macro: '{$AIV.STATUS.INTERVAL}'
+      value: 30s
+      description: Hoe vaak de agent het statusbestand leest
+    - macro: '{$AIV.STATUS.MAXAGE}'
+      value: '180'
+      description: Max. leeftijd statusbestand (s)
+    - macro: '{$AIV.RUN.MAXAGE}'
+      value: '8400'
+      description: 'Uurlijkse analyse: max. leeftijd laatste run (s, 2u20)'
+    - macro: '{$AIV.INZICHT.MAXAGE}'
+      value: '1800'
+      description: 'Inzicht: max. leeftijd laatste run (s)'
+    - macro: '{$AIV.WERKER.MAXAGE}'
+      value: '1200'
+      description: 'Werker: max. leeftijd laatste run (s)'
+    - macro: '{$AIV.GITHUB.MAXAGE}'
+      value: '93600'
+      description: 'GitHub-sync: max. leeftijd (s, 26 u)'
+    - macro: '{$AIV.JOB.FAILTIME}'
+      value: 25m
+      description: Hoe lang een taak op 'mislukt' mag staan
+    - macro: '{$AIV.WEB.SLOW}'
+      value: '3000'
+      description: Webapp traag vanaf (ms)
+    - macro: '{$AIV.GPU.LOSTTIME}'
+      value: 5m
+      description: Hoe lang de GPU weg mag zijn
+    - macro: '{$AIV.GPU.TEMP.MAX}'
+      value: '83'
+      description: GPU-temperatuurgrens (°C)
+    - macro: '{$AIV.DISK.MIN}'
+      value: '10'
+      description: Min. vrije ruimte /opt/aiverslag (%)
+    - macro: '{$AIV.MEM.WARN}'
+      value: '10'
+      description: Beschikbaar geheugen waarschuwing (%)
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: aiverslag
+    valuemaps:
+    - uuid: d513d9ee710344ceafa194f1fb81b3bf
+      name: AIV ja/nee
+      mappings:
+      - value: '0'
+        newvalue: nee
+      - value: '1'
+        newvalue: ja
+    - uuid: 9fc129f06ee944698c258bd74a6e310e
+      name: AIV systemd
+      mappings:
+      - value: '0'
+        newvalue: inactief
+      - value: '1'
+        newvalue: actief
+      - value: '2'
+        newvalue: failed
+      - value: '3'
+        newvalue: bezig
+      - value: '4'
+        newvalue: onbekend
+    - uuid: ff9ffcf8e2034147abe79e316a1662d1
+      name: AIV GPU
+      mappings:
+      - value: '-1'
+        newvalue: geen nvidia-smi
+      - value: '0'
+        newvalue: weg
+      - value: '1'
+        newvalue: ok
+  triggers:
+  - uuid: ee313e728f924318aa421ec3d9c9b778
+    expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
+    name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+    priority: AVERAGE
+    tags:
+    - tag: scope
+      value: availability
+    description: CT 151 staat op I9; als Jonas gamet kan die bewust uit staan. systemctl status aiverslag-zbx.timer.
+  - uuid: a6f1670a5d744cef9e081fad7bd48c99
+    expression: max(/aiverslag by Zabbix agent/aiverslag.ollama.models,10m)=0 and min(/aiverslag by Zabbix agent/aiverslag.ollama.ok,10m)=1
+    name: 'aiverslag: Ollama heeft geen modellen'
+    priority: AVERAGE
+    tags:
+    - tag: scope
+      value: availability
+    description: Ollama draait, maar er is geen model meer (gewist of opslag weg).
+    dependencies:
+    - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
+      expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}

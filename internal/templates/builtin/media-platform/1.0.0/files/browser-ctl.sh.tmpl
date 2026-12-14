@@ -1,0 +1,139 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). De browser (8/12):
+# infra/browser van de gekozen versie van het platform (compose.yaml en
+# init/), vastgezet in /opt/cf-browser, compose-project cf-browser. Eén
+# container op de browser-node (één sessie); op de andere nodes niets.
+#
+#   browser-ctl.sh klaar [--check]   overnemen van een handmatige /opt/cf-browser,
+#                                    bestanden van de versie, .env, en bij elke
+#                                    wijziging de container opnieuw aanmaken
+#   browser-ctl.sh status            de stand op deze node
+set -u
+SRC=/opt/cf-platform/src
+NIEUW=$SRC/infra/browser
+DIR=/opt/cf-browser
+ENV=/etc/clusterforge/browser.env
+# Staat dit in /opt/cf-browser, dan beheert ClusterForge hem.
+MERK=$DIR/.clusterforge
+STAND=$DIR/.clusterforge-stand
+
+env_get() { sed -n "s/^$1=//p" "$ENV" 2>/dev/null | tail -n 1; }
+aan() { [ "$(env_get BROWSER)" = aan ]; }
+hier() { [ "$(env_get BROWSER_HIER)" = ja ]; }
+heeft_code() { [ -f "$NIEUW/compose.yaml" ]; }
+bc() { docker compose -p cf-browser --project-directory "$DIR" --env-file "$DIR/.env" -f "$DIR/compose.yaml" "$@"; }
+draait() { [ -n "$(docker ps -q --filter label=com.docker.compose.project=cf-browser 2>/dev/null)" ]; }
+# Wat de container bepaalt: compose, init en .env. Verandert het, dan opnieuw aanmaken.
+stand() {
+  { cat "$DIR/compose.yaml" "$DIR/.env" 2>/dev/null
+    if [ -d "$DIR/init" ]; then find "$DIR/init" -type f | sort | while read -r f; do echo "$f"; cat "$f"; done; fi
+  } | sha256sum | cut -d' ' -f1
+}
+# Wat er in /opt/cf-browser moet komen, zonder iets te schrijven.
+gewenst() {
+  { cat "$NIEUW/compose.yaml" "$ENV" 2>/dev/null
+    if [ -d "$NIEUW/init" ]; then find "$NIEUW/init" -type f | sort | while read -r f; do echo "$DIR/init/${f#"$NIEUW"/init/}"; cat "$f"; done; fi
+  } | sha256sum | cut -d' ' -f1
+}
+antwoordt() { curl -s --max-time 4 -o /dev/null "http://127.0.0.1:$(env_get BROWSER_PORT)/" 2>/dev/null; }
+
+# Stoppen op een node die hem niet (meer) mag hebben; het profiel blijft.
+weg() {
+  [ -f "$MERK" ] && draait || return 0
+  [ "${1:-}" = --check ] && return 1
+  bc down --timeout 30 </dev/null || docker compose -p cf-browser down --timeout 30 </dev/null
+  rm -f "$STAND"
+  echo "Browser: de container is hier gestopt; het profiel in $DIR/config blijft"
+}
+
+overnemen() {
+  [ -f "$MERK" ] && return 0
+  [ -f "$DIR/.env" ] || return 0
+  data=$(sed -n 's/^BROWSER_DATA=//p' "$DIR/.env" | tail -n 1)
+  case "$data" in
+    "" | ./config | "$DIR/config" | "$DIR/config/") ;;
+    *) echo "Browser: de handmatige $DIR/.env bewaart het profiel in $data, niet in ./config. Verhuis die map naar $DIR/config (of zet BROWSER_DATA daar zelf goed) en Toepassen opnieuw." >&2
+       return 1 ;;
+  esac
+  oud=$DIR/.env.handmatig-$(date +%Y%m%d-%H%M%S)
+  cp -p "$DIR/.env" "$oud" && chmod 0600 "$oud"
+  echo "Browser: de handmatige installatie in $DIR is overgenomen (oude .env bewaard als $oud; het profiel in $DIR/config blijft)"
+}
+
+klaar() {
+  if [ "${1:-}" = --check ]; then
+    if ! aan || ! hier; then weg --check; return $?; fi
+    heeft_code || return 0
+    [ -f "$MERK" ] && draait && [ "$(cat "$STAND" 2>/dev/null)" = "$(stand)" ] && [ "$(stand)" = "$(gewenst)" ]
+    return $?
+  fi
+  if ! aan; then
+    weg
+    echo "Browser staat uit (parameter Browser); hier draait niets van ClusterForge. Een handmatige $DIR die nog niet overgenomen is, blijft ongemoeid."
+    return 0
+  fi
+  if ! hier; then
+    weg
+    echo "Browser: draait op $(env_get BROWSER_NODE), niet op $(hostname)"
+    return 0
+  fi
+  if ! heeft_code; then
+    echo "Deze versie van het platform heeft geen infra/browser; niets gestart."
+    return 0
+  fi
+  if [ -z "$(env_get BROWSER_ORIGIN)" ]; then
+    echo "Browser: vul bij het cluster 'Eigen adres van de browser' in (bv. https://browser.jbogaert.be, zoals in Beheer, Plugins, Browser), dan opnieuw Toepassen." >&2
+    return 1
+  fi
+  mkdir -p "$DIR" && chmod 0755 "$DIR"
+  overnemen || return 1
+  # De bestanden van deze versie, vast in /opt/cf-browser (niet de levende checkout).
+  install -m 0644 "$NIEUW/compose.yaml" "$DIR/compose.yaml" || return 1
+  rm -rf "$DIR/init.nieuw"
+  if [ -d "$NIEUW/init" ]; then
+    cp -R "$NIEUW/init" "$DIR/init.nieuw" || return 1
+  else
+    mkdir -p "$DIR/init.nieuw"
+  fi
+  # linuxserver slaat een init-script over dat niet van root is of niet uitvoerbaar.
+  chown -R root:root "$DIR/init.nieuw" && chmod 0755 "$DIR/init.nieuw" && find "$DIR/init.nieuw" -type f -exec chmod 0755 {} + || return 1
+  rm -rf "$DIR/init" && mv "$DIR/init.nieuw" "$DIR/init" || return 1
+  install -m 0600 "$ENV" "$DIR/.env" || return 1
+  mkdir -p "$DIR/config"
+  : > "$MERK"
+  nu=$(stand)
+  if draait && [ "$(cat "$STAND" 2>/dev/null)" = "$nu" ]; then
+    echo "Browser: draait al met deze versie en instellingen"
+    return 0
+  fi
+  # Een andere versie of instelling: opnieuw aanmaken (niet alleen herstarten), zodat
+  # het init-script en de env van deze versie gelden.
+  bc up -d --force-recreate --remove-orphans </dev/null || { echo "Browser: de container start niet (docker compose -p cf-browser logs)" >&2; return 1; }
+  echo "$nu" >"$STAND"
+  # De eerste start van een nieuwe container zet Thunar erbij (±1 minuut, met internet).
+  i=0
+  while ! antwoordt && [ $i -lt 90 ]; do sleep 2; i=$((i + 1)); done
+  if antwoordt; then
+    echo "Browser: opnieuw aangemaakt op $(hostname), poort $(env_get BROWSER_PORT), profiel in $DIR/config"
+    return 0
+  fi
+  echo "Browser: de container draait, maar poort $(env_get BROWSER_PORT) antwoordt nog niet (docker compose -p cf-browser logs)" >&2
+  return 1
+}
+
+status() {
+  echo "Browser op $(hostname): $(if aan; then echo aan; else echo uit; fi), browser-node $(env_get BROWSER_NODE)$(if hier; then echo ' (hier)'; fi)"
+  heeft_code || echo "Deze versie van het platform heeft geen infra/browser"
+  if [ -f "$MERK" ]; then echo "$DIR: beheerd door ClusterForge"; elif [ -f "$DIR/.env" ]; then echo "$DIR: handmatig (Toepassen neemt hem over zodra Browser aan staat)"; fi
+  docker ps --filter label=com.docker.compose.project=cf-browser --format '{{"{{"}}.Names{{"}}"}} {{"{{"}}.Image{{"}}"}} {{"{{"}}.Status{{"}}"}}' 2>/dev/null
+  if hier && aan; then
+    if antwoordt; then echo "poort $(env_get BROWSER_PORT) antwoordt"; else echo "poort $(env_get BROWSER_PORT) antwoordt niet"; fi
+  fi
+  return 0
+}
+
+case "${1:-}" in
+klaar) shift; klaar "$@" ;;
+status) status ;;
+*) echo "gebruik: browser-ctl.sh klaar [--check] | status" >&2; exit 2 ;;
+esac

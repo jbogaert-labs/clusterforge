@@ -1,0 +1,42 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# De bestanden van het platform: de filer van SeaweedFS op /srv/platform-data.
+[Unit]
+Description=Bestanden van het platform op SeaweedFS (/srv/platform-data)
+Requires=cf-seaweedfs.service
+After=cf-seaweedfs.service
+
+[Service]
+# platform-ctl.sh mount wacht op de filer (in ExecStart, niet in
+# ExecStartPre: de filer komt pas als PostgreSQL er is, en dat zet
+# ClusterForge na de uitrol; zo houdt de mount de uitrol niet tegen) en op
+# het einde van een back-up van deze CT, en start dan weed mount met de
+# opties voor het geheugen.
+# Geen -replication: dat zou winnen van elke regel per map van de filer
+# (fs.configure, zoals blobs-r2 op 2 kopieën). Zonder kiest de filer: zijn
+# regel voor de map, anders zijn standaard (de replicatie van ClusterForge).
+ExecStart=/usr/local/lib/clusterforge/platform-ctl.sh mount
+# Kapotte bestanden 8/12: eerst wachten tot alles weggeschreven is (niemand
+# schrijft nog op de mount, wisselbestand leeg; hoogstens 10 min), pas dan
+# SIGTERM. weed mount 3.97 schrijft bij SIGTERM niet meer weg wat in zijn
+# schrijfcache staat. Geldt voor elke stop en herstart (Toepassen, verfris,
+# back-up). Het platform zelf (Requires) stopt al eerder.
+ExecStop=/usr/local/lib/clusterforge/platform-ctl.sh mount-stop
+TimeoutStopSec=720
+ExecStopPost=-/bin/fusermount3 -uz /srv/platform-data
+Restart=always
+RestartSec=5
+# Geheugen (fixlijst 26-11, punt 5; storing 27-11). Een harde grens, geen
+# MemoryHigh: boven MemoryHigh remt de kernel het proces af en duwt het naar
+# swap, en dan hangt elke stat op de mount (en het platform met hem) zonder
+# dat er iets stopt; zo gaf media.jbogaert.be op 27-11 uren 504. Geen swap
+# (MemorySwapMax=0): de mount groeide de swap vol. GOMEMLIMIT laat Go zijn
+# heap ruim onder de grens opruimen. Ruim voor de grens herstart
+# platform-ctl.sh check de mount en het platform zelf, netjes (verfris);
+# komt hij toch aan MemoryMax, dan doodt de kernel hem, start systemd hem na
+# 5 s opnieuw en herstart check het platform (de oude mount is dan dood).
+MemoryMax=2G
+MemorySwapMax=0
+Environment=GOMEMLIMIT=1280MiB
+
+[Install]
+WantedBy=multi-user.target

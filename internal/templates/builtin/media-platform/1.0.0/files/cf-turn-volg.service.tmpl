@@ -1,0 +1,10 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# De TURN-server volgt het VIP: starten op de node met het VIP, elders
+# stoppen (naast de notify van keepalived, voor als die iets mist).
+[Unit]
+Description=TURN-server volgt het VIP
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/clusterforge/turn-ctl.sh volg
+TimeoutStartSec=60

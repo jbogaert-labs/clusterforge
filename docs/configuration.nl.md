@@ -1,0 +1,31 @@
+# Configuratie
+
+De meeste instellingen staan in de webinterface (Instellingen). De server zelf stel je in met omgevingsvariabelen in `/opt/clusterforge/.env`; na een wijziging `docker compose up -d`. De volledige lijst met uitleg staat in `.env.example`.
+
+| Variabele | Standaard | Betekenis |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD` | — (verplicht) | Wachtwoord van de meegeleverde PostgreSQL |
+| `CF_MASTER_KEY` | — | 64 hextekens (`openssl rand -hex 32`); versleutelt opgeslagen geheimen |
+| `CF_IMAGE` | — | Het image en de tag die draait, bv. `ghcr.io/jbogaert-labs/clusterforge-server:v1.2.0` |
+| `CF_BIND` | `127.0.0.1` | Adres van de webinterface op de host |
+| `CF_SECURE_COOKIES` | `true` | `false` alleen om zonder TLS te testen |
+| `CF_TRUST_PROXY_HEADERS` | `false` | `X-Forwarded-For` van je reverse proxy vertrouwen |
+| `CF_NATS_BIND` / `CF_NATS_ADVERTISE` | `0.0.0.0` / — | Waar agents NATS bereiken (poort 4222) |
+| `CF_SESSION_TTL` / `CF_SESSION_MAX_AGE` | `12h` / `720h` | Hoe lang sessies gelden |
+| `CF_TEST_WINDOW` | `zo 03:00-05:00` | Venster voor geplande failover- en back-uptests |
+| `CF_VM_RETENTION` | `90d` | Hoe lang metrics bewaard blijven |
+| `CF_DEFAULT_LANGUAGE` | `en` | Standaardtaal van de webinterface (`en`, `nl`) |
+| `CF_RELEASES_URL` | — | Waar nieuwe releases staan (`https://github.com/jbogaert-labs/clusterforge`); leeg = nooit kijken |
+| `CF_RELEASES_IMAGE` | — | Image van de releases, zonder tag |
+| `CF_DOCS_URL` / `CF_COFFEE_URL` | — | Links bij Instellingen → Over & updates |
+| `TZ` | `Europe/Brussels` | Tijdzone van planningen |
+
+De laatste vier kun je ook bij Instellingen → Over & updates instellen; wat je daar bewaart, wint.
+
+## Plugins
+
+Instellingen → Plugins zet functies aan en uit. Een plugin die uit staat, draait geen achtergrondlussen, zijn API antwoordt `404 plugin_off` en hij verdwijnt uit het menu. Zijn gegevens blijven, zodat weer aanzetten verdergaat waar hij stopte.
+
+## Taal
+
+Instellingen → Taal: elke gebruiker kiest zijn eigen taal; beheerders kiezen de standaard voor de installatie en de loginpagina.

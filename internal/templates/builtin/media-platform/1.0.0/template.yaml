@@ -1,0 +1,1168 @@
+name: media-platform
+version: 1.0.0
+title: Bestanden-, office- en mediaplatform
+description: >-
+  Het alles-in-één platform (github.com/Jonasz1996/alles-in-1-file-office-media-platform)
+  op drie of meer nodes. Elke node draait SeaweedFS (master, volume server
+  en filer, met de metadata van de filer in PostgreSQL) en mount de
+  bestanden op /srv/platform-data. Vóór de controle van de uitrol zet ClusterForge PostgreSQL
+  met Patroni en etcd op dezelfde nodes, met een eigen VIP dat de primary
+  volgt, en maakt de databases platform en seaweedfs. Keepalived geeft het VIP aan
+  één node, en alleen daar draait het platform (app, office en media); valt
+  die weg, dan start het op de node die het VIP krijgt. Het platform start
+  pas nadat de overstap van één node klaar is (platform-ctl.sh overstap echt;
+  een nieuw cluster zonder single: platform-ctl.sh overstap nieuw).
+cluster_type: generic
+
+# PostgreSQL (Patroni) op de nodes zelf, na de uitrol, met een eigen VIP op
+# de primary. Daarna maakt ClusterForge de gebruiker en zijn twee databases.
+database:
+  engine: postgresql
+  role: node
+  vip: "{{ .params.db_vip }}"
+  host: "{{ .params.db_vip }}"
+  settings:
+    shared_buffers: 512M
+    max_connections: 200
+    # Het platform draait in Docker; op de node met het VIP van de database
+    # verbindt het vanaf zijn container.
+    client_networks: 172.16.0.0/12
+  steps:
+    - { kind: db_user, user: "{{ .params.db_user }}", password: "{{ .params.db_password }}", grant_on: "{{ .params.db_name }}" }
+    - { kind: db_user, user: "{{ .params.db_user }}", password: "{{ .params.db_password }}", grant_on: "{{ .params.files_db_name }}" }
+# Terugspringen zou het platform zonder reden stoppen en elders starten.
+failback: false
+# Elke node start mee met zijn Proxmox-host (onboot), ook een bestaande CT
+# die het cluster overnam (CT 146 stond uit na een reboot; fixlijst 26-11,
+# punt 4). Toepassen en Herstel zetten het aan als het uit staat.
+autostart: true
+# Incident 7/12 (media3): geen Proxmox-snapshot vóór Toepassen. De snapshot
+# bevriest de CT, en de FUSE-mount van SeaweedFS (weed mount) kan niet
+# bevriezen: de CT bleef met zijn VIP's minuten bevroren.
+no_snapshot: true
+
+params:
+  - name: vip
+    type: ipv4
+    label: VIP
+    immutable: true
+    help: Het adres van het platform (poort 80 en 443). Stuur je router hierheen na de overstap.
+  - name: nodes
+    type: int
+    label: Aantal nodes
+    help: SeaweedFS wil een oneven aantal masters; met drie mag er één uitvallen.
+    default: 3
+    min: 3
+    max: 5
+  - name: replication
+    type: string
+    label: Replicatie van SeaweedFS
+    help: >-
+      001 is twee kopieën op verschillende nodes (B2 van het platform), 002
+      drie. Met 002 schrijft het cluster nieuwe bestanden eerst met twee
+      kopieën (zo lukt schrijven ook als er één node uit staat); de derde komt
+      elk uur bij voor volumes die vol zijn of een week niet veranderden, zodra
+      alle nodes er zijn. Dit is de standaard van het cluster (blobs/, voor het platform
+      PLATFORM_BLOB_DEFAULT_COPIES: 2 of 3). Een map met een eigen regel in
+      SeaweedFS (de kopieën per bibliotheek, blobs-r1/ tot blobs-r3/) houdt
+      die.
+    default: "001"
+    pattern: '00[12]'
+  - name: blob_split
+    type: bool
+    label: Kopieën per bibliotheek (platform 0.8.3)
+    help: >-
+      Op /beheer (Media, Bibliotheken) kies je per bibliotheek 1, 2 of 3
+      kopieën in het cluster, bv. Films op 2; het platform zet die inhoud in
+      blobs-r1/, blobs-r2/ of blobs-r3/ (PLATFORM_BLOB_SPLIT). Aan zet ook de
+      regels voor die mappen in SeaweedFS (fs.configure, collecties r1 tot
+      r3), bij elke start op de node met het VIP. Uit verhuist niets en haalt
+      geen regels weg. Een versie vóór 0.8.3 (vanaf fase 11) zet met aan films
+      en series in blobs-media/; de regel voor die map (fs.configure, collectie
+      media) zet ClusterForge niet, en de controle van de regels per map kijkt
+      er niet naar: zet hem zelf, of zet dit pas aan vanaf 0.8.3.
+    default: false
+  - name: seaweedfs_image
+    type: string
+    label: Image van SeaweedFS
+    help: >-
+      Met een dubbele punt voor een vaste versie, zoals chrislusf/seaweedfs:3.97. Dezelfde weed komt op de node
+      voor de mount. Geen latest: elke node houdt dan de versie van het moment waarop hij het image haalde, zodat
+      mount, filer en volumes uiteenlopen. Een nieuwe versie eerst op een testcluster.
+    default: chrislusf/seaweedfs:3.97
+    pattern: '[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+  - name: platform_repo
+    type: string
+    label: Git-repository van het platform
+    default: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform.git
+    pattern: 'https://[A-Za-z0-9.-]+(/[A-Za-z0-9._-]+)+'
+  - name: platform_ref
+    type: string
+    label: Versie
+    help: >-
+      Branch, tag of commit van het platform. Versie wijzigen bouwt niet;
+      gebruik het commando Platform bijwerken. Nooit install.sh op een
+      clusternode.
+    default: main
+    pattern: '[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*'
+  - name: db_vip
+    type: ipv4
+    label: VIP van de database
+    immutable: true
+    help: Een tweede vrij adres, naast het VIP van het platform. Het staat altijd op de primary van PostgreSQL.
+  - name: db_user
+    type: string
+    label: Databasegebruiker
+    help: ClusterForge maakt de gebruiker en de databases na de uitrol.
+    default: platform
+    pattern: '[a-z_][a-z0-9_]{0,30}'
+  - name: db_name
+    type: string
+    label: Database van het platform
+    default: platform
+    pattern: '[a-z_][a-z0-9_]{0,30}'
+  - name: files_db_name
+    type: string
+    label: Database van SeaweedFS (filer)
+    default: seaweedfs
+    pattern: '[a-z_][a-z0-9_]{0,30}'
+  - name: db_password
+    type: secret
+    label: Wachtwoord van de databasegebruiker
+    help: Leeg laten maakt er een.
+    length: 64
+  - name: analyse
+    type: bool
+    label: Gezichten en zoeken op beeld
+    help: >-
+      De container analyse van het platform (vanaf 0.8.1). Elke node haalt de
+      modellen zelf (±40 MB, met zoeken op beeld ±1,6 GB bij de eerste keer).
+      Tijdens het omzetten van zoeken op beeld ±4 GB vrij op de schijf; reken
+      op 12 tot 16 GB RAM per node.
+    default: true
+  - name: beeld
+    type: bool
+    label: Zoeken op beeld
+    help: Het model SigLIP 2, alleen met gezichten en zoeken op beeld aan.
+    default: true
+  - name: places
+    type: bool
+    label: Plaatsnamen bij foto's
+    help: De bronnen (±15 MB) komen één keer op de gedeelde bestanden.
+    default: true
+  - name: arr
+    type: bool
+    label: Mediabeheer (qBittorrent en Prowlarr)
+    help: >-
+      Downloaden met qBittorrent en torrentsites via Prowlarr (fase 11, alleen
+      een versie met compose.arr.yaml), en muziek met Lidarr als de versie
+      hem heeft (poort 8686, alleen in het eigen netwerk). Ze draaien alleen op de node met het
+      VIP. De downloads staan op die node zelf (/var/lib/cf-platform/torrents):
+      na een failover mist qBittorrent de bestanden van een lopende download;
+      de app ziet die als mislukt en zoekt de titel opnieuw. Poorten 6881 (tcp
+      en udp, torrent) en 9696 (Prowlarr, alleen in het eigen netwerk).
+    default: false
+  - name: youtube
+    type: bool
+    label: YouTube-module
+    help: >-
+      Zoeken en kijken op YouTube en een video als mp3 in een muziekmap
+      bewaren (een eigen container met yt-dlp, met internet; alleen een
+      versie met compose.youtube.yaml). Draait alleen op de node met het VIP.
+    default: true
+  - name: virusscan
+    type: bool
+    label: Virusscan (ClamAV)
+    help: >-
+      Voor de plugin Virusscan van het platform: clamav-daemon van Debian op
+      elke node (geheugen hoogstens 1,5 GB, de definities nemen ±1 GB), op
+      poort 3310 alleen voor de containers. Zet daarna de plugin aan in Beheer,
+      Plugins; het ClamAV-adres blijft clamav. Uit stopt clamd en wist niets.
+    default: false
+  - name: printserver
+    type: bool
+    label: Printserver (CUPS)
+    help: >-
+      Voor de plugin Printserver van het platform (13/12): het image
+      cf-printserver:local (CUPS met de drivers, infra/printserver) op elke
+      node, en de container naast de app op de node met het VIP, alleen met
+      een versie die compose.printserver.yaml heeft. De app publiceert dan
+      IPP en AirPrint 631, LPD 515 en raw 9100-9109; de aankondiger (mDNS,
+      5353/udp) draait in het hostnetwerk. Zet daarna de plugin aan in Beheer,
+      Plugins; toestellen krijgen het adres van het platform in het LAN (het
+      VIP). Is een van die poorten al van een andere dienst op de node, dan
+      start de app zonder printserver. Uit stopt de container en wist niets.
+    default: false
+  - name: nas_dir
+    type: string
+    label: NAS-share (map in de CT)
+    help: >-
+      Voor de NAS-sync en bibliotheken op de NAS (een versie met
+      compose.nas.yaml). De map in elke CT waar de share van de NAS op staat,
+      bijv. /mnt/nas/platform (een NFS-mount op de Proxmox-host, als mountpoint
+      doorgegeven aan de CT; de bestanden van uid 10001). Op elke node
+      hetzelfde pad. De app ziet hem als /nas. Leeg = uit.
+    default: ""
+    pattern: '(/[A-Za-z0-9._/-]*[A-Za-z0-9._-])?'
+  - name: gpu_naam
+    type: string
+    label: Kaart voor de GPU-helpers
+    help: >-
+      De upscaler en de ondertitelaar (Whisper) draaien op elke node met een
+      NVIDIA-kaart waarvan de naam dit bevat (nvidia-smi), met de instellingen
+      van /beheer (database) en een sleutel van het cluster: niets per node
+      invullen. Alleen de RTX 3060 Ti mag (jbogaertmedia2). Leeg = uit.
+    default: "3060 Ti"
+    pattern: '[A-Za-z0-9 ._-]{0,40}'
+  - name: upscaler
+    type: bool
+    label: AI-upscaler (GPU)
+    help: >-
+      De upscaler (infra/upscaler, compose-project cf-upscaler) op de node met
+      de kaart uit "Kaart voor de GPU-helpers". Uit stopt hem en wist niets.
+    default: true
+  - name: ondertitelaar
+    type: bool
+    label: Ondertitels met Whisper (GPU)
+    help: >-
+      De ondertitelaar (infra/ondertitelaar, compose-project cf-ondertitelaar)
+      op de node met de kaart. Uit stopt hem en wist niets (het model blijft).
+    default: true
+  - name: lidarr
+    type: bool
+    label: Lidarr (muziek)
+    help: Alleen met Mediabeheer aan en een versie die Lidarr heeft. Uit laat qBittorrent en Prowlarr draaien.
+    default: true
+  - name: qbit_image
+    type: string
+    label: Image van qBittorrent
+    help: Leeg = wat de versie van het platform kiest (lscr.io/linuxserver/qbittorrent:latest). Met een dubbele punt voor de versie.
+    default: ""
+    pattern: '([a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?'
+  - name: prowlarr_image
+    type: string
+    label: Image van Prowlarr
+    help: Leeg = wat de versie van het platform kiest (lscr.io/linuxserver/prowlarr:latest).
+    default: ""
+    pattern: '([a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?'
+  - name: lidarr_image
+    type: string
+    label: Image van Lidarr
+    help: Leeg = wat de versie van het platform kiest (lscr.io/linuxserver/lidarr:latest).
+    default: ""
+    pattern: '([a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?'
+  - name: office_image
+    type: string
+    label: Image van office (OnlyOffice)
+    help: Leeg = wat de versie van het platform kiest (onlyoffice/documentserver, vaste versie).
+    default: ""
+    pattern: '([a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?'
+  - name: camera_nodes
+    type: int
+    label: Camera-node (opnemer)
+    help: >-
+      1 maakt een node met de rol camera: alleen de opnemer van de
+      camera-plugin van het platform (infra/camera, compose-project
+      cf-camera, poort 8640 met token), geen platform, database of
+      SeaweedFS en geen VIP. ClusterForge zet het adres en het token van de
+      opnemer in het platform; zet daar zelf de plugin Camera's aan. Kies bij
+      de plaatsing de Proxmox-host met de camera's (bv. de Domotica-PI, arm64:
+      de agent kiest daar zelf een arm64-template en Docker bouwt de opnemer
+      op de node zelf). De opnames gaan naar de opslagmap hieronder.
+    default: 0
+    min: 0
+    max: 1
+  - name: camera_host
+    type: string
+    label: Proxmox-host van de camera-node
+    help: >-
+      De naam van de Proxmox-host (zoals in Proxmox, of de hostname van zijn
+      agent) waar de camera-node komt, bv. de Domotica-PI. Die host heeft een
+      agent nodig. Met een eigen adres hieronder mag hij in een andere
+      Proxmox-koppeling zitten of in geen enkele. Leeg = ClusterForge kiest in
+      de koppeling van het cluster, met het netwerk van het cluster.
+    default: ""
+    pattern: '([a-zA-Z0-9][a-zA-Z0-9.-]{0,62})?'
+  - name: camera_ip
+    type: string
+    label: Eigen adres van de camera-node
+    help: >-
+      Adres met prefix, zoals 192.168.30.204/24: de camera-node krijgt dan
+      een eigen netwerk (bv. VLAN 30 van de Pi) in plaats van dat van het
+      cluster, en komt als nieuwe CT op de Proxmox-host hierboven (verplicht),
+      los van het image en de koppeling van het cluster. Leeg = het netwerk
+      van het cluster. Geldt bij het maken van de node; een bestaande node
+      verandert niet.
+    default: ""
+    pattern: '((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])/([89]|[12][0-9]|30)|'
+  - name: camera_gw
+    type: string
+    label: Gateway van de camera-node
+    help: Bij een eigen adres; leeg = het eerste adres van dat netwerk (zoals 192.168.30.1).
+    default: ""
+    pattern: '(((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9]))?'
+  - name: camera_dns
+    type: string
+    label: DNS van de camera-node
+    help: Bij een eigen adres; één of meer adressen gescheiden door een komma. Leeg = de gateway.
+    default: ""
+    pattern: '[0-9.,: a-fA-F]*'
+  - name: camera_bridge
+    type: string
+    label: Bridge op de Proxmox-host van de camera
+    help: Bij een eigen adres; de bridge op die host, standaard vmbr0.
+    default: vmbr0
+    pattern: '[a-zA-Z][a-zA-Z0-9._-]{0,15}'
+  - name: camera_vlan
+    type: int
+    label: VLAN-tag van de camera-node
+    help: >-
+      Bij een eigen adres. 0 = geen tag: voor een bridge zonder
+      VLAN-awareness die zelf al in het juiste VLAN zit (zoals vmbr0 op de
+      Domotica-PI in VLAN 30). Anders de tag op net0 (1-4094); op een bridge
+      zonder VLAN-awareness maakt Proxmox daar zelf vmbr0v<tag> voor.
+    default: 0
+    min: 0
+    max: 4094
+  - name: camera_storage
+    type: string
+    label: Storage voor de camera-CT
+    help: >-
+      Bij een eigen adres; leeg = de actieve storage met de meeste vrije ruimte
+      waar containers op mogen (zoals local met Container aan, of local-lvm).
+    default: ""
+    pattern: '([a-zA-Z][a-zA-Z0-9._-]{0,63})?'
+  - name: camera_ostemplate
+    type: string
+    label: Containertemplate van de camera-CT
+    help: >-
+      Bij een eigen adres; leeg = de nieuwste debian-13-standard voor de
+      architectuur van de host (arm64 op de Pi), al gedownload of via pveam.
+      Of een volid zoals local:vztmpl/debian-13-standard_13.6-1_arm64.tar.zst.
+    default: ""
+    pattern: '([a-zA-Z][a-zA-Z0-9._-]*:vztmpl/[A-Za-z0-9._+-]+)?'
+  - name: camera_hostmap
+    type: string
+    label: Map op de Proxmox-host voor de opnames
+    help: >-
+      Bij een eigen adres: deze map op de Proxmox-host (bv. de 1 TB SSD,
+      /mnt/camera) komt als mp0 op de opslagmap in de CT. ClusterForge maakt
+      ze als ze ontbreekt en zet eigenaar 110001 (uid 10001 van de opnemer in
+      een onbevoegde CT) en rechten 750. "geen" = geen koppeling (zelf zetten
+      met pct set).
+    default: /mnt/camera
+    pattern: '/[A-Za-z0-9._/-]*[A-Za-z0-9._-]|geen'
+  - name: camera_opslag
+    type: string
+    label: Opslagmap van de camera (in de CT)
+    help: >-
+      De map in de camera-CT waar de SSD op staat: een mountpoint van de
+      Proxmox-host, van uid 10001. Met een eigen adres zet ClusterForge die
+      koppeling zelf (zie Map op de Proxmox-host); anders zelf met pct set <id>
+      -mp0 /mnt/camera,mp=/srv/camera. De uitrol stopt met uitleg zolang dat
+      geen mountpoint is. De opnames gaan niet in SeaweedFS.
+    default: /srv/camera
+    pattern: '/[A-Za-z0-9._/-]*[A-Za-z0-9._-]'
+  - name: camera_port
+    type: int
+    label: Poort van de camera-opnemer
+    help: Het platform praat met de opnemer op deze poort (TCP, alleen het eigen netwerk; standaard 8640).
+    default: 8640
+    min: 1024
+    max: 65535
+  - name: camera_cpu
+    type: int
+    label: vCPU van de camera-node
+    default: 2
+    min: 1
+    max: 8
+  - name: camera_memory
+    type: size
+    label: Geheugen van de camera-node
+    default: 2G
+    min: 512M
+    max: 16G
+  - name: camera_disk
+    type: size
+    label: Schijf van de camera-node (zonder de opslagmap)
+    default: 16G
+    min: 8G
+    max: 256G
+  - name: ai_assistent
+    type: bool
+    label: AI-assistent in het platform (Ollama)
+    help: >-
+      De plugin AI-assistent van het platform (docs/assistent.md van het
+      platform, een versie die hem heeft): ClusterForge zet hem aan en vult
+      het adres van Ollama, het model en de pauzevensters in. Uit zet hem uit
+      (zijn instellingen blijven). In het platform uitgezet zet ClusterForge
+      hem bij Toepassen weer aan: aan of uit gaat hier. Met de plugin
+      Toegang tot Ollama mogen alleen deze nodes naar de Ollama-poort.
+      ClusterForge beheert Ollama zelf niet.
+    default: true
+  - name: ollama_url
+    type: string
+    label: Adres van Ollama
+    help: >-
+      De Ollama-server op de AI-machine (CT 151), met poort. Ook voor de
+      firewallregels van Toegang tot Ollama.
+    default: "http://192.168.10.151:11434"
+    pattern: 'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?'
+  - name: ollama_model
+    type: string
+    label: Model van de AI-assistent
+    help: >-
+      Leeg = het model dat Ollama nu geladen heeft. Ingevuld: alleen dat model
+      (zoals qwen3.5:9b); staat er een ander geladen, dan wacht de assistent.
+      Het platform laadt nooit een ander model in.
+    default: ""
+    pattern: '([A-Za-z0-9._/-]+(:[A-Za-z0-9._-]+)?)?'
+  - name: ai_pauze
+    type: string
+    label: Pauzevensters van de AI-assistent
+    help: >-
+      Minuten van elk uur waarin vragen wachten, omdat de GPU dan van een
+      ander is (:20-35 upscaling, :45-60 pentest). Leeg = altijd.
+    default: "20-35,45-60"
+    pattern: '([0-9]{1,2}-[0-9]{1,2}(,[0-9]{1,2}-[0-9]{1,2})*)?'
+  - name: turn
+    type: bool
+    label: TURN-server voor Gesprekken (bellen van buiten)
+    help: >-
+      De TURN-server van het platform (infra/turn, compose-project cf-turn,
+      network_mode host) op elke node klaar, maar alleen actief op de node met
+      het VIP: stuur op de router 3478 UDP+TCP en 49160-49200 UDP door naar
+      het VIP, dan blijft bellen van buiten werken na een failover. Het geheim
+      maakt ClusterForge zelf (afgeleid van de sleutel van media) en zet het in
+      Beheer, Plugins, Gesprekken. Een handmatige /opt/cf-turn neemt
+      Toepassen over (gestopt en opzij gezet). Uit stopt hem en wist niets.
+    default: false
+  - name: turn_extern_ip
+    type: string
+    label: Publiek IP voor TURN
+    help: >-
+      Het publieke IP achter de router (wat de browsers als relay-adres
+      krijgen, TURN_EXTERNAL_IP). Leeg = alleen het VIP (bellen enkel in het
+      eigen netwerk).
+    default: ""
+    pattern: '((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])|'
+  - name: turn_adres
+    type: string
+    label: Publieke naam voor TURN (in het platform)
+    help: >-
+      De naam of het IP waarmee de toestellen de TURN-server van buiten
+      bereiken, bv. media.voorbeeld.be. ClusterForge zet dan turn: en stun:
+      op poort 3478 in Beheer, Plugins, Gesprekken. Leeg = alleen het geheim
+      zetten; de adressen blijven zoals ze daar staan.
+    default: ""
+    pattern: '([A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}))*)?'
+  - name: gaming
+    type: bool
+    label: Moonlight Web voor Gaming (spelen in de browser)
+    help: >-
+      Moonlight Web (infra/gaming van het platform, compose-project
+      cf-moonlight) op elke node klaar, alleen actief op de node met het VIP:
+      de webbrug naar Sunshine op je game-pc (bv. game-VM 101). Vul in het
+      platform bij Beheer, Plugins, Gaming http://VIP:poort in. Gebruikers en
+      koppelingen (data.json) gaan via SeaweedFS mee naar de nieuwe VIP-node.
+      Een handmatige /opt/cf-moonlight neemt Toepassen over (data mee,
+      gestopt en opzij gezet). Uit stopt het en wist niets.
+    default: false
+  - name: gaming_versie
+    type: string
+    label: Versie van Moonlight Web
+    help: De tag van mrcreativ3001/moonlight-web-stream (MOONLIGHT_WEB_VERSION).
+    default: v3.0.2
+    pattern: '[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+  - name: gaming_poort
+    type: int
+    label: Poort van Moonlight Web
+    help: De webpagina op http://VIP:poort. De WebRTC-stream gebruikt UDP 40000-40100 op het IP van de node zelf (alleen LAN).
+    default: 8080
+    min: 1024
+    max: 65535
+  - name: gaming_muis
+    type: string
+    label: Muis in Moonlight Web
+    help: >-
+      relative = zoals Moonlight desktop: de muis zit in het spel (pointer
+      lock, klik eerst in het beeld). follow = zoals VNC/RDP (absoluut).
+      pointAndDrag = voor aanraakschermen. Standaard voor elke rol; wie het in
+      zijn browser zelf aanpaste, houdt dat (instellingen van de browser
+      winnen).
+    default: relative
+    pattern: 'relative|follow|pointAndDrag'
+  - name: gaming_bitrate
+    type: int
+    label: Bitrate van Moonlight Web (kbps)
+    help: Standaard voor elke rol. 4K60 wil 60000-100000; Moonlight Web zelf begint op 10000 (onscherp op 4K).
+    default: 80000
+    min: 5000
+    max: 150000
+  - name: gaming_codec
+    type: string
+    label: Videocodec van Moonlight Web
+    help: auto laat de browser en Sunshine de beste kiezen (AV1 of HEVC als de GPU en de browser het kunnen, anders H.264). Moonlight Web zelf begint op h264.
+    default: auto
+    pattern: 'auto|av1|h265|h264'
+  - name: gaming_resolutie
+    type: string
+    label: Resolutie van Moonlight Web
+    help: native = de resolutie van het scherm van de browser (4K op een 4K-scherm). Moonlight Web zelf begint op 1920x1080.
+    default: native
+    pattern: 'native|4k|1440p|1080p|720p'
+  - name: lan_adres
+    type: string
+    label: Adres van het platform in het eigen netwerk
+    help: >-
+      PLATFORM_LAN_ADDRESS in platform.env: het adres waarmee toestellen in
+      het eigen netwerk het platform rechtstreeks bereiken (bv. voor de
+      camera-opnemer en Home Assistant). Leeg = het VIP.
+    default: ""
+    pattern: '([A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}))*)?'
+  - name: browser
+    type: bool
+    label: Browser (Chromium) in het platform
+    help: >-
+      De browser-container van het platform (infra/browser,
+      linuxserver/chromium, compose-project cf-browser) op één node, met
+      compose en init-script vast op de gekozen versie en een wachtwoord dat
+      ClusterForge zelf maakt en in Beheer, Plugins, Browser (Chromium) zet.
+      Een andere versie of instelling maakt de container opnieuw aan (het
+      profiel in /opt/cf-browser/config blijft). Een handmatige
+      /opt/cf-browser neemt Toepassen over. Uit stopt hem en wist niets.
+    default: false
+  - name: browser_node
+    type: string
+    label: Node van de browser
+    help: >-
+      De hostname van de node waar de browser draait (één sessie, één node).
+      Leeg = de laatste node. Een andere node start hem daar met een nieuw,
+      leeg profiel: verhuis /opt/cf-browser/config zelf mee.
+    default: ""
+    pattern: '([a-zA-Z0-9][a-zA-Z0-9.-]{0,62})?'
+  - name: browser_origin
+    type: string
+    label: Eigen adres van de browser
+    help: >-
+      Het eigen adres met https://, zoals in Nginx Proxy Manager (naar het
+      platform, met Websockets aan), bv. https://browser.jbogaert.be. Nodig met
+      Browser aan.
+    default: ""
+    pattern: '(https://[A-Za-z0-9.-]+(:[0-9]{1,5})?)?'
+  - name: browser_nas
+    type: string
+    label: NAS-bladwijzers in de browser
+    help: >-
+      Adressen voor Thunar, gescheiden door spaties, bv.
+      smb://192.168.10.203/media. Nooit een gebruiker of wachtwoord in het
+      adres: Thunar vraagt het. Leeg = geen.
+    default: ""
+    max_length: 1000
+    pattern: '((smb|sftp|ftp|davs?|nfs)://[A-Za-z0-9._~%/:+-]+( (smb|sftp|ftp|davs?|nfs)://[A-Za-z0-9._~%/:+-]+)*)?'
+  - name: browser_desktop
+    type: bool
+    label: Bureaublad rond de browser
+    help: Taakbalk, startmenu en bestandsbeheer (Thunar). Uit = Chromium alleen, over het hele venster.
+    default: true
+  - name: secure_cookies
+    type: bool
+    label: Cookies alleen over https
+    help: Aan zodra het platform van buiten via https bereikbaar is.
+    default: false
+  - name: trusted_proxies
+    type: string
+    label: Reverse proxy ervoor
+    help: >-
+      De IP-adressen van een reverse proxy zoals Nginx Proxy Manager die het
+      certificaat doet, komma-gescheiden (bij een NPM-cluster ook de nodes zelf).
+      Leeg = geen proxy. Platform 0.8.2 en later.
+    default: ""
+    pattern: '([0-9A-Fa-f.:]+(,[0-9A-Fa-f.:]+)*)?'
+  - name: web_alleen_van
+    type: string
+    label: Webpoort alleen vanaf
+    help: >-
+      Security 13/12: wie de app (poort 80 en 443) op het VIP en de nodes
+      rechtstreeks mag bereiken, komma-gescheiden IPv4-adressen of netten,
+      bijv. de nodes van Nginx Proxy Manager. De nodes van dit cluster en de
+      containers mogen altijd. Zet hier ook wat de app zonder NPM aanspreekt,
+      zoals Home Assistant of de server van ClusterForge. Alle andere
+      toestellen gaan dan via NPM (https). Docker zet de poort buiten ufw om
+      open; daarom een eigen nftables-tabel op elke node. Leeg = uit
+      (iedereen, zoals vroeger).
+    default: ""
+    pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?(,[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*)?'
+  - name: beheer_alleen_van
+    type: string
+    label: Mediabeheer-UI's alleen vanaf
+    help: >-
+      Security 13/12 (pentest ronde 3): wie de webinterfaces van mediabeheer
+      (Prowlarr 9696, Lidarr 8686) op de nodes rechtstreeks mag openen,
+      komma-gescheiden IPv4-adressen of netten, bijv. de pc van de beheerder of
+      het beheer-VLAN. De app zelf, de clusternodes en de containers mogen
+      altijd. Leeg = uit (iedereen, zoals vroeger).
+    default: ""
+    pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?(,[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*)?'
+  - name: nas_alleen_van
+    type: string
+    label: NAS-poorten alleen vanaf
+    help: >-
+      Security 13/12: wie de NAS-plugins van het platform (portmapper 111,
+      NFS 2049, SMB 445, SFTP 2222, FTP 2121 en 30000-30009) op de nodes mag
+      bereiken, komma-gescheiden IPv4-adressen of netten: de toestellen die
+      de shares echt gebruiken. De nodes van dit cluster en de containers
+      mogen altijd. Docker zet die poorten buiten ufw om open; daarom een
+      eigen nftables-tabel op elke node. Leeg = uit (iedereen, zoals vroeger).
+    default: ""
+    pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?(,[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*)?'
+  - name: print_alleen_van
+    type: string
+    label: Printerpoorten alleen vanaf
+    help: >-
+      Wie de printserver van het platform (parameter Printserver: IPP en
+      AirPrint 631, LPD 515, raw 9100-9109) op de nodes mag bereiken,
+      komma-gescheiden IPv4-adressen of netten: de toestellen die printen,
+      bijv. het LAN of het VLAN van de pc's en telefoons. De nodes van dit
+      cluster en de containers mogen altijd. Printen via SMB (445) valt onder
+      NAS-poorten alleen vanaf; mDNS (5353/udp, het aankondigen) blijft
+      open, het is alleen het eigen netwerksegment. Docker zet de poorten
+      buiten ufw om open; daarom de nftables-tabel van het poortfilter op
+      elke node. Leeg = uit (iedereen).
+    default: ""
+    pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?(,[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*)?'
+  - name: cpu
+    type: int
+    label: vCPU per node
+    help: >-
+      Met de grenzen van het platform (vanaf 0.8.1, als Docker ze aankan) mag
+      media 3 vCPU gebruiken; met minder start media zonder grenzen.
+    default: 4
+    min: 2
+    max: 32
+  - name: memory
+    type: size
+    label: Geheugen per node
+    help: Het platform raadt 16 GB aan (office en media).
+    default: 16G
+    min: 4G
+    max: 128G
+  - name: disk
+    type: size
+    label: Schijf per node
+    help: Voor de volumes van SeaweedFS; met replicatie 001 staat elk bestand op twee nodes.
+    default: 700G
+    min: 50G
+    max: 8T
+  - name: vrid
+    type: int
+    label: VRRP-id
+    immutable: true
+    help: Uniek per keepalived-groep in hetzelfde netwerk. Leeg laten kiest een vrij nummer.
+    optional: true
+    min: 1
+    max: 255
+  - name: auth_pass
+    type: secret
+    label: VRRP-wachtwoord
+    help: Leeg laten maakt er een. Keepalived gebruikt hoogstens 8 tekens.
+    length: 8
+  - name: office_jwt_secret
+    type: secret
+    label: Geheim tussen platform en office
+    help: Leeg laten maakt er een; op elke node hetzelfde.
+    length: 64
+  - name: office_link_secret
+    type: secret
+    label: Geheim voor de links van office
+    length: 64
+  - name: media_worker_key
+    type: secret
+    label: Sleutel van de mediaworker
+    length: 64
+
+roles:
+  - name: node
+    network:
+      egress_ports:
+        - {proto: tcp, port: 80, to: any, note: Prowlarr-indexers en updates}
+        - {proto: tcp, port: 443, to: any, note: Prowlarr-indexers en updates}
+        - {proto: tcp/udp, port: 1024-65535, to: any, when: "{{ .params.arr }}", note: torrentverkeer qBittorrent}
+        - {proto: tcp, port: 11434, to: 192.168.10.151, note: Ollama (AI-box)}
+      wan_forward:
+        - {proto: tcp/udp, port: 6881, when: "{{ .params.arr }}", note: qBittorrent}
+        - {proto: tcp/udp, port: 3478, when: "{{ .params.turn }}", note: Gesprekken TURN}
+        - {proto: udp, port: 49160-49200, when: "{{ .params.turn }}", note: Gesprekken TURN-relay (TURN_relay_poorten)}
+      ingress_lan:
+        - {proto: tcp, port: "{{ .params.gaming_poort }}", when: "{{ .params.gaming }}", note: "Gaming: Moonlight Web (alleen LAN, client-VLAN's)"}
+        # WebRTC geeft het IP van de node zelf als kandidaat (LAN_ADDRESS), dus naar de nodes.
+        - {proto: udp, port: 40000-40100, target: nodes, when: "{{ .params.gaming }}", note: "Gaming: Moonlight WebRTC (alleen LAN, client-VLAN's)"}
+        - {proto: tcp, port: 22000, note: "Synchroniseren (Syncthing), alleen LAN"}
+        - {proto: udp, port: 21027, note: "Synchroniseren: lokale ontdekking (Syncthing), alleen LAN"}
+        # Printserver (parameter printserver, 13/12): index, zodat een cluster
+        # waarvan de parameters van vóór deze parameter zijn, gewoon zonder leest.
+        - {proto: tcp, port: 631, when: '{{ if index .params "printserver" }}true{{ end }}', note: "Printserver: IPP en AirPrint (ook ipps), alleen LAN"}
+        - {proto: tcp, port: 515, when: '{{ if index .params "printserver" }}true{{ end }}', note: "Printserver: LPD, alleen LAN"}
+        - {proto: tcp, port: 9100-9109, when: '{{ if index .params "printserver" }}true{{ end }}', note: "Printserver: raw (JetDirect), een poort per printer, alleen LAN"}
+      # Browser: TCP 3000 alleen tussen de medianodes (zelfde VLAN, ufw: klasse
+      # cluster); browser.<domein> gaat via NPM naar VIP:80.
+      # Egress 80/443 (hierboven) dekt de Debian-bronnen voor Thunar bij een nieuwe container.
+      publish_npm:
+        - {port: 80}
+        # Gaming: NPM (gaming.<domein>, Websockets aan, alleen LAN) naar VIP:gaming_poort.
+        - {port: "{{ .params.gaming_poort }}", when: "{{ .params.gaming }}", note: "Gaming: Moonlight Web via NPM"}
+    count: "{{ .params.nodes }}"
+    vm:
+      cpu: "{{ .params.cpu }}"
+      memory: "{{ .params.memory }}"
+      disk: "{{ .params.disk }}"
+    steps:
+      - package: { names: [keepalived, fuse3, git, curl, rsync, jq, nftables] }
+      # Docker: een node van het platform heeft al docker-ce van install.sh;
+      # alleen een nieuwe node krijgt docker.io van Debian.
+      - command:
+          title: Docker
+          run: DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose && systemctl enable --now docker
+          unless: command -v docker && docker compose version && systemctl is-active --quiet docker
+      - command:
+          title: FUSE in de container
+          run: echo "/dev/fuse ontbreekt. Zet in Proxmox bij deze CT Options, Features, FUSE aan en herstart de CT." >&2; exit 1
+          unless: test -c /dev/fuse
+      - directory: { path: /usr/local/lib/clusterforge, mode: "0755" }
+      - directory: { path: /etc/clusterforge, mode: "0755" }
+      - directory: { path: /etc/seaweedfs, mode: "0750" }
+      - directory: { path: /srv/seaweedfs, mode: "0750" }
+      - directory: { path: /srv/seaweedfs/master, mode: "0750" }
+      - directory: { path: /srv/seaweedfs/volume, mode: "0750" }
+      - directory: { path: /srv/platform-data, mode: "0755" }
+      - directory: { path: /var/cache/weed-mount, mode: "0700" }
+
+      # SeaweedFS: master (raft over alle nodes), volume server en filer, in
+      # het hostnetwerk.
+      - file:
+          path: /etc/seaweedfs/filer.toml
+          template: filer.toml.tmpl
+          mode: "0600"
+          notify: [service:cf-seaweedfs:restart]
+      - file:
+          path: /etc/clusterforge/seaweedfs.yaml
+          template: seaweedfs.yaml.tmpl
+          notify: [service:cf-seaweedfs:restart]
+      - file:
+          path: /etc/systemd/system/cf-seaweedfs.service
+          template: cf-seaweedfs.service.tmpl
+          notify: [service:cf-seaweedfs:restart]
+      - service: { name: cf-seaweedfs, enabled: true, state: started }
+      - file:
+          path: /usr/local/lib/clusterforge/platform-weed.sh
+          template: platform-weed.sh.tmpl
+          mode: "0755"
+      # weed voor de mount: dezelfde binary als in het image.
+      - command:
+          title: weed uit het image van SeaweedFS
+          run: /usr/local/lib/clusterforge/platform-weed.sh
+          unless: /usr/local/lib/clusterforge/platform-weed.sh --check
+          notify: [service:cf-platform-mount:restart]
+      # platform-ctl.sh vóór de mount: die start ermee (platform-ctl.sh mount).
+      - file:
+          path: /usr/local/lib/clusterforge/platform-ctl.sh
+          template: platform-ctl.sh.tmpl
+          mode: "0755"
+      - file:
+          path: /etc/systemd/system/cf-platform-mount.service
+          template: cf-platform-mount.service.tmpl
+          notify: [service:cf-platform-mount:restart]
+      - service: { name: cf-platform-mount, enabled: true, state: started }
+
+      # Het platform: de code, het image en de unit. cf-platform start alleen
+      # via keepalived, op de node met het VIP, en pas na de overstap.
+      - file:
+          path: /etc/clusterforge/platform.env
+          template: platform.env.tmpl
+          mode: "0600"
+      - file:
+          path: /etc/clusterforge/platform-cluster.yaml
+          template: platform-cluster.yaml.tmpl
+      # Virusscan (plugin virusscan): clamd op elke node, alleen met de parameter.
+      - command:
+          title: virusscan (ClamAV)
+          run: /usr/local/lib/clusterforge/platform-ctl.sh virusscan
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh virusscan --check
+      - file:
+          path: /usr/local/lib/clusterforge/platform-src.sh
+          template: platform-src.sh.tmpl
+          mode: "0755"
+      - command:
+          title: code en image van het platform
+          run: /usr/local/lib/clusterforge/platform-src.sh
+          unless: /usr/local/lib/clusterforge/platform-src.sh --check
+      # De printserver (plugin printserver, 13/12): het image op elke node (elke
+      # node kan het VIP krijgen), alleen met de parameter en een versie die
+      # infra/printserver heeft. De container start met de app (platform-ctl.sh).
+      - file:
+          path: /etc/clusterforge/platform-printserver.yaml
+          template: platform-printserver.yaml.tmpl
+      - command:
+          title: printserver (CUPS)
+          run: /usr/local/lib/clusterforge/platform-ctl.sh printserver
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh printserver --check
+      # De GPU-helpers (upscaler, ondertitelaar) op de node met de kaart (bug 3 van 6/12).
+      - command:
+          title: GPU-helpers (upscaler en ondertitels)
+          run: /usr/local/lib/clusterforge/platform-ctl.sh gpu
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh gpu --check
+      - file:
+          path: /etc/clusterforge/platform-analyse.yaml
+          template: platform-analyse.yaml.tmpl
+      # Mediabeheer (fase 11): alleen met ARR=aan (platform-ctl.sh).
+      - file:
+          path: /etc/clusterforge/platform-arr.yaml
+          template: platform-arr.yaml.tmpl
+      # Lidarr (mee met mediabeheer) en de YouTube-module: alleen als de
+      # versie ze heeft (platform-ctl.sh).
+      - file:
+          path: /etc/clusterforge/platform-lidarr.yaml
+          template: platform-lidarr.yaml.tmpl
+      - file:
+          path: /etc/clusterforge/platform-youtube.yaml
+          template: platform-youtube.yaml.tmpl
+      # De share van de NAS in de app (NAS-sync, bibliotheken op de NAS):
+      # alleen met NAS_DIR en een versie met compose.nas.yaml (platform-ctl.sh).
+      - file:
+          path: /etc/clusterforge/platform-nas.yaml
+          template: platform-nas.yaml.tmpl
+      # Gezichten en zoeken op beeld (0.8.1): de modellen op elke node zelf,
+      # zodat het platform na een failover meteen alles heeft.
+      - command:
+          title: modellen van gezichten en zoeken op beeld
+          run: /usr/local/lib/clusterforge/platform-ctl.sh modellen
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh modellen --check
+      # De camera-opnemer (rol camera): adres en token in het platform
+      # (Beheer, Plugins, Camera's). Zonder camera-node niets.
+      - file:
+          path: /etc/clusterforge/platform-camera.env
+          template: platform-camera.env.tmpl
+          mode: "0600"
+      - command:
+          title: camera-opnemer in het platform
+          run: /usr/local/lib/clusterforge/platform-ctl.sh camera-koppel
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh camera-koppel --check
+      # De AI-assistent van het platform (plugin assistent, 7/12): aan of uit
+      # en Ollama op de AI-machine, rechtstreeks in de stand van de plugins.
+      - file:
+          path: /etc/clusterforge/platform-ai.env
+          template: platform-ai.env.tmpl
+          mode: "0600"
+      - command:
+          title: AI-assistent in het platform
+          run: /usr/local/lib/clusterforge/platform-ctl.sh ai-koppel
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh ai-koppel --check
+      - file:
+          path: /etc/systemd/system/cf-platform.service
+          template: cf-platform.service.tmpl
+      # De TURN-server van Gesprekken (7/12): op elke node klaar, alleen
+      # actief op de node met het VIP (turn-ctl.sh volg via keepalived notify
+      # en de timer cf-turn-volg; ExecCondition in cf-turn).
+      - file:
+          path: /etc/clusterforge/turn.env
+          template: turn.env.tmpl
+          mode: "0600"
+      - file:
+          path: /usr/local/lib/clusterforge/turn-ctl.sh
+          template: turn-ctl.sh.tmpl
+          mode: "0755"
+      - file:
+          path: /etc/systemd/system/cf-turn.service
+          template: cf-turn.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-turn-volg.service
+          template: cf-turn-volg.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-turn-volg.timer
+          template: cf-turn-volg.timer.tmpl
+      - command:
+          title: TURN-server (Gesprekken, alleen op de node met het VIP)
+          run: /usr/local/lib/clusterforge/turn-ctl.sh klaar
+          unless: /usr/local/lib/clusterforge/turn-ctl.sh klaar --check
+      - command:
+          title: geheim van de TURN-server in het platform
+          run: /usr/local/lib/clusterforge/platform-ctl.sh turn-koppel
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh turn-koppel --check
+      # Moonlight Web voor Gaming (8/12): zoals TURN op elke node klaar, alleen
+      # actief op de node met het VIP (gaming-ctl.sh volg via keepalived
+      # notify en de timer cf-moonlight-volg). Data via SeaweedFS mee.
+      - file:
+          path: /etc/clusterforge/gaming.env
+          template: gaming.env.tmpl
+          mode: "0600"
+      - file:
+          path: /usr/local/lib/clusterforge/gaming-ctl.sh
+          template: gaming-ctl.sh.tmpl
+          mode: "0755"
+      - file:
+          path: /etc/systemd/system/cf-moonlight.service
+          template: cf-moonlight.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-moonlight-volg.service
+          template: cf-moonlight-volg.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-moonlight-volg.timer
+          template: cf-moonlight-volg.timer.tmpl
+      - command:
+          title: Moonlight Web (Gaming, alleen op de node met het VIP)
+          run: /usr/local/lib/clusterforge/gaming-ctl.sh klaar
+          unless: /usr/local/lib/clusterforge/gaming-ctl.sh klaar --check
+      # De browser (8/12): één container op de browser-node, vast op de
+      # versie, opnieuw aangemaakt bij elke wijziging (browser-ctl.sh).
+      - file:
+          path: /etc/clusterforge/browser.env
+          template: browser.env.tmpl
+          mode: "0600"
+      - file:
+          path: /usr/local/lib/clusterforge/browser-ctl.sh
+          template: browser-ctl.sh.tmpl
+          mode: "0755"
+      - command:
+          title: browser (Chromium, alleen op de browser-node)
+          run: /usr/local/lib/clusterforge/browser-ctl.sh klaar
+          unless: /usr/local/lib/clusterforge/browser-ctl.sh klaar --check
+      - command:
+          title: browser in het platform (adres en login)
+          run: /usr/local/lib/clusterforge/platform-ctl.sh browser-koppel
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh browser-koppel --check
+      # Veranderde er iets aan code, image of instellingen terwijl het
+      # platform hier draait: opnieuw starten (alleen hier, nooit elders).
+      - command:
+          title: platform herstarten na een wijziging
+          run: /usr/local/lib/clusterforge/platform-ctl.sh restart-if-changed
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh unchanged
+      # Een andere replicatie: de leider van de masters zet de bestaande
+      # volumes om en maakt de ontbrekende kopieën (kan uren duren).
+      - command:
+          title: replicatie van de bestaande volumes
+          run: /usr/local/lib/clusterforge/platform-ctl.sh replicatie
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh replicatie --check
+      # Schrijven gaat met 001 als de replicatie 002 is (seaweedfs.yaml); elk uur
+      # gaan volle of stille volumes naar 002 zodra alle nodes er zijn.
+      - file:
+          path: /etc/systemd/system/cf-platform-bijrepliceren.service
+          template: cf-platform-bijrepliceren.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-platform-bijrepliceren.timer
+          template: cf-platform-bijrepliceren.timer.tmpl
+      - command:
+          title: timer voor het bijrepliceren
+          run: systemctl daemon-reload && systemctl enable --now cf-platform-bijrepliceren.timer
+          unless: systemctl is-enabled --quiet cf-platform-bijrepliceren.timer && systemctl is-active --quiet cf-platform-bijrepliceren.timer
+      # De stand voor ClusterForge (Aandacht nodig, kaart Applicatie).
+      - file:
+          path: /etc/systemd/system/cf-platform-status.service
+          template: cf-platform-status.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-platform-status.timer
+          template: cf-platform-status.timer.tmpl
+      - command:
+          title: timer van de stand
+          run: systemctl daemon-reload && systemctl enable --now cf-platform-status.timer
+          unless: systemctl is-enabled --quiet cf-platform-status.timer && systemctl is-active --quiet cf-platform-status.timer
+      # Het eigen VIP van PostgreSQL komt in conf.d (ClusterForge, na de uitrol).
+      - directory: { path: /etc/keepalived/conf.d, mode: "0755" }
+      - file:
+          path: /etc/keepalived/keepalived.conf
+          template: keepalived.conf.tmpl
+          mode: "0640"
+          notify: [service:keepalived:reload]
+      - service: { name: keepalived, enabled: true, state: started }
+      # De masters van SeaweedFS hebben een leider (hoogstens 3 minuten).
+      - command:
+          title: SeaweedFS-master antwoordt
+          run: >-
+            for i in $(seq 36); do
+            curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:9333/cluster/status && exit 0;
+            sleep 5; done; echo "de master van SeaweedFS antwoordt niet (journalctl -u cf-seaweedfs)" >&2; exit 1
+          unless: curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:9333/cluster/status
+
+  # De camera-node (7/12): alleen de opnemer van de camera-plugin van het
+  # platform, met de opnames op een eigen SSD. Geen platform, database,
+  # SeaweedFS of VIP; de opnemer praat met de app via het VIP. Werkt op
+  # arm64 (Raspberry Pi met Proxmox): de agent kiest de template van de host
+  # en Docker bouwt het image op de node zelf. De syncs van het cluster gaan
+  # alleen naar nodes met dezelfde rol, dus niet hierheen.
+  - name: camera
+    # De opnemer (bv. CT op de Domotica-PI, 192.168.30.204 in VLAN 30).
+    # RTSP 554 en ONVIF 80/8000 naar de camera's blijven binnen VLAN 30 (geen
+    # firewallregel); DNS en NTP via de gateway (basisregels per VLAN).
+    network:
+      ingress_lan:
+        - {proto: tcp, port: "{{ .params.camera_port }}", from: "role:node", target: nodes, note: medianodes naar de camera-API}
+      egress_ports:
+        - {proto: tcp, port: 80, to: CT_domotica_extern, note: updates (alias CT_domotica_extern)}
+        - {proto: tcp, port: 443, to: CT_domotica_extern, note: updates (alias CT_domotica_extern)}
+    count: "{{ .params.camera_nodes }}"
+    min: 0
+    vm:
+      cpu: "{{ .params.camera_cpu }}"
+      memory: "{{ .params.camera_memory }}"
+      disk: "{{ .params.camera_disk }}"
+      host: "{{ .params.camera_host }}"
+      # Eigen netwerk (8/12): de camera-node zit in VLAN 30 van de Pi, niet
+      # in dat van het cluster. Met een adres wordt het een eigen CT op
+      # camera_host, met de SSD als mp0.
+      net:
+        address: "{{ .params.camera_ip }}"
+        gateway: "{{ .params.camera_gw }}"
+        dns: "{{ .params.camera_dns }}"
+        bridge: "{{ .params.camera_bridge }}"
+        vlan: "{{ .params.camera_vlan }}"
+      storage: "{{ .params.camera_storage }}"
+      ostemplate: "{{ .params.camera_ostemplate }}"
+      mounts:
+        - { host: "{{ .params.camera_hostmap }}", path: "{{ .params.camera_opslag }}", uid: "10001", mode: "750" }
+    steps:
+      - package: { names: [git, curl, ca-certificates] }
+      - command:
+          title: Docker
+          run: DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose && systemctl enable --now docker
+          unless: command -v docker && docker compose version && systemctl is-active --quiet docker
+      - directory: { path: /usr/local/lib/clusterforge, mode: "0755" }
+      - directory: { path: /etc/clusterforge, mode: "0755" }
+      - file:
+          path: /etc/clusterforge/camera.env
+          template: camera.env.tmpl
+          mode: "0600"
+      - file:
+          path: /usr/local/lib/clusterforge/camera-ctl.sh
+          template: camera-ctl.sh.tmpl
+          mode: "0755"
+      - command:
+          title: opslagmap van de camera (SSD)
+          run: /usr/local/lib/clusterforge/camera-ctl.sh opslag
+          unless: /usr/local/lib/clusterforge/camera-ctl.sh opslag --check
+      - command:
+          title: code van het platform (alleen de opnemer)
+          run: /usr/local/lib/clusterforge/camera-ctl.sh src
+          unless: /usr/local/lib/clusterforge/camera-ctl.sh src --check
+      - command:
+          title: opnemer van de camera's
+          run: /usr/local/lib/clusterforge/camera-ctl.sh up
+          unless: /usr/local/lib/clusterforge/camera-ctl.sh up --check
+
+# De sleutels per eigenaar van gezichten (buiten de gedeelde data, zoals op
+# de single) van de VIP-node naar de andere nodes, en de back-ups van de
+# database. De sleutels met wissen: een sleutel die op de VIP-node weg is
+# (gezichten uit), gaat ook elders weg. Daarom eerst sleutels-klaar: faalt
+# die (geen VIP, platform draait niet, map niet in orde, of sleutels-check
+# van het platform niet in orde of onbekend), dan kopieert en wist de sync
+# niets. ClusterForge draait de sync op elke node met een VIP van het
+# cluster, ook op die met alleen het VIP van de database: daar stopt
+# sleutels-klaar met 113 (deze node stuurt niet, SyncBeforeSkip) en telt
+# ClusterForge de run als overgeslagen, niet als mislukt; net zo kort na een
+# failover.
+syncs:
+  - name: platform-sleutels
+    schedule: "* * * * *"
+    before: /usr/local/lib/clusterforge/platform-ctl.sh sleutels-klaar
+    source: /var/lib/cf-platform/sleutels/
+    target: /var/lib/cf-platform/sleutels/
+    delete: true
+    alert: true
+    timeout_seconds: 300
+  # De config van qBittorrent, Prowlarr en Lidarr staat op de node met het
+  # VIP (storing 29-11); zo heeft een andere node na een failover die van
+  # hoogstens 15 min geleden.
+  - name: platform-arr
+    schedule: "*/15 * * * *"
+    before: /usr/local/lib/clusterforge/platform-ctl.sh arr-klaar
+    source: /var/lib/cf-platform/arr/
+    target: /var/lib/cf-platform/arr/
+    delete: true
+    exclude: ["MediaCover/", "logs/", "*.pid", "lockfile", "ipc-socket"]
+    alert: true
+    timeout_seconds: 900
+  - name: platform-backups
+    schedule: "40 4 * * *"
+    source: /var/backups/cf-platform/
+    target: /var/backups/cf-platform/
+    delete: false
+    exclude: ["*.deel"]
+    alert: true
+    timeout_seconds: 3600
+
+# Het VIP van het platform komt pas als de bestanden gemount zijn, en dat
+# wacht op de filer, dus op PostgreSQL, dat ClusterForge vóór de controle van de uitrol zet.
+# De uitrol controleert daarom alleen de masters van SeaweedFS, en dat op
+# elke node zelf (laatste stap): de server mag poort 9333 van de nodes niet
+# kunnen bereiken (firewall tussen de VLAN's).
+
+services:
+  - { name: platform, kind: app, unit: cf-platform, port: 80, depends_on: [seaweedfs, keepalived], strength: hard }
+  - { name: seaweedfs, kind: container, unit: cf-seaweedfs }
+  - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    Het platform (cf-platform) draait alleen op de node met het VIP; op de
+    andere nodes staat het bewust stil. Herstart het daar met
+    platform-ctl.sh verfris: dat herstart eerst weed mount en dan het
+    platform, in de goede volgorde. SeaweedFS (cf-seaweedfs) en de mount
+    draaien op elke node; herstart cf-seaweedfs op één node tegelijk, nooit
+    op alle nodes samen.
+  failover: >-
+    Keepalived geeft het VIP aan een node waar de mount werkt. Die node start
+    het platform pas als de overstap klaar is. Het VIP blijft bij de node
+    die het overnam (geen failback). De database (Patroni) heeft een eigen
+    VIP dat de primary volgt, los van het VIP van het platform.
+  backup: >-
+    De node met het VIP dumpt de database van het platform voor elke
+    herstart en elke nieuwe versie in /var/backups/cf-platform; de sync
+    platform-backups zet die elke nacht om 04:40 op de andere nodes. De
+    bestanden staan in SeaweedFS, met kopieën op meerdere nodes volgens de
+    replicatie. Een back-up van een CT in Proxmox zet de mount even los
+    (backup-pauze) en geeft het VIP dan af.
+  commands:
+    - { title: "Stand van deze node (mount, SeaweedFS, platform, http)", run: "/usr/local/lib/clusterforge/platform-ctl.sh status", on: all }
+    - { title: "Mount en platform netjes herstarten", run: "/usr/local/lib/clusterforge/platform-ctl.sh verfris", on: vip }
+    - { title: "Nieuw platform starten (nieuw cluster zonder single, eenmalig)", run: "/usr/local/lib/clusterforge/platform-ctl.sh overstap nieuw", on: vip }
+    - { title: "Wie is de leider van de SeaweedFS-masters?", run: "curl -s http://127.0.0.1:9333/cluster/status" }
+    - { title: "Geheugen van weed mount", run: "/usr/local/lib/clusterforge/platform-ctl.sh geheugen", on: all }
+    - { title: "Nu een dump van de database maken", run: "/usr/local/lib/clusterforge/platform-ctl.sh db-backup", on: vip }
+    - { title: "Stand van Moonlight Web (Gaming)", run: "if [ -x /usr/local/lib/clusterforge/gaming-ctl.sh ]; then /usr/local/lib/clusterforge/gaming-ctl.sh status; else echo geen Gaming; fi", on: all }
+    - { title: "Poortfilter (Webpoort, NAS-, printer- en beheerpoorten alleen vanaf) opnieuw zetten", run: "/usr/local/lib/clusterforge/platform-ctl.sh webfilter", on: all }
+    - { title: "Printserver: image opnieuw bouwen (nieuwste updates van Ubuntu)", run: "/usr/local/lib/clusterforge/platform-ctl.sh printserver --opnieuw", on: all }
+    - { title: "Stand van de browser (Chromium)", run: "if [ -x /usr/local/lib/clusterforge/browser-ctl.sh ]; then /usr/local/lib/clusterforge/browser-ctl.sh status; else echo geen browser; fi", on: all }
+    - { title: "Stand van de TURN-server (Gesprekken)", run: "if [ -x /usr/local/lib/clusterforge/turn-ctl.sh ]; then /usr/local/lib/clusterforge/turn-ctl.sh status; else echo geen TURN; fi", on: all }
+    - { title: "Stand van de camera-opnemer", run: "if [ -x /usr/local/lib/clusterforge/camera-ctl.sh ]; then /usr/local/lib/clusterforge/camera-ctl.sh status; else echo geen camera-node; fi", on: all }
+  alarms:
+    - alarm: "Bestanden niet gemount (/srv/platform-data)"
+      do: >-
+        weed mount draait niet of antwoordt niet. Zonder mount neemt deze node
+        het VIP niet. Lees het logboek van cf-platform-mount; draait
+        cf-seaweedfs, herstart dan de mount met verfris. Loopt er een back-up
+        van de CT, dan is de mount bewust los tot die klaar is.
+      run: "journalctl -u cf-platform-mount -n 100 --no-pager\n/usr/local/lib/clusterforge/platform-ctl.sh verfris"
+    - alarm: "Geen leidende master in SeaweedFS"
+      do: >-
+        De masters kiezen samen een leider; daarvoor moet de meerderheid
+        elkaar zien. Kijk op elke node of cf-seaweedfs draait en of de nodes
+        elkaar op poort 9333 en 19333 bereiken. Herstart cf-seaweedfs op één
+        node tegelijk. Meldt de status hier geen leider terwijl /cluster/status
+        er wel een noemt, dan ligt het aan de controle en niet aan SeaweedFS.
+      run: "curl -s http://127.0.0.1:9333/cluster/status\nsystemctl status cf-seaweedfs --no-pager"
+    - alarm: "Media te weinig gerepliceerd"
+      do: >-
+        Een of meer volumes hebben minder kopieën dan de replicatie vraagt;
+        valt die node uit, dan is die media weg. Zet de replicatie op de
+        leider van de masters; dat loopt op de achtergrond.
+      run: "/usr/local/lib/clusterforge/platform-ctl.sh replicatie\njournalctl -u cf-platform-replicatie -f"
+    - alarm: "App antwoordt niet (/health) of containers ongezond"
+      do: >-
+        Op de node met het VIP: lees het logboek van cf-platform en de
+        containers. Hangt de app, dan geeft keepalived het VIP vanzelf af en
+        start een andere node het platform.
+      run: "journalctl -u cf-platform -n 200 --no-pager\n/usr/local/lib/clusterforge/platform-ctl.sh compose ps"
+    - alarm: "Weinig ruimte voor de volumes"
+      do: >-
+        De schijf onder /srv/seaweedfs/volume raakt vol. Maak de schijf van de
+        CT groter in Proxmox, of voeg een node toe. Wis nooit bestanden in die
+        map met de hand.

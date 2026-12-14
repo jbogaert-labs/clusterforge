@@ -1,0 +1,2537 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+#
+#   platform-ctl.sh up | down        het platform starten (alleen met het VIP) of
+#                                    stoppen (cf-platform)
+#   platform-ctl.sh check            mag deze node het VIP hebben? (keepalived)
+#   platform-ctl.sh master|backup    keepalived: deze node kreeg of verloor het VIP
+#   platform-ctl.sh unchanged        draait het hier met de huidige code en instellingen?
+#   platform-ctl.sh restart-if-changed
+#                                    opnieuw starten na een nieuwe versie of instelling,
+#                                    met eerst een back-up van de database
+#   platform-ctl.sh db-backup        back-up van de database (/var/backups/cf-platform)
+#   platform-ctl.sh browser-koppel [--check]
+#                                    eigen adres, container en login van de browser in de
+#                                    plugin Browser (Chromium)
+#   platform-ctl.sh turn-koppel [--check]
+#                                    het geheim (en met TURN_ADRES de adressen) van de
+#                                    TURN-server in de plugin Gesprekken
+#   platform-ctl.sh status [--stil]  de stand op deze node (ook voor ClusterForge)
+#   platform-ctl.sh modellen [--check]
+#                                    de modellen van gezichten en zoeken op beeld
+#   platform-ctl.sh geo [--check|--snel]
+#                                    de bronnen van de plaatsnamen (gedeelde data);
+#                                    --snel kijkt alleen de grootte na
+#   platform-ctl.sh replicatie [--check]
+#                                    bestaande volumes (zonder collectie) naar de
+#                                    replicatie van ClusterForge
+#   platform-ctl.sh mapregels [--check]
+#                                    de regels per map van SeaweedFS voor de kopieën
+#                                    per bibliotheek (blobs-r1/ tot blobs-r3/)
+#   platform-ctl.sh sleutels-klaar   mag de sync de sleutels van gezichten van hier
+#                                    kopiëren en elders wissen? (voor de sync)
+#   platform-ctl.sh compose …        docker compose met de bestanden van het cluster
+#   platform-ctl.sh overstap proef|echt [datamap]
+#                                    van de single-node op deze machine naar het cluster
+#   platform-ctl.sh mount            weed mount starten (ExecStart van cf-platform-mount)
+#   platform-ctl.sh geheugen         wat de mount aan geheugen gebruikt (RSS, anon, cache)
+#   platform-ctl.sh backup-pauze [max-wachten-s] | backup-hervat
+#                                    de mount los voor een back-up van deze CT (vzdump-hook
+#                                    op de Proxmox-host) en daarna terug
+#   platform-ctl.sh mappen           de mappen van het platform op de gedeelde data, en
+#                                    met mediabeheer de config ervan op deze node
+#                                    (arr/ van uid 10001)
+#   platform-ctl.sh mount-debug aan|uit
+#                                    weed mount met pprof (alleen via 127.0.0.1) om
+#                                    de oorzaak van zijn geheugengroei te zien; geheugen
+#                                    toont dan wat de heap vasthoudt
+#   platform-ctl.sh webfilter [--stil]
+#                                    poort 80/443 alleen vanaf WEB_ALLEEN_VAN, de
+#                                    NAS-poorten alleen vanaf NAS_ALLEEN_VAN en de
+#                                    printerpoorten alleen vanaf PRINT_ALLEEN_VAN, plus
+#                                    de clusternodes (nftables; leeg = voor iedereen)
+#   platform-ctl.sh printserver [--check|--opnieuw]
+#                                    het image van de printserver (CUPS, plugin
+#                                    printserver) met PRINTSERVER=aan; --opnieuw bouwt
+#                                    het met de nieuwste basis en zet de container opnieuw
+#   platform-ctl.sh verfris          weed mount (en het platform als het hier draait)
+#                                    netjes herstarten; check doet het zelf als de
+#                                    mount te veel geheugen gebruikt
+#
+# Mediabeheer (fase 11, ARR=aan en een versie met compose.arr.yaml): up start
+# na de app ook qBittorrent en Prowlarr, down stopt ze; alleen op de node met
+# het VIP.
+#
+# Het cluster staat los van een single-node op dezelfde machine: eigen code
+# (/opt/cf-platform), image (cf-platform:local), project (cf-platform) en
+# datamap (/srv/platform-data, SeaweedFS). Het platform start nergens zolang
+# de markering op de gedeelde datamap ontbreekt; die zet de overstap.
+#
+# Nooit install.sh van het platform op een clusternode: dat maakt een tweede
+# single met SQLite. Een nieuwe versie kies je in ClusterForge (Wijzigen,
+# Versie).
+set -u
+SRC=/opt/cf-platform/src/infra/single
+DATA=/srv/platform-data
+ACTIVE=$DATA/.cf-platform-active
+# Dezelfde markering op deze node zelf, niet op FUSE (fixlijst 26-11, punt 10):
+# check (keepalived, om de 3 s), master en cf-platform.service lezen die
+# lokale kopie. Een vastgelopen mount laat ze zo niet hangen. check zet hem
+# zodra de gedeelde er is; bij het starten kijkt het nog eens naar de gedeelde.
+ACTIVE_LOCAL=/var/lib/cf-platform/actief
+# De TURN-server van Gesprekken (7/12) volgt het VIP: master en backup roepen hem aan.
+TURN_CTL=/usr/local/lib/clusterforge/turn-ctl.sh
+# Moonlight Web (Gaming, 8/12) volgt het VIP net zo.
+GAMING_CTL=/usr/local/lib/clusterforge/gaming-ctl.sh
+# Back-up van deze CT (vzdump): de mount staat los zolang dit bestand er is
+# (hoogstens 6 uur). Het slot op de gedeelde map laat één node tegelijk los.
+PAUZE=/run/cf-platform-backup.pauze
+PAUZE_SLOT=$DATA/.cf-backup-pauze
+# Waakhond van de app (storing 27-11): check vraagt op de node met het VIP
+# /health (hoogstens 4 s). Antwoordt de app GEZOND_WACHT s lang niet (en is de
+# database wel bereikbaar), dan geeft deze node het VIP af. Pas nadat de app
+# sinds zijn start één keer gezond was: een start met migraties telt niet.
+GEZOND=/run/cf-platform-gezond
+GEZOND_WACHT=60
+# Geheugen van weed mount (anon en swap, niet de cache van de bestanden):
+# boven VERFRIS_MB herstart check de mount en het platform netjes, hoogstens
+# eens per 30 min. Ruim onder MemoryMax (2G) van cf-platform-mount.
+VERFRIS=/run/cf-platform-verfris
+VERFRIS_MB=1536
+# Kapotte bestanden 8/12: staat er nog geschreven data in het wisselbestand
+# van de mount (een grote import), dan wacht verfris tot het leeg is, behalve
+# boven VERFRIS_HARD_MB (dicht bij MemoryMax, waar de kernel hem anders hard
+# doodt) of na VERFRIS_UITSTEL_MIN min.
+VERFRIS_HARD_MB=1843
+VERFRIS_UITSTEL=/run/cf-platform-verfris-uitgesteld
+VERFRIS_UITSTEL_MIN=30
+CGROUP=/sys/fs/cgroup
+HASH=/run/cf-platform.hash
+# De plaatsnamen (geo) bij up (30-11): de sha256 leest het hele bestand van
+# SeaweedFS. Zit een volume vast (een volumeserver die niet antwoordt), dan
+# blijft dat lezen voor altijd hangen en startte het platform niet. Up kijkt
+# daarom alleen de grootte na (metadata van de filer, hoogstens GEO_SNEL s)
+# en doet de sha256, en zo nodig opnieuw ophalen, op de achtergrond, hoogstens
+# GEO_ACHTERGROND s. De uitkomst ("klaar|vast|fout <tijd>") staat in GEO_STAND,
+# wat die run zei in GEO_LOG; status leest die in plaats van zelf de mount.
+GEO_SNEL=${GEO_SNEL:-20}
+GEO_ACHTERGROND=${GEO_ACHTERGROND:-900}
+GEO_STAND=/var/lib/cf-platform/geo-stand
+GEO_LOG=/var/lib/cf-platform/geo-controle.log
+# Waakhond van de mount (storing 29-11): antwoordt weed mount HANG_WACHT s
+# niet (een lookup op de mount blijft hangen), dan doodt check hem. Pas dan
+# geeft de kernel de wachtende processen (D-state) een fout, en start
+# systemd hem opnieuw. Hoogstens eens per 10 min.
+HANGT=/run/cf-platform-mount.hangt
+HANG_KILL=/run/cf-platform-mount.gedood
+HANG_WACHT=60
+# Eerst SIGTERM, pas HANG_TERM_WACHT s later SIGKILL (kapotte bestanden 8/12):
+# met SIGTERM ruimt weed mount zelf op (en nieuwere versies schrijven dan nog
+# weg wat open staat); meteen KILL laat dat niet toe.
+HANG_TERM=/run/cf-platform-mount.term
+HANG_TERM_WACHT=35
+# Stilstaand log van de app (testronde media 8/12): de container draaide en
+# was gezond, maar zijn log (docker logs, ook de pagina Logs van
+# ClusterForge) stond stil. De healthcheck van het image vraagt elke 30 s
+# /health, en uvicorn logt elk verzoek: een gezonde app schrijft dus altijd.
+# Schreef hij LOG_STIL_MIN min niets, dan herstelt status --stil het: eerst
+# journald (cf-platform.service schrijft de uitvoer van compose up daarheen;
+# hangt die, dan blokkeert de uitvoer van de container), daarna na nog eens
+# LOG_STIL_MIN min het platform opnieuw starten, hoogstens eens per
+# LOG_HERSTEL_PAUZE s. In LOG_STIL staat "<sinds> <stap>".
+LOG_STIL=/var/lib/cf-platform/log-stil
+LOG_STIL_MIN=${LOG_STIL_MIN:-10}
+LOG_HERSTEL=/var/lib/cf-platform/log-herstel
+LOG_HERSTEL_PAUZE=${LOG_HERSTEL_PAUZE:-21600}
+# Na een herstart van het cluster (test 30-11): de app kwam op de VIP-node
+# niet gezond op, en de waakhond hierboven telt pas na een eerste gezonde
+# /health. Up wacht daarom eerst hoogstens DB_WACHT s op de database (en
+# stopt anders met een fout; systemd probeert het na 10 s opnieuw). Up zet
+# de tijd van compose up in APP_START. Is de container van de app daarna
+# gestopt (na 60 s), of antwoordt /health START_WACHT s na compose up nog
+# niet (en is de database er wel), dan start check het platform hier
+# opnieuw, hoogstens START_POGINGEN keer; daarna geeft deze node het VIP af.
+# Een gezonde /health of het verlies van het VIP zet de teller terug.
+DB_WACHT=${DB_WACHT:-300}
+APP_START=/run/cf-platform-start
+POGINGEN=/run/cf-platform-startpogingen
+START_WACHT=900
+# Na een herstart door de waakhond (zelfde versie, geen migraties) wacht check
+# korter op /health/ready voor de volgende poging of het VIP afgeven.
+WAAKHOND_START=/run/cf-platform-waakhond-herstart
+WAAKHOND_WACHT=180
+START_POGINGEN=2
+ENV=/etc/clusterforge/platform.env
+VIP='{{ .params.vip }}'
+CLUSTER='{{ .cluster.slug }}'
+REF='{{ .params.platform_ref }}'
+STATUS_DIR=/var/lib/clusterforge/app-status
+BACKUPS=/var/backups/cf-platform
+env_get() { sed -n "s/^$1=//p" "$ENV" | tail -n 1; }
+MODELLEN=$(env_get MODELLEN_ROOT); MODELLEN=${MODELLEN:-/opt/cf-platform/modellen}
+SLEUTELS=$(env_get SLEUTELS_ROOT); SLEUTELS=${SLEUTELS:-/var/lib/cf-platform/sleutels/gezichten}
+BEELD_MAP=siglip2-b32-256
+# Draait deze versie met de analyse (gezichten en zoeken op beeld)?
+analyse_on() { [ "$(env_get ANALYSE)" = aan ] && [ -f "$SRC/compose.analyse.yaml" ]; }
+# Mediabeheer (fase 11): qBittorrent en Prowlarr, met ARR=aan en een versie
+# die compose.arr.yaml heeft. De downloads staan op deze node zelf.
+ARR_TORRENTS=/var/lib/cf-platform/torrents
+# De config van qBittorrent, Prowlarr en Lidarr (hun SQLite-databases en
+# fastresume) en de hoofdmap van Lidarr staan ook op deze node (storing
+# 29-11: hun schrijven op de FUSE-mount liet hem vastlopen). De app ziet ze
+# als /data/arr en /data/import/lidarr. De sync platform-arr zet de config
+# elke 15 min op de andere nodes, voor een failover.
+ARR_LOCAL=/var/lib/cf-platform/arr
+LIDARR_MUZIEK=/var/lib/cf-platform/lidarr-muziek
+# arr_start mag starten zolang ARR_MAG er is (up zet het, down haalt het weg);
+# het starten zelf en het stoppen in down wachten op elkaar via ARR_LOCK.
+ARR_MAG=/run/cf-platform-arr.mag
+ARR_LOCK=/run/cf-platform-arr.lock
+# qBittorrent draait op elke node met mediabeheer (bug 2 van 6/12), met de
+# config (en dus de login) van de node met het VIP via de sync platform-arr.
+# Op een stand-by start zijn sessie gepauzeerd (Session\StartPaused, vanaf
+# qBittorrent 5.0): hij downloadt niets dubbel, maar de login werkt en na een
+# failover staan de torrents er al.
+QBIT_CONF=$ARR_LOCAL/qbittorrent/qBittorrent/qBittorrent.conf
+QBIT_LOGIN=/run/cf-platform-arr.qbit-login
+QBIT_LOCK=/run/cf-platform-arr.qbit-lock
+QBIT_LOG=/var/log/cf-platform-qbit.log
+arr_on() { [ "$(env_get ARR)" = aan ] && [ -f "$SRC/compose.arr.yaml" ]; }
+# Lidarr (fixlijst 26-11, punt 8): mee met mediabeheer, als deze versie hem
+# in compose.arr.yaml heeft.
+# LIDARR=uit (7/12) laat hem weg; een oude platform.env zonder LIDARR is aan.
+lidarr_on() { arr_on && [ "$(env_get LIDARR)" != uit ] && grep -q '^  lidarr:' "$SRC/compose.arr.yaml"; }
+# De diensten van mediabeheer, die pas na arr-koppel starten.
+arr_svcs() { if lidarr_on; then echo qbittorrent prowlarr lidarr; else echo qbittorrent prowlarr; fi; }
+# De YouTube-module (fixlijst 26-11, punt 7): met YOUTUBE=aan en een versie
+# die compose.youtube.yaml heeft. De helper start met de app mee.
+youtube_on() { [ "$(env_get YOUTUBE)" = aan ] && [ -f "$SRC/compose.youtube.yaml" ]; }
+# De share van de NAS in de app op /nas (NAS-sync, bibliotheken op de NAS):
+# met NAS_DIR in platform.env en een versie met compose.nas.yaml.
+nas_on() { [ -n "$(env_get NAS_DIR)" ] && [ -f "$SRC/compose.nas.yaml" ]; }
+# De printserver (plugin printserver, 13/12): CUPS in een eigen container naast
+# de app, met PRINTSERVER=aan en een versie met compose.printserver.yaml en
+# infra/printserver; mee in compose pas als het image er is (platform-ctl.sh
+# printserver bouwt het op elke node). PRINTSERVER_UIT: up vond een poort van
+# de printserver bezet; de app start dan zonder.
+PRINT_SRC=$SRC/../printserver
+PRINT_IMAGE=cf-printserver:local
+PRINT_STAND=/var/lib/clusterforge/printserver-image.rev
+printserver_wil() { [ "$(env_get PRINTSERVER)" = aan ] && [ -f "$SRC/compose.printserver.yaml" ] && [ -f "$PRINT_SRC/Dockerfile" ]; }
+printserver_klaar() { printserver_wil && docker image inspect "$PRINT_IMAGE" >/dev/null 2>&1; }
+printserver_on() { printserver_klaar && [ -z "${PRINTSERVER_UIT:-}" ]; }
+# De poorten van de printserver die op deze node al van een andere dienst zijn
+# (CUPS van Debian op 631, node_exporter op 9100): de app publiceert ze en zou
+# dan niet starten. docker-proxy (Docker zelf, voor de app die al draait) telt
+# niet. Zonder ss: niets bezet.
+printserver_bezet() {
+  command -v ss >/dev/null 2>&1 || return 0
+  ss -Hltnp 2>/dev/null | grep -v docker-proxy |
+    awk '{ n = split($4, a, ":"); p = a[n] + 0; if (p == 631 || p == 515 || (p >= 9100 && p <= 9109)) print p }' |
+    sort -un | paste -sd' ' -
+}
+# Staat de share er (een map die antwoordt; NFS kan blijven hangen)? 0 ja,
+# 1 de map ontbreekt, 2 geen mountpoint (de share is niet gemount).
+nas_stand() {
+  d=$(env_get NAS_DIR)
+  timeout -k 2 5 test -d "$d" || return 1
+  timeout -k 2 5 mountpoint -q "$d" || return 2
+  return 0
+}
+# Kan Docker hier geheugen- en cpu-grenzen zetten? Zonder die cgroups (een
+# LXC) start een container met grenzen niet; dan zonder (regel van install.sh).
+limits_ok() {
+  [ "$(docker info --format '{{"{{"}}.MemoryLimit{{"}}"}} {{"{{"}}.CPUCfsQuota{{"}}"}}' 2>/dev/null)" = "true true" ]
+}
+# Past een bestand met grenzen op deze node? Docker weigert een container met
+# meer cpus dan de node heeft (media vraagt er 3); dan blijft dat bestand weg.
+limits_fit() {
+  ncpu=$(nproc 2>/dev/null) || return 1
+  sed -n 's/^[[:space:]]*cpus:[[:space:]]*//p' "$1" | tr -d "\"'" |
+    awk -v n="$ncpu" '($1 + 0) > (n + 0) { bad = 1 } END { exit bad }'
+}
+limits_use() { [ -n "$limits" ] && [ -f "$1" ] && limits_fit "$1"; }
+compose() {
+  if youtube_on; then
+    set -- -f "$SRC/compose.youtube.yaml" -f /etc/clusterforge/platform-youtube.yaml "$@"
+  fi
+  if printserver_on; then
+    set -- -f "$SRC/compose.printserver.yaml" -f /etc/clusterforge/platform-printserver.yaml "$@"
+  fi
+  # NAS_UIT: up vond de map van de share niet; de app start dan zonder /nas.
+  if nas_on && [ -z "${NAS_UIT:-}" ]; then
+    set -- -f /etc/clusterforge/platform-nas.yaml "$@"
+  fi
+  if arr_on; then
+    if lidarr_on; then set -- -f /etc/clusterforge/platform-lidarr.yaml "$@"; fi
+    set -- -f "$SRC/compose.arr.yaml" -f /etc/clusterforge/platform-arr.yaml "$@"
+  fi
+  set -- -f /etc/clusterforge/platform-cluster.yaml "$@"
+  limits=""; limits_ok && limits=1
+  if analyse_on; then
+    set -- -f /etc/clusterforge/platform-analyse.yaml "$@"
+    if limits_use "$SRC/compose.analyse-limits.yaml"; then
+      set -- -f "$SRC/compose.analyse-limits.yaml" "$@"
+    fi
+    set -- -f "$SRC/compose.analyse.yaml" "$@"
+  fi
+  # De grenzen van office en media (vanaf de versies die ze hebben).
+  for lim in media office; do
+    if limits_use "$SRC/compose.$lim-limits.yaml"; then
+      set -- -f "$SRC/compose.$lim-limits.yaml" "$@"
+    fi
+  done
+  docker compose -p cf-platform --project-directory "$SRC" --env-file "$ENV" \
+    -f "$SRC/compose.yaml" -f "$SRC/compose.office.yaml" -f "$SRC/compose.media.yaml" "$@"
+}
+# Voor up: zeggen welke grenzen niet op deze node passen.
+limits_note() {
+  limits_ok || return 0
+  set -- office media
+  if analyse_on; then set -- "$@" analyse; fi
+  for lim in "$@"; do
+    lf=$SRC/compose.$lim-limits.yaml
+    if [ -f "$lf" ] && ! limits_fit "$lf"; then
+      echo "Let op: ${lf##*/} vraagt meer cpu's dan deze node heeft ($(nproc)); $lim start zonder grenzen." >&2
+    fi
+  done
+}
+# Virusscan (platform-plugin virusscan, docs/virusscan.md): clamd van Debian op elke node,
+# met VIRUSSCAN=aan in platform.env. Alleen bereikbaar voor de containers: TCP 3310 op lo en
+# op docker0, waar de app hem vindt als "clamav" (extra_hosts host-gateway in
+# platform-cluster.yaml). Geheugen begrensd op 1,5 GB (de definities nemen ±1 GB).
+CLAMD_CONF=/etc/clamav/clamd.conf
+CLAMD_UNIT=/etc/systemd/system/clamav-daemon.service.d/clusterforge.conf
+virusscan_on() { [ "$(env_get VIRUSSCAN)" = aan ]; }
+docker0_ip() { ip -4 -o addr show docker0 2>/dev/null | awk '{ sub(/\/.*/, "", $4); print $4; exit }'; }
+clamd_regels() {
+  echo "TCPSocket 3310"
+  echo "TCPAddr 127.0.0.1"
+  if [ -n "$(docker0_ip)" ]; then echo "TCPAddr $(docker0_ip)"; fi
+  echo "StreamMaxLength 110M"
+  echo "MaxFileSize 110M"
+  echo "MaxScanSize 400M"
+}
+clamd_unit() { printf '[Service]\nMemoryMax=1536M\nMemorySwapMax=0\n'; }
+virusscan() {
+  if [ "${1:-}" = --check ]; then
+    if ! virusscan_on; then
+      ! systemctl is-enabled --quiet clamav-daemon 2>/dev/null
+      return $?
+    fi
+    [ -f "$CLAMD_CONF" ] && [ "$(cat "$CLAMD_UNIT" 2>/dev/null)" = "$(clamd_unit)" ] || return 1
+    clamd_regels | while read -r regel; do grep -qxF "$regel" "$CLAMD_CONF" || exit 1; done || return 1
+    systemctl is-enabled --quiet clamav-daemon && systemctl is-enabled --quiet clamav-freshclam
+    return $?
+  fi
+  if ! virusscan_on; then
+    # Uit: stoppen, niets wissen (de definities blijven voor een volgende keer).
+    for u in clamav-daemon clamav-freshclam; do
+      systemctl disable --now "$u" >/dev/null 2>&1 || true
+    done
+    echo "Virusscan: uit"
+    return 0
+  fi
+  if ! command -v clamd >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y clamav-daemon clamav-freshclam || fail "clamav-daemon installeren"
+  fi
+  mkdir -p "$(dirname "$CLAMD_UNIT")"
+  clamd_unit > "$CLAMD_UNIT"
+  tmp=$(mktemp) || fail "tijdelijk bestand"
+  grep -vE '^(TCPSocket|TCPAddr|StreamMaxLength|MaxFileSize|MaxScanSize)[[:space:]]' "$CLAMD_CONF" > "$tmp" || true
+  clamd_regels >> "$tmp"
+  install -m 0644 "$tmp" "$CLAMD_CONF" && rm -f "$tmp"
+  systemctl daemon-reload
+  systemctl enable --now clamav-freshclam || fail "clamav-freshclam starten"
+  systemctl enable clamav-daemon || fail "clamav-daemon aanzetten"
+  # Zonder definities start clamd niet; freshclam haalt ze nu op en clamd volgt dan.
+  if ls /var/lib/clamav/*.c[lv]d >/dev/null 2>&1; then
+    systemctl restart clamav-daemon || echo "Let op: clamav-daemon start niet (journalctl -u clamav-daemon)" >&2
+  else
+    echo "Virusscan: clamd start zodra freshclam de definities heeft (enkele minuten)"
+  fi
+  echo "Virusscan: aan (clamd op poort 3310, voor de app als clamav)"
+}
+# De printserver (plugin printserver, 13/12): het image cf-printserver:local uit
+# infra/printserver van de versie van het platform, op elke node (elke node kan
+# het VIP krijgen). Opnieuw bouwen alleen als die bestanden veranderden
+# (PRINT_STAND: hun sha256); --opnieuw bouwt zonder cache met de nieuwste
+# basis (de updates van Ubuntu). Bestaat de container hier al (het platform
+# draait hier), dan zet een nieuw image alleen hem opnieuw, niet de app. Lukt
+# het bouwen niet, dan geen fout: de app start zonder printserver tot de
+# volgende poging (Toepassen).
+print_bron() {
+  ( cd "$PRINT_SRC" 2>/dev/null && find . -type f ! -path '*/__pycache__/*' -exec sha256sum {} + | LC_ALL=C sort -k2 ) |
+    sha256sum | cut -d' ' -f1
+}
+printserver() {
+  if [ "${1:-}" = --check ]; then
+    printserver_wil || return 0
+    [ "$(cat "$PRINT_STAND" 2>/dev/null)" = "$(print_bron)" ] && docker image inspect "$PRINT_IMAGE" >/dev/null 2>&1
+    return $?
+  fi
+  if ! printserver_wil; then
+    # Uit (of een versie zonder printserver): de container verdwijnt bij de
+    # volgende start van de app (--remove-orphans); het image blijft.
+    echo "Printserver: uit"
+    return 0
+  fi
+  if [ "${1:-}" = --opnieuw ] || ! printserver --check; then
+    bron=$(print_bron)
+    opts=""
+    [ "${1:-}" = --opnieuw ] && opts="--pull --no-cache"
+    # shellcheck disable=SC2086
+    if ! docker build $opts -t "$PRINT_IMAGE" "$PRINT_SRC" </dev/null; then
+      echo "Let op: het image van de printserver bouwen lukte niet; de app start zonder printserver tot de volgende poging (Toepassen)" >&2
+      return 0
+    fi
+    mkdir -p "$(dirname "$PRINT_STAND")"
+    echo "$bron" >"$PRINT_STAND"
+    echo "Printserver: image $PRINT_IMAGE gebouwd"
+  else
+    echo "Printserver: image is bij"
+  fi
+  if has_vip && [ -n "$(docker ps -aq --filter label=com.docker.compose.project=cf-platform --filter label=com.docker.compose.service=printserver)" ]; then
+    compose up -d --no-build --no-deps printserver </dev/null || echo "Let op: de container van de printserver opnieuw zetten lukte niet" >&2
+  fi
+}
+fingerprint() {
+  { cat "$ENV" /etc/clusterforge/platform-cluster.yaml
+    if analyse_on; then
+      cat /etc/clusterforge/platform-analyse.yaml
+      find "$MODELLEN" -path "$MODELLEN/.*" -prune -o -type f -printf '%P %s\n' 2>/dev/null | sort
+    fi
+    if arr_on; then cat /etc/clusterforge/platform-arr.yaml; fi
+    if lidarr_on; then cat /etc/clusterforge/platform-lidarr.yaml; fi
+    if youtube_on; then cat /etc/clusterforge/platform-youtube.yaml; fi
+    if nas_on; then cat /etc/clusterforge/platform-nas.yaml; fi
+    # Het image van de printserver zelf niet: een nieuw image zet printserver
+    # alleen die container opnieuw, zonder de app te herstarten.
+    if printserver_klaar; then echo printserver; cat /etc/clusterforge/platform-printserver.yaml; fi
+    docker image inspect -f '{{"{{"}}.Id{{"}}"}}' cf-platform:local 2>/dev/null; } | sha256sum | cut -d' ' -f1
+}
+has_vip() { ip -o addr show | grep -q " $VIP/"; }
+# Een commando op de FUSE-mount, hoogstens 5 s: zit de mount vast, dan
+# blokkeert een stat of test daar voor altijd (en keepalived met hem).
+fuse() { timeout -k 2 5 "$@"; }
+gemount() { fuse mountpoint -q "$DATA"; }
+# mount_probe: 0 de mount antwoordt, 1 niet gemount, 124 of meer: hij hangt.
+# Naast mountpoint (de kernel kan de map uit zijn cache beantwoorden) een
+# lookup van een naam die niet bestaat: die gaat altijd naar weed mount.
+mount_probe() {
+  fuse mountpoint -q "$DATA"
+  rc=$?
+  [ "$rc" -eq 0 ] || return "$rc"
+  fuse stat -- "$DATA/.cf-check-$(date +%s%N)" >/dev/null 2>&1
+  rc=$?
+  [ "$rc" -ge 124 ] && return "$rc"
+  return 0
+}
+# mount_hangt: de mount hangt nu; na HANG_WACHT s weed mount stoppen: eerst
+# SIGTERM, en antwoordt hij
+# HANG_TERM_WACHT s later nog niet, SIGKILL. check (keepalived) wacht er nooit
+# op: elke stap gebeurt bij een volgende aanroep.
+mount_hangt() {
+  nu=$(date +%s)
+  sinds=$(cat "$HANGT" 2>/dev/null)
+  case "$sinds" in '' | *[!0-9]*) echo "$nu" >"$HANGT"; return 0 ;; esac
+  [ $((nu - sinds)) -ge "$HANG_WACHT" ] || return 0
+  term=$(cat "$HANG_TERM" 2>/dev/null)
+  case "$term" in
+    '' | *[!0-9]*)
+      [ -n "$(find "$HANG_KILL" -mmin -10 2>/dev/null)" ] && return 0
+      echo "$nu" >"$HANG_TERM"
+      echo "weed mount antwoordt al $((nu - sinds)) s niet: SIGTERM, SIGKILL na ${HANG_TERM_WACHT} s" >&2
+      systemctl kill -s TERM cf-platform-mount
+      return 0 ;;
+  esac
+  [ $((nu - term)) -ge "$HANG_TERM_WACHT" ] || return 0
+  : >"$HANG_KILL"
+  rm -f "$HANG_TERM"
+  echo "weed mount stopte niet na SIGTERM: doden (systemd start hem opnieuw)" >&2
+  systemctl kill -s KILL cf-platform-mount
+  rm -f "$HANGT"
+}
+# Is de overstap gedaan? De lokale markering, of de gedeelde (dan meteen ook
+# lokaal).
+overgestapt() {
+  [ -f "$ACTIVE_LOCAL" ] && return 0
+  fuse test -f "$ACTIVE" || return 1
+  mkdir -p "${ACTIVE_LOCAL%/*}" &&
+    { fuse cat "$ACTIVE" >"$ACTIVE_LOCAL.tmp" 2>/dev/null || :; } &&
+    mv -f "$ACTIVE_LOCAL.tmp" "$ACTIVE_LOCAL"
+  return 0
+}
+# Vlak voor het starten: staat de gedeelde markering er nog? Weg (terug naar
+# de single): ook de lokale weg, en niet starten. Antwoordt de mount niet:
+# ook niet starten.
+start_ok() {
+  fuse test -f "$ACTIVE"
+  case $? in
+    0) overgestapt ;;
+    1) rm -f "$ACTIVE_LOCAL"; return 1 ;;
+    *) return 1 ;;
+  esac
+}
+# Een back-up van deze CT loopt (backup-pauze), hoogstens 6 uur oud.
+gepauzeerd() { [ -n "$(find "$PAUZE" -mmin -360 2>/dev/null)" ]; }
+# Startte weed mount opnieuw (een crash, de OOM-killer) terwijl het platform
+# bleef draaien? Dan ziet de container in /data nog de oude, dode mount
+# ("Transport endpoint is not connected") tot hij herstart.
+mount_nieuwer() {
+  m=$(systemctl show -p ExecMainStartTimestampMonotonic --value cf-platform-mount 2>/dev/null)
+  p=$(systemctl show -p ActiveEnterTimestampMonotonic --value cf-platform 2>/dev/null)
+  case "$m:$p" in *[!0-9:]* | :* | *:) return 1 ;; esac
+  [ "$m" -gt 0 ] && [ "$p" -gt 0 ] && [ "$m" -gt "$p" ]
+}
+say() { echo "== $*"; }
+fail() { echo "FOUT: $*" >&2; exit 1; }
+
+# De database van de single (SQLite in de datamap) naar PostgreSQL, met de
+# code van het cluster (app.cli db-copy). --leegmaken: wat er in PostgreSQL
+# staat, gaat eerst weg.
+db_copy() {
+  url=$(sed -n 's/^PLATFORM_DATABASE_URL=//p' /etc/clusterforge/platform.env)
+  docker run --rm --user 10001:10001 -v "$1:/data" -e PLATFORM_DATA_DIR=/data \
+    cf-platform:local python -m app.cli db-copy "$url" --leegmaken
+}
+
+# De bestanden (blobs, media, office) naar SeaweedFS, zonder de SQLite.
+# weed mount zet de tijd van een bestand bij het wegschrijven op "nu", ook als
+# rsync er net de oorspronkelijke tijd op zette. De tweede ronde kopieert niets
+# (--size-only) en zet alleen de tijden terug, zodat een volgende rsync enkel
+# echte wijzigingen meeneemt.
+sync_data() {
+  set -- "$1/" "$DATA/" --exclude=/platform.db --exclude=/platform.db-wal \
+    --exclude=/platform.db-shm --exclude=/backup/ --exclude=/.cf-platform-active
+  rsync -aH --delete --info=stats1 "$@" && rsync -aH --size-only "$@"
+}
+
+overstap() {
+  mode=${1:-}
+  bron=${2:-/opt/platform/data/platform}
+  case "$mode" in proef|echt|nieuw) ;; *) fail "gebruik: $0 overstap proef|echt [datamap] | overstap nieuw" ;; esac
+  say "Controles"
+  [ -f "$ACTIVE" ] && fail "het cluster draait al (overstap gedaan op $(cat "$ACTIVE"))"
+  gemount || fail "$DATA is niet gemount (journalctl -u cf-platform-mount)"
+  if [ "$mode" = nieuw ]; then
+    # Een nieuw platform zonder single (bug 14/12): niets te kopiëren; de
+    # app maakt bij de eerste start zelf haar schema in PostgreSQL.
+    [ -f "$bron/platform.db" ] && fail "op deze machine staat een single ($bron/platform.db); neem die over met overstap proef en overstap echt"
+    docker image inspect cf-platform:local >/dev/null 2>&1 || fail "image cf-platform:local ontbreekt; rol het cluster eerst uit"
+    date -Iseconds > "$ACTIVE" || fail "markering $ACTIVE zetten"
+    overgestapt
+    say "Nieuw platform. Het start op de node met het VIP ($VIP)."
+    if has_vip; then systemctl start cf-platform && systemctl --no-pager status cf-platform | head -n 3; fi
+    return 0
+  fi
+  [ -f "$bron/platform.db" ] || fail "geen $bron/platform.db: draait de single-node op deze machine?"
+  docker image inspect cf-platform:local >/dev/null 2>&1 || fail "image cf-platform:local ontbreekt; rol het cluster eerst uit"
+  command -v rsync >/dev/null || fail "rsync ontbreekt"
+  echo "bron $bron ($(du -sh "$bron" | cut -f1)), doel $DATA"
+  if [ "$mode" = proef ]; then
+    say "Bestanden kopiëren (de single draait door)"
+    sync_data "$bron" || fail "rsync"
+    say "Database kopiëren naar PostgreSQL (proef)"
+    db_copy "$bron" || fail "db-copy"
+    say "Proef gelukt. Niets gestart; de single draait door. De echte overstap kopieert alleen nog wat erbij kwam."
+    return 0
+  fi
+  single=$(docker ps -aq --filter label=com.docker.compose.project=platform)
+  say "Bestanden kopiëren terwijl de single nog draait"
+  sync_data "$bron" || fail "rsync"
+  if [ -n "$single" ]; then
+    say "Single stoppen (platform-platform-1 en co); start niet meer vanzelf"
+    # shellcheck disable=SC2086
+    docker update --restart=no $single >/dev/null && docker stop $single || fail "single stoppen"
+  fi
+  say "Laatste bestanden kopiëren"
+  sync_data "$bron" || fail "rsync"
+  say "Database kopiëren naar PostgreSQL"
+  db_copy "$bron" || fail "db-copy (de single staat stil: start hem terug met: docker start $(echo $single))"
+  date -Iseconds > "$ACTIVE"
+  overgestapt
+  say "Overgestapt. Het platform start op de node met het VIP ($VIP)."
+  if has_vip; then systemctl start cf-platform && systemctl --no-pager status cf-platform | head -n 3; fi
+  echo "Terug naar de single: rm $ACTIVE op een node, systemctl stop cf-platform op de VIP-node, docker start $(echo $single) (de kopie $ACTIVE_LOCAL op een node telt dan niet meer: die gaat weg zodra hij het platform wil starten)"
+}
+
+
+# --- back-up ---------------------------------------------------------------
+# Een back-up van de database van het platform (pg_dump -Fc via het VIP van de
+# database), vóór elke herstart met een nieuwe versie: de app voert bij de
+# start zijn migraties zelf uit. De vijf nieuwste blijven staan.
+#
+# Zonder de rijen van de gezichten en de vectoren van beeld (de tabellen van
+# app.cli backup-wipe-tables, vanaf 0.8.2): die horen nooit in een kopie.
+# Kent de versie het commando niet, of draait het platform hier niet, dan de
+# vaste lijst van het platform (api/app/backup.py, WIPE).
+WIPE_TABLES="face_person face face_scan face_owner blob_embed"
+wipe_tables() {
+  list=""
+  if systemctl is-active --quiet cf-platform; then
+    list=$(compose exec -T platform python -m app.cli backup-wipe-tables </dev/null 2>/dev/null) || list=""
+    list=$(printf '%s\n' "$list" | grep -Ex '[a-z_][a-z0-9_]{0,62}')
+  fi
+  [ -n "$list" ] || list=$(echo "$WIPE_TABLES" | tr ' ' '\n')
+  printf '%s\n' "$list"
+}
+# Een melding in het belletje van de beheerders (meldingencentrum, platform-PR #241): alleen
+# als de app hier draait en de versie het commando kent. Nooit een fout: de back-up telt.
+backup_melding() {
+  systemctl is-active --quiet cf-platform || return 0
+  compose exec -T platform python -m app.cli backup-melding "$@" </dev/null >/dev/null 2>&1 || true
+}
+db_backup() {
+  url=$(env_get PLATFORM_DATABASE_URL)
+  rest=${url#*://}; cred=${rest%%@*}; hostdb=${rest#*@}
+  user=${cred%%:*}; pass=${cred#*:}
+  host=${hostdb%%/*}; db=${hostdb#*/}; port=${host##*:}; host=${host%:*}
+  [ "$port" = "$host" ] && port=5432
+  command -v pg_dump >/dev/null || fail "pg_dump ontbreekt"
+  mkdir -p "$BACKUPS" && chmod 0700 "$BACKUPS"
+  rev=$(cat /var/lib/clusterforge/platform-image.rev 2>/dev/null | cut -c1-12)
+  out=$BACKUPS/platform-$(date +%Y%m%d-%H%M%S)-${rev:-onbekend}.dump
+  tables=$(wipe_tables)
+  set --
+  for t in $tables; do set -- "$@" "--exclude-table-data=$t"; done
+  say "Back-up van de database $db naar $out (zonder de rijen van $(printf '%s' "$tables" | tr '\n' ' '))"
+  PGPASSWORD=$pass pg_dump -Fc -h "$host" -p "$port" -U "$user" -d "$db" "$@" -f "$out.deel" &&
+    [ -s "$out.deel" ] && mv "$out.deel" "$out" || {
+    rm -f "$out.deel"
+    backup_melding mislukt --reden "pg_dump van $db op $(hostname) mislukt"
+    fail "back-up mislukt"
+  }
+  ls -lh "$out"
+  backup_melding gelukt --waar "$(hostname):$out"
+  # shellcheck disable=SC2012
+  ls -1t "$BACKUPS"/platform-*.dump 2>/dev/null | tail -n +6 | while read -r f; do rm -f "$f"; done
+}
+
+# --- camera-opnemer (rol camera, 7/12) ---------------------------------------
+# Zet het adres en het token van de opnemer op de camera-node in het platform
+# (setting plugins, camera.options: recorder_url en token; docs/camera.md),
+# rechtstreeks in de database. De plugin aan- of uitzetten blijft aan de
+# beheerder. Zonder camera-node (CAMERA_URL leeg) of zonder tabel setting
+# (een versie vóór de migraties) is er niets te doen.
+CAMERA_ENV=/etc/clusterforge/platform-camera.env
+camera_koppel() {
+  curl_=$(sed -n 's/^CAMERA_URL=//p' "$CAMERA_ENV" 2>/dev/null | tail -n 1)
+  tok=$(sed -n 's/^CAMERA_TOKEN=//p' "$CAMERA_ENV" 2>/dev/null | tail -n 1)
+  [ -n "$curl_" ] && [ -n "$tok" ] || return 0
+  command -v psql >/dev/null || { [ "${1:-}" = --check ] && return 0; echo "psql ontbreekt; adres en token van de opnemer niet gezet" >&2; return 1; }
+  url=$(env_get PLATFORM_DATABASE_URL)
+  rest=${url#*://}; cred=${rest%%@*}; hostdb=${rest#*@}
+  user=${cred%%:*}; pass=${cred#*:}
+  host=${hostdb%%/*}; db=${hostdb#*/}; port=${host##*:}; host=${host%:*}
+  [ "$port" = "$host" ] && port=5432
+  q() { PGPASSWORD=$pass timeout 30 psql -X -q -t -A -v ON_ERROR_STOP=1 -h "$host" -p "$port" -U "$user" -d "$db" -v url="$curl_" -v tok="$tok" "$@"; }
+  have=$(q -c "SELECT to_regclass('setting') IS NOT NULL" 2>/dev/null) || have=""
+  if [ "$have" != t ]; then
+    [ "${1:-}" = --check ] && return 0
+    echo "Camera: de database van het platform heeft (nog) geen tabel setting; niets gezet"
+    return 0
+  fi
+  if [ "${1:-}" = --check ]; then
+    [ "$(printf '%s\n' "SELECT (value::jsonb #>> '{camera,options,recorder_url}') = :'url' AND (value::jsonb #>> '{camera,options,token}') = :'tok' FROM setting WHERE key = 'plugins';" | q 2>/dev/null)" = t ]
+    return $?
+  fi
+  printf '%s\n' \
+    "INSERT INTO setting (key, value, updated_at) VALUES ('plugins', '{}'::json, now()) ON CONFLICT (key) DO NOTHING;" \
+    "UPDATE setting SET value = jsonb_set(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb ELSE '{}'::jsonb END, '{camera}'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb -> 'camera' END, '{}'::jsonb) || jsonb_build_object('options'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb #> '{camera,options}' END, '{}'::jsonb)" \
+    "  || jsonb_build_object('recorder_url', :'url'::text, 'token', :'tok'::text)), true)::json, updated_at = now() WHERE key = 'plugins';" |
+    q || { echo "adres en token van de opnemer niet gezet in de database van het platform" >&2; return 1; }
+  echo "Camera: opnemer $curl_ staat in het platform (Beheer, Plugins, Camera's); zet daar de plugin aan."
+}
+
+# camera_zelf (bug 8/12): CAMERA_URL en het token stonden in
+# platform-camera.env, maar niets zette ze in het platform tot iemand
+# camera-koppel met de hand draaide. De timer cf-platform-status roept dit
+# elke minuut aan op de node met het VIP: verandert het bestand, of klopt de
+# stand in de database niet, dan koppelt het opnieuw. Een vingerafdruk van
+# het bestand houdt het goedkoop; pas na een gelukte koppeling (met tabel
+# setting) wordt die bewaard.
+CAMERA_STAMP=/var/lib/clusterforge/platform-camera.koppel
+camera_zelf() {
+  [ -f "$CAMERA_ENV" ] || return 0
+  sum=$(sha256sum "$CAMERA_ENV" 2>/dev/null | cut -d' ' -f1)
+  [ -n "$sum" ] && [ "$(cat "$CAMERA_STAMP" 2>/dev/null)" = "$sum" ] && return 0
+  c_url=$(sed -n 's/^CAMERA_URL=//p' "$CAMERA_ENV" 2>/dev/null | tail -n 1)
+  if [ -z "$c_url" ]; then
+    echo "$sum" > "$CAMERA_STAMP"
+    return 0
+  fi
+  command -v psql >/dev/null || return 0
+  [ "$(platform_psql -c "SELECT to_regclass('setting') IS NOT NULL" 2>/dev/null)" = t ] || return 0
+  if camera_koppel --check >/dev/null 2>&1 || camera_koppel >/dev/null 2>&1; then
+    mkdir -p "${CAMERA_STAMP%/*}" && echo "$sum" > "$CAMERA_STAMP"
+    logger -t cf-platform "camera-opnemer $c_url staat in het platform" 2>/dev/null || true
+  fi
+}
+
+# --- AI-assistent (plugin assistent van het platform, 7/12) -----------------
+# Zet de plugin assistent aan of uit en vult zijn instellingen in (adres van
+# Ollama, model, pauzevensters) in de stand van de plugins (setting plugins,
+# docs/plugins.md en docs/assistent.md van het platform), rechtstreeks in de
+# database: aan of uit gaat via de parameter ai_assistent van ClusterForge.
+# De andere instellingen van de plugin blijven zoals ze zijn. Ollama zelf
+# beheert ClusterForge niet. Zonder tabel setting (een versie vóór de
+# migraties) is er niets te doen.
+AI_ENV=/etc/clusterforge/platform-ai.env
+ai_get() { sed -n "s/^$1=//p" "$AI_ENV" 2>/dev/null | tail -n 1; }
+# platform_psql [psql-argumenten]: psql op de database van het platform
+# (PLATFORM_DATABASE_URL), zonder .psqlrc, stoppen bij de eerste fout.
+platform_psql() {
+  p_url=$(env_get PLATFORM_DATABASE_URL)
+  p_rest=${p_url#*://}; p_cred=${p_rest%%@*}; p_hostdb=${p_rest#*@}
+  p_user=${p_cred%%:*}; p_pass=${p_cred#*:}
+  p_host=${p_hostdb%%/*}; p_db=${p_hostdb#*/}; p_port=${p_host##*:}; p_host=${p_host%:*}
+  [ "$p_port" = "$p_host" ] && p_port=5432
+  PGPASSWORD=$p_pass timeout 30 psql -X -q -t -A -v ON_ERROR_STOP=1 -h "$p_host" -p "$p_port" -U "$p_user" -d "$p_db" "$@"
+}
+# De stand van de plugins als jsonb (een lege als ze geen object is).
+AI_STAND="SELECT CASE WHEN json_typeof(value) = 'object' THEN value::jsonb ELSE '{}'::jsonb END AS v FROM setting WHERE key = 'plugins'"
+ai_koppel() {
+  [ -f "$AI_ENV" ] || return 0
+  a_on=$(ai_get AI_ASSISTENT); a_url=$(ai_get OLLAMA_URL); a_model=$(ai_get OLLAMA_MODEL); a_pauze=$(ai_get AI_PAUZE)
+  command -v psql >/dev/null || { [ "${1:-}" = --check ] && return 0; echo "psql ontbreekt; de AI-assistent niet ingesteld" >&2; return 1; }
+  aq() { platform_psql -v url="$a_url" -v model="$a_model" -v pauze="$a_pauze" "$@"; }
+  have=$(aq -c "SELECT to_regclass('setting') IS NOT NULL" 2>/dev/null) || have=""
+  if [ "$have" != t ]; then
+    [ "${1:-}" = --check ] && return 0
+    echo "AI-assistent: de database van het platform heeft (nog) geen tabel setting; niets gezet"
+    return 0
+  fi
+  if [ "$a_on" != aan ]; then
+    # Uit: alleen enabled op false; zonder stand staat hij al uit.
+    res=$(printf '%s\n' "SELECT coalesce(v #>> '{assistent,enabled}', 'false') <> 'true' FROM ($AI_STAND) s;" | aq 2>/dev/null) || res=""
+    if [ "${1:-}" = --check ]; then
+      [ "$res" != f ]
+      return $?
+    fi
+    [ "$res" = f ] || { echo "AI-assistent: staat uit"; return 0; }
+    printf '%s\n' \
+      "UPDATE setting SET value = jsonb_set(s.v, '{assistent}', CASE WHEN jsonb_typeof(s.v -> 'assistent') = 'object'" \
+      "  THEN s.v -> 'assistent' ELSE '{}'::jsonb END || jsonb_build_object('enabled', false), true)::json, updated_at = now()" \
+      "  FROM ($AI_STAND) s WHERE setting.key = 'plugins';" |
+      aq || { echo "de AI-assistent niet uitgezet in de database van het platform" >&2; return 1; }
+    echo "AI-assistent: uitgezet in het platform (zijn instellingen blijven)"
+    return 0
+  fi
+  if [ "${1:-}" = --check ]; then
+    [ "$(printf '%s\n' "SELECT (v #>> '{assistent,installed}') = 'true' AND (v #>> '{assistent,enabled}') = 'true'" \
+      "  AND coalesce(v #>> '{assistent,options,url}', '') = :'url' AND coalesce(v #>> '{assistent,options,model}', '') = :'model'" \
+      "  AND coalesce(v #>> '{assistent,options,pauzevensters}', '') = :'pauze' FROM ($AI_STAND) s;" | aq 2>/dev/null)" = t ]
+    return $?
+  fi
+  printf '%s\n' \
+    "INSERT INTO setting (key, value, updated_at) VALUES ('plugins', '{}'::json, now()) ON CONFLICT (key) DO NOTHING;" \
+    "UPDATE setting SET value = jsonb_set(s.v, '{assistent}', s.r || jsonb_build_object('installed', true, 'enabled', true, 'options'," \
+    "  CASE WHEN jsonb_typeof(s.r -> 'options') = 'object' THEN s.r -> 'options' ELSE '{}'::jsonb END" \
+    "  || jsonb_build_object('url', :'url'::text, 'model', :'model'::text, 'pauzevensters', :'pauze'::text)), true)::json, updated_at = now()" \
+    "  FROM (SELECT v, CASE WHEN jsonb_typeof(v -> 'assistent') = 'object' THEN v -> 'assistent' ELSE '{}'::jsonb END AS r" \
+    "  FROM ($AI_STAND) t) s WHERE setting.key = 'plugins';" |
+    aq || { echo "de AI-assistent niet ingesteld in de database van het platform" >&2; return 1; }
+  if grep -q 'id="assistent"' "$SRC/../../api/app/plugins/catalog.py" 2>/dev/null; then
+    echo "AI-assistent: aan in het platform, Ollama $a_url${a_model:+, model $a_model}${a_pauze:+, pauze $a_pauze}"
+  else
+    echo "AI-assistent: ingesteld; deze versie van het platform heeft de plugin assistent nog niet (hij komt aan met een versie die hem heeft)"
+  fi
+}
+
+# De TURN-server van Gesprekken (7/12, turn-ctl.sh): hetzelfde geheim in de
+# plugin Gesprekken van het platform (setting 'plugins', gesprekken.options
+# turn_secret), en met TURN_ADRES ook de adressen voor de browsers (turn en
+# stun). Zonder TURN_ADRES blijven die zoals ze in /beheer staan. De rest van
+# de instellingen van de plugin blijft.
+turn_koppel() {
+  tenv=/etc/clusterforge/turn.env
+  [ "$(sed -n 's/^TURN=//p' "$tenv" 2>/dev/null | tail -n 1)" = aan ] || return 0
+  [ -f "$SRC/../turn/compose.yaml" ] || return 0
+  sec=$(sed -n 's/^TURN_SECRET=//p' "$tenv" | tail -n 1)
+  adres=$(sed -n 's/^TURN_ADRES=//p' "$tenv" | tail -n 1)
+  [ -n "$sec" ] || return 0
+  turl=""; surl=""
+  if [ -n "$adres" ]; then
+    turl="turn:$adres:3478?transport=udp,turn:$adres:3478?transport=tcp"
+    surl="stun:$adres:3478"
+  fi
+  command -v psql >/dev/null || { [ "${1:-}" = --check ] && return 0; echo "psql ontbreekt; het geheim van de TURN-server niet gezet" >&2; return 1; }
+  url=$(env_get PLATFORM_DATABASE_URL)
+  rest=${url#*://}; cred=${rest%%@*}; hostdb=${rest#*@}
+  user=${cred%%:*}; pass=${cred#*:}
+  host=${hostdb%%/*}; db=${hostdb#*/}; port=${host##*:}; host=${host%:*}
+  [ "$port" = "$host" ] && port=5432
+  q() { PGPASSWORD=$pass timeout 30 psql -X -q -t -A -v ON_ERROR_STOP=1 -h "$host" -p "$port" -U "$user" -d "$db" -v sec="$sec" -v turl="$turl" -v surl="$surl" "$@"; }
+  have=$(q -c "SELECT to_regclass('setting') IS NOT NULL" 2>/dev/null) || have=""
+  if [ "$have" != t ]; then
+    [ "${1:-}" = --check ] && return 0
+    echo "TURN: de database van het platform heeft (nog) geen tabel setting; niets gezet"
+    return 0
+  fi
+  # Met TURN_ADRES ook turn en stun; anders alleen het geheim.
+  if [ -n "$adres" ]; then
+    zet="jsonb_build_object('turn_secret', :'sec'::text, 'turn', :'turl'::text, 'stun', :'surl'::text)"
+    ok="(value::jsonb #>> '{gesprekken,options,turn_secret}') = :'sec' AND (value::jsonb #>> '{gesprekken,options,turn}') = :'turl' AND (value::jsonb #>> '{gesprekken,options,stun}') = :'surl'"
+  else
+    zet="jsonb_build_object('turn_secret', :'sec'::text)"
+    ok="(value::jsonb #>> '{gesprekken,options,turn_secret}') = :'sec'"
+  fi
+  if [ "${1:-}" = --check ]; then
+    [ "$(printf '%s\n' "SELECT $ok FROM setting WHERE key = 'plugins';" | q 2>/dev/null)" = t ]
+    return $?
+  fi
+  printf '%s\n' \
+    "INSERT INTO setting (key, value, updated_at) VALUES ('plugins', '{}'::json, now()) ON CONFLICT (key) DO NOTHING;" \
+    "UPDATE setting SET value = jsonb_set(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb ELSE '{}'::jsonb END, '{gesprekken}'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb -> 'gesprekken' END, '{}'::jsonb) || jsonb_build_object('options'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb #> '{gesprekken,options}' END, '{}'::jsonb)" \
+    "  || $zet), true)::json, updated_at = now() WHERE key = 'plugins';" |
+    q || { echo "het geheim van de TURN-server niet gezet in de database van het platform" >&2; return 1; }
+  if [ -n "$adres" ]; then
+    echo "TURN: geheim en adressen ($turl) staan in het platform (Beheer, Plugins, Gesprekken)"
+  else
+    echo "TURN: het geheim staat in het platform (Beheer, Plugins, Gesprekken); de adressen (TURN-server(s)) blijven zoals ze daar staan"
+  fi
+}
+
+# De browser (8/12, browser-ctl.sh): eigen adres, adres van de container,
+# gebruiker en wachtwoord in de plugin Browser (Chromium) van het platform
+# (setting 'plugins', chromium.options). Aan of uit zetten doet Jonas daar
+# zelf; de andere instellingen blijven.
+browser_koppel() {
+  benv=/etc/clusterforge/browser.env
+  b_get() { sed -n "s/^$1=//p" "$benv" 2>/dev/null | tail -n 1; }
+  [ "$(b_get BROWSER)" = aan ] || return 0
+  [ -f "$SRC/../browser/compose.yaml" ] || return 0
+  b_origin=$(b_get BROWSER_ORIGIN); b_url=$(b_get BROWSER_URL); b_user=$(b_get BROWSER_USER); b_pass=$(b_get BROWSER_PASSWORD)
+  [ -n "$b_origin" ] && [ -n "$b_url" ] && [ -n "$b_pass" ] || return 0
+  command -v psql >/dev/null || { [ "${1:-}" = --check ] && return 0; echo "psql ontbreekt; de browser niet ingesteld in het platform" >&2; return 1; }
+  bq() { platform_psql -v origin="$b_origin" -v url="$b_url" -v buser="$b_user" -v bpass="$b_pass" "$@"; }
+  have=$(bq -c "SELECT to_regclass('setting') IS NOT NULL" 2>/dev/null) || have=""
+  if [ "$have" != t ]; then
+    [ "${1:-}" = --check ] && return 0
+    echo "Browser: de database van het platform heeft (nog) geen tabel setting; niets gezet"
+    return 0
+  fi
+  if [ "${1:-}" = --check ]; then
+    [ "$(printf '%s\n' "SELECT (value::jsonb #>> '{chromium,options,address}') = :'origin' AND (value::jsonb #>> '{chromium,options,url}') = :'url'" \
+      "  AND (value::jsonb #>> '{chromium,options,user}') = :'buser' AND (value::jsonb #>> '{chromium,options,password}') = :'bpass' FROM setting WHERE key = 'plugins';" | bq 2>/dev/null)" = t ]
+    return $?
+  fi
+  printf '%s\n' \
+    "INSERT INTO setting (key, value, updated_at) VALUES ('plugins', '{}'::json, now()) ON CONFLICT (key) DO NOTHING;" \
+    "UPDATE setting SET value = jsonb_set(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb ELSE '{}'::jsonb END, '{chromium}'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb -> 'chromium' END, '{}'::jsonb) || jsonb_build_object('options'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb #> '{chromium,options}' END, '{}'::jsonb)" \
+    "  || jsonb_build_object('address', :'origin'::text, 'url', :'url'::text, 'user', :'buser'::text, 'password', :'bpass'::text)), true)::json," \
+    "  updated_at = now() WHERE key = 'plugins';" |
+    bq || { echo "de browser niet ingesteld in de database van het platform" >&2; return 1; }
+  echo "Browser: $b_origin → container $b_url staat in het platform (Beheer, Plugins, Browser (Chromium))"
+}
+
+# --- controle van een gedownload bestand ------------------------------------
+# ok <pad> <bytes> <sha256>: een gewoon bestand (geen symlink) met precies die
+# grootte en die sha256.
+ok() {
+  [ ! -L "$1" ] && [ -f "$1" ] && [ "$(stat -c %s -- "$1")" = "$2" ] &&
+    [ "$(sha256sum -- "$1" | cut -d' ' -f1)" = "$3" ]
+}
+# ophalen <url> <bytes> <sha256> <doel>
+ophalen() {
+  curl -fsSL --retry 3 --connect-timeout 20 --max-time $((600 + $2 / 1000000)) --max-filesize "$2" -o "$4" "$1" </dev/null &&
+    ok "$4" "$2" "$3"
+}
+name_ok() {
+  case "/$1/" in
+    // | *//* | */./* | */../*) return 1 ;;
+    *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/-]*) return 1 ;;
+  esac
+}
+# De regels van models.lock: sha256 bytes naam url.
+lock_lines() {
+  grep -E '^[0-9a-f]{64}[[:space:]]+[1-9][0-9]{0,11}[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+' \
+    "$SRC/../../api/app/analyse/models.lock" 2>/dev/null
+}
+
+# --- plaatsnamen ------------------------------------------------------------
+# De bronnen van de plaatsnamen (DATA_ROOT/geo, zoals install.sh), één keer
+# op de gedeelde bestanden; de app bouwt er bij de start places.sqlite van.
+# De lijst komt uit install.sh van dezelfde versie (geo_bronnen). Het
+# platform (uid 10001) zet ze zelf neer.
+geo_list() {
+  sed -n '/^geo_bronnen() {/,/^BRONNEN/p' "$SRC/install.sh" 2>/dev/null |
+    grep -E '^[A-Za-z0-9._-]+ [0-9]+ [0-9a-f]{64} https://'
+}
+as_app() { setpriv --reuid=10001 --regid=10001 --clear-groups "$@"; }
+geo() {
+  [ "$(env_get PLAATSEN)" = uit ] && { echo "Plaatsnamen: uit"; return 0; }
+  [ -f "$SRC/../../api/app/geo/load.py" ] || { echo "Plaatsnamen: deze versie heeft ze niet"; return 0; }
+  list=$(geo_list)
+  [ -n "$list" ] || { echo "Plaatsnamen: geen bronnen in install.sh"; return 0; }
+  gemount || { echo "Plaatsnamen: $DATA is niet gemount" >&2; return 1; }
+  [ -d "$DATA/geo" ] || as_app mkdir -m 0750 "$DATA/geo" || return 1
+  missing=0
+  echo "$list" | { while read -r name size sha url; do
+      if [ "${1:-}" = --snel ]; then
+        p=$DATA/geo/$name
+        [ ! -L "$p" ] && [ -f "$p" ] && [ "$(stat -c %s -- "$p")" = "$size" ] || missing=1
+        continue
+      fi
+      ok "$DATA/geo/$name" "$size" "$sha" && continue
+      missing=1
+      [ "${1:-}" = --check ] && continue
+      tmp=$(mktemp)
+      if ophalen "$url" "$size" "$sha" "$tmp" &&
+        as_app sh -c 'umask 027 && cat >"$1.part" && mv -f "$1.part" "$1"' sh "$DATA/geo/$name" <"$tmp"; then
+        echo "Plaatsnamen: $name opgehaald"
+        missing=0
+      else
+        echo "Plaatsnamen: kon $name niet ophalen ($url)" >&2
+        rm -f "$tmp"
+        exit 1
+      fi
+      rm -f "$tmp"
+    done
+    case ${1:-} in --check | --snel) [ "$missing" = 0 ] ;; esac; }
+}
+# geo_achtergrond: de volledige controle (sha256) en zo nodig opnieuw ophalen,
+# los van up, met een grens. Het platform draait intussen al.
+geo_achtergrond() {
+  mkdir -p "${GEO_STAND%/*}" || return 0
+  (
+    rc=0
+    timeout -k 10 "$GEO_ACHTERGROND" "$0" geo </dev/null >"$GEO_LOG" 2>&1 || rc=$?
+    case $rc in
+      0) st=klaar ;;
+      124 | 137) st=vast
+        echo "Plaatsnamen: de controle duurde langer dan $GEO_ACHTERGROND s en is gestopt (zit een volume van SeaweedFS vast?)" >>"$GEO_LOG" ;;
+      *) st=fout ;;
+    esac
+    echo "$st $(date +%s)" >"$GEO_STAND.tmp" && mv -f "$GEO_STAND.tmp" "$GEO_STAND"
+  ) </dev/null >/dev/null 2>&1 &
+}
+
+# --- modellen van de analyse ------------------------------------------------
+# Zoals install.sh: de modellen van models.lock in MODELLEN_ROOT, op elke
+# node zelf (de VIP kan overal komen). Zoeken op beeld (SigLIP 2, ±1,55 GB
+# bron) zet de dienst analyse-omzetten van de versie zelf om, zonder netwerk.
+beeld_ready() {
+  lock_lines | while read -r sha size name url; do
+    case $name in "$BEELD_MAP"/bron/*) continue ;; "$BEELD_MAP"/*) ;; *) continue ;; esac
+    ok "$MODELLEN/$name" "$size" "$sha" || exit 1
+  done
+}
+modellen_ready() {
+  lock_lines | while read -r sha size name url; do
+    case $name in "$BEELD_MAP"/*) continue ;; esac
+    [ "$url" = - ] && continue
+    ok "$MODELLEN/$name" "$size" "$sha" || exit 1
+  done || return 1
+  [ "$(env_get BEELD)" != aan ] || ! lock_lines | grep -q " $BEELD_MAP/" || beeld_ready
+}
+analyse_dirs() {
+  mkdir -p "$MODELLEN" "$(dirname "$SLEUTELS")" && chown root:root "$MODELLEN" && chmod 0755 "$MODELLEN" || return 1
+  [ -d "$SLEUTELS" ] || mkdir -m 0700 "$SLEUTELS" || return 1
+  chown 10001:10001 "$SLEUTELS" && chmod 0700 "$SLEUTELS"
+}
+modellen() {
+  if ! analyse_on; then
+    echo "Analyse: uit of niet in deze versie"
+    return 0
+  fi
+  if [ "${1:-}" = --check ]; then
+    [ -d "$SLEUTELS" ] || return 1
+    modellen_ready && return 0
+    # Loopt zoeken op beeld nog op de achtergrond, dan is er niets te doen.
+    systemctl is-active --quiet cf-platform-beeld
+    return $?
+  fi
+  analyse_dirs || fail "de mappen van de analyse"
+  docker image inspect cf-platform:local >/dev/null 2>&1 || fail "image cf-platform:local ontbreekt (platform-src.sh)"
+  rm -rf "$MODELLEN"/.ophalen.* "$MODELLEN"/.beeld.*
+  tmp=$(mktemp -d "$MODELLEN/.ophalen.XXXXXX") || fail "tijdelijke map"
+  rc=0
+  lock_lines | { while read -r sha size name url; do
+      case $name in "$BEELD_MAP"/*) continue ;; esac
+      [ "$url" = - ] && continue
+      name_ok "$name" || { echo "Let op: ongeldige naam in models.lock: $name"; continue; }
+      ok "$MODELLEN/$name" "$size" "$sha" && continue
+      mkdir -p "$(dirname "$MODELLEN/$name")"
+      if ophalen "$url" "$size" "$sha" "$tmp/model" && install -m 0644 -o root -g root "$tmp/model" "$tmp/klaar" &&
+        mv -fT "$tmp/klaar" "$MODELLEN/$name"; then
+        echo "Model geladen: $name"
+      else
+        echo "Kon $name niet ophalen ($url)" >&2
+        rc=1
+      fi
+      rm -f "$tmp/model" "$tmp/klaar"
+    done
+    exit $rc; } || rc=1
+  for f in "$SRC"/../../api/app/analyse/licenties/*.txt; do
+    [ -f "$f" ] && install -m 0644 -o root -g root "$f" "$MODELLEN/${f##*/}"
+  done
+  rm -rf "$tmp"
+  [ "$rc" = 0 ] && echo "Analyse: modellen van gezichten staan klaar in $MODELLEN"
+  if [ "$(env_get BEELD)" = aan ] && lock_lines | grep -q " $BEELD_MAP/" && ! beeld_ready; then
+    # ±1,6 GB ophalen en omzetten duurt langer dan een stap van de uitrol:
+    # op de achtergrond, in een eigen unit (journalctl -u cf-platform-beeld).
+    if systemctl is-active --quiet cf-platform-beeld; then
+      echo "Zoeken op beeld: wordt al opgehaald (journalctl -u cf-platform-beeld)"
+    else
+      systemctl reset-failed cf-platform-beeld 2>/dev/null || true
+      systemd-run --unit cf-platform-beeld --description "Model van zoeken op beeld" --no-block \
+        /usr/local/lib/clusterforge/platform-ctl.sh beeld &&
+        echo "Zoeken op beeld: het model wordt op de achtergrond opgehaald (journalctl -u cf-platform-beeld)"
+    fi
+  fi
+  return $rc
+}
+beeld() {
+  need=0
+  for n in $(lock_lines | awk -v m="$BEELD_MAP/" 'index($3, m) == 1 { print $2 }'); do need=$((need + n * 2)); done
+  avail=$(df --output=avail -B1 "$MODELLEN" | tail -n 1 | tr -d ' ')
+  [ "$avail" -gt $((need + 100000000)) ] || { echo "Zoeken op beeld: te weinig ruimte in $MODELLEN ($((need / 1000000)) MB nodig)" >&2; return 1; }
+  tmp=$(mktemp -d "$MODELLEN/.beeld.XXXXXX") || return 1
+  mkdir -m 0755 "$tmp/bron" "$tmp/nieuw" && mkdir -m 0700 "$tmp/uit" && chown 10004:10003 "$tmp/uit" || { rm -rf "$tmp"; return 1; }
+  if ! lock_lines | while read -r sha size name url; do
+      case $name in "$BEELD_MAP"/bron/*) ;; *) continue ;; esac
+      base=${name##*/}
+      ophalen "$url" "$size" "$sha" "$tmp/bron/.deel" && chmod 0644 "$tmp/bron/.deel" && mv -fT "$tmp/bron/.deel" "$tmp/bron/$base" || {
+        echo "Zoeken op beeld: kon $base niet ophalen" >&2; exit 1; }
+      echo "Bron opgehaald: $name"
+    done; then rm -rf "$tmp"; return 1; fi
+  echo "Zoeken op beeld: het model omzetten (een paar minuten, zonder netwerk)…"
+  if ! OMZET_BRON=$tmp/bron OMZET_UIT=$tmp/uit compose --profile omzetten run --rm --no-deps -T analyse-omzetten </dev/null; then
+    echo "Zoeken op beeld: de omzetting lukte niet" >&2; rm -rf "$tmp"; return 1
+  fi
+  if ! lock_lines | while read -r sha size name url; do
+      case $name in "$BEELD_MAP"/bron/*) continue ;; "$BEELD_MAP"/*) ;; *) continue ;; esac
+      base=${name##*/}; f=$tmp/uit/$base
+      [ ! -L "$f" ] && [ -f "$f" ] &&
+        dd if="$f" of="$tmp/nieuw/$base" iflag=nofollow,nonblock,count_bytes count=$((size + 1)) bs=64K status=none 2>/dev/null &&
+        chmod 0644 "$tmp/nieuw/$base" && ok "$tmp/nieuw/$base" "$size" "$sha" || {
+        echo "Zoeken op beeld: $base klopt niet met models.lock" >&2; exit 1; }
+    done; then rm -rf "$tmp"; return 1; fi
+  [ ! -e "$MODELLEN/$BEELD_MAP" ] || mv -T "$MODELLEN/$BEELD_MAP" "$tmp/oud"
+  mv -T "$tmp/nieuw" "$MODELLEN/$BEELD_MAP" || { [ -e "$tmp/oud" ] && mv -T "$tmp/oud" "$MODELLEN/$BEELD_MAP"; rm -rf "$tmp"; return 1; }
+  rm -rf "$tmp"
+  echo "Zoeken op beeld: het model staat klaar"
+  # Draait het platform hier, dan leest de analyse het model bij een nieuwe start.
+  if has_vip && systemctl is-active --quiet cf-platform; then
+    compose up -d --no-deps --force-recreate analyse && fingerprint > "$HASH"
+  fi
+}
+
+# --- sleutels van gezichten -------------------------------------------------
+# De sync platform-sleutels van ClusterForge zet de sleutels elke minuut van
+# de node met het VIP op de andere nodes, en wist daar wat hier niet (meer)
+# staat. Eerst deze controle (before van de sync); faalt ze, dan kopieert en
+# wist de sync niets. Alleen de node met het VIP, waar het platform draait,
+# met een echte sleutelmap (geen symlink) van uid 10001, en pas als het
+# platform zelf zegt dat elke sleutel die nodig is er staat en klopt
+# (app.cli sleutels-check, vanaf 0.8.2). Zo wist een lege of halve map na een
+# snelle failover nooit de sleutels elders. Een versie zonder sleutels-check
+# faalt hier: dan gebeurt er niets.
+#
+# ClusterForge draait de sync op elke node met een VIP van het cluster, ook op
+# de node met alleen het VIP van de database (de primary van PostgreSQL), en
+# kort na een failover of tijdens een stop draait het platform er niet. Daar
+# stuurt deze node niet: code 113 (SyncBeforeSkip van ClusterForge), niet 1.
+# ClusterForge telt die run als overgeslagen: niets gekopieerd of gewist, en
+# geen fout. 1 is een echte fout van de sleutels.
+stuurt_niet() { echo "Niets gekopieerd of gewist: $*" >&2; exit 113; }
+sleutels_klaar() {
+  has_vip || stuurt_niet "deze node heeft het VIP van het platform ($VIP) niet; alleen die node stuurt de sleutels (verwacht op de node met het VIP van de database)"
+  # Zonder de analyse (gezichten) zijn er geen sleutels: niets te sturen, en
+  # sleutels-check of de map ontbreekt dan (de sync faalde zo elke minuut).
+  analyse_on || stuurt_niet "de analyse (gezichten) staat uit; er zijn geen sleutels om te sturen"
+  systemctl is-active --quiet cf-platform || stuurt_niet "het platform draait hier niet (cf-platform); de sleutels blijven zoals ze zijn (verwacht tijdens een start, stop of failover)"
+  for d in "${SLEUTELS%/*}" "$SLEUTELS"; do
+    [ ! -L "$d" ] && [ -d "$d" ] || fail "$d is geen gewone map; de sleutels blijven zoals ze zijn"
+  done
+  [ "$(stat -c %u -- "$SLEUTELS")" = 10001 ] || fail "$SLEUTELS is niet van uid 10001; de sleutels blijven zoals ze zijn"
+  compose exec -T platform python -m app.cli sleutels-check </dev/null ||
+    fail "sleutels-check van het platform is niet in orde (of deze versie kent het niet); niets gekopieerd of gewist"
+}
+
+# --- mappen op de gedeelde data ---------------------------------------------
+# Mappen die het platform of zijn containers nodig hebben, van het platform
+# (uid 10001). Maakt Docker een ontbrekende map voor een bind mount, dan is
+# die van root, en dan kan qBittorrent of Prowlarr (PUID 10001) er niet in
+# schrijven (fixlijst 26-11, punt 6). Ook een map die er al als root stond,
+# krijgt 10001. Elke start op de VIP-node (up), en met de hand.
+mappen() {
+  gemount || { echo "$DATA is niet gemount, of de mount antwoordt niet" >&2; return 1; }
+  set -- arr
+  if arr_on; then set -- "$@" arr/qbittorrent arr/prowlarr; fi
+  if lidarr_on; then set -- "$@" arr/lidarr import import/lidarr; fi
+  if youtube_on; then set -- "$@" import import/youtube; fi
+  for d in "$@"; do
+    p=$DATA/$d
+    fuse test -L "$p" && { echo "$p is een symlink; niets gewijzigd" >&2; return 1; }
+    if ! fuse test -d "$p"; then
+      fuse setpriv --reuid=10001 --regid=10001 --clear-groups mkdir -p "$p" ||
+        { echo "kon $p niet maken" >&2; return 1; }
+    fi
+    if [ "$(fuse stat -c %u -- "$p")" != 10001 ]; then
+      fuse chown -h 10001:10001 "$p" || { echo "kon de eigenaar van $p niet zetten" >&2; return 1; }
+      echo "$p: eigenaar 10001"
+    fi
+  done
+  return 0
+}
+
+# --- de mount (cf-platform-mount) -------------------------------------------
+# Fixlijst 26-11, punt 5. weed mount buffert wat geschreven wordt tot het
+# naar de volumes is: in het geheugen (hoogstens 4 x concurrentWriters
+# stukken van 2 MB) en daarna in een wisselbestand op schijf
+# (-cacheDirWrite). Zonder grens bleef dat groeien zolang de uploads achter
+# liepen; -writeBufferSizeMB zet er een grens op (geheugen en wisselbestand
+# samen) en laat een schrijver dan wachten. GOMEMLIMIT (de unit) laat Go
+# opruimen voor de grens van systemd bereikt is. De drie opties van de
+# hotfix staan er altijd; -writeBufferSizeMB alleen als deze weed hem kent.
+MOUNT_CACHE=/var/cache/weed-mount
+# Diagnose van het geheugen van weed mount (mount-debug aan): pprof op deze
+# poort. weed mount luistert dan op alle adressen; een eigen nftables-tabel
+# laat alleen 127.0.0.1 en ::1 toe. Zonder die tabel geen pprof.
+MOUNT_DEBUG=/var/lib/cf-platform/mount-debug
+MOUNT_DEBUG_PORT=6061
+HEAP_LOG=/var/log/cf-platform-heap
+mount_start() {
+  until curl -fsS -o /dev/null --max-time 10 http://127.0.0.1:8888/; do sleep 5; done
+  # Een back-up van deze CT loopt: pas daarna mounten.
+  while gepauzeerd; do sleep 10; done
+  # Het wisselbestand van een vorige mount is waardeloos (wat er niet
+  # weggeschreven was, is met die mount weg); weg ermee.
+  rm -rf "$MOUNT_CACHE/write"
+  mkdir -p "$MOUNT_CACHE/write"
+  set -- -filer=127.0.0.1:8888 -filer.path=/ -dir="$DATA" -allowOthers \
+    -cacheDir="$MOUNT_CACHE" -cacheDirWrite="$MOUNT_CACHE/write" \
+    -concurrentWriters=8 -cacheCapacityMB=512
+  hulp=$(/usr/local/bin/weed help mount 2>&1)
+  case "$hulp" in *-writeBufferSizeMB*) set -- "$@" -writeBufferSizeMB=1024 ;; esac
+  # De buffers van het lezen in het geheugen (standaard 256 MB, 4.47+).
+  case "$hulp" in *-readerCacheSizeMB*) set -- "$@" -readerCacheSizeMB=128 ;; esac
+  if [ -f "$MOUNT_DEBUG" ]; then
+    if debug_firewall; then
+      set -- "$@" -debug -debug.port="$MOUNT_DEBUG_PORT"
+      echo "weed mount: pprof op 127.0.0.1:$MOUNT_DEBUG_PORT (mount-debug aan)"
+    else
+      echo "LET OP: mount-debug staat aan, maar de nftables-regel voor poort $MOUNT_DEBUG_PORT lukt niet; weed mount start zonder pprof" >&2
+    fi
+  fi
+  # Staat de grens van de unit (MemoryMax, MemorySwapMax) echt op deze
+  # cgroup? In een CT zonder memory-controller doet systemd het stil niet.
+  cg=$CGROUP$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null)
+  max=$(cat "$cg/memory.max" 2>/dev/null); swap=$(cat "$cg/memory.swap.max" 2>/dev/null)
+  echo "weed mount: geheugengrens ${max:-onbekend}, swap ${swap:-onbekend} ($cg)"
+  case "$max" in '' | max) echo "LET OP: geen geheugengrens op weed mount (MemoryMax werkt niet in deze CT); de waakhond van check (verfris) vangt het op" >&2 ;; esac
+  exec /usr/local/bin/weed mount "$@"
+}
+mount_pid() {
+  pid=$(systemctl show -p MainPID --value cf-platform-mount 2>/dev/null)
+  case "$pid" in '' | 0 | *[!0-9]*) return 1 ;; esac
+  echo "$pid"
+}
+# RSS van weed mount in bytes (leeg als hij niet draait).
+mount_rss() {
+  pid=$(mount_pid) || return 0
+  awk '/^VmRSS:/ { print $2 * 1024 }' "/proc/$pid/status" 2>/dev/null
+}
+# De cgroup van cf-platform-mount (leeg als systemd hem niet kent).
+mount_cg() {
+  c=$(systemctl show -p ControlGroup --value cf-platform-mount 2>/dev/null)
+  [ -n "$c" ] && [ -r "$CGROUP$c/memory.stat" ] && echo "$CGROUP$c"
+}
+# Het eigen geheugen van weed mount in bytes: anon (in het RAM) plus wat er
+# in swap staat; niet de cache van de bestanden, die geeft de kernel zelf
+# terug. Zonder cgroup: de RSS en VmSwap van het proces.
+mount_anon() {
+  if cg=$(mount_cg); then
+    a=$(awk '$1 == "anon" { print $2 }' "$cg/memory.stat")
+    sw=$(cat "$cg/memory.swap.current" 2>/dev/null)
+    echo $((${a:-0} + ${sw:-0}))
+  elif pid=$(mount_pid); then
+    awk '/^VmRSS:|^VmSwap:/ { s += $2 } END { print s * 1024 }' "/proc/$pid/status" 2>/dev/null
+  fi
+}
+# Gebruikt de mount te veel (boven VERFRIS_MB) en was er de laatste 30 min
+# geen verfris: dan nu (op de achtergrond, check wacht er niet op).
+verfris_nodig() {
+  m=$(mount_anon)
+  [ -n "$m" ] && [ "$m" -gt $((VERFRIS_MB * 1024 * 1024)) ] || { rm -f "$VERFRIS_UITSTEL"; return 1; }
+  [ -n "$(find "$VERFRIS" -mmin -30 2>/dev/null)" ] && return 1
+  if schrijft_nog && [ "$m" -le $((VERFRIS_HARD_MB * 1024 * 1024)) ]; then
+    [ -f "$VERFRIS_UITSTEL" ] || { : >"$VERFRIS_UITSTEL"; echo "weed mount gebruikt $(human "$m"), maar schrijft nog weg: verfris uitgesteld (hoogstens ${VERFRIS_UITSTEL_MIN} min)" >&2; }
+    [ -n "$(find "$VERFRIS_UITSTEL" -mmin "+$VERFRIS_UITSTEL_MIN" 2>/dev/null)" ] || return 1
+  fi
+  rm -f "$VERFRIS_UITSTEL"
+  echo "weed mount gebruikt $(human "$m") (grens voor verfris ${VERFRIS_MB} MiB): mount en platform herstarten" >&2
+  : >"$VERFRIS"
+  systemd-run --no-block --unit=cf-platform-verfris --collect "$0" verfris >/dev/null 2>&1 || "$0" verfris &
+  return 0
+}
+# schrijft_nog: staat er nog data in het wisselbestand van de mount (wat
+# geschreven is maar nog niet naar de volumes)? Alleen lokale schijf, nooit
+# de FUSE-mount.
+schrijft_nog() {
+  [ -n "$(find "$MOUNT_CACHE/write" -type f -size +0 2>/dev/null | head -n 1)" ]
+}
+# --- veilig stoppen van de mount (ExecStop van cf-platform-mount) -----------
+# Kapotte bestanden 8/12: weed mount (3.97) schrijft bij SIGTERM niet meer
+# weg wat nog in zijn schrijfcache staat (geheugen en wisselbestand), en een
+# flush die nog loopt, breekt af. Elke stop of herstart van cf-platform-mount
+# (Toepassen, verfris, back-up, systemctl) wacht daarom eerst tot geen enkel
+# proces nog een bestand op de mount open heeft om te schrijven en het
+# wisselbestand leeg is, hoogstens MOUNT_STOP_WACHT s. Nooit iets op de
+# FUSE-mount zelf: alleen /proc, mountinfo en de lokale cache.
+MOUNT_STOP_WACHT=${MOUNT_STOP_WACHT:-600}
+# Het apparaat (major:minor) van de mount, uit mountinfo; leeg als niet gemount.
+mount_dev() { awk -v m="$DATA" '$5 == m { print $3; exit }' /proc/self/mountinfo 2>/dev/null; }
+# schrijvers: pid's met een bestand op de mount open om te schrijven (ook in
+# containers: daar heet het pad anders, dus op apparaat). stat hoogstens 2 s.
+schrijvers() {
+  dev=$(mount_dev)
+  [ -n "$dev" ] || return 0
+  for fd in /proc/[0-9]*/fd/*; do
+    l=$(readlink "$fd" 2>/dev/null) || continue
+    case "$l" in /*) ;; *) continue ;; esac
+    case "$l" in /dev/* | /proc/* | /sys/* | "$MOUNT_CACHE"/*) continue ;; esac
+    p=${fd#/proc/}; p=${p%%/*}; n=${fd##*/}
+    fl=$(sed -n 's/^flags:[[:space:]]*//p' "/proc/$p/fdinfo/$n" 2>/dev/null)
+    # Laatste octale cijfer van flags: O_ACCMODE (0 lezen, 1 of 2 schrijven).
+    case "$fl" in 0[0-7]*) ;; *) continue ;; esac
+    case "${fl#"${fl%?}"}" in 0 | 4) continue ;; esac
+    [ "$(timeout 2 stat -L -c '%Hd:%Ld' "$fd" 2>/dev/null)" = "$dev" ] && echo "$p"
+  done | sort -u
+}
+mount_stop() {
+  tot=$(($(date +%s) + MOUNT_STOP_WACHT))
+  gemeld=
+  while :; do
+    s=$(schrijvers | grep -c .)
+    if [ "$s" = 0 ] && ! schrijft_nog; then
+      [ -n "$gemeld" ] && echo "weed mount: alles weggeschreven, nu stoppen"
+      return 0
+    fi
+    if [ "$(date +%s)" -ge "$tot" ]; then
+      echo "LET OP: weed mount stopt na ${MOUNT_STOP_WACHT} s terwijl er nog geschreven wordt ($s processen schrijven, wisselbestand niet leeg); wat niet weg is, kan verloren gaan" >&2
+      return 0
+    fi
+    if [ -z "$gemeld" ]; then
+      echo "weed mount stopt pas als alles weggeschreven is: $s processen schrijven op $DATA, wisselbestand $(du -sh "$MOUNT_CACHE/write" 2>/dev/null | cut -f1) (hoogstens ${MOUNT_STOP_WACHT} s)"
+      gemeld=1
+    fi
+    sleep 2
+  done
+}
+# verfris: het platform hier stoppen (als het draait), weed mount herstarten
+# (en zo zijn geheugen terug), wachten tot hij weer antwoordt en het platform
+# weer starten. check (keepalived) laat het VIP zolang hier.
+verfris() {
+  : >"$VERFRIS"
+  draaide=0
+  systemctl is-active --quiet cf-platform && draaide=1
+  [ "$draaide" = 1 ] && systemctl stop cf-platform
+  systemctl restart cf-platform-mount
+  i=0
+  until gemount; do
+    i=$((i + 1))
+    [ "$i" -ge 90 ] && { echo "verfris: de mount kwam niet terug na 3 min: journalctl -u cf-platform-mount" >&2; return 1; }
+    sleep 2
+  done
+  if [ "$draaide" = 1 ] && has_vip && start_ok; then systemctl start --no-block cf-platform; fi
+  echo "verfris: weed mount herstart"
+}
+# db_vraag: pg_isready naar de database van het platform (het VIP van
+# PostgreSQL): 0 klaar, 1 weigert (start nog), 2 of 124 antwoordt niet, 127
+# geen pg_isready op deze node.
+db_vraag() {
+  command -v pg_isready >/dev/null 2>&1 || return 127
+  url=$(env_get PLATFORM_DATABASE_URL)
+  hostdb=${url#*://}; hostdb=${hostdb#*@}; host=${hostdb%%/*}
+  port=${host##*:}; host=${host%:*}
+  [ "$port" = "$host" ] && port=5432
+  timeout 5 pg_isready -q -h "$host" -p "$port" -t 3 >/dev/null 2>&1
+}
+# Antwoordt de database niet? Dan helpt het VIP verhuizen niet: het platform
+# hangt elders net zo. Zonder pg_isready: onbekend.
+db_weg() {
+  db_vraag
+  rc=$?
+  [ "$rc" -eq 2 ] || [ "$rc" -eq 124 ]
+}
+# Neemt de database verbindingen aan? Zonder pg_isready: aannemen van wel.
+db_klaar() {
+  db_vraag
+  rc=$?
+  [ "$rc" -eq 0 ] || [ "$rc" -eq 127 ]
+}
+# Up: wachten tot de database verbindingen aanneemt (na een herstart van het
+# cluster kiest Patroni eerst een leider). Startte de app zonder, dan stopte
+# hij en bleef het platform zonder app staan.
+db_wachten() {
+  db_klaar && return 0
+  echo "Wachten op de database (hoogstens ${DB_WACHT} s)" >&2
+  tot=$(($(date +%s) + DB_WACHT))
+  while [ "$(date +%s)" -lt "$tot" ]; do
+    sleep 5
+    has_vip || { echo "Deze node verloor het VIP terwijl hij op de database wachtte." >&2; exit 3; }
+    db_klaar && { echo "De database is er." >&2; return 0; }
+  done
+  echo "De database neemt na ${DB_WACHT} s nog geen verbindingen aan: up stopt (systemd probeert het opnieuw)" >&2
+  return 1
+}
+# De container van de app is gestopt (60 s of langer na compose up).
+app_gestopt() {
+  b=$(cat "$APP_START" 2>/dev/null)
+  case "$b" in '' | *[!0-9]*) return 1 ;; esac
+  [ $(($(date +%s) - b)) -ge 60 ] || return 1
+  st=$(timeout 5 docker inspect -f '{{"{{"}}.State.Status{{"}}"}}' cf-platform-platform-1 2>/dev/null)
+  [ "$st" = exited ] || [ "$st" = dead ]
+}
+# app_herstart <reden>: het platform hier opnieuw starten, hoogstens
+# START_POGINGEN keer zonder gezonde /health; daarna 1 (VIP afgeven). Is de
+# database weg, dan telt het niet (up wacht op haar).
+app_herstart() {
+  n=$(cat "$POGINGEN" 2>/dev/null)
+  case "$n" in '' | *[!0-9]*) n=0 ;; esac
+  if db_weg; then
+    echo "$1, en de database antwoordt niet: het platform hier opnieuw starten (up wacht op de database)" >&2
+  elif [ "$n" -ge "$START_POGINGEN" ]; then
+    echo "$1; al $n keer opnieuw gestart zonder dat de app gezond werd: VIP afgeven" >&2
+    return 1
+  else
+    n=$((n + 1))
+    echo "$n" >"$POGINGEN"
+    echo "$1: het platform hier opnieuw starten (poging $n van $START_POGINGEN)" >&2
+  fi
+  rm -f "$APP_START"
+  systemctl restart --no-block cf-platform
+  return 0
+}
+# app_ok: werkt de app echt? /health/ready (platform na 6/12: database en
+# datamap, 503 met de reden); een oudere versie zonder die route: /health.
+app_ok() {
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 6 http://127.0.0.1:80/health/ready 2>/dev/null)
+  case "$code" in
+    200) return 0 ;;
+    404) curl -fsS -o /dev/null --max-time 4 http://127.0.0.1:80/health 2>/dev/null ;;
+    *) return 1 ;;
+  esac
+}
+# gezond: 1 als de app hier al GEZOND_WACHT s niet antwoordt (zie GEZOND).
+# Het bestand: <start van cf-platform> ok, of <start> fout <sinds epoch>.
+gezond() {
+  start=$(systemctl show -p ActiveEnterTimestampMonotonic --value cf-platform 2>/dev/null)
+  if app_ok; then
+    echo "$start ok" >"$GEZOND"
+    rm -f "$POGINGEN" "$WAAKHOND_START"
+    return 0
+  fi
+  if app_gestopt; then
+    app_herstart "De container van de app is gestopt"
+    return
+  fi
+  s=""; st=""; sinds=""
+  [ -f "$GEZOND" ] && read -r s st sinds <"$GEZOND"
+  # Sinds deze start nog nooit gezond: de app start nog (migraties), maar
+  # hoogstens START_WACHT s na compose up.
+  if [ "$s" != "$start" ]; then
+    b=$(cat "$APP_START" 2>/dev/null)
+    case "$b" in '' | *[!0-9]*) return 0 ;; esac
+    nu=$(date +%s)
+    wacht=$START_WACHT
+    [ -f "$WAAKHOND_START" ] && wacht=$WAAKHOND_WACHT
+    [ $((nu - b)) -ge "$wacht" ] || return 0
+    db_weg && return 0
+    app_herstart "De app antwoordt $((nu - b)) s na zijn start nog niet op /health/ready"
+    return
+  fi
+  nu=$(date +%s)
+  if [ "$st" = ok ] || db_weg; then
+    # Eerste fout, of de database zelf is weg: de klok (opnieuw) starten.
+    echo "$start fout $nu" >"$GEZOND"
+    return 0
+  fi
+  case "$sinds" in '' | *[!0-9]*) echo "$start fout $nu" >"$GEZOND"; return 0 ;; esac
+  [ $((nu - sinds)) -ge "$GEZOND_WACHT" ] || return 0
+  # Storing 6/12: de API viel weg na 2 dagen en het VIP verhuisde meteen, terwijl
+  # een herstart hier volstond. Eerst hier opnieuw starten (hoogstens
+  # START_POGINGEN keer, dan pas het VIP afgeven: app_herstart).
+  : >"$WAAKHOND_START"
+  app_herstart "De app antwoordt al $((nu - sinds)) s niet op /health/ready (de database wel)"
+}
+# De poort van pprof alleen voor deze node zelf (loopback). Na een herstart
+# van de CT is de tabel weg; mount_start zet hem dan opnieuw.
+debug_firewall() {
+  command -v nft >/dev/null 2>&1 || return 1
+  nft -f - >/dev/null 2>&1 <<NFT
+table inet cf_weed_debug
+delete table inet cf_weed_debug
+table inet cf_weed_debug {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname != "lo" tcp dport $MOUNT_DEBUG_PORT drop
+  }
+}
+NFT
+}
+mount_debug() {
+  case "${1:-}" in
+    aan)
+      command -v nft >/dev/null 2>&1 || fail "nft ontbreekt (apt install nftables); zonder firewallregel zet ik pprof niet aan"
+      debug_firewall || fail "de nftables-regel voor poort $MOUNT_DEBUG_PORT lukt niet"
+      mkdir -p "${MOUNT_DEBUG%/*}" && : >"$MOUNT_DEBUG"
+      say "mount-debug aan: weed mount en het platform herstarten"
+      verfris
+      ;;
+    uit)
+      rm -f "$MOUNT_DEBUG"
+      say "mount-debug uit: weed mount en het platform herstarten"
+      verfris
+      nft delete table inet cf_weed_debug >/dev/null 2>&1 || :
+      ;;
+    *) fail "gebruik: $0 mount-debug aan|uit" ;;
+  esac
+}
+# heap_top: wat de heap van weed mount nu vasthoudt, per functie van
+# SeaweedFS (de eerste regel van de stack in weed/), het grootste eerst. De
+# volledige profielen gaan naar $HEAP_LOG.
+heap_top() {
+  url=http://127.0.0.1:$MOUNT_DEBUG_PORT/debug/pprof
+  mkdir -p "$HEAP_LOG" && chmod 0700 "$HEAP_LOG"
+  t=$(date +%Y%m%d-%H%M%S)
+  curl -fsS --max-time 30 -o "$HEAP_LOG/heap-$t.txt" "$url/heap?debug=1" 2>/dev/null ||
+    { echo "  pprof antwoordt niet (mount-debug aan, maar weed mount nog niet herstart?)"; rm -f "$HEAP_LOG/heap-$t.txt"; return 0; }
+  curl -fsS --max-time 30 -o "$HEAP_LOG/goroutine-$t.txt" "$url/goroutine?debug=1" 2>/dev/null || :
+  curl -fsS --max-time 30 -o "$HEAP_LOG/heap-$t.pb.gz" "$url/heap" 2>/dev/null || :
+  echo "  goroutines: $(sed -n 's/^goroutine profile: total //p' "$HEAP_LOG/goroutine-$t.txt" 2>/dev/null)"
+  echo "  heap in gebruik per functie (profielen in $HEAP_LOG/*-$t.*):"
+  awk '
+    /^[0-9]+: [0-9]+ \[/ { bytes = $2 + 0; fn = ""; inrec = 1; next }
+    inrec && /^#/ && fn == "" && /seaweedfs\/weed\// { fn = $3 }
+    inrec && /^$/ { if (bytes > 0) sum[fn == "" ? "(buiten weed)" : fn] += bytes; inrec = 0 }
+    END { for (f in sum) printf "%d %s\n", sum[f], f }
+  ' "$HEAP_LOG/heap-$t.txt" | sort -rn | head -n 15 |
+    while read -r b f; do printf '    %10s  %s\n' "$(human "$b")" "$f"; done
+  # Oude profielen weg: de laatste 50 houden.
+  # shellcheck disable=SC2012
+  ls -1t "$HEAP_LOG"/heap-*.txt 2>/dev/null | tail -n +51 | while read -r f; do
+    rm -f "$f" "${f%.txt}.pb.gz" "$HEAP_LOG/goroutine-${f##*/heap-}"
+  done
+}
+# Wat de mount aan geheugen gebruikt. RSS is het proces zelf (vooral de
+# heap van Go); de cgroup van de unit telt ook de cache van de bestanden
+# die hij schrijft en leest (file), en die geeft de kernel terug als het
+# krap wordt (MemoryHigh). Groeit anon over uren door, ook na een import,
+# dan lekt weed mount zelf; groeit vooral file, dan is het cache.
+geheugen() {
+  pid=$(mount_pid) || { echo "weed mount draait niet"; return 1; }
+  echo "weed mount (pid $pid): RSS $(human "$(mount_rss)")"
+  if cg=$(mount_cg); then
+    echo "cgroup van cf-platform-mount: $(human "$(cat "$cg/memory.current")") (grens $(cat "$cg/memory.max" 2>/dev/null), swap $(human "$(cat "$cg/memory.swap.current" 2>/dev/null)") van $(cat "$cg/memory.swap.max" 2>/dev/null))"
+    echo "  eigen geheugen (anon + swap): $(human "$(mount_anon)"); verfris boven ${VERFRIS_MB} MiB"
+    awk '$1 == "anon" || $1 == "file" || $1 == "file_dirty" || $1 == "file_writeback" || $1 == "shmem" { printf "  %-15s %s\n", $1, $2 }' "$cg/memory.stat" |
+      while read -r k v; do printf '  %-15s %s\n' "$k" "$(human "$v")"; done
+    [ -r "$cg/memory.events" ] && echo "  oom_kill: $(awk '$1 == "oom_kill" { print $2 }' "$cg/memory.events")"
+  fi
+  du -sh "$MOUNT_CACHE/write" "$MOUNT_CACHE" 2>/dev/null | sed 's/^/  schijf: /'
+  [ -f "$VERFRIS" ] && echo "  laatste verfris: $(date -r "$VERFRIS" '+%F %T')"
+  echo "  open bestanden: $(find "/proc/$pid/fd" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l), draads: $(awk '/^Threads:/ { print $2 }' "/proc/$pid/status" 2>/dev/null)"
+  echo "  $(/usr/local/bin/weed version 2>/dev/null | head -n 1)"
+  if [ -f "$MOUNT_DEBUG" ]; then
+    heap_top
+  else
+    echo "  (de oorzaak per functie: platform-ctl.sh mount-debug aan, en geheugen opnieuw als hij gegroeid is)"
+  fi
+  return 0
+}
+
+# --- back-up van deze CT (vzdump) -------------------------------------------
+# Fixlijst 26-11, punt 3. vzdump bevriest de CT voor een snapshot (en in
+# suspend-modus kopieert het met rsync). Een FUSE-mount in de CT laat dat
+# vastlopen: de daemon van de mount bevriest mee, en wat op de mount wacht,
+# bevriest nooit; de host zelf mag er niet in (Permission denied op
+# /srv/platform-data). Daarom zet de vzdump-hook op de Proxmox-host
+# (deploy/proxmox/vzdump-media-platform.sh) de mount los vóór de snapshot
+# en daarna weer vast. De bestanden staan op SeaweedFS op elke node; die
+# horen niet in de back-up van de CT.
+#
+# backup-pauze: één node tegelijk (het slot op de gedeelde map, hoogstens
+# max-wachten seconden wachten, standaard 2 uur), dan geeft deze node het VIP
+# af (check faalt), het platform stopt en de mount gaat los. Na 6 uur
+# komt de mount vanzelf terug, ook als backup-hervat nooit komt.
+pauze_van() { fuse cat "$PAUZE_SLOT/van" 2>/dev/null; }
+backup_pauze() {
+  wacht=${1:-7200}
+  case "$wacht" in '' | *[!0-9]*) fail "gebruik: $0 backup-pauze [max-wachten-s]" ;; esac
+  me=$(hostname)
+  if gemount; then
+    t=0
+    while :; do
+      if fuse mkdir "$PAUZE_SLOT" 2>/dev/null; then
+        printf '%s %s\n' "$me" "$(date +%s)" | fuse tee "$PAUZE_SLOT/van" >/dev/null
+        break
+      fi
+      # shellcheck disable=SC2046
+      set -- $(pauze_van)
+      # Van deze node zelf (een vorige keer niet opgeruimd) of ouder dan 6 uur: overnemen.
+      if [ "${1:-}" = "$me" ] || { [ -n "${2:-}" ] && [ $(($(date +%s) - $2)) -gt 21600 ]; }; then
+        printf '%s %s\n' "$me" "$(date +%s)" | fuse tee "$PAUZE_SLOT/van" >/dev/null
+        break
+      fi
+      [ "$t" -ge "$wacht" ] && fail "de mount van ${1:-een andere node} staat al los voor een back-up; na $wacht s nog altijd. Geen back-up van deze CT nu (de mount blijft vast)."
+      [ "$t" = 0 ] && echo "Wacht: de mount van ${1:-een andere node} staat los voor een back-up."
+      sleep 30; t=$((t + 30))
+    done
+  fi
+  : >"$PAUZE"
+  # Komt backup-hervat nooit (de hook liep vast), dan na 6 uur toch.
+  systemctl stop cf-platform-backup-hervat.timer >/dev/null 2>&1 || :
+  systemd-run --unit=cf-platform-backup-hervat --on-active=6h --timer-property=AccuracySec=1min \
+    /usr/local/lib/clusterforge/platform-ctl.sh backup-hervat >/dev/null 2>&1 ||
+    echo "Let op: geen timer voor het terugzetten; zet de mount na de back-up terug met platform-ctl.sh backup-hervat" >&2
+  # check faalt nu: keepalived geeft het VIP aan een andere node (fall x interval).
+  t=0
+  while has_vip && [ "$t" -lt 120 ]; do sleep 2; t=$((t + 2)); done
+  has_vip && echo "Let op: deze node heeft het VIP nog (geen andere node neemt het); het platform stopt tot na de back-up" >&2
+  systemctl stop cf-platform || :
+  systemctl stop cf-platform-mount || { backup_hervat; fail "cf-platform-mount stopt niet"; }
+  if mountpoint -q "$DATA" 2>/dev/null; then
+    backup_hervat; fail "$DATA is nog gemount; geen back-up nu"
+  fi
+  echo "De mount staat los voor de back-up van $me."
+}
+backup_hervat() {
+  rm -f "$PAUZE"
+  systemctl stop cf-platform-backup-hervat.timer >/dev/null 2>&1 || :
+  systemctl start --no-block cf-platform-mount
+  t=0
+  while ! gemount && [ "$t" -lt 180 ]; do sleep 3; t=$((t + 3)); done
+  gemount || { echo "Let op: de mount is na 3 minuten nog niet terug (journalctl -u cf-platform-mount)" >&2; return 1; }
+  # shellcheck disable=SC2046
+  set -- $(pauze_van)
+  [ "${1:-}" = "$(hostname)" ] && fuse rm -rf "$PAUZE_SLOT"
+  echo "De mount is terug."
+}
+
+# --- mediabeheer (fase 11) --------------------------------------------------
+# qBittorrent en Prowlarr draaien alleen op de node met het VIP, net als de
+# app, en nooit door Docker zelf herstart (platform-arr.yaml). Hun config
+# staat in DATA_ROOT/arr, op SeaweedFS; de downloads in $ARR_TORRENTS op
+# deze node: torrents schrijven veel kleine stukken door elkaar, en dat is
+# op de FUSE-mount traag. De app ziet die map als /data/import/torrents. Na
+# een failover mist qBittorrent op de nieuwe node de bestanden van een
+# lopende download (fout); de app haalt die dan weg en zoekt de titel
+# opnieuw. Wat al geïmporteerd is, staat op SeaweedFS.
+arr_dirs() {
+  [ -L "$ARR_TORRENTS" ] && fail "$ARR_TORRENTS is een symlink"
+  mkdir -p "$ARR_TORRENTS" && chown 10001:10001 "$ARR_TORRENTS" && chmod 0750 "$ARR_TORRENTS" || return 1
+  # Het mountpunt in de importmap, van het platform (uid 10001), niet van root.
+  fuse test -d "$DATA/import/torrents" || fuse setpriv --reuid=10001 --regid=10001 --clear-groups mkdir -p "$DATA/import/torrents" || return 1
+  for d in "$ARR_LOCAL" "$LIDARR_MUZIEK"; do
+    [ -L "$d" ] && fail "$d is een symlink"
+    mkdir -p "$d" && chown 10001:10001 "$d" && chmod 0750 "$d" || return 1
+  done
+  for svc in qbittorrent prowlarr lidarr; do
+    arr_lokaal "$svc" || return 1
+  done
+  return 0
+}
+# arr_lokaal <dienst>: de config van een dienst op deze node. De eerste keer
+# (de lokale map is leeg) komt hij van de oude plek op SeaweedFS, zonder de
+# covers en logs. Lukt dat niet, dan start mediabeheer niet (arr_start), en
+# blijft de oude config op SeaweedFS staan.
+arr_lokaal() {
+  d=$ARR_LOCAL/$1
+  [ -L "$d" ] && fail "$d is een symlink"
+  if [ -d "$d" ] && [ -n "$(ls -A "$d" 2>/dev/null)" ]; then return 0; fi
+  mkdir -p "$d" && chown 10001:10001 "$d" && chmod 0750 "$d" || return 1
+  if fuse test -d "$DATA/arr/$1" && [ -n "$(fuse ls -A "$DATA/arr/$1" 2>/dev/null)" ]; then
+    say "Mediabeheer: de config van $1 van SeaweedFS naar $d"
+    if timeout 900 rsync -a --exclude=MediaCover/ --exclude=logs/ --exclude='*.pid' --exclude=lockfile "$DATA/arr/$1/" "$d/"; then
+      date -u +%Y-%m-%dT%H:%M:%SZ >"$d/.cf-van-seaweedfs"
+      rm -f "$ARR_LOCAL/.overzetten-mislukt"
+    else
+      echo "Mediabeheer: de config van $1 overzetten lukte niet; qBittorrent, Prowlarr en Lidarr starten niet (de oude staat nog op $DATA/arr/$1)" >&2
+      find "$d" -mindepth 1 -delete 2>/dev/null
+      : >"$ARR_LOCAL/.overzetten-mislukt"
+    fi
+  fi
+  return 0
+}
+qbit_ids() { docker ps -q --filter label=com.docker.compose.project=cf-platform --filter label=com.docker.compose.service=qbittorrent 2>/dev/null; }
+# De login in qBittorrent.conf (gebruiker en hash), als vingerafdruk.
+qbit_login() { grep -E '^WebUI\\(Username|Password_PBKDF2)=' "$QBIT_CONF" 2>/dev/null | sha256sum | cut -d' ' -f1; }
+# qbit_pauze true|false: Session\StartPaused in [BitTorrent] van qBittorrent.conf.
+qbit_pauze() {
+  [ -f "$QBIT_CONF" ] || return 0
+  awk -v v="$1" '
+    { line[NR] = $0 }
+    END {
+      sec = ""; found = 0
+      for (i = 1; i <= NR; i++) {
+        if (line[i] ~ /^\[/) sec = line[i]
+        else if (sec == "[BitTorrent]" && line[i] ~ /^Session\\StartPaused=/) { line[i] = "Session\\StartPaused=" v; found = 1 }
+      }
+      for (i = 1; i <= NR; i++) {
+        print line[i]
+        if (!found && line[i] == "[BitTorrent]") { print "Session\\StartPaused=" v; found = 1 }
+      }
+      if (!found) { print ""; print "[BitTorrent]"; print "Session\\StartPaused=" v }
+    }
+  ' "$QBIT_CONF" >"$QBIT_CONF.cf-tmp" || { rm -f "$QBIT_CONF.cf-tmp"; return 1; }
+  chown --reference="$QBIT_CONF" "$QBIT_CONF.cf-tmp" 2>/dev/null || :
+  mv -f "$QBIT_CONF.cf-tmp" "$QBIT_CONF"
+}
+# qbit_stop: qBittorrent hier stoppen zonder dat hij de config overschrijft
+# (hij schrijft zijn oude instellingen bij het stoppen; de gesyncte winnen).
+qbit_stop() {
+  ids=$(qbit_ids)
+  [ -n "$ids" ] || return 0
+  [ -f "$QBIT_CONF" ] && cp -p "$QBIT_CONF" "$QBIT_CONF.cf-bewaar"
+  # shellcheck disable=SC2086
+  docker stop $ids >/dev/null
+  [ -f "$QBIT_CONF.cf-bewaar" ] && mv -f "$QBIT_CONF.cf-bewaar" "$QBIT_CONF"
+  rm -f "$QBIT_LOGIN"
+}
+# qbit_standby: op een node zonder het VIP qBittorrent laten draaien
+# (gepauzeerd), met dezelfde login als de actieve node; veranderde de login
+# (de sync), dan opnieuw starten. Op de achtergrond: check wacht er niet op.
+qbit_standby() {
+  [ -s "$QBIT_CONF" ] || return 0
+  [ -f "$ARR_LOCAL/.overzetten-mislukt" ] && return 0
+  (
+    flock -n 9 || exit 0
+    has_vip && exit 0
+    login=$(qbit_login)
+    if [ -n "$(qbit_ids)" ]; then
+      [ "$login" = "$(cat "$QBIT_LOGIN" 2>/dev/null)" ] && exit 0
+      qbit_stop
+    fi
+    mkdir -p "$ARR_TORRENTS" && chown 10001:10001 "$ARR_TORRENTS"
+    qbit_pauze true
+    if compose up -d --no-deps qbittorrent </dev/null >/dev/null 2>&1; then
+      echo "$login" >"$QBIT_LOGIN"
+      echo "Mediabeheer: qBittorrent draait hier als stand-by (gepauzeerd)" >&2
+    else
+      echo "Mediabeheer: qBittorrent kon hier niet starten (stand-by)" >&2
+    fi
+  ) 9>"$QBIT_LOCK" </dev/null >>"$QBIT_LOG" 2>&1 &
+}
+# arr-klaar: voorbereiding van de sync platform-arr. Alleen de node met het
+# VIP stuurt, met mediabeheer aan en het platform draaiend.
+arr_klaar() {
+  has_vip || stuurt_niet "deze node heeft het VIP van het platform ($VIP) niet; alleen die node stuurt de config van mediabeheer"
+  arr_on || stuurt_niet "mediabeheer staat uit"
+  systemctl is-active --quiet cf-platform || stuurt_niet "het platform draait hier niet (cf-platform)"
+  [ -d "$ARR_LOCAL" ] && [ ! -L "$ARR_LOCAL" ] || stuurt_niet "nog geen config van mediabeheer op deze node"
+  [ -f "$ARR_LOCAL/.overzetten-mislukt" ] && stuurt_niet "het overzetten van de config van SeaweedFS lukte niet; eerst dat"
+  return 0
+}
+# Zodra de app antwoordt: arr-koppel zet de gebruiker van qBittorrent en de
+# sleutel van Prowlarr in hun config en in de app (vóór hun eerste start),
+# dan pas de twee containers. Op de achtergrond van up; elke stap kijkt of
+# het nog mag (arr_mag): up loopt nog, down is niet begonnen ($ARR_MAG) en
+# deze node heeft het VIP. Het starten houdt $ARR_LOCK vast; down wacht daarop
+# en stopt daarna wat er toch nog startte. Elke afloop meldt één regel
+# "Mediabeheer: …".
+arr_mag() { [ -f "$ARR_MAG" ] && kill -0 "$$" 2>/dev/null && has_vip; }
+ARR_STOPT="Mediabeheer: het platform stopt hier of deze node heeft het VIP niet meer"
+arr_start() {
+  i=0
+  until curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:80/health; do
+    i=$((i + 1))
+    arr_mag || { echo "$ARR_STOPT; qBittorrent en Prowlarr starten niet" >&2; return 1; }
+    if [ "$i" -gt 180 ]; then
+      echo "Mediabeheer: de app antwoordt niet; qBittorrent en Prowlarr starten niet" >&2
+      return 1
+    fi
+    sleep 5
+  done
+  arr_mag || { echo "$ARR_STOPT; qBittorrent en Prowlarr starten niet" >&2; return 1; }
+  if [ -f "$ARR_LOCAL/.overzetten-mislukt" ]; then
+    echo "Mediabeheer: de config staat nog niet op deze node (overzetten mislukte); qBittorrent en Prowlarr starten niet" >&2
+    return 1
+  fi
+  # Draaide qBittorrent hier als stand-by: stoppen, de pauze eraf, dan koppelen.
+  ( flock -w 60 9; qbit_stop ) 9>"$QBIT_LOCK"
+  qbit_pauze false
+  compose exec -T platform python -m app.cli arr-koppel </dev/null ||
+    { echo "Mediabeheer: koppelen lukte niet (app.cli arr-koppel); qBittorrent en Prowlarr starten niet" >&2; return 1; }
+  (
+    flock 9 || { echo "Mediabeheer: geen slot op $ARR_LOCK; qBittorrent en Prowlarr starten niet" >&2; exit 1; }
+    arr_mag || { echo "$ARR_STOPT; qBittorrent en Prowlarr starten niet" >&2; exit 1; }
+    # shellcheck disable=SC2046
+    compose up -d --no-deps $(arr_svcs) </dev/null ||
+      { echo "Mediabeheer: qBittorrent of Prowlarr kon niet starten" >&2; exit 1; }
+    # Begon down of verdween het VIP terwijl ze startten: meteen weer weg.
+    arr_mag || { arr_stop; echo "$ARR_STOPT; qBittorrent en Prowlarr weer gestopt" >&2; exit 1; }
+    echo "Mediabeheer: qBittorrent en Prowlarr draaien (Prowlarr op http://$VIP:9696)"
+  ) 9>"$ARR_LOCK"
+}
+# qBittorrent en Prowlarr van dit cluster stoppen, ook als ARR intussen uit staat.
+arr_stop() {
+  for svc in qbittorrent prowlarr lidarr; do
+    ids=$(docker ps -q --filter label=com.docker.compose.project=cf-platform --filter "label=com.docker.compose.service=$svc")
+    # shellcheck disable=SC2086
+    [ -z "$ids" ] || docker stop $ids >/dev/null
+  done
+}
+
+# --- GPU-helpers (bug 3 van 6/12) --------------------------------------------
+# De upscaler en de ondertitelaar van het platform (infra/upscaler,
+# infra/ondertitelaar) draaien op elke node met een NVIDIA-kaart waarvan de
+# naam GPU_NAAM bevat, los van het VIP: ze praten met de app via het VIP. De
+# instellingen (venster, videogeheugen, model) staan in de database; de
+# sleutels zijn die van het cluster. Een node zonder zo'n kaart draait ze niet.
+GPU_ENV=/etc/clusterforge/platform-gpu.env
+GPU_HASH=/var/lib/cf-platform/gpu/stand
+GPU_WORK=/var/lib/cf-platform/gpu
+GPU_HELPERS="upscaler ondertitelaar"
+# Elke helper apart aan of uit (7/12: UPSCALER en ONDERTITELAAR in
+# platform.env); een oude platform.env zonder die regels is aan.
+gpu_aan() {
+  case "$1" in
+  upscaler) [ "$(env_get UPSCALER)" != uit ] ;;
+  ondertitelaar) [ "$(env_get ONDERTITELAAR)" != uit ] ;;
+  *) return 1 ;;
+  esac
+}
+# gpu_index: het nummer van de kaart (nvidia-smi), of niets.
+gpu_index() {
+  n=$(env_get GPU_NAAM)
+  [ -n "$n" ] || return 0
+  command -v nvidia-smi >/dev/null 2>&1 || return 0
+  timeout 15 nvidia-smi --query-gpu=index,name --format=csv,noheader 2>/dev/null |
+    grep -F -- "$n" | head -n 1 | cut -d, -f1 | tr -d ' '
+}
+gpu_ids() { docker ps -q --filter "label=com.docker.compose.project=cf-$1" 2>/dev/null; }
+# Bug 8/12: Docker gaf cf-ondertitelaar_default 192.168.16.0/20 (172.17-31
+# waren op), en de node routeerde VLAN 25/30 via die bridge. Elke helper
+# krijgt daarom een vast subnet buiten 192.168 (GPU_SUBNET, uit 10.203.0.0/16,
+# buiten de default-address-pool 10.200.0.0/15 van ClusterForge).
+gpu_subnet() {
+  case "$1" in
+  ondertitelaar) echo 10.203.16.0/24 ;;
+  upscaler) echo 10.203.17.0/24 ;;
+  esac
+}
+gpu_net_file() { echo "/etc/clusterforge/platform-gpu-net-$1.yaml"; }
+gpu_net_write() {
+  f=$(gpu_net_file "$1")
+  printf '%s\n' "# Beheerd door ClusterForge: vast subnet buiten 192.168 (bug 8/12)" \
+    "networks:" "  default:" "    ipam:" "      config:" "        - subnet: $(gpu_subnet "$1")" >"$f.tmp" && mv -f "$f.tmp" "$f"
+}
+# gpu_net_ok: het netwerk van de helper bestaat niet (nog), of heeft zijn
+# vaste subnet en is van compose (een met de hand gemaakt netwerk zonder
+# labels maakt ClusterForge opnieuw).
+gpu_net_ok() {
+  have=$(docker network inspect -f '{{"{{"}}range .IPAM.Config{{"}}"}}{{"{{"}}.Subnet{{"}}"}} {{"{{"}}end{{"}}"}}|{{"{{"}}index .Labels "com.docker.compose.project"{{"}}"}}' "cf-$1_default" 2>/dev/null) || return 0
+  [ "$(echo ${have%|*})|${have##*|}" = "$(gpu_subnet "$1")|cf-$1" ]
+}
+gpu_compose() {
+  h=$1; shift
+  d=$SRC/../$h
+  set -- -f "$d/compose.yaml" "$@"
+  [ -f "$(gpu_net_file "$h")" ] && set -- -f "$(gpu_net_file "$h")" "$@"
+  docker compose -p "cf-$h" --project-directory "$d" --env-file "$GPU_ENV" "$@"
+}
+gpu_env() {
+  printf '%s\n' \
+    "PLATFORM_URL=http://$VIP" \
+    "UPSCALER_TOKEN=$(env_get UPSCALE_WORKER_KEY)" "WHISPER_TOKEN=$(env_get WHISPER_WORKER_KEY)" \
+    "UPSCALER_GPU=$1" "WHISPER_GPU=$1" \
+    "UPSCALER_WORK_DIR=$GPU_WORK/upscaler" "WHISPER_WORK_DIR=$GPU_WORK/ondertitelaar" \
+    "WHISPER_MODELS_DIR=$GPU_WORK/modellen" \
+    "UPSCALER_ENV_FILE=$GPU_ENV" "WHISPER_ENV_FILE=$GPU_ENV"
+}
+gpu() {
+  # Een helper die uit staat, draait nergens.
+  for h in $GPU_HELPERS; do
+    gpu_aan "$h" && continue
+    ids=$(gpu_ids "$h")
+    [ -n "$ids" ] || continue
+    [ "${1:-}" = --check ] && return 1
+    # shellcheck disable=SC2086
+    docker stop $ids >/dev/null && echo "GPU-helper $h gestopt (uit in ClusterForge)"
+  done
+  idx=$(gpu_index)
+  if [ -z "$idx" ]; then
+    # Geen (toegelaten) kaart hier: niets mag draaien.
+    for h in $GPU_HELPERS; do
+      ids=$(gpu_ids "$h")
+      if [ -n "$ids" ]; then
+        [ "${1:-}" = --check ] && return 1
+        # shellcheck disable=SC2086
+        docker stop $ids >/dev/null && echo "GPU-helper $h gestopt (geen kaart met \"$(env_get GPU_NAAM)\" op deze node)"
+      fi
+    done
+    return 0
+  fi
+  rev=$(git -C "$SRC/../.." rev-parse HEAD 2>/dev/null)
+  stand=$( { gpu_env "$idx"; echo "$rev"; for h in $GPU_HELPERS; do gpu_aan "$h" && echo "$h $(gpu_subnet "$h")"; done; } | sha256sum | cut -d' ' -f1)
+  if [ "${1:-}" = --check ]; then
+    [ "$(cat "$GPU_HASH" 2>/dev/null)" = "$stand" ] || return 1
+    for h in $GPU_HELPERS; do
+      gpu_aan "$h" || continue
+      [ -f "$SRC/../$h/compose.yaml" ] || continue
+      [ -n "$(gpu_ids "$h")" ] || return 1
+      gpu_net_ok "$h" || return 1
+    done
+    return 0
+  fi
+  mkdir -p "$GPU_WORK/upscaler" "$GPU_WORK/ondertitelaar" "$GPU_WORK/modellen" || return 1
+  old=$(umask); umask 077
+  gpu_env "$idx" >"$GPU_ENV.tmp" && mv -f "$GPU_ENV.tmp" "$GPU_ENV"
+  umask "$old"
+  rc=0
+  for h in $GPU_HELPERS; do
+    gpu_aan "$h" || { echo "GPU-helper $h: uit in ClusterForge"; continue; }
+    [ -f "$SRC/../$h/compose.yaml" ] || { echo "GPU-helper $h: deze versie van het platform heeft hem niet"; continue; }
+    gpu_net_write "$h"
+    if ! gpu_net_ok "$h"; then
+      # Het netwerk staat nog in een ander subnet: de helper even neer, het
+      # netwerk weg, en met het vaste subnet terug.
+      echo "GPU-helper $h: netwerk cf-${h}_default naar $(gpu_subnet "$h")"
+      gpu_compose "$h" down </dev/null || true
+      docker network rm "cf-${h}_default" >/dev/null 2>&1 || true
+    fi
+    if gpu_compose "$h" up -d --build --remove-orphans </dev/null; then
+      echo "GPU-helper $h draait op kaart $idx ($(env_get GPU_NAAM)), naar http://$VIP"
+    else
+      echo "GPU-helper $h kon niet starten (docker compose -p cf-$h logs)" >&2
+      rc=1
+    fi
+  done
+  [ "$rc" = 0 ] && echo "$stand" >"$GPU_HASH"
+  return "$rc"
+}
+
+# --- replicatie van SeaweedFS -----------------------------------------------
+# Verandert de replicatie in ClusterForge (Wijzigen, Replicatie), dan zet de
+# leider van de masters de bestaande volumes om en maakt hij de ontbrekende
+# kopieën (volume.fix.replication). Nieuwe volumes krijgen de nieuwe waarde
+# al van de master. --check: staan alle volumes al op de gewenste waarde, of
+# is deze node niet de leider?
+#
+# Alleen de volumes zonder collectie (de standaardcollectie, blobs/). Een
+# collectie heeft haar eigen regel: de kopieën per bibliotheek (platform
+# 0.8.3) staan in de collecties r1, r2 en r3 op 1, 2 en 3 kopieën (mapregels
+# hieronder), en een oude collectie media van fase 11 (blobs-media/) houdt
+# de hare; die blijven zoals ze zijn. Daarom per volume (-volumeId), niet met
+# -collectionPattern: wat een leeg patroon betekent, verschilt per versie van
+# SeaweedFS.
+REPLICATIE='{{ .params.replication }}'
+WEED_ADDR='{{ .node.address }}'
+# /cluster/status zonder spaties of regeleinden. Nooit via een proxy: een
+# http_proxy op de node stuurde 127.0.0.1 anders naar buiten.
+weed_status() { curl -fsS --noproxy '*' --max-time 5 http://127.0.0.1:9333/cluster/status 2>/dev/null | tr -d ' \t\r\n'; }
+# Het adres van de leider volgens de masters (ip:9333, soms ip:9333.19333).
+weed_leader_addr() { weed_status | sed -n 's/.*"Leader":"\([^"]*\)".*/\1/p'; }
+# Is deze node de leider? IsLeader:true, of de masters noemen dit adres als
+# leider: niet elke versie van SeaweedFS zet IsLeader betrouwbaar, en dan
+# dacht elke node dat hij volger was en deed --check stil niets.
+weed_leader() {
+  st=$(weed_status) || return 1
+  case "$st" in
+    *'"IsLeader":true'*) return 0 ;;
+    *"\"Leader\":\"$WEED_ADDR:9333\""* | *"\"Leader\":\"$WEED_ADDR:9333."*) return 0 ;;
+  esac
+  return 1
+}
+volumes_default() {
+  # Elk volume zonder collectie als "id xyz" (xyz: zijn ReplicaPlacement), uit
+  # de volume server van elke node. Een volume is een object in een lijst; de
+  # objecten erin (ReplicaPlacement, Ttl) hebben geen lijsten, dus elk volume
+  # komt op een eigen regel, wat de volgorde van de velden ook is.
+  curl -fsS --noproxy '*' --max-time 20 http://127.0.0.1:9333/vol/status 2>/dev/null | tr -d '\n' |
+    sed 's/}[[:space:]]*,[[:space:]]*{/}\n{/g; s/\[[[:space:]]*{/[\n{/g' |
+    awk '/^[{]/ && /"Collection": *""/ && match($0, /"Id": *[0-9]+/) {
+      id = substr($0, RSTART, RLENGTH); sub(/.*: */, "", id)
+      if (!match($0, /"ReplicaPlacement": *[{][^}]*[}]/)) next
+      rp = substr($0, RSTART, RLENGTH); n = r = d = 0
+      if (match(rp, /"(node|SameRackCount)": *[0-9]+/)) { v = substr(rp, RSTART, RLENGTH); sub(/.*: */, "", v); n = v }
+      if (match(rp, /"(rack|DiffRackCount)": *[0-9]+/)) { v = substr(rp, RSTART, RLENGTH); sub(/.*: */, "", v); r = v }
+      if (match(rp, /"(dc|DiffDataCenterCount)": *[0-9]+/)) { v = substr(rp, RSTART, RLENGTH); sub(/.*: */, "", v); d = v }
+      sz = mt = 0
+      if (match($0, /"Size": *[0-9]+/)) { sz = substr($0, RSTART, RLENGTH); sub(/.*: */, "", sz) }
+      if (match($0, /"ModifiedAtSecond": *[0-9]+/)) { mt = substr($0, RSTART, RLENGTH); sub(/.*: */, "", mt) }
+      print id, d r n, sz, mt }'
+}
+# Schrijven gaat met SCHRIJF (seaweedfs.yaml): met replicatie 002 is dat 001, zodat nieuwe
+# bestanden ook met 2 van de 3 nodes te schrijven zijn (storing 2-12). De derde kopie komt
+# later: een volume op 001 gaat pas naar 002 als het vol is of een week niet meer veranderde,
+# en alleen als alle volume servers er zijn (bijrepliceren, elk uur). Zo blijven er altijd
+# schrijfbare volumes op 001, en groeit het aantal volumes niet elk uur.
+SCHRIJF='{{ if eq .params.replication "002" }}001{{ else }}{{ .params.replication }}{{ end }}'
+NODES='{{ .params.nodes }}'
+VOL_VOL=$((1024 * 1024 * 1024 * 95 / 100))
+VOL_STIL=$((7 * 24 * 3600))
+# Hoeveel volume servers kent de master nu (ip:poort met een lijst volumes)?
+volume_servers() {
+  curl -fsS --noproxy '*' --max-time 20 http://127.0.0.1:9333/vol/status 2>/dev/null | tr -d '\n' |
+    grep -oE '"[0-9a-fA-F.:]+:[0-9]+": *\[' | sort -u | wc -l
+}
+# De ids van de volumes zonder collectie die niet op $REPLICATIE staan. Een volume op SCHRIJF
+# (lager dan REPLICATIE) telt alleen als het vol of stil is en alle nodes er zijn.
+volumes_other() {
+  alle=0
+  if [ "$SCHRIJF" != "$REPLICATIE" ] && [ "$(volume_servers)" -ge "$NODES" ]; then alle=1; fi
+  volumes_default | awk -v want="$REPLICATIE" -v schrijf="$SCHRIJF" -v alle="$alle" \
+    -v vol="$VOL_VOL" -v stil="$VOL_STIL" -v nu="$(date +%s)" '
+    $2 == want { next }
+    $2 == schrijf && schrijf != want {
+      if (alle && ($3 + 0 >= vol || nu - $4 >= stil)) print $1
+      next }
+    { print $1 }' | sort -un
+}
+replicatie() {
+  if ! weed_leader; then
+    # Net na een herstart kiezen de masters nog: even wachten op een leider.
+    leader=$(weed_leader_addr)
+    n=0
+    [ "${1:-}" = --check ] || while [ -z "$leader" ] && [ "$n" -lt 5 ]; do sleep 3; n=$((n + 1)); leader=$(weed_leader_addr); done
+    if [ -z "$leader" ]; then
+      # Geen leider is geen "niets te doen": --check faalt, zodat het
+      # toepassen het meldt. Zelf faalt het niet: bij een eerste uitrol is
+      # er pas een leider als de meerderheid van de masters draait.
+      echo "Replicatie: de masters van SeaweedFS hebben geen leider (http://127.0.0.1:9333/cluster/status); niet gecontroleerd. Kijk naar cf-seaweedfs op alle nodes als dit blijft." >&2
+      [ "${1:-}" = --check ] && return 1
+      return 0
+    fi
+    weed_leader || {
+      echo "Replicatie: niet de leider van de masters ($leader is het); die controleert en zet de replicatie om." >&2
+      return 0
+    }
+  fi
+  other=$(volumes_other | wc -l)
+  if [ "${1:-}" = --check ]; then
+    if [ "$other" = 0 ]; then echo "Replicatie: alle volumes staan op $REPLICATIE (leider $WEED_ADDR)" >&2; return 0; fi
+    systemctl is-active --quiet cf-platform-replicatie && { echo "Replicatie: $other volumes nog niet op $REPLICATIE; de omzetting loopt" >&2; return 0; }
+    echo "Replicatie: $other volumes staan niet op $REPLICATIE" >&2
+    return 1
+  fi
+  if [ "$other" = 0 ]; then echo "Alle volumes staan al op $REPLICATIE"; return 0; fi
+  if [ "${1:-}" != --nu ]; then
+    # Kopieën maken kan uren duren: op de achtergrond, in een eigen unit.
+    systemctl is-active --quiet cf-platform-replicatie && { echo "Replicatie: loopt al (journalctl -u cf-platform-replicatie)"; return 0; }
+    systemctl reset-failed cf-platform-replicatie 2>/dev/null || true
+    systemd-run --unit cf-platform-replicatie --description "SeaweedFS-volumes naar replicatie $REPLICATIE" --no-block \
+      /usr/local/lib/clusterforge/platform-ctl.sh replicatie --nu
+    echo "Replicatie: $other volumes naar $REPLICATIE, op de achtergrond (journalctl -u cf-platform-replicatie)"
+    return 0
+  fi
+  say "$other volumes naar replicatie $REPLICATIE, dan de ontbrekende kopieën maken"
+  { echo lock
+    for id in $(volumes_other); do echo "volume.configure.replication -volumeId $id -replication $REPLICATIE"; done
+    # -force: zonder doet SeaweedFS (3.97) alleen een simulatie en kwam de
+    # derde kopie er nooit. -doDelete=false: nooit een kopie wissen (8/12).
+    echo "volume.fix.replication -force -doDelete=false"
+    echo unlock; } | /usr/local/bin/weed shell -master=127.0.0.1:9333
+  left=$(volumes_other | wc -l)
+  echo "Nog $left volumes niet op $REPLICATIE"
+}
+
+# --- regels per map van SeaweedFS (kopieën per bibliotheek) -----------------
+# Platform 0.8.3 zet met PLATFORM_BLOB_SPLIT=true inhoud met een ander aantal
+# kopieën dan de standaard in blobs-r1/, blobs-r2/ en blobs-r3/ (naast
+# blobs/). Een regel per map in de filer (fs.configure, geldt voor het hele
+# cluster) geeft elke map een eigen collectie en replicatie; de mount
+# gebruikt -filer.path=/, dus $DATA/blobs-r2 is /blobs-r2/ in de filer.
+# mapregels schrijft een regel alleen als hij ontbreekt of een andere
+# collectie of replicatie heeft, en leest daarna na wat er staat. Zonder het
+# slot van weed shell: fs.configure vraagt er niet om, en lock wacht op wie
+# het heeft (replicatie --nu kan uren duren). weed shell toch altijd met een
+# timeout. Met PLATFORM_BLOB_SPLIT uit doet het niets en haalt het niets weg;
+# een regel voor /blobs-media/ (fase 11) laat het altijd zoals hij is.
+# --check: staan ze er alle drie goed (of staat het uit)?
+MAPREGELS='/blobs-r1/ r1 000
+/blobs-r2/ r2 001
+/blobs-r3/ r3 002'
+split_on() { [ "$(env_get PLATFORM_BLOB_SPLIT)" = true ]; }
+weed_shell() { timeout "$1" /usr/local/bin/weed shell -master=127.0.0.1:9333; }
+# De regels van de filer als "map collectie replicatie" (- voor leeg), uit de
+# JSON van fs.configure zonder -locationPrefix (alleen lezen, zonder slot).
+# De velden heten locationPrefix, collection en replication; het aantal
+# spaties na de dubbele punt wisselt (protojson). Faalt als weed shell faalt
+# of geen configuratie gaf. mapregels_lees <timeout>
+mapregels_lees() {
+  out=$(printf 'fs.configure\n' | weed_shell "$1" 2>/dev/null) || return 1
+  case $out in *'"locations"'*) ;; *) return 1 ;; esac
+  printf '%s\n' "$out" | tr -d '\n' | sed 's/{/\n{/g' |
+    awk 'function f(k,  v) {
+        if (!match($0, "\"" k "\":[ \t]*\"[^\"]*\"")) return "-"
+        v = substr($0, RSTART, RLENGTH); sub(/^[^:]*:[ \t]*"/, "", v); sub(/"$/, "", v)
+        return v == "" ? "-" : v }
+      /"locationPrefix"/ { print f("locationPrefix"), f("collection"), f("replication") }'
+}
+# De regels van MAPREGELS die ontbreken of anders zijn. mapregels_mis <timeout>
+mapregels_mis() {
+  have=$(mapregels_lees "$1") || return 1
+  printf '%s\n' "$MAPREGELS" | while read -r p c r; do
+    printf '%s\n' "$have" | grep -qxF "$p $c $r" || echo "$p $c $r"
+  done
+}
+mapregels() {
+  if ! split_on; then
+    [ "${1:-}" = --check ] || echo "Regels per map: kopieën per bibliotheek staan uit (PLATFORM_BLOB_SPLIT); niets gezet of weggehaald"
+    return 0
+  fi
+  mis=$(mapregels_mis 30) || {
+    echo "Let op: kon de regels per map van SeaweedFS niet lezen (weed shell, fs.configure)" >&2; return 1; }
+  if [ -z "$mis" ]; then
+    [ "${1:-}" = --check ] || echo "Regels per map: /blobs-r1/, /blobs-r2/ en /blobs-r3/ staan goed"
+    return 0
+  fi
+  [ "${1:-}" = --check ] && return 1
+  say "Regels per map zetten: $(printf '%s\n' "$mis" | awk '{ printf "%s%s (collectie %s, replicatie %s)", (NR > 1 ? ", " : ""), $1, $2, $3 }')"
+  printf '%s\n' "$mis" | while read -r p c r; do
+    echo "fs.configure -locationPrefix=$p -collection=$c -replication=$r -apply"
+  done | weed_shell 90 >/dev/null
+  # Nakijken wat er nu staat: weed shell geeft niet bij elke fout een code.
+  mis=$(mapregels_mis 30) || {
+    echo "Let op: kon de regels per map van SeaweedFS na het zetten niet lezen" >&2; return 1; }
+  if [ -n "$mis" ]; then
+    echo "Let op: de regels per map van SeaweedFS staan nog niet goed: $(printf '%s\n' "$mis" | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $1 }')" >&2
+    return 1
+  fi
+  echo "Regels per map: /blobs-r1/, /blobs-r2/ en /blobs-r3/ staan goed"
+}
+
+# --- stand voor ClusterForge ------------------------------------------------
+# platform-ctl.sh status schrijft $STATUS_DIR/media-platform.json; de agent
+# stuurt dat mee met de facts (protocol 48). De controles van het platform
+# zelf (app, containers, http, plaatsnamen, analyse) doet alleen de node met
+# het VIP; elke node meldt zijn eigen mount, SeaweedFS, modellen en schijf.
+jesc() { printf '%s' "$1" | tr '\n\r\t' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+CHECKS=""; VALUES=""; BAD=0
+chk() { # chk <id> <label> <ok 0|1> <red|amber> <detail>
+  CHECKS="$CHECKS${CHECKS:+,}{\"id\":\"$1\",\"label\":\"$(jesc "$2")\",\"ok\":$([ "$3" = 1 ] && echo true || echo false),\"severity\":\"$4\",\"detail\":\"$(jesc "$5")\"}"
+  [ "$3" = 1 ] || BAD=$((BAD + 1))
+  [ -n "$STIL" ] || printf '%-6s %-34s %s\n' "$([ "$3" = 1 ] && echo ok || echo FOUT)" "$2" "$5"
+}
+val() { # val <id> <label> <tekst> [bytes]
+  VALUES="$VALUES${VALUES:+,}{\"id\":\"$1\",\"label\":\"$(jesc "$2")\",\"value\":\"$(jesc "$3")\"${4:+,\"bytes\":$4}}"
+  [ -n "$STIL" ] || printf '       %-34s %s\n' "$2" "$3"
+}
+human() { numfmt --to=iec --suffix=B "${1:-0}" 2>/dev/null || echo "$1 B"; }
+# log_stand: "ok", "stil <s>" (gezond maar LOG_STIL_MIN min geen regel),
+# "driver <naam>" (een logdriver die docker logs niet kan lezen) of "-" (niets
+# te zeggen: geen gezonde container, net gestart, of een stil logniveau).
+log_stand() {
+  c=cf-platform-platform-1
+  info=$(timeout 5 docker inspect -f '{{"{{"}}.State.Health.Status{{"}}"}} {{"{{"}}.State.StartedAt{{"}}"}} {{"{{"}}.HostConfig.LogConfig.Type{{"}}"}}' "$c" 2>/dev/null) || { echo -; return; }
+  # shellcheck disable=SC2086
+  set -- $info
+  [ "${1:-}" = healthy ] || { echo -; return; }
+  case "${3:-}" in json-file | local | journald) ;; *) echo "driver ${3:-?}"; return ;; esac
+  # Pas LOG_STIL_MIN min na de start van de container.
+  st=$(date -d "${2:-}" +%s 2>/dev/null) || { echo -; return; }
+  [ $(($(date +%s) - st)) -ge $((LOG_STIL_MIN * 60)) ] || { echo -; return; }
+  # Een eigen logniveau warning of hoger: dan logt uvicorn de verzoeken niet.
+  lvl=$(timeout 5 docker inspect -f '{{"{{"}}range .Config.Env{{"}}"}}{{"{{"}}println .{{"}}"}}{{"{{"}}end{{"}}"}}' "$c" 2>/dev/null | sed -n 's/^PLATFORM_LOG_LEVEL=//p' | tr 'A-Z' 'a-z')
+  case "$lvl" in warning | error | critical) echo -; return ;; esac
+  n=$(timeout 20 docker logs --since "${LOG_STIL_MIN}m" --tail 1 "$c" 2>&1 | wc -l)
+  [ "$n" -gt 0 ] && { echo ok; return; }
+  echo "stil $((LOG_STIL_MIN * 60))"
+}
+# log_herstel: het stilstaande log herstellen (zie LOG_STIL). Geeft wat het
+# deed, voor de controle op de clusterpagina.
+log_herstel() {
+  nu=$(date +%s)
+  sinds=""; stap=""
+  [ -f "$LOG_STIL" ] && read -r sinds stap <"$LOG_STIL"
+  case "$sinds" in '' | *[!0-9]*) sinds=$((nu - LOG_STIL_MIN * 60)); stap=""; echo "$sinds -" >"$LOG_STIL" ;; esac
+  if [ -z "$stap" ] || [ "$stap" = - ]; then
+    # Stap 1: journald. Kost niets; de app draait door.
+    systemctl restart systemd-journald 2>/dev/null
+    logger -t cf-platform "Log van de app staat ${LOG_STIL_MIN} min stil terwijl hij gezond is: journald herstart (ClusterForge)"
+    echo "$sinds journald" >"$LOG_STIL"
+    echo "staat stil sinds $(date -d "@$sinds" '+%F %T'); journald herstart, na nog ${LOG_STIL_MIN} min start ClusterForge het platform opnieuw"
+    return
+  fi
+  if [ "$stap" = journald ] && [ $((nu - sinds)) -ge $((LOG_STIL_MIN * 120)) ]; then
+    laatst=$(cat "$LOG_HERSTEL" 2>/dev/null)
+    case "$laatst" in '' | *[!0-9]*) laatst=0 ;; esac
+    if [ $((nu - laatst)) -ge "$LOG_HERSTEL_PAUZE" ]; then
+      echo "$nu" >"$LOG_HERSTEL"
+      echo "$sinds platform" >"$LOG_STIL"
+      logger -t cf-platform "Log van de app staat nog steeds stil: platform opnieuw starten (ClusterForge)"
+      systemctl restart --no-block cf-platform
+      echo "staat stil sinds $(date -d "@$sinds" '+%F %T'); het platform wordt opnieuw gestart"
+      return
+    fi
+    echo "staat stil sinds $(date -d "@$sinds" '+%F %T'); het platform startte al opnieuw om $(date -d "@$laatst" '+%F %T') (hoogstens eens per $((LOG_HERSTEL_PAUZE / 3600)) uur): zie docker logs en journalctl -u docker"
+    return
+  fi
+  echo "staat stil sinds $(date -d "@$sinds" '+%F %T'); herstel loopt ($stap)"
+}
+status() {
+  STIL=""; [ "${1:-}" = --stil ] && STIL=1
+  if [ -n "$STIL" ] && has_vip; then camera_zelf; fi
+  rev=$(cat /var/lib/clusterforge/platform-image.rev 2>/dev/null)
+  role="stand-by"; has_vip && role=actief
+  overgestapt || role=voor-overstap
+  [ -n "$STIL" ] || echo "== $(hostname) ($role), versie $REF ${rev:+(${rev%"${rev#????????????}"})}"
+  # Elke node
+  mnt=0; gemount && mnt=1
+  chk mount "Bestanden gemount ($DATA)" "$mnt" red "$([ "$mnt" = 1 ] && echo gemount || { gepauzeerd && echo "los voor een back-up van deze CT"; } || echo "niet gemount of antwoordt niet: journalctl -u cf-platform-mount")"
+  mg=$(mount_rss)
+  [ -n "$mg" ] && val mount_rss "Geheugen van de mount (RSS)" "$(human "$mg")" "$mg"
+  if cg=$(mount_cg); then
+    gm=$(cat "$cg/memory.max" 2>/dev/null)
+    [ -n "$gm" ] && chk mount_grens "Geheugengrens op de mount" "$([ "$gm" != max ] && echo 1 || echo 0)" amber \
+      "$([ "$gm" != max ] && echo "$(human "$gm"), eigen $(human "$(mount_anon)")" || echo "geen: MemoryMax werkt niet in deze CT (alleen de verfris van check)")"
+  fi
+  # Diagnose van de mount: pprof hoort niet blijvend aan te staan.
+  if [ -f "$MOUNT_DEBUG" ]; then
+    chk mount_debug "Diagnose van de mount (pprof)" 0 amber "staat aan sinds $(date -r "$MOUNT_DEBUG" '+%F %T'); uit met platform-ctl.sh mount-debug uit"
+  fi
+  [ -f "$VERFRIS" ] && val verfris "Laatste verfris van de mount" "$(date -r "$VERFRIS" '+%F %T')"
+  if nas_on; then
+    nas_stand; ns=$?
+    chk nas "NAS-share ($(env_get NAS_DIR))" "$([ "$ns" = 0 ] && echo 1 || echo 0)" amber \
+      "$(case $ns in 0) echo gemount ;; 1) echo "de map ontbreekt of antwoordt niet" ;; *) echo "geen mountpoint: de share is niet gemount" ;; esac)"
+  fi
+  # De AI-assistent (plugin assistent): Ollama op de AI-machine moet vanaf
+  # elke node bereikbaar zijn, het platform kan overal draaien.
+  if [ "$(ai_get AI_ASSISTENT)" = aan ]; then
+    au=$(ai_get OLLAMA_URL); au=${au%/}
+    av=$(curl -fsS --max-time 3 "$au/api/version" 2>/dev/null | sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p')
+    chk ollama "Ollama voor de AI-assistent" "$([ -n "$av" ] && echo 1 || echo 0)" amber \
+      "$([ -n "$av" ] && echo "$au bereikbaar (versie $av)" || echo "$au niet bereikbaar vanaf deze node: Ollama luistert niet op het netwerk, of een firewall (ClusterForge, Firewall, Toegang tot Ollama)")"
+  fi
+  sw=0; systemctl is-active --quiet cf-seaweedfs && sw=1
+  chk seaweedfs "SeaweedFS (master, volume, filer)" "$sw" red "$(systemctl is-active cf-seaweedfs 2>/dev/null)"
+  vb=$(du -sb /srv/seaweedfs/volume 2>/dev/null | cut -f1)
+  val volume_bytes "Media op deze node (SeaweedFS-volumes)" "$(human "$vb")" "${vb:-0}"
+  # shellcheck disable=SC2046
+  set -- $(df --output=size,avail -B1 /srv/seaweedfs/volume 2>/dev/null | tail -n 1)
+  size=${1:-0}; avail=${2:-0}
+  val disk_free "Vrij op de schijf van de volumes" "$(human "$avail") van $(human "$size")" "$avail"
+  free_ok=1; sev=amber
+  if [ "$size" -gt 0 ]; then
+    [ $((avail * 100 / size)) -lt 10 ] && free_ok=0
+    [ $((avail * 100 / size)) -lt 5 ] && sev=red
+  fi
+  chk disk "Ruimte voor de volumes" "$free_ok" "$sev" "$(human "$avail") vrij"
+  if analyse_on; then
+    m=0; modellen_ready && m=1
+    chk modellen "Modellen van gezichten en zoeken op beeld" "$m" amber "$([ "$m" = 1 ] && echo klaar || echo "ontbreken: platform-ctl.sh modellen")"
+    mb=$(du -sb "$MODELLEN" 2>/dev/null | cut -f1)
+    val modellen_bytes "Modellen" "$(human "$mb")" "${mb:-0}"
+  fi
+  last=$(ls -1t "$BACKUPS"/platform-*.dump 2>/dev/null | head -n 1)
+  [ -n "$last" ] && val backup "Laatste back-up van de database" "$(basename "$last") ($(human "$(stat -c %s "$last")"))"
+  # Een stand-by: kan hij het platform overnemen als de actieve node wegvalt?
+  # (storing 6/12: na een failover lagen sommige functies plat.)
+  if [ "$role" = stand-by ]; then
+    mis=""
+    [ -s /var/lib/clusterforge/platform-image.rev ] && docker image inspect cf-platform:local >/dev/null 2>&1 || mis="$mis image van het platform ontbreekt (platform-src.sh);"
+    systemctl is-active --quiet keepalived || mis="$mis keepalived draait niet;"
+    systemctl is-failed --quiet cf-platform && mis="$mis cf-platform staat op failed;"
+    db_klaar || mis="$mis database niet bereikbaar;"
+    if arr_on; then
+      [ -s "$ARR_LOCAL/qbittorrent/qBittorrent/qBittorrent.conf" ] || mis="$mis config van qBittorrent nog niet gesynct (sync platform-arr);"
+      [ -f "$ARR_LOCAL/.overzetten-mislukt" ] && mis="$mis config van mediabeheer niet overgezet;"
+      [ -n "$(qbit_ids)" ] || mis="$mis qBittorrent draait hier niet;"
+    fi
+    if analyse_on; then modellen_ready || mis="$mis modellen ontbreken;"; fi
+    if nas_on; then nas_stand || mis="$mis NAS-share niet gemount op deze node;"; fi
+    if printserver_wil; then printserver_klaar || mis="$mis image van de printserver ontbreekt (platform-ctl.sh printserver);"; fi
+    chk overname "Klaar om het platform over te nemen" "$([ -z "$mis" ] && echo 1 || echo 0)" amber "${mis:-ja}"
+  fi
+  # Alleen de node met het VIP: het platform zelf.
+  if [ "$role" = actief ]; then
+    app=0; systemctl is-active --quiet cf-platform && app=1
+    chk platform "Platform draait (cf-platform)" "$app" red "$(systemctl is-active cf-platform 2>/dev/null)"
+    if [ "$app" = 1 ]; then
+      bad=$(docker ps -a --filter label=com.docker.compose.project=cf-platform --format '{{"{{"}}.Names{{"}}"}} {{"{{"}}.Status{{"}}"}}' |
+        grep -v ' (healthy)' | grep -v '^[^ ]* Up [^(]*$' | grep -v -e 'analyse-omzetten' -e 'printserver' | cut -d' ' -f1 | tr '\n' ' ')
+      chk containers "Containers gezond" "$([ -z "$bad" ] && echo 1 || echo 0)" red "${bad:-alle containers gezond}"
+      # De printserver (plugin printserver): niet rood, de app werkt zonder.
+      # Gestopt (een fout van CUPS): status --stil zet hem terug.
+      if printserver_klaar; then
+        pst=$(docker inspect -f '{{"{{"}}.State.Status{{"}}"}}' cf-platform-printserver-1 2>/dev/null)
+        bezet=""
+        [ -n "$pst" ] || bezet=$(printserver_bezet)
+        if [ -n "$STIL" ] && [ -n "$pst" ] && [ "$pst" != running ] &&
+          compose up -d --no-build --no-deps printserver >/dev/null 2>&1 </dev/null; then
+          pst="opnieuw gestart"
+        fi
+        chk printserver "Printserver (CUPS)" "$(case $pst in running | "opnieuw gestart") echo 1 ;; *) echo 0 ;; esac)" amber \
+          "$(if [ -n "$bezet" ]; then echo "start niet: poort $bezet is al van een andere dienst op deze node"; else echo "${pst:-niet gestart (platform-ctl.sh printserver, dan het platform herstarten)}"; fi)"
+      fi
+      code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health/ready)
+      [ "$code" = 404 ] && code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health)
+      chk http "App werkt (/health/ready: database en bestanden)" "$([ "$code" = 200 ] && echo 1 || echo 0)" red "http $code"
+      # Het log van de app (zie LOG_STIL): stilstaand terwijl hij gezond is.
+      ls_=$(log_stand)
+      case "$ls_" in
+        -) rm -f "$LOG_STIL" ;;
+        ok) rm -f "$LOG_STIL"; chk logs "Log van de app loopt" 1 amber "nieuwe regels in de laatste ${LOG_STIL_MIN} min" ;;
+        driver*) chk logs "Log van de app loopt" 0 amber "logdriver ${ls_#driver }: docker logs en de pagina Logs kunnen hem niet lezen (zet json-file of journald in /etc/docker/daemon.json)" ;;
+        stil*)
+          if [ -n "$STIL" ]; then
+            chk logs "Log van de app loopt" 0 amber "$(log_herstel)"
+          else
+            chk logs "Log van de app loopt" 0 amber "geen regel in ${LOG_STIL_MIN} min terwijl de app gezond is (status --stil herstelt het)"
+          fi ;;
+      esac
+      # De waakhond van check: hoelang /health al faalt (zie gezond).
+      if [ -f "$GEZOND" ] && read -r _ st sinds <"$GEZOND" && [ "$st" = fout ]; then
+        case "$sinds" in '' | *[!0-9]*) ;; *)
+          chk waakhond "Waakhond van de app" 0 amber "/health/ready faalt al $(($(date +%s) - sinds)) s; na ${GEZOND_WACHT} s herstart check het platform hier (hoogstens ${START_POGINGEN} keer), daarna gaat het VIP naar een andere node" ;;
+        esac
+      fi
+      # De app start nog (nog nooit gezond sinds compose up), of check startte
+      # hem al opnieuw (zie APP_START).
+      gs=$(cut -d' ' -f1 "$GEZOND" 2>/dev/null)
+      if [ "$code" != 200 ] && [ "$gs" != "$(systemctl show -p ActiveEnterTimestampMonotonic --value cf-platform 2>/dev/null)" ] &&
+        b=$(cat "$APP_START" 2>/dev/null) && [ -n "$b" ]; then
+        case "$b" in *[!0-9]*) ;; *)
+          p=$(cat "$POGINGEN" 2>/dev/null)
+          chk start "Start van de app" 0 amber "/health antwoordt $(($(date +%s) - b)) s na de start nog niet${p:+ (al $p keer opnieuw gestart)}; na ${START_WACHT} s start check het platform opnieuw" ;;
+        esac
+      fi
+      if [ "$(env_get PLAATSEN)" != uit ] && [ -f "$SRC/../../api/app/geo/load.py" ]; then
+        # Niet zelf de sha256 op de mount (die hangt bij een vast volume):
+        # de grootte (hoogstens GEO_SNEL s) en de uitkomst van de controle
+        # op de achtergrond van up.
+        st=; read -r st _ <"$GEO_STAND" 2>/dev/null || st=
+        rc=0; timeout -k 2 "$GEO_SNEL" "$0" geo --snel >/dev/null 2>&1 || rc=$?
+        case $rc:$st in
+          0:klaar) chk geo "Plaatsnamen (geo-bronnen)" 1 amber klaar ;;
+          0:vast) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "de controle liep vast (een volume van SeaweedFS?); zie $GEO_LOG" ;;
+          0:fout) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "niet in orde; zie $GEO_LOG, dan platform-ctl.sh geo" ;;
+          0:*) chk geo "Plaatsnamen (geo-bronnen)" 1 amber "aanwezig (de controle loopt nog of is nog niet gedaan)" ;;
+          124:* | 137:*) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "niet te lezen binnen $GEO_SNEL s (de mount hangt?)" ;;
+          *) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "ontbreken: platform-ctl.sh geo" ;;
+        esac
+      fi
+      if analyse_on; then
+        h=$(docker inspect -f '{{"{{"}}.State.Health.Status{{"}}"}}' cf-platform-analyse-1 2>/dev/null)
+        chk analyse "Analyse (gezichten, zoeken op beeld)" "$([ "$h" = healthy ] && echo 1 || echo 0)" amber "${h:-niet gestart}"
+      fi
+    fi
+    # De regels per map gelden voor het hele cluster: alleen hier nakijken.
+    if split_on; then
+      if mis=$(mapregels_mis 20); then
+        chk mapregels "Regels per map (kopieën per bibliotheek)" "$([ -z "$mis" ] && echo 1 || echo 0)" amber \
+          "$([ -z "$mis" ] && echo "/blobs-r1/, /blobs-r2/ en /blobs-r3/ staan goed" || echo "ontbreken of anders: $(printf '%s\n' "$mis" | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $1 }'); platform-ctl.sh mapregels")"
+      else
+        chk mapregels "Regels per map (kopieën per bibliotheek)" 0 amber "niet te lezen (weed shell, fs.configure)"
+      fi
+    fi
+  fi
+  mkdir -p "$STATUS_DIR"
+  tmp=$STATUS_DIR/.media-platform.json
+  printf '{"app":"media-platform","title":"Mediaplatform","cluster":"%s","version":"%s","ref":"%s","role":"%s","updated_at":"%s","checks":[%s],"values":[%s]}\n' \
+    "$CLUSTER" "$rev" "$(jesc "$REF")" "$role" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CHECKS" "$VALUES" >"$tmp" &&
+    mv -f "$tmp" "$STATUS_DIR/media-platform.json"
+  [ -n "$STIL" ] || [ "$BAD" = 0 ] || echo "$BAD controle(s) niet in orde"
+  return 0
+}
+
+# Poorten alleen vanaf (security 13/12, pentest): Docker publiceert de poorten
+# van de app buiten ufw om, dus filtert een eigen nftables-tabel ze: in
+# forward (na de DNAT van Docker, op de oorspronkelijke poort) en in input
+# (docker-proxy, of een dienst op de node zelf zoals rpcbind).
+# - web: 80 en 443 alleen vanaf WEB_ALLEEN_VAN (bijv. NPM);
+# - nas: de NAS-plugins (portmapper 111, NFS 2049, SMB 445, SFTP 2222, FTP 2121
+#   en 30000-30009) alleen vanaf NAS_ALLEEN_VAN (de toestellen die ze gebruiken).
+# - print: de printserver (IPP 631, LPD 515, raw 9100-9109) alleen vanaf
+#   PRINT_ALLEEN_VAN (de toestellen die printen).
+# - beheer: de webinterfaces van mediabeheer (Prowlarr 9696, Lidarr 8686)
+#   alleen vanaf BEHEER_ALLEEN_VAN (pentest ronde 3: *arr-UI's open op het LAN;
+#   de app zelf praat met ze over het Docker-netwerk).
+# Altijd toegelaten: loopback, de bruggen van Docker (containers), de nodes van
+# het cluster en de VIP's (WEB_CLUSTER). Een lege lijst = dat deel uit (voor
+# iedereen, zoals vroeger); alle lijsten leeg = de tabel weg. Na een herstart van de
+# CT is de tabel weg: check (elke node, om de 3 s) en up zetten hem opnieuw.
+WEB_TABEL=cf_platform_web
+NAS_TCP="111, 445, 2049, 2121, 2222, 30000-30009"
+NAS_UDP="111"
+# De printserver (plugin printserver, 13/12): IPP 631, LPD 515, raw 9100-9109.
+# mDNS (5353/udp) niet: dat blijft in het eigen netwerksegment.
+PRINT_TCP="515, 631, 9100-9109"
+BEHEER_TCP="8686, 9696"
+bronnen_van() {
+  printf '%s,%s\n' "$(env_get WEB_CLUSTER)" "$(env_get "$1")" | tr ', ' '\n\n' |
+    grep -E '^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$' | sort -u | paste -sd, -
+}
+web_filter_aan() { [ -n "$(env_get WEB_ALLEEN_VAN)$(env_get NAS_ALLEEN_VAN)$(env_get PRINT_ALLEEN_VAN)$(env_get BEHEER_ALLEEN_VAN)" ]; }
+# deel <naam> <variabele>: de set en de keten van één deel, of niets als het uit staat.
+filter_deel() {
+  [ -n "$(env_get "$2")" ] || return 0
+  b=$(bronnen_van "$2")
+  [ -n "$b" ] || { echo "LET OP: geen geldige bronnen in $2; dat deel blijft open" >&2; return 0; }
+  cat <<NFT
+  set $1_bronnen {
+    type ipv4_addr; flags interval; auto-merge
+    elements = { $b }
+  }
+  chain $1 {
+    ct direction reply return
+    iifname "lo" return
+    iifname "docker0" return
+    iifname "br-*" return
+    ip saddr @$1_bronnen return
+    counter drop
+  }
+NFT
+  echo "$1: alleen vanaf $b (plus loopback en containers)" >&3
+}
+webfilter() {
+  if ! web_filter_aan; then
+    command -v nft >/dev/null 2>&1 && nft delete table inet "$WEB_TABEL" >/dev/null 2>&1
+    [ "${1:-}" = --stil ] || echo "poortfilter uit (WEB_, NAS_, PRINT_ en BEHEER_ALLEEN_VAN leeg): alle poorten zoals Docker ze publiceert"
+    return 0
+  fi
+  command -v nft >/dev/null 2>&1 || { echo "LET OP: nft ontbreekt (apt install nftables); de poorten blijven voor iedereen open" >&2; return 1; }
+  uitleg=$(mktemp)
+  delen=$( { filter_deel web WEB_ALLEEN_VAN; filter_deel nas NAS_ALLEEN_VAN; filter_deel print PRINT_ALLEEN_VAN; filter_deel beheer BEHEER_ALLEEN_VAN; } 3>"$uitleg")
+  fwd=""; inp=""
+  case "$delen" in *"chain web "*)
+    fwd="$fwd
+    meta l4proto tcp ct status dnat ct direction original ct original proto-dst { 80, 443 } goto web"
+    inp="$inp
+    tcp dport { 80, 443 } goto web" ;;
+  esac
+  case "$delen" in *"chain nas "*)
+    fwd="$fwd
+    meta l4proto tcp ct status dnat ct direction original ct original proto-dst { $NAS_TCP } goto nas
+    meta l4proto udp ct status dnat ct direction original ct original proto-dst { $NAS_UDP } goto nas"
+    inp="$inp
+    tcp dport { $NAS_TCP } goto nas
+    udp dport { $NAS_UDP } goto nas" ;;
+  esac
+  case "$delen" in *"chain print "*)
+    fwd="$fwd
+    meta l4proto tcp ct status dnat ct direction original ct original proto-dst { $PRINT_TCP } goto print"
+    inp="$inp
+    tcp dport { $PRINT_TCP } goto print" ;;
+  esac
+  case "$delen" in *"chain beheer "*)
+    fwd="$fwd
+    meta l4proto tcp ct status dnat ct direction original ct original proto-dst { $BEHEER_TCP } goto beheer"
+    inp="$inp
+    tcp dport { $BEHEER_TCP } goto beheer" ;;
+  esac
+  # Eén transactie: de oude tabel weg en de nieuwe erin, zonder gat.
+  if ! nft -f - <<NFT
+table inet $WEB_TABEL
+delete table inet $WEB_TABEL
+table inet $WEB_TABEL {
+$delen
+  chain forward {
+    type filter hook forward priority -5; policy accept;$fwd
+  }
+  chain input {
+    type filter hook input priority -5; policy accept;$inp
+  }
+}
+NFT
+  then
+    rm -f "$uitleg"
+    echo "LET OP: de nftables-regels van het poortfilter lukken niet; de poorten blijven voor iedereen open" >&2
+    return 1
+  fi
+  [ "${1:-}" = --stil ] || cat "$uitleg"
+  rm -f "$uitleg"
+}
+# check: staat de tabel er (nog)? Zo niet, opnieuw zetten (na een herstart
+# van de CT of een flush van de firewall).
+webfilter_bewaak() {
+  web_filter_aan || return 0
+  nft list table inet "$WEB_TABEL" >/dev/null 2>&1 || webfilter --stil
+}
+
+case "${1:-}" in
+  up)
+    # Alleen de node met het VIP draait het platform. Ook als systemd het
+    # elders start (een herstart van Docker of keepalived): dan niet starten.
+    # Code 3 telt in cf-platform.service als gewoon gestopt (SuccessExitStatus),
+    # zodat de unit niet op failed komt en deze node het VIP later nog kan nemen.
+    has_vip || { echo "Deze node heeft het VIP $VIP niet: het platform start hier niet." >&2; exit 3; }
+    rm -f "$APP_START"
+    webfilter || true
+    gemount || { echo "$DATA is niet gemount, of de mount antwoordt niet" >&2; exit 1; }
+    db_wachten || exit 1
+    mappen || exit 1
+    if analyse_on; then analyse_dirs || exit 1; fi
+    if arr_on; then arr_dirs || exit 1; fi
+    # Plaatsnamen: niet fataal; zonder bronnen werkt de rest gewoon. Hier
+    # alleen de grootte (zie GEO_SNEL); de sha256 op de achtergrond. Ontbreken
+    # ze (de eerste start), dan eerst ophalen, hoogstens vijf minuten.
+    if [ "$(env_get PLAATSEN)" != uit ]; then
+      rc=0; timeout -k 2 "$GEO_SNEL" "$0" geo --snel >/dev/null 2>&1 || rc=$?
+      case $rc in
+        0) ;;
+        124 | 137) echo "Let op: de plaatsnamen op $DATA/geo zijn niet te lezen binnen $GEO_SNEL s (de mount of een volume van SeaweedFS hangt?); het platform start zonder die controle" >&2 ;;
+        *) timeout -k 5 300 "$0" geo </dev/null || true ;;
+      esac
+      geo_achtergrond
+    fi
+    # De regels per map van SeaweedFS (kopieën per bibliotheek), vóór de
+    # eerste ronde van het platform: niet fataal, en hoogstens drie minuten.
+    # Lukt het niet, dan start het platform zonder te verhuizen: een kopie
+    # in blobs-r2/ zonder regel kreeg de standaard en wordt later niet
+    # opnieuw geschreven. De omgeving wint van --env-file in compose.
+    if split_on && ! timeout 180 "$0" mapregels; then
+      echo "Let op: de regels per map van SeaweedFS staan niet goed; het platform start toch, maar verhuist niets naar blobs-r1/ tot blobs-r3/ tot de regels er zijn (platform-ctl.sh mapregels, dan systemctl restart cf-platform)" >&2
+      export PLATFORM_BLOB_SPLIT=false
+    fi
+    if nas_on; then
+      nas_stand
+      case $? in
+        1) echo "Let op: de map van de NAS-share ($(env_get NAS_DIR)) ontbreekt of antwoordt niet; de app start zonder /nas (NAS-sync en bibliotheken op de NAS werken niet)" >&2
+           export NAS_UIT=1 ;;
+        2) echo "Let op: $(env_get NAS_DIR) is geen mountpoint (de share van de NAS is niet gemount); de NAS-sync van de app staat dan stil" >&2 ;;
+      esac
+    fi
+    if printserver_klaar; then
+      bezet=$(printserver_bezet)
+      if [ -n "$bezet" ]; then
+        echo "Let op: poort $bezet is op deze node al van een andere dienst (CUPS van Debian, node_exporter?); de app start zonder printserver" >&2
+        export PRINTSERVER_UIT=1
+      fi
+    fi
+    fingerprint > "$HASH"
+    limits_note
+    date +%s >"$APP_START"
+    if arr_on; then
+      # Eerst de app (op de voorgrond, zoals zonder mediabeheer); qBittorrent
+      # en Prowlarr pas na arr-koppel.
+      svcs=$(compose config --services | grep -vx -e qbittorrent -e prowlarr -e lidarr)
+      [ -n "$svcs" ] || { echo "compose config gaf geen diensten" >&2; exit 1; }
+      : > "$ARR_MAG"
+      arr_start &
+      # shellcheck disable=SC2086
+      compose up --no-build --remove-orphans $svcs
+    else
+      compose up --no-build --remove-orphans
+    fi
+    ;;
+  down)
+    # Eerst arr_start van up laten ophouden; startte het qBittorrent en
+    # Prowlarr net, dan wacht down daarop (het slot) en stopt ze daarna.
+    rm -f "$ARR_MAG" "$APP_START"
+    compose stop
+    ( flock -w 60 9 || echo "Mediabeheer: het slot bleef bezet; toch stoppen" >&2
+      arr_stop ) 9>"$ARR_LOCK"
+    rm -f "$HASH"
+    ;;
+  check)
+    # Het poortfilter (security 13/12) op elke node, ook zonder mount of VIP.
+    webfilter_bewaak >/dev/null 2>&1
+    # Keepalived, om de 3 s. Niets hier mag op FUSE blijven hangen: alles op
+    # de mount gaat via fuse (hoogstens 5 s), de markering staat lokaal.
+    # Een verfris loopt (mount en platform herstarten): even niets doen.
+    systemctl is-active --quiet cf-platform-verfris && exit 0
+    systemctl is-active --quiet cf-platform-mount || exit 1
+    # Een back-up van deze CT: het VIP afgeven, de mount gaat zo los.
+    gepauzeerd && exit 1
+    mount_probe
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+      [ "$rc" -ge 124 ] && mount_hangt
+      exit 1
+    fi
+    rm -f "$HANGT" "$HANG_TERM"
+    # Gebruikt weed mount te veel geheugen: netjes herstarten (verfris).
+    verfris_nodig && exit 0
+    overgestapt || exit 0
+    # Een gefaalde cf-platform telt alleen op de node met het VIP: die geeft het
+    # VIP af. Een standby (bv. na een herstart, of nadat hij zelf het VIP
+    # afgaf) wist de fout en blijft BACKUP, zodat failover mogelijk blijft;
+    # bij het volgende MASTER start hij het opnieuw.
+    if systemctl is-failed --quiet cf-platform; then
+      has_vip && exit 1
+      systemctl reset-failed cf-platform 2>/dev/null || true
+    fi
+    if has_vip; then
+      if ! systemctl is-active --quiet cf-platform; then
+        # Na de overstap (of na een herstart) start de node met het VIP het zelf.
+        if start_ok; then systemctl start --no-block cf-platform; fi
+      elif mount_nieuwer; then
+        echo "weed mount startte opnieuw terwijl het platform draaide: platform herstarten (anders ziet het de oude mount)" >&2
+        systemctl restart --no-block cf-platform
+      elif ! gezond; then
+        # De app hangt: VIP afgeven (notify_fault stopt het platform hier).
+        exit 1
+      fi
+    elif arr_on; then
+      qbit_standby
+    fi
+    exit 0
+    ;;
+  master)
+    systemctl reset-failed cf-platform 2>/dev/null
+    if overgestapt && start_ok; then systemctl start --no-block cf-platform; fi
+    # De TURN-server volgt het VIP (los van het platform; 7/12).
+    [ -x "$TURN_CTL" ] && "$TURN_CTL" volg >/dev/null 2>&1
+    [ -x "$GAMING_CTL" ] && "$GAMING_CTL" volg >/dev/null 2>&1
+    exit 0
+    ;;
+  backup)
+    rm -f "$POGINGEN"
+    systemctl stop --no-block cf-platform
+    [ -x "$TURN_CTL" ] && "$TURN_CTL" volg >/dev/null 2>&1
+    [ -x "$GAMING_CTL" ] && "$GAMING_CTL" volg >/dev/null 2>&1
+    exit 0
+    ;;
+  unchanged)
+    systemctl is-active --quiet cf-platform || exit 0
+    [ "$(cat "$HASH" 2>/dev/null)" = "$(fingerprint)" ]
+    ;;
+  restart-if-changed)
+    systemctl is-active --quiet cf-platform || exit 0
+    [ "$(cat "$HASH" 2>/dev/null)" = "$(fingerprint)" ] && exit 0
+    # Een nieuwe versie voert bij de start migraties uit: eerst een back-up.
+    db_backup
+    systemctl restart cf-platform
+    ;;
+  db-backup) db_backup ;;
+  camera-koppel) shift; camera_koppel "$@" ;;
+  turn-koppel) shift; turn_koppel "$@" ;;
+  browser-koppel) shift; browser_koppel "$@" ;;
+  ai-koppel) shift; ai_koppel "$@" ;;
+  status) shift; status "$@" ;;
+  modellen) shift; modellen "$@" ;;
+  virusscan) shift; virusscan "$@" ;;
+  geo) shift; geo "$@" ;;
+  beeld) beeld ;;
+  replicatie) shift; replicatie "$@" ;;
+  mapregels) shift; mapregels "$@" ;;
+  sleutels-klaar) sleutels_klaar ;;
+  arr-klaar) arr_klaar ;;
+  gpu) shift; gpu "$@" ;;
+  mount) mount_start ;;
+  mount-stop) mount_stop ;;
+  geheugen) geheugen ;;
+  verfris) verfris ;;
+  mount-debug) shift; mount_debug "$@" ;;
+  webfilter) shift; webfilter "$@" ;;
+  printserver) shift; printserver "$@" ;;
+  backup-pauze) shift; backup_pauze "$@" ;;
+  backup-hervat) backup_hervat ;;
+  mappen)
+    mappen || exit 1
+    if arr_on; then arr_dirs || exit 1; fi
+    ;;
+  compose) shift; compose "$@" ;;
+  overstap)
+    shift
+    overstap "$@"
+    ;;
+  *)
+    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|virusscan|geo|replicatie|mapregels|sleutels-klaar|compose|overstap (proef|echt|nieuw)|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen|camera-koppel|ai-koppel|webfilter|printserver" >&2
+    exit 2
+    ;;
+esac

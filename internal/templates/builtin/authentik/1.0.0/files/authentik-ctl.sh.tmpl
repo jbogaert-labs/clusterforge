@@ -1,0 +1,650 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+#
+# Authentik als cluster. Authentik draait op elke node tegelijk tegen één
+# PostgreSQL (Patroni, VIP {{ .params.db_vip }}); keepalived zet het VIP
+# ({{ .params.vip }}) op een gezonde node. Media, sjablonen en certificaten
+# (en na een overname de geheime sleutel) staan in $FILES en gaan met de
+# sync Authentik-media van de VIP-node naar de andere nodes.
+#
+#   authentik-ctl.sh up | down     Authentik starten of stoppen (via cf-authentik, systemd)
+#   authentik-ctl.sh check         keepalived: antwoordt Authentik hier gezond?
+#   authentik-ctl.sh status        wat er op deze node staat
+#   authentik-ctl.sh overnemen [--andere-versie]
+#                                  de Authentik die hier nog los draait (Docker
+#                                  Compose met eigen PostgreSQL) naar het cluster:
+#                                  database, media en geheime sleutel
+#   authentik-ctl.sh voorbereiden | voorbereid
+#                                  tijdens de uitrol: een oude Authentik laat poort
+#                                  5432 vrij voor Patroni (node 1) of stopt (kloon)
+#   authentik-ctl.sh vrijgeven     een database die je zelf terugzette, in gebruik nemen
+#   authentik-ctl.sh pull | pulled de images halen / staan ze er? Is de database
+#                                  in gebruik, dan eerst een dump (voor-update)
+#   authentik-ctl.sh voor-update | backups
+#                                  dump van de database vóór een nieuw image / de
+#                                  dumps van vóór een update
+#   authentik-ctl.sh stoppen | starten | terugzetten [dump]
+#                                  de database terug naar een dump van vóór een update
+#   authentik-ctl.sh unchanged | restart-if-changed
+#
+# De database krijgt een markering (commentaar op de database) met een
+# vingerafdruk van de geheime sleutel. Zonder markering start Authentik
+# alleen op node 1 van een nieuw cluster met een lege database; met een
+# markering alleen met dezelfde sleutel. Zo begint nooit een node een lege
+# Authentik naast een overname, en draait nooit een node met een andere
+# sleutel dan de rest.
+set -u
+# CF_AK_* zijn er alleen voor de tests van ClusterForge.
+BASE=${CF_AK_BASE:-/opt/cf-authentik}
+FILES=$BASE/files
+KEYFILE=$FILES/.cf/secret_key
+STATE=${CF_AK_STATE:-/var/lib/cf-authentik}
+ETC=${CF_AK_ETC:-/etc/cf-authentik}
+RUN=${CF_AK_RUN:-/run/cf-authentik}
+HASH=$RUN/hash
+VIP='{{ .params.vip }}'
+VERSION='{{ .params.version }}'
+IMAGE="ghcr.io/goauthentik/server:$VERSION"
+REDIS_IMAGE=docker.io/library/redis:7-alpine
+PARAM_KEY='{{ .params.secret_key }}'
+INDEX='{{ .node.index }}'
+# De andere nodes van het cluster (voor ufw).
+PEERS='{{ range .peers }}{{ .address }} {{ end }}'
+HTTP=9000
+# Tellingen vóór en na een overname.
+TABLES='authentik_core_user authentik_core_group authentik_core_application authentik_core_provider authentik_providers_proxy_proxyprovider authentik_providers_oauth2_oauth2provider authentik_outposts_outpost authentik_flows_flow authentik_crypto_certificatekeypair'
+# Voor docker inspect/ps: de accolades van Go-templates.
+LB='{{"{{"}}'
+RB='{{"}}"}}'
+
+say() { echo "== $*"; }
+warn() { echo "WAARSCHUWING: $*" >&2; }
+fail() { echo "FOUT: $*" >&2; exit 1; }
+log() { logger -t cf-authentik "$*" 2>/dev/null; echo "$*" >&2; }
+when() { date -d "@$1" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "$1"; }
+envval() { sed -n "s/^$1=//p" "$2" 2>/dev/null | tail -n 1; }
+has_vip() { ip -o addr show 2>/dev/null | grep -q " $VIP/"; }
+compose() { docker compose -p cf-authentik --project-directory "$BASE" -f "$BASE/compose.yaml" "$@"; }
+
+# psql naar de database van het cluster, met de gegevens uit authentik.env.
+pg() {
+  PGPASSWORD=$(envval AUTHENTIK_POSTGRESQL__PASSWORD "$ETC/authentik.env") PGCONNECT_TIMEOUT=5 \
+    psql -X -q -At -v ON_ERROR_STOP=1 \
+    -h "$(envval AUTHENTIK_POSTGRESQL__HOST "$ETC/authentik.env")" \
+    -p "$(envval AUTHENTIK_POSTGRESQL__PORT "$ETC/authentik.env")" \
+    -U "$(envval AUTHENTIK_POSTGRESQL__USER "$ETC/authentik.env")" \
+    -d "$(envval AUTHENTIK_POSTGRESQL__NAME "$ETC/authentik.env")" "$@"
+}
+db_meta() { pg -c "SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = current_database()"; }
+db_tables() { pg -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"; }
+db_mark() { printf "SELECT format('COMMENT ON DATABASE %%I IS %%L', current_database(), '%s')\n\\\\gexec\n" "$1" | pg -f -; }
+metafield() { echo "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -n 1; }
+
+# De geheime sleutel: de overgenomen (sync) of die van de template.
+key() { if [ -s "$KEYFILE" ]; then cat "$KEYFILE"; else printf %s "$PARAM_KEY"; fi; }
+keyhash() { key | sha256sum | cut -c1-16; }
+
+# De server- en workercontainers van een andere Authentik op deze machine
+# (zoals de Authentik die je nog moet overnemen). Outposts tellen niet mee.
+foreign() {
+  docker ps --format "${LB}.ID${RB} ${LB}.Image${RB} ${LB}.Label \"com.docker.compose.project\"${RB}" 2>/dev/null |
+    awk '$2 ~ /(goauthentik|beryju)\/(server|authentik)(:|@|$)/ && $3 != "cf-authentik" {print $1}'
+}
+project_of() { docker inspect -f "${LB}index .Config.Labels \"com.docker.compose.project\"${RB}" "$1" 2>/dev/null; }
+# Alle containers van een compose-project, ook gestopte.
+project_containers() { docker ps -aq --filter "label=com.docker.compose.project=$1" 2>/dev/null; }
+# Een Authentik die hier draait buiten het cluster: stoppen en nooit meer
+# vanzelf laten starten (de data blijft staan).
+stop_foreign() {
+  for c in $(foreign); do
+    p=$(project_of "$c")
+    for x in $(if [ -n "$p" ]; then project_containers "$p"; else echo "$c"; fi); do
+      docker update --restart=no "$x" >/dev/null 2>&1
+      docker stop "$x" >/dev/null 2>&1
+    done
+    log "oude Authentik (project ${p:-?}) gestopt; start niet meer vanzelf. Terug: docker start \$(docker ps -aq --filter label=com.docker.compose.project=${p:-?})"
+  done
+}
+
+# voor_update (backlog 277, Jonas 1/12): een nieuw image migreert de database
+# bij de eerste start, en dat kan niet terug; een snapshot van één node draait
+# Patroni niet terug. Daarom eerst een dump van de database van het cluster
+# in $VOOR. Lukt de dump niet, dan haalt pull het nieuwe image niet en blijft
+# de oude versie draaien.
+VOOR=$STATE/voor-update
+VOOR_KEEP=${CF_AK_VOOR_KEEP:-10}
+# shellcheck disable=SC2120 # argumenten zijn optioneel
+pgdump() {
+  PGPASSWORD=$(envval AUTHENTIK_POSTGRESQL__PASSWORD "$ETC/authentik.env") PGCONNECT_TIMEOUT=5 \
+    pg_dump -Fc --no-owner --no-privileges \
+    -h "$(envval AUTHENTIK_POSTGRESQL__HOST "$ETC/authentik.env")" \
+    -p "$(envval AUTHENTIK_POSTGRESQL__PORT "$ETC/authentik.env")" \
+    -U "$(envval AUTHENTIK_POSTGRESQL__USER "$ETC/authentik.env")" \
+    -d "$(envval AUTHENTIK_POSTGRESQL__NAME "$ETC/authentik.env")" "$@"
+}
+voor_update() {
+  prev=$(cat "$STATE/versie" 2>/dev/null)
+  if ! meta=$(db_meta 2>/dev/null); then
+    # Draaide hier al een versie, dan zonder dump niet verder.
+    [ -z "$prev" ] || fail "de database antwoordt niet; zonder back-up geen nieuw image (versie $prev blijft)"
+    echo "Database nog niet bereikbaar en nog geen versie gehaald; geen back-up nodig."
+    return 0
+  fi
+  [ -n "$(metafield "$meta" ready)" ] || { echo "Database nog niet in gebruik; geen back-up nodig."; return 0; }
+  say "Back-up van de database vóór $VERSION (nu ${prev:-onbekend})"
+  mkdir -p "$VOOR" && chmod 0700 "$VOOR" || fail "map $VOOR"
+  f=$VOOR/authentik-$(date +%Y%m%d-%H%M%S).dump
+  (umask 077 && pgdump > "$f.part" 2> "$f.log") && [ -s "$f.part" ] && pg_restore --list "$f.part" > /dev/null ||
+    { cat "$f.log" >&2; rm -f "$f.part" "$f.log"; fail "back-up (pg_dump) mislukte (meldt pg_dump een andere serverversie, installeer dan postgresql-client van die versie); het nieuwe image wordt niet gehaald (er is niets veranderd)"; }
+  rm -f "$f.log"
+  mv "$f.part" "$f"
+  echo "${prev:-?} -> $VERSION" > "${f%.dump}.versie"
+  # shellcheck disable=SC2012
+  ls -1 "$VOOR"/authentik-*.dump 2>/dev/null | sort -r | tail -n +"$((VOOR_KEEP + 1))" | while read -r old; do rm -f "$old" "${old%.dump}.versie"; done
+  echo "back-up klaar: $f"
+}
+# terugzetten [dump] (backlog 292): de database van het cluster terug naar
+# een dump van vóór een update. Authentik moet eerst op ALLE nodes stoppen
+# (commando "Authentik stoppen (alle nodes)"): een andere node die nog
+# draait, zou de halve database zien. Eerst gaat de stand van nu in een dump
+# (…-voor-terugzetten); dan in één transactie het schema leeg en de dump
+# erin, dus bij een fout blijft alles zoals het was. De markering onthoudt
+# de versie van de dump: starten weigert tot het recept op die versie staat.
+terugzetten() {
+  if [ -n "${1:-}" ]; then
+    case "$1" in /*) d=$1 ;; *) d=$VOOR/${1%.dump}.dump ;; esac
+  else
+    # shellcheck disable=SC2012
+    # shellcheck disable=SC2010 # vaste namen van dumps zonder spaties
+    d=$(ls -1 "$VOOR"/authentik-*.dump 2>/dev/null | grep -v -- '-voor-terugzetten\.dump$' | sort -r | head -n 1)
+  fi
+  [ -n "$d" ] && [ -s "$d" ] || fail "geen dump gevonden in $VOOR (backups toont ze)"
+  systemctl is-active --quiet cf-authentik && fail "Authentik draait hier nog; voer eerst het commando Authentik stoppen (alle nodes) uit"
+  meta=$(db_meta) || fail "de database antwoordt niet"
+  [ -n "$(metafield "$meta" ready)" ] || fail "de database is nog niet in gebruik; niets om terug te zetten"
+  andere=$(pg -c "SELECT coalesce(client_addr::text, 'lokaal') || ' ' || coalesce(nullif(application_name, ''), '?') FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()") ||
+    fail "pg_stat_activity lezen"
+  if [ -n "$andere" ]; then
+    echo "$andere" | sed 's/^/  verbonden: /' >&2
+    fail "er zijn nog $(echo "$andere" | wc -l) verbindingen met de database; draait Authentik nog op een andere node? Voer eerst het commando Authentik stoppen (alle nodes) uit"
+  fi
+  oud=$(sed -n 's/ *->.*//p' "${d%.dump}.versie" 2>/dev/null)
+  [ "$oud" = "?" ] && oud=
+  pg_restore --list "$d" > /dev/null 2>&1 || fail "$d is geen leesbare dump"
+  say "Stand van nu bewaren"
+  mkdir -p "$VOOR" && chmod 0700 "$VOOR"
+  nu=$VOOR/authentik-$(date +%Y%m%d-%H%M%S)-voor-terugzetten.dump
+  (umask 077 && pgdump > "$nu.part") && [ -s "$nu.part" ] && mv "$nu.part" "$nu" || { rm -f "$nu.part"; fail "dump van de stand van nu mislukte; er is niets veranderd"; }
+  echo "$VERSION (vóór terugzetten)" > "${nu%.dump}.versie"
+  echo "  $nu"
+  say "Terugzetten: $(basename "$d")"
+  { echo "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"; pg_restore --no-owner --no-privileges -f - "$d"; } | pg --single-transaction -f - > /dev/null ||
+    fail "terugzetten mislukte; de database is ongewijzigd (stand van nu ook in $nu)"
+  db_mark "$(echo "$meta" | tr ' ' '\n' | grep -v '^terug=' | tr '\n' ' ' | sed 's/ *$//')${oud:+ terug=$oud}" || fail "markering bijwerken"
+  echo "Teruggezet: $(basename "$d")."
+  if [ -n "$oud" ] && [ "$oud" != "$VERSION" ]; then
+    echo "Zet nu Versie van Authentik op $oud (Wijzigen, Toepassen) en voer daarna Authentik starten (alle nodes) uit."
+  else
+    echo "Voer nu Authentik starten (alle nodes) uit."
+  fi
+}
+# starten na terugzetten: alleen op de versie van de dump.
+starten() {
+  if meta=$(db_meta 2>/dev/null); then
+    terug=$(metafield "$meta" terug)
+    [ -z "$terug" ] || [ "$terug" = "$VERSION" ] ||
+      fail "de database is teruggezet naar Authentik $terug, het recept staat op $VERSION; zet eerst Versie op $terug (Wijzigen, Toepassen)"
+  fi
+  systemctl start cf-authentik || fail "systemctl start cf-authentik"
+  echo "cf-authentik gestart"
+}
+# backups toont de dumps van vóór een update, de nieuwste eerst.
+backups() {
+  # shellcheck disable=SC2012
+  ls -1 "$VOOR"/authentik-*.dump 2>/dev/null | sort -r | while read -r f; do
+    echo "$(basename "$f" .dump)  versie $(cat "${f%.dump}.versie" 2>/dev/null || echo ?)  $(du -h "$f" | cut -f1)"
+  done
+}
+
+healthy() { curl -fsS -m 4 -o /dev/null "http://127.0.0.1:$HTTP/-/health/ready/" 2>/dev/null; }
+# draait_versie (backlog 290): na een herstart op een nieuw image draaien de
+# migraties bij de eerste start. Pas als de server van het cluster op het
+# nieuwe image draait en /-/health/ready/ antwoordt, is de volgende node aan
+# de beurt; anders faalt de stap en stopt de rollende uitrol hier.
+draait_image() {
+  docker ps --format "${LB}.Image${RB} ${LB}.Label \"com.docker.compose.project\"${RB}" 2>/dev/null |
+    awk -v img="$IMAGE" '$(NF-1) == img && $NF == "cf-authentik" {ok = 1} END {exit !ok}'
+}
+draait_versie() {
+  i=0
+  while [ $i -lt "${CF_AK_READY_WAIT:-100}" ]; do
+    if systemctl is-active --quiet cf-authentik && draait_image && healthy; then
+      echo "Authentik $VERSION draait en is gezond"
+      return 0
+    fi
+    i=$((i + 1))
+    sleep "${CF_AK_SLEEP:-3}"
+  done
+  echo "Authentik $VERSION antwoordt niet gezond op /-/health/ready/ na de herstart; laatste regels van de server:" >&2
+  compose logs --no-color --tail 15 server >&2 2>/dev/null
+  return 1
+}
+fingerprint() {
+  { cat "$BASE/compose.yaml" "$ETC/authentik.env"; keyhash
+    docker image inspect -f "${LB}.Id${RB}" "$IMAGE" "$REDIS_IMAGE" 2>/dev/null; } | sha256sum | cut -d' ' -f1
+}
+
+up() {
+  meta=$(db_meta) || fail "de database op $(envval AUTHENTIK_POSTGRESQL__HOST "$ETC/authentik.env") antwoordt niet (nog niet uitgerold, of Patroni zonder primary); cf-authentik probeert het over 15 s opnieuw"
+  # Teruggezet naar een oudere versie (backlog 292): een nieuwer image zou
+  # de database meteen weer migreren.
+  terug=$(metafield "$meta" terug)
+  [ -z "$terug" ] || [ "$terug" = "$VERSION" ] ||
+    fail "de database is teruggezet naar Authentik $terug, het recept staat op $VERSION; zet Versie op $terug (Wijzigen, Toepassen)"
+  if [ -n "$(metafield "$meta" ready)" ]; then
+    want=$(metafield "$meta" key)
+    if [ "$want" != "$(keyhash)" ]; then
+      fail "de geheime sleutel hier ($(keyhash)) is niet die van het cluster ($want). Na een overname komt de sleutel met de sync Authentik-media van de VIP-node (Cronjobs); cf-authentik wacht erop"
+    fi
+    # Na de overname hoort hier geen oude Authentik meer te draaien.
+    [ -n "$(foreign)" ] && stop_foreign
+  else
+    if [ -n "$(foreign)" ]; then
+      fail "hier draait nog een Authentik buiten het cluster; die blijft het VIP bedienen tot je hem overneemt (Commando's: /usr/local/lib/clusterforge/authentik-ctl.sh overnemen, op de node met de juiste configuratie)"
+    fi
+    tables=$(db_tables) || fail "tabellen tellen in de database"
+    if [ "$INDEX" != 1 ] || [ "$tables" != 0 ]; then
+      fail "de database is nog niet in gebruik genomen ($tables tabellen, geen markering). Neem eerst een bestaande Authentik over (authentik-ctl.sh overnemen), of laat node 1 een nieuw cluster beginnen; cf-authentik wacht"
+    fi
+    say "Nieuw cluster: de lege database in gebruik nemen"
+    db_mark "cf-authentik key=$(keyhash) ready=$(date +%s) new=$(hostname)" || fail "markering zetten"
+  fi
+  [ -n "$(key)" ] || fail "geen geheime sleutel"
+  mkdir -p "$RUN" && chmod 0700 "$RUN" || fail "map $RUN"
+  (umask 077 && printf 'AUTHENTIK_SECRET_KEY=%s\n' "$(key)" > "$RUN/key.env") || fail "$RUN/key.env"
+  fingerprint > "$HASH"
+  exec docker compose -p cf-authentik --project-directory "$BASE" -f "$BASE/compose.yaml" up --no-build --remove-orphans --abort-on-container-exit
+}
+
+# Een oude Authentik die hier draait (Docker Compose, met een eigen
+# PostgreSQL-container) naar het cluster halen.
+overnemen() {
+  force=
+  [ "${1:-}" = --andere-versie ] && force=1
+  srv=''
+  wrk=''
+  for c in $(foreign); do
+    cmd=$(docker inspect -f "${LB}join .Config.Cmd \" \"${RB}" "$c" 2>/dev/null)
+    case "$cmd" in
+      *worker*) wrk=$c ;;
+      *server*) srv=$c ;;
+    esac
+  done
+  [ -n "$srv" ] || fail "hier draait geen Authentik-server buiten het cluster (docker ps); doe dit op de node waar je oude Authentik met de juiste configuratie draait"
+  proj=$(project_of "$srv")
+  [ -n "$proj" ] || fail "de oude Authentik ($srv) is niet met Docker Compose gestart; neem hem met de hand over"
+  pgc=
+  for c in $(project_containers "$proj"); do
+    case "$(docker inspect -f "${LB}.Config.Image${RB}" "$c" 2>/dev/null)" in
+      *postgres*) pgc=$c ;;
+    esac
+  done
+  [ -n "$pgc" ] || fail "geen PostgreSQL-container in het project $proj; staat de database van je oude Authentik elders?"
+  [ "$(docker inspect -f "${LB}.State.Running${RB}" "$pgc" 2>/dev/null)" = true ] || fail "de PostgreSQL-container $pgc draait niet"
+
+  envs=$(docker inspect -f "${LB}range .Config.Env${RB}${LB}println .${RB}${LB}end${RB}" "$srv")
+  oldkey=$(echo "$envs" | sed -n 's/^AUTHENTIK_SECRET_KEY=//p' | head -n 1)
+  oname=$(echo "$envs" | sed -n 's/^AUTHENTIK_POSTGRESQL__NAME=//p' | head -n 1)
+  ouser=$(echo "$envs" | sed -n 's/^AUTHENTIK_POSTGRESQL__USER=//p' | head -n 1)
+  oport=$(echo "$envs" | sed -n 's/^AUTHENTIK_POSTGRESQL__PORT=//p' | head -n 1)
+  oname=${oname:-authentik}
+  oport=${oport:-5432}
+  ouser=${ouser:-authentik}
+  [ -n "$oldkey" ] || fail "de oude Authentik heeft geen AUTHENTIK_SECRET_KEY"
+  case "$oldkey" in *"
+"*) fail "AUTHENTIK_SECRET_KEY van de oude Authentik heeft meer dan één regel" ;; esac
+
+  oldimg=$(docker inspect -f "${LB}.Config.Image${RB}" "$srv")
+  oldtag=${oldimg##*:}
+  echo "Oude Authentik: project $proj, $oldimg, database $oname (gebruiker $ouser) in $pgc"
+  if [ "${oldtag%.*}" != "${VERSION%.*}" ] && [ -z "$force" ]; then
+    fail "de oude Authentik is $oldtag en het cluster $VERSION. Geef het cluster dezelfde jaar.maand (Wijzigen → Versie van Authentik: $oldtag) en werk daarna bij, of werk de oude eerst bij. Zeker van je stuk: $0 overnemen --andere-versie"
+  fi
+
+  meta=$(db_meta) || fail "de database van het cluster antwoordt niet; is ze er al (Databases)?"
+  [ -z "$(metafield "$meta" ready)" ] || fail "de database van het cluster is al in gebruik ($meta); een tweede overname zou haar overschrijven"
+  tables=$(db_tables) || fail "tabellen tellen"
+  [ "$tables" = 0 ] || fail "de database van het cluster is niet leeg ($tables tabellen)"
+
+  # De mappen van de oude Authentik, uit zijn mounts.
+  fmt="${LB}range .Mounts${RB}${LB}.Destination${RB} ${LB}.Source${RB}${LB}println${RB}${LB}end${RB}"
+  mounts=$(docker inspect -f "$fmt" "$srv"; [ -n "$wrk" ] && docker inspect -f "$fmt" "$wrk")
+
+  mkdir -p "$STATE/overname" && chmod 0700 "$STATE/overname" || fail "map $STATE/overname"
+  t=$(date +%s)
+  dump=$STATE/overname/authentik-$t.sql
+
+  say "Oude Authentik-server en -worker stoppen (de database blijft draaien)"
+  # shellcheck disable=SC2086
+  docker stop $srv $wrk >/dev/null || fail "oude Authentik stoppen"
+
+  say "Tellen in de oude database"
+  before=
+  for tb in $TABLES; do
+    n=$(docker exec "$pgc" psql -X -At -p "$oport" -U "$ouser" -d "$oname" -c "SELECT CASE WHEN to_regclass('public.$tb') IS NULL THEN -1 ELSE (xpath('/row/n/text()', query_to_xml('SELECT count(*) AS n FROM public.$tb', false, true, '')))[1]::text::int END") ||
+      back "tellen in de oude database"
+    before="$before $tb=$n"
+  done
+
+  say "Dump maken (pg_dump in $pgc)"
+  docker exec "$pgc" pg_dump -p "$oport" -U "$ouser" -d "$oname" --no-owner --no-privileges > "$dump" || back "pg_dump"
+  [ -s "$dump" ] || back "de dump is leeg"
+  echo "Dump: $(du -h "$dump" | cut -f1)"
+
+  say "Terugzetten in de database van het cluster (één transactie)"
+  pg -1 -f "$dump" >/dev/null || back "terugzetten (psql); de database van het cluster is leeg gebleven"
+
+  say "Tellen in de database van het cluster"
+  bad=
+  for kv in $before; do
+    tb=${kv%%=*}
+    n=${kv#*=}
+    [ "$n" = -1 ] && continue
+    m=$(pg -c "SELECT count(*) FROM public.$tb") || m='?'
+    printf '  %-45s %8s -> %s\n' "$tb" "$n" "$m"
+    [ "$m" = "$n" ] || bad="$bad $tb"
+  done
+  [ -z "$bad" ] || back "andere aantallen in:$bad"
+
+  say "Media, sjablonen en certificaten kopiëren"
+  echo "$mounts" | while read -r dest src; do
+    case "$dest" in
+      /media) to=$FILES/media ;;
+      /data) to=$FILES/data ;;
+      /templates) to=$FILES/templates ;;
+      /certs) to=$FILES/certs ;;
+      *) continue ;;
+    esac
+    [ -d "$src" ] || continue
+    rsync -a "${src%/}/" "$to/" || exit 1
+    echo "  $src -> $to ($(du -sh "$to" | cut -f1))"
+  done || back "rsync van de media"
+
+  say "Geheime sleutel meenemen"
+  (umask 077 && mkdir -p "$FILES/.cf" && printf '%s' "$oldkey" > "$KEYFILE") || back "$KEYFILE"
+  chmod 0700 "$FILES/.cf"
+  db_mark "cf-authentik key=$(keyhash) ready=$(date +%s) from=$(hostname) project=$proj" || back "markering zetten"
+
+  say "Oude Authentik helemaal stoppen; start niet meer vanzelf"
+  for x in $(project_containers "$proj"); do
+    docker update --restart=no "$x" >/dev/null 2>&1
+    docker stop "$x" >/dev/null 2>&1
+  done
+  gzip -f "$dump"
+
+  say "Authentik van het cluster starten"
+  systemctl restart cf-authentik || warn "systemctl restart cf-authentik (journalctl -u cf-authentik)"
+  echo
+  echo "Overgenomen. De andere nodes starten Authentik zodra de sync Authentik-media de sleutel bracht (binnen een paar minuten; Cronjobs)."
+  echo "Dump bewaard: $dump.gz"
+  echo "Terug naar de oude Authentik: op elke node systemctl disable --now cf-authentik, dan hier: docker start \$(docker ps -aq --filter label=com.docker.compose.project=$proj)"
+  return 0
+}
+
+# Iets ging mis tijdens de overname: de database van het cluster weer leeg,
+# de oude Authentik weer aan.
+back() {
+  echo "FOUT: $1" >&2
+  echo "== Terugdraaien: database van het cluster leegmaken, oude Authentik weer starten" >&2
+  if [ "$(db_tables 2>/dev/null)" != 0 ]; then
+    pg -c 'DROP SCHEMA public CASCADE' -c 'CREATE SCHEMA public' >/dev/null 2>&1 || echo "WAARSCHUWING: de database van het cluster leegmaken mislukte" >&2
+  fi
+  rm -f "$KEYFILE"
+  # shellcheck disable=SC2086
+  docker start $srv $wrk >/dev/null 2>&1
+  echo "De oude Authentik draait weer; er is niets veranderd." >&2
+  exit 1
+}
+
+# Een actieve ufw (default deny) houdt etcd, Patroni, PostgreSQL en VRRP
+# tussen de nodes tegen: de regels die het cluster nodig heeft. De containers
+# van Authentik bereiken PostgreSQL op hun eigen node vanaf 172.16.0.0/12.
+ufw_active() { command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; }
+ufw_rules() {
+  for ip in $PEERS; do
+    echo "allow from $ip to any port 2379:2380 proto tcp"
+    echo "allow from $ip to any port 5432 proto tcp"
+    echo "allow from $ip to any port 8008 proto tcp"
+    echo "allow from $ip proto vrrp"
+  done
+  echo "allow from 172.16.0.0/12 to any port 5432 proto tcp"
+}
+firewall_ok() {
+  ufw_active || return 0
+  added=$(ufw show added 2>/dev/null)
+  # Alleen de tcp-regels: hoe ufw een regel voor vrrp toont, verschilt per
+  # versie; firewall zet ze toch allemaal (bestaande slaat ufw over).
+  ufw_rules | grep -v vrrp | while read -r r; do
+    echo "$added" | grep -qxF "ufw $r" || exit 1
+  done
+}
+firewall() {
+  if ! ufw_active; then echo "ufw staat niet aan; niets te doen."; return 0; fi
+  ufw_rules | while read -r r; do
+    # shellcheck disable=SC2086
+    ufw $r >/dev/null || exit 1
+    echo "ufw $r"
+  done || fail "ufw-regel zetten"
+}
+
+# De PostgreSQL-container van een oude Authentik (zelfde compose-project).
+old_pg() {
+  for c in $(project_containers "$1"); do
+    case "$(docker inspect -f "${LB}.Config.Image${RB}" "$c" 2>/dev/null)" in
+      *postgres*) echo "$c"; return 0 ;;
+    esac
+  done
+  return 1
+}
+label() { docker inspect -f "${LB}index .Config.Labels \"$2\"${RB}" "$1" 2>/dev/null; }
+# Houdt de oude PostgreSQL poort 5432 van de node vast (network_mode: host)?
+# Dan kan Patroni er niet bij.
+pg_on_host_5432() {
+  [ "$(docker inspect -f "${LB}.HostConfig.NetworkMode${RB}" "$1" 2>/dev/null)" = host ] || return 1
+  case " $(docker inspect -f "${LB}join .Config.Cmd \" \"${RB}" "$1" 2>/dev/null) " in
+    *" -p "*) return 1 ;;
+  esac
+  return 0
+}
+
+# Vóór PostgreSQL met Patroni (tijdens de uitrol): een oude Authentik op
+# deze node mag poort 5432 niet vasthouden. Op node 1 verhuist zijn
+# PostgreSQL naar 5433 (een override naast zijn compose-bestand; de data
+# blijft); hij blijft het VIP bedienen tot de overname. Op de andere nodes
+# (de kloon) stopt de oude Authentik: die wordt niet overgenomen.
+voorbereid() {
+  c=$(foreign | head -n 1)
+  [ -n "$c" ] || return 0
+  [ "$INDEX" = 1 ] || return 1
+  pgc=$(old_pg "$(project_of "$c")") || return 0
+  ! pg_on_host_5432 "$pgc"
+}
+voorbereiden() {
+  c=$(foreign | head -n 1)
+  if [ -z "$c" ]; then echo "Geen oude Authentik op deze node."; return 0; fi
+  proj=$(project_of "$c")
+  if [ "$INDEX" != 1 ]; then
+    say "Oude Authentik (project ${proj:-?}) stoppen: alleen die op node 1 wordt overgenomen"
+    stop_foreign
+    return 0
+  fi
+  [ -n "$proj" ] || fail "de oude Authentik ($c) is niet met Docker Compose gestart"
+  pgc=$(old_pg "$proj") || { echo "De oude Authentik heeft geen PostgreSQL-container; niets te doen."; return 0; }
+  if ! pg_on_host_5432 "$pgc"; then echo "De oude PostgreSQL houdt poort 5432 van de node niet vast; niets te doen."; return 0; fi
+  dir=$(label "$pgc" com.docker.compose.project.working_dir)
+  cfgs=$(label "$pgc" com.docker.compose.project.config_files)
+  pgsvc=$(label "$pgc" com.docker.compose.service)
+  { [ -d "$dir" ] && [ -n "$cfgs" ] && [ -n "$pgsvc" ]; } || fail "map of compose-bestand van het project $proj niet gevonden"
+  ov=$dir/docker-compose.cf-poort.yml
+  say "Oude PostgreSQL (project $proj, dienst $pgsvc) naar poort 5433, voor Patroni; de data blijft"
+  {
+    echo "# ClusterForge: de oude PostgreSQL op 5433, zodat Patroni 5432 krijgt."
+    echo "services:"
+    echo "  $pgsvc:"
+    echo '    command: ["postgres", "-p", "5433"]'
+    echo "    healthcheck:"
+    echo '      test: ["CMD-SHELL", "pg_isready -p 5433 -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]'
+    for x in $(project_containers "$proj"); do
+      case "$(docker inspect -f "${LB}.Config.Image${RB}" "$x" 2>/dev/null)" in
+        *authentik*)
+          echo "  $(label "$x" com.docker.compose.service):"
+          echo "    environment:"
+          echo '      AUTHENTIK_POSTGRESQL__PORT: "5433"'
+          ;;
+      esac
+    done
+  } > "$ov" || fail "$ov schrijven"
+  set --
+  for f in $(echo "$cfgs" | tr ',' ' '); do set -- "$@" -f "$f"; done
+  docker compose -p "$proj" --project-directory "$dir" "$@" -f "$ov" up -d || fail "docker compose up -d in $dir (de override staat in $ov)"
+  say "Wachten tot de oude Authentik weer antwoordt"
+  i=0
+  while [ $i -lt 60 ]; do
+    if healthy; then echo "Oude Authentik antwoordt weer, met PostgreSQL op 5433."; return 0; fi
+    i=$((i + 1))
+    sleep "${CF_AK_SLEEP:-3}"
+  done
+  warn "de oude Authentik antwoordt nog niet op poort $HTTP (docker compose -p $proj logs)"
+  return 0
+}
+
+status() {
+  echo "node:       $(hostname) (index $INDEX)"
+  if has_vip; then echo "VIP:        $VIP staat hier"; else echo "VIP:        $VIP staat elders"; fi
+  echo "cf-authentik: $(systemctl is-active cf-authentik 2>/dev/null)"
+  if healthy; then echo "Authentik:  antwoordt gezond op poort $HTTP"; else echo "Authentik:  antwoordt NIET op poort $HTTP"; fi
+  [ -n "$(foreign)" ] && echo "LET OP:     een Authentik buiten het cluster draait hier: $(foreign | tr '\n' ' ')"
+  if meta=$(db_meta 2>/dev/null); then
+    echo "database:   ${meta:-geen markering} ($(db_tables) tabellen)"
+    # Backlog 310: na terugzetten start Authentik alleen op de versie van de dump.
+    terug=$(metafield "$meta" terug)
+    if [ -n "$terug" ] && [ "$terug" != "$VERSION" ]; then
+      echo "LET OP:     de database is teruggezet naar Authentik $terug; het recept staat op $VERSION, dus Authentik start niet. Zet Versie op $terug (Wijzigen, Toepassen)."
+    elif [ -n "$terug" ]; then
+      echo "teruggezet: naar $terug, het recept staat daar ook op"
+    fi
+  else
+    echo "database:   antwoordt niet"
+  fi
+  if [ -s "$KEYFILE" ]; then echo "sleutel:    overgenomen ($(keyhash))"; else echo "sleutel:    van de template ($(keyhash))"; fi
+  echo "versie:     $VERSION (recept)"
+  # Backlog 310: welk image de server van het cluster nu echt draait.
+  draait=$(docker ps --format "${LB}.Image${RB} ${LB}.Label \"com.docker.compose.project\"${RB} ${LB}.Label \"com.docker.compose.service\"${RB}" 2>/dev/null |
+    awk '$2 == "cf-authentik" && $3 == "server" {print $1; exit}')
+  if [ -z "$draait" ]; then
+    echo "draait:     geen server van het cluster"
+  elif [ "$draait" = "$IMAGE" ]; then
+    echo "draait:     $draait (zoals het recept)"
+  else
+    echo "draait:     $draait, NIET $IMAGE: herstart na Toepassen nog niet gebeurd of mislukt (journalctl -u cf-authentik)"
+  fi
+  echo "back-ups:   $(ls -1 "$VOOR"/authentik-*.dump 2>/dev/null | wc -l) van vóór een update in $VOOR"
+  return 0
+}
+
+case "${1:-}" in
+  up)
+    up
+    ;;
+  down)
+    compose stop
+    rm -f "$HASH"
+    ;;
+  check)
+    systemctl is-active --quiet docker || exit 1
+    # Een oude Authentik op een andere node dan node 1 telt niet: alleen de
+    # eerste node bedient het VIP tot de overname.
+    if [ -n "$(foreign)" ] && [ "$INDEX" != 1 ]; then exit 1; fi
+    healthy
+    ;;
+  status)
+    status
+    ;;
+  overnemen)
+    shift
+    overnemen "$@"
+    ;;
+  voorbereiden)
+    voorbereiden
+    ;;
+  voorbereid)
+    voorbereid
+    ;;
+  firewall)
+    firewall
+    ;;
+  firewall-ok)
+    firewall_ok
+    ;;
+  vrijgeven)
+    meta=$(db_meta) || fail "de database antwoordt niet"
+    [ -z "$(metafield "$meta" ready)" ] || fail "de database is al in gebruik ($meta)"
+    [ "$(db_tables)" != 0 ] || fail "de database is leeg; node 1 begint een nieuw cluster vanzelf"
+    db_mark "cf-authentik key=$(keyhash) ready=$(date +%s) released=$(hostname)" || fail "markering zetten"
+    echo "Vrijgegeven met de sleutel $(keyhash); Authentik start op de nodes met dezelfde sleutel."
+    ;;
+  pull)
+    if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+      voor_update
+      # Een nieuwe versie na een terugzetting: de vergrendeling op de oude
+      # versie (terugzetten, backlog 292) vervalt.
+      if meta=$(db_meta 2>/dev/null) && [ -n "$(metafield "$meta" terug)" ] && [ "$(metafield "$meta" terug)" != "$VERSION" ]; then
+        db_mark "$(echo "$meta" | tr ' ' '\n' | grep -v '^terug=' | tr '\n' ' ' | sed 's/ *$//')" || fail "markering bijwerken"
+        echo "Vergrendeling op Authentik $(metafield "$meta" terug) opgeheven: $VERSION is een nieuwe versie."
+      fi
+    fi
+    docker pull "$IMAGE" && docker pull "$REDIS_IMAGE" || exit 1
+    mkdir -p "$STATE" && echo "$VERSION" > "$STATE/versie"
+    ;;
+  voor-update)
+    voor_update
+    ;;
+  backups)
+    backups
+    ;;
+  pulled)
+    docker image inspect "$IMAGE" "$REDIS_IMAGE" >/dev/null 2>&1 || exit 1
+    # Een cluster van vóór backlog 277: de versie die er staat onthouden.
+    [ "$(cat "$STATE/versie" 2>/dev/null)" = "$VERSION" ] || { mkdir -p "$STATE" && echo "$VERSION" > "$STATE/versie"; } 2>/dev/null
+    exit 0
+    ;;
+  unchanged)
+    systemctl is-active --quiet cf-authentik || exit 0
+    [ "$(cat "$HASH" 2>/dev/null)" = "$(fingerprint)" ]
+    ;;
+  draait-versie)
+    draait_versie
+    ;;
+  stoppen)
+    systemctl stop cf-authentik || exit 1
+    rm -f "$HASH"
+    echo "cf-authentik gestopt op $(hostname)"
+    ;;
+  starten)
+    starten
+    ;;
+  terugzetten)
+    shift
+    terugzetten "$@"
+    ;;
+  restart-if-changed)
+    actief=0
+    systemctl is-active --quiet cf-authentik && actief=1
+    systemctl try-restart cf-authentik
+    [ $actief = 0 ] || draait_versie
+    ;;
+  *)
+    echo "gebruik: $0 up|down|check|status|overnemen|voorbereiden|voorbereid|firewall|firewall-ok|vrijgeven|pull|pulled|voor-update|backups|unchanged|restart-if-changed|draait-versie|stoppen|starten|terugzetten [dump]" >&2
+    exit 2
+    ;;
+esac

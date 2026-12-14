@@ -1,0 +1,12 @@
+/bin/
+/dist/
+*.test
+coverage.out
+.env
+# De gebouwde webinterface wordt bij het bouwen in de binary ingebed.
+/internal/webui/dist/*
+!/internal/webui/dist/.gitkeep
+# Documentatiesite (mkdocs build)
+website/site/
+# Eigen zoekpatronen voor scripts/release-scan.sh (namen, domeinen): nooit in de repo.
+.release-scan.local

@@ -1,0 +1,14 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). In Home Assistant
+# als /config/cf-http.yaml (http: !include cf-http.yaml).
+server_port: {{ .params.port }}
+# Home Assistant vóór 2026.11; nieuwere lezen http uit .storage/http
+# (ha-ctl.sh zet het daar uit /etc/cf-homeassistant/http.json).
+use_x_frame_options: {{ if .params.x_frame_options }}true{{ else }}false{{ end }}
+{{- with .params.trusted_proxies }}
+# Achter een reverse proxy (zoals Nginx Proxy Manager).
+use_x_forwarded_for: true
+trusted_proxies:
+{{- range fields . }}
+  - {{ . }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,320 @@
+name: homepage
+version: 1.0.0
+title: Homepage (HA)
+description: >-
+  De eigen homepage (github.com/Jonasz1996/homepage: dashboard, monitoring,
+  syslog) op drie of vijf nodes met één gedeelde PostgreSQL met TimescaleDB
+  (Patroni, met een eigen VIP op de primary) en een VIP van keepalived. De
+  api en de syslog-ontvanger draaien op elke node; de checks (de worker)
+  draaien op precies één node: die met het VIP en het slot in de database.
+  Een bestaande homepage neem je over met homepage-ctl.sh overnemen op die
+  node zelf, met een gecontroleerde back-up vooraf, een telling en
+  controlesom per tabel en terugdraaien bij een fout. De bestaande node is
+  node 1; zijn PostgreSQL blijft ernaast staan als terugweg. Zonder
+  bestaande homepage zet je Nieuw cluster aan: node 1 neemt dan de lege
+  database in gebruik.
+cluster_type: generic
+
+# De checks volgen het VIP. Terugspringen zou ze zonder reden laten
+# verhuizen; het VIP blijft dus waar het is zolang die node gezond is.
+failback: false
+
+# PostgreSQL (Patroni) op alle nodes, met een eigen VIP op de primary en
+# TimescaleDB (de homepage bewaart er checks, metingen en logs in).
+# ClusterForge maakt daarna de gebruiker en de database homepage (eigenaar).
+database:
+  engine: postgresql
+  role: node
+  vip: "{{ .params.db_vip }}"
+  host: "{{ .params.db_vip }}"
+  settings:
+    shared_buffers: 256M
+    max_connections: 200
+    shared_preload_libraries: timescaledb
+  steps:
+    - { kind: db_user, user: homepage, password: "{{ .params.db_password }}", grant_on: homepage }
+
+params:
+  - name: vip
+    type: ipv4
+    label: VIP
+    immutable: true
+    help: Het adres van de homepage (http://VIP). Zet daarna de host in Nginx Proxy Manager naar dit adres, poort 80, en je syslog naar dit adres. Niet .1 tot .3 van het VLAN (gateways).
+  - name: db_vip
+    type: ipv4
+    label: VIP van de database
+    immutable: true
+    help: Een tweede vrij adres; het staat altijd op de primary van PostgreSQL.
+  - name: nodes
+    type: int
+    label: Aantal nodes
+    help: Patroni wil een meerderheid; met drie mag er één uitvallen. Eén node (zonder HA) kan alleen in een cluster van omgeving lab of test.
+    default: 3
+    choices: [1, 3, 5]
+  - name: version
+    type: string
+    label: Versie van de homepage
+    help: Een commit, tag of branch van github.com/Jonasz1996/homepage. Neem je een bestaande homepage over, geef dan haar commit (regel commit= in /etc/homepage/versie op de oude node; homepage-ctl.sh status toont hem). Een andere waarde bouwt de homepage op elke node opnieuw en herstart ze, één node tegelijk, met een controle dat elke node die commit draait. Elke node maakt eerst een dump van de database (homepage-ctl.sh backups toont ze) en bouwt niet als die mislukt. Op een branch (main) toont de drift het als main op GitHub verder is; Drift herstellen bouwt dan de laatste commit.
+    default: main
+    rebuild: true
+    pattern: '[A-Za-z0-9][A-Za-z0-9._/-]{0,99}'
+  - name: nieuw
+    type: bool
+    label: Nieuw cluster zonder bestaande homepage
+    immutable: true
+    help: Uit (standaard) wacht de homepage op de overname van een bestaande installatie en start geen enkele node met een lege database. Aan maakt node 1 de sleutel, het setup-token en de instellingen, neemt hij de lege database in gebruik en brengt de sync ze naar de andere nodes. Het setup-token voor het eerste account toont homepage-ctl.sh status niet; lees het op node 1 in /etc/cf-homepage/setup-token.
+    default: false
+  - name: npm_ip
+    type: ipv4
+    label: IP van Nginx Proxy Manager (nieuw cluster)
+    optional: true
+    help: Alleen bij een nieuw cluster (HOMEPAGE_NPM_IP). Leeg laat nginx van de homepage open voor het LAN; bij een overname komt de waarde van de oude node.
+  - name: crowdsec_lapi
+    type: ipv4
+    label: Adres van de CrowdSec-LAPI
+    optional: true
+    help: >-
+      Alleen voor de firewall-vereisten (plugin firewallvereisten): de
+      beveiligingsplugins lezen de CrowdSec-LAPI op TCP 8080 van dit adres.
+      Leeg = geen regel (bv. als de LAPI in hetzelfde VLAN staat).
+  - name: db_password
+    type: secret
+    label: Wachtwoord van de databasegebruiker homepage
+    help: Leeg laten maakt er een; je ziet het bij Verbinding.
+    length: 32
+  - name: vrid
+    type: int
+    label: VRRP-id
+    immutable: true
+    help: Uniek per keepalived-groep in hetzelfde netwerk. Leeg laten kiest een vrij nummer.
+    optional: true
+    min: 1
+    max: 255
+  - name: auth_pass
+    type: secret
+    label: VRRP-wachtwoord
+    help: Leeg laten maakt er een. Keepalived gebruikt hoogstens 8 tekens.
+    length: 8
+  - name: cpu
+    type: int
+    label: vCPU per node
+    default: 2
+    min: 1
+    max: 16
+  - name: memory
+    type: size
+    label: Geheugen per node
+    help: Voor de homepage, PostgreSQL met TimescaleDB en het bouwen van de frontend.
+    default: 2G
+    min: 2G
+    max: 64G
+  - name: disk
+    type: size
+    label: Schijf per node
+    help: Checks, metingen en logs staan in PostgreSQL, op elke node een kopie.
+    default: 32G
+    min: 16G
+    max: 1T
+
+roles:
+  - name: node
+    network:
+      # Weer en zoeken (OPNsense-alias Homepage_weer bij Jonas).
+      # Weer, zoeken en de 7 beveiligingsplugins (homepage 255bacc).
+      egress_fqdn:
+        - api.open-meteo.com
+        - geocoding-api.open-meteo.com
+        - html.duckduckgo.com
+        - lite.duckduckgo.com
+        - www.bing.com
+        - www.mojeek.com
+        - internetdb.shodan.io
+        - cti.api.crowdsec.net
+        - api.abuseipdb.com
+        - api.greynoise.io
+        - www.cisa.gov
+        - api.first.org
+        - threatfox.abuse.ch
+        - urlhaus-api.abuse.ch
+        - feodotracker.abuse.ch
+        - www.spamhaus.org
+        - check.torproject.org
+        - crt.sh
+        - rdap.org
+        - rdap.dns.be
+      egress_fqdn_ports: [443]
+      egress_ports:
+        - {proto: tcp, port: 8080, to: '{{ index .params "crowdsec_lapi" }}', when: '{{ if index .params "crowdsec_lapi" }}true{{ end }}', note: CrowdSec-LAPI}
+    count: "{{ .params.nodes }}"
+    vm:
+      cpu: "{{ .params.cpu }}"
+      memory: "{{ .params.memory }}"
+      disk: "{{ .params.disk }}"
+    steps:
+      # Geen leeg cluster main als TimescaleDB PostgreSQL meebrengt: Patroni
+      # maakt straks zijn eigen (zelfde bestand als de database van
+      # ClusterForge).
+      - directory: { path: /etc/postgresql-common/createcluster.d, mode: "0755" }
+      - file:
+          path: /etc/postgresql-common/createcluster.d/clusterforge.conf
+          content: "# Beheerd door ClusterForge: Patroni maakt het cluster, niet het pakket.\ncreate_main_cluster = false\n"
+          mode: "0644"
+      # Wat install.sh van de homepage installeert (zonder PostgreSQL-server:
+      # die komt van Patroni), plus psql/pg_dump/pg_restore voor de
+      # overname en rsync en sshd voor de sync.
+      - package: { names: [keepalived, nginx, git, curl, gnupg, ca-certificates, openssl, python3, python3-venv, python3-dev, build-essential, nodejs, npm, iputils-ping, postgresql-client, rsync, openssh-server, openssh-client] }
+      - command:
+          title: gebruiker homepage
+          run: useradd --system --home-dir /opt/homepage --shell /usr/sbin/nologin homepage
+          unless: id homepage
+      - directory: { path: /usr/local/lib/clusterforge, mode: "0755" }
+      # files: wat de sync homepage-instellingen naar de andere nodes brengt
+      # (na een overname de instellingen en de sleutel van de oude node in
+      # .cf, 0600).
+      - directory: { path: /opt/cf-homepage, mode: "0755" }
+      - directory: { path: /opt/cf-homepage/files, mode: "0755" }
+      - directory: { path: /var/lib/cf-homepage, mode: "0700" }
+      # Groep homepage zet homepage-ctl.sh (rechten) na de installatie:
+      # de groep bestaat hier nog niet. De api en de worker lezen er
+      # secret.key (2.9); apply laat de groep ongemoeid.
+      - directory: { path: /etc/cf-homepage, mode: "0750" }
+      - file:
+          path: /etc/cf-homepage/base.env
+          template: base.env.tmpl
+          mode: "0600"
+      - file:
+          path: /usr/local/lib/clusterforge/homepage-ctl.sh
+          template: homepage-ctl.sh.tmpl
+          mode: "0755"
+      - command:
+          title: ufw-regels voor het cluster
+          run: /usr/local/lib/clusterforge/homepage-ctl.sh firewall
+          unless: /usr/local/lib/clusterforge/homepage-ctl.sh firewall-ok
+      # Een oude homepage op deze node (de bestaande node, node 1): haar
+      # PostgreSQL verhuist van cluster main op 5432 naar homepageoud op
+      # 5433, met een back-up vooraf, zodat Patroni 5432 krijgt. De homepage
+      # blijft draaien en bedient het VIP tot de overname.
+      - command:
+          title: oude homepage klaarzetten
+          run: /usr/local/lib/clusterforge/homepage-ctl.sh voorbereiden
+          unless: /usr/local/lib/clusterforge/homepage-ctl.sh voorbereid
+      # TimescaleDB voor de PostgreSQL van Patroni (pakketbron van
+      # Timescale, zoals install.sh). Op de node met de oude homepage staat
+      # het al en verandert er niets.
+      - command:
+          title: TimescaleDB
+          run: /usr/local/lib/clusterforge/homepage-ctl.sh timescaledb
+          unless: /usr/local/lib/clusterforge/homepage-ctl.sh timescaledb-ok
+      - command:
+          title: mappen voor de homepage
+          run: /usr/local/lib/clusterforge/homepage-ctl.sh mappen
+          unless: /usr/local/lib/clusterforge/homepage-ctl.sh mappen-ok
+      # Code ophalen en bouwen, in dezelfde mappen als install.sh. Een
+      # andere versie bouwt opnieuw; de vorige build blijft tot de nieuwe lukt.
+      - command:
+          title: homepage ophalen en bouwen (enkele minuten)
+          run: /usr/local/lib/clusterforge/homepage-ctl.sh bouwen
+          unless: /usr/local/lib/clusterforge/homepage-ctl.sh gebouwd
+      - command:
+          title: nginx voor de homepage
+          run: /usr/local/lib/clusterforge/homepage-ctl.sh nginx
+          unless: /usr/local/lib/clusterforge/homepage-ctl.sh nginx-ok
+      # De api en de syslog-ontvanger zijn enabled op elke node. Zolang de
+      # database er niet is of de installatie nog niet is overgenomen,
+      # wachten ze. De worker (de checks) start keepalived op de VIP-node.
+      - file:
+          path: /etc/systemd/system/cf-homepage-api.service
+          template: cf-homepage-api.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-homepage-worker.service
+          template: cf-homepage-worker.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-homepage-syslog.service
+          template: cf-homepage-syslog.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-homepage-backup.service
+          template: cf-homepage-backup.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-homepage-backup.timer
+          template: cf-homepage-backup.timer.tmpl
+      - file:
+          path: /etc/systemd/system/cf-homepage-volg.service
+          template: cf-homepage-volg.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-homepage-volg.timer
+          template: cf-homepage-volg.timer.tmpl
+      - command:
+          title: cf-homepage inschakelen
+          run: systemctl daemon-reload && systemctl enable cf-homepage-api cf-homepage-syslog cf-homepage-backup.timer cf-homepage-volg.timer && systemctl start --no-block cf-homepage-api cf-homepage-backup.timer cf-homepage-volg.timer
+          unless: systemctl is-enabled --quiet cf-homepage-api && systemctl is-enabled --quiet cf-homepage-syslog && systemctl is-enabled --quiet cf-homepage-backup.timer && systemctl is-enabled --quiet cf-homepage-volg.timer
+      - command:
+          title: homepage herstarten na een wijziging
+          run: /usr/local/lib/clusterforge/homepage-ctl.sh restart-if-changed
+          unless: /usr/local/lib/clusterforge/homepage-ctl.sh unchanged
+      - directory: { path: /etc/keepalived/conf.d, mode: "0755" }
+      - file:
+          path: /etc/keepalived/keepalived.conf
+          template: keepalived.conf.tmpl
+          mode: "0640"
+          notify: [service:keepalived:reload]
+      - service: { name: keepalived, enabled: true, state: started }
+
+# Van de VIP-node naar de andere nodes, zonder --delete: de overgenomen
+# instellingen en sleutel, en de dagelijkse dumps (de worker kijkt ze na op
+# de node waar hij draait).
+syncs:
+  - name: homepage-instellingen
+    schedule: "* * * * *"
+    source: /opt/cf-homepage/files/
+    target: /opt/cf-homepage/files/
+    delete: false
+    alert: true
+    timeout_seconds: 300
+  - name: homepage-backups
+    schedule: "20 4 * * *"
+    source: /var/backups/homepage/
+    target: /var/backups/homepage/
+    delete: false
+    exclude: [/homepage_backuptest*, "*.tmp"]
+    alert: true
+    timeout_seconds: 1800
+
+# De homepage start pas na de overname (of, in een nieuw cluster, als node 1
+# de lege database in gebruik nam en de migraties liepen); daarom
+# controleert de uitrol alleen het VIP, met tijd voor die eerste migraties.
+checks:
+  - vip_owned: { vip: "{{ .params.vip }}", within: 300s }
+
+services:
+  - { name: homepage, kind: app, unit: cf-homepage-api, port: 80 }
+  - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    De api van de homepage (cf-homepage-api) draait op elke node tegen één PostgreSQL.
+    Herstart op één node tegelijk; begin bij de nodes zonder VIP. De worker (cf-homepage-worker), die de checks doet, draait alleen op de node met het VIP en het slot in de database.
+  failover: >-
+    Keepalived zet het VIP op een node waar de homepage gezond antwoordt. De
+    database (Patroni) heeft een eigen VIP dat de primary volgt. de homepage start
+    alleen met dezelfde sleutel als de markering in de database.
+  backup: >-
+    Naast de dumps van de database: /var/backups/homepage; de sync homepage-backups zet ze op de andere nodes.
+    Een nieuwe Versie van de homepage maakt op elke node eerst een dump (homepage-…dump in /var/backups/homepage/cf-voor-update, met de commit en de versie van TimescaleDB ernaast).
+    Terugdraaien: Versie terug op de commit van die dump en Toepassen, daarna Back-up van vóór de update terugzetten op de node met de primary van de database (de stand van nu gaat eerst in een dump …-voor-terugzetten), en de homepage herstarten op elke node.
+  pre_update: >-
+    Eerst op elke node een dump van de database met de commit en de versie van TimescaleDB in /var/backups/homepage/cf-voor-update; zonder back-up wordt er niet gebouwd. Terug: commando Back-up van vóór de update terugzetten (node met de primary).
+  commands:
+    - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/homepage-ctl.sh status", on: all }
+    - { title: "Logboek", run: "journalctl -u cf-homepage-api -n 200 --no-pager", on: all }
+    - { title: "Back-ups van vóór een update op deze node", run: "/usr/local/lib/clusterforge/homepage-ctl.sh backups", on: all }
+    - { title: "Nu een back-up maken", run: "/usr/local/lib/clusterforge/homepage-ctl.sh voor-update", on: vip }
+    - { title: "Back-up van vóór de update terugzetten (eerst Versie terug op die commit; op de primary van de database)", run: "/usr/local/lib/clusterforge/homepage-ctl.sh terugzetten" }
+    - { title: "Homepage herstarten (na terugzetten)", run: "systemctl restart cf-homepage-api cf-homepage-syslog", on: all }
+  alarms:
+    - alarm: "Start niet: markering of sleutel klopt niet"
+      do: >-
+        De sleutel op deze node verschilt van die in de markering van de
+        database. Kijk of de sync van de instellingen loopt en wat status
+        zegt; start nooit een node met een nieuwe sleutel naast de rest.
+      run: "/usr/local/lib/clusterforge/homepage-ctl.sh status"

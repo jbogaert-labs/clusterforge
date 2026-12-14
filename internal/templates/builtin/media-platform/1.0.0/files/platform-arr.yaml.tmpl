@@ -1,0 +1,25 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# Bovenop compose.arr.yaml van het platform (mediabeheer, fase 11). Geen
+# herstart door Docker zelf: alleen platform-ctl.sh start qBittorrent en
+# Prowlarr, op de node met het VIP. De downloads op een map van deze node in
+# plaats van op SeaweedFS (torrents schrijven veel kleine stukken door
+# elkaar; op de FUSE-mount is dat traag); de app leest ze op dezelfde plek in
+# de importmap. Ook hun config (SQLite, fastresume) staat op deze node
+# (/var/lib/cf-platform/arr; storing 29-11: dat schrijven liet de mount
+# vastlopen). De app ziet die als /data/arr; de sync platform-arr zet hem op
+# de andere nodes.
+# platform-ctl.sh neemt dit bestand alleen mee met ARR=aan en compose.arr.yaml.
+services:
+  platform:
+    volumes:
+      - /var/lib/cf-platform/torrents:/data/import/torrents
+      - /var/lib/cf-platform/arr:/data/arr
+  qbittorrent:
+    restart: "no"
+    volumes:
+      - /var/lib/cf-platform/arr/qbittorrent:/config
+      - /var/lib/cf-platform/torrents:/downloads
+  prowlarr:
+    restart: "no"
+    volumes:
+      - /var/lib/cf-platform/arr/prowlarr:/config

@@ -1,0 +1,38 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# Bovenop de compose-bestanden van het platform: clustermodus, de database in
+# PostgreSQL, en geen herstart door Docker zelf (alleen cf-platform start het,
+# op de node met het VIP). Eigen image en project (cf-platform), los van een
+# single-node op dezelfde machine.
+services:
+  platform:
+    image: cf-platform:local
+    restart: "no"
+    environment:
+      PLATFORM_MODE: cluster
+      PLATFORM_DATABASE_URL: ${PLATFORM_DATABASE_URL:?}
+      PLATFORM_CLUSTER_NODES: ${PLATFORM_CLUSTER_NODES:?}
+      # Kopieën per bibliotheek (0.8.3; platform.env, standaard uit), met het
+      # aantal kopieën van de standaard (blobs/).
+      PLATFORM_BLOB_SPLIT: ${PLATFORM_BLOB_SPLIT:-false}
+      PLATFORM_BLOB_DEFAULT_COPIES: ${PLATFORM_BLOB_DEFAULT_COPIES:-3}
+      # Systeemstatus op /beheer (platform-PR #209; een oudere versie negeert
+      # ze): geen rand (Traefik), de app op poort 80 en op één node tegelijk
+      # (de node met het VIP), en de commit naast het versienummer.
+      PLATFORM_CLUSTER_EDGE_PORT: "0"
+      PLATFORM_CLUSTER_API_PORT: "80"
+      PLATFORM_CLUSTER_APP_ONE_NODE: "true"
+      PLATFORM_COMMIT: ${PLATFORM_COMMIT:-}
+      # De sleutels van de GPU-helpers (bug 3 van 6/12; een oudere versie negeert ze).
+      PLATFORM_UPSCALE_WORKER_KEY: ${UPSCALE_WORKER_KEY:-}
+      PLATFORM_WHISPER_WORKER_KEY: ${WHISPER_WORKER_KEY:-}
+      # De opnemer op de camera-node (7/12; een oudere versie negeert hem).
+      PLATFORM_CAMERA_WORKER_KEY: ${CAMERA_WORKER_KEY:-}
+    # Virusscan (plugin virusscan): clamd op de node zelf (VIRUSSCAN in platform.env,
+    # platform-ctl.sh virusscan), voor de app als clamav:3310.
+    extra_hosts:
+      - "clamav:host-gateway"
+  office:
+    restart: "no"
+  media:
+    image: cf-platform:local
+    restart: "no"

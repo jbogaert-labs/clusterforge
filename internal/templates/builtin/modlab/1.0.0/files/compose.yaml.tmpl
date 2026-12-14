@@ -1,0 +1,33 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende Toepassen overschreven.
+#
+# Start alleen via cf-modlab (systemd, modlab-ctl.sh up). Het image zet
+# modlab-ctl.sh in /var/lib/cf-modlab/image.env: de Versie uit ClusterForge,
+# of na Terugzetten de versie van de kopie.
+#
+# De omgeving, van laag naar hoog: overgenomen.env (de .env van een
+# overgenomen installatie, terugval), modlab.env (de parameters) en
+# secrets.env (de geheimen uit ClusterForge). Een latere waarde wint.
+#
+# Lokale AI komt later als eigen project (cf-modlab-ai) op dezelfde host.
+name: cf-modlab
+services:
+  modlab:
+    image: ${MODLAB_IMAGE:?image ontbreekt}
+    container_name: cf-modlab
+    restart: unless-stopped
+    ports:
+      # Geen eigen login: NPM met Authentik staat ervoor.
+      - "{{ .params.port }}:8000"
+{{- if gt .params.telemetry_port 0 }}
+      # FH6 Data Out (telemetrie) van de game-pc.
+      - "{{ .params.telemetry_port }}:{{ .params.telemetry_port }}/udp"
+{{- end }}
+    volumes:
+      - "${MODLAB_DATA_DIR:?datamap ontbreekt}:/data"
+    env_file:
+      - /etc/cf-modlab/overgenomen.env
+      - /etc/cf-modlab/modlab.env
+      - /etc/cf-modlab/secrets.env
+    labels:
+      nl.clusterforge.cluster: "{{ .cluster.slug }}"

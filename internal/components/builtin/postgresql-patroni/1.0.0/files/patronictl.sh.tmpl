@@ -1,0 +1,13 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}): patronictl met het
+# wachtwoord van de REST-API uit clusterforge.env (alleen root leest het),
+# zodat list, switchover en reinit werken zonder "KeyError: 'password'".
+# Zonder -c neemt het /etc/patroni/clusterforge.yml.
+if [ -r /etc/patroni/clusterforge.env ]; then
+	set -a
+	. /etc/patroni/clusterforge.env
+	set +a
+fi
+: "${PATRONICTL_CONFIG_FILE:=/etc/patroni/clusterforge.yml}"
+export PATRONICTL_CONFIG_FILE
+exec /usr/bin/patronictl "$@"

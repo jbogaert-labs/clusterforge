@@ -1,0 +1,1341 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 6e057492fb454db4a120fbcdf71f56f9
+    name: Templates/Homepage
+  templates:
+  - uuid: d53a904b08d94a36bdab7d26a2e87aab
+    template: Homepage node by Zabbix agent
+    name: Homepage node by Zabbix agent
+    description: Bewaking van een homepage-HA-node (API, worker alleen op VIP-node, keepalived/VIP's, Patroni/PostgreSQL+TimescaleDB, geheugen/OOM). Vereist homepage-zbx (collector + UserParameter) op de node. Gemaakt 7/12/2026.
+    groups:
+    - name: Templates/Homepage
+    items:
+    - uuid: eb20419b436842c48b10bff5dd510ddb
+      name: 'Homepage: status (ruw)'
+      type: ZABBIX_ACTIVE
+      key: homepage.status
+      delay: '{$HP.STATUS.INTERVAL}'
+      history: 1d
+      value_type: TEXT
+      description: JSON van /run/homepage-zbx/status.json (UserParameter). Master voor alle afhankelijke items.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: df5e88a5589a4d0ca815843a85149f76
+      name: 'Homepage: leeftijd statusbestand'
+      type: DEPENDENT
+      key: homepage.status.age
+      delay: '0'
+      units: s
+      value_type: UNSIGNED
+      master_item:
+        key: homepage.status
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var s = JSON.parse(value); var a = Math.floor(Date.now()/1000) - (s.ts || 0); return a < 0 ? 0 : a;'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: f0b9321148c44163a16e8040ee739cac
+      name: 'Homepage: app-VIP op deze node'
+      type: DEPENDENT
+      key: homepage.vip.app
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_app
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: vip
+      description: 1 = deze node draagt de app-VIP ({$HP.APP.VIP}).
+      valuemap:
+        name: HP ja/nee
+    - uuid: 71a4521aaa4441a0a50e86b03e7869f2
+      name: 'Homepage: DB-VIP op deze node'
+      type: DEPENDENT
+      key: homepage.vip.db
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_db
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: vip
+      description: 1 = deze node draagt de DB-VIP ({$HP.DB.VIP}).
+      valuemap:
+        name: HP ja/nee
+    - uuid: f3df0875705f441cae4b793d3e46ac44
+      name: 'Homepage: keepalived-service'
+      type: DEPENDENT
+      key: homepage.keepalived.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: keepalived
+      valuemap:
+        name: HP systemd
+      triggers:
+      - uuid: c120cd280a8842f6931aba5be5b4cde0
+        expression: min(/Homepage node by Zabbix agent/homepage.keepalived.service,2m)<>1
+        name: 'Homepage-node: keepalived draait niet'
+        priority: HIGH
+        description: Zonder keepalived kan deze node geen VIP's (app .159 / DB .160) overnemen.
+        dependencies: &id002
+        - &id001
+          name: 'Homepage-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/Homepage node by Zabbix agent/homepage.status,5m)=1 or last(/Homepage node by Zabbix agent/homepage.status.age)>{$HP.STATUS.MAXAGE}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: e9ec166b5b11425c9149f3c21af28b55
+      name: 'Homepage: keepalived-instances in FAULT'
+      type: DEPENDENT
+      key: homepage.keepalived.fault
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_fault
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: keepalived
+      triggers:
+      - uuid: c2da6cc89caf47d297c380a428558f62
+        expression: min(/Homepage node by Zabbix agent/homepage.keepalived.fault,1m)>0
+        name: 'Homepage-node: keepalived-instance in FAULT'
+        priority: HIGH
+        description: Een VRRP-instance staat in FAULT (checkscript faalt of interface weg). Zie journalctl -u keepalived.
+        dependencies:
+        - *id001
+        - name: 'Homepage-node: keepalived draait niet'
+          expression: min(/Homepage node by Zabbix agent/homepage.keepalived.service,2m)<>1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 21f55191985043819da5660337848cc5
+      name: 'Homepage: keepalived-instances MASTER'
+      type: DEPENDENT
+      key: homepage.keepalived.master
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_master
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: keepalived
+    - uuid: 51721116abcd4c1d8a0780714909c25f
+      name: 'Homepage: keepalived-toestand per instance'
+      type: DEPENDENT
+      key: homepage.keepalived.instances
+      delay: '0'
+      value_type: TEXT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_instances
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: keepalived
+    - uuid: e2a2e84e58c94fd587a563809d01535d
+      name: 'Homepage: service cf-homepage-api'
+      type: DEPENDENT
+      key: homepage.api.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.api_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: api
+      valuemap:
+        name: HP systemd
+      triggers:
+      - uuid: d0fa0984d4c84b31bfd1ff1a7208d948
+        expression: max(/Homepage node by Zabbix agent/homepage.api.service,3m)<>1
+        name: 'Homepage-node: API (cf-homepage-api) draait niet'
+        priority: HIGH
+        description: De API hoort op alle 3 de nodes te draaien. systemctl status cf-homepage-api.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 1208b5088f3f47a98b04cf5d529f48aa
+      name: 'Homepage: herstarts API'
+      type: DEPENDENT
+      key: homepage.api.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.api_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: api
+    - uuid: 0d1aaa87127045edbefba201a32327e6
+      name: 'Homepage: service cf-homepage-worker'
+      type: DEPENDENT
+      key: homepage.worker.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.worker_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: worker
+      valuemap:
+        name: HP systemd
+      triggers:
+      - uuid: 50672e8abf844c63a0d503308759dbed
+        expression: min(/Homepage node by Zabbix agent/homepage.worker.service,{$HP.FAILED.TIME})=2
+        name: 'Homepage-node: worker staat op failed'
+        priority: AVERAGE
+        description: Ook op standby-nodes hoort de worker niet op 'failed' te staan.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 70d43444695541b9b781aa60c3a4d524
+      name: 'Homepage: herstarts worker'
+      type: DEPENDENT
+      key: homepage.worker.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.worker_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: worker
+    - uuid: 5e69506e5511461180def42165fd648b
+      name: 'Homepage: healthz HTTP-code (lokaal)'
+      type: DEPENDENT
+      key: homepage.health.http
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_http
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: health
+    - uuid: ca98a1ba1e674c89832bb6b6bc65f2c9
+      name: 'Homepage: healthz-responstijd (lokaal)'
+      type: DEPENDENT
+      key: homepage.health.ms
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_ms
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: health
+      units: ms
+    - uuid: e6f775411ccb47778948a0a0a2b3f077
+      name: 'Homepage: healthz OK (lokaal)'
+      type: DEPENDENT
+      key: homepage.health.ok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: HP ja/nee
+    - uuid: bf9e6939b84648c09eb63a39a700f68f
+      name: 'Homepage: API vraagt herstart'
+      type: DEPENDENT
+      key: homepage.health.restart
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_restart
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: HP ja/nee
+      triggers:
+      - uuid: a4ed0708dc9446bdb05df2a352c87a6f
+        expression: min(/Homepage node by Zabbix agent/homepage.health.restart,15m)=1
+        name: 'Homepage-node: API vraagt een herstart'
+        priority: WARNING
+        description: healthz meldt herstart:true (bv. nieuwe build, oude backend draait nog, zie H19).
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: f73082e90024491aa7554eab2d21d242
+      name: 'Homepage: leeftijd nieuwste back-up op deze node'
+      type: DEPENDENT
+      key: homepage.backup.age
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_age_s
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: backup
+      units: s
+    - uuid: 03be113fd52f459d8e6003c504b6a073
+      name: 'Homepage: grootte nieuwste back-up'
+      type: DEPENDENT
+      key: homepage.backup.size
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_size
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: backup
+      units: B
+    - uuid: 7ab590228d134a2e9062620ae2696a01
+      name: 'Homepage: laatste back-uprun mislukt'
+      type: DEPENDENT
+      key: homepage.backup.failed
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: backup
+      valuemap:
+        name: HP ja/nee
+      triggers:
+      - uuid: f28d0a9921194880b9652b5e3bd25200
+        expression: min(/Homepage node by Zabbix agent/homepage.backup.failed,5m)=1
+        name: 'Homepage-node: back-uprun mislukt'
+        priority: HIGH
+        description: cf-homepage-backup.service eindigde niet met success. journalctl -u cf-homepage-backup.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: f5837de5e6a84b1d8f35dacdc3543645
+      name: 'Homepage: database via DB-VIP bereikbaar'
+      type: DEPENDENT
+      key: homepage.db.vipready
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.db_vip_ready
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: db
+      valuemap:
+        name: HP ja/nee
+      triggers:
+      - uuid: 5b14c201034147bdb69163d08ff968a4
+        expression: max(/Homepage node by Zabbix agent/homepage.db.vipready,2m)=0
+        name: 'Homepage-node: database via DB-VIP niet bereikbaar'
+        priority: HIGH
+        description: pg_isready naar {$HP.DB.VIP}:5432 faalt vanaf deze node.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 53f2f86d24384b96b7690069ad1d45f5
+      name: 'Patroni: service'
+      type: DEPENDENT
+      key: homepage.patroni.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: HP systemd
+      triggers:
+      - uuid: e5bb35a1434e49fca6078ce5de87346c
+        expression: min(/Homepage node by Zabbix agent/homepage.patroni.service,2m)<>1
+        name: 'Homepage-node: Patroni-service draait niet'
+        priority: HIGH
+        description: 'Patroni beheert PostgreSQL. Status: systemctl status patroni; journalctl -u patroni.'
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 9ed2c866250943de8336b3014842d19e
+      name: 'Patroni: herstarts'
+      type: DEPENDENT
+      key: homepage.patroni.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: 88f2049cb97d4399beaad53dfd53aff2
+      name: 'Patroni: REST API bereikbaar'
+      type: DEPENDENT
+      key: homepage.patroni.api
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_api_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: HP ja/nee
+      triggers:
+      - uuid: 3e3d186a4910459393237aca50d5e229
+        expression: max(/Homepage node by Zabbix agent/homepage.patroni.api,3m)=0
+        name: 'Homepage-node: Patroni REST API antwoordt niet'
+        priority: AVERAGE
+        description: GET /patroni op de lokale Patroni-API faalt (poort uit restapi.listen).
+        dependencies:
+        - *id001
+        - &id003
+          name: 'Homepage-node: Patroni-service draait niet'
+          expression: min(/Homepage node by Zabbix agent/homepage.patroni.service,2m)<>1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 5c07dc26afdd4dc9903c982c26993cf3
+      name: 'Patroni: rol'
+      type: DEPENDENT
+      key: homepage.patroni.role
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_role
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: HP Patroni-rol
+    - uuid: e3190f2c0ed245a993d72d3bda02a8a8
+      name: 'Patroni: toestand'
+      type: DEPENDENT
+      key: homepage.patroni.state
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_state
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+      triggers:
+      - uuid: 891ad9bbf6814b48b596d63a5a19905e
+        expression: count(/Homepage node by Zabbix agent/homepage.patroni.state,{$HP.PG.STUCK.TIME},"regexp","^(running|streaming)$")=0 and count(/Homepage node by Zabbix agent/homepage.patroni.state,{$HP.PG.STUCK.TIME})>0
+        name: 'Homepage-node: Patroni blijft hangen in starting/stopping'
+        priority: HIGH
+        description: Patroni meldt al {$HP.PG.STUCK.TIME} geen 'running' (bv. 'starting as standby' zonder leider, 6/12).
+        dependencies: &id004
+        - *id001
+        - *id003
+        - &id005
+          name: 'Homepage-node: Patroni REST API antwoordt niet'
+          expression: max(/Homepage node by Zabbix agent/homepage.patroni.api,3m)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 3afe8f58a84c46a68060f22a2a10153f
+      name: 'Patroni: replica streamt'
+      type: DEPENDENT
+      key: homepage.patroni.streaming
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.replica_streaming
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: HP ja/nee
+    - uuid: a3ae162f5f5949e29a2d4599a4d9c310
+      name: 'Patroni: timeline'
+      type: DEPENDENT
+      key: homepage.patroni.timeline
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.timeline
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: 87beead828cb441fafe3972fa8463a79
+      name: 'Patroni: andere timeline dan leider'
+      type: DEPENDENT
+      key: homepage.patroni.timeline_diff
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.timeline_diff
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: HP ja/nee
+      triggers:
+      - uuid: f5d57b4bc10540e1aa3eb0354948ea11
+        expression: min(/Homepage node by Zabbix agent/homepage.patroni.timeline_diff,5m)=1
+        name: 'Homepage-node: replica zit op andere timeline dan de leider'
+        priority: HIGH
+        description: 'Timeline-fork (zoals cf-03 op 6/12). Lost zichzelf niet op: reinit nodig.'
+        dependencies: *id004
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 92010d581fc44669867dfc5c8e124edb
+      name: 'Patroni: aantal leiders (zicht van deze node)'
+      type: DEPENDENT
+      key: homepage.patroni.leaders
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cluster_leaders
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+      triggers:
+      - uuid: 3a0e2c3f7e32418786572cc1649f4ad7
+        expression: max(/Homepage node by Zabbix agent/homepage.patroni.leaders,2m)=0
+        name: 'Homepage-node: Patroni ziet geen leider'
+        priority: AVERAGE
+        description: Volgens /cluster op deze node is er geen leader. Clusterbrede alarmering zit in de cluster-template.
+        dependencies: *id004
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 31d03484beb045caaad4728f5ea7a0af
+      name: 'Patroni: aantal leden'
+      type: DEPENDENT
+      key: homepage.patroni.members
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cluster_members
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: b7bac506b99948e78baa1abfd1b6a399
+      name: 'Patroni: replicatie-achterstand deze node'
+      type: DEPENDENT
+      key: homepage.patroni.lag
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.own_lag_bytes
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+      units: B
+      triggers:
+      - uuid: e413555f1e5541838f4916e52ac01999
+        expression: min(/Homepage node by Zabbix agent/homepage.patroni.lag,5m)>{$HP.PG.LAG.WARN}
+        name: 'Homepage-node: replica-achterstand > {$HP.PG.LAG.WARN}'
+        priority: WARNING
+        description: Replica loopt achter op de leider.
+        dependencies:
+        - *id001
+        - *id003
+        - *id005
+        - name: 'Homepage-node: PostgreSQL-replica repliceert niet'
+          expression: max(/Homepage node by Zabbix agent/homepage.patroni.role,5m)=0 and max(/Homepage node by Zabbix agent/homepage.patroni.streaming,{$HP.PG.STREAM.TIME})=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 5f7e5141328b4e8da4168e6c7f6343f5
+        expression: min(/Homepage node by Zabbix agent/homepage.patroni.lag,10m)>{$HP.PG.LAG.HIGH}
+        name: 'Homepage-node: replica-achterstand > {$HP.PG.LAG.HIGH}'
+        priority: HIGH
+        description: 'Grote achterstand: WAL kan wegvallen, dan helpt alleen nog reinit.'
+        dependencies:
+        - *id001
+        - *id003
+        - *id005
+        - name: 'Homepage-node: PostgreSQL-replica repliceert niet'
+          expression: max(/Homepage node by Zabbix agent/homepage.patroni.role,5m)=0 and max(/Homepage node by Zabbix agent/homepage.patroni.streaming,{$HP.PG.STREAM.TIME})=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ff058a300c234b0dba8b454d6bef515c
+      name: 'Patroni: grootste replica-achterstand cluster'
+      type: DEPENDENT
+      key: homepage.patroni.maxlag
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.max_lag_bytes
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+      units: B
+    - uuid: 5757fb522af0451e85e094a6c202dbad
+      name: 'PostgreSQL: pg_isready'
+      type: DEPENDENT
+      key: homepage.pg.isready
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_isready
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: pg
+      valuemap:
+        name: HP pg_isready
+      triggers:
+      - uuid: 26f74f76944c41e99cb7ddbd578fe923
+        expression: min(/Homepage node by Zabbix agent/homepage.pg.isready,{$HP.PG.STUCK.TIME})>=1
+        name: 'Homepage-node: PostgreSQL weigert verbindingen of antwoordt niet'
+        priority: HIGH
+        description: pg_isready = 'weigert' of 'geen antwoord' sinds {$HP.PG.STUCK.TIME}. Op 6/12 bleef een oude postmaster hangen in 'shutting down' na een OOM-kill van Patroni; alleen pg_ctl stop -m immediate hielp.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 4dc95837ae99438e9c0d86ca8e234972
+      name: 'PostgreSQL: alleen checkpointer actief'
+      type: DEPENDENT
+      key: homepage.pg.only_checkpointer
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_only_checkpointer
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: pg
+      valuemap:
+        name: HP ja/nee
+    - uuid: a497875de1144bf89de7662fcff562b3
+      name: OOM-kills (cgroup, teller)
+      type: DEPENDENT
+      key: homepage.oom.kills
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.oom_kills
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: oom
+    - uuid: 23ffde3a3d6e4ef4a1ce7209429e017e
+      name: OOM-kills nieuw
+      type: DEPENDENT
+      key: homepage.oom.new
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.oom_kills
+        error_handler: DISCARD_VALUE
+      - type: SIMPLE_CHANGE
+        parameters:
+        - ''
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: oom
+      triggers:
+      - uuid: f8d7b688d1d74d8c9319095e5b512f27
+        expression: max(/Homepage node by Zabbix agent/homepage.oom.new,30m)>0
+        name: 'Homepage-node: OOM-kill in container'
+        priority: AVERAGE
+        description: 'De kernel heeft in deze CT een proces gekild wegens geheugengebrek (6/12: Patroni). Zie journalctl en het geheugengebruik. Lost vanzelf op na 30 min zonder nieuwe kills.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: e5a020e9186045ea965fb7d6e1e7feab
+      name: 'Patroni: laatste stop was OOM-kill'
+      type: DEPENDENT
+      key: homepage.patroni.oom
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_oom_result
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: HP ja/nee
+    - uuid: ba90af3d2a29457991c1c3a3993668ad
+      name: Geheugen beschikbaar (%)
+      type: DEPENDENT
+      key: homepage.mem.pavailable
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mem_available_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: mem
+      units: '%'
+      triggers:
+      - uuid: 6e6b79dbd0554f04a8e77db80c2dc7e9
+        expression: max(/Homepage node by Zabbix agent/homepage.mem.pavailable,5m)<{$HP.MEM.WARN}
+        name: 'Homepage-node: weinig geheugen (< {$HP.MEM.WARN}%)'
+        priority: WARNING
+        description: CT's hebben 3 GB. Bij te weinig geheugen sneuvelt Patroni als eerste (6/12).
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: c727c3f25c624628953a91c1ce3ad1de
+        expression: max(/Homepage node by Zabbix agent/homepage.mem.pavailable,2m)<{$HP.MEM.CRIT}
+        name: 'Homepage-node: bijna geen geheugen (< {$HP.MEM.CRIT}%)'
+        priority: HIGH
+        description: OOM-kill dreigt.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: e99ee09641644a1485b0ffae4ce117b0
+      name: Load (5 min)
+      type: DEPENDENT
+      key: homepage.load5
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.load5
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: load5
+      triggers:
+      - uuid: 9d6a3d09835e4514b8431552b73b9a17
+        expression: min(/Homepage node by Zabbix agent/homepage.load5,10m)>{$HP.LOAD.MAX}
+        name: 'Homepage-node: hoge load (> {$HP.LOAD.MAX})'
+        priority: WARNING
+        description: 'Hoge load (6/12: 18 tijdens drift-herstel). Geen updates/herstel op de DB-primary nu.'
+        tags:
+        - tag: scope
+          value: availability
+    macros:
+    - macro: '{$HP.APP.VIP}'
+      value: 192.168.113.159
+      description: App-VIP (alleen ter info in beschrijvingen; collector leest eigen config)
+    - macro: '{$HP.DB.VIP}'
+      value: 192.168.113.160
+      description: DB-VIP (ter info)
+    - macro: '{$HP.HEALTH.PATH}'
+      value: /api/healthz
+      description: Health-pad
+    - macro: '{$HP.STATUS.INTERVAL}'
+      value: 30s
+      description: Hoe vaak de agent het statusbestand leest
+    - macro: '{$HP.STATUS.MAXAGE}'
+      value: '180'
+      description: Max. leeftijd statusbestand (s)
+    - macro: '{$HP.FAILED.TIME}'
+      value: 10m
+      description: Hoe lang de worker op failed mag staan
+    - macro: '{$HP.PG.STREAM.TIME}'
+      value: 5m
+      description: Hoe lang een replica niet mag streamen
+    - macro: '{$HP.PG.STUCK.TIME}'
+      value: 3m
+      description: Hoe lang Patroni/PostgreSQL in een tussentoestand mag hangen
+    - macro: '{$HP.PG.LAG.WARN}'
+      value: '67108864'
+      description: Replica-achterstand waarschuwing (bytes, 64 MB)
+    - macro: '{$HP.PG.LAG.HIGH}'
+      value: '1073741824'
+      description: Replica-achterstand hoog (bytes, 1 GB)
+    - macro: '{$HP.MEM.WARN}'
+      value: '15'
+      description: Beschikbaar geheugen waarschuwing (%)
+    - macro: '{$HP.MEM.CRIT}'
+      value: '5'
+      description: Beschikbaar geheugen kritiek (%)
+    - macro: '{$HP.LOAD.MAX}'
+      value: '6'
+      description: Load-drempel (5 min)
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: homepage
+    valuemaps:
+    - uuid: b08f86cda72243248068ce2476ad833b
+      name: HP ja/nee
+      mappings:
+      - value: '0'
+        newvalue: nee
+      - value: '1'
+        newvalue: ja
+    - uuid: 2807f6bf4e85464b801892ccc9f23b38
+      name: HP systemd
+      mappings:
+      - value: '0'
+        newvalue: inactief
+      - value: '1'
+        newvalue: actief
+      - value: '2'
+        newvalue: failed
+      - value: '3'
+        newvalue: bezig
+      - value: '4'
+        newvalue: onbekend
+    - uuid: 46180821ca2e488196511ad0cb5f62b3
+      name: HP Patroni-rol
+      mappings:
+      - value: '-1'
+        newvalue: onbekend
+      - value: '0'
+        newvalue: replica
+      - value: '1'
+        newvalue: leider
+      - value: '2'
+        newvalue: standby-leider
+    - uuid: e964abcf7260451dba0b0c06c0d9a7a6
+      name: HP pg_isready
+      mappings:
+      - value: '0'
+        newvalue: aanvaardt
+      - value: '1'
+        newvalue: weigert
+      - value: '2'
+        newvalue: geen antwoord
+      - value: '3'
+        newvalue: geen poging
+  - uuid: 117bd62505e34c0fa77c9bab4ccbb961
+    template: Homepage cluster
+    name: Homepage cluster
+    description: 'Clusterbrede homepage-checks: healthz via VIP, DB-VIP, en tellingen over de nodes in hostgroep ''Homepage'' (VIP precies op één node, één Patroni-leider, streamende replica''s). Koppel aan een hulphost zonder agent, bv. ''homepage-cluster''.'
+    groups:
+    - name: Templates/Homepage
+    items:
+    - uuid: 5c3f867bc59f4f28ad00b62429278ca1
+      name: 'Homepage: health via app-VIP'
+      type: HTTP_AGENT
+      key: homepage.vip.health
+      delay: 1m
+      history: 7d
+      value_type: TEXT
+      url: '{$HP.URL}{$HP.HEALTH.PATH}'
+      timeout: 10s
+      status_codes: '200'
+      description: Body van de health-endpoint via de app-VIP. Geen 200 = item onbeschikbaar = nodata-alarm.
+      tags:
+      - tag: component
+        value: health
+    - uuid: c3b62ed3a7a343ceb097912428886008
+      name: 'Homepage: health OK via VIP'
+      type: DEPENDENT
+      key: homepage.vip.health.ok
+      delay: '0'
+      value_type: UNSIGNED
+      valuemap:
+        name: HP ja/nee
+      master_item:
+        key: homepage.vip.health
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'try { return JSON.parse(value).ok === true ? 1 : 0; } catch (e) { return 0; }'
+      tags:
+      - tag: component
+        value: health
+    - uuid: 62087dd1499a417881653beb7613bd25
+      name: 'Homepage: DB-VIP bereikbaar vanaf de nodes (5432)'
+      type: CALCULATED
+      key: homepage.cluster.dbvipready
+      delay: 1m
+      params: max(last_foreach(/*/homepage.db.vipready?[group="Homepage"]))
+      value_type: UNSIGNED
+      valuemap:
+        name: HP ja/nee
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: 16e8f5c913284194961b11bdf984edea
+        expression: max(/Homepage cluster/homepage.cluster.dbvipready,3m)=0
+        name: 'Homepage: DB-VIP {$HP.DB.VIP}:5432 niet bereikbaar'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Geen enkele node bereikt de database via de DB-VIP (pg_isready op de nodes). De Zabbix-server meet 5432 niet zelf; de firewall laat 5432 alleen voor de clusternodes toe.
+    - uuid: f7c0f2ea2037442191a51d96939b94e0
+      name: 'Cluster: nodes met app-VIP'
+      type: CALCULATED
+      key: homepage.cluster.appvip
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/homepage.vip.app?[group="Homepage"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 1dbb57289aa84df0bc5fee1b01468be4
+        expression: min(/Homepage cluster/homepage.cluster.appvip,1m)>1
+        name: 'Homepage: app-VIP op meer dan één node (split-brain)'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: 'Twee nodes claimen {$HP.APP.VIP}: VRRP-verkeer tussen de nodes geblokkeerd?'
+      - uuid: c531ce82eb564aa2994facd933dac8ed
+        expression: max(/Homepage cluster/homepage.cluster.appvip,2m)=0
+        name: 'Homepage: app-VIP op geen enkele node'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'Homepage: niet bereikbaar of niet gezond via app-VIP'
+          expression: nodata(/Homepage cluster/homepage.vip.health,3m)=1 or max(/Homepage cluster/homepage.vip.health.ok,2m)=0
+    - uuid: 0289355d802e4510a35960ed4572d38d
+      name: 'Cluster: nodes met DB-VIP'
+      type: CALCULATED
+      key: homepage.cluster.dbvip
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/homepage.vip.db?[group="Homepage"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: b136114c8bd649998e5500ca77d06fb4
+        expression: min(/Homepage cluster/homepage.cluster.dbvip,1m)>1
+        name: 'Homepage: DB-VIP op meer dan één node (split-brain)'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 160dfe94f66348dfad4423bed594d813
+        expression: max(/Homepage cluster/homepage.cluster.dbvip,2m)=0
+        name: 'Homepage: DB-VIP op geen enkele node'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Zie keepalived conf.d-include en script cf_pg.
+        dependencies:
+        - name: 'Homepage: DB-VIP {$HP.DB.VIP}:5432 niet bereikbaar'
+          expression: max(/Homepage cluster/homepage.cluster.dbvipready,3m)=0
+    - uuid: da4ce44d5d7c402ea33e88ce1a6737b1
+      name: 'Cluster: Patroni-leiders'
+      type: CALCULATED
+      key: homepage.cluster.leaders
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/homepage.patroni.role?[group="Homepage"]),"eq",1)
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 0740030797824209bdc8213af88ffefd
+        expression: max(/Homepage cluster/homepage.cluster.leaders,1m)=0
+        name: 'Homepage: geen Patroni-leider in het cluster'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: 'Geen enkele node is Patroni-leider: de database is alleen-lezen of weg.'
+      - uuid: 805ed54f06514d099726d82794328d03
+        expression: min(/Homepage cluster/homepage.cluster.leaders,1m)>1
+        name: 'Homepage: meer dan één Patroni-leider'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Split-brain in de database.
+    - uuid: 858a2438f85042978cdd8bd94a51d34d
+      name: 'Cluster: streamende replica''s'
+      type: CALCULATED
+      key: homepage.cluster.streaming
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/homepage.patroni.streaming?[group="Homepage"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: c6a10f6aeafd4284b323bce847b9baf8
+        expression: max(/Homepage cluster/homepage.cluster.streaming,10m)<{$HP.PG.REPLICAS.MIN}
+        name: 'Homepage: minder dan {$HP.PG.REPLICAS.MIN} streamende replica''s (DB-HA gedegradeerd)'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Op 6/12 bleek DB-HA feitelijk weg (cf-01 lag 30 GB, cf-03 timeline-fork) zonder dat iemand het zag.
+        dependencies:
+        - name: 'Homepage: geen Patroni-leider in het cluster'
+          expression: max(/Homepage cluster/homepage.cluster.leaders,1m)=0
+    - uuid: 3e708007716649fb8724fe6a1fac3947
+      name: 'Cluster: actieve workers'
+      type: CALCULATED
+      key: homepage.cluster.workers
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/homepage.worker.service?[group="Homepage"]),"eq",1)
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 2055ea18d6864aa3873d53ac8d67ea35
+        expression: max(/Homepage cluster/homepage.cluster.workers,5m)=0
+        name: 'Homepage: geen actieve worker in het cluster'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Geen achtergrondtaken (checks, meldingen). Worker hoort op de VIP-node.
+        dependencies:
+        - name: 'Homepage: niet bereikbaar of niet gezond via app-VIP'
+          expression: nodata(/Homepage cluster/homepage.vip.health,3m)=1 or max(/Homepage cluster/homepage.vip.health.ok,2m)=0
+      - uuid: 3d6d5f544cf049fc964ea1eb196b98b9
+        expression: min(/Homepage cluster/homepage.cluster.workers,5m)>1
+        name: 'Homepage: meer dan één actieve worker'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: availability
+        description: Dubbele taken/meldingen.
+    - uuid: 46f0b8bc662f4c05a2aa816d4f67c87f
+      name: 'Cluster: actieve API''s'
+      type: CALCULATED
+      key: homepage.cluster.api
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/homepage.api.service?[group="Homepage"]),"eq",1)
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: 48d9bf64d385401581f40cd92b324e50
+      name: 'Cluster: leeftijd nieuwste back-up (alle nodes)'
+      type: CALCULATED
+      key: homepage.cluster.backupage
+      delay: 1m
+      value_type: FLOAT
+      params: min(last_foreach(/*/homepage.backup.age?[group="Homepage"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: cd5b0e6b38124b06bfefaf62a4050cbc
+        expression: min(/Homepage cluster/homepage.cluster.backupage,30m)>{$HP.BACKUP.MAXAGE}
+        name: 'Homepage: geen back-up jonger dan {$HP.BACKUP.MAXAGE}'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Geen enkele node heeft een recente dump in /var/backups/cf-homepage. De back-up draait alleen op de node met de DB-VIP en (homepage-ctl.sh backup).
+    - uuid: 89c205b9ecbc442e8b7e003f4b8910c9
+      name: 'Cluster: nodes met verse status'
+      type: CALCULATED
+      key: homepage.cluster.nodesup
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/homepage.status.age?[group="Homepage"]),"lt",{$HP.STATUS.MAXAGE})
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: d3862a8c22a04f33b0d8bf766ba9ec59
+        expression: max(/Homepage cluster/homepage.cluster.nodesup,5m)<{$HP.NODES.MIN}
+        name: 'Homepage: minder dan {$HP.NODES.MIN} nodes leveren status'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Een of meer homepage-nodes ligt plat of de collector draait niet. Met 2 nodes geen quorum-marge.
+    macros:
+    - macro: '{$HP.URL}'
+      value: http://192.168.113.159
+      description: Basis-URL via app-VIP
+    - macro: '{$HP.APP.VIP}'
+      value: 192.168.113.159
+      description: App-VIP
+    - macro: '{$HP.DB.VIP}'
+      value: 192.168.113.160
+      description: DB-VIP
+    - macro: '{$HP.HEALTH.PATH}'
+      value: /api/healthz
+      description: Health-pad
+    - macro: '{$HP.PG.REPLICAS.MIN}'
+      value: '2'
+      description: Minimaal aantal streamende replica's
+    - macro: '{$HP.BACKUP.MAXAGE}'
+      value: '93600'
+      description: Max. leeftijd nieuwste back-up (s, 26 u)
+    - macro: '{$HP.NODES.MIN}'
+      value: '3'
+      description: Minimaal aantal nodes met verse status
+    - macro: '{$HP.STATUS.MAXAGE}'
+      value: '180'
+      description: Max. leeftijd statusbestand (s)
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: homepage
+    valuemaps:
+    - uuid: 0aabeaf8a5444d44b3f557922ab4e381
+      name: HP ja/nee
+      mappings:
+      - value: '0'
+        newvalue: nee
+      - value: '1'
+        newvalue: ja
+  triggers:
+  - uuid: 3c78cacfdbde455fa30f0fcc275f8437
+    expression: min(/Homepage node by Zabbix agent/homepage.vip.app,3m)=1 and max(/Homepage node by Zabbix agent/homepage.worker.service,3m)<>1
+    name: 'Homepage-node: VIP-node zonder worker'
+    priority: HIGH
+    description: De worker draait (zo bedoeld) alleen op de VIP-node; hier hoort hij actief te zijn.
+    dependencies: *id002
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 843e8c56b53447f992aec380e07c1a92
+    expression: max(/Homepage node by Zabbix agent/homepage.vip.app,5m)=0 and min(/Homepage node by Zabbix agent/homepage.worker.service,5m)=1
+    name: 'Homepage-node: worker draait op node zonder app-VIP'
+    priority: WARNING
+    description: Twee workers tegelijk = dubbele taken/meldingen. Hoort alleen op de VIP-node.
+    dependencies: *id002
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: f924d9ca3ac14cb7a8f2389c277a270f
+    expression: min(/Homepage node by Zabbix agent/homepage.vip.db,2m)=1 and max(/Homepage node by Zabbix agent/homepage.patroni.role,2m)<>1
+    name: 'Homepage-node: DB-VIP staat op node die geen Patroni-leider is'
+    priority: HIGH
+    description: De DB-VIP hoort op de Patroni-leider (keepalived-script cf_pg). Anders schrijft homepage naar een replica of niets.
+    dependencies: *id004
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: c318fbdca487409aae7585f320b7ef2c
+    expression: min(/Homepage node by Zabbix agent/homepage.patroni.role,3m)=1 and max(/Homepage node by Zabbix agent/homepage.vip.db,3m)=0
+    name: 'Homepage-node: Patroni-leider zonder DB-VIP'
+    priority: HIGH
+    description: 'Leider heeft de DB-VIP niet: o.a. ontbrekende ''include /etc/keepalived/conf.d/*.conf'' (6/12).'
+    dependencies:
+    - *id001
+    - *id003
+    - *id005
+    - name: 'Homepage-node: keepalived draait niet'
+      expression: min(/Homepage node by Zabbix agent/homepage.keepalived.service,2m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 6a218527f913436e99a3611ee96d63fa
+    expression: nodata(/Homepage cluster/homepage.vip.health,3m)=1 or max(/Homepage cluster/homepage.vip.health.ok,2m)=0
+    name: 'Homepage: niet bereikbaar of niet gezond via app-VIP'
+    priority: DISASTER
+    tags:
+    - tag: scope
+      value: availability
+    description: GET {$HP.URL}{$HP.HEALTH.PATH} geeft al 2-3 min geen 200 met status ok. homepage.jbogaert.be is dan plat.
+  - uuid: ae5df500acaa4d42a440613e7a2eb368
+    expression: nodata(/Homepage node by Zabbix agent/homepage.status,5m)=1 or last(/Homepage node by Zabbix agent/homepage.status.age)>{$HP.STATUS.MAXAGE}
+    name: 'Homepage-node: geen verse statusgegevens (collector of agent ligt stil)'
+    priority: AVERAGE
+    description: 'De timer homepage-zbx.timer schrijft elke 30 s /run/homepage-zbx/status.json. Controleer: systemctl status homepage-zbx.timer homepage-zbx.service'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 3a7a9eb952e348dea62c34dc92a6082a
+    expression: min(/Homepage node by Zabbix agent/homepage.vip.app,2m)=1 and max(/Homepage node by Zabbix agent/homepage.health.ok,2m)=0
+    name: 'Homepage-node: VIP-node meldt healthz niet OK'
+    priority: HIGH
+    description: GET {$HP.HEALTH.PATH} op 127.0.0.1 geeft geen 200 met ok:true op de node met de app-VIP.
+    dependencies:
+    - *id001
+    - name: 'Homepage-node: API (cf-homepage-api) draait niet'
+      expression: max(/Homepage node by Zabbix agent/homepage.api.service,3m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: f3b3e23c93d64be5af438bc7367fa48d
+    expression: max(/Homepage node by Zabbix agent/homepage.patroni.role,5m)=0 and max(/Homepage node by Zabbix agent/homepage.patroni.streaming,{$HP.PG.STREAM.TIME})=0
+    name: 'Homepage-node: PostgreSQL-replica repliceert niet'
+    priority: HIGH
+    description: 'Deze node is replica maar streamt niet van de leader (bv. WAL al weg, timeline-fork). DB-HA bestaat dan feitelijk niet. Herstel: patronictl reinit (CF mag dit automatisch).'
+    dependencies: *id004
+    tags:
+    - tag: scope
+      value: availability

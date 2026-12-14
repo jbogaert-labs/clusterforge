@@ -1,0 +1,132 @@
+# Installation
+
+## One-line install
+
+**Linux** (Debian, Ubuntu and other 64-bit distributions):
+
+```sh
+curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash
+```
+
+**Windows** (PowerShell, with Docker Desktop):
+
+```powershell
+irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex
+```
+
+Run the same line again to **update**: your `.env` is never overwritten.
+
+## Requirements
+
+Measured on a fresh install (Debian 13 LXC, at rest after setting up): ClusterForge uses about **410 MB RAM** and **1.1 GB disk** plus the container images.
+
+**Core only** (server, PostgreSQL, VictoriaMetrics, NATS; optional parts off):
+
+|  | Minimum | Recommended |
+| --- | --- | --- |
+| CPU | 2 cores, x86-64 (amd64) or ARM64 | 2–4 cores |
+| RAM | 1 GB | 2 GB |
+| Disk | 10 GB free | 20 GB on SSD |
+
+**With everything** (network scanner container, all plugins on, many nodes, 90 days of metrics):
+
+|  | Minimum | Recommended |
+| --- | --- | --- |
+| CPU | 2 cores | 4 cores |
+| RAM | 2 GB | 4 GB |
+| Disk | 20 GB free | 40 GB on SSD (more if you keep metrics longer than 90 days) |
+
+| Software and network | |
+| --- | --- |
+| Operating system | 64-bit Linux (Debian 12/13 or Ubuntu 24.04 LTS recommended), or Windows 10/11 with Docker Desktop (WSL 2) |
+| Docker | Docker Engine with Docker Compose v2 (the Linux installer offers to install Docker) |
+| Ports | 8080 (web interface, behind a reverse proxy with TLS) and 4222 (agents) |
+
+- **Windows:** Docker Desktop needs memory of its own: count on at least **4 GB** RAM in the PC (8 GB recommended).
+- **ClusterForge as its own HA cluster** (3 nodes): per node about the same as above, plus 150–250 MB for PostgreSQL/Patroni.
+- **AI plugins:** the model runs on your own Ollama machine, not on ClusterForge; its RAM/VRAM depends on the model (about 0.5 GB for qwen3:0.6b, 5–6 GB for 8B models).
+
+The installers check CPU, RAM and free disk space against the core minimum (Windows: 4 GB RAM for Docker Desktop) and stop below it (`CF_SKIP_CHECKS=1` continues anyway); below the recommended values they only warn. Windows is fine to try ClusterForge; run it on Linux for real clusters: the network scanner and moving ClusterForge onto its own cluster need Linux.
+
+## What the installer does
+
+1. Checks the machine (CPU architecture and cores, RAM, free disk space).
+2. **Linux:** installs Docker with the official script from [get.docker.com](https://get.docker.com) when it is missing, after asking you. **Windows:** offers `winget install -e --id Docker.DockerDesktop` when Docker Desktop is missing; start Docker Desktop afterwards and run the command again.
+3. Checks that Docker runs and has Compose v2.
+4. Downloads [`compose.yaml`](https://github.com/jbogaert-labs/clusterforge/blob/main/compose.yaml) to `/opt/clusterforge` (Windows: `%USERPROFILE%\clusterforge`).
+5. On a new install, writes `.env` with a random database password and master key (only readable by you). An existing `.env` is **never** overwritten.
+6. On an update, backs up the database to `backups/` first (the five newest are kept).
+7. Runs `docker compose pull` and `docker compose up -d`, waits until the server is healthy, offers to create the first admin account and shows the address.
+
+### Options
+
+Set these before the command, e.g. `curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | CF_BIND=127.0.0.1 bash`, or in PowerShell `$env:CF_LANGUAGE = 'nl'` first.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CF_DIR` | `/opt/clusterforge` (Windows: `%USERPROFILE%\clusterforge`) | Install directory |
+| `CF_BIND` | `0.0.0.0` (Windows: `127.0.0.1`) | Address of the web interface; `127.0.0.1` = only through a reverse proxy on the same machine |
+| `CF_LANGUAGE` | `en` | Default interface language (`en` or `nl`) |
+| `CF_VERSION` | `latest` | Image tag for a new install, e.g. `v1.2.0` |
+| `NONINTERACTIVE` | — | `1` = ask nothing (installs Docker when it is missing; no admin account is created) |
+| `CF_SKIP_CHECKS` | — | `1` = continue below the minimum requirements |
+
+`CF_BIND`, `CF_LANGUAGE` and `CF_VERSION` only apply to a new install; change them later in `.env`.
+
+## First login
+
+The installer asks for a username and password for the first admin account. Skipped it? Run:
+
+```sh
+cd /opt/clusterforge && sudo docker compose exec server clusterforge-server admin create -username admin
+```
+
+Open `http://<this machine>:8080` and sign in. An admin account sets up two-factor authentication (an authenticator app) at its first sign-in.
+
+!!! warning "Keep your master key"
+    `CF_MASTER_KEY` in `.env` encrypts stored secrets (Proxmox token, Git tokens, ...). Keep a copy outside the machine. Without it, you have to enter those secrets again.
+
+## Behind a reverse proxy
+
+Point your reverse proxy (Nginx, Nginx Proxy Manager, Caddy, Traefik) at `http://<server>:8080` with TLS and WebSockets enabled, then set in `.env`:
+
+```sh
+CF_SECURE_COOKIES=true
+CF_TRUST_PROXY_HEADERS=true   # only if the server is reachable through the proxy alone
+CF_BIND=127.0.0.1             # when the proxy runs on the same machine
+```
+
+and run `docker compose up -d` in the install directory.
+
+## Manual install with Docker Compose
+
+```sh
+sudo mkdir -p /opt/clusterforge && cd /opt/clusterforge
+sudo curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/clusterforge/main/compose.yaml
+sudo tee .env >/dev/null <<EOF
+POSTGRES_PASSWORD=$(openssl rand -hex 32)
+CF_MASTER_KEY=$(openssl rand -hex 32)
+CF_BIND=0.0.0.0
+CF_SECURE_COOKIES=false
+EOF
+sudo chmod 600 .env
+sudo docker compose up -d
+```
+
+All settings are in [Configuration](configuration.md).
+
+## Build from source
+
+For development, or to run your own changes. `deploy/docker-compose.yml` builds the image on the machine itself:
+
+```sh
+git clone https://github.com/jbogaert-labs/clusterforge.git && cd clusterforge/deploy
+cp .env.example .env   # and edit it
+docker compose up -d --build
+```
+
+Building needs about 3 GB of memory.
+
+## Agents on your nodes
+
+See [Agents](agents.md): install with a signed, pinned `agent.sh`.

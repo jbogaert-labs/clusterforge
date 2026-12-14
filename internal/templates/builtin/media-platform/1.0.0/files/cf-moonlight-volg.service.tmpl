@@ -1,0 +1,10 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# Moonlight Web volgt het VIP: starten op de node met het VIP, elders
+# stoppen (naast de notify van keepalived, voor als die iets mist).
+[Unit]
+Description=Moonlight Web volgt het VIP
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/clusterforge/gaming-ctl.sh volg
+TimeoutStartSec=60

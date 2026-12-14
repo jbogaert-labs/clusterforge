@@ -1,0 +1,235 @@
+name: lokale-ai
+version: 1.0.0
+title: Lokale AI (één host)
+description: >-
+  Lokale AI, de webinterface voor de lokale AI-machine (repo lokale-ai), op
+  één standalone host: geen cluster en geen VIP, want de app gebruikt SQLite
+  en praat met Ollama en de GPU op dezelfde host. ClusterForge installeert en
+  werkt bij met deploy/install.sh van een vaste release (sha256
+  gecontroleerd, nooit latest) en --managed-by clusterforge. Vóór elke
+  versiewissel maken install.sh en ClusterForge elk een kopie van de
+  database; start een nieuwe versie niet gezond, dan gaan versie en database
+  vanzelf terug.
+
+  Ollama installeert of beheert ClusterForge niet: het moet er al staan.
+  ClusterForge herstart nooit Docker of Ollama en laadt of ontlaadt geen
+  modellen. Het OIDC-geheim vul je in bij Apps → Lokale AI (versleuteld, je
+  ziet alleen de laatste 4 tekens). Het eerste beheerderswachtwoord staat op
+  de host in /root/lokale-ai-admin.txt en komt nooit in een logboek. Een
+  bestaande installatie (/opt/lokale-ai) neemt de rol over zonder dataverlies.
+  Samen met ModLab op dezelfde host: kies de template modlab (1.1.0 of
+  nieuwer) met Lokale AI aan.
+cluster_type: generic
+autostart: true
+
+params:
+  - name: lai_version
+    type: string
+    label: Versie
+    help: >-
+      De release van Lokale AI (zonder v), zoals 0.2.3. Altijd een vaste
+      versie, nooit latest. Een andere waarde maakt eerst een kopie en werkt
+      bij met install.sh; mislukt dat, dan staan versie en database vanzelf
+      terug. Vanaf 0.2.3 (install.sh met --managed-by).
+    default: 0.2.3
+    rebuild: true
+    pattern: '[0-9]+\.[0-9]+\.[0-9]+'
+  - name: lai_git_ref
+    type: string
+    label: Uit Git (commit)
+    help: >-
+      Leeg: de release-bundel van de Versie hierboven (offline, sha256). Een
+      commit of tag: de host haalt die broncode uit Git en installeert ze
+      (pip van PyPI, internet nodig), zolang de release er nog niet is. De
+      commit moet de Versie hierboven zijn.
+    optional: true
+    rebuild: true
+    pattern: '[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+  - name: lai_repo
+    type: string
+    label: GitHub-repo
+    help: Eigenaar/naam van de repo met de releases.
+    default: Jonasz1996/lokale-ai
+    pattern: '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
+  - name: lai_port
+    type: int
+    label: Poort van de webinterface
+    help: LAI_PORT. Publiceer via NPM; de poort alleen open voor het eigen netwerk.
+    default: 8095
+    min: 1024
+    max: 65535
+  - name: lai_public_url
+    type: string
+    label: Publieke URL
+    help: LAI_PUBLIC_URL, zoals https://lokaleai.jbogaert.be. Leeg laat de waarde op de host staan.
+    optional: true
+    pattern: 'https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
+  - name: lai_secure_cookies
+    type: bool
+    label: Alleen via HTTPS (veilige cookies)
+    help: LAI_SECURE_COOKIES=1. Aan als de app alleen via NPM met https bereikt wordt.
+    default: false
+  - name: lai_oidc_issuer
+    type: string
+    label: OIDC-issuer
+    help: >-
+      LAI_OIDC_ISSUER, zoals https://auth.jbogaert.be/application/o/lokale-ai/.
+      Lokale login blijft altijd werken; SSO koppelt alleen aan een bestaand
+      account. Het client secret (alleen voor een confidential client) zet je
+      als geheim LAI_OIDC_CLIENT_SECRET bij Apps → Lokale AI.
+    optional: true
+    pattern: 'https://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
+  - name: lai_oidc_client_id
+    type: string
+    label: OIDC client-ID
+    help: LAI_OIDC_CLIENT_ID (public client met PKCE, of confidential met het geheim).
+    optional: true
+    pattern: '[A-Za-z0-9._-]{1,128}'
+  - name: lai_oidc_label
+    type: string
+    label: Tekst van de SSO-knop
+    help: LAI_OIDC_LABEL, zoals Authentik.
+    optional: true
+    pattern: '[A-Za-z0-9 ._-]{1,40}'
+  - name: lai_proxy
+    type: bool
+    label: Meetproxy voor Ollama
+    help: LAI_PROXY_ENABLED. Telt tokens per client als die via de proxypoort naar Ollama gaan.
+    default: false
+  - name: lai_proxy_port
+    type: int
+    label: Poort van de meetproxy
+    help: LAI_PROXY_PORT.
+    default: 11435
+    min: 1024
+    max: 65535
+  - name: lai_ollama_url
+    type: string
+    label: Ollama
+    help: LAI_OLLAMA_URL. Leeg laat de waarde op de host staan (standaard http://127.0.0.1:11434). ClusterForge leest Ollama alleen; laden, ontladen en herstarten nooit.
+    optional: true
+    pattern: 'https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
+  - name: lai_models_dir
+    type: string
+    label: Map met de modellen van Ollama
+    help: LAI_OLLAMA_MODELS_DIR, voor de schatting van vrije schijfruimte. Leeg = wat install.sh vond.
+    optional: true
+    pattern: '/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*'
+  - name: lai_firewall
+    type: bool
+    label: install.sh zet ufw-regels
+    help: >-
+      Uit (standaard) geeft --no-firewall: de firewall van de node beheert
+      ClusterForge (poort 8095 alleen het eigen netwerk). Aan laat install.sh
+      zelf de poort openzetten voor de privénetwerken als ufw actief is.
+    default: false
+  - name: lai_copies_keep
+    type: int
+    label: Kopieën vooraf bewaren
+    help: Zoveel kopieën van vóór een update of overname blijven staan in /var/backups/cf-lokale-ai (install.sh houdt er zelf ook 5 in /var/lib/lokale-ai/backups).
+    default: 5
+    min: 1
+    max: 30
+  - name: cpu
+    type: int
+    label: vCPU
+    default: 4
+    min: 1
+    max: 32
+  - name: memory
+    type: size
+    label: Geheugen
+    default: 8G
+    min: 2G
+    max: 256G
+  - name: disk
+    type: size
+    label: Schijf
+    default: 100G
+    min: 20G
+    max: 8T
+
+roles:
+  # Eén host. Samen met ModLab: template modlab 1.1.0+ met lokale_ai aan
+  # (zelfde script en paden), want een node hoort bij één cluster.
+  - name: lokale-ai
+    count: "1"
+    network:
+      egress_ports:
+        # Alleen voor het halen van de release (GitHub) of, met Uit Git, PyPI.
+        - {proto: tcp, port: 443, to: any, note: "release van GitHub (en PyPI bij Uit Git); Modelbibliotheek: registry.ollama.ai"}
+      ingress_lan:
+        - {proto: tcp, port: "{{ .params.lai_port }}", target: nodes, note: webinterface (via NPM)}
+        - {proto: tcp, port: "{{ .params.lai_proxy_port }}", target: nodes, when: "{{ .params.lai_proxy }}", note: meetproxy naar Ollama}
+      publish_npm:
+        - {port: "{{ .params.lai_port }}"}
+    vm:
+      cpu: "{{ .params.cpu }}"
+      memory: "{{ .params.memory }}"
+      disk: "{{ .params.disk }}"
+    steps:
+      # python3-venv voor install.sh, sqlite3/curl/tar voor de kopie en de
+      # controle, git voor Uit Git. Geen Docker en geen Ollama: die beheert
+      # ClusterForge hier niet.
+      - package: { names: [python3, python3-venv, curl, ca-certificates, sqlite3, tar, gzip, git] }
+      - directory: { path: /usr/local/lib/clusterforge, mode: "0755" }
+      # /etc/cf-lokale-ai: instellingen.env (parameters) en secrets.env (de
+      # geheimen uit ClusterForge, gezet door de plugin). Alleen root.
+      - directory: { path: /etc/cf-lokale-ai, mode: "0700" }
+      - directory: { path: /var/lib/cf-lokale-ai, mode: "0700" }
+      - directory: { path: /var/backups/cf-lokale-ai, mode: "0700" }
+      - file:
+          path: /etc/cf-lokale-ai/instellingen.env
+          template: instellingen.env.tmpl
+          mode: "0600"
+      - file:
+          path: /usr/local/lib/clusterforge/lokale-ai-ctl.sh
+          template: lokale-ai-ctl.sh.tmpl
+          mode: "0755"
+      # Een bestaande installatie: eerst een kopie (database, lokale-ai.env,
+      # catalogusdiensten). Er wordt niets gewist.
+      - command:
+          title: bestaande Lokale AI overnemen
+          run: /usr/local/lib/clusterforge/lokale-ai-ctl.sh overnemen
+          unless: /usr/local/lib/clusterforge/lokale-ai-ctl.sh overgenomen
+      - command:
+          title: Lokale AI {{ .params.lai_version }} installeren of bijwerken
+          run: /usr/local/lib/clusterforge/lokale-ai-ctl.sh apply
+          unless: /usr/local/lib/clusterforge/lokale-ai-ctl.sh unchanged
+
+checks:
+  # Eén host: het adres van de enige node (er is geen VIP).
+  - http: { url: "http://{{ range $i, $n := .nodes }}{{ if eq $i 0 }}{{ $n.address }}{{ end }}{{ end }}:{{ .params.lai_port }}/healthz", expect: 200, within: 300s }
+
+services:
+  # Bewust zonder Ollama en Docker: die mag ClusterForge hier niet herstarten.
+  - { name: lokale-ai, kind: web, unit: lokale-ai, port: "{{ .params.lai_port }}", depends_on: [lokale-ai-helper], strength: soft }
+  - { name: lokale-ai-helper, kind: app, unit: lokale-ai-helper }
+
+runbook:
+  restart: >-
+    Lokale AI draait als lokale-ai.service (gebruiker lokaleai) met
+    lokale-ai-helper.service (root, voor de catalogusdiensten). Herstarten
+    van die twee kan gewoon. Ollama en Docker niet herstarten vanuit
+    ClusterForge: andere apps (AI-verslag, pentest) gebruiken ze ook.
+  backup: >-
+    Vóór elke versiewissel en vóór een overname maakt de host een kopie in
+    /var/backups/cf-lokale-ai: lokaleai.db (online sqlite-backup met
+    integriteitscontrole), /etc/lokale-ai.env en /var/lib/lokale-ai-services.
+    install.sh houdt daarnaast de laatste 5 database-back-ups in
+    /var/lib/lokale-ai/backups. Terugzetten: dezelfde versie installeren,
+    lokale-ai stoppen, de drie paden terugzetten, starten. Verwijderen (data
+    blijft): /opt/lokale-ai/current/deploy/install.sh --verwijder op de host.
+  commands:
+    - { title: "Stand van Lokale AI", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh status", on: all }
+    - { title: "Logboek", run: "journalctl -u lokale-ai -u lokale-ai-helper -n 200 --no-pager", on: all }
+    - { title: "Kopie nu maken", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh kopie hand", on: all }
+    - { title: "Kopieën tonen", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh kopieen", on: all }
+    - { title: "Terugdraaien naar de vorige versie (met haar database)", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh terug", on: all }
+  alarms:
+    - alarm: "Lokale AI draait niet"
+      do: >-
+        Kijk naar de stand en het logboek. Mislukte een update, dan staat de
+        vorige versie al terug; zet de Versie in ClusterForge terug of kies
+        een andere. Ollama en Docker niet herstarten vanuit ClusterForge.
+      run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh status\njournalctl -u lokale-ai -n 50 --no-pager"

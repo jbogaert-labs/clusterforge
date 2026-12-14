@@ -1,0 +1,22 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# De TURN-server van Gesprekken (infra/turn van het platform, compose-project
+# cf-turn, network_mode host). Niet enabled: turn-ctl.sh volg (keepalived
+# notify en de timer cf-turn-volg) start hem alleen op de node met het VIP
+# en stopt hem elders. ExecCondition: zonder VIP, met TURN uit of een versie
+# zonder infra/turn start hij niet, zonder fout.
+[Unit]
+Description=TURN-server van {{ .cluster.slug }} (actief op de node met het VIP)
+Requires=docker.service
+BindsTo=keepalived.service
+After=docker.service keepalived.service
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+ExecCondition=/usr/local/lib/clusterforge/turn-ctl.sh mag
+ExecStart=/usr/local/lib/clusterforge/turn-ctl.sh up
+ExecStop=/usr/local/lib/clusterforge/turn-ctl.sh down
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=300
+TimeoutStopSec=60

@@ -1,0 +1,15 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# Bovenop compose.analyse.yaml van het platform (0.8.1 en later): hetzelfde
+# image als de app, en geen herstart door Docker zelf. platform-ctl.sh neemt
+# dit bestand alleen mee als de versie compose.analyse.yaml heeft en ANALYSE=aan.
+services:
+  analyse:
+    image: cf-platform:local
+    restart: "no"
+  analyse-omzetten:
+    image: cf-platform:local
+  # Het cluster draait op PostgreSQL: gezichten en zoeken op beeld vragen daar
+  # sinds platform 0.8.2 PLATFORM_ANALYSE_POSTGRES (een oudere versie negeert het).
+  platform:
+    environment:
+      PLATFORM_ANALYSE_POSTGRES: "true"

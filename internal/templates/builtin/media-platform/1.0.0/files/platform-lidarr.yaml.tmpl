@@ -1,0 +1,17 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# Lidarr (fixlijst 26-11, punt 8), bovenop compose.arr.yaml van een versie die
+# hem heeft; platform-ctl.sh neemt dit bestand alleen dan mee. Geen herstart
+# door Docker zelf, net als qBittorrent. /downloads is dezelfde map van deze
+# node als bij qBittorrent, anders vindt Lidarr de klare download niet. Zijn
+# config en zijn hoofdmap /music staan ook op deze node (storing 29-11);
+# de app neemt een album uit /data/import/lidarr over naar de bibliotheek.
+services:
+  platform:
+    volumes:
+      - /var/lib/cf-platform/lidarr-muziek:/data/import/lidarr
+  lidarr:
+    restart: "no"
+    volumes:
+      - /var/lib/cf-platform/arr/lidarr:/config
+      - /var/lib/cf-platform/torrents:/downloads
+      - /var/lib/cf-platform/lidarr-muziek:/music

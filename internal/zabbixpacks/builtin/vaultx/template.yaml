@@ -1,0 +1,1329 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 49b3b5de2abc4fe9a8e6f234245c627e
+    name: Templates/Vault-X
+  templates:
+  - uuid: 6d18792090e64df4b8d555cf5629c1c5
+    template: Vault-X node by Zabbix agent
+    name: Vault-X node by Zabbix agent
+    description: Bewaking van een Vault-X-HA-node (cf-vaultx, /health/ready met database/migraties/commit, back-up, keepalived/VIP's, Patroni/PostgreSQL, geheugen/OOM). Vereist vaultx-zbx (collector + UserParameter) op de node. Gemaakt 7/12/2026.
+    groups:
+    - name: Templates/Vault-X
+    items:
+    - uuid: e1b1e2127e654a62a303c5c176069a0e
+      name: 'Vault-X: status (ruw)'
+      type: ZABBIX_ACTIVE
+      key: vaultx.status
+      delay: '{$VX.STATUS.INTERVAL}'
+      history: 1d
+      value_type: TEXT
+      description: JSON van /run/vaultx-zbx/status.json (UserParameter). Master voor alle afhankelijke items.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: e7df0771b3b746a3aada9c62a2419888
+      name: 'Vault-X: leeftijd statusbestand'
+      type: DEPENDENT
+      key: vaultx.status.age
+      delay: '0'
+      units: s
+      value_type: UNSIGNED
+      master_item:
+        key: vaultx.status
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var s = JSON.parse(value); var a = Math.floor(Date.now()/1000) - (s.ts || 0); return a < 0 ? 0 : a;'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 004a448d631642628903fa228edde812
+      name: 'Vault-X: app-VIP op deze node'
+      type: DEPENDENT
+      key: vaultx.vip.app
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_app
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: vip
+      description: 1 = deze node draagt de app-VIP ({$VX.APP.VIP}).
+      valuemap:
+        name: VX ja/nee
+    - uuid: da007342958d400cbfbc477c80f29dd9
+      name: 'Vault-X: DB-VIP op deze node'
+      type: DEPENDENT
+      key: vaultx.vip.db
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_db
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: vip
+      description: 1 = deze node draagt de DB-VIP ({$VX.DB.VIP}).
+      valuemap:
+        name: VX ja/nee
+    - uuid: e6b4a2c2803a4056a7a7c78d6fd2ad03
+      name: 'Vault-X: keepalived-service'
+      type: DEPENDENT
+      key: vaultx.keepalived.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: keepalived
+      valuemap:
+        name: VX systemd
+      triggers:
+      - uuid: 701f3cb5b71a4cb5933d4c851b6ca69d
+        expression: min(/Vault-X node by Zabbix agent/vaultx.keepalived.service,2m)<>1
+        name: 'Vault-X-node: keepalived draait niet'
+        priority: HIGH
+        description: Zonder keepalived kan deze node geen VIP's (app .160 / DB .161) overnemen.
+        dependencies: &id002
+        - &id001
+          name: 'Vault-X-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/Vault-X node by Zabbix agent/vaultx.status,5m)=1 or last(/Vault-X node by Zabbix agent/vaultx.status.age)>{$VX.STATUS.MAXAGE}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 4b0171e6eb9349bd9136fe63c6c06e93
+      name: 'Vault-X: keepalived-instances in FAULT'
+      type: DEPENDENT
+      key: vaultx.keepalived.fault
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_fault
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: keepalived
+      triggers:
+      - uuid: a93e8c652e0d4815afebd5970ee56bc6
+        expression: min(/Vault-X node by Zabbix agent/vaultx.keepalived.fault,1m)>0
+        name: 'Vault-X-node: keepalived-instance in FAULT'
+        priority: HIGH
+        description: Een VRRP-instance staat in FAULT (checkscript faalt of interface weg). Zie journalctl -u keepalived.
+        dependencies:
+        - *id001
+        - name: 'Vault-X-node: keepalived draait niet'
+          expression: min(/Vault-X node by Zabbix agent/vaultx.keepalived.service,2m)<>1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 4d9bcf652dce4449b1e58b37923d0acb
+      name: 'Vault-X: keepalived-instances MASTER'
+      type: DEPENDENT
+      key: vaultx.keepalived.master
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_master
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: keepalived
+    - uuid: 0c0e00b311b544a69b06d5f89fa3629a
+      name: 'Vault-X: keepalived-toestand per instance'
+      type: DEPENDENT
+      key: vaultx.keepalived.instances
+      delay: '0'
+      value_type: TEXT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_instances
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: keepalived
+    - uuid: b6c539a089494ca184e72f26173ff2a4
+      name: 'Vault-X: service cf-vaultx'
+      type: DEPENDENT
+      key: vaultx.api.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.api_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: api
+      valuemap:
+        name: VX systemd
+      triggers:
+      - uuid: bbadaf51b67b4d29a949fc4ec309c0b6
+        expression: max(/Vault-X node by Zabbix agent/vaultx.api.service,3m)<>1
+        name: 'Vault-X-node: cf-vaultx draait niet'
+        priority: HIGH
+        description: cf-vaultx hoort op alle 3 de nodes te draaien. systemctl status cf-vaultx.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 27a8fc0869d54fc1a538811dcfa0d7e8
+      name: 'Vault-X: herstarts cf-vaultx'
+      type: DEPENDENT
+      key: vaultx.api.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.api_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: api
+    - uuid: ac623313c12241c19f632ad394a5ab78
+      name: 'Vault-X: ready HTTP-code (lokaal)'
+      type: DEPENDENT
+      key: vaultx.health.http
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_http
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: health
+    - uuid: 8e3ee2eb7288403c9e0f3d0c98a04429
+      name: 'Vault-X: ready-responstijd (lokaal)'
+      type: DEPENDENT
+      key: vaultx.health.ms
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_ms
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: health
+      units: ms
+    - uuid: 1ff0bc1670244638a78236c3a485abef
+      name: 'Vault-X: ready OK (lokaal)'
+      type: DEPENDENT
+      key: vaultx.health.ok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: VX ja/nee
+    - uuid: 25148614cf134420acd03965f72ec6c2
+      name: 'Vault-X: database up (ready)'
+      type: DEPENDENT
+      key: vaultx.health.dbok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_db_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: VX ja/nee
+    - uuid: 0705c5d3ff924bb49407f579e1d1d4a5
+      name: 'Vault-X: migraties ok (ready)'
+      type: DEPENDENT
+      key: vaultx.health.migrations
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_migrations_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: VX ja/nee
+    - uuid: aa9227166bc74fdc94ba6f34d57bc129
+      name: 'Vault-X: versie'
+      type: DEPENDENT
+      key: vaultx.version
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.version
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: version
+    - uuid: c498d9449eb447969f4c97fc3d102719
+      name: 'Vault-X: commit'
+      type: DEPENDENT
+      key: vaultx.commit
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.commit
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: commit
+      triggers:
+      - uuid: 3219a32ec59c4da6b0a8a1ac7760854b
+        expression: change(/Vault-X node by Zabbix agent/vaultx.commit)<>0 and length(last(/Vault-X node by Zabbix agent/vaultx.commit))>0
+        name: 'Vault-X-node: andere commit actief'
+        priority: INFO
+        description: 'Informatief: nieuwe Vault-X-build actief op deze node.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 739c6f652dab413badb03c0f580a3001
+      name: 'Vault-X: leeftijd nieuwste back-up op deze node'
+      type: DEPENDENT
+      key: vaultx.backup.age
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_age_s
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: backup
+      units: s
+    - uuid: a93340ad3a384b35ad40cec67ba77f67
+      name: 'Vault-X: grootte nieuwste back-up'
+      type: DEPENDENT
+      key: vaultx.backup.size
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_size
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: backup
+      units: B
+    - uuid: 5a9d564fe63b41d18588593b4ef990b4
+      name: 'Vault-X: laatste back-uprun mislukt'
+      type: DEPENDENT
+      key: vaultx.backup.failed
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: backup
+      valuemap:
+        name: VX ja/nee
+      triggers:
+      - uuid: 7f2ddf4bd1444c1c9a4638c6a5e3a910
+        expression: min(/Vault-X node by Zabbix agent/vaultx.backup.failed,5m)=1
+        name: 'Vault-X-node: back-uprun mislukt'
+        priority: HIGH
+        description: cf-vaultx-backup.service eindigde niet met success. journalctl -u cf-vaultx-backup.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: d09cfd3ae5a1499c9b17e263d21a4ab2
+      name: 'Vault-X: database via DB-VIP bereikbaar'
+      type: DEPENDENT
+      key: vaultx.db.vipready
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.db_vip_ready
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: db
+      valuemap:
+        name: VX ja/nee
+      triggers:
+      - uuid: 29f60429ab6943b19d5544ae7e70962c
+        expression: max(/Vault-X node by Zabbix agent/vaultx.db.vipready,2m)=0
+        name: 'Vault-X-node: database via DB-VIP niet bereikbaar'
+        priority: HIGH
+        description: pg_isready naar {$VX.DB.VIP}:5432 faalt vanaf deze node.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ff2d54c8f157412ca60550b020b36ffb
+      name: 'Patroni: service'
+      type: DEPENDENT
+      key: vaultx.patroni.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: VX systemd
+      triggers:
+      - uuid: c465ae130c73412fad20d8e70e1d6af9
+        expression: min(/Vault-X node by Zabbix agent/vaultx.patroni.service,2m)<>1
+        name: 'Vault-X-node: Patroni-service draait niet'
+        priority: HIGH
+        description: 'Patroni beheert PostgreSQL. Status: systemctl status patroni; journalctl -u patroni.'
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 05da176168374e9ca9aed7d85037424b
+      name: 'Patroni: herstarts'
+      type: DEPENDENT
+      key: vaultx.patroni.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: 9390103af5aa4469b60004d3a2e5b833
+      name: 'Patroni: REST API bereikbaar'
+      type: DEPENDENT
+      key: vaultx.patroni.api
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_api_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: VX ja/nee
+      triggers:
+      - uuid: 83821b6144224db08fd02cfdfce5205a
+        expression: max(/Vault-X node by Zabbix agent/vaultx.patroni.api,3m)=0
+        name: 'Vault-X-node: Patroni REST API antwoordt niet'
+        priority: AVERAGE
+        description: GET /patroni op de lokale Patroni-API faalt (poort uit restapi.listen).
+        dependencies:
+        - *id001
+        - &id003
+          name: 'Vault-X-node: Patroni-service draait niet'
+          expression: min(/Vault-X node by Zabbix agent/vaultx.patroni.service,2m)<>1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 45172c31d9f143dea6e2752873d33d4f
+      name: 'Patroni: rol'
+      type: DEPENDENT
+      key: vaultx.patroni.role
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_role
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: VX Patroni-rol
+    - uuid: bed1f6854bc54754963e09a8f87099c2
+      name: 'Patroni: toestand'
+      type: DEPENDENT
+      key: vaultx.patroni.state
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_state
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+      triggers:
+      - uuid: 486e3b8cbb744289aaecd742398d6ae8
+        expression: count(/Vault-X node by Zabbix agent/vaultx.patroni.state,{$VX.PG.STUCK.TIME},"regexp","^(running|streaming)$")=0 and count(/Vault-X node by Zabbix agent/vaultx.patroni.state,{$VX.PG.STUCK.TIME})>0
+        name: 'Vault-X-node: Patroni blijft hangen in starting/stopping'
+        priority: HIGH
+        description: Patroni meldt al {$VX.PG.STUCK.TIME} geen 'running' (bv. 'starting as standby' zonder leider, 6/12).
+        dependencies: &id004
+        - *id001
+        - *id003
+        - &id005
+          name: 'Vault-X-node: Patroni REST API antwoordt niet'
+          expression: max(/Vault-X node by Zabbix agent/vaultx.patroni.api,3m)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ffd0ef66c8f24d369fa0026ad80cc02d
+      name: 'Patroni: replica streamt'
+      type: DEPENDENT
+      key: vaultx.patroni.streaming
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.replica_streaming
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: VX ja/nee
+    - uuid: 26a5479003c54b2da7ad9208cd1edcff
+      name: 'Patroni: timeline'
+      type: DEPENDENT
+      key: vaultx.patroni.timeline
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.timeline
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: 8be3838ffb3e4a849606df6a8da9540a
+      name: 'Patroni: andere timeline dan leider'
+      type: DEPENDENT
+      key: vaultx.patroni.timeline_diff
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.timeline_diff
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: VX ja/nee
+      triggers:
+      - uuid: f65a025e86ff4b6394b9506db0b7585f
+        expression: min(/Vault-X node by Zabbix agent/vaultx.patroni.timeline_diff,5m)=1
+        name: 'Vault-X-node: replica zit op andere timeline dan de leider'
+        priority: HIGH
+        description: 'Timeline-fork (zoals cf-03 op 6/12). Lost zichzelf niet op: reinit nodig.'
+        dependencies: *id004
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 8ef642d870b745758f3e8b795c4df59d
+      name: 'Patroni: aantal leiders (zicht van deze node)'
+      type: DEPENDENT
+      key: vaultx.patroni.leaders
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cluster_leaders
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+      triggers:
+      - uuid: c0fb58d882a64319abc4531ebd345711
+        expression: max(/Vault-X node by Zabbix agent/vaultx.patroni.leaders,2m)=0
+        name: 'Vault-X-node: Patroni ziet geen leider'
+        priority: AVERAGE
+        description: Volgens /cluster op deze node is er geen leader. Clusterbrede alarmering zit in de cluster-template.
+        dependencies: *id004
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c3ae62486935465eb4cd603baed94732
+      name: 'Patroni: aantal leden'
+      type: DEPENDENT
+      key: vaultx.patroni.members
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cluster_members
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: e31c133f4e5944a2bfb610884912d2ff
+      name: 'Patroni: replicatie-achterstand deze node'
+      type: DEPENDENT
+      key: vaultx.patroni.lag
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.own_lag_bytes
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+      units: B
+      triggers:
+      - uuid: cc6cc246e7b14a2aac058b52b278f227
+        expression: min(/Vault-X node by Zabbix agent/vaultx.patroni.lag,5m)>{$VX.PG.LAG.WARN}
+        name: 'Vault-X-node: replica-achterstand > {$VX.PG.LAG.WARN}'
+        priority: WARNING
+        description: Replica loopt achter op de leider.
+        dependencies:
+        - *id001
+        - *id003
+        - *id005
+        - name: 'Vault-X-node: PostgreSQL-replica repliceert niet'
+          expression: max(/Vault-X node by Zabbix agent/vaultx.patroni.role,5m)=0 and max(/Vault-X node by Zabbix agent/vaultx.patroni.streaming,{$VX.PG.STREAM.TIME})=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 5d02ea47f040433ba2008815c27b4e48
+        expression: min(/Vault-X node by Zabbix agent/vaultx.patroni.lag,10m)>{$VX.PG.LAG.HIGH}
+        name: 'Vault-X-node: replica-achterstand > {$VX.PG.LAG.HIGH}'
+        priority: HIGH
+        description: 'Grote achterstand: WAL kan wegvallen, dan helpt alleen nog reinit.'
+        dependencies:
+        - *id001
+        - *id003
+        - *id005
+        - name: 'Vault-X-node: PostgreSQL-replica repliceert niet'
+          expression: max(/Vault-X node by Zabbix agent/vaultx.patroni.role,5m)=0 and max(/Vault-X node by Zabbix agent/vaultx.patroni.streaming,{$VX.PG.STREAM.TIME})=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 6647e31c309b4d72b13095007d427346
+      name: 'Patroni: grootste replica-achterstand cluster'
+      type: DEPENDENT
+      key: vaultx.patroni.maxlag
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.max_lag_bytes
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+      units: B
+    - uuid: 9c7ee174485d4cff9ee65d6c61bbd12a
+      name: 'PostgreSQL: pg_isready'
+      type: DEPENDENT
+      key: vaultx.pg.isready
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_isready
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: pg
+      valuemap:
+        name: VX pg_isready
+      triggers:
+      - uuid: 0465931ab6e144f196458fd4b24004a7
+        expression: min(/Vault-X node by Zabbix agent/vaultx.pg.isready,{$VX.PG.STUCK.TIME})>=1
+        name: 'Vault-X-node: PostgreSQL weigert verbindingen of antwoordt niet'
+        priority: HIGH
+        description: pg_isready = 'weigert' of 'geen antwoord' sinds {$VX.PG.STUCK.TIME}. Op 6/12 bleef een oude postmaster hangen in 'shutting down' na een OOM-kill van Patroni; alleen pg_ctl stop -m immediate hielp.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 2ca82a3ae7ba41b59a50f4115ad010a0
+      name: 'PostgreSQL: alleen checkpointer actief'
+      type: DEPENDENT
+      key: vaultx.pg.only_checkpointer
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_only_checkpointer
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: pg
+      valuemap:
+        name: VX ja/nee
+    - uuid: ef26790887774c6bb434dc663233f962
+      name: OOM-kills (cgroup, teller)
+      type: DEPENDENT
+      key: vaultx.oom.kills
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.oom_kills
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: oom
+    - uuid: 9f625159947c4627a15c5c780b3a4991
+      name: OOM-kills nieuw
+      type: DEPENDENT
+      key: vaultx.oom.new
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.oom_kills
+        error_handler: DISCARD_VALUE
+      - type: SIMPLE_CHANGE
+        parameters:
+        - ''
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: oom
+      triggers:
+      - uuid: bf7756265df149a188441b1ade9d6faa
+        expression: max(/Vault-X node by Zabbix agent/vaultx.oom.new,30m)>0
+        name: 'Vault-X-node: OOM-kill in container'
+        priority: AVERAGE
+        description: 'De kernel heeft in deze CT een proces gekild wegens geheugengebrek (6/12: Patroni). Zie journalctl en het geheugengebruik. Lost vanzelf op na 30 min zonder nieuwe kills.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 56895523dcac402c965648ef5ab179f8
+      name: 'Patroni: laatste stop was OOM-kill'
+      type: DEPENDENT
+      key: vaultx.patroni.oom
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_oom_result
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: VX ja/nee
+    - uuid: 2992b32fadf347bb88ba1fba3f285746
+      name: Geheugen beschikbaar (%)
+      type: DEPENDENT
+      key: vaultx.mem.pavailable
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mem_available_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: mem
+      units: '%'
+      triggers:
+      - uuid: c344cbd5e8aa4ce2a27ad42381262e06
+        expression: max(/Vault-X node by Zabbix agent/vaultx.mem.pavailable,5m)<{$VX.MEM.WARN}
+        name: 'Vault-X-node: weinig geheugen (< {$VX.MEM.WARN}%)'
+        priority: WARNING
+        description: CT's hebben 3 GB. Bij te weinig geheugen sneuvelt Patroni als eerste (6/12).
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 812b4ae6a78d4e00923e8ad496eb3d0b
+        expression: max(/Vault-X node by Zabbix agent/vaultx.mem.pavailable,2m)<{$VX.MEM.CRIT}
+        name: 'Vault-X-node: bijna geen geheugen (< {$VX.MEM.CRIT}%)'
+        priority: HIGH
+        description: OOM-kill dreigt.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 0ce803f7c5ab4f65b6f3741d6ed306c4
+      name: Load (5 min)
+      type: DEPENDENT
+      key: vaultx.load5
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.load5
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vaultx.status
+      tags:
+      - tag: component
+        value: load5
+      triggers:
+      - uuid: 09c8e2c9205441c2a707bb6570c689b9
+        expression: min(/Vault-X node by Zabbix agent/vaultx.load5,10m)>{$VX.LOAD.MAX}
+        name: 'Vault-X-node: hoge load (> {$VX.LOAD.MAX})'
+        priority: WARNING
+        description: 'Hoge load (6/12: 18 tijdens drift-herstel). Geen updates/herstel op de DB-primary nu.'
+        tags:
+        - tag: scope
+          value: availability
+    macros:
+    - macro: '{$VX.APP.VIP}'
+      value: 192.168.115.160
+      description: App-VIP (alleen ter info in beschrijvingen; collector leest eigen config)
+    - macro: '{$VX.DB.VIP}'
+      value: 192.168.115.161
+      description: DB-VIP (ter info)
+    - macro: '{$VX.HEALTH.PATH}'
+      value: /health/ready
+      description: Health-pad
+    - macro: '{$VX.STATUS.INTERVAL}'
+      value: 30s
+      description: Hoe vaak de agent het statusbestand leest
+    - macro: '{$VX.STATUS.MAXAGE}'
+      value: '180'
+      description: Max. leeftijd statusbestand (s)
+    - macro: '{$VX.FAILED.TIME}'
+      value: 10m
+      description: (ongebruikt)
+    - macro: '{$VX.PG.STREAM.TIME}'
+      value: 5m
+      description: Hoe lang een replica niet mag streamen
+    - macro: '{$VX.PG.STUCK.TIME}'
+      value: 3m
+      description: Hoe lang Patroni/PostgreSQL in een tussentoestand mag hangen
+    - macro: '{$VX.PG.LAG.WARN}'
+      value: '67108864'
+      description: Replica-achterstand waarschuwing (bytes, 64 MB)
+    - macro: '{$VX.PG.LAG.HIGH}'
+      value: '1073741824'
+      description: Replica-achterstand hoog (bytes, 1 GB)
+    - macro: '{$VX.MEM.WARN}'
+      value: '15'
+      description: Beschikbaar geheugen waarschuwing (%)
+    - macro: '{$VX.MEM.CRIT}'
+      value: '5'
+      description: Beschikbaar geheugen kritiek (%)
+    - macro: '{$VX.LOAD.MAX}'
+      value: '6'
+      description: Load-drempel (5 min)
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: vaultx
+    valuemaps:
+    - uuid: e5d9700cac9d4046838d782390a24b5c
+      name: VX ja/nee
+      mappings:
+      - value: '0'
+        newvalue: nee
+      - value: '1'
+        newvalue: ja
+    - uuid: 5a089c5278a64e0180dd3749a226288d
+      name: VX systemd
+      mappings:
+      - value: '0'
+        newvalue: inactief
+      - value: '1'
+        newvalue: actief
+      - value: '2'
+        newvalue: failed
+      - value: '3'
+        newvalue: bezig
+      - value: '4'
+        newvalue: onbekend
+    - uuid: 1ed0dedd50d94275a507d339f915cc74
+      name: VX Patroni-rol
+      mappings:
+      - value: '-1'
+        newvalue: onbekend
+      - value: '0'
+        newvalue: replica
+      - value: '1'
+        newvalue: leider
+      - value: '2'
+        newvalue: standby-leider
+    - uuid: cb620a0416cd44e180350d8a11b8903b
+      name: VX pg_isready
+      mappings:
+      - value: '0'
+        newvalue: aanvaardt
+      - value: '1'
+        newvalue: weigert
+      - value: '2'
+        newvalue: geen antwoord
+      - value: '3'
+        newvalue: geen poging
+  - uuid: f268ddfb91cb4fb4bfd9d5e4c07b49b3
+    template: Vault-X cluster
+    name: Vault-X cluster
+    description: 'Clusterbrede Vault-X-checks: /health/ready via VIP, DB-VIP, en tellingen over de nodes in hostgroep ''Vault-X'' (VIP precies op één node, één Patroni-leider, streamende replica''s). Koppel aan een hulphost zonder agent, bv. ''vaultx-cluster''.'
+    groups:
+    - name: Templates/Vault-X
+    items:
+    - uuid: 7f3c81acb15842d792e8a19687832811
+      name: 'Vault-X: health via app-VIP'
+      type: HTTP_AGENT
+      key: vaultx.vip.health
+      delay: 1m
+      history: 7d
+      value_type: TEXT
+      url: '{$VX.URL}{$VX.HEALTH.PATH}'
+      timeout: 10s
+      status_codes: '200'
+      description: Body van de health-endpoint via de app-VIP. Geen 200 = item onbeschikbaar = nodata-alarm.
+      tags:
+      - tag: component
+        value: health
+    - uuid: af6b577dae2248a889cb3bbf1a884afc
+      name: 'Vault-X: health OK via VIP'
+      type: DEPENDENT
+      key: vaultx.vip.health.ok
+      delay: '0'
+      value_type: UNSIGNED
+      valuemap:
+        name: VX ja/nee
+      master_item:
+        key: vaultx.vip.health
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'try { var j = JSON.parse(value); } catch (e) { return 0; } return (String(j.status).toLowerCase() === ''ok'' && String(j.database).toLowerCase() === ''up'' && String(j.migrations).toLowerCase() === ''ok'') ? 1 : 0;'
+      tags:
+      - tag: component
+        value: health
+    - uuid: a7d0d1366e0949049f3670ab3792bd4f
+      name: 'Vault-X: DB-VIP bereikbaar vanaf de nodes (5432)'
+      type: CALCULATED
+      key: vaultx.cluster.dbvipready
+      delay: 1m
+      params: max(last_foreach(/*/vaultx.db.vipready?[group="Vault-X"]))
+      value_type: UNSIGNED
+      valuemap:
+        name: VX ja/nee
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: be06d79ddda8423b8d45035176fdc7aa
+        expression: max(/Vault-X cluster/vaultx.cluster.dbvipready,3m)=0
+        name: 'Vault-X: DB-VIP {$VX.DB.VIP}:5432 niet bereikbaar'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Geen enkele node bereikt de database via de DB-VIP (pg_isready op de nodes). De Zabbix-server meet 5432 niet zelf; de firewall laat 5432 alleen voor de clusternodes toe.
+    - uuid: 41e2a176766c47e786e8f9b4f7cefba5
+      name: 'Cluster: nodes met app-VIP'
+      type: CALCULATED
+      key: vaultx.cluster.appvip
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/vaultx.vip.app?[group="Vault-X"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: c55fef03275046e58f3528c9cbe17f44
+        expression: min(/Vault-X cluster/vaultx.cluster.appvip,1m)>1
+        name: 'Vault-X: app-VIP op meer dan één node (split-brain)'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: 'Twee nodes claimen {$VX.APP.VIP}: VRRP-verkeer tussen de nodes geblokkeerd?'
+      - uuid: 9a17c643a13d452cbd188171f03aa8c6
+        expression: max(/Vault-X cluster/vaultx.cluster.appvip,2m)=0
+        name: 'Vault-X: app-VIP op geen enkele node'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'Vault-X: niet bereikbaar of niet gezond via app-VIP'
+          expression: nodata(/Vault-X cluster/vaultx.vip.health,3m)=1 or max(/Vault-X cluster/vaultx.vip.health.ok,2m)=0
+    - uuid: e1f9f1f872e247a593b794faf0e8d75d
+      name: 'Cluster: nodes met DB-VIP'
+      type: CALCULATED
+      key: vaultx.cluster.dbvip
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/vaultx.vip.db?[group="Vault-X"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 7c71179bb4c74705acc3982744b9e656
+        expression: min(/Vault-X cluster/vaultx.cluster.dbvip,1m)>1
+        name: 'Vault-X: DB-VIP op meer dan één node (split-brain)'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 88cbacf9bac442ce88fc9591a6c952cc
+        expression: max(/Vault-X cluster/vaultx.cluster.dbvip,2m)=0
+        name: 'Vault-X: DB-VIP op geen enkele node'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Zie keepalived conf.d-include en script cf_pg.
+        dependencies:
+        - name: 'Vault-X: DB-VIP {$VX.DB.VIP}:5432 niet bereikbaar'
+          expression: max(/Vault-X cluster/vaultx.cluster.dbvipready,3m)=0
+    - uuid: 8585306ff433490c95301624e773ca6d
+      name: 'Cluster: Patroni-leiders'
+      type: CALCULATED
+      key: vaultx.cluster.leaders
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/vaultx.patroni.role?[group="Vault-X"]),"eq",1)
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 0978b19fcbca4420997434fc2c6028fe
+        expression: max(/Vault-X cluster/vaultx.cluster.leaders,1m)=0
+        name: 'Vault-X: geen Patroni-leider in het cluster'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: 'Geen enkele node is Patroni-leider: de database is alleen-lezen of weg.'
+      - uuid: 3270a3da4ff345ac9ad8dc8a98afff5c
+        expression: min(/Vault-X cluster/vaultx.cluster.leaders,1m)>1
+        name: 'Vault-X: meer dan één Patroni-leider'
+        priority: DISASTER
+        tags:
+        - tag: scope
+          value: availability
+        description: Split-brain in de database.
+    - uuid: fda007c70476406189642fafee280dca
+      name: 'Cluster: streamende replica''s'
+      type: CALCULATED
+      key: vaultx.cluster.streaming
+      delay: 1m
+      value_type: FLOAT
+      params: sum(last_foreach(/*/vaultx.patroni.streaming?[group="Vault-X"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 6af59d4161bc440ba1829a24cb1135f8
+        expression: max(/Vault-X cluster/vaultx.cluster.streaming,10m)<{$VX.PG.REPLICAS.MIN}
+        name: 'Vault-X: minder dan {$VX.PG.REPLICAS.MIN} streamende replica''s (DB-HA gedegradeerd)'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Op 6/12 bleek DB-HA feitelijk weg (cf-01 lag 30 GB, cf-03 timeline-fork) zonder dat iemand het zag.
+        dependencies:
+        - name: 'Vault-X: geen Patroni-leider in het cluster'
+          expression: max(/Vault-X cluster/vaultx.cluster.leaders,1m)=0
+    - uuid: ecb00d06e29041929963cede0936a8fd
+      name: 'Cluster: actieve cf-vaultx'
+      type: CALCULATED
+      key: vaultx.cluster.api
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/vaultx.api.service?[group="Vault-X"]),"eq",1)
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: ff9452250ebe49038049c64108b46c59
+      name: 'Cluster: leeftijd nieuwste back-up (alle nodes)'
+      type: CALCULATED
+      key: vaultx.cluster.backupage
+      delay: 1m
+      value_type: FLOAT
+      params: min(last_foreach(/*/vaultx.backup.age?[group="Vault-X"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 51b8dd97464f4ff3afddca8e6bbdf572
+        expression: min(/Vault-X cluster/vaultx.cluster.backupage,30m)>{$VX.BACKUP.MAXAGE}
+        name: 'Vault-X: geen back-up jonger dan {$VX.BACKUP.MAXAGE}'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Geen enkele node heeft een recente dump in /var/backups/cf-vaultx. De back-up draait alleen op de node met de DB-VIP en sloeg eerder stil over ('geslaagd' zonder dump, 18-22/11).
+    - uuid: 440e0609ed2a47e1a813956ea685517f
+      name: 'Cluster: nodes met verse status'
+      type: CALCULATED
+      key: vaultx.cluster.nodesup
+      delay: 1m
+      value_type: FLOAT
+      params: count(last_foreach(/*/vaultx.status.age?[group="Vault-X"]),"lt",{$VX.STATUS.MAXAGE})
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: 3f3388cbe9a34ea9b9a033f0d126cafb
+        expression: max(/Vault-X cluster/vaultx.cluster.nodesup,5m)<{$VX.NODES.MIN}
+        name: 'Vault-X: minder dan {$VX.NODES.MIN} nodes leveren status'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Een of meer Vault-X-nodes ligt plat of de collector draait niet. Met 2 nodes geen quorum-marge.
+    macros:
+    - macro: '{$VX.URL}'
+      value: http://192.168.115.160
+      description: Basis-URL via app-VIP
+    - macro: '{$VX.APP.VIP}'
+      value: 192.168.115.160
+      description: App-VIP
+    - macro: '{$VX.DB.VIP}'
+      value: 192.168.115.161
+      description: DB-VIP
+    - macro: '{$VX.HEALTH.PATH}'
+      value: /health/ready
+      description: Health-pad
+    - macro: '{$VX.PG.REPLICAS.MIN}'
+      value: '2'
+      description: Minimaal aantal streamende replica's
+    - macro: '{$VX.BACKUP.MAXAGE}'
+      value: '93600'
+      description: Max. leeftijd nieuwste back-up (s, 26 u)
+    - macro: '{$VX.NODES.MIN}'
+      value: '3'
+      description: Minimaal aantal nodes met verse status
+    - macro: '{$VX.STATUS.MAXAGE}'
+      value: '180'
+      description: Max. leeftijd statusbestand (s)
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: vaultx
+    valuemaps:
+    - uuid: 5d436d42e3354138b23d73405cb01b77
+      name: VX ja/nee
+      mappings:
+      - value: '0'
+        newvalue: nee
+      - value: '1'
+        newvalue: ja
+  triggers:
+  - uuid: c1789737dffd4fbea278d38a5e295e98
+    expression: min(/Vault-X node by Zabbix agent/vaultx.vip.db,2m)=1 and max(/Vault-X node by Zabbix agent/vaultx.patroni.role,2m)<>1
+    name: 'Vault-X-node: DB-VIP staat op node die geen Patroni-leider is'
+    priority: HIGH
+    description: De DB-VIP hoort op de Patroni-leider (keepalived-script cf_pg). Anders schrijft Vault-X naar een replica of niets.
+    dependencies: *id004
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 687607230c2345b3abe01764f4c7345d
+    expression: min(/Vault-X node by Zabbix agent/vaultx.patroni.role,3m)=1 and max(/Vault-X node by Zabbix agent/vaultx.vip.db,3m)=0
+    name: 'Vault-X-node: Patroni-leider zonder DB-VIP'
+    priority: HIGH
+    description: 'Leider heeft de DB-VIP niet: o.a. ontbrekende ''include /etc/keepalived/conf.d/*.conf'' (6/12).'
+    dependencies:
+    - *id001
+    - *id003
+    - *id005
+    - name: 'Vault-X-node: keepalived draait niet'
+      expression: min(/Vault-X node by Zabbix agent/vaultx.keepalived.service,2m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 8cf8c6dda57243faa8cfb9e63f341431
+    expression: nodata(/Vault-X cluster/vaultx.vip.health,3m)=1 or max(/Vault-X cluster/vaultx.vip.health.ok,2m)=0
+    name: 'Vault-X: niet bereikbaar of niet gezond via app-VIP'
+    priority: DISASTER
+    tags:
+    - tag: scope
+      value: availability
+    description: GET {$VX.URL}{$VX.HEALTH.PATH} geeft al 2-3 min geen 200 met status ok. vaultx.jbogaert.be is dan plat.
+  - uuid: 2c920fcb84e3401fbe80c6baec386fb5
+    expression: nodata(/Vault-X node by Zabbix agent/vaultx.status,5m)=1 or last(/Vault-X node by Zabbix agent/vaultx.status.age)>{$VX.STATUS.MAXAGE}
+    name: 'Vault-X-node: geen verse statusgegevens (collector of agent ligt stil)'
+    priority: AVERAGE
+    description: 'De timer vaultx-zbx.timer schrijft elke 30 s /run/vaultx-zbx/status.json. Controleer: systemctl status vaultx-zbx.timer vaultx-zbx.service'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 930a19719d1743298ab547cf23f2bfa5
+    expression: min(/Vault-X node by Zabbix agent/vaultx.vip.app,2m)=1 and max(/Vault-X node by Zabbix agent/vaultx.health.ok,2m)=0
+    name: 'Vault-X-node: VIP-node meldt ready niet OK'
+    priority: HIGH
+    description: GET {$VX.HEALTH.PATH} op 127.0.0.1 geeft geen 200 met status ok op de node met de app-VIP.
+    dependencies:
+    - *id001
+    - name: 'Vault-X-node: cf-vaultx draait niet'
+      expression: max(/Vault-X node by Zabbix agent/vaultx.api.service,3m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 9eaa72a9ae49415f80037443d1c2a312
+    expression: min(/Vault-X node by Zabbix agent/vaultx.vip.app,2m)=1 and max(/Vault-X node by Zabbix agent/vaultx.health.dbok,2m)=0
+    name: 'Vault-X-node: ready meldt database niet up'
+    priority: HIGH
+    description: '/health/ready op de VIP-node: database niet ''up''.'
+    dependencies:
+    - *id001
+    - name: 'Vault-X-node: cf-vaultx draait niet'
+      expression: max(/Vault-X node by Zabbix agent/vaultx.api.service,3m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: b4e5169a596a4750bfe055986e5bdcd3
+    expression: min(/Vault-X node by Zabbix agent/vaultx.vip.app,5m)=1 and max(/Vault-X node by Zabbix agent/vaultx.health.migrations,5m)=0
+    name: 'Vault-X-node: migraties niet ok'
+    priority: HIGH
+    description: '/health/ready meldt migrations niet ok: code en databaseschema lopen uit elkaar (half gelukte update?).'
+    dependencies:
+    - *id001
+    - name: 'Vault-X-node: cf-vaultx draait niet'
+      expression: max(/Vault-X node by Zabbix agent/vaultx.api.service,3m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 2a0fe26b0d5e4406ba3928e165840145
+    expression: max(/Vault-X node by Zabbix agent/vaultx.patroni.role,5m)=0 and max(/Vault-X node by Zabbix agent/vaultx.patroni.streaming,{$VX.PG.STREAM.TIME})=0
+    name: 'Vault-X-node: PostgreSQL-replica repliceert niet'
+    priority: HIGH
+    description: 'Deze node is replica maar streamt niet van de leader (bv. WAL al weg, timeline-fork). DB-HA bestaat dan feitelijk niet. Herstel: patronictl reinit (CF mag dit automatisch).'
+    dependencies: *id004
+    tags:
+    - tag: scope
+      value: availability

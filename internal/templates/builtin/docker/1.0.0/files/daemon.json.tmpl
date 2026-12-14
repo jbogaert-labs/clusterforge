@@ -1,0 +1,12 @@
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "{{ .params.log_max_size }}",
+    "max-file": "{{ .params.log_max_files }}"
+  },
+  "live-restore": true,
+  "registry-mirrors": ["https://mirror.gcr.io"],
+  "default-address-pools": [
+    { "base": "10.200.0.0/15", "size": 24 }
+  ]
+}

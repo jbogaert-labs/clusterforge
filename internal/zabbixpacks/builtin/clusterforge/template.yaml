@@ -1,0 +1,2176 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 622e0d89973442d6874e41cefb5f71ae
+    name: Templates/ClusterForge
+  templates:
+  - uuid: 2ad36888b5374489891d81e6dd69d1cb
+    template: ClusterForge node by Zabbix agent
+    name: ClusterForge node by Zabbix agent
+    description: Bewaking van een ClusterForge-HA-node (CF-service, keepalived/VIP's, Patroni/PostgreSQL, etcd, standby, geheugen/OOM, schijf, certificaat). ClusterForge zet de collector en de UserParameter
+      zelf op de node (Monitoring > Zabbix > Templates, plugin Zabbix-templates). Versie 1.1 van 7/12/2026.
+    groups:
+    - name: Templates/ClusterForge
+    items:
+    - uuid: 6bbd1a959d1143af85a40ba50f098f1a
+      name: 'ClusterForge: status (ruw)'
+      type: ZABBIX_ACTIVE
+      key: clusterforge.status
+      delay: '{$CF.STATUS.INTERVAL}'
+      history: 1d
+      value_type: TEXT
+      description: JSON van /run/clusterforge-zbx/status.json (UserParameter clusterforge.status). Master voor alle afhankelijke items. ClusterForge zet de collector en de UserParameter zelf (plugin Zabbix-templates).
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 526ae67b6c2a49c2b2dd6ba0a657c554
+      name: 'ClusterForge: leeftijd statusbestand'
+      type: DEPENDENT
+      key: clusterforge.status.age
+      delay: '0'
+      units: s
+      value_type: UNSIGNED
+      master_item:
+        key: clusterforge.status
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var s = JSON.parse(value); var a = Math.floor(Date.now()/1000) - (s.ts || 0); return a < 0 ? 0 : a;'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: dde81fcdfe0d4cc59523c3ee1897a5b8
+      name: 'ClusterForge: app-VIP op deze node'
+      type: DEPENDENT
+      key: clusterforge.vip.app
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_app
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: vip
+      description: 1 = deze node draagt de app-VIP ({$CF.APP.VIP}).
+      valuemap:
+        name: CF ja/nee
+    - uuid: 96e243990e79470fa8db74eb971aab10
+      name: 'ClusterForge: DB-VIP op deze node'
+      type: DEPENDENT
+      key: clusterforge.vip.db
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_db
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: vip
+      description: 1 = deze node draagt de DB-VIP ({$CF.DB.VIP}).
+      valuemap:
+        name: CF ja/nee
+    - uuid: 47a7e6f3ac73408b96e021e0266ce557
+      name: 'ClusterForge: keepalived-service'
+      type: DEPENDENT
+      key: clusterforge.keepalived.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: keepalived
+      valuemap:
+        name: CF systemd
+      triggers:
+      - uuid: 5b5e82dad53540bba75abd608dccfc09
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.keepalived.service,2m)<>1
+        name: 'ClusterForge-node: keepalived draait niet'
+        priority: HIGH
+        description: Zonder keepalived kan deze node geen VIP's (app .154 / DB .155) overnemen.
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 4962fdfc07ea49debbd01d2b98cf0269
+      name: 'ClusterForge: keepalived-instances in FAULT'
+      type: DEPENDENT
+      key: clusterforge.keepalived.fault
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_fault
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: keepalived
+      triggers:
+      - uuid: 9a9353b036a74eadb0b427ba77f14a1f
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.keepalived.fault,1m)>0
+        name: 'ClusterForge-node: keepalived-instance in FAULT'
+        priority: HIGH
+        description: Een VRRP-instance staat in FAULT (checkscript faalt of interface weg). Zie journalctl -u keepalived.
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        - name: 'ClusterForge-node: keepalived draait niet'
+          expression: min(/ClusterForge node by Zabbix agent/clusterforge.keepalived.service,2m)<>1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c2947c2c8d194046a3eea17225e0ac3e
+      name: 'ClusterForge: keepalived-instances MASTER'
+      type: DEPENDENT
+      key: clusterforge.keepalived.master
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_master
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: keepalived
+    - uuid: cd031fae9fe04354a85ae4e3a9a56edf
+      name: 'ClusterForge: keepalived-toestand per instance'
+      type: DEPENDENT
+      key: clusterforge.keepalived.instances
+      delay: '0'
+      value_type: TEXT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.keepalived_instances
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: keepalived
+    - uuid: 6fcac94489544d18a146fa920a31fc8d
+      name: 'ClusterForge: service cf-clusterforge'
+      type: DEPENDENT
+      key: clusterforge.cf.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cf_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: cf
+      valuemap:
+        name: CF systemd
+      triggers:
+      - uuid: 198d2f0da27a4974b1b66a3185a389ab
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.cf.service,{$CF.FAILED.TIME})=2
+        name: 'ClusterForge-node: service cf-clusterforge staat op failed'
+        priority: AVERAGE
+        description: Ook op standby-nodes hoort de unit niet op 'failed' te staan (gezien 6/12). Een standby op failed neemt de VIP niet goed over. systemctl reset-failed / status.
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: fc08da233bbd4884aa1beeba0e56f3d1
+      name: 'ClusterForge: herstarts cf-clusterforge'
+      type: DEPENDENT
+      key: clusterforge.cf.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cf_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: cf
+    - uuid: c8e0a40556e547939b5ba2ed65790a78
+      name: 'ClusterForge: draaiende CF-containers'
+      type: DEPENDENT
+      key: clusterforge.cf.containers
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cf_containers_running
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: cf
+    - uuid: 15b6895c3b9d436299f9a408b89c6448
+      name: 'ClusterForge: health HTTP-code (lokaal)'
+      type: DEPENDENT
+      key: clusterforge.health.http
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_http
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: health
+    - uuid: 5bfeb8f67d8c40db81599d26fa81efd4
+      name: 'ClusterForge: health-responstijd (lokaal)'
+      type: DEPENDENT
+      key: clusterforge.health.ms
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_ms
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: health
+      units: ms
+    - uuid: 7442c51fe89b49a1bfc09d8c024d1c8e
+      name: 'ClusterForge: health OK (lokaal)'
+      type: DEPENDENT
+      key: clusterforge.health.ok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: CF ja/nee
+    - uuid: 12e8c0d1b2724a1da4ae0cd4446c5109
+      name: 'ClusterForge: health database OK (lokaal)'
+      type: DEPENDENT
+      key: clusterforge.health.dbok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_db_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: CF ja/nee
+    - uuid: e14ddc014164456d98aeff5bc5cf6103
+      name: 'ClusterForge: versie'
+      type: DEPENDENT
+      key: clusterforge.version
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.version
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: version
+      triggers:
+      - uuid: e462be0bab0643349e9ea8d69ef444ee
+        expression: change(/ClusterForge node by Zabbix agent/clusterforge.version)<>0 and length(last(/ClusterForge node by Zabbix agent/clusterforge.version))>0
+        name: 'ClusterForge-node: versie gewijzigd'
+        priority: INFO
+        description: 'Informatief: nieuwe ClusterForge-versie actief op deze node.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 5e53b606d5e44dc9967a9c6c64c080b8
+      name: 'Patroni: service'
+      type: DEPENDENT
+      key: clusterforge.patroni.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CF systemd
+      triggers:
+      - uuid: 603b0270749b4db48b964df44d528411
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.service,2m)<>1
+        name: 'ClusterForge-node: Patroni-service draait niet'
+        priority: HIGH
+        description: 'Patroni beheert PostgreSQL. Status: systemctl status patroni; journalctl -u patroni.'
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 04c18f0c526d4834b8c60ccce924c39e
+      name: 'Patroni: herstarts'
+      type: DEPENDENT
+      key: clusterforge.patroni.restarts
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_restarts
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: 6fd991b5c9a64ba2b06158c939390942
+      name: 'Patroni: REST API bereikbaar'
+      type: DEPENDENT
+      key: clusterforge.patroni.api
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_api_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CF ja/nee
+      triggers:
+      - uuid: 6c4c73170d104043be9fff870b337e21
+        expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.api,3m)=0
+        name: 'ClusterForge-node: Patroni REST API antwoordt niet'
+        priority: AVERAGE
+        description: GET /patroni op de lokale Patroni-API faalt (poort uit restapi.listen).
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        - name: 'ClusterForge-node: Patroni-service draait niet'
+          expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.service,2m)<>1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 5748f96b33064290925f99075ce5a51b
+      name: 'Patroni: rol'
+      type: DEPENDENT
+      key: clusterforge.patroni.role
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_role
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CF Patroni-rol
+    - uuid: 22196053caf0462696cd2102a60406d0
+      name: 'Patroni: toestand'
+      type: DEPENDENT
+      key: clusterforge.patroni.state
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_state
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      triggers:
+      - uuid: f12973e1f7594cb3ba3abb54124f0ced
+        expression: count(/ClusterForge node by Zabbix agent/clusterforge.patroni.state,{$CF.PG.STUCK.TIME},"regexp","^(running|streaming)$")=0 and count(/ClusterForge node by Zabbix agent/clusterforge.patroni.state,{$CF.PG.STUCK.TIME})>0
+        name: 'ClusterForge-node: Patroni blijft hangen in starting/stopping'
+        priority: HIGH
+        description: Patroni meldt al {$CF.PG.STUCK.TIME} geen 'running' (bv. 'starting as standby' zonder leider, 6/12).
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        - name: 'ClusterForge-node: Patroni-service draait niet'
+          expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.service,2m)<>1
+        - name: 'ClusterForge-node: Patroni REST API antwoordt niet'
+          expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.api,3m)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: cb1412e9eaec4fabbf505865b2c2828c
+      name: 'Patroni: replica streamt'
+      type: DEPENDENT
+      key: clusterforge.patroni.streaming
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.replica_streaming
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CF ja/nee
+    - uuid: 55c7cfa3205a4db48e66719ed019d533
+      name: 'Patroni: timeline'
+      type: DEPENDENT
+      key: clusterforge.patroni.timeline
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.timeline
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: 702d77bea4d54b01a3319e0db5eaa9cd
+      name: 'Patroni: andere timeline dan leider'
+      type: DEPENDENT
+      key: clusterforge.patroni.timeline_diff
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.timeline_diff
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CF ja/nee
+      triggers:
+      - uuid: aef2fb4e06bd4af2b4a4a699e23bf0b5
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.timeline_diff,5m)=1
+        name: 'ClusterForge-node: replica zit op andere timeline dan de leider'
+        priority: HIGH
+        description: 'Timeline-fork (zoals cf-03 op 6/12). Lost zichzelf niet op: reinit nodig.'
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        - name: 'ClusterForge-node: Patroni-service draait niet'
+          expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.service,2m)<>1
+        - name: 'ClusterForge-node: Patroni REST API antwoordt niet'
+          expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.api,3m)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 221183687dae42cca4f9804ca2970066
+      name: 'Patroni: aantal leiders (zicht van deze node)'
+      type: DEPENDENT
+      key: clusterforge.patroni.leaders
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cluster_leaders
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      triggers:
+      - uuid: 0f95b76d93814388ae4558e7da9448f0
+        expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.leaders,2m)=0
+        name: 'ClusterForge-node: Patroni ziet geen leider'
+        priority: AVERAGE
+        description: Volgens /cluster op deze node is er geen leader. Clusterbrede alarmering zit in de cluster-template.
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        - name: 'ClusterForge-node: Patroni-service draait niet'
+          expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.service,2m)<>1
+        - name: 'ClusterForge-node: Patroni REST API antwoordt niet'
+          expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.api,3m)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 7c39c0ef39084401826a92cc4b6cf5da
+      name: 'Patroni: aantal leden'
+      type: DEPENDENT
+      key: clusterforge.patroni.members
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cluster_members
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+    - uuid: 929f2005d95a4b65adf6a4ee2de8a762
+      name: 'Patroni: replicatie-achterstand deze node'
+      type: DEPENDENT
+      key: clusterforge.patroni.lag
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.own_lag_bytes
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      units: B
+      triggers:
+      - uuid: d2b1a62b49ea452caa9fd3e4fe9a0026
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.lag,5m)>{$CF.PG.LAG.WARN}
+        name: 'ClusterForge-node: replica-achterstand > {$CF.PG.LAG.WARN}'
+        priority: WARNING
+        description: Replica loopt achter op de leider.
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        - name: 'ClusterForge-node: Patroni-service draait niet'
+          expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.service,2m)<>1
+        - name: 'ClusterForge-node: Patroni REST API antwoordt niet'
+          expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.api,3m)=0
+        - name: 'ClusterForge-node: PostgreSQL-replica repliceert niet'
+          expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.role,5m)=0 and max(/ClusterForge node by Zabbix agent/clusterforge.patroni.streaming,{$CF.PG.STREAM.TIME})=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 8686816346d94dffbaebdc85e40f94f3
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.lag,10m)>{$CF.PG.LAG.HIGH}
+        name: 'ClusterForge-node: replica-achterstand > {$CF.PG.LAG.HIGH}'
+        priority: HIGH
+        description: 'Grote achterstand: WAL kan wegvallen, dan helpt alleen nog reinit.'
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        - name: 'ClusterForge-node: Patroni-service draait niet'
+          expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.service,2m)<>1
+        - name: 'ClusterForge-node: Patroni REST API antwoordt niet'
+          expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.api,3m)=0
+        - name: 'ClusterForge-node: PostgreSQL-replica repliceert niet'
+          expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.role,5m)=0 and max(/ClusterForge node by Zabbix agent/clusterforge.patroni.streaming,{$CF.PG.STREAM.TIME})=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 82bf6b79b4d04958ab7feed8e4e656d3
+      name: 'Patroni: grootste replica-achterstand cluster'
+      type: DEPENDENT
+      key: clusterforge.patroni.maxlag
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.max_lag_bytes
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      units: B
+    - uuid: 94061d1ea2a542758116f87d5e76d720
+      name: 'PostgreSQL: pg_isready'
+      type: DEPENDENT
+      key: clusterforge.pg.isready
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_isready
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: pg
+      valuemap:
+        name: CF pg_isready
+      triggers:
+      - uuid: f2b57e6818564d44beca6206afc22398
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.pg.isready,{$CF.PG.STUCK.TIME})>=1 and max(/ClusterForge node by Zabbix agent/clusterforge.pg.isready,{$CF.PG.STUCK.TIME})<=2
+        name: 'ClusterForge-node: PostgreSQL weigert verbindingen of antwoordt niet'
+        priority: HIGH
+        description: pg_isready = 'rejecting connections' sinds {$CF.PG.STUCK.TIME}. Op 6/12 bleef een oude postmaster hangen in 'shutting down' na een OOM-kill van Patroni; alleen pg_ctl stop -m immediate
+          hielp.
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 307851aac2b340ab83060469f0ef99e5
+      name: 'PostgreSQL: alleen checkpointer actief'
+      type: DEPENDENT
+      key: clusterforge.pg.only_checkpointer
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_only_checkpointer
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: pg
+      valuemap:
+        name: CF ja/nee
+    - uuid: c5d48211107c44dd8c332f963e65fdf9
+      name: OOM-kills (cgroup, teller)
+      type: DEPENDENT
+      key: clusterforge.oom.kills
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.oom_kills
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: oom
+    - uuid: bfa68321236b4dc0bd1ae24e84c11b0d
+      name: OOM-kills nieuw
+      type: DEPENDENT
+      key: clusterforge.oom.new
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.oom_kills
+        error_handler: DISCARD_VALUE
+      - type: SIMPLE_CHANGE
+        parameters:
+        - ''
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: oom
+      triggers:
+      - uuid: b480114db1524820b82cbcfff2e7680f
+        expression: max(/ClusterForge node by Zabbix agent/clusterforge.oom.new,30m)>0
+        name: 'ClusterForge-node: OOM-kill in container'
+        priority: AVERAGE
+        description: 'De kernel heeft in deze CT een proces gekild wegens geheugengebrek (6/12: Patroni). Zie journalctl en het geheugengebruik. Lost vanzelf op na 30 min zonder nieuwe kills.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: abde51ab77404dd882f8a7692d8fbef6
+      name: 'Patroni: laatste stop was OOM-kill'
+      type: DEPENDENT
+      key: clusterforge.patroni.oom
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_oom_result
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CF ja/nee
+    - uuid: 12a94038855d4c06a501896ede13bb2d
+      name: Geheugen beschikbaar (%)
+      type: DEPENDENT
+      key: clusterforge.mem.pavailable
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.mem_available_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: mem
+      units: '%'
+      triggers:
+      - uuid: 26e69b17ac544cf38cbaa0a90a6cff94
+        expression: max(/ClusterForge node by Zabbix agent/clusterforge.mem.pavailable,5m)<{$CF.MEM.WARN}
+        name: 'ClusterForge-node: weinig geheugen (< {$CF.MEM.WARN}%)'
+        priority: WARNING
+        description: CT's hebben 3 GB. Bij te weinig geheugen sneuvelt Patroni als eerste (6/12).
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 1b6c38753d4c4e62a94a7e236ccc3211
+        expression: max(/ClusterForge node by Zabbix agent/clusterforge.mem.pavailable,2m)<{$CF.MEM.CRIT}
+        name: 'ClusterForge-node: bijna geen geheugen (< {$CF.MEM.CRIT}%)'
+        priority: HIGH
+        description: OOM-kill dreigt.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 9adf4fd4abc5414b97a62113372ded0b
+      name: Load (5 min)
+      type: DEPENDENT
+      key: clusterforge.load5
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.load5
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: load5
+      triggers:
+      - uuid: 44a33ecdeafc4fdabfa1c18a1b1bd860
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.load5,10m)>{$CF.LOAD.MAX}
+        name: 'ClusterForge-node: hoge load (> {$CF.LOAD.MAX})'
+        priority: WARNING
+        description: 'Hoge load (6/12: 18 tijdens drift-herstel). Geen updates/herstel op de DB-primary nu.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 8dfd6b67a42f4c8ab9ba4dd89a4fd339
+      name: NATS luistert op 4222
+      type: DEPENDENT
+      key: clusterforge.nats.listen
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.nats_listen
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: nats
+      valuemap:
+        name: CF ja/nee
+    - uuid: b96a486ca92b48df8ab361d596272c36
+      name: 'etcd: service'
+      type: DEPENDENT
+      key: clusterforge.etcd.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.etcd_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: etcd
+      valuemap:
+        name: CF systemd
+      triggers:
+      - uuid: f1167906693e4e2695c46c34d7516e5d
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.service,2m)<>1
+        name: 'ClusterForge-node: etcd draait niet'
+        priority: HIGH
+        description: etcd is de DCS van Patroni. Zonder etcd op een meerderheid van de nodes kiest Patroni geen leider meer.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    - uuid: fac02e8a48144490a480453c6cfce90c
+      name: 'etcd: lokaal gezond'
+      type: DEPENDENT
+      key: clusterforge.etcd.healthy
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.etcd_healthy
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: etcd
+      description: GET http://127.0.0.1:2379/health op deze node.
+      valuemap:
+        name: CF ja/nee
+      triggers:
+      - uuid: c6863469652841648a765910bb60826a
+        expression: max(/ClusterForge node by Zabbix agent/clusterforge.etcd.healthy,3m)=0 and last(/ClusterForge node by Zabbix agent/clusterforge.etcd.service)=1
+        name: 'ClusterForge-node: etcd draait maar is niet gezond'
+        priority: AVERAGE
+        description: etcd antwoordt niet of zegt health=false (geen leider gezien, alarmen, schijf vol?). etcdctl endpoint status --cluster -w table.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        - name: 'ClusterForge-node: etcd draait niet'
+          expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.service,2m)<>1
+    - uuid: 337425eb436740e388cf2acc30d5a316
+      name: 'etcd: leden'
+      type: DEPENDENT
+      key: clusterforge.etcd.members
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.etcd_members
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: etcd
+    - uuid: 1ff4a3cecbf0467595dcff43f377ecb6
+      name: 'etcd: gezonde leden'
+      type: DEPENDENT
+      key: clusterforge.etcd.members_healthy
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.etcd_members_healthy
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: etcd
+      triggers:
+      - uuid: 617bbe7b45064cfab6aa0f96b4f025f7
+        expression: last(/ClusterForge node by Zabbix agent/clusterforge.etcd.members)>0 and max(/ClusterForge node by Zabbix agent/clusterforge.etcd.members_healthy,2m)*2<=last(/ClusterForge node by Zabbix
+          agent/clusterforge.etcd.members)
+        name: 'ClusterForge: etcd heeft geen quorum ({ITEM.LASTVALUE1} leden, {ITEM.LASTVALUE2} gezond)'
+        priority: DISASTER
+        description: 'Minder dan een meerderheid van de etcd-leden is gezond. Patroni kan geen leider houden: de database gaat naar read-only en CF naar alleen-lezen.'
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        - name: 'ClusterForge-node: etcd draait niet'
+          expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.service,2m)<>1
+      - uuid: 6b2ca1bfca494a91ae5c28a72cda9896
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.members_healthy,5m)<last(/ClusterForge node by Zabbix agent/clusterforge.etcd.members) and max(/ClusterForge node by Zabbix agent/clusterforge.etcd.members_healthy,2m)*2>last(/ClusterForge
+          node by Zabbix agent/clusterforge.etcd.members)
+        name: 'ClusterForge: etcd-lid onbereikbaar ({ITEM.LASTVALUE1} van {ITEM.LASTVALUE2} gezond)'
+        priority: WARNING
+        description: Eén etcd-lid antwoordt niet. Quorum is er nog, maar er mag niets meer uitvallen.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        - name: 'ClusterForge-node: etcd draait niet'
+          expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.service,2m)<>1
+    - uuid: d2c51fa00148492d92a615620456ee5b
+      name: 'etcd: ziet een leider'
+      type: DEPENDENT
+      key: clusterforge.etcd.leader
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.etcd_has_leader
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: etcd
+      valuemap:
+        name: CF ja/nee
+      triggers:
+      - uuid: 61d07d6f54824306b776b89faad1dd20
+        expression: max(/ClusterForge node by Zabbix agent/clusterforge.etcd.leader,2m)=0 and last(/ClusterForge node by Zabbix agent/clusterforge.etcd.service)=1
+        name: 'ClusterForge-node: etcd ziet geen leider'
+        priority: HIGH
+        description: De lokale etcd kent geen raft-leider (netwerksplitsing of quorumverlies).
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+        - name: 'ClusterForge-node: etcd draait niet'
+          expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.service,2m)<>1
+    - uuid: 3384377851d74b5eaf9bea8633d7fce6
+      name: 'Standby: klaar om VIP over te nemen'
+      type: DEPENDENT
+      key: clusterforge.standby.ready
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.standby_ready
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: standby
+      description: 'clusterforge-ctl.sh klaar: Docker, keepalived-check, image, hoofdsleutel, vrij geheugen. -1 = niet gemeten.'
+      valuemap:
+        name: CF ja/nee
+    - uuid: 6f0c5e65f4f948b19727458f280a4773
+      name: 'Standby: reden niet klaar'
+      type: DEPENDENT
+      key: clusterforge.standby.reason
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.standby_reason
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: standby
+      history: 7d
+      trends: '0'
+    - uuid: b61d1d821c2540bfb8fcab5059c174f2
+      name: 'Health: alleen-lezen'
+      type: DEPENDENT
+      key: clusterforge.health.readonly
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_read_only
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: health
+      description: 1 = de database laat alleen lezen toe (meerderheid weg); CF geeft 503 read_only op wijzigingen.
+      valuemap:
+        name: CF ja/nee
+    - uuid: ea270d4e933c40e69b039f670c0ae9b8
+      name: 'Health: NATS van de server'
+      type: DEPENDENT
+      key: clusterforge.health.nats
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_nats_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: health
+      description: 1 ok, 0 onbereikbaar, -1 uit of niet gemeten.
+    - uuid: 5b2a8b0b126a4f7da0549ffb67ff8340
+      name: 'Health: VictoriaMetrics vanuit de server'
+      type: DEPENDENT
+      key: clusterforge.health.metrics
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health_metrics_ok
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: health
+      description: 1 ok, 0 onbereikbaar, -1 uit of niet gemeten.
+    - uuid: 044d7bbc0a534fab99679080c887ea68
+      name: 'VictoriaMetrics: service cf-clusterforge-vm'
+      type: DEPENDENT
+      key: clusterforge.vm.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: victoriametrics
+      valuemap:
+        name: CF systemd
+      triggers:
+      - uuid: b3cdc38c3f9d461191d11622576315fa
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.vm.service,5m)<>1
+        name: 'ClusterForge-node: VictoriaMetrics (cf-clusterforge-vm) draait niet'
+        priority: AVERAGE
+        description: De server schrijft metrics naar elke node; hier ontbreken ze na een failover.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    - uuid: dd71fcf74b8c400e9c8d1c3aaf339a6c
+      name: 'Docker: service'
+      type: DEPENDENT
+      key: clusterforge.docker.service
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.docker_service
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: docker
+      valuemap:
+        name: CF systemd
+      triggers:
+      - uuid: 4a52ce20bfb846cdbdbfe261711ab53c
+        expression: min(/ClusterForge node by Zabbix agent/clusterforge.docker.service,2m)<>1
+        name: 'ClusterForge-node: Docker draait niet'
+        priority: HIGH
+        description: Zonder Docker kan deze node de server niet starten en dus het VIP niet overnemen.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+          expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    - uuid: e1ba3ebbb68c4ae88bdb486fad8ac8ff
+      name: 'PostgreSQL: postmaster zonder Patroni'
+      type: DEPENDENT
+      key: clusterforge.pg.orphan
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_orphan
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      description: 1 = er draait een postmaster waarvan de ouder geen Patroni is (6/12). CF ruimt dit na 2 min op (agent 62).
+      valuemap:
+        name: CF ja/nee
+    - uuid: ab193c8be23944bf976a86e4d1ffe75d
+      name: 'Patroni: herstart nodig'
+      type: DEPENDENT
+      key: clusterforge.pg.pending_restart
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_pending_restart
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      valuemap:
+        name: CF ja/nee
+    - uuid: 9f82a5cfcf8140699f1f39cfe95062a8
+      name: 'Patroni: replica-reinits laatste 6 u'
+      type: DEPENDENT
+      key: clusterforge.pg.reinit_6h
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.patroni_reinit_6h
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: patroni
+      description: Aantal reinitialize-meldingen van Patroni in de journal van de laatste 6 uur. CF doet hoogstens één automatische reinit per 6 u.
+    - uuid: c889e11677484b1a961a2ed18714a6d5
+      name: 'PostgreSQL: verbindingen'
+      type: DEPENDENT
+      key: clusterforge.pg.connections
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_connections
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: postgresql
+    - uuid: 8892e4ee00974d24880985fb69ce9c3b
+      name: 'PostgreSQL: idle verbindingen'
+      type: DEPENDENT
+      key: clusterforge.pg.connections_idle
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_connections_idle
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: postgresql
+    - uuid: e6785b3473114f3281f4b7e6c441d9d0
+      name: 'PostgreSQL: max_connections'
+      type: DEPENDENT
+      key: clusterforge.pg.max_connections
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_max_connections
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: postgresql
+    - uuid: 038906a8c7094f31938f9ef0929a2778
+      name: 'PostgreSQL: verbindingen in gebruik'
+      type: DEPENDENT
+      key: clusterforge.pg.connections_pct
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_connections_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: postgresql
+      units: '%'
+      description: -1 = niet gemeten (PostgreSQL weigert of psql ontbreekt).
+    - uuid: 25e09841052249ad80052f336b83f44f
+      name: 'Schijf: / gebruikt'
+      type: DEPENDENT
+      key: clusterforge.disk.root_pct
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.disk_root_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: disk
+      units: '%'
+    - uuid: 839c2ed6eb4541bea03fa0fa1a4e7b6a
+      name: 'Schijf: /var/lib/postgresql gebruikt'
+      type: DEPENDENT
+      key: clusterforge.disk.pg_pct
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.disk_pg_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: disk
+      units: '%'
+    - uuid: 3e3319cd0aa24257acafe15f8995d070
+      name: 'Schijf: inodes / gebruikt'
+      type: DEPENDENT
+      key: clusterforge.disk.inode_pct
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.disk_root_inode_pct
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: disk
+      units: '%'
+    - uuid: edd3a32093ec40c68de992b7d73b4481
+      name: 'VIP: app-VIP ook elders actief'
+      type: DEPENDENT
+      key: clusterforge.vip.app_dup
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_app_dup
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: vip
+      description: 'Alleen op de node met het VIP: arping -D ziet een ander MAC-adres op het VIP. -1 = niet gemeten.'
+      valuemap:
+        name: CF ja/nee
+    - uuid: 3d670c0429af47b3b42089e00d3dda77
+      name: 'VIP: DB-VIP ook elders actief'
+      type: DEPENDENT
+      key: clusterforge.vip.db_dup
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vip_db_dup
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: vip
+      valuemap:
+        name: CF ja/nee
+    - uuid: 6bd3f3b7c27c4e0ba77574a4bebca6ff
+      name: 'Certificaat: dagen geldig'
+      type: DEPENDENT
+      key: clusterforge.cert.days
+      delay: '0'
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cert_days
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.status
+      tags:
+      - tag: component
+        value: certificate
+      units: d
+      description: Certificaat van CERT_HOST (bv. clusterforge.jbogaert.be). -1 = niet ingesteld of niet de VIP-node, -2 = ongeldig/niet op te halen.
+    macros:
+    - macro: '{$CF.APP.VIP}'
+      value: 192.168.113.154
+      description: App-VIP (alleen ter info in beschrijvingen; collector leest eigen config)
+    - macro: '{$CF.DB.VIP}'
+      value: 192.168.113.155
+      description: DB-VIP (ter info)
+    - macro: '{$CF.HEALTH.PATH}'
+      value: /api/v1/health
+      description: Health-pad
+    - macro: '{$CF.STATUS.INTERVAL}'
+      value: 30s
+      description: Hoe vaak de agent het statusbestand leest
+    - macro: '{$CF.STATUS.MAXAGE}'
+      value: '180'
+      description: Max. leeftijd statusbestand (s)
+    - macro: '{$CF.FAILED.TIME}'
+      value: 10m
+      description: Hoe lang cf-clusterforge op failed mag staan
+    - macro: '{$CF.CONTAINERS.MIN}'
+      value: '2'
+      description: Minimaal draaiende CF-containers op VIP-node
+    - macro: '{$CF.PG.STREAM.TIME}'
+      value: 5m
+      description: Hoe lang een replica niet mag streamen
+    - macro: '{$CF.PG.STUCK.TIME}'
+      value: 3m
+      description: Hoe lang Patroni/PostgreSQL in een tussentoestand mag hangen
+    - macro: '{$CF.PG.LAG.WARN}'
+      value: '67108864'
+      description: Replica-achterstand waarschuwing (bytes, 64 MB)
+    - macro: '{$CF.PG.LAG.HIGH}'
+      value: '1073741824'
+      description: Replica-achterstand hoog (bytes, 1 GB)
+    - macro: '{$CF.MEM.WARN}'
+      value: '15'
+      description: Beschikbaar geheugen waarschuwing (%)
+    - macro: '{$CF.MEM.CRIT}'
+      value: '5'
+      description: Beschikbaar geheugen kritiek (%)
+    - macro: '{$CF.LOAD.MAX}'
+      value: '6'
+      description: Load-drempel (5 min)
+    - macro: '{$CF.PG.CONN.WARN}'
+      value: '80'
+      description: PostgreSQL-verbindingen waarschuwing (% van max_connections)
+    - macro: '{$CF.PG.CONN.HIGH}'
+      value: '95'
+      description: PostgreSQL-verbindingen hoog (%)
+    - macro: '{$CF.DISK.WARN}'
+      value: '85'
+      description: Schijf waarschuwing (%), zelfde grens als het CF-vangnet
+    - macro: '{$CF.DISK.HIGH}'
+      value: '90'
+      description: Schijf hoog (%)
+    - macro: '{$CF.CERT.WARN}'
+      value: '21'
+      description: Certificaat waarschuwing (dagen)
+    - macro: '{$CF.CERT.CRIT}'
+      value: '7'
+      description: Certificaat hoog (dagen)
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: clusterforge
+    valuemaps:
+    - uuid: 89be93e5723047c6af5513da2a400d4b
+      name: CF ja/nee
+      mappings:
+      - value: '0'
+        newvalue: nee
+      - value: '1'
+        newvalue: ja
+    - uuid: 473ad48d049e4439bc6e2c87d2e6f790
+      name: CF systemd
+      mappings:
+      - value: '0'
+        newvalue: inactief
+      - value: '1'
+        newvalue: actief
+      - value: '2'
+        newvalue: failed
+      - value: '3'
+        newvalue: bezig
+      - value: '4'
+        newvalue: onbekend
+    - uuid: f5e0ca23c9a44db5aa8b2d4b837f8d38
+      name: CF Patroni-rol
+      mappings:
+      - value: '-1'
+        newvalue: onbekend
+      - value: '0'
+        newvalue: replica
+      - value: '1'
+        newvalue: leider
+      - value: '2'
+        newvalue: standby-leider
+    - uuid: 2fb793c19d004c2bb0e0b4ee0312a944
+      name: CF pg_isready
+      mappings:
+      - value: '0'
+        newvalue: aanvaardt
+      - value: '1'
+        newvalue: weigert
+      - value: '2'
+        newvalue: geen antwoord
+      - value: '3'
+        newvalue: geen poging
+  - uuid: 8267db2cb05e490ea1546a0ec2f5345a
+    template: ClusterForge cluster
+    name: ClusterForge cluster
+    description: 'Clusterblik op ClusterForge: health via het app-VIP (met schrijftest), DB-VIP en NATS via het VIP, en tellingen over de nodes in hostgroep ClusterForge (VIP''s, Patroni-leider, replica''s,
+      standby, etcd). Koppel aan een hulphost zonder agent (ClusterForge maakt <cluster>-cluster zelf aan). Versie 1.1.'
+    groups:
+    - name: Templates/ClusterForge
+    items:
+    - uuid: 7343c605c1b144c19f5f9ffc9e269e77
+      name: Health via app-VIP (ruw)
+      type: HTTP_AGENT
+      key: clusterforge.vip.health
+      delay: 30s
+      history: 1d
+      trends: '0'
+      value_type: TEXT
+      timeout: 8s
+      url: '{$CF.URL}{$CF.HEALTH.PATH}'
+      query_fields:
+      - name: write
+        value: 'true'
+      status_codes: 200,503
+      tags:
+      - tag: component
+        value: health
+      description: 'GET {$CF.URL}{$CF.HEALTH.PATH}?write=true: met schrijftest (HA 6/12). 503 = database onbereikbaar of schrijven faalt.'
+    - uuid: ba7d7dcec87c4b0c96fb6700ebcf09ed
+      name: 'Health via app-VIP: in orde'
+      type: DEPENDENT
+      key: clusterforge.vip.health.ok
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var h=JSON.parse(value);return (h.database===''ok'' && h.write!==''failed'') ? 1 : 0;'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.vip.health
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: CF ja/nee
+    - uuid: 2d906669070d4dab9257463bd43f9d94
+      name: 'Health via app-VIP: status'
+      type: DEPENDENT
+      key: clusterforge.vip.health.status
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - var h=JSON.parse(value);return String(h.status||'');
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.vip.health
+      tags:
+      - tag: component
+        value: health
+      trends: '0'
+    - uuid: 4f344d162d6e46239dab7a4f08bbafdc
+      name: 'Health via app-VIP: alleen-lezen'
+      type: DEPENDENT
+      key: clusterforge.vip.health.readonly
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var h=JSON.parse(value);return h.read_only ? 1 : 0;'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.vip.health
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: CF ja/nee
+    - uuid: b173a03b75c147c088498d956ff44e3d
+      name: 'Health via app-VIP: schrijftest'
+      type: DEPENDENT
+      key: clusterforge.vip.health.write
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - var h=JSON.parse(value);return h.write==='ok'?1:(h.write==='failed'?0:2);
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.vip.health
+      tags:
+      - tag: component
+        value: health
+    - uuid: fa419de521f84e5989b573b75b87a711
+      name: 'Health via app-VIP: NATS'
+      type: DEPENDENT
+      key: clusterforge.vip.health.nats
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - var h=JSON.parse(value);return h.nats==='ok'?1:(h.nats==='unreachable'?0:-1);
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.vip.health
+      tags:
+      - tag: component
+        value: health
+    - uuid: 95b9306658204d6dabd6fc5c12bafd3e
+      name: 'Health via app-VIP: metrics'
+      type: DEPENDENT
+      key: clusterforge.vip.health.metrics
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - var h=JSON.parse(value);return h.metrics==='ok'?1:(h.metrics==='unreachable'?0:-1);
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.vip.health
+      tags:
+      - tag: component
+        value: health
+    - uuid: 9683536a5c78483f9be8c181de3c17ed
+      name: Versie via app-VIP
+      type: DEPENDENT
+      key: clusterforge.vip.version
+      delay: '0'
+      value_type: CHAR
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - var h=JSON.parse(value);return String(h.version||'');
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: clusterforge.vip.health
+      tags:
+      - tag: component
+        value: health
+      trends: '0'
+    - uuid: ece258f4268a46b79342349574530387
+      name: 'DB-VIP: poort 5432'
+      type: SIMPLE
+      key: net.tcp.service[tcp,{$CF.DB.VIP},5432]
+      delay: 1m
+      valuemap:
+        name: CF ja/nee
+      tags:
+      - tag: component
+        value: postgresql
+    - uuid: 4734805028384099bde0ba64f48aaff7
+      name: 'App-VIP: NATS 4222'
+      type: SIMPLE
+      key: net.tcp.service[tcp,{$CF.APP.VIP},4222]
+      delay: 1m
+      valuemap:
+        name: CF ja/nee
+      tags:
+      - tag: component
+        value: nats
+    - uuid: 09fbc3da4d704fc38c8642441c64e767
+      name: Nodes met app-VIP
+      type: CALCULATED
+      key: clusterforge.cluster.vip_app
+      delay: 1m
+      value_type: UNSIGNED
+      params: sum(last_foreach(/*/clusterforge.vip.app?[group="ClusterForge"]))
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: 2940d7739f454c3f87b7a9a8b8cf2f21
+      name: Nodes met DB-VIP
+      type: CALCULATED
+      key: clusterforge.cluster.vip_db
+      delay: 1m
+      value_type: UNSIGNED
+      params: sum(last_foreach(/*/clusterforge.vip.db?[group="ClusterForge"]))
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: da6ed66cb4c14393bad5d8b85a96abf6
+      name: Patroni-leiders
+      type: CALCULATED
+      key: clusterforge.cluster.leaders
+      delay: 1m
+      value_type: UNSIGNED
+      params: count(last_foreach(/*/clusterforge.patroni.role?[group="ClusterForge"]),"ge","1")
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: 91d07a25f25345d3b1be853aa6b04e70
+      name: Streamende replica's
+      type: CALCULATED
+      key: clusterforge.cluster.streaming
+      delay: 1m
+      value_type: UNSIGNED
+      params: sum(last_foreach(/*/clusterforge.patroni.streaming?[group="ClusterForge"]))
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: 621875ac9ee34e8e9a6142efabb0469e
+      name: Nodes met verse status
+      type: CALCULATED
+      key: clusterforge.cluster.reporting
+      delay: 1m
+      value_type: UNSIGNED
+      params: count(last_foreach(/*/clusterforge.status.age?[group="ClusterForge"],5m),"lt","180")
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: c8ce0eea93c248f9a2067c4d63430a5c
+      name: Nodes klaar om over te nemen
+      type: CALCULATED
+      key: clusterforge.cluster.standby_ready
+      delay: 1m
+      value_type: UNSIGNED
+      params: sum(last_foreach(/*/clusterforge.standby.ready?[group="ClusterForge"]))
+      tags:
+      - tag: component
+        value: cluster
+      description: Telt ook de VIP-node mee (die meldt klaar als hij gezond is).
+    - uuid: 82375ce1c8ca407389d95f7e6cf370df
+      name: 'etcd: gezonde leden (laagste blik)'
+      type: CALCULATED
+      key: clusterforge.cluster.etcd_healthy
+      delay: 1m
+      value_type: UNSIGNED
+      params: min(last_foreach(/*/clusterforge.etcd.members_healthy?[group="ClusterForge"]))
+      tags:
+      - tag: component
+        value: cluster
+    macros:
+    - macro: '{$CF.URL}'
+      value: http://192.168.113.154:8080
+      description: Basisadres van CF via het app-VIP (CF zet dit per cluster)
+    - macro: '{$CF.HEALTH.PATH}'
+      value: /api/v1/health
+      description: Health-pad
+    - macro: '{$CF.APP.VIP}'
+      value: 192.168.113.154
+      description: App-VIP (CF zet dit per cluster)
+    - macro: '{$CF.DB.VIP}'
+      value: 192.168.113.155
+      description: DB-VIP (CF zet dit per cluster)
+    - macro: '{$CF.REPLICAS.MIN}'
+      value: '2'
+      description: Minimaal aantal streamende replica's
+    - macro: '{$CF.NODES.MIN}'
+      value: '3'
+      description: Aantal nodes in het cluster
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: clusterforge
+    valuemaps:
+    - uuid: 746a55b36fe741879b99d76e2c351d97
+      name: CF ja/nee
+      mappings:
+      - value: '0'
+        newvalue: nee
+      - value: '1'
+        newvalue: ja
+  triggers:
+  - uuid: 1e3a065555f24d9c82d0bfbc05de5597
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.vip.app,2m)=1 and max(/ClusterForge node by Zabbix agent/clusterforge.nats.listen,2m)=0
+    name: 'ClusterForge-node: VIP-node heeft NATS (4222) niet open'
+    priority: HIGH
+    description: Agents verbinden via NATS op de app-VIP:4222; zonder luisteraar vallen alle agents weg.
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    - name: 'ClusterForge-node: node heeft app-VIP maar cf-clusterforge draait niet'
+      expression: min(/ClusterForge node by Zabbix agent/clusterforge.vip.app,2m)=1 and max(/ClusterForge node by Zabbix agent/clusterforge.cf.service,2m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 1d1b5befb96949b4adbc65f0598a52bd
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.vip.db,2m)=1 and max(/ClusterForge node by Zabbix agent/clusterforge.patroni.role,2m)<>1
+    name: 'ClusterForge-node: DB-VIP staat op node die geen Patroni-leider is'
+    priority: HIGH
+    description: De DB-VIP hoort op de Patroni-leider (keepalived-script cf_pg). Anders schrijft CF naar een replica of niets.
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    - name: 'ClusterForge-node: Patroni-service draait niet'
+      expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.service,2m)<>1
+    - name: 'ClusterForge-node: Patroni REST API antwoordt niet'
+      expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.api,3m)=0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: cd97a5fc946a40cf8bb765b796bda210
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.role,3m)=1 and max(/ClusterForge node by Zabbix agent/clusterforge.vip.db,3m)=0
+    name: 'ClusterForge-node: Patroni-leider zonder DB-VIP'
+    priority: HIGH
+    description: 'Leider heeft de DB-VIP niet: o.a. ontbrekende ''include /etc/keepalived/conf.d/*.conf'' (6/12).'
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    - name: 'ClusterForge-node: Patroni-service draait niet'
+      expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.service,2m)<>1
+    - name: 'ClusterForge-node: Patroni REST API antwoordt niet'
+      expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.api,3m)=0
+    - name: 'ClusterForge-node: keepalived draait niet'
+      expression: min(/ClusterForge node by Zabbix agent/clusterforge.keepalived.service,2m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: f59e68172268497b815943906f3d98e0
+    expression: nodata(/ClusterForge cluster/clusterforge.vip.health,3m)=1 or max(/ClusterForge cluster/clusterforge.vip.health.ok,2m)=0
+    name: 'ClusterForge: niet bereikbaar of niet gezond via app-VIP'
+    priority: DISASTER
+    tags:
+    - tag: scope
+      value: availability
+    description: GET {$CF.URL}{$CF.HEALTH.PATH} geeft al 2-3 min geen 200 met status ok. clusterforge.jbogaert.be is dan plat.
+  - uuid: 3e732810f041445f97a451cac02123eb
+    expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+    priority: AVERAGE
+    description: 'De timer clusterforge-zbx.timer schrijft elke 30 s /run/clusterforge-zbx/status.json. Controleer: systemctl status clusterforge-zbx.timer clusterforge-zbx.service'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 09cac6f9a8d149e0a0ab2832eb47c2cd
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.vip.app,2m)=1 and max(/ClusterForge node by Zabbix agent/clusterforge.cf.service,2m)<>1
+    name: 'ClusterForge-node: node heeft app-VIP maar cf-clusterforge draait niet'
+    priority: HIGH
+    description: De app-VIP staat op deze node, maar de service cf-clusterforge is niet actief. Keepalived-checkscript (clusterforge-ctl.sh check) zou de VIP moeten laten verhuizen.
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: d0a509a4be20485ca62074eca3473001
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.vip.app,3m)=1 and max(/ClusterForge node by Zabbix agent/clusterforge.cf.containers,3m)<{$CF.CONTAINERS.MIN}
+    name: 'ClusterForge-node: VIP-node mist CF-containers'
+    priority: HIGH
+    description: cf-clusterforge-server en/of cf-clusterforge-scanner draaien niet op de VIP-node.
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    - name: 'ClusterForge-node: node heeft app-VIP maar cf-clusterforge draait niet'
+      expression: min(/ClusterForge node by Zabbix agent/clusterforge.vip.app,2m)=1 and max(/ClusterForge node by Zabbix agent/clusterforge.cf.service,2m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 451b28af223a4765bcd579b811233cb6
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.vip.app,2m)=1 and max(/ClusterForge node by Zabbix agent/clusterforge.health.ok,2m)=0
+    name: 'ClusterForge-node: VIP-node meldt health niet OK'
+    priority: HIGH
+    description: GET {$CF.HEALTH.PATH} op 127.0.0.1:8080 geeft geen 200/ok op de node met de app-VIP.
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    - name: 'ClusterForge-node: node heeft app-VIP maar cf-clusterforge draait niet'
+      expression: min(/ClusterForge node by Zabbix agent/clusterforge.vip.app,2m)=1 and max(/ClusterForge node by Zabbix agent/clusterforge.cf.service,2m)<>1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 0db56de9557d4bcab1ae6874e8afdaa4
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.vip.app,2m)=1 and max(/ClusterForge node by Zabbix agent/clusterforge.health.ok,2m)=1 and max(/ClusterForge node by Zabbix agent/clusterforge.health.dbok,2m)=0
+    name: 'ClusterForge-node: server bereikt de database niet'
+    priority: HIGH
+    description: Health antwoordt, maar 'database' is niet ok. Zie DB-VIP {$CF.DB.VIP} en Patroni-leider.
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 864fbae2934849bca30b7a9a328e3bc3
+    expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.role,5m)=0 and max(/ClusterForge node by Zabbix agent/clusterforge.patroni.streaming,{$CF.PG.STREAM.TIME})=0
+    name: 'ClusterForge-node: PostgreSQL-replica repliceert niet'
+    priority: HIGH
+    description: 'Deze node is replica maar streamt niet van de leader (bv. WAL al weg, timeline-fork). DB-HA bestaat dan feitelijk niet. Herstel: patronictl reinit (CF mag dit automatisch).'
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+    - name: 'ClusterForge-node: Patroni-service draait niet'
+      expression: min(/ClusterForge node by Zabbix agent/clusterforge.patroni.service,2m)<>1
+    - name: 'ClusterForge-node: Patroni REST API antwoordt niet'
+      expression: max(/ClusterForge node by Zabbix agent/clusterforge.patroni.api,3m)=0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: a684e967bfc24578842cae4746ccd311
+    expression: max(/ClusterForge node by Zabbix agent/clusterforge.standby.ready,3m)=0 and last(/ClusterForge node by Zabbix agent/clusterforge.vip.app)=0 and length(last(/ClusterForge node by Zabbix agent/clusterforge.standby.reason))>=0
+    name: 'ClusterForge-node: standby kan het VIP niet overnemen'
+    priority: HIGH
+    description: clusterforge-ctl.sh klaar zegt dat deze standby niet klaar is (zelfde controle als het CF-alarm clusterforge.standby_not_ready).
+    tags:
+    - tag: scope
+      value: availability
+    opdata: '{ITEM.LASTVALUE3}'
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 83f1d218e3f34c5685fcfca23e78d3b3
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.health.readonly,2m)=1 and last(/ClusterForge node by Zabbix agent/clusterforge.vip.app)=1
+    name: 'ClusterForge: server staat in alleen-lezen'
+    priority: HIGH
+    description: De database laat alleen lezen toe (meerderheid van de nodes of de Patroni-leider weg). Wijzigingen in CF geven 503 read_only.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 91b52bf91ded4eae95dff527cc7e2d55
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.health.nats,2m)=0 and last(/ClusterForge node by Zabbix agent/clusterforge.vip.app)=1
+    name: 'ClusterForge: NATS van de server onbereikbaar'
+    priority: HIGH
+    description: 'De server meldt nats=unreachable: agents krijgen geen opdrachten.'
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 63de3ab0bc544aeaa4306ef5316673ce
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.health.metrics,10m)=0 and last(/ClusterForge node by Zabbix agent/clusterforge.vip.app)=1
+    name: 'ClusterForge: server bereikt VictoriaMetrics niet'
+    priority: WARNING
+    description: Health degraded door metrics=unreachable. CF werkt verder, grafieken missen.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: a99d110787ab40bda515a073eac5521a
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.pg.orphan,5m)=1
+    name: 'ClusterForge-node: postmaster draait zonder Patroni'
+    priority: HIGH
+    description: Een PostgreSQL zonder Patroni als ouder (incident 6/12). CF ruimt hem na 2 min op; staat dit er na 5 min nog, dan lukt dat niet.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 942de29730ca4237a0952d3bf4b08ca8
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.pg.pending_restart,1h)=1
+    name: 'ClusterForge-node: Patroni wacht op een herstart (pending_restart)'
+    priority: INFO
+    description: Een instelling vraagt een herstart van PostgreSQL. Doe dat via CF (rolling), niet midden op de dag.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 3a47e0a3c6064ff3a772405ceb378794
+    expression: last(/ClusterForge node by Zabbix agent/clusterforge.pg.reinit_6h)=1
+    name: 'ClusterForge-node: replica opnieuw opgebouwd (reinit)'
+    priority: WARNING
+    description: Patroni bouwde deze replica opnieuw op (cluster.database_replica_reinit). Kijk waarom hij niet meer streamde.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 48d7ab125f59435197d1360105bcd876
+    expression: last(/ClusterForge node by Zabbix agent/clusterforge.pg.reinit_6h)>1
+    name: 'ClusterForge-node: replica meermaals opnieuw opgebouwd in 6 u ({ITEM.LASTVALUE})'
+    priority: HIGH
+    description: 'Meer dan één reinit in 6 uur: de automatische reinit helpt niet (WAL-archief, schijf, netwerk?).'
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 1ef4ef6a9fbe4cc2bad47a8ef3692cde
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.pg.connections_pct,5m)>{$CF.PG.CONN.WARN}
+    name: 'ClusterForge-node: PostgreSQL-verbindingen > {$CF.PG.CONN.WARN}%'
+    priority: WARNING
+    description: 'Bijna max_connections (zie Authentik-incident 1/12: idle verbindingen).'
+    tags:
+    - tag: scope
+      value: availability
+    opdata: '{ITEM.LASTVALUE1}'
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: f482b5b80759459aa462c18c075c52b5
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.pg.connections_pct,2m)>{$CF.PG.CONN.HIGH}
+    name: 'ClusterForge-node: PostgreSQL-verbindingen > {$CF.PG.CONN.HIGH}%'
+    priority: HIGH
+    description: 'Nieuwe verbindingen worden zo dadelijk geweigerd (FATAL: too many clients).'
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: a4be91b1c2884d8d8c96cefeceb14b29
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.disk.root_pct,10m)>{$CF.DISK.WARN} or min(/ClusterForge node by Zabbix agent/clusterforge.disk.pg_pct,10m)>{$CF.DISK.WARN}
+    name: 'ClusterForge-node: schijf > {$CF.DISK.WARN}%'
+    priority: WARNING
+    description: CF doet vanaf 85 % een spoedbeurt (onderhoud). Kijk naar WAL, journald, Docker-images.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 4f706c7c59a146b0ae4d9a14e3d8b0a1
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.disk.root_pct,5m)>{$CF.DISK.HIGH} or min(/ClusterForge node by Zabbix agent/clusterforge.disk.pg_pct,5m)>{$CF.DISK.HIGH}
+    name: 'ClusterForge-node: schijf > {$CF.DISK.HIGH}%'
+    priority: HIGH
+    description: Een volle schijf stopt PostgreSQL en etcd.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 15455dbc67024dd19b7d64c18c60680a
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.disk.inode_pct,10m)>{$CF.DISK.HIGH}
+    name: 'ClusterForge-node: inodes > {$CF.DISK.HIGH}%'
+    priority: AVERAGE
+    description: Veel kleine bestanden (sessies, logs?).
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: c9cbfa363db249898565174fdd9e5ffe
+    expression: max(/ClusterForge node by Zabbix agent/clusterforge.vip.app_dup,1m)=1 or max(/ClusterForge node by Zabbix agent/clusterforge.vip.db_dup,1m)=1
+    name: 'ClusterForge: VIP op twee nodes tegelijk (split-brain)'
+    priority: DISASTER
+    description: Een andere machine antwoordt ook op het VIP dat deze node draagt. Twee servers of twee database-schrijvers zijn mogelijk.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 916612b0683340ab8f5654ff0b8a5a4a
+    expression: last(/ClusterForge node by Zabbix agent/clusterforge.cert.days)>=0 and last(/ClusterForge node by Zabbix agent/clusterforge.cert.days)<{$CF.CERT.WARN}
+    name: 'ClusterForge: certificaat verloopt binnen {$CF.CERT.WARN} dagen ({ITEM.LASTVALUE} d)'
+    priority: WARNING
+    description: Het certificaat van CERT_HOST (NPM) wordt niet tijdig vernieuwd.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 40d8f48116ed4114b4f0f2c158759ab7
+    expression: last(/ClusterForge node by Zabbix agent/clusterforge.cert.days)>=0 and last(/ClusterForge node by Zabbix agent/clusterforge.cert.days)<{$CF.CERT.CRIT}
+    name: 'ClusterForge: certificaat verloopt binnen {$CF.CERT.CRIT} dagen ({ITEM.LASTVALUE} d)'
+    priority: HIGH
+    description: Na het verlopen weigeren browsers en de agents met https het adres.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: 2b9e063600aa4a5ca2e9e940607291f3
+    expression: min(/ClusterForge node by Zabbix agent/clusterforge.cert.days,30m)=-2
+    name: 'ClusterForge: certificaat ongeldig of niet op te halen'
+    priority: AVERAGE
+    description: TLS naar CERT_HOST faalt (verkeerde naam, verlopen, NPM onbereikbaar).
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
+      expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
+  - uuid: c819b47df6714dbb9e700bccddab6253
+    expression: min(/ClusterForge cluster/clusterforge.vip.health.readonly,2m)=1
+    name: 'ClusterForge: alleen-lezen (via VIP)'
+    priority: HIGH
+    description: De database aanvaardt geen schrijfopdrachten.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge: niet bereikbaar of niet gezond via app-VIP'
+      expression: nodata(/ClusterForge cluster/clusterforge.vip.health,3m)=1 or max(/ClusterForge cluster/clusterforge.vip.health.ok,2m)=0
+  - uuid: 3b2b4a35cc954fa793359d525bd011d8
+    expression: max(/ClusterForge cluster/clusterforge.vip.health.write,2m)=0
+    name: 'ClusterForge: schrijftest faalt (via VIP)'
+    priority: HIGH
+    description: 'health?write=true geeft write=failed: database of schijf hangt. Keepalived zou het VIP moeten verhuizen.'
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge: niet bereikbaar of niet gezond via app-VIP'
+      expression: nodata(/ClusterForge cluster/clusterforge.vip.health,3m)=1 or max(/ClusterForge cluster/clusterforge.vip.health.ok,2m)=0
+  - uuid: 90e1814dd2084bd8b98e4fa64e2ebbbd
+    expression: max(/ClusterForge cluster/clusterforge.vip.health.nats,2m)=0 or max(/ClusterForge cluster/net.tcp.service[tcp,{$CF.APP.VIP},4222],3m)=0
+    name: 'ClusterForge: NATS onbereikbaar via het VIP'
+    priority: HIGH
+    description: Agents krijgen geen opdrachten meer.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge: niet bereikbaar of niet gezond via app-VIP'
+      expression: nodata(/ClusterForge cluster/clusterforge.vip.health,3m)=1 or max(/ClusterForge cluster/clusterforge.vip.health.ok,2m)=0
+  - uuid: c94c79879b534f5882d98c64e153533e
+    expression: min(/ClusterForge cluster/clusterforge.vip.health.metrics,10m)=0
+    name: 'ClusterForge: VictoriaMetrics onbereikbaar'
+    priority: WARNING
+    description: Grafieken in CF missen.
+    tags:
+    - tag: scope
+      value: availability
+    dependencies:
+    - name: 'ClusterForge: niet bereikbaar of niet gezond via app-VIP'
+      expression: nodata(/ClusterForge cluster/clusterforge.vip.health,3m)=1 or max(/ClusterForge cluster/clusterforge.vip.health.ok,2m)=0
+  - uuid: 20c41b8803ae49faa16782ff3cd46711
+    expression: max(/ClusterForge cluster/net.tcp.service[tcp,{$CF.DB.VIP},5432],3m)=0
+    name: 'ClusterForge: DB-VIP 5432 dicht'
+    priority: HIGH
+    description: 'Niemand luistert op de DB-VIP: geen Patroni-leider met het VIP.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: db33bc09a47f436b8c1d151f6ff15efd
+    expression: max(/ClusterForge cluster/clusterforge.cluster.vip_app,3m)=0
+    name: 'ClusterForge: geen enkele node draagt het app-VIP'
+    priority: DISASTER
+    description: 'Keepalived neemt nergens het VIP: alle nodes in FAULT of keepalived weg.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 15ffd4c63dac4784ab57f5fd56e81602
+    expression: min(/ClusterForge cluster/clusterforge.cluster.vip_app,2m)>1
+    name: 'ClusterForge: app-VIP op meer dan één node'
+    priority: DISASTER
+    description: 'Split-brain: twee servers tegelijk.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 3527083b91c14f568766e727a6bd041e
+    expression: min(/ClusterForge cluster/clusterforge.cluster.vip_db,3m)<>1
+    name: 'ClusterForge: DB-VIP niet op precies één node ({ITEM.LASTVALUE})'
+    priority: HIGH
+    description: 0 = database onbereikbaar, >1 = split-brain.
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: e8ce5e5596f842009c374a9a4bfa674b
+    expression: min(/ClusterForge cluster/clusterforge.cluster.leaders,3m)<>1 and max(/ClusterForge cluster/clusterforge.cluster.leaders,3m)<>1
+    name: 'ClusterForge: niet precies één Patroni-leider ({ITEM.LASTVALUE})'
+    priority: HIGH
+    description: 0 = read-only, >1 = split-brain.
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 67b7891bf2984dc6b336e6d7a5c78057
+    expression: max(/ClusterForge cluster/clusterforge.cluster.streaming,5m)<{$CF.REPLICAS.MIN}
+    name: 'ClusterForge: minder dan {$CF.REPLICAS.MIN} streamende replica''s ({ITEM.LASTVALUE})'
+    priority: AVERAGE
+    description: 'Database-HA is verminderd: valt de leider nu weg, dan is er geen of maar één kandidaat.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 43dd7cd674fe41968180ac29f9ea08cf
+    expression: max(/ClusterForge cluster/clusterforge.cluster.reporting,5m)<{$CF.NODES.MIN}
+    name: 'ClusterForge: minder dan {$CF.NODES.MIN} nodes leveren status ({ITEM.LASTVALUE})'
+    priority: AVERAGE
+    description: Een node, zijn Zabbix-agent of de collector ligt stil.
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 69a884c944f842ec9cedf1710c7e3a94
+    expression: max(/ClusterForge cluster/clusterforge.cluster.standby_ready,5m)<2
+    name: 'ClusterForge: geen standby klaar om over te nemen'
+    priority: HIGH
+    description: Valt de VIP-node nu weg, dan neemt niemand over (incident 6/12 12:30).
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: bf64fefcbb7b49b2b66487dfaaaa274b
+    expression: last(/ClusterForge cluster/clusterforge.cluster.etcd_healthy)*2<={$CF.NODES.MIN}
+    name: 'ClusterForge: etcd zonder quorum (clusterblik)'
+    priority: DISASTER
+    description: Patroni kan geen leider houden.
+    tags:
+    - tag: scope
+      value: availability

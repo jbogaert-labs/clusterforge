@@ -5,7 +5,7 @@
 <h1 align="center">ClusterForge</h1>
 
 <p align="center">
-  <b>A homelab manager for Proxmox and Linux nodes: clusters with high availability, updates, backups, firewall and monitoring from one place.</b><br>
+  <b>A homelab manager for Proxmox and Linux nodes: clusters with high availability, updates, backups, firewall and monitoring from one place..</b><br>
   English · <a href="README.nl.md">Nederlands</a>
 </p>
 

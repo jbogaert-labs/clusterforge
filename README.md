@@ -60,7 +60,7 @@
 
 **Linux** (Debian, Ubuntu, Proxmox LXC, … with or without Docker installed):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/clusterforge/main/docs/install.sh | bash
+curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash
 ```
 
 **Windows** (PowerShell, with Docker Desktop): `irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex`

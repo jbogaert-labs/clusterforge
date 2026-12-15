@@ -180,7 +180,7 @@ function PublishServices() {
           </Card>
           <Card title={tr("p.publicatie.ontdekking_per_node")}>
             <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-              {ov.nodes.map((n) => (
+              {(ov.nodes ?? []).map((n) => (
                 <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                   <span>
                     {n.hostname}

@@ -305,7 +305,7 @@ function Owners({ ov, admin, onDropFallback }: { ov: PublishOverview; admin: boo
                   aria-label={tr("c.publish.scancard.eigenaar_van", { domain: o.domain })}
                 >
                   <option value="">{tr("c.publish.scancard.cluster_kiezen")}</option>
-                  {ov.clusters.map((c) => (
+                  {(ov.clusters ?? []).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
@@ -342,7 +342,7 @@ function WithoutOwner({ names, ov, onSet }: { names: string[]; ov: PublishOvervi
       </Select>
       <Select value={cluster} onChange={(e) => setCluster(e.target.value)} className="max-w-xs" aria-label={tr("common.cluster")}>
         <option value="">{tr("c.publish.scancard.cluster")}</option>
-        {ov.clusters.map((c) => (
+        {(ov.clusters ?? []).map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
           </option>

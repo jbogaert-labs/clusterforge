@@ -16,6 +16,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - Documentation: `docs/` + `mkdocs.yml` in the root (site `https://docs.jbogaert.be/clusterforge/`), new page Security, Update renamed to Updating, minimum and recommended requirements in the README and on Installation, measured on a fresh install (core only and with everything); the installers check the core minimum (1 GB RAM, 10 GB disk; Windows 4 GB RAM).
 
 ### Fixed
+- Fresh install: Settings (and Publish) no longer crash with a blank page. With no clusters or nodes yet, the publish overview sent `clusters`, `nodes` and `notices` as `null` instead of empty lists; the server now always sends lists and the web interface tolerates `null`.
 - `install.sh` never stops silently: started with `sh` instead of `bash` it says so, any unexpected failure names the line and command, and inside an LXC container where Docker cannot start it points to the Proxmox options `nesting=1,keyctl=1`.
 - Test install 14/12: the command line (`clusterforge-server admin create`, `user ...`, `db selfheal`) speaks English; `admin create` asks for the password also without a terminal and explains what to do when standard input is empty; the old Dutch flags (`-rol`, `-geldig`, `-gebruiker`, `aan|uit`) keep working next to `-role`, `-valid`, `-user`, `on|off`.
 - An admin created with `admin create` must set up two-factor authentication at the first sign-in before it can do anything else.

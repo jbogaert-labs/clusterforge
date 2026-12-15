@@ -25,7 +25,7 @@ export function AutoPublish({ ov, admin }: { ov: PublishOverview; admin: boolean
   const v = q.data;
   if (!v) return null;
   const clusterRules = v.rules.filter((r) => r.cluster_id);
-  const free = ov.clusters.filter((c) => !clusterRules.some((r) => r.cluster_id === c.id));
+  const free = (ov.clusters ?? []).filter((c) => !clusterRules.some((r) => r.cluster_id === c.id));
   const todo = v.candidates.filter((c) => !c.skip);
   const skipped = v.candidates.filter((c) => c.skip);
   return (

@@ -10,6 +10,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-15
+
 ### Added
 - One-line install and update: `curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash` (Linux) and `irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex` (Windows with Docker Desktop). They check CPU, RAM and disk against the minimum requirements, offer to install Docker, download `compose.yaml`, create `.env` with random secrets (never overwritten, so the same line updates), back up the database before an update and offer to create the first admin account.
 - `compose.yaml` in the repository root: the published images, without building. The image ships the same file for updates from the web interface.

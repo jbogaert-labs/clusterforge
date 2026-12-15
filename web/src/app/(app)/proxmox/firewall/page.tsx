@@ -227,10 +227,10 @@ function Scope({ dc, base, label }: { dc: Datacenter; base: string; label: strin
 }
 
 function what(r: FwRule) {
-  if (r.type === "group") return `groep ${r.action}`;
+  if (r.type === "group") return tr("p.proxmox.firewall.groep_f", { v: r.action });
   if (r.macro) return r.macro;
   const port = r.dport ? `:${r.dport}` : "";
-  return r.proto ? `${r.proto}${port}` : port ? `poort ${r.dport}` : tr("common.alles_2");
+  return r.proto ? `${r.proto}${port}` : port ? tr("common.f.poort", { v: r.dport }) : tr("common.alles_2");
 }
 
 function describe(r: FwRule) {
@@ -525,7 +525,7 @@ function IpsetEntries({ dc, base, set, isAdmin, run, pending }: { dc: Datacenter
           {e.nomatch ? "!" : ""}
           {e.cidr}
           {isAdmin && (
-            <button type="button" aria-label={`${e.cidr} weghalen`} disabled={pending} className="text-slate-500 hover:text-red-600" onClick={() => void run({ method: "delete", path: `${base}/firewall/ipset/${set}/${e.cidr}` })}>
+            <button type="button" aria-label={tr("common.f.weghalen", { name: e.cidr })} disabled={pending} className="text-slate-500 hover:text-red-600" onClick={() => void run({ method: "delete", path: `${base}/firewall/ipset/${set}/${e.cidr}` })}>
               ×
             </button>
           )}

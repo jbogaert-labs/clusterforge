@@ -21,11 +21,11 @@ import {
   type BackupVerification,
 } from "@/lib/verify";
 import { agentServerURL } from "@/lib/agentEndpoints";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
-const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "2-digit", month: "2-digit", year: "numeric" });
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
+const dateFmt = new Intl.DateTimeFormat(fmtLocale(), { day: "2-digit", month: "2-digit", year: "numeric" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
 const dlClass = "grid gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[9rem_1fr]";
 const dtClass = "text-slate-500";
 const none = <span className="text-slate-400">–</span>;
@@ -198,7 +198,7 @@ export function VerifyDialog({ nodeId, name, onClose }: { nodeId: string; name: 
               {list.map((b, i) => (
                 <option key={b.volid} value={b.volid}>
                   {backupTimeFmt.format(new Date(b.time))} · {b.storage} · {formatBytes(b.size)}
-                  {i === 0 ? " (nieuwste)" : ""}
+                  {i === 0 ? tr("common.f.nieuwste_suffix") : ""}
                 </option>
               ))}
             </Select>
@@ -287,7 +287,7 @@ function SandboxRow({ s, isAdmin }: { s: BackupSandbox; isAdmin: boolean }) {
         {s.error && <div className="mt-1 max-w-xs text-xs break-words text-red-700 dark:text-red-300">{s.error}</div>}
         {cleanup.error && <div className="mt-1 max-w-xs text-xs text-red-700 dark:text-red-300">{cleanup.error.message}</div>}
       </td>
-      <td className={`${tdClass} whitespace-nowrap`}>{ago(s.created_at).replace(" geleden", "")}</td>
+      <td className={`${tdClass} whitespace-nowrap`}>{ago(s.created_at).replace(/ (geleden|ago)$/, "")}</td>
       <td className={`${tdClass} text-right whitespace-nowrap`}>
         <span className="inline-flex items-center gap-2">
           {s.run_id && (
@@ -422,7 +422,7 @@ export function BackupReport({ run, isAdmin }: { run: TestRun; isAdmin: boolean 
             {d.volid ? (
               <>
                 {backupTimeFmt.format(new Date(d.backup_time))} · {d.backup_storage} · {formatBytes(d.size)}
-                <span className="text-slate-500">{d.chosen ? " (gekozen)" : tr("c.backups.verify.de_nieuwste")}</span>
+                <span className="text-slate-500">{d.chosen ? tr("common.f.gekozen_suffix") : tr("c.backups.verify.de_nieuwste")}</span>
                 <div className="font-mono text-xs break-all text-slate-500">{d.volid}</div>
               </>
             ) : (

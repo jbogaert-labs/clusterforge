@@ -22,7 +22,7 @@ import {
   type UpkeepRow,
   type UpkeepScope,
 } from "@/lib/upkeep";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Fase 46: de agents doen zelf het periodieke onderhoud, per cluster één
 // node tegelijk en afgesproken met de andere nodes.
@@ -32,7 +32,7 @@ function errText(e: unknown, fallback: string) {
 }
 
 function when(s?: string) {
-  return s ? new Date(s).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" }) : "—";
+  return s ? new Date(s).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" }) : "—";
 }
 
 const modeNames: Record<string, string> = { run: "beurt", urgent: tr("p.onderhoud.spoed_schijf_vol"), preview: tr("p.onderhoud.voorbeeld") };
@@ -258,7 +258,7 @@ function ResultView({ row }: { row: UpkeepRow }) {
         {preview ? tr("p.onderhoud.voorbeeld_2") : modeNames[row.mode] === "beurt" ? tr("p.onderhoud.laatste_beurt") : tr("p.onderhoud.laatste", { v: modeNames[row.mode] })} · {when(row.at)}{" "}
         {!preview && <Badge tone={row.ok ? "green" : "red"}>{row.ok ? tr("p.onderhoud.gelukt") : tr("p.onderhoud.deels_mislukt")}</Badge>}{" "}
         <span className="text-slate-500">
-          {preview ? "komt vrij: ongeveer " : "vrijgemaakt: "}
+          {preview ? tr("p.onderhoud.komt_vrij") : tr("p.onderhoud.vrijgemaakt")}
           {human(row.freed)}
         </span>
       </p>
@@ -349,11 +349,11 @@ function History() {
                   <td className="py-1.5 pr-3 text-xs whitespace-nowrap">{human(r.freed)}</td>
                   <td className="py-1.5 pr-3 text-xs text-slate-600 dark:text-slate-400">
                     {r.result.skipped
-                      ? `overgeslagen: ${r.result.skipped}`
+                      ? tr("p.onderhoud.overgeslagen_f", { v: r.result.skipped })
                       : [
                           ...r.result.items.filter((i) => i.status === "fail").map((i) => `✗ ${i.title}`),
                           ...r.result.db.map((d) => `${engineNames[d.engine] ?? d.engine}: ${d.note}`),
-                        ].join(" · ") || `${r.result.items.length} onderdelen`}
+                        ].join(" · ") || tr("common.f.n_onderdelen", { count: r.result.items.length })}
                   </td>
                 </tr>
               ))}
@@ -432,7 +432,7 @@ function PolicyForm({ p, onChange, showEnabled }: { p: UpkeepPolicy; onChange: (
         {p.db_optimize && (
           <p className="ml-6 text-xs">
             {tr("p.onderhoud.alleen_vanaf")}{" "}<Num value={p.optimize_min_mb} onChange={(v) => set({ optimize_min_mb: v })} unit="MB" min={1} max={100000} /> {" "}{tr("common.en_2")}{" "}
-            <Num value={p.optimize_min_pct} onChange={(v) => set({ optimize_min_pct: v })} unit="% verspilde ruimte" min={5} max={90} />
+            <Num value={p.optimize_min_pct} onChange={(v) => set({ optimize_min_pct: v })} unit={tr("p.onderhoud.pct_verspild")} min={5} max={90} />
           </p>
         )}
       </fieldset>

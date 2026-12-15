@@ -597,7 +597,7 @@ function DeployInner() {
                       <Input
                         id={fieldId("target.ostemplate")}
                         className={bad("target.ostemplate")}
-                        placeholder="nieuwste Debian 13"
+                        placeholder={tr("p.clusters.uitrollen.nieuwste_debian")}
                         value={form.ostemplate}
                         onChange={(e) => set("ostemplate", e.target.value)}
                       />
@@ -634,7 +634,7 @@ function DeployInner() {
                       {storages.map((st) => (
                         <option key={st.name} value={st.name}>
                           {st.name}
-                          {st.shared ? ` (gedeeld, ${gb(st.maxdisk - st.disk)} vrij)` : ""}
+                          {st.shared ? tr("p.clusters.uitrollen.gedeeld_vrij", { v: gb(st.maxdisk - st.disk) }) : ""}
                         </option>
                       ))}
                     </Select>
@@ -765,7 +765,7 @@ function DeployInner() {
                     id={fieldId("target.ssh_keys")}
                     className={cx("font-mono text-xs", bad("target.ssh_keys"))}
                     rows={3}
-                    placeholder="ssh-ed25519 AAAA… jij@laptop"
+                    placeholder={tr("p.clusters.uitrollen.ssh_key_placeholder")}
                     value={form.sshKeys}
                     onChange={(e) => set("sshKeys", e.target.value)}
                   />
@@ -1084,7 +1084,7 @@ function PlacementCells({
                 ? tr("common.offline")
                 : p.newct && !p.ready.includes(h.name)
                   ? tr("p.clusters.uitrollen.geen_agent")
-                  : `${gb(h.maxmem - h.mem)} geheugen vrij`}
+                  : tr("common.f.geheugen_vrij", { v: gb(h.maxmem - h.mem) })}
             </option>
           ))}
         </Select>
@@ -1099,8 +1099,8 @@ function PlacementCells({
           <option value="">{tr("p.clusters.uitrollen.standaard", { standard })}</option>
           {storages.map((s) => (
             <option key={s.name} value={s.name} disabled={s.status !== "" && s.status !== "available"}>
-              {s.name} · {s.maxdisk > 0 ? `${gb(s.maxdisk - s.disk)} vrij` : tr("p.clusters.uitrollen.ruimte_onbekend")}
-              {s.shared ? " · gedeeld" : ""}
+              {s.name} · {s.maxdisk > 0 ? tr("common.f.vrij", { v: gb(s.maxdisk - s.disk) }) : tr("p.clusters.uitrollen.ruimte_onbekend")}
+              {s.shared ? tr("common.f.gedeeld_suffix") : ""}
             </option>
           ))}
         </Select>

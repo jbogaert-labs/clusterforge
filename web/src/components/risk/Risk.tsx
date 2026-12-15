@@ -21,10 +21,10 @@ import {
   type RiskPlacedFinding,
   type RiskPoint,
 } from "@/lib/risk";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale, fmtDec } from "@/lib/tr";
 
-const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "long", year: "numeric" });
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
+const dateFmt = new Intl.DateTimeFormat(fmtLocale(), { day: "numeric", month: "long", year: "numeric" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
 
 // GradeBadge toont het cijfer met de score, zoals 'B · 84'.
 export function GradeBadge({ score, grade }: { score: number | null; grade: string }) {
@@ -135,7 +135,7 @@ export function FindingItem({
         {a && (
           <p className="mt-0.5 text-xs break-words">
             {a.reason}
-            {a.expires_at ? ` · tot ${dateFmt.format(new Date(a.expires_at))}` : tr("c.risk.risk.zonder_einddatum")}
+            {a.expires_at ? tr("common.f.tot_suffix", { v: dateFmt.format(new Date(a.expires_at)) }) : tr("c.risk.risk.zonder_einddatum")}
             {a.by && ` · ${a.by}`}
           </p>
         )}
@@ -432,7 +432,7 @@ function RiskSummary({ cards }: { cards: RiskCard[] }) {
         <ul className="space-y-1 border-t border-slate-100 pt-2 text-xs dark:border-slate-800">
           {top.map((f, i) => (
             <li key={i} className="line-clamp-2">
-              <span className="font-medium tabular-nums text-slate-500">+{f.gain.toFixed(1).replace(".", ",")}</span> {f.text}
+              <span className="font-medium tabular-nums text-slate-500">+{fmtDec(f.gain, 1)}</span> {f.text}
             </li>
           ))}
         </ul>

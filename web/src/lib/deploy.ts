@@ -15,7 +15,7 @@ export const paramTypes: Record<TemplateParam["type"], string> = {
   int: "getal",
   bool: tr("l.deploy.ja_nee"),
   ipv4: tr("l.deploy.ipv4_adres"),
-  cidr: "netwerk (CIDR)",
+  cidr: tr("l.deploy.netwerk_cidr"),
   size: "grootte",
   secret: "geheim",
 };

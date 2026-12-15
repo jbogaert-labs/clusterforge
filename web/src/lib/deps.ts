@@ -181,7 +181,7 @@ export function indexGraph(g: DepGraph | undefined): Index {
 // label noemt een dienst met zijn groep als die anders is dan from.
 export function label(idx: Index, id: string, fromGroup?: string) {
   const s = idx.services.get(id);
-  if (!s) return "onbekende dienst";
+  if (!s) return tr("l.deps.onbekende_dienst");
   if (s.group_id === fromGroup) return s.name;
   return `${s.name} in ${idx.groups.get(s.group_id)?.name ?? "?"}`;
 }

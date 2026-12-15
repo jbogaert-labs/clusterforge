@@ -173,7 +173,7 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-500">
               {s.updated_at &&
-                `Laatst gewijzigd ${auditTimeFmt.format(new Date(s.updated_at))}${s.updated_by ? ` door ${s.updated_by}` : ""}.`}
+                (s.updated_by ? tr("c.assistant.settings.gewijzigd_door", { when: auditTimeFmt.format(new Date(s.updated_at)), by: s.updated_by }) : tr("c.assistant.settings.gewijzigd", { when: auditTimeFmt.format(new Date(s.updated_at)) }))}
             </p>
             <div className="flex gap-2">
               <Button

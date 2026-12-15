@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, getCsrfToken, unwrap, apiFetch } from "./api/client";
 import type { components } from "./api/schema";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export type AssistantSettings = components["schemas"]["AssistantSettings"];
 export type AssistantSettingsInput = components["schemas"]["AssistantSettingsInput"];
@@ -214,11 +214,11 @@ export function parseEvent(chunk: string): StreamEvent | null {
 
 export function dollars(v: number) {
   if (v > 0 && v < 0.01) return "< $0,01";
-  return "$" + v.toLocaleString("nl-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return "$" + v.toLocaleString(fmtLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export function tokens(n: number) {
-  return n.toLocaleString("nl-BE");
+  return n.toLocaleString(fmtLocale());
 }
 
 // modelLabel is de naam van een model, zoals Claude Opus 5.5.

@@ -7,7 +7,7 @@ import { ago, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Textarea, cx } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { useDeleteScope, useSaveScope, useSecurityScopes, type SecurityScope } from "@/lib/security";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Eigen scopes (fase 27): de netwerken die van jou zijn. Scans gaan later
 // alleen naar adressen hierbinnen.
@@ -57,7 +57,7 @@ export default function ScopesPage() {
                     </td>
                     <td className={cx(tdClass, "font-mono text-xs")}>{s.cidrs.join(", ")}</td>
                     <td className={cx(tdClass, "font-mono text-xs")}>{s.exclude.join(", ") || "–"}</td>
-                    <td className={cx(tdClass, "tabular-nums")}>{s.addresses.toLocaleString("nl-BE")}</td>
+                    <td className={cx(tdClass, "tabular-nums")}>{s.addresses.toLocaleString(fmtLocale())}</td>
                     <td className={tdClass}>{ago(s.updated_at)}</td>
                     <td className={cx(tdClass, "whitespace-nowrap text-right")}>
                       {isAdmin && (

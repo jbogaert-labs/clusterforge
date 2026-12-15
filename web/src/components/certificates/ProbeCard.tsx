@@ -4,7 +4,7 @@ import { Alert, Badge, Button, Card } from "@/components/ui";
 import { tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { ApiError } from "@/lib/api/client";
 import { useProbeCertificates, type CertificateProbeResult } from "@/lib/certificates";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // ProbeCard kijkt live wat een bezoeker echt krijgt: voor elke proxy host
 // maakt de server een TLS-verbinding met NPM en leest het certificaat.
@@ -62,7 +62,7 @@ export function ProbeCard() {
                       {r.not_after && (
                         <div>
                           {tr("c.certificates.probecard.van_tot", { subject: r.subject || "?", issuer: r.issuer || "?" })}{" "}
-                          {new Date(r.not_after).toLocaleDateString("nl-BE", { day: "numeric", month: "long", year: "numeric" })}
+                          {new Date(r.not_after).toLocaleDateString(fmtLocale(), { day: "numeric", month: "long", year: "numeric" })}
                         </div>
                       )}
                       {r.error && <div className="text-xs text-red-700 dark:text-red-300">{r.error}</div>}

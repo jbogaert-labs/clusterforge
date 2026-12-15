@@ -7,7 +7,7 @@ import { Modal } from "@/components/Modal";
 import { Alert, Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { usePbsCall, usePbsServerId, usePbsServers, type PbsCall, type PbsServer } from "@/lib/pbs";
 import type { Job } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // PbsGate kiest de Proxmox Backup Server en toont de kinderen alleen als
 // ClusterForge hem via de agent kan lezen.
@@ -79,7 +79,7 @@ export function usePbsRunner(id: string) {
   return { run, pending: call.isPending, banner, clear: () => setResult(null) };
 }
 
-export const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+export const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 
 export function when(unix?: number) {
   return unix ? timeFmt.format(new Date(unix * 1000)) : "–";

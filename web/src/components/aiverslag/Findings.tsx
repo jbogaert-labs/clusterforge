@@ -14,7 +14,7 @@ import {
   type AIVInstance,
   type AIVItem,
 } from "@/lib/aiverslag";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Fase 38 M2: alle bevindingen van AI-verslag per categorie, met dezelfde
 // knoppen als in AI-verslag zelf: onderzoeken, goedkeuren (is normaal),
@@ -113,7 +113,7 @@ const sevOrder: Record<string, number> = { hoog: 3, midden: 2, laag: 1 };
 
 function when(v: unknown) {
   if (typeof v === "number" && v > 0)
-    return new Date(v > 1e12 ? v : v * 1000).toLocaleString("nl-BE", {
+    return new Date(v > 1e12 ? v : v * 1000).toLocaleString(fmtLocale(), {
       dateStyle: "short",
       timeStyle: "short",
     });
@@ -221,7 +221,7 @@ export function FindingsView({ v }: { v: AIVInstance }) {
                     <span className="min-w-0 flex-1">
                       <span className="font-medium">{it.titel}</span>
                       <span className="block text-xs text-slate-500">
-                        {tr("c.aiverslag.findings.laatst", { v: label[it.cat] ?? it.cat, status: it.status, count: it.count, when: when(it.last) })}{it.actie_nodig ? " · actie nodig" : ""}
+                        {tr("c.aiverslag.findings.laatst", { v: label[it.cat] ?? it.cat, status: it.status, count: it.count, when: when(it.last) })}{it.actie_nodig ? tr("c.aiverslag.findings.actie_nodig") : ""}
                         {busy.has(key) ? tr("c.aiverslag.findings.wordt_onderzocht") : ""}
                       </span>
                     </span>
@@ -283,7 +283,7 @@ function ItemDetail({
       )}
       <p className="text-xs text-slate-500">
         {tr("c.aiverslag.findings.eerst_gezien_laatst", { when: when(it.first), when2: when(it.last), ev: it.ev })}{" "}
-        {tr("c.aiverslag.findings.gebeurtenis_sen_in_de_laatste")}{it.vervalt ? ` · verdwijnt vanzelf ${when(it.vervalt)}` : ""}
+        {tr("c.aiverslag.findings.gebeurtenis_sen_in_de_laatste")}{it.vervalt ? tr("c.aiverslag.findings.verdwijnt", { v: when(it.vervalt) }) : ""}
       </p>
       {admin && (
         <div className="flex flex-wrap gap-2">

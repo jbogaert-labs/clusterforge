@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { fmtLocale } from "@/lib/tr";
 
 // Schijfbewaking (fase 41): drempels, de stand per node, meten en opruimen.
 
@@ -72,5 +73,5 @@ export function human(b: number) {
     v /= 1000;
     i++;
   }
-  return `${v.toLocaleString("nl-BE", { maximumFractionDigits: 1 })} ${units[i]}`;
+  return `${v.toLocaleString(fmtLocale(), { maximumFractionDigits: 1 })} ${units[i]}`;
 }

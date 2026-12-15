@@ -63,7 +63,7 @@ function partsOf(host: DockerHost, df: SystemDF, containers: ContainerSummary[])
       key: "build",
       title: tr("p.docker.cleanup.buildcache"),
       hint: tr("p.docker.cleanup.alleen_wat_nu_niet_in"),
-      items: cache.length ? [{ label: `${cache.length} stuk(ken) cache` }] : [],
+      items: cache.length ? [{ label: tr("p.docker.cleanup.n_cache", { count: cache.length }) }] : [],
       size: sum(cache.map((b) => b.Size)),
       calls: [{ method: "POST", path: "/build/prune" }],
       what: tr("p.docker.cleanup.de_buildcache_van_leegmaken", { hostname: host.hostname }),
@@ -102,7 +102,7 @@ function Cleanup() {
             {(rs[0]?.parts ?? []).map((p) => (
               <PartCard key={p.key} part={p}>
                 {isAdmin && p.items.length > 0 && (
-                  <Button variant="secondary-danger" onClick={() => void run(h.node_id, h.hostname, p.calls, { title: `${p.title} opruimen`, what: p.what })}>
+                  <Button variant="secondary-danger" onClick={() => void run(h.node_id, h.hostname, p.calls, { title: tr("common.f.opruimen", { name: p.title }), what: p.what })}>
                     {tr("common.opruimen")}</Button>
                 )}
               </PartCard>

@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { fmtLocale, tr } from "@/lib/tr";
 
 export type AuditEntry = components["schemas"]["AuditEntry"];
 export type AuditInfo = components["schemas"]["AuditInfo"];
@@ -92,7 +93,7 @@ export const exportUrl = (filter: AuditFilter, format: "ndjson" | "csv" = "ndjso
 // who zegt wie iets deed, ook als het systeem het namens iemand deed.
 export function who(e: AuditEntry) {
   if (e.actor.type === "system" && e.on_behalf_of)
-    return `systeem namens ${e.on_behalf_of.name}`;
+    return tr("l.audit.systeem_namens", { name: e.on_behalf_of.name });
   return e.actor.name;
 }
 
@@ -126,7 +127,7 @@ export function subjectHref(e: AuditEntry): string | null {
   return null;
 }
 
-export const auditTimeFmt = new Intl.DateTimeFormat("nl-BE", {
+export const auditTimeFmt = new Intl.DateTimeFormat(fmtLocale(), {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",

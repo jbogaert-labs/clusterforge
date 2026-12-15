@@ -7,7 +7,7 @@ import { Alert, Badge, Button, Card, Textarea } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { netLines, useNetCluster, useNetClusterSave } from "@/lib/netreqs";
 import { usePlugins } from "@/lib/plugins";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Firewall-vereisten van een cluster (plugin firewallvereisten, 7/12): wat de
 // rollen op de firewall nodig hebben, de open punten per firewall en de extra
@@ -54,7 +54,7 @@ export function ClusterNetReqsCard({ clusterId, isAdmin }: { clusterId: string; 
               <Badge tone={o.count ? "amber" : "green"}>{o.count ? `${o.count} open` : tr("c.netreqs.clusternetreqs.in_orde")}</Badge>{" "}
               <Link className="underline" href={`/opnsense/vereisten?fw=${o.firewall_key}`}>
                 {tr("c.netreqs.clusternetreqs.op", { firewall: o.firewall })}</Link>{" "}
-              <span className="text-slate-500">({new Date(o.checked_at).toLocaleString("nl-BE")})</span>
+              <span className="text-slate-500">({new Date(o.checked_at).toLocaleString(fmtLocale())})</span>
             </div>
           ))}
           {d.open.length === 0 && (

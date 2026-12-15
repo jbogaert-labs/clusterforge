@@ -314,7 +314,7 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
       {dialog && (
         <CallForm
           id={id}
-          title={dialog.job ? `${info.word} ${dialog.job.id} wijzigen` : tr("p.pbs.jobs.nieuwe", { word: info.word })}
+          title={dialog.job ? tr("common.f.wijzigen", { name: `${info.word} ${dialog.job.id}` }) : tr("p.pbs.jobs.nieuwe", { word: info.word })}
           fields={fields}
           initial={
             dialog.job

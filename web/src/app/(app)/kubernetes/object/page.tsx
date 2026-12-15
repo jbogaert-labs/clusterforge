@@ -266,7 +266,7 @@ const roleLabel: Record<KubeChainLink["role"], string> = {
   node: tr("p.kubernetes.object.draait_op_node"),
   clusterforge: tr("p.kubernetes.object.node_in_clusterforge"),
   vm: tr("p.kubernetes.object.machine"),
-  service: "Bereikbaar via",
+  service: tr("p.kubernetes.object.bereikbaar_via"),
   ingress: tr("p.kubernetes.object.van_buiten_via"),
   pods: tr("p.kubernetes.object.kiest_pods"),
   volume: tr("common.volume"),

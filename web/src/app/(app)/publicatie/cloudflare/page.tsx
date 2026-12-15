@@ -15,10 +15,10 @@ import {
   type CfRealIP,
   type CfView,
 } from "@/lib/cloudflare";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const when = (s?: string) =>
-  s ? new Date(s).toLocaleString("nl-BE") : tr("common.nog_niet");
+  s ? new Date(s).toLocaleString(fmtLocale()) : tr("common.nog_niet");
 const errText = (e: unknown, d: string) =>
   e instanceof ApiError ? e.message : d;
 
@@ -177,7 +177,7 @@ function Body({ v }: { v: CfView }) {
             {tr("p.publicatie.cloudflare.reeksen_van_cloudflare_ipv4", { count: v.ranges.v4.length })}{" "}
             {tr("p.publicatie.cloudflare.ipv6", { count: v.ranges.v6.length })}{v.ranges.fallback
               ? tr("p.publicatie.cloudflare.ingebouwde_lijst")
-              : `opgehaald ${when(v.ranges.fetched_at)}`}
+              : tr("common.f.opgehaald", { v: when(v.ranges.fetched_at) })}
             ){v.ranges.error ? `; ${v.ranges.error}` : ""}
           </summary>
           <pre className="mt-2 overflow-x-auto rounded bg-slate-50 p-2 text-xs dark:bg-slate-900">

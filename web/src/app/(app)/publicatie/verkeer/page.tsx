@@ -6,7 +6,7 @@ import { formatBytes, tableClass, tdClass, thClass } from "@/components/inventor
 import { FeedLine, Stat, WindowPicker, n, when } from "@/components/publish/feeds";
 import { Alert, Badge, Card, Input, PageHeader } from "@/components/ui";
 import { usePublishTraffic, type TrafficView, type TrafficWindow } from "@/lib/publish";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function PublishTrafficPage() {
   const [win, setWin] = useState<TrafficWindow>("24h");
@@ -49,7 +49,7 @@ function Traffic({ v }: { v: TrafficView }) {
   );
   return (
     <>
-      <FeedLine feed={npmFeed} name="Logs van NPM" />
+      <FeedLine feed={npmFeed} name={tr("p.publicatie.verkeer.logs_van_npm")} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label={tr("p.publicatie.verkeer.aanvragen")} value={n(t.requests)} />
         <Stat label={tr("p.publicatie.verkeer.bezoekers_ip_s")} value={n(t.visitors)} />
@@ -57,14 +57,14 @@ function Traffic({ v }: { v: TrafficView }) {
           label={tr("p.publicatie.verkeer.serverfouten_5xx")}
           value={n(t.s5xx)}
           tone={errRate >= 5 ? "red" : errRate >= 1 ? "amber" : undefined}
-          hint={`${errRate.toLocaleString("nl-BE", { maximumFractionDigits: 1 })} %`}
+          hint={`${errRate.toLocaleString(fmtLocale(), { maximumFractionDigits: 1 })} %`}
         />
         <Stat label={tr("p.publicatie.verkeer.geweigerd_401_403")} value={n(t.denied)} />
         <Stat label={tr("p.publicatie.verkeer.verstuurd")} value={formatBytes(t.bytes)} />
         <Stat
           label={tr("p.publicatie.verkeer.open_verbindingen")}
           value={t.connections_at ? n(t.connections) : "–"}
-          hint={t.connections_at ? `gemeten ${when.format(new Date(t.connections_at))}` : undefined}
+          hint={t.connections_at ? tr("p.publicatie.verkeer.gemeten", { v: when.format(new Date(t.connections_at)) }) : undefined}
         />
       </div>
 
@@ -130,7 +130,7 @@ function Traffic({ v }: { v: TrafficView }) {
                         {n(h.s5xx)}
                         {rate >= 5 && (
                           <span className="ml-2">
-                            <Badge tone="red">{rate.toLocaleString("nl-BE", { maximumFractionDigits: 0 })} %</Badge>
+                            <Badge tone="red">{rate.toLocaleString(fmtLocale(), { maximumFractionDigits: 0 })} %</Badge>
                           </span>
                         )}
                       </td>

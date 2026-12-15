@@ -78,7 +78,7 @@ export const promAlerts: PromAlert[] = [
     expr: 'clusterforge_capacity_days_left{kind=~"node|storage|pbs"} < 14',
     severity: "warning",
     summary:
-      "{{ $labels.name }} op {{ $labels.location }} is binnen twee weken vol.",
+      tr("l.promalerts.binnen_twee_weken_vol"),
   },
   {
     alert: "ClusterForgeSchijfDefect",
@@ -246,7 +246,7 @@ export const promAlerts: PromAlert[] = [
     expr: "clusterforge_drift_findings > 0",
     for: "1d",
     severity: "warning",
-    summary: "{{ $labels.node }} wijkt al een dag af van de gewenste staat.",
+    summary: tr("l.promalerts.wijkt_al_een_dag_af"),
   },
   {
     alert: "ClusterForgeFailovertestMislukt",
@@ -342,7 +342,7 @@ export const promAlerts: PromAlert[] = [
     for: "15m",
     severity: "warning",
     summary:
-      "{{ $labels.cluster }} heeft deployments of statefulsets die niet klaar zijn.",
+      tr("l.promalerts.deployments_niet_klaar"),
   },
   {
     alert: "ClusterForgeOPNsenseNodeOffline",
@@ -357,14 +357,14 @@ export const promAlerts: PromAlert[] = [
     expr: "clusterforge_kube_nodes_not_ready > 0",
     for: "10m",
     severity: "warning",
-    summary: "{{ $labels.cluster }} heeft een node die niet Ready is.",
+    summary: tr("l.promalerts.node_niet_ready"),
   },
   {
     alert: "ClusterForgeKubePodsProbleem",
     expr: 'clusterforge_kube_pods{state="problem"} > 0',
     for: "15m",
     severity: "warning",
-    summary: "{{ $labels.cluster }} heeft pods die blijven herstarten.",
+    summary: tr("l.promalerts.pods_blijven_herstarten"),
   },
   {
     alert: "ClusterForgeCARPGeenMaster",
@@ -379,7 +379,7 @@ export const promAlerts: PromAlert[] = [
     expr: "clusterforge_opnsense_carp_maintenance == 1",
     for: "1h",
     severity: "warning",
-    summary: "{{ $labels.node }} staat al een uur in CARP-onderhoudsmodus.",
+    summary: tr("l.promalerts.carp_onderhoud"),
   },
 ];
 

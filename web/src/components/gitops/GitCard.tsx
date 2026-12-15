@@ -81,7 +81,7 @@ export function GitCard({ c, isAdmin }: { c: ClusterDetail; isAdmin: boolean }) 
               <>
                 <Badge tone="red">{tr("c.gitops.gitcard.niet_toegepast")}</Badge>
                 <span>
-                  {tr("c.gitops.gitcard.gewenste_revisie_toegepast", { spec_revision: c.spec_revision })}{" "}{c.applied_revision > 0 ? `revisie ${c.applied_revision}` : tr("c.gitops.gitcard.nog_niets")}
+                  {tr("c.gitops.gitcard.gewenste_revisie_toegepast", { spec_revision: c.spec_revision })}{" "}{c.applied_revision > 0 ? tr("common.f.revisie", { v: c.applied_revision }) : tr("c.gitops.gitcard.nog_niets")}
                 </span>
                 {isAdmin && (
                   <Button variant="secondary" onClick={() => setReapply(true)}>
@@ -119,7 +119,7 @@ export function GitCard({ c, isAdmin }: { c: ClusterDetail; isAdmin: boolean }) 
               <ul className="space-y-1 text-xs text-red-700 dark:text-red-300">
                 {file.errors.map((e, i) => (
                   <li key={i}>
-                    {e.line > 0 && `regel ${e.line} · `}
+                    {e.line > 0 && tr("c.gitops.regel_punt", { n: e.line })}
                     <code>{e.field}</code>: {e.message}
                   </li>
                 ))}

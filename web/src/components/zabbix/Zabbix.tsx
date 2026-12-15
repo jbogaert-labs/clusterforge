@@ -23,12 +23,12 @@ import {
   type ZabbixProblem,
   type ZabbixWindow,
 } from "@/lib/zabbixMonitoring";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-export const nf = new Intl.NumberFormat("nl-BE", { maximumFractionDigits: 1 });
-export const timeFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
-const dayFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-const fullFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+export const nf = new Intl.NumberFormat(fmtLocale(), { maximumFractionDigits: 1 });
+export const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
+const dayFmt = new Intl.DateTimeFormat(fmtLocale(), { weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const fullFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 
 // --- pagina-omhulsel -------------------------------------------------------------
 
@@ -276,7 +276,7 @@ export function Tiles({ o }: { o: ZabbixOverview }) {
         label={tr("common.open_problemen")}
         value={nf.format(open)}
         tone={c.disaster > 0 ? "red" : serious > 0 ? "red" : c.average > 0 ? "amber" : "green"}
-        sub={serious > 0 ? tr("c.zabbix.zabbix.ramp_of_hoog_niet_bevestigd", { serious, unacked: c.unacked }) : tr("c.zabbix.zabbix.niet_bevestigd_2", { unacked: c.unacked, v: c.suppressed ? ` · ${c.suppressed} onderdrukt` : "" })}
+        sub={serious > 0 ? tr("c.zabbix.zabbix.ramp_of_hoog_niet_bevestigd", { serious, unacked: c.unacked }) : tr("c.zabbix.zabbix.niet_bevestigd_2", { unacked: c.unacked, v: c.suppressed ? tr("c.zabbix.n_onderdrukt", { count: c.suppressed }) : "" })}
       >
         <Sparkline points={o.trend.map((p) => p.disaster + p.high + p.average + p.warning + p.info)} />
       </Tile>
@@ -285,7 +285,7 @@ export function Tiles({ o }: { o: ZabbixOverview }) {
         label={tr("c.zabbix.zabbix.hosts_bereikbaar")}
         value={`${c.hosts_ok}/${c.hosts}`}
         tone={c.hosts_down > 0 ? "red" : c.hosts_unknown > 0 ? "amber" : "green"}
-        sub={c.hosts_down > 0 ? `${c.hosts_down} onbereikbaar` : c.hosts_unknown > 0 ? tr("c.zabbix.zabbix.onbekend", { hosts_unknown: c.hosts_unknown }) : tr("c.zabbix.zabbix.alles_bereikbaar")}
+        sub={c.hosts_down > 0 ? tr("common.f.n_onbereikbaar", { count: c.hosts_down }) : c.hosts_unknown > 0 ? tr("c.zabbix.zabbix.onbekend", { hosts_unknown: c.hosts_unknown }) : tr("c.zabbix.zabbix.alles_bereikbaar")}
       >
         <Sparkline points={o.trend.map((p) => p.hosts_down)} className="text-red-500" />
       </Tile>
@@ -300,7 +300,7 @@ export function Tiles({ o }: { o: ZabbixOverview }) {
         href="#zabbix-zelf"
         label={tr("c.zabbix.zabbix.nieuwe_waarden_s")}
         value={server?.nvps != null ? nf.format(server.nvps) : "—"}
-        sub={server?.nvps != null ? "nodig volgens Zabbix" : "template Zabbix server health ontbreekt"}
+        sub={server?.nvps != null ? tr("c.zabbix.nodig_volgens") : tr("c.zabbix.template_ontbreekt")}
       >
         <Sparkline points={o.trend.filter((p) => p.nvps != null).map((p) => p.nvps ?? 0)} />
       </Tile>
@@ -498,11 +498,11 @@ export function HostMap({ o, onlyNodes }: { o: ZabbixOverview; onlyNodes?: boole
   const groups = useMemo(() => {
     const m = new Map<string, ZabbixHost[]>();
     for (const h of hosts) {
-      const k = h.node ? h.node.cluster_name || "Losse nodes" : tr("c.zabbix.zabbix.overige_hosts_in_zabbix");
+      const k = h.node ? h.node.cluster_name || tr("c.zabbix.losse_nodes") : tr("c.zabbix.zabbix.overige_hosts_in_zabbix");
       m.set(k, [...(m.get(k) ?? []), h]);
     }
     return [...m.entries()].sort((a, b) => {
-      const rank = (k: string) => (k === "Overige hosts in Zabbix" ? 2 : k === "Losse nodes" ? 1 : 0);
+      const rank = (k: string) => (k === tr("c.zabbix.zabbix.overige_hosts_in_zabbix") ? 2 : k === tr("c.zabbix.losse_nodes") ? 1 : 0);
       return rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0], "nl");
     });
   }, [hosts]);
@@ -521,7 +521,7 @@ export function HostMap({ o, onlyNodes }: { o: ZabbixOverview; onlyNodes?: boole
               <div className="flex flex-wrap gap-1.5">
                 {list.map((h) => {
                   const label = h.node?.hostname ?? h.name;
-                  const title = `${label}: ${availLabel[h.available] ?? h.available}${h.problems > 0 ? `, ${h.problems} probleem${h.problems === 1 ? "" : "en"} (zwaarste: ${severityLabel[h.worst]})` : ""}${h.maintenance ? ", in onderhoud" : ""}`;
+                  const title = `${label}: ${availLabel[h.available] ?? h.available}${h.problems > 0 ? `, ${h.problems === 1 ? tr("common.f.een_probleem") : tr("common.f.n_problemen", { count: h.problems })} (${tr("c.zabbix.zwaarste", { v: severityLabel[h.worst] })})` : ""}${h.maintenance ? tr("common.f.in_onderhoud_komma") : ""}`;
                   const inner = (
                     <span
                       className="flex h-9 min-w-9 max-w-44 items-center justify-center truncate rounded px-2 text-xs font-medium text-white shadow-xs"
@@ -642,7 +642,7 @@ export function ZabbixSelf({ o, className }: { o: ZabbixOverview; className?: st
                       {p.version && (
                         <span className={p.compatibility === "outdated" || p.compatibility === "unsupported" ? "text-amber-700 dark:text-amber-300" : undefined}>
                           {p.version}
-                          {p.compatibility === "outdated" && " (verouderd)"}
+                          {p.compatibility === "outdated" && tr("c.zabbix.verouderd")}
                           {p.compatibility === "unsupported" && tr("c.zabbix.zabbix.niet_ondersteund")}
                         </span>
                       )}

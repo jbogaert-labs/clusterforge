@@ -19,7 +19,7 @@ import {
   type Replacement,
   type VIPAdvice,
 } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const reasonText: Record<Replacement["reason"], string> = {
   overname: tr("c.replace.replacecard.overgenomen"),
@@ -35,7 +35,7 @@ const stateTone: Record<Replacement["state"], "green" | "amber" | "slate" | "blu
 };
 
 function date(iso: string) {
-  return new Date(iso).toLocaleDateString("nl-BE", { day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString(fmtLocale(), { day: "numeric", month: "short" });
 }
 
 function JobLink({ job }: { job: Job | null }) {
@@ -154,7 +154,7 @@ function CleanupDialog({ r, onClose, onJob }: { r: Replacement; onClose: () => v
   const [storage, setStorage] = useState("");
   const name = r.old_hostname || r.old_address;
   return (
-    <Modal title={`${name} opruimen`} onClose={onClose}>
+    <Modal title={tr("common.f.opruimen", { name })} onClose={onClose}>
       <form
         className="space-y-4 text-sm"
         onSubmit={async (e) => {

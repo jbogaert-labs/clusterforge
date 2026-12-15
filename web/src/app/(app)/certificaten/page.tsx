@@ -7,7 +7,7 @@ import { Badge, Card, Input, PageHeader, Select, cx } from "@/components/ui";
 import { ProbeCard } from "@/components/certificates/ProbeCard";
 import { useCertificates, type CertificateItem, type CertificateStatus } from "@/lib/certificates";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Certificaten (module 18): alles wat ClusterForge kent in één lijst, eerst
 // wat het eerst verloopt. De agents vinden de servercertificaten op de
@@ -31,9 +31,9 @@ const order: CertificateStatus[] = ["expired", "urgent", "soon", "ok", "unknown"
 
 function leftText(c: CertificateItem) {
   if (!c.not_after) return tr("p.certificaten.geen_vervaldatum_bekend");
-  if (c.days < 0) return tr("p.certificaten.geleden_verlopen", { v: -c.days === 1 ? "1 dag" : tr("p.certificaten.dagen_2", { v: -c.days }) });
+  if (c.days < 0) return tr("p.certificaten.geleden_verlopen", { v: -c.days === 1 ? tr("common.f.een_dag") : tr("p.certificaten.dagen_2", { v: -c.days }) });
   if (c.days === 0) return tr("p.certificaten.verloopt_vandaag");
-  return tr("p.certificaten.nog", { v: c.days === 1 ? "1 dag" : tr("p.certificaten.dagen", { days: c.days }) });
+  return tr("p.certificaten.nog", { v: c.days === 1 ? tr("common.f.een_dag") : tr("p.certificaten.dagen", { days: c.days }) });
 }
 
 function advice(c: CertificateItem) {
@@ -195,7 +195,7 @@ function Row({ c }: { c: CertificateItem }) {
         </div>
       </td>
       <td className={cx(tdClass, "whitespace-nowrap")}>
-        {c.not_after && <div>{new Date(c.not_after).toLocaleDateString("nl-BE", { day: "numeric", month: "long", year: "numeric" })}</div>}
+        {c.not_after && <div>{new Date(c.not_after).toLocaleDateString(fmtLocale(), { day: "numeric", month: "long", year: "numeric" })}</div>}
         <div className="text-xs text-slate-500">{leftText(c)}</div>
         {c.seen_at && <div className="text-xs text-slate-400">{tr("p.certificaten.gelezen", { ago: ago(c.seen_at) })}</div>}
       </td>

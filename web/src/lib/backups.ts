@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export type BackupOverview = components["schemas"]["BackupOverview"];
 export type BackupItem = components["schemas"]["BackupItem"];
@@ -97,7 +97,7 @@ export function backupAge(iso: string, now = Date.now()) {
   return tr("l.backups.dagen", { v: Math.floor(h / 24) });
 }
 
-export const backupTimeFmt = new Intl.DateTimeFormat("nl-BE", {
+export const backupTimeFmt = new Intl.DateTimeFormat(fmtLocale(), {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",

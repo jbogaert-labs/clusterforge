@@ -18,9 +18,9 @@ import {
   type DriftSource,
 } from "@/lib/drift";
 import { useCluster, type ClusterDetail, type Node } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const dayFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium" });
+const dayFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium" });
 
 // Wat een baseline standaard vastlegt per soort cluster. Services die de
 // agent op de nodes ziet, komen er bij het openen bij.
@@ -310,11 +310,11 @@ const kindLabel: Record<BaselineItem["kind"], string> = {
 function itemText(it: BaselineItem) {
   switch (it.kind) {
     case "package":
-      return `versie ${it.version}`;
+      return tr("common.f.versie", { v: it.version });
     case "service":
       return [it.enabled ? "ingeschakeld" : "uitgeschakeld", it.active ? "draait" : "gestopt"].join(", ");
     case "file":
-      return `${it.mode} ${it.owner}:${it.group}, ${formatBytes(it.size)}${it.content ? tr("c.drift.baseline.met_inhoud") : ", zonder inhoud"}`;
+      return `${it.mode} ${it.owner}:${it.group}, ${formatBytes(it.size)}${it.content ? tr("c.drift.baseline.met_inhoud") : tr("c.drift.baseline.zonder_inhoud")}`;
     case "directory":
       return `${it.mode} ${it.owner}:${it.group}`;
   }

@@ -8,7 +8,7 @@ import { FormModal } from "@/components/pve/guest/common";
 import { Alert, Field, Input, Select } from "@/components/ui";
 import { backupStores, type PveBackupJob, type PveResource } from "@/lib/pve";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Testronde 30/11, punt 14: back-up-overlap. Twee nodes van hetzelfde
 // cluster op verschillende Proxmox-hosts die tegelijk een back-up krijgen,
@@ -23,7 +23,7 @@ type Member = { hostname: string; connection_id: string; vmid: number; pve_node:
 type PlanCluster = { id: string; name: string; environment: string; members: Member[] };
 type Plan = { overlaps: Overlap[]; clusters: PlanCluster[]; window_minutes: number };
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 export function useBackupPlan() {
   return useQuery({ queryKey: ["backup-plan"], queryFn: () => call<Plan>("GET", "/backup-plan"), staleTime: 60_000 });
@@ -81,7 +81,7 @@ export function BackupOverlapAlert({ res, jobs }: { res: PveResource[]; jobs: Pv
       {seen.length > 0 && (
         <p>
           {tr("c.pve.backupspread.deze_week_gezien_binnen_minuten", { window_minutes: plan.data.window_minutes })}{" "}
-          {seen.map((o) => `${o.cluster_name}: ${o.nodes.join(tr("c.pve.backupspread.en"))} (${o.count}×, laatst ${timeFmt.format(new Date(o.last))})`).join("; ")}.
+          {seen.map((o) => `${o.cluster_name}: ${o.nodes.join(tr("c.pve.backupspread.en"))} (${o.count}×, ${tr("common.f.laatst", { v: timeFmt.format(new Date(o.last)) })})`).join("; ")}.
         </p>
       )}
       <p className="mt-1 text-sm">{tr("c.pve.backupspread.spreid_ze_met_clusterleden_gespreid")}</p>
@@ -132,11 +132,11 @@ export function SpreadDialog({
     const label = j.comment || j.id;
     if (j.all) {
       const ex = [...new Set([...(j.exclude ?? "").split(",").filter(Boolean), ...ids])];
-      changes.push({ job: j, params: { exclude: ex.join(",") }, text: `${label}: ${hit.map((m) => m.hostname).join(", ")} overslaan` });
+      changes.push({ job: j, params: { exclude: ex.join(",") }, text: tr("c.pve.backupspread.overslaan", { label, v: hit.map((m) => m.hostname).join(", ") }) });
     } else if (j.vmid) {
       const left = j.vmid.split(",").filter((v) => v && !ids.includes(v));
       if (left.length === 0) untouched.push(tr("c.pve.backupspread.bevat_alleen_deze_nodes_zet", { label }));
-      else changes.push({ job: j, params: { vmid: left.join(",") }, text: `${label}: ${hit.map((m) => m.hostname).join(", ")} eruit` });
+      else changes.push({ job: j, params: { vmid: left.join(",") }, text: tr("c.pve.backupspread.eruit", { label, v: hit.map((m) => m.hostname).join(", ") }) });
     } else untouched.push(tr("c.pve.backupspread.neemt_een_pool_mee_haal", { label }));
   }
   const error = !c

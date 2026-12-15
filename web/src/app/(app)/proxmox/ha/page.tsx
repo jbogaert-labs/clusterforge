@@ -279,7 +279,7 @@ function MoveDialog({ r, cmd, nodes, run, pending, onClose }: { r: HaResource; c
   const [node, setNode] = useState(nodes[0] ?? "");
   return (
     <FormModal
-      title={cmd === "migrate" ? `${r.sid} live verhuizen` : `${r.sid} verplaatsen`}
+      title={cmd === "migrate" ? tr("p.proxmox.ha.live_verhuizen_f", { name: r.sid }) : tr("common.f.verplaatsen", { name: r.sid })}
       onClose={onClose}
       submitLabel={cmd === "migrate" ? tr("common.verhuizen") : tr("p.proxmox.ha.verplaatsen")}
       disabled={pending || !node}

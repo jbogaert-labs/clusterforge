@@ -202,7 +202,7 @@ function NodeCard({ n, admin, onJob }: { n: OpnFirewall; admin: boolean; onJob: 
           )}
         </Row>
         <Row k={tr("p.opnsense.configsync")}>
-          {f.ha.sync_to ? tr("p.opnsense.naar", { sync_to: f.ha.sync_to, v: f.ha.sync_items?.length ? ` (${f.ha.sync_items.length} onderdelen)` : "" }) : "–"}
+          {f.ha.sync_to ? tr("p.opnsense.naar", { sync_to: f.ha.sync_to, v: f.ha.sync_items?.length ? tr("p.opnsense.n_onderdelen_haakjes", { count: f.ha.sync_items.length }) : "" }) : "–"}
         </Row>
         <Row k={tr("p.opnsense.laatste_revisie")}>
           {f.config.time ? `${ago(f.config.time)}${f.config.description ? `: ${f.config.description}` : ""}` : "–"}
@@ -211,7 +211,7 @@ function NodeCard({ n, admin, onJob }: { n: OpnFirewall; admin: boolean; onJob: 
           {f.api.ok ? (
             <>
               {tr("p.opnsense.ok_gebruiker")}{" "}{f.api.user}
-              {f.api.pasted ? " (geplakte sleutel)" : ""}
+              {f.api.pasted ? tr("p.opnsense.geplakte_sleutel") : ""}
             </>
           ) : (
             <span className="text-red-700 dark:text-red-400">{f.api.error || tr("p.opnsense.werkt_niet")}</span>
@@ -377,7 +377,7 @@ function ServicesCard({ id }: { id: string }) {
   const rows = q.data?.rows ?? [];
   const stopped = rows.filter((s) => !s.running);
   return (
-    <Card title={`Diensten${stopped.length ? tr("p.opnsense.diensten.gestopt", { length: stopped.length }) : ""}`}>
+    <Card title={tr("common.f.diensten") + `${stopped.length ? tr("p.opnsense.diensten.gestopt", { length: stopped.length }) : ""}`}>
       {q.isError ? (
         <p className="text-sm text-red-700 dark:text-red-400">{(q.error as Error).message}</p>
       ) : (

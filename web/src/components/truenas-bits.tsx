@@ -6,7 +6,7 @@ import { QueryState } from "@/components/inventory/bits";
 import { Alert, Select } from "@/components/ui";
 import { useTrueNASCall, useTrueNASServers, type TrueNASCall, type TrueNASServer } from "@/lib/truenas";
 import type { Job } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // TrueNASGate kiest de TrueNAS en toont de kinderen alleen als
 // ClusterForge hem via de agent kan lezen.
@@ -74,4 +74,4 @@ export function useTrueNASRunner(id: string) {
   return { run, pending: call.isPending, banner };
 }
 
-export const tnTime = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+export const tnTime = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });

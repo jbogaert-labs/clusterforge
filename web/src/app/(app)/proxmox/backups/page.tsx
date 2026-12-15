@@ -10,7 +10,7 @@ import { Tabs } from "@/components/Tabs";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { usePveGet, type Datacenter, type PveResource } from "@/lib/pve";
 import { jobStatuses, useJobs } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function BackupsPage() {
   return (
@@ -81,7 +81,7 @@ function RestoreTests() {
                       </Link>
                       {j.error && <span className="block text-xs text-red-700 dark:text-red-300">{j.error}</span>}
                     </td>
-                    <td className={tdClass + " whitespace-nowrap"}>{new Date(j.created_at).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}</td>
+                    <td className={tdClass + " whitespace-nowrap"}>{new Date(j.created_at).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" })}</td>
                     <td className={tdClass}>
                       <Badge tone={jobStatuses[j.status].tone}>{j.status === "succeeded" ? tr("p.proxmox.backups.terug_te_zetten") : jobStatuses[j.status].label}</Badge>
                     </td>

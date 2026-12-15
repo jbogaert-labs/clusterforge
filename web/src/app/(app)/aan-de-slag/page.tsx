@@ -314,7 +314,7 @@ function TaskCard({ task, defaultOpen }: { task: Task; defaultOpen: boolean }) {
                   "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
                   s.done ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200",
                 )}
-                aria-label={s.done ? tr("p.aan_de_slag.gedaan") : `stap ${i + 1}`}
+                aria-label={s.done ? tr("p.aan_de_slag.gedaan") : tr("p.aan_de_slag.stap_n", { n: i + 1 })}
               >
                 {s.done ? "✓" : i + 1}
               </span>

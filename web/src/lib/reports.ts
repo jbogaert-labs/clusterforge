@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 import { duration } from "./verify";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export type RecoveryReport = components["schemas"]["RecoveryReport"];
 export type RecoveryReportCluster = components["schemas"]["RecoveryReportCluster"];
@@ -37,7 +37,7 @@ export function monthKey(d: Date) {
 // monthLabel schrijft 2026-11 als november 2026.
 export function monthLabel(key: string) {
   const [y, m] = key.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString("nl-BE", { month: "long", year: "numeric" });
+  return new Date(y, m - 1, 1).toLocaleDateString(fmtLocale(), { month: "long", year: "numeric" });
 }
 
 // recentMonths zijn deze maand en de elf ervoor, nieuwste eerst, plus
@@ -52,16 +52,16 @@ export function recentMonths(saved: string[], now = new Date()) {
 // measuredText is de meting van een run in woorden.
 export function measuredText(r: RecoveryReportRun) {
   const parts: string[] = [];
-  if (r.recovery_seconds !== null) parts.push(`hersteltijd ${duration(r.recovery_seconds)}`);
-  if (r.takeover_ms !== null) parts.push(`overname ${ms(r.takeover_ms)}`);
-  if (r.downtime_ms !== null) parts.push(`onbereikbaar ${ms(r.downtime_ms)}`);
+  if (r.recovery_seconds !== null) parts.push(tr("l.reports.hersteltijd", { v: duration(r.recovery_seconds) }));
+  if (r.takeover_ms !== null) parts.push(tr("l.reports.overname", { v: ms(r.takeover_ms) }));
+  if (r.downtime_ms !== null) parts.push(tr("l.reports.onbereikbaar", { v: ms(r.downtime_ms) }));
   if (r.rto_seconds !== null) parts.push(`RTO ${duration(r.rto_seconds)}`);
   if (r.rpo_seconds !== null) parts.push(`RPO ${duration(r.rpo_seconds)}`);
   return parts.join(", ");
 }
 
 function ms(v: number) {
-  if (v < 10_000) return `${(v / 1000).toLocaleString("nl-BE", { maximumFractionDigits: 1 })} s`;
+  if (v < 10_000) return `${(v / 1000).toLocaleString(fmtLocale(), { maximumFractionDigits: 1 })} s`;
   return duration(v / 1000);
 }
 

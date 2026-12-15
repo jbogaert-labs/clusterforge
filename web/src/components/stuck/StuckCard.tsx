@@ -4,7 +4,7 @@ import { useState } from "react";
 import { RestartService } from "@/components/RestartService";
 import { Badge, Button, Card } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // StuckCard toont wat op een node vastzit in de kernel (testronde 30/11,
 // punt 10 en 11): processen in D-state met waarop ze wachten, en
@@ -25,7 +25,7 @@ function cause(p: Proc): string {
   return "onbekend";
 }
 
-const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 
 export function StuckCard({ nodeId, stuck, pveHost, isAdmin }: { nodeId: string; stuck: Stuck; pveHost: boolean; isAdmin: boolean }) {
   const [unit, setUnit] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export function StuckCard({ nodeId, stuck, pveHost, isAdmin }: { nodeId: string;
             <span className="font-mono">{m.path}</span>
             <span className="text-xs text-slate-500">
               {tr("c.stuck.stuckcard.sinds", { fstype: m.fstype })}{" "}{fmt.format(new Date(m.since))}
-              {m.unit ? `, dienst ${m.unit}` : m.container ? `, container ${m.container}` : ""}
+              {m.unit ? tr("c.stuck.dienst", { v: m.unit }) : m.container ? `, container ${m.container}` : ""}
             </span>
             {isAdmin && m.unit && (
               <Button variant="secondary" className="ml-auto px-2 py-1 text-xs" onClick={() => setUnit(m.unit!)}>

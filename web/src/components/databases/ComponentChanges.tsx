@@ -201,7 +201,7 @@ export function UpgradeDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Cl
   const pg = comp.engine === "postgresql";
   const p = plan.data;
   return (
-    <Modal title={`${comp.title} bijwerken`} onClose={onClose} wide>
+    <Modal title={tr("common.f.bijwerken", { name: comp.title })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <QueryState q={plan}>
           {p && (

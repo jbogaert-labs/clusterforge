@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Zabbix-monitoring (fase 33): de stand uit de Zabbix-API, elke minuut
 // verzameld door de server.
@@ -160,7 +160,7 @@ export function useZabbixItemSeries(itemid: string | undefined, range: ZabbixRan
   return useQuery(seriesQuery(itemid, range));
 }
 
-const numFmt = (max: number) => new Intl.NumberFormat("nl-BE", { maximumFractionDigits: max });
+const numFmt = (max: number) => new Intl.NumberFormat(fmtLocale(), { maximumFractionDigits: max });
 
 function scaled(v: number, base: number, units: string[]) {
   let i = 0;
@@ -214,7 +214,7 @@ export function formatZabbix(v: number, units: string): string {
     case "uptime":
       return duration(v);
     case "unixtime":
-      return v > 0 ? new Date(v * 1000).toLocaleString("nl-BE") : "—";
+      return v > 0 ? new Date(v * 1000).toLocaleString(fmtLocale()) : "—";
     case "rpm":
     case "RPM":
     case "°C":

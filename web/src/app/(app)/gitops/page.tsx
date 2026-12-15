@@ -129,7 +129,7 @@ function RepoCard({ repo, isAdmin, interval }: { repo: GitRepo | null; isAdmin: 
         <dt className="text-slate-500">{tr("p.gitops.gelezen")}</dt>
         <dd>
           {repo.last_sync_at ? ago(repo.last_sync_at) : tr("common.nog_niet")}{" "}
-          <span className="text-slate-500">{tr("p.gitops.elke")}{" "}{interval >= 60 ? `${Math.round(interval / 60)} minuut` : `${interval} seconden`}</span>
+          <span className="text-slate-500">{tr("p.gitops.elke")}{" "}{interval >= 60 ? tr("common.f.n_minuut", { count: Math.round(interval / 60) }) : tr("common.f.n_seconden", { count: interval })}</span>
         </dd>
       </dl>
       {repo.last_error && (
@@ -248,7 +248,7 @@ function ChangesCard() {
                   <p className="text-xs text-slate-500">
                     <CommitLink sha={c.commit.sha} url={c.commit.url} /> &ldquo;
                     {commitTitle(c.commit)}&rdquo; · {c.commit.author}
-                    {c.revision !== null && ` · revisie ${c.revision}`}
+                    {c.revision !== null && tr("common.f.revisie_suffix", { v: c.revision })}
                     {c.reason && ` · ${c.reason}`}
                     {c.job_id && (
                       <>

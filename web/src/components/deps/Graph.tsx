@@ -69,7 +69,7 @@ function ServiceCard({ data }: NodeProps<ServiceNode>) {
       </div>
       <div className="truncate text-[11px] text-slate-500">
         {kindLabel(s.kind)}
-        {s.state === "suggested" && " · voorstel"}
+        {s.state === "suggested" && tr("c.deps.voorstel_suffix")}
       </div>
       <Handle type="source" position={Position.Right} className="!size-1.5 !border-0 !bg-slate-400" />
     </div>

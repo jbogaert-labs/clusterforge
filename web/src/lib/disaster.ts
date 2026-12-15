@@ -186,7 +186,7 @@ export function stillDown(d: Pick<DisasterReport, "kind" | "unit" | "targets" | 
     const msg = tr("l.disaster.storingen_van_de_reeks_staan", { names, faultMaxSeconds });
     return units.length ? tr("l.disaster.en_staat_mogelijk_nog_stil", { msg, list: list([...new Set(units)]) }) : msg;
   }
-  return tr("l.disaster.staat_mogelijk_nog_uit_op", { unit: d?.unit || "de dienst", names });
+  return tr("l.disaster.staat_mogelijk_nog_uit_op", { unit: d?.unit || tr("common.de_dienst"), names });
 }
 
 // expectText beschrijft wat een rampoefening verwacht.

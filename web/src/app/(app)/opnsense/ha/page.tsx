@@ -22,7 +22,7 @@ import {
   type OpnFirewall,
 } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function OpnHAPage() {
   return (
@@ -336,7 +336,7 @@ function Backups({ c, admin, onDone }: { c: OpnCluster; admin: boolean; onDone: 
   const now = useOpnBackupNow(nodeId);
   const [err, setErr] = useState<string | null>(null);
   const [download, setDownload] = useState<string | null>(null);
-  const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+  const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
   return (
     <Card title={`Back-ups in ClusterForge${q.data ? ` · ${q.data.items.length}` : ""}`}>
       {download && <DownloadDialog id={download} onClose={() => setDownload(null)} />}

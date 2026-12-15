@@ -20,11 +20,11 @@ import {
 } from "@/lib/disaster";
 import { list, probeText, type TestRun } from "@/lib/failover";
 import { duration } from "@/lib/verify";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
 const dlClass = "grid gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[9rem_1fr]";
-const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
+const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
 
 // FixCommands zijn de commando's die de bridge op de host afsluiten.
 function FixCommands({ fix, host, bridge }: { fix: string[]; host: string; bridge: string }) {
@@ -84,7 +84,7 @@ function PlanTable({ p }: { p: DRPlan }) {
                 </span>
               </td>
               <td className={`${tdClass} text-xs whitespace-nowrap text-slate-600 dark:text-slate-400`}>
-                {n.memory_bytes > 0 ? `${formatBytes(n.memory_bytes)} geheugen` : "–"}
+                {n.memory_bytes > 0 ? tr("common.f.geheugen", { v: formatBytes(n.memory_bytes) }) : "–"}
                 {n.disk_bytes > 0 && <span className="block">{tr("c.disaster.rehearsal.schijf", { formatBytes: formatBytes(n.disk_bytes) })}</span>}
               </td>
             </tr>
@@ -261,10 +261,10 @@ export function RehearsalReportView({ run, d }: { run: TestRun; d: DRReport }) {
               <dt className="text-slate-500">{tr("c.disaster.rehearsal.fasen")}</dt>
               <dd className="tabular-nums">
                 {[
-                  d.restore_seconds !== null && `terugzetten ${duration(d.restore_seconds)}`,
-                  d.boot_seconds !== null && `opstarten ${duration(d.boot_seconds)}`,
-                  d.check_seconds !== null && `controleren ${duration(d.check_seconds)}`,
-                  d.cleanup_seconds !== null && `opruimen ${duration(d.cleanup_seconds)}`,
+                  d.restore_seconds !== null && tr("c.disaster.rehearsal.terugzetten", { v: duration(d.restore_seconds) }),
+                  d.boot_seconds !== null && tr("c.disaster.rehearsal.opstarten", { v: duration(d.boot_seconds) }),
+                  d.check_seconds !== null && tr("c.disaster.rehearsal.controleren", { v: duration(d.check_seconds) }),
+                  d.cleanup_seconds !== null && tr("c.disaster.rehearsal.opruimen", { v: duration(d.cleanup_seconds) }),
                 ]
                   .filter(Boolean)
                   .join(", ")}
@@ -327,7 +327,7 @@ export function RehearsalReportView({ run, d }: { run: TestRun; d: DRReport }) {
                       )}
                     </td>
                     <td className={`${tdClass} text-xs whitespace-nowrap tabular-nums`}>
-                      {n.restore_seconds !== null ? `teruggezet ${duration(n.restore_seconds)}` : "–"}
+                      {n.restore_seconds !== null ? tr("c.disaster.rehearsal.teruggezet", { v: duration(n.restore_seconds) }) : "–"}
                       {n.boot_seconds !== null && <span className="block">{tr("c.disaster.rehearsal.opgestart", { duration: duration(n.boot_seconds) })}</span>}
                     </td>
                     <td className={`${tdClass} font-mono text-xs`}>
@@ -351,7 +351,7 @@ export function RehearsalReportView({ run, d }: { run: TestRun; d: DRReport }) {
                   {!v.checked
                     ? tr("c.disaster.rehearsal.niet_gecontroleerd")
                     : v.holders.length === 1
-                      ? `houder ${v.holders[0]}`
+                      ? tr("c.disaster.rehearsal.houder", { v: v.holders[0] })
                       : v.holders.length === 0
                         ? active
                           ? tr("c.disaster.rehearsal.nog_geen_houder")

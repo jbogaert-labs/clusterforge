@@ -88,7 +88,7 @@ export default function OverviewPage() {
                     clusters.data
                       ? `${clusters.data.length}` +
                         (clusters.data.some((c) => c.status !== "unknown")
-                          ? ` · ${clusters.data.filter((c) => c.status === "healthy" || c.status === "degraded").length} werken`
+                          ? tr("p.dashboard.n_werken", { count: clusters.data.filter((c) => c.status === "healthy" || c.status === "degraded").length })
                           : "")
                       : "…"
                   }

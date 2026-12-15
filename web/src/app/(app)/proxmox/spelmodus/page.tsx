@@ -8,7 +8,7 @@ import { Empty, QueryState, tableClass, tdClass, thClass } from "@/components/in
 import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
 import { usePveHosts } from "@/lib/pvehosts";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Testronde 30/11, punt 13: spelmodus. Zet op een Proxmox-host die ook een
 // werkplek is gasten tijdelijk uit, met een herinnering na een aantal uur.
@@ -30,7 +30,7 @@ type GameGuest = {
 type GameMode = { id: string; node_id: string; hostname: string; pve_node: string; vmids: number[]; started_at: string; remind_at: string };
 type GameView = { host: { node_id: string; hostname: string; pve_node: string }; guests: GameGuest[]; active?: GameMode };
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 // gameWarnings volgt pvehost.GameWarnings.
 function gameWarnings(guests: GameGuest[], picked: Set<number>): string[] {
@@ -48,7 +48,7 @@ function gameWarnings(guests: GameGuest[], picked: Set<number>): string[] {
     let w = tr("p.proxmox.spelmodus.cluster_zakt_van_naar", { name: c.name, running: c.running, members: c.members, after });
     if (after === 0) w += tr("p.proxmox.spelmodus.en_ligt_dan_plat");
     else if (after * 2 <= c.members) w += tr("p.proxmox.spelmodus.en_verliest_zijn_meerderheid_quorum");
-    if (c.environment === "prod") w += " (productie)";
+    if (c.environment === "prod") w += tr("common.f.productie_suffix");
     out.push(w);
   }
   return out;
@@ -203,7 +203,7 @@ function HostGameMode({ node }: { node: string }) {
                     {guests.map((g) => (
                       <tr key={g.vmid}>
                         <td className={tdClass}>
-                          <input type="checkbox" aria-label={`${g.name || g.vmid} kiezen`} checked={sel.has(g.vmid)} onChange={() => toggle(g.vmid)} />
+                          <input type="checkbox" aria-label={tr("common.f.kiezen", { name: g.name || g.vmid })} checked={sel.has(g.vmid)} onChange={() => toggle(g.vmid)} />
                         </td>
                         <td className={tdClass}>
                           {g.type === "lxc" ? "CT" : "VM"} {g.vmid} {g.name}

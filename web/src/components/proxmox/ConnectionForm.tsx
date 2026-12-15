@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { useProbeProxmox, type ProxmoxConnection, type ProxmoxInput } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // ConnectionForm koppelt Proxmox of wijzigt een koppeling. Bij wijzigen blijft
 // het token-secret ongewijzigd als het veld leeg is.
@@ -50,7 +50,7 @@ export function ConnectionForm({
         <Field label={tr("common.api_adres")} htmlFor="pve-url" hint={tr("c.proxmox.connectionform.een_host_van_je_cluster")}>
           <Input id="pve-url" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} required placeholder="pve1.lan" />
         </Field>
-        <Field label={tr("c.proxmox.connectionform.token_id")} htmlFor="pve-token" hint="gebruiker@realm!tokennaam">
+        <Field label={tr("c.proxmox.connectionform.token_id")} htmlFor="pve-token" hint={tr("c.proxmox.connectionform.token_hint")}>
           <Input id="pve-token" value={tokenId} onChange={(e) => setTokenId(e.target.value)} required className="font-mono" />
         </Field>
         <Field
@@ -101,7 +101,7 @@ export function ConnectionForm({
           <p className="font-mono text-xs break-all">{probe.data.fingerprint}</p>
           <p className="text-xs text-slate-500">
             {tr("c.proxmox.connectionform.uitgegeven_door_geldig_tot", { subject: probe.data.subject, issuer: probe.data.issuer })}{" "}
-            {new Date(probe.data.not_after).toLocaleDateString("nl-BE")}
+            {new Date(probe.data.not_after).toLocaleDateString(fmtLocale())}
           </p>
           <p className="text-xs text-slate-500">
             {tr("c.proxmox.connectionform.vergelijk_hem_met_de_vingerafdruk")}</p>

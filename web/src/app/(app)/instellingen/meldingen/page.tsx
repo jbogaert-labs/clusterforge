@@ -23,7 +23,7 @@ import {
 import type { components } from "@/lib/api/schema";
 import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Centrale meldingen (plugin centrale-meldingen, plan Jonas 8/12): elke
 // inframelding naar het ntfy-kanaal van de app, als probleem met een vaste
@@ -36,7 +36,7 @@ type Problem = components["schemas"]["NotifyCentralProblem"];
 
 const key = ["notify-central"] as const;
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", {
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), {
   day: "numeric",
   month: "short",
   hour: "2-digit",
@@ -51,7 +51,7 @@ function prioTone(p: number): "red" | "amber" | "blue" | "slate" {
 }
 
 function topicText(t: string, fallback: string) {
-  return t || fallback || "clusterforge (kanaal zelf)";
+  return t || fallback || "clusterforge" + tr("p.instellingen.meldingen.kanaal_zelf");
 }
 
 function ProblemRow({
@@ -164,7 +164,7 @@ export default function CentralNotifyPage() {
           [
             ...v.routes.map((r) => topicText(r.topic, channelTopic)),
             topicText(v.settings.fallback, channelTopic),
-          ].map((t) => t.replace(" (kanaal zelf)", "")),
+          ].map((t) => t.replace(tr("p.instellingen.meldingen.kanaal_zelf"), "")),
         ),
       ).sort()
     : [];

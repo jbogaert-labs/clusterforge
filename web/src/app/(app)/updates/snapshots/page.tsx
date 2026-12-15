@@ -73,7 +73,7 @@ export default function UpdateSnapshotsPage() {
 
   const remove = async (ids: string[]) => {
     const picked = list.filter((s) => ids.includes(s.id));
-    const ok = await askConfirm(tr("p.updates.snapshots.verwijderen_in_proxmox", { v: picked.length === 1 ? "Deze snapshot" : `Deze ${picked.length} snapshots` }), {
+    const ok = await askConfirm(tr("p.updates.snapshots.verwijderen_in_proxmox", { v: picked.length === 1 ? tr("p.updates.snapshots.deze_snapshot") : tr("p.updates.snapshots.deze_n_snapshots", { count: picked.length }) }), {
       danger: true,
       confirmLabel: tr("common.verwijderen"),
       what: (
@@ -170,7 +170,7 @@ export default function UpdateSnapshotsPage() {
                     <tr key={s.id}>
                       {admin && (
                         <td className={tdClass}>
-                          <input type="checkbox" aria-label={`${s.name} kiezen`} checked={sel.includes(s.id)} onChange={() => toggle(s.id)} />
+                          <input type="checkbox" aria-label={tr("common.f.kiezen", { name: s.name })} checked={sel.includes(s.id)} onChange={() => toggle(s.id)} />
                         </td>
                       )}
                       <td className={tdClass}>

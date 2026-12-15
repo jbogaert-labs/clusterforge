@@ -5,7 +5,7 @@ import { askConfirm } from "@/components/Confirm";
 import { toast } from "@/components/Toast";
 import { Alert, Button, Card } from "@/components/ui";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Backlog 29: lopende blokkades van inloggen met wachtwoord, met de hand op
 // te heffen. Ze staan in de database (backlog 25), dus een herstart heft
@@ -48,7 +48,7 @@ export function LoginBlocksCard() {
               <span>
                 {b.by_ip ? tr("c.settings.loginblockscard.adres") : tr("c.settings.loginblockscard.gebruiker")}
                 <span className="font-mono">{b.key}</span>
-                <span className="ml-2 text-xs text-slate-500">{tr("common.tot_2")}{" "}{new Date(b.until).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}</span>
+                <span className="ml-2 text-xs text-slate-500">{tr("common.tot_2")}{" "}{new Date(b.until).toLocaleTimeString(fmtLocale(), { hour: "2-digit", minute: "2-digit" })}</span>
               </span>
               <Button variant="secondary" disabled={lift.isPending} onClick={() => void ask(b)}>
                 {tr("c.settings.loginblockscard.opheffen")}</Button>

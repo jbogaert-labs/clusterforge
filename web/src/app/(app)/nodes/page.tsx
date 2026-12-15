@@ -22,7 +22,7 @@ import {
   useNodes,
   type Node,
 } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 type Group = { key: string; title: string; href?: string; nodes: Node[] };
 
@@ -209,7 +209,7 @@ function ActiveTokens() {
   const tokens = useEnrollmentTokens(true);
   const remove = useDeleteEnrollmentToken();
   if (!tokens.data?.length) return null;
-  const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+  const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
   return (
     <Card title={tr("p.nodes.bruikbare_enrollmenttokens")}>
       <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">

@@ -64,7 +64,7 @@ export default function AiScanPage() {
                     <span className="font-medium">{auditTimeFmt.format(new Date(s.created_at))}</span>
                     <span className="mt-0.5 block text-xs text-slate-500">
                       {s.findings.length} {s.findings.length === 1 ? tr("common.bevinding") : tr("p.ai.scan.bevindingen")}
-                      {s.actions.some((a) => a.status === "pending") ? ` · ${s.actions.filter((a) => a.status === "pending").length} voorstel(len) open` : ""}
+                      {s.actions.some((a) => a.status === "pending") ? tr("p.ai.scan.voorstellen_open", { count: s.actions.filter((a) => a.status === "pending").length }) : ""}
                     </span>
                   </button>
                 ))}

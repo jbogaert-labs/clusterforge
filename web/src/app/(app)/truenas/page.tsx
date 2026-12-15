@@ -132,7 +132,7 @@ function scanText(p: TNPool) {
   const what = sc.function === "SCRUB" ? tr("p.truenas.scrub") : sc.function === "RESILVER" ? tr("p.truenas.resilver") : sc.function;
   if (sc.state === "SCANNING") return tr("p.truenas.bezig_2", { what, v: Math.round(sc.percentage ?? 0) });
   const end = tnDate(sc.end_time);
-  return `${what} ${end ? tnTime.format(end) : ""} · ${sc.errors ?? 0} fouten`;
+  return `${what} ${end ? tnTime.format(end) : ""} · ` + tr("common.f.n_fouten", { count: sc.errors ?? 0 });
 }
 
 function PoolsCard({ o, admin, runner }: { o: TrueNASOverview; admin: boolean; runner: Runner }) {
@@ -167,7 +167,7 @@ function PoolsCard({ o, admin, runner }: { o: TrueNASOverview; admin: boolean; r
                       {p.status_detail && <div className="mt-1 text-xs text-slate-500">{p.status_detail}</div>}
                     </td>
                     <td className={tdClass}>
-                      <Meter value={used} warn={80} crit={90} label={`gebruik ${p.name}`} />
+                      <Meter value={used} warn={80} crit={90} label={tr("p.truenas.gebruik", { name: p.name })} />
                       <div className="text-xs text-slate-500">
                         {tr("common.van_3", { formatBytes: formatBytes(p.allocated ?? 0), formatBytes2: formatBytes(p.size ?? 0) })}{p.fragmentation ? ` · fragmentatie ${p.fragmentation}%` : ""}
                       </div>
@@ -202,7 +202,7 @@ function DisksCard({ o, admin, runner }: { o: TrueNASOverview; admin: boolean; r
   const temps = o.parts.temps ?? {};
   const smart = new Map((o.parts.smart ?? []).map((s) => [s.disk ?? s.identifier ?? "", s.tests?.[0]]));
   return (
-    <Card title={`Schijven${disks.length ? ` · ${disks.length}` : ""}`}>
+    <Card title={tr("p.truenas.schijven") + `${disks.length ? ` · ${disks.length}` : ""}`}>
       {disks.length === 0 ? (
         <Empty>{tr("p.truenas.geen_schijven_gelezen")}</Empty>
       ) : (
@@ -395,7 +395,7 @@ function UpdatesCard({ srv, current, admin, runner }: { srv: TrueNASServer; curr
               : tr("p.truenas.truenas_herstart_shares_zijn_een")}{" "}
             {tr("p.truenas.tik")}{" "}<strong>{word}</strong> over.
           </Alert>
-          <Input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label={`${word} overtikken`} />
+          <Input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label={tr("common.f.overtikken", { name: word })} />
           <div className="flex gap-2">
             <Button
               variant="danger"

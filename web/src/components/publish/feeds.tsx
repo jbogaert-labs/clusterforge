@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ago } from "@/components/publish/bits";
 import { Alert } from "@/components/ui";
 import type { PublishFeed, TrafficWindow } from "@/lib/publish";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export const windows: { v: TrafficWindow; label: string }[] = [
   { v: "1h", label: tr("c.publish.feeds.n1_uur") },
@@ -63,7 +63,7 @@ export function FeedLine({ feed, name }: { feed?: PublishFeed; name: string }) {
       <p className="text-xs text-slate-500">
         {name}
         {feed.detail ? ` via ${feed.detail}` : ""}
-        {tr("c.publish.feeds.laatst_gelukt", { ago: ago(feed.ok_at) })} {feed.lines.toLocaleString("nl-BE")} {tr("c.publish.feeds.regels_sinds_de_start")}
+        {tr("c.publish.feeds.laatst_gelukt", { ago: ago(feed.ok_at) })} {feed.lines.toLocaleString(fmtLocale())} {tr("c.publish.feeds.regels_sinds_de_start")}
       </p>
       {feed.error && (
         <Alert>
@@ -74,6 +74,6 @@ export function FeedLine({ feed, name }: { feed?: PublishFeed; name: string }) {
   );
 }
 
-export const n = (v: number) => v.toLocaleString("nl-BE");
+export const n = (v: number) => v.toLocaleString(fmtLocale());
 
-export const when = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+export const when = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });

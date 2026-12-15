@@ -8,7 +8,7 @@ import { Check, FormModal } from "@/components/pve/guest/common";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { propKV, usePveGet, type AcmeAccount, type AcmeChallenge, type AcmeDirectory, type AcmePlugin, type CertInfo, type Datacenter, type NodeConfig } from "@/lib/pve";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Certificaten van de Proxmox-webinterface (fase 26 M6): wat er nu op elke
 // host staat, ACME (Let's Encrypt) met accounts en DNS-plugins, of een
@@ -104,12 +104,12 @@ function HostCert({ dc, node, isAdmin, run, pending }: { dc: Datacenter; node: s
             <div>
               <p>
                 <span className="text-slate-500">{tr("p.proxmox.certificaten.geldig_tot")}{" "}</span>
-                {active.notafter ? new Date(active.notafter * 1000).toLocaleDateString("nl-BE") : "–"}{" "}
+                {active.notafter ? new Date(active.notafter * 1000).toLocaleDateString(fmtLocale()) : "–"}{" "}
                 {left !== undefined && <Badge tone={left < 0 ? "red" : left < 14 ? "amber" : "green"}>{left < 0 ? tr("common.verlopen") : tr("p.proxmox.certificaten.nog_dagen", { left })}</Badge>}
               </p>
               <p>
                 <span className="text-slate-500">{tr("p.proxmox.certificaten.soort")}{" "}</span>
-                {custom ? (domains.length ? "ACME" : tr("p.proxmox.certificaten.eigen_certificaat")) : "zelfondertekend (Proxmox)"}
+                {custom ? (domains.length ? "ACME" : tr("p.proxmox.certificaten.eigen_certificaat")) : tr("p.proxmox.certificaten.zelfondertekend")}
               </p>
             </div>
           </div>

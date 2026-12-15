@@ -313,7 +313,7 @@ function OverviewTab({ o, onTab }: { o: KubeOverview; onTab: (patch: Record<stri
               o.pods.problem > 0
                 ? tr("p.kubernetes.cluster.met_problemen", { problem: o.pods.problem })
                 : o.pods.pending > 0
-                  ? `${o.pods.pending} wachten`
+                  ? tr("common.f.n_wachten", { count: o.pods.pending })
                   : o.pods.succeeded > 0
                     ? tr("p.kubernetes.cluster.klaar", { succeeded: o.pods.succeeded })
                     : tr("p.kubernetes.cluster.geen_problemen")

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { cx } from "@/components/ui";
 import { levelLabel, useSoc, type SocLevel } from "@/lib/soc";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export const levelStyle: Record<SocLevel, { ring: string; dot: string; text: string; bg: string }> = {
   kritiek: { ring: "border-red-300 dark:border-red-900", dot: "bg-red-500", text: "text-red-700 dark:text-red-300", bg: "bg-red-50 dark:bg-red-950/40" },
@@ -27,7 +27,7 @@ export const levelStyle: Record<SocLevel, { ring: string; dot: string; text: str
   },
 };
 
-const nf = new Intl.NumberFormat("nl-BE");
+const nf = new Intl.NumberFormat(fmtLocale());
 
 // SocStrip is de beveiliging in één regel op het overzicht: niveau, de
 // reden, de score en de kerncijfers van de laatste 24 uur, met een link naar

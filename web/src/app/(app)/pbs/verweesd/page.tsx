@@ -76,7 +76,7 @@ export default function PbsOrphansPage() {
       {
         title: tr("p.pbs.verweesd.verweesde_back_ups_verwijderen"),
         confirmLabel: tr("common.verwijderen"),
-        what: tr("p.pbs.verweesd.de_ruimte_komt_pas_vrij", { v: chosen.map((o) => `${typeLabel[o.backup_type] ?? o.backup_type} ${o.backup_id} (${o.store})`).join(", "), v2: prot ? ` ${prot} beschermde snapshot${prot === 1 ? "" : "s"} blijven staan.` : "" }),
+        what: tr("p.pbs.verweesd.de_ruimte_komt_pas_vrij", { v: chosen.map((o) => `${typeLabel[o.backup_type] ?? o.backup_type} ${o.backup_id} (${o.store})`).join(", "), v2: prot ? (prot === 1 ? tr("p.pbs.verweesd.een_beschermd") : tr("p.pbs.verweesd.n_beschermd", { count: prot })) : "" }),
         undo: tr("p.pbs.verweesd.nee_weg_is_weg_twijfel"),
       },
     );
@@ -131,7 +131,7 @@ export default function PbsOrphansPage() {
                     {items.map((o) => (
                       <tr key={key(o)}>
                         <td className={tdClass}>
-                          <input type="checkbox" aria-label={`${o.backup_type}/${o.backup_id} kiezen`} checked={picked.has(key(o))} onChange={() => toggle(o)} />
+                          <input type="checkbox" aria-label={tr("common.f.kiezen", { name: `${o.backup_type}/${o.backup_id}` })} checked={picked.has(key(o))} onChange={() => toggle(o)} />
                         </td>
                         <td className={tdClass}>
                           {typeLabel[o.backup_type] ?? o.backup_type} {o.backup_id}

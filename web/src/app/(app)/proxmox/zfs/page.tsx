@@ -15,7 +15,7 @@ import { Alert, Badge, Button, Card, Input, PageHeader } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Bugs 7/12 punt 2 (plugin zfs): de dnode-limiet van de ARC per
 // Proxmox-host. Met veel CT's en Docker-lagen is de standaard van 10% te
@@ -26,7 +26,7 @@ import { tr } from "@/lib/tr";
 type ZfsView = components["schemas"]["ZfsView"];
 type ZfsHost = components["schemas"]["ZfsHost"];
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", {
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), {
   day: "numeric",
   month: "short",
   hour: "2-digit",
@@ -59,7 +59,7 @@ function HostRow({
         r.mode === "manual"
           ? tr("p.proxmox.zfs.limiet_gekozen_clusterforge_past_hem", { hostname: h.hostname, pct })
           : r.mode === "auto"
-            ? `${h.hostname}: weer automatisch (minstens ${view.recommended}%).`
+            ? tr("p.proxmox.zfs.weer_automatisch", { name: h.hostname, pct: view.recommended })
             : tr("p.proxmox.zfs.clusterforge_meet_alleen_nog", { hostname: h.hostname }),
       );
       void qc.invalidateQueries({ queryKey: ["zfs"] });

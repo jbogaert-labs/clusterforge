@@ -24,11 +24,11 @@ import {
   type CrowdSecOverview,
   type CrowdSecPublicSource,
 } from "@/lib/crowdsec";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Centrale blocklists (fase 47): alles lokaal, zonder de CrowdSec-cloud.
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 
 function errText(e: unknown) {
   return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
@@ -101,7 +101,7 @@ export function BlocklistsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: bo
                     {l.fetch_error && <span className="block text-xs text-red-600 dark:text-red-400">{tr("c.crowdsec.blocklists.ophalen_2", { fetch_error: l.fetch_error })}</span>}
                   </td>
                   <td className={tdClass}>
-                    <span className="tabular-nums">{l.count.toLocaleString("nl-BE")}</span>
+                    <span className="tabular-nums">{l.count.toLocaleString(fmtLocale())}</span>
                     {l.dropped > 0 && <span className="block text-xs text-slate-500">{tr("c.crowdsec.blocklists.weggelaten_eigen_of_speciaal_netwerk", { dropped: l.dropped })}</span>}
                   </td>
                   <td className={tdClass}>
@@ -156,9 +156,9 @@ export function BlocklistsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: bo
       {adding && <AddEntriesDialog list={adding} onClose={() => setAdding(null)} />}
       {addPublic && <PublicDialog catalog={lists.data?.catalog ?? []} existing={items} onClose={() => setAddPublic(false)} />}
       {removing && (
-        <Modal title={`${removing.name} weghalen`} onClose={() => setRemoving(null)}>
+        <Modal title={tr("common.f.weghalen", { name: removing.name })} onClose={() => setRemoving(null)}>
           <p className="text-sm">
-            {tr("c.crowdsec.blocklists.de")}{" "}{removing.count.toLocaleString("nl-BE")} {" "}{tr("c.crowdsec.blocklists.ip_s_en_ranges_van")}</p>
+            {tr("c.crowdsec.blocklists.de")}{" "}{removing.count.toLocaleString(fmtLocale())} {" "}{tr("c.crowdsec.blocklists.ip_s_en_ranges_van")}</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setRemoving(null)}>
               {tr("common.annuleren")}</Button>
@@ -173,7 +173,7 @@ export function BlocklistsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: bo
 
 /** Het voorbeeld van een wijziging. */
 export function DiffView({ d, verb }: { d: CrowdSecListDiff; verb: string }) {
-  const more = (shown: number, total: number) => (total > shown ? tr("c.crowdsec.blocklists.en_nog", { v: (total - shown).toLocaleString("nl-BE") }) : "");
+  const more = (shown: number, total: number) => (total > shown ? tr("c.crowdsec.blocklists.en_nog", { v: (total - shown).toLocaleString(fmtLocale()) }) : "");
   return (
     <div className="space-y-2 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-700">
       <p>
@@ -181,7 +181,7 @@ export function DiffView({ d, verb }: { d: CrowdSecListDiff; verb: string }) {
           <>
             , <strong>{d.updated_count}</strong> {" "}{tr("common.gewijzigd")}</>
         )}
-        {tr("c.crowdsec.blocklists.daarna")}{" "}{d.count.toLocaleString("nl-BE")} {" "}{tr("c.crowdsec.blocklists.in_de_lijst_op_node", { verb, nodes: d.nodes })}</p>
+        {tr("c.crowdsec.blocklists.daarna")}{" "}{d.count.toLocaleString(fmtLocale())} {" "}{tr("c.crowdsec.blocklists.in_de_lijst_op_node", { verb, nodes: d.nodes })}</p>
       {d.added.length > 0 && (
         <p className="font-mono text-xs text-red-700 dark:text-red-300">
           + {d.added.join(", ")}
@@ -420,7 +420,7 @@ function EntriesView({ list, isAdmin }: { list: CrowdSecList; isAdmin: boolean }
       </div>
       {entries.data && (
         <p className="text-xs text-slate-500">
-          {tr("c.crowdsec.blocklists.van", { count: entries.data.items.length })}{" "}{entries.data.total.toLocaleString("nl-BE")} getoond.
+          {tr("c.crowdsec.blocklists.van", { count: entries.data.items.length })}{" "}{tr("c.crowdsec.blocklists.getoond", { v: entries.data.total.toLocaleString(fmtLocale()) })}
           {list.kind === "public" && tr("c.crowdsec.blocklists.een_publieke_lijst_komt_van")}
         </p>
       )}
@@ -469,7 +469,7 @@ function VersionsView({ list, isAdmin }: { list: CrowdSecList; isAdmin: boolean 
             <tr key={v.id} className={picked === v.id ? "bg-brand-50 dark:bg-slate-800" : ""}>
               <td className={tdClass}>{timeFmt.format(new Date(v.created_at))}</td>
               <td className={tdClass}>{v.note}</td>
-              <td className={`${tdClass} tabular-nums`}>{v.count.toLocaleString("nl-BE")}</td>
+              <td className={`${tdClass} tabular-nums`}>{v.count.toLocaleString(fmtLocale())}</td>
               <td className={tdClass}>{v.actor || "ClusterForge"}</td>
               {isAdmin && (
                 <td className={tdClass}>
@@ -524,12 +524,12 @@ function AutoRulesCard({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }
           {tr("c.crowdsec.blocklists.uur_0_alerts_is_uit")}</div>
         <div className="flex flex-wrap items-center gap-2">
           {tr("c.crowdsec.blocklists.blokkeren_voor")}<Input type="number" className="w-24" value={r.duration_hours} disabled={!isAdmin} onChange={set("duration_hours")} />
-          uur.
+          {tr("c.crowdsec.blocklists.uur_punt")}
         </div>
         <label className="flex flex-wrap items-center gap-2">
           <input type="checkbox" checked={r.escalate} disabled={!isAdmin} onChange={set("escalate")} />
           {tr("c.crowdsec.blocklists.bij_elke_herhaling_twee_keer")}<Input type="number" className="w-24" value={r.max_hours} disabled={!isAdmin || !r.escalate} onChange={set("max_hours")} />
-          uur.
+          {tr("c.crowdsec.blocklists.uur_punt")}
         </label>
         {save.isError && <Alert>{errText(save.error)}</Alert>}
         {save.isSuccess && <Alert kind="success">{tr("c.crowdsec.blocklists.bewaard_de_regels_gelden_vanaf")}</Alert>}

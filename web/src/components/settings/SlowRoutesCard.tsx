@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Badge, Card } from "@/components/ui";
 import { formatWhen } from "@/lib/docs";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale, fmtDec } from "@/lib/tr";
 
 // Backlog 83: de traagste API-routes sinds de start van deze server, uit
 // dezelfde meting als /metrics. Alleen voor beheerders.
@@ -20,7 +20,7 @@ type Route = {
 
 const ms = (v: number) =>
   v >= 1000
-    ? `${(v / 1000).toFixed(1).replace(".", ",")} s`
+    ? `${fmtDec((v / 1000), 1)} s`
     : `${Math.round(v)} ms`;
 
 export function SlowRoutesCard() {
@@ -95,7 +95,7 @@ export function SlowRoutesCard() {
                       </code>
                     </td>
                     <td className="py-1.5 pr-3">
-                      {r.count.toLocaleString("nl-BE")}
+                      {r.count.toLocaleString(fmtLocale())}
                     </td>
                     <td className="py-1.5 pr-3">
                       <Badge

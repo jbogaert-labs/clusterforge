@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, getCsrfToken, apiFetch } from "./api/client";
 import type { Job } from "./proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Fase 38: AI-verslag (Jonas' AI-analyse van zijn OPNsense-netwerk) via de
 // agent op de machine van AI-verslag. De agent koppelt zichzelf daar als app
@@ -368,7 +368,7 @@ export const sevTone: Record<string, "red" | "amber" | "slate"> = {
   laag: "slate",
 };
 
-export const aivTime = new Intl.DateTimeFormat("nl-BE", {
+export const aivTime = new Intl.DateTimeFormat(fmtLocale(), {
   dateStyle: "short",
   timeStyle: "short",
 });

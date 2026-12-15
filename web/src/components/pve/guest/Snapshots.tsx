@@ -8,13 +8,13 @@ import { ActionMenu, TypedConfirm } from "@/components/pve/bits";
 import { Check, FormModal } from "@/components/pve/guest/common";
 import { Badge, Button, Card, Field, Input, Textarea } from "@/components/ui";
 import { usePveGet, type PveSnapshotEntry } from "@/lib/pve";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const nameRe = /^[A-Za-z][A-Za-z0-9_-]{1,39}$/;
 
 function when(t?: number) {
   if (!t) return "–";
-  return new Date(t * 1000).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" });
+  return new Date(t * 1000).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 }
 
 export function SnapshotsTab({ ctx }: { ctx: GuestCtx }) {

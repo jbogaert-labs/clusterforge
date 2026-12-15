@@ -22,6 +22,7 @@ import { useAgentEndpoints } from "@/lib/agentEndpoints";
 import { PluginOffNotice } from "@/components/settings/PluginsCard";
 import { offPluginFor, usePlugins } from "@/lib/plugins";
 import { useLocaleSync, useT, tr } from "@/lib/i18n";
+import { fmtLocale } from "@/lib/tr";
 
 const themeNext: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
 const themeIcon: Record<Theme, ReactNode> = { system: <SystemIcon />, light: <SunIcon />, dark: <MoonIcon /> };
@@ -220,7 +221,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </header>
         {readOnly.readOnly && (
           <div role="alert" className="bg-amber-500 px-4 py-2 text-center text-sm font-medium text-slate-950 print:hidden">
-            {tr("p.layout.alleen_lezen_te_weinig_nodes")}{readOnly.since ? ` (sinds ${new Date(readOnly.since).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })})` : ""}{tr("p.layout.je_kunt_alles_bekijken_wijzigen")}</div>
+            {tr("p.layout.alleen_lezen_te_weinig_nodes")}{readOnly.since ? tr("common.f.sinds_haakjes", { v: new Date(readOnly.since).toLocaleTimeString(fmtLocale(), { hour: "2-digit", minute: "2-digit" }) }) : ""}{tr("p.layout.je_kunt_alles_bekijken_wijzigen")}</div>
         )}
         {updated && (
           <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-brand-600 px-4 py-2 text-sm text-white print:hidden">

@@ -7,7 +7,7 @@ import { errText, FilterChips, inScope, ScopeBar, useScope } from "@/components/
 import { tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, PageHeader, Select, cx } from "@/components/ui";
 import { dockerGet, hostReady, useDockerHosts, type DockerHost } from "@/lib/docker";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function Page() {
   return (
@@ -137,7 +137,7 @@ function Events() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {shown.map((r, i) => (
                 <tr key={`${r.host.node_id}-${r.e.timeNano ?? r.e.time}-${i}`}>
-                  <td className={cx(tdClass, "text-xs whitespace-nowrap tabular-nums")}>{new Date(r.e.time * 1000).toLocaleString("nl-BE")}</td>
+                  <td className={cx(tdClass, "text-xs whitespace-nowrap tabular-nums")}>{new Date(r.e.time * 1000).toLocaleString(fmtLocale())}</td>
                   <td className={cx(tdClass, "text-xs")}>{r.host.hostname}</td>
                   <td className={cx(tdClass, "text-xs whitespace-nowrap")}>
                     <Badge tone={isBad(r.e) ? "red" : r.e.Action === "start" ? "green" : "slate"}>
@@ -170,7 +170,7 @@ function name(e: DockerEvent) {
 }
 
 function actionText(a: string) {
-  if (a.startsWith("health_status")) return a.replace("health_status: ", "gezondheid: ");
+  if (a.startsWith("health_status")) return a.replace("health_status: ", tr("p.docker.events.gezondheid"));
   return a;
 }
 

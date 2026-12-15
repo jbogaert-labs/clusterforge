@@ -7,9 +7,9 @@ import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card, cx } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { human, useCleanupNodeDisk, useNodeDisk, useScanNodeDisk, type DiskScan, type NodeDisk } from "@/lib/disk";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 
 function errText(e: unknown) {
   return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");

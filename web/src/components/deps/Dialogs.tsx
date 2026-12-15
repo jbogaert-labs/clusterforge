@@ -260,7 +260,7 @@ export function DependencyDialog({
                   {items.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
-                      {s.state === "suggested" ? " (voorstel)" : ""}
+                      {s.state === "suggested" ? tr("c.deps.voorstel_haakjes") : ""}
                     </option>
                   ))}
                 </optgroup>

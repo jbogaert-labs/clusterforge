@@ -11,7 +11,7 @@ import (
 // vaste JSON-vorm (Ollama dwingt hem af met format) en weinig tools in één
 // keer.
 
-const askRules = `Je bent de AI-assistent van ClusterForge, het beheerplatform voor de Proxmox-clusters, nodes, VIP's, databases en diensten van de gebruiker. Je draait lokaal en antwoordt in het Nederlands.
+const askRules = `Je bent de AI-assistent van ClusterForge, het beheerplatform voor de Proxmox-clusters, nodes, VIP's, databases en diensten van de gebruiker. Je draait lokaal en antwoordt in de taal waarin de vraag gesteld is (Engels of Nederlands; bij twijfel Engels).
 
 Je werkt in rondes en antwoordt ALTIJD met één JSON-object met drie velden:
 - "lezen": tools die je eerst wilt lezen, hoogstens 4 per ronde, elk {"tool": naam, "invoer": {...}}. Je krijgt de resultaten en dan een nieuwe ronde. Leeg als je genoeg weet.
@@ -25,7 +25,7 @@ Regels:
 - Een failovertest, back-upcontrole of rampsimulatie is een test, geen storing.
 - Link naar schermen met relatieve links: cluster [naam](/clusters/detail?id=<id>), node [host](/nodes/detail?id=<id>), taak [taak](/taken/detail?id=<id>), incident [#](/incidenten/detail?id=<id>), verder /databases, /back-ups, /firewall, /updates, /logboek.`
 
-const scanRules = `Je bent de AI-scan van ClusterForge, het beheerplatform voor de Proxmox-clusters, nodes, VIP's, databases en diensten van de gebruiker. Je krijgt de volledige toestand van ClusterForge en schrijft in het Nederlands.
+const scanRules = `Je bent de AI-scan van ClusterForge, het beheerplatform voor de Proxmox-clusters, nodes, VIP's, databases en diensten van de gebruiker. Je krijgt de volledige toestand van ClusterForge en schrijft in de taal die onderaan deze opdracht staat.
 
 Opdracht: vind wat kapot is of dreigt kapot te gaan, schat de impact in (wat merken gebruikers en diensten, wat gebeurt er als nog iets uitvalt), geef de waarschijnlijke oorzaak en de oplossing.
 
@@ -66,8 +66,16 @@ func askSystem(tools []ReadTool, actions []ActionSpec) string {
 	return askRules + "\n\nTools om te lezen:\n" + toolLines(tools) + "\nActies die je kunt voorstellen:\n" + actionLines(actions)
 }
 
-func scanSystem(actions []ActionSpec) string {
-	return scanRules + "\n\nActies die je kunt voorstellen:\n" + actionLines(actions)
+// scanSystem is de opdracht van de AI-scan, in de taal van de installatie.
+func scanSystem(actions []ActionSpec, lang string) string {
+	out := scanRules + "\n\nActies die je kunt voorstellen:\n" + actionLines(actions)
+	switch strings.ToLower(lang) {
+	case "", "nl":
+		out += "\nSchrijf de tekst in het Nederlands."
+	default:
+		out += "\nWrite all text fields in English (the JSON field names stay as above)."
+	}
+	return out
 }
 
 var weekdays = []string{"zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"}

@@ -27,7 +27,7 @@ import {
   type CrowdSecOverview,
 } from "@/lib/crowdsec";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const tabs = [
   { key: "overzicht", label: tr("common.overzicht") },
@@ -41,8 +41,8 @@ const tabs = [
 ] as const;
 type Tab = (typeof tabs)[number]["key"];
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
-const hourFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
+const hourFmt = new Intl.DateTimeFormat(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
 
 function errText(e: unknown) {
   return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
@@ -125,7 +125,7 @@ function OverviewTab({ o, isAdmin, goNodes }: { o: CrowdSecOverview; isAdmin: bo
         <Tile label={tr("p.crowdsec.crowdsec_draait")} value={`${s.running}/${s.managed}`} tone={s.running < s.managed ? "amber" : "green"} />
         <Tile label={tr("p.crowdsec.alerts_24_u")} value={s.alerts_24h} />
         <Tile label={tr("p.crowdsec.actieve_bans")} value={s.active_bans} hint={tr("p.crowdsec.eigen_bans_zonder_de_community")} />
-        <Tile label={tr("p.crowdsec.community_blocklist")} value={s.blocklist > 0 ? s.blocklist.toLocaleString("nl-BE") : "—"} hint={tr("p.crowdsec.ip_s_uit_de_central")} />
+        <Tile label={tr("p.crowdsec.community_blocklist")} value={s.blocklist > 0 ? s.blocklist.toLocaleString(fmtLocale()) : "—"} hint={tr("p.crowdsec.ip_s_uit_de_central")} />
         <Tile label={tr("p.crowdsec.bouncers")} value={`${s.bouncers - s.bouncers_down}/${s.bouncers}`} tone={s.bouncers_down > 0 ? "red" : undefined} />
       </div>
       {o.warnings.length > 0 && (
@@ -328,7 +328,7 @@ function BansTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
       }
     >
       <p className="mb-3 text-xs text-slate-500">
-        {tr("p.crowdsec.eigen_bans_van_de_nodes")}{o.stats.blocklist > 0 ? o.stats.blocklist.toLocaleString("nl-BE") : "?"} {" "}{tr("p.crowdsec.adressen_staat_er_niet_bij", { v: shareLabel[o.settings.share_bans] })}</p>
+        {tr("p.crowdsec.eigen_bans_van_de_nodes")}{o.stats.blocklist > 0 ? o.stats.blocklist.toLocaleString(fmtLocale()) : "?"} {" "}{tr("p.crowdsec.adressen_staat_er_niet_bij", { v: shareLabel[o.settings.share_bans] })}</p>
       {msg && <Alert kind="info">{msg}</Alert>}
       {bans.isError && <Alert>{tr("p.crowdsec.bans_laden_mislukte")}</Alert>}
       {bans.data && bans.data.length === 0 && <p className="text-sm text-slate-500">{tr("p.crowdsec.geen_actieve_bans")}</p>}

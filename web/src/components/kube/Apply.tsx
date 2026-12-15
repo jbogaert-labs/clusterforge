@@ -118,7 +118,7 @@ function joinBlocks(blocks: Block[]) {
 // dutch vertaalt de zinnen van de API die een beginner het vaakst ziet.
 function dutch(msg: string) {
   if (msg === "Required value") return tr("c.kube.apply.dit_veld_is_verplicht");
-  return msg.replace(/^Invalid value: /, "Ongeldige waarde: ");
+  return msg.replace(/^Invalid value: /, tr("c.kube.apply.ongeldige_waarde"));
 }
 
 // fieldErrors legt de fouten van de API bij de velden van een formulier.

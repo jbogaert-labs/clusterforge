@@ -1,5 +1,5 @@
 import type { AttentionItem } from "@/lib/attention";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Backlog 48: zoeken en groeperen in "Wat moet ik doen". Het onderwerp komt
 // uit de link van de regel: die wijst naar de pagina waar je het oplost.
@@ -89,12 +89,12 @@ export function attentionText(
     const extra: string[] = [];
     if (it.since)
       extra.push(
-        `open sinds ${new Date(it.since).toLocaleString("nl-BE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`,
+        tr("l.attention.open_sinds", { v: new Date(it.since).toLocaleString(fmtLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }),
       );
     if (it.href) extra.push(origin + it.href);
     if (extra.length) parts.push(`  ${extra.join(" · ")}`);
     return parts.join("\n");
   };
-  const head = tr("l.attentiongroup.wat_moet_ik_doen_rood", { v: new Date(now).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" }), count: red.length, count2: rest.length });
+  const head = tr("l.attentiongroup.wat_moet_ik_doen_rood", { v: new Date(now).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" }), count: red.length, count2: rest.length });
   return [head, "", ...[...red, ...rest].map(line)].join("\n");
 }

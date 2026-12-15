@@ -24,7 +24,7 @@ import {
   type HourCount,
 } from "@/lib/firewall";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const tabs = [
   { key: "overzicht", label: tr("common.overzicht") },
@@ -135,7 +135,7 @@ function OverviewTab({ o, isAdmin, goNodes }: { o: FirewallOverview; isAdmin: bo
         <Tile label={tr("common.voorbeeld_2")} value={s.preview} hint={tr("p.firewall.nodes_waarvan_je_het_plan")} />
         <Tile label={tr("p.firewall.ufw_aan")} value={`${s.active}/${enabled}`} tone={s.managed > 0 && s.active < s.managed ? "red" : undefined} />
         <Tile label={tr("p.firewall.open_poorten")} value={s.open_ports} hint={tr("p.firewall.over_alle_nodes_samen")} />
-        <Tile label={tr("p.firewall.pogingen_24_u")} value={s.blocked_24h.toLocaleString("nl-BE")} tone={s.blocked_24h > 0 ? "amber" : undefined} hint={tr("p.firewall.nieuwe_verbindingen_naar_dichte_poorten")} />
+        <Tile label={tr("p.firewall.pogingen_24_u")} value={s.blocked_24h.toLocaleString(fmtLocale())} tone={s.blocked_24h > 0 ? "amber" : undefined} hint={tr("p.firewall.nieuwe_verbindingen_naar_dichte_poorten")} />
         <Tile label={tr("p.firewall.bronnen_24_u")} value={s.sources_24h} hint={tr("p.firewall.verschillende_afzenders")} />
       </div>
       {o.warnings.length > 0 && (
@@ -181,7 +181,7 @@ function Cell({ c, n }: { c: FirewallCell | undefined; n: FirewallNode | undefin
       )}
       {c.blocked_24h > 0 && (
         <Link href={`/firewall?tab=verkeer&node_id=${n?.node_id ?? ""}`} className="text-xs font-medium text-red-600 hover:underline dark:text-red-400">
-          {c.blocked_24h.toLocaleString("nl-BE")} {" "}{tr("common.geblokkeerd")}</Link>
+          {c.blocked_24h.toLocaleString(fmtLocale())} {" "}{tr("common.geblokkeerd")}</Link>
       )}
     </span>
   );
@@ -342,11 +342,11 @@ function TrafficTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
                   <span className="font-mono text-xs">{t.src}</span>
                   {t.src_node && (
                     <span className="ml-1">
-                      <Badge tone={t.same_cluster ? "amber" : "slate"}>{t.same_cluster ? `clusterlid ${t.src_node}` : t.src_node}</Badge>
+                      <Badge tone={t.same_cluster ? "amber" : "slate"}>{t.same_cluster ? tr("p.firewall.clusterlid_f", { v: t.src_node }) : t.src_node}</Badge>
                     </span>
                   )}
                 </td>
-                <td className={cx(tdClass, "text-right tabular-nums")}>{t.count.toLocaleString("nl-BE")}</td>
+                <td className={cx(tdClass, "text-right tabular-nums")}>{t.count.toLocaleString(fmtLocale())}</td>
                 {isAdmin && (
                   <td className={tdClass}>
                     {t.same_cluster && t.cluster_id && t.port > 0 && (t.proto === "tcp" || t.proto === "udp") && (
@@ -451,7 +451,7 @@ function NodesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
                       "—"
                     )}
                   </td>
-                  <td className={cx(tdClass, "tabular-nums")}>{n.mode === "off" ? "—" : n.blocked_24h.toLocaleString("nl-BE")}</td>
+                  <td className={cx(tdClass, "tabular-nums")}>{n.mode === "off" ? "—" : n.blocked_24h.toLocaleString(fmtLocale())}</td>
                   <td className={cx(tdClass, "text-xs")}>{n.applied_at ? ago(n.applied_at) : "—"}</td>
                   {isAdmin && (
                     <td className={tdClass}>
@@ -647,7 +647,7 @@ function CatalogTab({ o }: { o: FirewallOverview }) {
                     </div>
                   ))}
                 </td>
-                <td className={cx(tdClass, "text-xs")}>{s.default === "ignore" ? "ufw laat toe" : s.default ? classLabel[s.default] : tr("p.firewall.instelling")}</td>
+                <td className={cx(tdClass, "text-xs")}>{s.default === "ignore" ? tr("common.f.ufw_laat_toe") : s.default ? classLabel[s.default] : tr("p.firewall.instelling")}</td>
               </tr>
             ))}
           </tbody>

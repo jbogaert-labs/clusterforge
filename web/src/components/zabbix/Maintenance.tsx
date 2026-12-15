@@ -5,9 +5,9 @@ import { Alert, Button, Card } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { useIsAdmin } from "@/lib/inventory";
 import { useSetZabbixMaintenance, useZabbixMaintenance } from "@/lib/zabbixMonitoring";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const fmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const fmt = new Intl.DateTimeFormat(fmtLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 // MaintenanceCard: onderhoud van ClusterForge doorzetten naar Zabbix (M6).
 export function MaintenanceCard() {

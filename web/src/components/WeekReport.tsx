@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { Alert, Badge, Card } from "@/components/ui";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // "Deze week" (fase 50): voor de maandagronde op één plek de updates,
 // back-ups, drift en alarmen van de laatste zeven dagen, met wat nog
@@ -44,7 +44,7 @@ const dot: Record<WeekLine["tone"], string> = {
 };
 
 function fmt(at: string) {
-  return new Date(at).toLocaleString("nl-BE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return new Date(at).toLocaleString(fmtLocale(), { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 // weekKey is het jaar en het ISO-weeknummer, zodat het afvinken elke

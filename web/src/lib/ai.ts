@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // De AI met het lokale model (plugin ai, Jonas 7/12): de assistent bij Wat
 // moet ik doen, de AI-scan, de voorstellen en het auditlog. ClusterForge
@@ -318,5 +318,5 @@ export function bytes(n: number): string {
 // clock is een tijd als 14:35.
 export function clock(iso: string | null | undefined): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
 }

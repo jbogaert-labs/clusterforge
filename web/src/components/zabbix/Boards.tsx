@@ -490,7 +490,7 @@ export function BoardEditor({
     <div className="space-y-4">
       <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 md:grid-cols-[2fr_3fr_1fr] dark:border-slate-800 dark:bg-slate-900">
         <Field label={tr("common.naam")} htmlFor="board-name">
-          <Input id="board-name" value={draft.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} placeholder="bv. Databanken" />
+          <Input id="board-name" value={draft.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} placeholder={tr("c.zabbix.boards.placeholder_naam")} />
         </Field>
         <Field label={tr("common.beschrijving")} htmlFor="board-desc">
           <Input id="board-desc" value={draft.description} maxLength={300} onChange={(e) => set({ description: e.target.value })} placeholder={tr("c.zabbix.boards.waarvoor_dient_dit_dashboard")} />
@@ -878,7 +878,7 @@ export function useBoardActions(onOpen: (id: string | null) => void) {
     save.mutate({ body }, { onSuccess: (b) => (toast(done), onOpen(b.id)), onError: (e) => toast(errText(e), "error") });
   return {
     busy: save.isPending || del.isPending,
-    copy: (b: ZabbixDashboard) => create({ ...boardInput(b), name: `${b.name} (kopie)`.slice(0, 80) }, tr("c.zabbix.boards.kopie_gemaakt")),
+    copy: (b: ZabbixDashboard) => create({ ...boardInput(b), name: `${b.name} (${tr("c.pve.guest.kopie")})`.slice(0, 80) }, tr("c.zabbix.boards.kopie_gemaakt")),
     fromTemplate: (t: BoardTemplate) => create(boardInput(t.board), tr("c.zabbix.boards.dashboard_gemaakt_uit_het_sjabloon")),
     importFile: async (f: File) => {
       let v: unknown;

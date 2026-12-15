@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export type ClusterComponent = components["schemas"]["ClusterComponent"];
 export type ComponentTemplate = components["schemas"]["ComponentTemplate"];
@@ -108,7 +108,7 @@ export const positionFrom: Record<string, string> = {
   recovery: "galera_recovery",
 };
 
-export const sinceFmt = new Intl.DateTimeFormat("nl-BE", {
+export const sinceFmt = new Intl.DateTimeFormat(fmtLocale(), {
   day: "numeric",
   month: "numeric",
   hour: "2-digit",

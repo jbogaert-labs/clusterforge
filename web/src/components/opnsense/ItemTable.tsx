@@ -139,7 +139,7 @@ export function ItemTable({ n, s, admin, onChange }: { n: OpnFirewall; s: ItemSp
       )}
       {edit && s.fields && (
         <EditForm
-          title={edit === "new" ? tr("c.opnsense.itemtable.toevoegen", { what: s.what }) : `${name(edit)} wijzigen`}
+          title={edit === "new" ? tr("c.opnsense.itemtable.toevoegen", { what: s.what }) : tr("common.f.wijzigen", { name: name(edit) })}
           specs={s.fields(n, edit === "new" ? undefined : edit)}
           initial={values(edit === "new" ? undefined : edit)}
           isNew={edit === "new"}

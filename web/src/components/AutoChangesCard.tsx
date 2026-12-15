@@ -7,7 +7,7 @@ import { askConfirm } from "@/components/Confirm";
 import { Badge, Card } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Testlijst 3, N5: wat ClusterForge de laatste 24 uur vanzelf veranderde,
 // met waar je het terugdraait. Zo blijft een automatische wijziging op de
@@ -70,7 +70,7 @@ export function AutoChangesCard() {
           <li key={c.job_id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
             <span>
               <span className="mr-2 text-xs text-slate-500">
-                {new Date(c.at).toLocaleString("nl-BE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                {new Date(c.at).toLocaleString(fmtLocale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
               </span>
               <Link href={`/taken/detail?id=${c.job_id}`} className="underline">
                 {c.title}

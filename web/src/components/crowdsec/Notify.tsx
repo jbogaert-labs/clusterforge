@@ -75,7 +75,7 @@ export function NotifyTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolea
                     className="w-80"
                     type="password"
                     autoComplete="off"
-                    placeholder={r.target ? `ingesteld: ${r.target}` : k.url}
+                    placeholder={r.target ? tr("common.f.ingesteld", { v: r.target }) : k.url}
                     value={r.url}
                     disabled={!isAdmin}
                     onChange={(e) => upd(i, { url: e.target.value })}

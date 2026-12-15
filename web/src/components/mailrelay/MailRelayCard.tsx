@@ -81,14 +81,14 @@ export function MailRelayCard({ clusterId, isAdmin }: { clusterId: string; isAdm
                 <Badge tone={n.relay === "closed" ? "green" : n.relay === "open" ? "red" : "amber"}>{relayText[n.relay] ?? n.relay}</Badge>
                 <Badge tone={n.queue >= n.queue_warn || n.growing ? "amber" : "slate"}>
                   {tr("c.mailrelay.mailrelaycard.wachtrij", { queue: n.queue })}{n.deferred > 0 ? ` (${n.deferred} uitgesteld)` : ""}
-                  {n.growing ? ", groeit" : ""}
+                  {n.growing ? tr("c.mailrelay.groeit") : ""}
                 </Badge>
                 {n.ntfy === "ok" && <Badge tone="green">{tr("c.mailrelay.mailrelaycard.ntfy")}{" "}{n.ntfy_version}</Badge>}
                 {n.ntfy === "down" && <Badge tone="red">{tr("c.mailrelay.mailrelaycard.ntfy_draait_niet")}</Badge>}
                 {n.ntfy === "ok" && n.ntfy_auth && (
                   <span title={tr("c.mailrelay.mailrelaycard.hash_van_de_ntfy_gebruikers", { ntfy_auth: n.ntfy_auth })}>
                     <Badge tone={n.ntfy_auth_drift ? "amber" : "slate"}>
-                      {tr("c.mailrelay.mailrelaycard.tokens", { v: n.ntfy_auth_drift ? "ntfy-gebruikers wijken af" : "ntfy-gebruikers gelijk", ntfy_tokens: n.ntfy_tokens ?? 0, ntfy_auth: n.ntfy_auth })}</Badge>
+                      {tr("c.mailrelay.mailrelaycard.tokens", { v: n.ntfy_auth_drift ? tr("c.mailrelay.ntfy_afwijkend") : tr("c.mailrelay.ntfy_gelijk"), ntfy_tokens: n.ntfy_tokens ?? 0, ntfy_auth: n.ntfy_auth })}</Badge>
                   </span>
                 )}
               </>

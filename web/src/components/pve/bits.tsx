@@ -34,7 +34,7 @@ export function DatacenterGate({ children }: { children: (dc: Datacenter) => Rea
                 {list.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
-                    {d.standalone ? " (losse host)" : ""}
+                    {d.standalone ? tr("c.pve.bits.losse_host") : ""}
                   </option>
                 ))}
               </Select>

@@ -19,7 +19,7 @@ import {
   type ManagedCronJobInput,
 } from "@/lib/cronjobs";
 import { useCluster, useClusters, useIsAdmin, useNodes } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const presets: { label: string; schedule: string }[] = [
   { label: tr("p.cronjobs.bewerken.elk_uur"), schedule: "0 * * * *" },
@@ -30,7 +30,7 @@ const presets: { label: string; schedule: string }[] = [
   { label: tr("p.cronjobs.bewerken.de_1e_van_de_maand"), schedule: "0 2 1 * *" },
 ];
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const empty: ManagedCronJobInput = {
   name: "",
@@ -135,7 +135,7 @@ function JobForm({
   if (created) {
     return (
       <div className="space-y-4">
-        <PageHeader title={`${form.name} overgenomen`} />
+        <PageHeader title={tr("p.cronjobs.bewerken.overgenomen", { name: form.name })} />
         {toggle.isPending && <p className="text-sm text-slate-500">{tr("p.cronjobs.bewerken.de_oude_regel_gaat_in", { originOn: originOn.map((n) => n.hostname).join(", ") })}</p>}
         {toggle.isError && (
           <Alert>
@@ -155,7 +155,7 @@ function JobForm({
       />
       {origin && (
         <Alert kind="info">
-          {tr("p.cronjobs.bewerken.overnemen_van", { file: origin.file })}{origin.line ? `, regel ${origin.line}` : ""} {" "}{tr("p.cronjobs.bewerken.op_na_het_opslaan_zet", { v: origin.nodes.map((n) => n.hostname).join(", ") })}{form.command.includes("***") &&
+          {tr("p.cronjobs.bewerken.overnemen_van", { file: origin.file })}{origin.line ? tr("common.f.komma_regel", { n: origin.line }) : ""} {" "}{tr("p.cronjobs.bewerken.op_na_het_opslaan_zet", { v: origin.nodes.map((n) => n.hostname).join(", ") })}{form.command.includes("***") &&
             tr("p.cronjobs.bewerken.het_commando_bevat_een_wachtwoord")}
         </Alert>
       )}

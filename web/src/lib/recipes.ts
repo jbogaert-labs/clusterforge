@@ -102,9 +102,9 @@ export const healthLabel = (h: RecipeParsed["roles"][number]["health"][number]) 
     case "service":
       return tr("l.recipes.dienst_draait", { target: h.target });
     case "http":
-      return `${h.target} geeft ${h.expect}`;
+      return tr("l.recipes.geeft", { target: h.target, expect: h.expect });
     case "port":
-      return `poort ${h.target} luistert`;
+      return tr("l.recipes.poort_luistert", { v: h.target });
     case "db":
       return tr("l.recipes.de_database_mag_schrijven");
   }

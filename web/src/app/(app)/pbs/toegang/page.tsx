@@ -152,7 +152,7 @@ function UsersCard({ srv }: { srv: PbsServer }) {
       {dialog?.kind === "edit" && (
         <CallForm
           id={id}
-          title={`${dialog.u.userid} wijzigen`}
+          title={tr("common.f.wijzigen", { name: dialog.u.userid })}
           fields={[
             { key: "enable", label: tr("common.aan"), type: "checkbox" },
             { key: "firstname", label: tr("p.pbs.toegang.voornaam") },

@@ -39,6 +39,14 @@ export function setCurrentLocale(l: string) {
   currentLocale = l;
 }
 
+// fmtLocale is de taal voor datums en getallen (Intl, toLocaleString): in
+// het Nederlands zoals in België, in het Engels Brits (dag/maand, 24 uur).
+// Wijzigt de taal, dan laadt de pagina opnieuw, dus ook formatters die
+// bovenaan een bestand gemaakt worden kloppen.
+export function fmtLocale(): string {
+  return currentLocale === "nl" ? "nl-BE" : "en-GB";
+}
+
 // currentLang is de taal van deze sessie; de API-client stuurt ze mee
 // (X-CF-Locale), zodat de server zijn teksten in die taal teruggeeft.
 export function currentLang(): string {
@@ -50,4 +58,10 @@ export function currentLang(): string {
 // (useLocaleSync), zodat ook teksten die bij het laden berekend zijn kloppen.
 export function tr(key: string, vars?: Vars): string {
   return translate(currentLocale, key, vars);
+}
+
+// fmtDec is een getal met vaste decimalen in de taal van de interface
+// (komma in het Nederlands, punt in het Engels), zonder duizendtallen.
+export function fmtDec(v: number, digits: number): string {
+  return v.toLocaleString(fmtLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
 }

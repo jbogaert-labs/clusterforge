@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export type DocIndex = components["schemas"]["DocIndex"];
 export type DocMeta = components["schemas"]["DocMeta"];
@@ -156,12 +156,12 @@ export function resolveDocLink(href: string, slug: string | null): string | null
 
 // formatTime schrijft alleen het uur, als 14:05.
 export function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
 }
 
 // formatWhen schrijft een moment als 3 nov 2026 14:05.
 export function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString("nl-BE", {
+  return new Date(iso).toLocaleString(fmtLocale(), {
     day: "numeric",
     month: "short",
     year: "numeric",

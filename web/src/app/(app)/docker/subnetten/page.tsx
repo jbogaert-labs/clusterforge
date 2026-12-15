@@ -14,7 +14,7 @@ import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Bug 8/12 (plugin docker-subnetten): Docker gaf op jbogaertmedia een
 // compose-netwerk 192.168.16.0/20, en de node routeerde VLAN 25/30 via die
@@ -25,7 +25,7 @@ import { tr } from "@/lib/tr";
 type View = components["schemas"]["DockerSubnetsView"];
 type Node = components["schemas"]["DockerSubnetsNode"];
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", {
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), {
   weekday: "short",
   day: "numeric",
   month: "short",

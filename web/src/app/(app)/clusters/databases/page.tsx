@@ -246,7 +246,7 @@ function Rights({ u, pg }: { u: ComponentDatabaseUser; pg: boolean }) {
     <ul className="space-y-0.5">
       {u.global.length > 0 && (
         <li>
-          {pg ? tr("p.clusters.databases.rol") : tr("p.clusters.databases.alle_databases")}: {u.global.length > 6 ? `${u.global.length} rechten` : u.global.join(", ")}
+          {pg ? tr("p.clusters.databases.rol") : tr("p.clusters.databases.alle_databases")}: {u.global.length > 6 ? tr("p.clusters.databases.n_rechten", { count: u.global.length }) : u.global.join(", ")}
         </li>
       )}
       {u.databases.map((g) => (
@@ -414,7 +414,7 @@ function DropDatabaseDialog({
       onDrop={(typed, confirm) => drop.mutate({ name: db.name, typed, confirm }, { onSuccess: onClose })}
     >
       <p>
-        {db.name} ({formatBytes(db.size_bytes)}, {db.tables >= 0 ? `${db.tables} tabellen` : tr("p.clusters.databases.tabellen_onbekend")}{tr("p.clusters.databases.gaat_weg_op_alle_nodes")}</p>
+        {db.name} ({formatBytes(db.size_bytes)}, {db.tables >= 0 ? tr("common.f.n_tabellen", { count: db.tables }) : tr("p.clusters.databases.tabellen_onbekend")}{tr("p.clusters.databases.gaat_weg_op_alle_nodes")}</p>
       {db.connections > 0 && (
         <Alert>
           {tr("p.clusters.databases.er")}{" "}{db.connections === 1 ? tr("p.clusters.databases.is_nu_1_verbinding") : tr("p.clusters.databases.zijn_nu_verbindingen", { connections: db.connections })} {" "}{tr("p.clusters.databases.met_een_app_gebruikt_haar", { name: db.name })}{pg && tr("p.clusters.databases.postgresql_weigert_weghalen_zolang_er")}

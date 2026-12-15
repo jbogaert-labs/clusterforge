@@ -15,7 +15,7 @@ import { Alert, Button, Card, PageHeader } from "@/components/ui";
 import { useIsAdmin, useNode } from "@/lib/inventory";
 import { useRetryJob } from "@/lib/deploy";
 import { jobActive, useCancelJob, useJob, useSkipJobGates } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function JobDetailPage() {
   return (
@@ -25,7 +25,7 @@ export default function JobDetailPage() {
   );
 }
 
-const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "medium" });
+const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "medium" });
 const dlClass = "grid grid-cols-[9rem_1fr] gap-x-4 gap-y-2.5 text-sm";
 const dtClass = "text-slate-500";
 

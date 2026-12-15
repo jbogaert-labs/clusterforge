@@ -14,7 +14,7 @@ import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Plugin seaweed-controle (Jonas 8/12): 32 bestanden in het media-SeaweedFS
 // misten chunks op alle kopieën. Elke week een read-only volume.fsck per
@@ -25,7 +25,7 @@ type View = components["schemas"]["SeaweedCheckView"];
 type Cluster = components["schemas"]["SeaweedCheckCluster"];
 type Run = components["schemas"]["SeaweedFsckRun"];
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", {
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), {
   weekday: "short",
   day: "numeric",
   month: "short",
@@ -216,7 +216,7 @@ function ClusterCard({
                     </Link>
                     <span className="block text-xs text-slate-500">
                       {n.version || tr("p.back_ups.seaweed.versie_onbekend")}
-                      {n.leader && " · leider"}
+                      {n.leader && tr("p.back_ups.seaweed.leider_suffix")}
                       {!n.online && " · offline"}
                     </span>
                   </td>
@@ -241,7 +241,7 @@ function ClusterCard({
                         <span className="block text-xs text-slate-500">
                           {tr("p.back_ups.seaweed.harde_herstarts", { unit: n.mount.unit, restarts: n.mount.measure.restarts })}{n.mount.measure.result &&
                           n.mount.measure.result !== "success"
-                            ? ` (laatste: ${n.mount.measure.result})`
+                            ? tr("p.back_ups.seaweed.laatste", { v: n.mount.measure.result })
                             : ""}
                         </span>
                         {n.mount.measure.top.length > 0 && (
@@ -303,7 +303,7 @@ export default function SeaweedCheckPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="SeaweedFS-controle"
+        title={tr("p.back_ups.seaweed.seaweedfs_controle")}
         description={
           v
             ? tr("p.back_ups.seaweed.elke_om_00_zoekt_clusterforge", { v: days[v.weekday], hour: v.hour, storm_lines: v.storm_lines, storm_window_min: v.storm_window_min })

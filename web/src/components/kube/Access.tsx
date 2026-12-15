@@ -18,7 +18,7 @@ import {
   type KubeAccessIssued,
   type KubeOverview,
 } from "@/lib/kube";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const stateBadge: Record<KubeAccess["state"], { tone: "green" | "slate" | "amber"; label: string }> = {
   active: { tone: "green", label: tr("c.kube.access.actief") },
@@ -27,7 +27,7 @@ const stateBadge: Record<KubeAccess["state"], { tone: "green" | "slate" | "amber
   revoking: { tone: "amber", label: tr("c.kube.access.wordt_ingetrokken") },
 };
 
-const dateFmt = new Intl.DateTimeFormat("nl-BE", {
+const dateFmt = new Intl.DateTimeFormat(fmtLocale(), {
   day: "numeric",
   month: "long",
   year: "numeric",

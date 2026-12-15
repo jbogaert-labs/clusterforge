@@ -6,7 +6,7 @@ import { ago, ClusterStrip, OpnGate } from "@/components/opnsense/bits";
 import { Tile as Win, TileGrid } from "@/components/Tiles";
 import { Alert, Badge, Card, Input, PageHeader, Select } from "@/components/ui";
 import { readNode, useOpnFlows, type OpnCluster, type OpnFlowRow } from "@/lib/opnsense";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function OpnTrafficPage() {
   return (
@@ -22,7 +22,7 @@ export default function OpnTrafficPage() {
   );
 }
 
-const nf = new Intl.NumberFormat("nl-BE");
+const nf = new Intl.NumberFormat(fmtLocale());
 
 function Who({ ip, name }: { ip: string; name?: string }) {
   return name ? (
@@ -82,14 +82,14 @@ function Traffic({ c }: { c: OpnCluster }) {
         {f.data && (
           <span className="text-slate-500">
             {nf.format(f.data.blocked)} {" "}{tr("p.opnsense.verkeer.geblokkeerd_2")}{" "}{nf.format(f.data.passed)} {" "}{tr("p.opnsense.verkeer.toegelaten_2")}{reads.some((r) => r.read_at) &&
-              ` · gelezen ${ago(Math.floor(new Date(reads.find((r) => r.read_at)!.read_at!).getTime() / 1000))}`}
+              tr("common.f.gelezen_suffix", { v: ago(Math.floor(new Date(reads.find((r) => r.read_at)!.read_at!).getTime() / 1000)) })}
           </span>
         )}
       </form>
       {f.isError && <Alert>{(f.error as Error).message}</Alert>}
       <TileGrid>
         <Win wide>
-          <Card title={`Stromen${f.data ? ` · ${f.data.rows.length}` : ""}`}>
+          <Card title={tr("p.opnsense.verkeer.stromen") + `${f.data ? ` · ${f.data.rows.length}` : ""}`}>
             {!f.data ? (
               <p className="text-sm text-slate-500">{tr("common.laden")}</p>
             ) : f.data.rows.length === 0 ? (

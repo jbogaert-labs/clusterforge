@@ -8,7 +8,7 @@ import { FormModal } from "@/components/pve/guest/common";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { guestHref, guestLabel, usePerNode, usePveGet, type Datacenter, type PveResource, type ReplicationJob, type ReplicationState } from "@/lib/pve";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Replicatie van Proxmox (fase 26 M4): ZFS-schijven van een gast op een
 // schema naar een andere host kopiëren, zodat HA of een verhuizing daar met
@@ -30,7 +30,7 @@ export default function ReplicationPage() {
   );
 }
 
-const when = (t?: number) => (t ? new Date(t * 1000).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" }) : "–");
+const when = (t?: number) => (t ? new Date(t * 1000).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" }) : "–");
 
 function ReplicationView({ dc }: { dc: Datacenter }) {
   const isAdmin = useIsAdmin();

@@ -61,7 +61,7 @@ import {
 } from "@/lib/inventory";
 import { useNodeAction } from "@/lib/lifecycle";
 import { useJobs } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function NodeDetailPage() {
   return (
@@ -71,7 +71,7 @@ export default function NodeDetailPage() {
   );
 }
 
-const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
+const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
 const none = <span className="text-slate-400">{tr("common.geen")}</span>;
 
 function NodeDetailInner() {
@@ -431,7 +431,7 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
         <Tile>
         <Card title={tr("common.systeem_2")}>
           <p className="-mt-2 mb-3 text-xs text-slate-500">
-            {tr("p.nodes.detail.facts_verzameld", { ago: ago(runtime.collected_at) })}{runtime.changed_at && ` · laatst gewijzigd ${fmt.format(new Date(runtime.changed_at))}`}
+            {tr("p.nodes.detail.facts_verzameld", { ago: ago(runtime.collected_at) })}{runtime.changed_at && tr("common.f.laatst_gewijzigd_suffix", { v: fmt.format(new Date(runtime.changed_at)) })}
           </p>
           <dl className={dlClass}>
             <dt className={dtClass}>{tr("common.besturingssysteem")}</dt>

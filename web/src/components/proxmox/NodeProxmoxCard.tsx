@@ -9,11 +9,11 @@ import { Alert, Badge, Button, Card, Select } from "@/components/ui";
 import { useUpdateNode, type Node } from "@/lib/inventory";
 import { useDecideNodeLink, useNodeLinks } from "@/lib/map";
 import { useProxmoxConnections, useProxmoxResources, useVmSnapshots, vmStatusInfo } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const dlClass = "grid grid-cols-[9rem_1fr] gap-x-4 gap-y-2.5 text-sm";
 const dtClass = "text-slate-500";
-const snapFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+const snapFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 
 // NodeProxmoxCard toont de VM achter een node met zijn acties, of laat een
 // beheerder de node aan een VM koppelen.

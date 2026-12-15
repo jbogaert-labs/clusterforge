@@ -9,7 +9,7 @@ import { PageHeader, Select } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 import { runResults, type TestRun } from "@/lib/failover";
 import { useTestRuns } from "@/lib/verify";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 type Kind = components["schemas"]["TestRunKind"];
 type Result = components["schemas"]["TestRunResult"];
@@ -21,7 +21,7 @@ const kinds: Record<Kind, string> = {
   "dr.rehearsal": tr("p.tests.dr_repetitie"),
 };
 
-const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
+const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
 
 export default function TestsPage() {

@@ -121,7 +121,7 @@ function GuestInner({ dc }: { dc: Datacenter }) {
             {st?.lock && <Badge tone="amber">{tr("p.proxmox.gast.slot", { lock: st.lock })}</Badge>}
           </span>
         }
-        description={`Op ${node}${st?.ha?.managed ? ` · onder HA (${st.ha.state})` : ""}`}
+        description={tr("p.proxmox.gast.op_node", { node }) + (st?.ha?.managed ? tr("p.proxmox.gast.onder_ha", { state: st.ha.state }) : "")}
         actions={
           isAdmin && !template ? (
             <div className="flex flex-wrap gap-2">
@@ -135,16 +135,16 @@ function GuestInner({ dc }: { dc: Datacenter }) {
                     <Button variant="secondary" onClick={() => window.open(consoleHref(dc.id, { node, kind: "serial", vmid }), "_blank")}>
                       {tr("p.proxmox.gast.seriele_console")}</Button>
                   )}
-                  <Button variant="secondary" disabled={pending} onClick={() => void power("shutdown", `${name || vmid} netjes afsluiten?`)}>
+                  <Button variant="secondary" disabled={pending} onClick={() => void power("shutdown", tr("common.f.netjes_afsluiten_vraag", { name: name || vmid }))}>
                     {tr("common.afsluiten")}</Button>
-                  <Button variant="secondary" disabled={pending} onClick={() => void power("reboot", `${name || vmid} herstarten?`)}>
+                  <Button variant="secondary" disabled={pending} onClick={() => void power("reboot", tr("common.f.herstarten_vraag", { name: name || vmid }))}>
                     {tr("common.herstarten")}</Button>
                   {type === "qemu" &&
                     (st?.qmpstatus === "paused" ? (
                       <Button variant="secondary" disabled={pending} onClick={() => void power("resume")}>
                         {tr("common.hervatten")}</Button>
                     ) : (
-                      <Button variant="secondary" disabled={pending} onClick={() => void power("suspend", `${name || vmid} pauzeren?`)}>
+                      <Button variant="secondary" disabled={pending} onClick={() => void power("suspend", tr("common.f.pauzeren_vraag", { name: name || vmid }))}>
                         {tr("common.pauzeren")}</Button>
                     ))}
                   <Button variant="secondary-danger" disabled={pending} onClick={() => setDialog("stop")}>
@@ -215,7 +215,7 @@ function GuestInner({ dc }: { dc: Datacenter }) {
       {dialog === "clone" && <CloneDialog ctx={ctx} name={name} onClose={() => setDialog(null)} />}
       {dialog === "stop" && (
         <TypedConfirm
-          title={`${guestLabel(type)} ${vmid} hard uitzetten`}
+          title={tr("common.f.hard_uitzetten", { name: `${guestLabel(type)} ${vmid}` })}
           expect={String(vmid)}
           confirmLabel={tr("common.hard_uitzetten")}
           pending={pending}
@@ -296,7 +296,7 @@ function Overview({ ctx, colors }: { ctx: GuestCtx; colors: Record<string, strin
     <div className="space-y-4">
       {changes.length > 0 && running && (
         <Alert kind="info">
-          {tr("p.proxmox.gast.wacht_op_een_herstart_van")}{" "}{changes.map((c) => (c.delete ? `${c.key} weg` : c.key)).join(", ")}.{" "}
+          {tr("p.proxmox.gast.wacht_op_een_herstart_van")}{" "}{changes.map((c) => (c.delete ? tr("p.proxmox.gast.weg", { key: c.key }) : c.key)).join(", ")}.{" "}
           {ctx.isAdmin && (
             <button type="button" className="underline" onClick={() => void ctx.run({ method: "create", path: `${path}/status/reboot` })}>
               {tr("p.proxmox.gast.nu_herstarten")}</button>

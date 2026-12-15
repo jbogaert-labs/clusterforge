@@ -151,7 +151,7 @@ function SharesView({ srv }: { srv: TrueNASServer }) {
                             <div className="mt-2 space-y-2">
                               <Alert kind="error">{tr("p.truenas.shares.zonder_ssh_kom_je_alleen")}</Alert>
                               <div className="flex gap-2">
-                                <Input value={stopSSH === "ssh?" ? "" : stopSSH} onChange={(e) => setStopSSH(e.target.value)} aria-label="ssh overtikken" />
+                                <Input value={stopSSH === "ssh?" ? "" : stopSSH} onChange={(e) => setStopSSH(e.target.value)} aria-label={tr("p.truenas.shares.ssh_overtikken")} />
                                 <Button variant="danger" disabled={stopSSH !== "ssh"} onClick={() => void ctl("STOP", "ssh").then(() => setStopSSH(""))}>
                                   {tr("common.stoppen")}</Button>
                               </div>

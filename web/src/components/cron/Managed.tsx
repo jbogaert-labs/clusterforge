@@ -15,9 +15,9 @@ import {
   type ManagedCronJob,
 } from "@/lib/cronjobs";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function RunBadge({ r }: { r: CronRunSummary }) {
   const info = runResultInfo[r.result];
@@ -40,7 +40,7 @@ export function runDuration(r: CronRunSummary) {
 
 // where zegt waar een job draait.
 export function where(j: ManagedCronJob) {
-  if (j.run_on === "node") return tr("c.cron.managed.op", { node_hostname: j.node_hostname || "één node" });
+  if (j.run_on === "node") return tr("c.cron.managed.op", { node_hostname: j.node_hostname || tr("c.cron.managed.een_node") });
   return runOnLabel[j.run_on];
 }
 
@@ -116,7 +116,7 @@ export function ManagedCard({ cluster }: { cluster: string }) {
                         {j.cluster_name}
                         <EnvBadge env={j.cluster_environment} />
                         {j.sync && (
-                          <span title={tr("c.cron.managed.naar", { source: j.sync.source, to_cluster_name: j.sync.to_cluster_name || "de andere nodes" })}>
+                          <span title={tr("c.cron.managed.naar", { source: j.sync.source, to_cluster_name: j.sync.to_cluster_name || tr("common.de_andere_nodes") })}>
                             <Badge tone="blue">{j.sync.to_cluster_name ? tr("c.cron.managed.sync_naar", { to_cluster_name: j.sync.to_cluster_name }) : tr("c.cron.managed.sync")}</Badge>
                           </span>
                         )}

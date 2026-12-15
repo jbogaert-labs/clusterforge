@@ -31,7 +31,7 @@ import {
 } from "@/lib/apitokens";
 import { useClusters } from "@/lib/inventory";
 import { usePluginOn } from "@/lib/plugins";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const title = tr("c.settings.apitokenscard.dashboard_api_homepage");
 const defaultBase = "/api/dashboard/v1";
@@ -201,7 +201,7 @@ function TokenList({ items }: { items: ApiToken[] }) {
                   {expired ? (
                     <Badge tone="red">{tr("common.verlopen")}</Badge>
                   ) : t.expires_at ? (
-                    new Date(t.expires_at).toLocaleDateString("nl-BE")
+                    new Date(t.expires_at).toLocaleDateString(fmtLocale())
                   ) : (
                     tr("common.nooit")
                   )}
@@ -243,7 +243,7 @@ function TokenList({ items }: { items: ApiToken[] }) {
                       className="ml-2"
                       title={tr("c.settings.apitokenscard.zoveel_aanvragen_kregen_de_voorbije")}
                     >
-                      <Badge tone="amber">{`${t.limited_24h}× geremd`}</Badge>
+                      <Badge tone="amber">{tr("common.f.n_geremd", { count: t.limited_24h })}</Badge>
                     </span>
                   )}
                 </td>
@@ -785,7 +785,7 @@ export function UsageBars({ days }: { days?: number[] }) {
   return (
     <span
       className="mt-1 flex h-4 items-end gap-px"
-      title={tr("c.settings.apitokenscard.aanvragen_in_14_dagen_vandaag", { total: total.toLocaleString("nl-BE"), v: days[days.length - 1].toLocaleString("nl-BE") })}
+      title={tr("c.settings.apitokenscard.aanvragen_in_14_dagen_vandaag", { total: total.toLocaleString(fmtLocale()), v: days[days.length - 1].toLocaleString(fmtLocale()) })}
       aria-label={tr("c.settings.apitokenscard.aanvragen_in_14_dagen", { total })}
     >
       {days.map((n, i) => (

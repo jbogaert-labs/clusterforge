@@ -2,7 +2,7 @@
 
 import { Badge } from "@/components/ui";
 import { changeStatuses, commitTitle, fileStates, shortSha, type GitChangeStatus, type GitCommit, type GitFileState } from "@/lib/gitops";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export function FileStateBadge({ state }: { state: GitFileState }) {
   const s = fileStates[state];
@@ -28,7 +28,7 @@ export function CommitLink({ sha, url }: { sha: string; url?: string }) {
 
 // CommitLine toont sha, bericht, auteur en of GitHub de commit geverifieerd vindt.
 export function CommitLine({ c }: { c: GitCommit }) {
-  const fmt = new Intl.DateTimeFormat("nl-BE", {
+  const fmt = new Intl.DateTimeFormat(fmtLocale(), {
     dateStyle: "medium",
     timeStyle: "short",
   });

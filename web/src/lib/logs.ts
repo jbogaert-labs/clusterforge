@@ -92,7 +92,7 @@ export function sourceKey(s: LogSource) {
 }
 
 export function sourceLabel(kind: string, name: string) {
-  if (kind === "journal") return name ? `journaal: ${name}` : tr("l.logs.journaal_alles");
+  if (kind === "journal") return name ? tr("l.logs.journaal_naam", { name }) : tr("l.logs.journaal_alles");
   if (kind === "docker") return `container: ${name}`;
   return name;
 }
@@ -183,7 +183,7 @@ export function compileParse(src: string): { re: RegExp | null; error: string } 
     if (!/\(\?<[A-Za-z]/.test(src)) return { re, error: tr("l.logs.geef_benoemde_groepen_zoals_status") };
     return { re, error: "" };
   } catch (e) {
-    return { re: null, error: e instanceof Error ? e.message : "ongeldige expressie" };
+    return { re: null, error: e instanceof Error ? e.message : tr("l.logs.ongeldige_expressie") };
   }
 }
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { Alert, Button, Field, Select } from "@/components/ui";
 import { archiveUrl, useAuditArchive, useSetAuditArchive } from "@/lib/audit";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const choices = [0, 12, 24, 36, 60, 120];
 
@@ -47,8 +47,8 @@ function ArchiveModal({ onClose }: { onClose: () => void }) {
           <>
             <p>
               {tr("c.audit.archivebutton.nu_in_het_logboek")}{" "}
-              <strong>{a.events.toLocaleString("nl-BE")}</strong> {" "}{tr("c.audit.archivebutton.regels")}{a.oldest && (
-                <> {" "}{tr("c.audit.archivebutton.sinds")}{" "}{new Date(a.oldest).toLocaleDateString("nl-BE")}</>
+              <strong>{a.events.toLocaleString(fmtLocale())}</strong> {" "}{tr("c.audit.archivebutton.regels")}{a.oldest && (
+                <> {" "}{tr("c.audit.archivebutton.sinds")}{" "}{new Date(a.oldest).toLocaleDateString(fmtLocale())}</>
               )}
               .
             </p>
@@ -107,7 +107,7 @@ function ArchiveModal({ onClose }: { onClose: () => void }) {
                         className="border-t border-slate-200 dark:border-slate-800"
                       >
                         <td className="py-1">{m.month}</td>
-                        <td>{m.rows.toLocaleString("nl-BE")}</td>
+                        <td>{m.rows.toLocaleString(fmtLocale())}</td>
                         <td>{size(m.bytes)}</td>
                         <td className="font-mono text-xs" title={m.sha256}>
                           {m.sha256.slice(0, 12)}…

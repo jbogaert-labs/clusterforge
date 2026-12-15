@@ -395,7 +395,7 @@ function ResizeDialog({ ctx, disk, onClose }: { ctx: GuestCtx; disk: string; onC
   const error = !/^\d+$/.test(add.trim()) || Number(add) < 1 ? tr("c.pve.guest.config.geef_het_aantal_gb_dat") : null;
   return (
     <FormModal
-      title={`${disk} groter maken`}
+      title={tr("c.pve.guest.groter_maken", { name: disk })}
       onClose={onClose}
       submitLabel={tr("c.pve.guest.config.groter_maken")}
       disabled={ctx.pending}
@@ -444,7 +444,7 @@ function MoveDiskDialog({ ctx, disk, onClose }: { ctx: GuestCtx; disk: string; o
           {options.map((s) => (
             <option key={s.storage} value={s.storage}>
               {s.storage} ({s.type}
-              {s.avail ? `, ${formatBytes(s.avail)} vrij` : ""})
+              {s.avail ? tr("common.f.komma_vrij", { v: formatBytes(s.avail) }) : ""})
             </option>
           ))}
         </Select>
@@ -505,7 +505,7 @@ function AddDiskDialog({ ctx, onClose }: { ctx: GuestCtx; onClose: () => void })
             {options.map((s) => (
               <option key={s.storage} value={s.storage}>
                 {s.storage}
-                {s.avail ? ` (${formatBytes(s.avail)} vrij)` : ""}
+                {s.avail ? tr("common.f.vrij_haakjes", { v: formatBytes(s.avail) }) : ""}
               </option>
             ))}
           </Select>
@@ -572,7 +572,7 @@ function NetDialog({ ctx, netKey, isNew, onClose }: { ctx: GuestCtx; netKey: str
     void ctx.run({ method: "set", path: `${ctx.path}/config`, params: { [netKey]: joinProps(p) } }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title={isNew ? tr("c.pve.guest.config.netwerkkaart_toevoegen_2", { netKey }) : `${netKey} wijzigen`} onClose={onClose} onSubmit={submit} submitLabel={tr("common.opslaan")} disabled={ctx.pending} error={error}>
+    <FormModal title={isNew ? tr("c.pve.guest.config.netwerkkaart_toevoegen_2", { netKey }) : tr("common.f.wijzigen", { name: netKey })} onClose={onClose} onSubmit={submit} submitLabel={tr("common.opslaan")} disabled={ctx.pending} error={error}>
       <div className="grid gap-3 sm:grid-cols-2">
         {ctx.type === "qemu" ? (
           <Field label={tr("common.model")} htmlFor="nd-model">

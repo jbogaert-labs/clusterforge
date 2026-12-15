@@ -72,6 +72,9 @@ func load() {
 // verb is een fmt-plaatshouder, eventueel met index (%[2]s) of vlaggen.
 var verb = regexp.MustCompile(`%(?:\[(\d+)\])?[-+# 0-9.]*([a-zA-Z%])`)
 
+// twoStep is een werkwoord dat pas bij een tweede Sprintf ingevuld wordt: %%s.
+var twoStep = regexp.MustCompile(`%%((?:\[\d+\])?[-+# 0-9.]*[a-zA-Z])`)
+
 var wordRe = regexp.MustCompile(`[\p{L}][\p{L}\p{N}'-]*`)
 
 func build(m map[string]string) *catalog {
@@ -82,7 +85,27 @@ func build(m map[string]string) *catalog {
 	}
 	var all []pend
 	freq := map[string]int{}
+	type entry struct{ src, dst string }
+	entries := make([]entry, 0, len(m))
 	for src, dst := range m {
+		// Een tekst die in twee stappen ontstaat (eerst %%s, later %s) staat
+		// met %%s in de code; de uiteindelijke tekst heeft dan %s.
+		if twoStep.MatchString(src) && !verb.MatchString(twoStep.ReplaceAllString(src, "")) {
+			src, dst = twoStep.ReplaceAllString(src, "%$1"), twoStep.ReplaceAllString(dst, "%$1")
+		}
+		entries = append(entries, entry{src, dst})
+	}
+	// translate kort witruimte rond een tekst in voor het zoeken: een bron
+	// die met een regeleinde begint of eindigt, telt dus ook zonder.
+	for src, dst := range m {
+		if t := strings.TrimSpace(src); t != src && t != "" {
+			if _, ok := m[t]; !ok {
+				entries = append(entries, entry{t, strings.TrimSpace(dst)})
+			}
+		}
+	}
+	for _, e := range entries {
+		src, dst := e.src, e.dst
 		if dst == "" || dst == src {
 			continue
 		}
@@ -205,7 +228,33 @@ func Translate(lang, s string) string {
 	return c.translate(s, 0)
 }
 
+// maxLines is de grootste tekst (een joblog) die regel per regel vertaald
+// wordt; een grotere blijft zoals hij is.
+const maxLines = 2000
+
 func (c *catalog) translate(s string, depth int) string {
+	t := c.translateOne(s, depth)
+	if t != s || depth > 0 || !strings.Contains(s, "\n") {
+		return t
+	}
+	// Een uitvoer van meerdere regels (een joblog): elke regel apart.
+	lines := strings.Split(s, "\n")
+	if len(lines) > maxLines {
+		return s
+	}
+	changed := false
+	for i, l := range lines {
+		if n := c.translateOne(l, 1); n != l {
+			lines[i], changed = n, true
+		}
+	}
+	if !changed {
+		return s
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (c *catalog) translateOne(s string, depth int) string {
 	if t, ok := c.exact[s]; ok {
 		return t
 	}

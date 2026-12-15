@@ -269,7 +269,7 @@ function BulkTags({
           if (bad.length === 0) void apply(addList, remove);
         }}
       >
-        <Field label={tr("common.toevoegen")} htmlFor="bt-add" hint={tr("p.proxmox.gasten.kleine_letters_cijfers_en_bekend", { known: known.slice(0, 12).join(", ") || "nog geen" })}>
+        <Field label={tr("common.toevoegen")} htmlFor="bt-add" hint={tr("p.proxmox.gasten.kleine_letters_cijfers_en_bekend", { known: known.slice(0, 12).join(", ") || tr("common.nog_geen") })}>
           <Input id="bt-add" value={add} onChange={(e) => setAdd(e.target.value)} placeholder={tr("p.proxmox.gasten.prod_web")} list="bt-known" />
           <datalist id="bt-known">
             {known.map((t) => (

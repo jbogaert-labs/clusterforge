@@ -82,7 +82,7 @@ function Stored({ ai, catalog }: { ai: IncidentAI; catalog?: { id: string; label
             .map((m) => modelLabel(m, catalog))
             .join(", ")}{" "}
           · {when}
-          {ai.by && ` · gevraagd door ${ai.by}`} · {dollars(ai.cost_usd)}
+          {ai.by && tr("c.assistant.incident.gevraagd_door", { v: ai.by })} · {dollars(ai.cost_usd)}
         </span>
         {ai.conversation_id && (
           <>

@@ -35,10 +35,10 @@ import {
   type TestRun,
   type TestRunCheck,
 } from "@/lib/failover";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
-const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
+const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
 
 export function reportHref(runId: string) {
   return `/tests/detail?id=${runId}`;
@@ -54,7 +54,7 @@ export function RunBadge({ run }: { run: Pick<TestRun, "result" | "job_status"> 
 // expectation beschrijft wat de test verwacht, in gewone taal.
 export function expectation(t: { scenario: FailoverScenario; max_takeover_seconds: number; expect_failback: boolean }) {
   if (t.scenario === "restart_all") return tr("c.failover.failover.database_weer_gezond_binnen", { seconds: seconds(t.max_takeover_seconds * 1000) });
-  return tr("c.failover.failover.overname_binnen_s", { max_takeover_seconds: t.max_takeover_seconds, v: t.expect_failback ? ", daarna terug naar de oorspronkelijke node" : "" });
+  return tr("c.failover.failover.overname_binnen_s", { max_takeover_seconds: t.max_takeover_seconds, v: t.expect_failback ? tr("c.failover.failover.daarna_terug") : "" });
 }
 
 // FailoverBanner staat bovenaan het cluster zolang een failovertest niet
@@ -139,7 +139,7 @@ export function FailoverCard({ clusterId, isAdmin }: { clusterId: string; isAdmi
         <Empty>
           {canCreate
             ? tr("c.failover.failover.nog_geen_failovertests_een_test")
-            : tr("c.failover.failover.hier_kan_nog_geen_failovertest", { reason: options.scenarios[0]?.reason ?? "geen scenario beschikbaar" })}
+            : tr("c.failover.failover.hier_kan_nog_geen_failovertest", { reason: options.scenarios[0]?.reason ?? tr("common.geen_scenario_beschikbaar") })}
         </Empty>
       ) : (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -288,7 +288,7 @@ function StartDialog({ t, options, onClose }: { t: FailoverTest; options: Failov
         {t.vip_owner_id && !restart && (
           <NodeImpact
             nodeId={t.vip_owner_id}
-            title={vm ? tr("c.failover.failover.wat_raakt_het_wegvallen_van", { vip_owner: t.vip_owner ?? "de eigenaar" }) : tr("c.failover.failover.wat_raakt_het_als_helemaal", { vip_owner: t.vip_owner ?? "de eigenaar" })}
+            title={vm ? tr("c.failover.failover.wat_raakt_het_wegvallen_van", { vip_owner: t.vip_owner ?? tr("l.failover.de_eigenaar") }) : tr("c.failover.failover.wat_raakt_het_als_helemaal", { vip_owner: t.vip_owner ?? tr("l.failover.de_eigenaar") })}
           />
         )}
         {options.prod && (
@@ -394,12 +394,12 @@ function FailoverForm({
     sc === "vm_hard_stop"
       ? tr("c.failover.failover.vm_hard_uitzetten")
       : sc === "keepalived_stop"
-        ? "keepalived stoppen"
+        ? tr("c.failover.keepalived_stoppen")
         : sc === "database_stop"
-          ? "database stoppen"
+          ? tr("c.failover.database_stoppen")
           : sc === "restart_all"
             ? tr("c.failover.failover.alles_herstarten")
-            : `${svc} stoppen`;
+            : tr("common.f.stoppen", { name: svc });
   const shownName = nameTouched ? name : defaultName(scenario, service);
   const vip = options.vips.find((v) => v.id === vipId);
   // De database stoppen en alles herstarten kan alleen op het VIP van een

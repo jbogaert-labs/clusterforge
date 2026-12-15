@@ -81,7 +81,7 @@ export default function ResourcesPage() {
         <Button variant="secondary" onClick={() => setFresh((f) => f + 1)} disabled={data.isFetching}>
           {data.isFetching ? tr("common.bezig_3") : tr("p.onderhoud.resources.opnieuw_nakijken")}
         </Button>
-        <span className="text-sm text-slate-500">{items.length === 0 ? tr("p.onderhoud.resources.geen_voorstellen") : `${items.length} voorstel(len)`}</span>
+        <span className="text-sm text-slate-500">{items.length === 0 ? tr("p.onderhoud.resources.geen_voorstellen") : tr("common.f.n_voorstellen_haakje", { count: items.length })}</span>
       </div>
       {data.isError && <Alert>{errText(data.error, tr("p.onderhoud.resources.de_voorstellen_laden_mislukte"))}</Alert>}
       {envs.map((env) => (

@@ -5,7 +5,7 @@ import { Modal } from "@/components/Modal";
 import { ActionModal } from "@/components/publish/ActionModal";
 import { Alert, Button, Field, Input, Select } from "@/components/ui";
 import { useSetHostCss, type PublishAction, type PublishHost, type PublishOverview } from "@/lib/publish";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // HostEditor: een proxy host toevoegen of volledig bewerken (fase 42): namen,
 // doel, certificaat, SSL-opties en de eigen Advanced. Het blok van
@@ -169,7 +169,7 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
           {certs.map((c) => (
             <option key={c.id} value={String(c.id)}>
               {c.name}
-              {c.expires ? ` · tot ${new Date(c.expires).toLocaleDateString("nl-BE")}` : ""}
+              {c.expires ? tr("common.f.tot_suffix", { v: new Date(c.expires).toLocaleDateString(fmtLocale()) }) : ""}
             </option>
           ))}
         </Select>
@@ -247,7 +247,7 @@ function HostCss({ host }: { host: PublishHost }) {
         <Input
           id="he-css"
           value={css}
-          placeholder={host.css_set ? "" : host.css ? `standaard: ${host.css}` : tr("c.publish.hosteditor.geen_standaard_css_vul_een")}
+          placeholder={host.css_set ? "" : host.css ? tr("common.f.standaard_dubbelpunt", { v: host.css }) : tr("c.publish.hosteditor.geen_standaard_css_vul_een")}
           onChange={(e) => setCss(e.target.value)}
         />
       </Field>

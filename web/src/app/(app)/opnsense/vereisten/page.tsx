@@ -10,7 +10,7 @@ import { useMe } from "@/lib/auth";
 import { netLines, useNetReqs, useNetReqsApply, useNetReqsIgnore, useNetSettingsSave, type NetItem, type NetSettings } from "@/lib/netreqs";
 import { readNode, type OpnCluster } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function OpnRequirementsPage() {
   return (
@@ -85,7 +85,7 @@ function Requirements({ c }: { c: OpnCluster }) {
             {tr("p.opnsense.vereisten.checklist_kopieren")}</Button>
           <label className="flex items-center gap-1 text-slate-500">
             <input type="checkbox" checked={showOk} onChange={(e) => setShowOk(e.target.checked)} /> {" "}{tr("p.opnsense.vereisten.ook_wat_al_klopt")}</label>
-          <span className="text-slate-500">{tr("common.gecontroleerd")}{" "}{new Date(v.checked_at).toLocaleString("nl-BE")}</span>
+          <span className="text-slate-500">{tr("common.gecontroleerd")}{" "}{new Date(v.checked_at).toLocaleString(fmtLocale())}</span>
         </div>
       )}
       {!v ? (

@@ -295,7 +295,7 @@ function ClusterReport({ c, month }: { c: RecoveryReportCluster; month: string }
                             </Badge>
                             <span className="text-xs text-slate-500">
                               {v.finished_at ? formatWhen(v.finished_at) : ""}
-                              {v.recovery_seconds !== null ? ` · hersteltijd ${duration(v.recovery_seconds)}` : ""}
+                              {v.recovery_seconds !== null ? tr("common.f.hersteltijd_suffix", { v: duration(v.recovery_seconds) }) : ""}
                             </span>
                           </div>
                         ) : (
@@ -334,7 +334,7 @@ function ClusterReport({ c, month }: { c: RecoveryReportCluster; month: string }
                       <td className={tdClass}>
                         <div className="text-xs text-slate-500">
                           {runKinds[run.kind]}
-                          {run.trigger === "schedule" ? ", gepland" : ""}
+                          {run.trigger === "schedule" ? tr("p.rapporten.gepland") : ""}
                         </div>
                         <Link href={`/tests/detail?id=${run.id}`} className={linkClass}>
                           {run.name || runKinds[run.kind]}

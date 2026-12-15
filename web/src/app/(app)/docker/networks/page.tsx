@@ -147,7 +147,7 @@ function Networks() {
                                 <button
                                   type="button"
                                   className="rounded px-1 text-slate-500 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-slate-800"
-                                  title={`${m.name} loskoppelen`}
+                                  title={tr("common.f.loskoppelen", { name: m.name })}
                                   onClick={() =>
                                     void run(h.node_id, h.hostname, [{ method: "POST", path: `/networks/${r.n.Id}/disconnect`, body: { Container: m.id } }])
                                   }

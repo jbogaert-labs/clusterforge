@@ -7,7 +7,7 @@ import { Check, FormModal } from "@/components/pve/guest/common";
 import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { storesWith, usePerStorage, usePveGet, type AplTemplate, type Datacenter, type PveResource, type StorageItem } from "@/lib/pve";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // ISO's en CT-templates (fase 26 M5): wat er op de opslag staat, downloaden
 // van een URL of uit de Proxmox-templatelijst, en weghalen.
@@ -101,7 +101,7 @@ export function MediaView({ dc, res }: { dc: Datacenter; res: PveResource[] }) {
                           {!r.shared && <span className="block text-xs text-slate-500">{r.node}</span>}
                         </td>
                         <td className={tdClass + " tabular-nums"}>{formatBytes(r.size)}</td>
-                        <td className={tdClass + " whitespace-nowrap"}>{r.ctime ? new Date(r.ctime * 1000).toLocaleDateString("nl-BE") : "–"}</td>
+                        <td className={tdClass + " whitespace-nowrap"}>{r.ctime ? new Date(r.ctime * 1000).toLocaleDateString(fmtLocale()) : "–"}</td>
                         <td className={tdClass + " text-right"}>
                           {isAdmin && (
                             <Button variant="secondary" disabled={pending} onClick={() => setDialog({ kind: "delete", r })}>
@@ -122,7 +122,7 @@ export function MediaView({ dc, res }: { dc: Datacenter; res: PveResource[] }) {
       {dialog?.kind === "apl" && <AplDialog dc={dc} stores={storesWith(res, ["vztmpl"])} run={run} pending={pending} onClose={close} />}
       {dialog?.kind === "delete" && (
         <TypedConfirm
-          title={`${fileName(dialog.r.volid)} weghalen`}
+          title={tr("common.f.weghalen", { name: fileName(dialog.r.volid) })}
           expect={dialog.r.volid}
           confirmLabel={tr("common.weghalen")}
           pending={pending}

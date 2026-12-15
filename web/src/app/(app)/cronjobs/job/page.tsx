@@ -19,9 +19,9 @@ import {
   type ManagedCronJob,
 } from "@/lib/cronjobs";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export default function CronJobPage() {
   return (
@@ -107,7 +107,7 @@ function CronJobInner() {
                     {[
                       j.sync.delete ? tr("p.cronjobs.job.weghalen_op_het_doel_wat") : tr("p.cronjobs.job.niets_weghalen_op_het_doel"),
                       j.sync.exclude.length > 0 ? tr("p.cronjobs.job.niet_mee", { v: j.sync.exclude.join(", ") }) : "",
-                      j.sync.bwlimit_mb > 0 ? `hoogstens ${j.sync.bwlimit_mb} MB/s` : "",
+                      j.sync.bwlimit_mb > 0 ? tr("p.cronjobs.job.hoogstens_mbs", { v: j.sync.bwlimit_mb }) : "",
                     ]
                       .filter((x) => x !== "")
                       .join("; ")}

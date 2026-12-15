@@ -113,7 +113,7 @@ function Strip({ o }: { o: PbsOverview }) {
       <Stat
         label={tr("p.pbs.aandacht")}
         value={o.warnings.length === 0 ? tr("p.pbs.niets") : String(o.warnings.length)}
-        sub={crit > 0 ? `${crit} ernstig` : o.warnings.length > 0 ? "waarschuwingen" : tr("p.pbs.alles_in_orde")}
+        sub={crit > 0 ? tr("common.f.n_ernstig", { count: crit }) : o.warnings.length > 0 ? tr("common.f.waarschuwingen") : tr("p.pbs.alles_in_orde")}
         tone={crit > 0 ? "red" : o.warnings.length > 0 ? "amber" : "green"}
       />
     </div>
@@ -139,7 +139,7 @@ function fullIn(d: PbsDatastoreUsage) {
   if (t < 0) return tr("common.nooit");
   const days = Math.round((t * 1000 - Date.now()) / 86_400_000);
   if (days <= 0) return tr("common.nu_2");
-  if (days > 730) return "> 2 jaar";
+  if (days > 730) return tr("p.pbs.meer_dan_2_jaar");
   return tr("p.pbs.dagen", { days });
 }
 

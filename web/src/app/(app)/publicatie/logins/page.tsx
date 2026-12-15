@@ -39,7 +39,7 @@ function Logins({ v }: { v: LoginsView }) {
   );
   return (
     <>
-      <FeedLine feed={v.feed} name="Events van Authentik" />
+      <FeedLine feed={v.feed} name={tr("p.publicatie.logins.events_van_authentik")} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label={tr("p.publicatie.logins.aangemeld")} value={n(t.logins)} />
         <Stat label={tr("p.publicatie.logins.mislukt")} value={n(t.failed)} tone={t.failed > 20 ? "amber" : undefined} />

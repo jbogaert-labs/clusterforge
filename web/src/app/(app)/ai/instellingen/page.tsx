@@ -259,7 +259,7 @@ function TestResult({ g, model }: { g: AiGate; model: string }) {
       {g.loaded.length > 0 && (
         <p className="text-slate-600 dark:text-slate-400">
           {tr("p.ai.instellingen.in_de_gpu")}{" "}
-          {g.loaded.map((l) => `${l.name} (${bytes(l.size_vram)}, context ${l.context_length}${l.expires_at ? `, tot ${clock(l.expires_at)}` : ""})`).join(", ")}
+          {g.loaded.map((l) => `${l.name} (${bytes(l.size_vram)}, context ${l.context_length}${l.expires_at ? tr("common.f.komma_tot", { v: clock(l.expires_at) }) : ""})`).join(", ")}
         </p>
       )}
       {g.models.length > 0 && <p className="text-xs text-slate-500">{tr("p.ai.instellingen.modellen_op_de_ai_machine", { v: g.models.map((m) => m.name).join(", ") })}</p>}

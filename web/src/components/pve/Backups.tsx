@@ -21,14 +21,14 @@ import {
   type PveBackup,
   type PveResource,
 } from "@/lib/pve";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Back-ups lezen, terugzetten, op proef terugzetten en een back-up nu maken
 // (fase 26 M3).
 
 export function when(t?: number) {
   if (!t) return "–";
-  return new Date(t * 1000).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" });
+  return new Date(t * 1000).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 }
 
 function age(t: number) {
@@ -274,7 +274,7 @@ function RestoreDialog({ dc, res, b, run, pending, onClose }: { dc: Datacenter; 
             {stores.map((s) => (
               <option key={s.storage} value={s.storage}>
                 {s.storage}
-                {s.avail ? ` (${formatBytes(s.avail)} vrij)` : ""}
+                {s.avail ? tr("common.f.vrij_haakjes", { v: formatBytes(s.avail) }) : ""}
               </option>
             ))}
           </Select>
@@ -337,7 +337,7 @@ function RestoreTestDialog({ dc, b, onClose }: { dc: Datacenter; b: PveBackup; o
             {stores.map((s) => (
               <option key={s.storage} value={s.storage}>
                 {s.storage}
-                {s.avail ? ` (${formatBytes(s.avail)} vrij)` : ""}
+                {s.avail ? tr("common.f.vrij_haakjes", { v: formatBytes(s.avail) }) : ""}
               </option>
             ))}
           </Select>

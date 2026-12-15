@@ -15,10 +15,10 @@ import (
 //go:embed all:dist
 var dist embed.FS
 
-const placeholder = `<!doctype html><html lang="nl"><meta charset="utf-8"><title>ClusterForge</title>
+const placeholder = `<!doctype html><html lang="en"><meta charset="utf-8"><title>ClusterForge</title>
 <body style="font-family:sans-serif;max-width:40rem;margin:4rem auto">
-<h1>ClusterForge</h1><p>De webinterface is niet meegebouwd in deze binary.
-Draai <code>make web</code> en bouw de server opnieuw, of gebruik de Next.js-devserver.</p></body></html>`
+<h1>ClusterForge</h1><p>The web interface is not built into this binary.
+Run <code>make web</code> and build the server again, or use the Next.js dev server.</p></body></html>`
 
 // Handler serveert de ingebedde bestanden. Paden zonder bestand krijgen de
 // 404-pagina van de export.

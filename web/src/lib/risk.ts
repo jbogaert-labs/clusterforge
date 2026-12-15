@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export type RiskOverview = components["schemas"]["RiskOverview"];
 export type ClusterRisk = components["schemas"]["ClusterRisk"];
@@ -55,7 +55,7 @@ export function gradeTone(grade: string): Tone {
 
 // gain toont wat oplossen oplevert, met één decimaal zoals 2,5.
 export function formatGain(n: number) {
-  return `+${n.toLocaleString("nl-BE", { maximumFractionDigits: 1 })}`;
+  return `+${n.toLocaleString(fmtLocale(), { maximumFractionDigits: 1 })}`;
 }
 
 // kindInfo is de naam van een soort onderdeel, enkelvoud en meervoud.

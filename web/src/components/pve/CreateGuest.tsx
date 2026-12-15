@@ -254,7 +254,7 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
               [
                 ["iso", tr("c.pve.createguest.installeren_van_een_iso")],
                 ["cloud", tr("c.pve.createguest.cloud_image_met_cloud_init")],
-                ["empty", "Lege schijf"],
+                ["empty", tr("c.pve.creategest.lege_schijf")],
               ] as const
             ).map(([k, l]) => (
               <label key={k} className="inline-flex items-center gap-1.5">
@@ -292,7 +292,7 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
             <Field label={tr("c.pve.createguest.cores")} htmlFor="vm-cores">
               <Input id="vm-cores" inputMode="numeric" value={cores} onChange={(e) => setCores(e.target.value.replace(/\D/g, ""))} />
             </Field>
-            <Field label={tr("c.pve.createguest.cpu_type")} htmlFor="vm-cpu" hint="host: snelst; x86-64-v2-AES: verhuist tussen verschillende CPU's">
+            <Field label={tr("c.pve.createguest.cpu_type")} htmlFor="vm-cpu" hint={tr("c.pve.createguest.cpu_type_hint")}>
               <Select id="vm-cpu" value={cpu} onChange={(e) => setCpu(e.target.value)}>
                 <option>host</option>
                 <option>x86-64-v2-AES</option>
@@ -311,7 +311,7 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
               <Select id="vm-st" value={store} onChange={(e) => setDisk(e.target.value)}>
                 {diskStores.map((s) => (
                   <option key={s.storage} value={s.storage}>
-                    {s.storage} ({s.type}{s.avail ? `, ${formatBytes(s.avail)} vrij` : ""})
+                    {s.storage} ({s.type}{s.avail ? tr("common.f.komma_vrij", { v: formatBytes(s.avail) }) : ""})
                   </option>
                 ))}
               </Select>
@@ -512,7 +512,7 @@ export function CreateCTDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
               <Select id="ct-st" value={store} onChange={(e) => setDisk(e.target.value)}>
                 {rootStores.map((s) => (
                   <option key={s.storage} value={s.storage}>
-                    {s.storage} ({s.type}{s.avail ? `, ${formatBytes(s.avail)} vrij` : ""})
+                    {s.storage} ({s.type}{s.avail ? tr("common.f.komma_vrij", { v: formatBytes(s.avail) }) : ""})
                   </option>
                 ))}
               </Select>

@@ -8,9 +8,9 @@ import { usePbsRunner } from "@/components/pbs/bits";
 import { Badge, Button, cx } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { pbsTaskFailed, pbsTaskLabel, pbsWorkerID, usePbsGet, type PbsTask } from "@/lib/pbs";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "medium" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "medium" });
 
 export function PbsTaskStatus({ t }: { t: PbsTask }) {
   if (t.endtime === undefined || t.endtime === null) return <Badge tone="blue">{tr("common.loopt_2")}</Badge>;

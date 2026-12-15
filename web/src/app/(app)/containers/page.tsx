@@ -782,7 +782,7 @@ function ImportCard({
                     <td className={tdClass}>
                       <input
                         type="checkbox"
-                        aria-label={`${name} overnemen`}
+                        aria-label={tr("common.f.overnemen", { name })}
                         checked={c.on}
                         onChange={(e) => set(name, { on: e.target.checked })}
                       />
@@ -879,7 +879,7 @@ function ImportCard({
             disabled={chosen.length === 0 || imp.isPending || !o.available}
             onClick={run}
           >
-            {imp.isPending ? tr("p.containers.overnemen") : `${chosen.length} overnemen`}
+            {imp.isPending ? tr("p.containers.overnemen") : tr("common.f.n_overnemen", { count: chosen.length })}
           </Button>
           <Button
             variant="ghost"

@@ -153,7 +153,7 @@ function States({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onChan
     refetch: false,
   });
   return (
-    <Card title={`Verbindingen (pf-staten)${q.data ? ` · ${q.data.total}` : ""}`}>
+    <Card title={tr("p.opnsense.diagnose.verbindingen") + `${q.data ? ` · ${q.data.total}` : ""}`}>
       <form
         className="mb-3 flex gap-2"
         onSubmit={(e) => {
@@ -231,7 +231,7 @@ function Arp({ n }: { n: OpnFirewall }) {
   const q = useOpnGet<ArpRow[]>(n.node_id, "diagnostics/interface/getArp", { refetch: 60_000 });
   const rows = Array.isArray(q.data) ? q.data : [];
   return (
-    <Card title={`ARP-tabel${q.data ? ` · ${rows.length}` : ""}`}>
+    <Card title={tr("p.opnsense.diagnose.arp_tabel") + `${q.data ? ` · ${rows.length}` : ""}`}>
       {q.isError ? (
         <p className="text-sm text-red-700 dark:text-red-400">{(q.error as Error).message}</p>
       ) : (

@@ -22,7 +22,7 @@ import {
   type ZabbixTopCount,
   type ZabbixWindow,
 } from "@/lib/zabbixMonitoring";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export type DashKey = "infra" | "nodes" | "zabbix" | "problemen";
 export const dashboards: { key: DashKey; label: string; description: string }[] = [
@@ -32,9 +32,9 @@ export const dashboards: { key: DashKey; label: string; description: string }[] 
   { key: "problemen", label: tr("common.problemen"), description: tr("c.zabbix.dashboards.hoeveel_problemen_wanneer_hoe_snel") },
 ];
 
-const dayFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short" });
-const hourFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
-const fullFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const dayFmt = new Intl.DateTimeFormat(fmtLocale(), { day: "numeric", month: "short" });
+const hourFmt = new Intl.DateTimeFormat(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
+const fullFmt = new Intl.DateTimeFormat(fmtLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function windowRange(w: ZabbixWindow): ZabbixRange {
   return w;
@@ -196,7 +196,7 @@ export function Heatmap({ e }: { e: ZabbixEvents }) {
                 key={h}
                 className="h-5 rounded-sm bg-slate-100 dark:bg-slate-800"
                 style={v > 0 ? { background: `rgba(239, 68, 68, ${0.15 + 0.85 * (v / max)})` } : undefined}
-                title={`${days[d]} ${h}:00: ${v} probleem${v === 1 ? "" : "en"}`}
+                title={`${days[d]} ${h}:00: ${v === 1 ? tr("common.f.een_probleem") : tr("common.f.n_problemen", { count: v })}`}
               />
             ))}
           </div>
@@ -274,9 +274,9 @@ export function InfraDashboard({ o, win }: { o: ZabbixOverview; win: ZabbixWindo
       <StateBand o={o} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label={tr("common.open_problemen")} value={nf.format(open)} tone={o.counts.disaster + o.counts.high > 0 ? "red" : open > 0 ? "amber" : "green"} sub={tr("c.zabbix.dashboards.niet_bevestigd", { unacked: o.counts.unacked })} />
-        <Stat label={tr("c.zabbix.dashboards.hosts_bereikbaar")} value={`${o.counts.hosts_ok}/${o.counts.hosts}`} tone={o.counts.hosts_down > 0 ? "red" : "green"} sub={`${o.counts.hosts_down} onbereikbaar`} />
+        <Stat label={tr("c.zabbix.dashboards.hosts_bereikbaar")} value={`${o.counts.hosts_ok}/${o.counts.hosts}`} tone={o.counts.hosts_down > 0 ? "red" : "green"} sub={tr("common.f.n_onbereikbaar", { count: o.counts.hosts_down })} />
         <Stat label={tr("c.zabbix.dashboards.nieuwe_problemen")} value={e ? nf.format(e.total) : "…"} sub={`in ${win === "24h" ? tr("c.zabbix.dashboards.n24_uur") : win === "7d" ? tr("c.zabbix.dashboards.n7_dagen") : tr("common.n30_dagen")}`} />
-        <Stat label={tr("c.zabbix.dashboards.gemiddelde_hersteltijd")} value={e?.mttr != null ? duration(e.mttr) : "—"} sub={e ? `${e.resolved} opgelost` : undefined} />
+        <Stat label={tr("c.zabbix.dashboards.gemiddelde_hersteltijd")} value={e?.mttr != null ? duration(e.mttr) : "—"} sub={e ? tr("common.f.n_opgelost", { count: e.resolved }) : undefined} />
       </div>
       <HostMap o={o} />
       <div className="grid gap-4 lg:grid-cols-3">
@@ -304,12 +304,12 @@ export function NodesDashboard({ o }: { o: ZabbixOverview }) {
     const g = new Map<string, { id: string | null; hosts: ZabbixHost[] }>();
     for (const h of o.hosts) {
       if (!h.node) continue;
-      const k = h.node.cluster_name || "Losse nodes";
+      const k = h.node.cluster_name || tr("c.zabbix.losse_nodes");
       const e = g.get(k) ?? { id: h.node.cluster_id, hosts: [] };
       e.hosts.push(h);
       g.set(k, e);
     }
-    return [...g.entries()].sort((a, b) => (a[0] === "Losse nodes" ? 1 : b[0] === "Losse nodes" ? -1 : a[0].localeCompare(b[0], "nl")));
+    return [...g.entries()].sort((a, b) => (a[0] === tr("c.zabbix.losse_nodes") ? 1 : b[0] === tr("c.zabbix.losse_nodes") ? -1 : a[0].localeCompare(b[0], "nl")));
   }, [o.hosts]);
   if (groups.length === 0) return <p className="text-sm text-slate-500">{tr("c.zabbix.dashboards.nog_geen_clusterforge_node_gekoppeld")}</p>;
   return (
@@ -318,7 +318,7 @@ export function NodesDashboard({ o }: { o: ZabbixOverview }) {
         <Panel
           key={name}
           title={name}
-          sub={`${g.hosts.filter((h) => h.available === "ok").length}/${g.hosts.length} bereikbaar`}
+          sub={tr("c.zabbix.n_bereikbaar", { ok: g.hosts.filter((h) => h.available === "ok").length, total: g.hosts.length })}
           action={
             g.id ? (
               <Link href={`/clusters/detail?id=${g.id}`} className="text-xs font-medium text-brand-700 hover:underline dark:text-sky-300">
@@ -367,11 +367,11 @@ export function ZabbixDashboard({ o, win }: { o: ZabbixOverview; win: ZabbixWind
     (
       [
         ["nvps", tr("c.zabbix.dashboards.nieuwe_waarden_per_seconde")],
-        ["values", "Verwerkte waarden per seconde"],
+        ["values", tr("c.zabbix.dash.nvps")],
         ["queue", tr("c.zabbix.dashboards.wachtrij")],
         ["queue_10m", tr("c.zabbix.dashboards.wachtrij_langer_dan_10_min")],
-        ["cache_history", "History-cache gebruikt"],
-        ["cache_value", "Value-cache gebruikt"],
+        ["cache_history", tr("c.zabbix.dash.history_cache")],
+        ["cache_value", tr("c.zabbix.dash.value_cache")],
       ] as const
     )
       .filter(([k]) => h.items[k])

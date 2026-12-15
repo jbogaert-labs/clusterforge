@@ -73,7 +73,7 @@ function TimelineView({
         </Link>
       </div>
       <PageHeader
-        title={`Tijdlijn${name ? tr("p.tijdlijn.van", { name }) : ""}`}
+        title={tr("p.tijdlijn.titel") + `${name ? tr("p.tijdlijn.van", { name }) : ""}`}
         description={
           kind === "cluster"
             ? tr("p.tijdlijn.alles_wat_er_met_het")

@@ -165,7 +165,7 @@ func (s *Service) runScan(ctx context.Context, st Settings, g Gate, j Job) (uuid
 	s.audit(ctx, AuditEntry{Source: j.Kind, Kind: "read", Tool: "toestand", OK: true, Duration: time.Since(start), UserID: j.UserID, JobID: &j.ID,
 		Args: map[string]any{"delen": len(snap.Sections)}})
 	actions := s.AvailableActions(ctx)
-	sys, format := scanSystem(actions), any(scanFormat(actions))
+	sys, format := scanSystem(actions, s.language(ctx)), any(scanFormat(actions))
 	if diag {
 		sys, format = diagnoseSystem(actions, s.language(ctx)), diagnoseFormat(actions)
 	}

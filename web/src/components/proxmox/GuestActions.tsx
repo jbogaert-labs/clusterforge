@@ -13,7 +13,7 @@ export type ActionResult = { kind: "success"; job: Job } | { kind: "error"; mess
 
 const confirmText: Partial<Record<VmAction, (name: string) => string>> = {
   shutdown: (n) => tr("c.proxmox.guestactions.netjes_afsluiten_proxmox_vraagt_het", { n }),
-  reboot: (n) => `${n} herstarten?`,
+  reboot: (n) => tr("common.f.herstarten_vraag", { name: n }),
   stop: (n) => tr("c.proxmox.guestactions.hard_uitzetten_dat_is_de", { n }),
 };
 
@@ -189,7 +189,7 @@ function MigrateDialog({
   const [target, setTarget] = useState(hosts[0] ?? "");
   const running = guest.status === "running";
   return (
-    <Modal title={`${guest.name || guest.vmid} migreren`} onClose={onClose}>
+    <Modal title={tr("common.f.migreren", { name: guest.name || guest.vmid })} onClose={onClose}>
       {hosts.length === 0 ? (
         <div className="space-y-4">
           <Alert kind="info">{tr("c.proxmox.guestactions.er_is_geen_andere_host")}</Alert>

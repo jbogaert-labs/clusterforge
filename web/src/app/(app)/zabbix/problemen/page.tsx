@@ -16,7 +16,7 @@ import {
   type ZabbixOverview,
   type ZabbixWindow,
 } from "@/lib/zabbixMonitoring";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function ZabbixProblemsPage() {
   return (
@@ -281,7 +281,7 @@ function Problems({ o }: { o: ZabbixOverview }) {
   );
 }
 
-const fmt = new Intl.DateTimeFormat("nl-BE", {
+const fmt = new Intl.DateTimeFormat(fmtLocale(), {
   weekday: "short",
   day: "numeric",
   month: "short",

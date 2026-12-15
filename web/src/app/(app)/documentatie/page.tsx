@@ -462,7 +462,7 @@ function History({
             ) : (
               <div className="space-y-1">
                 <p className="text-xs text-slate-500">
-                  {diff.data.changed === 1 ? "1 regel" : `${diff.data.changed} regels`} {" "}{tr("p.documentatie.veranderd_tussen")}{" "}
+                  {diff.data.changed === 1 ? tr("common.f.een_regel") : tr("common.f.n_regels", { count: diff.data.changed })} {" "}{tr("p.documentatie.veranderd_tussen")}{" "}
                   {tr("p.documentatie.en", { formatWhen: formatWhen(versions.find((v) => v.id === pair[0])!.generated_at) })}{" "}
                   {formatWhen(versions.find((v) => v.id === pair[1])!.generated_at)}.
                 </p>

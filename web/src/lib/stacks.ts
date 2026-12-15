@@ -190,11 +190,11 @@ export function stackHealth(
   if (tones.includes("red"))
     return {
       tone: "red",
-      text: `${tones.filter((t) => t === "red").length}/${cs.length} kapot`,
+      text: tr("l.stacks.kapot", { n: tones.filter((t) => t === "red").length, total: cs.length }),
     };
   if (tones.includes("amber")) return { tone: "amber", text: tr("l.stacks.start_op") };
   return {
     tone: "green",
-    text: `${cs.filter((c) => c.state === "running").length}/${cs.length} gezond`,
+    text: tr("l.stacks.gezond", { n: cs.filter((c) => c.state === "running").length, total: cs.length }),
   };
 }

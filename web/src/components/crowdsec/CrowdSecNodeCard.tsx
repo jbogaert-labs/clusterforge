@@ -20,9 +20,9 @@ import {
   type CrowdSecNode,
   type CrowdSecOverview,
 } from "@/lib/crowdsec";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 
 function errText(e: unknown) {
   return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
@@ -137,7 +137,7 @@ export function CrowdSecNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
                 {tr("c.crowdsec.crowdsecnodecard.bouncer")}{" "}{n.bouncer ? tr("common.aan_2") : tr("common.uit")} {" "}{tr("c.crowdsec.crowdsecnodecard.toegepast")}{" "}{n.applied_at ? ago(n.applied_at) : tr("common.nog_niet")}
                 {n.plan_hash && n.plan_hash !== n.applied_hash && tr("c.crowdsec.crowdsecnodecard.een_nieuwe_wijziging_is_klaar")}
                 {n.status?.capi && tr("c.crowdsec.crowdsecnodecard.community_blocklist_aan")}
-                {consoleKey && (n.console_enrolled ? ` · Console aangemeld ${n.console_enrolled_at ? ago(n.console_enrolled_at) : ""}` : tr("c.crowdsec.crowdsecnodecard.nog_niet_bij_de_console"))}
+                {consoleKey && (n.console_enrolled ? tr("c.crowdsec.node.console_aangemeld", { v: n.console_enrolled_at ? ago(n.console_enrolled_at) : "" }) : tr("c.crowdsec.crowdsecnodecard.nog_niet_bij_de_console"))}
               </div>
             </div>
           )}
@@ -169,7 +169,7 @@ export function CrowdSecNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
             <div className="text-sm">
               <span className="text-xs font-medium uppercase tracking-wide text-slate-500">{tr("c.crowdsec.crowdsecnodecard.bouncers")}{" "}</span>
               {n.status!.bouncers!.map((b) => (
-                <span key={b.name} className="mr-2" title={b.last_pull ? `laatst opgehaald ${ago(b.last_pull)}` : undefined}>
+                <span key={b.name} className="mr-2" title={b.last_pull ? tr("c.crowdsec.node.laatst_opgehaald", { v: ago(b.last_pull) }) : undefined}>
                   <Badge tone={b.valid ? "green" : "red"}>
                     {b.name} {b.version}
                   </Badge>

@@ -1,0 +1,183 @@
+name: Release
+
+# Een release publiceer je zelf in de webinterface van GitHub (Releases →
+# Draft a new release, tag vX.Y.Z, semver, eventueel -rc.N). Daarna bouwt
+# deze workflow de images (server en scanner, amd64 en arm64) op GHCR onder
+# de eigenaar van deze repository (vX.Y.Z en, behalve bij een prerelease,
+# latest) en hangt de ondertekende agents en agent.sh aan die release. Lege
+# release-notes worden aangevuld uit CHANGELOG.md. De workflow maakt zelf
+# nooit een release aan.
+# Installeren gaat met docs/install.sh en docs/install.ps1 (docs.jbogaert.be),
+# die compose.yaml van main en het image :latest gebruiken.
+# Over & updates in de webinterface leest deze releases.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - id: meta
+        env:
+          REF: ${{ github.event.release.tag_name }}
+          OWNER: ${{ github.repository_owner }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          echo "$REF" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "::error::$REF is geen semver-tag (vX.Y.Z)"; exit 1; }
+          image="ghcr.io/${OWNER,,}/clusterforge-server"
+          {
+            echo "image=$image"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "list<<EOF"
+            echo "$image:$REF"
+            [ "$PRERELEASE" = true ] || echo "$image:latest"
+            echo "EOF"
+            echo "scanner<<EOF"
+            echo "$image:$REF-scanner"
+            [ "$PRERELEASE" = true ] || echo "$image:latest-scanner"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - name: Release-notes uit CHANGELOG.md (alleen als de release er geen heeft)
+        id: notes
+        env:
+          REF: ${{ github.event.release.tag_name }}
+          BODY: ${{ github.event.release.body }}
+        run: |
+          if printf '%s' "$BODY" | grep -q '[^[:space:]]'; then
+            echo "fill=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          v=${REF#v}
+          awk -v v="$v" '
+            /^## \[/ { if (on) exit; on = index($0, "[" v "]") > 0; next }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::warning::de release heeft geen notes en CHANGELOG.md geen sectie ## [$v]"
+            echo "fill=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "fill=true" >> "$GITHUB_OUTPUT"
+          cat notes.md
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=${{ github.event.release.tag_name }}
+            COMMIT=${{ github.sha }}
+            BUILD_DATE=${{ steps.meta.outputs.date }}
+            SIGN_REQUIRE=1
+          secrets: |
+            cf_agent_signing_key=${{ secrets.CF_AGENT_SIGNING_KEY }}
+            cf_agent_signing_password=${{ secrets.CF_AGENT_SIGNING_PASSWORD }}
+          tags: ${{ steps.meta.outputs.list }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ github.event.release.tag_name }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: scanner
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=${{ github.event.release.tag_name }}
+            COMMIT=${{ github.sha }}
+            BUILD_DATE=${{ steps.meta.outputs.date }}
+          tags: ${{ steps.meta.outputs.scanner }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      # De ondertekende agents als bijlage, en agent.sh met de publieke
+      # sleutel en deze versie vast ingevuld: de publieke installatie-
+      # instructie gebruikt die agent.sh van GitHub, niet die van de server.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: agents
+          platforms: linux/amd64
+          build-args: |
+            VERSION=${{ github.event.release.tag_name }}
+            SIGN_REQUIRE=1
+          secrets: |
+            cf_agent_signing_key=${{ secrets.CF_AGENT_SIGNING_KEY }}
+            cf_agent_signing_password=${{ secrets.CF_AGENT_SIGNING_PASSWORD }}
+          outputs: type=local,dest=release-agents
+      - name: agent.sh met sleutel en versie
+        env:
+          REF: ${{ github.event.release.tag_name }}
+        run: |
+          pub=$(sed -n 2p release-agents/minisign.pub)
+          echo "$pub" | grep -Eq '^[A-Za-z0-9+/=]{56}$' || { echo "::error::geen geldige minisign.pub"; exit 1; }
+          sed -e "s|^CF_PUBKEY_DEFAULT=\"\"$|CF_PUBKEY_DEFAULT=\"$pub\"|" -e "s|^CF_PIN_DEFAULT=\"\"$|CF_PIN_DEFAULT=\"$REF\"|" internal/agentdist/install.sh > agent.sh
+          grep -q "^CF_PUBKEY_DEFAULT=\"$pub\"$" agent.sh
+          grep -q "^CF_PIN_DEFAULT=\"$REF\"$" agent.sh
+          ls -l release-agents
+      - name: Bijlagen aan de gepubliceerde release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF: ${{ github.event.release.tag_name }}
+          FILL: ${{ steps.notes.outputs.fill }}
+        run: |
+          {
+            echo
+            echo "### Install / update"
+            echo
+            echo "Linux: \`curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash\`"
+            echo
+            echo "Windows: \`irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex\`"
+            echo
+            echo "### Agent-ondertekening"
+            echo
+            echo "Publieke sleutel (minisign): \`$(sed -n 2p release-agents/minisign.pub)\`"
+            echo
+            echo "Controleren: \`minisign -Vm cf-agent.manifest -p minisign.pub\`, daarna \`sha256sum\` van de binary vergelijken met het manifest."
+          } >> notes.md
+          if [ "$FILL" = true ]; then
+            gh release edit "$REF" --notes-file notes.md
+          fi
+          gh release upload "$REF" --clobber agent.sh release-agents/cf-agent-* release-agents/minisign.pub
+
+  docs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build the docs (EN + NL)
+        run: |
+          pip install -r requirements-docs.txt
+          mkdocs build --strict -d site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

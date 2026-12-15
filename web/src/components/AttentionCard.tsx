@@ -32,7 +32,7 @@ import {
 } from "@/lib/attentionGroup";
 import { copyText } from "@/lib/clipboard";
 import { usePluginOn } from "@/lib/plugins";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Zoeken en groeperen verschijnen pas vanaf zoveel regels (backlog 48).
 const toolsFrom = 6;
@@ -40,7 +40,7 @@ const groupKey = "cf-attention-group";
 
 // aiQuestion is de vraag die Vraag de AI invult; versturen doe je zelf.
 function aiQuestion(it: AttentionItem): string {
-  const q = `Wat is hier aan de hand, wat is de impact en wat moet ik doen? "${it.title}"${it.detail ? ` (${it.detail})` : ""}, zie ${it.href}`;
+  const q = tr("c.attentioncard.ai_vraag", { title: it.title, detail: it.detail ? ` (${it.detail})` : "", href: it.href });
   return q.slice(0, 1500);
 }
 
@@ -207,7 +207,7 @@ export function AttentionCard() {
             {it.since && (
               <span
                 className="text-xs text-slate-400"
-                title={tr("c.attentioncard.sinds", { v: new Date(it.since).toLocaleString("nl-BE") })}
+                title={tr("c.attentioncard.sinds", { v: new Date(it.since).toLocaleString(fmtLocale()) })}
               >
                 {tr("c.attentioncard.sinds_2", { since: since(it.since) })}</span>
             )}
@@ -379,7 +379,7 @@ export function AttentionCard() {
                 <span className="font-medium">{z.title}</span>
                 <span className="text-slate-500">
                   {tr("common.tot_2")}{" "}
-                  {new Date(z.until).toLocaleString("nl-BE", {
+                  {new Date(z.until).toLocaleString(fmtLocale(), {
                     weekday: "short",
                     day: "numeric",
                     month: "numeric",

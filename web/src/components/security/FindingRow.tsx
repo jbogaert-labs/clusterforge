@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ago, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Field, Select, Textarea, cx } from "@/components/ui";
 import { isCVEDetail, severityTone, urgencyLabel, useAcceptFinding, useReopenFinding, type CVEDetail, type SecurityFinding } from "@/lib/security";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Eén beveiligingsbevinding, open te klappen, met aanvaarden en heropenen.
 // Kwetsbaarheden (pakketten) en Scans (netwerk) tonen ze allebei.
@@ -71,12 +71,12 @@ export function FindingRow({
           {d && !compact && <CVETable d={d} />}
           <div className="text-xs text-slate-500">
             {tr("c.security.findingrow.eerst_gezien_laatst", { ago: ago(f.first_seen), ago2: ago(f.last_seen) })}
-            {f.resolved_at && `, opgelost ${ago(f.resolved_at)}`}
+            {f.resolved_at && tr("c.security.finding.opgelost", { v: ago(f.resolved_at) })}
           </div>
           {f.status === "aanvaard" && (
             <Alert kind="info">
               {tr("c.security.findingrow.aanvaard_door", { accepted_by: f.accepted_by || "?", ago: ago(f.accepted_at), accepted_note: f.accepted_note })}
-              {f.accepted_until && ` (tot ${new Date(f.accepted_until).toLocaleDateString("nl-BE")})`}
+              {f.accepted_until && tr("common.f.tot_haakjes", { v: new Date(f.accepted_until).toLocaleDateString(fmtLocale()) })}
             </Alert>
           )}
           {isAdmin && <FindingActions f={f} />}

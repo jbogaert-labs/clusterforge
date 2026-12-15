@@ -21,10 +21,10 @@ import {
   type FirewallEntry,
   type FirewallNode,
 } from "@/lib/firewall";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-export const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
-export const hourFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
+export const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
+export const hourFmt = new Intl.DateTimeFormat(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
 
 export function errText(e: unknown) {
   return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
@@ -44,7 +44,7 @@ export function EntryState({ e }: { e: FirewallEntry }) {
     case "docker":
       return <Badge tone="blue">{tr("c.firewall.firewallnodeview.via_docker")}</Badge>;
     case "ignored":
-      return <Badge>ufw laat toe</Badge>;
+      return <Badge>{tr("common.f.ufw_laat_toe")}</Badge>;
   }
   return <Badge>{tr("c.firewall.firewallnodeview.dicht")}</Badge>;
 }
@@ -109,7 +109,7 @@ export function PlanView({ n }: { n: FirewallNode }) {
           <h3 className="mb-1 text-sm font-semibold">{tr("c.firewall.firewallnodeview.verschil_met_de_node")}</h3>
           {d.add.length + d.adopt.length + d.remove.length === 0 ? (
             <p className="text-sm text-slate-500">
-              {tr("c.firewall.firewallnodeview.de_regels_op_de_node")}{n.status?.active ? "" : tr("c.firewall.firewallnodeview.maar_ufw_staat_uit")}{tr("c.firewall.firewallnodeview.regels_van_clusterforge", { count: d.keep.length })}{d.foreign.length > 0 && `, ${d.foreign.length} andere blijven staan`}.
+              {tr("c.firewall.firewallnodeview.de_regels_op_de_node")}{n.status?.active ? "" : tr("c.firewall.firewallnodeview.maar_ufw_staat_uit")}{tr("c.firewall.firewallnodeview.regels_van_clusterforge", { count: d.keep.length })}{d.foreign.length > 0 && tr("c.firewall.node.andere_blijven", { count: d.foreign.length })}.
             </p>
           ) : (
             <ul className="space-y-0.5 font-mono text-xs">
@@ -195,7 +195,7 @@ export function NodeActions({ n, onMsg, compact }: { n: FirewallNode; onMsg: (m:
           )}
           {!compact && n.status?.active && (
             <Button variant="secondary" disabled={disable.isPending || busy} onClick={() => setConfirmDisable(true)}>
-              ufw uitschakelen
+              {tr("c.firewall.node.ufw_uitschakelen")}
             </Button>
           )}
         </>
@@ -283,7 +283,7 @@ export function FirewallNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
             <p>
               {tr("c.firewall.firewallnodeview.pogingen_naar_dichte_poorten_24")}{" "}<span className="font-medium tabular-nums">{n.blocked_24h}</span>
               {blocked.length > 0 &&
-                ` — meest: ${blocked
+                ` — ${tr("c.firewall.node.meest")} ${blocked
                   .slice(0, 3)
                   .map((t) => `${t.src} → ${t.port || t.proto}`)
                   .join(", ")}`}

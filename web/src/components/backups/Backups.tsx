@@ -198,7 +198,7 @@ export function ClusterBackupsCard({ clusterId, isAdmin }: { clusterId: string; 
         ) : (
           <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
             <span>
-              {tr("c.backups.backups.de_nieuwste_back_up_van", { max_age_hours: policy.data.max_age_hours })}{policy.data.default && " (standaard)"}.
+              {tr("c.backups.backups.de_nieuwste_back_up_van", { max_age_hours: policy.data.max_age_hours })}{policy.data.default && tr("common.f.standaard_suffix")}.
             </span>
             {isAdmin && (
               <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setEditing(true)}>

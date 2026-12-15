@@ -10,13 +10,13 @@ import { Alert, Badge, Button, Card } from "@/components/ui";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { timesSeen } from "@/lib/deps";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 type ConnOut = components["schemas"]["NodeConnOut"];
 type ConnIn = components["schemas"]["NodeConnIn"];
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
 // Zoveel regels per tabel tot je op Alles tonen klikt.
 const shown = 12;
 

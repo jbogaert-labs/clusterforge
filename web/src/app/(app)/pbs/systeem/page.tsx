@@ -278,7 +278,7 @@ function ServicesCard({ srv }: { srv: PbsServer }) {
                       label: { start: tr("common.starten"), stop: tr("common.stoppen"), restart: tr("common.herstarten"), reload: tr("p.pbs.systeem.herladen") }[c],
                       danger: c === "stop",
                       onClick: async () => {
-                        if (c === "stop" && !(await askConfirm(`${s.service} stoppen?`, { danger: true, confirmLabel: tr("common.stoppen") }))) return;
+                        if (c === "stop" && !(await askConfirm(tr("common.f.stoppen_vraag", { name: s.service }), { danger: true, confirmLabel: tr("common.stoppen") }))) return;
                         void run({ method: "create", path: `/nodes/localhost/services/${s.service}/${c}` });
                       },
                     }))}
@@ -429,7 +429,7 @@ function NetworkCard({ srv }: { srv: PbsServer }) {
       {edit && (
         <CallForm
           id={id}
-          title={`${edit.name} wijzigen`}
+          title={tr("common.f.wijzigen", { name: edit.name })}
           intro={tr("p.pbs.systeem.de_wijziging_staat_klaar_tot")}
           fields={[
             { key: "cidr", label: tr("p.pbs.systeem.adres_cidr"), placeholder: "192.168.10.20/24" },
@@ -552,7 +552,7 @@ function PowerCard({ srv }: { srv: PbsServer }) {
       </div>
       {what && (
         <TypedConfirm
-          title={what === "reboot" ? `${srv.hostname} herstarten` : `${srv.hostname} uitzetten`}
+          title={what === "reboot" ? tr("common.f.herstarten", { name: srv.hostname }) : tr("common.f.uitzetten", { name: srv.hostname })}
           expect="localhost"
           confirmLabel={what === "reboot" ? tr("common.herstarten") : tr("common.uitzetten")}
           pending={pending}

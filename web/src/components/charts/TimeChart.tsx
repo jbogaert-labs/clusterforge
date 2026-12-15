@@ -7,16 +7,16 @@ import { formatBytes } from "@/components/inventory/bits";
 import type { MetricPanel } from "@/lib/inventory";
 import { formatCPU } from "@/lib/kube";
 import { isDarkNow } from "@/lib/theme";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 type Unit = MetricPanel["unit"];
 type Series = MetricPanel["series"][number];
 
 const palette = ["#2563eb", "#16a34a", "#d97706", "#dc2626", "#7c3aed", "#0891b2", "#db2777", "#65a30d", "#475569", "#ea580c"];
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
-const dayFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short" });
-const fullFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
+const dayFmt = new Intl.DateTimeFormat(fmtLocale(), { day: "numeric", month: "short" });
+const fullFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 
 // timeTicks maakt de labels van de tijdas: uren binnen een dag, anders de
 // datum, met de datum erbij waar een nieuwe dag begint.
@@ -37,23 +37,23 @@ function timeTicks(_u: uPlot, splits: number[]) {
 export function formatValue(v: number, unit: Unit) {
   switch (unit) {
     case "percent":
-      return `${v.toLocaleString("nl-BE", { maximumFractionDigits: v < 10 ? 1 : 0 })} %`;
+      return `${v.toLocaleString(fmtLocale(), { maximumFractionDigits: v < 10 ? 1 : 0 })} %`;
     case "bytes_per_second":
       return `${formatBytes(v)}/s`;
     case "celsius":
-      return `${v.toLocaleString("nl-BE", { maximumFractionDigits: 0 })} °C`;
+      return `${v.toLocaleString(fmtLocale(), { maximumFractionDigits: 0 })} °C`;
     case "millicores":
       return formatCPU(v);
     case "bytes":
       return formatBytes(v);
     case "per_second":
-      return `${v.toLocaleString("nl-BE", { maximumFractionDigits: v < 10 ? 1 : 0 })}/s`;
+      return `${v.toLocaleString(fmtLocale(), { maximumFractionDigits: v < 10 ? 1 : 0 })}/s`;
     case "seconds":
-      return `${v.toLocaleString("nl-BE", { maximumFractionDigits: v < 10 ? 1 : 0 })} s`;
+      return `${v.toLocaleString(fmtLocale(), { maximumFractionDigits: v < 10 ? 1 : 0 })} s`;
     case "count":
-      return v.toLocaleString("nl-BE", { maximumFractionDigits: v < 10 ? 1 : 0 });
+      return v.toLocaleString(fmtLocale(), { maximumFractionDigits: v < 10 ? 1 : 0 });
     default:
-      return v.toLocaleString("nl-BE", { maximumFractionDigits: 2 });
+      return v.toLocaleString(fmtLocale(), { maximumFractionDigits: 2 });
   }
 }
 

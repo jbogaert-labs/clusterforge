@@ -9,6 +9,7 @@ import { externalHref, useAbout, useCheckReleases, useSaveAbout, useUpdateToRele
 import { useOidcSession } from "@/lib/auth";
 import { useLocale, useT, tr } from "@/lib/i18n";
 import { useIsAdmin } from "@/lib/inventory";
+import { fmtLocale } from "@/lib/tr";
 
 // Instellingen → Over & updates (plugin over-updates, Jonas 13/12): de
 // versie, nieuwe releases met notes, bijwerken met één klik (back-up,
@@ -46,7 +47,7 @@ function useWhen() {
   return (iso?: string) => {
     if (!iso) return "";
     const v = new Date(iso);
-    return Number.isNaN(v.getTime()) ? iso : v.toLocaleString(locale === "nl" ? "nl-BE" : tr("common.en_gb"));
+    return Number.isNaN(v.getTime()) ? iso : v.toLocaleString(locale === "nl" ? fmtLocale() : tr("common.en_gb"));
   };
 }
 

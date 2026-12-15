@@ -31,7 +31,7 @@ export function RestartService({ unit, nodeIds, onClose }: { unit: string; nodeI
   // Op prod: één cluster tegelijk, zoals elk commando.
   const blocked = prod.length > 1 || (prod.length === 1 && !prodConfirmed(prod[0], confirm, totp));
   return (
-    <Modal title={`${unit} herstarten`} onClose={onClose}>
+    <Modal title={tr("common.f.herstarten", { name: unit })} onClose={onClose}>
       {run.data ? (
         <div className="space-y-3 text-sm">
           <Alert kind="success">{tr("c.restartservice.het_herstarten_is_gestart")}</Alert>

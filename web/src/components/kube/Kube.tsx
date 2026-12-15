@@ -118,7 +118,7 @@ export function UsageBar({
     <div className="space-y-1">
       <div className="flex justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
         <span>{label}</span>
-        <span>{used === null ? `${format(total)} beschikbaar` : tr("c.kube.kube.van", { v: format(used), v2: format(total), p })}</span>
+        <span>{used === null ? tr("common.f.beschikbaar", { v: format(total) }) : tr("c.kube.kube.van", { v: format(used), v2: format(total), p })}</span>
       </div>
       <div className="h-2 overflow-hidden rounded bg-slate-100 dark:bg-slate-800">
         <div

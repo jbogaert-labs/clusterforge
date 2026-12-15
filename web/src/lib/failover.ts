@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
-import { tr } from "@/lib/tr";
+import { tr, fmtDec } from "@/lib/tr";
 
 export type FailoverTest = components["schemas"]["FailoverTest"];
 export type FailoverTestInput = components["schemas"]["FailoverTestInput"];
@@ -137,7 +137,7 @@ export function unitOf(t: Pick<FailoverTest, "scenario" | "service">) {
 export function stillDown(def: Pick<FailoverDefinition, "scenario" | "unit"> | null | undefined, hostname: string) {
   if (def?.scenario === "vm_hard_stop") return tr("l.failover.de_vm_van_staat_mogelijk", { hostname });
   if (def?.scenario === "restart_all") return tr("l.failover.de_database_draait_mogelijk_nog");
-  return tr("l.failover.staat_mogelijk_nog_uit_op", { unit: def?.unit || "de dienst", hostname });
+  return tr("l.failover.staat_mogelijk_nog_uit_op", { unit: def?.unit || tr("common.de_dienst"), hostname });
 }
 
 // windowSeconds is hoe lang de meting hoogstens duurt; zo lang kan het VIP
@@ -171,7 +171,7 @@ export function list(items: string[]) {
 export function seconds(ms: number) {
   const tenths = Math.round(ms / 100);
   if (tenths % 10 === 0 && tenths < 1200) return `${tenths / 10} s`;
-  if (tenths < 600) return `${(tenths / 10).toFixed(1).replace(".", ",")} s`;
+  if (tenths < 600) return `${fmtDec((tenths / 10), 1)} s`;
   if (tenths < 1200) return `${Math.round(tenths / 10)} s`;
   const secs = Math.round(tenths / 10);
   return secs % 60 === 0 ? `${secs / 60} min` : `${Math.floor(secs / 60)} min ${secs % 60} s`;
@@ -208,7 +208,7 @@ export function confirmText(t: FailoverTest, options: FailoverOptions) {
   const fault =
     t.scenario === "vm_hard_stop"
       ? tr("l.failover.de_vm_van_wordt_via", { v: owner ?? tr("l.failover.de_eigenaar_van", { vip_address: t.vip_address }) }) +
-        (owner ? `; hij heeft nu ${vips}. ` : ". ")
+        (owner ? tr("l.failover.hij_heeft_nu", { vips }) : ". ")
       : tr("l.failover.wordt_gestopt", { v: unitOf(t), v2: owner ? tr("l.failover.op_nu_eigenaar_van", { owner, vips }) : tr("l.failover.op_de_eigenaar_van", { vip_address: t.vip_address }) });
   const back = t.scenario === "vm_hard_stop" ? tr("l.failover.start_clusterforge_de_vm_weer") : tr("l.failover.zet_clusterforge_weer_aan", { unitOf: unitOf(t) });
   const db = options.vips.find((v) => v.id === t.vip_id)?.database;

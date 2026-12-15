@@ -21,15 +21,15 @@ import {
   type CronJobNode,
   type CronNodeRead,
 } from "@/lib/cronjobs";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 // until zegt hoe lang het nog duurt tot iso, zoals "over 3 u".
 export function until(iso: string | null | undefined, now = Date.now()) {
   if (!iso) return "";
   const s = Math.round((new Date(iso).getTime() - now) / 1000);
-  if (s < 60) return "zo meteen";
+  if (s < 60) return tr("c.cron.zo_meteen");
   if (s < 3600) return tr("c.cron.cron.over_min", { Math: Math.floor(s / 60) });
   if (s < 86400) return tr("c.cron.cron.over_u", { Math: Math.floor(s / 3600) });
   return tr("c.cron.cron.over_d", { Math: Math.floor(s / 86400) });
@@ -128,7 +128,7 @@ export function JobTable({ jobs, group, single, owner }: { jobs: CronJob[]; grou
                     </div>
                   ))}
                   <div className="mt-1 flex flex-wrap gap-1 text-xs text-slate-500">
-                    <span title={j.line ? `${j.file}, regel ${j.line}` : j.file}>
+                    <span title={j.line ? j.file + tr("common.f.komma_regel", { n: j.line }) : j.file}>
                       {j.source === "timer" ? j.file : `${sourceLabel[j.source]} · ${j.file}`}
                     </span>
                     {j.description && <span>· {j.description}</span>}
@@ -247,7 +247,7 @@ function LoggingHint({ nodes }: { nodes: CronNodeRead[] }) {
     for (const n of off) {
       try {
         await logging.mutateAsync({ nodeId: n.node_id, enabled: true });
-        out.push(`${n.hostname}: aangezet`);
+        out.push(tr("c.cron.aangezet", { name: n.hostname }));
       } catch (e) {
         out.push(`${n.hostname}: ${e instanceof Error ? e.message : "mislukt"}`);
       }

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { api, getCsrfToken, unwrap, apiFetch } from "./api/client";
 import type { Job } from "./proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Fase 34: OPNsense-firewalls via de agent op elke firewall. Lezen gaat
 // langs de lokale OPNsense-API (/opnsense/firewalls/{id}/api); veranderen
@@ -348,7 +348,7 @@ export const roleLabel: Record<string, string> = {
 };
 
 export function revisionTime(t: number) {
-  return new Intl.DateTimeFormat("nl-BE", {
+  return new Intl.DateTimeFormat(fmtLocale(), {
     dateStyle: "short",
     timeStyle: "medium",
   }).format(new Date(t * 1000));

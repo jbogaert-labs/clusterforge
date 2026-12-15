@@ -1,12 +1,12 @@
 import type { DriftFinding } from "@/lib/drift";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
 
 const aspectPrefix: Partial<Record<DriftFinding["aspect"], string>> = {
-  mode: "rechten ",
-  owner: "eigenaar ",
-  group: "groep ",
+  mode: tr("c.drift.text.rechten"),
+  owner: tr("c.drift.text.eigenaar"),
+  group: tr("c.drift.text.groep"),
 };
 
 export function expectedText(f: DriftFinding) {

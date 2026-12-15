@@ -20,11 +20,11 @@ import {
   type TimelineClass,
   type TimelineEntry,
 } from "@/lib/timeline";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
 
-const secondsFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const secondsFmt = new Intl.DateTimeFormat(fmtLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 // between zegt in welk venster iets waarschijnlijk gebeurde: 'tussen 14:01:05
 // en 14:02:40'.

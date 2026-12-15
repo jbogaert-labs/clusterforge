@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Alert, Button, Field, Input, Select } from "@/components/ui";
 import { useClusters, useCreateEnrollmentToken, type EnrollmentToken } from "@/lib/inventory";
 import { agentServerURL, useAgentEndpoints } from "@/lib/agentEndpoints";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // scriptCommand is de regel die het installatiescript van deze server haalt
 // en uitvoert, op het adres voor agents (Instellingen, standaard het interne
@@ -83,7 +83,7 @@ export function InstallAgent({ nodeId, onClose }: { nodeId?: string; onClose: ()
   }
 
   if (result) {
-    const expires = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" }).format(
+    const expires = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" }).format(
       new Date(result.expires_at),
     );
     return (

@@ -19,7 +19,7 @@ import {
 } from "@/lib/agentUpgrades";
 import { useAgentEndpoints } from "@/lib/agentEndpoints";
 import { useClusters } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 function StateBadge({ a }: { a: AgentUpgradeAgent }) {
   const s = upgradeStates[a.state];
@@ -112,7 +112,7 @@ function AutoSwitches({ ov, isAdmin }: { ov: AgentUpgradeOverview; isAdmin: bool
         <span>
           {tr("c.inventory.agentupgrades.alleen_s_nachts_02_00")}<span className="block text-slate-500">
             {tr("c.inventory.agentupgrades.elke_agentupdate_verbreekt_even_de")}{ov.night_only && ov.next_window && new Date(ov.next_window) > new Date()
-              ? tr("c.inventory.agentupgrades.volgende_keer", { v: new Date(ov.next_window).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" }) })
+              ? tr("c.inventory.agentupgrades.volgende_keer", { v: new Date(ov.next_window).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" }) })
               : ""}
           </span>
         </span>

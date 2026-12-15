@@ -152,7 +152,7 @@ export function RemediateDialog({ clusterId, report, onClose }: { clusterId: str
             </div>
             {ignored > 0 && (
               <p className="text-slate-500">
-                {ignored === 1 ? tr("c.drift.remediate.een_genegeerde_afwijking_blijft") : `${ignored} genegeerde afwijkingen blijven`} {" "}{tr("c.drift.remediate.zoals_ze_zijn")}</p>
+                {ignored === 1 ? tr("c.drift.remediate.een_genegeerde_afwijking_blijft") : tr("c.drift.remediate.n_blijven", { count: ignored })} {" "}{tr("c.drift.remediate.zoals_ze_zijn")}</p>
             )}
             {errText && (
               <Alert>

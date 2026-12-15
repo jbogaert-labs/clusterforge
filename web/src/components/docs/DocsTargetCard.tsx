@@ -157,7 +157,7 @@ function TargetStatus({
             <span className="inline-flex flex-wrap items-center gap-x-2">
               <CommitLink sha={commit.sha} url={commit.url} />
               <span className="text-slate-500">
-                {commit.files === 1 ? "1 bestand" : `${commit.files} bestanden`} · {formatWhen(commit.at)}
+                {commit.files === 1 ? tr("common.f.een_bestand") : tr("common.f.n_bestanden", { count: commit.files })} · {formatWhen(commit.at)}
               </span>
             </span>
           ) : (
@@ -182,7 +182,7 @@ function TargetStatus({
             {result.commit ? (
               <>
                 {tr("common.commit")}{" "}<CommitLink sha={result.commit.sha} url={result.commit.url} /> {" "}{tr("c.docs.docstargetcard.met")}{" "}
-                {result.files.length === 1 ? "1 bestand" : `${result.files.length} bestanden`}.
+                {result.files.length === 1 ? tr("common.f.een_bestand") : tr("common.f.n_bestanden", { count: result.files.length })}.
               </>
             ) : (
               tr("c.docs.docstargetcard.alles_stond_al_in_github")
@@ -291,7 +291,7 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: DocsTarget; onDon
         <Alert kind="success">
           {tr("c.docs.docstargetcard.de_verbinding_werkt_en_het")}{" "}
           {test.data.branch_exists
-            ? `Branch ${branch || "main"} bestaat; ${test.data.files === 0 ? tr("c.docs.docstargetcard.er_staan_nog_geen_documenten") : `er staan al ${test.data.files} documenten`} in ${path.trim() ? `${path.trim()}/` : tr("c.docs.docstargetcard.de_hoofdmap")}.`
+            ? `${tr("c.docs.target.branch_bestaat", { branch: branch || "main" })} ${test.data.files === 0 ? tr("c.docs.docstargetcard.er_staan_nog_geen_documenten") : tr("c.docs.target.er_staan_al", { count: test.data.files })} ${tr("c.docs.target.in")} ${path.trim() ? `${path.trim()}/` : tr("c.docs.docstargetcard.de_hoofdmap")}.`
             : tr("c.docs.docstargetcard.branch_bestaat_nog_niet_clusterforge", { branch })}
         </Alert>
       )}

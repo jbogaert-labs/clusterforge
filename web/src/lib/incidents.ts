@@ -32,7 +32,7 @@ export const subjectTypes: Record<IncidentSubject["type"], string> = {
   app: tr("common.app"),
   cron: tr("l.incidents.cronjob"),
   cron_job: tr("l.incidents.beheerde_cronjob"),
-  unit: "Dienst in herstartlus",
+  unit: tr("l.incidents.herstartlus"),
   db_stuck: tr("l.incidents.vastgelopen_mariadb"),
 };
 

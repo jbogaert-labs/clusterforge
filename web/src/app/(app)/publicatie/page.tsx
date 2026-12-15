@@ -13,7 +13,7 @@ import { AKBadge, Empty, StatusBar, ago } from "@/components/publish/bits";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { fullName, usePublishOverview, type PublishHost, type PublishService } from "@/lib/publish";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function PublishServicesPage() {
   return (
@@ -187,7 +187,7 @@ function PublishServices() {
                     {n.cluster_name && <span className="ml-2 text-xs text-slate-500">{n.cluster_name}</span>}
                     {n.npm_standby && (
                       <span className="ml-2 text-xs text-slate-500" title={tr("p.publicatie.npm_draait_alleen_op_de")}>
-                        {tr("p.publicatie.npm_stand_by")}{n.npm_copied_at ? tr("p.publicatie.kopie_van", { v: new Date(n.npm_copied_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) }) : ""}
+                        {tr("p.publicatie.npm_stand_by")}{n.npm_copied_at ? tr("p.publicatie.kopie_van", { v: new Date(n.npm_copied_at).toLocaleTimeString(fmtLocale(), { hour: "2-digit", minute: "2-digit" }) }) : ""}
                       </span>
                     )}
                   </span>
@@ -230,7 +230,7 @@ function PublishModal({ s, domain, hasAK, onClose }: { s: PublishService; domain
   const dirty = applied.label !== label || applied.ak !== ak || applied.ssl !== ssl;
   return (
     <ActionModal
-      title={`${s.title || s.name} publiceren`}
+      title={tr("common.f.publiceren", { name: s.title || s.name })}
       onClose={onClose}
       blocked={dirty}
       action={{

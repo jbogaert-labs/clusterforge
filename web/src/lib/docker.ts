@@ -215,7 +215,7 @@ export function groupHosts(hosts: DockerHost[]): DockerGroup[] {
 // hostReady zegt waarom een node geen Docker-verzoek kan doen; leeg als het kan.
 export function hostReady(h: DockerHost, need: number) {
   if (!h.online) return "agent offline";
-  if (!h.supported || h.protocol < need) return `agent te oud (protocol ${h.protocol}, ${need} nodig)`;
+  if (!h.supported || h.protocol < need) return tr("l.docker.agent_te_oud", { p: h.protocol, need });
   return "";
 }
 

@@ -157,7 +157,7 @@ function HostCard({ h, need }: { h: DockerHost; need: number }) {
                 formatBytes2: formatBytes(disk.volumes),
                 formatBytes3: formatBytes(disk.containers),
               })}
-              {disk.build_cache > 0 && `, buildcache ${formatBytes(disk.build_cache)}`}
+              {disk.build_cache > 0 && tr("p.docker.buildcache", { v: formatBytes(disk.build_cache) })}
               {disk.reclaimable > 0 && <> {tr("p.docker.op_te_ruimen_2", { formatBytes: formatBytes(disk.reclaimable) })}</>}
             </div>
           )}
@@ -186,7 +186,7 @@ function HostCard({ h, need }: { h: DockerHost; need: number }) {
           <div className="text-xs text-slate-400">
             {s.os}
             {s.cpus > 0 && ` · ${s.cpus} CPU · ${formatBytes(s.mem_total)} RAM`}
-            {h.checked_at && ` · gelezen ${ago(h.checked_at)}`}
+            {h.checked_at && tr("common.f.gelezen_suffix", { v: ago(h.checked_at) })}
           </div>
         </>
       ) : (

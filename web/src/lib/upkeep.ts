@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, getCsrfToken, apiFetch } from "./api/client";
-import { tr } from "@/lib/tr";
+import { tr, fmtDec } from "@/lib/tr";
 
 // Fase 46: automatisch onderhoud door de agents (schijf en databases).
 // Buiten de OpenAPI, zoals ClusterForge zelf.
@@ -162,7 +162,7 @@ export function human(b: number) {
     v /= 1000;
     i++;
   }
-  return `${v.toFixed(1).replace(".", ",")} ${u[i]}`;
+  return `${fmtDec(v, 1)} ${u[i]}`;
 }
 
 export const engineNames: Record<string, string> = { mariadb: "MariaDB", postgresql: "PostgreSQL" };

@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api/client";
 import { actionStatusLabel, riskTone, sourceLabel, useExecuteAiAction, useRejectAiAction, type AiAction } from "@/lib/ai";
 import { useT, tr } from "@/lib/i18n";
 import { useIsAdmin } from "@/lib/inventory";
+import { fmtLocale } from "@/lib/tr";
 
 // ActionCard is één voorstel van de AI: wat het doet, waarom, met welk
 // risico. Een beheerder voert het uit of weigert het; pas dan gebeurt er
@@ -39,7 +40,7 @@ export function ActionCard({ a, compact = false, yesNo = false }: { a: AiAction;
         {tr("c.ai.actioncard.api_v1", { method: a.method, path: a.path })}</p>
       {a.status === "pending" && (
         <p className="mt-1 text-xs text-slate-500">
-          {tr("c.ai.actioncard.voorgesteld_vervalt_op", { ago: ago(a.created_at) })}{" "}{new Date(a.expires_at).toLocaleString("nl-BE")} {" "}{tr("c.ai.actioncard.als_niemand_het_uitvoert")}</p>
+          {tr("c.ai.actioncard.voorgesteld_vervalt_op", { ago: ago(a.created_at) })}{" "}{new Date(a.expires_at).toLocaleString(fmtLocale())} {" "}{tr("c.ai.actioncard.als_niemand_het_uitvoert")}</p>
       )}
       {(a.status === "done" || a.status === "failed") && (
         <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">

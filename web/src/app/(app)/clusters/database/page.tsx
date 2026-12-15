@@ -200,7 +200,7 @@ function AddForm({ c, templates, taken }: { c: ClusterDetail; templates: Compone
             <Field
               label={tr("p.clusters.database.scheidsrechter")}
               htmlFor="arbiter"
-              hint={tr("p.clusters.database.een_node_van_dit_cluster", { v: pg ? "alleen etcd" : "garbd" })}
+              hint={tr("p.clusters.database.een_node_van_dit_cluster", { v: pg ? tr("p.clusters.database.alleen_etcd") : "garbd" })}
             >
               <Select id="arbiter" value={form.arbiter} onChange={(e) => setForm((f) => ({ ...f, arbiter: e.target.value }))}>
                 <option value="">{tr("common.geen")}</option>
@@ -413,10 +413,10 @@ function NodeBlock({ n, server, findings }: { n: ComponentPlanNode; server: stri
           {n.memory_bytes > 0 ? (
             <>
               {formatBytes(n.memory_bytes)}
-              {n.memory_used_pct !== null && `, ${pct(n.memory_used_pct)} in gebruik`}
+              {n.memory_used_pct !== null && tr("p.clusters.database.in_gebruik", { pct: pct(n.memory_used_pct) })}
               {n.need_bytes > 0 && (
                 <span className={cx("block text-slate-500", tight && "text-amber-700 dark:text-amber-300")}>
-                  {tr("p.clusters.database.voor", { formatBytes: formatBytes(n.need_bytes), server })}{n.free_after_pct !== null && `, daarna ${pct(n.free_after_pct)} vrij`}
+                  {tr("p.clusters.database.voor", { formatBytes: formatBytes(n.need_bytes), server })}{n.free_after_pct !== null && tr("p.clusters.database.daarna_vrij", { pct: pct(n.free_after_pct) })}
                 </span>
               )}
             </>
@@ -449,11 +449,11 @@ function NodeBlock({ n, server, findings }: { n: ComponentPlanNode; server: stri
       {findings.length > 0 && <Findings list={findings} />}
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         <button type="button" className="text-brand-700 hover:underline dark:text-sky-300" onClick={() => setOpen((o) => !o)}>
-          {open ? tr("p.clusters.database.stappen_verbergen") : `${n.steps.length} stappen`}
+          {open ? tr("p.clusters.database.stappen_verbergen") : tr("common.f.n_stappen", { count: n.steps.length })}
         </button>
         {n.vip_diff && (
           <button type="button" className="text-brand-700 hover:underline dark:text-sky-300" onClick={() => setDiff((o) => !o)}>
-            {diff ? "keepalived.conf verbergen" : `keepalived.conf (${n.vip_instance})`}
+            {diff ? tr("p.clusters.database.keepalived_verbergen") : `keepalived.conf (${n.vip_instance})`}
           </button>
         )}
       </div>

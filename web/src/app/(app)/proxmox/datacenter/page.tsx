@@ -92,7 +92,7 @@ function Strip({ o }: { o: Overview }) {
         tone={o.datacenter.standalone ? undefined : o.quorate ? "green" : "red"}
       />
       <Tile label={tr("common.hosts")} value={`${online} / ${o.nodes.length}`} sub="online" tone={online < o.nodes.length ? "red" : undefined} />
-      <Tile label={tr("common.gasten")} value={`${o.running} / ${o.vms + o.cts}`} sub={`draaien · ${o.vms} VM, ${o.cts} CT`} />
+      <Tile label={tr("common.gasten")} value={`${o.running} / ${o.vms + o.cts}`} sub={tr("p.proxmox.datacenter.draaien_sub", { vms: o.vms, cts: o.cts })} />
       <Tile
         label={tr("common.geheugen")}
         value={`${pct(o.capacity.mem_used, o.capacity.mem_total)}%`}
@@ -107,7 +107,7 @@ function Strip({ o }: { o: Overview }) {
       <Tile
         label={tr("common.aandacht")}
         value={o.warnings.length === 0 ? tr("p.proxmox.datacenter.niets") : String(o.warnings.length)}
-        sub={crit > 0 ? `${crit} ernstig` : o.warnings.length > 0 ? "waarschuwingen" : tr("common.alles_in_orde")}
+        sub={crit > 0 ? tr("common.f.n_ernstig", { count: crit }) : o.warnings.length > 0 ? tr("common.f.waarschuwingen") : tr("common.alles_in_orde")}
         tone={crit > 0 ? "red" : o.warnings.length > 0 ? "amber" : "green"}
       />
     </div>
@@ -270,7 +270,7 @@ function HostsCard({ dc, o }: { dc: Datacenter; o: Overview }) {
       </div>
       {dialog && (
         <TypedConfirm
-          title={dialog.kind === "reboot" ? `${dialog.node.name} herstarten` : dialog.kind === "shutdown" ? `${dialog.node.name} uitzetten` : tr("p.proxmox.datacenter.alle_gasten_op_stoppen", { name: dialog.node.name })}
+          title={dialog.kind === "reboot" ? tr("common.f.herstarten", { name: dialog.node.name }) : dialog.kind === "shutdown" ? tr("common.f.uitzetten", { name: dialog.node.name }) : tr("p.proxmox.datacenter.alle_gasten_op_stoppen", { name: dialog.node.name })}
           expect={dialog.node.name}
           confirmLabel={dialog.kind === "reboot" ? tr("common.herstarten") : dialog.kind === "shutdown" ? tr("common.uitzetten") : tr("p.proxmox.datacenter.alles_stoppen")}
           pending={pending}
@@ -362,7 +362,7 @@ function StorageCard({ o }: { o: Overview }) {
                   {s.name}
                   <span className="ml-1 text-xs font-normal text-slate-500">
                     {s.type}
-                    {s.shared ? " · gedeeld" : s.node ? ` · ${s.node}` : ""}
+                    {s.shared ? tr("common.f.gedeeld_suffix") : s.node ? ` · ${s.node}` : ""}
                   </span>
                 </span>
                 <span className="text-xs text-slate-500 tabular-nums">

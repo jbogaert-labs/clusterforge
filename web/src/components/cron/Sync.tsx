@@ -27,7 +27,7 @@ export function SyncResults({ results }: { results: CronSyncResult[] }) {
           {s.result === "ok" ? (
             <>
               {s.files} {s.files === 1 ? tr("c.cron.sync.bestand") : tr("common.bestanden_2")}, {bytes(s.bytes)}
-              {s.deleted > 0 && `, ${s.deleted} weg`}
+              {s.deleted > 0 && tr("c.cron.sync.n_weg", { count: s.deleted })}
             </>
           ) : (
             <span className={s.result === "refused" ? "text-amber-700 dark:text-amber-300" : "text-red-700 dark:text-red-300"}>
@@ -101,7 +101,7 @@ export function SyncPlan({ j }: { j: ManagedCronJob }) {
                   <div className="space-y-1">
                     <p className="text-sm">
                       {tr("c.cron.sync.vanaf", { source: dry.data.source })}{" "}
-                      {dry.data.lines.length === 0 ? tr("c.cron.sync.niets_te_doen_alles_is") : `${dry.data.lines.length} wijzigingen.`}
+                      {dry.data.lines.length === 0 ? tr("c.cron.sync.niets_te_doen_alles_is") : tr("c.cron.sync.n_wijzigingen", { count: dry.data.lines.length })}
                     </p>
                     {dry.data.lines.length > 0 && (
                       <pre className="max-h-96 overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs whitespace-pre-wrap text-slate-100">

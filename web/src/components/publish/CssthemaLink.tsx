@@ -12,7 +12,7 @@ import {
   type CssthemaSettings,
   type CssthemaView,
 } from "@/lib/publish";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // CssthemaLink (30/11): de koppeling met cssthema. De agent op de node van
 // elke gepubliceerde app haalt de pagina van die app op (rechtstreeks op de
@@ -50,7 +50,7 @@ export function nextText(next: { due: number; sample: string[]; at?: string }, n
   const when =
     at <= now
       ? tr("c.publish.cssthemalink.nu")
-      : tr("c.publish.cssthemalink.om", { v: new Date(at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) });
+      : tr("c.publish.cssthemalink.om", { v: new Date(at).toLocaleTimeString(fmtLocale(), { hour: "2-digit", minute: "2-digit" }) });
   return tr("c.publish.cssthemalink.volgende_ronde_niets_aan_de_2", { when });
 }
 
@@ -134,7 +134,7 @@ function parseHosts(v: string) {
 }
 
 function exact(v: string) {
-  return new Date(v).toLocaleString("nl-BE", {
+  return new Date(v).toLocaleString(fmtLocale(), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -149,10 +149,10 @@ export function ago(v: string, now: number = Date.now()) {
   const s = Math.round((now - Date.parse(v)) / 1000);
   if (!Number.isFinite(s)) return "–";
   if (s < 60) return "net";
-  if (s < 3600) return `${Math.floor(s / 60)} min geleden`;
-  if (s < 86400) return `${Math.floor(s / 3600)} u geleden`;
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)} d geleden`;
-  return new Date(v).toLocaleDateString("nl-BE", {
+  if (s < 3600) return tr("common.f.min_geleden", { n: Math.floor(s / 60) });
+  if (s < 86400) return tr("common.f.u_geleden", { n: Math.floor(s / 3600) });
+  if (s < 7 * 86400) return tr("common.f.d_geleden", { n: Math.floor(s / 86400) });
+  return new Date(v).toLocaleDateString(fmtLocale(), {
     day: "2-digit",
     month: "2-digit",
   });
@@ -373,7 +373,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
       {v.last_round && (
         <p className="text-xs text-slate-500" data-testid="cssthema-last-round">
           {tr("c.publish.cssthemalink.laatste_ronde")}{" "}<When v={v.last_round.at} />{tr("c.publish.cssthemalink.duurde")}{" "}
-          {(v.last_round.ms / 1000).toLocaleString("nl-BE", { maximumFractionDigits: 1 })} s.{" "}
+          {(v.last_round.ms / 1000).toLocaleString(fmtLocale(), { maximumFractionDigits: 1 })} s.{" "}
           {roundText(v.last_round.counts).replace(/^Klaar: /, "")}
         </p>
       )}

@@ -133,7 +133,7 @@ func main() {
 // controles falen, of 3 bij een ongeldige aanvraag.
 func verify(args []string) int {
 	if len(args) != 1 || args[0] != "-" {
-		fmt.Fprintln(os.Stderr, "gebruik: cf-agent verify - (de aanvraag komt als JSON op stdin)")
+		fmt.Fprintln(os.Stderr, "usage: cf-agent verify - (the request comes as JSON on stdin)")
 		return protocol.VerifyInvalid
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -189,7 +189,7 @@ func runExec(args []string) int {
 
 func syncReceive(args []string) int {
 	fl := flag.NewFlagSet("sync-receive", flag.ExitOnError)
-	from := fl.String("from", "", "de node-id van de bron")
+	from := fl.String("from", "", "the node id of the source")
 	_ = fl.Parse(args)
 	return (&agent.SyncReceiver{}).Main(*from, os.Getenv("SSH_ORIGINAL_COMMAND"))
 }
@@ -198,7 +198,7 @@ func syncReceive(args []string) int {
 // start. Zonder state is er niets te doen.
 func faultClear(args []string, log *slog.Logger) error {
 	fl := flag.NewFlagSet("fault-clear", flag.ExitOnError)
-	statePath := fl.String("state", agent.DefaultStatePath, "bestand waarin de agent onderhoud en herstarts onthoudt; de storingen staan ernaast")
+	statePath := fl.String("state", agent.DefaultStatePath, "file where the agent remembers maintenance and restarts; the faults are next to it")
 	_ = fl.Parse(args)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -217,8 +217,8 @@ func faultClear(args []string, log *slog.Logger) error {
 // bevestigde. De bewaarde oude agent draait dit zelf.
 func upgradeRollback(args []string, log *slog.Logger) error {
 	fl := flag.NewFlagSet("upgrade-rollback", flag.ExitOnError)
-	bin := fl.String("binary", "/usr/local/bin/cf-agent", "de binary van cf-agent.service")
-	statePath := fl.String("state", agent.DefaultStatePath, "bestand waarin de agent onderhoud en herstarts onthoudt; de update-status staat ernaast")
+	bin := fl.String("binary", "/usr/local/bin/cf-agent", "the binary of cf-agent.service")
+	statePath := fl.String("state", agent.DefaultStatePath, "file where the agent remembers maintenance and restarts; the update status is next to it")
 	_ = fl.Parse(args)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -231,8 +231,8 @@ func upgradeRollback(args []string, log *slog.Logger) error {
 // op het nieuwe adres niet bereikte.
 func reconfigureRollback(args []string, log *slog.Logger) error {
 	fl := flag.NewFlagSet("reconfigure-rollback", flag.ExitOnError)
-	config := fl.String("config", agent.DefaultConfigPath, "pad van het configuratiebestand")
-	statePath := fl.String("state", agent.DefaultStatePath, "bestand waarin de agent onderhoud en herstarts onthoudt; de herconfiguratie-status staat ernaast")
+	config := fl.String("config", agent.DefaultConfigPath, "path of the configuration file")
+	statePath := fl.String("state", agent.DefaultStatePath, "file where the agent remembers maintenance and restarts; the reconfiguration status is next to it")
 	_ = fl.Parse(args)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -245,7 +245,7 @@ func reconfigureRollback(args []string, log *slog.Logger) error {
 // tijd bevestigde. De terugdraaitimer van de wijziging start dit.
 func opnRollback(args []string, log *slog.Logger) error {
 	fl := flag.NewFlagSet("opn-rollback", flag.ExitOnError)
-	id := fl.String("id", "", "nummer van de wijziging")
+	id := fl.String("id", "", "number of the change")
 	_ = fl.Parse(args)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -254,17 +254,17 @@ func opnRollback(args []string, log *slog.Logger) error {
 
 func enroll(args []string) error {
 	fl := flag.NewFlagSet("enroll", flag.ExitOnError)
-	server := fl.String("server", "", "URL van ClusterForge, bijvoorbeeld https://clusterforge.example")
-	token := fl.String("token", "", "enrollmenttoken uit de webinterface")
-	caFile := fl.String("ca", "", "extra CA-certificaat (PEM) voor de HTTPS-verbinding")
-	config := fl.String("config", agent.DefaultConfigPath, "pad van het configuratiebestand")
-	allowHTTP := fl.Bool("allow-http", false, "aanmelden over http toestaan (onveilig: alleen in een vertrouwd netwerk)")
+	server := fl.String("server", "", "URL of ClusterForge, for example https://clusterforge.example")
+	token := fl.String("token", "", "enrollment token from the web interface")
+	caFile := fl.String("ca", "", "extra CA certificate (PEM) for the HTTPS connection")
+	config := fl.String("config", agent.DefaultConfigPath, "path of the configuration file")
+	allowHTTP := fl.Bool("allow-http", false, "allow enrolling over http (insecure: only in a trusted network)")
 	_ = fl.Parse(args)
 	if *token == "" {
 		*token = os.Getenv("CF_ENROLL_TOKEN")
 	}
 	if *server == "" || *token == "" {
-		return errors.New("-server en -token zijn verplicht")
+		return errors.New("-server and -token are required")
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
@@ -279,16 +279,16 @@ func doEnroll(ctx context.Context, server, token, caFile, config string, allowHT
 	if err := c.Save(config); err != nil {
 		return err
 	}
-	fmt.Printf("aangemeld als node %s; configuratie in %s\n", c.NodeID, config)
+	fmt.Printf("enrolled as node %s; configuration in %s\n", c.NodeID, config)
 	return nil
 }
 
 func run(args []string, log *slog.Logger) error {
 	fl := flag.NewFlagSet("run", flag.ExitOnError)
-	config := fl.String("config", agent.DefaultConfigPath, "pad van het configuratiebestand")
-	enrollFile := fl.String("enroll-file", agent.DefaultEnrollPath, "eenmalig aanmeldbestand als er nog geen configuratie is")
-	claimFile := fl.String("claim-file", agent.DefaultClaimPath, "in een CT-template: zonder token aanmelden zodra een uitrol op deze hostname wacht")
-	statePath := fl.String("state", agent.DefaultStatePath, "bestand waarin de agent onderhoud en herstarts onthoudt")
+	config := fl.String("config", agent.DefaultConfigPath, "path of the configuration file")
+	enrollFile := fl.String("enroll-file", agent.DefaultEnrollPath, "one-time enrollment file if there is no configuration yet")
+	claimFile := fl.String("claim-file", agent.DefaultClaimPath, "in a CT template: enroll without a token as soon as a rollout is waiting for this hostname")
+	statePath := fl.String("state", agent.DefaultStatePath, "file where the agent remembers maintenance and restarts")
 	_ = fl.Parse(args)
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

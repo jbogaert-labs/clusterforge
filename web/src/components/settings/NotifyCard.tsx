@@ -18,7 +18,7 @@ import {
   type NotifyRules,
   type NotifySettings,
 } from "@/lib/notify";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Instellingen → Meldingen: wat er misgaat komt naar je telefoon (ntfy,
 // Telegram …), ook als ClusterForge niet open staat.
@@ -45,7 +45,7 @@ type Last = NonNullable<NotifySettings["channels"][number]["last"]>;
 // LastLine toont de laatste aflevering naar een kanaal (backlog 92).
 function LastLine({ last }: { last?: Last }) {
   if (!last) return null;
-  const when = new Date(last.at).toLocaleString("nl-BE", {
+  const when = new Date(last.at).toLocaleString(fmtLocale(), {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -59,7 +59,7 @@ function LastLine({ last }: { last?: Last }) {
       {what} {when}:{" "}
       {last.ok
         ? tr("c.settings.notifycard.aangekomen")
-        : tr("c.settings.notifycard.mislukt", { v: last.error ?? "onbekende fout", v2: (last.fails ?? 0) > 1 ? tr("c.settings.notifycard.keer_na_elkaar", { fails: last.fails }) : "" })}
+        : tr("c.settings.notifycard.mislukt", { v: last.error ?? tr("common.f.onbekende_fout"), v2: (last.fails ?? 0) > 1 ? tr("c.settings.notifycard.keer_na_elkaar", { fails: last.fails }) : "" })}
     </p>
   );
 }
@@ -75,7 +75,7 @@ function RecentLine({ recent }: { recent?: Recent }) {
       {tr("c.settings.notifycard.laatste", { count: recent.length })}{recent.map((d, i) => (
         <span
           key={i}
-          title={`${new Date(d.at).toLocaleString("nl-BE")}: ${d.test ? "test" : d.event || "overzicht"}, ${d.ok ? "aangekomen" : "mislukt"}`}
+          title={`${new Date(d.at).toLocaleString(fmtLocale())}: ${d.test ? "test" : d.event || "overzicht"}, ${d.ok ? "aangekomen" : "mislukt"}`}
           className={`inline-block h-2.5 w-2.5 rounded-full ${d.ok ? "bg-emerald-500" : "bg-red-500"}`}
         />
       ))}
@@ -261,7 +261,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                   className="w-full sm:w-72"
                   type="password"
                   autoComplete="off"
-                  placeholder={x.target ? `ingesteld: ${x.target}` : k.url}
+                  placeholder={x.target ? tr("common.f.ingesteld", { v: x.target }) : k.url}
                   value={x.url}
                   disabled={!isAdmin}
                   onChange={(e) => upd(i, { url: e.target.value })}
@@ -607,7 +607,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
             value={r.link}
             disabled={!isAdmin}
             onChange={(e) => setR({ ...r, link: e.target.value })}
-            placeholder="https://clusterforge.voorbeeld.be"
+            placeholder={tr("c.settings.notifycard.placeholder_url")}
           />
         </Field>
       </div>
@@ -631,7 +631,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
         <Alert
           kind={
             Object.values(now.data).every(
-              (v) => !v || v === "slaat dit niveau over",
+              (v) => !v || v === "slaat dit niveau over" || v === "skips this level",
             )
               ? "success"
               : "error"
@@ -749,7 +749,7 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
     const ok = await askConfirm(
       on
         ? tr("c.settings.notifycard.dempen_zo_n_melding_komt", { label, forWhat })
-        : `"${label}" weer melden?`,
+        : tr("common.weer_melden_vraag", { label }),
       { confirmLabel: on ? tr("c.settings.notifycard.dempen") : tr("c.settings.notifycard.weer_melden") },
     );
     if (ok) mute.mutate({ event, mute: on, hours: on ? hours : 0 });
@@ -880,7 +880,7 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
                         {s.titles?.map((t) => (
                           <li key={t.title}>
                             {tr("c.settings.notifycard.laatst", { title: t.title, count: t.count })}{" "}
-                            {new Date(t.last).toLocaleString("nl-BE", {
+                            {new Date(t.last).toLocaleString(fmtLocale(), {
                               dateStyle: "short",
                               timeStyle: "short",
                             })}
@@ -937,10 +937,10 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
             <div key={s.event} className="flex items-center gap-2 text-xs">
               <span className="flex-1">
                 {tr("c.settings.notifycard.tegengehouden_2", { label: s.label, held: s.held })}{s.until
-                  ? tr("c.settings.notifycard.tot", { v: new Date(s.until).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" }) })
+                  ? tr("c.settings.notifycard.tot", { v: new Date(s.until).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" }) })
                   : tr("c.settings.notifycard.voor_altijd_2")}
                 {s.since &&
-                  tr("c.settings.notifycard.sinds", { v: new Date(s.since).toLocaleDateString("nl-BE") })}
+                  tr("c.settings.notifycard.sinds", { v: new Date(s.since).toLocaleDateString(fmtLocale()) })}
                 )
               </span>
               {isAdmin && (

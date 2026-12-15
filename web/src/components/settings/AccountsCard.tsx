@@ -7,7 +7,7 @@ import { toast } from "@/components/Toast";
 import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import { useMe } from "@/lib/auth";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const accountsKey = ["auth", "oidc", "accounts"] as const;
 
@@ -277,12 +277,12 @@ export function AccountsCard() {
                         >
                           {new Date(a.temp_password_expires_at).getTime() < now
                             ? tr("c.settings.accountscard.tijdelijk_wachtwoord_verlopen_herstellen")
-                            : tr("c.settings.accountscard.wacht_op_eerste_login_tot", { v: new Date(a.temp_password_expires_at).toLocaleString("nl-BE") })}
+                            : tr("c.settings.accountscard.wacht_op_eerste_login_tot", { v: new Date(a.temp_password_expires_at).toLocaleString(fmtLocale()) })}
                         </span>
                       )}
                       {a.last_login_at ? (
-                        <span title={new Date(a.last_login_at).toLocaleString("nl-BE")}>
-                          {new Date(a.last_login_at).toLocaleDateString("nl-BE")}
+                        <span title={new Date(a.last_login_at).toLocaleString(fmtLocale())}>
+                          {new Date(a.last_login_at).toLocaleDateString(fmtLocale())}
                           {a.last_login_method === "oidc" ? " (Authentik)" : ""}
                         </span>
                       ) : (
@@ -322,7 +322,7 @@ export function AccountsCard() {
                           title={confirmed ? undefined : tr("c.settings.accountscard.vul_eerst_je_eigen_wachtwoord")}
                           onClick={async () => {
                             if (
-                              await askConfirm(`${a.username} herstellen?`, {
+                              await askConfirm(tr("common.f.herstellen_vraag", { name: a.username }), {
                                 confirmLabel: tr("c.settings.accountscard.herstellen"),
                                 what: tr("c.settings.accountscard.de_2fa_en_het_wachtwoord", { username: a.username }),
                                 undo: tr("c.settings.accountscard.niet_ongedaan_te_maken_het"),
@@ -370,7 +370,7 @@ export function AccountsCard() {
                           onClick={async () => {
                             const naar = a.role === "admin" ? "viewer" : "admin";
                             if (
-                              await askConfirm(`${a.username} ${naar === "admin" ? "beheerder maken" : tr("c.settings.accountscard.alleen_lezen_maken")}?`, {
+                              await askConfirm(naar === "admin" ? tr("c.settings.accounts.beheerder_maken_vraag", { name: a.username }) : `${a.username} ${tr("c.settings.accountscard.alleen_lezen_maken")}?`, {
                                 confirmLabel: tr("c.settings.accountscard.rol_wijzigen"),
                                 what:
                                   naar === "admin"
@@ -395,12 +395,12 @@ export function AccountsCard() {
                           title={confirmed ? undefined : tr("c.settings.accountscard.vul_eerst_je_eigen_wachtwoord")}
                           onClick={async () => {
                             const ok = a.disabled
-                              ? await askConfirm(`${a.username} weer inschakelen?`, {
+                              ? await askConfirm(tr("common.weer_inschakelen_vraag", { name: a.username }), {
                                   confirmLabel: tr("c.settings.accountscard.inschakelen"),
                                   what: tr("c.settings.accountscard.kan_daarna_weer_aanmelden_met", { username: a.username }),
                                   undo: tr("c.settings.accountscard.opnieuw_uitschakelen_kan_hier"),
                                 })
-                              : await askConfirm(`${a.username} uitschakelen?`, {
+                              : await askConfirm(tr("common.f.uitschakelen_vraag", { name: a.username }), {
                                   confirmLabel: tr("c.settings.accountscard.uitschakelen"),
                                   what: tr("c.settings.accountscard.kan_niet_meer_aanmelden_lokaal", { username: a.username }),
                                   undo: tr("c.settings.accountscard.weer_inschakelen_kan_hier_wachtwoord"),
@@ -454,8 +454,8 @@ export function AccountsCard() {
                 <span>
                   {x.ip} · {x.user_agent.slice(0, 60) || tr("c.settings.accountscard.onbekende_browser")}
                   <span className="block text-xs text-slate-500">
-                    {tr("c.settings.accountscard.aangemeld")}{" "}{new Date(x.created_at).toLocaleString("nl-BE")}{tr("c.settings.accountscard.laatst_actief")}{" "}
-                    {new Date(x.last_seen_at).toLocaleString("nl-BE")}
+                    {tr("c.settings.accountscard.aangemeld")}{" "}{new Date(x.created_at).toLocaleString(fmtLocale())}{tr("c.settings.accountscard.laatst_actief")}{" "}
+                    {new Date(x.last_seen_at).toLocaleString(fmtLocale())}
                   </span>
                 </span>
                 <Button
@@ -513,7 +513,7 @@ export function AccountsCard() {
             <Alert kind="success">
               {tr("c.settings.accountscard.is_hersteld_tijdelijk_wachtwoord_staat", { username: reset.username })}{" "}
               <code className="select-all font-mono">{reset.temp_password}</code>{tr("c.settings.accountscard.het_werkt_een_keer_tot")}{" "}
-              {new Date(reset.expires_at).toLocaleString("nl-BE")}.{" "}
+              {new Date(reset.expires_at).toLocaleString(fmtLocale())}.{" "}
               <button type="button" className="underline" onClick={() => setReset(null)}>
                 {tr("common.verbergen")}</button>
             </Alert>
@@ -522,7 +522,7 @@ export function AccountsCard() {
             <Alert kind="success">
               {tr("c.settings.accountscard.is_aangemaakt_tijdelijk_wachtwoord_staat", { username: created.username })}{" "}
               <code className="select-all font-mono">{created.temp_password}</code>{tr("c.settings.accountscard.het_werkt_een_keer_tot")}{" "}
-              {new Date(created.expires_at).toLocaleString("nl-BE")}.{" "}
+              {new Date(created.expires_at).toLocaleString(fmtLocale())}.{" "}
               <button type="button" className="underline" onClick={() => setCreated(null)}>
                 {tr("common.verbergen")}</button>
             </Alert>

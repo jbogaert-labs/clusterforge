@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Plugin veiligheidskopie (Jonas 7/12): bij Bijwerken de vinkjes Snapshot
 // vooraf en Dump vooraf, standaard aan bij een update die de database kan
@@ -125,12 +125,12 @@ export function PreCopyList({ clusterId }: { clusterId: string }) {
             <span className="font-medium">
               {c.kind === "snapshot" ? tr("common.snapshot") : tr("c.inventory.precopy.dump")}
             </span>{" "}
-            {tr("c.inventory.precopy.van", { what: c.what, name: c.name })}{" "}{new Date(c.at).toLocaleString("nl-BE")}
+            {tr("c.inventory.precopy.van", { what: c.what, name: c.name })}{" "}{new Date(c.at).toLocaleString(fmtLocale())}
             {c.kind === "dump" && c.status !== "ok" ? `, ${c.status}` : ""}
             {c.kind === "dump" && c.bytes > 0 ? `, ${size(c.bytes)}` : ""}
             {c.rolled_back ? tr("c.inventory.precopy.al_eens_teruggezet") : ""}
             {c.expires_at
-              ? tr("c.inventory.precopy.blijft_tot", { v: new Date(c.expires_at).toLocaleDateString("nl-BE") })
+              ? tr("c.inventory.precopy.blijft_tot", { v: new Date(c.expires_at).toLocaleDateString(fmtLocale()) })
               : ""}
             .{" "}
             <Link href={c.href} className="underline" title={c.restore}>

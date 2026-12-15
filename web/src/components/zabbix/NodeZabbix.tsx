@@ -322,7 +322,7 @@ export function ClusterZabbixTile({ clusterId }: { clusterId: string }) {
         summary={
           <p className="text-sm">
             {hosts.filter((h) => h.available === "ok").length}{tr("c.zabbix.nodezabbix.nodes_bereikbaar_in_zabbix", { v: hosts.length + missing.length })}{" "}
-            {problems.length === 0 ? tr("c.zabbix.nodezabbix.geen_problemen_2") : `${problems.length} probleem${problems.length === 1 ? "" : "en"}, zwaarste ${severityLabel[worst]?.toLowerCase()}`}
+            {problems.length === 0 ? tr("c.zabbix.nodezabbix.geen_problemen_2") : (problems.length === 1 ? tr("common.f.een_probleem") : tr("common.f.n_problemen", { count: problems.length })) + tr("c.zabbix.zwaarste_komma", { v: severityLabel[worst]?.toLowerCase() })}
           </p>
         }
       >
@@ -332,7 +332,7 @@ export function ClusterZabbixTile({ clusterId }: { clusterId: string }) {
               <Link
                 href={`/nodes/detail?id=${h.node!.node_id}`}
                 className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-2.5 py-1.5 text-sm hover:border-brand-500 dark:border-slate-800"
-                title={`${availLabel[h.available]}${h.problems ? `, ${h.problems} probleem${h.problems === 1 ? "" : "en"}` : ""}`}
+                title={`${availLabel[h.available]}${h.problems ? `, ${h.problems === 1 ? tr("common.f.een_probleem") : tr("common.f.n_problemen", { count: h.problems })}` : ""}`}
               >
                 <AvailDot a={h.available} />
                 {h.node!.hostname}

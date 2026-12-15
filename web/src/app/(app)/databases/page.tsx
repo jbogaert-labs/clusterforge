@@ -192,7 +192,7 @@ function Users({ d, g }: { d: DatabaseInfo; g: DatabaseGroup }) {
             <UserName u={u} />
             {u.kind === "cluster" && u.nodes.length > 0 && <span className="text-slate-500">{u.nodes.join(", ")}</span>}
             <span className="text-xs text-slate-500">
-              {tr("p.databases.als", { db_users: u.db_users.join(", ") })}{" "}{u.connections > 0 ? `${u.connections} verbonden` : `laatst ${ago(u.last_seen)}`}
+              {tr("p.databases.als", { db_users: u.db_users.join(", ") })}{" "}{u.connections > 0 ? tr("common.f.n_verbonden", { count: u.connections }) : tr("common.f.laatst", { v: ago(u.last_seen) })}
             </span>
             <Dependency u={u} g={g} />
           </span>

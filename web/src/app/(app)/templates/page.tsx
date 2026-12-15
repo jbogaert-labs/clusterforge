@@ -28,7 +28,7 @@ function TemplateCard({ t, isAdmin }: { t: Template; isAdmin: boolean }) {
   const roles = t.roles
     .map((r) => {
       const count = r.count ?? (r.count_param ? t.params.find((p) => p.name === r.count_param)?.default : null);
-      return `${r.name}${count ? ` (standaard ${count} nodes)` : ""}`;
+      return `${r.name}${count ? tr("p.templates.standaard_nodes", { count }) : ""}`;
     })
     .join(", ");
   return (
@@ -121,7 +121,7 @@ function Services({ t }: { t: Template }) {
     <ul className="space-y-1">
       {t.services.map((s) => {
         const param = s.port_param ? t.params.find((p) => p.name === s.port_param) : undefined;
-        const port = s.port ? `poort ${s.port}` : param ? `instelbare poort${param.default ? `, standaard ${param.default}` : ""}` : null;
+        const port = s.port ? tr("common.f.poort", { v: s.port }) : param ? tr("p.templates.instelbare_poort") + (param.default ? tr("p.templates.standaard_komma", { v: param.default }) : "") : null;
         return (
           <li key={s.name}>
             <span className="font-medium">{s.name}</span>

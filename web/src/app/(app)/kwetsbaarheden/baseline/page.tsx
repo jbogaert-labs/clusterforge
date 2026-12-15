@@ -7,7 +7,8 @@ import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
 import { useClusters, useIsAdmin } from "@/lib/inventory";
 import {
   baselineKindLabel,
-  fixStatusTone,
+  fixStatusLabel,
+  fixTone,
   useBaseline,
   useHardening,
   useSaveBaseline,
@@ -15,7 +16,7 @@ import {
   type BaselineNode,
   type BaselineProfile,
 } from "@/lib/security";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Verharding-baseline (plugin, Jonas 13/12): de veilige regels uit
 // Verharding standaard op elke node, ook op nieuwe, zonder per node aan te
@@ -316,7 +317,7 @@ function Nodes({ nodes }: { nodes: BaselineNode[] }) {
                             <span className="text-slate-500">
                               {" "}
                               {tr("p.kwetsbaarheden.baseline.opnieuw_na")}{" "}
-                              {new Date(h.until).toLocaleTimeString("nl-BE", {
+                              {new Date(h.until).toLocaleTimeString(fmtLocale(), {
                                 hour: "2-digit",
                                 minute: "2-digit",
                               })}
@@ -328,7 +329,7 @@ function Nodes({ nodes }: { nodes: BaselineNode[] }) {
                   <td className={tdClass}>
                     {n.last_run ? (
                       <>
-                        <Badge tone={fixStatusTone[n.last_run.status]}>{n.last_run.status}</Badge>
+                        <Badge tone={fixTone(n.last_run.status)}>{fixStatusLabel(n.last_run.status)}</Badge>
                         <div className="text-xs text-slate-500">{ago(n.last_run.created_at)}</div>
                         {n.last_run.check_note && <div className="text-xs text-slate-500">{n.last_run.check_note}</div>}
                       </>

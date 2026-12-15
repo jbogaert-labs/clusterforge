@@ -65,7 +65,7 @@ import { useJobs } from "@/lib/proxmox";
 import { RecentChangesCard } from "@/components/whatbroke/WhatBroke";
 import { ReplaceCard } from "@/components/replace/ReplaceCard";
 import { ClusterGrade, ClusterRiskCard } from "@/components/risk/Risk";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function ClusterDetailPage() {
   return (
@@ -276,7 +276,7 @@ function ClusterDetailInner() {
 }
 
 function Info({ c }: { c: ClusterDetail }) {
-  const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
+  const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
   const rows: [string, React.ReactNode][] = [
     [tr("common.beschrijving"), c.description || <span className="text-slate-400">{tr("common.geen")}</span>],
     [tr("p.clusters.detail.owners"), c.owners.length ? c.owners.map((o) => o.username).join(", ") : <span className="text-slate-400">{tr("common.geen")}</span>],

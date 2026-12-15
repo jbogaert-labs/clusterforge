@@ -12,7 +12,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { sinceFmt } from "@/lib/components";
 import { healRunning, useRunHeal, useSetHealAuto, type HealAuto, type HealPlan, type HealReport, type HealRun } from "@/lib/heal";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // HealPanel toont bij een database wat Zelfherstel vaststelde, waarom, en
 // wat het zou doen, met de knop Nu herstellen en Vanzelf herstellen van het
@@ -158,7 +158,7 @@ function StuckMode({ clusterId, admin }: { clusterId: string; admin: boolean }) 
           <ul className="space-y-0.5">
             {q.data.recent.map((ev, i) => (
               <li key={i} className={stuckTone[ev.kind] ?? ""}>
-                {new Date(ev.ts).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })} · {ev.node}: {stuckKind[ev.kind]}
+                {new Date(ev.ts).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" })} · {ev.node}: {stuckKind[ev.kind]}
                 {ev.detail && <span className="text-slate-500"> ({ev.detail})</span>}
               </li>
             ))}
@@ -171,13 +171,13 @@ function StuckMode({ clusterId, admin }: { clusterId: string; admin: boolean }) 
 
 // Backlog 358: de ingrepen van het zelfherstel in woorden.
 const stuckKind: Record<string, string> = {
-  detected: "zit vast",
-  killed: "query afgebroken",
+  detected: tr("c.databases.heal.zit_vast"),
+  killed: tr("c.databases.heal.afgebroken"),
   restarted: tr("c.databases.heal.mariadb_herstart"),
   alarm: tr("c.databases.heal.alarm_clusterforge_grijpt_niet_meer"),
   resolved: tr("c.databases.heal.zit_niet_meer_vast"),
   auto_upgrade_off: tr("c.databases.heal.automatische_mariadb_upgrade_bij_het"),
-  upgrade_ran: "mariadb-upgrade gedraaid",
+  upgrade_ran: tr("c.databases.heal.upgrade"),
   upgrade_failed: tr("c.databases.heal.mariadb_upgrade_mislukt"),
 };
 
@@ -216,7 +216,7 @@ function RunDialog({ r, p, onClose }: { r: HealReport; p: HealPlan; onClose: () 
   const prod = r.cluster_environment === "prod";
   const begins = p.action === "galera" && !p.nodes.some((n) => n.primary);
   return (
-    <Modal title={`${r.hostname || r.cluster_name || r.engine} herstellen`} onClose={onClose} wide>
+    <Modal title={tr("common.f.herstellen", { name: r.hostname || r.cluster_name || r.engine })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <p>{tr("c.databases.heal.clusterforge_doet_dit_stap_voor")}</p>
         <ol className="list-decimal space-y-1 pl-5">

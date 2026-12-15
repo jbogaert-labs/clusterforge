@@ -104,7 +104,7 @@ function PackCard({ p, isAdmin, onEdit }: { p: ZabbixTemplateEntry; isAdmin: boo
           <dd>
             {p.match_all
               ? tr("p.zabbix.templates.alle_nodes_met_een_zabbix")
-              : [p.match_templates.length > 0 && tr("p.zabbix.templates.clusters_van_template", { match_templates: p.match_templates.join(", ") }), p.match_clusters.length > 0 && `${p.match_clusters.length} gekozen cluster(s)`]
+              : [p.match_templates.length > 0 && tr("p.zabbix.templates.clusters_van_template", { match_templates: p.match_templates.join(", ") }), p.match_clusters.length > 0 && tr("p.zabbix.templates.n_gekozen_clusters", { count: p.match_clusters.length })]
                   .filter(Boolean)
                   .join(tr("common.en")) || tr("p.zabbix.templates.nog_niets_gekozen")}
           </dd>
@@ -263,7 +263,7 @@ function EditDialog({
     </fieldset>
   );
   return (
-    <Modal title={builtin ? `${f.name} instellen` : isNew ? tr("p.zabbix.templates.nieuw_pakket") : tr("p.zabbix.templates.bewerken", { name: f.name })} onClose={onClose} wide>
+    <Modal title={builtin ? tr("common.f.instellen", { name: f.name }) : isNew ? tr("p.zabbix.templates.nieuw_pakket") : tr("p.zabbix.templates.bewerken", { name: f.name })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         {builtin ? (
           <p className="text-slate-600 dark:text-slate-400">

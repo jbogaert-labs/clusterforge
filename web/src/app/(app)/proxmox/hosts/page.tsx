@@ -195,8 +195,8 @@ function GuestTable({
       return out;
     }
     if (running) {
-      out.push({ label: tr("common.afsluiten"), onClick: () => quick(g, "shutdown", `${name} netjes afsluiten?`) });
-      out.push({ label: tr("common.herstarten"), onClick: () => quick(g, "reboot", `${name} herstarten?`) });
+      out.push({ label: tr("common.afsluiten"), onClick: () => quick(g, "shutdown", tr("common.f.netjes_afsluiten_vraag", { name })) });
+      out.push({ label: tr("common.herstarten"), onClick: () => quick(g, "reboot", tr("common.f.herstarten_vraag", { name })) });
       if (g.type === "qemu") out.push({ label: tr("common.pauzeren"), onClick: () => quick(g, "suspend") });
     } else if (g.status === "paused" || g.status === "suspended") {
       out.push({ label: tr("common.hervatten"), onClick: () => quick(g, "resume") });
@@ -253,7 +253,7 @@ function GuestTable({
                         {pveTypeLabel(g.type)}
                         {g.template && " · template"}
                         {g.type === "lxc" && !g.unprivileged && " · privileged"}
-                        {g.lock && ` · vergrendeld (${g.lock})`}
+                        {g.lock && tr("p.proxmox.hosts.vergrendeld", { v: g.lock })}
                       </div>
                     </td>
                     <td className={tdClass}>
@@ -515,7 +515,7 @@ function MigrateDialog({
   const [storage, setStorage] = useState("");
   const running = guest.status === "running";
   return (
-    <Modal title={`${title(guest)} verhuizen`} onClose={onClose}>
+    <Modal title={tr("common.f.verhuizen", { name: title(guest) })} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -613,7 +613,7 @@ function StorageCard({ inv }: { inv: PveInventory }) {
                 <div className="font-medium">{s.name}</div>
                 <div className="text-xs text-slate-500">
                   {s.type}
-                  {s.shared && " · gedeeld"}
+                  {s.shared && tr("common.f.gedeeld_suffix")}
                   {!s.active && tr("p.proxmox.hosts.niet_actief")}
                 </div>
               </td>

@@ -55,3 +55,24 @@ func TestServerDefaultIsSource(t *testing.T) {
 		t.Fatal("setServer")
 	}
 }
+
+func TestTranslateMultiline(t *testing.T) {
+	log := "$ docker compose pull\nClusterForge: geen nieuw image voor web; de containers blijven draaien\nklaar"
+	want := "$ docker compose pull\nClusterForge: no new image for web; the containers keep running\nklaar"
+	if got := Translate("en", log); got != want {
+		t.Errorf("joblog: %q", got)
+	}
+	one := "ClusterForge: geen nieuw image voor web; de containers blijven draaien\n"
+	if got := Translate("en", one); got != "ClusterForge: no new image for web; the containers keep running\n" {
+		t.Errorf("met regeleinde: %q", got)
+	}
+}
+
+func TestTranslateTwoStep(t *testing.T) {
+	// fmt.Sprintf(fmt.Sprintf("%%s draait nu %%s, %s", x), a, b): de code en
+	// de catalogus hebben %%s, de tekst die de gebruiker ziet %s.
+	c := build(map[string]string{"%%s draait nu %%s": "%%s now runs %%s"})
+	if got := c.translate("db1 draait nu 11.4", 0); got != "db1 now runs 11.4" {
+		t.Errorf("twee stappen: %q", got)
+	}
+}

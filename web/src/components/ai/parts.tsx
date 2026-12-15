@@ -47,7 +47,7 @@ export function AiStatusBar({ s }: { s: AiStatus }) {
             : ""}
         {g.loaded.length > 0
           ? tr("c.ai.parts.in_de_gpu", { v: g.loaded
-              .map((l) => `${l.name} (${bytes(l.size_vram)}, context ${l.context_length}${l.expires_at ? `, tot ${clock(l.expires_at)}` : ""})`)
+              .map((l) => `${l.name} (${bytes(l.size_vram)}, context ${l.context_length}${l.expires_at ? tr("common.f.komma_tot", { v: clock(l.expires_at) }) : ""})`)
               .join(", ") })
           : g.reachable
             ? tr("c.ai.parts.de_gpu_is_leeg")
@@ -74,7 +74,7 @@ export function JobProgress({ job, canCancel }: { job: AiJob; canCancel: boolean
     text = job.position > 1 ? tr("c.ai.parts.in_de_wachtrij_plaats", { position: job.position }) : tr("c.ai.parts.in_de_wachtrij_2");
     if (job.waiting) text += `: ${job.waiting}`;
   } else if (job.status === "running") {
-    const phase = p.phase === "lezen" ? "leest ClusterForge" : p.phase === "voorstellen" ? "schrijft voorstellen" : "denkt na";
+    const phase = p.phase === "lezen" ? tr("c.ai.parts.leest") : p.phase === "voorstellen" ? tr("c.ai.parts.schrijft") : tr("c.ai.parts.denkt_na");
     text = tr("c.ai.parts.bezig_ronde", { Math: Math.max(1, p.round), phase });
     if (p.reading.length > 0) text += ` (${p.reading.join(", ")})`;
   } else if (job.error) {

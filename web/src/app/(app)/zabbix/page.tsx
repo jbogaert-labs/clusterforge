@@ -352,7 +352,7 @@ function NodesCard({
                       <td className="p-2">
                         <input
                           type="checkbox"
-                          aria-label={`${n.hostname} kiezen`}
+                          aria-label={tr("common.f.kiezen", { name: n.hostname })}
                           disabled={!isAdmin}
                           checked={selected.includes(n.node_id)}
                           onChange={(e) =>

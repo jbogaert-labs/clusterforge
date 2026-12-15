@@ -8,6 +8,7 @@ import { Alert, Badge, Button, Card, Input, PageHeader } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 import { useLocale, useT, tr } from "@/lib/i18n";
 import { call } from "@/lib/replace";
+import { fmtLocale } from "@/lib/tr";
 
 // ModLab op één host (plugin modlab, Jonas 13/12): per ModLab-cluster de
 // geheimen van de .env. Een waarde gaat er alleen in: terug komen de naam en
@@ -48,7 +49,7 @@ function HostCard({ h, onMsg }: { h: Host; onMsg: (m: { ok: boolean; text: strin
   const t = useT();
   const locale = useLocale();
   const qc = useQueryClient();
-  const fmt = new Intl.DateTimeFormat(locale === "nl" ? "nl-BE" : tr("p.apps.modlab.en_gb"), { dateStyle: "short", timeStyle: "short" });
+  const fmt = new Intl.DateTimeFormat(locale === "nl" ? fmtLocale() : tr("p.apps.modlab.en_gb"), { dateStyle: "short", timeStyle: "short" });
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
   const done = (text: string) => {

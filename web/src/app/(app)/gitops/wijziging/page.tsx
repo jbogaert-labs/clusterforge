@@ -10,7 +10,7 @@ import { EnvBadge, QueryState } from "@/components/inventory/bits";
 import { Alert, Button, Card, PageHeader } from "@/components/ui";
 import { useGitChange, type GitChangeDetail, type GitPlan } from "@/lib/gitops";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function GitChangePage() {
   return (
@@ -27,7 +27,7 @@ function GitChangeInner() {
   return <QueryState q={change}>{change.data && <ChangeView c={change.data} />}</QueryState>;
 }
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
 
 function ChangeView({ c }: { c: GitChangeDetail }) {
   const p = c.plan;
@@ -158,7 +158,7 @@ function ChangeView({ c }: { c: GitChangeDetail }) {
 
 // decision zegt wie besliste en wat er daarna gebeurde.
 function decision(c: GitChangeDetail) {
-  const by = tr("p.gitops.wijziging.op", { decided_by: c.decided_by ?? "een verwijderde gebruiker", timeFmt: timeFmt.format(new Date(c.decided_at!)) });
+  const by = tr("p.gitops.wijziging.op", { decided_by: c.decided_by ?? tr("common.een_verwijderde_gebruiker"), timeFmt: timeFmt.format(new Date(c.decided_at!)) });
   switch (c.status) {
     case "rejected":
       return tr("p.gitops.wijziging.afgewezen_door", { by, reason: c.reason });
@@ -167,7 +167,7 @@ function decision(c: GitChangeDetail) {
       return tr("p.gitops.wijziging.goedgekeurd_door_als_revisie_de", { by, revision: c.revision });
     case "applied":
       if (c.kind === "create") return tr("p.gitops.wijziging.goedgekeurd_door_en_uitgerold_als", { by, revision: c.revision });
-      return tr("p.gitops.wijziging.goedgekeurd_door_en_toegepast_als", { by, revision: c.revision, v: c.job_id ? "" : "; op de nodes veranderde niets" });
+      return tr("p.gitops.wijziging.goedgekeurd_door_en_toegepast_als", { by, revision: c.revision, v: c.job_id ? "" : tr("p.gitops.wijziging.niets_veranderd") });
     case "failed":
       if (c.kind === "create") return tr("p.gitops.wijziging.goedgekeurd_door_maar_de_uitrol", { by, reason: c.reason });
       return tr("p.gitops.wijziging.goedgekeurd_door_als_revisie_maar", { by, revision: c.revision, reason: c.reason });
@@ -179,17 +179,17 @@ function decision(c: GitChangeDetail) {
 // aantal nodes erbij.
 function basis(p: GitPlan) {
   const parts: string[] = [];
-  if (p.kind === "update") parts.push(`spec-revisie ${p.base_revision}`);
+  if (p.kind === "update") parts.push(tr("p.gitops.wijziging.spec_revisie", { v: p.base_revision }));
   const t = p.template;
   parts.push(
     !t.from
       ? `template ${t.name} ${t.to}`
       : t.from === t.to
-        ? `template ${t.name} ${t.to}, ongewijzigd`
+        ? tr("p.gitops.wijziging.template_ongewijzigd", { name: t.name, to: t.to })
         : tr("p.gitops.wijziging.template_van_naar", { name: t.name, from: t.from, to: t.to }),
   );
   if (p.kind === "update") {
-    parts.push(p.new_nodes.length === 0 ? tr("p.gitops.wijziging.geen_nodes_erbij") : `${p.new_nodes.length} ${p.new_nodes.length === 1 ? "node" : "nodes"} erbij`);
+    parts.push(p.new_nodes.length === 0 ? tr("p.gitops.wijziging.geen_nodes_erbij") : p.new_nodes.length === 1 ? tr("p.gitops.wijziging.een_node_erbij") : tr("p.gitops.wijziging.n_nodes_erbij", { count: p.new_nodes.length }));
   }
   return parts.join(" · ");
 }

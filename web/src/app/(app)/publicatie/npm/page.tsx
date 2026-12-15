@@ -19,7 +19,7 @@ import {
   type PublishAction,
   type PublishHost,
 } from "@/lib/publish";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 type Open = { title: string; action: PublishAction };
 
@@ -113,7 +113,7 @@ export default function PublishNPMPage() {
                       {tr("p.publicatie.npm.net")}{" "}<b>{d.prefix}</b> {" "}{tr("p.publicatie.npm.bestaat_niet_meer_proxy_hosts", { count: d.hosts.length, v: d.names.slice(0, 6).join(", "), v2: d.names.length > 6 ? ", …" : "" })}</span>
                     <Button
                       variant="secondary"
-                      onClick={() => setOpen({ title: `${d.hosts.length} proxy hosts in ${d.prefix} opruimen`, action: { action: "delete_dead", net: d.prefix } })}
+                      onClick={() => setOpen({ title: tr("p.publicatie.npm.hosts_opruimen", { count: d.hosts.length, prefix: d.prefix }), action: { action: "delete_dead", net: d.prefix } })}
                     >
                       {tr("p.publicatie.npm.alles_in_opruimen", { prefix: d.prefix })}</Button>
                   </li>
@@ -240,7 +240,7 @@ function ChangesCard({ admin, onOpen }: { admin: boolean; onOpen: (o: Open) => v
             {list.map((c) => (
               <tr key={c.id}>
                 <td className={`${tdClass} whitespace-nowrap text-xs`}>
-                  {new Date(c.changed_at).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}
+                  {new Date(c.changed_at).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" })}
                   {c.changed_by && <div className="text-slate-500">{c.changed_by}</div>}
                 </td>
                 <td className={tdClass}>
@@ -312,7 +312,7 @@ function HostRow({
     <tr>
       {admin && (
         <td className={tdClass}>
-          {!h.managed && <input type="checkbox" aria-label={`${name} kiezen`} checked={picked} onChange={(e) => onPick(e.target.checked)} />}
+          {!h.managed && <input type="checkbox" aria-label={tr("common.f.kiezen", { name })} checked={picked} onChange={(e) => onPick(e.target.checked)} />}
         </td>
       )}
       <td className={tdClass}>
@@ -344,7 +344,7 @@ function HostRow({
         ))}
         <div className="text-xs text-slate-500">
           {h.certificate_id
-            ? `SSL ${h.certificate_name ?? ""}${h.certificate_expires ? ` tot ${new Date(h.certificate_expires).toLocaleDateString("nl-BE")}` : ""}`
+            ? `SSL ${h.certificate_name ?? ""}${h.certificate_expires ? tr("common.f.tot_spatie", { v: new Date(h.certificate_expires).toLocaleDateString(fmtLocale()) }) : ""}`
             : tr("p.publicatie.npm.geen_ssl")}
         </div>
       </td>
@@ -385,7 +385,7 @@ function HostRow({
               <button
                 type="button"
                 className="text-red-700 underline dark:text-red-400"
-                onClick={() => onOpen({ title: `${name}: vorig doel terugzetten`, action: { action: "revert", change_id: h.revert_change } })}
+                onClick={() => onOpen({ title: tr("p.publicatie.npm.vorig_doel", { name }), action: { action: "revert", change_id: h.revert_change } })}
               >
                 {tr("p.publicatie.npm.vorig_doel_terugzetten")}</button>
             )}
@@ -393,7 +393,7 @@ function HostRow({
               <button
                 type="button"
                 className="text-red-700 underline dark:text-red-400"
-                onClick={() => onOpen({ title: `${name} opruimen`, action: { action: "delete_dead", hosts: [h.id] } })}
+                onClick={() => onOpen({ title: tr("common.f.opruimen", { name }), action: { action: "delete_dead", hosts: [h.id] } })}
               >
                 {tr("p.publicatie.npm.opruimen")}</button>
             )}
@@ -415,7 +415,7 @@ function HostRow({
                     className={btn}
                     onClick={() =>
                       onOpen({
-                        title: `${name} herstellen`,
+                        title: tr("common.f.herstellen", { name }),
                         action: { action: "restore", host_id: h.id },
                       })
                     }
@@ -467,7 +467,7 @@ function HostRow({
                     className={btn}
                     onClick={() =>
                       onOpen({
-                        title: `${name} achter Authentik`,
+                        title: tr("p.publicatie.npm.achter_authentik_f", { name }),
                         action: { action: "protect", host_id: h.id },
                       })
                     }

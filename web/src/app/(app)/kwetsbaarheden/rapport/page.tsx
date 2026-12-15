@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Card, Field, PageHeader, Select, cx } from "@/components/ui";
 import { scoreTone, severities, severityTone, useSecurityReport, useSecurityScopes, type SecurityFinding, type SecurityReport } from "@/lib/security";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Rapport per scope (fase 27 M5): wat een pentest-rapport over je eigen
 // netwerk zou zeggen, uit wat ClusterForge al weet. Af te drukken of als
@@ -74,7 +74,7 @@ function ReportBody({ r }: { r: SecurityReport }) {
         <h2 className="text-2xl font-semibold">{tr("p.kwetsbaarheden.rapport.beveiligingsrapport", { name: r.scope.name })}</h2>
         <p className="text-sm text-slate-500">
           {r.scope.cidrs.join(", ")}
-          {r.scope.exclude.length > 0 && ` · zonder ${r.scope.exclude.join(", ")}`} {" "}{tr("p.kwetsbaarheden.rapport.gemaakt")}{" "}{new Date(r.generated_at).toLocaleString("nl-BE")}
+          {r.scope.exclude.length > 0 && tr("p.kwetsbaarheden.rapport.zonder", { list: r.scope.exclude.join(", ") })} {" "}{tr("p.kwetsbaarheden.rapport.gemaakt")}{" "}{new Date(r.generated_at).toLocaleString(fmtLocale())}
         </p>
       </header>
 
@@ -97,7 +97,7 @@ function ReportBody({ r }: { r: SecurityReport }) {
         </div>
         <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
           {r.last_run
-            ? tr("p.kwetsbaarheden.rapport.laatste_netwerkscan_door_open_poorten", { v: new Date(r.last_run.started_at).toLocaleString("nl-BE"), scanner_name: r.last_run.scanner_name, open_ports: s.open_ports })
+            ? tr("p.kwetsbaarheden.rapport.laatste_netwerkscan_door_open_poorten", { v: new Date(r.last_run.started_at).toLocaleString(fmtLocale()), scanner_name: r.last_run.scanner_name, open_ports: s.open_ports })
             : tr("p.kwetsbaarheden.rapport.er_is_nog_geen_netwerkscan")}{" "}
           {tr("p.kwetsbaarheden.rapport.alleen_vaststellen_niet_aanvallen_kwetsb")}</p>
       </Card>

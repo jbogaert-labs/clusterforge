@@ -80,7 +80,7 @@ export function ClusterStrip({ c }: { c: OpnCluster }) {
       ))}
       <span className="text-slate-500">
         {c.nodes[0]?.facts.version ? tr("common.opnsense", { version: c.nodes[0].facts.version }) : ""}
-        {c.ha ? tr("c.opnsense.bits.ha_met_carp_en_pfsync") : " · losse firewall"}
+        {c.ha ? tr("c.opnsense.bits.ha_met_carp_en_pfsync") : tr("c.opnsense.bits.losse_firewall")}
       </span>
     </div>
   );
@@ -249,9 +249,9 @@ export function ChangeDialog({
 export function ago(t: number) {
   const s = Math.max(0, Date.now() / 1000 - t);
   if (s < 90) return "zojuist";
-  if (s < 5400) return `${Math.round(s / 60)} min geleden`;
-  if (s < 129600) return `${Math.round(s / 3600)} u geleden`;
-  return `${Math.round(s / 86400)} d geleden`;
+  if (s < 5400) return tr("common.f.min_geleden", { n: Math.round(s / 60) });
+  if (s < 129600) return tr("common.f.u_geleden", { n: Math.round(s / 3600) });
+  return tr("common.f.d_geleden", { n: Math.round(s / 86400) });
 }
 
 // ActionDialog bevestigt een taak die geen configuratie wijzigt maar wel het

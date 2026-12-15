@@ -327,7 +327,7 @@ function ManageDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCom
   const pg = comp.engine === "postgresql";
   const v = view.data;
   return (
-    <Modal title={`${comp.title} beheren`} onClose={onClose} wide>
+    <Modal title={tr("common.f.beheren", { name: comp.title })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         {pick ? (
           <>
@@ -451,7 +451,7 @@ function RecoverDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCo
   const prod = c.environment === "prod";
   const p = plan.data;
   return (
-    <Modal title={`${comp.title} opnieuw starten`} onClose={onClose} wide>
+    <Modal title={tr("common.opnieuw_starten_titel", { title: comp.title })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <QueryState q={plan}>
           {p && (
@@ -541,7 +541,7 @@ function ReapplyDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCo
   const [confirm, setConfirm] = useState("");
   const prod = c.environment === "prod";
   return (
-    <Modal title={`${comp.title} opnieuw toepassen`} onClose={onClose}>
+    <Modal title={tr("common.opnieuw_toepassen_titel", { title: comp.title })} onClose={onClose}>
       <div className="space-y-4 text-sm">
         {comp.engine === "postgresql" ? (
           <p>

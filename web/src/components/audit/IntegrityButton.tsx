@@ -7,7 +7,7 @@ import { Alert, Badge, Button } from "@/components/ui";
 import { copyText } from "@/lib/clipboard";
 import { formatWhen } from "@/lib/docs";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Backlog 75: de hashketen over het logboek. Elke regel krijgt na een halve
 // minuut een zegel; de server kijkt de keten elke dag na.
@@ -82,19 +82,19 @@ function IntegrityModal({ onClose }: { onClose: () => void }) {
                 <Badge tone="green">{tr("c.audit.integritybutton.klopt")}</Badge>
               ) : (
                 <Badge tone="red">
-                  {bad === 1 ? "1 probleem" : `${bad} problemen`}
+                  {bad === 1 ? tr("common.f.een_probleem") : tr("common.f.n_problemen", { count: bad })}
                 </Badge>
               )}
               <span>
                 {tr("c.audit.integritybutton.nagekeken", { formatWhen: formatWhen(r.checked_at) })}{" "}
-                {r.sealed.toLocaleString("nl-BE")} {" "}{tr("c.audit.integritybutton.gezegelde_regels")}{r.archived > 0 &&
-                  tr("c.audit.integritybutton.waarvan_in_het_archief_nagekeken", { archived: r.archived.toLocaleString("nl-BE"), archive_verified: r.archive_verified.toLocaleString("nl-BE") })}
+                {r.sealed.toLocaleString(fmtLocale())} {" "}{tr("c.audit.integritybutton.gezegelde_regels")}{r.archived > 0 &&
+                  tr("c.audit.integritybutton.waarvan_in_het_archief_nagekeken", { archived: r.archived.toLocaleString(fmtLocale()), archive_verified: r.archive_verified.toLocaleString(fmtLocale()) })}
                 .
               </span>
             </p>
             {r.unsealed > 0 && (
               <p className="text-amber-700 dark:text-amber-300">
-                {r.unsealed.toLocaleString("nl-BE")} {" "}{tr("c.audit.integritybutton.regels_ouder_dan_vijf_minuten")}</p>
+                {r.unsealed.toLocaleString(fmtLocale())} {" "}{tr("c.audit.integritybutton.regels_ouder_dan_vijf_minuten")}</p>
             )}
             {r.problems.length > 0 && (
               <ul className="space-y-1">

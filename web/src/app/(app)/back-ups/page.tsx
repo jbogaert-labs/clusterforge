@@ -18,7 +18,7 @@ import {
 } from "@/lib/backups";
 import { useIsAdmin } from "@/lib/inventory";
 import { recent, useTestRuns, useVerifyRuns } from "@/lib/verify";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function BackupsPage() {
   const q = useBackups();
@@ -125,7 +125,7 @@ function Tiles({ items, conns }: { items: BackupItem[]; conns: BackupConnection[
   );
 }
 
-const dayFmt = new Intl.DateTimeFormat("nl-BE", { day: "2-digit", month: "2-digit" });
+const dayFmt = new Intl.DateTimeFormat(fmtLocale(), { day: "2-digit", month: "2-digit" });
 
 function Tile({ label, value, tone }: { label: string; value: ReactNode; tone: "good" | "bad" | "warn" | "plain" }) {
   const color = {

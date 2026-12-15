@@ -23,7 +23,7 @@ import {
   type CommandDetail,
   type UpdateNode,
 } from "@/lib/updates";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function CommandsPage() {
   return (
@@ -152,7 +152,7 @@ function Commands() {
                         variant="secondary-danger"
                         disabled={remove.isPending}
                         onClick={async () => {
-                          if (await askConfirm(tr("p.commandos.weghalen_de_taken_van_de", { name: current.data?.name ?? "Dit commando" }))) {
+                          if (await askConfirm(tr("p.commandos.weghalen_de_taken_van_de", { name: current.data?.name ?? tr("p.commandos.dit_commando") }))) {
                             remove.mutate(id, { onSuccess: () => open(null) });
                           }
                         }}
@@ -263,7 +263,7 @@ function Runs({ detail }: { detail: CommandDetail }) {
                 {r.title}
               </Link>
               <span className="text-xs text-slate-500">
-                {new Date(r.created_at).toLocaleString("nl-BE")}
+                {new Date(r.created_at).toLocaleString(fmtLocale())}
                 {r.requested_by && ` door ${r.requested_by}`}
               </span>
               {r.error && <span className="text-xs text-red-700 dark:text-red-300">{r.error}</span>}
@@ -283,7 +283,7 @@ function Revisions({ detail }: { detail: CommandDetail }) {
           <details key={r.revision} className="text-sm">
             <summary className="cursor-pointer">
               {tr("p.commandos.revisie_2", { revision: r.revision })}{" "}<span className="text-xs text-slate-500">
-                {new Date(r.created_at).toLocaleString("nl-BE")}
+                {new Date(r.created_at).toLocaleString(fmtLocale())}
                 {r.created_by && ` door ${r.created_by}`} {" "}{tr("p.commandos.sha256", { v: r.sha256.slice(0, 12) })}</span>
             </summary>
             <pre className="mt-1 max-h-64 overflow-auto rounded bg-slate-900 p-3 font-mono text-xs text-slate-100">{r.script}</pre>
@@ -345,7 +345,7 @@ function RunDialog({ detail, once, onClose }: { detail?: CommandDetail; once?: O
   const timeout = override || (once ? once.timeout_seconds || 1800 : (detail?.timeout_seconds ?? 1800));
 
   return (
-    <Modal title={`${once ? once.name : detail?.name} ${once ? "eenmalig " : ""}uitvoeren`} onClose={onClose} wide>
+    <Modal title={once ? tr("p.commandos.eenmalig_uitvoeren_f", { name: once.name }) : tr("p.commandos.uitvoeren_f", { name: detail?.name ?? "" })} onClose={onClose} wide>
       {run.data ? (
         <div className="space-y-3 text-sm">
           <Alert kind="success">{tr("p.commandos.gestart")}</Alert>

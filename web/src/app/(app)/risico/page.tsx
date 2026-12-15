@@ -104,8 +104,8 @@ function Findings({ isAdmin }: { isAdmin: boolean }) {
           <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
             <GradeBadge score={d.score} grade={d.grade} />
             <span>
-              {open === 1 ? "1 open bevinding" : `${open} open bevindingen`}
-              {all.length > open && `, ${all.length - open} geaccepteerd`}{tr("p.risico.de_grootste_winst_voor_de")}</span>
+              {open === 1 ? tr("p.risico.een_open_bevinding") : tr("p.risico.n_open_bevindingen", { count: open })}
+              {all.length > open && tr("p.risico.n_geaccepteerd", { count: all.length - open })}{tr("p.risico.de_grootste_winst_voor_de")}</span>
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <Select
@@ -206,7 +206,7 @@ function SPOFItem({ s, onOpen }: { s: RiskSPOF; onOpen: (key: string) => void })
             {s.self && <Badge tone="red">{tr("p.risico.ook_clusterforge_zelf")}</Badge>}
           </p>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            {tr("p.risico.valt_dit_uit_dan")}{" "}{s.down === 1 ? tr("p.risico.gaat_1_cluster_of_dienst") : tr("p.risico.gaan_clusters_of_diensten", { down: s.down })} {" "}{tr("p.risico.down")}{s.down > prod && `, waarvan ${prod} in productie`}.
+            {tr("p.risico.valt_dit_uit_dan")}{" "}{s.down === 1 ? tr("p.risico.gaat_1_cluster_of_dienst") : tr("p.risico.gaan_clusters_of_diensten", { down: s.down })} {" "}{tr("p.risico.down")}{s.down > prod && tr("p.risico.waarvan_productie", { count: prod })}.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -315,7 +315,7 @@ function WhatIf({ chosen, onChange }: { chosen: string[]; onChange: (keys: strin
                   <button
                     type="button"
                     className="rounded-full px-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                    aria-label={`${c ? c.name : key} weghalen`}
+                    aria-label={tr("common.f.weghalen", { name: c ? c.name : key })}
                     onClick={() => onChange(chosen.filter((k) => k !== key))}
                   >
                     ×

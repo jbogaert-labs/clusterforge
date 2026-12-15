@@ -27,11 +27,11 @@ import {
   type SocOverview,
   type SocWindow,
 } from "@/lib/soc";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const nf = new Intl.NumberFormat("nl-BE");
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
-const dayFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const nf = new Intl.NumberFormat(fmtLocale());
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
+const dayFmt = new Intl.DateTimeFormat(fmtLocale(), { weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default function SocPage() {
   return (
@@ -373,7 +373,7 @@ function ActivityCard({ o }: { o: SocOverview }) {
                     {nf.format(total)} {" "}{tr("p.soc.piek")}{" "}{nf.format(Math.max(...vals, 0))}
                   </span>
                 </div>
-                <div className="flex h-12 items-end gap-0.5" role="img" aria-label={`${s.label}: ${nf.format(total)} in totaal`}>
+                <div className="flex h-12 items-end gap-0.5" role="img" aria-label={tr("p.soc.in_totaal", { label: s.label, v: nf.format(total) })}>
                   {vals.map((v, i) => (
                     <div key={i} className="flex h-full flex-1 items-end" onMouseEnter={() => setHover(i)}>
                       <div
@@ -488,7 +488,7 @@ function AttackersCard({ o, onOpen }: { o: SocOverview; onOpen: (ip: string) => 
                     <div className="tabular-nums">
                       {[
                         a.alerts > 0 && `${nf.format(a.alerts)} alert${a.alerts === 1 ? "" : "s"}`,
-                        a.blocked > 0 && `${nf.format(a.blocked)} pakket${a.blocked === 1 ? "" : "ten"}`,
+                        a.blocked > 0 && (a.blocked === 1 ? tr("p.soc.een_pakket") : tr("p.soc.n_pakketten", { v: nf.format(a.blocked) })),
                         a.logins > 0 && `${nf.format(a.logins)} login${a.logins === 1 ? "" : "s"}`,
                       ]
                         .filter(Boolean)
@@ -743,7 +743,7 @@ function AttackerDialog({ ip, o, onClose }: { ip: string; o: SocOverview; onClos
     decide.mutate(
       { delete: true, scope, value: ip },
       {
-        onSuccess: (r) => toast(tr("p.soc.ban_van_opgeheven_op", { ip, nodes: r.nodes.join(", ") || "geen node" })),
+        onSuccess: (r) => toast(tr("p.soc.ban_van_opgeheven_op", { ip, nodes: r.nodes.join(", ") || tr("common.geen_node") })),
         onError: (e) => toast(errText(e), "error"),
       },
     );
@@ -812,7 +812,7 @@ function AttackerDialog({ ip, o, onClose }: { ip: string; o: SocOverview; onClos
           <Link href={`/logboek?q=${enc}`} className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300">
             {tr("common.logboek")}</Link>
           <span className="text-slate-300 dark:text-slate-700">·</span>
-          <button className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300" onClick={() => void copyText(ip, `${ip} gekopieerd`)}>
+          <button className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300" onClick={() => void copyText(ip, tr("common.f.gekopieerd", { v: ip }))}>
             {tr("common.kopieren")}</button>
         </div>
         {isAdmin && external && (

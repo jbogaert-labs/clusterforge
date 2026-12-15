@@ -159,7 +159,7 @@ export function ScanCard({ ov, admin }: { ov: PublishOverview; admin: boolean })
                     <button
                       type="button"
                       className="text-brand-700 underline dark:text-sky-300"
-                      onClick={() => setApply({ title: `${d.domain} terugzetten`, action: { action: "restore_disabled", disabled_id: d.id } })}
+                      onClick={() => setApply({ title: tr("common.f.terugzetten", { name: d.domain }), action: { action: "restore_disabled", disabled_id: d.id } })}
                     >
                       {tr("c.publish.scancard.terugzetten")}</button>
                     <button
@@ -269,7 +269,7 @@ function Owners({ ov, admin, onDropFallback }: { ov: PublishOverview; admin: boo
   return (
     <details className="mt-4 text-sm">
       <summary className="cursor-pointer font-medium">
-        {tr("c.publish.scancard.eigenaars", { count: q.data.owners.length })}{q.data.without.length > 0 ? `, ${q.data.without.length} zonder` : ""}
+        {tr("c.publish.scancard.eigenaars", { count: q.data.owners.length })}{q.data.without.length > 0 ? tr("c.publish.scancard.zonder", { count: q.data.without.length }) : ""}
         {moved.length > 0 ? tr("c.publish.scancard.met_terugval", { count: moved.length }) : ""})
       </summary>
       <p className="my-2 text-xs text-slate-500">

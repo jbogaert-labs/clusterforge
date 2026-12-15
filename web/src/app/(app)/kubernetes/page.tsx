@@ -102,7 +102,7 @@ function ClusterRow({ c }: { c: KubeClusterSummary }) {
       </td>
       <td className={`${tdClass} text-right tabular-nums`}>
         {c.synced ? (
-          <span title={`${c.pods_running} draaien, ${c.pods_pending} wachten`}>
+          <span title={tr("p.kubernetes.draaien_wachten", { running: c.pods_running, pending: c.pods_pending })}>
             {c.pods_running}/{c.pods_total}
           </span>
         ) : (

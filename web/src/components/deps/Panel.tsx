@@ -253,7 +253,7 @@ function EdgeList({
                   <span className="text-xs text-slate-500">
                     {" "}
                     · {strengthLabel(e.strength)} · {sources[e.source]}
-                    {e.state === "suggested" && " · voorstel"}
+                    {e.state === "suggested" && tr("c.deps.voorstel_suffix")}
                     {e.observed && tr("c.deps.panel.gezien_in_24_uur", { v: timesSeen(e.observed.count) })}
                     {e.note && ` · ${e.note}`}
                   </span>
@@ -288,7 +288,7 @@ function DeleteService({ s, arrows, onClose, onDeleted }: { s: DepService; arrow
         {err && <Alert>{err}</Alert>}
         <p>
           {arrows > 0
-            ? tr("c.deps.panel.de_mee", { v: arrows === 1 ? "afhankelijkheid verdwijnt" : `${arrows} afhankelijkheden verdwijnen` })
+            ? tr("c.deps.panel.de_mee", { v: arrows === 1 ? tr("c.deps.panel.een_verdwijnt") : tr("c.deps.panel.n_verdwijnen", { count: arrows }) })
             : tr("c.deps.panel.er_hangt_niets_van_deze")}
           {kept && tr("c.deps.panel.de_dienst_heeft_een_unit")}
         </p>

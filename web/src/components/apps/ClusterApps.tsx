@@ -10,9 +10,9 @@ import {
   type ClusterApp,
   type NodeAppStatus,
 } from "@/lib/apps";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", {
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), {
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",

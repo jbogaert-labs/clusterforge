@@ -5,7 +5,7 @@ import { AKBadge, Empty, StatusBar } from "@/components/publish/bits";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { usePublishOverview } from "@/lib/publish";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function PublishAuthentikPage() {
   const me = useMe();
@@ -97,7 +97,7 @@ export default function PublishAuthentikPage() {
                           <span className="text-xs text-slate-500">
                             {o.instances} {o.instances === 1 ? tr("p.publicatie.authentik.instantie") : tr("p.publicatie.authentik.instanties")}
                             {o.version && ` · ${o.version}`}
-                            {o.last_seen && ` · laatst ${new Date(o.last_seen).toLocaleString("nl-BE")}`}
+                            {o.last_seen && tr("common.f.laatst_suffix", { v: new Date(o.last_seen).toLocaleString(fmtLocale()) })}
                           </span>
                           {o.outdated && <Badge tone="amber">{tr("p.publicatie.authentik.andere_versie_dan_de_server")}</Badge>}
                         </li>
@@ -118,8 +118,8 @@ export default function PublishAuthentikPage() {
                           </Badge>
                           {c.name}
                           <span className="text-xs text-slate-500">
-                            {tr("p.publicatie.authentik.tot")}{" "}{new Date(c.expiry).toLocaleDateString("nl-BE")}
-                            {c.managed && " · vernieuwt Authentik zelf"}
+                            {tr("p.publicatie.authentik.tot")}{" "}{new Date(c.expiry).toLocaleDateString(fmtLocale())}
+                            {c.managed && tr("p.publicatie.authentik.vernieuwt_zelf")}
                           </span>
                         </li>
                       ))}

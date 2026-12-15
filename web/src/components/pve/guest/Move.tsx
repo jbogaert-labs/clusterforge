@@ -80,7 +80,7 @@ export function MigrateDialog({ ctx, onClose }: { ctx: GuestCtx; onClose: () => 
             {store.map((s) => (
               <option key={s.storage} value={s.storage}>
                 {s.storage}
-                {s.avail ? ` (${formatBytes(s.avail)} vrij)` : ""}
+                {s.avail ? tr("common.f.vrij_haakjes", { v: formatBytes(s.avail) }) : ""}
               </option>
             ))}
           </Select>
@@ -105,7 +105,7 @@ export function CloneDialog({ ctx, name, onClose }: { ctx: GuestCtx; name: strin
   const nextid = usePveGet<string | number>(ctx.dc.id, "/cluster/nextid", { refetch: false });
   const [typedId, setNewid] = useState<string | null>(null);
   const newid = typedId ?? (nextid.data !== undefined ? String(nextid.data) : "");
-  const [newName, setNewName] = useState(name ? `${name}-kopie` : "");
+  const [newName, setNewName] = useState(name ? `${name}-${tr("c.pve.guest.kopie")}` : "");
   const [target, setTarget] = useState(ctx.node);
   const [full, setFull] = useState(!template);
   const [storage, setStorage] = useState("");
@@ -152,7 +152,7 @@ export function CloneDialog({ ctx, name, onClose }: { ctx: GuestCtx; name: strin
               {store.map((s) => (
                 <option key={s.storage} value={s.storage}>
                   {s.storage}
-                  {s.avail ? ` (${formatBytes(s.avail)} vrij)` : ""}
+                  {s.avail ? tr("common.f.vrij_haakjes", { v: formatBytes(s.avail) }) : ""}
                 </option>
               ))}
             </Select>

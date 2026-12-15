@@ -254,7 +254,7 @@ export default function ComposePage() {
                 </label>
                 <label className="block text-sm">
                   <span className="mb-1 block">{tr("p.clusters.samenstellen.buffer_pool_per_node")}</span>
-                  <Input value={form.bufferPool} onChange={(e) => set("bufferPool", e.target.value)} placeholder="256M (standaard)" />
+                  <Input value={form.bufferPool} onChange={(e) => set("bufferPool", e.target.value)} placeholder={tr("p.clusters.samenstellen.bufferpool_ph")} />
                   {err("database.buffer_pool") && <span className="text-xs text-red-600">{err("database.buffer_pool")}</span>}
                 </label>
                 <label className="block text-sm">
@@ -263,7 +263,7 @@ export default function ComposePage() {
                     inputMode="numeric"
                     value={form.maxConnections}
                     onChange={(e) => set("maxConnections", e.target.value)}
-                    placeholder="200 (standaard)"
+                    placeholder={tr("p.clusters.samenstellen.maxconn_ph")}
                   />
                   {err("database.max_connections") && <span className="text-xs text-red-600">{err("database.max_connections")}</span>}
                 </label>

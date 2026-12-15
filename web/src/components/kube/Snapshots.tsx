@@ -314,7 +314,7 @@ function RestoreDialog({
               <li>{tr("c.kube.snapshots.k3s_starten_op_en_wachten", { init: p.init })}</li>
               {p.others.length > 0 && <li>{tr("common.op_2")}{" "}{p.others.join(tr("common.en"))} {" "}{tr("c.kube.snapshots.de_database_opzij_zetten_en")}</li>}
               <li>
-                {tr("c.kube.snapshots.wachten_tot_elke_node_ready")}{p.workers > 0 ? `; ${p.workers === 1 ? tr("c.kube.snapshots.de_worker_meldt") : tr("c.kube.snapshots.de_workers_melden", { workers: p.workers })} zich vanzelf` : ""}.
+                {tr("c.kube.snapshots.wachten_tot_elke_node_ready")}{p.workers > 0 ? `; ${p.workers === 1 ? tr("c.kube.snapshots.de_worker_meldt") : tr("c.kube.snapshots.de_workers_melden", { workers: p.workers })} ${tr("c.kube.snapshots.zich_vanzelf")}` : ""}.
               </li>
             </ol>
             <Alert>

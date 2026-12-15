@@ -8,6 +8,7 @@ import { Alert, Badge, Button, Card, Input, PageHeader } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 import { useLocale, useT, tr } from "@/lib/i18n";
 import { call } from "@/lib/replace";
+import { fmtLocale } from "@/lib/tr";
 
 // Lokale AI op één host (plugin lokale-ai, Jonas 13/12): per cluster met
 // Lokale AI (template lokale-ai, of modlab met lokale_ai) de geheimen, zoals
@@ -51,7 +52,7 @@ function HostCard({ h, onMsg }: { h: Host; onMsg: (m: { ok: boolean; text: strin
   const t = useT();
   const locale = useLocale();
   const qc = useQueryClient();
-  const fmt = new Intl.DateTimeFormat(locale === "nl" ? "nl-BE" : tr("p.apps.lokale_ai.en_gb"), { dateStyle: "short", timeStyle: "short" });
+  const fmt = new Intl.DateTimeFormat(locale === "nl" ? fmtLocale() : tr("p.apps.lokale_ai.en_gb"), { dateStyle: "short", timeStyle: "short" });
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
   const done = (text: string) => {

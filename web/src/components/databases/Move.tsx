@@ -21,9 +21,9 @@ import {
   type MigrationTarget,
 } from "@/lib/databases";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-export const nl = (n: number) => n.toLocaleString("nl-BE");
+export const nl = (n: number) => n.toLocaleString(fmtLocale());
 
 export function plural(n: number, one: string, many: string) {
   return `${nl(n)} ${n === 1 ? one : many}`;
@@ -32,7 +32,7 @@ export function plural(n: number, one: string, many: string) {
 export function seconds(ms: number | null) {
   if (ms === null) return "–";
   const s = ms / 1000;
-  if (s < 60) return `${s.toLocaleString("nl-BE", { maximumFractionDigits: 1 })} s`;
+  if (s < 60) return `${s.toLocaleString(fmtLocale(), { maximumFractionDigits: 1 })} s`;
   const m = Math.floor(s / 60);
   return `${m} min ${Math.round(s - m * 60)} s`;
 }
@@ -415,7 +415,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-const when = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+const when = new Intl.DateTimeFormat(fmtLocale(), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 
 // Copied: de kopie staat klaar; Jonas wijst de app naar de nieuwe database
 // en schakelt over, of annuleert.

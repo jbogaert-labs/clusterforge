@@ -5,7 +5,7 @@ import { api, unwrap, type Me } from "./api/client";
 import type { components } from "./api/schema";
 import { meQueryKey, useMe } from "./auth";
 import { liveInterval, type MetricsRange } from "./inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export type KubeClusterSummary = components["schemas"]["KubeClusterSummary"];
 export type KubeOverview = components["schemas"]["KubeOverview"];
@@ -700,8 +700,8 @@ export function podTone(p: Pick<KubePod, "status" | "problem">): Tone {
 // formatCPU toont millicores als cores, zoals 1,5 cores of 250 m; een
 // grafiek heeft ook delen van een millicore.
 export function formatCPU(millis: number) {
-  if (millis < 1000) return `${millis.toLocaleString("nl-BE", { maximumFractionDigits: millis < 10 ? 1 : 0 })} m`;
-  return `${(millis / 1000).toLocaleString("nl-BE", { maximumFractionDigits: 1 })} ${millis === 1000 ? "core" : "cores"}`;
+  if (millis < 1000) return `${millis.toLocaleString(fmtLocale(), { maximumFractionDigits: millis < 10 ? 1 : 0 })} m`;
+  return `${(millis / 1000).toLocaleString(fmtLocale(), { maximumFractionDigits: 1 })} ${millis === 1000 ? "core" : "cores"}`;
 }
 
 export function percent(used: number, total: number) {

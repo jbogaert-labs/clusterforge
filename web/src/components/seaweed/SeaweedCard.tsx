@@ -1,7 +1,7 @@
 import { formatBytes, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Badge, Card } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 type Seaweed = components["schemas"]["SeaweedFacts"];
 type Process = Seaweed["processes"][number];
@@ -13,8 +13,8 @@ const replicationHelp: Record<string, string> = {
   "000": tr("c.seaweed.seaweedcard.een_kopie"),
   "001": tr("c.seaweed.seaweedcard.n2_kopieen_op_verschillende_servers"),
   "002": tr("c.seaweed.seaweedcard.n3_kopieen_op_verschillende_servers"),
-  "010": "2 kopieën in verschillende racks",
-  "100": "2 kopieën in verschillende datacenters",
+  "010": tr("c.seaweed.racks"),
+  "100": tr("c.seaweed.dcs"),
 };
 
 /** Wat er aan SeaweedFS op deze node beter kan, voor een cluster. */
@@ -77,7 +77,7 @@ export function SeaweedCard({ seaweed: s }: { seaweed: Seaweed }) {
           )}
           {s.volume && (
             <>
-              {tr("c.seaweed.seaweedcard.volume_server_volumes", { volumes: s.volume.volumes, formatBytes: formatBytes(s.volume.bytes) })}{" "}{s.volume.files.toLocaleString("nl-BE")} {" "}{tr("common.bestanden_2")}{(s.volume.read_only ?? 0) > 0 && <> ({s.volume.read_only} {" "}{tr("c.seaweed.seaweedcard.alleen_lezen")}</>}
+              {tr("c.seaweed.seaweedcard.volume_server_volumes", { volumes: s.volume.volumes, formatBytes: formatBytes(s.volume.bytes) })}{" "}{s.volume.files.toLocaleString(fmtLocale())} {" "}{tr("common.bestanden_2")}{(s.volume.read_only ?? 0) > 0 && <> ({s.volume.read_only} {" "}{tr("c.seaweed.seaweedcard.alleen_lezen")}</>}
               {Object.keys(s.volume.replications ?? {}).length > 0 && (
                 <>
                   {" "}{tr("c.seaweed.seaweedcard.replicatie")}{" "}

@@ -136,7 +136,7 @@ function WireGuardStatus({ n }: { n: OpnFirewall }) {
   const q = useOpnGet<{ rows: WGRow[] }>(n.node_id, "wireguard/service/show");
   const peers = (q.data?.rows ?? []).filter((r) => r.type === "peer");
   return (
-    <Card title={`WireGuard: verbindingen${q.data ? ` · ${peers.filter((p) => p["peer-status"] === "online").length} online` : ""}`}>
+    <Card title={tr("p.opnsense.vpn.wg_verbindingen") + (q.data ? ` · ${peers.filter((p) => p["peer-status"] === "online").length} online` : "")}>
       {q.isError ? (
         <p className="text-sm text-slate-500">{tr("p.opnsense.vpn.geen_wireguard_op_deze_firewall", { message: (q.error as Error).message })}</p>
       ) : peers.length === 0 ? (
@@ -191,7 +191,7 @@ function OpenVPNSessions({ n }: { n: OpnFirewall }) {
   const q = useOpnGet<OpnSearch<OVPNSession>>(n.node_id, "openvpn/service/searchSessions");
   const rows = q.data?.rows ?? [];
   return (
-    <Card title={`OpenVPN: sessies${q.data ? ` · ${rows.length}` : ""}`}>
+    <Card title={tr("p.opnsense.vpn.ovpn_sessies") + `${q.data ? ` · ${rows.length}` : ""}`}>
       {q.isError ? (
         <p className="text-sm text-slate-500">{tr("p.opnsense.vpn.geen_openvpn_op_deze_firewall")}</p>
       ) : rows.length === 0 ? (

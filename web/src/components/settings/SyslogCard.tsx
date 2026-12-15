@@ -6,7 +6,7 @@ import { askConfirm } from "@/components/Confirm";
 import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Backlog 27: het logboek doorsturen naar syslog (RFC 5424 over TCP of
 // TLS), voor een SIEM zoals Wazuh, Graylog of Splunk.
@@ -52,7 +52,7 @@ function Form({ st, isAdmin }: { st: SyslogState; isAdmin: boolean }) {
   });
   const submit = async () => {
     const msg = f.enabled
-      ? tr("c.settings.syslogcard.het_logboek_doorsturen_naar_via", { address: f.address || "?", v: f.tls ? "TLS" : "TCP (onversleuteld)" })
+      ? tr("c.settings.syslogcard.het_logboek_doorsturen_naar_via", { address: f.address || "?", v: f.tls ? "TLS" : tr("c.settings.syslog.tcp_onversleuteld") })
       : tr("c.settings.syslogcard.doorsturen_naar_syslog_uitzetten");
     if (await askConfirm(msg, { confirmLabel: tr("common.bewaren_2") })) save.mutate(f);
   };
@@ -62,22 +62,22 @@ function Form({ st, isAdmin }: { st: SyslogState; isAdmin: boolean }) {
         {st.enabled ? <Badge tone={st.last_error ? "red" : "green"}>{st.last_error ? tr("common.fout_2") : tr("common.aan_2")}</Badge> : <Badge tone="slate">{tr("common.uit")}</Badge>}
         {st.enabled && (
           <span className="text-xs text-slate-500">
-            {tr("c.settings.syslogcard.verstuurd", { sent_total: st.sent_total })}{st.last_sent_at && `, laatst ${new Date(st.last_sent_at).toLocaleString("nl-BE")}`}
-            {st.behind > 0 && `, ${st.behind} wachten`}
+            {tr("c.settings.syslogcard.verstuurd", { sent_total: st.sent_total })}{st.last_sent_at && tr("common.f.komma_laatst", { v: new Date(st.last_sent_at).toLocaleString(fmtLocale()) })}
+            {st.behind > 0 && tr("common.f.komma_n_wachten", { count: st.behind })}
           </span>
         )}
       </div>
       {st.enabled && st.last_error && (
         <Alert>
           {st.last_error}
-          {st.last_error_at && ` (${new Date(st.last_error_at).toLocaleString("nl-BE")})`}{tr("c.settings.syslogcard.clusterforge_probeert_het_elke_5")}</Alert>
+          {st.last_error_at && ` (${new Date(st.last_error_at).toLocaleString(fmtLocale())})`}{tr("c.settings.syslogcard.clusterforge_probeert_het_elke_5")}</Alert>
       )}
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={f.enabled} disabled={!isAdmin} onChange={(e) => setF({ ...f, enabled: e.target.checked })} />
         <span className="font-medium">{tr("c.settings.syslogcard.doorsturen")}</span>
       </label>
       <Field label={tr("c.settings.syslogcard.syslog_server")} htmlFor="sl-addr" hint={tr("c.settings.syslogcard.host_poort_zonder_poort_6514")}>
-        <Input id="sl-addr" value={f.address} disabled={!isAdmin} placeholder="siem.thuis:6514" onChange={(e) => setF({ ...f, address: e.target.value })} />
+        <Input id="sl-addr" value={f.address} disabled={!isAdmin} placeholder={tr("c.settings.syslogcard.placeholder_host")} onChange={(e) => setF({ ...f, address: e.target.value })} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <label className="flex items-center gap-2">

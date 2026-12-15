@@ -8,7 +8,8 @@ import { ago, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Card, PageHeader, cx } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import {
-  fixStatusTone,
+  fixStatusLabel,
+  fixTone,
   scoreTone,
   severities,
   severityTone,
@@ -23,7 +24,7 @@ import {
   type HardeningRule,
   type Severity,
 } from "@/lib/security";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Verharding (fase 27 M2): per node vaste regels op SSH, accounts, rechten,
 // kernel, netwerk en diensten, met een score en wat je eraan doet. M6:
@@ -92,7 +93,7 @@ function Summary({ o }: { o: HardeningOverview }) {
     <>
       {old > 0 && (
         <Alert kind="info">
-          {old} {old === 1 ? "node heeft" : tr("common.nodes_hebben")} {" "}{tr("p.kwetsbaarheden.verharding.een_agent_ouder_dan_protocol", { protocol: o.protocol })}{" "}
+          {old} {old === 1 ? tr("common.f.node_heeft") : tr("common.nodes_hebben")} {" "}{tr("p.kwetsbaarheden.verharding.een_agent_ouder_dan_protocol", { protocol: o.protocol })}{" "}
           <Link href="/nodes" className="font-medium underline">
             {tr("common.nodes_agents_bijwerken")}</Link>
           .
@@ -228,8 +229,8 @@ function NodeChecks({ o, n, isAdmin }: { o: HardeningOverview; n: HardeningNode;
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-sky-950/30">
           <span className="flex-1 text-sm">
             {chosen.length === 0
-              ? tr("p.kwetsbaarheden.verharding.clusterforge_zelf_oplossen_vink_aan", { count: fixable.length, v: fixable.length === 1 ? "punt kan" : "punten kunnen" })
-              : `${chosen.length} gekozen.`}
+              ? tr("p.kwetsbaarheden.verharding.clusterforge_zelf_oplossen_vink_aan", { count: fixable.length, v: fixable.length === 1 ? tr("p.kwetsbaarheden.verharding.punt_kan") : tr("p.kwetsbaarheden.verharding.punten_kunnen") })
+              : tr("common.n_gekozen", { count: chosen.length })}
             {ssh && (
               <span className="mt-1 block text-xs text-slate-600 dark:text-slate-400">
                 {tr("p.kwetsbaarheden.verharding.ssh_de_node_zet_de")}{" "}
@@ -290,7 +291,7 @@ function FixOutcomes({ run, o }: { run: FixRun; o: HardeningOverview }) {
 function WaitingFixes({ isAdmin }: { isAdmin: boolean }) {
   const runs = useFixRuns();
   const finish = useFinishFix();
-  const waiting = (runs.data ?? []).filter((r) => r.status === "wacht op bevestiging");
+  const waiting = (runs.data ?? []).filter((r) => fixStatusLabel(r.status) === tr("common.status.wacht_op_bevestiging"));
   if (waiting.length === 0) return null;
   return (
     <div className="space-y-2">
@@ -298,7 +299,7 @@ function WaitingFixes({ isAdmin }: { isAdmin: boolean }) {
         <div key={r.id} role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
           <div className="flex flex-wrap items-center gap-3">
             <span className="flex-1">
-              <span className="font-medium">{tr("p.kwetsbaarheden.verharding.ssh_wijziging_wacht_op_bevestiging", { hostname: r.hostname })}</span> {" "}{tr("p.kwetsbaarheden.verharding.kun_je_nog_inloggen_met")}{" "}{r.rollback_at ? new Date(r.rollback_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) : "?"}{" "}
+              <span className="font-medium">{tr("p.kwetsbaarheden.verharding.ssh_wijziging_wacht_op_bevestiging", { hostname: r.hostname })}</span> {" "}{tr("p.kwetsbaarheden.verharding.kun_je_nog_inloggen_met")}{" "}{r.rollback_at ? new Date(r.rollback_at).toLocaleTimeString(fmtLocale(), { hour: "2-digit", minute: "2-digit" }) : "?"}{" "}
               {tr("p.kwetsbaarheden.verharding.vanzelf_de_oude_instellingen_terug")}</span>
             {isAdmin && (
               <>
@@ -360,7 +361,7 @@ function FixHistory({ o }: { o: HardeningOverview }) {
                   {r.error && <div className="text-xs text-red-600">{r.error}</div>}
                 </td>
                 <td className={tdClass}>
-                  <Badge tone={fixStatusTone[r.status]}>{r.status}</Badge>
+                  <Badge tone={fixTone(r.status)}>{fixStatusLabel(r.status)}</Badge>
                 </td>
                 <td className={tdClass}>{r.auto ? tr("p.kwetsbaarheden.verharding.baseline_automatisch") : r.created_by || "–"}</td>
               </tr>

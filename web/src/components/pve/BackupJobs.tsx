@@ -37,8 +37,8 @@ function retentionText(v: PveBackupJob["prune-backups"]) {
 }
 
 const scheduleHelp: Record<string, string> = {
-  daily: "elke dag om 00:00",
-  weekly: "elke maandag om 00:00",
+  daily: tr("c.pve.backupjobs.dagelijks"),
+  weekly: tr("c.pve.backupjobs.wekelijks"),
   monthly: tr("c.pve.backupjobs.de_eerste_van_de_maand"),
   hourly: tr("c.pve.backupjobs.elk_uur"),
 };
@@ -155,7 +155,7 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
                       </td>
                       <td className={tdClass}>{scheduleText(j.schedule)}</td>
                       <td className={tdClass + " text-sm"}>
-                        {j.all ? `alles${j.exclude ? ` behalve ${j.exclude}` : ""}` : j.pool ? `pool ${j.pool}` : (j.vmid ?? "").split(",").join(", ")}
+                        {j.all ? (j.exclude ? tr("c.pve.backupjobs.alles_behalve", { v: j.exclude }) : tr("c.pve.backupjobs.alles")) : j.pool ? `pool ${j.pool}` : (j.vmid ?? "").split(",").join(", ")}
                         {j.node && <span className="block text-xs text-slate-500">{tr("c.pve.backupjobs.alleen_op", { node: j.node })}</span>}
                       </td>
                       <td className={tdClass}>{j.storage ?? "–"}</td>

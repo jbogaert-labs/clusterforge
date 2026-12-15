@@ -21,7 +21,7 @@ import {
   type HostUpdateInput,
   type HostUpdatePlan,
 } from "@/lib/pve";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Proxmox-hosts één voor één bijwerken (fase 26 M4): onderhoudsmodus aan,
 // gasten weg, apt full-upgrade, herstarten als het moet, wachten, gasten
@@ -120,7 +120,7 @@ function HostUpdatesView({ dc }: { dc: Datacenter }) {
                   return (
                     <tr key={a.node} className="align-top">
                       <td className={tdClass}>
-                        {isAdmin && <input type="checkbox" aria-label={`${a.node} bijwerken`} checked={pos >= 0} disabled={!n?.online} onChange={() => toggle(a.node)} />}
+                        {isAdmin && <input type="checkbox" aria-label={tr("common.f.bijwerken", { name: a.node })} checked={pos >= 0} disabled={!n?.online} onChange={() => toggle(a.node)} />}
                       </td>
                       <td className={tdClass}>
                         <span className="font-medium">{a.node}</span>
@@ -213,7 +213,7 @@ function HostUpdatesView({ dc }: { dc: Datacenter }) {
       <RecentRounds />
 
       {confirm && (
-        <TypedConfirm title={"Proxmox-hosts bijwerken"} expect={dc.name} confirmLabel={tr("common.starten")} pending={busy} onConfirm={(t) => void start(t)} onClose={() => setConfirm(false)}>
+        <TypedConfirm title={tr("p.proxmox.host_updates.titel")} expect={dc.name} confirmLabel={tr("common.starten")} pending={busy} onConfirm={(t) => void start(t)} onClose={() => setConfirm(false)}>
           <p className="text-sm">
             {tr("p.proxmox.host_updates.clusterforge_werkt_na_elkaar_bij", { order: order.join(", ") })}{" "}{reboot === "never" ? tr("p.proxmox.host_updates.de_host_herstart_niet") : reboot === "always" ? tr("p.proxmox.host_updates.daarna_herstart_de_host") : tr("p.proxmox.host_updates.daarna_herstart_de_host_als")}.
           </p>
@@ -268,7 +268,7 @@ function PlanView({ plan }: { plan: HostUpdatePlan }) {
 
 function RecentRounds() {
   const jobs = useJobs({ limit: 200 });
-  const rounds = (jobs.data ?? []).filter((j) => j.title.startsWith("Proxmox-hosts bijwerken")).slice(0, 10);
+  const rounds = (jobs.data ?? []).filter((j) => (j.title.startsWith("Proxmox-hosts bijwerken") || j.title.startsWith("Update Proxmox hosts"))).slice(0, 10);
   return (
     <Card title={tr("p.proxmox.host_updates.laatste_rondes")}>
       <QueryState q={jobs}>
@@ -282,7 +282,7 @@ function RecentRounds() {
                   <Link href={`/taken/detail?id=${j.id}`} className="hover:underline">
                     {j.title.replace(/^Proxmox-hosts bijwerken: /, "")}
                   </Link>
-                  <span className="block text-xs text-slate-500">{new Date(j.created_at).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}</span>
+                  <span className="block text-xs text-slate-500">{new Date(j.created_at).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" })}</span>
                   {j.error && <span className="block text-xs text-red-700 dark:text-red-300">{j.error}</span>}
                 </span>
                 <Badge tone={jobStatuses[j.status].tone}>{jobStatuses[j.status].label}</Badge>

@@ -18,10 +18,10 @@ import {
 } from "@/lib/configbackup";
 import { useIsAdmin } from "@/lib/inventory";
 import type { Job } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : tr("common.mislukt"));
-const when = (iso?: string) => (iso ? new Date(iso).toLocaleString("nl-BE") : tr("p.configbestanden.nooit"));
+const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(fmtLocale()) : tr("p.configbestanden.nooit"));
 
 type Pick = { node: string; path: string };
 
@@ -81,7 +81,7 @@ function ClusterTable({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick | nul
   );
   const differs = c.paths.filter((p) => p.differs).length;
   return (
-    <Card title={`${c.name}: ${c.paths.length} bestanden, ${differs} verschillen tussen nodes`}>
+    <Card title={tr("p.configbestanden.kaarttitel", { name: c.name, count: c.paths.length, differs })}>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <Input className="w-72" placeholder={tr("p.configbestanden.zoek_een_pad")} value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="flex items-center gap-2 text-sm">
@@ -212,7 +212,7 @@ function FilePanel({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick; onPick:
                   .map((n) => (
                     <option key={n.id} value={n.id}>
                       {n.hostname}
-                      {c.paths.find((p) => p.path === pick.path)?.per_node[n.id] ? "" : " (ontbreekt)"}
+                      {c.paths.find((p) => p.path === pick.path)?.per_node[n.id] ? "" : tr("common.f.ontbreekt_suffix")}
                     </option>
                   ))}
               </Select>

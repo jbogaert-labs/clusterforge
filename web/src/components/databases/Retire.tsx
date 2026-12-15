@@ -17,12 +17,12 @@ import {
   type RetireSource,
 } from "@/lib/databases";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // De laatste dump staat op de node in deze map, per database.
 const dumpDir = "/var/backups/clusterforge-db";
 
-const when = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+const when = new Intl.DateTimeFormat(fmtLocale(), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function at(iso: string) {
   return when.format(new Date(iso));
@@ -387,7 +387,7 @@ function RulesTable({ rules, name }: { rules: RetireRule[]; name: string }) {
                   </Link>
                 </td>
                 <td className={`${tdClass} font-mono text-xs`}>
-                  {r.address ? `${r.address}:${r.port}` : `poort ${r.port}`}
+                  {r.address ? `${r.address}:${r.port}` : tr("common.f.poort", { v: r.port })}
                   <div className="font-sans text-slate-500">{engineText(r.engine)}</div>
                 </td>
                 <td className={`${tdClass} min-w-64`}>

@@ -72,7 +72,7 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
         </Alert>
       )}
 
-      <Card title={`Schijven zonder gast${orphans.length ? ` (${orphans.length}, ${total(orphans)})` : ""}`}>
+      <Card title={tr("c.pve.cleanup.schijven_zonder_gast", { v: orphans.length ? ` (${orphans.length}, ${total(orphans)})` : "" })}>
         <p className="mb-3 text-sm text-slate-500">{tr("c.pve.cleanup.schijven_van_een_gast_id")}</p>
         {orphans.length === 0 ? (
           <Empty>{busy ? tr("common.zoeken_2") : tr("common.niets_gevonden")}</Empty>
@@ -98,7 +98,7 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
         )}
       </Card>
 
-      <Card title={`Ongebruikte schijven${unused.length ? ` (${unused.length})` : ""}`}>
+      <Card title={tr("c.pve.cleanup.ongebruikte_schijven") + `${unused.length ? ` (${unused.length})` : ""}`}>
         <p className="mb-3 text-sm text-slate-500">{tr("c.pve.cleanup.losgekoppelde_schijven_die_nog_bij")}</p>
         {unused.length === 0 ? (
           <Empty>{busy ? tr("common.zoeken_2") : tr("common.niets_gevonden")}</Empty>
@@ -141,7 +141,7 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
         )}
       </Card>
 
-      <Card title={`ISO's die nergens in zitten${isos.length ? ` (${isos.length}, ${total(isos)})` : ""}`}>
+      <Card title={tr("c.pve.cleanup.isos") + `${isos.length ? ` (${isos.length}, ${total(isos)})` : ""}`}>
         {isos.length === 0 ? (
           <Empty>{busy ? tr("common.zoeken_2") : !allConfigs ? tr("c.pve.cleanup.niet_van_elke_gast_de") : tr("c.pve.cleanup.elke_iso_zit_in_een")}</Empty>
         ) : (
@@ -189,7 +189,7 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
 
       {del && (
         <TypedConfirm
-          title={`${fileName(del.volid)} weghalen`}
+          title={tr("common.f.weghalen", { name: fileName(del.volid) })}
           expect={del.volid}
           confirmLabel={tr("common.weghalen")}
           pending={pending}

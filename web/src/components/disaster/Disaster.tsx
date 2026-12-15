@@ -42,10 +42,10 @@ import {
   type DRSchedule,
 } from "@/lib/disaster";
 import { list, probeText, seconds, type TestRun } from "@/lib/failover";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
-const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
+const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
 
 // DisasterCard toont de rampoefeningen van een cluster met hun laatste
 // resultaat; een admin maakt, wijzigt en start ze hier.
@@ -149,7 +149,7 @@ function ScenarioRow({
           <p className="text-xs text-slate-500">
             {dr
               ? `${s.schedule_label[0]?.toUpperCase()}${s.schedule_label.slice(1)}${
-                  s.next_run_at ? `, volgende ${fmt.format(new Date(s.next_run_at))}` : ""
+                  s.next_run_at ? tr("common.f.volgende_komma", { v: fmt.format(new Date(s.next_run_at)) }) : ""
                 } · ${targetsText(options.targets)}`
               : expectText(s)}
           </p>
@@ -392,7 +392,7 @@ function DisasterForm({
 
   const defaultName = () => {
     if (kind === "host_down") return tr("c.disaster.disaster.valt_uit", { host: hostOpt?.host ?? "Proxmox-host" });
-    if (kind === "service_down") return `${unit} valt weg`;
+    if (kind === "service_down") return tr("c.disaster.valt_weg", { name: unit });
     if (kind === "sequence") return tr("c.disaster.disaster.reeks_van", { count: steps.length, v: steps.length === 1 ? "stap" : "stappen" });
     if (kind === "dr_rehearsal")
       return schedule === "" ? tr("c.disaster.disaster.dr_repetitie") : tr("c.disaster.disaster.dr_repetitie_2", { v: scheduleLabels[schedule].toLowerCase() });
@@ -861,7 +861,7 @@ function StepsEditor({
                         {nodes.map((n) => (
                           <option key={n.id} value={n.id}>
                             {n.hostname}
-                            {n.owner ? " (VIP-houder)" : ""}
+                            {n.owner ? tr("c.disaster.vip_houder") : ""}
                           </option>
                         ))}
                       </Select>
@@ -988,7 +988,7 @@ function StepList({ steps, report = false }: { steps: DisasterPlannedStep[]; rep
             {st.text}
             <span className="block text-xs text-slate-500">
               {st.nodes.length ? list(st.nodes.map((n) => n.hostname)) : tr("c.disaster.disaster.geen_node")}
-              {report && (st.ran_ms !== null ? ` · liep na ${seconds(st.ran_ms)}` : tr("c.disaster.disaster.liep_niet"))}
+              {report && (st.ran_ms !== null ? tr("c.disaster.liep_na", { v: seconds(st.ran_ms) }) : tr("c.disaster.disaster.liep_niet"))}
             </span>
             {st.nodes.some((n) => n.cut_off) && (
               <span className="block text-xs text-amber-700 dark:text-amber-400">

@@ -19,7 +19,7 @@ import {
   type ToolsNode,
   type ToolsOverview,
 } from "@/lib/security";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Tools (fase 27 M7): beveiligingstools op de nodes installeren, draaien en
 // plannen via de agents. De agent kent zelf de pakketten en commando's.
@@ -91,7 +91,7 @@ function ToolSection({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; i
       <p className="text-sm text-slate-600 dark:text-slate-400">{info.description}</p>
       {old > 0 && (
         <Alert kind="info">
-          {old} {old === 1 ? "node heeft" : tr("common.nodes_hebben")} {" "}{tr("p.kwetsbaarheden.tools.een_agent_ouder_dan_protocol", { protocol: o.protocol })}{" "}
+          {old} {old === 1 ? tr("common.f.node_heeft") : tr("common.nodes_hebben")} {" "}{tr("p.kwetsbaarheden.tools.een_agent_ouder_dan_protocol", { protocol: o.protocol })}{" "}
           <Link href="/nodes" className="font-medium underline">
             {tr("common.nodes_agents_bijwerken")}</Link>
           .
@@ -101,7 +101,7 @@ function ToolSection({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; i
         <p className="text-xs text-slate-500">
           {info.no_lxc && tr("p.kwetsbaarheden.tools.niet_in_lxc_containers_de")}
           {info.docker && tr("p.kwetsbaarheden.tools.alleen_op_nodes_met_docker")}
-          {o.nodes.length - nodes.length > 0 && `${o.nodes.length - nodes.length} nodes vallen daarom weg.`}
+          {o.nodes.length - nodes.length > 0 && tr("p.kwetsbaarheden.tools.nodes_vallen_weg", { count: o.nodes.length - nodes.length })}
         </p>
       )}
       {isAdmin && (
@@ -426,7 +426,7 @@ function Schedule({ n, r }: { n: ToolsNode; r: ToolRow }) {
       {save.isError && <span className="text-xs text-red-600">{(save.error as Error).message}</span>}
       {r.next_run_at && (
         <span className={cx("text-xs text-slate-500")}>
-          {tr("p.kwetsbaarheden.tools.volgende")}{" "}{new Date(r.next_run_at).toLocaleString("nl-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
+          {tr("p.kwetsbaarheden.tools.volgende")}{" "}{new Date(r.next_run_at).toLocaleString(fmtLocale(), { weekday: "short", hour: "2-digit", minute: "2-digit" })}
         </span>
       )}
     </div>

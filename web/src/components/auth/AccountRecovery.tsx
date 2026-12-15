@@ -7,7 +7,7 @@ import { Alert, Button, Input, Label } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { meQueryKey } from "@/lib/auth";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 type RecoveryHelp = components["schemas"]["RecoveryHelp"];
 
@@ -68,7 +68,7 @@ export function RecoveryForm({ initial, onBack }: { initial: string; onBack: () 
             <p className="font-medium">{tr("c.auth.accountrecovery.je_herstelcode")}</p>
             <CommandLine text={help.code} large />
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {tr("c.auth.accountrecovery.geldig_tot")}{" "}{new Date(help.expires_at).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}{tr("c.auth.accountrecovery.een_keer_te_gebruiken")}</p>
+              {tr("c.auth.accountrecovery.geldig_tot")}{" "}{new Date(help.expires_at).toLocaleString(fmtLocale(), { dateStyle: "short", timeStyle: "short" })}{tr("c.auth.accountrecovery.een_keer_te_gebruiken")}</p>
           </div>
           <p className="font-medium">{tr("c.auth.accountrecovery.geef_deze_code_aan_je")}</p>
           {help.commands.map((c) => (

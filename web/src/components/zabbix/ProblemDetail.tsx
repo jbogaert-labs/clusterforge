@@ -10,7 +10,7 @@ import { Alert, Badge, Button, Textarea } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
 import { severityLabel, type ZabbixProblem } from "@/lib/zabbixMonitoring";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Probleemdetail (backlog 5): wat er met een Zabbix-probleem al gebeurde
 // (bevestigd, berichten, ernst, gesloten, door wie en wanneer) en wat
@@ -35,7 +35,7 @@ type Detail = {
   changes_to: string;
 };
 
-const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 const btn =
   "shrink-0 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800";
 
@@ -145,7 +145,7 @@ function Escalate({ eventid, name }: { eventid: string; name: string }) {
   });
   if (!admin) return null;
   const go = async () => {
-    const ok = await askConfirm(`"${name}" escaleren?`, {
+    const ok = await askConfirm(tr("c.zabbix.escaleren_vraag", { name }), {
       confirmLabel: tr("c.zabbix.problemdetail.escaleren"),
       what: tr("c.zabbix.problemdetail.clusterforge_zet_een_bericht_bij"),
     });

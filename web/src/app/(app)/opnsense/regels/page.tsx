@@ -188,9 +188,9 @@ function RulesCard({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onC
     const f = filter.toLowerCase();
     return (q.data?.rows ?? []).filter((r) => !f || JSON.stringify(r).toLowerCase().includes(f));
   }, [q.data, filter]);
-  const name = (r: Rule) => r.description || `regel ${r.sequence ?? ""}`.trim();
+  const name = (r: Rule) => r.description || tr("p.opnsense.regels.regel_n", { n: r.sequence ?? "" }).trim();
   return (
-    <Card title={`Firewallregels${q.data ? ` · ${q.data.rows.length}` : ""}`}>
+    <Card title={tr("p.opnsense.regels.firewallregels") + `${q.data ? ` · ${q.data.rows.length}` : ""}`}>
       {q.isError ? (
         <p className="text-sm text-red-700 dark:text-red-400">{(q.error as Error).message}</p>
       ) : (
@@ -346,7 +346,7 @@ function AliasesCard({ id, admin, onChange }: { id: string; admin: boolean; onCh
         }
       : { enabled: "1", type: "host" };
   return (
-    <Card title={`Aliassen${q.data ? ` · ${q.data.rows.length}` : ""}`}>
+    <Card title={tr("p.opnsense.regels.aliassen") + `${q.data ? ` · ${q.data.rows.length}` : ""}`}>
       {q.isError ? (
         <p className="text-sm text-red-700 dark:text-red-400">{(q.error as Error).message}</p>
       ) : (

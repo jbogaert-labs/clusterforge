@@ -13,7 +13,7 @@ import { api, ApiError, unwrap } from "@/lib/api/client";
 import { useApplySnapshot, useApplySpec, useSpecEditForm, useSpecPlan, type SpecEditForm, type SpecEditInput } from "@/lib/deploy";
 import { agentServerURL } from "@/lib/agentEndpoints";
 import { PreCopyChoice, PreCopyList } from "@/components/inventory/PreCopy";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export type SpecCluster = { id: string; name: string; slug: string; environment: string };
 
@@ -366,7 +366,7 @@ function LastFailedApply({ clusterId }: { clusterId: string }) {
   });
   if (!job) return null;
   const step = detail.data?.steps.find((s) => s.status === "failed");
-  const when = new Date(job.finished_at ?? job.created_at).toLocaleString("nl-BE");
+  const when = new Date(job.finished_at ?? job.created_at).toLocaleString(fmtLocale());
   return (
     <Alert kind="info">
       {tr("c.inventory.specedit.de_vorige_toepassen_op_dit", { when })}{step ? tr("c.inventory.specedit.bij", { name: step.name }) : ""}
@@ -396,14 +396,14 @@ function LastApplyDuration({ clusterId }: { clusterId: string }) {
   if (!job?.started_at || !job.finished_at) return null;
   const total = new Date(job.finished_at).getTime() - new Date(job.started_at).getTime();
   const nodes = (detail.data?.steps ?? [])
-    .filter((x) => x.name.startsWith("Toepassen op ") && x.started_at && x.finished_at)
+    .filter((x) => (x.name.startsWith("Toepassen op ") || x.name.startsWith("Apply on ")) && x.started_at && x.finished_at)
     .map((x) => ({
       name: x.name.replace(/^Toepassen op /, ""),
       ms: new Date(x.finished_at!).getTime() - new Date(x.started_at!).getTime(),
     }));
   return (
     <p className="text-sm text-slate-600 dark:text-slate-400">
-      {tr("c.inventory.specedit.de_vorige_toepassen")}{new Date(job.finished_at).toLocaleDateString("nl-BE")}{tr("c.inventory.specedit.duurde_reken_op_ongeveer_evenveel", { duration: duration(total), v: nodes.length > 0 ? `: ${nodes.map((n) => `${n.name} ${duration(n.ms)}`).join(", ")}` : "" })}</p>
+      {tr("c.inventory.specedit.de_vorige_toepassen")}{new Date(job.finished_at).toLocaleDateString(fmtLocale())}{tr("c.inventory.specedit.duurde_reken_op_ongeveer_evenveel", { duration: duration(total), v: nodes.length > 0 ? `: ${nodes.map((n) => `${n.name} ${duration(n.ms)}`).join(", ")}` : "" })}</p>
   );
 }
 

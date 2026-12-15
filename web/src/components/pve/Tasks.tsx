@@ -8,9 +8,9 @@ import { useCallRunner } from "@/components/pve/bits";
 import { Badge, Button, cx } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { taskFailed, taskTypeLabel, usePveGet, type PveTask } from "@/lib/pve";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "medium" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "medium" });
 
 export function TaskStatus({ t }: { t: PveTask }) {
   if (t.endtime === undefined || t.endtime === null) return <Badge tone="blue">{tr("common.loopt_2")}</Badge>;

@@ -36,7 +36,7 @@ import {
   type SecurityScan,
   type SecurityScope,
 } from "@/lib/security";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Netwerkscans (fase 27 M3): een scanner (de scannercontainer of een node
 // met nmap) scant een eigen scope. ClusterForge legt de open poorten naast
@@ -201,14 +201,14 @@ function ScanList({
                 <button className="mt-1 text-sm text-blue-600 hover:underline dark:text-blue-400" onClick={() => onRun(s.last_run!.id)}>
                   {tr("p.kwetsbaarheden.scans.laatst", { ago: ago(s.last_run.started_at) })}{" "}
                   {s.last_run.status === "klaar"
-                    ? `${s.last_run.hosts_up} hosts, ${s.last_run.open_ports} open poorten, ${s.last_run.findings} bevindingen`
+                    ? tr("p.kwetsbaarheden.scans.samenvatting", { hosts: s.last_run.hosts_up, ports: s.last_run.open_ports, findings: s.last_run.findings })
                     : s.last_run.status === "mislukt"
                       ? tr("p.kwetsbaarheden.scans.mislukt", { error: s.last_run.error })
                       : tr("p.kwetsbaarheden.scans.bezig")}
                 </button>
               )}
               {s.next_run && s.schedule !== "uit" && (
-                <div className="text-xs text-slate-500">{tr("p.kwetsbaarheden.scans.volgende")}{" "}{new Date(s.next_run).toLocaleString("nl-BE")}</div>
+                <div className="text-xs text-slate-500">{tr("p.kwetsbaarheden.scans.volgende")}{" "}{new Date(s.next_run).toLocaleString(fmtLocale())}</div>
               )}
             </div>
             {s.running && <Badge tone="blue">{tr("p.kwetsbaarheden.scans.scant")}</Badge>}
@@ -277,7 +277,7 @@ function Runs({ o, selected, onSelect }: { o: ScansOverview; selected: string | 
                   <Badge tone={runTone(r)}>{r.status}</Badge>
                 </div>
                 <div className="text-xs text-slate-500">
-                  {new Date(r.started_at).toLocaleString("nl-BE")} · {r.scanner_name}
+                  {new Date(r.started_at).toLocaleString(fmtLocale())} · {r.scanner_name}
                 </div>
               </button>
             </li>
@@ -667,12 +667,12 @@ function AutoImport() {
                   <span className="font-medium">{t.name}</span>
                 )}
                 <span className="text-slate-500">
-                  {tr("p.kwetsbaarheden.scans.imports", { imports: t.imports })}{t.last_used_at ? tr("p.kwetsbaarheden.scans.laatst_vanaf", { v: new Date(t.last_used_at).toLocaleString("nl-BE"), last_used_ip: t.last_used_ip }) : tr("p.kwetsbaarheden.scans.nog_niet_gebruikt")}
-                  {t.rotated_at && `, vernieuwd ${new Date(t.rotated_at).toLocaleDateString("nl-BE")}`}
+                  {tr("p.kwetsbaarheden.scans.imports", { imports: t.imports })}{t.last_used_at ? tr("p.kwetsbaarheden.scans.laatst_vanaf", { v: new Date(t.last_used_at).toLocaleString(fmtLocale()), last_used_ip: t.last_used_ip }) : tr("p.kwetsbaarheden.scans.nog_niet_gebruikt")}
+                  {t.rotated_at && `, vernieuwd ${new Date(t.rotated_at).toLocaleDateString(fmtLocale())}`}
                 </span>
                 {!!t.limited_24h && (
                   <span title={tr("p.kwetsbaarheden.scans.zoveel_aanvragen_kregen_de_voorbije")}>
-                    <Badge tone="amber">{`${t.limited_24h}× geremd`}</Badge>
+                    <Badge tone="amber">{tr("common.f.n_geremd", { count: t.limited_24h })}</Badge>
                   </span>
                 )}
                 <UsageBars days={t.usage_14d} />
@@ -700,7 +700,7 @@ function AutoImport() {
                 {t.expired ? (
                   <span className="font-medium text-red-600">{tr("p.kwetsbaarheden.scans.verlopen")}</span>
                 ) : t.expires_at ? (
-                  <span className="text-slate-500">{tr("p.kwetsbaarheden.scans.geldig_tot")}{" "}{new Date(t.expires_at).toLocaleDateString("nl-BE")}</span>
+                  <span className="text-slate-500">{tr("p.kwetsbaarheden.scans.geldig_tot")}{" "}{new Date(t.expires_at).toLocaleDateString(fmtLocale())}</span>
                 ) : (
                   <span className="text-slate-500">{tr("p.kwetsbaarheden.scans.verloopt_niet_2")}</span>
                 )}
@@ -712,7 +712,7 @@ function AutoImport() {
                     const ok = await askConfirm(tr("p.kwetsbaarheden.scans.sleutel_vernieuwen", { name: t.name }), {
                       title: tr("p.kwetsbaarheden.scans.importsleutel_vernieuwen"),
                       confirmLabel: tr("common.vernieuwen"),
-                      what: tr("p.kwetsbaarheden.scans.je_krijgt_een_nieuw_geheim", { v: days === 0 ? "zonder einddatum" : tr("p.kwetsbaarheden.scans.dagen", { days }) }),
+                      what: tr("p.kwetsbaarheden.scans.je_krijgt_een_nieuw_geheim", { v: days === 0 ? tr("common.zonder_einddatum") : tr("p.kwetsbaarheden.scans.dagen", { days }) }),
                       undo: tr("p.kwetsbaarheden.scans.nee_zet_daarna_het_nieuwe"),
                     });
                     if (ok) {

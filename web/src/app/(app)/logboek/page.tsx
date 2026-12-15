@@ -20,7 +20,7 @@ import {
   type AuditFilter,
 } from "@/lib/audit";
 import { useClusters, useIsAdmin, useNodes } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function LogboekPage() {
   return (
@@ -225,7 +225,7 @@ function LogboekInner() {
             {(info.data?.users ?? []).map((u) => (
               <option key={u.id} value={`u:${u.id}`}>
                 {u.username}
-                {u.disabled ? " (uitgeschakeld)" : ""}
+                {u.disabled ? tr("common.f.uitgeschakeld_suffix") : ""}
               </option>
             ))}
             <option value="t:system">{tr("p.logboek.systeem")}</option>
@@ -344,8 +344,8 @@ function LogboekInner() {
         )}
         {info.data && (
           <p className="mt-4 text-xs text-slate-500">
-            {info.data.total.toLocaleString("nl-BE")} {" "}{tr("p.logboek.regels_in_totaal")}{info.data.oldest &&
-              tr("p.logboek.de_oudste_van", { v: new Date(info.data.oldest).toLocaleDateString("nl-BE") })}
+            {info.data.total.toLocaleString(fmtLocale())} {" "}{tr("p.logboek.regels_in_totaal")}{info.data.oldest &&
+              tr("p.logboek.de_oudste_van", { v: new Date(info.data.oldest).toLocaleDateString(fmtLocale()) })}
             {tr("p.logboek.regels_kunnen_niet_gewijzigd_of")}</p>
         )}
       </Card>

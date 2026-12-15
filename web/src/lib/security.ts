@@ -324,6 +324,29 @@ export const fixStatusTone: Record<FixStatus, Tone> = {
   verlopen: "slate",
 };
 
+// fixStatusLabel toont een status in de taal van de interface. De server
+// stuurt de Nederlandse waarde; "wacht op bevestiging" heeft een spatie en
+// komt in het Engels al vertaald binnen (httpapi.localize), vandaar ook die.
+const fixStatusKey: Record<string, string> = {
+  klaar: "common.status.klaar",
+  mislukt: "common.mislukt",
+  "wacht op bevestiging": "common.status.wacht_op_bevestiging",
+  "waiting for confirmation": "common.status.wacht_op_bevestiging",
+  bevestigd: "common.status.bevestigd",
+  teruggedraaid: "common.status.teruggedraaid",
+  verlopen: "common.status.verlopen",
+};
+
+export function fixStatusLabel(s: string): string {
+  const k = fixStatusKey[s];
+  return k ? tr(k) : s;
+}
+
+// fixTone geeft de kleur, ook voor de vertaalde "waiting for confirmation".
+export function fixTone(s: string): Tone {
+  return fixStatusTone[s as FixStatus] ?? (s === "waiting for confirmation" ? "amber" : "slate");
+}
+
 export function useFixRuns() {
   return useQuery({
     queryKey: [...key, "fixes"],

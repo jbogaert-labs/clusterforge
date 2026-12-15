@@ -17,7 +17,7 @@ import {
   type MigrationTarget,
 } from "@/lib/databases";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function MigratePage() {
   return (
@@ -38,7 +38,7 @@ function MigrateInner() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${db} verhuizen`}
+        title={tr("common.f.verhuizen", { name: db })}
         description={
           <>
             {tr("common.van_2")}{" "}{p ? p.source.name : tr("p.databases.verhuizen.de_oude_server")} {" "}{tr("p.databases.verhuizen.naar_de")}{" "}{p ? engineName(p) : tr("p.databases.verhuizen.database")} {" "}{tr("p.databases.verhuizen.op_de_nodes_van_een")}{" "}
@@ -201,7 +201,7 @@ function SourceCard({ p }: { p: MigrationPlan }) {
               )}{" "}
               <span className="text-xs text-slate-500">
                 {u.nodes.length > 0 && `${u.nodes.join(", ")} · `}{tr("p.databases.verhuizen.als", { db_users: u.db_users.join(", ") })}{" "}
-                {u.connections > 0 ? `${u.connections} verbonden` : `laatst ${ago(u.last_seen)}`}
+                {u.connections > 0 ? tr("common.f.n_verbonden", { count: u.connections }) : tr("common.f.laatst", { v: ago(u.last_seen) })}
               </span>
             </li>
           ))}
@@ -415,7 +415,7 @@ function runState(r: MigrationRun) {
 const objectLabel: Record<string, string> = { views: tr("p.databases.verhuizen.views"), routines: "routines", triggers: tr("p.databases.verhuizen.triggers"), events: tr("p.databases.verhuizen.events") };
 const objectName = (kind: string, pg: boolean) => (pg && kind === "routines" ? "functies" : (objectLabel[kind] ?? kind));
 
-const when = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+const when = new Intl.DateTimeFormat(fmtLocale(), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function Runs({ runs, pg }: { runs: MigrationRun[]; pg: boolean }) {
   return (

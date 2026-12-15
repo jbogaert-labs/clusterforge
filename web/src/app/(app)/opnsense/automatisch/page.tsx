@@ -119,7 +119,7 @@ function Auto({ c }: { c: OpnCluster }) {
                   </li>
                 ))}
                 <li className="pt-2 text-xs text-slate-500">
-                  {tr("p.opnsense.automatisch.gelezen_op", { firewall: a.data.firewall || "–" })}{a.data.last_run && ` · laatste automatische ronde ${ago(Math.floor(new Date(a.data.last_run).getTime() / 1000))}`}
+                  {tr("p.opnsense.automatisch.gelezen_op", { firewall: a.data.firewall || "–" })}{a.data.last_run && tr("p.opnsense.automatisch.laatste_ronde", { v: ago(Math.floor(new Date(a.data.last_run).getTime() / 1000)) })}
                   {a.data.last_job && (
                     <>
                       {" · "}
@@ -133,7 +133,7 @@ function Auto({ c }: { c: OpnCluster }) {
           </Card>
         </Win>
         <Win wide tall>
-          <Card title={`Voorstellen${a.data ? ` · ${items.length}` : ""}`}>
+          <Card title={tr("common.f.voorstellen_titel") + (a.data ? ` · ${items.length}` : "")}>
             {!a.data ? (
               <p className="text-sm text-slate-500">{tr("common.laden")}</p>
             ) : items.length === 0 ? (
@@ -216,7 +216,7 @@ function Auto({ c }: { c: OpnCluster }) {
           }}
         >
           <p>
-            {apply.length > 0 ? `${apply.length} gekozen voorstellen` : `${a.data.pending} voorstellen`} {" "}{tr("p.opnsense.automatisch.gaan_als_een_wijziging_naar")}{" "}
+            {apply.length > 0 ? tr("p.opnsense.automatisch.n_gekozen_voorstellen", { count: apply.length }) : tr("common.f.n_voorstellen", { count: a.data.pending })} {" "}{tr("p.opnsense.automatisch.gaan_als_een_wijziging_naar")}{" "}
             {tr("p.opnsense.automatisch.met_herstelpunt_terugdraaitimer_en_proev", { firewall: a.data.firewall })}</p>
         </ActionDialog>
       )}

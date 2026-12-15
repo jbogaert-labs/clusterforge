@@ -38,7 +38,7 @@ import {
   type AIVStart,
   type AIVUnit,
 } from "@/lib/aiverslag";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function AIVerslagPage() {
   return (
@@ -314,7 +314,7 @@ function NowCard({ o }: { o: AIVOverview }) {
 }
 
 function num(v: unknown) {
-  return typeof v === "number" ? v.toLocaleString("nl-BE") : "–";
+  return typeof v === "number" ? v.toLocaleString(fmtLocale()) : "–";
 }
 
 function NetCard({ s }: { s?: AIVStart }) {
@@ -324,7 +324,7 @@ function NetCard({ s }: { s?: AIVStart }) {
     [tr("p.aiverslag.dns_geblokkeerd"), num(n?.dns?.blok)],
     [tr("p.aiverslag.nieuwe_domeinen"), num(n?.dns?.nieuw)],
     [tr("p.aiverslag.firewall_geblokkeerd"), num(n?.firewall?.blok)],
-    ["  waarvan binnenkomend", num(n?.firewall?.blok_in)],
+    ["  " + tr("p.aiverslag.waarvan_binnenkomend"), num(n?.firewall?.blok_in)],
     ["CrowdSec-alerts", num(n?.crowdsec?.alerts)],
     ["CrowdSec-bans", num(n?.crowdsec?.bans)],
     [tr("p.aiverslag.zenarmor_dreiging"), num(n?.zenarmor?.dreiging)],
@@ -378,7 +378,7 @@ function AlarmCard({ o, admin }: { o: AIVOverview; admin: boolean }) {
                 </div>
                 <div className="text-xs text-slate-500">
                   {aivDate(m.ts)}
-                  {m.gezien ? " · gezien" : ""}
+                  {m.gezien ? tr("p.aiverslag.gezien_suffix") : ""}
                 </div>
                 {m.tekst && !m.gezien && (
                   <div className="text-xs text-slate-600 dark:text-slate-400">
@@ -501,7 +501,7 @@ const unitLabel: Record<string, string> = {
 
 function unitState(u: AIVUnit) {
   if (u.active === "failed")
-    return `mislukt${u.result ? ` (${u.result})` : ""}`;
+    return tr("l.aiverslag.mislukt", { v: u.result ? ` (${u.result})` : "" });
   if (u.active === "active")
     return u.sub === "running"
       ? "draait"
@@ -529,7 +529,7 @@ function ServiceCard({ o }: { o: AIVOverview }) {
         <dt className="text-slate-500">{tr("common.schijf_2")}</dt>
         <dd>
           {v.facts.data_used_pct != null
-            ? `${Math.round(v.facts.data_used_pct)}% gebruikt`
+            ? tr("common.f.pct_gebruikt", { pct: Math.round(v.facts.data_used_pct) })
             : "–"}
         </dd>
         <dt className="text-slate-500">{tr("common.koppeling")}</dt>

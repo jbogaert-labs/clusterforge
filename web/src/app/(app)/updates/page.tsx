@@ -29,7 +29,7 @@ import {
   type UpdateNode,
   type UpdatePolicy,
 } from "@/lib/updates";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 type Target = {
   title: string;
@@ -117,7 +117,7 @@ function NowTab() {
                   <Button
                     disabled={usable.length !== g.nodes.length}
                     title={usable.length !== g.nodes.length ? tr("p.updates.niet_elke_node_is_verbonden") + updates.data?.run_protocol : undefined}
-                    onClick={() => setTarget({ title: `${g.name} bijwerken`, nodes: g.nodes, clusterId: g.clusterId, prodSlug: prod ? g.slug : undefined })}
+                    onClick={() => setTarget({ title: tr("common.f.bijwerken", { name: g.name }), nodes: g.nodes, clusterId: g.clusterId, prodSlug: prod ? g.slug : undefined })}
                   >
                     {tr("p.updates.cluster_bijwerken")}</Button>
                 )}
@@ -149,7 +149,7 @@ function NowTab() {
                       onProject={(p) => setProject({ node: n, project: p, prodSlug: prod ? g.slug : undefined })}
                       onUpdate={
                         isAdmin
-                          ? () => setTarget({ title: `${n.hostname} bijwerken`, nodes: [n], prodSlug: prod ? g.slug : undefined })
+                          ? () => setTarget({ title: tr("common.f.bijwerken", { name: n.hostname }), nodes: [n], prodSlug: prod ? g.slug : undefined })
                           : undefined
                       }
                     />
@@ -227,7 +227,7 @@ function NodeRow({
             <p className="mt-1 max-w-md font-mono text-xs break-words text-slate-600 dark:text-slate-400">{n.packages.join(" ")}</p>
           </details>
         )}
-        {n.apt_updated_at && <p className="text-xs text-slate-500">{tr("p.updates.lijsten_van")}{" "}{new Date(n.apt_updated_at).toLocaleString("nl-BE")}</p>}
+        {n.apt_updated_at && <p className="text-xs text-slate-500">{tr("p.updates.lijsten_van")}{" "}{new Date(n.apt_updated_at).toLocaleString(fmtLocale())}</p>}
       </td>
       <td className="py-2 pr-3">
         {!n.docker_version ? (
@@ -319,10 +319,10 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
     setSnapshot(safe.snapshot);
   };
   const summary = [
-    apt && (full ? "pakketten bijwerken (full-upgrade)" : "pakketten bijwerken"),
-    apt && autoremove && "daarna opruimen",
+    apt && (full ? tr("p.updates.pakketten_full") : tr("p.updates.pakketten")),
+    apt && autoremove && tr("p.updates.daarna_opruimen"),
     docker && (smart && rollback ? tr("p.updates.docker_images_bijwerken_s_testen", { health }) : tr("p.updates.docker_images_bijwerken")),
-    docker && prune && "oude images opruimen",
+    docker && prune && tr("p.updates.oude_images"),
     target.nodes.length > 1 && tr("p.updates.een_node_tegelijk_de_vip") + (failover && masters.length > 0 ? tr("p.updates.na_een_failover") : ""),
     snapshot && tr("p.updates.eerst_een_snapshot_in_proxmox"),
     snapshot ? tr("p.updates.bij_een_fout_die_node") : tr("p.updates.stoppen_bij_de_eerste_node"),
@@ -696,7 +696,7 @@ function ReportView({ rep }: { rep: DockerReport }) {
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{tr("p.updates.laatste_update")}</span>
         <Badge tone={label.tone}>{label.text}</Badge>
-        <span className="text-xs text-slate-500">{new Date(rep.created_at).toLocaleString("nl-BE")}</span>
+        <span className="text-xs text-slate-500">{new Date(rep.created_at).toLocaleString(fmtLocale())}</span>
         {rep.job_id && (
           <Link href={`/taken/detail?id=${rep.job_id}`} className="text-xs text-brand-700 hover:underline dark:text-sky-300">
             {tr("common.taak")}</Link>
@@ -947,9 +947,9 @@ function AutoTab() {
                     <br />
                     <span className="text-slate-600 dark:text-slate-400">{policyText(c.effective)}</span>
                   </td>
-                  <td className="py-2 pr-3 text-xs">{c.next_start ? new Date(c.next_start).toLocaleString("nl-BE") : "—"}</td>
+                  <td className="py-2 pr-3 text-xs">{c.next_start ? new Date(c.next_start).toLocaleString(fmtLocale()) : "—"}</td>
                   <td className="py-2 pr-3 text-xs">
-                    {c.last_run_at ? new Date(c.last_run_at).toLocaleString("nl-BE") : "—"}
+                    {c.last_run_at ? new Date(c.last_run_at).toLocaleString(fmtLocale()) : "—"}
                     {c.last_job_id && (
                       <>
                         {" "}

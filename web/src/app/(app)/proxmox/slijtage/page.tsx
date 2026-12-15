@@ -6,7 +6,7 @@ import { Empty, formatBytes, QueryState, tableClass, tdClass, thClass } from "@/
 import { Meter } from "@/components/pve/bits";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Testronde 30/11, punt 15: SSD-slijtage per node. ClusterForge leest de
 // schijven van de Proxmox-hosts (en via smartctl van de gewone nodes) om de zes uur en bewaart per dag één meting;
@@ -31,14 +31,14 @@ type WearDisk = {
   days_left?: number;
 };
 
-const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", year: "numeric" });
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const dateFmt = new Intl.DateTimeFormat(fmtLocale(), { day: "numeric", month: "short", year: "numeric" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 function left(days?: number) {
   if (days === undefined) return null;
   if (days > 3650) return tr("p.proxmox.slijtage.meer_dan_10_jaar");
-  if (days > 730) return `ongeveer ${Math.round(days / 365)} jaar`;
-  if (days > 60) return `ongeveer ${Math.round(days / 30)} maanden`;
+  if (days > 730) return tr("p.proxmox.slijtage.ongeveer_jaar", { count: Math.round(days / 365) });
+  if (days > 60) return tr("p.proxmox.slijtage.ongeveer_maanden", { count: Math.round(days / 30) });
   return tr("p.proxmox.slijtage.dagen", { days });
 }
 
@@ -109,7 +109,7 @@ export default function DiskWearPage() {
                           </span>
                         ) : (
                           <span className="flex items-center gap-2">
-                            <Meter value={d.used} warn={warn} crit={90} label={`${d.devpath} verbruikt`} />
+                            <Meter value={d.used} warn={warn} crit={90} label={tr("p.proxmox.slijtage.verbruikt_f", { name: d.devpath })} />
                             <span className="text-sm tabular-nums">{d.used}%</span>
                           </span>
                         )}

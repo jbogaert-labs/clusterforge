@@ -85,7 +85,7 @@ function SyslogView({ dc }: { dc: Datacenter }) {
       <QueryState q={q}>
         <pre className="max-h-[70vh] overflow-auto rounded bg-slate-950 p-3 text-xs leading-5 text-slate-200">
           {lines.length === 0 ? (
-            <span className="text-slate-500">{tr("p.proxmox.syslog.geen_regels")}{filter || only ? " die passen" : ""}.</span>
+            <span className="text-slate-500">{tr("p.proxmox.syslog.geen_regels")}{filter || only ? tr("p.proxmox.syslog.die_passen") : ""}.</span>
           ) : (
             lines.map((l, i) => (
               <div key={i} className={cx(levels[0][1].test(l) ? "text-red-300" : levels[1][1].test(l) ? "text-amber-200" : "")}>
@@ -95,7 +95,7 @@ function SyslogView({ dc }: { dc: Datacenter }) {
           )}
         </pre>
         <p className="mt-2 text-xs text-slate-500">
-          {tr("p.proxmox.syslog.van_regels", { count: lines.length, count2: (q.data ?? []).length })}{live ? tr("p.proxmox.syslog.vernieuwt_elke_10_seconden") : ", gepauzeerd"}.
+          {tr("p.proxmox.syslog.van_regels", { count: lines.length, count2: (q.data ?? []).length })}{live ? tr("p.proxmox.syslog.vernieuwt_elke_10_seconden") : tr("p.proxmox.syslog.gepauzeerd")}.
         </p>
       </QueryState>
     </Card>

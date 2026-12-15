@@ -17,7 +17,7 @@ import { ApiError } from "@/lib/api/client";
 import { tr } from "@/lib/tr";
 
 const sourceLabel = {
-  setting: "ingesteld hier",
+  setting: tr("c.settings.agentendpointscard.ingesteld_hier"),
   advertise: tr("c.settings.agentendpointscard.intern_adres_uit_cf_nats"),
   request: tr("c.settings.agentendpointscard.het_adres_van_deze_pagina"),
 } as const;
@@ -85,7 +85,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
           <Field
             label={tr("c.settings.agentendpointscard.server_url_voor_agents")}
             htmlFor="agent-server-url"
-            hint={tr("c.settings.agentendpointscard.nu_leeg_is_de_standaard", { server_url: ov.server_url || "het adres van deze pagina", v: sourceLabel[ov.server_source] })}
+            hint={tr("c.settings.agentendpointscard.nu_leeg_is_de_standaard", { server_url: ov.server_url || tr("common.het_adres_van_deze_pagina"), v: sourceLabel[ov.server_source] })}
           >
             <Input
               id="agent-server-url"
@@ -179,7 +179,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
                       <td className="p-2">
                         <input
                           type="checkbox"
-                          aria-label={`${a.hostname} omzetten`}
+                          aria-label={tr("common.f.omzetten", { name: a.hostname })}
                           disabled={!isAdmin || !applicable(a)}
                           checked={selected.includes(a.node_id)}
                           onChange={(e) => setSelected((s) => (e.target.checked ? [...s, a.node_id] : s.filter((x) => x !== a.node_id)))}
@@ -241,7 +241,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
             <div className="flex flex-wrap gap-2">
               {selected.length > 0 ? (
                 <Button disabled={apply.isPending || prodBlocked} onClick={() => run({ node_ids: selected })}>
-                  {selected.length === 1 ? tr("c.settings.agentendpointscard.deze_agent_omzetten") : `${selected.length} agents omzetten`}
+                  {selected.length === 1 ? tr("c.settings.agentendpointscard.deze_agent_omzetten") : tr("c.settings.agentendpoints.n_omzetten", { count: selected.length })}
                 </Button>
               ) : (
                 <Button

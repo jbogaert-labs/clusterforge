@@ -286,7 +286,7 @@ function ScaleDialog(p: DialogProps) {
   const what = kubectlObject(target.ref, target.kind);
   return (
     <ActionDialog
-      title={`${target.ref.name} schalen`}
+      title={tr("common.f.schalen", { name: target.ref.name })}
       submit={valid && n === 0 ? tr("c.kube.actions.naar_0_pods") : tr("c.kube.actions.schalen")}
       ready={valid && n !== now}
       danger={valid && n === 0}
@@ -329,7 +329,7 @@ function RestartDialog(p: DialogProps) {
   const what = kubectlObject(target.ref, target.kind);
   return (
     <ActionDialog
-      title={`${target.ref.name} herstarten`}
+      title={tr("common.f.herstarten", { name: target.ref.name })}
       submit={tr("common.herstarten")}
       pending={pending}
       error={error}
@@ -365,7 +365,7 @@ function RollbackDialog(p: DialogProps) {
   const what = kubectlObject(target.ref, target.kind);
   return (
     <ActionDialog
-      title={`${target.ref.name} terugdraaien`}
+      title={tr("common.f.terugdraaien", { name: target.ref.name })}
       submit={chosen ? tr("c.kube.actions.terug_naar_versie", { chosen }) : tr("common.terugdraaien")}
       ready={chosen !== null}
       pending={pending}
@@ -473,7 +473,7 @@ function DeleteDialog(p: DialogProps) {
   const what = kubectlObject(target.ref, target.kind);
   return (
     <ActionDialog
-      title={`${target.kind} ${target.ref.name} weghalen`}
+      title={tr("common.f.weghalen", { name: `${target.kind} ${target.ref.name}` })}
       submit={tr("common.weghalen")}
       danger
       ready={!needName || typed === target.ref.name}
@@ -516,7 +516,7 @@ function CordonDialog(p: DialogProps & { action: "cordon" | "uncordon" }) {
   const node = target.ref.name;
   return (
     <ActionDialog
-      title={action === "cordon" ? tr("c.kube.actions.op_cordon_zetten", { node }) : `${node} weer pods geven`}
+      title={action === "cordon" ? tr("c.kube.actions.op_cordon_zetten", { node }) : tr("c.kube.actions.weer_pods_geven", { node })}
       submit={action === "cordon" ? tr("c.kube.actions.cordon") : tr("c.kube.actions.uncordon")}
       pending={pending}
       error={error}
@@ -578,7 +578,7 @@ function DrainDialog({ clusterId, target, onClose, onDone }: DialogProps) {
   const blocked = pl ? pl.blocked.length > 0 : true;
   return (
     <ActionDialog
-      title={`${node} leegmaken`}
+      title={tr("common.f.leegmaken", { name: node })}
       submit={tr("c.kube.actions.leegmaken")}
       ready={pl !== undefined && !blocked}
       pending={drain.isPending}
@@ -613,7 +613,7 @@ function DrainDialog({ clusterId, target, onClose, onDone }: DialogProps) {
           <p>
             {pl.evict.length === 0
               ? tr("c.kube.actions.er_moeten_geen_pods_weg", { node })
-              : tr("c.kube.actions.weg_van_en_terug_op", { count: pl.evict.length, v: pl.evict.length === 1 ? "pod gaat" : "pods gaan", node, v2: pl.evict.length === 1 ? "komt" : "komen" })}
+              : tr("c.kube.actions.weg_van_en_terug_op", { count: pl.evict.length, v: pl.evict.length === 1 ? tr("c.kube.actions.pod_gaat") : tr("c.kube.actions.pods_gaan"), node, v2: pl.evict.length === 1 ? tr("c.kube.actions.komt") : tr("c.kube.actions.komen") })}
             {pl.cordoned && tr("c.kube.actions.de_node_staat_al_op")}
           </p>
           <PodList title={tr("c.kube.actions.gaan_weg")} pods={pl.evict} tone="blue" />
@@ -658,7 +658,7 @@ export function RemoveWorkerDialog({
   const d = pl?.drain;
   return (
     <ActionDialog
-      title={`${node} weghalen`}
+      title={tr("common.f.weghalen", { name: node })}
       submit={tr("c.kube.actions.worker_weghalen")}
       danger
       ready={pl !== undefined && d !== undefined && d.blocked.length === 0 && typed === node}
@@ -698,7 +698,7 @@ export function RemoveWorkerDialog({
                 ? tr("c.kube.actions.op_cordon_is_niet_ready", { node })
                 : d.evict.length === 0
                   ? tr("c.kube.actions.leegmaken_er_draaien_geen_pods")
-                  : tr("c.kube.actions.leegmaken_naar_een_andere_node", { count: d.evict.length, v: d.evict.length === 1 ? "pod verhuist" : "pods verhuizen" })}
+                  : tr("c.kube.actions.leegmaken_naar_een_andere_node", { count: d.evict.length, v: d.evict.length === 1 ? tr("c.kube.actions.pod_verhuist") : tr("c.kube.actions.pods_verhuizen") })}
             </li>
             <li>
               {tr("c.kube.actions.vm_op", { vmid: pl.vmid })}{" "}{pl.host || tr("common.proxmox")} {" "}{tr("c.kube.actions.uitzetten_eerst_netjes_na_twee")}</li>

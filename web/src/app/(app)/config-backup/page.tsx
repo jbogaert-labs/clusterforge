@@ -29,10 +29,10 @@ import {
   type CbVersion,
 } from "@/lib/configbackup";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : tr("common.mislukt"));
-const when = (iso?: string) => (iso ? new Date(iso).toLocaleString("nl-BE") : tr("p.config_backup.nooit"));
+const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(fmtLocale()) : tr("p.config_backup.nooit"));
 const lines = (s: string) =>
   s
     .split("\n")
@@ -127,7 +127,7 @@ function NodesCard({ nodes, admin, onPick }: { nodes: CbNode[]; admin: boolean; 
                                 run.mutate(
                                   { kind: "node", id: n.id, name: n.hostname },
                                   {
-                                    onSuccess: (r) => toast(r.new ? tr("p.config_backup.nieuwe_versie_van", { hostname: n.hostname }) : `${n.hostname}: niets veranderd`),
+                                    onSuccess: (r) => toast(r.new ? tr("p.config_backup.nieuwe_versie_van", { hostname: n.hostname }) : tr("common.f.niets_veranderd", { name: n.hostname })),
                                     onError: (e) => toast(msg(e), "error"),
                                   },
                                 )
@@ -222,7 +222,7 @@ function FirewallsCard({ firewalls, admin, onPick }: { firewalls: CbFirewall[]; 
                           run.mutate(
                             { kind: "opnsense", id: f.id, name: f.name },
                             {
-                              onSuccess: (r) => toast(r.new ? tr("p.config_backup.nieuwe_versie_van_2", { name: f.name }) : `${f.name}: niets veranderd`),
+                              onSuccess: (r) => toast(r.new ? tr("p.config_backup.nieuwe_versie_van_2", { name: f.name }) : tr("common.f.niets_veranderd", { name: f.name })),
                               onError: (e) => toast(msg(e), "error"),
                             },
                           )
@@ -267,7 +267,7 @@ function FirewallDialog({ f, onClose }: { f: CbFirewall | null; onClose: () => v
   const [key, setKey] = useState("");
   const [secret, setSecret] = useState("");
   return (
-    <Modal title={f ? `${f.name} wijzigen` : tr("p.config_backup.opnsense_toevoegen")} onClose={onClose}>
+    <Modal title={f ? tr("common.f.wijzigen", { name: f.name }) : tr("p.config_backup.opnsense_toevoegen")} onClose={onClose}>
       <div className="space-y-3 text-sm">
         <div>
           <Label htmlFor="fw-name">{tr("common.naam")}</Label>
@@ -528,7 +528,7 @@ function RestoreDialog({ v, onClose }: { v: CbVersion; onClose: () => void }) {
           {result.before && <p>{tr("p.config_backup.de_stand_van_vlak_ervoor", { when: when(result.before.taken_at) })}</p>}
           {result.restored?.map((r) => (
             <p key={r.path} className="font-mono text-xs">
-              {r.error ? `✗ ${r.path}: ${r.error}` : `✓ ${r.path}${r.saved ? ` (oude inhoud in ${r.saved})` : ""}`}
+              {r.error ? `✗ ${r.path}: ${r.error}` : `✓ ${r.path}${r.saved ? tr("p.config_backup.oude_inhoud_in", { v: r.saved }) : ""}`}
             </p>
           ))}
           <div className="text-right">

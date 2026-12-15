@@ -200,7 +200,7 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
                         </td>
                         <td className={tdClass + " min-w-32"}>
                           {typeof d.wearout === "number" ? (
-                            <Meter value={100 - d.wearout} warn={80} crit={90} label={`${d.devpath} slijtage`} />
+                            <Meter value={100 - d.wearout} warn={80} crit={90} label={tr("c.pve.disks.slijtage_f", { name: d.devpath })} />
                           ) : (
                             <span className="text-slate-500">–</span>
                           )}
@@ -257,7 +257,7 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
                   </button>
                   <Badge tone={p.health === "ONLINE" ? "green" : p.health === "DEGRADED" ? "amber" : "red"}>{p.health}</Badge>
                   <div className="min-w-48 flex-1">
-                    <Meter value={(p.alloc / p.size) * 100} warn={80} crit={90} label={`${p.name} vol`} />
+                    <Meter value={(p.alloc / p.size) * 100} warn={80} crit={90} label={tr("c.pve.disks.vol", { name: p.name })} />
                   </div>
                   <span className="text-xs text-slate-500 tabular-nums">
                     {tr("common.van_3", { formatBytes: formatBytes(p.alloc), formatBytes2: formatBytes(p.size) })}
@@ -310,7 +310,7 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
       {dialog?.kind === "create" && <CreateDialog node={node} free={free} run={run} pending={pending} onClose={close} />}
       {(dialog?.kind === "wipe" || dialog?.kind === "gpt") && (
         <TypedConfirm
-          title={dialog.kind === "wipe" ? `${dialog.d.devpath} wissen` : tr("c.pve.disks.een_gpt_geven", { devpath: dialog.d.devpath })}
+          title={dialog.kind === "wipe" ? tr("common.f.wissen", { name: dialog.d.devpath }) : tr("c.pve.disks.een_gpt_geven", { devpath: dialog.d.devpath })}
           expect={dialog.d.devpath}
           confirmLabel={dialog.kind === "wipe" ? tr("common.wissen") : tr("c.pve.disks.gpt_geven_2")}
           pending={pending}

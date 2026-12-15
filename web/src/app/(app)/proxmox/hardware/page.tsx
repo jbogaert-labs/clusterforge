@@ -255,7 +255,7 @@ function HostHardware({ dc, node, nodeId, hw }: { dc: Datacenter; node: string; 
       {dialog === "setup" && <SetupDialog node={node} nodeId={nodeId} hw={hw} selected={[...selected]} onClose={() => setDialog(null)} />}
       {dialog === "reboot" && (
         <TypedConfirm
-          title={`${node} herstarten`}
+          title={tr("common.f.herstarten", { name: node })}
           expect={node}
           confirmLabel={tr("common.herstarten")}
           pending={pending}

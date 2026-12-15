@@ -52,7 +52,7 @@ function Services({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onCh
     onChange({ calls: [{ path }], before: say(`${s.description || s.name} ${word}.`) });
   };
   return (
-    <Card title={`Diensten${q.data ? tr("p.opnsense.diensten.gestopt", { length: rows.filter((s) => !s.running).length }) : ""}`}>
+    <Card title={tr("common.f.diensten") + `${q.data ? tr("p.opnsense.diensten.gestopt", { length: rows.filter((s) => !s.running).length }) : ""}`}>
       {q.isError ? (
         <p className="text-sm text-red-700 dark:text-red-400">{(q.error as Error).message}</p>
       ) : (
@@ -104,7 +104,7 @@ function Plugins({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onCha
     .sort((a, b) => Number(b.installed) - Number(a.installed) || a.name.localeCompare(b.name));
   const installed = (q.data?.plugin ?? []).filter((p) => p.installed === "1").length;
   return (
-    <Card title={`Plugins${q.data ? ` · ${installed} geïnstalleerd` : ""}`}>
+    <Card title={`Plugins${q.data ? tr("p.opnsense.diensten.n_geinstalleerd", { count: installed }) : ""}`}>
       {q.isError ? (
         <p className="text-sm text-red-700 dark:text-red-400">{(q.error as Error).message}</p>
       ) : (

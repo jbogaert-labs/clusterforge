@@ -8,7 +8,7 @@ import { Empty, QueryState, tableClass, tdClass, thClass } from "@/components/in
 import { Alert, Badge, Button, Card, Input, PageHeader } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { call } from "@/lib/replace";
-import { tr } from "@/lib/tr";
+import { tr, fmtDec, fmtLocale } from "@/lib/tr";
 
 // Capaciteitsplanning (backlog 4): per schijf de groei en wanneer hij vol
 // zit, met een drempel in weken voor het overzicht. Backlog 23: ook het
@@ -72,7 +72,7 @@ function Spark({ points }: { points: Point[] }) {
 // cpuGrowth: de groei van de CPU-piek in procentpunten per week.
 function cpuGrowth(perWeek: number) {
   const p = perWeek / 100;
-  return `${p >= 0 ? "+" : ""}${p.toFixed(1).replace(".", ",")} %-punt`;
+  return tr("common.f.procentpunt", { v: (p >= 0 ? "+" : "") + p.toLocaleString(fmtLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
 }
 
 function kindLabel(kind: Item["kind"]) {
@@ -109,7 +109,7 @@ function ItemsTable({ items, mode }: { items: Item[]; mode: Mode }) {
                   it.vcpus !== undefined &&
                   it.cores !== undefined && (
                     <span className="block text-xs text-slate-500">
-                      {tr("p.onderhoud.capaciteit.vcpu_op_cores", { vcpus: it.vcpus, cores: it.cores })}{it.cores > 0 && it.vcpus > it.cores && ` (${(it.vcpus / it.cores).toFixed(1).replace(".", ",")}×)`}
+                      {tr("p.onderhoud.capaciteit.vcpu_op_cores", { vcpus: it.vcpus, cores: it.cores })}{it.cores > 0 && it.vcpus > it.cores && ` (${fmtDec((it.vcpus / it.cores), 1)}×)`}
                     </span>
                   )
                 ) : (
@@ -199,7 +199,7 @@ export default function CapacityPage() {
             </Card>
             {soon.length > 0 && (
               <Alert>
-                {soon.length === 1 ? tr("p.onderhoud.capaciteit.een_schijf_zit") : `${soon.length} schijven zitten`} {" "}{tr("p.onderhoud.capaciteit.binnen", { weeks: data.weeks })}{" "}{data.weeks === 1 ? tr("p.onderhoud.capaciteit.week") : tr("p.onderhoud.capaciteit.weken")} {" "}{tr("p.onderhoud.capaciteit.vol_maak_ruimte_vrij_bij")}{" "}
+                {soon.length === 1 ? tr("p.onderhoud.capaciteit.een_schijf_zit") : tr("p.onderhoud.capaciteit.n_schijven_zitten", { count: soon.length })} {" "}{tr("p.onderhoud.capaciteit.binnen", { weeks: data.weeks })}{" "}{data.weeks === 1 ? tr("p.onderhoud.capaciteit.week") : tr("p.onderhoud.capaciteit.weken")} {" "}{tr("p.onderhoud.capaciteit.vol_maak_ruimte_vrij_bij")}{" "}
                 <Link href="/onderhoud/resources" className="underline">
                   {tr("p.onderhoud.capaciteit.resources")}</Link>{" "}
                 {tr("p.onderhoud.capaciteit.of_vergroot_de_schijf")}</Alert>

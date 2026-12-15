@@ -15,7 +15,7 @@ import { Badge, Button, Card, PageHeader, Select } from "@/components/ui";
 import { formatWhen } from "@/lib/docs";
 import { call } from "@/lib/replace";
 import { duration } from "@/lib/verify";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale, fmtDec } from "@/lib/tr";
 
 // Wekelijks rapport (backlog 2): uptime, updates, back-ups en schijven van
 // één week op één afdrukbare pagina. "Deze week" op de startpagina is de
@@ -192,7 +192,7 @@ const linkClass =
   "text-brand-600 hover:underline dark:text-sky-300 print:text-inherit print:no-underline";
 
 function dayLabel(iso: string) {
-  return new Date(iso).toLocaleDateString("nl-BE", {
+  return new Date(iso).toLocaleDateString(fmtLocale(), {
     day: "numeric",
     month: "long",
   });
@@ -202,7 +202,7 @@ function weekLabel(monday: string) {
   const d = new Date(`${monday}T12:00:00`);
   const end = new Date(d);
   end.setDate(d.getDate() + 6);
-  return `${d.toLocaleDateString("nl-BE", { day: "numeric", month: "short" })} – ${end.toLocaleDateString("nl-BE", { day: "numeric", month: "short", year: "numeric" })}`;
+  return `${d.toLocaleDateString(fmtLocale(), { day: "numeric", month: "short" })} – ${end.toLocaleDateString(fmtLocale(), { day: "numeric", month: "short", year: "numeric" })}`;
 }
 
 function gib(bytes: number) {
@@ -388,7 +388,7 @@ function Report({ r }: { r: WeekReport }) {
                     {l.title}{" "}
                     <span className="text-slate-500">
                       {l.detail}
-                      {l.at && ` (${new Date(l.at).toLocaleString("nl-BE")})`}
+                      {l.at && ` (${new Date(l.at).toLocaleString(fmtLocale())})`}
                     </span>
                   </li>
                 ))}
@@ -409,7 +409,7 @@ function Report({ r }: { r: WeekReport }) {
                     {l.at && (
                       <span className="text-slate-500">
                         {" "}
-                        ({new Date(l.at).toLocaleString("nl-BE")})
+                        ({new Date(l.at).toLocaleString(fmtLocale())})
                       </span>
                     )}
                   </li>
@@ -640,10 +640,10 @@ function BackupsCard({ r }: { r: WeekReport }) {
 }
 
 const verifyWords = {
-  pass: "geslaagd",
-  warning: "waarschuwing",
-  fail: "mislukt",
-  error: "fout",
+  pass: tr("common.geslaagd"),
+  warning: tr("common.waarschuwing"),
+  fail: tr("common.mislukt"),
+  error: tr("common.fout"),
 } as const;
 
 const diskKinds: Record<Disk["kind"], string> = {
@@ -891,7 +891,7 @@ function RolloutsWeekCard({ ro }: { ro: NonNullable<WeekReport["rollouts"]> }) {
 
 // mins: seconden als "45 s" of "3,5 min".
 function mins(sec: number): string {
-  return sec < 60 ? `${Math.round(sec)} s` : `${(sec / 60).toLocaleString("nl-BE", { maximumFractionDigits: 1 })} min`;
+  return sec < 60 ? `${Math.round(sec)} s` : `${(sec / 60).toLocaleString(fmtLocale(), { maximumFractionDigits: 1 })} min`;
 }
 
 // ApiWeekCard: per API-token hoeveel het gevraagd werd (backlog 98), met
@@ -924,7 +924,7 @@ function ApiWeekCard({ items }: { items: NonNullable<WeekReport["api"]> }) {
                 )}
               </td>
               <td className="py-1 pr-3 text-right tabular-nums">
-                {a.requests.toLocaleString("nl-BE")}
+                {a.requests.toLocaleString(fmtLocale())}
               </td>
               <td
                 className={`py-1 pr-3 text-right tabular-nums ${a.new_ips > 0 ? "text-amber-700 dark:text-amber-300" : ""}`}
@@ -1014,7 +1014,7 @@ function CompareCard({
       label: tr("p.rapporten.week.gemiddelde_uptime"),
       key: "uptime_avg",
       better: "up",
-      fmt: (v) => (v < 0 ? "–" : `${v.toFixed(2).replace(".", ",")} %`),
+      fmt: (v) => (v < 0 ? "–" : `${fmtDec(v, 2)} %`),
     },
     { label: tr("p.rapporten.week.keren_plat"), key: "outages", better: "down" },
     {
@@ -1066,7 +1066,7 @@ function CompareCard({
                       <Badge tone={good ? "green" : "red"}>
                         {diff > 0 ? "+" : "−"}
                         {row.key === "uptime_avg"
-                          ? `${Math.abs(diff).toFixed(2).replace(".", ",")} %-punt`
+                          ? tr("common.f.procentpunt", { v: Math.abs(diff).toLocaleString(fmtLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })
                           : row.key === "down_seconds"
                             ? duration(Math.abs(diff))
                             : Math.abs(diff)}
@@ -1178,7 +1178,7 @@ function LastTestsTable({ items, what }: { items: LastTest[]; what: string }) {
               className={`py-1 pr-3 ${c.old ? "text-amber-700 dark:text-amber-300" : ""}`}
               title={c.old ? tr("p.rapporten.week.ouder_dan_vijf_weken") : undefined}
             >
-              {new Date(c.at).toLocaleDateString("nl-BE")}
+              {new Date(c.at).toLocaleDateString(fmtLocale())}
               {c.old && " (oud)"}
             </td>
             <td className="py-1">

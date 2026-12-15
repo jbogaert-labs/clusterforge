@@ -27,7 +27,7 @@ import {
 import { stillDown as disasterStillDown } from "@/lib/disaster";
 import { useIsAdmin } from "@/lib/inventory";
 import { jobActive, useCancelJob, useJob } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export default function TestRunPage() {
   return (
@@ -37,7 +37,7 @@ export default function TestRunPage() {
   );
 }
 
-const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "medium" });
+const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "medium" });
 const dlClass = "grid gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[9rem_1fr]";
 const dtClass = "text-slate-500";
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
@@ -111,12 +111,12 @@ function TestRunInner() {
                               ? tr("p.tests.detail.rampoefening_afbreken_clusterforge_start")
                               : disaster.kind === "vip_loss"
                                 ? tr("p.tests.detail.rampoefening_afbreken_clusterforge_start_2")
-                                : tr("p.tests.detail.rampoefening_afbreken_clusterforge_zet_m", { unit: disaster.unit || "de dienst" })
+                                : tr("p.tests.detail.rampoefening_afbreken_clusterforge_zet_m", { unit: disaster.unit || tr("common.de_dienst") })
                             : vm
                             ? tr("p.tests.detail.test_afbreken_clusterforge_start_de")
                             : restartAll
                             ? tr("p.tests.detail.test_afbreken_de_herstart_is")
-                            : tr("p.tests.detail.test_afbreken_clusterforge_zet_meteen", { unit: run.data?.definition?.unit || "de dienst" });
+                            : tr("p.tests.detail.test_afbreken_clusterforge_zet_meteen", { unit: run.data?.definition?.unit || tr("common.de_dienst") });
                         if (await askConfirm(question)) cancel.mutate(job.data!.id);
                       }}
                     >
@@ -270,7 +270,7 @@ function Restart({ r }: { r: NonNullable<FailoverMeasurements["restart"]> }) {
           {r.nodes
             .map(
               (n) =>
-                `${n.hostname}${n.arbiter ? " (scheidsrechter)" : ""} ${
+                `${n.hostname}${n.arbiter ? tr("common.f.scheidsrechter_suffix") : ""} ${
                   n.error ? n.error : n.back_ms !== null ? `na ${seconds(n.back_ms)}` : tr("p.tests.detail.niet_terug")
                 }`,
             )

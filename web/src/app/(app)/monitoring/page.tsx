@@ -78,7 +78,7 @@ export default function MonitoringPage() {
           )}
           {withoutAgent > 0 && (
             <p className="mt-3 text-xs text-slate-500">
-              {withoutAgent} {withoutAgent === 1 ? "node heeft" : tr("p.monitoring.nodes_hebben")} {" "}{tr("p.monitoring.nog_geen_agent_en")}{" "}{withoutAgent === 1 ? tr("p.monitoring.telt") : tr("p.monitoring.tellen")}{" "}
+              {withoutAgent} {withoutAgent === 1 ? tr("common.f.node_heeft") : tr("p.monitoring.nodes_hebben")} {" "}{tr("p.monitoring.nog_geen_agent_en")}{" "}{withoutAgent === 1 ? tr("p.monitoring.telt") : tr("p.monitoring.tellen")}{" "}
               {tr("p.monitoring.niet_mee")}{" "}
               <Link href="/nodes" className="underline">
                 {tr("p.monitoring.naar_nodes")}</Link>

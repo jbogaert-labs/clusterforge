@@ -493,7 +493,7 @@ export function AllTab({ id, namespace, system, type, onType }: TabProps & { typ
   const objects = useKubeObjects(id, chosen, namespace, system);
   const groups = new Map<string, KubeResourceType[]>();
   for (const t of types.data ?? []) {
-    const g = t.group || "kern (v1)";
+    const g = t.group || tr("c.kube.resources.kern");
     groups.set(g, [...(groups.get(g) ?? []), t]);
   }
   return (
@@ -561,7 +561,7 @@ export function AllTab({ id, namespace, system, type, onType }: TabProps & { typ
                     </ObjectLink>
                   </td>
                   {chosen.namespaced && <td className={tdClass}>{o.namespace}</td>}
-                  <td className={cx(tdClass, o.status.startsWith("Niet ") && "text-amber-700 dark:text-amber-300")}>
+                  <td className={cx(tdClass, (o.status.startsWith("Niet ") || o.status.startsWith("Not ")) && "text-amber-700 dark:text-amber-300")}>
                     {o.status || "–"}
                   </td>
                   <td className={`${tdClass} text-slate-500`} title={o.created_at}>

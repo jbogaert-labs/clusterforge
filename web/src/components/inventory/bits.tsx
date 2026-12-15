@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Alert, Badge } from "@/components/ui";
 import { connections, envInfo, lifecycleInfo, statuses, type AgentSummary, type Status } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 export function EnvBadge({ env }: { env: string }) {
   const e = envInfo(env);
@@ -26,7 +26,7 @@ export function StatusBadge({ status, reason }: { status: Status; reason?: strin
   );
 }
 
-const sinceFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
+const sinceFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "short", timeStyle: "short" });
 
 // StatusNote legt uit waarom iets niet gezond is, met sinds wanneer.
 export function StatusNote({ status, reason, since }: { status: Status; reason: string; since: string | null }) {
@@ -68,7 +68,7 @@ export function formatBytes(n: number) {
     n /= 1024;
     i++;
   }
-  return `${n.toLocaleString("nl-BE", { maximumFractionDigits: n < 10 && i > 0 ? 1 : 0 })} ${units[i]}`;
+  return `${n.toLocaleString(fmtLocale(), { maximumFractionDigits: n < 10 && i > 0 ? 1 : 0 })} ${units[i]}`;
 }
 
 export function formatDuration(seconds: number) {
@@ -84,10 +84,10 @@ export function formatDuration(seconds: number) {
 export function ago(iso: string | null | undefined, now = Date.now()) {
   if (!iso) return tr("common.nooit");
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  if (s < 60) return `${s} s geleden`;
-  if (s < 3600) return `${Math.floor(s / 60)} min geleden`;
-  if (s < 86400) return `${Math.floor(s / 3600)} u geleden`;
-  return `${Math.floor(s / 86400)} d geleden`;
+  if (s < 60) return tr("common.f.s_geleden", { n: s });
+  if (s < 3600) return tr("common.f.min_geleden", { n: Math.floor(s / 60) });
+  if (s < 86400) return tr("common.f.u_geleden", { n: Math.floor(s / 3600) });
+  return tr("common.f.d_geleden", { n: Math.floor(s / 86400) });
 }
 
 export function Tags({ tags }: { tags: string[] }) {

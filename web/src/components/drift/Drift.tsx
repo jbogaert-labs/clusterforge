@@ -19,9 +19,9 @@ import {
   type DriftReport,
   type DriftSource,
 } from "@/lib/drift";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
 
 // upgradeCommand werkt cf-agent bij zonder opnieuw aan te melden.
 export function upgradeCommand() {
@@ -149,7 +149,7 @@ function DriftCard({
   // ClusterForge bij bestanden alleen een vingerafdruk.
   const canRemediate = isAdmin && src?.kind === "template" && (r?.nodes.some((n) => n.findings.some((f) => !f.ignored)) ?? false);
   const last = r?.nodes.reduce<string | null>((acc, n) => (n.checked_at && (!acc || n.checked_at > acc) ? n.checked_at : acc), null);
-  const lastText = ` · laatste controle ${last ? timeFmt.format(new Date(last)) : tr("c.drift.drift.nog_niet_gedaan")}`;
+  const lastText = ` · ${tr("c.drift.drift.laatste_controle")} ${last ? timeFmt.format(new Date(last)) : tr("c.drift.drift.nog_niet_gedaan")}`;
   return (
     <Card
       title={
@@ -158,7 +158,7 @@ function DriftCard({
             {tr("c.drift.drift.drift_2")}{src && (
               <span className="mt-0.5 block text-sm font-normal text-slate-500">
                 {src.kind === "baseline"
-                  ? tr("c.drift.drift.baseline_van_revisie", { timeFmt: src.baseline_at ? timeFmt.format(new Date(src.baseline_at)) : "onbekende datum", spec_revision: src.spec_revision })
+                  ? tr("c.drift.drift.baseline_van_revisie", { timeFmt: src.baseline_at ? timeFmt.format(new Date(src.baseline_at)) : tr("common.f.onbekende_datum"), spec_revision: src.spec_revision })
                   : src.kind === "component"
                     ? tr("c.drift.drift.de_database_van_clusterforge_revisie", { spec_revision: src.spec_revision })
                     : tr("c.drift.drift.template_spec_revisie", { template: src.template, template_version: src.template_version, spec_revision: src.spec_revision })}
@@ -223,7 +223,7 @@ function itemsText(it: NonNullable<DriftSource["items"]>) {
   const parts = [
     it.packages.length > 0 && `${it.packages.length} ${it.packages.length === 1 ? "pakket" : "pakketten"}`,
     it.services.length > 0 && `${it.services.length} ${it.services.length === 1 ? "service" : "services"}`,
-    it.files.length > 0 && `${it.files.length} ${it.files.length === 1 ? "bestand of map" : "bestanden en mappen"}`,
+    it.files.length > 0 && (it.files.length === 1 ? tr("c.drift.drift.een_bestand_map") : tr("c.drift.drift.n_bestanden_mappen", { count: it.files.length })),
   ].filter(Boolean);
   return parts.join(", ");
 }
@@ -245,7 +245,7 @@ function NodeSummary({ n }: { n: DriftNode }) {
       )}
       {ignored > 0 && <span className="text-xs text-slate-500">{tr("c.drift.drift.genegeerd", { ignored })}</span>}
       <span className="text-xs text-slate-500">
-        {n.checked_at ? `gecontroleerd ${ago(n.checked_at)}` : skippedOnly ? n.skipped : tr("c.drift.drift.nog_niet_gecontroleerd")}
+        {n.checked_at ? tr("c.drift.drift.gecontroleerd", { v: ago(n.checked_at) }) : skippedOnly ? n.skipped : tr("c.drift.drift.nog_niet_gecontroleerd")}
       </span>
     </>
   );

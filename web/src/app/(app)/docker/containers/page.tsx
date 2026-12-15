@@ -232,7 +232,7 @@ function Containers() {
                             <tr key={r.c.Id}>
                               {isAdmin && (
                                 <td className={tdClass}>
-                                  <input type="checkbox" aria-label={`${r.name} kiezen`} checked={selected.has(key(r))} onChange={() => toggle(r)} />
+                                  <input type="checkbox" aria-label={tr("common.f.kiezen", { name: r.name })} checked={selected.has(key(r))} onChange={() => toggle(r)} />
                                 </td>
                               )}
                               <td className={tdClass}>

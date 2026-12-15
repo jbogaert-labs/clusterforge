@@ -115,7 +115,7 @@ function Revisions({ c }: { c: OpnCluster }) {
       {error && <Alert>{error}</Alert>}
       {diff && (
         <Card
-          title={diff.changed === 0 ? tr("p.opnsense.revisies.geen_verschil") : diff.changed < 0 ? tr("p.opnsense.revisies.te_groot_om_te_vergelijken") : `${diff.changed} regels anders`}
+          title={diff.changed === 0 ? tr("p.opnsense.revisies.geen_verschil") : diff.changed < 0 ? tr("p.opnsense.revisies.te_groot_om_te_vergelijken") : tr("common.f.n_regels_anders", { count: diff.changed })}
         >
           {diff.changed > 0 && (
             <pre className="max-h-[32rem] overflow-auto rounded-md bg-slate-900 p-3 text-xs leading-relaxed text-slate-100 dark:bg-black">

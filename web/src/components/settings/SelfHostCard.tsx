@@ -7,12 +7,12 @@ import { useOidcSession } from "@/lib/auth";
 import { ConfirmCode, useConfirmBody } from "@/components/settings/ConfirmCode";
 import { SelfHealth } from "@/components/settings/SelfHealth";
 import { useCheckImage, useMetricsImport, useSelfInfo, useSelfMove, useSelfUpdate, type SelfJob, type SelfTarget } from "@/lib/selfhost";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const statusTone = { succeeded: "green", failed: "red", canceled: "slate", running: "blue", queued: "blue" } as const;
 const statusLabel: Record<string, string> = {
   succeeded: tr("c.settings.selfhostcard.gelukt"),
-  failed: "mislukt",
+  failed: tr("common.mislukt"),
   canceled: tr("c.settings.selfhostcard.geannuleerd"),
   running: tr("common.loopt"),
   queued: tr("common.wacht_2"),
@@ -25,7 +25,7 @@ function JobLine({ j }: { j: SelfJob }) {
       <Link href={`/taken/detail?id=${j.id}`} className="underline">
         {j.title}
       </Link>
-      <span className="text-xs text-slate-500">{new Date(j.created_at).toLocaleString("nl-BE")}</span>
+      <span className="text-xs text-slate-500">{new Date(j.created_at).toLocaleString(fmtLocale())}</span>
       {j.error && <span className="w-full text-xs text-red-700 dark:text-red-300">{j.error}</span>}
     </li>
   );

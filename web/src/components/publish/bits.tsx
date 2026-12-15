@@ -9,10 +9,10 @@ import { tr } from "@/lib/tr";
 export function ago(iso?: string) {
   if (!iso) return tr("c.publish.bits.nog_nooit");
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-  if (s < 60) return `${s} s geleden`;
-  if (s < 3600) return `${Math.round(s / 60)} min geleden`;
-  if (s < 86400) return `${Math.round(s / 3600)} u geleden`;
-  return `${Math.round(s / 86400)} d geleden`;
+  if (s < 60) return tr("common.f.s_geleden", { n: s });
+  if (s < 3600) return tr("common.f.min_geleden", { n: Math.round(s / 60) });
+  if (s < 86400) return tr("common.f.u_geleden", { n: Math.round(s / 3600) });
+  return tr("common.f.d_geleden", { n: Math.round(s / 86400) });
 }
 
 export function AKBadge({ state }: { state: AKState }) {
@@ -54,7 +54,7 @@ export function StatusBar({ ov, admin }: { ov: PublishOverview; admin: boolean }
           {tr("c.publish.bits.hoofddomein")}{" "}<span className="font-medium">{ov.settings.domain}</span>
         </span>
         <span className="text-slate-600 dark:text-slate-300">
-          {tr("c.publish.bits.webdiensten_niet_gepubliceerd", { web: c.web, unpublished: c.unpublished })}{c.internal ? ` (${c.internal} intern verborgen)` : ""} {" "}{tr("c.publish.bits.proxy_hosts", { hosts: c.hosts })}{" "}
+          {tr("c.publish.bits.webdiensten_niet_gepubliceerd", { web: c.web, unpublished: c.unpublished })}{c.internal ? tr("c.publish.bits.intern_verborgen", { count: c.internal }) : ""} {" "}{tr("c.publish.bits.proxy_hosts", { hosts: c.hosts })}{" "}
           {tr("c.publish.bits.beheerd_achter_authentik", { managed: c.managed, protected: c.protected })}</span>
         {admin && (
           <Button variant="secondary" className="ml-auto" disabled={refresh.isPending} onClick={() => refresh.mutate()}>

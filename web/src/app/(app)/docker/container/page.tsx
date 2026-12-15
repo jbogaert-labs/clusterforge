@@ -137,7 +137,7 @@ function ContainerDetail() {
                   variant="secondary-danger"
                   onClick={() =>
                     void run(node, hostname, [{ method: "DELETE", path: cpath(d.Id), query: { force: "1" } }], {
-                      what: tr("p.docker.container.container_verwijderen_op_volumes_blijven", { name, hostname, v: running ? " (hij draait; hij wordt eerst gestopt)" : "" }),
+                      what: tr("p.docker.container.container_verwijderen_op_volumes_blijven", { name, hostname, v: running ? tr("p.docker.container.draait_eerst_gestopt") : "" }),
                     })
                   }
                 >
@@ -387,7 +387,7 @@ function LiveStats({ node, id }: { node: string; id: string }) {
         points={hist.map((h) => h.s.mem_usage)}
       />
       <Meter label={tr("common.netwerk")} value={rx === null ? "…" : `↓ ${formatBytes(rx)}/s`} sub={tx === null ? undefined : `↑ ${formatBytes(tx)}/s`} />
-      <Meter label={tr("common.schijf_2")} value={`${formatBytes(s.block_read)} gelezen`} sub={`${formatBytes(s.block_write)} geschreven · ${s.pids} processen`} />
+      <Meter label={tr("common.schijf_2")} value={tr("p.docker.container.gelezen", { v: formatBytes(s.block_read) })} sub={tr("p.docker.container.geschreven_processen", { v: formatBytes(s.block_write), pids: s.pids })} />
     </div>
   );
 }

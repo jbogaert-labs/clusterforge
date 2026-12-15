@@ -12,9 +12,9 @@ import { specSources, useSpecHistory, type SpecRevision } from "@/lib/deploy";
 import { CommitLink } from "@/components/gitops/bits";
 import { SpecEditDialog } from "@/components/inventory/SpecEdit";
 import type { ClusterDetail } from "@/lib/inventory";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
-const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
+const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
 const none = <span className="text-slate-400">–</span>;
 
 // SpecCard toont de gewenste staat van een cluster uit een template: de

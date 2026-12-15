@@ -119,10 +119,10 @@ const undo: Record<Dialog, string> = {
 };
 
 const dialogs: Record<Dialog, { title: (h: string) => string; confirm: string; danger?: boolean; impact?: (h: string) => string }> = {
-  maintenance: { title: (h) => `${h} in onderhoud zetten`, confirm: tr("c.inventory.nodelifecyclecard.in_onderhoud_zetten"), impact: (h) => tr("c.inventory.nodelifecyclecard.wat_raakt_het_onderhoud_van", { h }) },
+  maintenance: { title: (h) => tr("c.inventory.lifecycle.onderhoud_titel", { name: h }), confirm: tr("c.inventory.nodelifecyclecard.in_onderhoud_zetten"), impact: (h) => tr("c.inventory.nodelifecyclecard.wat_raakt_het_onderhoud_van", { h }) },
   activate: { title: (h) => tr("c.inventory.nodelifecyclecard.onderhoud_van_beeindigen", { h }), confirm: tr("c.inventory.nodelifecyclecard.onderhoud_beeindigen_2") },
-  reboot: { title: (h) => `${h} herstarten`, confirm: tr("common.herstarten"), danger: true, impact: (h) => tr("c.inventory.nodelifecyclecard.wat_raakt_het_herstarten_van", { h }) },
-  shutdown: { title: (h) => `${h} afsluiten`, confirm: tr("common.afsluiten"), danger: true, impact: (h) => tr("c.inventory.nodelifecyclecard.wat_raakt_het_afsluiten_van", { h }) },
+  reboot: { title: (h) => tr("common.f.herstarten", { name: h }), confirm: tr("common.herstarten"), danger: true, impact: (h) => tr("c.inventory.nodelifecyclecard.wat_raakt_het_herstarten_van", { h }) },
+  shutdown: { title: (h) => tr("common.f.afsluiten", { name: h }), confirm: tr("common.afsluiten"), danger: true, impact: (h) => tr("c.inventory.nodelifecyclecard.wat_raakt_het_afsluiten_van", { h }) },
 };
 
 function ActionDialog({
@@ -180,7 +180,7 @@ function ActionDialog({
         : tr("c.inventory.nodelifecyclecard.telt_daarna_weer_mee_voor", { host });
       break;
     case "reboot":
-      text = tr("c.inventory.nodelifecyclecard.herstart_en_clusterforge_wacht_tot", { host, v: inMaintenance ? "; hij blijft in onderhoud" : " en maakt hem daarna weer actief" });
+      text = tr("c.inventory.nodelifecyclecard.herstart_en_clusterforge_wacht_tot", { host, v: inMaintenance ? tr("c.inventory.nodelifecyclecard.blijft_in_onderhoud") : tr("c.inventory.nodelifecyclecard.daarna_weer_actief") });
       break;
     case "shutdown":
       text = tr("c.inventory.nodelifecyclecard.gaat_uit_en_blijft_in", { host });

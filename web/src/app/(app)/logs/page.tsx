@@ -38,7 +38,7 @@ import {
   type LogView,
   type RangeId,
 } from "@/lib/logs";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 function errText(e: unknown) {
   return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
@@ -79,10 +79,10 @@ const levelRank: Record<string, number> = { error: 4, warn: 3, info: 2, debug: 1
 function fmtTime(iso: string | undefined, withDate: boolean) {
   if (!iso) return "—";
   const d = new Date(iso);
-  const t = d.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const t = d.toLocaleTimeString(fmtLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const ms = String(d.getMilliseconds()).padStart(3, "0");
   if (!withDate) return `${t}.${ms}`;
-  return `${d.toLocaleDateString("nl-BE", { day: "2-digit", month: "2-digit" })} ${t}.${ms}`;
+  return `${d.toLocaleDateString(fmtLocale(), { day: "2-digit", month: "2-digit" })} ${t}.${ms}`;
 }
 
 // aroundOf: het midden van een eigen tijdvak, voor het veld Rond tijdstip.
@@ -1015,7 +1015,7 @@ function Histogram({
               key={i}
               type="button"
               className="group relative flex h-full flex-1 flex-col-reverse"
-              title={`${fmtTime(new Date(from).toISOString(), true)}: ${b.total} regels${b.errors ? `, ${b.errors} fouten` : ""}. Klik om in te zoomen.`}
+              title={tr("p.logs.balk_titel", { time: fmtTime(new Date(from).toISOString(), true), total: b.total, errors: b.errors ? tr("p.logs.n_fouten", { count: b.errors }) : "" })}
               onClick={() => onZoom(from, from + data.step)}
             >
               {b.per.map((c, s) =>
@@ -1138,7 +1138,7 @@ function Timeline({
                         <td colSpan={5 + groups.length} className="bg-slate-50 px-2 py-2 font-sans dark:bg-slate-800/60">
                           <div className="flex flex-wrap items-center gap-2 text-xs">
                             <span>
-                              {s?.hostname} · {s?.label} · {e.ts ? new Date(e.ts).toLocaleString("nl-BE") : tr("p.logs.zonder_tijd")}
+                              {s?.hostname} · {s?.label} · {e.ts ? new Date(e.ts).toLocaleString(fmtLocale()) : tr("p.logs.zonder_tijd")}
                             </span>
                             {e.ts && (
                               <>

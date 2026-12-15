@@ -20,7 +20,7 @@ import {
   type SecurityOverview,
   type Severity,
 } from "@/lib/security";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const tabs = [
   { key: "bevindingen", label: tr("p.kwetsbaarheden.bevindingen") },
@@ -84,7 +84,7 @@ function Notices({ o, goFeeds, goNodes }: { o: SecurityOverview; goFeeds: () => 
       )}
       {o.stats.nodes_old_agent > 0 && (
         <Alert kind="info">
-          {o.stats.nodes_old_agent} {o.stats.nodes_old_agent === 1 ? "node heeft" : tr("common.nodes_hebben")} {" "}{tr("p.kwetsbaarheden.een_agent_ouder_dan_protocol", { protocol: o.protocol })}{" "}
+          {o.stats.nodes_old_agent} {o.stats.nodes_old_agent === 1 ? tr("common.f.node_heeft") : tr("common.nodes_hebben")} {" "}{tr("p.kwetsbaarheden.een_agent_ouder_dan_protocol", { protocol: o.protocol })}{" "}
           {o.stats.nodes_old_agent === 1 ? tr("p.kwetsbaarheden.wordt") : tr("p.kwetsbaarheden.worden")} {" "}{tr("p.kwetsbaarheden.nog_niet_gecontroleerd_werk_ze")}{" "}
           <Link href="/nodes" className="font-medium underline">
             {tr("common.nodes_agents_bijwerken")}</Link>
@@ -331,7 +331,7 @@ function FeedsTab({ o }: { o: SecurityOverview }) {
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-slate-500">{tr("common.regels")}</dt>
-              <dd className="tabular-nums">{f.entries.toLocaleString("nl-BE")}</dd>
+              <dd className="tabular-nums">{f.entries.toLocaleString(fmtLocale())}</dd>
             </div>
             <div className="break-all text-xs text-slate-500">{f.url}</div>
           </dl>
@@ -384,8 +384,8 @@ function GroupRow({ g, open, toggle, isAdmin }: { g: Group; open: boolean; toggl
           <span className="font-medium">{f.title}</span>
           <span className="block text-sm text-slate-500">
             {hosts.slice(0, 6).join(", ")}
-            {hosts.length > 6 && ` en ${hosts.length - 6} meer`} · {f.summary}
-            {accepted > 0 && ` · ${accepted} aanvaard`}
+            {hosts.length > 6 && tr("common.f.en_n_meer", { count: hosts.length - 6 })} · {f.summary}
+            {accepted > 0 && tr("p.kwetsbaarheden.n_aanvaard", { count: accepted })}
           </span>
         </span>
         <span className="text-xs text-slate-500">{open ? "▲" : "▼"}</span>

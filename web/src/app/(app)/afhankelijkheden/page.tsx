@@ -156,7 +156,7 @@ function DependenciesInner() {
         <Toggle label={tr("p.afhankelijkheden.voorstellen_tonen")} checked={showSuggested} onChange={setShowSuggested} />
         {suggestionCount > 0 && (
           <button type="button" className="text-brand-700 hover:underline dark:text-sky-300" onClick={() => setTab("voorstellen")}>
-            {suggestionCount === 1 ? "1 voorstel" : `${suggestionCount} voorstellen`}
+            {suggestionCount === 1 ? tr("common.f.een_voorstel") : tr("common.f.n_voorstellen", { count: suggestionCount })}
           </button>
         )}
       </div>
@@ -534,7 +534,7 @@ function Suggestions({ environment, clusterId, isAdmin }: { environment: Environ
 // externe dienst die uit verbindingen kwam.
 function consumersOf(idx: Index, id: string) {
   const names = (idx.consumers.get(id) ?? []).map((e) => label(idx, e.from));
-  return names.length ? names.join(", ") : "niemand meer";
+  return names.length ? names.join(", ") : tr("p.afhankelijkheden.niemand_meer");
 }
 
 // DepSuggestion is één voorgestelde afhankelijkheid met het bewijs: wat de

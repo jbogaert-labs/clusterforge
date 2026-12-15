@@ -250,7 +250,7 @@ function SectionCard({ n, s, admin, onChange }: { n: OpnFirewall; s: Section; ad
       )}
       {edit && s.fields && (
         <EditForm
-          title={edit === "new" ? tr("p.opnsense.nat.toevoegen", { what: s.what }) : `${name(edit)} wijzigen`}
+          title={edit === "new" ? tr("p.opnsense.nat.toevoegen", { what: s.what }) : tr("common.f.wijzigen", { name: name(edit) })}
           specs={s.fields(n, edit === "new" ? undefined : edit)}
           initial={values(edit === "new" ? undefined : edit)}
           isNew={edit === "new"}

@@ -282,7 +282,7 @@ function IfaceDialog({ node, type, edit, existing, run, pending, onClose }: { no
   const eths = existing.filter((e) => e.type === "eth" || e.type === "bond").map((e) => e.iface);
   return (
     <FormModal
-      title={edit ? `${edit.iface} wijzigen` : type === "bridge" ? tr("p.proxmox.netwerk.bridge_toevoegen") : type === "bond" ? tr("p.proxmox.netwerk.bond_toevoegen") : tr("p.proxmox.netwerk.vlan_toevoegen")}
+      title={edit ? tr("common.f.wijzigen", { name: edit.iface }) : type === "bridge" ? tr("p.proxmox.netwerk.bridge_toevoegen") : type === "bond" ? tr("p.proxmox.netwerk.bond_toevoegen") : tr("p.proxmox.netwerk.vlan_toevoegen")}
       onClose={onClose}
       onSubmit={submit}
       submitLabel={tr("p.proxmox.netwerk.klaarzetten")}

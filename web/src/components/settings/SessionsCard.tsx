@@ -6,7 +6,7 @@ import { ago } from "@/components/inventory/bits";
 import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { api, unwrap } from "@/lib/api/client";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 const key = ["auth", "sessions"] as const;
 
@@ -40,7 +40,7 @@ export function device(ua: string): string {
   return os ? tr("c.settings.sessionscard.op", { browser, os }) : browser;
 }
 
-const dateFmt = new Intl.DateTimeFormat("nl-BE", {
+const dateFmt = new Intl.DateTimeFormat(fmtLocale(), {
   dateStyle: "medium",
   timeStyle: "short",
 });
@@ -69,8 +69,8 @@ export function SessionsCard() {
     onSuccess: (r) => {
       toast(
         r.ended === 1
-          ? "1 andere sessie beëindigd"
-          : `${r.ended} andere sessies beëindigd`,
+          ? tr("c.settings.sessions.een_beeindigd")
+          : tr("c.settings.sessions.n_beeindigd", { count: r.ended }),
       );
       void qc.invalidateQueries({ queryKey: key });
     },
@@ -79,7 +79,7 @@ export function SessionsCard() {
     mutationFn: async () => unwrap(await api.DELETE("/auth/known-ips")),
     onSuccess: (r) => {
       toast(
-        r.cleared === 1 ? "1 adres gewist" : `${r.cleared} adressen gewist`,
+        r.cleared === 1 ? tr("c.settings.sessions.een_adres") : tr("c.settings.sessions.n_adressen", { count: r.cleared }),
       );
       void qc.invalidateQueries({ queryKey: key });
     },
@@ -152,7 +152,7 @@ export function SessionsCard() {
                 onClick={async () => {
                   if (
                     await askConfirm(
-                      tr("c.settings.sessionscard.sessie_van_beeindigen", { device: device(s.user_agent), ip: s.ip || "onbekend IP" }),
+                      tr("c.settings.sessionscard.sessie_van_beeindigen", { device: device(s.user_agent), ip: s.ip || tr("c.settings.sessions.onbekend_ip") }),
                     )
                   )
                     end.mutate(s.id);

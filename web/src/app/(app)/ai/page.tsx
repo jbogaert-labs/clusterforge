@@ -289,7 +289,7 @@ function MessageView({ m, actions }: { m: AiMessage; actions: AiAction[] }) {
         {[
           m.meta.model,
           m.meta.seconds ? `${Math.round(m.meta.seconds)} s` : "",
-          m.meta.rounds && m.meta.rounds > 1 ? `${m.meta.rounds} rondes` : "",
+          m.meta.rounds && m.meta.rounds > 1 ? tr("p.ai.n_rondes", { count: m.meta.rounds }) : "",
           auditTimeFmt.format(new Date(m.created_at)),
         ]
           .filter(Boolean)

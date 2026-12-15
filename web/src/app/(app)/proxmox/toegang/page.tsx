@@ -11,7 +11,7 @@ import { Check, FormModal } from "@/components/pve/guest/common";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { createPveToken, usePveGet, type Datacenter, type PveAcl, type PveGroup, type PveRealm, type PveRole, type PveTokenCreated, type PveUser } from "@/lib/pve";
-import { tr } from "@/lib/tr";
+import { tr, fmtLocale } from "@/lib/tr";
 
 // Gebruikers, groepen, rechten en API-tokens van Proxmox (fase 26 M6).
 // Alleen voor beheerders: /access is voor kijkers afgeschermd.
@@ -107,7 +107,7 @@ function AccessView({ dc }: { dc: Datacenter }) {
                                 <li key={t.tokenid} className="flex items-center gap-2 text-xs">
                                   <span className="font-mono">{t.tokenid}</span>
                                   {t.privsep ? <Badge tone="blue">{tr("p.proxmox.toegang.eigen_rechten")}</Badge> : <Badge tone="amber">{tr("p.proxmox.toegang.rechten_van_gebruiker")}</Badge>}
-                                  {t.expire ? <span className="text-slate-500">{tr("common.tot_2")}{" "}{new Date(t.expire * 1000).toLocaleDateString("nl-BE")}</span> : null}
+                                  {t.expire ? <span className="text-slate-500">{tr("common.tot_2")}{" "}{new Date(t.expire * 1000).toLocaleDateString(fmtLocale())}</span> : null}
                                   <button
                                     type="button"
                                     className="text-slate-500 hover:text-red-600"
@@ -336,7 +336,7 @@ function UserDialog({ edit, realms, groups, taken, run, pending, onClose }: { ed
     void run(call).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title={edit ? `${edit.userid} wijzigen` : tr("p.proxmox.toegang.gebruiker_toevoegen")} onClose={onClose} onSubmit={submit} submitLabel={tr("common.opslaan")} disabled={pending} error={error} wide>
+    <FormModal title={edit ? tr("common.f.wijzigen", { name: edit.userid }) : tr("p.proxmox.toegang.gebruiker_toevoegen")} onClose={onClose} onSubmit={submit} submitLabel={tr("common.opslaan")} disabled={pending} error={error} wide>
       {!edit && (
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label={tr("common.naam")} htmlFor="u-n">

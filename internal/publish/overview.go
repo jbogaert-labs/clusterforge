@@ -276,7 +276,9 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 	if err != nil {
 		return nil, err
 	}
-	ov := &Overview{Settings: st, Protocol: 51}
+	// Lege lijsten, nooit null: op een verse installatie zonder clusters of
+	// nodes deed `ov.clusters.map` de pagina Instellingen crashen.
+	ov := &Overview{Settings: st, Protocol: 51, Clusters: []ClusterRef{}, Nodes: []NodeState{}}
 	ov.Services = buildServices(nodes, clusters, found, st.Defaults)
 	pols, err := s.policyMap(ctx)
 	if err != nil {
@@ -384,6 +386,9 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 		}
 	}
 	ov.Notices = notices(ov)
+	if ov.Notices == nil {
+		ov.Notices = []Notice{}
+	}
 	return ov, nil
 }
 

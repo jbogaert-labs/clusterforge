@@ -58,7 +58,7 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
     ok: boolean;
   } | null>(null);
 
-  const managedUnder = (dom: string) => ov.hosts.filter((h) => h.managed && h.domains.some((x) => x.endsWith("." + dom))).length;
+  const managedUnder = (dom: string) => (ov.hosts ?? []).filter((h) => h.managed && h.domains.some((x) => x.endsWith("." + dom))).length;
 
   const submit = async (extra: { clear_npm?: boolean; clear_authentik?: boolean } = {}) => {
     const npm = parseWhere(npmWhere);
@@ -109,7 +109,7 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
     <>
       <option value="">{tr("c.settings.publishsettingscard.niet_gekoppeld")}</option>
       <optgroup label={tr("c.settings.publishsettingscard.cluster_de_node_met_het")}>
-        {ov.clusters.map((c) => (
+        {(ov.clusters ?? []).map((c) => (
           <option key={c.id} value={`c:${c.id}`}>
             {c.name}
             {c.vips?.length ? ` (${c.vips.join(", ")})` : ""}
@@ -117,7 +117,7 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
         ))}
       </optgroup>
       <optgroup label={tr("c.settings.publishsettingscard.een_node")}>
-        {ov.nodes.map((n) => (
+        {(ov.nodes ?? []).map((n) => (
           <option key={n.id} value={`n:${n.id}`}>
             {n.hostname}
             {n.cluster_name ? ` (${n.cluster_name})` : ""}

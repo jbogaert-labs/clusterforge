@@ -14,6 +14,13 @@ name: Release
 on:
   release:
     types: [published]
+  # Handmatig (Actions > Release > Run workflow): bouwt een al bestaande release opnieuw of voor het eerst.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release-tag die al bestaat als release, bv. v0.9.0"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -24,11 +31,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
       - id: meta
         env:
-          REF: ${{ github.event.release.tag_name }}
+          REF: ${{ github.event.release.tag_name || inputs.tag }}
           OWNER: ${{ github.repository_owner }}
-          PRERELEASE: ${{ github.event.release.prerelease }}
+          PRERELEASE: ${{ github.event.release.prerelease || contains(inputs.tag, '-') }}
         run: |
           echo "$REF" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "::error::$REF is geen semver-tag (vX.Y.Z)"; exit 1; }
           image="ghcr.io/${OWNER,,}/clusterforge-server"
@@ -47,9 +56,12 @@ jobs:
       - name: Release-notes uit CHANGELOG.md (alleen als de release er geen heeft)
         id: notes
         env:
-          REF: ${{ github.event.release.tag_name }}
+          REF: ${{ github.event.release.tag_name || inputs.tag }}
           BODY: ${{ github.event.release.body }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
         run: |
+          if [ "$EVENT" = workflow_dispatch ]; then BODY=$(gh release view "$REF" --json body -q .body); fi
           if printf '%s' "$BODY" | grep -q '[^[:space:]]'; then
             echo "fill=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -80,7 +92,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: |
-            VERSION=${{ github.event.release.tag_name }}
+            VERSION=${{ github.event.release.tag_name || inputs.tag }}
             COMMIT=${{ github.sha }}
             BUILD_DATE=${{ steps.meta.outputs.date }}
             SIGN_REQUIRE=1
@@ -90,7 +102,7 @@ jobs:
           tags: ${{ steps.meta.outputs.list }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.version=${{ github.event.release.tag_name }}
+            org.opencontainers.image.version=${{ github.event.release.tag_name || inputs.tag }}
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -99,7 +111,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: |
-            VERSION=${{ github.event.release.tag_name }}
+            VERSION=${{ github.event.release.tag_name || inputs.tag }}
             COMMIT=${{ github.sha }}
             BUILD_DATE=${{ steps.meta.outputs.date }}
           tags: ${{ steps.meta.outputs.scanner }}
@@ -114,7 +126,7 @@ jobs:
           target: agents
           platforms: linux/amd64
           build-args: |
-            VERSION=${{ github.event.release.tag_name }}
+            VERSION=${{ github.event.release.tag_name || inputs.tag }}
             SIGN_REQUIRE=1
           secrets: |
             cf_agent_signing_key=${{ secrets.CF_AGENT_SIGNING_KEY }}
@@ -122,7 +134,7 @@ jobs:
           outputs: type=local,dest=release-agents
       - name: agent.sh met sleutel en versie
         env:
-          REF: ${{ github.event.release.tag_name }}
+          REF: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           pub=$(sed -n 2p release-agents/minisign.pub)
           echo "$pub" | grep -Eq '^[A-Za-z0-9+/=]{56}$' || { echo "::error::geen geldige minisign.pub"; exit 1; }
@@ -133,7 +145,7 @@ jobs:
       - name: Bijlagen aan de gepubliceerde release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REF: ${{ github.event.release.tag_name }}
+          REF: ${{ github.event.release.tag_name || inputs.tag }}
           FILL: ${{ steps.notes.outputs.fill }}
         run: |
           {
@@ -167,7 +179,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"

@@ -18,8 +18,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release-tag die al bestaat als release, bv. v0.9.0"
+        description: "Release-tag die al bestaat als release, bv. v0.9.0 (mét v)"
         required: true
+        type: string
+      ref:
+        description: "Optioneel: bouw vanaf deze branch of commit in plaats van de tag (bv. main)"
+        required: false
         type: string
 
 permissions:
@@ -32,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: ${{ github.event.release.tag_name || inputs.ref || inputs.tag }}
       - id: meta
         env:
           REF: ${{ github.event.release.tag_name || inputs.tag }}
@@ -179,7 +183,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: ${{ github.event.release.tag_name || inputs.ref || inputs.tag }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"

@@ -10,6 +10,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-16
+
 ### Fixed
 - English interface: the last Dutch-only texts are translated. Dates and numbers follow the language (British format in English instead of always Belgian Dutch, also for decimals that had a fixed comma); about 400 texts that were still written directly in the code (titles and confirmations like "Restart X?", counts like "3 proposals", "5 min ago", badges, placeholders, Prometheus alert summaries) go through the translation files; about 1,050 more server messages (mostly agent errors, job output and protocol checks) are in the English catalog; `cf-agent -h` speaks English.
 - English interface: the server catalog did not translate job logs (several lines at once) nor messages built in two steps (`%%s`), which left hundreds of messages Dutch even though their translation existed. It now translates job logs line by line and recognises those messages.

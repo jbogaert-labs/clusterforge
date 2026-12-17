@@ -10,6 +10,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-17
+
 ### Fixed
 - English interface: most plugin names and descriptions under Settings → Plugins were still Dutch (32 of 34); all of them are translated now, also in the on/off confirmations and the "needs" line.
 - English interface: two Self-healing explanations for Galera (missing Galera scripts package, leftover `--wsrep-new-cluster` flag) and the runbook alarm "the new version does not start healthy" were too long for the extraction script and stayed Dutch. The script now also reads long and concatenated `Sprintf` formats.

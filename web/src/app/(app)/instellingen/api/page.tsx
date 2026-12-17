@@ -97,14 +97,7 @@ _ = json.NewDecoder(res.Body).Decode(&clusters)`,
   };
   const ai = `${origin}/api/ai/v1`;
   const aiApi: Example = {
-    curl: `# De tools in het formaat van je model (openai, ollama, anthropic of clusterforge)
-curl -fsS -H "Authorization: Bearer $CF_AI_TOKEN" "${ai}/tools?format=ollama"
-# Een leestool: wat moet ik doen
-curl -fsS -X POST -H "Authorization: Bearer $CF_AI_TOKEN" -H "Content-Type: application/json" \\
-  -d '{}' "${ai}/tools/aandacht"
-# Een actie voorstellen (scope ai.propose); een beheerder bevestigt ze in ClusterForge
-curl -fsS -X POST -H "Authorization: Bearer $CF_AI_TOKEN" -H "Content-Type: application/json" \\
-  -d '{"cluster":"media","reden":"drift na de update"}' "${ai}/tools/drift_controleren"`,
+    curl: tr("p.instellingen.api.ai_curl_example", { ai }),
     python: tr("p.instellingen.api.import_os_requests_h_authorization", { ai }),
     powershell: tr("p.instellingen.api.h_authorization_bearer_env_cf", { ai }),
     go: `req, _ := http.NewRequest("POST", "${ai}/tools/aandacht", strings.NewReader("{}"))

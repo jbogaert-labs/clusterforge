@@ -18,5 +18,7 @@ for line in open(sys.argv[1], encoding="utf-8"):
     if not line:
         continue
     for o in (json.loads(line) if line.startswith("[") else [json.loads(line)]):
-        if o["p"] not in cat:
+        # Een Sprintf met een samengevoegd formaat staat soms met %% in de
+        # catalogus (oudere extractie); die telt ook.
+        if o["p"] not in cat and o["p"].replace("%", "%%") not in cat:
             print(f'{o["f"]}:{o["l"]}\t{o["p"]!r}')

@@ -249,7 +249,7 @@ function LoggingHint({ nodes }: { nodes: CronNodeRead[] }) {
         await logging.mutateAsync({ nodeId: n.node_id, enabled: true });
         out.push(tr("c.cron.aangezet", { name: n.hostname }));
       } catch (e) {
-        out.push(`${n.hostname}: ${e instanceof Error ? e.message : "mislukt"}`);
+        out.push(`${n.hostname}: ${e instanceof Error ? e.message : tr("common.mislukt")}`);
       }
     }
     setDone(out);

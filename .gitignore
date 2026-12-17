@@ -10,3 +10,7 @@ coverage.out
 website/site/
 # Eigen zoekpatronen voor scripts/release-scan.sh (namen, domeinen): nooit in de repo.
 .release-scan.local
+
+# Signing keys never in the repo
+*.key
+cf-agent.pub

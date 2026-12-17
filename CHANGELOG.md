@@ -10,6 +10,13 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Fixed
+- English interface: most plugin names and descriptions under Settings → Plugins were still Dutch (32 of 34); all of them are translated now, also in the on/off confirmations and the "needs" line.
+- English interface: two Self-healing explanations for Galera (missing Galera scripts package, leftover `--wsrep-new-cluster` flag) and the runbook alarm "the new version does not start healthy" were too long for the extraction script and stayed Dutch. The script now also reads long and concatenated `Sprintf` formats.
+- English interface: the collapse/expand buttons in the sidebar, the AI API curl example, the snapshot name placeholder and a comment in the generated homepage.dev config were Dutch.
+- The "you manage this machine yourself" message for Proxmox hosts, PBS, OPNsense and TrueNAS no longer names a specific person.
+- Release notes: the agent signing section is in English.
+
 ## [0.10.1] - 2026-12-16
 
 ### Fixed

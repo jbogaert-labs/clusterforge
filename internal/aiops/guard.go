@@ -223,7 +223,7 @@ func (s *Service) checkAction(ctx context.Context, a Action) error {
 			append([]uuid.UUID{}, t.Nodes...), t.Cluster, t.Whole, hostOnlyKinds).Scan(&host, &kind)
 		switch {
 		case err == nil:
-			return GuardError{"host_only", host + " is een " + kind + "-machine: die beheert Jonas zelf. De AI stelt daar alleen voor; voer het zelf uit als je akkoord bent."}
+			return GuardError{"host_only", host + " is een " + kind + "-machine: die beheer je zelf. De AI stelt daar alleen voor; voer het zelf uit als je akkoord bent."}
 		case !errors.Is(err, pgx.ErrNoRows):
 			return err
 		}

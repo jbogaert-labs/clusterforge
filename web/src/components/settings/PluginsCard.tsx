@@ -14,21 +14,22 @@ import { usePlugins, useSetPlugin, type Plugin } from "@/lib/plugins";
 export function PluginsCard({ isAdmin }: { isAdmin: boolean }) {
   const q = usePlugins();
   const set = useSetPlugin();
-  const names = new Map((q.data ?? []).map((p) => [p.key, p.name]));
   // Naam en uitleg in de taal van de gebruiker waar er een vertaling is
   // (sleutels plugin.<key>.name/description); anders de tekst van de server.
   const tOr = useTOr();
+  const names = new Map((q.data ?? []).map((p) => [p.key, tOr(`plugin.${p.key}.name`, p.name)]));
 
   async function toggle(p: Plugin) {
     const on = !p.enabled;
+    const name = names.get(p.key) ?? p.name;
     const msg = on
-      ? tr("c.settings.pluginscard.aanzetten_de_achtergrondtaken_starten_en", { name: p.name })
-      : tr("c.settings.pluginscard.uitzetten_de_achtergrondtaken_stoppen_en", { name: p.name });
+      ? tr("c.settings.pluginscard.aanzetten_de_achtergrondtaken_starten_en", { name })
+      : tr("c.settings.pluginscard.uitzetten_de_achtergrondtaken_stoppen_en", { name });
     if (!(await askConfirm(msg, { confirmLabel: on ? tr("common.aanzetten") : tr("common.uitzetten") }))) return;
     set.mutate(
       { key: p.key, enabled: on },
       {
-        onSuccess: () => toast(on ? tr("c.settings.pluginscard.staat_aan", { name: p.name }) : tr("c.settings.pluginscard.staat_uit", { name: p.name })),
+        onSuccess: () => toast(on ? tr("c.settings.pluginscard.staat_aan", { name }) : tr("c.settings.pluginscard.staat_uit", { name })),
         onError: (e) => toast(e instanceof ApiError ? e.message : tr("c.settings.pluginscard.opslaan_mislukt"), "error"),
       },
     );

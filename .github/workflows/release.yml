@@ -172,11 +172,11 @@ jobs:
             echo
             echo "Windows: \`irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex\`"
             echo
-            echo "### Agent-ondertekening"
+            echo "### Agent signing"
             echo
-            echo "Publieke sleutel (minisign): \`$(sed -n 2p release-agents/minisign.pub)\`"
+            echo "Public key (minisign): \`$(sed -n 2p release-agents/minisign.pub)\`"
             echo
-            echo "Controleren: \`minisign -Vm cf-agent.manifest -p minisign.pub\`, daarna \`sha256sum\` van de binary vergelijken met het manifest."
+            echo "Verify: \`minisign -Vm cf-agent.manifest -p minisign.pub\`, then compare the \`sha256sum\` of the binary with the manifest."
           } >> notes.md
           if [ "$FILL" = true ]; then
             gh release edit "$REF" --notes-file notes.md

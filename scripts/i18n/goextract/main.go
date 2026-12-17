@@ -67,8 +67,37 @@ func lit(e ast.Expr) (string, bool) {
 	return s, err == nil
 }
 
+// constCat geeft een samengevoegde string van alleen letterlijke delen
+// ("a " + "b") als één tekst, zoals het formaat van een lange Sprintf.
+func constCat(e ast.Expr) (string, bool) {
+	b, ok := e.(*ast.BinaryExpr)
+	if !ok || b.Op != token.ADD {
+		return "", false
+	}
+	l, ok1 := constCatOrLit(b.X)
+	r, ok2 := constCatOrLit(b.Y)
+	return l + r, ok1 && ok2
+}
+
+func constCatOrLit(e ast.Expr) (string, bool) {
+	if s, ok := lit(e); ok {
+		return s, true
+	}
+	return constCat(e)
+}
+
+// markDone markeert een uitdrukking en alles erin als verwerkt.
+func markDone(e ast.Expr, done map[ast.Node]bool) {
+	ast.Inspect(e, func(n ast.Node) bool {
+		if n != nil {
+			done[n] = true
+		}
+		return true
+	})
+}
+
 func skip(s string) bool {
-	if len(s) > 500 || !nl.MatchString(s) {
+	if len(s) > 4000 || !nl.MatchString(s) {
 		return true
 	}
 	u := strings.ToUpper(s)
@@ -160,6 +189,11 @@ func main() {
 				}
 				if strings.HasSuffix(c, "printf") || strings.HasSuffix(c, "Sprintf") || strings.HasSuffix(c, "Errorf") || strings.HasSuffix(c, "Printf") {
 					for _, a := range x.Args {
+						if s, ok := constCat(a); ok && strings.Contains(s, "%") {
+							markDone(a, done)
+							add(a.Pos(), c, s)
+							break
+						}
 						if s, ok := lit(a); ok && strings.Contains(s, "%") {
 							done[a] = true
 							add(a.Pos(), c, s)

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import { call } from "./replace";
 import type { components } from "./api/schema";
+import { tr } from "./tr";
 
 export type ApiToken = components["schemas"]["ApiToken"];
 export type ApiTokenInput = components["schemas"]["ApiTokenInput"];
@@ -198,7 +199,7 @@ export function homepageYaml(
       `          type: customapi`,
       `          url: ${origin}${base}/clusters/${c.slug}`,
       `          token: ${token}`,
-      `          # homepage.dev zelf: in plaats van token`,
+      `          # ${tr("l.apitokens.homepage_headers_comment")}`,
       `          # headers:`,
       `          #   Authorization: Bearer ${token}`,
       `          refreshInterval: 30000`,

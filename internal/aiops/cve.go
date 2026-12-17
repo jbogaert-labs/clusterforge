@@ -233,7 +233,7 @@ func (it cveItem) describe(nr int, ports []string) string {
 		b.WriteString("  open volgens de netwerkscan: niets gemeld (of nog niet gescand)\n")
 	}
 	if HostOnly(it.hostKind) {
-		b.WriteString("  let op: deze node beheert Jonas zelf; alleen een voorstel, geen knop\n")
+		b.WriteString("  let op: deze node beheert de eigenaar zelf; alleen een voorstel, geen knop\n")
 	}
 	return b.String()
 }
@@ -572,7 +572,7 @@ func (s *Service) ProposeCVEFix(ctx context.Context, src Source, c assistant.Cal
 		return Action{}, err
 	}
 	if HostOnly(hostKind) {
-		return Action{}, GuardError{"host_only", hostname + " is een " + hostKind + "-machine: die beheert Jonas zelf. ClusterForge geeft hier alleen het advies, zonder knop."}
+		return Action{}, GuardError{"host_only", hostname + " is een " + hostKind + "-machine: die beheer je zelf. ClusterForge geeft hier alleen het advies, zonder knop."}
 	}
 	if !fixable(kind, key, fixKind, hostKind, node) {
 		return Action{}, ArgError{"voor deze fix is er geen knop (" + fixKind + "): doe ze zelf als je akkoord bent"}

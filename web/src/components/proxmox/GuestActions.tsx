@@ -149,7 +149,7 @@ function SnapshotDialog({
         }}
       >
         <Field label={tr("common.naam")} htmlFor="snap-name" hint={tr("c.proxmox.guestactions.leeg_geeft_cf_datum_tijd")}>
-          <Input id="snap-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="voor-update" maxLength={40} />
+          <Input id="snap-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("c.proxmox.guestactions.placeholder_voor_update")} maxLength={40} />
         </Field>
         <Field label={tr("common.beschrijving")} htmlFor="snap-desc">
           <Input id="snap-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />

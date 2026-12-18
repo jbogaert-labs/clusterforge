@@ -1,54 +1,65 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Tabs } from "@/components/Tabs";
-import { inUse, navPlatforms, platformOf, sectionTabs } from "@/lib/nav";
-import { useNavUsage } from "@/lib/navUsage";
+import { RowMenu } from "@/components/list/RowMenu";
+import { pageTabs } from "@/lib/nav";
 import { usePluginOff } from "@/lib/plugins";
 import { tr } from "@/lib/tr";
 
-// SectionTabs zet de tabbladen van een menu-item bovenaan de pagina, zoals
-// Gasten | Per host onder Proxmox. De tabbladen komen uit lib/nav, zodat het
-// menu en de tabbladen altijd overeenkomen. Op een platform (fase 47) staan
-// erboven de platformen zelf (Proxmox, Backup Server, TrueNAS, OPNsense,
-// Docker) en bij Proxmox zijn onderdelen.
+// SectionTabs zet één rij tabbladen bovenaan de pagina, uit lib/nav, zodat
+// het menu en de tabbladen altijd overeenkomen. Wat je minder vaak nodig
+// hebt, staat achter "Meer ▾"; het tabblad dat open is, staat altijd in de
+// rij. Een platform (Proxmox, OPNsense, …) krijgt erboven een kruimelpad
+// naar Platformen; de platformen zelf staan in het menu Infrastructuur.
 export function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: boolean }) {
   const router = useRouter();
-  const usage = useNavUsage().data;
   const pluginOff = usePluginOff();
-  const s = sectionTabs(pathname, isAdmin);
-  const pf = platformOf(pathname);
-  const platforms = pf ? navPlatforms.filter((p) => p === pf.platform || (inUse(p, usage) && !pluginOff(p.items[0].href))) : [];
+  const s = pageTabs(pathname, isAdmin);
+  if (!s) return null;
+  const tabs = s.tabs.filter((t) => t.href === s.active || !pluginOff(t.href));
+  const row = tabs.filter((t) => !t.more || t.href === s.active);
+  const more = tabs.filter((t) => t.more && t.href !== s.active);
   return (
-    <>
-      {pf && (
-        <Tabs
-          className="mb-3 print:hidden"
-          tabs={[{ key: "/platformen", label: tr("c.shell.sectiontabs.platformen_2") }, ...platforms.map((p) => ({ key: p.id, label: p.label }))]}
-          value={pf.platform.id}
-          onChange={(k) => router.push(k === "/platformen" ? k : navPlatforms.find((p) => p.id === k)!.items[0].href)}
-          label={tr("c.shell.sectiontabs.platformen")}
-        />
+    <div className="mb-6 print:hidden">
+      {s.platform && (
+        <div className="mb-2 text-sm text-slate-500">
+          <Link href="/platformen" className="hover:underline">
+            {tr("nav.Platformen")}
+          </Link>
+          <span aria-hidden> › </span>
+          <span className="text-slate-700 dark:text-slate-300">{s.platform.label}</span>
+        </div>
       )}
-      {pf && pf.platform.items.length > 1 && (
+      <div className="flex items-end">
         <Tabs
-          className="mb-3 print:hidden"
-          tabs={pf.platform.items.filter((i) => !i.adminOnly || isAdmin).map((i) => ({ key: i.href, label: i.label }))}
-          value={pf.item.href}
-          onChange={(k) => router.push(k)}
-          label={tr("c.shell.sectiontabs.onderdelen_van", { label: pf.platform.label })}
-        />
-      )}
-      {s && s.tabs.length >= 2 && (
-        <Tabs
-          className="mb-6 print:hidden"
-          tabs={s.tabs.filter((t) => t.href === s.active || !pluginOff(t.href)).map((t) => ({ key: t.href, label: t.label }))}
+          className="min-w-0 flex-1"
+          tabs={row.map((t) => ({ key: t.href, label: t.label }))}
           value={s.active}
           onChange={(k) => router.push(k)}
-          label={tr("c.shell.sectiontabs.onderdelen_van", { label: s.item.label })}
+          label={tr("c.shell.sectiontabs.onderdelen_van", { label: s.label })}
         />
-      )}
-      {pf && !(s && s.tabs.length >= 2) && <div className="mb-3" />}
-    </>
+        {more.length > 0 && (
+          <div className="flex shrink-0 border-b border-slate-200 dark:border-slate-800">
+            <RowMenu
+              label={s.label}
+              title={tr("c.shell.sectiontabs.meer_van", { label: s.label })}
+              buttonLabel={tr("c.shell.sectiontabs.meer_van", { label: s.label })}
+              trigger={
+                <>
+                  {tr("c.shell.sectiontabs.meer")}{" "}
+                  <span aria-hidden className="text-[10px]">
+                    ▾
+                  </span>
+                </>
+              }
+              buttonClassName="-mb-px shrink-0 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-slate-500 hover:border-slate-300 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-500 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200"
+              items={more.map((t) => ({ label: t.label, href: t.href }))}
+            />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

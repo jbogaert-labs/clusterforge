@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cx } from "@/components/ui";
 import { tr } from "@/lib/tr";
 
@@ -14,7 +14,23 @@ export type RowMenuItem =
 // pagina's en acties van dat ene object, één klik ver. Het menu staat vast
 // in beeld (position: fixed), zodat een tabel die horizontaal schuift het
 // niet afknipt. Dicht met Escape, een klik ernaast, scrollen of een keuze.
-export function RowMenu({ label, title, items }: { label: string; title?: string; items: RowMenuItem[] }) {
+// trigger vervangt de ⋯ door een eigen knoptekst, zoals "Meer ▾" naast
+// tabbladen; buttonLabel is dan de naam van de knop voor schermlezers.
+export function RowMenu({
+  label,
+  title,
+  items,
+  trigger,
+  buttonLabel,
+  buttonClassName,
+}: {
+  label: string;
+  title?: string;
+  items: RowMenuItem[];
+  trigger?: ReactNode;
+  buttonLabel?: string;
+  buttonClassName?: string;
+}) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -95,8 +111,8 @@ export function RowMenu({ label, title, items }: { label: string; title?: string
       <button
         ref={button}
         type="button"
-        aria-label={tr("c.list.rowmenu.acties_voor", { name: label })}
-        title={tr("c.list.rowmenu.acties_voor", { name: label })}
+        aria-label={buttonLabel ?? tr("c.list.rowmenu.acties_voor", { name: label })}
+        title={trigger ? undefined : tr("c.list.rowmenu.acties_voor", { name: label })}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -108,12 +124,15 @@ export function RowMenu({ label, title, items }: { label: string; title?: string
             place();
           }
         }}
-        className={cx(
-          "rounded-md px-2 py-0.5 text-base leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200",
-          open && "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
-        )}
+        className={
+          buttonClassName ??
+          cx(
+            "rounded-md px-2 py-0.5 text-base leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200",
+            open && "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
+          )
+        }
       >
-        <span aria-hidden>⋯</span>
+        {trigger ?? <span aria-hidden>⋯</span>}
       </button>
       {open && (
         <div

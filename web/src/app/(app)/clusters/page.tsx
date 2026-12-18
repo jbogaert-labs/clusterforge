@@ -6,13 +6,16 @@ import { useMemo, useState } from "react";
 import { useOpenFlag } from "@/lib/openFlag";
 import { ClusterForm } from "@/components/inventory/ClusterForm";
 import { Empty, EnvBadge, QueryState, StatusBadge, Tags, tableClass, tdClass, thClass } from "@/components/inventory/bits";
+import { useClusterMenu } from "@/components/inventory/rowMenus";
+import { RowMenu } from "@/components/list/RowMenu";
+import { StatTile, StatTiles } from "@/components/list/StatTiles";
 import { Button, Card, Input, PageHeader, Select } from "@/components/ui";
 import { BackupBadge } from "@/components/backups/Backups";
 import { ImpactBadge } from "@/components/deps/ImpactList";
 import { DriftBadge } from "@/components/drift/Drift";
 import { GradeBadge } from "@/components/risk/Risk";
 import { useBackups } from "@/lib/backups";
-import { environments, typeLabel, useClusters, useCreateCluster, useIsAdmin } from "@/lib/inventory";
+import { environments, typeLabel, useClusters, useCreateCluster, useIsAdmin, type Cluster } from "@/lib/inventory";
 import { tr } from "@/lib/tr";
 
 export default function ClustersPage() {
@@ -25,6 +28,8 @@ export default function ClustersPage() {
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
   const [env, setEnv] = useState("");
+  const [onlyAttention, setOnlyAttention] = useState(false);
+  const clusterMenu = useClusterMenu();
   useOpenFlag(tr("p.clusters.nieuw"), isAdmin, () => setAdding(true));
 
   const filtered = useMemo(() => {
@@ -39,6 +44,20 @@ export default function ClustersPage() {
           typeLabel(c.type).toLowerCase().includes(s)),
     );
   }, [clusters.data, search, env]);
+
+  // Aandacht is alles wat afwijkt; wat in orde is, toont de lijst niet
+  // apart (groen is stil).
+  const badBackup = (c: Cluster) => {
+    const f = backupOf.get(c.id);
+    return !!f && f !== "ok";
+  };
+  const needsAttention = (c: Cluster) =>
+    (c.status !== "healthy" && c.status !== "unknown") || c.drift.status === "drift" || (c.impact !== "none" && c.impacted_by.length > 0) || badBackup(c);
+  const visible = onlyAttention ? filtered.filter(needsAttention) : filtered;
+  const all = clusters.data ?? [];
+  const healthy = all.filter((c) => c.status === "healthy").length;
+  const attention = all.filter(needsAttention).length;
+  const nodeCount = all.reduce((n, c) => n + c.node_count, 0);
 
   return (
     <div className="space-y-6">
@@ -77,7 +96,13 @@ export default function ClustersPage() {
           </Empty>
         ) : (
           <>
-            <div className="flex flex-wrap gap-2">
+            <StatTiles>
+              <StatTile label={tr("common.clusters")} value={all.length} />
+              <StatTile label={tr("common.gezond")} value={healthy} tone={healthy === all.length ? "green" : undefined} />
+              <StatTile label={tr("c.list.aandacht")} value={attention} tone={attention > 0 ? "amber" : "green"} />
+              <StatTile label={tr("common.nodes")} value={nodeCount} href="/nodes" />
+            </StatTiles>
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 className="max-w-xs"
                 placeholder={tr("p.clusters.zoeken_op_naam_type_of")}
@@ -93,6 +118,10 @@ export default function ClustersPage() {
                   </option>
                 ))}
               </Select>
+              <label className="flex items-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700">
+                <input type="checkbox" checked={onlyAttention} onChange={(e) => setOnlyAttention(e.target.checked)} />
+                {tr("c.list.alleen_met_aandacht")}
+              </label>
             </div>
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <table className={tableClass}>
@@ -100,15 +129,19 @@ export default function ClustersPage() {
                   <tr>
                     <th className={thClass}>{tr("common.naam")}</th>
                     <th className={thClass}>{tr("common.status")}</th>
+                    <th className={thClass}>{tr("c.list.aandacht")}</th>
                     <th className={thClass}>{tr("p.clusters.type")}</th>
                     <th className={thClass}>{tr("common.omgeving")}</th>
                     <th className={`${thClass} text-right`}>{tr("common.nodes")}</th>
                     <th className={`${thClass} text-right`}>{tr("common.vip_s")}</th>
                     <th className={thClass}>{tr("p.clusters.tags")}</th>
+                    <th className={thClass}>
+                      <span className="sr-only">{tr("c.list.acties")}</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filtered.map((c) => (
+                  {visible.map((c) => (
                     <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className={tdClass}>
                         <Link
@@ -123,10 +156,18 @@ export default function ClustersPage() {
                         <span className="flex flex-wrap gap-1">
                           <StatusBadge status={c.status} reason={c.status_reason} />
                           <GradeBadge score={c.score} grade={c.grade} />
-                          <ImpactBadge impact={c.impact} by={c.impacted_by} />
-                          <DriftBadge drift={c.drift} href={`/clusters/detail?id=${c.id}`} />
-                          <BackupBadge freshness={backupOf.get(c.id)} />
                         </span>
+                      </td>
+                      <td className={tdClass}>
+                        {needsAttention(c) || c.drift.status === "unknown" ? (
+                          <span className="flex flex-wrap gap-1">
+                            <ImpactBadge impact={c.impact} by={c.impacted_by} />
+                            <DriftBadge drift={c.drift} href={`/clusters/detail?id=${c.id}`} />
+                            {badBackup(c) && <BackupBadge freshness={backupOf.get(c.id)} />}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">–</span>
+                        )}
                       </td>
                       <td className={tdClass}>{typeLabel(c.type)}</td>
                       <td className={tdClass}>
@@ -137,11 +178,14 @@ export default function ClustersPage() {
                       <td className={tdClass}>
                         <Tags tags={c.tags} />
                       </td>
+                      <td className={`${tdClass} w-10 text-right`}>
+                        <RowMenu label={c.name} items={clusterMenu(c, isAdmin)} />
+                      </td>
                     </tr>
                   ))}
-                  {filtered.length === 0 && (
+                  {visible.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-3 py-6 text-center text-sm text-slate-500">
+                      <td colSpan={9} className="px-3 py-6 text-center text-sm text-slate-500">
                         {tr("p.clusters.geen_clusters_gevonden_met_dit")}</td>
                     </tr>
                   )}

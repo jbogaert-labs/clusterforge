@@ -10,6 +10,11 @@ export type NavTab = {
   label: string;
   adminOnly?: boolean;
   keywords?: string;
+  // more: het tabblad staat achter "Meer ▾" in plaats van in de rij, omdat
+  // je het minder vaak nodig hebt. Is het open, dan staat het wel in de rij.
+  // Bij een platform met meerdere onderdelen (Proxmox) zijn de tabbladen
+  // onder een onderdeel standaard "meer"; more: false zet er een in de rij.
+  more?: boolean;
 };
 
 export type NavItem = {
@@ -476,16 +481,19 @@ export const navPlatforms: NavPlatform[] = [
           { href: "/proxmox/datacenter", label: "Datacenter" },
           {
             href: "/proxmox/taken",
+            more: true,
             label: "Taken",
             keywords: "pve task log upid vzdump",
           },
           {
             href: "/proxmox/syslog",
+            more: true,
             label: "Syslog",
             keywords: "pve journal syslog logboek host",
           },
           {
             href: "/proxmox/hardware",
+            more: true,
             label: "Hardware",
             keywords:
               "pve passthrough gpu pci usb iommu vfio temperatuur ecc herstart",
@@ -501,12 +509,14 @@ export const navPlatforms: NavPlatform[] = [
           { href: "/proxmox/gasten", label: "Gasten" },
           {
             href: "/proxmox/hosts",
+            more: false,
             label: "Per host",
             keywords:
               "pve hypervisor vm ct lxc qemu pct qm snapshot verhuizen migreren",
           },
           {
             href: "/proxmox/spelmodus",
+            more: true,
             label: "Spelmodus",
             adminOnly: true,
             keywords:
@@ -523,11 +533,13 @@ export const navPlatforms: NavPlatform[] = [
           { href: "/proxmox/opslag", label: "Opslag" },
           {
             href: "/proxmox/slijtage",
+            more: true,
             label: "Slijtage",
             keywords: "ssd slijtage wearout smart levensduur tbw vervangen trend schijf",
           },
           {
             href: "/proxmox/zfs",
+            more: true,
             label: "ZFS",
             keywords: "zfs arc dnode arc_prune zfs_arc_dnode_limit_percent modprobe cpu limiet",
           },
@@ -542,6 +554,7 @@ export const navPlatforms: NavPlatform[] = [
           { href: "/proxmox/ha", label: "HA" },
           {
             href: "/proxmox/replicatie",
+            more: true,
             label: "Replicatie",
             keywords: "pve zfs replicatie storage replication schema",
           },
@@ -555,6 +568,7 @@ export const navPlatforms: NavPlatform[] = [
           { href: "/proxmox/netwerk", label: "Netwerk" },
           {
             href: "/proxmox/firewall",
+            more: true,
             label: "Proxmox-firewall",
             keywords: "pve firewall regels ipset alias beveiligingsgroep",
           },
@@ -566,9 +580,10 @@ export const navPlatforms: NavPlatform[] = [
         keywords:
           "pve gebruiker groep rechten acl rol api token realm wachtwoord",
         tabs: [
-          { href: "/proxmox/toegang", label: "Gebruikers en tokens" },
+          { href: "/proxmox/toegang", label: "Gebruikers en tokens", more: true },
           {
             href: "/proxmox/certificaten",
+            more: true,
             label: "Certificaten",
             keywords: "pve acme lets encrypt ssl tls certificaat dns plugin",
           },
@@ -619,6 +634,7 @@ export const navPlatforms: NavPlatform[] = [
           },
           {
             href: "/pbs/verweesd",
+            more: true,
             label: "Verweesd",
             adminOnly: true,
             keywords: "pbs verweesde back-ups opruimen gast bestaat niet meer vmid weg",
@@ -630,12 +646,14 @@ export const navPlatforms: NavPlatform[] = [
           },
           {
             href: "/pbs/toegang",
+            more: true,
             label: "Toegang",
             adminOnly: true,
             keywords: "pbs gebruiker token rechten acl rol",
           },
           {
             href: "/pbs/systeem",
+            more: true,
             label: "Systeem",
             keywords:
               "pbs schijf smart zfs netwerk dns dienst update certificaat syslog herstarten",
@@ -726,36 +744,43 @@ export const navPlatforms: NavPlatform[] = [
           },
           {
             href: "/opnsense/beveiliging",
+            more: true,
             label: "Gebruikers en VPN",
             keywords: "opnsense gebruikers groepen certificaten ca ipsec vpn sleutel ids ips suricata shaper",
           },
           {
             href: "/opnsense/systeem",
+            more: true,
             label: "Interfaces en systeem",
             keywords: "opnsense interfaces toewijzen ip adres gateway hostnaam domein dns ntp tijdzone",
           },
           {
             href: "/opnsense/advies",
+            more: true,
             label: "Regeladvies",
             keywords: "opnsense regels advies voorstellen dubbel overschaduwd ongebruikt geblokkeerd toelaten opruimen vlan ongebruikt verkeer arp loggen",
           },
           {
             href: "/opnsense/vereisten",
+            more: true,
             label: "Vereisten per app",
             keywords: "opnsense firewall vereisten network egress ingress port forward wan nat npm publiceren alias checklist uitrol turn moonlight",
           },
           {
             href: "/opnsense/automatisch",
+            more: true,
             label: "Automatisch",
             keywords: "opnsense automatisch aliassen dns overrides unbound dhcp reservaties kea dnsmasq beheerd",
           },
           {
             href: "/opnsense/verkeer",
+            more: true,
             label: "Verkeer",
             keywords: "opnsense filterlog verkeer geblokkeerd toegelaten stromen regels treffers",
           },
           {
             href: "/opnsense/diagnose",
+            more: true,
             label: "Diagnose",
             keywords: "opnsense firewalllog log staten states verbinding arp",
           },
@@ -767,6 +792,7 @@ export const navPlatforms: NavPlatform[] = [
           },
           {
             href: "/opnsense/revisies",
+            more: true,
             label: "Revisies",
             keywords:
               "opnsense config.xml revisie geschiedenis diff vergelijken master backup",
@@ -813,21 +839,25 @@ export const navPlatforms: NavPlatform[] = [
           },
           {
             href: "/docker/events",
+            more: true,
             label: "Gebeurtenissen",
             keywords: "docker events crash oom die gestopt",
           },
           {
             href: "/docker/subnetten",
+            more: true,
             label: "Subnetten",
             keywords: "docker subnet 192.168 daemon.json default-address-pools bridge vlan routering",
           },
           {
             href: "/docker/los",
+            more: true,
             label: "Losse containers",
             keywords: "docker oude stack dubbel naast clusterforge opruimen",
           },
           {
             href: "/docker/cleanup",
+            more: true,
             label: "Opruimen",
             adminOnly: true,
             keywords: "docker prune opruimen schijf ruimte",
@@ -928,20 +958,38 @@ export function platformOf(pathname: string): { platform: NavPlatform; item: Nav
   return e?.platform ? { platform: e.platform, item: e.item } : null;
 }
 
-// sectionTabs geeft de tabbladen van het menu-item van deze pagina, en welk
-// tabblad nu open is; null als het item geen tabbladen heeft.
-export function sectionTabs(
+// FlatTab is een tabblad in de ene rij bovenaan een pagina.
+export type FlatTab = { href: string; label: string; more: boolean };
+
+// pageTabs geeft de ene rij tabbladen van deze pagina: bij een platform met
+// meerdere onderdelen (Proxmox) alle onderdelen en hun tabbladen samen, in
+// één rij met "Meer ▾"; anders de tabbladen van het menu-item. Null als er
+// minder dan twee zijn.
+export function pageTabs(
   pathname: string,
   isAdmin: boolean,
-): { item: NavItem; tabs: NavTab[]; active: string } | null {
+): { label: string; tabs: FlatTab[]; active: string; platform?: NavPlatform } | null {
   if (pathname === "/" || pathname === "") return null;
   const e = entryFor(pathname);
-  if (!e?.item.tabs) return null;
-  return {
-    item: e.item,
-    tabs: e.item.tabs.filter((t) => !t.adminOnly || isAdmin),
-    active: e.tab?.href ?? e.item.href,
-  };
+  if (!e) return null;
+  const active = e.tab?.href ?? e.item.href;
+  const ok = (t: { adminOnly?: boolean }) => !t.adminOnly || isAdmin;
+  if (e.platform && e.platform.items.length > 1) {
+    const tabs: FlatTab[] = [];
+    for (const i of e.platform.items.filter(ok)) {
+      const list = i.tabs ?? [{ href: i.href, label: i.label }];
+      list.filter(ok).forEach((t, n) => {
+        // Het eerste tabblad van een onderdeel staat in de rij, de rest
+        // achter Meer, tenzij nav het anders zegt.
+        tabs.push({ href: t.href, label: t.label, more: t.more ?? n > 0 });
+      });
+    }
+    return { label: e.platform.label, tabs, active, platform: e.platform };
+  }
+  if (!e.item.tabs) return null;
+  const tabs = e.item.tabs.filter(ok).map((t) => ({ href: t.href, label: t.label, more: !!t.more }));
+  if (tabs.length < 2) return null;
+  return { label: e.item.label, tabs, active, platform: e.platform };
 }
 
 // itemHrefs zijn de adressen die bij een menu-item horen (voor de tellers).

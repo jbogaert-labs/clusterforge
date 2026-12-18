@@ -10,6 +10,15 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Changed
+- The app templates (VaultX, cssthema, homepage, media platform, Lokale AI, ModLab) now get their code and images from the jbogaert-labs organisation instead of the old personal repositories. The version defaults to `latest`: at the rollout ClusterForge looks up the newest release on GitHub (for example VaultX v0.9.3, Lokale AI 0.3.7, ModLab 1.6.0) and pins it in the cluster spec, so every node gets the same version and a cluster never changes version on its own. `latest` also works when you change a cluster or in a spec in Git. Without access to GitHub the rollout asks for a version instead.
+- Existing clusters keep the version they run. A version that only exists in the old repository (an existing cluster or a takeover of an older install) is still fetched from there, without mixing up the tags of the two repositories.
+- ClusterForge itself (template clusterforge and the self-update) uses `ghcr.io/jbogaert-labs/clusterforge-server`, also for release versions such as v0.11.0.
+
+### Added
+- A Language option (English or Dutch) when you roll out VaultX, cssthema, homepage, the media platform and ClusterForge: it sets the default language of the app and wins over the language of a taken-over install. Lokale AI gets the language of its installer. Left empty, the app keeps its own default.
+- Template parameters can offer a fixed list of text values (shown as a drop-down) and can name the GitHub repository whose newest release `latest` becomes.
+
 ## [0.11.0] - 2026-12-18
 
 ### Fixed

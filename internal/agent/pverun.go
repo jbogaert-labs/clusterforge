@@ -499,7 +499,7 @@ func compareVersions(a, b string) int {
 // De units van cf-agent in een CT; zoals ct-template.sh.
 const ctAgentUnit = `[Unit]
 Description=ClusterForge agent
-Documentation=https://github.com/Jonasz1996/ClusterForge
+Documentation=https://github.com/jbogaert-labs/clusterforge
 After=network-online.target
 Wants=network-online.target
 
@@ -516,7 +516,7 @@ WantedBy=multi-user.target
 
 const ctFaultClearUnit = `[Unit]
 Description=ClusterForge: achtergebleven storingen van een rampoefening terugdraaien
-Documentation=https://github.com/Jonasz1996/ClusterForge
+Documentation=https://github.com/jbogaert-labs/clusterforge
 DefaultDependencies=no
 After=local-fs.target
 Before=network-pre.target cf-agent.service

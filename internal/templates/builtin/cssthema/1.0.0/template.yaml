@@ -51,10 +51,17 @@ params:
   - name: version
     type: string
     label: Versie van cssthema
-    help: Een commit, tag of branch van github.com/Jonasz1996/cssthema. Neem je een bestaande cssthema over, geef dan zijn commit (cat /var/lib/cssthema/geinstalleerde-commit op de oude node; cssthema-ctl.sh status toont hem). Een andere waarde bouwt cssthema bij Toepassen op elke node opnieuw en herstart het, één node tegelijk; elke node maakt eerst een back-up (database, eigen bestanden, commit) en bouwt niet als die mislukt. Terugdraaien gaat met Versie op de vorige commit, Toepassen, en dan het commando Back-up van vóór de update terugzetten.
-    default: main
+    help: Standaard latest = de nieuwste release van github.com/jbogaert-labs/cssthema, die ClusterForge bij de uitrol vastzet (elke node dezelfde, nooit vanzelf een andere). Of een release-tag (v0.9.3), commit of branch van die repo. Neem je een bestaande cssthema over, geef dan zijn commit (cat /var/lib/cssthema/geinstalleerde-commit op de oude node; cssthema-ctl.sh status toont hem). Een andere waarde bouwt cssthema bij Toepassen op elke node opnieuw en herstart het, één node tegelijk; elke node maakt eerst een back-up (database, eigen bestanden, commit) en bouwt niet als die mislukt. Terugdraaien gaat met Versie op de vorige commit, Toepassen, en dan het commando Back-up van vóór de update terugzetten.
+    default: latest
+    release: jbogaert-labs/cssthema
     rebuild: true
     pattern: '[A-Za-z0-9][A-Za-z0-9._/-]{0,99}'
+  - name: taal
+    type: string
+    label: Taal
+    help: De standaardtaal van cssthema, en (Engels) of nl (Nederlands), als DEFAULT_LANGUAGE. Leeg = de standaard van cssthema zelf (Engels), of wat een overgenomen installatie had. Zo gezet ligt de taal vast (Beheer > Taal is dan alleen-lezen); elke gebruiker kiest nog zelf.
+    optional: true
+    options: [en, nl]
   - name: nieuw
     type: bool
     label: Nieuw cluster zonder bestaande cssthema

@@ -62,6 +62,7 @@ src() {
   set -e
   mkdir -p /opt/cf-platform
   [ -d "$SRC/.git" ] || git clone --filter=blob:none "$REPO" "$SRC"
+  git -C "$SRC" remote set-url origin "$REPO"
   if is_commit; then
     if [ "${#REF}" = 40 ]; then
       git -C "$SRC" fetch --tags origin "$REF"

@@ -18815,8 +18815,14 @@ type TemplateParam struct {
 	Name      string                    `json:"name"`
 
 	// Optional Mag leeg blijven; een secret wordt dan gegenereerd
-	Optional bool              `json:"optional"`
-	Type     TemplateParamType `json:"type"`
+	Optional bool `json:"optional"`
+
+	// Options De toegestane waarden van een string (keuzelijst); een optionele mag ook leeg blijven
+	Options []string `json:"options"`
+
+	// Release De GitHub-repo (eigenaar/naam) waarvan de waarde latest bij de uitrol de nieuwste release wordt
+	Release nullable.Nullable[string] `json:"release"`
+	Type    TemplateParamType         `json:"type"`
 }
 
 // TemplateParamType defines model for TemplateParamType.

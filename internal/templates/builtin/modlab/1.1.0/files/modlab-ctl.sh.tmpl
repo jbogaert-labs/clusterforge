@@ -108,7 +108,8 @@ pull() {
       git -C "$src" remote set-url origin "$REPO"
       git -C "$src" fetch --quiet --tags origin "+refs/heads/*:refs/remotes/origin/*" || fail "git fetch mislukt"
       git -C "$src" -c advice.detachedHead=false checkout --quiet --force "origin/$ref" 2>/dev/null ||
-        git -C "$src" -c advice.detachedHead=false checkout --quiet --force "$ref" || fail "versie $ref niet gevonden in $REPO"
+        git -C "$src" -c advice.detachedHead=false checkout --quiet --force "$ref" 2>/dev/null ||
+        git -C "$src" -c advice.detachedHead=false checkout --quiet --force "v$ref" || fail "versie $ref niet gevonden in $REPO"
       docker build --pull -t "$img" "$src" || fail "docker build mislukt"
       ;;
     *)

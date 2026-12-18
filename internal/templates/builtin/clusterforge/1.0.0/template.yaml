@@ -79,6 +79,16 @@ params:
     label: Tijdzone
     default: Europe/Brussels
     pattern: '[A-Za-z]+(/[A-Za-z0-9_+-]+)*'
+  - name: taal
+    type: string
+    label: Taal
+    help: >-
+      De standaardtaal van de webinterface, en (Engels) of nl (Nederlands),
+      als CF_DEFAULT_LANGUAGE. Leeg = die van de oude server, anders Engels.
+      De taal bij Instellingen in ClusterForge wint ervan; elke gebruiker
+      kiest nog zelf.
+    optional: true
+    options: [en, nl]
   - name: vrid
     type: int
     label: VRRP-id

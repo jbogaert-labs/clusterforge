@@ -113,6 +113,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/status"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/syslogfwd"
+	"github.com/Jonasz1996/clusterforge/internal/templates"
 	"github.com/Jonasz1996/clusterforge/internal/topo"
 	"github.com/Jonasz1996/clusterforge/internal/truenas"
 	"github.com/Jonasz1996/clusterforge/internal/unitfail"
@@ -386,6 +387,9 @@ func serve() error {
 	// Bug 8/12: een agent achter de publieke naam haalt de nieuwe agent
 	// eerst via het interne adres.
 	upg.URLFix = acf
+	// Versie latest van een template (vaultx, homepage, ...) wordt bij de
+	// uitrol de nieuwste release van zijn repo bij jbogaert-labs.
+	templates.Releases = templates.NewGitHubReleases()
 	// Fase 45: ClusterForge werkt zichzelf bij vanuit de webinterface en
 	// verhuist naar een eigen cluster (template clusterforge).
 	self := selfhost.NewService(pool, ev, log, runner, bus, bus, box, acf)

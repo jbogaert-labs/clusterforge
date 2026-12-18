@@ -20212,6 +20212,10 @@ export interface components {
             max: string | null;
             /** @description De toegestane waarden van een int; leeg is alles tussen min en max */
             choices: number[];
+            /** @description De toegestane waarden van een string (keuzelijst); een optionele mag ook leeg blijven */
+            options: string[];
+            /** @description De GitHub-repo (eigenaar/naam) waarvan de waarde latest bij de uitrol de nieuwste release wordt */
+            release: string | null;
         };
         TemplateRole: {
             name: string;

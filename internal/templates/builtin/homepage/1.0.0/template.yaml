@@ -2,7 +2,7 @@ name: homepage
 version: 1.0.0
 title: Homepage (HA)
 description: >-
-  De eigen homepage (github.com/Jonasz1996/homepage: dashboard, monitoring,
+  De eigen homepage (github.com/jbogaert-labs/homepage: dashboard, monitoring,
   syslog) op drie of vijf nodes met één gedeelde PostgreSQL met TimescaleDB
   (Patroni, met een eigen VIP op de primary) en een VIP van keepalived. De
   api en de syslog-ontvanger draaien op elke node; de checks (de worker)
@@ -54,10 +54,17 @@ params:
   - name: version
     type: string
     label: Versie van de homepage
-    help: Een commit, tag of branch van github.com/Jonasz1996/homepage. Neem je een bestaande homepage over, geef dan haar commit (regel commit= in /etc/homepage/versie op de oude node; homepage-ctl.sh status toont hem). Een andere waarde bouwt de homepage op elke node opnieuw en herstart ze, één node tegelijk, met een controle dat elke node die commit draait. Elke node maakt eerst een dump van de database (homepage-ctl.sh backups toont ze) en bouwt niet als die mislukt. Op een branch (main) toont de drift het als main op GitHub verder is; Drift herstellen bouwt dan de laatste commit.
-    default: main
+    help: Standaard latest = de nieuwste release van github.com/jbogaert-labs/homepage, die ClusterForge bij de uitrol vastzet (elke node dezelfde, nooit vanzelf een andere). Of een release-tag (v0.9.3), commit of branch van die repo. Neem je een bestaande homepage over, geef dan haar commit (regel commit= in /etc/homepage/versie op de oude node; homepage-ctl.sh status toont hem). Een andere waarde bouwt de homepage op elke node opnieuw en herstart ze, één node tegelijk, met een controle dat elke node die commit draait. Elke node maakt eerst een dump van de database (homepage-ctl.sh backups toont ze) en bouwt niet als die mislukt. Op een branch (main) toont de drift het als main op GitHub verder is; Drift herstellen bouwt dan de laatste commit.
+    default: latest
+    release: jbogaert-labs/homepage
     rebuild: true
     pattern: '[A-Za-z0-9][A-Za-z0-9._/-]{0,99}'
+  - name: taal
+    type: string
+    label: Taal
+    help: De standaardtaal van de homepage, en (Engels) of nl (Nederlands), als HOMEPAGE_TAAL. Leeg = de standaard van de homepage zelf (Engels), of wat een overgenomen installatie had. Weergave > Taal in de homepage wint ervan; elke gebruiker kiest nog zelf.
+    optional: true
+    options: [en, nl]
   - name: nieuw
     type: bool
     label: Nieuw cluster zonder bestaande homepage

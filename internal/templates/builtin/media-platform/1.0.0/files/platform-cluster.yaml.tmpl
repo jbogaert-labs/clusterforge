@@ -9,6 +9,8 @@ services:
     restart: "no"
     environment:
       PLATFORM_MODE: cluster
+      # De standaardtaal (parameter Taal, platform.env); leeg = die van het platform.
+      PLATFORM_DEFAULT_LOCALE: ${DEFAULT_LOCALE:-}
       PLATFORM_DATABASE_URL: ${PLATFORM_DATABASE_URL:?}
       PLATFORM_CLUSTER_NODES: ${PLATFORM_CLUSTER_NODES:?}
       # Kopieën per bibliotheek (0.8.3; platform.env, standaard uit), met het

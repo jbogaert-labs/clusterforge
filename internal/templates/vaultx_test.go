@@ -49,7 +49,7 @@ const (
 
 func TestRenderVaultX(t *testing.T) {
 	tpl, c := vxContext(t, nil)
-	if c.Params["nodes"] != 3 || c.Params["version"] != "main" || c.Params["nieuw"] != false {
+	if c.Params["nodes"] != 3 || c.Params["version"] != "v0.9.3" || c.Params["nieuw"] != false {
 		t.Fatalf("standaarden: %+v", c.Params)
 	}
 	files, services := npmFiles(t, tpl, c)
@@ -61,7 +61,7 @@ func TestRenderVaultX(t *testing.T) {
 			"vaultx-migreer.py", "EnvironmentFile=-/etc/vaultx/vaultx.env", "Restart=always", "User=vaultx", "ProtectSystem=strict"},
 		"/etc/systemd/system/cf-vaultx-backup.timer":   {"OnCalendar=*-*-* 03:15"},
 		"/etc/systemd/system/cf-vaultx-backup.service": {"vaultx-ctl.sh backup"},
-		vxCtl:  {"VIP='192.0.2.60'", "DB_VIP='192.0.2.59'", "INDEX='1'", "VERSION='main'", "NIEUW='false'", "ADDRESS='192.0.2.61'", "PEERS='192.0.2.62 192.0.2.63 '"},
+		vxCtl:  {"VIP='192.0.2.60'", "DB_VIP='192.0.2.59'", "INDEX='1'", "VERSION='v0.9.3'", "REPO=https://github.com/jbogaert-labs/vaultx.git", "NIEUW='false'", "ADDRESS='192.0.2.61'", "PEERS='192.0.2.62 192.0.2.63 '"},
 		vxBron: {"cf-vaultx-bron", "SSH_ORIGINAL_COMMAND"},
 		"/usr/local/lib/clusterforge/vaultx-migreer.py": {"pg_advisory_lock", "alembic"},
 	} {

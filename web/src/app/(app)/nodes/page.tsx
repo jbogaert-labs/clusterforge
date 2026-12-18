@@ -10,7 +10,10 @@ import { BackupBadge } from "@/components/backups/Backups";
 import { AgentUpgradeCard } from "@/components/inventory/AgentUpgrades";
 import { InstallAgent } from "@/components/inventory/InstallAgent";
 import { NodeForm } from "@/components/inventory/NodeForm";
-import { AgentBadge, Empty, LifecycleBadge, QueryState, StatusBadge, Tags } from "@/components/inventory/bits";
+import { AgentBadge, Empty, LifecycleBadge, QueryState, StatusBadge, Tags, tableClass, tdClass, thClass } from "@/components/inventory/bits";
+import { useNodeMenu } from "@/components/inventory/rowMenus";
+import { RowMenu } from "@/components/list/RowMenu";
+import { StatTile, StatTiles } from "@/components/list/StatTiles";
 import { Badge, Button, Card, Input, PageHeader, Select } from "@/components/ui";
 import { useBackups } from "@/lib/backups";
 import {
@@ -24,8 +27,6 @@ import {
 } from "@/lib/inventory";
 import { tr, fmtLocale } from "@/lib/tr";
 
-type Group = { key: string; title: string; href?: string; nodes: Node[] };
-
 export default function NodesPage() {
   return (
     <Suspense>
@@ -37,7 +38,8 @@ export default function NodesPage() {
 function NodesInner() {
   // ?zoek= vult het zoekveld, zoals vanuit Aandacht ("ufw draait niet op
   // 25 nodes"); de status van een node telt ook mee (fase 47).
-  const initial = useSearchParams().get("zoek") ?? "";
+  const params = useSearchParams();
+  const initial = params.get("zoek") ?? "";
   const nodes = useNodes(true);
   const backups = useBackups();
   const backupOf = useMemo(
@@ -51,13 +53,37 @@ function NodesInner() {
   const [installing, setInstalling] = useState(false);
   const [search, setSearch] = useState(initial);
   const [lifecycle, setLifecycle] = useState("");
+  // ?cluster= toont alleen de nodes van dat cluster (doorklikmenu van een cluster).
+  const [cluster, setCluster] = useState(params.get("cluster") ?? "");
+  const [onlyAttention, setOnlyAttention] = useState(false);
+  const nodeMenu = useNodeMenu();
   useOpenFlag("agent", isAdmin, () => setInstalling(true));
 
-  // Nodes gegroepeerd per cluster, als boom; losse nodes onderaan.
-  const groups = useMemo(() => {
+  // Aandacht is alles wat afwijkt; wat in orde is, toont de lijst niet
+  // apart (groen is stil).
+  const attentionOf = (n: Node) => ({
+    drift: n.drift_status === "drift",
+    backup: backupOf.get(n.id),
+    badBackup: !!backupOf.get(n.id) && backupOf.get(n.id) !== "ok",
+    lifecycle: n.lifecycle !== "active",
+  });
+  const needsAttention = (n: Node) => {
+    const a = attentionOf(n);
+    return !n.agent || (n.status !== "healthy" && n.status !== "unknown") || a.drift || a.badBackup;
+  };
+
+  const clusters = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const n of nodes.data ?? []) if (n.cluster_id) m.set(n.cluster_id, n.cluster_name ?? "");
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], fmtLocale()));
+  }, [nodes.data]);
+
+  // Eén tabel, gesorteerd op cluster en naam; nodes zonder cluster onderaan.
+  const rows = useMemo(() => {
     const s = search.trim().toLowerCase();
     const match = (n: Node) =>
       (lifecycle === "" || n.lifecycle === lifecycle) &&
+      (cluster === "" || (cluster === "-" ? n.cluster_id === null : n.cluster_id === cluster)) &&
       (s === "" ||
         n.hostname.toLowerCase().includes(s) ||
         (n.primary_ip ?? "").includes(s) ||
@@ -65,25 +91,17 @@ function NodesInner() {
         n.tags.some((t) => t.includes(s)) ||
         (n.cluster_name ?? "").toLowerCase().includes(s) ||
         n.status_reason.toLowerCase().includes(s));
-    const byCluster = new Map<string, Group>();
-    const loose: Group = { key: "", title: tr("common.zonder_cluster_2"), nodes: [] };
-    for (const n of nodes.data ?? []) {
-      if (!match(n)) continue;
-      if (n.cluster_id === null) {
-        loose.nodes.push(n);
-        continue;
-      }
-      let g = byCluster.get(n.cluster_id);
-      if (!g) {
-        g = { key: n.cluster_id, title: n.cluster_name ?? "", href: `/clusters/detail?id=${n.cluster_id}`, nodes: [] };
-        byCluster.set(n.cluster_id, g);
-      }
-      g.nodes.push(n);
-    }
-    const out = [...byCluster.values()].sort((a, b) => a.title.localeCompare(b.title, "nl"));
-    if (loose.nodes.length) out.push(loose);
-    return out;
-  }, [nodes.data, search, lifecycle]);
+    const key = (n: Node) => (n.cluster_id ? `0${n.cluster_name ?? ""}` : "1");
+    return (nodes.data ?? [])
+      .filter(match)
+      .sort((a, b) => key(a).localeCompare(key(b), fmtLocale()) || a.hostname.localeCompare(b.hostname, fmtLocale(), { numeric: true }));
+  }, [nodes.data, search, lifecycle, cluster]);
+  const visible = onlyAttention ? rows.filter(needsAttention) : rows;
+
+  const all = nodes.data ?? [];
+  const healthy = all.filter((n) => n.agent && n.status === "healthy").length;
+  const attention = all.filter(needsAttention).length;
+  const noAgent = all.filter((n) => !n.agent).length;
 
   return (
     <div className="space-y-6">
@@ -132,7 +150,13 @@ function NodesInner() {
           </Empty>
         ) : (
           <>
-            <div className="flex flex-wrap gap-2">
+            <StatTiles>
+              <StatTile label={tr("common.nodes")} value={all.length} hint={tr("p.nodes.in_clusters", { count: clusters.length })} />
+              <StatTile label={tr("common.gezond")} value={healthy} tone={healthy === all.length ? "green" : undefined} />
+              <StatTile label={tr("c.list.aandacht")} value={attention} tone={attention > 0 ? "amber" : "green"} />
+              <StatTile label={tr("common.geen_agent")} value={noAgent} tone={noAgent > 0 ? "amber" : undefined} />
+            </StatTiles>
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 className="max-w-xs"
                 placeholder={tr("p.nodes.zoeken_op_hostname_ip_rol")}
@@ -140,6 +164,15 @@ function NodesInner() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
+              <Select className="w-auto" aria-label={tr("common.cluster")} value={cluster} onChange={(e) => setCluster(e.target.value)}>
+                <option value="">{tr("p.nodes.elk_cluster")}</option>
+                {clusters.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+                <option value="-">{tr("common.zonder_cluster_2")}</option>
+              </Select>
               <Select className="w-auto" aria-label={tr("common.lifecycle")} value={lifecycle} onChange={(e) => setLifecycle(e.target.value)}>
                 <option value="">{tr("p.nodes.elke_lifecycle")}</option>
                 {lifecycles.map((l) => (
@@ -148,51 +181,83 @@ function NodesInner() {
                   </option>
                 ))}
               </Select>
+              <label className="flex items-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700">
+                <input type="checkbox" checked={onlyAttention} onChange={(e) => setOnlyAttention(e.target.checked)} />
+                {tr("c.list.alleen_met_aandacht")}
+              </label>
             </div>
-            {groups.length === 0 && <p className="text-sm text-slate-500">{tr("p.nodes.geen_nodes_gevonden_met_dit")}</p>}
-            <div className="space-y-4">
-              {groups.map((g) => (
-                <section key={g.key} className="rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                  <h2 className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 text-sm font-semibold dark:border-slate-800">
-                    {g.href ? (
-                      <Link href={g.href} className="hover:underline">
-                        {g.title}
-                      </Link>
-                    ) : (
-                      <span className="text-slate-500">{g.title}</span>
-                    )}
-                    <span className="text-xs font-normal text-slate-500">
-                      {g.nodes.length} {g.nodes.length === 1 ? "node" : tr("common.nodes_2")}
-                    </span>
-                  </h2>
-                  <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {g.nodes.map((n) => (
-                      <li key={n.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
-                        <span className="text-slate-300 dark:text-slate-600" aria-hidden>
-                          └
-                        </span>
-                        <Link
-                          href={`/nodes/detail?id=${n.id}`}
-                          className="min-w-40 font-medium text-brand-700 hover:underline dark:text-sky-300"
-                        >
-                          {n.hostname}
-                        </Link>
-                        <span className="min-w-28 font-mono text-xs text-slate-600 dark:text-slate-400">{n.primary_ip ?? "–"}</span>
-                        {n.role && <span className="text-slate-600 dark:text-slate-400">{n.role}</span>}
-                        {n.agent ? <StatusBadge status={n.status} reason={n.status_reason} /> : <AgentBadge agent={null} />}
-                        {n.lifecycle !== "active" && <LifecycleBadge lifecycle={n.lifecycle} />}
-                        {n.drift_status === "drift" && (
-                          <span title={tr("p.nodes.wijkt_af_van_de_gewenste")}>
-                            <Badge tone="amber">{tr("common.drift")}</Badge>
-                          </span>
-                        )}
-                        <BackupBadge freshness={backupOf.get(n.id)} />
-                        <Tags tags={n.tags} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+              <table className={tableClass}>
+                <thead className="border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className={thClass}>{tr("common.node")}</th>
+                    <th className={thClass}>{tr("common.cluster")}</th>
+                    <th className={thClass}>{tr("common.rol")}</th>
+                    <th className={thClass}>{tr("common.ip_adres")}</th>
+                    <th className={thClass}>{tr("common.status")}</th>
+                    <th className={thClass}>{tr("c.list.aandacht")}</th>
+                    <th className={thClass}>{tr("common.tags")}</th>
+                    <th className={thClass}>
+                      <span className="sr-only">{tr("c.list.acties")}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {visible.map((n) => {
+                    const a = attentionOf(n);
+                    const any = a.drift || a.badBackup || a.lifecycle;
+                    return (
+                      <tr key={n.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <td className={tdClass}>
+                          <Link href={`/nodes/detail?id=${n.id}`} className="font-medium whitespace-nowrap text-brand-700 hover:underline dark:text-sky-300">
+                            {n.hostname}
+                          </Link>
+                        </td>
+                        <td className={tdClass}>
+                          {n.cluster_id ? (
+                            <Link href={`/clusters/detail?id=${n.cluster_id}`} className="hover:underline">
+                              {n.cluster_name}
+                            </Link>
+                          ) : (
+                            <span className="text-slate-400">–</span>
+                          )}
+                        </td>
+                        <td className={`${tdClass} text-slate-600 dark:text-slate-400`}>{n.role || <span className="text-slate-400">–</span>}</td>
+                        <td className={`${tdClass} font-mono text-xs text-slate-600 dark:text-slate-400`}>{n.primary_ip ?? "–"}</td>
+                        <td className={tdClass}>{n.agent ? <StatusBadge status={n.status} reason={n.status_reason} /> : <AgentBadge agent={null} />}</td>
+                        <td className={tdClass}>
+                          {any ? (
+                            <span className="flex flex-wrap gap-1">
+                              {a.drift && (
+                                <span title={tr("p.nodes.wijkt_af_van_de_gewenste")}>
+                                  <Badge tone="amber">{tr("common.drift")}</Badge>
+                                </span>
+                              )}
+                              {a.badBackup && <BackupBadge freshness={a.backup} />}
+                              {a.lifecycle && <LifecycleBadge lifecycle={n.lifecycle} />}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">–</span>
+                          )}
+                        </td>
+                        <td className={tdClass}>
+                          <Tags tags={n.tags} />
+                        </td>
+                        <td className={`${tdClass} w-10 text-right`}>
+                          <RowMenu label={n.hostname} items={nodeMenu(n, isAdmin)} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {visible.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="px-3 py-6 text-center text-sm text-slate-500">
+                        {tr("p.nodes.geen_nodes_gevonden_met_dit")}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </>
         )}

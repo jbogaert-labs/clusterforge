@@ -13,6 +13,7 @@ export const nodeTabs = [
   { key: "status", label: "Status" },
   { key: "software", label: "Software" },
   { key: "netwerk", label: tr("common.netwerk") },
+  { key: "beveiliging", label: tr("nav.Beveiliging") },
   { key: "geschiedenis", label: tr("c.inventory.nodeproblems.geschiedenis") },
 ] as const;
 

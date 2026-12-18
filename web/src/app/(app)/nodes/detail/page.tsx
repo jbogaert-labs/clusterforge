@@ -142,7 +142,7 @@ function NodeDetailInner() {
             }
           />
           {/* Fase 47: bovenaan status, problemen en de acties die je het
-              vaakst nodig hebt; de rest in vier tabbladen. */}
+              vaakst nodig hebt; de rest in vijf tabbladen. */}
           <NodeProblems node={node.data} isAdmin={isAdmin} />
           <div className="flex flex-wrap items-end justify-between gap-3">
             <Tabs
@@ -230,21 +230,6 @@ function NodeDetailInner() {
             <Tile>
               <NodeLifecycleCard node={node.data} runtime={runtime.data} jobs={jobs.data} isAdmin={isAdmin} />
             </Tile>
-            {node.data.cluster_id && (
-              <Tile>
-                <NodeDriftCard nodeId={id} clusterId={node.data.cluster_id} isAdmin={isAdmin} />
-              </Tile>
-            )}
-            {node.data.agent && (
-              <Tile>
-                <CrowdSecNodeCard nodeId={id} isAdmin={isAdmin} />
-              </Tile>
-            )}
-            {node.data.agent && (
-              <Tile>
-                <FirewallNodeCard nodeId={id} isAdmin={isAdmin} />
-              </Tile>
-            )}
             <NodeZabbixTile nodeId={id} />
             {node.data.agent && (
               <Tile wide tall>
@@ -292,15 +277,44 @@ function NodeDetailInner() {
                 <NodeConnectionsCard nodeId={id} />
               </Tile>
             )}
+            {!runtime.data?.facts && !(isAdmin && node.data.agent) && (
+              <Tile>
+                <Card title={tr("common.netwerk")}>
+                  <p className="text-sm text-slate-500">{tr("p.nodes.detail.nog_geen_netwerkgegevens_van_de")}</p>
+                </Card>
+              </Tile>
+            )}
+            </TileGrid>
+          )}
+
+          {/* Beveiliging: drift, firewall, CrowdSec en de poortscan van deze
+              node samen, in plaats van tussen de status. */}
+          {tab === "beveiliging" && (
+            <TileGrid>
+            {node.data.cluster_id && (
+              <Tile>
+                <NodeDriftCard nodeId={id} clusterId={node.data.cluster_id} isAdmin={isAdmin} />
+              </Tile>
+            )}
+            {node.data.agent && (
+              <Tile>
+                <CrowdSecNodeCard nodeId={id} isAdmin={isAdmin} />
+              </Tile>
+            )}
+            {node.data.agent && (
+              <Tile>
+                <FirewallNodeCard nodeId={id} isAdmin={isAdmin} />
+              </Tile>
+            )}
             {isAdmin && (
               <Tile>
                 <NodePentestCard nodeId={id} />
               </Tile>
             )}
-            {!runtime.data?.facts && !(isAdmin && node.data.agent) && (
+            {!node.data.cluster_id && !node.data.agent && !isAdmin && (
               <Tile>
-                <Card title={tr("common.netwerk")}>
-                  <p className="text-sm text-slate-500">{tr("p.nodes.detail.nog_geen_netwerkgegevens_van_de")}</p>
+                <Card title={tr("nav.Beveiliging")}>
+                  <p className="text-sm text-slate-500">{tr("p.nodes.detail.nog_geen_beveiliging")}</p>
                 </Card>
               </Tile>
             )}

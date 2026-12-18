@@ -173,7 +173,7 @@ export const navGroups: NavGroup[] = [
   },
   {
     id: "infra",
-    label: "Clusters & nodes",
+    label: "Infrastructuur",
     items: [
       {
         href: "/clusters",
@@ -460,7 +460,7 @@ export const navGroups: NavGroup[] = [
 ];
 
 // De platformen (fase 47) staan niet in het menu maar als tabbladen onder
-// Clusters & nodes → Platformen, en bij de node die het platform is.
+// Infrastructuur → Platformen, en bij de node die het platform is.
 export const navPlatforms: NavPlatform[] = [
   {
     id: "proxmox",

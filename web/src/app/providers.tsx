@@ -1,12 +1,27 @@
 "use client";
 
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ApiError } from "@/lib/api/client";
 import { meQueryKey } from "@/lib/auth";
 import { ReauthDialog } from "@/components/auth/ReauthDialog";
 
+const noSubscribe = () => () => {};
+
+// useHydrated is false tijdens het bouwen en het hydrateren, daarna true.
+// De statische HTML wordt in het Engels gebouwd; wie Nederlands gebruikt,
+// kreeg daardoor eerst Engelse tekst en een hydratiefout (React #418) op
+// elke pagina. Nu tekent de pagina pas in de browser, in de juiste taal.
+function useHydrated() {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 export function Providers({ children }: { children: ReactNode }) {
+  const hydrated = useHydrated();
   const [client] = useState(() => {
     // Een 401 midden in het werk betekent dat de sessie verlopen of beëindigd
     // is: dan meteen naar de loginpagina, in plaats van foutmeldingen op elke
@@ -30,8 +45,12 @@ export function Providers({ children }: { children: ReactNode }) {
   });
   return (
     <QueryClientProvider client={client}>
-      {children}
-      <ReauthDialog />
+      {hydrated && (
+        <>
+          {children}
+          <ReauthDialog />
+        </>
+      )}
     </QueryClientProvider>
   );
 }

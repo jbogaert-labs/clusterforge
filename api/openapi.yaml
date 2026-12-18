@@ -21531,7 +21531,7 @@ components:
       enum: [string, int, bool, ipv4, cidr, size, secret]
     TemplateParam:
       type: object
-      required: [name, type, label, help, optional, immutable, default, min, max, choices]
+      required: [name, type, label, help, optional, immutable, default, min, max, choices, options, release]
       properties:
         name: { type: string }
         type: { $ref: "#/components/schemas/TemplateParamType" }
@@ -21546,6 +21546,14 @@ components:
           type: array
           items: { type: integer }
           description: De toegestane waarden van een int; leeg is alles tussen min en max
+        options:
+          type: array
+          items: { type: string }
+          description: De toegestane waarden van een string (keuzelijst); een optionele mag ook leeg blijven
+        release:
+          type: string
+          nullable: true
+          description: "De GitHub-repo (eigenaar/naam) waarvan de waarde latest bij de uitrol de nieuwste release wordt"
     TemplateRole:
       type: object
       required: [name, count, count_param]

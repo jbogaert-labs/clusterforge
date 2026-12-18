@@ -50,10 +50,17 @@ params:
   - name: version
     type: string
     label: Versie van VaultX
-    help: Een commit, tag of branch van github.com/Jonasz1996/vaultx. Neem je een bestaande VaultX over, geef dan zijn commit (git -C /opt/vaultx rev-parse HEAD op de oude node; vaultx-ctl.sh bron-info toont hem). Een andere waarde bouwt VaultX bij Toepassen op elke node opnieuw en herstart het, één node tegelijk; elke node maakt eerst een back-up van de database en bouwt niet als die mislukt. Terugdraaien gaat met Versie op de vorige commit, Toepassen, en dan het commando Back-up van vóór de update terugzetten.
-    default: main
+    help: Standaard latest = de nieuwste release van github.com/jbogaert-labs/vaultx, die ClusterForge bij de uitrol vastzet (elke node dezelfde, nooit vanzelf een andere). Of een release-tag (v0.9.3), commit of branch van die repo. Neem je een bestaande VaultX over, geef dan zijn commit (git -C /opt/vaultx rev-parse HEAD op de oude node; vaultx-ctl.sh bron-info toont hem). Een andere waarde bouwt VaultX bij Toepassen op elke node opnieuw en herstart het, één node tegelijk; elke node maakt eerst een back-up van de database en bouwt niet als die mislukt. Terugdraaien gaat met Versie op de vorige commit, Toepassen, en dan het commando Back-up van vóór de update terugzetten.
+    default: latest
+    release: jbogaert-labs/vaultx
     rebuild: true
     pattern: '[A-Za-z0-9][A-Za-z0-9._/-]{0,99}'
+  - name: taal
+    type: string
+    label: Taal
+    help: De standaardtaal van VaultX, en (Engels) of nl (Nederlands), als VAULTX_DEFAULT_LOCALE. Leeg = de standaard van VaultX zelf (Engels), of wat een overgenomen installatie had. Elke gebruiker kiest daarna zelf onder zijn naam; Integraties > Taal in VaultX wint ervan.
+    optional: true
+    options: [en, nl]
   - name: nieuw
     type: bool
     label: Nieuw cluster met een lege kluis

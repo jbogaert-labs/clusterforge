@@ -2002,6 +2002,7 @@
   "c.inventory.nodeproblems.in_proxmox": "In Proxmox",
   "c.inventory.nodeproblems.logs_van": "Logs of {unit}",
   "c.inventory.nodeproblems.status_nog_onbekend": "Status still unknown.",
+  "c.inventory.paraminput.latest_release": "\"latest\" = the newest release of github.com/{repo}, fixed at the rollout.",
   "c.inventory.paraminput.hoogstens": "At most {max}.",
   "c.inventory.paraminput.minstens": "At least {min}.",
   "c.inventory.paraminput.van_tot": "From {min} to {max}.",

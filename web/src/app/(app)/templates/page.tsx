@@ -89,6 +89,10 @@ function TemplateCard({ t, isAdmin }: { t: Template; isAdmin: boolean }) {
                   {paramTypes[p.type]}
                   {p.immutable && <div className="text-xs text-slate-500">{tr("p.templates.ligt_vast_na_de_uitrol")}</div>}
                   {p.choices.length > 0 && <div className="text-xs text-slate-500">{p.choices.join(", ")}</div>}
+                  {p.options.length > 0 && <div className="text-xs text-slate-500">{p.options.join(", ")}</div>}
+                  {p.release && (
+                    <div className="text-xs text-slate-500">{tr("c.inventory.paraminput.latest_release", { repo: p.release })}</div>
+                  )}
                   {p.choices.length === 0 && (p.min || p.max) && (
                     <div className="text-xs text-slate-500">
                       {p.min && `min ${p.min}`}

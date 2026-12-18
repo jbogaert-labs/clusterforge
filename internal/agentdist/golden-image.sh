@@ -112,7 +112,7 @@ main() {
 	cat >"$TMP/cf-agent.service" <<'UNIT'
 [Unit]
 Description=ClusterForge agent
-Documentation=https://github.com/Jonasz1996/ClusterForge
+Documentation=https://github.com/jbogaert-labs/clusterforge
 After=network-online.target
 Wants=network-online.target
 
@@ -130,7 +130,7 @@ UNIT
 	cat >"$TMP/cf-agent-fault-clear.service" <<'UNIT'
 [Unit]
 Description=ClusterForge: achtergebleven storingen van een rampoefening terugdraaien
-Documentation=https://github.com/Jonasz1996/ClusterForge
+Documentation=https://github.com/jbogaert-labs/clusterforge
 DefaultDependencies=no
 After=local-fs.target
 Before=network-pre.target cf-agent.service

@@ -83,7 +83,7 @@ func TestRenderModLab(t *testing.T) {
 		t.Errorf("env_file-volgorde:\n%s", compose)
 	}
 	ctl := stepFile(t, steps, "/usr/local/lib/clusterforge/modlab-ctl.sh")
-	for _, want := range []string{"OLD='/srv/modlab'", "'/srv/modlab/data'", "REF='a7e0fc6'", "'ghcr.io/jonasz1996/modlab':\"$REF\""} {
+	for _, want := range []string{"OLD='/srv/modlab'", "'/srv/modlab/data'", "REF='a7e0fc6'", "'ghcr.io/jbogaert-labs/modlab':\"$REF\""} {
 		if !strings.Contains(ctl, want) {
 			t.Errorf("modlab-ctl.sh mist %q", want)
 		}

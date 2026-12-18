@@ -3,7 +3,7 @@
 services:
   server:
     # Standaard bouwt `docker compose up -d --build` het image hier zelf (vraagt
-    # zo'n 3 GB geheugen). Zonder bouwen: CF_IMAGE=ghcr.io/jonasz1996/clusterforge-server:v0.5.0
+    # zo'n 3 GB geheugen). Zonder bouwen: CF_IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v0.11.0
     # (of :pr-97, :47d7ecc uit CI) in .env en `docker compose pull && docker compose up -d`.
     image: ${CF_IMAGE:-clusterforge-server:local}
     build:

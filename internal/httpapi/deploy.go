@@ -65,8 +65,15 @@ func toAPIParam(p templates.Param) gen.TemplateParam {
 	return gen.TemplateParam{
 		Name: p.Name, Type: gen.TemplateParamType(p.Type), Label: p.Label, Help: p.Help,
 		Optional: p.Optional || p.Type == "secret", Immutable: p.Immutable, Default: str(p.Default), Min: str(p.Min), Max: str(p.Max),
-		Choices: append([]int{}, p.Choices...),
+		Choices: append([]int{}, p.Choices...), Options: append([]string{}, p.Options...), Release: str(nilIfEmpty(p.Release)),
 	}
+}
+
+func nilIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 func toAPITemplate(t *templates.Template) gen.Template {

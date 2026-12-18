@@ -1,7 +1,7 @@
 #!/bin/sh
 # Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
 #
-# De homepage (github.com/Jonasz1996/homepage) als cluster. De api en de
+# De homepage (github.com/jbogaert-labs/homepage) als cluster. De api en de
 # syslog-ontvanger draaien op elke node tegen één PostgreSQL (Patroni, VIP
 # {{ .params.db_vip }}, met TimescaleDB); keepalived zet het VIP
 # ({{ .params.vip }}) op een gezonde node. De worker, die alle checks doet
@@ -63,7 +63,11 @@ OUD_BACKUPS=${CF_HP_OUD_BACKUPS:-/var/backups/cf-homepage-overname}
 RUN=${CF_HP_RUN:-/run/cf-homepage}
 HASH=$RUN/hash
 NGINX=${CF_HP_NGINX:-/etc/nginx}
-REPO=https://github.com/Jonasz1996/homepage.git
+REPO=https://github.com/jbogaert-labs/homepage.git
+# Tot 18/12 kwam de code uit Jonasz1996/homepage, met een andere geschiedenis.
+# Een versie die niet in REPO staat (de commit van een bestaand cluster of
+# van een overname), zoekt bouwen daar nog.
+OUD_REPO=https://github.com/Jonasz1996/homepage.git
 VIP='{{ .params.vip }}'
 DB_VIP='{{ .params.db_vip }}'
 VERSION='{{ .params.version }}'
@@ -120,7 +124,16 @@ NOT_TAKEN='^(HOMEPAGE_DATABASE_URL|HOMEPAGE_SECRET_KEY_FILE|HOMEPAGE_SETUP_TOKEN
 # daarover de database van het cluster. PG* is voor psql, pg_dump en het
 # slot van de worker.
 settings() {
-  [ -s "$CF/homepage.env" ] && grep -E '^[A-Z][A-Z0-9_]*=' "$CF/homepage.env" | grep -Ev "$NOT_TAKEN"
+  # De taal (parameter Taal, 18/12) wint van de overgenomen regel.
+  taal=$(b HOMEPAGE_TAAL)
+  if [ -s "$CF/homepage.env" ]; then
+    if [ -n "$taal" ]; then
+      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/homepage.env" | grep -Ev "$NOT_TAKEN" | grep -v '^HOMEPAGE_TAAL='
+    else
+      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/homepage.env" | grep -Ev "$NOT_TAKEN"
+    fi
+  fi
+  [ -z "$taal" ] || echo "HOMEPAGE_TAAL=$taal"
   pw=$(b POSTGRES_PASSWORD | tr -d '\n' | urlenc) || return 1
   echo "HOMEPAGE_DATABASE_URL=postgresql+asyncpg://$(b POSTGRES_USER):$pw@$(b POSTGRES_HOST):$(b POSTGRES_PORT)/$(b POSTGRES_DB)"
   echo "HOMEPAGE_SECRET_KEY_FILE=$ETC/secret.key"
@@ -1076,15 +1089,25 @@ backups() {
   done
 }
 
+# oude_versie zoekt VERSION in OUD_REPO, met zijn tags apart (refs/oud/tags):
+# die mogen de tags van REPO niet overschrijven.
+oude_versie() {
+  git -C "$CODE" fetch -q --force "$OUD_REPO" '+refs/heads/*:refs/oud/heads/*' '+refs/tags/*:refs/oud/tags/*' 2>/dev/null || return 1
+  git -C "$CODE" rev-parse -q --verify "refs/oud/heads/$VERSION^{commit}" 2>/dev/null ||
+    git -C "$CODE" rev-parse -q --verify "refs/oud/tags/$VERSION^{commit}" 2>/dev/null ||
+    git -C "$CODE" rev-parse -q --verify "$VERSION^{commit}" 2>/dev/null
+}
 bouwen() {
   if [ ! -d "$CODE/.git" ]; then
     say "homepage ophalen ($REPO)"
     git clone -q "$REPO" "$CODE" || fail "git clone"
   fi
   git config --global --add safe.directory "$CODE" 2>/dev/null
+  git -C "$CODE" remote set-url origin "$REPO"
   git -C "$CODE" fetch -q --tags --force origin || fail "git fetch"
   commit=$(git -C "$CODE" rev-parse -q --verify "origin/$VERSION^{commit}" 2>/dev/null ||
-    git -C "$CODE" rev-parse -q --verify "$VERSION^{commit}" 2>/dev/null) || fail "versie $VERSION bestaat niet in $REPO"
+    git -C "$CODE" rev-parse -q --verify "$VERSION^{commit}" 2>/dev/null || oude_versie) ||
+    fail "versie $VERSION bestaat niet in $REPO"
   prev=$(git -C "$CODE" rev-parse -q HEAD 2>/dev/null)
   mkdir -p "$STATE" "$ETC"
   # De oude homepage die hier nog draait, krijgt geen andere code onder zich;

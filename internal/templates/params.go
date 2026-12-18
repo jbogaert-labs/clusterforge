@@ -43,14 +43,33 @@ type Param struct {
 	// dan mag deze niet leeg zijn (bug 14/12: trusted_proxies van een nieuw
 	// cssthema-cluster).
 	RequiredIf string `yaml:"required_if"`
+	// Options zijn de toegestane waarden van een string, zoals en en nl
+	// voor de taal; de GUI toont ze als keuzelijst. Een optionele
+	// parameter mag daarnaast leeg blijven.
+	Options []string `yaml:"options"`
+	// Release is de GitHub-repo (eigenaar/naam) waarvan de waarde
+	// LatestRelease (latest) de nieuwste release wordt. Dat gebeurt bij
+	// een nieuwe uitrol, een wijziging en een spec uit Git: daarna ligt de
+	// versie vast in de spec, zodat elke node dezelfde krijgt en er nooit
+	// vanzelf een andere versie op een cluster komt.
+	Release string `yaml:"release"`
+	// ReleaseStripV haalt de v voor het versienummer weg (v0.3.7 → 0.3.7),
+	// voor een release-bundel of een image-tag zonder v.
+	ReleaseStripV bool `yaml:"release_strip_v"`
 
 	re *regexp.Regexp
 }
+
+// LatestRelease is de waarde van een parameter met Release die bij de
+// uitrol de nieuwste release wordt.
+const LatestRelease = "latest"
 
 var (
 	paramNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,40}$`)
 	secretRe    = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
 	sizeRe      = regexp.MustCompile(`(?i)^(\d+)\s*([KMGT])(i?B)?$`)
+	// releaseRepoRe is eigenaar/naam van een GitHub-repo.
+	releaseRepoRe = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$`)
 )
 
 // DefaultMaxLength en MaxMaxLength begrenzen een string-parameter.
@@ -90,6 +109,29 @@ func (p *Param) check() error {
 		}
 		if p.Default != nil {
 			return fmt.Errorf("een secret heeft geen standaardwaarde")
+		}
+	}
+	if p.Release != "" {
+		if p.Type != "string" {
+			return fmt.Errorf("release kan alleen bij een string")
+		}
+		if !releaseRepoRe.MatchString(p.Release) {
+			return fmt.Errorf("release: geef eigenaar/naam van een GitHub-repo")
+		}
+	} else if p.ReleaseStripV {
+		return fmt.Errorf("release_strip_v hoort bij release")
+	}
+	if len(p.Options) > 0 {
+		if p.Type != "string" {
+			return fmt.Errorf("options kan alleen bij een string")
+		}
+		for i, o := range p.Options {
+			if o == "" || strings.TrimSpace(o) != o {
+				return fmt.Errorf("options: lege waarde of spaties")
+			}
+			if slices.Contains(p.Options[:i], o) {
+				return fmt.Errorf("options: %s staat er twee keer in", o)
+			}
 		}
 	}
 	if len(p.Choices) > 0 {
@@ -182,6 +224,10 @@ func (t *Template) Param(name string) (Param, bool) {
 func (t *Template) Normalize(name string, v any) (any, error) {
 	for i := range t.Params {
 		if t.Params[i].Name == name {
+			v, err := t.Params[i].latest(v)
+			if err != nil {
+				return nil, err
+			}
 			return t.Params[i].normalize(v, true)
 		}
 	}
@@ -228,7 +274,11 @@ func (t *Template) Unset(name string, cur any, had bool) (any, bool) {
 	if !found || p.Default == nil {
 		return nil, false
 	}
-	n, err := p.normalize(p.Default, true)
+	d, err := p.latest(p.Default)
+	if err != nil {
+		return nil, false
+	}
+	n, err := p.normalize(d, true)
 	if err != nil {
 		return nil, false
 	}
@@ -307,6 +357,15 @@ func (t *Template) validate(input map[string]any, generate bool, masked ...strin
 				return nil, FieldError{p.Name, p.Label + " is verplicht"}
 			}
 		}
+		if generate {
+			// Een nieuwe uitrol: latest wordt hier de nieuwste release. Een
+			// bestaand cluster rendert met wat in zijn spec staat.
+			lv, err := p.latest(v)
+			if err != nil {
+				return nil, FieldError{p.Name, p.Label + ": " + err.Error()}
+			}
+			v = lv
+		}
 		n, err := p.normalize(v, true)
 		if err != nil {
 			return nil, FieldError{p.Name, p.Label + ": " + err.Error()}
@@ -362,6 +421,14 @@ func (p *Param) normalize(v any, bounds bool) (any, error) {
 		}
 		if len(s) > limit || strings.ContainsAny(s, "\n\r") {
 			return nil, fmt.Errorf("hoogstens %d tekens op één regel", limit)
+		}
+		// latest wordt bij de uitrol de nieuwste release (Template.latest);
+		// tot dan, en zonder Releases, blijft het zoals het is.
+		if p.Release != "" && s == LatestRelease {
+			return s, nil
+		}
+		if bounds && len(p.Options) > 0 && !slices.Contains(p.Options, s) {
+			return nil, fmt.Errorf("kies %s", strings.Join(p.Options, " of "))
 		}
 		if bounds && p.re != nil && !p.re.MatchString(s) {
 			return nil, fmt.Errorf("heeft niet de juiste vorm")

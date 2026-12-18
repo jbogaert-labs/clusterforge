@@ -2,7 +2,7 @@ name: media-platform
 version: 1.0.0
 title: Bestanden-, office- en mediaplatform
 description: >-
-  Het alles-in-één platform (github.com/Jonasz1996/alles-in-1-file-office-media-platform)
+  Het alles-in-één platform (github.com/jbogaert-labs/media)
   op drie of meer nodes. Elke node draait SeaweedFS (master, volume server
   en filer, met de metadata van de filer in PostgreSQL) en mount de
   bestanden op /srv/platform-data. Vóór de controle van de uitrol zet ClusterForge PostgreSQL
@@ -94,17 +94,34 @@ params:
   - name: platform_repo
     type: string
     label: Git-repository van het platform
-    default: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform.git
+    help: >-
+      Standaard github.com/jbogaert-labs/media. Een bestaand cluster houdt de
+      repo waarmee het uitgerold is; een andere repo hier haalt de code
+      voortaan daar (de node zet origin om).
+    default: https://github.com/jbogaert-labs/media.git
     pattern: 'https://[A-Za-z0-9.-]+(/[A-Za-z0-9._-]+)+'
   - name: platform_ref
     type: string
     label: Versie
     help: >-
-      Branch, tag of commit van het platform. Versie wijzigen bouwt niet;
-      gebruik het commando Platform bijwerken. Nooit install.sh op een
-      clusternode.
-    default: main
+      Standaard latest = de nieuwste release van github.com/jbogaert-labs/media,
+      die ClusterForge bij de uitrol vastzet (elke node dezelfde, nooit
+      vanzelf een andere). Of een release-tag (v0.9.4), branch of commit.
+      Versie wijzigen bouwt niet; gebruik het commando Platform bijwerken.
+      Nooit install.sh op een clusternode.
+    default: latest
+    release: jbogaert-labs/media
     pattern: '[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*'
+  - name: taal
+    type: string
+    label: Taal
+    help: >-
+      De standaardtaal van het platform, en (Engels) of nl (Nederlands), als
+      PLATFORM_DEFAULT_LOCALE; ook de taal van de commando's op de node.
+      Leeg = de standaard van het platform zelf. Beheer > Huisstijl in het
+      platform wint ervan; elke gebruiker kiest nog zelf.
+    optional: true
+    options: [en, nl]
   - name: db_vip
     type: ipv4
     label: VIP van de database

@@ -52,7 +52,7 @@ const (
 
 func TestRenderHomepage(t *testing.T) {
 	tpl, c := hpContext(t, nil)
-	if c.Params["nodes"] != 3 || c.Params["version"] != "main" || tpl.Failback {
+	if c.Params["nodes"] != 3 || c.Params["version"] != "v0.10.1" || tpl.Failback {
 		t.Fatalf("standaarden: %+v failback %v", c.Params, tpl.Failback)
 	}
 	files, services := npmFiles(t, tpl, c)
@@ -74,7 +74,7 @@ func TestRenderHomepage(t *testing.T) {
 		"/etc/systemd/system/cf-homepage-backup.timer": {"OnCalendar=*-*-* 03:30:00"},
 		"/etc/systemd/system/cf-homepage-volg.timer":   {"OnUnitActiveSec=30"},
 		"/etc/systemd/system/cf-homepage-volg.service": {"homepage-ctl.sh volg"},
-		hpCtl: {"VIP='192.0.2.157'", "DB_VIP='192.0.2.158'", "INDEX='1'", "ME='hp-01'", "VERSION='main'", "PEERS='192.0.2.151 192.0.2.152 '"},
+		hpCtl: {"VIP='192.0.2.157'", "DB_VIP='192.0.2.158'", "INDEX='1'", "ME='hp-01'", "VERSION='v0.10.1'", "REPO=https://github.com/jbogaert-labs/homepage.git", "PEERS='192.0.2.151 192.0.2.152 '"},
 		"/etc/postgresql-common/createcluster.d/clusterforge.conf": {"create_main_cluster = false"},
 	} {
 		got, ok := files[path]

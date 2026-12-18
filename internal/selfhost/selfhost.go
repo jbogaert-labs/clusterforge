@@ -77,7 +77,7 @@ const (
 )
 
 // DefaultRepo is waar CI de images zet.
-const DefaultRepo = "ghcr.io/jonasz1996/clusterforge-server"
+const DefaultRepo = "ghcr.io/jbogaert-labs/clusterforge-server"
 
 // ExportDir is de map met de dump in de servercontainer (alleen lezen).
 const ExportDir = "/var/lib/clusterforge/export"
@@ -186,18 +186,21 @@ func (s *Service) Mode() string {
 }
 
 // CurrentImage is het image van deze server; zonder CF_IMAGE de tag van CI
-// met de versie, als die een commit is.
+// met de versie, als die een commit of een release (v0.11.0) is.
 func (s *Service) CurrentImage() string {
 	if s.Image != "" {
 		return s.Image
 	}
-	if commitRe.MatchString(s.Version) {
+	if commitRe.MatchString(s.Version) || releaseRe.MatchString(s.Version) {
 		return DefaultRepo + ":" + s.Version
 	}
 	return ""
 }
 
-var commitRe = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
+var (
+	commitRe  = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
+	releaseRe = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
+)
 
 // Repo is het image zonder tag.
 func (s *Service) Repo() string {

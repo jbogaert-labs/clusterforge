@@ -29,6 +29,8 @@ GIT_REF='{{ with .params.lai_git_ref }}{{ . }}{{ end }}'
 REPO='{{ .params.lai_repo }}'
 PORT='{{ .params.lai_port }}'
 FIREWALL='{{ if .params.lai_firewall }}ja{{ end }}'
+# De taal van install.sh (parameter Taal van de installatie): en, nl of leeg.
+TAAL='{{ with .params.lai_taal }}{{ . }}{{ end }}'
 KEEP='{{ .params.lai_copies_keep }}'
 # De oudste versie waarvan install.sh --managed-by, --set en --no-firewall kent.
 MIN_VERSION=0.2.3
@@ -281,7 +283,9 @@ install_version() {
   done <"$SETTINGS"
   say "Lokale AI $tv installeren (${was:-nieuw})"
   out=$(mktemp)
-  "$SRC/deploy/install.sh" "${args[@]}" 2>&1 | mask | tee "$out"
+  # De taal als LAI_LANG en niet als --lang: een install.sh van vóór 0.3.7
+  # kent die optie niet, en negeert de variabele.
+  LAI_LANG=${TAAL:-en} "$SRC/deploy/install.sh" "${args[@]}" 2>&1 | mask | tee "$out"
   rc=${PIPESTATUS[0]}
   if [ "$rc" -ne 0 ]; then
     if [ -n "$k" ] && grep -q "Rolling back" "$out"; then
@@ -388,7 +392,7 @@ terug() {
   files
   [ -x "$PREFIX/current/deploy/install.sh" ] || fail "geen installatie in $PREFIX"
   [ -L "$PREFIX/previous" ] || fail "er is geen vorige versie om naar terug te gaan"
-  "$PREFIX/current/deploy/install.sh" --terug 2>&1 | mask
+  LAI_LANG=${TAAL:-en} "$PREFIX/current/deploy/install.sh" --terug 2>&1 | mask
   [ "${PIPESTATUS[0]}" -eq 0 ] || fail "terugdraaien mislukt (zie journalctl -u lokale-ai)"
   local v
   v=$(running_version)

@@ -64,7 +64,7 @@ func TestRenderLokaleAI(t *testing.T) {
 		t.Errorf("instellingen.env:\n%s", env)
 	}
 	ctl := stepFile(t, steps, laiCtl)
-	for _, want := range []string{"ON='ja'", "VERSION='0.2.3'", "GIT_REF=''", "REPO='Jonasz1996/lokale-ai'", "FIREWALL=''", "--managed-by clusterforge", "--no-firewall"} {
+	for _, want := range []string{"ON='ja'", "VERSION='0.2.3'", "GIT_REF=''", "REPO='jbogaert-labs/lokale-ai'", "FIREWALL=''", "--managed-by clusterforge", "--no-firewall"} {
 		if !strings.Contains(ctl, want) {
 			t.Errorf("lokale-ai-ctl.sh mist %q", want)
 		}
@@ -248,7 +248,7 @@ echo "Lokale AI ` + version + ` is running"
 		root + "/deploy/install.sh":    install,
 	})
 	_ = os.Chmod(root+"/deploy/install.sh", 0o755)
-	rel := filepath.Join(n.base, "Jonasz1996", "lokale-ai", "releases", "download", "v"+version)
+	rel := filepath.Join(n.base, "jbogaert-labs", "lokale-ai", "releases", "download", "v"+version)
 	if err := os.MkdirAll(rel, 0o755); err != nil {
 		n.t.Fatal(err)
 	}

@@ -58,7 +58,11 @@ OUD_BACKUPS=${CF_CT_OUD_BACKUPS:-/var/backups/cssthema}
 RUN=${CF_CT_RUN:-/run/cf-cssthema}
 HASH=$RUN/hash
 NGINX=${CF_CT_NGINX:-/etc/nginx}
-REPO=https://github.com/Jonasz1996/cssthema.git
+REPO=https://github.com/jbogaert-labs/cssthema.git
+# Tot 18/12 kwam de code uit Jonasz1996/cssthema, met een andere geschiedenis.
+# Een versie die niet in REPO staat (de commit van een bestaand cluster of
+# van een overname), zoekt bouwen daar nog.
+OUD_REPO=https://github.com/Jonasz1996/cssthema.git
 VIP='{{ .params.vip }}'
 DB_VIP='{{ .params.db_vip }}'
 VERSION='{{ .params.version }}'
@@ -101,6 +105,12 @@ NTFY_KEYS='^NTFY_[A-Z_]*='
 # Met AUTH_MODE in base.env (parameter Aanmelden, Jonas 1/12) winnen het
 # aanmelden en OIDC van het recept van de overgenomen instellingen.
 AUTH_KEYS='^(AUTH_MODE|OIDC_[A-Z_]*)='
+# De taal (parameter Taal, 18/12): staat DEFAULT_LANGUAGE in base.env, dan
+# wint die van de overgenomen regel.
+TAAL_KEY='^DEFAULT_LANGUAGE='
+taal_out() {
+  if grep -q "$TAAL_KEY" "$ETC/base.env" 2>/dev/null; then grep -Ev "$TAAL_KEY" || true; else cat; fi
+}
 # Zonder NTFY_* in base.env blijven de overgenomen regels staan (grep -v zonder treffer = 1).
 ntfy_out() {
   if grep -q "$NTFY_KEYS" "$ETC/base.env" 2>/dev/null; then grep -Ev "$NTFY_KEYS" || true; else cat; fi
@@ -108,11 +118,11 @@ ntfy_out() {
 settings() {
   if [ -s "$CF/cssthema.env" ]; then
     if grep -q '^AUTH_MODE=' "$ETC/base.env" 2>/dev/null; then
-      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | grep -Ev "$AUTH_KEYS" | ntfy_out
-      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|HTTP_ALLOW_FROM|AUTH_MODE|OIDC_[A-Z_]*|NTFY_[A-Z_]*)=' "$ETC/base.env"
+      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | grep -Ev "$AUTH_KEYS" | ntfy_out | taal_out
+      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|HTTP_ALLOW_FROM|AUTH_MODE|OIDC_[A-Z_]*|NTFY_[A-Z_]*|DEFAULT_LANGUAGE)=' "$ETC/base.env"
     else
-      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | ntfy_out
-      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|HTTP_ALLOW_FROM|NTFY_[A-Z_]*)=' "$ETC/base.env"
+      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | ntfy_out | taal_out
+      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|HTTP_ALLOW_FROM|NTFY_[A-Z_]*|DEFAULT_LANGUAGE)=' "$ETC/base.env"
     fi
   else
     grep -E '^[A-Z][A-Z0-9_]*=' "$ETC/base.env"
@@ -768,14 +778,24 @@ node_install() {
   return $r
 }
 
+# oude_versie zoekt VERSION in OUD_REPO, met zijn tags apart (refs/oud/tags):
+# die mogen de tags van REPO niet overschrijven.
+oude_versie() {
+  git -C "$CODE" fetch -q --force "$OUD_REPO" '+refs/heads/*:refs/oud/heads/*' '+refs/tags/*:refs/oud/tags/*' 2>/dev/null || return 1
+  git -C "$CODE" rev-parse -q --verify "refs/oud/heads/$VERSION^{commit}" 2>/dev/null ||
+    git -C "$CODE" rev-parse -q --verify "refs/oud/tags/$VERSION^{commit}" 2>/dev/null ||
+    git -C "$CODE" rev-parse -q --verify "$VERSION^{commit}" 2>/dev/null
+}
 bouwen() {
   if [ ! -d "$CODE/.git" ]; then
     say "cssthema ophalen ($REPO)"
     git clone -q "$REPO" "$CODE" || fail "git clone"
   fi
+  git -C "$CODE" remote set-url origin "$REPO"
   git -C "$CODE" fetch -q --tags --force origin || fail "git fetch"
   commit=$(git -C "$CODE" rev-parse -q --verify "origin/$VERSION^{commit}" 2>/dev/null ||
-    git -C "$CODE" rev-parse -q --verify "$VERSION^{commit}" 2>/dev/null) || fail "versie $VERSION bestaat niet in $REPO"
+    git -C "$CODE" rev-parse -q --verify "$VERSION^{commit}" 2>/dev/null || oude_versie) ||
+    fail "versie $VERSION bestaat niet in $REPO"
   prev=$(git -C "$CODE" rev-parse -q HEAD 2>/dev/null)
   # De oude cssthema die hier nog draait, krijgt geen andere code onder zich.
   if has_oud && oud_enabled && [ -n "$prev" ] && [ "$prev" != "$commit" ]; then

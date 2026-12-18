@@ -29,21 +29,26 @@ autostart: true
 params:
   - name: modlab_ref
     type: string
-    label: Versie (commit-tag)
+    label: Versie
     help: >-
-      De tag van het image, zoals de korte commit a7e0fc6, of een branch als
-      main. Een andere waarde maakt eerst een kopie, haalt de nieuwe versie en
-      herstart ModLab; start die niet gezond, dan staat de vorige versie met
-      de kopie vanzelf terug. Neem bij voorkeur een commit-tag: main haalt
-      ClusterForge niet opnieuw zolang dat image er al staat.
-    default: main
+      De tag van het image. Standaard latest = de nieuwste release van
+      github.com/jbogaert-labs/modlab (zonder v, zoals 1.6.0), die
+      ClusterForge bij de uitrol vastzet: nooit vanzelf een andere versie.
+      Of een andere release-tag, een korte commit (a7e0fc6) of een branch
+      als main. Een andere waarde maakt eerst een kopie, haalt de nieuwe
+      versie en herstart ModLab; start die niet gezond, dan staat de vorige
+      versie met de kopie vanzelf terug. main haalt ClusterForge niet
+      opnieuw zolang dat image er al staat.
+    default: latest
+    release: jbogaert-labs/modlab
+    release_strip_v: true
     rebuild: true
     pattern: '[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
   - name: modlab_image
     type: string
     label: Image (zonder tag)
     help: Het image in GHCR, in kleine letters. De tag is de Versie hierboven.
-    default: ghcr.io/jonasz1996/modlab
+    default: ghcr.io/jbogaert-labs/modlab
     pattern: '[a-z0-9]+([._-][a-z0-9]+)*(:[0-9]{1,5})?(/[a-z0-9]+([._-][a-z0-9]+)*)+'
   - name: bouwen
     type: bool
@@ -57,7 +62,7 @@ params:
     type: string
     label: Git-repo
     help: Alleen bij Zelf bouwen. Een publieke https-URL.
-    default: https://github.com/Jonasz1996/game-modding
+    default: https://github.com/jbogaert-labs/modlab
     pattern: 'https://[A-Za-z0-9.-]+(/[A-Za-z0-9._-]+)+'
   - name: data_dir
     type: string
@@ -150,11 +155,15 @@ params:
     type: string
     label: Versie
     help: >-
-      De release van Lokale AI (zonder v), zoals 0.2.3. Altijd een vaste
-      versie, nooit latest. Een andere waarde maakt eerst een kopie en werkt
-      bij met install.sh; mislukt dat, dan staan versie en database vanzelf
-      terug. Vanaf 0.2.3 (install.sh met --managed-by).
-    default: 0.2.3
+      De release van Lokale AI (zonder v), zoals 0.3.7. Standaard latest =
+      de nieuwste release van github.com/jbogaert-labs/lokale-ai, die
+      ClusterForge bij de uitrol vastzet: de node krijgt altijd een vaste
+      versie, nooit vanzelf een andere. Een andere waarde maakt eerst een
+      kopie en werkt bij met install.sh; mislukt dat, dan staan versie en
+      database vanzelf terug. Vanaf 0.2.3 (install.sh met --managed-by).
+    default: latest
+    release: jbogaert-labs/lokale-ai
+    release_strip_v: true
     rebuild: true
     pattern: '[0-9]+\.[0-9]+\.[0-9]+'
   - name: lai_git_ref
@@ -171,9 +180,19 @@ params:
   - name: lai_repo
     type: string
     label: GitHub-repo
-    help: Eigenaar/naam van de repo met de releases.
-    default: Jonasz1996/lokale-ai
+    help: Eigenaar/naam van de repo met de releases. latest bij Versie is altijd de nieuwste van jbogaert-labs/lokale-ai; met een andere repo hier geef je de versie zelf.
+    default: jbogaert-labs/lokale-ai
     pattern: '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
+  - name: lai_taal
+    type: string
+    label: Taal van de installatie
+    help: >-
+      De taal van install.sh (LAI_LANG), en (Engels) of nl (Nederlands): de
+      meldingen in het draaiboek en het journal. Leeg = Engels. De
+      webinterface van Lokale AI volgt de browser of de keuze van de
+      gebruiker, los hiervan. Vanaf Lokale AI 0.3.7.
+    optional: true
+    options: [en, nl]
   - name: lai_port
     type: int
     label: Poort van de webinterface

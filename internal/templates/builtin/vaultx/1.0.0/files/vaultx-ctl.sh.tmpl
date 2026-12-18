@@ -48,7 +48,11 @@ CODE=${CF_VX_CODE:-/opt/vaultx}
 BACKUPS=${CF_VX_BACKUPS:-/var/backups/cf-vaultx}
 RUN=${CF_VX_RUN:-/run/cf-vaultx}
 HASH=$RUN/hash
-REPO=https://github.com/Jonasz1996/vaultx.git
+REPO=https://github.com/jbogaert-labs/vaultx.git
+# Tot 18/12 kwam de code uit Jonasz1996/vaultx, met een andere geschiedenis.
+# Een versie die niet in REPO staat (de commit van een bestaand cluster of
+# van een overname), zoekt bouwen daar nog.
+OUD_REPO=https://github.com/Jonasz1996/vaultx.git
 VIP='{{ .params.vip }}'
 DB_VIP='{{ .params.db_vip }}'
 VERSION='{{ .params.version }}'
@@ -83,7 +87,13 @@ metafield() { echo "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -n 1; }
 # overgenomen VAULTX_*-regels (behalve de database).
 settings() {
   if [ -s "$CF/vaultx.env" ]; then
-    grep -v '^VAULTX_DATABASE_URL=' "$CF/vaultx.env" | grep -E '^VAULTX_[A-Z0-9_]+='
+    # De taal (parameter Taal, 18/12) wint van de overgenomen regel.
+    if grep -q '^VAULTX_DEFAULT_LOCALE=' "$ETC/base.env"; then
+      grep -v -e '^VAULTX_DATABASE_URL=' -e '^VAULTX_DEFAULT_LOCALE=' "$CF/vaultx.env" | grep -E '^VAULTX_[A-Z0-9_]+='
+      grep '^VAULTX_DEFAULT_LOCALE=' "$ETC/base.env"
+    else
+      grep -v '^VAULTX_DATABASE_URL=' "$CF/vaultx.env" | grep -E '^VAULTX_[A-Z0-9_]+='
+    fi
     echo "VAULTX_DATABASE_URL=$(dburl)"
   else
     grep -E '^VAULTX_[A-Z0-9_]+=' "$ETC/base.env"
@@ -650,14 +660,24 @@ terugzetten() {
 }
 
 # ---------------------------------------------------------------- installatie
+# oude_versie zoekt VERSION in OUD_REPO, met zijn tags apart (refs/oud/tags):
+# die mogen de tags van REPO niet overschrijven.
+oude_versie() {
+  git -C "$CODE" fetch -q --force "$OUD_REPO" '+refs/heads/*:refs/oud/heads/*' '+refs/tags/*:refs/oud/tags/*' 2>/dev/null || return 1
+  git -C "$CODE" rev-parse -q --verify "refs/oud/heads/$VERSION^{commit}" 2>/dev/null ||
+    git -C "$CODE" rev-parse -q --verify "refs/oud/tags/$VERSION^{commit}" 2>/dev/null ||
+    git -C "$CODE" rev-parse -q --verify "$VERSION^{commit}" 2>/dev/null
+}
 bouwen() {
   if [ ! -d "$CODE/.git" ]; then
     say "VaultX ophalen ($REPO)"
     git clone -q "$REPO" "$CODE" || fail "git clone"
   fi
+  git -C "$CODE" remote set-url origin "$REPO"
   git -C "$CODE" fetch -q --tags --force origin || fail "git fetch"
   commit=$(git -C "$CODE" rev-parse -q --verify "origin/$VERSION^{commit}" 2>/dev/null ||
-    git -C "$CODE" rev-parse -q --verify "$VERSION^{commit}" 2>/dev/null) || fail "versie $VERSION bestaat niet in $REPO"
+    git -C "$CODE" rev-parse -q --verify "$VERSION^{commit}" 2>/dev/null || oude_versie) ||
+    fail "versie $VERSION bestaat niet in $REPO"
   prev=$(git -C "$CODE" rev-parse -q HEAD 2>/dev/null)
   # Een oude VaultX die hier nog draait, krijgt geen andere code onder zich.
   if has_oud && sysctl_ is-enabled --quiet vaultx && [ -n "$prev" ] && [ "$prev" != "$commit" ]; then

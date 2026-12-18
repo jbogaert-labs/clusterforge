@@ -34,6 +34,9 @@ if [ "${1:-}" = --check ]; then
 fi
 mkdir -p /opt/cf-platform /var/lib/clusterforge
 [ -d "$SRC/.git" ] || git clone "$REPO" "$SRC"
+# Een andere repo (parameter Git-repository, zoals jbogaert-labs/media):
+# voortaan daar halen.
+git -C "$SRC" remote set-url origin "$REPO"
 if is_commit; then
   # Een volledige commit haalt GitHub rechtstreeks; een korte zoekt in alle
   # branches en tags.

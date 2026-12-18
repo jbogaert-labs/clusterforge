@@ -19,7 +19,8 @@ export function paramHint(p: TemplateParam) {
           : p.max
             ? tr("c.inventory.paraminput.hoogstens", { max: p.max })
             : "";
-  return [p.help, range].filter(Boolean).join(" ") || undefined;
+  const latest = p.release ? tr("c.inventory.paraminput.latest_release", { repo: p.release }) : "";
+  return [p.help, range, latest].filter(Boolean).join(" ") || undefined;
 }
 
 // ParamInput is het invoerveld van een parameter van een template.
@@ -88,6 +89,19 @@ export function ParamInput({
         />
       );
     default:
+      if (p.options.length > 0)
+        return (
+          <Select id={id} className={className} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)}>
+            {(p.optional || !p.options.includes(value)) && (
+              <option value="">{p.optional ? tr("common.automatisch") : ""}</option>
+            )}
+            {p.options.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </Select>
+        );
       return (
         <Input
           id={id}

@@ -83,7 +83,7 @@ func TestRenderCssthemaAanmelden(t *testing.T) {
 
 func TestRenderCssthema(t *testing.T) {
 	tpl, c := ctContext(t, nil)
-	if c.Params["nodes"] != 3 || c.Params["version"] != "main" || c.Params["nieuw"] != false || tpl.Failback {
+	if c.Params["nodes"] != 3 || c.Params["version"] != "v0.10.1" || c.Params["nieuw"] != false || tpl.Failback {
 		t.Fatalf("standaarden: %+v failback %v", c.Params, tpl.Failback)
 	}
 	files, services := npmFiles(t, tpl, c)
@@ -103,7 +103,7 @@ func TestRenderCssthema(t *testing.T) {
 			"arq cssthema.worker.WorkerSettings", "PartOf=cf-cssthema-api.service", "Restart=always"},
 		"/etc/systemd/system/cf-cssthema-backup.timer":   {"OnCalendar=*-*-* 03:25"},
 		"/etc/systemd/system/cf-cssthema-backup.service": {"cssthema-ctl.sh backup"},
-		ctCtl: {"VIP='192.0.2.160'", "DB_VIP='192.0.2.161'", "INDEX='1'", "VERSION='main'", "NIEUW='false'", "PEERS='192.0.2.155 192.0.2.156 '"},
+		ctCtl: {"VIP='192.0.2.160'", "DB_VIP='192.0.2.161'", "INDEX='1'", "VERSION='v0.10.1'", "REPO=https://github.com/jbogaert-labs/cssthema.git", "NIEUW='false'", "PEERS='192.0.2.155 192.0.2.156 '"},
 	} {
 		got, ok := files[path]
 		if !ok {

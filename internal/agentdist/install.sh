@@ -326,7 +326,7 @@ fault_clear_unit() {
 	cat >"$ROOT/etc/systemd/system/cf-agent-fault-clear.service" <<'UNIT'
 [Unit]
 Description=ClusterForge: achtergebleven storingen van een rampoefening terugdraaien
-Documentation=https://github.com/Jonasz1996/ClusterForge
+Documentation=https://github.com/jbogaert-labs/clusterforge
 DefaultDependencies=no
 After=local-fs.target
 Before=network-pre.target cf-agent.service
@@ -400,7 +400,7 @@ install -d "$R/etc/systemd/system"
 cat >"$R/etc/systemd/system/cf-agent.service" <<UNIT
 [Unit]
 Description=ClusterForge agent
-Documentation=https://github.com/Jonasz1996/ClusterForge
+Documentation=https://github.com/jbogaert-labs/clusterforge
 After=network-online.target middlewared.service
 Wants=network-online.target
 
@@ -496,7 +496,7 @@ install -d "$ROOT/etc/systemd/system"
 cat >"$ROOT/etc/systemd/system/cf-agent.service" <<'UNIT'
 [Unit]
 Description=ClusterForge agent
-Documentation=https://github.com/Jonasz1996/ClusterForge
+Documentation=https://github.com/jbogaert-labs/clusterforge
 After=network-online.target
 Wants=network-online.target
 

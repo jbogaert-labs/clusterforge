@@ -10,6 +10,9 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Changed
+- The menu moved from the sidebar to a top bar with drop-down menus, like the other jbogaert-labs apps: Overview, Infrastructure, Services, Maintenance and Security, with Settings behind the gear on the right. Infrastructure lists the platforms in use (Proxmox, Backup Server, TrueNAS, OPNsense, Docker) next to Clusters, Nodes and Map, so they are one click away. Pages get the full width (up to 7xl), which helps the wide tables. "Clusters & nodes" is now called "Infrastructure". On a narrow screen the menu is still a drawer. Every page, link, counter, "Show all" and Ctrl K work as before.
+
 ## [0.10.2] - 2026-12-17
 
 ### Fixed

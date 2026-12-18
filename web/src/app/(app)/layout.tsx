@@ -8,6 +8,7 @@ import { CommandPalette } from "@/components/shell/CommandPalette";
 import { SectionTabs } from "@/components/shell/SectionTabs";
 import { MenuIcon, MoonIcon, SearchIcon, SunIcon, SystemIcon } from "@/components/shell/icons";
 import { Sidebar } from "@/components/shell/Sidebar";
+import { AdminMenu, TopNav } from "@/components/shell/TopNav";
 import { ToastHost } from "@/components/Toast";
 import { PageHelpBox } from "@/components/help/PageHelpBox";
 import { reopenHelp, useHelpClosed, useHelpOn } from "@/lib/helpPrefs";
@@ -111,28 +112,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       className="flex min-w-0 items-center gap-2 rounded-md p-1.5 text-sm text-slate-500 hover:bg-slate-100 sm:border sm:border-slate-300 sm:bg-white sm:px-3 sm:hover:border-slate-400 sm:hover:bg-white dark:hover:bg-slate-800 sm:dark:border-slate-700 sm:dark:bg-slate-900 sm:dark:hover:border-slate-500"
     >
       <SearchIcon />
-      <span className="hidden truncate sm:inline">{t("shell.search")}</span>
-      <kbd className="ml-4 hidden rounded border border-slate-200 px-1 text-[10px] text-slate-400 sm:inline dark:border-slate-700">Ctrl K</kbd>
+      <span className="hidden truncate sm:inline lg:hidden xl:inline">{t("shell.search")}</span>
+      <kbd className="ml-4 hidden rounded border border-slate-200 px-1 text-[10px] text-slate-400 sm:inline lg:hidden xl:inline dark:border-slate-700">Ctrl K</kbd>
     </button>
   );
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen flex-col">
       {title}
-      {/* Zijbalk op een groot scherm. */}
-      <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white md:block print:hidden dark:border-slate-800 dark:bg-slate-900">
-        <div className="sticky top-0 flex max-h-screen flex-col">
-          <Link href="/" className="px-5 py-4 text-lg font-semibold tracking-tight">
-            {tr("common.clusterforge")}</Link>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <Sidebar pathname={pathname} isAdmin={isAdmin} badges={badges} />
-          </div>
-        </div>
-      </aside>
-
-      {/* Menu als lade op mobiel. */}
+      {/* Menu als lade op een smal scherm; op een groot scherm staat het in de bovenbalk. */}
       {menuOpen && (
-        <div className="fixed inset-0 z-40 md:hidden print:hidden" role="dialog" aria-modal="true" aria-label={t("shell.menu")}>
+        <div className="fixed inset-0 z-40 lg:hidden print:hidden" role="dialog" aria-modal="true" aria-label={t("shell.menu")}>
           <div className="absolute inset-0 bg-slate-900/40" onClick={() => setMenuOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl dark:bg-slate-900">
             <div className="flex items-center justify-between px-5 py-4">
@@ -162,15 +152,18 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label={t("shell.openMenu")}
-            className="relative rounded-md p-1.5 text-slate-600 hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+            className="relative rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
           >
             <MenuIcon />
             {badges && Object.values(badges).some((b) => b.count > 0) && (
               <span className="absolute top-1 right-1 size-2 rounded-full bg-red-500" aria-label={tr("p.layout.meldingen")} />
             )}
           </button>
-          <Link href="/" className="font-semibold tracking-tight md:hidden">
+          <Link href="/" className="mr-2 font-semibold tracking-tight lg:text-lg">
             {tr("common.clusterforge")}</Link>
+          <div className="hidden min-w-0 lg:block">
+            <TopNav pathname={pathname} isAdmin={isAdmin} badges={badges} />
+          </div>
           <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
             {searchButton}
             <button
@@ -209,7 +202,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             >
               {themeIcon[theme]}
             </button>
-            <Link href="/instellingen" className="hidden text-sm text-slate-600 hover:underline sm:inline dark:text-slate-400">
+            <span className="hidden lg:block">
+              <AdminMenu pathname={pathname} isAdmin={isAdmin} badges={badges} />
+            </span>
+            <Link href="/instellingen" className="hidden text-sm whitespace-nowrap text-slate-600 hover:underline xl:inline dark:text-slate-400">
               {me.data.user.username} <span className="text-slate-400">· {me.data.user.role}</span>
             </Link>
             <span className="hidden sm:block">
@@ -229,15 +225,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               {tr("common.vernieuwen")}</button>
           </div>
         )}
-        {/* De graaf van Afhankelijkheden krijgt de volle breedte; een pagina
-            met vensters (fase 30) ook bijna. */}
+        {/* Zonder zijbalk krijgen tabellen de breedte van het scherm, tot
+            7xl; de graaf van Afhankelijkheden de volle breedte en een pagina
+            met vensters (fase 30) bijna. */}
         <main
           className={`mx-auto w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 has-[.cf-tilegrid]:max-w-[110rem] print:max-w-none print:p-0 ${
             pathname.startsWith("/afhankelijkheden")
               ? "max-w-[100rem]"
-              : pathname.startsWith("/documentatie") || pathname.startsWith("/rapporten") || pathname.startsWith("/logs")
-                ? "max-w-6xl"
-                : "max-w-5xl"
+              : "max-w-7xl"
           }`}
         >
           <SectionTabs pathname={pathname} isAdmin={isAdmin} />

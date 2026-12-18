@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { GroupIcon } from "@/components/shell/icons";
 import { cx } from "@/components/ui";
-import { activeHref, groupOf, inUse, itemHrefs, navGroups, navPlatforms, type NavItem } from "@/lib/nav";
-import { useNavUsage, useShowAll } from "@/lib/navUsage";
-import { usePluginOff } from "@/lib/plugins";
+import { NavBadge } from "@/components/shell/NavBadge";
+import { useNavModel, type BadgeMap } from "@/components/shell/navModel";
+import type { NavItem } from "@/lib/nav";
 import { useT } from "@/lib/i18n";
 
 // Welke hoofditems je zelf openklapte; de groep van de pagina waar je bent
@@ -45,10 +45,9 @@ function writeOpen(next: string[]) {
   for (const l of listeners) l();
 }
 
-type BadgeMap = Record<string, { count: number; tone: "red" | "amber" }>;
-
-// Sidebar is het menu: zes hoofditems (fase 47). Een hoofditem opent zijn
-// eerste pagina en klapt zijn onderdelen open; de pijl klapt alleen open of
+// Sidebar is het menu in de lade op een smal scherm; op een groot scherm
+// staat hetzelfde menu in de bovenbalk (TopNav). Zes hoofditems (fase 47).
+// Een hoofditem opent zijn eerste pagina en klapt zijn onderdelen open; de pijl klapt alleen open of
 // dicht. Onderdelen die niet in gebruik zijn (Kubernetes, GitOps, …) staan
 // er pas als ze iets beheren, of met "Alles tonen". badges zijn tellers,
 // zoals open incidenten.
@@ -64,11 +63,7 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const t = useT();
-  const active = activeHref(pathname);
-  const activeGroup = groupOf(active);
-  const usage = useNavUsage().data;
-  const pluginOff = usePluginOff();
-  const [showAll, setShowAll] = useShowAll();
+  const { active, activeGroup, groups, hidden, showAll, setShowAll, badgeOf } = useNavModel(pathname, isAdmin, badges);
   const opened = useSyncExternalStore(
     (l) => {
       listeners.add(l);
@@ -81,46 +76,6 @@ export function Sidebar({
   function toggle(id: string) {
     writeOpen(opened.includes(id) ? opened.filter((x) => x !== id) : [...opened, id]);
   }
-
-  // Een item met tabbladen telt de meldingen van al zijn tabbladen op.
-  const badgeOf = (i: NavItem): { count: number; tone: "red" | "amber" } | undefined => {
-    let out: { count: number; tone: "red" | "amber" } | undefined;
-    for (const h of itemHrefs(i)) {
-      const b = badges?.[h];
-      if (!b || b.count <= 0) continue;
-      out = { count: (out?.count ?? 0) + b.count, tone: out?.tone === "red" || b.tone === "red" ? "red" : "amber" };
-    }
-    return out;
-  };
-
-  const badge = (b?: { count: number; tone: "red" | "amber" }) =>
-    b &&
-    b.count > 0 && (
-      <span
-        className={cx(
-          "min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 font-semibold",
-          b.tone === "red" ? "bg-red-600 text-white" : "bg-amber-400 text-amber-950",
-        )}
-      >
-        {b.count > 99 ? "99+" : b.count}
-      </span>
-    );
-
-  // Platformen staat er alleen als er minstens één platform in gebruik is.
-  const platformsUsed = navPlatforms.some((p) => inUse(p, usage) && !pluginOff(p.items[0].href));
-  let hidden = 0;
-  const visible = (i: NavItem) => {
-    if (i.adminOnly && !isAdmin) return false;
-    // Een uitgezette plugin staat nooit in het menu, ook niet met "Alles tonen".
-    if (pluginOff(i.href)) return false;
-    const used = i.href === "/platformen" ? platformsUsed : inUse(i, usage);
-    // Wat je nu open hebt, staat er altijd.
-    if (!used && !showAll && active !== i.href) {
-      hidden++;
-      return false;
-    }
-    return true;
-  };
 
   const item = (i: NavItem) => {
     const on = active === i.href;
@@ -138,26 +93,17 @@ export function Sidebar({
         )}
       >
         <span className="truncate">{i.label}</span>
-        {badge(badgeOf(i))}
+        <NavBadge badge={badgeOf(i)} />
       </Link>
     );
   };
 
   return (
     <nav aria-label={t("shell.mainMenu")} className="space-y-0.5 px-3 pb-4">
-      {navGroups.map((g) => {
-        const items = g.items.filter(visible);
+      {groups.map(({ group: g, items, badge: groupBadge }) => {
         if (items.length === 0) return null;
         const here = g.id === activeGroup;
         const open = here || opened.includes(g.id);
-        let count = 0;
-        let tone: "red" | "amber" = "amber";
-        for (const i of g.items) {
-          const b = badgeOf(i);
-          if (!b) continue;
-          count += b.count;
-          if (b.tone === "red") tone = "red";
-        }
         return (
           <div key={g.id}>
             <div
@@ -176,7 +122,7 @@ export function Sidebar({
               >
                 <GroupIcon id={g.id} />
                 <span className="min-w-0 leading-tight">{g.label}</span>
-                {!open && <span className="ml-auto shrink-0">{badge(count > 0 ? { count, tone } : undefined)}</span>}
+                {!open && <span className="ml-auto shrink-0"><NavBadge badge={groupBadge} /></span>}
               </Link>
               <button
                 type="button"

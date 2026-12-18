@@ -10,10 +10,16 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-18
+
+### Fixed
+- Dutch interface: every page first showed a flash of English text and logged a React hydration error (#418), because the static pages are built in English. Pages are now drawn in the browser, in the right language, and `<html lang>` is set before the first paint.
+
 ### Changed
 - The menu moved from the sidebar to a top bar with drop-down menus, like the other jbogaert-labs apps: Overview, Infrastructure, Services, Maintenance and Security, with Settings behind the gear on the right. Infrastructure lists the platforms in use (Proxmox, Backup Server, TrueNAS, OPNsense, Docker) next to Clusters, Nodes and Map, so they are one click away. Pages get the full width (up to 7xl), which helps the wide tables. "Clusters & nodes" is now called "Infrastructure". On a narrow screen the menu is still a drawer. Every page, link, counter, "Show all" and Ctrl K work as before.
 - Nodes is one table instead of a card per cluster, with tiles on top (nodes, healthy, attention, no agent), a cluster filter, "Only with attention" and an attention column that only shows what deviates (drift, an old or missing backup, a lifecycle other than active). Clusters gets the same tiles, filter and attention column. Every row has a ⋯ menu with the pages of that node or cluster (its tabs, logs, timeline, firewall, CrowdSec, vulnerabilities, event log), with the filter already filled in. `/nodes?cluster=<id>` shows the nodes of one cluster.
 - One row of tabs per page instead of up to three. Proxmox (17 pages in three rows) is now one row: Datacenter, Guests, Per host, Storage, HA, Network, Host updates, with the rest (tasks, syslog, hardware, game mode, wear, ZFS, replication, Proxmox firewall, users and tokens, certificates) behind "More ▾". OPNsense, Docker and Backup Server work the same way. The tab that is open always stays in the row, every old address still works, and Ctrl K still finds every tab. A breadcrumb leads back to Platforms; the platforms themselves are in the Infrastructure menu.
+- The README screenshots and demo GIF show the new layout.
 - Vulnerabilities uses the same tabs as the rest: Packages, Hardening, Updates, Scans and Report in the row, Baseline, AI advice, Tools and Own scopes behind "More ▾". Its sub-pages now also show up in Ctrl K and in the browser tab title.
 - The node page has a Security tab: drift, firewall, CrowdSec and the port scan of that node, which used to sit between the status cards and the network tab.
 

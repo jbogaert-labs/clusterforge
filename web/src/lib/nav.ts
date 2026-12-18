@@ -383,6 +383,17 @@ export const navGroups: NavGroup[] = [
         label: "Kwetsbaarheden",
         keywords:
           "cve kev exploit debian security tracker pakketten lek patch verharding hardening cis lynis ssh sysctl suid scopes scan nmap subnet vlan pentest",
+        tabs: [
+          { href: "/kwetsbaarheden", label: "Pakketten", keywords: "cve kev exploit debian security tracker lek patch bronnen" },
+          { href: "/kwetsbaarheden/verharding", label: "Verharding", keywords: "hardening cis lynis ssh sysctl suid" },
+          { href: "/kwetsbaarheden/updates", label: "Updates", keywords: "beveiligingsupdates security updates patch" },
+          { href: "/kwetsbaarheden/scans", label: "Scans", keywords: "scan nmap subnet vlan pentest poorten" },
+          { href: "/kwetsbaarheden/rapport", label: "Rapport", keywords: "rapport pdf overzicht" },
+          { href: "/kwetsbaarheden/baseline", label: "Baseline", more: true, keywords: "baseline norm afwijking" },
+          { href: "/kwetsbaarheden/ai", label: "AI-advies", more: true, keywords: "ai advies ollama" },
+          { href: "/kwetsbaarheden/tools", label: "Tools", more: true, keywords: "tools nodes scanner" },
+          { href: "/kwetsbaarheden/scopes", label: "Eigen scopes", more: true, keywords: "scopes subnet eigen" },
+        ],
       },
       {
         href: "/firewall",

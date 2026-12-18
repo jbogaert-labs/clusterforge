@@ -10,6 +10,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-18
+
 ### Fixed
 - Dutch interface: every page first showed a flash of English text and logged a React hydration error (#418), because the static pages are built in English. Pages are now drawn in the browser, in the right language, and `<html lang>` is set before the first paint.
 

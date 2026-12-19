@@ -10,8 +10,6 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
-## [0.12.1] - 2026-12-19
-
 ### Fixed
 - Web interface: Next.js updated from 16.3.8 to 16.5.3, which closes the published Next.js advisories (two critical, one high). The interface is a static export served by the Go server, so these mainly affected the development server, but `pnpm audit` is clean again apart from one moderate advisory in a build-time dependency.
 - `go test ./...` passes again on the public repository: the Grafana dashboard check is skipped when `docs/grafana-dashboard.json` is not there.

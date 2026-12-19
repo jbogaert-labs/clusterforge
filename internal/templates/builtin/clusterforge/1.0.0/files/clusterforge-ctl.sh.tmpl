@@ -43,6 +43,11 @@ SRVENV=$ETC/server.env
 STAMP=$STATE/stamp
 STARTED=$STATE/started
 UNHEALTHY=$STATE/unhealthy
+# Bug 19/12: up haalt eerst het image. Tijdens die pull draait de server nog
+# niet; zonder dit merkteken telde check dat als ongezond, gaf keepalived het
+# VIP af en stopte de standby-tak cf-clusterforge, waardoor de pull afbrak.
+PULLING=$STATE/pulling
+PULL_MAX=900
 YIELD=$STATE/yielded
 HASH=${CF_CF_HASH:-/run/cf-clusterforge.hash}
 UPDATING=${CF_CF_UPDATING:-/run/cf-clusterforge-bijwerken}
@@ -507,11 +512,13 @@ case "${1:-}" in
     make_env
     chown "$UID_SERVER:$UID_SERVER" "$KEY" && chmod 0400 "$KEY"
     mappen
-    pull "$(image)" || fail "docker pull $(image)"
+    rm -f "$UNHEALTHY"
+    date +%s > "$PULLING"
+    pull "$(image)" || { rm -f "$PULLING"; fail "docker pull $(image)"; }
     compose rm -sf >/dev/null 2>&1
     fingerprint > "$HASH"
     date +%s > "$STARTED"
-    rm -f "$UNHEALTHY"
+    rm -f "$PULLING" "$UNHEALTHY"
     exec docker compose -p cf-clusterforge --project-directory "$BASE" -f "$BASE/compose.yaml" --env-file "$IMG" up --no-build --remove-orphans
     ;;
   down)
@@ -577,6 +584,12 @@ case "${1:-}" in
       systemctl start --no-block cf-clusterforge
       exit 0
     fi
+    # Het image wordt nog gehaald (up): dat is geen ongezonde server.
+    pulling=$(cat "$PULLING" 2>/dev/null || echo 0)
+    case "$pulling" in '' | *[!0-9]*) pulling=0 ;; esac
+    if [ "$pulling" -gt 0 ] && [ $(($(date +%s) - pulling)) -lt "$PULL_MAX" ]; then
+      exit 0
+    fi
     if alive; then
       # Eén keer gezond: de opstarttijd is voorbij.
       rm -f "$UNHEALTHY" "$STARTED"
@@ -631,6 +644,9 @@ case "${1:-}" in
     install_incoming
     set_image "$2" || fail "image bewaren"
     date +%s > "$STAMP"
+    # Vooraf halen (bug 19/12), zodat een failover niet eerst moet
+    # downloaden. Hoogstens 200 s: de server wacht 5 minuten op deze stap.
+    timeout 200 "$0" pull "$2" >/dev/null || warn "image vooraf halen mislukte of duurde te lang; het gebeurt bij een failover"
     echo "$(hostname): image $2 (bij een failover start deze node die versie)"
     ;;
   bijwerken)

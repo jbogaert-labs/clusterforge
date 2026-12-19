@@ -300,6 +300,49 @@ func TestClusterForgeCheckFast(t *testing.T) {
 	}
 }
 
+// TestClusterForgePullGrace (test 19/12): een node die het VIP krijgt zonder
+// het image, haalt het eerst. Tijdens die pull is de server nog niet actief;
+// de check mag dat niet als ongezond tellen, anders stopt keepalived de
+// server en breekt de pull af (lus zonder einde).
+func TestClusterForgePullGrace(t *testing.T) {
+	n := newCFNode(t, 1)
+	n.touch("vip")
+	n.touch("active")
+	must(t, os.WriteFile(filepath.Join(n.etc, "master.key"), []byte("c2xldXRlbA==\n"), 0o600))
+	must(t, os.WriteFile(filepath.Join(n.etc, "image.env"), []byte("CF_IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v0.14.0\n"), 0o600))
+	// docker zonder het image: up moet het halen en het merkteken staat er dan al.
+	must(t, os.WriteFile(filepath.Join(n.dir, "bin", "docker"), []byte(`#!/bin/sh
+[ "$1 $2" = "image inspect" ] && exit 1
+[ "$1" = pull ] && [ -s "$CF_CF_STATE/pulling" ] && echo "pull met merkteken" >> "$CF_TEST_DIR/log"
+echo "docker $*" >> "$CF_TEST_DIR/log"
+exit 0
+`), 0o755))
+	if out, err := n.run("up"); err != nil {
+		t.Fatalf("up: %v\n%s", err, out)
+	}
+	log, _ := os.ReadFile(filepath.Join(n.dir, "log"))
+	if !strings.Contains(string(log), "pull met merkteken") {
+		t.Fatalf("pull zonder merkteken:\n%s", log)
+	}
+	if _, err := os.Stat(filepath.Join(n.state, "pulling")); !os.IsNotExist(err) {
+		t.Fatal("het merkteken bleef staan na up")
+	}
+	must(t, os.Remove(filepath.Join(n.state, "started")))
+	// Pull bezig: de server antwoordt niet, maar de check slaagt.
+	now := time.Now().Unix()
+	must(t, os.WriteFile(filepath.Join(n.state, "pulling"), []byte(strconv.FormatInt(now, 10)+"\n"), 0o644))
+	for range 4 {
+		if out, err := n.run("check"); err != nil {
+			t.Fatalf("check tijdens de pull: %v\n%s", err, out)
+		}
+	}
+	// Een oud merkteken (afgebroken up) telt niet meer.
+	must(t, os.WriteFile(filepath.Join(n.state, "pulling"), []byte(strconv.FormatInt(now-1000, 10)+"\n"), 0o644))
+	if _, err := n.run("check"); err == nil {
+		t.Fatal("check met een oud merkteken slaagde")
+	}
+}
+
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {

@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"net/url"
 	"os"
 	"slices"
@@ -13,6 +15,11 @@ import (
 // kolommen die /api/v1/data echt heeft.
 func TestGrafanaDashboardColumns(t *testing.T) {
 	b, err := os.ReadFile("../../docs/grafana-dashboard.json")
+	if errors.Is(err, fs.ErrNotExist) {
+		// De interne handleiding (met het dashboard) staat niet in de
+		// publieke repository; dan valt er niets te controleren.
+		t.Skip("docs/grafana-dashboard.json ontbreekt")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

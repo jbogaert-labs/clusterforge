@@ -171,7 +171,7 @@ export function policyText(p: UpkeepPolicy) {
   if (!p.enabled) return tr("common.uit");
   const disk = [p.journal, p.apt, p.logrotate, p.old_logs, p.coredumps, p.tmp].filter(Boolean).length;
   const parts: string[] = [];
-  if (disk) parts.push("logs en caches");
+  if (disk) parts.push(tr("l.upkeep.logs_en_caches"));
   if (p.docker_images || p.docker_build_cache || p.docker_logs_mb > 0) parts.push("Docker");
   if (p.db_analyze || p.db_optimize) parts.push(p.db_optimize ? tr("l.upkeep.databases_ook_optimize_reindex") : "databases (ANALYZE/VACUUM)");
   return `${parts.join(", ") || "niets"} · ${p.window}${p.urgent ? tr("l.upkeep.meteen_bij_volle_schijf") : ""}`;

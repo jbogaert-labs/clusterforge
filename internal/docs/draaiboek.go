@@ -342,8 +342,7 @@ func alarms(c *Cluster, rb *templates.Runbook) []alarm {
 			out = append(out, alarm{"Toepassen mislukt: de nieuwe versie start niet gezond",
 				"De uitrol stopt op de eerste node die na de herstart niet gezond terugkomt; de stap in de taak toont de laatste logregels. " +
 					"De nodes daarna draaien nog de vorige versie, dus de app blijft meestal bereikbaar via het VIP. " +
-					"Lees de logregels, kijk met Stand van deze node of de node de juiste commit of het juiste image draait, en volg Terugdraaien na een update hierboven als de nieuwe versie niet wil. " +
-					"Wat elke regel betekent, staat in de handleiding van ClusterForge: docs/recepten-bijwerken.md, Na de herstart.",
+					"Lees de logregels, kijk met Stand van deze node of de node de juiste commit of het juiste image draait, en volg Terugdraaien na een update hierboven als de nieuwe versie niet wil.",
 				run})
 		}
 	}

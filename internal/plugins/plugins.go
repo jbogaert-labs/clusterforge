@@ -354,6 +354,9 @@ func (s *Service) List(ctx context.Context) ([]State, error) {
 			}
 			at[k] = t
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		rows.Close()
 	}
 	out := make([]State, 0, len(Catalog))

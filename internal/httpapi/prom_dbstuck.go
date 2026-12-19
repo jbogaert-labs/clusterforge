@@ -41,6 +41,10 @@ func (s *Server) promDBStuckFrom(ctx context.Context, m *promWriter, stuck map[u
 		}
 		nodes = append(nodes, n)
 	}
+	if err := rows.Err(); err != nil {
+		s.log.WarnContext(ctx, "metrics: vastgelopen MariaDB", "err", err)
+		return
+	}
 	rows.Close()
 	m.help("clusterforge_db_stuck", "gauge", "1 als een MariaDB-node nu vastzit volgens het zelfherstel; mode is de stand (auto, notify, off).")
 	for _, n := range nodes {
@@ -75,5 +79,8 @@ func (s *Server) promDBStuckFrom(ctx context.Context, m *promWriter, stuck map[u
 			return
 		}
 		m.line("clusterforge_db_stuck_actions_24h", map[string]string{"cluster": cluster, "action": short[action]}, n)
+	}
+	if err := acts.Err(); err != nil {
+		s.log.WarnContext(ctx, "metrics: ingrepen zelfherstel", "err", err)
 	}
 }

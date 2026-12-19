@@ -70,5 +70,9 @@ func (s *Server) ListAutoChanges(w http.ResponseWriter, r *http.Request) {
 		c.Undo, c.UndoHref = u[0], u[1]
 		out = append(out, c)
 	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out})
 }

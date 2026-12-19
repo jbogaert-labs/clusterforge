@@ -315,6 +315,9 @@ func (s *Service) fillNodes(ctx context.Context, sts []Stack, nodes []Node, c Cl
 		}
 		got[key{sid, sn.NodeID}] = sn
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 	for i := range sts {
 		files, _ := s.openFiles(sts[i])

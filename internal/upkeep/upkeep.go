@@ -380,6 +380,9 @@ func (s *Service) Overview(ctx context.Context) ([]Scope, error) {
 		}
 		life[id] = l
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	type dbInfo struct {
 		engine, role string

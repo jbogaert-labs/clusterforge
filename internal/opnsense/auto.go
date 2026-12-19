@@ -670,6 +670,9 @@ func (s *Service) autoInput(ctx context.Context, c Cluster, domain string) (auto
 			in.VIPs = append(in.VIPs, v)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return in, err
+	}
 	rows.Close()
 	for _, n := range c.Nodes {
 		if n.Facts == nil {

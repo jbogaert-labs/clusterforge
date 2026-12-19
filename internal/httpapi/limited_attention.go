@@ -39,6 +39,9 @@ func (s *Server) limitedTokenAttention(ctx context.Context) []gen.AttentionItem 
 		}
 		parts = append(parts, fmt.Sprintf("%s %s: %d uur", what, name, n))
 	}
+	if err := rows.Err(); err != nil {
+		return nil
+	}
 	if len(parts) == 0 {
 		return nil
 	}

@@ -342,7 +342,7 @@ function RuleDialog({ base, edit, groups, isGuest, run, pending, onClose }: { ba
               </Select>
             </Field>
             <Field label={tr("common.poort")} htmlFor="fr-dp">
-              <Input id="fr-dp" value={dport} onChange={(e) => setDport(e.target.value.trim())} placeholder="443 of 8000:8100" />
+              <Input id="fr-dp" value={dport} onChange={(e) => setDport(e.target.value.trim())} placeholder={tr("p.proxmox.firewall.poort_voorbeeld")} />
             </Field>
           </>
         )}

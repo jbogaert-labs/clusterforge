@@ -322,10 +322,10 @@ func TestLokaleAITakeoverUpdateRollback(t *testing.T) {
 	n.release("0.2.5", false)
 	n.release("0.2.2", false)
 	write(t, map[string]string{
-		n.envf:                 "LAI_PORT=8095\nLAI_OIDC_ISSUER=https://oud.example\nLAI_MANAGED_BY=\n",
-		n.prefix + "/releases/0.2.1/x": "",
-		n.dir + "/running":      "0.2.1\n",
-		n.dir + "/up":           "",
+		n.envf:                                 "LAI_PORT=8095\nLAI_OIDC_ISSUER=https://oud.example\nLAI_MANAGED_BY=\n",
+		n.prefix + "/releases/0.2.1/x":         "",
+		n.dir + "/running":                     "0.2.1\n",
+		n.dir + "/up":                          "",
 		n.dir + "/services/lai-openwebui/.env": "KEY=dienst-sleutel\n",
 	})
 	if err := os.MkdirAll(n.data, 0o755); err != nil {

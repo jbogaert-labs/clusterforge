@@ -280,6 +280,9 @@ func (s *Service) relays(ctx context.Context) ([]relay, error) {
 		}
 		cs = append(cs, x)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	var out []relay
 	for _, x := range cs {
@@ -332,6 +335,9 @@ WHERE c.template_name = ANY($1) ORDER BY lower(c.name), lower(n.hostname)`, appT
 			return nil, err
 		}
 		ts = append(ts, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	out := []EnvResult{}

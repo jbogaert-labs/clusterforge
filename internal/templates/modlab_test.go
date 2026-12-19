@@ -298,7 +298,7 @@ func TestModLabTakeoverUpdateRollback(t *testing.T) {
 	if got := sqlite(t, n.data+"/modlab.db", "SELECT v FROM t"); got != "na-1" {
 		t.Fatalf("modlab.db niet teruggezet: %q", got)
 	}
-	if b, _ := os.ReadFile(n.state + "/vastgezet"); strings.TrimSpace(string(b)) != "kapot333 ghcr.io/jonasz1996/modlab:bbb2222" {
+	if b, _ := os.ReadFile(n.state + "/vastgezet"); strings.TrimSpace(string(b)) != "kapot333 ghcr.io/jbogaert-labs/modlab:bbb2222" {
 		t.Fatalf("vastgezet: %q", b)
 	}
 	// De mislukte update geldt daarna als stabiel (vastgezet op bbb2222).

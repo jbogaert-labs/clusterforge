@@ -83,7 +83,7 @@ function TargetCard({ t }: { t: OllamaAccessTarget }) {
       <p className="text-sm text-slate-600 dark:text-slate-400">{tr("p.firewall.ollama.gebruikt_door", { users: t.users.join(", ") })}</p>
       {t.node_id && t.firewall !== "managed" && (
         <Alert kind="info">
-          {tr("p.firewall.ollama.clusterforge_laat_de_firewall_van", { hostname: t.hostname || t.host, port: t.port })}<code>ufw allow from &lt;bron&gt; to any port {t.port} proto tcp</code>{tr("p.firewall.ollama.op_beheerd_zetten")}<Link href="/firewall?tab=nodes" className="underline">
+          {tr("p.firewall.ollama.clusterforge_laat_de_firewall_van", { hostname: t.hostname || t.host, port: t.port })}<code>ufw allow from &lt;{tr("p.firewall.ollama.bron")}&gt; to any port {t.port} proto tcp</code>{tr("p.firewall.ollama.op_beheerd_zetten")}<Link href="/firewall?tab=nodes" className="underline">
             {tr("p.firewall.ollama.firewall_nodes")}</Link>
           {tr("p.firewall.ollama.kan_ook_maar_dan_beheert")}</Alert>
       )}

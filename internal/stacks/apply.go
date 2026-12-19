@@ -370,6 +370,9 @@ func (s *Service) ensureSyncs(ctx context.Context, st *jobs.Step, c Cluster, pla
 			stale = append(stale, jb)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 	for _, jb := range stale {
 		if err := s.Syncs.DeleteJob(ctx, events.System(), jb.id); err != nil {

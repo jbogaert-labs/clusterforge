@@ -430,6 +430,10 @@ func (s *Service) Sync(ctx context.Context) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		s.log.Warn("modlab: clusters lezen", "err", err)
+		return
+	}
 	rows.Close()
 	for _, id := range ids {
 		pctx, cancel := context.WithTimeout(ctx, 5*time.Minute)

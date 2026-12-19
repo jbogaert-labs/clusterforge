@@ -568,6 +568,9 @@ func (s *Service) Traffic(ctx context.Context, window string) (*TrafficView, err
 		}
 		v.Series = append(v.Series, p)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	// Per host.
@@ -596,6 +599,9 @@ func (s *Service) Traffic(ctx context.Context, window string) (*TrafficView, err
 		v.Totals.S5xx += h.S5xx
 		v.Totals.Bytes += h.Bytes
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	hourFrom := from.Truncate(time.Hour)
 	rows, err = s.pool.Query(ctx, `SELECT host_id, count(DISTINCT ip), sum(denied) FROM publish_traffic_ips WHERE hour >= $1 GROUP BY host_id`, hourFrom)
@@ -612,6 +618,9 @@ func (s *Service) Traffic(ctx context.Context, window string) (*TrafficView, err
 			h.Visitors, h.Denied = visitors, denied
 		}
 		v.Totals.Denied += denied
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 	_ = s.pool.QueryRow(ctx, `SELECT count(DISTINCT ip) FROM publish_traffic_ips WHERE hour >= $1`, hourFrom).Scan(&v.Totals.Visitors)
@@ -872,6 +881,9 @@ func (s *Service) Logins(ctx context.Context, window string) (*LoginsView, error
 		v.Totals.Logins += p.Logins
 		v.Totals.Failed += p.Failed
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 
 	rows, err = s.pool.Query(ctx, `SELECT username, count(*) FILTER (WHERE action = 'login'), count(*) FILTER (WHERE action = 'login_failed'),
@@ -893,6 +905,9 @@ func (s *Service) Logins(ctx context.Context, window string) (*LoginsView, error
 		if u.Logins > 0 {
 			v.Totals.Users++
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 
@@ -930,6 +945,9 @@ func (s *Service) Logins(ctx context.Context, window string) (*LoginsView, error
 		}
 		v.FailedIPs = append(v.FailedIPs, f)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	rows.Close()
 	v.Totals.FailedIPs = len(v.FailedIPs)
 
@@ -946,6 +964,9 @@ func (s *Service) Logins(ctx context.Context, window string) (*LoginsView, error
 		}
 		v.Apps = append(v.Apps, a)
 		v.Totals.AppOpening += a.Count
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	rows.Close()
 
@@ -1004,6 +1025,9 @@ func (s *Service) UsageByDomain(ctx context.Context) (map[string]HostUsage, map[
 		if d, ok := domains[id]; ok {
 			out[strings.ToLower(d)] = u
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
 	}
 	rows.Close()
 	apps := map[string]int{}

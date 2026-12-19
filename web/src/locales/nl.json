@@ -8388,7 +8388,7 @@
   "p.instellingen.api.meldingen_van_de_laatste_24": ": meldingen van de laatste 24 uur per uitkomst: sent (los weg), bundled (in een bundelbericht), repeat (dezelfde binnen het uur), muted (gedempt), limited (boven 30 per uur) of quiet (stille uren). Alleen met een meldingskanaal.",
   "p.instellingen.api.met_400_fout_in_de": "met 400 (fout in de aanvraag), 401 (sleutel ontbreekt, onbekend, ingetrokken of verlopen), 403 (scope ontbreekt) of 429 (te veel aanvragen).",
   "p.instellingen.api.met_dezelfde_controles_als_de": ", met dezelfde controles als de gewone knop. Elke aanroep komt in het",
-  "p.instellingen.api.met_een_sessie_zoals_de": "Met een sessie, zoals de webinterface ze gebruikt. Dempen kan alleen een beheerder; kritieke meldingen komen altijd door. Hoe bundelen, dempen en stille uren samenwerken, staat in docs/meldingen.md in de repo.",
+  "p.instellingen.api.met_een_sessie_zoals_de": "Met een sessie, zoals de webinterface ze gebruikt. Dempen kan alleen een beheerder; kritieke meldingen komen altijd door.",
   "p.instellingen.api.methode": "Methode",
   "p.instellingen.api.metrics_prometheus": "Metrics (Prometheus)",
   "p.instellingen.api.n0_of_1_en": "0 of 1, en",
@@ -8409,7 +8409,7 @@
   "p.instellingen.api.n1_per_haproxy_server_die": ": 1 per HAProxy-server die niet UP is; daarnaast clusterforge_haproxy_backend_down per backend zonder enige server UP en clusterforge_haproxy_nodes.",
   "p.instellingen.api.n1_per_soort_melding_die": ": 1 per soort melding die nu gedempt is (Instellingen → Meldingen → Ruis). Kritieke meldingen komen toch.",
   "p.instellingen.api.n1_voor_de_toestand_van": ": 1 voor de toestand van elke database zoals Databases ze toont (ok, warning, down, unknown); daarnaast clusterforge_database_server_ok en clusterforge_database_server_connections per server.",
-  "p.instellingen.api.n2026_11_01_of_een": "(2026-11-01 of een RFC 3339-tijd), hoogstens 400 dagen en 50.000 rijen per aanvraag. Tijden staan in UTC. Grafana leest dezelfde tabellen met de Infinity-plugin (docs/grafana.md in de repo, met een klaar dashboard in docs/grafana-dashboard.json); of een rapport nog ververst, zie je in /metrics aan",
+  "p.instellingen.api.n2026_11_01_of_een": "(2026-11-01 of een RFC 3339-tijd), hoogstens 400 dagen en 50.000 rijen per aanvraag. Tijden staan in UTC. Grafana kan dezelfde tabellen lezen met de Infinity-plugin; of een rapport nog ververst, zie je in /metrics aan",
   "p.instellingen.api.naam_clusters_scope_en_rem": "Naam, clusters, scope en rem van een API-token, en naam en rem van een importsleutel, wijzig je zonder dat het geheim verandert:",
   "p.instellingen.api.nieuwe_adressen": "Nieuwe adressen.",
   "p.instellingen.api.nodes_in_het_cluster_en": ": nodes in het cluster en hoeveel daarvan niet Ready zijn.",
@@ -12414,5 +12414,12 @@
   "shell.showUsed": "Alleen wat in gebruik is",
   "shell.theme.dark": "Thema: donker",
   "shell.theme.light": "Thema: licht",
-  "shell.theme.system": "Thema: zoals het systeem"
+  "shell.theme.system": "Thema: zoals het systeem",
+  "p.firewall.ollama.bron": "bron",
+  "p.proxmox.firewall.poort_voorbeeld": "443 of 8000:8100",
+  "p.proxmox.certificaten.domein_voorbeeld": "pve1.voorbeeld.be",
+  "c.crowdsec.notify.ntfy_url": "https://ntfy.sh/mijn-geheim-topic (of je eigen ntfy-server)",
+  "c.settings.notifycard.ntfy_url": "https://ntfy.sh/mijn-geheim-topic (of je eigen ntfy-server)",
+  "c.failover.failover.nu_op_host": " (nu op {host})",
+  "l.upkeep.logs_en_caches": "logs en caches"
 }

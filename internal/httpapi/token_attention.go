@@ -45,6 +45,10 @@ func (s *Server) unusedTokenAttention(ctx context.Context) []gen.AttentionItem {
 				list = append(list, name+" (laatst "+used.Local().Format("2/1/2006")+")")
 			}
 		}
+		if err := rows.Err(); err != nil {
+			s.log.WarnContext(ctx, "ongebruikte sleutels lezen", "table", k.table, "err", err)
+			continue
+		}
 		rows.Close()
 		if len(list) == 0 {
 			continue
@@ -84,6 +88,10 @@ func (s *Server) apiTokenExpiryAttention(ctx context.Context) []gen.AttentionIte
 		} else {
 			list = append(list, name+" (tot "+exp.Local().Format("2/1")+")")
 		}
+	}
+	if err := rows.Err(); err != nil {
+		s.log.WarnContext(ctx, "verlopende API-tokens lezen", "err", err)
+		return nil
 	}
 	if len(list) == 0 {
 		return nil

@@ -16,7 +16,7 @@ type Kind = "ntfy" | "discord" | "slack" | "telegram" | "webhook";
 type Row = { id?: string; kind: Kind; name: string; url: string; token: string; target?: string };
 
 const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
-  { k: "ntfy", label: "ntfy", url: "https://ntfy.sh/mijn-geheim-topic (of je eigen ntfy-server)", token: tr("c.crowdsec.notify.toegangstoken_optioneel") },
+  { k: "ntfy", label: "ntfy", url: tr("c.crowdsec.notify.ntfy_url"), token: tr("c.crowdsec.notify.toegangstoken_optioneel") },
   { k: "discord", label: tr("c.crowdsec.notify.discord"), url: tr("c.crowdsec.notify.webhook_url_van_het_kanaal") },
   { k: "slack", label: tr("c.crowdsec.notify.slack"), url: "Incoming-webhook-URL" },
   { k: "telegram", label: tr("c.crowdsec.notify.telegram"), url: "Chat-id", token: tr("c.crowdsec.notify.bot_token") },

@@ -759,6 +759,9 @@ func (s *Server) aiFailedJobs(ctx context.Context) []string {
 		where := strings.TrimSpace(cluster + " " + node)
 		out = append(out, fmt.Sprintf("%s %s %q op %s: %s (taak-id %s)", fmtTime(at), kind, clipStr(title, 80), orDashStr(where), clipStr(msg, 200), id))
 	}
+	if err := rows.Err(); err != nil {
+		return nil
+	}
 	return out
 }
 
@@ -785,6 +788,9 @@ func (s *Server) aiRecentChanges(ctx context.Context) []string {
 		if len(out) >= 40 {
 			break
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil
 	}
 	return out
 }

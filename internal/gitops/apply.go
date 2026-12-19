@@ -305,7 +305,7 @@ func (s *Service) rolloutPlan(ctx context.Context, c store.Cluster, plan Plan, p
 	}
 	p, err := s.ro.PlanChange(ctx, rollout.ChangeInput{
 		ClusterID: c.ID, Revision: int(c.SpecRevision) + 1, Template: pd.next.Template.Name, Version: pd.next.Template.Version,
-		Nodes: nodes, All: full, ChangeID: changeID, Commit: commit, New: grow, ServerURL: serverURL,
+		Nodes: nodes, All: full, ChangeID: changeID, Commit: commit, New: grow, ServerURL: serverURL, Offline: pd.offline,
 	})
 	if err := rolloutError(err); err != nil {
 		return nil, err

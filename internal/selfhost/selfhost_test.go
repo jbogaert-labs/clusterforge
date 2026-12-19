@@ -25,10 +25,10 @@ import (
 )
 
 func TestNormalizeImage(t *testing.T) {
-	s := &Service{Image: "ghcr.io/jonasz1996/clusterforge-server:b9116ae"}
+	s := &Service{Image: "ghcr.io/jbogaert-labs/clusterforge-server:b9116ae"}
 	for in, want := range map[string]string{
-		"c68510c":           "ghcr.io/jonasz1996/clusterforge-server:c68510c",
-		" :pr-151 ":         "ghcr.io/jonasz1996/clusterforge-server:pr-151",
+		"c68510c":           "ghcr.io/jbogaert-labs/clusterforge-server:c68510c",
+		" :pr-151 ":         "ghcr.io/jbogaert-labs/clusterforge-server:pr-151",
 		"ghcr.io/x/y:1.2.3": "ghcr.io/x/y:1.2.3",
 	} {
 		got, err := s.NormalizeImage(in)
@@ -48,6 +48,18 @@ func TestNormalizeImage(t *testing.T) {
 	}
 	if (&Service{Version: "dev"}).CurrentImage() != "" {
 		t.Error("dev is geen image")
+	}
+	// 19/12: een server op een image van de oude repository bood nog tags
+	// van ghcr.io/jonasz1996 aan; de releases staan nu bij jbogaert-labs.
+	old := &Service{Image: "ghcr.io/Jonasz1996/clusterforge-server:044d4b8"}
+	if old.Repo() != DefaultRepo {
+		t.Errorf("oude repository: Repo() = %q, wil %q", old.Repo(), DefaultRepo)
+	}
+	if got, err := old.NormalizeImage("v0.12.0"); err != nil || got != DefaultRepo+":v0.12.0" {
+		t.Errorf("tag v0.12.0 vanaf een oud image: %q %v", got, err)
+	}
+	if fork := (&Service{Image: "ghcr.io/iemand/clusterforge-server:v1.0.0"}); fork.Repo() != "ghcr.io/iemand/clusterforge-server" {
+		t.Errorf("eigen fork veranderd: %q", fork.Repo())
 	}
 }
 

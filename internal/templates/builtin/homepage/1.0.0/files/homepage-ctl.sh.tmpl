@@ -159,6 +159,14 @@ api_up() {
   [ "$code" = 200 ] || [ "$code" = 503 ]
 }
 healthy() { curl -fsS -m 4 -o /dev/null "http://127.0.0.1/api/healthz" 2>/dev/null; }
+# gezondheid: gezond (200), antwoordt (503: de api draait, maar de worker of
+# de checks lopen achter, en die draaien maar op één node) of leeg.
+gezondheid() {
+  code=$(curl -s -m 4 -o /dev/null -w '%{http_code}' "http://127.0.0.1/api/healthz" 2>/dev/null)
+  case "$code" in 200) echo gezond ;; 503) echo antwoordt ;; esac
+}
+# migratie: de alembic-versie van de database nu (leeg als onbekend).
+migratie() { pg -c 'SELECT version_num FROM alembic_version' 2>/dev/null | head -n 1; }
 fingerprint() {
   { settings; cat "$STATE/gebouwd" "$CF/secret.key" 2>/dev/null; } | sha256sum | cut -d' ' -f1
 }
@@ -1018,6 +1026,7 @@ voor_update() {
   # shellcheck disable=SC2010 # vaste namen van dumps zonder spaties
   ls -1 "$VOOR"/homepage-*.dump 2>/dev/null | grep -v -- -voor-terugzetten | sort -r | tail -n +"$((VOOR_KEEP + 1))" |
     while read -r old; do rm -f "$old" "${old%.dump}.commit" "${old%.dump}.timescaledb"; done
+  VOOR_LAATSTE=$f
   echo "back-up klaar: $f"
 }
 # terugzetten [dump] (backlog 287): een dump van vóór een update terug in de
@@ -1124,6 +1133,23 @@ bouwen() {
     fail "de oude homepage op $commit heeft geen venv of frontend in $CODE"
   fi
   say "Versie $VERSION = $commit"
+  # 19/12: de update begon (en migreerde de gedeelde database) terwijl de
+  # homepage al twee dagen ongezond was; de nieuwe build leek daardoor
+  # ongezond. Eerst kijken hoe de homepage er nu voor staat: antwoordt ze
+  # hier niet, dan begint de update niet. Antwoordt ze met 503 (de worker
+  # of de checks lopen achter), dan volstaat het dat ze daarna weer
+  # antwoordt, in plaats van gezond te moeten zijn.
+  eis=gezond
+  mig_voor=
+  if [ -n "$prev" ] && [ "$prev" != "$commit" ] && sysctl_ is-active --quiet "$API" && [ -s "$CF/secret.key" ]; then
+    eis=$(gezondheid)
+    case "$eis" in
+      gezond) echo "De homepage is gezond vóór de update." ;;
+      antwoordt) echo "Let op: de homepage antwoordt hier al met 503 vóór de update (de worker of de checks lopen achter). Na de update volstaat het dat ze weer antwoordt." >&2 ;;
+      *) fail "de homepage antwoordt hier niet vóór de update (geen 200 of 503 op /api/healthz). Los dat eerst op; er is niets veranderd" ;;
+    esac
+    mig_voor=$(migratie)
+  fi
   # Jonas 1/12: een nieuwe versie pas na een geslaagde back-up.
   if [ -n "$prev" ] && [ "$prev" != "$commit" ]; then
     voor_update
@@ -1162,8 +1188,16 @@ bouwen() {
     say "Herstarten op $commit"
     sysctl_ try-restart "$API" "$SYSLOG"
     worker_mag && sysctl_ try-restart "$WORKER"
-    if ! draait_versie; then
-      echo "Nieuwe build draait niet gezond; vorige build ($prev) terugzetten" >&2
+    if ! draait_versie "$eis"; then
+      # De api migreert bij het starten de gedeelde database. Staat die nu
+      # op een andere migratie, dan kent de vorige code ze niet: die
+      # terugzetten gaf op 19/12 een crashloop. De nieuwe code blijft dan
+      # staan; terug kan alleen samen met de database.
+      mig_na=$(migratie)
+      if [ -n "$mig_voor" ] && [ -n "$mig_na" ] && [ "$mig_na" != "$mig_voor" ]; then
+        fail "de build van $commit draait niet gezond, maar de database is al gemigreerd ($mig_voor -> $mig_na). De vorige code kent die migratie niet, dus de nieuwe code blijft staan. Bekijk het logboek van $API. Terug kan alleen samen met de database: Versie terug op $prev, Toepassen, en daarna Back-up van vóór de update terugzetten${VOOR_LAATSTE:+ ($VOOR_LAATSTE)}"
+      fi
+      echo "Nieuwe build draait niet gezond; vorige build ($prev) terugzetten (de database is niet gemigreerd)" >&2
       git -C "$CODE" checkout -q -f --detach "$prev"
       [ -n "$prev_venv" ] && [ -d "$CODE/$prev_venv" ] && ln -sfn "$prev_venv" "$CODE/.venv.tmp" && mv -Tf "$CODE/.venv.tmp" "$CODE/.venv"
       if [ -d "$CODE/frontend/dist.vorige" ]; then
@@ -1209,16 +1243,22 @@ gebouwd() {
 # draait_versie: na een herstart moet de api gezond zijn en de gebouwde
 # commit tonen (testlijst 3, N8/N9). Faalt het, dan stopt de rollende uitrol
 # op deze node met de laatste logregels erbij.
+#   draait_versie [antwoordt]: met antwoordt volstaat 503 (de homepage was
+#   vóór de update al zo, omdat de worker of de checks achterlopen).
 draait_versie() {
   sysctl_ is-enabled --quiet "$API" 2>/dev/null || return 0
   [ -s "$CF/secret.key" ] || return 0
   want=$(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null)
-  for _ in $(seq 1 60); do
-    if healthy && grep -q "^commit=$want" "$ETC/versie" 2>/dev/null; then
-      echo "draait commit $want en is gezond"
+  for _ in $(seq 1 "${CF_HP_WACHT:-60}"); do
+    if { healthy || { [ "${1:-gezond}" = antwoordt ] && api_up; }; } && grep -q "^commit=$want" "$ETC/versie" 2>/dev/null; then
+      if [ "${1:-gezond}" = antwoordt ] && ! healthy; then
+        echo "draait commit $want en antwoordt (503, zoals vóór de update)"
+      else
+        echo "draait commit $want en is gezond"
+      fi
       return 0
     fi
-    sleep 2
+    sleep "${CF_HP_SLAAP:-2}"
   done
   echo "de homepage draait niet gezond op commit $want na 2 minuten; laatste regels van $API:" >&2
   journalctl -u "$API" -n 15 --no-pager -o cat 2>/dev/null >&2

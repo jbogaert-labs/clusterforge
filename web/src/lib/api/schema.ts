@@ -21251,6 +21251,11 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+            /**
+             * @description Wat er gebeurt met een node waarvan de agent niet verbonden is: start (eerst de Proxmox-gast starten en op de agent wachten) of skip (overslaan; Drift herstellen haalt hem later in). Weg: het plan kan dan niet
+             * @enum {string}
+             */
+            offline?: "start" | "skip";
         };
         SpecEditPlan: {
             plan: components["schemas"]["GitPlan"];
@@ -21265,8 +21270,17 @@ export interface components {
             precopy?: components["schemas"]["PreCopyAdvice"];
             /** @description Waarom toepassen nu niet kan; leeg als het kan */
             blocked: string;
-            /** @description render_failed, membership of dhcp_growth; leeg als toepassen kan */
+            /** @description render_failed, membership, dhcp_growth, agent_offline, cannot_start of all_offline; leeg als toepassen kan */
             blocked_code: string;
+            /** @description Nodes van het cluster waarvan de agent nu niet verbonden is */
+            offline_nodes?: components["schemas"]["SpecEditOfflineNode"][];
+        };
+        SpecEditOfflineNode: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            /** @description ClusterForge kent de Proxmox-gast en kan hem starten */
+            can_start: boolean;
         };
         SpecApplyInput: components["schemas"]["SpecEditInput"] & {
             /** @description De hash van het plan dat je bekeek */

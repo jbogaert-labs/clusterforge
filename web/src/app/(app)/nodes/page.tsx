@@ -210,7 +210,6 @@ function NodesInner() {
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
                     <th className={thClass}>{tr("common.node")}</th>
-                    <th className={thClass}>{tr("common.cluster")}</th>
                     <th className={thClass}>{tr("common.rol")}</th>
                     <th className={thClass}>{tr("common.ip_adres")}</th>
                     <th className={thClass}>{tr("common.status")}</th>
@@ -226,7 +225,8 @@ function NodesInner() {
                     const a = attentionOf(n);
                     // Een kopregel per cluster, zoals de boom van vroeger:
                     // naam, aantal nodes en een link naar het cluster. Met
-                    // de filter op één cluster is die overbodig.
+                    // de filter op één cluster is die overbodig. Daarom geen
+                    // kolom Cluster: de kop (of de filter) zegt het al.
                     const head = cluster === "" && (idx === 0 || visible[idx - 1].cluster_id !== n.cluster_id);
                     const c = n.cluster_id ? clusters.find(([id]) => id === n.cluster_id)?.[1] : undefined;
                     const any = a.drift || a.badBackup || a.lifecycle;
@@ -234,7 +234,7 @@ function NodesInner() {
                       <Fragment key={n.id}>
                       {head && (
                         <tr className="bg-slate-50 dark:bg-slate-800/40">
-                          <th colSpan={8} scope="colgroup" className="px-3 py-1.5 text-left text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          <th colSpan={7} scope="colgroup" className="px-3 py-1.5 text-left text-xs font-semibold text-slate-600 dark:text-slate-300">
                             {n.cluster_id ? (
                               <Link href={`/clusters/detail?id=${n.cluster_id}`} className="hover:underline">
                                 {n.cluster_name}
@@ -253,15 +253,6 @@ function NodesInner() {
                           <Link href={`/nodes/detail?id=${n.id}`} className="font-medium whitespace-nowrap text-brand-700 hover:underline dark:text-sky-300">
                             {n.hostname}
                           </Link>
-                        </td>
-                        <td className={tdClass}>
-                          {n.cluster_id ? (
-                            <Link href={`/clusters/detail?id=${n.cluster_id}`} className="hover:underline">
-                              {n.cluster_name}
-                            </Link>
-                          ) : (
-                            <span className="text-slate-400">–</span>
-                          )}
                         </td>
                         <td className={`${tdClass} text-slate-600 dark:text-slate-400`}>{n.role || <span className="text-slate-400">–</span>}</td>
                         <td className={`${tdClass} font-mono text-xs text-slate-600 dark:text-slate-400`}>{n.primary_ip ?? "–"}</td>
@@ -293,7 +284,7 @@ function NodesInner() {
                   })}
                   {visible.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="px-3 py-6 text-center text-sm text-slate-500">
+                      <td colSpan={7} className="px-3 py-6 text-center text-sm text-slate-500">
                         {tr("p.nodes.geen_nodes_gevonden_met_dit")}
                       </td>
                     </tr>

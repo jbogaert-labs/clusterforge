@@ -12616,5 +12616,12 @@
   "p.nodes.een_node": "1 node",
   "p.nodes.aantal_nodes": "{count} nodes",
   "c.list.getoond": "{shown} of {total} shown",
-  "c.shell.sectiontabs.ander_platform": "{label}: switch to another platform"
+  "c.shell.sectiontabs.ander_platform": "{label}: switch to another platform",
+  "c.inventory.specedit.offline_titel": "These nodes are off: their agent is not connected",
+  "c.inventory.specedit.offline_niet_te_starten": "no linked Proxmox guest, start it yourself",
+  "c.inventory.specedit.offline_starten": "Start them first",
+  "c.inventory.specedit.offline_starten_uitleg": "The task starts their guest in Proxmox, waits until the agent is connected, and then applies the change as usual.",
+  "c.inventory.specedit.offline_overslaan": "Skip and catch up later",
+  "c.inventory.specedit.offline_overslaan_uitleg": "The other nodes get the change now. Once a skipped node is back, Drift shows what it is missing and Repair drift brings it up to date.",
+  "c.settings.selfhostcard.node_uit_bij_bijwerken": "{v} is off and will be skipped by the update. Once it is back, it gets the new image by itself within a few minutes (the standby check aligns it with the VIP node); you don't need to do anything."
 }

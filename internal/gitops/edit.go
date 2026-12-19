@@ -15,7 +15,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Jonasz1996/clusterforge/internal/deploy"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/rollout"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/templates"
 )
@@ -31,6 +33,9 @@ type Edit struct {
 	// PreSnapshot en PreDump zijn de vinkjes "Snapshot vooraf" en "Dump
 	// vooraf" (plugin veiligheidskopie); nil volgt het advies.
 	PreSnapshot, PreDump *bool
+	// Offline: wat er gebeurt met een node waarvan de agent niet verbonden
+	// is: leeg (dan kan het plan niet), start of skip.
+	Offline string
 }
 
 // EditForm is wat de webinterface toont om de spec te wijzigen.
@@ -70,6 +75,10 @@ type EditPlan struct {
 	All bool
 	// Blocked zegt waarom het plan niet toe te passen is, met een vaste code.
 	BlockedCode, Blocked string
+	// Offline zijn de nodes van het cluster waarvan de agent nu niet
+	// verbonden is; het plan toont ze meteen, met de keuze Eerst starten
+	// of Overslaan.
+	Offline []rollout.OfflineNode
 }
 
 // Applied is de uitkomst van een wijziging: de nieuwe revisie en, als er op
@@ -184,6 +193,41 @@ func (s *Service) editPlanOf(ctx context.Context, c store.Cluster, cl *Cluster, 
 		ep.Blocked = "Nodes toevoegen kan alleen bij een cluster met vaste adressen. Met DHCP is het adres van een nieuwe node pas bekend als zijn VM draait, " +
 			"en daarmee wat er op de andere nodes verandert; dat moet je zien voor je toepast."
 	}
+	// Een node die uit staat: meteen in het plan, niet pas bij Toepassen.
+	var off []rollout.OfflineNode
+	if s.ro != nil {
+		if off, err = s.ro.OfflineNodes(ctx, c.ID); err != nil {
+			return EditPlan{}, err
+		}
+	}
+	ep.Offline = slices.DeleteFunc(off, func(o rollout.OfflineNode) bool {
+		return !slices.ContainsFunc(pd.next.Nodes, func(n deploy.SpecNode) bool { return n.NodeID == o.NodeID })
+	})
+	if len(ep.Offline) > 0 && ep.Blocked == "" {
+		names := make([]string, 0, len(ep.Offline))
+		var cannot []string
+		for _, o := range ep.Offline {
+			names = append(names, o.Hostname)
+			if !o.CanStart {
+				cannot = append(cannot, o.Hostname)
+			}
+		}
+		switch pd.offline {
+		case rollout.OfflineRefuse:
+			ep.BlockedCode = "agent_offline"
+			ep.Blocked = "De agent op " + strings.Join(names, ", ") + " is niet verbonden. Kies Eerst starten of Overslaan en later inhalen."
+		case rollout.OfflineStart:
+			if len(cannot) > 0 {
+				ep.BlockedCode = "cannot_start"
+				ep.Blocked = "ClusterForge kan " + strings.Join(cannot, ", ") + " niet starten: geen gekoppelde Proxmox-gast. Start de node zelf, of kies Overslaan en later inhalen."
+			}
+		case rollout.OfflineSkip:
+			if len(ep.Offline) == len(pd.next.Nodes)-len(pd.plan.NewNodes) {
+				ep.BlockedCode = "all_offline"
+				ep.Blocked = "Alle nodes staan uit; start er minstens één."
+			}
+		}
+	}
 	return ep, nil
 }
 
@@ -287,6 +331,9 @@ func (s *Service) planEdit(ctx context.Context, cl *Cluster, e Edit) (*planned, 
 	pd, errs, err := s.planChange(ctx, cl, ch, "")
 	if err != nil {
 		return nil, err
+	}
+	if pd != nil {
+		pd.offline = e.Offline
 	}
 	// Zelfde specificatie: alleen zinvol als er op een node iets anders
 	// staat dan de template, zoals na een update van ClusterForge met een

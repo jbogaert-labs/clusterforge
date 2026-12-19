@@ -235,7 +235,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               : "max-w-7xl"
           }`}
         >
-          <SectionTabs pathname={pathname} isAdmin={isAdmin} />
+          <SectionTabs pathname={pathname} isAdmin={isAdmin} badges={badges} />
           <PageHelpBox pathname={pathname} />
           {offPlugin ? <PluginOffNotice name={offPlugin.name} /> : children}
         </main>

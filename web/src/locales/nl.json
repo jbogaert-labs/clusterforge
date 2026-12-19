@@ -12616,5 +12616,12 @@
   "p.nodes.een_node": "1 node",
   "p.nodes.aantal_nodes": "{count} nodes",
   "c.list.getoond": "{shown} van {total} getoond",
-  "c.shell.sectiontabs.ander_platform": "{label}: naar een ander platform"
+  "c.shell.sectiontabs.ander_platform": "{label}: naar een ander platform",
+  "c.inventory.specedit.offline_titel": "Deze nodes staan uit: hun agent is niet verbonden",
+  "c.inventory.specedit.offline_niet_te_starten": "geen gekoppelde Proxmox-gast, zelf starten",
+  "c.inventory.specedit.offline_starten": "Eerst starten",
+  "c.inventory.specedit.offline_starten_uitleg": "De taak start hun gast in Proxmox, wacht tot de agent verbonden is en past de wijziging daarna gewoon toe.",
+  "c.inventory.specedit.offline_overslaan": "Overslaan en later inhalen",
+  "c.inventory.specedit.offline_overslaan_uitleg": "De andere nodes krijgen de wijziging nu. Is een overgeslagen node terug, dan toont Drift wat er ontbreekt en haalt Drift herstellen het in.",
+  "c.settings.selfhostcard.node_uit_bij_bijwerken": "{v} staat uit en wordt bij het bijwerken overgeslagen. Zodra hij terug is, krijgt hij binnen enkele minuten vanzelf het nieuwe image (de standby-controle zet het gelijk met de VIP-node); je hoeft niets te doen."
 }

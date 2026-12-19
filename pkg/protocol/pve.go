@@ -213,6 +213,10 @@ type PVERun struct {
 	Snapshot    string `json:"snapshot,omitempty"`
 	Description string `json:"description,omitempty"`
 	VMState     bool   `json:"vmstate,omitempty"`
+	// Offline alleen bij een snapshot van een CT: heeft de CT een
+	// FUSE-mount (die bevriest niet), dan zet de agent hem af, neemt de
+	// snapshot en start hem weer, in plaats van te weigeren (19/12).
+	Offline bool `json:"offline,omitempty"`
 	// Target en TargetStorage bij migrate.
 	Target        string `json:"target,omitempty"`
 	TargetStorage string `json:"target_storage,omitempty"`
@@ -497,6 +501,9 @@ func (p PVERun) Validate() error {
 		}
 		if p.VMState && (ct || p.Action != PVESnapshot) {
 			return fmt.Errorf("het geheugen bewaren kan alleen bij een snapshot van een VM")
+		}
+		if p.Offline && (!ct || p.Action != PVESnapshot) {
+			return fmt.Errorf("offline kan alleen bij een snapshot van een CT")
 		}
 	case PVEMigrate:
 		if !pveName.MatchString(p.Target) {

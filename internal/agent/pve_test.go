@@ -509,6 +509,40 @@ func TestPVESnapshotLXC(t *testing.T) {
 	if st.State != protocol.RunFailed || !strings.Contains(st.Error, "FUSE") || len(h.called("pct snapshot")) != 0 {
 		t.Fatalf("FUSE: stand %s (%s), calls %v", st.State, st.Error, h.calls)
 	}
+	// Met Offline (productie 19/12): afsluiten, snapshot, weer starten.
+	off := run
+	off.Offline = true
+	h = &fakeHost{reply: func(cmd string) (string, int) {
+		if cmd == "lxc-info -n 148 -p -H" {
+			return "4242\n", 0
+		}
+		return "", 0
+	}}
+	var out string
+	out, st = pveRun(t, root, h, nil, off)
+	want := []string{"pct shutdown 148 --timeout 120", "pct snapshot 148 cfupd20261206T2358", "pct start 148"}
+	if st.State != protocol.RunOK || !strings.Contains(out, "FUSE-mount") {
+		t.Fatalf("offline: stand %s (%s), calls %v\n%s", st.State, st.Error, h.calls, out)
+	}
+	if i, j, k := slices.IndexFunc(h.calls, func(c string) bool { return strings.HasPrefix(c, want[0]) }),
+		slices.IndexFunc(h.calls, func(c string) bool { return strings.HasPrefix(c, want[1]) }),
+		slices.IndexFunc(h.calls, func(c string) bool { return strings.HasPrefix(c, want[2]) }); i < 0 || j < i || k < j {
+		t.Fatalf("offline volgorde: %v", h.calls)
+	}
+	// Mislukt de snapshot offline, dan start de CT toch weer.
+	h = &fakeHost{reply: func(cmd string) (string, int) {
+		switch {
+		case cmd == "lxc-info -n 148 -p -H":
+			return "4242\n", 0
+		case strings.HasPrefix(cmd, "pct snapshot"):
+			return "", 1
+		}
+		return "", 0
+	}}
+	_, st = pveRun(t, root, h, nil, off)
+	if st.State != protocol.RunFailed || len(h.called("pct start 148")) != 1 {
+		t.Fatalf("offline mislukt: stand %s (%s), calls %v", st.State, st.Error, h.calls)
+	}
 	// Alleen lxcfs: wel een snapshot; mislukt hij, dan ontdooien en opruimen.
 	run.VMID = 149
 	h = &fakeHost{reply: func(cmd string) (string, int) {

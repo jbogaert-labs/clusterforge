@@ -122,6 +122,8 @@ type planned struct {
 	unrendered []string
 	// rebuild: een parameter met rebuild veranderde; alles opnieuw.
 	rebuild bool
+	// offline: wat er gebeurt met een node die uit staat (rollout.Offline*).
+	offline string
 }
 
 // planChange is planUpdate met de diffs per node erbij. commit is leeg bij

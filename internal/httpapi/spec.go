@@ -47,7 +47,11 @@ func (s *Server) PlanClusterSpec(w http.ResponseWriter, r *http.Request, id uuid
 	if !decode(w, r, &in) {
 		return
 	}
-	ep, err := s.git.PlanEdit(r.Context(), id, gitops.Edit{Version: deref(in.Version), Params: in.Params})
+	e := gitops.Edit{Version: deref(in.Version), Params: in.Params}
+	if in.Offline != nil {
+		e.Offline = string(*in.Offline)
+	}
+	ep, err := s.git.PlanEdit(r.Context(), id, e)
 	if err != nil {
 		s.gitError(w, r, err)
 		return
@@ -71,6 +75,13 @@ func (s *Server) PlanClusterSpec(w http.ResponseWriter, r *http.Request, id uuid
 	out := gen.SpecEditPlan{
 		Plan: plan, Hash: ep.Hash, NeedsConfirmation: ep.Prod, FullApply: ep.All, Blocked: ep.Blocked, BlockedCode: ep.BlockedCode,
 		Snapshot: &snap,
+	}
+	if len(ep.Offline) > 0 {
+		off := make([]gen.SpecEditOfflineNode, 0, len(ep.Offline))
+		for _, o := range ep.Offline {
+			off = append(off, gen.SpecEditOfflineNode{NodeId: o.NodeID, Hostname: o.Hostname, CanStart: o.CanStart})
+		}
+		out.OfflineNodes = &off
 	}
 	if s.precopyOn() {
 		var tpl *templates.Template
@@ -132,6 +143,9 @@ func (s *Server) ApplyClusterSpec(w http.ResponseWriter, r *http.Request, id uui
 		return
 	}
 	e := gitops.Edit{Version: deref(in.Version), Params: in.Params}
+	if in.Offline != nil {
+		e.Offline = string(*in.Offline)
+	}
 	if s.precopyOn() {
 		e.PreSnapshot, e.PreDump = in.PreSnapshot, in.PreDump
 	}

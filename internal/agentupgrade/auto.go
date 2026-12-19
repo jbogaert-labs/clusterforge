@@ -71,6 +71,32 @@ func (s *Service) AutoRun(ctx context.Context) error {
 	if !ov.Auto || (ov.NightOnly && !s.InWindow(s.Now())) {
 		return nil
 	}
+	todo := autoTodo(ov, prodBusy)
+	if len(todo) == 0 {
+		return nil
+	}
+	if len(todo) == 1 && !ov.proven() {
+		s.log.Info("agents vanzelf bijwerken: eerst één node", "node", todo[0].Hostname)
+	}
+	started, skipped, err := s.Start(ctx, events.System(), todo, true)
+	for _, j := range started {
+		s.log.Info("agents vanzelf bijwerken", "job", j.ID, "title", j.Title)
+	}
+	for _, why := range skipped {
+		s.log.Debug("agents vanzelf bijwerken overgeslagen", "why", why)
+	}
+	if _, ok := err.(*ConflictError); ok {
+		return nil
+	}
+	return err
+}
+
+// autoTodo kiest de agents die AutoRun nu bijwerkt. Draait nog geen enkele
+// verbonden agent de agent van de server (een nieuwe build, of na een
+// overstap van repo een andere ondertekening), dan eerst één node, liefst
+// buiten prod (productie 19/12); de rest volgt pas als die terug is met de
+// nieuwe agent. Zo raakt een kapotte build nooit alle nodes in één nacht.
+func autoTodo(ov Overview, prodBusy bool) []Agent {
 	queued := map[uuid.UUID]bool{}
 	for _, q := range ov.ProdQueue {
 		queued[q.ClusterID] = true
@@ -94,20 +120,30 @@ func (s *Service) AutoRun(ctx context.Context) error {
 		}
 		todo = append(todo, a)
 	}
-	if len(todo) == 0 {
+	if len(todo) == 0 || ov.proven() {
+		return todo
+	}
+	if len(ov.Running) > 0 {
+		// De eerste node is al bezig: wachten tot hij terug is.
 		return nil
 	}
-	started, skipped, err := s.Start(ctx, events.System(), todo, true)
-	for _, j := range started {
-		s.log.Info("agents vanzelf bijwerken", "job", j.ID, "title", j.Title)
+	for _, a := range todo {
+		if !a.Prod() {
+			return []Agent{a}
+		}
 	}
-	for _, why := range skipped {
-		s.log.Debug("agents vanzelf bijwerken overgeslagen", "why", why)
+	return todo[:1]
+}
+
+// proven is true als minstens één verbonden agent de agent van de server
+// al draait.
+func (ov Overview) proven() bool {
+	for _, a := range ov.Agents {
+		if a.Online && a.State == StateCurrent {
+			return true
+		}
 	}
-	if _, ok := err.(*ConflictError); ok {
-		return nil
-	}
-	return err
+	return false
 }
 
 // isProd zegt of een cluster een prodcluster is, volgens zijn agents.

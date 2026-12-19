@@ -204,6 +204,8 @@ type Plan struct {
 	// PreDump is het vinkje "Dump vooraf": eerst een dump van elke
 	// database van het cluster; mislukt die, dan begint de update niet.
 	PreDump bool `json:"pre_dump,omitempty"`
+	// Skipped zijn nodes die uit stonden en bewust overgeslagen worden.
+	Skipped []string `json:"skipped,omitempty"`
 }
 
 // newIDs zijn de ids van de nieuwe nodes.
@@ -237,7 +239,23 @@ type PlanNode struct {
 	// Services zijn de services die het herstel herlaadt, herstart of
 	// stopt.
 	Services []string `json:"services"`
+	// Start: de node stond uit toen het plan gemaakt werd en de beheerder
+	// koos Eerst starten; de taak start zijn Proxmox-gast en wacht op de
+	// agent vóór ze toepast.
+	Start bool `json:"start,omitempty"`
 }
+
+// Wat een wijziging doet met een node waarvan de agent niet verbonden is
+// (vaultx2, 19/12: de update weigerde alleen).
+const (
+	// OfflineRefuse (leeg): het plan kan niet.
+	OfflineRefuse = ""
+	// OfflineStart: eerst de Proxmox-gast starten en op de agent wachten.
+	OfflineStart = "start"
+	// OfflineSkip: de node overslaan; als hij terug is, toont Drift wat er
+	// ontbreekt en haalt Drift herstellen het in.
+	OfflineSkip = "skip"
+)
 
 // PlanStep is één stap die opnieuw wordt toegepast.
 type PlanStep struct {
@@ -717,6 +735,9 @@ type ChangeInput struct {
 	// echte voor EnqueueTx.
 	New       []deploy.NewNode
 	ServerURL string
+	// Offline zegt wat er gebeurt met een node waarvan de agent niet
+	// verbonden is: OfflineRefuse, OfflineStart of OfflineSkip.
+	Offline string
 }
 
 // PlanChange zet een wijziging om in een plan: de nodes zonder VIP eerst,
@@ -745,6 +766,7 @@ func (s *Service) PlanChange(ctx context.Context, in ChangeInput) (Plan, error) 
 	}
 	byNode := map[uuid.UUID]PlanNode{}
 	order := make([]uuid.UUID, 0, len(in.Nodes))
+	var skipped []string
 	for _, cn := range in.Nodes {
 		if !in.All && len(cn.Steps) == 0 {
 			continue
@@ -753,10 +775,22 @@ func (s *Service) PlanChange(ctx context.Context, in ChangeInput) (Plan, error) 
 		if i < 0 {
 			return Plan{}, &ConflictError{Code: "membership", Msg: cn.Hostname + " is geen node van dit cluster meer; de gewenste staat klopt niet met het cluster"}
 		}
+		start := false
 		if err := nodeUsable(rows[i], ModeChange); err != nil {
-			return Plan{}, err
+			var ce *ConflictError
+			switch {
+			case !errors.As(err, &ce) || ce.Code != "agent_offline" || in.Offline == OfflineRefuse:
+				return Plan{}, err
+			case in.Offline == OfflineSkip:
+				skipped = append(skipped, cn.Hostname)
+				continue
+			case in.Offline == OfflineStart:
+				start = true
+			default:
+				return Plan{}, &FieldError{Field: "offline", Message: "offline moet leeg, start of skip zijn"}
+			}
 		}
-		pn := PlanNode{NodeID: cn.NodeID, Hostname: cn.Hostname, Role: cn.Role, VIPs: owned[cn.NodeID], DBPrimary: primaries[cn.NodeID], AppVIP: appVIP[cn.NodeID],
+		pn := PlanNode{Start: start, NodeID: cn.NodeID, Hostname: cn.Hostname, Role: cn.Role, VIPs: owned[cn.NodeID], DBPrimary: primaries[cn.NodeID], AppVIP: appVIP[cn.NodeID],
 			Steps: cn.Steps, Ignored: []string{}, Services: cn.Services}
 		if pn.VIPs == nil {
 			pn.VIPs = []string{}
@@ -771,6 +805,9 @@ func (s *Service) PlanChange(ctx context.Context, in ChangeInput) (Plan, error) 
 		order = append(order, cn.NodeID)
 	}
 	if len(order) == 0 && len(in.New) == 0 {
+		if len(skipped) > 0 {
+			return Plan{}, &ConflictError{Code: "all_offline", Msg: "alle nodes met een wijziging staan uit (" + strings.Join(skipped, ", ") + "); start er minstens één"}
+		}
 		return Plan{}, &ConflictError{Code: "nothing", Msg: "er is op geen enkele node iets toe te passen"}
 	}
 	if len(in.New) > 0 && in.ServerURL == "" {
@@ -782,7 +819,16 @@ func (s *Service) PlanChange(ctx context.Context, in ChangeInput) (Plan, error) 
 		NewNodes: in.New, ServerURL: in.ServerURL, Kubernetes: c.Type == "kubernetes",
 	}
 	p.Nodes = orderPlan(p.Kubernetes, order, byNode)
+	p.Skipped = skipped
 	p.Notes = append(notes(p), kubeNotes(p, servers(in.Nodes, func(cn ChangeNode) (string, string) { return cn.Hostname, cn.Role }))...)
+	for _, h := range skipped {
+		p.Notes = append(p.Notes, h+" staat uit en wordt overgeslagen. Als hij terug is, toont Drift wat er ontbreekt; Drift herstellen haalt het in.")
+	}
+	for _, n := range p.Nodes {
+		if n.Start {
+			p.Notes = append(p.Notes, n.Hostname+" staat uit: de taak start eerst zijn gast in Proxmox en wacht tot de agent verbonden is.")
+		}
+	}
 	if p.All {
 		p.Notes = append(p.Notes, "Op elke node worden alle stappen van de template opnieuw toegepast, behalve wat genegeerd wordt; wat al goed staat, blijft zoals het is.")
 	}

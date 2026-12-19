@@ -21,6 +21,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - Homepage: a new cluster without `npm_ip` never started. Node 1 failed every 15 seconds with "new cluster: creating key and settings": the step that writes `homepage.env` ended on the empty `npm_ip` test, so the file was never moved into place and nodes 2 and 3 kept waiting.
 - Failover test: "VIP must return to the original node afterwards" could be turned on for a template with nopreempt (such as Homepage). The VIP then rightly stays on the other node and the test failed after 3 minutes with a misleading message about the service. Saving such a test is now refused with the reason.
 - cssthema: a new cluster without a dashboard host or public CSS domain passed the deploy wizard, but node 1 then waited forever ("DASHBOARD_HOST is missing") and the deploy failed after 5 minutes on the VIP. Both are now required for a new cluster, like the trusted proxies.
+- Deploy: when the checks at the end of a deploy fail (for example "no node has the VIP after 5 minutes"), the error now also shows the last error line of every app service that is not running on each node, such as "cf-cssthema-api: ERROR: new cluster: PUBLIC_BASE_URL is missing". Until now you only found that in the journal on the node.
 
 ### Added
 - Health score, Platform card: "Node linked to a CT or VM that no longer exists", for nodes whose Proxmox number is not in a Proxmox link that was read without error in the last 10 minutes.

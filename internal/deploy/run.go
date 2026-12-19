@@ -705,7 +705,14 @@ func (r *runCtx) check(ctx context.Context, st *jobs.Step) error {
 	if err != nil {
 		return err
 	}
-	return r.s.Check(ctx, r.p.ClusterID, r.tpl, c, 0, st.Logf, func() { _ = st.Flush(ctx) })
+	err = r.s.Check(ctx, r.p.ClusterID, r.tpl, c, 0, st.Logf, func() { _ = st.Flush(ctx) })
+	if err == nil || ctx.Err() != nil {
+		return err
+	}
+	if why := r.diagnose(ctx, st); len(why) > 0 {
+		return fmt.Errorf("%w; laatste fout op %s", err, strings.Join(why, "; "))
+	}
+	return err
 }
 
 // Check voert de controles van een template uit: een node heeft het VIP en

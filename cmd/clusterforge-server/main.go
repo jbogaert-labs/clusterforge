@@ -352,6 +352,7 @@ func serve() error {
 	life.Changed = eval.Kick
 	dep := deploy.NewService(pool, ev, log, runner, box, pve, bus)
 	dep.Changed = eval.Kick
+	dep.Diag = &noderun.Runner{Bus: bus, Offline: 10 * time.Second}
 	// Kubernetes via de kube-brug van de agents; ook de controle kube_ready
 	// na een uitrol.
 	kub := kube.NewService(pool, bus, log)

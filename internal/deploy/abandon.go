@@ -92,7 +92,7 @@ func (s *Service) FailedDeploy(ctx context.Context, jobID uuid.UUID) (Failed, er
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return Failed{}, err
 	}
-	if f.Nodes, err = s.failedNodes(ctx, p); err != nil {
+	if f.Nodes, err = s.failedNodes(ctx, j.ID, p); err != nil {
 		return Failed{}, err
 	}
 	if err := s.pool.QueryRow(ctx, `SELECT id FROM jobs WHERE kind = $1 AND params->>'job_id' = $2
@@ -132,8 +132,12 @@ func (p params) request() map[string]any {
 	return out
 }
 
-func (s *Service) failedNodes(ctx context.Context, p params) ([]FailedNode, error) {
+func (s *Service) failedNodes(ctx context.Context, jobID uuid.UUID, p params) ([]FailedNode, error) {
 	out := []FailedNode{}
+	made, err := s.madeVMIDs(ctx, jobID, p)
+	if err != nil {
+		return nil, err
+	}
 	for _, n := range p.Nodes {
 		fn := FailedNode{ID: n.ID, Hostname: n.Hostname, Address: n.Address, Role: n.Role, Host: n.Host,
 			Existing: p.Target.Network == NetworkExisting}
@@ -153,6 +157,12 @@ func (s *Service) failedNodes(ctx context.Context, p params) ([]FailedNode, erro
 			if row.PveVmid != nil {
 				fn.VMID = int(*row.PveVmid)
 			}
+		}
+		if fn.VMID == 0 && !fn.Existing {
+			// De CT kan er staan zonder dat de node eraan gekoppeld raakte
+			// (test 19/12: koppelen faalde na pct create); het nummer staat
+			// dan in de stap die hem maakte.
+			fn.VMID = made[n.ID]
 		}
 		out = append(out, fn)
 	}
@@ -426,4 +436,27 @@ func (s *Service) removeGuests(ctx context.Context, st *jobs.Step, p cleanupPara
 		return fmt.Errorf("niet alles is weg (%s); los het op in Proxmox en probeer opnieuw, of ruim op zonder de CT's en VM's", strings.Join(failed, ", "))
 	}
 	return nil
+}
+
+// madeVMIDs zijn per node de nummers uit de stappen "CT … maken" en "VM …
+// maken" van de uitrol: het nummer staat in de state voordat Proxmox de
+// gast maakt.
+func (s *Service) madeVMIDs(ctx context.Context, jobID uuid.UUID, p params) (map[uuid.UUID]int, error) {
+	out := map[uuid.UUID]int{}
+	steps, err := s.q.ListJobSteps(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range steps {
+		var vs vmState
+		if len(st.State) == 0 || json.Unmarshal(st.State, &vs) != nil || vs.VMID == 0 {
+			continue
+		}
+		for _, n := range p.Nodes {
+			if st.Name == "CT "+n.Hostname+" maken" || st.Name == "VM "+n.Hostname+" maken" {
+				out[n.ID] = vs.VMID
+			}
+		}
+	}
+	return out, nil
 }

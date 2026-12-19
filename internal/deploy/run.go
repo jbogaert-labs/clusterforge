@@ -286,9 +286,7 @@ func (r *runCtx) createVM(ctx context.Context, st *jobs.Step, n *plannedNode) er
 		if err != nil {
 			return fmt.Errorf("klonen: %w", err)
 		}
-		if err := r.s.q.SetNodeProxmox(ctx, store.SetNodeProxmoxParams{
-			ID: n.ID, ProxmoxID: &r.p.Target.ProxmoxID, PveVmid: int32p(vs.VMID),
-		}); err != nil {
+		if err := r.s.linkCreated(ctx, st, r.actor, n, &r.p.Target.ProxmoxID, vs.VMID); err != nil {
 			return err
 		}
 		r.s.noteClonedFrom(ctx, st, n.ID, "VM-template "+r.p.ImageName)

@@ -273,6 +273,17 @@ func TestDeployNewCT(t *testing.T) {
 		t.Fatalf("inventaris: %d %+v", s, inv)
 	}
 
+	// Oude nodes die nog aan een nummer hangen waarvan de CT al weg is
+	// (test 19/12: "Docker" op 160 brak de uitrol op nodes_proxmox_vm_key).
+	// Een voorstel slaat 100 over; het zelf gekozen 150 mag, en de uitrol
+	// haalt de oude koppeling dan weg.
+	for name, vmid := range map[string]int{"Docker": 100, "Docker-trippel1": 150} {
+		if _, err := e.pool.Exec(context.Background(), `INSERT INTO nodes (hostname, role, proxmox_id, pve_vmid) VALUES ($1, 'docker', $2, $3)`,
+			name, conn.ID, vmid); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	request := func(change func(target map[string]any)) map[string]any {
 		target := map[string]any{
 			"proxmox_id": conn.ID, "create": "ct", "network": "static", "vlan": 199,
@@ -343,7 +354,7 @@ func TestDeployNewCT(t *testing.T) {
 	if n1.VMID != 150 || !n1.VMIDChosen || n1.CPU != 3 || n1.Host != "pve1" || n1.Address != "10.0.20.11/24" || n1.Storage == "" {
 		t.Fatalf("plan web-01: %+v", n1)
 	}
-	if n2.VMID != 100 || n2.VMIDChosen || n2.Address != "10.0.20.15/24" || n2.MemoryMiB != 3072 || n2.DiskGiB != 12 || n2.Host != "pve1" {
+	if n2.VMID <= 101 || n2.VMIDChosen || n2.Address != "10.0.20.15/24" || n2.MemoryMiB != 3072 || n2.DiskGiB != 12 || n2.Host != "pve1" {
 		t.Fatalf("plan web-02: %+v", n2)
 	}
 
@@ -374,7 +385,7 @@ func TestDeployNewCT(t *testing.T) {
 		disk  string
 	}{
 		"web-01": {150, 3, 0, "name=eth0,bridge=vmbr0,tag=199,ip=10.0.20.11/24,gw=10.0.20.1", ""},
-		"web-02": {100, 0, 3072 << 20, "name=eth0,bridge=vmbr0,tag=199,ip=10.0.20.15/24,gw=10.0.20.1", "size=12G"},
+		"web-02": {n2.VMID, 0, 3072 << 20, "name=eth0,bridge=vmbr0,tag=199,ip=10.0.20.15/24,gw=10.0.20.1", "size=12G"},
 	} {
 		g, ok := pve.Guest(want.vmid)
 		if !ok || g.Name != name || g.Status != "running" || g.Config["net0"] != want.net0 || g.Config["onboot"] != "1" ||
@@ -399,8 +410,18 @@ func TestDeployNewCT(t *testing.T) {
 		_ = rows.Scan(&v)
 		vmids = append(vmids, v)
 	}
-	if !slices.Equal(vmids, []int{150, 100}) {
+	if !slices.Equal(vmids, []int{150, n2.VMID}) {
 		t.Fatalf("pve_vmid: %v", vmids)
+	}
+	// Docker-trippel1 hing aan 150: die koppeling is weg, met een event en
+	// een regel in de stap. Docker blijft aan 100 hangen (Health score).
+	var stale, docker *int
+	_ = e.pool.QueryRow(context.Background(), "SELECT pve_vmid FROM nodes WHERE hostname = 'Docker-trippel1'").Scan(&stale)
+	_ = e.pool.QueryRow(context.Background(), "SELECT pve_vmid FROM nodes WHERE hostname = 'Docker'").Scan(&docker)
+	var unlinked int
+	_ = e.pool.QueryRow(context.Background(), "SELECT count(*) FROM events WHERE action = 'node.proxmox_unlinked' AND payload->>'vmid' = '150'").Scan(&unlinked)
+	if stale != nil || docker == nil || *docker != 100 || unlinked != 1 {
+		t.Fatalf("oude koppelingen: trippel1 %v, docker %v, events %d", stale, docker, unlinked)
 	}
 
 	// Een actie op de host via de GUI: een snapshot, en verwijderen van

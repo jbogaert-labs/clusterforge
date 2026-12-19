@@ -660,6 +660,24 @@ func TestDeployGuestAgentTimeout(t *testing.T) {
 	if f.Request["template"] != "keepalived-nginx" || f.Request["params"].(map[string]any)["vip"] != "10.0.20.100" {
 		t.Fatalf("aanvraag: %+v", f.Request)
 	}
+	// Een VM die er staat zonder dat de node eraan gekoppeld raakte (test
+	// 19/12: koppelen faalde na het maken) toont toch zijn nummer, uit de
+	// stap die hem maakte, zodat Opruimen hem kent.
+	want := map[string]any{}
+	for _, n := range f.Nodes {
+		want[n["hostname"].(string)] = n["vmid"]
+	}
+	if _, err := e.pool.Exec(context.Background(), `UPDATE nodes SET pve_vmid = NULL, proxmox_id = NULL WHERE hostname LIKE 'lab-%'`); err != nil {
+		t.Fatal(err)
+	}
+	if s := c.do("GET", path, nil, &f); s != http.StatusOK {
+		t.Fatalf("mislukte uitrol: %d", s)
+	}
+	for _, n := range f.Nodes {
+		if v := n["vmid"]; v == nil || v != want[n["hostname"].(string)] {
+			t.Fatalf("nummer uit de stap: %+v, wil %+v", f.Nodes, want)
+		}
+	}
 	if s := c.do("POST", path+"/cleanup", map[string]any{"confirm": "verkeerd"}, nil); s != http.StatusBadRequest {
 		t.Fatalf("zonder de slug: %d", s)
 	}

@@ -6,6 +6,7 @@ ClusterForge rolt **app-clusters van 3 nodes** uit en beheert ze, op Proxmox-con
 
 - **Keepalived** geeft het cluster een gedeeld virtueel IP (VIP) dat binnen enkele seconden naar een gezonde node verhuist.
 - **Databases** draaien op dezelfde nodes: **PostgreSQL met Patroni** (en etcd) of **MariaDB met Galera**, elk met een eigen database-VIP dat altijd naar de node wijst die schrijfacties aanneemt. Een failover verliest geen bevestigde schrijfactie; een replica die achterloopt, wordt vanzelf opnieuw opgebouwd (met eerst een back-up).
+- **Databasebeheer** (Databases → Databasebeheer) is een SQL-console voor deze databases. De agents van de datanodes spreken af wie een query uitvoert (de Synced node met het VIP, of de primary), die node voert hem uit, en na een schrijfquery bevestigen de andere dat ze de wijziging hebben. Elke node toont een live log. Standaard alleen-lezen; schrijven is voor beheerders en komt in het logboek.
 - **Templates** (Templates → Uitrollen) beschrijven het hele cluster: pakketten, containers, configbestanden, firewallvereisten en gezondheidscontroles. **Drift** toont waar een node niet meer klopt; **Toepassen** zet het recht, node per node met de VIP-houder als laatste.
 - **Failovertests** (Tests) stoppen bewust keepalived of een database en meten hoe lang het VIP nodig heeft om te verhuizen.
 

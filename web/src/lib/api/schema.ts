@@ -6943,6 +6943,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/database-console/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De databases van de clusters die Databasebeheer kan openen (MariaDB Galera en PostgreSQL met Patroni), met hun datanodes */
+        get: operations["listDatabaseConsoleTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/database-console/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De tabellen en kolommen van een database, gelezen op de node die schrijft (alleen admins) */
+        post: operations["getDatabaseConsoleSchema"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/database-console/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een eigen query starten (alleen admins). De agents van de datanodes spreken af wie uitvoert, die voert uit, en na een schrijfquery bevestigen de andere dat de wijziging bij hen is. Volg de run met getDatabaseConsoleRun. Een schrijfquery komt in het logboek; op een productiecluster vraagt ze de slug ter bevestiging. */
+        post: operations["startDatabaseConsoleRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/database-console/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        /** Een run met de live log per node en de resultaten; een afgeronde run blijft een uur bewaard (alleen admins) */
+        get: operations["getDatabaseConsoleRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clusters/{clusterId}/components/{componentId}/databases": {
         parameters: {
             query?: never;
@@ -13793,6 +13863,145 @@ export interface components {
             connections: number;
             /** @description De gebruikers met rechten op deze database */
             users: string[];
+        };
+        DatabaseConsoleTarget: {
+            /** Format: uuid */
+            cluster_id: string;
+            cluster_name: string;
+            cluster_slug: string;
+            /** @description lab, test of prod; op prod vraagt een schrijfquery de slug ter bevestiging */
+            environment: string;
+            /** Format: uuid */
+            component_id: string;
+            /** @description De titel van het onderdeel */
+            component: string;
+            /** @enum {string} */
+            engine: "mariadb" | "postgresql";
+            nodes: components["schemas"]["DatabaseConsoleNodeRef"][];
+        };
+        DatabaseConsoleNodeRef: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+        };
+        DatabaseConsoleSchemaInput: {
+            /** Format: uuid */
+            cluster_id: string;
+            /** Format: uuid */
+            component_id: string;
+            database: string;
+        };
+        DatabaseConsoleSchema: {
+            /** @description Er waren meer kolommen dan in één antwoord passen */
+            truncated: boolean;
+            tables: components["schemas"]["DatabaseConsoleTable"][];
+        };
+        DatabaseConsoleTable: {
+            schema: string;
+            name: string;
+            view: boolean;
+            /**
+             * Format: int64
+             * @description Geschat aantal rijen; -1 als onbekend
+             */
+            rows: number;
+            columns: components["schemas"]["DatabaseConsoleColumn"][];
+        };
+        DatabaseConsoleColumn: {
+            name: string;
+            type: string;
+            nullable: boolean;
+            /** @description PRI, UNI of MUL (MariaDB), PRI (PostgreSQL), of leeg */
+            key: string;
+        };
+        DatabaseConsoleRunInput: {
+            /** Format: uuid */
+            cluster_id: string;
+            /** Format: uuid */
+            component_id: string;
+            /** @description Leeg is geen database (MariaDB) of postgres */
+            database?: string;
+            sql: string;
+            /** @description Zonder write is de sessie alleen-lezen */
+            write?: boolean;
+            /** @description auto (de agents spreken af wie uitvoert), all (lezen op elke datanode) of het id van een datanode */
+            target?: string;
+            /** @description Hoogstens zoveel rijen (standaard 500, hoogstens 5000) */
+            max_rows?: number;
+            /** @description De slug van een productiecluster */
+            confirm?: string;
+        };
+        DatabaseConsoleRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            cluster_id: string;
+            /** Format: uuid */
+            component_id: string;
+            cluster_name: string;
+            /** @enum {string} */
+            engine: "mariadb" | "postgresql";
+            database: string;
+            sql: string;
+            write: boolean;
+            target: string;
+            /** @description running, done of failed */
+            state: string;
+            error?: components["schemas"]["DatabaseConsoleLogLine"];
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at?: string;
+            nodes: components["schemas"]["DatabaseConsoleRunNode"][];
+            log: components["schemas"]["DatabaseConsoleLogLine"][];
+            results: components["schemas"]["DatabaseConsoleResult"][];
+        };
+        DatabaseConsoleRunNode: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            /** @description Wat de agent zei: synced, donor, joiner, primary, replica, ... of leeg */
+            role: string;
+            /** @description waiting, agreed, running, done, confirmed, behind, failed of skipped */
+            state: string;
+            executor: boolean;
+            /**
+             * Format: int64
+             * @description Laatste transactie bij Galera; -1 als onbekend
+             */
+            position: number;
+        };
+        DatabaseConsoleLogLine: {
+            /** Format: date-time */
+            at: string;
+            /** @description De hostname; leeg voor de server zelf */
+            node: string;
+            /** @description info, ok, warn of error */
+            level: string;
+            /** @description Vertaald door de webinterface (dbc.log.<code>) */
+            code: string;
+            params: {
+                [key: string]: string;
+            };
+            /** @description Tekst van de database of de agent */
+            detail: string;
+        };
+        DatabaseConsoleResult: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            columns: string[];
+            rows: (string | null)[][];
+            truncated: boolean;
+            /**
+             * Format: int64
+             * @description Geraakte rijen van het laatste statement; -1 als onbekend
+             */
+            affected: number;
+            tag: string;
+            /** Format: int64 */
+            duration_ms: number;
+            error: string;
         };
         ComponentDatabaseUser: {
             name: string;
@@ -35266,6 +35475,111 @@ export interface operations {
             404: components["responses"]["Error"];
             502: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listDatabaseConsoleTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseConsoleTarget"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getDatabaseConsoleSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseConsoleSchemaInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseConsoleSchema"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    startDatabaseConsoleRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseConsoleRunInput"];
+            };
+        };
+        responses: {
+            /** @description De run loopt */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseConsoleRun"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getDatabaseConsoleRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseConsoleRun"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listComponentDatabases: {

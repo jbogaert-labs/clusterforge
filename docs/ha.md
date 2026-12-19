@@ -6,6 +6,7 @@ ClusterForge rolls out and manages **3-node app clusters** on Proxmox containers
 
 - **Keepalived** gives the cluster a shared virtual IP (VIP) that moves to a healthy node within seconds.
 - **Databases** run on the same nodes: **PostgreSQL with Patroni** (and etcd) or **MariaDB with Galera**, each with its own database VIP that always points at the node that accepts writes. A failover loses no confirmed writes; a replica that falls behind is rebuilt automatically (with a backup first).
+- **Database manager** (Databases → Database manager) is an SQL console for these databases. The agents of the data nodes agree on who runs a query (the Synced node with the VIP, or the primary), that node runs it, and after a write the others confirm they have the change. Each node shows a live log. Read-only by default; writes are for administrators and go into the audit log.
 - **Templates** (Templates → Roll out) describe the whole cluster: packages, containers, config files, firewall needs and health checks. **Drift** shows where a node no longer matches; **Apply** brings it back, node by node with the VIP owner last.
 - **Failover tests** (Tests) stop keepalived or a database on purpose and measure how long the VIP needs to move.
 

@@ -7739,6 +7739,78 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /database-console/targets:
+    get:
+      operationId: listDatabaseConsoleTargets
+      summary: De databases van de clusters die Databasebeheer kan openen (MariaDB Galera en PostgreSQL met Patroni), met hun datanodes
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DatabaseConsoleTarget" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /database-console/schema:
+    post:
+      operationId: getDatabaseConsoleSchema
+      summary: De tabellen en kolommen van een database, gelezen op de node die schrijft (alleen admins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatabaseConsoleSchemaInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatabaseConsoleSchema" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /database-console/runs:
+    post:
+      operationId: startDatabaseConsoleRun
+      summary: >-
+        Een eigen query starten (alleen admins). De agents van de datanodes spreken af wie uitvoert, die voert uit, en na een
+        schrijfquery bevestigen de andere dat de wijziging bij hen is. Volg de run met getDatabaseConsoleRun. Een schrijfquery
+        komt in het logboek; op een productiecluster vraagt ze de slug ter bevestiging.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatabaseConsoleRunInput" }
+      responses:
+        "202":
+          description: De run loopt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatabaseConsoleRun" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /database-console/runs/{runId}:
+    parameters:
+      - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getDatabaseConsoleRun
+      summary: Een run met de live log per node en de resultaten; een afgeronde run blijft een uur bewaard (alleen admins)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatabaseConsoleRun" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /clusters/{clusterId}/components/{componentId}/databases:
     parameters:
       - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -15183,6 +15255,139 @@ components:
           type: array
           items: { type: string }
           description: De gebruikers met rechten op deze database
+    DatabaseConsoleTarget:
+      type: object
+      required: [cluster_id, cluster_name, cluster_slug, environment, component_id, component, engine, nodes]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        cluster_name: { type: string }
+        cluster_slug: { type: string }
+        environment: { type: string, description: "lab, test of prod; op prod vraagt een schrijfquery de slug ter bevestiging" }
+        component_id: { type: string, format: uuid }
+        component: { type: string, description: De titel van het onderdeel, zoals MariaDB Galera }
+        engine: { type: string, enum: [mariadb, postgresql] }
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/DatabaseConsoleNodeRef" }
+    DatabaseConsoleNodeRef:
+      type: object
+      required: [node_id, hostname]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+    DatabaseConsoleSchemaInput:
+      type: object
+      required: [cluster_id, component_id, database]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        component_id: { type: string, format: uuid }
+        database: { type: string }
+    DatabaseConsoleSchema:
+      type: object
+      required: [tables, truncated]
+      properties:
+        truncated: { type: boolean, description: Er waren meer kolommen dan in één antwoord passen }
+        tables:
+          type: array
+          items: { $ref: "#/components/schemas/DatabaseConsoleTable" }
+    DatabaseConsoleTable:
+      type: object
+      required: [schema, name, view, rows, columns]
+      properties:
+        schema: { type: string }
+        name: { type: string }
+        view: { type: boolean }
+        rows: { type: integer, format: int64, description: "Geschat aantal rijen; -1 als onbekend" }
+        columns:
+          type: array
+          items: { $ref: "#/components/schemas/DatabaseConsoleColumn" }
+    DatabaseConsoleColumn:
+      type: object
+      required: [name, type, nullable, key]
+      properties:
+        name: { type: string }
+        type: { type: string }
+        nullable: { type: boolean }
+        key: { type: string, description: "PRI, UNI of MUL (MariaDB), PRI (PostgreSQL), of leeg" }
+    DatabaseConsoleRunInput:
+      type: object
+      required: [cluster_id, component_id, sql]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        component_id: { type: string, format: uuid }
+        database: { type: string, description: Leeg is geen database (MariaDB) of postgres }
+        sql: { type: string }
+        write: { type: boolean, description: "Zonder write is de sessie alleen-lezen" }
+        target: { type: string, description: "auto (de agents spreken af wie uitvoert), all (lezen op elke datanode) of het id van een datanode" }
+        max_rows: { type: integer, description: "Hoogstens zoveel rijen (standaard 500, hoogstens 5000)" }
+        confirm: { type: string, description: De slug van een productiecluster, bij een schrijfquery }
+    DatabaseConsoleRun:
+      type: object
+      required: [id, cluster_id, component_id, cluster_name, engine, database, sql, write, target, state, started_at, nodes, log, results]
+      properties:
+        id: { type: string, format: uuid }
+        cluster_id: { type: string, format: uuid }
+        component_id: { type: string, format: uuid }
+        cluster_name: { type: string }
+        engine: { type: string, enum: [mariadb, postgresql] }
+        database: { type: string }
+        sql: { type: string }
+        write: { type: boolean }
+        target: { type: string }
+        state: { type: string, description: "running, done of failed" }
+        error: { $ref: "#/components/schemas/DatabaseConsoleLogLine" }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/DatabaseConsoleRunNode" }
+        log:
+          type: array
+          items: { $ref: "#/components/schemas/DatabaseConsoleLogLine" }
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/DatabaseConsoleResult" }
+    DatabaseConsoleRunNode:
+      type: object
+      required: [node_id, hostname, role, state, executor, position]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        role: { type: string, description: "Wat de agent zei: synced, donor, joiner, primary, replica, ... of leeg" }
+        state: { type: string, description: "waiting, agreed, running, done, confirmed, behind, failed of skipped" }
+        executor: { type: boolean }
+        position: { type: integer, format: int64, description: "Laatste transactie bij Galera; -1 als onbekend" }
+    DatabaseConsoleLogLine:
+      type: object
+      required: [at, node, level, code, params, detail]
+      properties:
+        at: { type: string, format: date-time }
+        node: { type: string, description: De hostname; leeg voor de server zelf }
+        level: { type: string, description: "info, ok, warn of error" }
+        code: { type: string, description: "Vertaald door de webinterface (dbc.log.<code>)" }
+        params:
+          type: object
+          additionalProperties: { type: string }
+        detail: { type: string, description: Tekst van de database of de agent, onvertaald }
+    DatabaseConsoleResult:
+      type: object
+      required: [node_id, hostname, columns, rows, truncated, affected, tag, duration_ms, error]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        columns:
+          type: array
+          items: { type: string }
+        rows:
+          type: array
+          items:
+            type: array
+            items: { type: string, nullable: true }
+        truncated: { type: boolean }
+        affected: { type: integer, format: int64, description: "Geraakte rijen van het laatste statement; -1 als onbekend" }
+        tag: { type: string }
+        duration_ms: { type: integer, format: int64 }
+        error: { type: string }
     ComponentDatabaseUser:
       type: object
       required: [name, hosts, system, global, databases]

@@ -53,7 +53,7 @@ var classes = map[string]Class{
 	"node.ufw_repaired": ClassChange, "node.ufw_repair_failed": ClassSymptom,
 	"cluster.database_upgrade_ran": ClassChange, "cluster.database_upgrade_failed": ClassSymptom, "cluster.db_selfheal_changed": ClassChange,
 	"cluster.database_created": ClassChange, "cluster.database_dropped": ClassChange, "cluster.database_password": ClassChange,
-	"cluster.database_user_dropped": ClassChange, "cluster.database_trial_ok": ClassInfo, "cluster.database_trial_failed": ClassInfo,
+	"cluster.database_user_dropped": ClassChange, "cluster.database_query": ClassChange, "cluster.database_trial_ok": ClassInfo, "cluster.database_trial_failed": ClassInfo,
 	"cluster.database_not_added": ClassInfo, "cluster.sync_not_added": ClassInfo, "cluster.database_retired": ClassChange,
 	"cluster.recipe_database": ClassChange, "cluster.recipe_database_failed": ClassSymptom,
 	"recipe.saved": ClassInfo, "recipe.deleted": ClassInfo, "blueprint.saved": ClassInfo,

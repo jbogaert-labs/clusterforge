@@ -339,6 +339,9 @@ func (a *Agent) Run(ctx context.Context) error {
 		a.firewallMonitor(ctx)
 		go a.ufwGuardLoop(ctx)
 		a.releaseHolds(ctx)
+		// Een Patroni-config die postgres niet kan lezen (verharding tot
+		// v0.13.0) laat Patroni na een herstart niet starten.
+		a.patroniConfigAccess(ctx)
 		// Storingen die er nog staan, bijvoorbeeld na een crash, gaan eerst weg.
 		if res := a.faults.ClearAll(ctx); !res.OK {
 			a.Log.Error("achtergebleven storingen terugdraaien mislukt", "err", res.Error)

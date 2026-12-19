@@ -13,6 +13,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 ## [0.13.0] - 2026-12-19
 
 ### Fixed
+- Patroni did not start after a reboot on nodes where the hardening step had run: it set `/etc/patroni/clusterforge.yml` to root:root 0640, while Patroni runs as `postgres` (PermissionError). The hardening step and the PostgreSQL/Patroni template now set root:postgres 0640, and the hardening check counts a Patroni config that postgres cannot read as work, so the next Apply repairs it. The agent also repairs it when it starts (also after a reboot or an agent update) and starts Patroni again if it had failed for that reason. Apply no longer flips the file between 0644 and 0640 (and reloads Patroni) on every run.
 - Web interface: Next.js updated from 16.3.8 to 16.5.3, which closes the published Next.js advisories (two critical, one high). The interface is a static export served by the Go server, so these mainly affected the development server, but `pnpm audit` is clean again apart from one moderate advisory in a build-time dependency.
 - `go test ./...` passes again on the public repository: the Grafana dashboard check is skipped when `docs/grafana-dashboard.json` is not there.
 - Database reads: about 57 places did not check for an error after reading rows, so a database error mid-read silently gave an incomplete result (for example fewer peers or VIPs in the firewall input, or findings wrongly marked as resolved). They now handle it like a failed query.
@@ -23,6 +24,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - Settings → About & updates is now a full self-update page: the current and the newest version side by side, the changelog of every release since your version, the two sponsor buttons, a "Update safely" guide (for a ClusterForge cluster: all nodes on, snapshots of all nodes, update only from ClusterForge itself, never one node by hand) and the live output of the update job, which keeps following through the restart and offers a reload once the new version runs.
 - Settings → Crash reporter: errors, panics and hard crashes of the server in one list, grouped with a counter. Panics in jobs, background loops and HTTP requests are captured with their stack; a fatal crash is written by the Go runtime to a file and shows up after the restart. Set it up (on/off, from error or warning, how many to keep, hide addresses), export a report as Markdown or JSON, and open the GitHub bug form with the version and the entry filled in. Passwords, tokens and keys are scrubbed before storing; nothing leaves the installation by itself. New table (migration 00255), `CF_CRASH_DIR` sets the folder for the crash file.
 - A CI workflow on every pull request and push to `main`: gofmt, `go vet`, Go tests with the race detector, and for the web interface typecheck, lint, the translation check and a build.
+
+### Changed
+- Web interface v2, checked against the interface before v0.11.0: every menu destination, tab and page action is still there. Two things that had gone are back. On a platform page (Proxmox, Backup Server, TrueNAS, OPNsense, Docker) the platform name above the tabs is a menu again to jump to another platform in one click, like the old row of platforms. Nodes shows a header per cluster again, with the cluster link and its number of nodes, as the old tree did; the cluster filter shows the count per cluster too.
+- Nodes and Clusters keep their filters in the address (`?zoek=`, `?cluster=`, `?lifecycle=`, `?omgeving=`, `?aandacht=1`), so a link, a reload or the back button shows the same list and a filtered list can be shared. With a filter on, the list says how many of the total it shows.
 
 ## [0.12.0] - 2026-12-18
 

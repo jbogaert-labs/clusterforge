@@ -12612,5 +12612,9 @@
   "crash.level.fatal": "crash",
   "crash.level.panic": "panic",
   "crash.level.error": "error",
-  "crash.level.warn": "warning"
+  "crash.level.warn": "warning",
+  "p.nodes.een_node": "1 node",
+  "p.nodes.aantal_nodes": "{count} nodes",
+  "c.list.getoond": "{shown} of {total} shown",
+  "c.shell.sectiontabs.ander_platform": "{label}: switch to another platform"
 }

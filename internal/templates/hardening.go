@@ -10,7 +10,8 @@ package templates
 //     de laatste telt, en Lynis/rkhunter melden het);
 //   - Postfix-banner zonder OS-naam (smtpd_banner = $myhostname ESMTP);
 //   - PostgreSQL- en Patroni-configs chmod 640 (wachtwoorden en
-//     pg_hba);
+//     pg_hba); een Patroni-config van root krijgt groep postgres, want
+//     Patroni draait als postgres;
 //   - een rkhunter-whitelist per template (bekende vals-positieven van
 //     Docker, PostgreSQL, keepalived en de app);
 //   - unattended-upgrades uit op een clusternode (keepalived): ClusterForge
@@ -143,15 +144,25 @@ if command -v postconf >/dev/null 2>&1; then
     systemctl is-active -q postfix && systemctl reload postfix
   fi
 fi
-# 3. PostgreSQL- en Patroni-configs: 640, eigenaar postgres.
+# 3. PostgreSQL- en Patroni-configs: 640, eigenaar postgres. Patroni draait
+#    als postgres en leest zijn config bij het starten: een config van root
+#    krijgt groep postgres (root:postgres 640), anders start Patroni na een
+#    herstart niet meer (PermissionError). 600 of 400 van root is dan ook te
+#    streng en wordt 640.
 for f in /etc/postgresql/*/*/*.conf /etc/patroni/*.yml /etc/patroni.yml; do
   [ -f "$f" ] || continue
   m=$(stat -c %a "$f")
   if [ "$m" != 640 ] && [ "$m" != 600 ] && [ "$m" != 400 ]; then
     chmod 640 "$f" && echo "$f: $m -> 640"
   fi
-  if id postgres >/dev/null 2>&1 && [ "$(stat -c %U "$f")" = root ] && [ "${f#/etc/postgresql/}" != "$f" ]; then
+  id postgres >/dev/null 2>&1 || continue
+  [ "$(stat -c %U "$f")" = root ] || continue
+  if [ "${f#/etc/postgresql/}" != "$f" ]; then
     chown postgres:postgres "$f"
+  elif [ "$(stat -c %G "$f")" != postgres ]; then
+    chgrp postgres "$f" && chmod 640 "$f" && echo "$f: groep postgres (Patroni leest hem als postgres)"
+  elif [ "$(stat -c %a "$f")" != 640 ]; then
+    chmod 640 "$f" && echo "$f: $(stat -c %a "$f") -> 640 (Patroni leest hem als postgres)"
   fi
 done
 # 4. rkhunter-whitelist per template.
@@ -213,6 +224,8 @@ if command -v postconf >/dev/null 2>&1 && [ "$(postconf -h smtpd_banner 2>/dev/n
 for f in /etc/postgresql/*/*/*.conf /etc/patroni/*.yml /etc/patroni.yml; do
   [ -f "$f" ] || continue
   case "$(stat -c %a "$f")" in 640|600|400) ;; *) exit 1 ;; esac
+  case "$f" in /etc/postgresql/*) continue ;; esac
+  id postgres >/dev/null 2>&1 && [ "$(stat -c %U "$f")" = root ] && [ "$(stat -c %G:%a "$f")" != postgres:640 ] && exit 1
 done
 if [ -d /etc/rkhunter.conf.d ] || command -v rkhunter >/dev/null 2>&1; then
   cat <<'CF_RKHUNTER' | cmp -s - /etc/rkhunter.conf.d/50-clusterforge.conf || exit 1

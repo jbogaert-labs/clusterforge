@@ -17,6 +17,17 @@ func TestHardeningScript(t *testing.T) {
 			t.Errorf("script mist %q", want)
 		}
 	}
+	// 19/12: de verharding zette /etc/patroni/clusterforge.yml op root:root
+	// 640; Patroni draait als postgres en startte na een herstart niet
+	// meer. Het script geeft hem groep postgres, en de controle ziet een
+	// Patroni-config van root zonder groep postgres als werk, zodat een
+	// bestaande node bij de volgende Toepassen hersteld wordt.
+	if !strings.Contains(s, `chgrp postgres "$f"`) {
+		t.Error("script geeft een Patroni-config van root geen groep postgres")
+	}
+	if !strings.Contains(HardeningCheck(o), `!= postgres:640 ] && exit 1`) {
+		t.Error("controle ziet een Patroni-config van root:root niet als werk")
+	}
 	if strings.Contains(HardeningScript(HardeningOptions{Template: "docker"}), "unattended-upgrades") {
 		t.Error("unattended-upgrades uit op een node zonder keepalived")
 	}
@@ -111,5 +122,76 @@ func TestHardeningNginxTLS(t *testing.T) {
 	}
 	if out, err := run(nginxPart(check)); err != nil {
 		t.Errorf("check na terugzetten: %v %s", err, out)
+	}
+}
+
+// Het Patroni-deel van de verharding echt draaien, met nep-stat/id/chgrp:
+// root:root 640 wordt root:postgres 640, en de controle ziet dat als werk.
+func TestHardeningPatroniGroup(t *testing.T) {
+	dir := t.TempDir()
+	conf := filepath.Join(dir, "clusterforge.yml")
+	state := filepath.Join(dir, "state")
+	if err := os.WriteFile(conf, []byte("scope: x\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, "bin")
+	if err := os.Mkdir(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// state bevat "groep modus"; stat -c leest daaruit, chgrp en chmod schrijven erin.
+	fake := map[string]string{
+		"id": "#!/bin/sh\nexit 0\n",
+		"stat": `#!/bin/sh
+read g m < "` + state + `"
+case "$2" in
+%U) echo root ;; %G) echo "$g" ;; %a) echo "$m" ;; %G:%a) echo "$g:$m" ;;
+esac
+`,
+		"chgrp": "#!/bin/sh\nread g m < \"" + state + "\"\necho \"$1 $m\" > \"" + state + "\"\n",
+		"chmod": "#!/bin/sh\nread g m < \"" + state + "\"\necho \"$g $1\" > \"" + state + "\"\n",
+	}
+	for name, body := range fake {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+	glob := "/etc/postgresql/*/*/*.conf /etc/patroni/*.yml /etc/patroni.yml"
+	o := HardeningOptions{Template: "postgresql-patroni", PostgreSQL: true}
+
+	s := HardeningScript(o)
+	part := s[strings.Index(s, "# 3."):strings.Index(s, "# 4.")]
+	part = strings.Replace(part, glob, conf, 1)
+	check := HardeningCheck(o)
+	loop := check[strings.Index(check, "for f in "+glob):]
+	loop = loop[:strings.Index(loop, "done\n")+5]
+	loop = strings.Replace(loop, glob, conf, 1) + "exit 0\n"
+
+	run := func(sc string) (string, error) {
+		cmd := exec.Command("sh", "-c", sc)
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	for _, tc := range []struct{ before, after string }{
+		{"root 640", "postgres 640"},
+		{"root 600", "postgres 640"},
+		{"postgres 600", "postgres 640"},
+		{"postgres 640", "postgres 640"},
+	} {
+		if err := os.WriteFile(state, []byte(tc.before+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, checkErr := run(loop)
+		if want := tc.before != "postgres 640"; (checkErr != nil) != want {
+			t.Errorf("%s: controle ziet werk = %v, verwacht %v", tc.before, checkErr != nil, want)
+		}
+		if out, err := run(part); err != nil {
+			t.Fatalf("%s: %v %s", tc.before, err, out)
+		}
+		b, _ := os.ReadFile(state)
+		if got := strings.TrimSpace(string(b)); got != tc.after {
+			t.Errorf("%s: na de verharding %q, verwacht %q", tc.before, got, tc.after)
+		}
 	}
 }

@@ -79,6 +79,7 @@ var Checks = map[string]string{
 	"platform.proxmox_certificate": "Certificaat van Proxmox verloopt",
 	"platform.self_backup":         "Geen verse back-up van ClusterForge zelf",
 	"platform.self_unknown":        "Niet bekend waar ClusterForge draait",
+	"platform.node_stale_vmid":     "Node gekoppeld aan een CT of VM die niet meer bestaat",
 }
 
 // CardLabels zijn de namen van de kaarten.

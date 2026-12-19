@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
@@ -135,6 +136,14 @@ func (s *Service) planVMIDs(ctx context.Context, p *params) error {
 			used[int(*v)] = true
 		}
 	}
+	// Een node kan nog aan een nummer hangen waarvan de CT of VM al weg
+	// is (test 19/12: oude node "Docker" op 160). Een voorstel slaat die
+	// over; een zelf gekozen nummer mag, want de uitrol haalt die oude
+	// koppeling weg (linkCreated).
+	linked, err := s.linkedVMIDs(ctx, p.Target.ProxmoxID)
+	if err != nil {
+		return err
+	}
 	chosen := map[int]bool{}
 	for _, n := range p.Nodes {
 		if !n.VMIDChosen {
@@ -159,7 +168,7 @@ func (s *Service) planVMIDs(ctx context.Context, p *params) error {
 		if n.VMIDChosen {
 			continue
 		}
-		for used[next] || chosen[next] {
+		for used[next] || chosen[next] || linked[next] != "" {
 			next++
 		}
 		n.VMID = next
@@ -361,7 +370,15 @@ func (r *runCtx) createCT(ctx context.Context, st *jobs.Step, n *plannedNode) er
 				if err != nil {
 					return err
 				}
-				vmid = r.freeVMID(inv.UsedIDs, n)
+				linked, err := r.s.linkedVMIDs(ctx, r.p.Target.ProxmoxID)
+				if err != nil {
+					return err
+				}
+				ids := slices.Clone(inv.UsedIDs)
+				for id := range linked {
+					ids = append(ids, id)
+				}
+				vmid = r.freeVMID(ids, n)
 			}
 			vs.VMID = vmid
 			if err := r.saveVM(ctx, st, vs); err != nil {
@@ -369,6 +386,11 @@ func (r *runCtx) createCT(ctx context.Context, st *jobs.Step, n *plannedNode) er
 			}
 		}
 		storage := n.Storage
+		fuse := r.tpl != nil && r.tpl.Fuse
+		if fuse && host.Protocol < protocol.PVEFuseSince {
+			return fmt.Errorf("de agent op %s is te oud voor een CT met FUSE (protocol %d, %d nodig); werk hem bij via Nodes → Agents bijwerken en probeer opnieuw",
+				host.PVENode, host.Protocol, protocol.PVEFuseSince)
+		}
 		var inv protocol.PVEInventory
 		if own != nil {
 			if inv, err = r.s.Hosts.Inventory(ctx, host.NodeID); err != nil {
@@ -388,7 +410,7 @@ func (r *runCtx) createCT(ctx context.Context, st *jobs.Step, n *plannedNode) er
 		c := &protocol.PVECreate{
 			Hostname: n.Hostname, OSTemplate: vs.OSTemplate, Cores: n.VM.CPU, MemoryMiB: n.VM.MemoryMiB,
 			SwapMiB: min(512, n.VM.MemoryMiB), Storage: storage, DiskGiB: n.VM.DiskGiB, Bridge: t.Bridge,
-			DNS: t.DNS, HostKeys: true, Privileged: t.Privileged, Nesting: true, Keyctl: r.docker, OnBoot: true,
+			DNS: t.DNS, HostKeys: true, Privileged: t.Privileged, Nesting: true, Keyctl: r.docker, Fuse: fuse, OnBoot: true,
 			Tags:        []string{"clusterforge", strings.ToLower(r.p.Cluster.Slug)},
 			Description: fmt.Sprintf("Beheerd door ClusterForge: cluster %s, rol %s, template %s %s.", r.p.Cluster.Name, n.Role, r.p.Template, r.p.Version),
 		}
@@ -422,9 +444,7 @@ func (r *runCtx) createCT(ctx context.Context, st *jobs.Step, n *plannedNode) er
 		if own != nil {
 			conn = host.ConnectionID
 		}
-		if err := r.s.q.SetNodeProxmox(ctx, store.SetNodeProxmoxParams{
-			ID: n.ID, ProxmoxID: conn, PveVmid: int32p(vs.VMID),
-		}); err != nil {
+		if err := r.s.linkCreated(ctx, st, r.actor, n, conn, vs.VMID); err != nil {
 			return err
 		}
 		r.s.noteClonedFrom(ctx, st, n.ID, "CT-template "+vs.OSTemplate)
@@ -489,4 +509,74 @@ func (r *runCtx) freeVMID(usedIDs []int, n *plannedNode) int {
 		id++
 	}
 	return id
+}
+
+// linkedVMIDs zijn de nummers waaraan een node van koppeling conn hangt,
+// met de hostname van die node.
+func (s *Service) linkedVMIDs(ctx context.Context, conn uuid.UUID) (map[int]string, error) {
+	out := map[int]string{}
+	if conn == uuid.Nil {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT pve_vmid, hostname FROM nodes WHERE proxmox_id = $1 AND pve_vmid IS NOT NULL`, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int32
+		var host string
+		if err := rows.Scan(&id, &host); err != nil {
+			return nil, err
+		}
+		out[int(id)] = host
+	}
+	return out, rows.Err()
+}
+
+// linkCreated koppelt node n aan de CT die de uitrol net maakte. Hangt een
+// andere node nog aan dat nummer, dan is die koppeling oud: de CT met dat
+// nummer is van deze uitrol (pct create lukte, of hij bestond al met deze
+// hostname). Die koppeling gaat eerst weg, anders faalt de uitrol op de
+// unieke sleutel en koppelt de inventaris de oude node aan de nieuwe CT
+// (test 19/12: "Docker" en CT 160).
+func (s *Service) linkCreated(ctx context.Context, st *jobs.Step, actor events.Actor, n *plannedNode, conn *uuid.UUID, vmid int) error {
+	if conn == nil {
+		return s.q.SetNodeProxmox(ctx, store.SetNodeProxmoxParams{ID: n.ID, PveVmid: int32p(vmid)})
+	}
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `UPDATE nodes SET proxmox_id = NULL, pve_vmid = NULL, updated_at = now()
+			WHERE proxmox_id = $1 AND pve_vmid = $2 AND id <> $3 RETURNING id, hostname`, *conn, vmid, n.ID)
+		if err != nil {
+			return err
+		}
+		type stale struct {
+			id   uuid.UUID
+			name string
+		}
+		var old []stale
+		for rows.Next() {
+			var o stale
+			if err := rows.Scan(&o.id, &o.name); err != nil {
+				rows.Close()
+				return err
+			}
+			old = append(old, o)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		q := store.New(tx)
+		for _, o := range old {
+			st.Logf("Node %s hing nog aan nummer %d, dat nu van %s is: die oude koppeling is weggehaald", o.name, vmid, n.Hostname)
+			if err := s.ev.Write(ctx, q, events.Event{
+				Actor: actor, SubjectType: "node", SubjectID: o.id.String(), Action: "node.proxmox_unlinked",
+				Payload: map[string]any{"vmid": vmid, "reason": "nummer opnieuw gebruikt door een uitrol", "new_node": n.Hostname},
+			}); err != nil {
+				return err
+			}
+		}
+		return q.SetNodeProxmox(ctx, store.SetNodeProxmoxParams{ID: n.ID, ProxmoxID: conn, PveVmid: int32p(vmid)})
+	})
 }

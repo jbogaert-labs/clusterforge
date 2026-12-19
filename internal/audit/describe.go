@@ -868,6 +868,8 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			return "Node " + name + " toegevoegd door aanmelding van de agent"
 		}
 		return "Node " + name + " toegevoegd"
+	case "node.proxmox_unlinked":
+		return fmt.Sprintf("Oude koppeling van node %s aan nummer %s weggehaald: %s gebruikt dat nummer nu", name, num(p["vmid"]), str(p, "new_node"))
 	case "node.deleted":
 		return "Node " + name + " verwijderd" + usedBy(p)
 	case "vip.created":
@@ -1311,6 +1313,9 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Negeerregel van cluster " + name + " opgeheven: " + str(p, "key") + prefixed(" op ", str(p, "node"))
 	case "drift.baseline_set":
 		return fmt.Sprintf("Baseline van cluster %s vastgelegd voor %s (revisie %s)", name, list(p["nodes"]), num(p["revision"]))
+	case "drift.script_repair_requested":
+		scripts, _ := p["scripts"].([]any)
+		return fmt.Sprintf("Beheerde scripts van cluster %s zonder Toepassen bijgewerkt: %s", name, enList(scripts))
 	case "drift.remediation_requested":
 		nodes, _ := p["nodes"].([]any)
 		return fmt.Sprintf("Herstel van drift aangevraagd in cluster %s: %s op %s", name, count(p["steps"], "stap", "stappen"), enList(nodes))

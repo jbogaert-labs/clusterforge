@@ -27,6 +27,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/inventory"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
+	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/store"
@@ -57,6 +58,11 @@ type Commander interface {
 }
 
 type Service struct {
+	// Diag haalt na mislukte controles van een uitrol de laatste
+	// foutregels van de diensten op de nodes op (diagnose.go). Zonder Diag
+	// gebeurt dat niet.
+	Diag *noderun.Runner
+
 	pool   *pgxpool.Pool
 	q      *store.Queries
 	ev     *events.Writer

@@ -643,7 +643,14 @@ func (b *lockedBuffer) String() string {
 // Node 1 neemt de lege database in gebruik en maakt de sleutel, het
 // setup-token en de instellingen; node 2 wacht daarop en daarna op de sync.
 // Een overname kan dan niet meer.
-func TestHomepageNieuw(t *testing.T) {
+func TestHomepageNieuw(t *testing.T) { testHomepageNieuw(t, "192.0.2.10") }
+
+// TestHomepageNieuwZonderNPM: zonder npm_ip schreef node 1 nooit
+// homepage.env (test 19/12: de subshell eindigde op een mislukte test en
+// het nieuwe cluster startte nooit).
+func TestHomepageNieuwZonderNPM(t *testing.T) { testHomepageNieuw(t, "") }
+
+func testHomepageNieuw(t *testing.T, npm string) {
 	url := os.Getenv("CF_TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("CF_TEST_DATABASE_URL ontbreekt")
@@ -679,7 +686,7 @@ func TestHomepageNieuw(t *testing.T) {
 	baseEnv := fmt.Sprintf("POSTGRES_HOST=%s\nPOSTGRES_PORT=%d\nPOSTGRES_USER=%s\nPOSTGRES_PASSWORD=Wacht~woord.123\nPOSTGRES_DB=%s\n",
 		cfg.Host, cfg.Port, hpn("cf_hp_nieuweig"), hpn("cf_hp_nieuw"))
 	node := func(idx int) *hpNode {
-		tpl, c := hpContext(t, map[string]any{"nieuw": true, "npm_ip": "192.0.2.10"})
+		tpl, c := hpContext(t, map[string]any{"nieuw": true, "npm_ip": npm})
 		c.Node = &c.Nodes[idx-1]
 		files, _ := npmFiles(t, tpl, c)
 		n := newHPNode(t, files[hpCtl], baseEnv, "", "0123456789abcdef0123456789abcdef01234567", "", cfg.Port)
@@ -717,11 +724,11 @@ func TestHomepageNieuw(t *testing.T) {
 		t.Error("de nieuwe sleutel staat in de uitvoer")
 	}
 	env := n1.read("opt/files/.cf/homepage.env")
-	if !strings.Contains(env, "HOMEPAGE_NPM_IP=192.0.2.10\n") || !strings.Contains(env, "HOMEPAGE_SITE_NAME=homepage\n") || strings.Contains(env, "HOMEPAGE_DATABASE_URL") {
+	if strings.Contains(env, "HOMEPAGE_NPM_IP=192.0.2.10\n") != (npm != "") || !strings.Contains(env, "HOMEPAGE_SITE_NAME=homepage\n") || strings.Contains(env, "HOMEPAGE_DATABASE_URL") {
 		t.Fatalf("homepage.env van het nieuwe cluster:\n%s", env)
 	}
 	app := n1.read("etc/homepage.env")
-	if !strings.Contains(app, "HOMEPAGE_NPM_IP=192.0.2.10\n") || !strings.Contains(app, "HOMEPAGE_DATABASE_URL=postgresql+asyncpg://") {
+	if strings.Contains(app, "HOMEPAGE_NPM_IP=192.0.2.10\n") != (npm != "") || !strings.Contains(app, "HOMEPAGE_DATABASE_URL=postgresql+asyncpg://") {
 		t.Fatalf("instellingen van de app:\n%s", app)
 	}
 	if n1.read("etc/secret.key") != n1.read("opt/files/.cf/secret.key") {

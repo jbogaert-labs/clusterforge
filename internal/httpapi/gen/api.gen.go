@@ -20203,12 +20203,18 @@ type ZabbixAckInput struct {
 // ZabbixAgentNode defines model for ZabbixAgentNode.
 type ZabbixAgentNode struct {
 	// AgentService Stand van zabbix-agent2 uit de heartbeat; leeg als hij er niet is
-	AgentService       string                                `json:"agent_service"`
-	AppliedAt          nullable.Nullable[time.Time]          `json:"applied_at"`
-	ApplyError         string                                `json:"apply_error"`
-	ApplyFailedAt      nullable.Nullable[time.Time]          `json:"apply_failed_at"`
-	ApplyJobId         nullable.Nullable[openapi_types.UUID] `json:"apply_job_id"`
-	ApplyRunning       bool                                  `json:"apply_running"`
+	AgentService  string                       `json:"agent_service"`
+	AppliedAt     nullable.Nullable[time.Time] `json:"applied_at"`
+	ApplyError    string                       `json:"apply_error"`
+	ApplyFailedAt nullable.Nullable[time.Time] `json:"apply_failed_at"`
+
+	// ApplyFailures Hoe vaak toepassen na elkaar mislukte met dezelfde instellingen
+	ApplyFailures int                                   `json:"apply_failures"`
+	ApplyJobId    nullable.Nullable[openapi_types.UUID] `json:"apply_job_id"`
+	ApplyRunning  bool                                  `json:"apply_running"`
+
+	// AutoPaused Automatisch toepassen probeert het niet meer tot de instellingen, de sleutel of het script veranderen; met de hand toepassen kan altijd
+	AutoPaused         bool                                  `json:"auto_paused"`
 	ClusterEnvironment string                                `json:"cluster_environment"`
 	ClusterId          nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
 	ClusterName        string                                `json:"cluster_name"`

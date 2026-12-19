@@ -89,7 +89,7 @@ func (c Config) Validate() error {
 
 // scriptVersion verandert als het script iets anders gaat doen, zodat elke
 // node het opnieuw krijgt.
-const scriptVersion = "2"
+const scriptVersion = "3"
 
 // Script installeert zabbix-agent2 uit de repository van Zabbix, schrijft
 // de config en de PSK, zet de Docker-plugin aan waar Docker draait en
@@ -106,10 +106,38 @@ APT_OPTS=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confo
 
 # os-release in een subshell: het zet zelf VERSION en andere namen.
 ID=$(. /etc/os-release && echo "${ID:-}")
+ID_LIKE=$(. /etc/os-release && echo "${ID_LIKE:-}")
 VERSION_ID=$(. /etc/os-release && echo "${VERSION_ID:-}")
+UBUNTU_CODENAME=$(. /etc/os-release && echo "${UBUNTU_CODENAME:-}")
+# Een afgeleide (test 19/12: Kali met ID_LIKE=debian, PikaOS met
+# ID_LIKE=ubuntu) krijgt de repository van Debian of Ubuntu waarop hij
+# gebouwd is.
 case "$ID" in
   debian|ubuntu) ;;
-  *) echo "zabbix-agent2 via ClusterForge kan alleen op Debian of Ubuntu (dit is ${ID:-onbekend})"; exit 1 ;;
+  *)
+    case " $ID_LIKE " in
+      *" ubuntu "*)
+        # De Ubuntu-versie uit UBUNTU_CODENAME; een tussenversie krijgt
+        # de LTS ervoor (Zabbix bouwt vooral voor LTS).
+        case "$UBUNTU_CODENAME" in
+          jammy|kinetic|lunar|mantic) VERSION_ID=22.04 ;;
+          resolute) VERSION_ID=26.04 ;;
+          *) VERSION_ID=24.04 ;;
+        esac
+        echo "$ID is gebaseerd op Ubuntu (${UBUNTU_CODENAME:-onbekend}): repository van Ubuntu $VERSION_ID"
+        ID=ubuntu ;;
+      *" debian "*)
+        # De Debian-versie uit /etc/debian_version; rolling (kali-rolling,
+        # trixie/sid) krijgt de nieuwste stabiele.
+        v=$(cut -d. -f1 /etc/debian_version 2>/dev/null || true)
+        case "$v" in
+          '' | *[!0-9]*) v=13 ;;
+        esac
+        VERSION_ID=$v
+        echo "$ID is gebaseerd op Debian: repository van Debian $VERSION_ID"
+        ID=debian ;;
+      *) echo "zabbix-agent2 via ClusterForge kan alleen op Debian, Ubuntu of een afgeleide daarvan (dit is ${ID:-onbekend}, ID_LIKE ${ID_LIKE:-leeg})"; exit 1 ;;
+    esac ;;
 esac
 
 if ! grep -rqs "zabbix/${ZBX_VERSION}/" /etc/apt/sources.list.d/; then

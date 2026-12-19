@@ -305,7 +305,7 @@ func TestPVECreateCTMount(t *testing.T) {
 	create := &protocol.PVECreate{
 		Hostname: "media-camera-01", OSTemplate: "local:vztmpl/debian-13-standard_13.6-1_arm64.tar.xz",
 		Cores: 2, MemoryMiB: 2048, SwapMiB: 512, Storage: "local", DiskGiB: 16, Bridge: "vmbr0",
-		Address: "192.168.30.204/24", Gateway: "192.168.30.1", DNS: []string{"192.168.30.1"}, Nesting: true, Keyctl: true,
+		Address: "192.168.30.204/24", Gateway: "192.168.30.1", DNS: []string{"192.168.30.1"}, Nesting: true, Keyctl: true, Fuse: true,
 		Mounts: []protocol.PVEMount{{Host: hostDir, Path: "/srv/camera", UID: uid, Mode: "750"}},
 	}
 	h := &fakeHost{}
@@ -315,7 +315,8 @@ func TestPVECreateCTMount(t *testing.T) {
 	}
 	got := h.called("pct create")
 	if len(got) != 1 || !strings.Contains(got[0], "--net0 name=eth0,bridge=vmbr0,ip=192.168.30.204/24,gw=192.168.30.1 ") ||
-		!strings.Contains(got[0], " --mp0 "+hostDir+",mp=/srv/camera") {
+		!strings.Contains(got[0], " --mp0 "+hostDir+",mp=/srv/camera") ||
+		!strings.Contains(got[0], " --features nesting=1,keyctl=1,fuse=1 ") {
 		t.Fatalf("calls %v", h.calls)
 	}
 	fi, err := os.Stat(hostDir)

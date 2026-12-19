@@ -42,11 +42,19 @@ type Template struct {
 	// prioriteit zodra die weer gezond is (keepalived met preempt). Een
 	// failovertest verwacht dat dan standaard.
 	Failback bool `yaml:"failback"`
+	// FailoverProbe is het http-pad dat een nieuwe failovertest op het VIP
+	// standaard opvraagt (verwacht 200), als geen http-controle van de
+	// template op dat VIP staat. Voor een app die / naar https doorstuurt
+	// (test 19/12: VaultX gaf 301 op /).
+	FailoverProbe string `yaml:"failover_probe"`
 	// Autostart zegt dat elke node die een Proxmox-gast is, met de host
 	// meestart (onboot). Een nieuwe CT of VM van ClusterForge heeft dat al;
 	// Toepassen en Herstel zetten het ook bij een bestaande gast die het
 	// cluster overnam, als het uit staat.
 	Autostart bool `yaml:"autostart"`
+	// Fuse: een nieuwe CT van een uitrol krijgt de feature fuse=1, voor een
+	// FUSE-mount in de CT (SeaweedFS van het mediaplatform, test 19/12).
+	Fuse bool `yaml:"fuse"`
 	// NoSnapshot: geen Proxmox-snapshot vóór Toepassen (incident 7/12 op
 	// media3). Een snapshot bevriest een CT, en een FUSE-mount erin (zoals
 	// de weed-mount van het mediaplatform) kan niet bevriezen: de CT bleef
@@ -904,6 +912,9 @@ type Step struct {
 	// Notify zijn services die herladen of herstart moeten worden als deze
 	// stap iets veranderde.
 	Notify []protocol.ServiceStep
+	// AfterAll zegt dat een nieuwe uitrol deze stap pas zet als de software
+	// op alle nodes staat (after_all), zoals wachten op een quorum.
+	AfterAll bool
 }
 
 type stepSpec struct {
@@ -921,6 +932,12 @@ type stepSpec struct {
 	// Once zet de stap alleen op de eerste node van de rol (ONCE in een
 	// recept), zoals een schema dat één keer in de gedeelde database komt.
 	Once bool `json:"once"`
+	// AfterAll (bug 19/12): een nieuwe uitrol zet de software node na node.
+	// Een stap die op de andere nodes wacht (de SeaweedFS-masters kiezen pas
+	// een leider als een meerderheid draait), kan op node 1 dus nooit slagen.
+	// Met after_all zet de uitrol zo'n stap pas als alle nodes hun software
+	// hebben. Toepassen en Drift herstellen zetten hem gewoon op zijn plaats.
+	AfterAll bool `json:"after_all"`
 }
 
 // iniSetSpec is een ini_set met, zoals bij een bestand, de services die
@@ -1003,6 +1020,7 @@ func (t *Template) Steps(role string, c Context) ([]Step, error) {
 			return nil, fmt.Errorf("stap %d heeft precies één soort nodig (package, file, service, user, directory, command, repo_deb, repo of ini_set)", i+1)
 		}
 		s.Title = title(s.Step)
+		s.AfterAll = spec.AfterAll
 		if c := spec.Command; c != nil && c.Title != "" {
 			s.Title = c.Title
 		}

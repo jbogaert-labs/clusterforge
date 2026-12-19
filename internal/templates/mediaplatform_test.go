@@ -52,6 +52,25 @@ func mpContext(t *testing.T, extra map[string]any) (*Template, Context) {
 
 func TestRenderMediaPlatform(t *testing.T) {
 	tpl, c := mpContext(t, nil)
+	// Bug 19/12: nieuwe CT's kregen geen /dev/fuse; het template vraagt FUSE aan.
+	if !tpl.Fuse {
+		t.Fatal("media-platform moet fuse: true zetten")
+	}
+	// Bug 19/12: de master van node 1 krijgt pas een leider als de meeste
+	// nodes draaien; die wachtstap komt dus na de software van alle nodes.
+	steps, err := tpl.Steps("node", c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var late []string
+	for _, s := range steps {
+		if s.AfterAll {
+			late = append(late, s.Title)
+		}
+	}
+	if len(late) != 1 || late[0] != "SeaweedFS-master antwoordt" {
+		t.Fatalf("stappen na alle nodes: %v", late)
+	}
 	params := c.Params
 	if params["replication"] != "001" || params["nodes"] != 3 || params["db_password"] == nil || params["arr"] != false ||
 		params["blob_split"] != false {

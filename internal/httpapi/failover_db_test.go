@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/agent"
 	"github.com/Jonasz1996/clusterforge/internal/agent/agenttest"
+	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -537,4 +539,41 @@ func TestFailoverDatabasePatroni(t *testing.T) {
 	if group.Owner(pgVIP) != g.hosts["nc2"] {
 		t.Fatalf("VIP na de test op %v", group.Owner(pgVIP))
 	}
+
+	// Test 19/12: de firewall laat 5432 alleen toe vanaf de clusternodes,
+	// dus de server bereikt het VIP van de database niet. De test start
+	// toch en meet via het schrijven van de andere datanode.
+	e.fo.Prober = firewalledProber{groupProber{group}, pgVIP}
+	var again testRunView
+	if s := c.do("POST", "/api/v1/failover-tests/"+ft.ID+"/runs", nil, &again); s != http.StatusAccepted || again.JobID == nil {
+		t.Fatalf("starten achter de firewall: %d %+v", s, again)
+	}
+	waitJobLong(t, c, *again.JobID)
+	var r2 dbRunView
+	eventually(t, "run achter de firewall afgerond", func() bool {
+		c.do("GET", "/api/v1/test-runs/"+again.ID, nil, &r2)
+		return r2.Result != nil
+	})
+	if *r2.Result != "pass" || r2.Measurements.Writes == nil || !r2.Measurements.Writes.Recovered {
+		t.Fatalf("run achter de firewall: %+v", r2)
+	}
+	var log string
+	_ = e.pool.QueryRow(context.Background(), `SELECT string_agg(array_to_string(log, E'\n'), E'\n') FROM job_steps WHERE job_id = $1`, *again.JobID).Scan(&log)
+	if !strings.Contains(log, "de meting volgt het schrijven via") {
+		t.Fatalf("log zegt niet dat de meting via het schrijven liep:\n%s", log)
+	}
+}
+
+// firewalledProber: de server bereikt het VIP van de database niet (de
+// firewall laat alleen de clusternodes toe).
+type firewalledProber struct {
+	groupProber
+	vip string
+}
+
+func (p firewalledProber) Probe(ctx context.Context, vip string, pr failover.Probe) error {
+	if vip == p.vip && pr.TCP != nil {
+		return errors.New("dial tcp " + vip + ":5432: i/o timeout")
+	}
+	return p.groupProber.Probe(ctx, vip, pr)
 }

@@ -10,7 +10,7 @@ import (
 
 // Version is de protocolversie. Een agent meldt die bij elke heartbeat, zodat
 // de server geen berichten stuurt die de agent niet kent.
-const Version = 70
+const Version = 71
 
 // SSHFixMergeSince: vanaf deze versie voegt de agent een SSH-oplossing bij
 // een wachtende (één timer), werkt hij met socket-activatie (ssh.socket),

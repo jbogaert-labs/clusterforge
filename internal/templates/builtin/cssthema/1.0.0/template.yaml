@@ -71,14 +71,17 @@ params:
   - name: dashboard_host
     type: string
     label: Hostnaam van het dashboard (nieuw cluster)
-    help: Zoals cssthema.jouwdomein.be. Bij een overname komen de instellingen van de oude node en geldt dit niet.
+    help: Zoals cssthema.jouwdomein.be. Verplicht bij een nieuw cluster. Bij een overname komen de instellingen van de oude node en geldt dit niet.
     optional: true
+    # Test 19/12: zonder bleef node 1 hangen op "DASHBOARD_HOST ontbreekt".
+    required_if: nieuw
     pattern: '[a-z0-9][a-z0-9.-]{0,252}'
   - name: public_base_url
     type: string
     label: Publiek CSS-domein (nieuw cluster)
-    help: Zoals https://css.jouwdomein.be. Bij een overname komt de waarde van de oude node.
+    help: Zoals https://css.jouwdomein.be. Verplicht bij een nieuw cluster. Bij een overname komt de waarde van de oude node.
     optional: true
+    required_if: nieuw
     pattern: 'https?://[A-Za-z0-9.:-]+'
   - name: trusted_proxies
     type: string

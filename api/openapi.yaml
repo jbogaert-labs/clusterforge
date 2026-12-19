@@ -22737,7 +22737,7 @@ components:
       type: object
       required: [node_id, hostname, ip, cluster_id, cluster_name, cluster_environment, online, supported, docker,
         agent_service, enabled, managed, psk_identity, psk_created_at, applied_at, apply_job_id, apply_running,
-        apply_error, apply_failed_at, zabbix_host_id, pending]
+        apply_error, apply_failed_at, apply_failures, auto_paused, zabbix_host_id, pending]
       properties:
         node_id: { type: string, format: uuid }
         hostname: { type: string }
@@ -22758,6 +22758,10 @@ components:
         apply_running: { type: boolean }
         apply_error: { type: string }
         apply_failed_at: { type: string, format: date-time, nullable: true }
+        apply_failures: { type: integer, description: Hoe vaak toepassen na elkaar mislukte met dezelfde instellingen }
+        auto_paused:
+          type: boolean
+          description: Automatisch toepassen probeert het niet meer tot de instellingen, de sleutel of het script veranderen; met de hand toepassen kan altijd
         zabbix_host_id: { type: string }
         pending: { type: boolean }
     ZabbixAgentsOverview:

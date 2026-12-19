@@ -69,7 +69,14 @@ type Node struct {
 	ApplyRunning  bool       `json:"apply_running"`
 	ApplyError    string     `json:"apply_error"`
 	ApplyFailedAt *time.Time `json:"apply_failed_at"`
-	ZabbixHostID  string     `json:"zabbix_host_id"`
+	// ApplyFailures is hoe vaak toepassen na elkaar mislukte met dezelfde
+	// instellingen (ApplyFailedHash).
+	ApplyFailures   int    `json:"apply_failures"`
+	ApplyFailedHash string `json:"-"`
+	// AutoPaused: automatisch toepassen probeert het niet meer tot de
+	// instellingen, de sleutel of het script veranderen (test 19/12).
+	AutoPaused   bool   `json:"auto_paused"`
+	ZabbixHostID string `json:"zabbix_host_id"`
 	// Pending: wat er moet staan, is nog niet toegepast.
 	Pending bool `json:"pending"`
 
@@ -114,7 +121,8 @@ SELECT n.id, n.hostname, coalesce(host(n.primary_ip), ''), n.cluster_id,
        zn.node_id IS NOT NULL, coalesce(zn.managed, false), coalesce(zn.psk_identity, ''), zn.psk_created_at,
        zn.psk_enc, coalesce(zn.psk_key_id, ''), coalesce(zn.psk_hash, ''),
        coalesce(zn.applied_hash, ''), zn.applied_at, zn.apply_job_id, coalesce(j.status::text IN ('queued', 'running'), false),
-       coalesce(zn.apply_error, ''), zn.apply_failed_at, coalesce(zn.zabbix_host_id, '')
+       coalesce(zn.apply_error, ''), zn.apply_failed_at, coalesce(zn.zabbix_host_id, ''),
+       coalesce(zn.apply_failures, 0), coalesce(zn.apply_failed_hash, '')
 FROM nodes n
 JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
 LEFT JOIN clusters c ON c.id = n.cluster_id
@@ -168,7 +176,7 @@ func (s *Service) nodes(ctx context.Context, set Settings, sql string, args ...a
 		if err := rows.Scan(&n.NodeID, &n.Hostname, &n.IP, &n.ClusterID, &n.ClusterName, &n.ClusterEnv,
 			&proto, &hb, &facts, &services, &n.Enabled, &n.Managed, &n.PSKIdentity, &n.PSKCreatedAt,
 			&n.pskEnc, &n.pskKey, &n.pskHash, &n.AppliedHash, &n.AppliedAt, &n.ApplyJobID, &n.ApplyRunning,
-			&n.ApplyError, &n.ApplyFailedAt, &n.ZabbixHostID); err != nil {
+			&n.ApplyError, &n.ApplyFailedAt, &n.ZabbixHostID, &n.ApplyFailures, &n.ApplyFailedHash); err != nil {
 			return nil, err
 		}
 		n.Supported = int(proto) >= protocol.RunSince
@@ -199,7 +207,9 @@ func (s *Service) nodes(ctx context.Context, set Settings, sql string, args ...a
 			}
 		}
 		if n.Enabled {
-			n.Pending = n.Config(set).Hash() != n.AppliedHash
+			h := n.Config(set).Hash()
+			n.Pending = h != n.AppliedHash
+			n.AutoPaused = n.Pending && n.ApplyFailures >= MaxAutoFailures && n.ApplyFailedHash == h
 		}
 		out = append(out, n)
 	}

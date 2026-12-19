@@ -292,8 +292,11 @@ type PVECreate struct {
 	Privileged bool `json:"privileged,omitempty"`
 	// Nesting en Keyctl zijn features; Keyctl is nodig voor Docker in een
 	// onbevoegde CT.
-	Nesting     bool     `json:"nesting,omitempty"`
-	Keyctl      bool     `json:"keyctl,omitempty"`
+	Nesting bool `json:"nesting,omitempty"`
+	Keyctl  bool `json:"keyctl,omitempty"`
+	// Fuse zet de feature fuse=1 (een FUSE-mount in de CT, zoals SeaweedFS
+	// van het mediaplatform), vanaf protocol PVEFuseSince.
+	Fuse        bool     `json:"fuse,omitempty"`
 	OnBoot      bool     `json:"onboot,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
 	Description string   `json:"description,omitempty"`
@@ -303,6 +306,11 @@ type PVECreate struct {
 	// protocol PVEMountsSince; een oudere agent negeert ze.
 	Mounts []PVEMount `json:"mounts,omitempty"`
 }
+
+// PVEFuseSince is het protocol waarmee de agent op een Proxmox-host een CT
+// met de feature fuse=1 maakt (PVECreate.Fuse; test 19/12: het mediaplatform
+// op nieuwe CT's faalde altijd op "/dev/fuse ontbreekt").
+const PVEFuseSince = 71
 
 // PVEMountsSince is het protocol waarmee de agent op een Proxmox-host
 // koppelingen (PVECreate.Mounts) maakt.

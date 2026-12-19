@@ -761,6 +761,11 @@ func PlatformCard(in PlatformInput, acc map[Key]Acceptance, now time.Time) Card 
 			}
 		}
 	}
+	for _, l := range in.StaleLinks {
+		p.add("platform.node_stale_vmid", Low, Subject{"node", l.NodeID, l.Hostname},
+			"Node "+l.Hostname+" is gekoppeld aan nummer "+strconv.Itoa(l.VMID)+" in Proxmox-koppeling "+l.Connection+
+				", maar dat bestaat daar niet meer; verwijder de node of koppel hem opnieuw", nodeLink(l.NodeID))
+	}
 	if s := in.Self; s != nil {
 		subj := Subject{"self", s.ID, s.Name}
 		switch {

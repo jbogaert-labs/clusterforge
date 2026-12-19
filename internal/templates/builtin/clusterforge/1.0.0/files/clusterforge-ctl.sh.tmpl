@@ -48,6 +48,12 @@ UNHEALTHY=$STATE/unhealthy
 # VIP af en stopte de standby-tak cf-clusterforge, waardoor de pull afbrak.
 PULLING=$STATE/pulling
 PULL_MAX=900
+# Test 19/12: een gewone Patroni-switchover maakt de database enkele
+# seconden onschrijfbaar. Antwoordt de server zelf wel, dan geeft deze node
+# het VIP pas af als dat langer dan DB_GRACE seconden duurt: een andere node
+# gebruikt dezelfde database en zou niets oplossen.
+DBFAIL=$STATE/dbfail
+DB_GRACE=45
 YIELD=$STATE/yielded
 HASH=${CF_CF_HASH:-/run/cf-clusterforge.hash}
 UPDATING=${CF_CF_UPDATING:-/run/cf-clusterforge-bijwerken}
@@ -100,7 +106,13 @@ healthy() { curl -fsS -m 4 -o /dev/null "http://127.0.0.1:8080/api/v1/health" 2>
 # Voor keepalived (HA 6/12, punt 3): een echte check met schrijftest op de
 # database, binnen 2 s. Een vastgelopen host of database laat het VIP
 # verhuizen, ook al leeft de agent nog.
-alive() { curl -fsS -m 2 -o /dev/null "http://127.0.0.1:8080/api/v1/health?write=true" 2>/dev/null; }
+# write_code geeft de http-code van de health met schrijftest: 200 is
+# gezond, 000 is geen antwoord van de server zelf. Eén curl van hoogstens 2 s,
+# want keepalived geeft de check 3 s.
+write_code() {
+  code=$(curl -sS -m 2 -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/api/v1/health?write=true" 2>/dev/null)
+  echo "${code:-000}"
+}
 
 better_has_vip() {
   [ -n "$BETTER" ] || return 1
@@ -590,15 +602,29 @@ case "${1:-}" in
     if [ "$pulling" -gt 0 ] && [ $(($(date +%s) - pulling)) -lt "$PULL_MAX" ]; then
       exit 0
     fi
-    if alive; then
+    code=$(write_code)
+    if [ "$code" = 200 ]; then
       # Eén keer gezond: de opstarttijd is voorbij.
-      rm -f "$UNHEALTHY" "$STARTED"
+      rm -f "$UNHEALTHY" "$STARTED" "$DBFAIL"
       exit 0
     fi
     started=$(cat "$STARTED" 2>/dev/null || echo 0)
     case "$started" in '' | *[!0-9]*) started=0 ;; esac
     if [ "$started" -gt 0 ] && [ $(($(date +%s) - started)) -lt "$GRACE" ]; then
       exit 0
+    fi
+    # De server antwoordt zelf (bv. 503), alleen de database hapert.
+    if [ "$code" != 000 ]; then
+      first=$(cat "$DBFAIL" 2>/dev/null || echo 0)
+      case "$first" in '' | *[!0-9]*) first=0 ;; esac
+      if [ "$first" = 0 ]; then
+        date +%s > "$DBFAIL"
+        log "de server antwoordt maar kan niet schrijven (switchover van de database?); na $DB_GRACE s geeft deze node het VIP af"
+        exit 0
+      fi
+      [ $(($(date +%s) - first)) -lt "$DB_GRACE" ] && exit 0
+    else
+      rm -f "$DBFAIL"
     fi
     # keepalived telt zelf (fall 3, elke seconde): na ~3 s gaat het VIP weg.
     n=$(($(cat "$UNHEALTHY" 2>/dev/null || echo 0) + 1))

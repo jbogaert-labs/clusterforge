@@ -15,6 +15,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - `go test ./...` passes again on the public repository: the Grafana dashboard check is skipped when `docs/grafana-dashboard.json` is not there.
 - Database reads: about 57 places did not check for an error after reading rows, so a database error mid-read silently gave an incomplete result (for example fewer peers or VIPs in the firewall input, or findings wrongly marked as resolved). They now handle it like a failed query.
 - Settings → API and the generated runbook no longer point to internal documents (docs/grafana.md, docs/meldingen.md, docs/recepten-bijwerken.md) that are not in the repository.
+- English interface: a few texts were still Dutch (ntfy placeholder, Proxmox firewall and certificate examples, the Ollama firewall hint, "now on" in failover, "logs and caches" in upkeep) and the maintenance window examples now use English day names (`daily`, `sat,sun`, `sun`), which the server already accepted. 66 more server messages (agent errors, template checks, the GitHub release lookup and three plugin descriptions) are translated.
 
 ### Added
 - A CI workflow on every pull request and push to `main`: gofmt, `go vet`, Go tests with the race detector, and for the web interface typecheck, lint, the translation check and a build.

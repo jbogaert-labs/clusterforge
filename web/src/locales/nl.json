@@ -12414,5 +12414,12 @@
   "shell.showUsed": "Alleen wat in gebruik is",
   "shell.theme.dark": "Thema: donker",
   "shell.theme.light": "Thema: licht",
-  "shell.theme.system": "Thema: zoals het systeem"
+  "shell.theme.system": "Thema: zoals het systeem",
+  "p.firewall.ollama.bron": "bron",
+  "p.proxmox.firewall.poort_voorbeeld": "443 of 8000:8100",
+  "p.proxmox.certificaten.domein_voorbeeld": "pve1.voorbeeld.be",
+  "c.crowdsec.notify.ntfy_url": "https://ntfy.sh/mijn-geheim-topic (of je eigen ntfy-server)",
+  "c.settings.notifycard.ntfy_url": "https://ntfy.sh/mijn-geheim-topic (of je eigen ntfy-server)",
+  "c.failover.failover.nu_op_host": " (nu op {host})",
+  "l.upkeep.logs_en_caches": "logs en caches"
 }

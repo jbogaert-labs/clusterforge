@@ -398,7 +398,7 @@ function LastApplyDuration({ clusterId }: { clusterId: string }) {
   const nodes = (detail.data?.steps ?? [])
     .filter((x) => (x.name.startsWith("Toepassen op ") || x.name.startsWith("Apply on ")) && x.started_at && x.finished_at)
     .map((x) => ({
-      name: x.name.replace(/^Toepassen op /, ""),
+      name: x.name.replace(/^(Toepassen op |Apply on )/, ""),
       ms: new Date(x.finished_at!).getTime() - new Date(x.started_at!).getTime(),
     }));
   return (

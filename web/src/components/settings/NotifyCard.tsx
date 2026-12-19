@@ -87,7 +87,7 @@ const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
   {
     k: "ntfy",
     label: "ntfy",
-    url: "https://ntfy.sh/mijn-geheim-topic (of je eigen ntfy-server)",
+    url: tr("c.settings.notifycard.ntfy_url"),
     token: tr("c.settings.notifycard.toegangstoken_optioneel"),
   },
   { k: "telegram", label: tr("c.settings.notifycard.telegram"), url: "Chat-id", token: tr("c.settings.notifycard.bot_token") },

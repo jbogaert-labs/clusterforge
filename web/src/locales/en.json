@@ -9528,7 +9528,7 @@
   "p.onderhoud.van_gefragmenteerde_tabellen_galera_de": "of fragmented tables (Galera: the node briefly leaves the pool and catches up afterwards), PostgreSQL",
   "p.onderhoud.van_met_automatisch_onderhoud": "{on} of {count} with automatic maintenance",
   "p.onderhoud.van_opgezwollen_indexen_vraagt_de": "of bloated indexes (needs the pgstattuple extension)",
-  "p.onderhoud.venster_zoals_dagelijks_01_30": "Window, such as “dagelijks 01:30-03:30”, “za,zo 02:00-04:00” or “zo 01:00-03:00”",
+  "p.onderhoud.venster_zoals_dagelijks_01_30": "Window, such as “daily 01:30-03:30”, “sat,sun 02:00-04:00” or “sun 01:00-03:00”",
   "p.onderhoud.volgorde_en_voorbeeld": "Order and preview",
   "p.onderhoud.voorbeeld": "preview",
   "p.onderhoud.voorbeeld_2": "Preview",
@@ -12414,5 +12414,12 @@
   "shell.showUsed": "Only what is in use",
   "shell.theme.dark": "Theme: dark",
   "shell.theme.light": "Theme: light",
-  "shell.theme.system": "Theme: follow the system"
+  "shell.theme.system": "Theme: follow the system",
+  "p.firewall.ollama.bron": "source",
+  "p.proxmox.firewall.poort_voorbeeld": "443 or 8000:8100",
+  "p.proxmox.certificaten.domein_voorbeeld": "pve1.example.com",
+  "c.crowdsec.notify.ntfy_url": "https://ntfy.sh/my-secret-topic (or your own ntfy server)",
+  "c.settings.notifycard.ntfy_url": "https://ntfy.sh/my-secret-topic (or your own ntfy server)",
+  "c.failover.failover.nu_op_host": " (now on {host})",
+  "l.upkeep.logs_en_caches": "logs and caches"
 }

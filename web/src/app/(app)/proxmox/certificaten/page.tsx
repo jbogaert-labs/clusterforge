@@ -183,7 +183,7 @@ function AcmeDomainsDialog({ dc, node, cfg, run, pending, onClose }: { dc: Datac
       <div className="space-y-2">
         {rows.map((r, i) => (
           <div key={i} className="grid gap-2 sm:grid-cols-[1fr_14rem_auto]">
-            <Input aria-label={tr("p.proxmox.certificaten.domein", { v: i + 1 })} placeholder="pve1.voorbeeld.be" value={r.domain} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, domain: e.target.value } : x)))} />
+            <Input aria-label={tr("p.proxmox.certificaten.domein", { v: i + 1 })} placeholder={tr("p.proxmox.certificaten.domein_voorbeeld")} value={r.domain} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, domain: e.target.value } : x)))} />
             <Select aria-label={tr("p.proxmox.certificaten.controle", { v: i + 1 })} value={r.plugin} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, plugin: e.target.value } : x)))}>
               <option value="">{tr("p.proxmox.certificaten.http_poort_80_open_naar")}</option>
               {dns.map((p) => (

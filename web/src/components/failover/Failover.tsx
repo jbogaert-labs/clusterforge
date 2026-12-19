@@ -526,7 +526,7 @@ function FailoverForm({
               <option key={v.id} value={v.id}>
                 {v.address}
                 {v.database ? ` · ${v.database}` : ""}
-                {v.owner_hostname ? ` (nu op ${v.owner_hostname})` : ""}
+                {v.owner_hostname ? tr("c.failover.failover.nu_op_host", { host: v.owner_hostname }) : ""}
               </option>
             ))}
           </Select>

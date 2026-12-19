@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Tabs } from "@/components/Tabs";
 import { RowMenu } from "@/components/list/RowMenu";
+import { useNavModel } from "@/components/shell/navModel";
 import { pageTabs } from "@/lib/nav";
 import { usePluginOff } from "@/lib/plugins";
 import { tr } from "@/lib/tr";
@@ -12,15 +13,19 @@ import { tr } from "@/lib/tr";
 // het menu en de tabbladen altijd overeenkomen. Wat je minder vaak nodig
 // hebt, staat achter "Meer ▾"; het tabblad dat open is, staat altijd in de
 // rij. Een platform (Proxmox, OPNsense, …) krijgt erboven een kruimelpad
-// naar Platformen; de platformen zelf staan in het menu Infrastructuur.
+// naar Platformen. De naam van het platform is een keuzemenu naar de andere
+// platformen in gebruik, zoals de rij platformen vroeger: van Proxmox naar
+// OPNsense in één klik, zonder het menu Infrastructuur.
 export function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: boolean }) {
   const router = useRouter();
   const pluginOff = usePluginOff();
+  const { platforms } = useNavModel(pathname, isAdmin);
   const s = pageTabs(pathname, isAdmin);
   if (!s) return null;
   const tabs = s.tabs.filter((t) => t.href === s.active || !pluginOff(t.href));
   const row = tabs.filter((t) => !t.more || t.href === s.active);
   const more = tabs.filter((t) => t.more && t.href !== s.active);
+  const others = s.platform ? platforms.filter((p) => p.platform.id !== s.platform!.id) : [];
   return (
     <div className="mb-6 print:hidden">
       {s.platform && (
@@ -29,7 +34,29 @@ export function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: 
             {tr("nav.Platformen")}
           </Link>
           <span aria-hidden> › </span>
-          <span className="text-slate-700 dark:text-slate-300">{s.platform.label}</span>
+          {others.length > 0 ? (
+            <RowMenu
+              label={tr("nav.Platformen")}
+              title={tr("nav.Platformen")}
+              buttonLabel={tr("c.shell.sectiontabs.ander_platform", { label: s.platform.label })}
+              trigger={
+                <>
+                  {s.platform.label}{" "}
+                  <span aria-hidden className="text-[10px]">
+                    ▾
+                  </span>
+                </>
+              }
+              buttonClassName="rounded px-1 font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-slate-300 dark:hover:bg-slate-800"
+              items={[
+                ...others.map((p) => ({ label: p.platform.label, href: p.platform.items[0].href })),
+                "-",
+                { label: tr("shell.nav.allPlatforms"), href: "/platformen" },
+              ]}
+            />
+          ) : (
+            <span className="text-slate-700 dark:text-slate-300">{s.platform.label}</span>
+          )}
         </div>
       )}
       <div className="flex items-end">

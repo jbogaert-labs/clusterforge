@@ -12612,5 +12612,9 @@
   "crash.level.fatal": "crash",
   "crash.level.panic": "panic",
   "crash.level.error": "fout",
-  "crash.level.warn": "waarschuwing"
+  "crash.level.warn": "waarschuwing",
+  "p.nodes.een_node": "1 node",
+  "p.nodes.aantal_nodes": "{count} nodes",
+  "c.list.getoond": "{shown} van {total} getoond",
+  "c.shell.sectiontabs.ander_platform": "{label}: naar een ander platform"
 }

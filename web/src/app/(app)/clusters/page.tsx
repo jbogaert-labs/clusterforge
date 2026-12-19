@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useOpenFlag } from "@/lib/openFlag";
+import { useUrlFilter } from "@/lib/urlFilter";
 import { ClusterForm } from "@/components/inventory/ClusterForm";
 import { Empty, EnvBadge, QueryState, StatusBadge, Tags, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { useClusterMenu } from "@/components/inventory/rowMenus";
@@ -19,6 +20,14 @@ import { environments, typeLabel, useClusters, useCreateCluster, useIsAdmin, typ
 import { tr } from "@/lib/tr";
 
 export default function ClustersPage() {
+  return (
+    <Suspense>
+      <ClustersInner />
+    </Suspense>
+  );
+}
+
+function ClustersInner() {
   const clusters = useClusters();
   const backups = useBackups();
   const backupOf = useMemo(() => new Map((backups.data?.clusters ?? []).map((b) => [b.id, b.freshness])), [backups.data]);
@@ -26,9 +35,13 @@ export default function ClustersPage() {
   const create = useCreateCluster();
   const router = useRouter();
   const [adding, setAdding] = useState(false);
-  const [search, setSearch] = useState("");
-  const [env, setEnv] = useState("");
-  const [onlyAttention, setOnlyAttention] = useState(false);
+  // De filters staan in het adres, zodat een link of de terugknop dezelfde
+  // lijst toont.
+  const [search, setSearch] = useUrlFilter("zoek");
+  const [env, setEnv] = useUrlFilter("omgeving");
+  const [attentionParam, setAttentionParam] = useUrlFilter("aandacht");
+  const onlyAttention = attentionParam === "1";
+  const setOnlyAttention = (on: boolean) => setAttentionParam(on ? "1" : "");
   const clusterMenu = useClusterMenu();
   useOpenFlag(tr("p.clusters.nieuw"), isAdmin, () => setAdding(true));
 
@@ -122,6 +135,11 @@ export default function ClustersPage() {
                 <input type="checkbox" checked={onlyAttention} onChange={(e) => setOnlyAttention(e.target.checked)} />
                 {tr("c.list.alleen_met_aandacht")}
               </label>
+              {visible.length !== all.length && (
+                <span className="text-sm text-slate-500" aria-live="polite">
+                  {tr("c.list.getoond", { shown: visible.length, total: all.length })}
+                </span>
+              )}
             </div>
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <table className={tableClass}>

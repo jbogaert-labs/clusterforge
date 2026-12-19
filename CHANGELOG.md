@@ -24,6 +24,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - Settings → Crash reporter: errors, panics and hard crashes of the server in one list, grouped with a counter. Panics in jobs, background loops and HTTP requests are captured with their stack; a fatal crash is written by the Go runtime to a file and shows up after the restart. Set it up (on/off, from error or warning, how many to keep, hide addresses), export a report as Markdown or JSON, and open the GitHub bug form with the version and the entry filled in. Passwords, tokens and keys are scrubbed before storing; nothing leaves the installation by itself. New table (migration 00255), `CF_CRASH_DIR` sets the folder for the crash file.
 - A CI workflow on every pull request and push to `main`: gofmt, `go vet`, Go tests with the race detector, and for the web interface typecheck, lint, the translation check and a build.
 
+### Changed
+- Web interface v2, checked against the interface before v0.11.0: every menu destination, tab and page action is still there. Two things that had gone are back. On a platform page (Proxmox, Backup Server, TrueNAS, OPNsense, Docker) the platform name above the tabs is a menu again to jump to another platform in one click, like the old row of platforms. Nodes shows a header per cluster again, with the cluster link and its number of nodes, as the old tree did; the cluster filter shows the count per cluster too.
+- Nodes and Clusters keep their filters in the address (`?zoek=`, `?cluster=`, `?lifecycle=`, `?omgeving=`, `?aandacht=1`), so a link, a reload or the back button shows the same list and a filtered list can be shared. With a filter on, the list says how many of the total it shows.
+
 ## [0.12.0] - 2026-12-18
 
 ### Changed

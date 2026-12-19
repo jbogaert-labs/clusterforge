@@ -3,9 +3,9 @@
 import { askConfirm } from "@/components/Confirm";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Fragment, Suspense, useMemo, useState } from "react";
 import { useOpenFlag } from "@/lib/openFlag";
+import { useUrlFilter } from "@/lib/urlFilter";
 import { BackupBadge } from "@/components/backups/Backups";
 import { AgentUpgradeCard } from "@/components/inventory/AgentUpgrades";
 import { InstallAgent } from "@/components/inventory/InstallAgent";
@@ -27,6 +27,8 @@ import {
 } from "@/lib/inventory";
 import { tr, fmtLocale } from "@/lib/tr";
 
+const nodeCount = (count: number) => (count === 1 ? tr("p.nodes.een_node") : tr("p.nodes.aantal_nodes", { count }));
+
 export default function NodesPage() {
   return (
     <Suspense>
@@ -36,10 +38,10 @@ export default function NodesPage() {
 }
 
 function NodesInner() {
-  // ?zoek= vult het zoekveld, zoals vanuit Aandacht ("ufw draait niet op
-  // 25 nodes"); de status van een node telt ook mee (fase 47).
-  const params = useSearchParams();
-  const initial = params.get("zoek") ?? "";
+  // De filters staan in het adres: ?zoek= vult het zoekveld, zoals vanuit
+  // Aandacht ("ufw draait niet op 25 nodes"; de status van een node telt
+  // ook mee, fase 47), ?cluster= toont alleen de nodes van dat cluster
+  // (doorklikmenu van een cluster), ?lifecycle= en ?aandacht=1.
   const nodes = useNodes(true);
   const backups = useBackups();
   const backupOf = useMemo(
@@ -51,11 +53,12 @@ function NodesInner() {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const [search, setSearch] = useState(initial);
-  const [lifecycle, setLifecycle] = useState("");
-  // ?cluster= toont alleen de nodes van dat cluster (doorklikmenu van een cluster).
-  const [cluster, setCluster] = useState(params.get("cluster") ?? "");
-  const [onlyAttention, setOnlyAttention] = useState(false);
+  const [search, setSearch] = useUrlFilter("zoek");
+  const [lifecycle, setLifecycle] = useUrlFilter("lifecycle");
+  const [cluster, setCluster] = useUrlFilter("cluster");
+  const [attentionParam, setAttentionParam] = useUrlFilter("aandacht");
+  const onlyAttention = attentionParam === "1";
+  const setOnlyAttention = (on: boolean) => setAttentionParam(on ? "1" : "");
   const nodeMenu = useNodeMenu();
   useOpenFlag("agent", isAdmin, () => setInstalling(true));
 
@@ -72,11 +75,18 @@ function NodesInner() {
     return !n.agent || (n.status !== "healthy" && n.status !== "unknown") || a.drift || a.badBackup;
   };
 
+  // De clusters met hun aantal nodes, voor de filter en de kopregels.
   const clusters = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const n of nodes.data ?? []) if (n.cluster_id) m.set(n.cluster_id, n.cluster_name ?? "");
-    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], fmtLocale()));
+    const m = new Map<string, { name: string; count: number }>();
+    for (const n of nodes.data ?? []) {
+      if (!n.cluster_id) continue;
+      const c = m.get(n.cluster_id) ?? { name: n.cluster_name ?? "", count: 0 };
+      c.count++;
+      m.set(n.cluster_id, c);
+    }
+    return [...m.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name, fmtLocale()));
   }, [nodes.data]);
+  const looseCount = (nodes.data ?? []).filter((n) => !n.cluster_id).length;
 
   // Eén tabel, gesorteerd op cluster en naam; nodes zonder cluster onderaan.
   const rows = useMemo(() => {
@@ -166,12 +176,16 @@ function NodesInner() {
               />
               <Select className="w-auto" aria-label={tr("common.cluster")} value={cluster} onChange={(e) => setCluster(e.target.value)}>
                 <option value="">{tr("p.nodes.elk_cluster")}</option>
-                {clusters.map(([id, name]) => (
+                {clusters.map(([id, c]) => (
                   <option key={id} value={id}>
-                    {name}
+                    {c.name} ({c.count})
                   </option>
                 ))}
-                <option value="-">{tr("common.zonder_cluster_2")}</option>
+                {looseCount > 0 && (
+                  <option value="-">
+                    {tr("common.zonder_cluster_2")} ({looseCount})
+                  </option>
+                )}
               </Select>
               <Select className="w-auto" aria-label={tr("common.lifecycle")} value={lifecycle} onChange={(e) => setLifecycle(e.target.value)}>
                 <option value="">{tr("p.nodes.elke_lifecycle")}</option>
@@ -185,6 +199,11 @@ function NodesInner() {
                 <input type="checkbox" checked={onlyAttention} onChange={(e) => setOnlyAttention(e.target.checked)} />
                 {tr("c.list.alleen_met_aandacht")}
               </label>
+              {visible.length !== all.length && (
+                <span className="text-sm text-slate-500" aria-live="polite">
+                  {tr("c.list.getoond", { shown: visible.length, total: all.length })}
+                </span>
+              )}
             </div>
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <table className={tableClass}>
@@ -203,11 +222,33 @@ function NodesInner() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {visible.map((n) => {
+                  {visible.map((n, idx) => {
                     const a = attentionOf(n);
+                    // Een kopregel per cluster, zoals de boom van vroeger:
+                    // naam, aantal nodes en een link naar het cluster. Met
+                    // de filter op één cluster is die overbodig.
+                    const head = cluster === "" && (idx === 0 || visible[idx - 1].cluster_id !== n.cluster_id);
+                    const c = n.cluster_id ? clusters.find(([id]) => id === n.cluster_id)?.[1] : undefined;
                     const any = a.drift || a.badBackup || a.lifecycle;
                     return (
-                      <tr key={n.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <Fragment key={n.id}>
+                      {head && (
+                        <tr className="bg-slate-50 dark:bg-slate-800/40">
+                          <th colSpan={8} scope="colgroup" className="px-3 py-1.5 text-left text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            {n.cluster_id ? (
+                              <Link href={`/clusters/detail?id=${n.cluster_id}`} className="hover:underline">
+                                {n.cluster_name}
+                              </Link>
+                            ) : (
+                              tr("common.zonder_cluster_2")
+                            )}
+                            <span className="ml-2 font-normal text-slate-500">
+                              {nodeCount(n.cluster_id ? (c?.count ?? 0) : looseCount)}
+                            </span>
+                          </th>
+                        </tr>
+                      )}
+                      <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                         <td className={tdClass}>
                           <Link href={`/nodes/detail?id=${n.id}`} className="font-medium whitespace-nowrap text-brand-700 hover:underline dark:text-sky-300">
                             {n.hostname}
@@ -247,6 +288,7 @@ function NodesInner() {
                           <RowMenu label={n.hostname} items={nodeMenu(n, isAdmin)} />
                         </td>
                       </tr>
+                      </Fragment>
                     );
                   })}
                   {visible.length === 0 && (

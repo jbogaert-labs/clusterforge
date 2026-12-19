@@ -1,14 +1,18 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { JobStatusBadge } from "@/components/jobs/JobList";
 import { Markdown } from "@/components/Markdown";
 import { ConfirmCode, useConfirmBody } from "@/components/settings/ConfirmCode";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader } from "@/components/ui";
 import { externalHref, useAbout, useCheckReleases, useSaveAbout, useUpdateToRelease, type AboutRelease, type AboutSettings, type AboutStatus } from "@/lib/about";
 import { useOidcSession } from "@/lib/auth";
 import { useLocale, useT, tr } from "@/lib/i18n";
+import { api, unwrap } from "@/lib/api/client";
 import { useIsAdmin } from "@/lib/inventory";
+import { jobActive, useJobs, type JobDetail } from "@/lib/proxmox";
 import { fmtLocale } from "@/lib/tr";
 
 // Instellingen → Over & updates (plugin over-updates, Jonas 13/12): de
@@ -21,6 +25,8 @@ export default function AboutPage() {
   const q = useAbout();
   const isAdmin = useIsAdmin();
   const d = q.data;
+  // De taak die deze pagina startte; anders de laatste update.
+  const [startedJob, setStartedJob] = useState<string>();
   return (
     <div className="space-y-6">
       <PageHeader title={t("about.title")} description={t("about.description")} />
@@ -28,11 +34,27 @@ export default function AboutPage() {
       {q.isError && <Alert>{q.error.message}</Alert>}
       {d && (
         <div className="grid gap-6 lg:grid-cols-2">
+          <div className="lg:col-span-2">
+            <HeroCard d={d} isAdmin={isAdmin} />
+          </div>
+          {d.update && (
+            <div className="lg:col-span-2">
+              <SafeUpdateCard d={d} />
+            </div>
+          )}
+          <div className="lg:col-span-2">
+            <UpdatesCard d={d} isAdmin={isAdmin} onStarted={setStartedJob} />
+          </div>
+          {!d.update && (
+            <div className="lg:col-span-2">
+              <SafeUpdateCard d={d} />
+            </div>
+          )}
+          <div className="lg:col-span-2">
+            <LiveLogCard startedId={startedJob} />
+          </div>
           <VersionCard d={d} />
           <LinksCard s={d.settings} />
-          <div className="lg:col-span-2">
-            <UpdatesCard d={d} isAdmin={isAdmin} />
-          </div>
           <div className="lg:col-span-2">
             <SettingsCard key={d.settings.updated_at ?? "default"} d={d} isAdmin={isAdmin} />
           </div>
@@ -49,6 +71,214 @@ function useWhen() {
     const v = new Date(iso);
     return Number.isNaN(v.getTime()) ? iso : v.toLocaleString(locale === "nl" ? fmtLocale() : tr("common.en_gb"));
   };
+}
+
+// HeroCard: de huidige en de nieuwste versie naast elkaar, met de
+// sponsorknoppen (Jonas 19/12: self-update pagina).
+function HeroCard({ d, isAdmin }: { d: AboutStatus; isAdmin: boolean }) {
+  const t = useT();
+  const when = useWhen();
+  const check = useCheckReleases();
+  const latest = d.latest;
+  const current = d.build.version || t("about.version.unknown");
+  return (
+    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-stretch gap-4">
+        <div className="min-w-[12rem] flex-1 rounded-md bg-slate-50 p-4 dark:bg-slate-800/60">
+          <p className="text-xs uppercase tracking-wide text-slate-500">{t("about.hero.current")}</p>
+          <p className="mt-1 font-mono text-2xl font-semibold">{current}</p>
+          <p className="mt-1 text-xs text-slate-500">{d.managed ? t("about.mode.cluster") : t("about.mode.compose")}</p>
+        </div>
+        <div className="flex items-center text-2xl text-slate-400" aria-hidden>
+          →
+        </div>
+        <div
+          className={
+            "min-w-[12rem] flex-1 rounded-md p-4 " +
+            (d.update ? "bg-brand-50 ring-1 ring-brand-200 dark:bg-sky-950/40 dark:ring-sky-900" : "bg-slate-50 dark:bg-slate-800/60")
+          }
+        >
+          <p className="text-xs uppercase tracking-wide text-slate-500">{t("about.hero.latest")}</p>
+          <p className="mt-1 font-mono text-2xl font-semibold">{latest?.tag ?? "—"}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            {latest ? (
+              d.update ? (
+                <Badge tone="blue">{t("about.hero.available")}</Badge>
+              ) : (
+                <Badge tone="green">{t("about.hero.upToDate")}</Badge>
+              )
+            ) : (
+              <span>{d.settings.release_url ? t("about.hero.unknown") : t("about.hero.noSource")}</span>
+            )}
+            {latest && <span>{t("about.updates.published", { when: when(latest.published_at) })}</span>}
+          </p>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          {d.settings.release_url && (
+            <span className="text-slate-600 dark:text-slate-400">
+              {d.checked_at ? t("about.updates.checked", { when: when(d.checked_at) }) : t("about.updates.never")}
+            </span>
+          )}
+          {isAdmin && d.settings.release_url && (
+            <Button variant="secondary" disabled={check.isPending} onClick={() => check.mutate()}>
+              {check.isPending ? t("about.hero.checking") : t("about.updates.checkNow")}
+            </Button>
+          )}
+        </div>
+        <SupportButtons s={d.settings} />
+      </div>
+      {check.isError && (
+        <div className="mt-3">
+          <Alert>{check.error.message}</Alert>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// SafeUpdateCard: hoe je bijwerkt zonder je cluster te beschadigen.
+function SafeUpdateCard({ d }: { d: AboutStatus }) {
+  const t = useT();
+  const steps = d.managed
+    ? (["c1", "c2", "c3", "c4", "c5", "c6", "c7"] as const)
+    : (["s1", "s2", "s3", "s4", "s5"] as const);
+  return (
+    <section className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-sm dark:border-amber-800 dark:bg-amber-950/30">
+      <h2 className="mb-2 text-base font-semibold text-amber-900 dark:text-amber-200">⚠ {t("about.safe.title")}</h2>
+      <p className="mb-3 text-amber-900 dark:text-amber-100">{d.managed ? t("about.safe.introCluster") : t("about.safe.introCompose")}</p>
+      <ol className="list-decimal space-y-1.5 pl-5 text-amber-950 dark:text-amber-50">
+        {steps.map((k) => (
+          <li key={k}>{t(`about.safe.${k}`)}</li>
+        ))}
+      </ol>
+      <p className="mt-3 font-medium text-amber-900 dark:text-amber-200">{t("about.safe.never")}</p>
+      <ul className="mt-1 list-disc space-y-1 pl-5 text-amber-950 dark:text-amber-50">
+        {(["n1", "n2", "n3"] as const).map((k) => (
+          <li key={k}>{t(`about.safe.${k}`)}</li>
+        ))}
+      </ul>
+      <p className="mt-3 text-amber-900 dark:text-amber-100">
+        {t("about.safe.wrong")}{" "}
+        <Link href="/instellingen/crashreporter" className="underline">
+          {t("about.safe.crashLink")}
+        </Link>
+      </p>
+    </section>
+  );
+}
+
+const UPDATE_KIND = "clusterforge.update";
+
+// useUpdateJob volgt de laatste update (of de net gestarte). Tijdens de
+// herstart antwoordt de server even niet: dan blijft de pagina proberen.
+function useUpdateJob(startedId?: string) {
+  const jobs = useJobs({ kind: UPDATE_KIND, limit: 1 });
+  const id = startedId ?? jobs.data?.[0]?.id ?? "";
+  const job = useQuery({
+    queryKey: ["jobs", "detail", id],
+    queryFn: async () => unwrap(await api.GET("/jobs/{jobId}", { params: { path: { jobId: id } } })),
+    enabled: id !== "",
+    retry: false,
+    refetchInterval: (q) => {
+      if (q.state.status === "error") return 3_000;
+      return q.state.data && jobActive(q.state.data.status) ? 1_500 : false;
+    },
+  });
+  return { id, job, listLoading: jobs.isLoading };
+}
+
+// LiveLogCard: de uitvoer van de update, live (Jonas 19/12).
+function LiveLogCard({ startedId }: { startedId?: string }) {
+  const t = useT();
+  const when = useWhen();
+  const { id, job } = useUpdateJob(startedId);
+  const about = useAbout();
+  const j = job.data;
+  const active = !!j && jobActive(j.status);
+  const lost = job.isError && !!j;
+  // Na de update draait een nieuwe versie: de pagina opnieuw laden.
+  const qc = useQueryClient();
+  // De versie toen de pagina opende (de kaart staat er pas als Over geladen is).
+  const [seen] = useState(() => qc.getQueryData<AboutStatus>(["about"])?.build.version);
+  const version = about.data?.build.version;
+  const newVersion = !!version && !!seen && version !== seen;
+  const status = j?.status;
+  const refetchAbout = about.refetch;
+  useEffect(() => {
+    if (status && !jobActive(status)) void refetchAbout();
+  }, [status, refetchAbout]);
+  return (
+    <Card title={t("about.log.title")}>
+      <div className="space-y-3 text-sm">
+        {id === "" ? (
+          <p className="text-slate-500">{t("about.log.none")}</p>
+        ) : !j ? (
+          job.isError ? <Alert>{job.error.message}</Alert> : <p className="text-slate-500">{t("shell.loading")}</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-medium">{j.title}</span>
+              <JobStatusBadge status={j.status} />
+              {active && (
+                <span className="inline-flex items-center gap-1.5 text-xs text-brand-700 dark:text-sky-300">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-brand-600 dark:bg-sky-400" />
+                  {t("about.log.live")}
+                </span>
+              )}
+              <span className="text-xs text-slate-500">{t("about.log.started", { when: when(j.started_at ?? j.created_at) })}</span>
+              <Link href={`/taken/detail?id=${j.id}`} className="text-xs underline">
+                {t("about.update.openJob")}
+              </Link>
+            </div>
+            {lost && <Alert kind="info">{t("about.log.reconnecting")}</Alert>}
+            {newVersion && (
+              <Alert kind="success">
+                {t("about.log.newVersion", { version: version ?? "" })}{" "}
+                <button type="button" className="underline" onClick={() => window.location.reload()}>
+                  {t("about.log.reload")}
+                </button>
+              </Alert>
+            )}
+            {j.status === "failed" && j.error && <Alert>{j.error}</Alert>}
+            <UpdateLog job={j} follow={active} />
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+// UpdateLog: alle stappen in één terminalvenster dat meescrolt.
+function UpdateLog({ job, follow }: { job: JobDetail; follow: boolean }) {
+  const t = useT();
+  const ref = useRef<HTMLPreElement>(null);
+  const lines: { text: string; kind: "step" | "err" | "line" }[] = [];
+  for (const s of job.steps) {
+    const mark = s.status === "succeeded" ? "✓" : s.status === "failed" ? "✗" : s.status === "running" ? "▶" : "•";
+    lines.push({ text: `${mark} ${s.seq + 1}. ${s.name}`, kind: "step" });
+    for (const l of s.log) lines.push({ text: "  " + l, kind: "line" });
+    if (s.error) lines.push({ text: "  " + s.error, kind: "err" });
+  }
+  const n = lines.length;
+  useEffect(() => {
+    if (follow && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+  }, [n, follow]);
+  if (n === 0) return <p className="text-slate-500">{job.status === "queued" ? t("about.log.queued") : t("about.log.empty")}</p>;
+  return (
+    <pre
+      ref={ref}
+      aria-live="polite"
+      className="max-h-[28rem] overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs leading-relaxed text-slate-100"
+    >
+      {lines.map((l, i) => (
+        <div key={i} className={l.kind === "step" ? "mt-1 font-semibold text-sky-300 first:mt-0" : l.kind === "err" ? "text-red-300" : undefined}>
+          {l.text}
+        </div>
+      ))}
+    </pre>
+  );
 }
 
 function VersionCard({ d }: { d: AboutStatus }) {
@@ -78,11 +308,26 @@ const COFFEE_URL = "https://buymeacoffee.com/jbogaertlabs";
 const supportButton =
   "inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700";
 
+// SupportButtons: de twee sponsorknoppen (14/12); een eigen koffielink in
+// de instellingen wint.
+function SupportButtons({ s }: { s: AboutSettings }) {
+  const t = useT();
+  const coffee = externalHref(s.coffee_url) ?? COFFEE_URL;
+  return (
+    <div className="flex flex-wrap gap-2">
+      <a href={SPONSOR_URL} target="_blank" rel="noopener noreferrer" className={supportButton}>
+        💖 {t("about.links.sponsor")}
+      </a>
+      <a href={coffee} target="_blank" rel="noopener noreferrer" className={supportButton}>
+        ☕ {t("about.links.coffee")}
+      </a>
+    </div>
+  );
+}
+
 function LinksCard({ s }: { s: AboutSettings }) {
   const t = useT();
   const docs = externalHref(s.docs_url);
-  // Steunen (14/12): vaste knoppen; een eigen koffielink in de instellingen wint.
-  const coffee = externalHref(s.coffee_url) ?? COFFEE_URL;
   return (
     <Card title={t("about.links.title")}>
       <div className="space-y-4 text-sm">
@@ -97,52 +342,45 @@ function LinksCard({ s }: { s: AboutSettings }) {
         )}
         <div className="space-y-2">
           <p className="text-slate-600 dark:text-slate-400">{t("about.links.coffeeText")}</p>
-          <div className="flex flex-wrap gap-2">
-            <a href={SPONSOR_URL} target="_blank" rel="noopener noreferrer" className={supportButton}>
-              💖 {t("about.links.sponsor")}
-            </a>
-            <a href={coffee} target="_blank" rel="noopener noreferrer" className={supportButton}>
-              ☕ {t("about.links.coffee")}
-            </a>
-          </div>
+          <SupportButtons s={s} />
         </div>
       </div>
     </Card>
   );
 }
 
-function UpdatesCard({ d, isAdmin }: { d: AboutStatus; isAdmin: boolean }) {
+function UpdatesCard({ d, isAdmin, onStarted }: { d: AboutStatus; isAdmin: boolean; onStarted: (id: string) => void }) {
   const t = useT();
-  const when = useWhen();
-  const check = useCheckReleases();
   const latest = d.latest;
+  // Changelog: alle releases die nieuwer zijn dan deze versie, nieuwste eerst.
+  const newer = d.releases.filter((r) => r.newer);
   return (
     <Card title={t("about.updates.title")}>
       <div className="space-y-4 text-sm">
-        {!d.settings.release_url ? (
-          <Alert kind="info">{t("about.updates.noSource")}</Alert>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-slate-600 dark:text-slate-400">
-              {d.checked_at ? t("about.updates.checked", { when: when(d.checked_at) }) : t("about.updates.never")}
-            </span>
-            {isAdmin && (
-              <Button variant="secondary" disabled={check.isPending} onClick={() => check.mutate()}>
-                {t("about.updates.checkNow")}
-              </Button>
-            )}
-          </div>
-        )}
+        {!d.settings.release_url && <Alert kind="info">{t("about.updates.noSource")}</Alert>}
         {d.check_error && <Alert>{t("about.updates.checkFailed", { error: d.check_error })}</Alert>}
-        {check.isError && <Alert>{check.error.message}</Alert>}
         {d.settings.release_url && d.checked_at && !latest && !d.check_error && <p className="text-slate-500">{t("about.updates.none")}</p>}
         {latest && !d.update && <Alert kind="success">{t("about.updates.upToDate", { tag: latest.tag })}</Alert>}
         {latest && d.update && (
           <div className="space-y-3 rounded-md border border-brand-200 bg-brand-50/50 p-4 dark:border-sky-900 dark:bg-sky-950/30">
             <p className="text-base font-medium">{t("about.updates.available", { tag: latest.tag })}</p>
-            <ReleaseMeta r={latest} />
-            <Notes r={latest} />
-            {d.managed ? <ManagedSteps d={d} r={latest} /> : <UpdateButton d={d} r={latest} isAdmin={isAdmin} />}
+            <div>
+              <p className="mb-2 font-medium">{t("about.changelog.title", { from: d.build.version || "?", n: newer.length || 1 })}</p>
+              <div className="max-h-[32rem] space-y-4 overflow-y-auto rounded-md border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                {(newer.length > 0 ? newer : [latest]).map((r) => (
+                  <article key={r.tag} className="space-y-1">
+                    <h3 className="flex flex-wrap items-center gap-2 font-semibold">
+                      <span className="font-mono">{r.tag}</span>
+                      {r.name && r.name !== r.tag && <span className="font-normal">{r.name}</span>}
+                      {r.prerelease && <Badge tone="amber">{t("about.updates.prerelease")}</Badge>}
+                    </h3>
+                    <ReleaseMeta r={r} />
+                    <Notes r={r} />
+                  </article>
+                ))}
+              </div>
+            </div>
+            {d.managed ? <ManagedSteps d={d} r={latest} /> : <UpdateButton d={d} r={latest} isAdmin={isAdmin} onStarted={onStarted} />}
           </div>
         )}
         {d.releases.length > 0 && (
@@ -225,7 +463,7 @@ function ManagedSteps({ d, r }: { d: AboutStatus; r: AboutRelease }) {
   );
 }
 
-function UpdateButton({ d, r, isAdmin }: { d: AboutStatus; r: AboutRelease; isAdmin: boolean }) {
+function UpdateButton({ d, r, isAdmin, onStarted }: { d: AboutStatus; r: AboutRelease; isAdmin: boolean; onStarted: (id: string) => void }) {
   const t = useT();
   const upd = useUpdateToRelease();
   const body = useConfirmBody();
@@ -240,17 +478,24 @@ function UpdateButton({ d, r, isAdmin }: { d: AboutStatus; r: AboutRelease; isAd
       <p className="text-slate-600 dark:text-slate-400">{t("about.update.how")}</p>
       {upd.data ? (
         <Alert kind="success">
-          {t("about.update.started")}{" "}
-          <Link href={`/taken/detail?id=${upd.data.id}`} className="underline">
-            {t("about.update.openJob")}
-          </Link>
+          {t("about.update.started")}
         </Alert>
       ) : (
         <>
           <ConfirmCode value={code} onChange={setCode} id="about-confirm" />
           <Button
             disabled={upd.isPending || (!viaOidc && code === "")}
-            onClick={() => upd.mutate({ tag: r.tag, ...body(code) }, { onSuccess: () => setCode("") })}
+            onClick={() =>
+              upd.mutate(
+                { tag: r.tag, ...body(code) },
+                {
+                  onSuccess: (j) => {
+                    setCode("");
+                    onStarted(j.id);
+                  },
+                },
+              )
+            }
           >
             {t("about.update.button", { tag: r.tag })}
           </Button>

@@ -10,6 +10,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-19
+
 ### Fixed
 - Web interface: Next.js updated from 16.3.8 to 16.5.3, which closes the published Next.js advisories (two critical, one high). The interface is a static export served by the Go server, so these mainly affected the development server, but `pnpm audit` is clean again apart from one moderate advisory in a build-time dependency.
 - `go test ./...` passes again on the public repository: the Grafana dashboard check is skipped when `docs/grafana-dashboard.json` is not there.
@@ -18,6 +20,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - English interface: a few texts were still Dutch (ntfy placeholder, Proxmox firewall and certificate examples, the Ollama firewall hint, "now on" in failover, "logs and caches" in upkeep) and the maintenance window examples now use English day names (`daily`, `sat,sun`, `sun`), which the server already accepted. 66 more server messages (agent errors, template checks, the GitHub release lookup and three plugin descriptions) are translated.
 
 ### Added
+- Settings → About & updates is now a full self-update page: the current and the newest version side by side, the changelog of every release since your version, the two sponsor buttons, a "Update safely" guide (for a ClusterForge cluster: all nodes on, snapshots of all nodes, update only from ClusterForge itself, never one node by hand) and the live output of the update job, which keeps following through the restart and offers a reload once the new version runs.
+- Settings → Crash reporter: errors, panics and hard crashes of the server in one list, grouped with a counter. Panics in jobs, background loops and HTTP requests are captured with their stack; a fatal crash is written by the Go runtime to a file and shows up after the restart. Set it up (on/off, from error or warning, how many to keep, hide addresses), export a report as Markdown or JSON, and open the GitHub bug form with the version and the entry filled in. Passwords, tokens and keys are scrubbed before storing; nothing leaves the installation by itself. New table (migration 00255), `CF_CRASH_DIR` sets the folder for the crash file.
 - A CI workflow on every pull request and push to `main`: gofmt, `go vet`, Go tests with the race detector, and for the web interface typecheck, lint, the translation check and a build.
 
 ## [0.12.0] - 2026-12-18

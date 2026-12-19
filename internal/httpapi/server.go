@@ -31,6 +31,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/components"
 	"github.com/Jonasz1996/clusterforge/internal/config"
 	"github.com/Jonasz1996/clusterforge/internal/configbackup"
+	"github.com/Jonasz1996/clusterforge/internal/crashreport"
 	"github.com/Jonasz1996/clusterforge/internal/cronjobs"
 	"github.com/Jonasz1996/clusterforge/internal/crowdsec"
 	"github.com/Jonasz1996/clusterforge/internal/databases"
@@ -146,6 +147,7 @@ type Server struct {
 	agentConf    *agentconf.Service
 	selfHost     *selfhost.Service
 	about        *about.Service
+	crash        *crashreport.Recorder
 	locale       *locale.Service
 	replace      *replace.Service
 	mailrelay    *mailrelay.Service
@@ -312,6 +314,8 @@ type Deps struct {
 	SelfHost *selfhost.Service
 	// About: Instellingen → Over & updates (plugin over-updates, 13/12).
 	About *about.Service
+	// Crash: de crashreporter (Instellingen → Crashreporter, 19/12).
+	Crash *crashreport.Recorder
 	// Locale: de taal per gebruiker en de standaardtaal (13/12).
 	Locale *locale.Service
 	// Replace: losse installatie vervangen en later opruimen (fase 48).
@@ -449,6 +453,7 @@ func New(d Deps) *Server {
 		agentConf:    d.AgentConf,
 		selfHost:     d.SelfHost,
 		about:        d.About,
+		crash:        d.Crash,
 		locale:       d.Locale,
 		replace:      d.Replace,
 		mailrelay:    d.MailRelay,
@@ -568,7 +573,7 @@ func (s *Server) Handler() http.Handler {
 	if s.cfg.TrustProxyHeaders {
 		r.Use(forwardedClientIP)
 	}
-	r.Use(middleware.Recoverer)
+	r.Use(s.recoverPanics)
 	r.Use(requestLogger(s.log))
 	r.Use(s.routes.middleware)
 	r.Use(securityHeaders)

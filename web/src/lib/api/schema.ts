@@ -2425,6 +2425,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/crash-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Crashreporter (19/12) - fouten en panics van de server, gegroepeerd, met de instellingen (admin) */
+        get: operations["getCrashReports"];
+        put?: never;
+        post?: never;
+        /** Alle meldingen van de crashreporter wissen (admin) */
+        delete: operations["clearCrashReports"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crash-reports/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Crashreporter instellen - aan/uit, niveau, hoeveel bewaren, adressen verbergen bij export (admin) */
+        put: operations["putCrashReportSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crash-reports/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een testmelding maken, om te zien dat de crashreporter werkt (admin) */
+        post: operations["testCrashReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crash-reports/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rapport om te downloaden of in een GitHub-issue te plakken, zonder geheimen (admin) */
+        get: operations["exportCrashReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/about/update": {
         parameters: {
             query?: never;
@@ -16680,6 +16749,58 @@ export interface components {
             blocked?: string;
             target_image?: string;
         };
+        CrashReportSettings: {
+            enabled: boolean;
+            /**
+             * @description Vanaf welk logniveau een melding bewaard wordt; panics en crashes altijd
+             * @enum {string}
+             */
+            min_level: "error" | "warn";
+            /** @description Hoeveel (gegroepeerde) meldingen bewaren */
+            keep: number;
+            /** @description IP- en e-mailadressen en hostnamen verbergen in de export */
+            redact_addresses: boolean;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        CrashReportEntry: {
+            /** Format: int64 */
+            id: number;
+            fingerprint: string;
+            /** @enum {string} */
+            level: "fatal" | "panic" | "error" | "warn";
+            /** @description Waar het gebeurde, zoals job:<id>, loop:<naam>, http of server */
+            source: string;
+            message: string;
+            /** @description Velden van de logregel */
+            detail: string;
+            stack: string;
+            host: string;
+            version: string;
+            count: number;
+            /** Format: date-time */
+            first_seen: string;
+            /** Format: date-time */
+            last_seen: string;
+        };
+        CrashReportStatus: {
+            settings: components["schemas"]["CrashReportSettings"];
+            entries: components["schemas"]["CrashReportEntry"][];
+            /** @description De database was niet bereikbaar; dit is het geheugen van deze server */
+            from_memory: boolean;
+            /** @description Harde crashes gaan ook naar een bestand en komen bij de volgende start in de lijst */
+            fatal_capture: boolean;
+            /** @description De server die antwoordt */
+            host: string;
+            version: string;
+            /** Format: date-time */
+            started_at: string;
+        };
+        CrashReportExport: {
+            filename: string;
+            content_type: string;
+            content: string;
+        };
         LocaleSettings: {
             default_locale: string;
             available: string[];
@@ -28031,6 +28152,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AboutStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getCrashReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrashReportStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    clearCrashReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    putCrashReportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrashReportSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrashReportSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    testCrashReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrashReportStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    exportCrashReports: {
+        parameters: {
+            query?: {
+                format?: "md" | "json";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrashReportExport"];
                 };
             };
             401: components["responses"]["Error"];

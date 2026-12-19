@@ -22,7 +22,7 @@ func TestDiagScript(t *testing.T) {
 	}
 	for name, body := range map[string]string{
 		// De worker draait, de api niet.
-		"systemctl": `for a; do :; done; [ "$a" = cf-cssthema-worker ]`,
+		"systemctl":  `for a; do :; done; [ "$a" = cf-cssthema-worker ]`,
 		"journalctl": `printf 'start\nFOUT: nieuw cluster: DASHBOARD_HOST ontbreekt\nFOUT: nieuw cluster: PUBLIC_BASE_URL ontbreekt (Wijzigen → parameters)\nwacht 15 s\n'`,
 	} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {

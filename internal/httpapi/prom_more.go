@@ -567,6 +567,10 @@ func (s *Server) promFlows(ctx context.Context, m *promWriter) {
 			sum[[2]string{fw[id], action}] += n
 		}
 	}
+	if err := rows.Err(); err != nil {
+		s.log.WarnContext(ctx, "metrics: opnsense-verkeer", "err", err)
+		return
+	}
 	promFlowsFrom(m, sum)
 }
 

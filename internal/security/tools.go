@@ -141,6 +141,9 @@ func (s *Service) Tools(ctx context.Context) (ToolsOverview, error) {
 		}
 		meta[id] = m
 	}
+	if err := r.Err(); err != nil {
+		return o, err
+	}
 	r.Close()
 	if o.Off, err = s.toolOffs(ctx); err != nil {
 		return o, err
@@ -482,6 +485,9 @@ FROM security_tool_nodes t`)
 		}
 		m[id] = x
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 	for _, n := range nodes {
 		if !n.Online || n.Protocol < protocol.SecurityToolsSince {
@@ -515,6 +521,9 @@ WHERE schedule <> 'uit' AND next_run_at IS NOT NULL AND next_run_at <= $1`, now)
 			return err
 		}
 		list = append(list, d)
+	}
+	if err := rows.Err(); err != nil {
+		return err
 	}
 	rows.Close()
 	for _, d := range list {

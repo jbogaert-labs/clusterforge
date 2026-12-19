@@ -26,6 +26,10 @@ func (s *Server) adminNo2FAAttention(ctx context.Context) []gen.AttentionItem {
 		}
 		list = append(list, name)
 	}
+	if err := rows.Err(); err != nil {
+		s.log.WarnContext(ctx, "beheerders zonder 2FA lezen", "err", err)
+		return nil
+	}
 	if len(list) == 0 {
 		return nil
 	}

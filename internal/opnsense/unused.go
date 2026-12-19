@@ -111,6 +111,9 @@ func (s *Service) readVLANs(ctx context.Context, c Cluster, fw Firewall, ids []u
 			flows[dev] = n
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return out, false, ""
+	}
 	rows.Close()
 	data, err := s.request(ctx, fw.NodeID, protocol.PVERequest{Op: protocol.OPNOpGet, Path: "diagnostics/interface/getArp"}, true)
 	if err != nil {

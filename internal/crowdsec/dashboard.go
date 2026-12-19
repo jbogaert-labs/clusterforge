@@ -182,6 +182,9 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 		}
 		counts[h.Unix()] = c
 	}
+	if err := rows.Err(); err != nil {
+		return Overview{}, err
+	}
 	rows.Close()
 	for i := range 24 {
 		h := start.Add(time.Duration(i) * time.Hour)

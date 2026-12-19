@@ -664,5 +664,8 @@ func (s *Service) Notices(ctx context.Context) []Notice {
 			out = append(out, Notice{ID: "netreqs-" + key, Title: fmt.Sprintf("%d firewall-vereisten ontbreken op %s", total, name), Names: names, Href: href, Count: total})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil
+	}
 	return out
 }

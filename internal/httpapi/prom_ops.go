@@ -79,6 +79,9 @@ func (s *Server) promTokenExpiry(ctx context.Context, m *promWriter) {
 		}
 		m.line("clusterforge_api_token_expiry_seconds", map[string]string{"token": name, "kind": kind}, float64(int64(secs)))
 	}
+	if err := rows.Err(); err != nil {
+		s.log.WarnContext(ctx, "metrics: verloop van sleutels", "err", err)
+	}
 }
 
 // promCapacity schrijft per schijf, datastore en host de bezetting en,
@@ -283,6 +286,9 @@ func (s *Server) promApplySnapshotFailed(ctx context.Context, m *promWriter) {
 		}
 		m.line("clusterforge_apply_snapshot_failed_24h", map[string]string{"cluster": name, "environment": env}, float64(n))
 	}
+	if err := rows.Err(); err != nil {
+		s.log.WarnContext(ctx, "metrics: snapshots vóór Toepassen", "err", err)
+	}
 }
 
 // promRollouts (backlog 308): per cluster hoe vaak Toepassen de voorbije
@@ -309,6 +315,9 @@ func (s *Server) promRollouts(ctx context.Context, m *promWriter) {
 		m.line("clusterforge_rollouts_7d", map[string]string{"cluster": name, "environment": env, "status": "succeeded"}, float64(ok))
 		m.line("clusterforge_rollouts_7d", map[string]string{"cluster": name, "environment": env, "status": "failed"}, float64(failed))
 	}
+	if err := rows.Err(); err != nil {
+		s.log.WarnContext(ctx, "metrics: Toepassen", "err", err)
+	}
 }
 
 // promRolloutDuration (backlog 352): hoe lang de laatste geslaagde Toepassen
@@ -333,5 +342,8 @@ func (s *Server) promRolloutDuration(ctx context.Context, m *promWriter) {
 			return
 		}
 		m.line("clusterforge_rollout_last_duration_seconds", map[string]string{"cluster": name, "environment": env}, sec)
+	}
+	if err := rows.Err(); err != nil {
+		s.log.WarnContext(ctx, "metrics: duur Toepassen", "err", err)
 	}
 }

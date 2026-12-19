@@ -293,6 +293,10 @@ func (s *Server) dailySecurity(ctx context.Context, now time.Time) []string {
 			out = append(out, line)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		s.log.WarnContext(ctx, "dagoverzicht: bevindingen", "err", err)
+		return nil
+	}
 	if n > len(out) {
 		out = append(out, fmt.Sprintf("… en nog %d", n-len(out)))
 	}

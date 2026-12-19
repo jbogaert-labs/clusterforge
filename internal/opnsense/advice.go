@@ -312,6 +312,9 @@ func (s *Service) adviceInput(ctx context.Context, c Cluster, fw Firewall) (advi
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return in, notes, nil, err
+	}
 	rows.Close()
 
 	ids := make([]uuid.UUID, 0, len(c.Nodes))
@@ -354,6 +357,9 @@ func (s *Service) adviceInput(ctx context.Context, c Cluster, fw Firewall) (advi
 		f.SrcName, f.DstName = book.name(f.Src), book.name(f.Dst)
 		in.Blocked = append(in.Blocked, f)
 	}
+	if err := rows.Err(); err != nil {
+		return in, notes, since, err
+	}
 	rows.Close()
 
 	vlans, known, note := s.readVLANs(ctx, c, fw, ids, since, in.Owner)
@@ -377,6 +383,9 @@ func (s *Service) adviceInput(ctx context.Context, c Cluster, fw Firewall) (advi
 					in.Hits[d] += n
 				}
 			}
+		}
+		if err := rows.Err(); err != nil {
+			return in, notes, since, err
 		}
 		rows.Close()
 		if len(names) == 0 {

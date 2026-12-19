@@ -439,6 +439,10 @@ func (s *Service) notifyCritical(ctx context.Context) {
 		}
 		list = append(list, c)
 	}
+	if err := rows.Err(); err != nil {
+		s.log.WarnContext(ctx, "AI: kritieke CVE's melden", "err", err)
+		return
+	}
 	rows.Close()
 	for _, c := range list {
 		subj, typ := c.id.String(), "security_finding"

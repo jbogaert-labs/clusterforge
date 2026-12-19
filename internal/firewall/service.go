@@ -308,6 +308,9 @@ func (s *Service) input(ctx context.Context, n Node, set Settings) (Input, error
 				in.Peers = append(in.Peers, ip)
 			}
 		}
+		if err := extra.Err(); err != nil {
+			return in, err
+		}
 		extra.Close()
 		for _, p := range peers {
 			for _, a := range p.addresses() {
@@ -325,6 +328,9 @@ func (s *Service) input(ctx context.Context, n Node, set Settings) (Input, error
 			if err := vips.Scan(&v); err == nil {
 				in.VIPs = append(in.VIPs, v)
 			}
+		}
+		if err := vips.Err(); err != nil {
+			return in, err
 		}
 		vips.Close()
 	}

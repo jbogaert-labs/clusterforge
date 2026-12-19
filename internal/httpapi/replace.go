@@ -168,6 +168,10 @@ func (s *Server) GetVipAdvice(w http.ResponseWriter, r *http.Request, params gen
 			vips = append(vips, v)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
 	rows.Close()
 	out := map[string]any{"vips": vips, "firewall": []any{}, "hosts": []any{}}
 	if len(vips) == 0 {

@@ -356,6 +356,9 @@ func (s *Server) promLimited(ctx context.Context, m *promWriter) {
 			known[id] = t
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return
+	}
 	rows.Close()
 	type line struct {
 		t tok
@@ -411,6 +414,9 @@ func (s *Server) promRequests(ctx context.Context, m *promWriter) {
 		if rows.Scan(&id, &name) == nil {
 			lines = append(lines, line{name, totals[id]})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return
 	}
 	rows.Close()
 	if len(lines) == 0 {

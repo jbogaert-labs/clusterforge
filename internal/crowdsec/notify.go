@@ -331,6 +331,9 @@ func (s *Service) newAlerts(ctx context.Context, on bool) {
 			lines = append(lines, fmt.Sprintf("%s: %d× (%d IP) op %s", sc, n, ips, strings.Join(hosts, ", ")))
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return
+	}
 	if total > 0 {
 		s.notify(ctx, fmt.Sprintf("%d nieuwe CrowdSec-alerts", total), strings.Join(lines, "\n"), "info")
 	}

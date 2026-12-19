@@ -79,6 +79,9 @@ FROM security_findings WHERE kind = $1 AND subject = $2`, kind, subject)
 		}
 		prev[k] = kev
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows.Close()
 	now := s.Now()
 	keys := make([]string, 0, len(drafts))

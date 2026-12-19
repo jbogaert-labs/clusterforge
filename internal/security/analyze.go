@@ -390,6 +390,9 @@ func (s *Service) analyzeScan(ctx context.Context, scope Scope, res *protocol.Sc
 			gone = append(gone, subj)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, 0, err
+	}
 	rows.Close()
 	if !res.Truncated && len(gone) > 0 {
 		if _, err := s.pool.Exec(ctx, `UPDATE security_findings SET status = 'opgelost', resolved_at = $3

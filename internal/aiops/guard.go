@@ -290,6 +290,9 @@ func (s *Service) checkAction(ctx context.Context, a Action) error {
 		}
 		running = append(running, o)
 	}
+	if err := others.Err(); err != nil {
+		return err
+	}
 	others.Close()
 	for _, o := range running {
 		ot, err := s.targets(ctx, o)

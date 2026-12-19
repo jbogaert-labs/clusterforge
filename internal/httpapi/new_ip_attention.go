@@ -42,6 +42,9 @@ func (s *Server) manyIPsAttention(ctx context.Context) []gen.AttentionItem {
 		}
 		parts = append(parts, fmt.Sprintf("%s %s: %d nieuwe adressen (%s)", what, name, n, ips))
 	}
+	if err := rows.Err(); err != nil {
+		return nil
+	}
 	if len(parts) == 0 {
 		return nil
 	}

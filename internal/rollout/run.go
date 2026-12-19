@@ -86,6 +86,13 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 		if len(n.VIPs) > 0 {
 			name += " (VIP-eigenaar)"
 		}
+		if p.Mode == ModeChange && n.Start {
+			if err := j.Step(ctx, n.Hostname+" starten", func(ctx context.Context, st *jobs.Step) error {
+				return s.startOffline(ctx, st, n)
+			}); err != nil {
+				return err
+			}
+		}
 		if p.Mode == ModeChange {
 			if err := s.snapshotBefore(ctx, j, p.ClusterID, n, d.Template, p.PreSnapshot); err != nil {
 				return err

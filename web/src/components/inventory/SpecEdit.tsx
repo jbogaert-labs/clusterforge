@@ -10,7 +10,7 @@ import { ProdConfirm, prodConfirmed, useProdTotp } from "@/components/ProdConfir
 import { fieldId, ParamInput, paramHint } from "@/components/inventory/ParamInput";
 import { Alert, Button, Label, Select } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
-import { useApplySnapshot, useApplySpec, useSpecEditForm, useSpecPlan, type SpecEditForm, type SpecEditInput } from "@/lib/deploy";
+import { useApplySnapshot, useApplySpec, useSpecEditForm, useSpecPlan, type SpecEditForm, type SpecEditInput, type SpecEditPlan } from "@/lib/deploy";
 import { agentServerURL } from "@/lib/agentEndpoints";
 import { PreCopyChoice, PreCopyList } from "@/components/inventory/PreCopy";
 import { tr, fmtLocale } from "@/lib/tr";
@@ -182,6 +182,42 @@ function changed(f: SpecEditForm, values: Record<string, string>) {
   return out;
 }
 
+type OfflineNode = NonNullable<SpecEditPlan["offline_nodes"]>[number];
+
+// OfflineChoice: nodes waarvan de agent niet verbonden is, met de keuze wat
+// Toepassen ermee doet. Eerst starten kan alleen bij een gekoppelde
+// Proxmox-gast.
+function OfflineChoice({ nodes, value, onChange }: { nodes: OfflineNode[]; value: "" | "start" | "skip"; onChange: (v: "" | "start" | "skip") => void }) {
+  const canStart = nodes.every((n) => n.can_start);
+  return (
+    <fieldset className="space-y-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm dark:border-red-900 dark:bg-red-950/40">
+      <legend className="px-1 font-medium text-red-800 dark:text-red-300">{tr("c.inventory.specedit.offline_titel")}</legend>
+      <ul className="list-disc pl-5 text-red-800 dark:text-red-300">
+        {nodes.map((n) => (
+          <li key={n.node_id}>
+            {n.hostname}
+            {!n.can_start && <span className="text-slate-500"> ({tr("c.inventory.specedit.offline_niet_te_starten")})</span>}
+          </li>
+        ))}
+      </ul>
+      <label className="flex items-start gap-2">
+        <input type="radio" name="spec-offline" className="mt-1" checked={value === "start"} disabled={!canStart} onChange={() => onChange("start")} />
+        <span>
+          <span className="font-medium">{tr("c.inventory.specedit.offline_starten")}</span>
+          <span className="block text-slate-600 dark:text-slate-400">{tr("c.inventory.specedit.offline_starten_uitleg")}</span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2">
+        <input type="radio" name="spec-offline" className="mt-1" checked={value === "skip"} onChange={() => onChange("skip")} />
+        <span>
+          <span className="font-medium">{tr("c.inventory.specedit.offline_overslaan")}</span>
+          <span className="block text-slate-600 dark:text-slate-400">{tr("c.inventory.specedit.offline_overslaan_uitleg")}</span>
+        </span>
+      </label>
+    </fieldset>
+  );
+}
+
 function PlanStep({
   cluster,
   edit,
@@ -194,7 +230,11 @@ function PlanStep({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const plan = useSpecPlan(cluster.id, edit);
+  // Een node die uit staat (19/12): het plan toont hem meteen, en je kiest
+  // Eerst starten of Overslaan en later inhalen.
+  const [offline, setOffline] = useState<"" | "start" | "skip">("");
+  const planned = { ...edit, offline: offline || undefined };
+  const plan = useSpecPlan(cluster.id, planned);
   // Welke back-up het recept vóór een nieuwe versie zelf maakt (backlog 291).
   const form = useSpecEditForm(cluster.id, edit.version ?? "");
   const preUpdate = form.data?.pre_update;
@@ -248,6 +288,9 @@ function PlanStep({
       <p>
         <span className="font-medium">{pl.summary}.</span> {" "}{tr("c.inventory.specedit.dit_is_een_plan_er")}</p>
       {p.blocked && <Alert>{p.blocked}</Alert>}
+      {(p.offline_nodes?.length ?? 0) > 0 && (
+        <OfflineChoice nodes={p.offline_nodes ?? []} value={offline} onChange={setOffline} />
+      )}
       {p.full_apply && !p.blocked && (
         <Alert kind="info">
           {tr("c.inventory.specedit.een_eerdere_revisie_staat_nog")}</Alert>
@@ -325,7 +368,7 @@ function PlanStep({
           onClick={() =>
             apply.mutate(
               {
-                ...edit,
+                ...planned,
                 hash: p.hash,
                 // Nieuwe nodes melden zich aan op het adres van deze pagina.
                 server_url: pl.new_nodes.length > 0 ? agentServerURL() : undefined,

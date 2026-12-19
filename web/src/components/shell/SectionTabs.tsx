@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Tabs } from "@/components/Tabs";
 import { RowMenu } from "@/components/list/RowMenu";
-import { useNavModel } from "@/components/shell/navModel";
+import { NavBadge } from "@/components/shell/NavBadge";
+import { sumBadges, useNavModel, type BadgeMap } from "@/components/shell/navModel";
 import { pageTabs } from "@/lib/nav";
 import { usePluginOff } from "@/lib/plugins";
 import { tr } from "@/lib/tr";
@@ -15,8 +16,10 @@ import { tr } from "@/lib/tr";
 // rij. Een platform (Proxmox, OPNsense, …) krijgt erboven een kruimelpad
 // naar Platformen. De naam van het platform is een keuzemenu naar de andere
 // platformen in gebruik, zoals de rij platformen vroeger: van Proxmox naar
-// OPNsense in één klik, zonder het menu Infrastructuur.
-export function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: boolean }) {
+// OPNsense in één klik, zonder het menu Infrastructuur. De tellers van het
+// menu staan ook op de tabbladen, en die van de tabbladen achter Meer samen
+// op de knop Meer: anders zie je een melding daar pas als je Meer opent.
+export function SectionTabs({ pathname, isAdmin, badges }: { pathname: string; isAdmin: boolean; badges?: BadgeMap }) {
   const router = useRouter();
   const pluginOff = usePluginOff();
   const { platforms } = useNavModel(pathname, isAdmin);
@@ -25,6 +28,7 @@ export function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: 
   const tabs = s.tabs.filter((t) => t.href === s.active || !pluginOff(t.href));
   const row = tabs.filter((t) => !t.more || t.href === s.active);
   const more = tabs.filter((t) => t.more && t.href !== s.active);
+  const moreBadge = sumBadges(more.map((t) => badges?.[t.href]));
   const others = s.platform ? platforms.filter((p) => p.platform.id !== s.platform!.id) : [];
   return (
     <div className="mb-6 print:hidden">
@@ -62,7 +66,17 @@ export function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: 
       <div className="flex items-end">
         <Tabs
           className="min-w-0 flex-1"
-          tabs={row.map((t) => ({ key: t.href, label: t.label }))}
+          tabs={row.map((t) => ({
+            key: t.href,
+            label: badges?.[t.href]?.count ? (
+              <span className="inline-flex items-center gap-1.5">
+                {t.label}
+                <NavBadge badge={badges[t.href]} />
+              </span>
+            ) : (
+              t.label
+            ),
+          }))}
           value={s.active}
           onChange={(k) => router.push(k)}
           label={tr("c.shell.sectiontabs.onderdelen_van", { label: s.label })}
@@ -74,15 +88,18 @@ export function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: 
               title={tr("c.shell.sectiontabs.meer_van", { label: s.label })}
               buttonLabel={tr("c.shell.sectiontabs.meer_van", { label: s.label })}
               trigger={
-                <>
-                  {tr("c.shell.sectiontabs.meer")}{" "}
-                  <span aria-hidden className="text-[10px]">
-                    ▾
+                <span className="inline-flex items-center gap-1.5">
+                  <span>
+                    {tr("c.shell.sectiontabs.meer")}{" "}
+                    <span aria-hidden className="text-[10px]">
+                      ▾
+                    </span>
                   </span>
-                </>
+                  <NavBadge badge={moreBadge} />
+                </span>
               }
               buttonClassName="-mb-px shrink-0 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-slate-500 hover:border-slate-300 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-500 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200"
-              items={more.map((t) => ({ label: t.label, href: t.href }))}
+              items={more.map((t) => ({ label: t.label, href: t.href, count: badges?.[t.href]?.count }))}
             />
           </div>
         )}

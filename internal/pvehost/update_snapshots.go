@@ -58,7 +58,10 @@ func (u UpdateSnapshots) Take(ctx context.Context, log noderun.Log, nodeID, jobI
 		return uuid.Nil, ok, err
 	}
 	op := protocol.PVERun{Action: protocol.PVESnapshot, Type: g.Type, VMID: g.VMID, Snapshot: name,
-		Description: "ClusterForge: voor de update; verwijder met Updates → Snapshots"}
+		Description: "ClusterForge: voor de update; verwijder met Updates → Snapshots",
+		// Een CT met een FUSE-mount (SeaweedFS) kan niet bevriezen: de
+		// agent zet hem dan kort af voor de snapshot (productie 19/12).
+		Offline: g.Type == "lxc"}
 	log.Logf("snapshot %s van %s (%d) nemen", name, g.Name, g.VMID)
 	if _, err := s.Do(ctx, log, &memState{}, host, op, "Snapshot "+name+" van "+g.Name); err != nil {
 		return uuid.Nil, true, err

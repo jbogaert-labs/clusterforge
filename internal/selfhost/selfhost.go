@@ -202,16 +202,23 @@ var (
 	releaseRe = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
 )
 
-// Repo is het image zonder tag.
+// legacyRepo is het image van vóór de overstap naar jbogaert-labs (18/12).
+const legacyRepo = "ghcr.io/jonasz1996/clusterforge-server"
+
+// Repo is het image zonder tag. Draait de server nog een image van de oude
+// repository, dan is het de nieuwe: daar komen de releases nu (19/12: de
+// pagina zei nog "kies een tag van ghcr.io/jonasz1996/...", en een tag
+// zoals v0.12.0 werd een image dat daar niet bestaat).
 func (s *Service) Repo() string {
 	img := s.CurrentImage()
+	repo := img
 	if i := strings.LastIndex(img, ":"); i > strings.LastIndex(img, "/") {
-		return img[:i]
+		repo = img[:i]
 	}
-	if img != "" {
-		return img
+	if repo == "" || strings.EqualFold(repo, legacyRepo) {
+		return DefaultRepo
 	}
-	return DefaultRepo
+	return repo
 }
 
 var imageRe = regexp.MustCompile(`^[a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)+:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)

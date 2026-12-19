@@ -5220,6 +5220,42 @@ func (e SocState) Valid() bool {
 	}
 }
 
+// Defines values for SpecApplyInputOffline.
+const (
+	SpecApplyInputOfflineSkip  SpecApplyInputOffline = "skip"
+	SpecApplyInputOfflineStart SpecApplyInputOffline = "start"
+)
+
+// Valid indicates whether the value is a known member of the SpecApplyInputOffline enum.
+func (e SpecApplyInputOffline) Valid() bool {
+	switch e {
+	case SpecApplyInputOfflineSkip:
+		return true
+	case SpecApplyInputOfflineStart:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpecEditInputOffline.
+const (
+	SpecEditInputOfflineSkip  SpecEditInputOffline = "skip"
+	SpecEditInputOfflineStart SpecEditInputOffline = "start"
+)
+
+// Valid indicates whether the value is a known member of the SpecEditInputOffline enum.
+func (e SpecEditInputOffline) Valid() bool {
+	switch e {
+	case SpecEditInputOfflineSkip:
+		return true
+	case SpecEditInputOfflineStart:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SpecRevisionSource.
 const (
 	SpecRevisionSourceApi SpecRevisionSource = "api"
@@ -18691,6 +18727,9 @@ type SpecApplyInput struct {
 	// Hash De hash van het plan dat je bekeek
 	Hash string `json:"hash"`
 
+	// Offline Wat er gebeurt met een node waarvan de agent niet verbonden is: start (eerst de Proxmox-gast starten en op de agent wachten) of skip (overslaan; Drift herstellen haalt hem later in). Weg: het plan kan dan niet
+	Offline *SpecApplyInputOffline `json:"offline,omitempty"`
+
 	// Params De parameters die veranderen; de andere houden hun waarde
 	Params map[string]interface{} `json:"params"`
 
@@ -18706,6 +18745,9 @@ type SpecApplyInput struct {
 	// Version De templateversie; leeg houdt de huidige
 	Version *string `json:"version,omitempty"`
 }
+
+// SpecApplyInputOffline Wat er gebeurt met een node waarvan de agent niet verbonden is: start (eerst de Proxmox-gast starten en op de agent wachten) of skip (overslaan; Drift herstellen haalt hem later in). Weg: het plan kan dan niet
+type SpecApplyInputOffline string
 
 // SpecChange defines model for SpecChange.
 type SpecChange struct {
@@ -18731,11 +18773,25 @@ type SpecEditForm struct {
 
 // SpecEditInput defines model for SpecEditInput.
 type SpecEditInput struct {
+	// Offline Wat er gebeurt met een node waarvan de agent niet verbonden is: start (eerst de Proxmox-gast starten en op de agent wachten) of skip (overslaan; Drift herstellen haalt hem later in). Weg: het plan kan dan niet
+	Offline *SpecEditInputOffline `json:"offline,omitempty"`
+
 	// Params De parameters die veranderen; de andere houden hun waarde
 	Params map[string]interface{} `json:"params"`
 
 	// Version De templateversie; leeg houdt de huidige
 	Version *string `json:"version,omitempty"`
+}
+
+// SpecEditInputOffline Wat er gebeurt met een node waarvan de agent niet verbonden is: start (eerst de Proxmox-gast starten en op de agent wachten) of skip (overslaan; Drift herstellen haalt hem later in). Weg: het plan kan dan niet
+type SpecEditInputOffline string
+
+// SpecEditOfflineNode defines model for SpecEditOfflineNode.
+type SpecEditOfflineNode struct {
+	// CanStart ClusterForge kent de Proxmox-gast en kan hem starten
+	CanStart bool               `json:"can_start"`
+	Hostname string             `json:"hostname"`
+	NodeId   openapi_types.UUID `json:"node_id"`
 }
 
 // SpecEditParam defines model for SpecEditParam.
@@ -18753,7 +18809,7 @@ type SpecEditPlan struct {
 	// Blocked Waarom toepassen nu niet kan; leeg als het kan
 	Blocked string `json:"blocked"`
 
-	// BlockedCode render_failed, membership of dhcp_growth; leeg als toepassen kan
+	// BlockedCode render_failed, membership, dhcp_growth, agent_offline, cannot_start of all_offline; leeg als toepassen kan
 	BlockedCode string `json:"blocked_code"`
 
 	// FullApply Een eerdere revisie is niet op alle nodes toegepast
@@ -18763,8 +18819,11 @@ type SpecEditPlan struct {
 	Hash string `json:"hash"`
 
 	// NeedsConfirmation Het cluster is prod: toepassen vraagt de slug
-	NeedsConfirmation bool    `json:"needs_confirmation"`
-	Plan              GitPlan `json:"plan"`
+	NeedsConfirmation bool `json:"needs_confirmation"`
+
+	// OfflineNodes Nodes van het cluster waarvan de agent nu niet verbonden is
+	OfflineNodes *[]SpecEditOfflineNode `json:"offline_nodes,omitempty"`
+	Plan         GitPlan                `json:"plan"`
 
 	// Precopy Advies voor de veiligheidskopie vóór deze update (plugin veiligheidskopie); weg als de plugin uit staat
 	Precopy *PreCopyAdvice `json:"precopy,omitempty"`

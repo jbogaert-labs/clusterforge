@@ -111,6 +111,16 @@ function UpdateSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof 
           : tr("c.settings.selfhostcard.de_agent_op_de_host")}
       </p>
       {running && <Alert kind="info">{tr("c.settings.selfhostcard.bijwerken_loopt_deze_pagina_werkt")}</Alert>}
+      {info.mode === "cluster" && (info.cluster?.nodes ?? []).some((n) => !n.online) && (
+        <Alert kind="info">
+          {tr("c.settings.selfhostcard.node_uit_bij_bijwerken", {
+            v: (info.cluster?.nodes ?? [])
+              .filter((n) => !n.online)
+              .map((n) => n.hostname)
+              .join(", "),
+          })}
+        </Alert>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={tr("c.settings.selfhostcard.tag_of_image")} htmlFor="self-tag" hint={tr("c.settings.selfhostcard.nu", { image: info.image || info.version })}>
           <div className="flex gap-2">

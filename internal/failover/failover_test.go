@@ -284,3 +284,25 @@ func TestDescribeAndSeconds(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckFailback: "VIP komt terug" kan niet bij een template met
+// nopreempt (homepage, test 19/12), wel bij keepalived-nginx.
+func TestCheckFailback(t *testing.T) {
+	s := &Service{Templates: templates.BuiltinRegistry()}
+	cluster := func(tpl, version string) store.Cluster {
+		return store.Cluster{Name: "C", Slug: "c", Environment: store.EnvironmentLab, TemplateName: &tpl,
+			Spec: []byte(`{"template":{"name":"` + tpl + `","version":"` + version + `"},"params":{"vip":"10.0.20.10"}}`)}
+	}
+	in := Input{Name: "t", Scenario: ServiceStop, Service: "nginx", MaxTakeoverSeconds: 10, ExpectFailback: true, Probe: DefaultProbe}
+	var fe *FieldError
+	if err := s.checkFailback(cluster("homepage", "1.0.0"), in); !errors.As(err, &fe) || fe.Field != "expect_failback" {
+		t.Errorf("homepage: %v", err)
+	}
+	if err := s.checkFailback(cluster("keepalived-nginx", "1.0.0"), in); err != nil {
+		t.Errorf("keepalived-nginx: %v", err)
+	}
+	in.ExpectFailback = false
+	if err := s.checkFailback(cluster("homepage", "1.0.0"), in); err != nil {
+		t.Errorf("zonder terugkeer: %v", err)
+	}
+}

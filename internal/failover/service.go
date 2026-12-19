@@ -333,6 +333,9 @@ func (s *Service) Create(ctx context.Context, actor events.Actor, clusterID uuid
 	if err := in.validate(c.Environment); err != nil {
 		return store.FailoverTest{}, err
 	}
+	if err := s.checkFailback(c, in); err != nil {
+		return store.FailoverTest{}, err
+	}
 	var next *time.Time
 	if in.Scheduled {
 		t := s.Window.First(time.Now())
@@ -394,6 +397,9 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, id uuid.UUID, 
 			return err
 		}
 		if err := in.validate(c.Environment); err != nil {
+			return err
+		}
+		if err := s.checkFailback(c, in); err != nil {
 			return err
 		}
 		vip, err := s.vipOf(ctx, q, old.ClusterID, in.VIPID)
@@ -641,6 +647,21 @@ func (t clusterTemplate) probe(vip string) Probe {
 		}
 	}
 	return DefaultProbe
+}
+
+// checkFailback weigert "VIP komt terug" bij een template zonder failback
+// (nopreempt, zoals homepage): het VIP blijft dan terecht op de andere
+// node en de test faalde na 3 minuten met een misleidende melding over de
+// dienst (test 19/12).
+func (s *Service) checkFailback(c store.Cluster, in Input) error {
+	if !in.ExpectFailback || c.TemplateName == nil || in.Scenario == RestartAll || in.Scenario == DatabaseStop {
+		return nil
+	}
+	if !s.templateOf(c).failback {
+		return &FieldError{Field: "expect_failback", Message: fmt.Sprintf("de template %s gebruikt nopreempt: het VIP blijft na de test op de node die het overnam "+
+			"en komt niet terug; zet \"VIP moet daarna terug naar de oorspronkelijke node\" uit", *c.TemplateName)}
+	}
+	return nil
 }
 
 // ProbeFor is de probe die een test op dit VIP standaard gebruikt: de

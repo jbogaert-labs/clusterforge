@@ -6208,6 +6208,7 @@
 "de tags": "the tags",
 "de tekst is te lang (hoogstens %d tekens)": "the text is too long (at most %d characters)",
 "de template %%s heeft geen rol %%q": "the template %%s has no role %%q",
+"de template %s gebruikt nopreempt: het VIP blijft na de test op de node die het overnam en komt niet terug; zet \"VIP moet daarna terug naar de oorspronkelijke node\" uit": "template %s uses nopreempt: after the test the VIP stays on the node that took it over and does not come back; turn off \"VIP must return to the original node afterwards\"",
 "de template %s hoort bij de plugin %s, die uit staat (Instellingen → Plugins)": "the template %s belongs to the plugin %s, which is off (Settings → Plugins)",
 "de template (%s %d) bestaat niet meer in Proxmox": "the template (%s %d) no longer exists in Proxmox",
 "de template is geen geldige yaml: %v": "the template is not valid yaml: %v",

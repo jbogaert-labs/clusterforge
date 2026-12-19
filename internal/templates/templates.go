@@ -912,6 +912,9 @@ type Step struct {
 	// Notify zijn services die herladen of herstart moeten worden als deze
 	// stap iets veranderde.
 	Notify []protocol.ServiceStep
+	// AfterAll zegt dat een nieuwe uitrol deze stap pas zet als de software
+	// op alle nodes staat (after_all), zoals wachten op een quorum.
+	AfterAll bool
 }
 
 type stepSpec struct {
@@ -929,6 +932,12 @@ type stepSpec struct {
 	// Once zet de stap alleen op de eerste node van de rol (ONCE in een
 	// recept), zoals een schema dat één keer in de gedeelde database komt.
 	Once bool `json:"once"`
+	// AfterAll (bug 19/12): een nieuwe uitrol zet de software node na node.
+	// Een stap die op de andere nodes wacht (de SeaweedFS-masters kiezen pas
+	// een leider als een meerderheid draait), kan op node 1 dus nooit slagen.
+	// Met after_all zet de uitrol zo'n stap pas als alle nodes hun software
+	// hebben. Toepassen en Drift herstellen zetten hem gewoon op zijn plaats.
+	AfterAll bool `json:"after_all"`
 }
 
 // iniSetSpec is een ini_set met, zoals bij een bestand, de services die
@@ -1011,6 +1020,7 @@ func (t *Template) Steps(role string, c Context) ([]Step, error) {
 			return nil, fmt.Errorf("stap %d heeft precies één soort nodig (package, file, service, user, directory, command, repo_deb, repo of ini_set)", i+1)
 		}
 		s.Title = title(s.Step)
+		s.AfterAll = spec.AfterAll
 		if c := spec.Command; c != nil && c.Title != "" {
 			s.Title = c.Title
 		}

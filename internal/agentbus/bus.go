@@ -355,6 +355,14 @@ func (b *Bus) refusedEvent(nodeID uuid.UUID, remote string) {
 	}()
 }
 
+// ResponseExpires is hoe lang een agent mag antwoorden op een verzoek van de
+// server. Bug 19/12: dit was 5 minuten, terwijl een deploystap tot 15 minuten
+// mag duren (deploy.applyOne). NATS weigerde dan het antwoord ("permissions
+// violation for publish to _INBOX") en de server meldde "de agent antwoordde
+// niet op tijd" in plaats van de echte fout van de stap. Het moet dus ruim
+// langer zijn dan de langste wachttijd van een verzoek.
+const ResponseExpires = time.Hour
+
 func agentPermissions(nodeID uuid.UUID) *server.Permissions {
 	id := nodeID.String()
 	return &server.Permissions{
@@ -380,7 +388,7 @@ func agentPermissions(nodeID uuid.UUID) *server.Permissions {
 		}},
 		// Eén antwoord op elk commando, kube-, database- en cronverzoek van de server, naar
 		// diens inbox.
-		Response: &server.ResponsePermission{MaxMsgs: 1, Expires: 5 * time.Minute},
+		Response: &server.ResponsePermission{MaxMsgs: 1, Expires: ResponseExpires},
 	}
 }
 

@@ -92,7 +92,24 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 	for i := range r.p.Nodes {
 		n := &r.p.Nodes[i]
 		if err := j.Step(ctx, "Software op "+n.Hostname, func(ctx context.Context, st *jobs.Step) error {
-			return r.apply(ctx, st, n)
+			return r.apply(ctx, st, n, false)
+		}); err != nil {
+			return err
+		}
+	}
+	// Bug 19/12: stappen met after_all (wachten op de andere nodes) komen pas
+	// als alle nodes hun software hebben.
+	for i := range r.p.Nodes {
+		n := &r.p.Nodes[i]
+		late, err := r.lateSteps(ctx, n)
+		if err != nil {
+			return err
+		}
+		if len(late) == 0 {
+			continue
+		}
+		if err := j.Step(ctx, "Laatste stappen op "+n.Hostname, func(ctx context.Context, st *jobs.Step) error {
+			return r.apply(ctx, st, n, true)
 		}); err != nil {
 			return err
 		}
@@ -676,7 +693,9 @@ func (r *runCtx) renderInputs(ctx context.Context) (map[string]string, map[uuid.
 }
 
 // apply voert de stappen van de template op één node uit.
-func (r *runCtx) apply(ctx context.Context, st *jobs.Step, n *plannedNode) error {
+// apply zet de stappen van een node: zonder late alle stappen behalve die
+// met after_all, met late alleen die.
+func (r *runCtx) apply(ctx context.Context, st *jobs.Step, n *plannedNode, late bool) error {
 	row, err := r.s.q.GetDeployNode(ctx, n.ID)
 	if err != nil {
 		return err
@@ -684,19 +703,50 @@ func (r *runCtx) apply(ctx context.Context, st *jobs.Step, n *plannedNode) error
 	if row.AgentProtocol == nil || *row.AgentProtocol < protocol.ApplySince {
 		return fmt.Errorf("de agent op %s is te oud voor deploystappen; bouw de golden image opnieuw", n.Hostname)
 	}
-	secrets, nodes, err := r.renderInputs(ctx)
+	steps, err := r.nodeSteps(ctx, n)
 	if err != nil {
 		return err
 	}
-	steps, err := RenderNode(r.tpl, r.p.spec(), secrets, nodes, n.ID)
-	if err != nil {
-		return err
+	steps = phaseSteps(steps, late)
+	id := r.j.ID.String() + "-" + n.ID.String()
+	if late {
+		id += "-laat"
 	}
 	_, err = ApplySteps(ctx, r.s.bus, ApplyOptions{
-		NodeID: n.ID, Hostname: n.Hostname, CommandID: r.j.ID.String() + "-" + n.ID.String(), Retry: 5 * r.s.Poll,
+		NodeID: n.ID, Hostname: n.Hostname, CommandID: id, Retry: 5 * r.s.Poll,
 		Logf: st.Logf, Flush: func() { _ = st.Flush(ctx) },
 	}, steps)
 	return err
+}
+
+// nodeSteps rendert alle stappen van een node.
+func (r *runCtx) nodeSteps(ctx context.Context, n *plannedNode) ([]templates.Step, error) {
+	secrets, nodes, err := r.renderInputs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return RenderNode(r.tpl, r.p.spec(), secrets, nodes, n.ID)
+}
+
+// lateSteps zijn de stappen met after_all van een node.
+func (r *runCtx) lateSteps(ctx context.Context, n *plannedNode) ([]templates.Step, error) {
+	steps, err := r.nodeSteps(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	return phaseSteps(steps, true), nil
+}
+
+// phaseSteps geeft de stappen zonder after_all (late false) of alleen die
+// met after_all (late true), in hun volgorde.
+func phaseSteps(steps []templates.Step, late bool) []templates.Step {
+	var out []templates.Step
+	for _, s := range steps {
+		if s.AfterAll == late {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // check voert de controles van de template uit.

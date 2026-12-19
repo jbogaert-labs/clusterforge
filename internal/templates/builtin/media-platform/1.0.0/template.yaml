@@ -993,14 +993,17 @@ roles:
           mode: "0640"
           notify: [service:keepalived:reload]
       - service: { name: keepalived, enabled: true, state: started }
-      # De masters van SeaweedFS hebben een leider (hoogstens 3 minuten).
+      # De masters van SeaweedFS hebben een leider (hoogstens 3 minuten). Ze
+      # kiezen er pas een als een meerderheid draait: een nieuwe uitrol zet
+      # deze stap daarom pas als alle nodes hun software hebben (after_all).
       - command:
           title: SeaweedFS-master antwoordt
           run: >-
             for i in $(seq 36); do
-            curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:9333/cluster/status && exit 0;
-            sleep 5; done; echo "de master van SeaweedFS antwoordt niet (journalctl -u cf-seaweedfs)" >&2; exit 1
+            curl -fsS --max-time 3 -o /dev/null http://127.0.0.1:9333/cluster/status && exit 0;
+            sleep 2; done; echo "de master van SeaweedFS antwoordt niet na 3 minuten; kijk of cf-seaweedfs op de meeste nodes draait en of ze elkaar op 9333 en 19333 bereiken (journalctl -u cf-seaweedfs)" >&2; exit 1
           unless: curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:9333/cluster/status
+        after_all: true
 
   # De camera-node (7/12): alleen de opnemer van de camera-plugin van het
   # platform, met de opnames op een eigen SSD. Geen platform, database,

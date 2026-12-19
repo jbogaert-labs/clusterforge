@@ -3683,6 +3683,7 @@
 "Laatste driftcontrole van de node.": "Last drift check of the node.",
 "Laatste dump op %s: %s (%s). Hij blijft staan tot je hem weghaalt.": "Last dump on %s: %s (%s). It stays until you remove it.",
 "Laatste failovertest '%s' is %s geleden": "Last failover test '%s' was %s ago",
+"Laatste stappen op %s": "Last steps on %s",
 "Leeg laten maakt er een.": "Leave empty to generate one.",
 "Leeg laten maakt er een; ClusterForge bewaart het versleuteld.": "Leave empty to generate one; ClusterForge stores it encrypted.",
 "Leegmaken haalt de pods van de node weg met de eviction-API. Die houdt rekening met een PodDisruptionBudget, zodat er nooit te veel pods van een app tegelijk weg zijn. De ReplicaSet van web maakt ze meteen opnieuw, op een andere node.": "Draining removes the pods from the node with the eviction API. That respects a PodDisruptionBudget, so never too many pods of an app are gone at once. The ReplicaSet of web recreates them right away, on another node.",

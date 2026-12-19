@@ -352,6 +352,7 @@ func serve() error {
 	life.Changed = eval.Kick
 	dep := deploy.NewService(pool, ev, log, runner, box, pve, bus)
 	dep.Changed = eval.Kick
+	dep.Diag = &noderun.Runner{Bus: bus, Offline: 10 * time.Second}
 	// Kubernetes via de kube-brug van de agents; ook de controle kube_ready
 	// na een uitrol.
 	kub := kube.NewService(pool, bus, log)
@@ -816,6 +817,8 @@ func serve() error {
 	loop("pve", pve.Run)
 	loop("bk", bk.Run)
 	loop("drf", drf.Run)
+	// Beheerde scripts van een oudere template vanzelf bijwerken (test 19/12).
+	loop("scripts", ro.ScriptRepairLoop)
 	loop("sched", sched.Run)
 	loop("dps", dps.Run)
 	loop("analyzer", analyzer.Run)

@@ -395,19 +395,28 @@ func (r *testRun) measure(ctx context.Context, st *jobs.Step, injectedAt time.Ti
 	}
 	var takeover []TimelineEvent
 	ww := r.newWriteWatch(injectedAt)
+	// Bereikt de server het VIP van de database niet, dan telt het
+	// schrijven via de datanode als probe (ProbeVia).
+	viaWrites := r.plan.ProbeVia != "" && ww != nil
+	if viaWrites {
+		pl = ww.wl
+		st.Logf("de server bereikt %s niet; de meting volgt het schrijven via %s", def.VIP, r.plan.ProbeVia)
+	}
 	tick := time.NewTicker(s.ProbeInterval)
 	defer tick.Stop()
 	var lastLook time.Time
 	end := time.Now()
 	for time.Now().Before(deadline) {
-		at := time.Now()
-		pctx, cancel := context.WithDeadline(ctx, deadline)
-		err := s.Prober.Probe(pctx, def.VIP, def.Probe)
-		cancel()
-		if ctx.Err() != nil {
-			break
+		if !viaWrites {
+			at := time.Now()
+			pctx, cancel := context.WithDeadline(ctx, deadline)
+			err := s.Prober.Probe(pctx, def.VIP, def.Probe)
+			cancel()
+			if ctx.Err() != nil {
+				break
+			}
+			pl.Add(at, err)
 		}
-		pl.Add(at, err)
 		end = time.Now()
 		if !m.TakenOver && time.Since(lastLook) >= s.Gate.Poll {
 			lastLook = time.Now()
@@ -591,11 +600,15 @@ func (r *testRun) returnStep(ctx context.Context, st *jobs.Step, ret *returnStat
 	pl := NewProbeLog(r.injectedAt, def.VIP)
 	pctx, pstop := context.WithCancel(ctx)
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		s.probeLoop(pctx, def, pl)
-	}()
+	// Bereikt de server het VIP niet (ProbeVia), dan zegt de gezondheid van
+	// de database hieronder of het terug is.
+	if r.plan.ProbeVia == "" {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.probeLoop(pctx, def, pl)
+		}()
+	}
 	stop := sync.OnceFunc(func() { pstop(); wg.Wait() })
 	defer stop()
 
@@ -653,7 +666,9 @@ func (r *testRun) returnStep(ctx context.Context, st *jobs.Step, ret *returnStat
 	_ = st.Flush(ctx)
 
 	// Het VIP moet daarna ook echt antwoorden.
-	if err := waitFor(ctx, s.ProbeInterval, pl.Recovered); err != nil {
+	if r.plan.ProbeVia != "" {
+		// De server bereikt het niet; de database moet hieronder gezond zijn.
+	} else if err := waitFor(ctx, s.ProbeInterval, pl.Recovered); err != nil {
 		if errors.Is(context.Cause(ctx), errReturnTimeout) {
 			return fmt.Errorf("na de terugkeer antwoordt %s niet op %s", def.VIP, def.Probe)
 		}

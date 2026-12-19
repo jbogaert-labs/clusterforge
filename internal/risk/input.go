@@ -281,6 +281,9 @@ type GitInput struct {
 type PlatformInput struct {
 	AdminsWithoutTOTP []UserInput
 	Proxmox           []ProxmoxInput
+	// StaleLinks zijn nodes die aan een nummer in Proxmox hangen dat daar
+	// niet (meer) bestaat, bij een koppeling die net gelezen is.
+	StaleLinks []StaleLinkInput
 	// Self is nil zonder Proxmox-koppeling.
 	Self *SelfInput
 }
@@ -312,4 +315,13 @@ type ProxmoxInput struct {
 	// CertNotAfter is de vervaldatum van het certificaat van Proxmox, bij
 	// de laatste sync gelezen.
 	CertNotAfter *time.Time
+}
+
+// StaleLinkInput is een node gekoppeld aan een CT of VM die niet meer in
+// Proxmox staat (test 19/12: oude node "Docker" op 160 brak een uitrol).
+type StaleLinkInput struct {
+	NodeID     uuid.UUID
+	Hostname   string
+	VMID       int
+	Connection string
 }

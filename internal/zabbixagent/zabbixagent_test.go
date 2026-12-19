@@ -161,6 +161,9 @@ func (z *fakeZabbix) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type fakeBus struct {
 	mu      sync.Mutex
 	scripts map[uuid.UUID]string
+	// fail laat het script op die nodes mislukken, zoals op Kali vóór
+	// ID_LIKE (test 19/12).
+	fail map[uuid.UUID]bool
 }
 
 func (b *fakeBus) Run(_ context.Context, id uuid.UUID, req protocol.RunRequest) (protocol.RunResponse, error) {
@@ -171,6 +174,11 @@ func (b *fakeBus) Run(_ context.Context, id uuid.UUID, req protocol.RunRequest) 
 	}
 	now := time.Now()
 	exit := 0
+	if b.fail[id] {
+		exit = 1
+		return protocol.RunResponse{Status: &protocol.RunStatus{State: protocol.RunFailed, StartedAt: now, EndedAt: &now, Exit: &exit},
+			Output: "zabbix-agent2 via ClusterForge kan alleen op Debian of Ubuntu (dit is kali)\n", Offset: 10}, nil
+	}
 	return protocol.RunResponse{Status: &protocol.RunStatus{State: protocol.RunOK, StartedAt: now, EndedAt: &now, Exit: &exit}, Output: "klaar\n", Offset: 6}, nil
 }
 
@@ -372,5 +380,145 @@ func TestNotManageable(t *testing.T) {
 	}
 	if !permanentError("beheerde cronjobs draaien alleen op Linux") || permanentError("timeout") {
 		t.Error("permanentError")
+	}
+}
+
+// TestScriptDerivatives: Kali (ID_LIKE=debian, kali-rolling) en PikaOS
+// (ID_LIKE=ubuntu) krijgen de repository van hun basis (test 19/12); iets
+// zonder Debian of Ubuntu stopt met een duidelijke reden.
+func TestScriptDerivatives(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("geen bash")
+	}
+	s := Script(testConfig(), strings.Repeat("ab", 32))
+	head := s[:strings.Index(s, "if ! grep -rqs")]
+	head = strings.Replace(head, "trap 'rm -f \"$0\"' EXIT\n", "", 1)
+	for name, tc := range map[string]struct{ osRelease, debianVersion, want string }{
+		"debian":            {"ID=debian\nVERSION_ID=\"13\"\n", "13.1\n", "debian|13"},
+		"ubuntu":            {"ID=ubuntu\nVERSION_ID=\"24.04\"\nUBUNTU_CODENAME=noble\n", "", "ubuntu|24.04"},
+		"kali":              {"ID=kali\nID_LIKE=debian\nVERSION_ID=\"2025.4\"\n", "kali-rolling\n", "debian|13"},
+		"bookworm-derivaat": {"ID=mx\nID_LIKE=\"debian\"\nVERSION_ID=\"23\"\n", "12.9\n", "debian|12"},
+		"pikaos":            {"ID=pika\nID_LIKE=\"ubuntu debian\"\nVERSION_ID=\"4\"\nUBUNTU_CODENAME=plucky\n", "trixie/sid\n", "ubuntu|24.04"},
+		"mint-22":           {"ID=linuxmint\nID_LIKE=\"ubuntu debian\"\nVERSION_ID=\"22\"\nUBUNTU_CODENAME=noble\n", "", "ubuntu|24.04"},
+		"jammy":             {"ID=pop\nID_LIKE=\"ubuntu debian\"\nVERSION_ID=\"22.04\"\nUBUNTU_CODENAME=jammy\n", "", "ubuntu|22.04"},
+		"fedora":            {"ID=fedora\nID_LIKE=\"rhel\"\nVERSION_ID=41\n", "", "exit"},
+	} {
+		dir := t.TempDir()
+		osr, dv := filepath.Join(dir, "os-release"), filepath.Join(dir, "debian_version")
+		if err := os.WriteFile(osr, []byte(tc.osRelease), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if tc.debianVersion != "" {
+			if err := os.WriteFile(dv, []byte(tc.debianVersion), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		script := strings.ReplaceAll(strings.ReplaceAll(head, "/etc/os-release", osr), "/etc/debian_version", dv)
+		f := filepath.Join(dir, "s.sh")
+		if err := os.WriteFile(f, []byte(script+"echo \"RESULT $ID|$VERSION_ID\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command("bash", f).CombinedOutput()
+		got := ""
+		for _, l := range strings.Split(string(out), "\n") {
+			if r, ok := strings.CutPrefix(l, "RESULT "); ok {
+				got = r
+			}
+		}
+		if tc.want == "exit" {
+			if err == nil || !strings.Contains(string(out), "ID_LIKE rhel") {
+				t.Errorf("%s: %v %s", name, err, out)
+			}
+			continue
+		}
+		if err != nil || got != tc.want {
+			t.Errorf("%s: kreeg %q, wil %q (%v)\n%s", name, got, tc.want, err, out)
+		}
+	}
+}
+
+// TestAutoApplyStopsAfterRepeatedFailure: kali faalde elk halfuur met
+// dezelfde fout (test 19/12). Na twee mislukte pogingen met dezelfde
+// instellingen stopt automatisch toepassen; andere instellingen beginnen
+// opnieuw.
+func TestAutoApplyStopsAfterRepeatedFailure(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	ev := events.NewWriter(store.New(pool), log)
+	runner := jobs.NewRunner(pool, ev, log)
+	runner.Poll = 50 * time.Millisecond
+	zbx := &fakeZabbix{hosts: map[string]string{}, psk: map[string]string{}}
+	srv := httptest.NewServer(zbx)
+	defer srv.Close()
+	k := seed(t, pool, "kali", "192.168.105.20", nil, false)
+	bus := &fakeBus{scripts: map[uuid.UUID]string{}, fail: map[uuid.UUID]bool{k: true}}
+	s := NewService(pool, ev, runner, bus, log)
+	s.Run.Poll = 10 * time.Millisecond
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Box = box
+	s.API = func(_, t string) *Client { return &Client{URL: srv.URL, Token: t} }
+	clock := time.Now()
+	s.Now = func() time.Time { return clock }
+	rctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go runner.Run(rctx)
+	tok := "geheim-token"
+	if _, err := s.UpdateSettings(ctx, events.System(), nil, SettingsInput{Settings: Settings{
+		AutoApply: true, Server: "192.168.199.14", Version: "8.0", HostMetadata: "Linux", APIURL: srv.URL + "/zabbix",
+		HostGroup: "ClusterForge", Templates: []string{"Linux by Zabbix agent"},
+	}, Token: &tok}); err != nil {
+		t.Fatal(err)
+	}
+	round := func() Node {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `UPDATE node_status SET heartbeat_at = $2 WHERE node_id = $1`, k, clock); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			n, err := s.Node(ctx, k)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !n.ApplyRunning {
+				return n
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("taak loopt te lang")
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	jobsFor := func() int {
+		var n int
+		_ = pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE kind = $1 AND node_id = $2`, Kind, k).Scan(&n)
+		return n
+	}
+	n := round()
+	if n.ApplyFailures != 1 || n.AutoPaused || jobsFor() != 1 {
+		t.Fatalf("eerste poging: %+v (%d taken)", n, jobsFor())
+	}
+	clock = clock.Add(2 * time.Hour)
+	n = round()
+	if n.ApplyFailures != 2 || !n.AutoPaused || jobsFor() != 2 {
+		t.Fatalf("tweede poging: %+v (%d taken)", n, jobsFor())
+	}
+	clock = clock.Add(2 * time.Hour)
+	if n = round(); jobsFor() != 2 || !n.AutoPaused {
+		t.Fatalf("na twee keer dezelfde fout toch opnieuw: %+v (%d taken)", n, jobsFor())
+	}
+	// Andere instellingen: weer proberen.
+	if _, err := pool.Exec(ctx, `UPDATE zabbix_agent_settings SET host_metadata = 'Linux kali'`); err != nil {
+		t.Fatal(err)
+	}
+	if n = round(); jobsFor() != 3 || n.ApplyFailures != 1 || n.AutoPaused {
+		t.Fatalf("na andere instellingen: %+v (%d taken)", n, jobsFor())
 	}
 }

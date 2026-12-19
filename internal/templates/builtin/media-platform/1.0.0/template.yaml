@@ -40,6 +40,9 @@ autostart: true
 # bevriest de CT, en de FUSE-mount van SeaweedFS (weed mount) kan niet
 # bevriezen: de CT bleef met zijn VIP's minuten bevroren.
 no_snapshot: true
+# Een nieuwe CT krijgt FUSE: SeaweedFS mount de bestanden in de CT (test 19/12:
+# zonder faalde "FUSE in de container" altijd).
+fuse: true
 
 params:
   - name: vip
@@ -743,7 +746,7 @@ roles:
           unless: command -v docker && docker compose version && systemctl is-active --quiet docker
       - command:
           title: FUSE in de container
-          run: echo "/dev/fuse ontbreekt. Zet in Proxmox bij deze CT Options, Features, FUSE aan en herstart de CT." >&2; exit 1
+          run: echo "/dev/fuse ontbreekt. Zet in Proxmox bij deze CT Options, Features, FUSE aan en herstart de CT (een nieuwe CT van ClusterForge krijgt het vanzelf)." >&2; exit 1
           unless: test -c /dev/fuse
       - directory: { path: /usr/local/lib/clusterforge, mode: "0755" }
       - directory: { path: /etc/clusterforge, mode: "0755" }

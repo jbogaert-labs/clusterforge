@@ -666,3 +666,18 @@ func TestRehearsalChecks(t *testing.T) {
 		t.Errorf("lab, 100 dagen: %+v", f)
 	}
 }
+
+// TestPlatformStaleLink: een node die aan een verdwenen CT hangt (test
+// 19/12, "Docker" op 160) is een lichte bevinding op de kaart Platform.
+func TestPlatformStaleLink(t *testing.T) {
+	id := uuid.New()
+	pc := PlatformCard(PlatformInput{StaleLinks: []StaleLinkInput{{NodeID: id, Hostname: "Docker", VMID: 160, Connection: "thuis"}}}, nil, now)
+	if len(pc.Findings) != 1 {
+		t.Fatalf("platform: %+v", pc)
+	}
+	f := pc.Findings[0]
+	if f.Check != "platform.node_stale_vmid" || f.Severity != Low || f.Subject.ID != id || f.Link != "/nodes/detail?id="+id.String() ||
+		f.Text != "Node Docker is gekoppeld aan nummer 160 in Proxmox-koppeling thuis, maar dat bestaat daar niet meer; verwijder de node of koppel hem opnieuw" {
+		t.Fatalf("bevinding: %+v", f)
+	}
+}

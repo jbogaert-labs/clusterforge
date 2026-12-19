@@ -388,6 +388,11 @@ function NodesCard({
                             {n.apply_error}
                           </span>
                         )}
+                        {n.auto_paused && (
+                          <span className="mt-1 block text-amber-700 dark:text-amber-400">
+                            {tr("p.zabbix.automatisch_opnieuw_proberen_staat_stil")}
+                          </span>
+                        )}
                         {n.apply_job_id && (
                           <Link
                             href={`/taken/detail?id=${n.apply_job_id}`}

@@ -230,6 +230,9 @@ func (s *Service) gather(ctx context.Context, now time.Time) (world, error) {
 			s.log.Warn("SPOF's rekenen voor de score mislukt", "err", err)
 		}
 	}
+	if w.platform.StaleLinks, err = s.staleLinks(ctx, now); err != nil {
+		return w, err
+	}
 	for _, a := range admins {
 		w.platform.AdminsWithoutTOTP = append(w.platform.AdminsWithoutTOTP, UserInput{ID: a.ID, Username: a.Username})
 	}
@@ -488,4 +491,31 @@ func (s *Service) backupInputs(ctx context.Context) (map[uuid.UUID][]BackupInput
 		out[it.Cluster.ID] = append(out[it.Cluster.ID], b)
 	}
 	return out, verified
+}
+
+// staleLinks zijn nodes met een nummer dat niet bij hun Proxmox-koppeling
+// staat. Alleen een koppeling die de laatste tien minuten zonder fout
+// gelezen is telt, anders is "weg" niet zeker.
+func (s *Service) staleLinks(ctx context.Context, now time.Time) ([]StaleLinkInput, error) {
+	rows, err := s.pool.Query(ctx, `SELECT n.id, n.hostname, n.pve_vmid, c.name
+		FROM nodes n JOIN proxmox_connections c ON c.id = n.proxmox_id
+		WHERE n.pve_vmid IS NOT NULL AND c.last_error = '' AND c.last_sync_at >= $1
+		  AND NOT EXISTS (SELECT 1 FROM proxmox_resources r WHERE r.connection_id = n.proxmox_id
+		                  AND r.vmid = n.pve_vmid AND r.type IN ('qemu', 'lxc'))
+		ORDER BY lower(n.hostname)`, now.Add(-10*time.Minute))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []StaleLinkInput
+	for rows.Next() {
+		var l StaleLinkInput
+		var vmid int32
+		if err := rows.Scan(&l.NodeID, &l.Hostname, &vmid, &l.Connection); err != nil {
+			return nil, err
+		}
+		l.VMID = int(vmid)
+		out = append(out, l)
+	}
+	return out, rows.Err()
 }

@@ -42,11 +42,19 @@ type Template struct {
 	// prioriteit zodra die weer gezond is (keepalived met preempt). Een
 	// failovertest verwacht dat dan standaard.
 	Failback bool `yaml:"failback"`
+	// FailoverProbe is het http-pad dat een nieuwe failovertest op het VIP
+	// standaard opvraagt (verwacht 200), als geen http-controle van de
+	// template op dat VIP staat. Voor een app die / naar https doorstuurt
+	// (test 19/12: VaultX gaf 301 op /).
+	FailoverProbe string `yaml:"failover_probe"`
 	// Autostart zegt dat elke node die een Proxmox-gast is, met de host
 	// meestart (onboot). Een nieuwe CT of VM van ClusterForge heeft dat al;
 	// Toepassen en Herstel zetten het ook bij een bestaande gast die het
 	// cluster overnam, als het uit staat.
 	Autostart bool `yaml:"autostart"`
+	// Fuse: een nieuwe CT van een uitrol krijgt de feature fuse=1, voor een
+	// FUSE-mount in de CT (SeaweedFS van het mediaplatform, test 19/12).
+	Fuse bool `yaml:"fuse"`
 	// NoSnapshot: geen Proxmox-snapshot vóór Toepassen (incident 7/12 op
 	// media3). Een snapshot bevriest een CT, en een FUSE-mount erin (zoals
 	// de weed-mount van het mediaplatform) kan niet bevriezen: de CT bleef

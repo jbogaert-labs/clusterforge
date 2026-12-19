@@ -3,6 +3,7 @@ package templates
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -156,6 +157,23 @@ func TestRenderCssthema(t *testing.T) {
 	if _, err := tpl.Validate(map[string]any{"vip": "192.0.2.160", "db_vip": "192.0.2.161", "nieuw": true}); err == nil ||
 		!strings.Contains(err.Error(), "verplicht als Nieuw cluster") {
 		t.Errorf("nieuw zonder trusted_proxies: %v", err)
+	}
+	// Test 19/12: zonder dashboard_host of public_base_url bleef node 1 van
+	// een nieuw cluster hangen; de wizard weigert het nu meteen.
+	full := map[string]any{"vip": "192.0.2.160", "db_vip": "192.0.2.161", "nieuw": true, "trusted_proxies": "192.0.2.10",
+		"dashboard_host": "cssthema.example.be", "public_base_url": "https://css.example.be"}
+	if _, err := tpl.Validate(full); err != nil {
+		t.Errorf("nieuw met alles: %v", err)
+	}
+	for _, leeg := range []string{"dashboard_host", "public_base_url"} {
+		in := maps.Clone(full)
+		delete(in, leeg)
+		if _, err := tpl.Validate(in); err == nil || !strings.Contains(err.Error(), "verplicht als Nieuw cluster") {
+			t.Errorf("nieuw zonder %s: %v", leeg, err)
+		}
+	}
+	if _, err := tpl.Validate(map[string]any{"vip": "192.0.2.160", "db_vip": "192.0.2.161"}); err != nil {
+		t.Errorf("overname zonder hostnamen: %v", err)
 	}
 
 	for _, bad := range []map[string]any{{"nodes": 2}, {"version": "main; rm -rf /"}, {"public_base_url": "javascript:alert(1)"},

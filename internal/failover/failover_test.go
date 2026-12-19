@@ -110,7 +110,8 @@ func TestNetProber(t *testing.T) {
 		t.Errorf("404: %v", err)
 	}
 	// Een redirect volgt de probe niet: het VIP zelf moet antwoorden.
-	if err := n.Probe(ctx, "10.0.20.10", Probe{HTTP: &HTTPProbe{Path: "/weg", Expect: 200}}); err == nil || !strings.Contains(err.Error(), "302") {
+	if err := n.Probe(ctx, "10.0.20.10", Probe{HTTP: &HTTPProbe{Path: "/weg", Expect: 200}}); err == nil || !strings.Contains(err.Error(), "302") ||
+		!strings.Contains(err.Error(), "/weg stuurt door naar /") {
 		t.Errorf("redirect: %v", err)
 	}
 	if err := n.Probe(ctx, "fd00::10", DefaultProbe); err != nil || host != "[fd00::10]" || dialed[len(dialed)-1] != "[fd00::10]:80" {
@@ -256,6 +257,13 @@ func TestTemplateDefaults(t *testing.T) {
 	if p := tpl.probe("10.0.20.11"); p.String() != DefaultProbe.String() {
 		t.Errorf("ander VIP: %+v", p)
 	}
+	// VaultX stuurt / door naar https: de test vraagt /health op (test 19/12).
+	vx := "vaultx"
+	vault := s.templateOf(store.Cluster{Name: "Vault", Slug: "vault", Environment: store.EnvironmentLab, TemplateName: &vx,
+		Spec: []byte(`{"template":{"name":"vaultx","version":"1.0.0"},"params":{"vip":"10.0.20.20"}}`)})
+	if p := vault.probe("10.0.20.20"); p.HTTP == nil || p.HTTP.Path != "/health" || p.HTTP.Expect != 200 {
+		t.Errorf("probe van vaultx: %+v", p)
+	}
 	manual := s.templateOf(store.Cluster{Spec: []byte(`{"baseline":{}}`)})
 	if manual.failback || manual.probe("10.0.20.10").String() != DefaultProbe.String() {
 		t.Errorf("zonder template: %+v", manual)
@@ -274,5 +282,27 @@ func TestDescribeAndSeconds(t *testing.T) {
 		if got := seconds(d); got != want {
 			t.Errorf("seconds(%s) = %q, wilde %q", d, got, want)
 		}
+	}
+}
+
+// TestCheckFailback: "VIP komt terug" kan niet bij een template met
+// nopreempt (homepage, test 19/12), wel bij keepalived-nginx.
+func TestCheckFailback(t *testing.T) {
+	s := &Service{Templates: templates.BuiltinRegistry()}
+	cluster := func(tpl, version string) store.Cluster {
+		return store.Cluster{Name: "C", Slug: "c", Environment: store.EnvironmentLab, TemplateName: &tpl,
+			Spec: []byte(`{"template":{"name":"` + tpl + `","version":"` + version + `"},"params":{"vip":"10.0.20.10"}}`)}
+	}
+	in := Input{Name: "t", Scenario: ServiceStop, Service: "nginx", MaxTakeoverSeconds: 10, ExpectFailback: true, Probe: DefaultProbe}
+	var fe *FieldError
+	if err := s.checkFailback(cluster("homepage", "1.0.0"), in); !errors.As(err, &fe) || fe.Field != "expect_failback" {
+		t.Errorf("homepage: %v", err)
+	}
+	if err := s.checkFailback(cluster("keepalived-nginx", "1.0.0"), in); err != nil {
+		t.Errorf("keepalived-nginx: %v", err)
+	}
+	in.ExpectFailback = false
+	if err := s.checkFailback(cluster("homepage", "1.0.0"), in); err != nil {
+		t.Errorf("zonder terugkeer: %v", err)
 	}
 }

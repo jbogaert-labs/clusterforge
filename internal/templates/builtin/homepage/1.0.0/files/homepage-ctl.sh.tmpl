@@ -502,7 +502,7 @@ nieuw_instellingen() {
       umask 077
       echo "# Nieuw cluster ($ME, $(date -u +%FT%TZ)); daarna gaat dit bestand met de sync naar de andere nodes."
       [ -s "$CODE/deploy/homepage.env.example" ] && grep -E '^[A-Z][A-Z0-9_]*=' "$CODE/deploy/homepage.env.example" | grep -Ev "$NOT_TAKEN"
-      [ -n "$NPM_IP" ] && echo "HOMEPAGE_NPM_IP=$NPM_IP"
+      if [ -n "$NPM_IP" ]; then echo "HOMEPAGE_NPM_IP=$NPM_IP"; fi
     ) > "$tmp" && mv -f "$tmp" "$CF/homepage.env" || { rm -f "$tmp"; return 1; }
   fi
   return 0

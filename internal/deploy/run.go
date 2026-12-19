@@ -286,9 +286,7 @@ func (r *runCtx) createVM(ctx context.Context, st *jobs.Step, n *plannedNode) er
 		if err != nil {
 			return fmt.Errorf("klonen: %w", err)
 		}
-		if err := r.s.q.SetNodeProxmox(ctx, store.SetNodeProxmoxParams{
-			ID: n.ID, ProxmoxID: &r.p.Target.ProxmoxID, PveVmid: int32p(vs.VMID),
-		}); err != nil {
+		if err := r.s.linkCreated(ctx, st, r.actor, n, &r.p.Target.ProxmoxID, vs.VMID); err != nil {
 			return err
 		}
 		r.s.noteClonedFrom(ctx, st, n.ID, "VM-template "+r.p.ImageName)
@@ -707,7 +705,14 @@ func (r *runCtx) check(ctx context.Context, st *jobs.Step) error {
 	if err != nil {
 		return err
 	}
-	return r.s.Check(ctx, r.p.ClusterID, r.tpl, c, 0, st.Logf, func() { _ = st.Flush(ctx) })
+	err = r.s.Check(ctx, r.p.ClusterID, r.tpl, c, 0, st.Logf, func() { _ = st.Flush(ctx) })
+	if err == nil || ctx.Err() != nil {
+		return err
+	}
+	if why := r.diagnose(ctx, st); len(why) > 0 {
+		return fmt.Errorf("%w; laatste fout op %s", err, strings.Join(why, "; "))
+	}
+	return err
 }
 
 // Check voert de controles van een template uit: een node heeft het VIP en

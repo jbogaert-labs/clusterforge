@@ -21500,6 +21500,10 @@ export interface components {
             apply_error: string;
             /** Format: date-time */
             apply_failed_at: string | null;
+            /** @description Hoe vaak toepassen na elkaar mislukte met dezelfde instellingen */
+            apply_failures: number;
+            /** @description Automatisch toepassen probeert het niet meer tot de instellingen, de sleutel of het script veranderen; met de hand toepassen kan altijd */
+            auto_paused: boolean;
             zabbix_host_id: string;
             pending: boolean;
         };

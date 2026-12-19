@@ -52,6 +52,10 @@ func mpContext(t *testing.T, extra map[string]any) (*Template, Context) {
 
 func TestRenderMediaPlatform(t *testing.T) {
 	tpl, c := mpContext(t, nil)
+	// Bug 19/12: nieuwe CT's kregen geen /dev/fuse; het template vraagt FUSE aan.
+	if !tpl.Fuse {
+		t.Fatal("media-platform moet fuse: true zetten")
+	}
 	params := c.Params
 	if params["replication"] != "001" || params["nodes"] != 3 || params["db_password"] == nil || params["arr"] != false ||
 		params["blob_split"] != false {

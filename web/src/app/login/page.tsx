@@ -7,7 +7,7 @@ import { Alert, Button, Input, Label } from "@/components/ui";
 import { api, ApiError, setCsrfToken, unwrap } from "@/lib/api/client";
 import { AccountSetup, RecoveryForm } from "@/components/auth/AccountRecovery";
 import { meQueryKey, returnPath, setupPending, useLogout, useMe } from "@/lib/auth";
-import { useLocaleSync, useT, tr } from "@/lib/i18n";
+import { useLocaleSync, useT } from "@/lib/i18n";
 
 export default function LoginPage() {
   const router = useRouter();

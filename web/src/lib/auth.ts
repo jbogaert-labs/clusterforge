@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { api, ApiError, setCsrfToken, unwrap, type Me } from "./api/client";
-import { tr } from "@/lib/tr";
 
 export const meQueryKey = ["auth", "me"] as const;
 

@@ -19,6 +19,13 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - A Language option (English or Dutch) when you roll out VaultX, cssthema, homepage, the media platform and ClusterForge: it sets the default language of the app and wins over the language of a taken-over install. Lokale AI gets the language of its installer. Left empty, the app keeps its own default.
 - Template parameters can offer a fixed list of text values (shown as a drop-down) and can name the GitHub repository whose newest release `latest` becomes.
 
+### Fixed
+- Web interface: Next.js updated from 16.3.8 to 16.5.3, which closes the published Next.js advisories (two critical, one high). The interface is a static export served by the Go server, so these mainly affected the development server, but `pnpm audit` is clean again apart from one moderate advisory in a build-time dependency.
+- `go test ./...` passes again on the public repository: the Grafana dashboard check is skipped when `docs/grafana-dashboard.json` is not there.
+
+### Added
+- A CI workflow on every pull request and push to `main`: gofmt, `go vet`, Go tests with the race detector, and for the web interface typecheck, lint, the translation check and a build.
+
 ## [0.11.0] - 2026-12-18
 
 ### Fixed

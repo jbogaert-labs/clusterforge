@@ -386,6 +386,11 @@ func (r *runCtx) createCT(ctx context.Context, st *jobs.Step, n *plannedNode) er
 			}
 		}
 		storage := n.Storage
+		fuse := r.tpl != nil && r.tpl.Fuse
+		if fuse && host.Protocol < protocol.PVEFuseSince {
+			return fmt.Errorf("de agent op %s is te oud voor een CT met FUSE (protocol %d, %d nodig); werk hem bij via Nodes → Agents bijwerken en probeer opnieuw",
+				host.PVENode, host.Protocol, protocol.PVEFuseSince)
+		}
 		var inv protocol.PVEInventory
 		if own != nil {
 			if inv, err = r.s.Hosts.Inventory(ctx, host.NodeID); err != nil {
@@ -405,7 +410,7 @@ func (r *runCtx) createCT(ctx context.Context, st *jobs.Step, n *plannedNode) er
 		c := &protocol.PVECreate{
 			Hostname: n.Hostname, OSTemplate: vs.OSTemplate, Cores: n.VM.CPU, MemoryMiB: n.VM.MemoryMiB,
 			SwapMiB: min(512, n.VM.MemoryMiB), Storage: storage, DiskGiB: n.VM.DiskGiB, Bridge: t.Bridge,
-			DNS: t.DNS, HostKeys: true, Privileged: t.Privileged, Nesting: true, Keyctl: r.docker, OnBoot: true,
+			DNS: t.DNS, HostKeys: true, Privileged: t.Privileged, Nesting: true, Keyctl: r.docker, Fuse: fuse, OnBoot: true,
 			Tags:        []string{"clusterforge", strings.ToLower(r.p.Cluster.Slug)},
 			Description: fmt.Sprintf("Beheerd door ClusterForge: cluster %s, rol %s, template %s %s.", r.p.Cluster.Name, n.Role, r.p.Template, r.p.Version),
 		}

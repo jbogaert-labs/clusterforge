@@ -5688,6 +5688,7 @@
 "de agent op %s is te oud voor deploystappen; bouw de golden image opnieuw": "the agent on %s is too old for deploy steps; rebuild the golden image",
 "de agent op %s is te oud voor deploystappen; werk hem bij met het installatiescript": "the agent on %s is too old for deploy steps; update it with the install script",
 "de agent op %s is te oud voor deploystappen; werk hem bij met install.sh --upgrade": "the agent on %s is too old for deploy steps; upgrade it with install.sh --upgrade",
+"de agent op %s is te oud voor een CT met FUSE (protocol %d, %d nodig); werk hem bij via Nodes → Agents bijwerken en probeer opnieuw": "the agent on %s is too old for a CT with FUSE (protocol %d, %d needed); update it via Nodes → Update agents and try again",
 "de agent op %s is te oud voor interfaces en systeem (protocol %d, %d nodig); werk hem bij via Nodes → Agents bijwerken": "the agent on %s is too old for interfaces and system (protocol %d, needs %d); update it via Nodes → Update agents",
 "de agent op %s is te oud voor koppelingen (protocol %d, %d nodig); werk hem bij via Nodes → Agents bijwerken en probeer opnieuw": "the agent on %s is too old for links (protocol %d, %d needed); update it via Nodes → Update agents and try again",
 "de agent op %s is te oud voor verkeer (protocol %d, %d nodig); werk hem bij via Nodes → Agents bijwerken": "the agent on %s is too old for traffic (protocol %d, needs %d); update it via Nodes → Update agents",

@@ -314,6 +314,9 @@ func (r *RunExecutor) pveCreate(ctx context.Context, dir string, p *protocol.PVE
 	if c.Keyctl {
 		features = append(features, "keyctl=1")
 	}
+	if c.Fuse {
+		features = append(features, "fuse=1")
+	}
 	if len(features) > 0 {
 		argv = append(argv, "--features", strings.Join(features, ","))
 	}

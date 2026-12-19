@@ -52,6 +52,9 @@ type Template struct {
 	// Toepassen en Herstel zetten het ook bij een bestaande gast die het
 	// cluster overnam, als het uit staat.
 	Autostart bool `yaml:"autostart"`
+	// Fuse: een nieuwe CT van een uitrol krijgt de feature fuse=1, voor een
+	// FUSE-mount in de CT (SeaweedFS van het mediaplatform, test 19/12).
+	Fuse bool `yaml:"fuse"`
 	// NoSnapshot: geen Proxmox-snapshot vóór Toepassen (incident 7/12 op
 	// media3). Een snapshot bevriest een CT, en een FUSE-mount erin (zoals
 	// de weed-mount van het mediaplatform) kan niet bevriezen: de CT bleef

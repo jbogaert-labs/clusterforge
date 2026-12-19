@@ -13,6 +13,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 ## [0.13.0] - 2026-12-19
 
 ### Fixed
+- Patroni did not start after a reboot on nodes where the hardening step had run: it set `/etc/patroni/clusterforge.yml` to root:root 0640, while Patroni runs as `postgres` (PermissionError). The hardening step and the PostgreSQL/Patroni template now set root:postgres 0640, and the hardening check counts a Patroni config that postgres cannot read as work, so the next Apply repairs it. The agent also repairs it when it starts (also after a reboot or an agent update) and starts Patroni again if it had failed for that reason. Apply no longer flips the file between 0644 and 0640 (and reloads Patroni) on every run.
 - Web interface: Next.js updated from 16.3.8 to 16.5.3, which closes the published Next.js advisories (two critical, one high). The interface is a static export served by the Go server, so these mainly affected the development server, but `pnpm audit` is clean again apart from one moderate advisory in a build-time dependency.
 - `go test ./...` passes again on the public repository: the Grafana dashboard check is skipped when `docs/grafana-dashboard.json` is not there.
 - Database reads: about 57 places did not check for an error after reading rows, so a database error mid-read silently gave an incomplete result (for example fewer peers or VIPs in the firewall input, or findings wrongly marked as resolved). They now handle it like a failed query.

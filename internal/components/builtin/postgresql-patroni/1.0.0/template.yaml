@@ -148,10 +148,14 @@ roles:
           path: /etc/patroni/clusterforge.env
           template: patroni.env.tmpl
           mode: "0600"
+      # Patroni draait als postgres en leest dit bestand bij elke start:
+      # root:postgres 0640, zoals de verharding het ook zet. Met root:root
+      # 0640 startte Patroni na een herstart niet meer (PermissionError).
       - file:
           path: /etc/patroni/clusterforge.yml
           template: patroni.yml.tmpl
-          mode: "0644"
+          mode: "0640"
+          group: postgres
           notify: [service:patroni:reload]
       # patronictl als root zonder KeyError 'password' (7/12): deze
       # wrapper in /usr/local/sbin (voor /usr/bin in het PATH van root)

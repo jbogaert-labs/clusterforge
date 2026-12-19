@@ -10,6 +10,17 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Fixed
+- Web interface: Next.js updated from 16.3.8 to 16.5.3, which closes the published Next.js advisories (two critical, one high). The interface is a static export served by the Go server, so these mainly affected the development server, but `pnpm audit` is clean again apart from one moderate advisory in a build-time dependency.
+- `go test ./...` passes again on the public repository: the Grafana dashboard check is skipped when `docs/grafana-dashboard.json` is not there.
+- Database reads: about 57 places did not check for an error after reading rows, so a database error mid-read silently gave an incomplete result (for example fewer peers or VIPs in the firewall input, or findings wrongly marked as resolved). They now handle it like a failed query.
+- Settings → API and the generated runbook no longer point to internal documents (docs/grafana.md, docs/meldingen.md, docs/recepten-bijwerken.md) that are not in the repository.
+
+### Added
+- A CI workflow on every pull request and push to `main`: gofmt, `go vet`, Go tests with the race detector, and for the web interface typecheck, lint, the translation check and a build.
+
+## [0.12.0] - 2026-12-18
+
 ### Changed
 - The app templates (VaultX, cssthema, homepage, media platform, Lokale AI, ModLab) now get their code and images from the jbogaert-labs organisation instead of the old personal repositories. The version defaults to `latest`: at the rollout ClusterForge looks up the newest release on GitHub (for example VaultX v0.9.3, Lokale AI 0.3.7, ModLab 1.6.0) and pins it in the cluster spec, so every node gets the same version and a cluster never changes version on its own. `latest` also works when you change a cluster or in a spec in Git. Without access to GitHub the rollout asks for a version instead.
 - Existing clusters keep the version they run. A version that only exists in the old repository (an existing cluster or a takeover of an older install) is still fetched from there, without mixing up the tags of the two repositories.
@@ -18,13 +29,6 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 ### Added
 - A Language option (English or Dutch) when you roll out VaultX, cssthema, homepage, the media platform and ClusterForge: it sets the default language of the app and wins over the language of a taken-over install. Lokale AI gets the language of its installer. Left empty, the app keeps its own default.
 - Template parameters can offer a fixed list of text values (shown as a drop-down) and can name the GitHub repository whose newest release `latest` becomes.
-
-### Fixed
-- Web interface: Next.js updated from 16.3.8 to 16.5.3, which closes the published Next.js advisories (two critical, one high). The interface is a static export served by the Go server, so these mainly affected the development server, but `pnpm audit` is clean again apart from one moderate advisory in a build-time dependency.
-- `go test ./...` passes again on the public repository: the Grafana dashboard check is skipped when `docs/grafana-dashboard.json` is not there.
-
-### Added
-- A CI workflow on every pull request and push to `main`: gofmt, `go vet`, Go tests with the race detector, and for the web interface typecheck, lint, the translation check and a build.
 
 ## [0.11.0] - 2026-12-18
 

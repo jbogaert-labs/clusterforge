@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -791,6 +792,12 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return s
 	case "cluster.database_password":
 		return fmt.Sprintf("Gebruiker %s van %s van cluster %s kreeg een nieuw wachtwoord", str(p, "user"), str(p, "component"), name)
+	case "cluster.database_query":
+		s := fmt.Sprintf("Schrijfquery in %s van cluster %s op %s", cmp.Or(str(p, "database"), "-"), name, str(p, "node"))
+		if a, ok := p["affected"].(float64); ok && a >= 0 {
+			s += fmt.Sprintf(" (%d rijen)", int(a))
+		}
+		return s + colon(str(p, "error"))
 	case "cluster.database_user_dropped":
 		return fmt.Sprintf("Gebruiker %s weggehaald uit %s van cluster %s", str(p, "user"), str(p, "component"), name)
 	case "cluster.sync_not_added":

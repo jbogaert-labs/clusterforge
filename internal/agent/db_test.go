@@ -250,7 +250,7 @@ func TestHandleDB(t *testing.T) {
 	if res := req(protocol.DBRequest{ID: "1", Op: protocol.DBStatus}); res.Error != "" || res.Servers == nil {
 		t.Errorf("status: %+v", res)
 	}
-	if res := req(protocol.DBRequest{ID: "2", Op: "query"}); !strings.Contains(res.Error, "onbekend") {
+	if res := req(protocol.DBRequest{ID: "2", Op: "vrije_sql"}); !strings.Contains(res.Error, "onbekend") {
 		t.Errorf("onbekend verzoek: %+v", res)
 	}
 	if res := req(protocol.DBRequest{ID: "3", Op: protocol.DBStatus, Deadline: time.Now().Add(-time.Second)}); !strings.Contains(res.Error, "verlopen") {

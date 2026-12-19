@@ -146,6 +146,7 @@ var Known = map[string]Spec{
 	"cluster.database_dropped":         {CategoryInventory, "Database weggehaald"},
 	"cluster.database_password":        {CategoryInventory, "Nieuw wachtwoord voor databasegebruiker"},
 	"cluster.database_user_dropped":    {CategoryInventory, "Databasegebruiker weggehaald"},
+	"cluster.database_query":           {CategoryInventory, "Schrijfquery uitgevoerd (Databasebeheer)"},
 	"cluster.database_trial_ok":        {CategoryInventory, "Proefverhuizing van database gelukt"},
 	"cluster.database_trial_failed":    {CategoryInventory, "Proefverhuizing van database mislukt"},
 	"cluster.database_move_copied":     {CategoryInventory, "Database gekopieerd voor verhuizing"},

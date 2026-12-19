@@ -63,6 +63,9 @@ type Host struct {
 	// geen. Wijzig ze met Locked terwijl de agent draait.
 	MariaDB  *MariaDB
 	Postgres *Postgres
+	// Query beantwoordt een eigen query van Databasebeheer (query.go); nil
+	// geeft één kolom result met ok. Het draait onder het slot van de host.
+	Query func(q Query) QueryResult
 	// Patroni is wat Patroni over de node zegt, voor ServePatroni; nil:
 	// Patroni draait niet.
 	Patroni *Patroni
@@ -333,9 +336,17 @@ func (h *Host) ExecStdin(_ context.Context, stdin []byte, name string, args ...s
 	var err error
 	switch name {
 	case "mariadb", "mysql":
-		out, err = h.mariaWrite(string(stdin))
+		if slices.Contains(args, "--xml") {
+			out, err = h.mariaQuery(args, string(stdin))
+		} else {
+			out, err = h.mariaWrite(string(stdin))
+		}
 	case "runuser":
-		out, err = h.pgLocal(args, string(stdin))
+		if slices.Contains(args, "--csv") {
+			out, err = h.pgQuery(args, string(stdin))
+		} else {
+			out, err = h.pgLocal(args, string(stdin))
+		}
 	case "psql":
 		out, err = h.pgRemoteWrite(args, string(stdin))
 	default:

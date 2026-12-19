@@ -2031,6 +2031,42 @@ func (e DatabaseBackupFreshness) Valid() bool {
 	}
 }
 
+// Defines values for DatabaseConsoleRunEngine.
+const (
+	DatabaseConsoleRunEngineMariadb    DatabaseConsoleRunEngine = "mariadb"
+	DatabaseConsoleRunEnginePostgresql DatabaseConsoleRunEngine = "postgresql"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseConsoleRunEngine enum.
+func (e DatabaseConsoleRunEngine) Valid() bool {
+	switch e {
+	case DatabaseConsoleRunEngineMariadb:
+		return true
+	case DatabaseConsoleRunEnginePostgresql:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseConsoleTargetEngine.
+const (
+	DatabaseConsoleTargetEngineMariadb    DatabaseConsoleTargetEngine = "mariadb"
+	DatabaseConsoleTargetEnginePostgresql DatabaseConsoleTargetEngine = "postgresql"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseConsoleTargetEngine enum.
+func (e DatabaseConsoleTargetEngine) Valid() bool {
+	switch e {
+	case DatabaseConsoleTargetEngineMariadb:
+		return true
+	case DatabaseConsoleTargetEnginePostgresql:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatabaseGroupEngine.
 const (
 	DatabaseGroupEngineMariadb    DatabaseGroupEngine = "mariadb"
@@ -10667,6 +10703,161 @@ type DatabaseBackupFreshness string
 type DatabaseBackups struct {
 	Items []DatabaseBackup `json:"items"`
 }
+
+// DatabaseConsoleColumn defines model for DatabaseConsoleColumn.
+type DatabaseConsoleColumn struct {
+	// Key PRI, UNI of MUL (MariaDB), PRI (PostgreSQL), of leeg
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	Nullable bool   `json:"nullable"`
+	Type     string `json:"type"`
+}
+
+// DatabaseConsoleLogLine defines model for DatabaseConsoleLogLine.
+type DatabaseConsoleLogLine struct {
+	At time.Time `json:"at"`
+
+	// Code Vertaald door de webinterface (dbc.log.<code>)
+	Code string `json:"code"`
+
+	// Detail Tekst van de database of de agent
+	Detail string `json:"detail"`
+
+	// Level info, ok, warn of error
+	Level string `json:"level"`
+
+	// Node De hostname; leeg voor de server zelf
+	Node   string            `json:"node"`
+	Params map[string]string `json:"params"`
+}
+
+// DatabaseConsoleNodeRef defines model for DatabaseConsoleNodeRef.
+type DatabaseConsoleNodeRef struct {
+	Hostname string             `json:"hostname"`
+	NodeId   openapi_types.UUID `json:"node_id"`
+}
+
+// DatabaseConsoleResult defines model for DatabaseConsoleResult.
+type DatabaseConsoleResult struct {
+	// Affected Geraakte rijen van het laatste statement; -1 als onbekend
+	Affected   int64                         `json:"affected"`
+	Columns    []string                      `json:"columns"`
+	DurationMs int64                         `json:"duration_ms"`
+	Error      string                        `json:"error"`
+	Hostname   string                        `json:"hostname"`
+	NodeId     openapi_types.UUID            `json:"node_id"`
+	Rows       [][]nullable.Nullable[string] `json:"rows"`
+	Tag        string                        `json:"tag"`
+	Truncated  bool                          `json:"truncated"`
+}
+
+// DatabaseConsoleRun defines model for DatabaseConsoleRun.
+type DatabaseConsoleRun struct {
+	ClusterId   openapi_types.UUID       `json:"cluster_id"`
+	ClusterName string                   `json:"cluster_name"`
+	ComponentId openapi_types.UUID       `json:"component_id"`
+	Database    string                   `json:"database"`
+	Engine      DatabaseConsoleRunEngine `json:"engine"`
+	Error       *DatabaseConsoleLogLine  `json:"error,omitempty"`
+	FinishedAt  *time.Time               `json:"finished_at,omitempty"`
+	Id          openapi_types.UUID       `json:"id"`
+	Log         []DatabaseConsoleLogLine `json:"log"`
+	Nodes       []DatabaseConsoleRunNode `json:"nodes"`
+	Results     []DatabaseConsoleResult  `json:"results"`
+	Sql         string                   `json:"sql"`
+	StartedAt   time.Time                `json:"started_at"`
+
+	// State running, done of failed
+	State  string `json:"state"`
+	Target string `json:"target"`
+	Write  bool   `json:"write"`
+}
+
+// DatabaseConsoleRunEngine defines model for DatabaseConsoleRun.Engine.
+type DatabaseConsoleRunEngine string
+
+// DatabaseConsoleRunInput defines model for DatabaseConsoleRunInput.
+type DatabaseConsoleRunInput struct {
+	ClusterId   openapi_types.UUID `json:"cluster_id"`
+	ComponentId openapi_types.UUID `json:"component_id"`
+
+	// Confirm De slug van een productiecluster
+	Confirm *string `json:"confirm,omitempty"`
+
+	// Database Leeg is geen database (MariaDB) of postgres
+	Database *string `json:"database,omitempty"`
+
+	// MaxRows Hoogstens zoveel rijen (standaard 500, hoogstens 5000)
+	MaxRows *int   `json:"max_rows,omitempty"`
+	Sql     string `json:"sql"`
+
+	// Target auto (de agents spreken af wie uitvoert), all (lezen op elke datanode) of het id van een datanode
+	Target *string `json:"target,omitempty"`
+
+	// Write Zonder write is de sessie alleen-lezen
+	Write *bool `json:"write,omitempty"`
+}
+
+// DatabaseConsoleRunNode defines model for DatabaseConsoleRunNode.
+type DatabaseConsoleRunNode struct {
+	Executor bool               `json:"executor"`
+	Hostname string             `json:"hostname"`
+	NodeId   openapi_types.UUID `json:"node_id"`
+
+	// Position Laatste transactie bij Galera; -1 als onbekend
+	Position int64 `json:"position"`
+
+	// Role Wat de agent zei: synced, donor, joiner, primary, replica, ... of leeg
+	Role string `json:"role"`
+
+	// State waiting, agreed, running, done, confirmed, behind, failed of skipped
+	State string `json:"state"`
+}
+
+// DatabaseConsoleSchema defines model for DatabaseConsoleSchema.
+type DatabaseConsoleSchema struct {
+	Tables []DatabaseConsoleTable `json:"tables"`
+
+	// Truncated Er waren meer kolommen dan in één antwoord passen
+	Truncated bool `json:"truncated"`
+}
+
+// DatabaseConsoleSchemaInput defines model for DatabaseConsoleSchemaInput.
+type DatabaseConsoleSchemaInput struct {
+	ClusterId   openapi_types.UUID `json:"cluster_id"`
+	ComponentId openapi_types.UUID `json:"component_id"`
+	Database    string             `json:"database"`
+}
+
+// DatabaseConsoleTable defines model for DatabaseConsoleTable.
+type DatabaseConsoleTable struct {
+	Columns []DatabaseConsoleColumn `json:"columns"`
+	Name    string                  `json:"name"`
+
+	// Rows Geschat aantal rijen; -1 als onbekend
+	Rows   int64  `json:"rows"`
+	Schema string `json:"schema"`
+	View   bool   `json:"view"`
+}
+
+// DatabaseConsoleTarget defines model for DatabaseConsoleTarget.
+type DatabaseConsoleTarget struct {
+	ClusterId   openapi_types.UUID `json:"cluster_id"`
+	ClusterName string             `json:"cluster_name"`
+	ClusterSlug string             `json:"cluster_slug"`
+
+	// Component De titel van het onderdeel
+	Component   string                      `json:"component"`
+	ComponentId openapi_types.UUID          `json:"component_id"`
+	Engine      DatabaseConsoleTargetEngine `json:"engine"`
+
+	// Environment lab, test of prod; op prod vraagt een schrijfquery de slug ter bevestiging
+	Environment string                   `json:"environment"`
+	Nodes       []DatabaseConsoleNodeRef `json:"nodes"`
+}
+
+// DatabaseConsoleTargetEngine defines model for DatabaseConsoleTarget.Engine.
+type DatabaseConsoleTargetEngine string
 
 // DatabaseGalera defines model for DatabaseGalera.
 type DatabaseGalera struct {
@@ -22503,6 +22694,12 @@ type UpdateCrowdSecNotifyJSONRequestBody = CrowdSecNotifyInput
 // UpdateCrowdSecSettingsJSONRequestBody defines body for UpdateCrowdSecSettings for application/json ContentType.
 type UpdateCrowdSecSettingsJSONRequestBody = CrowdSecSettingsInput
 
+// StartDatabaseConsoleRunJSONRequestBody defines body for StartDatabaseConsoleRun for application/json ContentType.
+type StartDatabaseConsoleRunJSONRequestBody = DatabaseConsoleRunInput
+
+// GetDatabaseConsoleSchemaJSONRequestBody defines body for GetDatabaseConsoleSchema for application/json ContentType.
+type GetDatabaseConsoleSchemaJSONRequestBody = DatabaseConsoleSchemaInput
+
 // StartDatabaseMoveJSONRequestBody defines body for StartDatabaseMove for application/json ContentType.
 type StartDatabaseMoveJSONRequestBody = DatabaseMoveInput
 
@@ -23813,6 +24010,18 @@ type ServerInterface interface {
 	// UpdateCrowdSecSettings CrowdSec-instellingen bewaren (admin)
 	// (PUT /crowdsec/settings)
 	UpdateCrowdSecSettings(w http.ResponseWriter, r *http.Request)
+	// StartDatabaseConsoleRun Een eigen query starten (alleen admins). De agents van de datanodes spreken af wie uitvoert, die voert uit, en na een schrijfquery bevestigen de andere dat de wijziging bij hen is. Volg de run met getDatabaseConsoleRun. Een schrijfquery komt in het logboek; op een productiecluster vraagt ze de slug ter bevestiging.
+	// (POST /database-console/runs)
+	StartDatabaseConsoleRun(w http.ResponseWriter, r *http.Request)
+	// GetDatabaseConsoleRun Een run met de live log per node en de resultaten; een afgeronde run blijft een uur bewaard (alleen admins)
+	// (GET /database-console/runs/{runId})
+	GetDatabaseConsoleRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// GetDatabaseConsoleSchema De tabellen en kolommen van een database, gelezen op de node die schrijft (alleen admins)
+	// (POST /database-console/schema)
+	GetDatabaseConsoleSchema(w http.ResponseWriter, r *http.Request)
+	// ListDatabaseConsoleTargets De databases van de clusters die Databasebeheer kan openen (MariaDB Galera en PostgreSQL met Patroni), met hun datanodes
+	// (GET /database-console/targets)
+	ListDatabaseConsoleTargets(w http.ResponseWriter, r *http.Request)
 	// ListDatabases De MariaDB- en PostgreSQL-servers die de agents melden
 	// (GET /databases)
 	ListDatabases(w http.ResponseWriter, r *http.Request)
@@ -26765,6 +26974,30 @@ func (_ Unimplemented) TestCrowdSecNotify(w http.ResponseWriter, r *http.Request
 // UpdateCrowdSecSettings CrowdSec-instellingen bewaren (admin)
 // (PUT /crowdsec/settings)
 func (_ Unimplemented) UpdateCrowdSecSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartDatabaseConsoleRun Een eigen query starten (alleen admins). De agents van de datanodes spreken af wie uitvoert, die voert uit, en na een schrijfquery bevestigen de andere dat de wijziging bij hen is. Volg de run met getDatabaseConsoleRun. Een schrijfquery komt in het logboek; op een productiecluster vraagt ze de slug ter bevestiging.
+// (POST /database-console/runs)
+func (_ Unimplemented) StartDatabaseConsoleRun(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDatabaseConsoleRun Een run met de live log per node en de resultaten; een afgeronde run blijft een uur bewaard (alleen admins)
+// (GET /database-console/runs/{runId})
+func (_ Unimplemented) GetDatabaseConsoleRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDatabaseConsoleSchema De tabellen en kolommen van een database, gelezen op de node die schrijft (alleen admins)
+// (POST /database-console/schema)
+func (_ Unimplemented) GetDatabaseConsoleSchema(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDatabaseConsoleTargets De databases van de clusters die Databasebeheer kan openen (MariaDB Galera en PostgreSQL met Patroni), met hun datanodes
+// (GET /database-console/targets)
+func (_ Unimplemented) ListDatabaseConsoleTargets(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -36220,6 +36453,74 @@ func (siw *ServerInterfaceWrapper) UpdateCrowdSecSettings(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCrowdSecSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartDatabaseConsoleRun operation middleware
+func (siw *ServerInterfaceWrapper) StartDatabaseConsoleRun(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartDatabaseConsoleRun(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDatabaseConsoleRun operation middleware
+func (siw *ServerInterfaceWrapper) GetDatabaseConsoleRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDatabaseConsoleRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDatabaseConsoleSchema operation middleware
+func (siw *ServerInterfaceWrapper) GetDatabaseConsoleSchema(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDatabaseConsoleSchema(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDatabaseConsoleTargets operation middleware
+func (siw *ServerInterfaceWrapper) ListDatabaseConsoleTargets(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDatabaseConsoleTargets(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -49127,6 +49428,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/clusters/{clusterId}/components/{componentId}/metrics", wrapper.GetComponentMetrics)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/database-console/targets", wrapper.ListDatabaseConsoleTargets)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/database-console/schema", wrapper.GetDatabaseConsoleSchema)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/database-console/runs", wrapper.StartDatabaseConsoleRun)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/database-console/runs/{runId}", wrapper.GetDatabaseConsoleRun)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/clusters/{clusterId}/components/{componentId}/databases", wrapper.ListComponentDatabases)

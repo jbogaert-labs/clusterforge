@@ -140,6 +140,11 @@ var Catalog = []Plugin{
 	// documentatie, koffielink, bijwerken met één klik).
 	{Key: "over-updates", Name: "Over & updates", Description: "Instellingen → Over & updates: de versie (versie, commit, builddatum), nieuwe releases met release-notes (GitHub Releases, URL instelbaar), bijwerken met één klik via de zelfupdate (back-up vooraf, healthcheck, terugdraaien), een link naar de documentatie en een bescheiden koffielink. Zonder release-URL kijkt ClusterForge nergens naar buiten.",
 		Default: true, Loops: []string{"releasecheck"}, API: []string{"/about"}, Web: []string{"/instellingen/over"}, Events: []string{"about."}},
+	// Jonas 19/12: "een tool om de databases te managen, queries draaien,
+	// iets als DBeaver maar speciaal voor de ClusterForge-omgeving, met
+	// agents die het afspreken en uitvoeren, en een live log van alle 3".
+	{Key: "databasebeheer", Experimental: true, Name: "Databasebeheer", Description: "Een SQL-console voor de databases van de clusters (MariaDB Galera en PostgreSQL met Patroni), zoals DBeaver: schema, query-editor en resultaten. De agents van de datanodes spreken eerst af wie uitvoert (de Synced node met het VIP, of de primary), die voert de query uit, en na een schrijfquery bevestigen de andere dat de wijziging bij hen is. Per node een live log met de stappen van de agent en het journal van de database. Standaard alleen-lezen; schrijven alleen voor admins, op prod met de slug ter bevestiging, en elke schrijfquery komt in het logboek.",
+		Default: true, API: []string{"/database-console"}, Web: []string{"/databases/beheer"}, Events: []string{"cluster.database_query"}},
 	{Key: "assistant", Name: "Assistent", Description: "De assistent die vragen over de omgeving beantwoordt.",
 		Default: true, API: []string{"/assistant"}, Web: []string{"/assistent"}, Events: []string{"assistant."}},
 	// Jonas 7/12: AI met het lokale model op de AI-machine (Ollama, Qwen).

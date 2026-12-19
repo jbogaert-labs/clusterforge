@@ -4,7 +4,8 @@ package agent
 // socket, als root met unix_socket en als postgres met peer-authenticatie,
 // zoals Debian ze instelt. Hij heeft dus geen wachtwoord nodig. Hij voert
 // alleen de vaste query's uit dbsql uit, op de catalogus en de status, en
-// leest nooit een rij uit een tabel van een app.
+// leest nooit een rij uit een tabel van een app. De enige uitzondering is
+// de eigen query van Databasebeheer die een admin vraagt (dbquery.go).
 
 import (
 	"cmp"
@@ -123,6 +124,8 @@ func (a *Agent) handleDB(data []byte) protocol.DBResponse {
 		res = a.pgMigrate(ctx, req.Migrate)
 	case req.Op == protocol.DBWriteProbe:
 		res = a.writeProbe(ctx, req.Engine, req.Probe)
+	case req.Op == protocol.DBQuery:
+		res = a.dbQuery(ctx, req.Engine, req.Query)
 	default:
 		res = a.dbOp(ctx, req)
 	}

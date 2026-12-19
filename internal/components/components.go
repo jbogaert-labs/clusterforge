@@ -116,6 +116,10 @@ type Service struct {
 	// nul wacht, is een race.
 	wgMu sync.Mutex
 
+	// queries zijn de runs van Databasebeheer (dbquery.go).
+	queries   *queryRuns
+	queryOnce sync.Once
+
 	// Memory geeft per node het geheugengebruik in procent, zeven dagen
 	// lang 95% van de tijd niet overschreden. Mag nil zijn; het plan zegt
 	// dan dat het niet weet wat de app gebruikt.

@@ -257,6 +257,15 @@ export const navGroups: NavGroup[] = [
         href: "/databases",
         label: "Databases",
         keywords: "mariadb galera postgresql patroni dump",
+        tabs: [
+          { href: "/databases", label: "Overzicht" },
+          {
+            href: "/databases/beheer",
+            label: "Databasebeheer",
+            adminOnly: true,
+            keywords: "sql query console dbeaver select schema tabellen kolommen uitvoeren agents live log",
+          },
+        ],
       },
       {
         href: "/apps/modlab",

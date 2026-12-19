@@ -34,6 +34,12 @@ const Kind = "zabbixagent.apply"
 // RetryFailed is hoe lang een mislukte automatische toepassing wacht.
 const RetryFailed = time.Hour
 
+// MaxAutoFailures: na zoveel mislukte pogingen na elkaar met dezelfde
+// instellingen stopt automatisch toepassen (test 19/12: kali en pikaosz4
+// faalden elk halfuur met dezelfde fout). Andere instellingen, een nieuwe
+// sleutel, een nieuw script of Toepassen met de hand beginnen opnieuw.
+const MaxAutoFailures = 2
+
 // Service beheert zabbix-agent2 op de nodes.
 type Service struct {
 	pool   *pgxpool.Pool
@@ -406,7 +412,13 @@ func (s *Service) apply(ctx context.Context, j *jobs.Job) error {
 		actor = events.User(*j.RequestedBy)
 	}
 	if err != nil {
-		_, _ = s.pool.Exec(bg, `UPDATE zabbix_agent_nodes SET apply_error = $2, apply_failed_at = now() WHERE node_id = $1`, p.NodeID, err.Error())
+		hash := ""
+		if set, serr := s.Settings(bg); serr == nil {
+			hash = n.Config(set).Hash()
+		}
+		_, _ = s.pool.Exec(bg, `UPDATE zabbix_agent_nodes SET apply_error = $2, apply_failed_at = now(), apply_failed_hash = $3,
+			apply_failures = CASE WHEN apply_failed_hash = $3 AND $3 <> '' THEN apply_failures + 1 ELSE 1 END WHERE node_id = $1`,
+			p.NodeID, err.Error(), hash)
 		s.event(bg, actor, &n, "zabbixagent.apply_failed", map[string]any{"job_id": j.ID.String(), "error": err.Error()})
 		return err
 	}
@@ -515,7 +527,7 @@ func (s *Service) applySteps(ctx context.Context, j *jobs.Job, p applyParams) er
 		return err
 	}
 	_, err = s.pool.Exec(context.WithoutCancel(ctx), `UPDATE zabbix_agent_nodes SET applied_hash = $2, applied_at = now(), apply_error = '',
-		apply_failed_at = NULL, zabbix_host_id = coalesce(nullif($3, ''), zabbix_host_id) WHERE node_id = $1`, n.NodeID, cfg.Hash(), hostID)
+		apply_failed_at = NULL, apply_failed_hash = '', apply_failures = 0, zabbix_host_id = coalesce(nullif($3, ''), zabbix_host_id) WHERE node_id = $1`, n.NodeID, cfg.Hash(), hostID)
 	return err
 }
 
@@ -561,6 +573,9 @@ func (s *Service) Tick(ctx context.Context) error {
 			continue
 		}
 		if n.ApplyFailedAt != nil && now.Sub(*n.ApplyFailedAt) < RetryFailed {
+			continue
+		}
+		if n.AutoPaused {
 			continue
 		}
 		if n.Enabled && !n.Pending {

@@ -10,6 +10,18 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Fixed
+- Deploy wizard (new CTs, fully automatic): the suggested CT number could belong to an old node whose CT no longer exists (for example a node "Docker" still linked to 160). `pct create` worked, but linking the node failed on `nodes_proxmox_vm_key`, the inventory then linked the old node to the new CT, and the failed deploy showed "no CT or VM yet", so Clean up left the new CT behind. The suggestion now skips numbers that a node is still linked to; a number you choose yourself still works, and the deploy removes the old link first (logged in the step, event `node.proxmox_unlinked`). The same applies to VMs cloned from a template. A failed deploy now reads the CT or VM number from the step that created it when the node never got linked, so Clean up knows the guest.
+- Zabbix: a helper script in `/usr/local/lib/clusterforge/` that came from an older template stayed on the node until someone ran Apply. On a node deployed in November, the old `zabbix-db.sh` checked table `config` (gone since Zabbix 7.4), failed thousands of times and even advised to delete the database. ClusterForge now updates these managed scripts itself: every 15 minutes it starts a normal Repair drift for the scripts in that folder that differ from the template (node by node, with the health gate), and nothing else. It tries the same difference at most once a day; if the repair fails, it stays on the Drift page. Event `drift.script_repair_requested`. The current template never advises deleting a database.
+- Zabbix agent: Apply failed on Debian and Ubuntu derivatives such as Kali (`ID_LIKE=debian`) and PikaOS (`ID_LIKE=ubuntu`). The install script now also reads `ID_LIKE` and uses the repository of the base: the Debian version from `/etc/debian_version` (rolling releases such as kali-rolling get the newest stable, Debian 13), or the Ubuntu LTS from `UBUNTU_CODENAME` (24.04 when unknown). Nodes that failed before get a new attempt automatically because the script changed.
+- Zabbix agent: automatic Apply no longer retries forever. After two failures in a row with the same settings it stops (the Zabbix page says so) until the settings, the key or the script change; Apply by hand always works. New columns in migration 00257.
+- Failover test, scenario "stop a service" (nginx, haproxy): the test reported FAIL ("no other node took over") although the VIP moved to the other node within seconds. It waited for every VIP on the target node to move, including the own VIP of PostgreSQL that follows the primary and stays put when nginx stops. Stopping a service now only waits for the VIP of the test.
+- Failover test on the VIP of a database (stop the database): the check before the test refused when the ClusterForge server could not reach the database port on the VIP, which is normal because the firewall only allows the database from the cluster nodes. When a write test runs via another data node, the test now starts and measures the interruption from those writes instead of from the server.
+- Failover test: the default probe for VaultX was `/`, which VaultX redirects to https (301), so the check before the test refused. Templates can now name a probe path (`failover_probe`); VaultX uses `/health`. When a probe gets a redirect, the message says where it goes and suggests a path that does not redirect.
+
+### Added
+- Health score, Platform card: "Node linked to a CT or VM that no longer exists", for nodes whose Proxmox number is not in a Proxmox link that was read without error in the last 10 minutes.
+
 ## [0.13.0] - 2026-12-19
 
 ### Fixed

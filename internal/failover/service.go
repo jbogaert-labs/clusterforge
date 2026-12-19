@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -611,6 +612,8 @@ func (s *Service) Options(ctx context.Context, clusterID uuid.UUID) (Options, er
 type clusterTemplate struct {
 	failback bool
 	checks   []templates.Check
+	// probePath is failover_probe van de template.
+	probePath string
 }
 
 // probe is de http-controle van de template voor dit VIP, of anders de
@@ -629,6 +632,11 @@ func (t clusterTemplate) probe(vip string) Probe {
 			p.HTTP.Path = "/"
 		}
 		if p.Validate() == nil {
+			return p
+		}
+	}
+	if t.probePath != "" {
+		if p := (Probe{HTTP: &HTTPProbe{Path: t.probePath, Expect: http.StatusOK}}); p.Validate() == nil {
 			return p
 		}
 	}
@@ -656,7 +664,7 @@ func (s *Service) templateOf(c store.Cluster) clusterTemplate {
 	if !ok {
 		return out
 	}
-	out.failback = tpl.Failback
+	out.failback, out.probePath = tpl.Failback, tpl.FailoverProbe
 	if spec.Cluster == (templates.ClusterInfo{}) {
 		spec.Cluster = templates.ClusterInfo{Name: c.Name, Slug: c.Slug, Environment: string(c.Environment)}
 	}
@@ -722,6 +730,11 @@ type Plan struct {
 	// schrijftest via het VIP van een ervan.
 	Databases []DatabaseRef `json:"databases,omitempty"`
 	Writes    *WritePlan    `json:"writes,omitempty"`
+	// ProbeVia: de server bereikt het VIP van de database niet (de
+	// firewall laat de database alleen toe vanaf de clusternodes, test
+	// 19/12); de meting volgt dan het schrijven via deze datanode in plaats
+	// van de probe van de server.
+	ProbeVia string `json:"probe_via,omitempty"`
 	// Restart zijn bij alles herstarten de nodes die herstarten.
 	Restart *RestartPlan `json:"restart,omitempty"`
 }
@@ -862,8 +875,13 @@ func (s *Service) precheck(ctx context.Context, c store.Cluster, def Definition,
 		} else {
 			add("Reservenode", false, "geen andere actieve node met een verse heartbeat, keepalived actief en "+def.VIP+" in zijn configuratie")
 		}
-		if def.Scenario == DatabaseStop || def.Scenario == RestartAll {
-			// Alleen het VIP van de database volgt de database.
+		if def.Scenario == DatabaseStop || def.Scenario == RestartAll || def.Scenario == ServiceStop {
+			// Alleen het VIP van de database volgt de database. Een dienst
+			// stoppen (nginx, haproxy) verplaatst alleen het VIP van de
+			// test: een ander VIP op dezelfde node, zoals het eigen VIP van
+			// PostgreSQL dat de primary volgt, blijft staan (test 19/12,
+			// test-vaultx: de overname naar -02 na 3 s telde niet omdat
+			// het db-VIP op -01 bleef).
 			plan.TargetVIPs = []string{def.VIP}
 		}
 		if len(dbs) > 0 {
@@ -891,7 +909,13 @@ func (s *Service) precheck(ctx context.Context, c store.Cluster, def Definition,
 	}
 
 	if err := s.probeTimes(ctx, def, 3); err != nil {
-		add("Probe", false, fmt.Sprintf("%s antwoordt niet op %s: %v; de server moet het VIP rechtstreeks kunnen bereiken", def.VIP, def.Probe, err))
+		if w := plan.Writes; w != nil && def.Scenario == DatabaseStop && def.Probe.TCP != nil && w.VIP == def.VIP && w.Port == def.Probe.TCP.Port {
+			plan.ProbeVia = w.Prober.Hostname
+			add("Probe", true, fmt.Sprintf("de server bereikt %s niet op %s (%v); de firewall laat de database alleen toe vanaf de clusternodes, "+
+				"dus de meting volgt het schrijven via %s", def.VIP, def.Probe, err, w.Prober.Hostname))
+		} else {
+			add("Probe", false, fmt.Sprintf("%s antwoordt niet op %s: %v; de server moet het VIP rechtstreeks kunnen bereiken", def.VIP, def.Probe, err))
+		}
 	} else {
 		add("Probe", true, fmt.Sprintf("%s: %s, drie keer na elkaar", def.VIP, def.Probe))
 	}

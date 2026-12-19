@@ -16,6 +16,8 @@ cluster_type: generic
 # VaultX draait op elke node; het VIP hoort bij de gezondste node met de
 # hoogste prioriteit en mag dus terugspringen.
 failback: true
+# nginx van VaultX stuurt / door naar https; /health nooit (test 19/12).
+failover_probe: /health
 
 # PostgreSQL (Patroni) op alle nodes, met een eigen VIP op de primary.
 # ClusterForge maakt daarna de gebruiker en de database vaultx (eigenaar).

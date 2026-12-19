@@ -116,6 +116,11 @@ func (n NetProber) Probe(ctx context.Context, vip string, p Probe) error {
 	}
 	_ = res.Body.Close()
 	if res.StatusCode != p.HTTP.Expect {
+		if loc := res.Header.Get("Location"); res.StatusCode >= 300 && res.StatusCode < 400 && loc != "" {
+			// Test 19/12: VaultX stuurt / door naar https.
+			return fmt.Errorf("status %d in plaats van %d: %s stuurt door naar %s; kies als probe een pad dat niet doorstuurt, zoals /health",
+				res.StatusCode, p.HTTP.Expect, p.HTTP.Path, loc)
+		}
 		return fmt.Errorf("status %d in plaats van %d", res.StatusCode, p.HTTP.Expect)
 	}
 	return nil

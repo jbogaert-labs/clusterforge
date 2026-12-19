@@ -243,6 +243,7 @@ var classes = map[string]Class{
 	"drift.detected": ClassChange, "drift.changed": ClassChange, "drift.resolved": ClassInfo,
 	"drift.check_failed": ClassInfo, "drift.ignore_added": ClassInfo, "drift.ignore_removed": ClassInfo,
 	"drift.baseline_set": ClassInfo, "drift.remediation_requested": ClassChange,
+	"drift.script_repair_requested": ClassChange, "node.proxmox_unlinked": ClassChange,
 
 	"failover_test.created": ClassInfo, "failover_test.updated": ClassInfo, "failover_test.deleted": ClassInfo,
 	"failover.fault_injected": ClassChange, "failover.fault_cleared": ClassChange, "failover.finished": ClassInfo,

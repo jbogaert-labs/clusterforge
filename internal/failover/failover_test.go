@@ -110,7 +110,8 @@ func TestNetProber(t *testing.T) {
 		t.Errorf("404: %v", err)
 	}
 	// Een redirect volgt de probe niet: het VIP zelf moet antwoorden.
-	if err := n.Probe(ctx, "10.0.20.10", Probe{HTTP: &HTTPProbe{Path: "/weg", Expect: 200}}); err == nil || !strings.Contains(err.Error(), "302") {
+	if err := n.Probe(ctx, "10.0.20.10", Probe{HTTP: &HTTPProbe{Path: "/weg", Expect: 200}}); err == nil || !strings.Contains(err.Error(), "302") ||
+		!strings.Contains(err.Error(), "/weg stuurt door naar /") {
 		t.Errorf("redirect: %v", err)
 	}
 	if err := n.Probe(ctx, "fd00::10", DefaultProbe); err != nil || host != "[fd00::10]" || dialed[len(dialed)-1] != "[fd00::10]:80" {
@@ -255,6 +256,13 @@ func TestTemplateDefaults(t *testing.T) {
 	}
 	if p := tpl.probe("10.0.20.11"); p.String() != DefaultProbe.String() {
 		t.Errorf("ander VIP: %+v", p)
+	}
+	// VaultX stuurt / door naar https: de test vraagt /health op (test 19/12).
+	vx := "vaultx"
+	vault := s.templateOf(store.Cluster{Name: "Vault", Slug: "vault", Environment: store.EnvironmentLab, TemplateName: &vx,
+		Spec: []byte(`{"template":{"name":"vaultx","version":"1.0.0"},"params":{"vip":"10.0.20.20"}}`)})
+	if p := vault.probe("10.0.20.20"); p.HTTP == nil || p.HTTP.Path != "/health" || p.HTTP.Expect != 200 {
+		t.Errorf("probe van vaultx: %+v", p)
 	}
 	manual := s.templateOf(store.Cluster{Spec: []byte(`{"baseline":{}}`)})
 	if manual.failback || manual.probe("10.0.20.10").String() != DefaultProbe.String() {

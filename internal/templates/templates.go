@@ -42,6 +42,11 @@ type Template struct {
 	// prioriteit zodra die weer gezond is (keepalived met preempt). Een
 	// failovertest verwacht dat dan standaard.
 	Failback bool `yaml:"failback"`
+	// FailoverProbe is het http-pad dat een nieuwe failovertest op het VIP
+	// standaard opvraagt (verwacht 200), als geen http-controle van de
+	// template op dat VIP staat. Voor een app die / naar https doorstuurt
+	// (test 19/12: VaultX gaf 301 op /).
+	FailoverProbe string `yaml:"failover_probe"`
 	// Autostart zegt dat elke node die een Proxmox-gast is, met de host
 	// meestart (onboot). Een nieuwe CT of VM van ClusterForge heeft dat al;
 	// Toepassen en Herstel zetten het ook bij een bestaande gast die het

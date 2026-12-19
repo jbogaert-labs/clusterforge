@@ -8,7 +8,7 @@ All notable changes to ClusterForge are listed here. The format follows [Keep a 
 
 A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z` on `main`). The release workflow then builds the images and attaches the agents; when the release has no notes, it fills them from this file (the `## [X.Y.Z]` section).
 
-## [Unreleased]
+## [0.14.0] - 2026-12-19
 
 ### Fixed
 - Deploy wizard (new CTs, fully automatic): the suggested CT number could belong to an old node whose CT no longer exists (for example a node "Docker" still linked to 160). `pct create` worked, but linking the node failed on `nodes_proxmox_vm_key`, the inventory then linked the old node to the new CT, and the failed deploy showed "no CT or VM yet", so Clean up left the new CT behind. The suggestion now skips numbers that a node is still linked to; a number you choose yourself still works, and the deploy removes the old link first (logged in the step, event `node.proxmox_unlinked`). The same applies to VMs cloned from a template. A failed deploy now reads the CT or VM number from the step that created it when the node never got linked, so Clean up knows the guest.

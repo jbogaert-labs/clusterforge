@@ -454,7 +454,13 @@ export const navGroups: NavGroup[] = [
           {
             href: "/instellingen/over",
             label: "Over & updates",
-            keywords: "about versie version release updates bijwerken update github documentatie docs koffie coffee",
+            keywords: "about versie version release updates bijwerken update self-update zelfupdate changelog live log sponsor github documentatie docs koffie coffee",
+          },
+          {
+            href: "/instellingen/crashreporter",
+            label: "Crashreporter",
+            adminOnly: true,
+            keywords: "crash crashreport crashrapport panic fout error log exporteren export bug melden issue github",
           },
         ],
       },

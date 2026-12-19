@@ -51,6 +51,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/components"
 	"github.com/Jonasz1996/clusterforge/internal/config"
 	"github.com/Jonasz1996/clusterforge/internal/configbackup"
+	"github.com/Jonasz1996/clusterforge/internal/crashreport"
 	"github.com/Jonasz1996/clusterforge/internal/cronjobs"
 	"github.com/Jonasz1996/clusterforge/internal/crowdsec"
 	"github.com/Jonasz1996/clusterforge/internal/databases"
@@ -260,6 +261,16 @@ func serve() error {
 		return err
 	}
 	log := newLogger(cfg.LogLevel)
+	// Crashreporter (Jonas 19/12): fouten en panics uit het log, en een
+	// harde crash van de vorige keer, komen in Instellingen → Crashreporter.
+	// Ook slog.Default (taken loggen hun panics daarmee) gaat erlangs.
+	hostname, _ := os.Hostname()
+	crash := crashreport.New(version, hostname, log)
+	log = slog.New(crash.Handler(log.Handler()))
+	slog.SetDefault(log)
+	if err := crash.CaptureFatal(""); err != nil {
+		log.Warn("crashreporter: harde crashes opvangen lukt niet", "err", err)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -288,6 +299,7 @@ func serve() error {
 		return err
 	}
 	go roMon.Run(ctx, 5*time.Second)
+	crash.Attach(ctx, pool)
 
 	q := store.New(pool)
 	ev := events.NewWriter(q, log)
@@ -904,7 +916,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, DockerNet: dnet, SeaweedCheck: swc, ModLab: mlab, LokaleAI: lai, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, SecUpdates: secu, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Crash: crash, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, DockerNet: dnet, SeaweedCheck: swc, ModLab: mlab, LokaleAI: lai, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, SecUpdates: secu, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,
@@ -989,6 +1001,8 @@ func serveSafe() (err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			fmt.Fprintf(os.Stderr, "panic in the server: %v\n%s", p, debug.Stack())
+			// De crashreporter toont hem bij de volgende start.
+			crashreport.WriteFatal(p, debug.Stack())
 			err = fmt.Errorf("panic in the server: %v", p)
 		}
 	}()

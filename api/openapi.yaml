@@ -2672,6 +2672,78 @@ paths:
               schema: { $ref: "#/components/schemas/AboutStatus" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /crash-reports:
+    get:
+      operationId: getCrashReports
+      summary: Crashreporter (19/12) - fouten en panics van de server, gegroepeerd, met de instellingen (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CrashReportStatus" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: clearCrashReports
+      summary: Alle meldingen van de crashreporter wissen (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted: { type: integer }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /crash-reports/settings:
+    put:
+      operationId: putCrashReportSettings
+      summary: Crashreporter instellen - aan/uit, niveau, hoeveel bewaren, adressen verbergen bij export (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CrashReportSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CrashReportSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /crash-reports/test:
+    post:
+      operationId: testCrashReport
+      summary: Een testmelding maken, om te zien dat de crashreporter werkt (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CrashReportStatus" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /crash-reports/export:
+    get:
+      operationId: exportCrashReports
+      summary: Rapport om te downloaden of in een GitHub-issue te plakken, zonder geheimen (admin)
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [md, json], default: md } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CrashReportExport" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /about/update:
     post:
       operationId: updateToRelease
@@ -17856,6 +17928,51 @@ components:
         can_update: { type: boolean }
         blocked: { type: string, description: "Waarom bijwerken met een klik niet kan; managed = beheerd door ClusterForge (stappen tonen)" }
         target_image: { type: string }
+    CrashReportSettings:
+      type: object
+      required: [enabled, min_level, keep, redact_addresses]
+      properties:
+        enabled: { type: boolean }
+        min_level: { type: string, enum: [error, warn], description: "Vanaf welk logniveau een melding bewaard wordt; panics en crashes altijd" }
+        keep: { type: integer, minimum: 20, maximum: 2000, description: Hoeveel (gegroepeerde) meldingen bewaren }
+        redact_addresses: { type: boolean, description: IP- en e-mailadressen en hostnamen verbergen in de export }
+        updated_at: { type: string, format: date-time }
+    CrashReportEntry:
+      type: object
+      required: [id, fingerprint, level, source, message, detail, stack, host, version, count, first_seen, last_seen]
+      properties:
+        id: { type: integer, format: int64 }
+        fingerprint: { type: string }
+        level: { type: string, enum: [fatal, panic, error, warn] }
+        source: { type: string, description: "Waar het gebeurde, zoals job:<id>, loop:<naam>, http of server" }
+        message: { type: string }
+        detail: { type: string, description: Velden van de logregel, key=value per regel }
+        stack: { type: string }
+        host: { type: string }
+        version: { type: string }
+        count: { type: integer }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+    CrashReportStatus:
+      type: object
+      required: [settings, entries, from_memory, fatal_capture, host, version, started_at]
+      properties:
+        settings: { $ref: "#/components/schemas/CrashReportSettings" }
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/CrashReportEntry" }
+        from_memory: { type: boolean, description: De database was niet bereikbaar; dit is het geheugen van deze server }
+        fatal_capture: { type: boolean, description: Harde crashes gaan ook naar een bestand en komen bij de volgende start in de lijst }
+        host: { type: string, description: De server die antwoordt }
+        version: { type: string }
+        started_at: { type: string, format: date-time }
+    CrashReportExport:
+      type: object
+      required: [filename, content_type, content]
+      properties:
+        filename: { type: string }
+        content_type: { type: string }
+        content: { type: string }
     LocaleSettings:
       type: object
       required: [default_locale, available]

@@ -1165,6 +1165,15 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Nieuwe release van ClusterForge beschikbaar: " + or(str(p, "tag"), "?") + " (nu " + or(str(p, "from_version"), "?") + ")"
 	case "about.settings_changed":
 		return "Instellingen van Over & updates gewijzigd (release-URL " + or(str(p, "release_url"), "leeg") + ")"
+	case "crashreport.settings_changed":
+		if b, ok := p["enabled"].(bool); ok && !b {
+			return "Crashreporter uitgezet"
+		}
+		return "Crashreporter ingesteld (vanaf " + or(str(p, "min_level"), "error") + ")"
+	case "crashreport.cleared":
+		return "Meldingen van de crashreporter gewist"
+	case "crashreport.exported":
+		return "Crashrapport geëxporteerd (" + or(str(p, "format"), "md") + ")"
 	case "locale.default_changed":
 		return "Standaardtaal gewijzigd naar " + or(str(p, "default_locale"), "?")
 	case "clusterforge.update_started":

@@ -1407,6 +1407,48 @@ func (e ComponentUpgradePlanEngine) Valid() bool {
 	}
 }
 
+// Defines values for CrashReportEntryLevel.
+const (
+	CrashReportEntryLevelError CrashReportEntryLevel = "error"
+	CrashReportEntryLevelFatal CrashReportEntryLevel = "fatal"
+	CrashReportEntryLevelPanic CrashReportEntryLevel = "panic"
+	CrashReportEntryLevelWarn  CrashReportEntryLevel = "warn"
+)
+
+// Valid indicates whether the value is a known member of the CrashReportEntryLevel enum.
+func (e CrashReportEntryLevel) Valid() bool {
+	switch e {
+	case CrashReportEntryLevelError:
+		return true
+	case CrashReportEntryLevelFatal:
+		return true
+	case CrashReportEntryLevelPanic:
+		return true
+	case CrashReportEntryLevelWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CrashReportSettingsMinLevel.
+const (
+	CrashReportSettingsMinLevelError CrashReportSettingsMinLevel = "error"
+	CrashReportSettingsMinLevelWarn  CrashReportSettingsMinLevel = "warn"
+)
+
+// Valid indicates whether the value is a known member of the CrashReportSettingsMinLevel enum.
+func (e CrashReportSettingsMinLevel) Valid() bool {
+	switch e {
+	case CrashReportSettingsMinLevelError:
+		return true
+	case CrashReportSettingsMinLevelWarn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CronJobSource.
 const (
 	CronJobSourceCronD    CronJobSource = "cron.d"
@@ -6081,6 +6123,24 @@ func (e GetMailRelayStatusParamsFresh) Valid() bool {
 	}
 }
 
+// Defines values for ExportCrashReportsParamsFormat.
+const (
+	Json ExportCrashReportsParamsFormat = "json"
+	Md   ExportCrashReportsParamsFormat = "md"
+)
+
+// Valid indicates whether the value is a known member of the ExportCrashReportsParamsFormat enum.
+func (e ExportCrashReportsParamsFormat) Valid() bool {
+	switch e {
+	case Json:
+		return true
+	case Md:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetDependencyGraphParamsLevel.
 const (
 	GetDependencyGraphParamsLevelCluster GetDependencyGraphParamsLevel = "cluster"
@@ -9666,6 +9726,71 @@ type ConnectionUser struct {
 
 	// Secret De naam van het geheim met het wachtwoord
 	Secret string `json:"secret"`
+}
+
+// CrashReportEntry defines model for CrashReportEntry.
+type CrashReportEntry struct {
+	Count int `json:"count"`
+
+	// Detail Velden van de logregel
+	Detail      string                `json:"detail"`
+	Fingerprint string                `json:"fingerprint"`
+	FirstSeen   time.Time             `json:"first_seen"`
+	Host        string                `json:"host"`
+	Id          int64                 `json:"id"`
+	LastSeen    time.Time             `json:"last_seen"`
+	Level       CrashReportEntryLevel `json:"level"`
+	Message     string                `json:"message"`
+
+	// Source Waar het gebeurde, zoals job:<id>, loop:<naam>, http of server
+	Source  string `json:"source"`
+	Stack   string `json:"stack"`
+	Version string `json:"version"`
+}
+
+// CrashReportEntryLevel defines model for CrashReportEntry.Level.
+type CrashReportEntryLevel string
+
+// CrashReportExport defines model for CrashReportExport.
+type CrashReportExport struct {
+	Content     string `json:"content"`
+	ContentType string `json:"content_type"`
+	Filename    string `json:"filename"`
+}
+
+// CrashReportSettings defines model for CrashReportSettings.
+type CrashReportSettings struct {
+	Enabled bool `json:"enabled"`
+
+	// Keep Hoeveel (gegroepeerde) meldingen bewaren
+	Keep int `json:"keep"`
+
+	// MinLevel Vanaf welk logniveau een melding bewaard wordt; panics en crashes altijd
+	MinLevel CrashReportSettingsMinLevel `json:"min_level"`
+
+	// RedactAddresses IP- en e-mailadressen en hostnamen verbergen in de export
+	RedactAddresses bool       `json:"redact_addresses"`
+	UpdatedAt       *time.Time `json:"updated_at,omitempty"`
+}
+
+// CrashReportSettingsMinLevel Vanaf welk logniveau een melding bewaard wordt; panics en crashes altijd
+type CrashReportSettingsMinLevel string
+
+// CrashReportStatus defines model for CrashReportStatus.
+type CrashReportStatus struct {
+	Entries []CrashReportEntry `json:"entries"`
+
+	// FatalCapture Harde crashes gaan ook naar een bestand en komen bij de volgende start in de lijst
+	FatalCapture bool `json:"fatal_capture"`
+
+	// FromMemory De database was niet bereikbaar; dit is het geheugen van deze server
+	FromMemory bool `json:"from_memory"`
+
+	// Host De server die antwoordt
+	Host      string              `json:"host"`
+	Settings  CrashReportSettings `json:"settings"`
+	StartedAt time.Time           `json:"started_at"`
+	Version   string              `json:"version"`
 }
 
 // CronGroup De cronjobs van één cluster, of van de nodes zonder cluster.
@@ -21344,6 +21469,14 @@ type DiffConfigFileParams struct {
 	To   *string `form:"to,omitempty" json:"to,omitempty"`
 }
 
+// ExportCrashReportsParams defines parameters for ExportCrashReports.
+type ExportCrashReportsParams struct {
+	Format *ExportCrashReportsParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+}
+
+// ExportCrashReportsParamsFormat defines parameters for ExportCrashReports.
+type ExportCrashReportsParamsFormat string
+
 // CheckCronScheduleParams defines parameters for CheckCronSchedule.
 type CheckCronScheduleParams struct {
 	Schedule string `form:"schedule" json:"schedule"`
@@ -22634,6 +22767,9 @@ type RestoreConfigBackupVersionJSONRequestBody = PveObject
 // WriteConfigFileJSONRequestBody defines body for WriteConfigFile for application/json ContentType.
 type WriteConfigFileJSONRequestBody = PveObject
 
+// PutCrashReportSettingsJSONRequestBody defines body for PutCrashReportSettings for application/json ContentType.
+type PutCrashReportSettingsJSONRequestBody = CrashReportSettings
+
 // CreateCronJobJSONRequestBody defines body for CreateCronJob for application/json ContentType.
 type CreateCronJobJSONRequestBody = ManagedCronJobCreate
 
@@ -23893,6 +24029,21 @@ type ServerInterface interface {
 	// WriteConfigFile Een configbestand schrijven als taak (admin, altijd met code of wachtwoord) - nieuwe inhoud of die uit een versie; kopie vooraf, controle, herladen, bij fout terug
 	// (POST /config-files/nodes/{nodeId}/write)
 	WriteConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// ClearCrashReports Alle meldingen van de crashreporter wissen (admin)
+	// (DELETE /crash-reports)
+	ClearCrashReports(w http.ResponseWriter, r *http.Request)
+	// GetCrashReports Crashreporter (19/12) - fouten en panics van de server, gegroepeerd, met de instellingen (admin)
+	// (GET /crash-reports)
+	GetCrashReports(w http.ResponseWriter, r *http.Request)
+	// ExportCrashReports Rapport om te downloaden of in een GitHub-issue te plakken, zonder geheimen (admin)
+	// (GET /crash-reports/export)
+	ExportCrashReports(w http.ResponseWriter, r *http.Request, params ExportCrashReportsParams)
+	// PutCrashReportSettings Crashreporter instellen - aan/uit, niveau, hoeveel bewaren, adressen verbergen bij export (admin)
+	// (PUT /crash-reports/settings)
+	PutCrashReportSettings(w http.ResponseWriter, r *http.Request)
+	// TestCrashReport Een testmelding maken, om te zien dat de crashreporter werkt (admin)
+	// (POST /crash-reports/test)
+	TestCrashReport(w http.ResponseWriter, r *http.Request)
 	// ListCronJobs De beheerde cronjobs, met de laatste run per node
 	// (GET /cron-jobs)
 	ListCronJobs(w http.ResponseWriter, r *http.Request)
@@ -26740,6 +26891,36 @@ func (_ Unimplemented) DiffConfigFile(w http.ResponseWriter, r *http.Request, no
 // WriteConfigFile Een configbestand schrijven als taak (admin, altijd met code of wachtwoord) - nieuwe inhoud of die uit een versie; kopie vooraf, controle, herladen, bij fout terug
 // (POST /config-files/nodes/{nodeId}/write)
 func (_ Unimplemented) WriteConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClearCrashReports Alle meldingen van de crashreporter wissen (admin)
+// (DELETE /crash-reports)
+func (_ Unimplemented) ClearCrashReports(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCrashReports Crashreporter (19/12) - fouten en panics van de server, gegroepeerd, met de instellingen (admin)
+// (GET /crash-reports)
+func (_ Unimplemented) GetCrashReports(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportCrashReports Rapport om te downloaden of in een GitHub-issue te plakken, zonder geheimen (admin)
+// (GET /crash-reports/export)
+func (_ Unimplemented) ExportCrashReports(w http.ResponseWriter, r *http.Request, params ExportCrashReportsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutCrashReportSettings Crashreporter instellen - aan/uit, niveau, hoeveel bewaren, adressen verbergen bij export (admin)
+// (PUT /crash-reports/settings)
+func (_ Unimplemented) PutCrashReportSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestCrashReport Een testmelding maken, om te zien dat de crashreporter werkt (admin)
+// (POST /crash-reports/test)
+func (_ Unimplemented) TestCrashReport(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35544,6 +35725,95 @@ func (siw *ServerInterfaceWrapper) WriteConfigFile(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.WriteConfigFile(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearCrashReports operation middleware
+func (siw *ServerInterfaceWrapper) ClearCrashReports(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearCrashReports(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCrashReports operation middleware
+func (siw *ServerInterfaceWrapper) GetCrashReports(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCrashReports(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportCrashReports operation middleware
+func (siw *ServerInterfaceWrapper) ExportCrashReports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCrashReportsParams
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCrashReports(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutCrashReportSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutCrashReportSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutCrashReportSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestCrashReport operation middleware
+func (siw *ServerInterfaceWrapper) TestCrashReport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestCrashReport(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -48603,6 +48873,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/about/check", wrapper.CheckAboutReleases)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/crash-reports", wrapper.ClearCrashReports)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/crash-reports", wrapper.GetCrashReports)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/crash-reports/settings", wrapper.PutCrashReportSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/crash-reports/test", wrapper.TestCrashReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/crash-reports/export", wrapper.ExportCrashReports)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/about/update", wrapper.UpdateToRelease)

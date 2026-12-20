@@ -23942,7 +23942,8 @@ components:
         cluster_template: { type: string }
         online: { type: boolean }
         protocol: { type: integer }
-        supported: { type: boolean, description: De agent kent CrowdSec (protocol 28) }
+        supported: { type: boolean, description: The agent knows CrowdSec (protocol 28) and the node is a plain Linux node }
+        appliance: { type: string, description: "OPNsense, TrueNAS or FreeBSD: ClusterForge does not manage CrowdSec there" }
         enabled: { type: boolean, description: CrowdSec staat aan in ClusterForge }
         managed: { type: boolean }
         bouncer: { type: boolean }

@@ -9539,6 +9539,7 @@
   "p.onderhoud.resources.drempels_bewaard": "Thresholds saved.",
   "p.onderhoud.resources.drempels_per_omgeving": "Thresholds per environment",
   "p.onderhoud.resources.geen_voorstellen": "No suggestions.",
+  "p.onderhoud.resources.voorstellen_laden": "Loading proposals… (the first time can take a while)",
   "p.onderhoud.resources.geheugen": "Memory",
   "p.onderhoud.resources.geheugen_p95_vanaf": "Memory p95 from (%)",
   "p.onderhoud.resources.herstartende_container": "Restarting container",

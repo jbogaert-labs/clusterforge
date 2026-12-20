@@ -574,6 +574,10 @@ function ItemForm({
     tags: tagsToText(item?.tags ?? []),
     preprocessing: JSON.stringify(item?.preprocessing ?? [], null, 2),
     enabled: item?.enabled ?? true,
+    allowed_hosts: String(
+      (item?.params as Record<string, unknown> | undefined)?.allowed_hosts ??
+        "",
+    ),
   });
   const [jsonErr, setJsonErr] = useState("");
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
@@ -604,7 +608,10 @@ function ItemForm({
         description: f.description,
         tags: textToTags(f.tags),
         preprocessing,
-        params: item?.params ?? {},
+        params:
+          f.type === "trap"
+            ? { ...(item?.params ?? {}), allowed_hosts: f.allowed_hosts.trim() }
+            : (item?.params ?? {}),
         valuemap: item?.valuemap ?? "",
         enabled: f.enabled,
       },
@@ -682,6 +689,21 @@ function ItemForm({
             ))}
           </Select>
         </Field>
+        {f.type === "trap" && (
+          <Field
+            label={tr("p.monitor.trap_allowed_hosts")}
+            htmlFor="i-allowed"
+            hint={tr("p.monitor.trap_allowed_hosts_hint")}
+          >
+            <Input
+              id="i-allowed"
+              className="font-mono"
+              value={f.allowed_hosts}
+              placeholder="192.0.2.10, 198.51.100.0/24"
+              onChange={set("allowed_hosts")}
+            />
+          </Field>
+        )}
         {f.type === "dependent" ? (
           <Field label={tr("p.monitor.master_item")} htmlFor="i-master">
             <Select

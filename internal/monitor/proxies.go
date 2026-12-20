@@ -132,6 +132,11 @@ func (s *Service) Run(ctx context.Context) {
 		return
 	}
 	defer func() { _ = sub.Unsubscribe() }()
+	if tsub, err := s.listenTraps(ctx, nc); err != nil {
+		s.log.Warn("monitoring: luisteren naar verstuurde waarden mislukt", "err", err)
+	} else {
+		defer func() { _ = tsub.Unsubscribe() }()
+	}
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
 	for {

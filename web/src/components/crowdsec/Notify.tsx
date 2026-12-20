@@ -12,7 +12,7 @@ function errText(e: unknown) {
   return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
-type Kind = "ntfy" | "discord" | "slack" | "telegram" | "webhook";
+type Kind = "ntfy" | "discord" | "slack" | "telegram" | "gotify" | "mattermost" | "teams" | "webhook";
 type Row = { id?: string; kind: Kind; name: string; url: string; token: string; target?: string };
 
 const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
@@ -20,6 +20,9 @@ const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
   { k: "discord", label: tr("c.crowdsec.notify.discord"), url: tr("c.crowdsec.notify.webhook_url_van_het_kanaal") },
   { k: "slack", label: tr("c.crowdsec.notify.slack"), url: "Incoming-webhook-URL" },
   { k: "telegram", label: tr("c.crowdsec.notify.telegram"), url: "Chat-id", token: tr("c.crowdsec.notify.bot_token") },
+  { k: "gotify", label: "Gotify", url: tr("c.settings.notifycard.gotify_url"), token: tr("c.settings.notifycard.gotify_token") },
+  { k: "mattermost", label: "Mattermost", url: "Incoming-webhook-URL" },
+  { k: "teams", label: "Microsoft Teams", url: tr("c.settings.notifycard.teams_url") },
   { k: "webhook", label: tr("c.crowdsec.notify.eigen_webhook_json"), url: "http(s)-adres", token: tr("c.crowdsec.notify.bearer_token_optioneel") },
 ];
 

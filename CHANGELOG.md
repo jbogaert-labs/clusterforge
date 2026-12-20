@@ -10,14 +10,23 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
-### Fixed
-- **Firewall: the plan no longer keeps changing between rounds.** Listening ports and rule groups are now put in a fixed order before the plan hash is taken, and UDP sockets of unknown software in the ephemeral range (32768 and up) are treated as client ports instead of services. Both made the plan differ on every round, which ran automatic apply three times an hour and stopped it with "the plan keeps changing".
-- **Firewall: rpcbind and corosync are recognised.** On Proxmox hosts, rpcbind (111/tcp+udp) and corosync (5404-5412/udp) are no longer shown as unknown software open to the whole LAN: they are open to the other cluster members only, and fall back to the LAN when no members are known so a Proxmox cluster is never cut off. On an NFS server, 111 stays open to the LAN for the clients. A socket that systemd holds for these services is recognised by its port.
-- **Firewall: the "plan keeps changing" message is cleared** once its one-hour pause is over, instead of staying on the node after the pause.
+### Added
+
+- Monitoring maintenance windows: one-time, daily, weekly or monthly periods (by day of the month or the first to last weekday) for hosts, clusters or host tags, with an optional time zone and validity range. Problems in a window open held back and alert when it ends if they are still there; a window without data collection also drops the values of its hosts. New page *Monitoring → Maintenance* and API `/monitor/maintenances`; migration 00273.
+- Notification channels for Gotify (with priorities), Mattermost and Microsoft Teams (Adaptive Card through a Teams workflow), next to ntfy, Discord, Slack, Telegram, mail and the own webhook. Monitoring alert actions can send to them.
+- Monitoring SNMP traps: the monitoring proxy receives SNMPv1 and v2c traps (UDP 162 on the Docker host, UDP 10162 on ClusterForge clusters; optional community list in `CF_MON_SNMPTRAP_COMMUNITIES`) and keeps them on the `snmptrap[<regex>]` items of the host with the sender's address, or on `snmptrap.fallback` when nothing matches, as in Zabbix. Imported templates keep their SNMP trap items.
+- Monitoring trapper items: scripts and devices send values in instead of being polled. Values come in through `POST /api/v1/monitor/sender` (API token with the new scope `monitor.send`) or through the sender protocol of Zabbix on the monitoring proxy, so `zabbix_sender` keeps working (port 10151 on the Docker host and on ClusterForge clusters; `CF_MON_SENDER_ADDR`). An item can limit its senders to addresses and networks. The proxy statistics in the API count received and refused values.
 
 ### Changed
 
 - Monitoring uses its own names: imported templates call the "Zabbix agent" simply the agent (for example *Linux by agent*), and the screens speak of item keys, trigger expressions and base templates. Templates imported earlier are renamed by migration 00272. Zabbix is only named where you import or migrate from it.
+- The JSON of the own webhook channel now carries the problem key, whether the problem is resolved, the problem id and the priority (1-5), so a receiver can open and close its own tickets.
+
+### Fixed
+
+- **Firewall: the plan no longer keeps changing between rounds.** Listening ports and rule groups are now put in a fixed order before the plan hash is taken, and UDP sockets of unknown software in the ephemeral range (32768 and up) are treated as client ports instead of services. Both made the plan differ on every round, which ran automatic apply three times an hour and stopped it with "the plan keeps changing".
+- **Firewall: rpcbind and corosync are recognised.** On Proxmox hosts, rpcbind (111/tcp+udp) and corosync (5404-5412/udp) are no longer shown as unknown software open to the whole LAN: they are open to the other cluster members only, and fall back to the LAN when no members are known so a Proxmox cluster is never cut off. On an NFS server, 111 stays open to the LAN for the clients. A socket that systemd holds for these services is recognised by its port.
+- **Firewall: the "plan keeps changing" message is cleared** once its one-hour pause is over, instead of staying on the node after the pause.
 
 ## [0.17.0] - 2026-12-20
 

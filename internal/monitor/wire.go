@@ -55,6 +55,17 @@ type ProxyStats struct {
 	// SyslogPort is the port the proxy takes syslog on (UDP and TCP); 0
 	// when the receiver is off.
 	SyslogPort int `json:"syslog_port,omitempty"`
+	// SenderReceived and SenderFailed count the values sent to the proxy
+	// with the sender protocol; SenderPort is its port (0 when off).
+	SenderReceived int64 `json:"sender_received,omitempty"`
+	SenderFailed   int64 `json:"sender_failed,omitempty"`
+	SenderPort     int   `json:"sender_port,omitempty"`
+	// SNMPTrapsReceived and SNMPTrapsRefused count the SNMP traps the proxy
+	// took and the ones refused (community, unknown host, no item);
+	// SNMPTrapPort is its UDP port (0 when off).
+	SNMPTrapsReceived int64 `json:"snmptraps_received,omitempty"`
+	SNMPTrapsRefused  int64 `json:"snmptraps_refused,omitempty"`
+	SNMPTrapPort      int   `json:"snmptrap_port,omitempty"`
 	// NATSPending are the messages waiting in the proxy's subscriptions:
 	// a growing number means the proxy cannot keep up.
 	NATSPending int64 `json:"nats_pending,omitempty"`

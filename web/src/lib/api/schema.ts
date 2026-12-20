@@ -2339,6 +2339,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/builtin-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring) */
+        get: operations["listMonitorBuiltinKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/import": {
         parameters: {
             query?: never;
@@ -23756,6 +23773,15 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        MonBuiltinKey: {
+            /** @description The key with its parameters, such as vfs.fs.size[<mount point>,<mode>] */
+            key: string;
+            /** @enum {string} */
+            group: "agent" | "clusterforge" | "opnsense" | "proxmox" | "pbs";
+            description: string;
+            units: string;
+            value_type: string;
+        };
         MonImportPack: {
             key: string;
             name: string;
@@ -28919,6 +28945,27 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    listMonitorBuiltinKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonBuiltinKey"][];
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     listMonitorImportPacks: {

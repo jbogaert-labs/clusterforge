@@ -9,7 +9,6 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
-	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
 )
 
@@ -368,17 +367,6 @@ func (s *Server) ImportMonitorTemplates(w http.ResponseWriter, r *http.Request) 
 		s.monitorError(w, r, err)
 		return
 	}
-	// The reasons in the report in the language of the user.
-	if lang := requestLang(r); lang != "" && lang != "nl" {
-		for i := range rep.Templates {
-			t := &rep.Templates[i]
-			t.Reason = locale.Translate(lang, t.Reason)
-			t.ReadableHint = locale.Translate(lang, t.ReadableHint)
-			for j := range t.Skipped {
-				t.Skipped[j].Reason = locale.Translate(lang, t.Skipped[j].Reason)
-			}
-		}
-	}
 	writeJSON(w, http.StatusOK, rep)
 }
 
@@ -395,10 +383,12 @@ func (s *Server) TestMonitorTemplate(w http.ResponseWriter, r *http.Request, id 
 		s.monitorError(w, r, err)
 		return
 	}
-	if lang := requestLang(r); lang != "" && lang != "nl" {
-		for i := range run.Items {
-			run.Items[i].Error = locale.Translate(lang, run.Items[i].Error)
-		}
-	}
 	writeJSON(w, http.StatusOK, run)
+}
+
+func (s *Server) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	writeJSON(w, http.StatusOK, monitor.BuiltinKeys())
 }

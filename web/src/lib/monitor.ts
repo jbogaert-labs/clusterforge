@@ -33,6 +33,7 @@ export type MonImportPack = components["schemas"]["MonImportPack"];
 export type MonImportInput = components["schemas"]["MonImportInput"];
 export type MonImportReport = components["schemas"]["MonImportReport"];
 export type MonTestRun = components["schemas"]["MonTestRun"];
+export type MonBuiltinKey = components["schemas"]["MonBuiltinKey"];
 
 const root = ["monitor"];
 
@@ -105,6 +106,14 @@ export function useMonNoise(days: number) {
   return useQuery({
     queryKey: [...root, "noise", days],
     queryFn: () => call<MonNoiseRow[]>("GET", `/monitor/noise?days=${days}`),
+  });
+}
+
+export function useMonBuiltinKeys() {
+  return useQuery({
+    queryKey: [...root, "builtin-keys"],
+    queryFn: () => call<MonBuiltinKey[]>("GET", "/monitor/builtin-keys"),
+    staleTime: Infinity,
   });
 }
 

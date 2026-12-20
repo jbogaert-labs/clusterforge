@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/metrics"
 )
 
 // Service keeps the monitoring configuration.
@@ -25,6 +26,9 @@ type Service struct {
 	eng  engineState
 	// enabled says whether the plugin is on; nil means on.
 	enabled func() bool
+	// metrics and pbs answer the built-in items (builtin.go).
+	metrics *metrics.Client
+	pbs     func(ctx context.Context, node uuid.UUID) (PBSStatus, error)
 }
 
 // NewService makes the service; ev may be nil in tests.

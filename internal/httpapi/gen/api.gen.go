@@ -4164,6 +4164,33 @@ func (e MetricsRange) Valid() bool {
 	}
 }
 
+// Defines values for MonBuiltinKeyGroup.
+const (
+	MonBuiltinKeyGroupAgent        MonBuiltinKeyGroup = "agent"
+	MonBuiltinKeyGroupClusterforge MonBuiltinKeyGroup = "clusterforge"
+	MonBuiltinKeyGroupOpnsense     MonBuiltinKeyGroup = "opnsense"
+	MonBuiltinKeyGroupPbs          MonBuiltinKeyGroup = "pbs"
+	MonBuiltinKeyGroupProxmox      MonBuiltinKeyGroup = "proxmox"
+)
+
+// Valid indicates whether the value is a known member of the MonBuiltinKeyGroup enum.
+func (e MonBuiltinKeyGroup) Valid() bool {
+	switch e {
+	case MonBuiltinKeyGroupAgent:
+		return true
+	case MonBuiltinKeyGroupClusterforge:
+		return true
+	case MonBuiltinKeyGroupOpnsense:
+		return true
+	case MonBuiltinKeyGroupPbs:
+		return true
+	case MonBuiltinKeyGroupProxmox:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonHostKind.
 const (
 	MonHostKindDevice MonHostKind = "device"
@@ -16323,6 +16350,20 @@ type MonAckInput struct {
 	Message *string `json:"message,omitempty"`
 }
 
+// MonBuiltinKey defines model for MonBuiltinKey.
+type MonBuiltinKey struct {
+	Description string             `json:"description"`
+	Group       MonBuiltinKeyGroup `json:"group"`
+
+	// Key The key with its parameters, such as vfs.fs.size[<mount point>,<mode>]
+	Key       string `json:"key"`
+	Units     string `json:"units"`
+	ValueType string `json:"value_type"`
+}
+
+// MonBuiltinKeyGroup defines model for MonBuiltinKey.Group.
+type MonBuiltinKeyGroup string
+
 // MonCheckInput defines model for MonCheckInput.
 type MonCheckInput struct {
 	// Key Example: net.tcp.service[ssh]
@@ -25521,6 +25562,9 @@ type ServerInterface interface {
 	// SetModlabSecret Een geheim van de .env van ModLab zetten (versleuteld bewaard, daarna op de host als secrets.env); de waarde komt nooit terug (admin, plugin modlab)
 	// (PUT /modlab/clusters/{clusterId}/secrets/{name})
 	SetModlabSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string)
+	// ListMonitorBuiltinKeys The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
+	// (GET /monitor/builtin-keys)
+	ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request)
 	// ListMonitorHosts Monitored hosts (every node, plus devices without an agent) with the templates that apply (plugin monitoring)
 	// (GET /monitor/hosts)
 	ListMonitorHosts(w http.ResponseWriter, r *http.Request)
@@ -29088,6 +29132,12 @@ func (_ Unimplemented) DeleteModlabSecret(w http.ResponseWriter, r *http.Request
 // SetModlabSecret Een geheim van de .env van ModLab zetten (versleuteld bewaard, daarna op de host als secrets.env); de waarde komt nooit terug (admin, plugin modlab)
 // (PUT /modlab/clusters/{clusterId}/secrets/{name})
 func (_ Unimplemented) SetModlabSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorBuiltinKeys The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
+// (GET /monitor/builtin-keys)
+func (_ Unimplemented) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42632,6 +42682,20 @@ func (siw *ServerInterfaceWrapper) SetModlabSecret(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorBuiltinKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorBuiltinKeys(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorHosts operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorHosts(w http.ResponseWriter, r *http.Request) {
 
@@ -50752,6 +50816,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/problems/{problemId}/ack", wrapper.AckMonitorProblem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/builtin-keys", wrapper.ListMonitorBuiltinKeys)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/import", wrapper.ListMonitorImportPacks)

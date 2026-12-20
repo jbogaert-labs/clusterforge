@@ -81,6 +81,7 @@ type engHost struct {
 	address   string
 	mode      string
 	proxy     string
+	nodeID    *uuid.UUID
 	clusterID *uuid.UUID
 	role      string
 	macros    []Macro
@@ -124,7 +125,7 @@ type engConfig struct {
 
 func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	cfg := &engConfig{templates: map[uuid.UUID]*engTemplate{}}
-	rows, err := s.pool.Query(ctx, `SELECT h.id, h.name, h.address, h.mode, coalesce(h.proxy, ''), n.cluster_id, coalesce(n.role, ''), h.macros
+	rows, err := s.pool.Query(ctx, `SELECT h.id, h.name, h.address, h.mode, coalesce(h.proxy, ''), h.node_id, n.cluster_id, coalesce(n.role, ''), h.macros
 		FROM mon_hosts h LEFT JOIN nodes n ON n.id = h.node_id WHERE h.enabled`)
 	if err != nil {
 		return nil, err
@@ -133,7 +134,7 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	for rows.Next() {
 		h := &engHost{}
 		var macros []byte
-		if err := rows.Scan(&h.id, &h.name, &h.address, &h.mode, &h.proxy, &h.clusterID, &h.role, &macros); err != nil {
+		if err := rows.Scan(&h.id, &h.name, &h.address, &h.mode, &h.proxy, &h.nodeID, &h.clusterID, &h.role, &macros); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -314,6 +315,9 @@ func (s *Service) RunEngine(ctx context.Context) {
 			continue
 		}
 		s.log.Info("monitoring: engine gestart")
+		if err := s.EnsureShipped(ctx); err != nil {
+			s.log.Warn("monitoring: meegeleverde templates", "err", err)
+		}
 		s.eng.mu.Lock()
 		s.eng.started = time.Now()
 		s.eng.mu.Unlock()
@@ -358,6 +362,7 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 			return err
 		}
 	}
+	s.collectBuiltin(ctx, cfg, now)
 	s.collect(ctx, cfg, now)
 	return s.evaluate(ctx, cfg, now)
 }
@@ -366,6 +371,44 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 
 // proxyTypes are the item types a proxy reads itself.
 var proxyTypes = map[string]bool{"simple": true}
+
+// collectBuiltin answers the built-in items that are due (builtin.go).
+// Agent keys are answered for hosts that ClusterForge checks itself; on a
+// host in mode zabbix the Zabbix agent still reads them.
+func (s *Service) collectBuiltin(ctx context.Context, cfg *engConfig, now time.Time) {
+	type job struct {
+		h   *engHost
+		key string
+	}
+	var jobs []job
+	s.eng.mu.Lock()
+	for _, h := range cfg.hosts {
+		for _, it := range cfg.items {
+			if !isBuiltin(it.typ, it.key) || (it.typ == "agent" && h.mode == "zabbix") || !applies(h, it.templateID, it.hostID) {
+				continue
+			}
+			ref := itemRef{h.id, it.key}
+			if d, ok := s.eng.due[ref]; ok && now.Before(d) {
+				continue
+			}
+			s.eng.due[ref] = now.Add(cfg.delay(h, it.delay))
+			jobs = append(jobs, job{h, expandHostMacros(it.key, h)})
+		}
+	}
+	s.eng.mu.Unlock()
+	if len(jobs) == 0 {
+		return
+	}
+	run := s.newBuiltinRun(ctx, now)
+	for _, j := range jobs {
+		v, err := run.value(j.h, j.key)
+		errText := ""
+		if err != nil {
+			errText = err.Error()
+		}
+		s.Record(ctx, j.h.id, j.key, now, v, errText)
+	}
+}
 
 // collect asks the proxies for the items that are due.
 func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {

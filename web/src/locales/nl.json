@@ -12834,5 +12834,11 @@
   "p.monitor.testrun_error": "fout",
   "p.monitor.testrun_later": "later",
   "p.monitor.testrun_problem": "probleem",
-  "p.monitor.testrun_unknown": "onbekend"
+  "p.monitor.testrun_unknown": "onbekend",
+  "nav.Laatste gegevens": "Laatste gegevens",
+  "p.monitor.latest_page_title": "Laatste gegevens",
+  "p.monitor.latest_page_desc": "De laatste waarde van elk item van een host. Ingebouwde items komen uit wat ClusterForge al weet: de metrics van de agent, Proxmox, PBS en OPNsense.",
+  "p.monitor.latest_filter": "Filter op sleutel",
+  "p.monitor.builtin_key_hint": "Ingebouwd: {description}",
+  "p.monitor.builtin_pick_hint": "Kies een ingebouwde sleutel uit de lijst; ClusterForge beantwoordt die zelf."
 }

@@ -12834,5 +12834,11 @@
   "p.monitor.testrun_error": "error",
   "p.monitor.testrun_later": "later",
   "p.monitor.testrun_problem": "problem",
-  "p.monitor.testrun_unknown": "unknown"
+  "p.monitor.testrun_unknown": "unknown",
+  "nav.Laatste gegevens": "Latest data",
+  "p.monitor.latest_page_title": "Latest data",
+  "p.monitor.latest_page_desc": "The last value of every item of a host. Built-in items come from what ClusterForge already knows: the agent's metrics, Proxmox, PBS and OPNsense.",
+  "p.monitor.latest_filter": "Filter by key",
+  "p.monitor.builtin_key_hint": "Built-in: {description}",
+  "p.monitor.builtin_pick_hint": "Pick a built-in key from the list; ClusterForge answers it itself."
 }

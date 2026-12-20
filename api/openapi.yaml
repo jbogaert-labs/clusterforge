@@ -2621,6 +2621,17 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/builtin-keys:
+    get:
+      operationId: listMonitorBuiltinKeys
+      summary: The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonBuiltinKey" } }
+        "401": { $ref: "#/components/responses/Error" }
   /monitor/import:
     get:
       operationId: listMonitorImportPacks
@@ -25030,6 +25041,15 @@ components:
         reason: { type: string }
         created_by: { type: string }
         created_at: { type: string, format: date-time }
+    MonBuiltinKey:
+      type: object
+      required: [key, group, description, units, value_type]
+      properties:
+        key: { type: string, description: "The key with its parameters, such as vfs.fs.size[<mount point>,<mode>]" }
+        group: { type: string, enum: [agent, clusterforge, opnsense, proxmox, pbs] }
+        description: { type: string }
+        units: { type: string }
+        value_type: { type: string }
     MonImportPack:
       type: object
       required: [key, name]

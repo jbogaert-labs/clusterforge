@@ -387,6 +387,9 @@ func (in *ItemInput) normalize() error {
 	if err := oneOf("type", in.Type, ItemTypes); err != nil {
 		return err
 	}
+	if name, _ := ParseKey(in.Key); in.Type == "builtin" && builtins[name].fn == nil {
+		return invalid("%s is geen ingebouwde sleutel van ClusterForge", name)
+	}
 	if in.ValueType == "" {
 		in.ValueType = "float"
 	}

@@ -342,3 +342,28 @@ func (c *Client) Ping(ctx context.Context) error {
 	_, err := c.queryInstant(ctx, "1", time.Now())
 	return err
 }
+
+// InstantSample is one series of an instant query: its labels and value.
+type InstantSample struct {
+	Labels map[string]string
+	Value  float64
+}
+
+// Instant runs one PromQL expression at a moment. Series without a usable
+// value (NaN, Inf) are left out.
+func (c *Client) Instant(ctx context.Context, expr string, at time.Time) ([]InstantSample, error) {
+	if !c.Enabled() {
+		return nil, ErrDisabled
+	}
+	raw, err := c.queryInstant(ctx, expr, at)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]InstantSample, 0, len(raw))
+	for _, r := range raw {
+		if v, ok := sampleValue(r.Value); ok {
+			out = append(out, InstantSample{Labels: r.Metric, Value: v})
+		}
+	}
+	return out, nil
+}

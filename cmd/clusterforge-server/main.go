@@ -450,6 +450,7 @@ func serve() error {
 	mon := monitor.NewService(pool, ev, log)
 	mon.SetConn(bus.Conn())
 	mon.SetEnabled(func() bool { return plg.Enabled(monitor.Plugin) })
+	mon.SetMetrics(metrics.NewClient(cfg.VictoriaMetricsURL))
 	if err := mon.LoadProxyToken(ctx); err != nil {
 		log.Warn("monitoring: proxytoken lezen mislukt; proxies kunnen niet verbinden", "err", err)
 	}
@@ -506,6 +507,17 @@ func serve() error {
 	// Fase 32: Proxmox Backup Server via de agent (protocol 49).
 	pbsSvc := pbs.NewService(pool, ev, log, runner, bus)
 	pbsSvc.Box, pbsSvc.Hosts = box, pvh
+	mon.SetPBS(func(ctx context.Context, node uuid.UUID) (monitor.PBSStatus, error) {
+		o, err := pbsSvc.Overview(ctx, node)
+		if err != nil {
+			return monitor.PBSStatus{}, err
+		}
+		st := monitor.PBSStatus{Datastores: map[string]monitor.PBSDatastore{}, FailedTasks: len(o.Failed)}
+		for _, d := range o.Datastores {
+			st.Datastores[d.Store] = monitor.PBSDatastore{Used: d.Used, Total: d.Total, FullAt: d.EstimatedFull}
+		}
+		return st, nil
+	})
 	opnSvc := opnsense.NewService(pool, ev, log, runner, bus)
 	tnSvc := truenas.NewService(pool, ev, log, runner, bus)
 	aivSvc := aiverslag.NewService(pool, ev, log, runner, bus)

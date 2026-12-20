@@ -1,6 +1,7 @@
 package monitor
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -201,9 +202,11 @@ func parseExport(content string) (*zbxExport, error) {
 }
 
 type plannedTemplate struct {
-	report   TemplateReport
-	input    TemplateInput
-	version  string
+	report  TemplateReport
+	input   TemplateInput
+	version string
+	// source is zabbix for an import, builtin for a shipped template.
+	source   string
 	items    []ItemInput
 	triggers []TriggerInput
 }
@@ -361,12 +364,12 @@ func planImport(x *zbxExport) []plannedTemplate {
 		p.report.Items, p.report.Triggers = len(p.items), len(p.triggers)
 		p.report.Macros, p.report.ValueMaps = len(p.input.Macros), len(p.input.ValueMaps)
 		for _, in := range p.items {
-			if proxyTypes[in.Type] {
+			if proxyTypes[in.Type] || isBuiltin(in.Type, in.Key) {
 				p.report.ReadableNow++
 			}
 		}
 		if p.report.ReadableNow < len(p.items) {
-			p.report.ReadableHint = "agent-items komen met de ingebouwde items en de item-runner; tot dan meet Zabbix ze"
+			p.report.ReadableHint = "de andere items leest Zabbix tot de item-runner ze overneemt"
 		}
 		plans = append(plans, p)
 	}
@@ -483,8 +486,8 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 	id := existing
 	if id == uuid.Nil {
 		err = tx.QueryRow(ctx, `INSERT INTO mon_templates (name, description, source, version, macros, valuemaps, tags)
-			VALUES ($1, $2, 'zabbix', $3, $4, $5, $6) RETURNING id`,
-			in.Name, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags)).Scan(&id)
+			VALUES ($1, $2, $7, $3, $4, $5, $6) RETURNING id`,
+			in.Name, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags), cmp.Or(p.source, "zabbix")).Scan(&id)
 	} else {
 		_, err = tx.Exec(ctx, `UPDATE mon_templates SET description = $2, version = $3, macros = $4, valuemaps = $5, tags = $6, updated_at = now() WHERE id = $1`,
 			id, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags))
@@ -571,9 +574,22 @@ func (s *Service) TestTemplate(ctx context.Context, templateID, hostID uuid.UUID
 	run := TestRun{Host: h.Name, Items: []TestRunItem{}, Triggers: []TestRunTrigger{}}
 	values := map[string][]Sample{}
 	now := time.Now()
+	eh := &engHost{id: h.ID, name: h.Name, address: h.Address, nodeID: h.NodeID}
+	var builtin *builtinRun
 	for _, it := range d.ItemList {
 		r := TestRunItem{Key: it.Key}
 		switch {
+		case isBuiltin(it.Type, it.Key):
+			if builtin == nil {
+				builtin = s.newBuiltinRun(ctx, now)
+			}
+			v, err := builtin.value(eh, expandHostMacros(it.Key, eh))
+			if err != nil {
+				r.Status, r.Error = "error", err.Error()
+			} else {
+				r.Status, r.Value = "ok", v
+				values[it.Key] = []Sample{{At: now, Value: v}}
+			}
 		case proxyTypes[it.Type]:
 			res, err := s.Check(ctx, hostID, expandHostMacros(it.Key, &engHost{name: h.Name, address: h.Address}))
 			switch {

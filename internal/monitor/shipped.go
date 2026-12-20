@@ -1,0 +1,181 @@
+package monitor
+
+import (
+	"context"
+	"errors"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// The templates that ship with ClusterForge (step 7). They use built-in
+// items only, so they work without a Zabbix agent. They are not linked to
+// anything by themselves: link them to hosts, clusters or roles. Thresholds
+// are macros, to change per host without touching the template.
+//
+// A new version replaces the items and triggers of the shipped template;
+// the links and host macros stay.
+
+const shippedVersion = "1.0"
+
+type shippedTemplate struct {
+	input    TemplateInput
+	items    []ItemInput
+	triggers []TriggerInput
+}
+
+func sev(n int) *int { return &n }
+
+func bi(key, name, vt, units, delay string) ItemInput {
+	return ItemInput{Key: key, Name: name, Type: "builtin", ValueType: vt, Units: units, Delay: delay}
+}
+
+func trig(name, expr string, severity int, desc string, depends ...string) TriggerInput {
+	if depends == nil {
+		depends = []string{}
+	}
+	return TriggerInput{Name: name, Expression: expr, Severity: sev(severity), Description: desc, DependsOn: depends}
+}
+
+func m(name, value, desc string) Macro { return Macro{Macro: name, Value: value, Description: desc} }
+
+func shippedTemplates() []shippedTemplate {
+	const ln, pv, op, pb = "ClusterForge Linux-node", "ClusterForge Proxmox VE", "ClusterForge OPNsense", "ClusterForge PBS"
+	return []shippedTemplate{
+		{
+			input: TemplateInput{Name: ln, Description: "CPU, geheugen, schijf, netwerk en systemd van een node met de ClusterForge-agent, uit de metrics die de agent al stuurt.",
+				Macros: []Macro{
+					m("{$CPU.UTIL.CRIT}", "90", "CPU-gebruik in procent, 5 minuten lang"),
+					m("{$CPU.IOWAIT.MAX}", "20", "iowait in procent, 5 minuten lang"),
+					m("{$LOAD.PERCPU.MAX}", "1.5", "Load (5 min) per CPU"),
+					m("{$MEMORY.UTIL.MAX}", "90", "Geheugengebruik in procent, 5 minuten lang"),
+					m("{$SWAP.PFREE.MIN}", "50", "Minimaal vrije swap in procent"),
+					m("{$VFS.FS.PUSED.MAX.WARN}", "80", "Bezetting van / in procent: waarschuwing"),
+					m("{$VFS.FS.PUSED.MAX.CRIT}", "90", "Bezetting van / in procent: hoog"),
+					m("{$VFS.FS.INODE.PFREE.MIN}", "10", "Minimaal vrije inodes van / in procent"),
+					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C"),
+				}},
+			items: []ItemInput{
+				bi("agent.ping", "Agent bereikbaar", "unsigned", "", "30s"),
+				bi("agent.version", "Agentversie", "char", "", "1h"),
+				bi("system.cpu.util", "CPU-gebruik", "float", "%", "1m"),
+				bi("system.cpu.util[,iowait]", "CPU iowait", "float", "%", "1m"),
+				bi("system.cpu.load[percpu,avg5]", "Load (5 min) per CPU", "float", "", "1m"),
+				bi("system.cpu.num", "Aantal CPU's", "unsigned", "", "1h"),
+				bi("vm.memory.utilization", "Geheugengebruik", "float", "%", "1m"),
+				bi("system.swap.size[,pfree]", "Vrije swap", "float", "%", "1m"),
+				bi("vfs.fs.size[/,pused]", "Bezetting /", "float", "%", "1m"),
+				bi("vfs.fs.inode[/,pfree]", "Vrije inodes /", "float", "%", "5m"),
+				bi("system.uptime", "Uptime", "unsigned", "s", "1m"),
+				bi("sensor.temp.max", "Hoogste temperatuur", "float", "°C", "1m"),
+				bi("cf.units.failed", "Gefaalde systemd-units", "unsigned", "", "1m"),
+				bi("cf.units.failed.list", "Namen gefaalde systemd-units", "text", "", "1m"),
+			},
+			triggers: []TriggerInput{
+				trig("Agent meldt zich niet", "max(/"+ln+"/agent.ping,2m)=0", 1,
+					"ClusterForge meldt een node die niet antwoordt al zelf; deze trigger is informatief en dient als afhankelijkheid."),
+				trig("CPU-gebruik hoog", "min(/"+ln+"/system.cpu.util,5m)>{$CPU.UTIL.CRIT}", 3, "", "Agent meldt zich niet"),
+				trig("Veel iowait", "min(/"+ln+"/system.cpu.util[,iowait],5m)>{$CPU.IOWAIT.MAX}", 2, "De CPU wacht op schijf of netwerkopslag.", "Agent meldt zich niet"),
+				trig("Load hoog", "min(/"+ln+"/system.cpu.load[percpu,avg5],5m)>{$LOAD.PERCPU.MAX}", 2,
+					"In een LXC-container is dit de load van de Proxmox-host.", "Agent meldt zich niet"),
+				trig("Geheugen bijna vol", "min(/"+ln+"/vm.memory.utilization,5m)>{$MEMORY.UTIL.MAX}", 3, "", "Agent meldt zich niet"),
+				trig("Weinig vrije swap", "max(/"+ln+"/system.swap.size[,pfree],5m)<{$SWAP.PFREE.MIN}", 2, "", "Agent meldt zich niet"),
+				trig("Schijf / bijna vol", "last(/"+ln+"/vfs.fs.size[/,pused])>{$VFS.FS.PUSED.MAX.CRIT}", 4, ""),
+				trig("Schijf / raakt vol", "last(/"+ln+"/vfs.fs.size[/,pused])>{$VFS.FS.PUSED.MAX.WARN}", 2, "", "Schijf / bijna vol"),
+				trig("Weinig vrije inodes op /", "last(/"+ln+"/vfs.fs.inode[/,pfree])<{$VFS.FS.INODE.PFREE.MIN}", 3, ""),
+				trig("Temperatuur hoog", "min(/"+ln+"/sensor.temp.max,5m)>{$TEMP.MAX}", 3, ""),
+				trig("Node herstart", "last(/"+ln+"/system.uptime)<600", 1, ""),
+				trig("Gefaalde systemd-unit", "last(/"+ln+"/cf.units.failed)>0", 1,
+					"ClusterForge meldt gefaalde units al zelf; deze trigger is informatief."),
+			},
+		},
+		{
+			input: TemplateInput{Name: pv, Description: "Proxmox VE-nodes uit de inventaris die ClusterForge al bijhoudt. Koppel aan de Proxmox-hosts; de hostnaam is de naam van de Proxmox-node.",
+				Macros: []Macro{
+					m("{$PVE.CPU.MAX}", "90", "CPU-gebruik van de node in procent, 10 minuten lang"),
+					m("{$PVE.MEM.MAX}", "90", "Geheugengebruik van de node in procent, 10 minuten lang"),
+					m("{$PVE.SYNC.MAX}", "900", "Seconden zonder nieuwe gegevens van Proxmox"),
+				}},
+			items: []ItemInput{
+				bi("pve.node.status", "Proxmox-node online", "unsigned", "", "1m"),
+				bi("pve.node.cpu", "CPU-gebruik Proxmox-node", "float", "%", "1m"),
+				bi("pve.node.mem.pused", "Geheugengebruik Proxmox-node", "float", "%", "1m"),
+				bi("pve.tasks.failed", "Mislukte Proxmox-taken (24 u)", "unsigned", "", "5m"),
+				bi("pve.sync.age", "Leeftijd Proxmox-gegevens", "unsigned", "s", "1m"),
+			},
+			triggers: []TriggerInput{
+				trig("Proxmox-node offline", "max(/"+pv+"/pve.node.status,3m)=0", 4, ""),
+				trig("Proxmox-node CPU hoog", "min(/"+pv+"/pve.node.cpu,10m)>{$PVE.CPU.MAX}", 2, "", "Proxmox-node offline"),
+				trig("Proxmox-node geheugen bijna vol", "min(/"+pv+"/pve.node.mem.pused,10m)>{$PVE.MEM.MAX}", 3, "", "Proxmox-node offline"),
+				trig("Mislukte Proxmox-taak", "last(/"+pv+"/pve.tasks.failed)>0", 2, "Een taak (back-up, migratie, ...) mislukte in de laatste 24 uur; zie Proxmox → Taken."),
+				trig("ClusterForge leest Proxmox niet meer", "last(/"+pv+"/pve.sync.age)>{$PVE.SYNC.MAX}", 3, ""),
+			},
+		},
+		{
+			input: TemplateInput{Name: op, Description: "CARP en pfsync van een OPNsense-firewall met de ClusterForge-agent.",
+				Macros: []Macro{
+					m("{$OPN.PFSYNC.EXPECTED}", "1", "1 als deze firewall pfsync hoort te draaien (HA-paar)"),
+				}},
+			items: []ItemInput{
+				bi("opnsense.version", "OPNsense-versie", "char", "", "1h"),
+				bi("opnsense.carp.demotion", "CARP-demotion", "unsigned", "", "1m"),
+				bi("opnsense.carp.maintenance", "CARP-onderhoudsmodus", "unsigned", "", "1m"),
+				bi("opnsense.carp.allow", "CARP aan", "unsigned", "", "1m"),
+				bi("opnsense.carp.masters", "CARP-adressen als MASTER", "unsigned", "", "1m"),
+				bi("opnsense.pfsync.up", "pfsync loopt", "unsigned", "", "1m"),
+			},
+			triggers: []TriggerInput{
+				trig("CARP zet de firewall terug", "min(/"+op+"/opnsense.carp.demotion,2m)>0", 3, "Een link is weg, pfsync is niet klaar of de onderhoudsmodus staat aan."),
+				trig("CARP-onderhoudsmodus staat aan", "last(/"+op+"/opnsense.carp.maintenance)=1", 2, ""),
+				trig("CARP staat uit", "last(/"+op+"/opnsense.carp.allow)=0", 3, ""),
+				trig("pfsync loopt niet", "max(/"+op+"/opnsense.pfsync.up,3m)=0 and {$OPN.PFSYNC.EXPECTED}=1", 3, ""),
+				trig("OPNsense bijgewerkt", "change(/"+op+"/opnsense.version)=1", 1, ""),
+			},
+		},
+		{
+			input: TemplateInput{Name: pb, Description: "Proxmox Backup Server met de ClusterForge-agent. Bezetting per datastore: item pbs.datastore.pused[<datastore>] toevoegen."},
+			items: []ItemInput{
+				bi("pbs.tasks.failed", "Mislukte PBS-taken (24 u)", "unsigned", "", "5m"),
+			},
+			triggers: []TriggerInput{
+				trig("Mislukte PBS-taak", "last(/"+pb+"/pbs.tasks.failed)>0", 2, "Een back-up, verify, prune of sync mislukte in de laatste 24 uur; zie PBS → Taken."),
+			},
+		},
+	}
+}
+
+// EnsureShipped writes the shipped templates when they are missing or of
+// an older version. A template of the user with the same name stays.
+func (s *Service) EnsureShipped(ctx context.Context) error {
+	for _, t := range shippedTemplates() {
+		p := plannedTemplate{input: t.input, items: t.items, triggers: t.triggers, version: shippedVersion, source: "builtin"}
+		if err := p.input.normalize(); err != nil {
+			return err
+		}
+		for i := range p.items {
+			if err := p.items[i].normalize(); err != nil {
+				return err
+			}
+		}
+		for i := range p.triggers {
+			if err := p.triggers[i].normalize(); err != nil {
+				return err
+			}
+		}
+		var id uuid.UUID
+		var source, version string
+		err := s.pool.QueryRow(ctx, `SELECT id, source, version FROM mon_templates WHERE name = $1`, t.input.Name).Scan(&id, &source, &version)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			id = uuid.Nil
+		case err != nil:
+			return err
+		case source != "builtin" || version == shippedVersion:
+			continue
+		}
+		if _, err := s.writeImport(ctx, &p, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}

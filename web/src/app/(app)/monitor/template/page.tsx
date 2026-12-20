@@ -37,6 +37,7 @@ import {
   tagsToText,
   textToMacros,
   textToTags,
+  useMonBuiltinKeys,
   useMonHosts,
   useMonMutation,
   useMonTemplate,
@@ -574,6 +575,14 @@ function ItemForm({
     );
   };
   const masters = tpl.item_list.filter((i) => i.key !== f.key);
+  const keys = useMonBuiltinKeys();
+  const offerBuiltin = f.type === "builtin" || f.type === "agent";
+  const keyName = f.key.split("[")[0];
+  const builtinKey = (keys.data ?? []).find(
+    (k) =>
+      k.key.split("[")[0] === keyName &&
+      (f.type === "builtin" || k.group === "agent"),
+  );
   return (
     <Modal
       title={item ? tr("p.monitor.edit_item") : tr("p.monitor.add_item")}
@@ -584,16 +593,36 @@ function ItemForm({
         <Field
           label={tr("p.monitor.key")}
           htmlFor="i-key"
-          hint={tr("p.monitor.key_hint")}
+          hint={
+            builtinKey
+              ? tr("p.monitor.builtin_key_hint", {
+                  description: builtinKey.description,
+                })
+              : f.type === "builtin"
+                ? tr("p.monitor.builtin_pick_hint")
+                : tr("p.monitor.key_hint")
+          }
         >
           <Input
             id="i-key"
             className="font-mono"
             value={f.key}
             onChange={set("key")}
+            list={offerBuiltin ? "mon-builtin-keys" : undefined}
             required
             autoFocus
           />
+          {offerBuiltin && (
+            <datalist id="mon-builtin-keys">
+              {(keys.data ?? [])
+                .filter((k) => f.type === "builtin" || k.group === "agent")
+                .map((k) => (
+                  <option key={k.key} value={k.key}>
+                    {k.description}
+                  </option>
+                ))}
+            </datalist>
+          )}
         </Field>
         <Field label={tr("p.monitor.name")} htmlFor="i-name">
           <Input id="i-name" value={f.name} onChange={set("name")} />

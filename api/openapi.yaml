@@ -2694,6 +2694,25 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/MonItemValue" } }
         "401": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/graph:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorHostGraph
+      summary: One numeric item of a host over a time range, with the changes ClusterForge made and the problems of the host as markers (plugin monitoring)
+      description: Up to 7 days the graph reads the item values themselves; beyond that the hourly trends (min, avg and max) when a trends store is set, otherwise the values as far as they are kept.
+      parameters:
+        - { name: key, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 512 } }
+        - { name: range, in: query, required: false, schema: { type: string, enum: ["1h", "6h", "1d", "7d", "30d", "90d", "1y", "2y"], default: "1d" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonGraph" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/settings:
     get:
       operationId: getMonitorSettings
@@ -25198,6 +25217,35 @@ components:
       properties:
         message: { type: string, maxLength: 2000 }
         close: { type: boolean, description: Close the problem (only when its trigger allows closing by hand) }
+    MonGraphPoint:
+      type: object
+      required: [t, v]
+      properties:
+        t: { type: integer, format: int64, description: Unix time in seconds }
+        v: { type: number, format: double }
+    MonGraphMarker:
+      type: object
+      required: [at, kind, action, label]
+      properties:
+        at: { type: string, format: date-time }
+        kind: { type: string, enum: [change, problem] }
+        action: { type: string }
+        label: { type: string }
+        severity: { type: integer }
+    MonGraph:
+      type: object
+      required: [key, range, source, step, start, end, points, min, max, markers]
+      properties:
+        key: { type: string }
+        range: { type: string }
+        source: { type: string, enum: [raw, trends], description: "raw: the item values; trends: hourly min, avg and max" }
+        step: { type: integer, format: int64, description: Seconds between points }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        points: { type: array, items: { $ref: "#/components/schemas/MonGraphPoint" } }
+        min: { type: array, description: Lowest value per step; empty for short ranges, items: { $ref: "#/components/schemas/MonGraphPoint" } }
+        max: { type: array, description: Highest value per step; empty for short ranges, items: { $ref: "#/components/schemas/MonGraphPoint" } }
+        markers: { type: array, items: { $ref: "#/components/schemas/MonGraphMarker" } }
     MonItemValue:
       type: object
       required: [key, value, clock, error, checked_at]

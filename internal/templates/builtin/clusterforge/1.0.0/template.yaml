@@ -201,6 +201,7 @@ roles:
       # Plugin monitoring: proxy en VictoriaLogs op elke node, alleen met de
       # parameter monitoring. Een gewijzigde mon.yaml herstart de proxy.
       - directory: { path: /var/lib/cf-clusterforge/vl, mode: "0755" }
+      - directory: { path: /var/lib/cf-clusterforge/vmtrends, mode: "0755" }
       - file:
           path: /opt/cf-clusterforge/mon.yaml
           template: mon.yaml.tmpl

@@ -4200,6 +4200,42 @@ func (e MonBuiltinKeyGroup) Valid() bool {
 	}
 }
 
+// Defines values for MonGraphSource.
+const (
+	Raw    MonGraphSource = "raw"
+	Trends MonGraphSource = "trends"
+)
+
+// Valid indicates whether the value is a known member of the MonGraphSource enum.
+func (e MonGraphSource) Valid() bool {
+	switch e {
+	case Raw:
+		return true
+	case Trends:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonGraphMarkerKind.
+const (
+	MonGraphMarkerKindChange  MonGraphMarkerKind = "change"
+	MonGraphMarkerKindProblem MonGraphMarkerKind = "problem"
+)
+
+// Valid indicates whether the value is a known member of the MonGraphMarkerKind enum.
+func (e MonGraphMarkerKind) Valid() bool {
+	switch e {
+	case MonGraphMarkerKindChange:
+		return true
+	case MonGraphMarkerKindProblem:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonHostKind.
 const (
 	MonHostKindDevice MonHostKind = "device"
@@ -6759,6 +6795,42 @@ func (e GetMonitorFirewallLogsParamsAction) Valid() bool {
 	case GetMonitorFirewallLogsParamsActionPass:
 		return true
 	case GetMonitorFirewallLogsParamsActionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetMonitorHostGraphParamsRange.
+const (
+	GetMonitorHostGraphParamsRangeN1d  GetMonitorHostGraphParamsRange = "1d"
+	GetMonitorHostGraphParamsRangeN1h  GetMonitorHostGraphParamsRange = "1h"
+	GetMonitorHostGraphParamsRangeN1y  GetMonitorHostGraphParamsRange = "1y"
+	GetMonitorHostGraphParamsRangeN2y  GetMonitorHostGraphParamsRange = "2y"
+	GetMonitorHostGraphParamsRangeN30d GetMonitorHostGraphParamsRange = "30d"
+	GetMonitorHostGraphParamsRangeN6h  GetMonitorHostGraphParamsRange = "6h"
+	GetMonitorHostGraphParamsRangeN7d  GetMonitorHostGraphParamsRange = "7d"
+	GetMonitorHostGraphParamsRangeN90d GetMonitorHostGraphParamsRange = "90d"
+)
+
+// Valid indicates whether the value is a known member of the GetMonitorHostGraphParamsRange enum.
+func (e GetMonitorHostGraphParamsRange) Valid() bool {
+	switch e {
+	case GetMonitorHostGraphParamsRangeN1d:
+		return true
+	case GetMonitorHostGraphParamsRangeN1h:
+		return true
+	case GetMonitorHostGraphParamsRangeN1y:
+		return true
+	case GetMonitorHostGraphParamsRangeN2y:
+		return true
+	case GetMonitorHostGraphParamsRangeN30d:
+		return true
+	case GetMonitorHostGraphParamsRangeN6h:
+		return true
+	case GetMonitorHostGraphParamsRangeN7d:
+		return true
+	case GetMonitorHostGraphParamsRangeN90d:
 		return true
 	default:
 		return false
@@ -16625,6 +16697,50 @@ type MonFirewallView struct {
 	Totals map[string]int64 `json:"totals"`
 }
 
+// MonGraph defines model for MonGraph.
+type MonGraph struct {
+	End     time.Time        `json:"end"`
+	Key     string           `json:"key"`
+	Markers []MonGraphMarker `json:"markers"`
+
+	// Max Highest value per step; empty for short ranges
+	Max []MonGraphPoint `json:"max"`
+
+	// Min Lowest value per step; empty for short ranges
+	Min    []MonGraphPoint `json:"min"`
+	Points []MonGraphPoint `json:"points"`
+	Range  string          `json:"range"`
+
+	// Source raw: the item values; trends: hourly min, avg and max
+	Source MonGraphSource `json:"source"`
+	Start  time.Time      `json:"start"`
+
+	// Step Seconds between points
+	Step int64 `json:"step"`
+}
+
+// MonGraphSource raw: the item values; trends: hourly min, avg and max
+type MonGraphSource string
+
+// MonGraphMarker defines model for MonGraphMarker.
+type MonGraphMarker struct {
+	Action   string             `json:"action"`
+	At       time.Time          `json:"at"`
+	Kind     MonGraphMarkerKind `json:"kind"`
+	Label    string             `json:"label"`
+	Severity *int               `json:"severity,omitempty"`
+}
+
+// MonGraphMarkerKind defines model for MonGraphMarker.Kind.
+type MonGraphMarkerKind string
+
+// MonGraphPoint defines model for MonGraphPoint.
+type MonGraphPoint struct {
+	// T Unix time in seconds
+	T int64   `json:"t"`
+	V float64 `json:"v"`
+}
+
 // MonHost defines model for MonHost.
 type MonHost struct {
 	Address     string                                `json:"address"`
@@ -23266,6 +23382,15 @@ type GetMonitorFirewallLogsParamsWindow string
 // GetMonitorFirewallLogsParamsAction defines parameters for GetMonitorFirewallLogs.
 type GetMonitorFirewallLogsParamsAction string
 
+// GetMonitorHostGraphParams defines parameters for GetMonitorHostGraph.
+type GetMonitorHostGraphParams struct {
+	Key   string                          `form:"key" json:"key"`
+	Range *GetMonitorHostGraphParamsRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
+// GetMonitorHostGraphParamsRange defines parameters for GetMonitorHostGraph.
+type GetMonitorHostGraphParamsRange string
+
 // SearchMonitorLogsParams defines parameters for SearchMonitorLogs.
 type SearchMonitorLogsParams struct {
 	// Query LogsQL filter without pipes, such as level:=error or "out of memory"
@@ -26089,6 +26214,9 @@ type ServerInterface interface {
 	// CheckMonitorHost Read one item key for this host now, through its proxy (admin, plugin monitoring)
 	// (POST /monitor/hosts/{hostId}/check)
 	CheckMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// GetMonitorHostGraph One numeric item of a host over a time range, with the changes ClusterForge made and the problems of the host as markers (plugin monitoring)
+	// (GET /monitor/hosts/{hostId}/graph)
+	GetMonitorHostGraph(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID, params GetMonitorHostGraphParams)
 	// ListMonitorHostValues The last value of every item of a host (plugin monitoring)
 	// (GET /monitor/hosts/{hostId}/values)
 	ListMonitorHostValues(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
@@ -29719,6 +29847,12 @@ func (_ Unimplemented) UpdateMonitorHost(w http.ResponseWriter, r *http.Request,
 // CheckMonitorHost Read one item key for this host now, through its proxy (admin, plugin monitoring)
 // (POST /monitor/hosts/{hostId}/check)
 func (_ Unimplemented) CheckMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorHostGraph One numeric item of a host over a time range, with the changes ClusterForge made and the problems of the host as markers (plugin monitoring)
+// (GET /monitor/hosts/{hostId}/graph)
+func (_ Unimplemented) GetMonitorHostGraph(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID, params GetMonitorHostGraphParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -43549,6 +43683,61 @@ func (siw *ServerInterfaceWrapper) CheckMonitorHost(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetMonitorHostGraph operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorHostGraph(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMonitorHostGraphParams
+
+	// ------------- Required query parameter "key" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "key", r.URL.Query(), &params.Key, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "key"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorHostGraph(w, r, hostId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorHostValues operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorHostValues(w http.ResponseWriter, r *http.Request) {
 
@@ -51890,6 +52079,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/values", wrapper.ListMonitorHostValues)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/graph", wrapper.GetMonitorHostGraph)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/settings", wrapper.GetMonitorSettings)

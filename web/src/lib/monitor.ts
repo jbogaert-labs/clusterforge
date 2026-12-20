@@ -38,6 +38,16 @@ export type MonFirewallView = components["schemas"]["MonFirewallView"];
 export type MonLogCount = components["schemas"]["MonLogCount"];
 export type MonNetView = components["schemas"]["MonNetView"];
 export type MonNetDevice = components["schemas"]["MonNetDevice"];
+export type MonGraph = components["schemas"]["MonGraph"];
+export type MonGraphRange =
+  | "1h"
+  | "6h"
+  | "1d"
+  | "7d"
+  | "30d"
+  | "90d"
+  | "1y"
+  | "2y";
 export type MonNetDeviceInput = components["schemas"]["MonNetDeviceInput"];
 export type MonNetScanResult = components["schemas"]["MonNetScanResult"];
 export type MonLogLines = components["schemas"]["MonLogLines"];
@@ -108,6 +118,16 @@ export function useMonProblems(resolved: boolean) {
   });
 }
 
+export function useMonGraph(host: string, key: string, range: MonGraphRange) {
+  const q = new URLSearchParams({ key, range });
+  return useQuery({
+    queryKey: [...root, "graph", host, key, range],
+    queryFn: () =>
+      call<MonGraph>("GET", `/monitor/hosts/${host}/graph?${q.toString()}`),
+    refetchInterval: range === "1h" || range === "6h" ? 30_000 : 300_000,
+  });
+}
+
 export function useMonValues(host: string | null) {
   return useQuery({
     queryKey: [...root, "values", host],
@@ -143,7 +163,8 @@ export function useMonFirewallLogs(f: MonFirewallFilter, enabled: boolean) {
   for (const [k, v] of Object.entries(f)) if (v.trim()) q.set(k, v.trim());
   return useQuery({
     queryKey: [...root, "firewall-logs", q.toString()],
-    queryFn: () => call<MonFirewallView>("GET", `/monitor/firewall-logs?${q.toString()}`),
+    queryFn: () =>
+      call<MonFirewallView>("GET", `/monitor/firewall-logs?${q.toString()}`),
     enabled,
     refetchInterval: 30_000,
   });

@@ -46,6 +46,9 @@ services:
       # on the same host) ClusterForge derives no internal address for agents.
       CF_HTTP_BIND: ${CF_BIND:-127.0.0.1}
       CF_VICTORIAMETRICS_URL: http://victoriametrics:8428
+      # Hourly trends of the monitoring plugin, kept two years. Set to
+      # http://vmtrends:8428 together with COMPOSE_PROFILES=monitoring.
+      CF_MON_TRENDS_URL: ${CF_MON_TRENDS_URL:-}
       CF_GRAFANA_NODE_URL: ${CF_GRAFANA_NODE_URL:-}
       CF_GRAFANA_CLUSTER_URL: ${CF_GRAFANA_CLUSTER_URL:-}
       CF_DRIFT_INTERVAL: ${CF_DRIFT_INTERVAL:-15m}
@@ -134,6 +137,15 @@ services:
     command: ["-retentionPeriod=${CF_LOGS_RETENTION:-30d}", "-retention.maxDiskSpaceUsageBytes=${CF_LOGS_MAX_DISK:-15GiB}", "-storageDataPath=/victoria-logs-data"]
     volumes: [vldata:/victoria-logs-data]
 
+  # Hourly min/avg/max of every monitoring item, kept two years (graphs
+  # beyond 7 days). Only with the profile monitoring.
+  vmtrends:
+    profiles: [monitoring]
+    image: victoriametrics/victoria-metrics:v1.158.0
+    restart: unless-stopped
+    command: ["-retentionPeriod=${CF_TRENDS_RETENTION:-2y}", "-storageDataPath=/victoria-metrics-data"]
+    volumes: [vmtrends:/victoria-metrics-data]
+
   postgres:
     image: postgres:16.16-alpine
     restart: unless-stopped
@@ -161,4 +173,5 @@ volumes:
   pgdata:
   vmdata:
   vldata:
+  vmtrends:
   scanner:

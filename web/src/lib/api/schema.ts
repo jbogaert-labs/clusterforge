@@ -2412,6 +2412,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/hosts/{hostId}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One numeric item of a host over a time range, with the changes ClusterForge made and the problems of the host as markers (plugin monitoring)
+         * @description Up to 7 days the graph reads the item values themselves; beyond that the hourly trends (min, avg and max) when a trends store is set, otherwise the values as far as they are kept.
+         */
+        get: operations["getMonitorHostGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/settings": {
         parameters: {
             query?: never;
@@ -23904,6 +23926,48 @@ export interface components {
             /** @description Close the problem (only when its trigger allows closing by hand) */
             close?: boolean;
         };
+        MonGraphPoint: {
+            /**
+             * Format: int64
+             * @description Unix time in seconds
+             */
+            t: number;
+            /** Format: double */
+            v: number;
+        };
+        MonGraphMarker: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            kind: "change" | "problem";
+            action: string;
+            label: string;
+            severity?: number;
+        };
+        MonGraph: {
+            key: string;
+            range: string;
+            /**
+             * @description raw: the item values; trends: hourly min, avg and max
+             * @enum {string}
+             */
+            source: "raw" | "trends";
+            /**
+             * Format: int64
+             * @description Seconds between points
+             */
+            step: number;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            points: components["schemas"]["MonGraphPoint"][];
+            /** @description Lowest value per step; empty for short ranges */
+            min: components["schemas"]["MonGraphPoint"][];
+            /** @description Highest value per step; empty for short ranges */
+            max: components["schemas"]["MonGraphPoint"][];
+            markers: components["schemas"]["MonGraphMarker"][];
+        };
         MonItemValue: {
             key: string;
             value: string;
@@ -29441,6 +29505,34 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    getMonitorHostGraph: {
+        parameters: {
+            query: {
+                key: string;
+                range?: "1h" | "6h" | "1d" | "7d" | "30d" | "90d" | "1y" | "2y";
+            };
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonGraph"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getMonitorSettings: {

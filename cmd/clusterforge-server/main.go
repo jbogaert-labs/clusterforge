@@ -451,6 +451,14 @@ func serve() error {
 	mon.SetConn(bus.Conn())
 	mon.SetEnabled(func() bool { return plg.Enabled(monitor.Plugin) })
 	mon.SetMetrics(metrics.NewClient(cfg.VictoriaMetricsURL))
+	// Item values go to VictoriaMetrics for graphs; hourly trends to a
+	// second VictoriaMetrics that keeps two years (CF_MON_TRENDS_URL).
+	mon.SetValueWriter(ingest.Write)
+	trendIngest := metrics.NewIngester(os.Getenv("CF_MON_TRENDS_URL"), nil, log)
+	trendIngest.SetMirrors(os.Getenv("CF_MON_TRENDS_MIRRORS"))
+	if trendIngest.Enabled() {
+		mon.SetTrends(trendIngest.Write, metrics.NewClient(os.Getenv("CF_MON_TRENDS_URL")))
+	}
 	if err := mon.LoadProxyToken(ctx); err != nil {
 		log.Warn("monitoring: proxytoken lezen mislukt; proxies kunnen niet verbinden", "err", err)
 	}
@@ -883,6 +891,9 @@ func serve() error {
 	}
 	loop("hub", hub.Run)
 	loop("monitor", mon.Run)
+	if trendIngest.Enabled() {
+		loop("montrends", trendIngest.Run)
+	}
 	loop("monengine", mon.RunEngine)
 	loop("netdisc", mon.RunNetDiscovery)
 	loop("monlogs", mon.RunLogCollector)

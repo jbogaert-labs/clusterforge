@@ -59,6 +59,8 @@ type engineState struct {
 	// were read back after a start.
 	groups       map[uuid.UUID]groupState
 	groupsLoaded bool
+	// trendHour is the last hour folded into trends.
+	trendHour time.Time
 }
 
 type itemRef struct {
@@ -344,6 +346,9 @@ func (s *Service) RunEngine(ctx context.Context) {
 			if err := s.maybeNoiseReport(ctx, time.Now()); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: ruisrapport mislukt", "err", err)
 			}
+			if err := s.maybeTrends(ctx, time.Now()); err != nil && ctx.Err() == nil {
+				s.log.Warn("monitoring: trends bijwerken mislukt", "err", err)
+			}
 			select {
 			case <-ctx.Done():
 			case <-t.C:
@@ -551,6 +556,7 @@ func (s *Service) Record(ctx context.Context, host uuid.UUID, key string, at tim
 		}
 		m[key] = h[:cut]
 		s.eng.mu.Unlock()
+		s.writeValue(host, key, at, value)
 	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_item_values (host_id, key, value, clock, error) VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (host_id, key) DO UPDATE SET

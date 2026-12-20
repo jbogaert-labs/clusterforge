@@ -28,6 +28,8 @@ import (
 var (
 	metricName = regexp.MustCompile(`^node_[a-zA-Z0-9_]{1,100}$`)
 	labelName  = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]{0,63}$`)
+	// anyMetricName is what Line accepts: names the server writes itself.
+	anyMetricName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]{0,100}$`)
 )
 
 // serverLabels zet de server zelf; een agent kan ze niet overschrijven.
@@ -120,6 +122,15 @@ func (i *Ingester) Ingest(ctx context.Context, nodeID uuid.UUID, m protocol.Metr
 	writeLines(&buf, prefix, m.Samples, now)
 	i.queue(buf.Bytes())
 	return nil
+}
+
+// Write queues lines in the Prometheus text format (name{labels} value
+// timestamp_ms) for the next flush, to the main VictoriaMetrics and its
+// mirrors. The monitoring plugin writes its item values through here.
+func (i *Ingester) Write(lines []byte) {
+	if len(lines) > 0 {
+		i.queue(lines)
+	}
 }
 
 // queue zet regels klaar voor de volgende flush.
@@ -395,4 +406,27 @@ func (i *Ingester) post(ctx context.Context, base string, data []byte) error {
 		return fmt.Errorf("status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	return nil
+}
+
+// Line formats one sample in the Prometheus text format, for Write. The
+// labels are written in the order given.
+func Line(name string, labels [][2]string, v float64, at time.Time) []byte {
+	if !anyMetricName.MatchString(name) || math.IsNaN(v) || math.IsInf(v, 0) {
+		return nil
+	}
+	var b bytes.Buffer
+	b.WriteString(name)
+	b.WriteByte('{')
+	for n, l := range labels {
+		if n > 0 {
+			b.WriteByte(',')
+		}
+		writeLabel(&b, l[0], l[1])
+	}
+	b.WriteString("} ")
+	b.WriteString(strconv.FormatFloat(v, 'g', -1, 64))
+	b.WriteByte(' ')
+	b.WriteString(strconv.FormatInt(at.UnixMilli(), 10))
+	b.WriteByte('\n')
+	return b.Bytes()
 }

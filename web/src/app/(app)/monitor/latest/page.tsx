@@ -8,17 +8,21 @@ import {
   tdClass,
   thClass,
 } from "@/components/inventory/bits";
+import { ItemGraph } from "@/components/monitor/ItemGraph";
 import { Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useMonHosts, useMonValues } from "@/lib/monitor";
 import { tr } from "@/lib/tr";
 
 // Latest data (step 7 of the monitoring plan): the last value of every
-// item of one host, with a filter on the key.
+// item of one host, with a filter on the key. A numeric value opens its
+// graph (step 13).
 
 export default function MonitorLatestPage() {
   const hosts = useMonHosts();
   const [host, setHost] = useState("");
   const [filter, setFilter] = useState("");
+  const [graph, setGraph] = useState<string | null>(null);
+  const hostName = (hosts.data ?? []).find((h) => h.id === host)?.name ?? "";
   const q = useMonValues(host || null);
   const rows = (q.data ?? []).filter((v) =>
     v.key.toLowerCase().includes(filter.trim().toLowerCase()),
@@ -75,7 +79,19 @@ export default function MonitorLatestPage() {
                     {rows.map((v) => (
                       <tr key={v.key}>
                         <td className={`${tdClass} font-mono text-xs`}>
-                          {v.key}
+                          {v.value !== "" &&
+                          Number.isFinite(Number(v.value)) ? (
+                            <button
+                              type="button"
+                              className="text-left text-blue-700 hover:underline dark:text-blue-400"
+                              title={tr("p.monitor.graph_open")}
+                              onClick={() => setGraph(v.key)}
+                            >
+                              {v.key}
+                            </button>
+                          ) : (
+                            v.key
+                          )}
                         </td>
                         <td className={`${tdClass} font-mono`}>
                           {v.value || "—"}
@@ -96,6 +112,14 @@ export default function MonitorLatestPage() {
             )}
           </QueryState>
         </Card>
+      )}
+      {graph && host && (
+        <ItemGraph
+          host={host}
+          hostName={hostName}
+          itemKey={graph}
+          onClose={() => setGraph(null)}
+        />
       )}
     </div>
   );

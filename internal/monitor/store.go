@@ -32,6 +32,10 @@ type Service struct {
 	certs      func(ctx context.Context) ([]CertInfo, error)
 	neighbours func(ctx context.Context) ([]NetSet, error)
 	logReader  LogReader
+	// values, trendWrite and trends keep item values for graphs (trends.go).
+	values     func([]byte)
+	trendWrite func([]byte)
+	trends     *metrics.Client
 }
 
 // NewService makes the service; ev may be nil in tests.

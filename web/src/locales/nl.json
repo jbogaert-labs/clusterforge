@@ -12958,5 +12958,14 @@
   "p.monitor.logs_node_field": "Node",
   "p.monitor.logs_any": "Alle",
   "p.monitor.logs_pattern": "Alleen regels met",
-  "p.monitor.logs_levels_hint": "Niets aangevinkt = alle niveaus, ook regels zonder herkenbaar niveau."
+  "p.monitor.logs_levels_hint": "Niets aangevinkt = alle niveaus, ook regels zonder herkenbaar niveau.",
+  "p.monitor.graph_value": "Waarde",
+  "p.monitor.graph_min": "Minimum",
+  "p.monitor.graph_max": "Maximum",
+  "p.monitor.graph_range": "Bereik",
+  "p.monitor.graph_empty": "Nog geen waarden in dit bereik.",
+  "p.monitor.graph_source_raw": "De gemeten waarden.",
+  "p.monitor.graph_source_trends": "Uurtrends: gemiddelde, minimum en maximum per uur.",
+  "p.monitor.graph_markers_hint": "Blauwe lijnen zijn wijzigingen door ClusterForge aan de node of zijn cluster, rode lijnen problemen van deze host.",
+  "p.monitor.graph_open": "Grafiek tonen"
 }

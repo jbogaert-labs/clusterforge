@@ -12958,5 +12958,14 @@
   "p.monitor.logs_node_field": "Node",
   "p.monitor.logs_any": "All",
   "p.monitor.logs_pattern": "Only lines with",
-  "p.monitor.logs_levels_hint": "Nothing ticked = all levels, including lines without a recognisable level."
+  "p.monitor.logs_levels_hint": "Nothing ticked = all levels, including lines without a recognisable level.",
+  "p.monitor.graph_value": "Value",
+  "p.monitor.graph_min": "Minimum",
+  "p.monitor.graph_max": "Maximum",
+  "p.monitor.graph_range": "Range",
+  "p.monitor.graph_empty": "No values in this range yet.",
+  "p.monitor.graph_source_raw": "The measured values.",
+  "p.monitor.graph_source_trends": "Hourly trends: average, minimum and maximum per hour.",
+  "p.monitor.graph_markers_hint": "Blue lines are changes ClusterForge made to the node or its cluster, red lines problems of this host.",
+  "p.monitor.graph_open": "Show graph"
 }

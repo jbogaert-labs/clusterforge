@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -559,4 +560,16 @@ func (s *Server) DeleteMonitorLogRule(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteLogRule(r.Context(), actor, id))
+}
+
+func (s *Server) GetMonitorHostGraph(w http.ResponseWriter, r *http.Request, id uuid.UUID, p gen.GetMonitorHostGraphParams) {
+	if !s.monitorReady(w) {
+		return
+	}
+	rng := "1d"
+	if p.Range != nil {
+		rng = string(*p.Range)
+	}
+	v, err := s.monitor.HostGraph(r.Context(), id, p.Key, rng, time.Now())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
 }

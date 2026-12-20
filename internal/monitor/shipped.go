@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "1.4"
+const shippedVersion = "1.5"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -57,6 +57,8 @@ func shippedTemplates() []shippedTemplate {
 					m("{$VFS.FS.INODE.PFREE.MIN}", "10", "Minimaal vrije inodes van / in procent"),
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C"),
 					m("{$BACKUP.AGE.MAX}", "36", "Uren zonder back-up van de gast"),
+					m("{$VFS.FS.FULL.DAYS.MIN}", "14", "Dagen tot / vol is in het tempo van de laatste 3 dagen"),
+					m("{$BASELINE.DEV.MAX}", "4", "Standaardafwijkingen boven het gewone niveau voor dit tijdstip"),
 				}},
 			items: []ItemInput{
 				bi("agent.ping", "Agent bereikbaar", "unsigned", "", "30s"),
@@ -74,6 +76,9 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.units.failed", "Gefaalde systemd-units", "unsigned", "", "1m"),
 				bi("cf.units.failed.list", "Namen gefaalde systemd-units", "text", "", "1m"),
 				bi("pve.backup.age", "Uren sinds de laatste back-up", "float", "h", "1h"),
+				bi("vfs.fs.full.days[/]", "Dagen tot / vol is", "float", "d", "1h"),
+				bi("baseline.dev[cpu]", "CPU tegenover gewoonlijk", "float", "", "5m"),
+				bi("baseline.dev[memory]", "Geheugen tegenover gewoonlijk", "float", "", "15m"),
 			},
 			triggers: []TriggerInput{
 				trig("Agent meldt zich niet", "max(/"+ln+"/agent.ping,2m)=0", 1,
@@ -93,6 +98,12 @@ func shippedTemplates() []shippedTemplate {
 					"ClusterForge meldt gefaalde units al zelf; deze trigger is informatief."),
 				trig("Back-up te oud", "last(/"+ln+"/pve.backup.age)>{$BACKUP.AGE.MAX} or last(/"+ln+"/pve.backup.age)=-1", 2,
 					"Alleen voor een node die een Proxmox-gast is en in de back-upcontrole staat."),
+				trig("Schijf / binnenkort vol", "last(/"+ln+"/vfs.fs.full.days[/])>=0 and last(/"+ln+"/vfs.fs.full.days[/])<{$VFS.FS.FULL.DAYS.MIN}", 2,
+					"In het tempo van de laatste 3 dagen is / vol voor de drempel; zie de grafiek van de bezetting.", "Schijf / bijna vol"),
+				trig("CPU ongewoon hoog voor dit tijdstip", "min(/"+ln+"/baseline.dev[cpu],15m)>{$BASELINE.DEV.MAX}", 1,
+					"Een kwartier lang veel hoger dan hetzelfde kwartier op de vorige dagen, ook onder de vaste drempel.", "CPU-gebruik hoog"),
+				trig("Geheugen ongewoon hoog voor dit tijdstip", "min(/"+ln+"/baseline.dev[memory],30m)>{$BASELINE.DEV.MAX}", 1,
+					"Mogelijk een lek: geheugen ligt een half uur veel hoger dan gewoonlijk.", "Geheugen bijna vol"),
 			},
 		},
 		{

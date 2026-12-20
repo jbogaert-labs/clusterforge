@@ -3,6 +3,7 @@ package monproxy
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -103,16 +104,11 @@ func webCheck(ctx context.Context, name string, param func(int) string, address 
 		}
 		sni := orDefault(param(2), host)
 		d := net.Dialer{Timeout: to}
-		conn, err := tls.DialWithDialer(&d, "tcp", net.JoinHostPort(host, port), &tls.Config{ServerName: sni, InsecureSkipVerify: true}) //nolint:gosec // only reads the expiry date
+		leaf, err := peerCertificate(ctx, &d, net.JoinHostPort(host, port), sni)
 		if err != nil {
-			return "", shortNetErr(err)
+			return "", err
 		}
-		defer func() { _ = conn.Close() }()
-		certs := conn.ConnectionState().PeerCertificates
-		if len(certs) == 0 {
-			return "", errors.New("geen certificaat")
-		}
-		left := time.Until(certs[0].NotAfter)
+		left := time.Until(leaf.NotAfter)
 		days := int(left.Hours() / 24)
 		if left < 0 && days == 0 {
 			days = -1
@@ -120,4 +116,25 @@ func webCheck(ctx context.Context, name string, param func(int) string, address 
 		return strconv.Itoa(days), nil
 	}
 	return "", errUnsupported
+}
+
+// peerCertificate returns the certificate a TLS server presents. Verification
+// stays on; a certificate that fails it (expired, self-signed, wrong name) is
+// still returned, because the expiry date is exactly what the check reports.
+func peerCertificate(ctx context.Context, d *net.Dialer, addr, sni string) (*x509.Certificate, error) {
+	td := tls.Dialer{NetDialer: d, Config: &tls.Config{ServerName: sni, MinVersion: tls.VersionTLS12}}
+	conn, err := td.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		var verr *tls.CertificateVerificationError
+		if errors.As(err, &verr) && len(verr.UnverifiedCertificates) > 0 {
+			return verr.UnverifiedCertificates[0], nil
+		}
+		return nil, shortNetErr(err)
+	}
+	defer func() { _ = conn.Close() }()
+	certs := conn.(*tls.Conn).ConnectionState().PeerCertificates
+	if len(certs) == 0 {
+		return nil, errors.New("geen certificaat")
+	}
+	return certs[0], nil
 }

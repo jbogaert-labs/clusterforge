@@ -202,9 +202,13 @@ func service(ctx context.Context, svc, host, port string, to time.Duration) (boo
 	case "tcp", "ldap":
 		return true, nil
 	case "https":
-		tc := tls.Client(conn, &tls.Config{ServerName: host, InsecureSkipVerify: true}) //nolint:gosec // reachability only, certificates are checked elsewhere
+		// Certificates are verified as usual. A server whose certificate
+		// fails verification still answered TLS, which is what this
+		// reachability check asks; tls.cert.days reports the certificate.
+		tc := tls.Client(conn, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12})
 		if err := tc.HandshakeContext(ctx); err != nil {
-			return false, nil
+			var verr *tls.CertificateVerificationError
+			return errors.As(err, &verr), nil
 		}
 		return httpAnswers(tc, host), nil
 	case "http":

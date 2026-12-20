@@ -298,21 +298,26 @@ func readSecrets(ctx context.Context, url string) (string, []byte, error) {
 	return strings.TrimSpace(string(tok)), cert, nil
 }
 
-// pinned trusts exactly the certificate of the server's NATS.
+// pinned trusts exactly the certificate of the server's NATS. The
+// certificate is self-signed for the name clusterforge-nats, whatever address
+// the server has, so it is the only root and that name is the one verified;
+// the byte comparison then pins it.
 func pinned(certPEM []byte) (*tls.Config, error) {
 	block, _ := pem.Decode(certPEM)
 	if block == nil {
 		return nil, errors.New("NATS-certificaat onleesbaar")
 	}
-	if _, err := x509.ParseCertificate(block.Bytes); err != nil {
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
 		return nil, err
 	}
+	roots := x509.NewCertPool()
+	roots.AddCert(cert)
 	want := block.Bytes
 	return &tls.Config{
 		MinVersion: tls.VersionTLS12,
-		// The certificate is self-signed and the address differs per
-		// install; the pin below replaces the usual checks.
-		InsecureSkipVerify: true, //nolint:gosec // pinned in VerifyPeerCertificate
+		RootCAs:    roots,
+		ServerName: natsServerName(cert),
 		VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
 			if len(raw) == 0 || !bytes.Equal(raw[0], want) {
 				return errors.New("NATS-certificaat klopt niet met dat in de database")
@@ -320,6 +325,14 @@ func pinned(certPEM []byte) (*tls.Config, error) {
 			return nil
 		},
 	}, nil
+}
+
+// natsServerName is the name the NATS certificate is issued for.
+func natsServerName(cert *x509.Certificate) string {
+	if len(cert.DNSNames) > 0 {
+		return cert.DNSNames[0]
+	}
+	return cert.Subject.CommonName
 }
 
 // timeout is the timeout of a check request.

@@ -2484,6 +2484,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/firewall-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the firewall logs that devices send over syslog to the monitoring proxies, with totals and the top sources, destinations, ports and firewalls (plugin firewall-logs) */
+        get: operations["getMonitorFirewallLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/modlab": {
         parameters: {
             query?: never;
@@ -23694,6 +23711,18 @@ export interface components {
             failures: number;
             /** Format: int64 */
             log_lines: number;
+            /**
+             * Format: int64
+             * @description Syslog lines received since the proxy started
+             */
+            syslog_received?: number;
+            /**
+             * Format: int64
+             * @description Syslog lines dropped: VictoriaLogs was too slow or away
+             */
+            syslog_dropped?: number;
+            /** @description The UDP and TCP port the proxy takes syslog on; absent when off */
+            syslog_port?: number;
         };
         MonProxy: {
             name: string;
@@ -23777,11 +23806,48 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        MonFirewallView: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** @description The latest lines, newest first: _time, _msg, host, sender, action, interface, direction, proto, src, dst, src_port, dst_port, rule */
+            lines: {
+                [key: string]: string;
+            }[];
+            /** @description Lines per action */
+            totals: {
+                [key: string]: number;
+            };
+            sources: components["schemas"]["MonLogCount"][];
+            dests: components["schemas"]["MonLogCount"][];
+            ports: components["schemas"]["MonLogCount"][];
+            hosts: components["schemas"]["MonLogCount"][];
+            /** @description Proxies that did not answer */
+            errors: string[];
+            /** @description More than one proxy receives syslog: the top lists add up each proxy's top 25 */
+            approx: boolean;
+            receivers: components["schemas"]["MonSyslogReceiver"][];
+        };
+        MonLogCount: {
+            value: string;
+            /** Format: int64 */
+            count: number;
+        };
+        MonSyslogReceiver: {
+            proxy: string;
+            address: string;
+            port: number;
+            /** Format: int64 */
+            received: number;
+            /** Format: int64 */
+            dropped: number;
+        };
         MonBuiltinKey: {
             /** @description The key with its parameters, such as vfs.fs.size[<mount point>,<mode>] */
             key: string;
             /** @enum {string} */
-            group: "agent" | "clusterforge" | "opnsense" | "proxmox" | "pbs";
+            group: "agent" | "clusterforge" | "opnsense" | "proxmox" | "pbs" | "firewall-logs";
             description: string;
             units: string;
             value_type: string;
@@ -29214,6 +29280,41 @@ export interface operations {
                     "application/json": components["schemas"]["MonNoiseRow"][];
                 };
             };
+            401: components["responses"]["Error"];
+        };
+    };
+    getMonitorFirewallLogs: {
+        parameters: {
+            query?: {
+                window?: "15m" | "1h" | "6h" | "24h" | "7d" | "30d";
+                action?: "block" | "pass" | "reject";
+                /** @description Source address or IPv4 subnet (CIDR) */
+                src?: string;
+                /** @description Destination address or IPv4 subnet (CIDR) */
+                dst?: string;
+                /** @description Destination port */
+                port?: string;
+                interface?: string;
+                /** @description The firewall: its syslog host name or the address it sends from */
+                host?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonFirewallView"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
         };
     };

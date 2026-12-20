@@ -177,6 +177,12 @@ var Catalog = []Plugin{
 	// containers and are stored in VictoriaMetrics and VictoriaLogs.
 	{Key: "monitoring", Experimental: true, Name: "Monitoring (Zabbix-stijl)", Description: "Eigen bewaking zoals Zabbix, naast Zabbix: templates met items en triggers, problemen met ernst 0-5, clustertriggers over alle nodes van een cluster, en import van Zabbix-templates. De waarden komen van de cf-agents die er al staan; Zabbix blijft werken tot je per host overstapt.",
 		Default: false, Loops: []string{"monitor", "monengine"}, API: []string{"/monitor"}, Web: []string{"/monitor"}, Events: []string{"monitor."}},
+	// Firewall logs (step 10 of the monitoring plan): OPNsense sends its
+	// filter log over syslog to the monitoring proxies, which keep it in
+	// VictoriaLogs; the page searches and counts it, the fw.* items feed
+	// triggers.
+	{Key: "firewall-logs", Experimental: true, Name: "Firewall-logs", Description: "De monitoringproxy's ontvangen syslog (UDP en TCP, poort 5514) en bewaren het filterlog van OPNsense 30 dagen in VictoriaLogs. Zoek per bron, doel, poort en interface, zie wie het meest geblokkeerd wordt, en laat triggers alarmeren bij een poortscan of een golf blokkades.",
+		Default: false, Requires: []string{"monitoring"}, API: []string{"/monitor/firewall-logs"}, Web: []string{"/monitor/firewall"}},
 }
 
 // LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.

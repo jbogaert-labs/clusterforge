@@ -4168,6 +4168,7 @@ func (e MetricsRange) Valid() bool {
 const (
 	MonBuiltinKeyGroupAgent        MonBuiltinKeyGroup = "agent"
 	MonBuiltinKeyGroupClusterforge MonBuiltinKeyGroup = "clusterforge"
+	MonBuiltinKeyGroupFirewallLogs MonBuiltinKeyGroup = "firewall-logs"
 	MonBuiltinKeyGroupOpnsense     MonBuiltinKeyGroup = "opnsense"
 	MonBuiltinKeyGroupPbs          MonBuiltinKeyGroup = "pbs"
 	MonBuiltinKeyGroupProxmox      MonBuiltinKeyGroup = "proxmox"
@@ -4179,6 +4180,8 @@ func (e MonBuiltinKeyGroup) Valid() bool {
 	case MonBuiltinKeyGroupAgent:
 		return true
 	case MonBuiltinKeyGroupClusterforge:
+		return true
+	case MonBuiltinKeyGroupFirewallLogs:
 		return true
 	case MonBuiltinKeyGroupOpnsense:
 		return true
@@ -6588,6 +6591,57 @@ func (e GetMapParamsLayer) Valid() bool {
 	case GetMapParamsLayerNetwork:
 		return true
 	case GetMapParamsLayerPhysical:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetMonitorFirewallLogsParamsWindow.
+const (
+	GetMonitorFirewallLogsParamsWindowN15m GetMonitorFirewallLogsParamsWindow = "15m"
+	GetMonitorFirewallLogsParamsWindowN1h  GetMonitorFirewallLogsParamsWindow = "1h"
+	GetMonitorFirewallLogsParamsWindowN24h GetMonitorFirewallLogsParamsWindow = "24h"
+	GetMonitorFirewallLogsParamsWindowN30d GetMonitorFirewallLogsParamsWindow = "30d"
+	GetMonitorFirewallLogsParamsWindowN6h  GetMonitorFirewallLogsParamsWindow = "6h"
+	GetMonitorFirewallLogsParamsWindowN7d  GetMonitorFirewallLogsParamsWindow = "7d"
+)
+
+// Valid indicates whether the value is a known member of the GetMonitorFirewallLogsParamsWindow enum.
+func (e GetMonitorFirewallLogsParamsWindow) Valid() bool {
+	switch e {
+	case GetMonitorFirewallLogsParamsWindowN15m:
+		return true
+	case GetMonitorFirewallLogsParamsWindowN1h:
+		return true
+	case GetMonitorFirewallLogsParamsWindowN24h:
+		return true
+	case GetMonitorFirewallLogsParamsWindowN30d:
+		return true
+	case GetMonitorFirewallLogsParamsWindowN6h:
+		return true
+	case GetMonitorFirewallLogsParamsWindowN7d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetMonitorFirewallLogsParamsAction.
+const (
+	GetMonitorFirewallLogsParamsActionBlock  GetMonitorFirewallLogsParamsAction = "block"
+	GetMonitorFirewallLogsParamsActionPass   GetMonitorFirewallLogsParamsAction = "pass"
+	GetMonitorFirewallLogsParamsActionReject GetMonitorFirewallLogsParamsAction = "reject"
+)
+
+// Valid indicates whether the value is a known member of the GetMonitorFirewallLogsParamsAction enum.
+func (e GetMonitorFirewallLogsParamsAction) Valid() bool {
+	switch e {
+	case GetMonitorFirewallLogsParamsActionBlock:
+		return true
+	case GetMonitorFirewallLogsParamsActionPass:
+		return true
+	case GetMonitorFirewallLogsParamsActionReject:
 		return true
 	default:
 		return false
@@ -16378,6 +16432,28 @@ type MonCheckResult struct {
 	Value  string  `json:"value"`
 }
 
+// MonFirewallView defines model for MonFirewallView.
+type MonFirewallView struct {
+	// Approx More than one proxy receives syslog: the top lists add up each proxy's top 25
+	Approx bool          `json:"approx"`
+	Dests  []MonLogCount `json:"dests"`
+
+	// Errors Proxies that did not answer
+	Errors []string      `json:"errors"`
+	From   time.Time     `json:"from"`
+	Hosts  []MonLogCount `json:"hosts"`
+
+	// Lines The latest lines, newest first: _time, _msg, host, sender, action, interface, direction, proto, src, dst, src_port, dst_port, rule
+	Lines     []map[string]string `json:"lines"`
+	Ports     []MonLogCount       `json:"ports"`
+	Receivers []MonSyslogReceiver `json:"receivers"`
+	Sources   []MonLogCount       `json:"sources"`
+	To        time.Time           `json:"to"`
+
+	// Totals Lines per action
+	Totals map[string]int64 `json:"totals"`
+}
+
 // MonHost defines model for MonHost.
 type MonHost struct {
 	Address     string                                `json:"address"`
@@ -16566,6 +16642,12 @@ type MonLinkInput struct {
 	Role      *string             `json:"role,omitempty"`
 }
 
+// MonLogCount defines model for MonLogCount.
+type MonLogCount struct {
+	Count int64  `json:"count"`
+	Value string `json:"value"`
+}
+
 // MonMacro defines model for MonMacro.
 type MonMacro struct {
 	Description *string `json:"description,omitempty"`
@@ -16669,6 +16751,15 @@ type MonProxyStats struct {
 	Checks   int64 `json:"checks"`
 	Failures int64 `json:"failures"`
 	LogLines int64 `json:"log_lines"`
+
+	// SyslogDropped Syslog lines dropped: VictoriaLogs was too slow or away
+	SyslogDropped *int64 `json:"syslog_dropped,omitempty"`
+
+	// SyslogPort The UDP and TCP port the proxy takes syslog on; absent when off
+	SyslogPort *int `json:"syslog_port,omitempty"`
+
+	// SyslogReceived Syslog lines received since the proxy started
+	SyslogReceived *int64 `json:"syslog_received,omitempty"`
 }
 
 // MonSettings defines model for MonSettings.
@@ -16696,6 +16787,15 @@ type MonStep struct {
 
 	// Type Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, ...
 	Type string `json:"type"`
+}
+
+// MonSyslogReceiver defines model for MonSyslogReceiver.
+type MonSyslogReceiver struct {
+	Address  string `json:"address"`
+	Dropped  int64  `json:"dropped"`
+	Port     int    `json:"port"`
+	Proxy    string `json:"proxy"`
+	Received int64  `json:"received"`
 }
 
 // MonTag defines model for MonTag.
@@ -22801,6 +22901,32 @@ type GetMapParams struct {
 // GetMapParamsLayer defines parameters for GetMap.
 type GetMapParamsLayer string
 
+// GetMonitorFirewallLogsParams defines parameters for GetMonitorFirewallLogs.
+type GetMonitorFirewallLogsParams struct {
+	Window *GetMonitorFirewallLogsParamsWindow `form:"window,omitempty" json:"window,omitempty"`
+	Action *GetMonitorFirewallLogsParamsAction `form:"action,omitempty" json:"action,omitempty"`
+
+	// Src Source address or IPv4 subnet (CIDR)
+	Src *string `form:"src,omitempty" json:"src,omitempty"`
+
+	// Dst Destination address or IPv4 subnet (CIDR)
+	Dst *string `form:"dst,omitempty" json:"dst,omitempty"`
+
+	// Port Destination port
+	Port      *string `form:"port,omitempty" json:"port,omitempty"`
+	Interface *string `form:"interface,omitempty" json:"interface,omitempty"`
+
+	// Host The firewall: its syslog host name or the address it sends from
+	Host  *string `form:"host,omitempty" json:"host,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetMonitorFirewallLogsParamsWindow defines parameters for GetMonitorFirewallLogs.
+type GetMonitorFirewallLogsParamsWindow string
+
+// GetMonitorFirewallLogsParamsAction defines parameters for GetMonitorFirewallLogs.
+type GetMonitorFirewallLogsParamsAction string
+
 // GetMonitorNoiseParams defines parameters for GetMonitorNoise.
 type GetMonitorNoiseParams struct {
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
@@ -25574,6 +25700,9 @@ type ServerInterface interface {
 	// ListMonitorBuiltinKeys The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
 	// (GET /monitor/builtin-keys)
 	ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request)
+	// GetMonitorFirewallLogs Search the firewall logs that devices send over syslog to the monitoring proxies, with totals and the top sources, destinations, ports and firewalls (plugin firewall-logs)
+	// (GET /monitor/firewall-logs)
+	GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request, params GetMonitorFirewallLogsParams)
 	// ListMonitorHosts Monitored hosts (every node, plus devices without an agent) with the templates that apply (plugin monitoring)
 	// (GET /monitor/hosts)
 	ListMonitorHosts(w http.ResponseWriter, r *http.Request)
@@ -29147,6 +29276,12 @@ func (_ Unimplemented) SetModlabSecret(w http.ResponseWriter, r *http.Request, c
 // ListMonitorBuiltinKeys The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
 // (GET /monitor/builtin-keys)
 func (_ Unimplemented) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorFirewallLogs Search the firewall logs that devices send over syslog to the monitoring proxies, with totals and the top sources, destinations, ports and firewalls (plugin firewall-logs)
+// (GET /monitor/firewall-logs)
+func (_ Unimplemented) GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request, params GetMonitorFirewallLogsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42705,6 +42840,130 @@ func (siw *ServerInterfaceWrapper) ListMonitorBuiltinKeys(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// GetMonitorFirewallLogs operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMonitorFirewallLogsParams
+
+	// ------------- Optional query parameter "window" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "window", r.URL.Query(), &params.Window, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "window"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "window", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "src" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "src", r.URL.Query(), &params.Src, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "src"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "src", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dst" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dst", r.URL.Query(), &params.Dst, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dst"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dst", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "port" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "port", r.URL.Query(), &params.Port, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "port"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "port", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "interface" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "interface", r.URL.Query(), &params.Interface, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "interface"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "interface", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "host" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "host", r.URL.Query(), &params.Host, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "host"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "host", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorFirewallLogs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorHosts operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorHosts(w http.ResponseWriter, r *http.Request) {
 
@@ -50858,6 +51117,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/noise", wrapper.GetMonitorNoise)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/firewall-logs", wrapper.GetMonitorFirewallLogs)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/modlab", wrapper.GetModlab)

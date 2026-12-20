@@ -44,6 +44,13 @@ type ProxyStats struct {
 	Checks   int64 `json:"checks"`
 	Failures int64 `json:"failures"`
 	LogLines int64 `json:"log_lines"`
+	// SyslogReceived and SyslogDropped count the syslog lines the proxy
+	// took and the ones it had to drop (VictoriaLogs too slow or away).
+	SyslogReceived int64 `json:"syslog_received,omitempty"`
+	SyslogDropped  int64 `json:"syslog_dropped,omitempty"`
+	// SyslogPort is the port the proxy takes syslog on (UDP and TCP); 0
+	// when the receiver is off.
+	SyslogPort int `json:"syslog_port,omitempty"`
 }
 
 // CheckRequest asks a proxy to read one item key for an address.
@@ -111,4 +118,29 @@ func ParseKey(key string) (string, []string) {
 	}
 	flush()
 	return name, params
+}
+
+// SubjectLogs is where one proxy answers LogsQL queries on its
+// VictoriaLogs (plugin firewall-logs and the stored logs).
+func SubjectLogs(proxy string) string { return "cf.mon.proxy." + proxy + ".logs" }
+
+// LogQuery asks a proxy to run a LogsQL query on its VictoriaLogs.
+type LogQuery struct {
+	Query string    `json:"query"`
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+	// Limit is the most rows; at most MaxLogRows.
+	Limit int `json:"limit"`
+}
+
+// MaxLogRows is the most rows one proxy returns for a LogQuery.
+const MaxLogRows = 5000
+
+// LogResult is the answer of a proxy to a LogQuery: the rows as
+// VictoriaLogs returned them (field → value).
+type LogResult struct {
+	Rows      []map[string]string `json:"rows"`
+	Truncated bool                `json:"truncated,omitempty"`
+	Error     string              `json:"error,omitempty"`
+	Proxy     string              `json:"proxy"`
 }

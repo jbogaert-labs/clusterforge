@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "1.1"
+const shippedVersion = "1.2"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -42,6 +42,7 @@ func m(name, value, desc string) Macro { return Macro{Macro: name, Value: value,
 func shippedTemplates() []shippedTemplate {
 	const ln, pv, op, pb = "ClusterForge Linux-node", "ClusterForge Proxmox VE", "ClusterForge OPNsense", "ClusterForge PBS"
 	const cb, web = "ClusterForge certificaten en back-ups", "ClusterForge website"
+	const fw = "OPNsense firewall-logs"
 	return []shippedTemplate{
 		{
 			input: TemplateInput{Name: ln, Description: "CPU, geheugen, schijf, netwerk en systemd van een node met de ClusterForge-agent, uit de metrics die de agent al stuurt.",
@@ -177,6 +178,26 @@ func shippedTemplates() []shippedTemplate {
 				trig("Site geeft een fout", "min(/"+web+"/http.status[{$WEB.URL}],#3)>=400", 3, "", "Site onbereikbaar"),
 				trig("Site traag", "min(/"+web+"/http.time[{$WEB.URL}],5m)>{$WEB.TIME.MAX}", 2, "", "Site onbereikbaar"),
 				trig("Certificaat van de site verloopt", "last(/"+web+"/tls.cert.days[{HOST.CONN},443])<{$WEB.CERT.DAYS.MIN}", 3, ""),
+			},
+		},
+		{
+			input: TemplateInput{Name: fw, Description: "Het filterlog dat de firewall via syslog naar de monitoringproxy's stuurt (plugin firewall-logs). Koppel aan de OPNsense-hosts; de host wordt herkend aan zijn adres of zijn syslog-naam.",
+				Macros: []Macro{
+					m("{$FW.SCAN.PORTS}", "50", "Verschillende doelpoorten van één bron in 5 minuten: poortscan"),
+					m("{$FW.SRC.MAX}", "5000", "Geblokkeerde regels van één bron in 5 minuten"),
+					m("{$FW.BLOCK.MAX}", "50000", "Geblokkeerde regels in totaal in 5 minuten"),
+				}},
+			items: []ItemInput{
+				bi("fw.count[block,300]", "Geblokkeerd (5 min)", "unsigned", "", "1m"),
+				bi("fw.count[all,900]", "Firewall-logregels (15 min)", "unsigned", "", "5m"),
+				bi("fw.src.max[block,300]", "Meeste blokkades van één bron (5 min)", "unsigned", "", "1m"),
+				bi("fw.dst.ports[block,300]", "Meeste doelpoorten van één bron (5 min)", "unsigned", "", "1m"),
+			},
+			triggers: []TriggerInput{
+				trig("Geen firewall-logs meer", "last(/"+fw+"/fw.count[all,900])=0", 2, "De proxy's kregen 15 minuten niets van deze firewall: kijk de syslog-bestemming na."),
+				trig("Mogelijke poortscan", "last(/"+fw+"/fw.dst.ports[block,300])>{$FW.SCAN.PORTS}", 2, "Zie Eigen bewaking → Firewall-logs, gesorteerd op bron."),
+				trig("Eén bron wordt massaal geblokkeerd", "last(/"+fw+"/fw.src.max[block,300])>{$FW.SRC.MAX}", 2, ""),
+				trig("Golf van blokkades", "min(/"+fw+"/fw.count[block,300],3m)>{$FW.BLOCK.MAX}", 3, ""),
 			},
 		},
 	}

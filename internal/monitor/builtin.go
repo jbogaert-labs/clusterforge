@@ -115,6 +115,8 @@ type builtinRun struct {
 	pbs   map[uuid.UUID]pbsResult
 	errs  map[string]error
 
+	logs map[string]logsCount
+
 	certsDone, backupsDone bool
 	certsList              []CertInfo
 	backupList             []backupRow

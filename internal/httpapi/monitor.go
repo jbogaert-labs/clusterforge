@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -391,4 +392,31 @@ func (s *Server) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	writeJSON(w, http.StatusOK, monitor.BuiltinKeys())
+}
+
+// GetMonitorFirewallLogs searches the firewall logs on the proxies (plugin
+// firewall-logs; the middleware answers 404 when it is off).
+func (s *Server) GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request, params gen.GetMonitorFirewallLogsParams) {
+	if !s.monitorReady(w) {
+		return
+	}
+	str := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return strings.TrimSpace(*p)
+	}
+	q := monitor.FirewallQuery{Src: str(params.Src), Dst: str(params.Dst), Port: str(params.Port),
+		Interface: str(params.Interface), Host: str(params.Host)}
+	if params.Window != nil {
+		q.Window = string(*params.Window)
+	}
+	if params.Action != nil {
+		q.Action = string(*params.Action)
+	}
+	if params.Limit != nil {
+		q.Limit = *params.Limit
+	}
+	v, err := s.monitor.FirewallLogs(r.Context(), q)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
 }

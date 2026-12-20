@@ -2774,6 +2774,27 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/MonNoiseRow" } }
         "401": { $ref: "#/components/responses/Error" }
+  /monitor/firewall-logs:
+    get:
+      operationId: getMonitorFirewallLogs
+      summary: Search the firewall logs that devices send over syslog to the monitoring proxies, with totals and the top sources, destinations, ports and firewalls (plugin firewall-logs)
+      parameters:
+        - { name: window, in: query, required: false, schema: { type: string, enum: ["15m", "1h", "6h", "24h", "7d", "30d"] } }
+        - { name: action, in: query, required: false, schema: { type: string, enum: [block, pass, reject] } }
+        - { name: src, in: query, required: false, description: "Source address or IPv4 subnet (CIDR)", schema: { type: string, maxLength: 128 } }
+        - { name: dst, in: query, required: false, description: "Destination address or IPv4 subnet (CIDR)", schema: { type: string, maxLength: 128 } }
+        - { name: port, in: query, required: false, description: Destination port, schema: { type: string, maxLength: 5 } }
+        - { name: interface, in: query, required: false, schema: { type: string, maxLength: 128 } }
+        - { name: host, in: query, required: false, description: "The firewall: its syslog host name or the address it sends from", schema: { type: string, maxLength: 128 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonFirewallView" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
   /modlab:
     get:
       operationId: getModlab
@@ -24974,6 +24995,9 @@ components:
         checks: { type: integer, format: int64 }
         failures: { type: integer, format: int64 }
         log_lines: { type: integer, format: int64 }
+        syslog_received: { type: integer, format: int64, description: Syslog lines received since the proxy started }
+        syslog_dropped: { type: integer, format: int64, description: "Syslog lines dropped: VictoriaLogs was too slow or away" }
+        syslog_port: { type: integer, description: The UDP and TCP port the proxy takes syslog on; absent when off }
     MonProxy:
       type: object
       required: [name, hostname, address, version, started_at, last_seen, alive, logs_ok, stats, hosts]
@@ -25043,12 +25067,45 @@ components:
         reason: { type: string }
         created_by: { type: string }
         created_at: { type: string, format: date-time }
+    MonFirewallView:
+      type: object
+      required: [from, to, lines, totals, sources, dests, ports, hosts, errors, approx, receivers]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        lines:
+          type: array
+          description: "The latest lines, newest first: _time, _msg, host, sender, action, interface, direction, proto, src, dst, src_port, dst_port, rule"
+          items: { type: object, additionalProperties: { type: string } }
+        totals: { type: object, additionalProperties: { type: integer, format: int64 }, description: Lines per action }
+        sources: { type: array, items: { $ref: "#/components/schemas/MonLogCount" } }
+        dests: { type: array, items: { $ref: "#/components/schemas/MonLogCount" } }
+        ports: { type: array, items: { $ref: "#/components/schemas/MonLogCount" } }
+        hosts: { type: array, items: { $ref: "#/components/schemas/MonLogCount" } }
+        errors: { type: array, items: { type: string }, description: Proxies that did not answer }
+        approx: { type: boolean, description: "More than one proxy receives syslog: the top lists add up each proxy's top 25" }
+        receivers: { type: array, items: { $ref: "#/components/schemas/MonSyslogReceiver" } }
+    MonLogCount:
+      type: object
+      required: [value, count]
+      properties:
+        value: { type: string }
+        count: { type: integer, format: int64 }
+    MonSyslogReceiver:
+      type: object
+      required: [proxy, address, port, received, dropped]
+      properties:
+        proxy: { type: string }
+        address: { type: string }
+        port: { type: integer }
+        received: { type: integer, format: int64 }
+        dropped: { type: integer, format: int64 }
     MonBuiltinKey:
       type: object
       required: [key, group, description, units, value_type]
       properties:
         key: { type: string, description: "The key with its parameters, such as vfs.fs.size[<mount point>,<mode>]" }
-        group: { type: string, enum: [agent, clusterforge, opnsense, proxmox, pbs] }
+        group: { type: string, enum: [agent, clusterforge, opnsense, proxmox, pbs, firewall-logs] }
         description: { type: string }
         units: { type: string }
         value_type: { type: string }

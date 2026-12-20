@@ -5,7 +5,9 @@
 # (cf-clusterforge-mon). De proxy leest zijn token uit de database en
 # verbindt met NATS op het VIP; valt een node weg, dan neemt een andere
 # proxy zijn hosts over. VictoriaLogs bewaart 30 dagen, hoogstens 15 GiB;
-# geen login: open poort 9428 alleen tussen de nodes.
+# geen login: open poort 9428 alleen tussen de nodes. De proxy ontvangt
+# syslog op poort 5514 (UDP en TCP, plugin firewall-logs): laat OPNsense naar
+# het VIP sturen, dan blijft het werken na een failover.
 services:
   monproxy:
     image: ${CF_IMAGE:?geen image in /etc/cf-clusterforge/image.env}

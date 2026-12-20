@@ -22,6 +22,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -47,7 +48,10 @@ type Options struct {
 	Address string
 	// LogsURL is the VictoriaLogs next to the proxy (CF_MON_LOGS_URL).
 	LogsURL string
-	Version string
+	// SyslogAddr is where the proxy takes syslog over UDP and TCP
+	// (CF_MON_SYSLOG_ADDR, default :5514; "off" turns it off).
+	SyslogAddr string
+	Version    string
 }
 
 // FromEnv reads the options from the environment.
@@ -59,7 +63,14 @@ func FromEnv(version string) Options {
 		Name:        os.Getenv("CF_MON_PROXY_NAME"),
 		Address:     os.Getenv("CF_MON_ADDRESS"),
 		LogsURL:     strings.TrimRight(os.Getenv("CF_MON_LOGS_URL"), "/"),
+		SyslogAddr:  os.Getenv("CF_MON_SYSLOG_ADDR"),
 		Version:     version,
+	}
+	switch o.SyslogAddr {
+	case "":
+		o.SyslogAddr = ":5514"
+	case "off", "0", "false":
+		o.SyslogAddr = ""
 	}
 	if o.NATSURL == "" {
 		o.NATSURL = "tls://server:4222"
@@ -98,6 +109,10 @@ type Proxy struct {
 	fails   atomic.Int64
 	lines   atomic.Int64
 	http    *http.Client
+	// logsHTTP talks to VictoriaLogs; writes and queries take longer than
+	// the health check.
+	logsHTTP *http.Client
+	syslog   *receiver
 }
 
 // Run connects and serves until ctx ends. It retries the database and NATS
@@ -109,7 +124,8 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 	if opt.Name == "" {
 		return errors.New("geen naam voor de proxy (CF_MON_PROXY_NAME)")
 	}
-	p := &Proxy{opt: opt, log: log, started: time.Now().UTC(), http: &http.Client{Timeout: 3 * time.Second}}
+	p := &Proxy{opt: opt, log: log, started: time.Now().UTC(), http: &http.Client{Timeout: 3 * time.Second},
+		logsHTTP: &http.Client{Timeout: 30 * time.Second}}
 	var token string
 	var cert []byte
 	for {
@@ -163,7 +179,26 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 	if _, err := nc.QueueSubscribe(monitor.SubjectCheckAny, monitor.QueueGroup, handle); err != nil {
 		return err
 	}
-	log.Info("monproxy gestart", "name", opt.Name, "nats", opt.NATSURL, "logs", opt.LogsURL)
+	if _, err := nc.Subscribe(monitor.SubjectLogs(opt.Name), func(m *nats.Msg) {
+		var q monitor.LogQuery
+		if err := json.Unmarshal(m.Data, &q); err != nil {
+			return
+		}
+		data, _ := json.Marshal(p.queryLogs(ctx, q))
+		_ = m.Respond(data)
+	}); err != nil {
+		return err
+	}
+	if opt.SyslogAddr != "" {
+		r := newReceiver(p)
+		if err := r.listen(ctx, opt.SyslogAddr); err != nil {
+			// Without syslog the checks still run.
+			log.Warn("monproxy: syslog niet gestart", "err", err)
+		} else {
+			p.syslog = r
+		}
+	}
+	log.Info("monproxy gestart", "syslog", opt.SyslogAddr, "name", opt.Name, "nats", opt.NATSURL, "logs", opt.LogsURL)
 	t := time.NewTicker(monitor.HelloEvery)
 	defer t.Stop()
 	for {
@@ -182,6 +217,11 @@ func (p *Proxy) hello(ctx context.Context, nc *nats.Conn) {
 		Name: p.opt.Name, Hostname: host, Address: p.opt.Address, Version: p.opt.Version,
 		StartedAt: p.started, LogsOK: p.logsOK(ctx),
 		Stats: monitor.ProxyStats{Checks: p.checks.Load(), Failures: p.fails.Load(), LogLines: p.lines.Load()},
+	}
+	if p.syslog != nil {
+		h.Stats.SyslogReceived = p.syslog.stats.received.Load()
+		h.Stats.SyslogDropped = p.syslog.stats.dropped.Load() + p.syslog.stats.failed.Load()
+		h.Stats.SyslogPort = portOf(p.opt.SyslogAddr)
 	}
 	data, _ := json.Marshal(h)
 	if err := nc.Publish(monitor.SubjectHello, data); err != nil {
@@ -265,4 +305,14 @@ func tryConnect(url, token string, conf *tls.Config) error {
 	}
 	nc.Close()
 	return nil
+}
+
+// portOf is the port of a listen address such as :5514.
+func portOf(addr string) int {
+	i := strings.LastIndexByte(addr, ':')
+	if i < 0 {
+		return 0
+	}
+	n, _ := strconv.Atoi(addr[i+1:])
+	return n
 }

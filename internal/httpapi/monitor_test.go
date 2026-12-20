@@ -28,6 +28,25 @@ func TestMonitorPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Firewall logs are their own plugin on top of monitoring.
+	var fwOff aiErr
+	if s := c.do("GET", "/api/v1/monitor/firewall-logs", nil, &fwOff); s != http.StatusNotFound || fwOff.Error != "plugin_off" {
+		t.Fatalf("firewall-logs off: %d %+v", s, fwOff)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/firewall-logs", map[string]any{"enabled": true}, nil); s != http.StatusOK {
+		t.Fatalf("firewall-logs on: %d", s)
+	}
+	if err := e.api.plugins.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var fwBad aiErr
+	if s := c.do("GET", "/api/v1/monitor/firewall-logs?src=a%20b", nil, &fwBad); s != http.StatusBadRequest || fwBad.Code != "invalid" {
+		t.Fatalf("firewall-logs bad src: %d %+v", s, fwBad)
+	}
+	if s := c.do("GET", "/api/v1/monitor/firewall-logs?window=1h", nil, &fwBad); s != http.StatusBadRequest {
+		t.Fatalf("firewall-logs without proxies: %d %+v", s, fwBad)
+	}
+
 	var tpl struct {
 		ID string `json:"id"`
 	}

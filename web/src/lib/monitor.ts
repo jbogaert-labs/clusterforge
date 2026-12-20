@@ -34,6 +34,19 @@ export type MonImportInput = components["schemas"]["MonImportInput"];
 export type MonImportReport = components["schemas"]["MonImportReport"];
 export type MonTestRun = components["schemas"]["MonTestRun"];
 export type MonBuiltinKey = components["schemas"]["MonBuiltinKey"];
+export type MonFirewallView = components["schemas"]["MonFirewallView"];
+export type MonLogCount = components["schemas"]["MonLogCount"];
+
+// The filters of the firewall log page; empty values are left out.
+export type MonFirewallFilter = {
+  window: string;
+  action: string;
+  src: string;
+  dst: string;
+  port: string;
+  interface: string;
+  host: string;
+};
 
 const root = ["monitor"];
 
@@ -106,6 +119,17 @@ export function useMonNoise(days: number) {
   return useQuery({
     queryKey: [...root, "noise", days],
     queryFn: () => call<MonNoiseRow[]>("GET", `/monitor/noise?days=${days}`),
+  });
+}
+
+export function useMonFirewallLogs(f: MonFirewallFilter, enabled: boolean) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v.trim()) q.set(k, v.trim());
+  return useQuery({
+    queryKey: [...root, "firewall-logs", q.toString()],
+    queryFn: () => call<MonFirewallView>("GET", `/monitor/firewall-logs?${q.toString()}`),
+    enabled,
+    refetchInterval: 30_000,
   });
 }
 

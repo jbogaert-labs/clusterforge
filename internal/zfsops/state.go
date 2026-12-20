@@ -139,6 +139,12 @@ func num(s string) int64 {
 	return n
 }
 
+// percent reads a capacity or fragmentation (0 to 100) as zpool list -p prints it.
+func percent(s string) int {
+	n, _ := strconv.Atoi(strings.TrimSpace(s))
+	return max(0, min(n, 100))
+}
+
 // ParseState reads the output of StateScript.
 func ParseState(lines []string) State {
 	st := State{Pools: []Pool{}, Datasets: []Dataset{}, Snapshots: []Snapshot{}, Importable: []Importable{}}
@@ -157,10 +163,10 @@ func ParseState(lines []string) State {
 				continue
 			}
 			st.ZFS = true
-			p := Pool{Name: f[0], Size: num(f[1]), Alloc: num(f[2]), Free: num(f[3]), Cap: int(num(f[5])), Health: f[6],
+			p := Pool{Name: f[0], Size: num(f[1]), Alloc: num(f[2]), Free: num(f[3]), Cap: percent(f[5]), Health: f[6],
 				Autoexpand: f[7] == "on", Autotrim: f[8] == "on", Devices: []Device{}}
 			if f[4] != "-" {
-				v := int(num(f[4]))
+				v := percent(f[4])
 				p.Frag = &v
 			}
 			st.Pools = append(st.Pools, p)

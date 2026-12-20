@@ -14,6 +14,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - Menu badges only count red items (down, critical). Orange items stay in "What should I do", but no longer fill the menu with 99+.
 - Nodes and Clusters: drift and an old backup still show in the Attention column, but no longer count as attention in the tiles and the "Only with attention" filter.
 - Nodes: decommissioned nodes are hidden from the list and the tiles; a link shows them (the lifecycle filter still works).
+- Clusters and nodes can be decommissioned from their page (Decommission cluster / Decommission, Back in service). A cluster whose nodes are all decommissioned is hidden from the cluster list and tiles; a link shows them.
 
 ## [0.14.1] - 2026-12-20
 

@@ -19360,6 +19360,8 @@ export interface components {
             /** @description Het cijfer van A tot F; leeg zonder score */
             grade: string;
             node_count: number;
+            /** @description Nodes die niet uit dienst zijn; 0 bij een afgebouwd cluster */
+            active_node_count: number;
             vip_count: number;
             drift: components["schemas"]["ClusterDriftSummary"];
             /** @description De ergste doorgegeven uitval op de bevestigde diensten van dit cluster, langs bekende afhankelijkheden van buiten; uitval binnen het cluster zegt de status al */

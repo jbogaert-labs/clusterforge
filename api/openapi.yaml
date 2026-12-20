@@ -20628,11 +20628,12 @@ components:
       allOf:
         - $ref: "#/components/schemas/Cluster"
         - type: object
-          required: [node_count, vip_count, vips, drift, impact, impacted_by, score, grade]
+          required: [node_count, active_node_count, vip_count, vips, drift, impact, impacted_by, score, grade]
           properties:
             score: { type: integer, nullable: true, description: De health score; leeg zolang ze niet berekend is }
             grade: { type: string, description: Het cijfer van A tot F; leeg zonder score }
             node_count: { type: integer }
+            active_node_count: { type: integer, description: Nodes die niet uit dienst zijn; 0 bij een afgebouwd cluster }
             vip_count: { type: integer }
             drift: { $ref: "#/components/schemas/ClusterDriftSummary" }
             impact:

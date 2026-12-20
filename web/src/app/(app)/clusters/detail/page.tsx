@@ -64,6 +64,7 @@ import {
 import { useJobs } from "@/lib/proxmox";
 import { RecentChangesCard } from "@/components/whatbroke/WhatBroke";
 import { ReplaceCard } from "@/components/replace/ReplaceCard";
+import { RetireClusterButton } from "@/components/inventory/RetireButton";
 import { ClusterGrade, ClusterRiskCard } from "@/components/risk/Risk";
 import { tr, fmtLocale } from "@/lib/tr";
 
@@ -121,6 +122,7 @@ function ClusterDetailInner() {
                     <>
                       <Button variant="secondary" onClick={() => setEditing(true)}>
                         {tr("common.bewerken")}</Button>
+                      <RetireClusterButton c={cluster.data} />
                       {!cluster.data.git_managed && (
                         <Button variant="danger" disabled={remove.isPending} onClick={() => setDeleting(true)}>
                           {tr("common.verwijderen")}</Button>

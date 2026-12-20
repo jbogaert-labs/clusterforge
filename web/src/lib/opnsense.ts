@@ -398,6 +398,8 @@ export type OpnDrift = {
   master: string;
   rows: { node_id: string; hostname: string; sections: string[]; error?: string }[];
   sync_items: string[];
+  /** Set when the CARP roles are wrong; comparing still works, changing does not. */
+  warning?: string;
   own: string[];
 };
 

@@ -2741,6 +2741,76 @@ paths:
               schema: { $ref: "#/components/schemas/MonActionTest" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/dashboards:
+    get:
+      operationId: listMonitorDashboards
+      summary: Dashboards of the monitoring plugin, the default first
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonDashboard" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorDashboard
+      summary: Add a dashboard (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDashboardInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDashboard" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/dashboards/{dashboardId}:
+    parameters:
+      - { name: dashboardId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorDashboard
+      summary: One dashboard (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDashboard" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateMonitorDashboard
+      summary: Change a dashboard (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDashboardInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDashboard" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorDashboard
+      summary: Delete a dashboard (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/remedies:
     get:
       operationId: listMonitorRemedies
@@ -25721,6 +25791,47 @@ components:
         templates: { $ref: "#/components/schemas/MonImportReport" }
         hosts: { type: array, items: { $ref: "#/components/schemas/MonMigrateHost" } }
         secret_macros: { type: integer, description: Secret and vault macros Zabbix does not hand out }
+    MonWidgetConfig:
+      type: object
+      properties:
+        host_id: { type: string, format: uuid }
+        key: { type: string }
+        range: { type: string, enum: ["1h", "6h", "1d", "7d", "30d", "90d", "1y", "2y"] }
+        units: { type: string }
+        min_severity: { type: integer, minimum: 0, maximum: 5 }
+        cluster_id: { type: string, format: uuid }
+        tag: { type: string }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        text: { type: string, maxLength: 4000 }
+    MonWidget:
+      type: object
+      required: [id, type, title, w, h, config]
+      properties:
+        id: { type: string, pattern: "^[A-Za-z0-9_-]{1,40}$" }
+        type: { type: string, enum: [problems, graph, value, hosts, clusters, text] }
+        title: { type: string, maxLength: 128 }
+        w: { type: integer, minimum: 1, maximum: 12, description: Width in columns of 12 }
+        h: { type: integer, minimum: 1, maximum: 8, description: Height in rows }
+        config: { $ref: "#/components/schemas/MonWidgetConfig" }
+    MonDashboard:
+      type: object
+      required: [id, name, description, widgets, is_default, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        widgets: { type: array, items: { $ref: "#/components/schemas/MonWidget" } }
+        is_default: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    MonDashboardInput:
+      type: object
+      required: [name, widgets]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: string, maxLength: 1000 }
+        widgets: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/MonWidget" } }
+        is_default: { type: boolean }
     MonRemedy:
       type: object
       required: [id, template_id, host_id, owner, trigger_name, command_id, command_name, mode, snapshot, failures, paused_at, paused_reason, runs, last_run_at, last_status]

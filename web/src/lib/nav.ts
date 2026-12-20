@@ -181,6 +181,7 @@ export const navGroups: NavGroup[] = [
         tabs: [
           { href: "/monitor", label: "Templates", keywords: "items triggers macro's value maps" },
           { href: "/monitor/hosts", label: "Hosts", keywords: "apparaten zonder agent switch ups overstap zabbix" },
+          { href: "/monitor/dashboards", label: "Dashboards", keywords: "overzicht widgets grafieken problemen hoststatus clusters" },
           { href: "/monitor/problems", label: "Problemen", keywords: "alarmen triggers ernst bevestigen sluiten" },
           { href: "/monitor/latest", label: "Laatste gegevens", keywords: "latest data waarden items metingen" },
           { href: "/monitor/logs", label: "Logs", keywords: "bewaarde logs logsql journaal victorialogs zoeken logtriggers" },

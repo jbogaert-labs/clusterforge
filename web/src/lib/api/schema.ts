@@ -2433,6 +2433,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboards of the monitoring plugin, the default first */
+        get: operations["listMonitorDashboards"];
+        put?: never;
+        /** Add a dashboard (admin, plugin monitoring) */
+        post: operations["createMonitorDashboard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/dashboards/{dashboardId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        /** One dashboard (plugin monitoring) */
+        get: operations["getMonitorDashboard"];
+        /** Change a dashboard (admin, plugin monitoring) */
+        put: operations["updateMonitorDashboard"];
+        post?: never;
+        /** Delete a dashboard (admin, plugin monitoring) */
+        delete: operations["deleteMonitorDashboard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/remedies": {
         parameters: {
             query?: never;
@@ -24395,6 +24434,49 @@ export interface components {
             /** @description Secret and vault macros Zabbix does not hand out */
             secret_macros: number;
         };
+        MonWidgetConfig: {
+            /** Format: uuid */
+            host_id?: string;
+            key?: string;
+            /** @enum {string} */
+            range?: "1h" | "6h" | "1d" | "7d" | "30d" | "90d" | "1y" | "2y";
+            units?: string;
+            min_severity?: number;
+            /** Format: uuid */
+            cluster_id?: string;
+            tag?: string;
+            limit?: number;
+            text?: string;
+        };
+        MonWidget: {
+            id: string;
+            /** @enum {string} */
+            type: "problems" | "graph" | "value" | "hosts" | "clusters" | "text";
+            title: string;
+            /** @description Width in columns of 12 */
+            w: number;
+            /** @description Height in rows */
+            h: number;
+            config: components["schemas"]["MonWidgetConfig"];
+        };
+        MonDashboard: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            widgets: components["schemas"]["MonWidget"][];
+            is_default: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MonDashboardInput: {
+            name: string;
+            description?: string;
+            widgets: components["schemas"]["MonWidget"][];
+            is_default?: boolean;
+        };
         MonRemedy: {
             /** Format: uuid */
             id: string;
@@ -30123,6 +30205,133 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorDashboards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDashboard"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonDashboardInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDashboard"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getMonitorDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDashboard"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateMonitorDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonDashboardInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDashboard"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

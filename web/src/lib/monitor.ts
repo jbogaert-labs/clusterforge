@@ -44,6 +44,9 @@ export type MonHealth = components["schemas"]["MonHealth"];
 export type MonRemedyInput = components["schemas"]["MonRemedyInput"];
 export type MonRemedyRun = components["schemas"]["MonRemedyRun"];
 export type MonAction = components["schemas"]["MonAction"];
+export type MonDashboard = components["schemas"]["MonDashboard"];
+export type MonDashboardInput = components["schemas"]["MonDashboardInput"];
+export type MonWidget = components["schemas"]["MonWidget"];
 export type MonMigrateInput = components["schemas"]["MonMigrateInput"];
 export type MonMigrateReport = components["schemas"]["MonMigrateReport"];
 export type MonActionInput = components["schemas"]["MonActionInput"];
@@ -244,6 +247,13 @@ export function useMonHealth() {
   });
 }
 
+export function useMonDashboards() {
+  return useQuery({
+    queryKey: [...root, "dashboards"],
+    queryFn: () => call<MonDashboard[]>("GET", "/monitor/dashboards"),
+  });
+}
+
 export function useMonActions() {
   return useQuery({
     queryKey: [...root, "actions"],
@@ -310,6 +320,12 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
 }
 
 export const monApi = {
+  createDashboard: (b: MonDashboardInput) =>
+    call<MonDashboard>("POST", "/monitor/dashboards", b),
+  updateDashboard: (id: string, b: MonDashboardInput) =>
+    call<MonDashboard>("PUT", `/monitor/dashboards/${id}`, b),
+  deleteDashboard: (id: string) =>
+    call<void>("DELETE", `/monitor/dashboards/${id}`),
   migrateFromZabbix: (b: MonMigrateInput) =>
     call<MonMigrateReport>("POST", "/monitor/migrate/zabbix", b),
   createAction: (b: MonActionInput) =>

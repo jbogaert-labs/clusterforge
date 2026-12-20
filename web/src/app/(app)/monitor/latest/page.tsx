@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Empty,
   QueryState,
@@ -34,8 +35,18 @@ import { tr } from "@/lib/tr";
 // graph (step 13).
 
 export default function MonitorLatestPage() {
+  return (
+    <Suspense>
+      <Latest />
+    </Suspense>
+  );
+}
+
+function Latest() {
   const hosts = useMonHosts();
-  const [host, setHost] = useState("");
+  // ?host= opens one host, e.g. from a dashboard.
+  const params = useSearchParams();
+  const [host, setHost] = useState(params.get("host") ?? "");
   const [filter, setFilter] = useState("");
   const [graph, setGraph] = useState<string | null>(null);
   const hostName = (hosts.data ?? []).find((h) => h.id === host)?.name ?? "";

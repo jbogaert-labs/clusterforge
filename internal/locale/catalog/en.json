@@ -10122,5 +10122,17 @@
 "de Zabbix API is niet beschikbaar": "the Zabbix API is not available",
 "Zabbix API: %v (vul adres en token in bij Zabbix → Agents)": "Zabbix API: %v (fill in address and token under Zabbix → Agents)",
 "geen adres in Zabbix (geen interface)": "no address in Zabbix (no interface)",
-"template %s koppelen aan %s: %w": "linking template %s to %s: %w"
+"template %s koppelen aan %s: %w": "linking template %s to %s: %w",
+"Monitoring: dashboard bewaard": "Monitoring: dashboard saved",
+"Monitoring: dashboard verwijderd": "Monitoring: dashboard deleted",
+"Dashboard %s bewaard (%s widgets)": "Dashboard %s saved (%s widgets)",
+"Dashboard %s verwijderd": "Dashboard %s deleted",
+"geef het dashboard een naam (hoogstens 128 tekens)": "give the dashboard a name (at most 128 characters)",
+"beschrijving te lang (hoogstens 1000 tekens)": "description too long (at most 1000 characters)",
+"hoogstens %d widgets per dashboard": "at most %d widgets per dashboard",
+"widget %d: ongeldige of dubbele id": "widget %d: invalid or duplicate id",
+"widget %d: titel te lang": "widget %d: title too long",
+"widget %d: kies een host en een item": "widget %d: choose a host and an item",
+"widget %d: ernst moet tussen 0 en 5 liggen": "widget %d: severity must be between 0 and 5",
+"widget %d: tekst te lang (hoogstens 4000 tekens)": "widget %d: text too long (at most 4000 characters)"
 }

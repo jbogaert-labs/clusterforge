@@ -1971,6 +1971,16 @@ type MonActionRun struct {
 	SentAll      bool
 }
 
+type MonDashboard struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	Widgets     []byte
+	IsDefault   bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type MonDiscoveryRule struct {
 	ID                uuid.UUID
 	TemplateID        *uuid.UUID

@@ -4905,6 +4905,72 @@ func (e MonValueMapMappingsType) Valid() bool {
 	}
 }
 
+// Defines values for MonWidgetType.
+const (
+	MonWidgetTypeClusters MonWidgetType = "clusters"
+	MonWidgetTypeGraph    MonWidgetType = "graph"
+	MonWidgetTypeHosts    MonWidgetType = "hosts"
+	MonWidgetTypeProblems MonWidgetType = "problems"
+	MonWidgetTypeText     MonWidgetType = "text"
+	MonWidgetTypeValue    MonWidgetType = "value"
+)
+
+// Valid indicates whether the value is a known member of the MonWidgetType enum.
+func (e MonWidgetType) Valid() bool {
+	switch e {
+	case MonWidgetTypeClusters:
+		return true
+	case MonWidgetTypeGraph:
+		return true
+	case MonWidgetTypeHosts:
+		return true
+	case MonWidgetTypeProblems:
+		return true
+	case MonWidgetTypeText:
+		return true
+	case MonWidgetTypeValue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonWidgetConfigRange.
+const (
+	MonWidgetConfigRangeN1d  MonWidgetConfigRange = "1d"
+	MonWidgetConfigRangeN1h  MonWidgetConfigRange = "1h"
+	MonWidgetConfigRangeN1y  MonWidgetConfigRange = "1y"
+	MonWidgetConfigRangeN2y  MonWidgetConfigRange = "2y"
+	MonWidgetConfigRangeN30d MonWidgetConfigRange = "30d"
+	MonWidgetConfigRangeN6h  MonWidgetConfigRange = "6h"
+	MonWidgetConfigRangeN7d  MonWidgetConfigRange = "7d"
+	MonWidgetConfigRangeN90d MonWidgetConfigRange = "90d"
+)
+
+// Valid indicates whether the value is a known member of the MonWidgetConfigRange enum.
+func (e MonWidgetConfigRange) Valid() bool {
+	switch e {
+	case MonWidgetConfigRangeN1d:
+		return true
+	case MonWidgetConfigRangeN1h:
+		return true
+	case MonWidgetConfigRangeN1y:
+		return true
+	case MonWidgetConfigRangeN2y:
+		return true
+	case MonWidgetConfigRangeN30d:
+		return true
+	case MonWidgetConfigRangeN6h:
+		return true
+	case MonWidgetConfigRangeN7d:
+		return true
+	case MonWidgetConfigRangeN90d:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NodeDriftStatus.
 const (
 	NodeDriftStatusDrift  NodeDriftStatus = "drift"
@@ -17012,6 +17078,25 @@ type MonCheckResult struct {
 	Value  string  `json:"value"`
 }
 
+// MonDashboard defines model for MonDashboard.
+type MonDashboard struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	IsDefault   bool               `json:"is_default"`
+	Name        string             `json:"name"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+	Widgets     []MonWidget        `json:"widgets"`
+}
+
+// MonDashboardInput defines model for MonDashboardInput.
+type MonDashboardInput struct {
+	Description *string     `json:"description,omitempty"`
+	IsDefault   *bool       `json:"is_default,omitempty"`
+	Name        string      `json:"name"`
+	Widgets     []MonWidget `json:"widgets"`
+}
+
 // MonDiscoveryRule defines model for MonDiscoveryRule.
 type MonDiscoveryRule struct {
 	// Delay Interval such as 1h, 0 for dependent rules, or a macro
@@ -17995,6 +18080,39 @@ type MonValueMap struct {
 
 // MonValueMapMappingsType defines model for MonValueMap.Mappings.Type.
 type MonValueMapMappingsType string
+
+// MonWidget defines model for MonWidget.
+type MonWidget struct {
+	Config MonWidgetConfig `json:"config"`
+
+	// H Height in rows
+	H     int           `json:"h"`
+	Id    string        `json:"id"`
+	Title string        `json:"title"`
+	Type  MonWidgetType `json:"type"`
+
+	// W Width in columns of 12
+	W int `json:"w"`
+}
+
+// MonWidgetType defines model for MonWidget.Type.
+type MonWidgetType string
+
+// MonWidgetConfig defines model for MonWidgetConfig.
+type MonWidgetConfig struct {
+	ClusterId   *openapi_types.UUID   `json:"cluster_id,omitempty"`
+	HostId      *openapi_types.UUID   `json:"host_id,omitempty"`
+	Key         *string               `json:"key,omitempty"`
+	Limit       *int                  `json:"limit,omitempty"`
+	MinSeverity *int                  `json:"min_severity,omitempty"`
+	Range       *MonWidgetConfigRange `json:"range,omitempty"`
+	Tag         *string               `json:"tag,omitempty"`
+	Text        *string               `json:"text,omitempty"`
+	Units       *string               `json:"units,omitempty"`
+}
+
+// MonWidgetConfigRange defines model for MonWidgetConfig.Range.
+type MonWidgetConfigRange string
 
 // NavUsage defines model for NavUsage.
 type NavUsage struct {
@@ -25120,6 +25238,12 @@ type CreateMonitorActionJSONRequestBody = MonActionInput
 // UpdateMonitorActionJSONRequestBody defines body for UpdateMonitorAction for application/json ContentType.
 type UpdateMonitorActionJSONRequestBody = MonActionInput
 
+// CreateMonitorDashboardJSONRequestBody defines body for CreateMonitorDashboard for application/json ContentType.
+type CreateMonitorDashboardJSONRequestBody = MonDashboardInput
+
+// UpdateMonitorDashboardJSONRequestBody defines body for UpdateMonitorDashboard for application/json ContentType.
+type UpdateMonitorDashboardJSONRequestBody = MonDashboardInput
+
 // UpdateMonitorDiscoveryRuleJSONRequestBody defines body for UpdateMonitorDiscoveryRule for application/json ContentType.
 type UpdateMonitorDiscoveryRuleJSONRequestBody = MonDiscoveryRuleInput
 
@@ -26862,6 +26986,21 @@ type ServerInterface interface {
 	// ListMonitorBuiltinKeys The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
 	// (GET /monitor/builtin-keys)
 	ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request)
+	// ListMonitorDashboards Dashboards of the monitoring plugin, the default first
+	// (GET /monitor/dashboards)
+	ListMonitorDashboards(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorDashboard Add a dashboard (admin, plugin monitoring)
+	// (POST /monitor/dashboards)
+	CreateMonitorDashboard(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorDashboard Delete a dashboard (admin, plugin monitoring)
+	// (DELETE /monitor/dashboards/{dashboardId})
+	DeleteMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID)
+	// GetMonitorDashboard One dashboard (plugin monitoring)
+	// (GET /monitor/dashboards/{dashboardId})
+	GetMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID)
+	// UpdateMonitorDashboard Change a dashboard (admin, plugin monitoring)
+	// (PUT /monitor/dashboards/{dashboardId})
+	UpdateMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID)
 	// DeleteMonitorDiscoveryRule Delete a discovery rule and the items and triggers it made (admin, plugin monitoring)
 	// (DELETE /monitor/discovery/{ruleId})
 	DeleteMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
@@ -30555,6 +30694,36 @@ func (_ Unimplemented) UpdateMonitorAction(w http.ResponseWriter, r *http.Reques
 // ListMonitorBuiltinKeys The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
 // (GET /monitor/builtin-keys)
 func (_ Unimplemented) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorDashboards Dashboards of the monitoring plugin, the default first
+// (GET /monitor/dashboards)
+func (_ Unimplemented) ListMonitorDashboards(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorDashboard Add a dashboard (admin, plugin monitoring)
+// (POST /monitor/dashboards)
+func (_ Unimplemented) CreateMonitorDashboard(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorDashboard Delete a dashboard (admin, plugin monitoring)
+// (DELETE /monitor/dashboards/{dashboardId})
+func (_ Unimplemented) DeleteMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorDashboard One dashboard (plugin monitoring)
+// (GET /monitor/dashboards/{dashboardId})
+func (_ Unimplemented) GetMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorDashboard Change a dashboard (admin, plugin monitoring)
+// (PUT /monitor/dashboards/{dashboardId})
+func (_ Unimplemented) UpdateMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -44385,6 +44554,112 @@ func (siw *ServerInterfaceWrapper) ListMonitorBuiltinKeys(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorDashboards operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorDashboards(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorDashboards(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorDashboard operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorDashboard(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorDashboard(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorDashboard operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorDashboard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "dashboardId" -------------
+	var dashboardId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dashboardId", chi.URLParam(r, "dashboardId"), &dashboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dashboardId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorDashboard(w, r, dashboardId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorDashboard operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorDashboard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "dashboardId" -------------
+	var dashboardId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dashboardId", chi.URLParam(r, "dashboardId"), &dashboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dashboardId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorDashboard(w, r, dashboardId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorDashboard operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorDashboard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "dashboardId" -------------
+	var dashboardId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dashboardId", chi.URLParam(r, "dashboardId"), &dashboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dashboardId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorDashboard(w, r, dashboardId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteMonitorDiscoveryRule operation middleware
 func (siw *ServerInterfaceWrapper) DeleteMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request) {
 
@@ -53435,6 +53710,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/problems/{problemId}/actions", wrapper.TestMonitorProblemActions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/dashboards", wrapper.ListMonitorDashboards)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/dashboards", wrapper.CreateMonitorDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/dashboards/{dashboardId}", wrapper.DeleteMonitorDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/dashboards/{dashboardId}", wrapper.GetMonitorDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/dashboards/{dashboardId}", wrapper.UpdateMonitorDashboard)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/remedies", wrapper.ListMonitorRemedies)

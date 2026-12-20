@@ -552,6 +552,10 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Ontdekkingsregel %s verwijderd, met wat ze aanmaakte", str(p, "key"))
 	case "monitor.zabbix_migrated":
 		return fmt.Sprintf("Uit Zabbix %s overgenomen: %s templates, %s hosts nieuw, %s bijgewerkt", str(p, "version"), num(p["templates"]), num(p["created"]), num(p["updated"]))
+	case "monitor.dashboard_saved":
+		return fmt.Sprintf("Dashboard %s bewaard (%s widgets)", str(p, "name"), num(p["widgets"]))
+	case "monitor.dashboard_deleted":
+		return fmt.Sprintf("Dashboard %s verwijderd", str(p, "name"))
 	case "monitor.action_saved":
 		return fmt.Sprintf("Alarmactie %s bewaard", str(p, "name"))
 	case "monitor.action_deleted":

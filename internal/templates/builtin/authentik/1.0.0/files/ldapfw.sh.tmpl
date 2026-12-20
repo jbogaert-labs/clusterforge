@@ -17,7 +17,7 @@
 set -u
 PORTS='3389 6636'
 CHAIN=CF-AK-LDAP
-ALLOW='127.0.0.0/8 {{ .node.address }} {{ .params.vip }} {{ range .peers }}{{ .address }} {{ end }}{{ .params.ldap_allow }}'
+ALLOW='127.0.0.0/8 {{ .node.address }} {{ .params.vip }} {{ range .peers }}{{ .address }} {{ end }}{{ with .params.ldap_allow }}{{ . }}{{ end }}'
 
 want() {
   for src in $ALLOW; do echo "-A $CHAIN -s $src -j RETURN"; done

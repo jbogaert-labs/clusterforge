@@ -27,9 +27,10 @@ type shippedTemplate struct {
 	rules    []DiscoveryRuleInput
 }
 
-// zbxLinux is the official Zabbix template the ClusterForge Linux-node
+// zbxLinux is the base template (from the official Zabbix template, with
+// ClusterForge names) the ClusterForge Linux-node
 // template builds on; EnsureShipped imports it when it is missing.
-const zbxLinux = "Linux by Zabbix agent"
+const zbxLinux = "Linux by agent"
 
 func sev(n int) *int { return &n }
 
@@ -55,7 +56,7 @@ func shippedTemplates() []shippedTemplate {
 	return []shippedTemplate{
 		{
 			input: TemplateInput{Name: ln, Linked: []string{zbxLinux},
-				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop het officiële Zabbix-template \"Linux by Zabbix agent\" (dat komt automatisch mee): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, certificaten, controles van de apps, Compose-projecten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
+				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"Linux by agent\" (die komt automatisch mee): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, certificaten, controles van de apps, Compose-projecten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
 				Macros: []Macro{
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C"),
 					m("{$BACKUP.AGE.MAX}", "36", "Uren zonder back-up van de gast"),

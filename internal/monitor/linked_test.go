@@ -9,8 +9,8 @@ import (
 func TestAddLinked(t *testing.T) {
 	a, b, c := uuid.New(), uuid.New(), uuid.New()
 	cfg := &engConfig{templates: map[uuid.UUID]*engTemplate{
-		a: {id: a, name: "CF Linux", linked: []string{"Linux by Zabbix agent", "missing"}},
-		b: {id: b, name: "Linux by Zabbix agent", linked: []string{"Base"}},
+		a: {id: a, name: "CF Linux", linked: []string{"Linux by agent", "missing"}},
+		b: {id: b, name: "Linux by agent", linked: []string{"Base"}},
 		c: {id: c, name: "Base", linked: []string{"CF Linux"}}, // a cycle
 	}}
 	h := &engHost{templates: []uuid.UUID{a}}

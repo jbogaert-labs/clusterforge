@@ -13002,5 +13002,17 @@
   "p.monitor.remedy_run_desc": "Runs {command} on {host} as a task.",
   "p.monitor.remedy_without_snapshot": "Without a snapshot first",
   "p.monitor.remedy_started": "Remedy started as a task",
-  "nav.Herstel": "Remediation"
+  "nav.Herstel": "Remediation",
+  "p.monitor.deadman": "Dead man's switch (minutes)",
+  "p.monitor.deadman_hint": "When no monitoring round runs for this long, ntfy itself sends an alarm to the ntfy channels under Notifications (ntfy 2.16 or newer). 0 is off.",
+  "p.monitor.deadman_off": "Off",
+  "p.monitor.deadman_ok": "Active on {n} ntfy channels",
+  "p.monitor.deadman_after": "alarm after {m} minutes without a round",
+  "p.monitor.self_title": "Self-monitoring",
+  "p.monitor.self_round": "Last round",
+  "p.monitor.self_round_took": "took {s} s on {server}",
+  "p.monitor.self_no_round": "No round has run yet.",
+  "p.monitor.proxy_backlog_disk": "Backlog and disk",
+  "p.monitor.proxy_nats_pending": "{n} waiting messages",
+  "p.monitor.proxy_disk": "{data} data, {free} free"
 }

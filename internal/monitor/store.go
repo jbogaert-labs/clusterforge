@@ -42,6 +42,9 @@ type Service struct {
 	jobs    *jobs.Runner
 	nodeRun *noderun.Runner
 	snap    SnapshotFunc
+	// heartbeat is the dead man's switch (selfmon.go).
+	heartbeat       HeartbeatFunc
+	cancelHeartbeat func(ctx context.Context, seq string) error
 }
 
 // NewService makes the service; ev may be nil in tests.

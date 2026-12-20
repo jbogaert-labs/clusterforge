@@ -16735,6 +16735,29 @@ type MonCheckResult struct {
 	Value  string  `json:"value"`
 }
 
+// MonDiskStats defines model for MonDiskStats.
+type MonDiskStats struct {
+	// Data Bytes of data
+	Data int64 `json:"data"`
+
+	// Free Free bytes on its disk
+	Free int64 `json:"free"`
+}
+
+// MonEngineHealth defines model for MonEngineHealth.
+type MonEngineHealth struct {
+	HeartbeatAt nullable.Nullable[time.Time] `json:"heartbeat_at"`
+
+	// HeartbeatChannels ntfy channels that took the last heartbeat
+	HeartbeatChannels int       `json:"heartbeat_channels"`
+	HeartbeatError    string    `json:"heartbeat_error"`
+	LastRound         time.Time `json:"last_round"`
+	RoundSeconds      float64   `json:"round_seconds"`
+
+	// Server The server that ran the rounds
+	Server string `json:"server"`
+}
+
 // MonFirewallView defines model for MonFirewallView.
 type MonFirewallView struct {
 	// Approx More than one proxy receives syslog: the top lists add up each proxy's top 25
@@ -16799,6 +16822,13 @@ type MonGraphPoint struct {
 	// T Unix time in seconds
 	T int64   `json:"t"`
 	V float64 `json:"v"`
+}
+
+// MonHealth defines model for MonHealth.
+type MonHealth struct {
+	DeadmanMinutes int                                `json:"deadman_minutes"`
+	Engine         nullable.Nullable[MonEngineHealth] `json:"engine"`
+	Proxies        []MonProxy                         `json:"proxies"`
 }
 
 // MonHost defines model for MonHost.
@@ -17263,9 +17293,14 @@ type MonProxy struct {
 
 // MonProxyStats defines model for MonProxyStats.
 type MonProxyStats struct {
-	Checks   int64 `json:"checks"`
-	Failures int64 `json:"failures"`
-	LogLines int64 `json:"log_lines"`
+	Checks      int64         `json:"checks"`
+	Failures    int64         `json:"failures"`
+	LogLines    int64         `json:"log_lines"`
+	LogsDisk    *MonDiskStats `json:"logs_disk,omitempty"`
+	MetricsDisk *MonDiskStats `json:"metrics_disk,omitempty"`
+
+	// NatsPending Messages waiting in the proxy's NATS subscriptions
+	NatsPending *int64 `json:"nats_pending,omitempty"`
 
 	// SyslogDropped Syslog lines dropped: VictoriaLogs was too slow or away
 	SyslogDropped *int64 `json:"syslog_dropped,omitempty"`
@@ -17342,6 +17377,9 @@ type MonRemedyRunStatus string
 type MonSettings struct {
 	// AutocloseDays Close a problem whose value did not change for this many days; 0 is off
 	AutocloseDays int `json:"autoclose_days"`
+
+	// DeadmanMinutes Dead man's switch: after this many minutes without a monitoring round the ntfy channels get an alarm; 0 is off
+	DeadmanMinutes *int `json:"deadman_minutes,omitempty"`
 
 	// GroupThreshold From this many hosts with the same trigger, one alert for all; 0 is off
 	GroupThreshold int `json:"group_threshold"`
@@ -26340,6 +26378,9 @@ type ServerInterface interface {
 	// GetMonitorFirewallLogs Search the firewall logs that devices send over syslog to the monitoring proxies, with totals and the top sources, destinations, ports and firewalls (plugin firewall-logs)
 	// (GET /monitor/firewall-logs)
 	GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request, params GetMonitorFirewallLogsParams)
+	// GetMonitorHealth Self-monitoring of the monitoring: the last round, the dead man's switch and the proxies with their backlog and disk (plugin monitoring)
+	// (GET /monitor/health)
+	GetMonitorHealth(w http.ResponseWriter, r *http.Request)
 	// ListMonitorHosts Monitored hosts (every node, plus devices without an agent) with the templates that apply (plugin monitoring)
 	// (GET /monitor/hosts)
 	ListMonitorHosts(w http.ResponseWriter, r *http.Request)
@@ -29982,6 +30023,12 @@ func (_ Unimplemented) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Req
 // GetMonitorFirewallLogs Search the firewall logs that devices send over syslog to the monitoring proxies, with totals and the top sources, destinations, ports and firewalls (plugin firewall-logs)
 // (GET /monitor/firewall-logs)
 func (_ Unimplemented) GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request, params GetMonitorFirewallLogsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorHealth Self-monitoring of the monitoring: the last round, the dead man's switch and the proxies with their backlog and disk (plugin monitoring)
+// (GET /monitor/health)
+func (_ Unimplemented) GetMonitorHealth(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -43790,6 +43837,20 @@ func (siw *ServerInterfaceWrapper) GetMonitorFirewallLogs(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// GetMonitorHealth operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorHealth(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorHosts operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorHosts(w http.ResponseWriter, r *http.Request) {
 
@@ -52456,6 +52517,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/hosts/{hostId}/check", wrapper.CheckMonitorHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/health", wrapper.GetMonitorHealth)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/proxies", wrapper.ListMonitorProxies)

@@ -2267,6 +2267,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Self-monitoring of the monitoring: the last round, the dead man's switch and the proxies with their backlog and disk (plugin monitoring) */
+        get: operations["getMonitorHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/proxies": {
         parameters: {
             query?: never;
@@ -23999,6 +24016,43 @@ export interface components {
             syslog_dropped?: number;
             /** @description The UDP and TCP port the proxy takes syslog on; absent when off */
             syslog_port?: number;
+            /**
+             * Format: int64
+             * @description Messages waiting in the proxy's NATS subscriptions
+             */
+            nats_pending?: number;
+            logs_disk?: components["schemas"]["MonDiskStats"];
+            metrics_disk?: components["schemas"]["MonDiskStats"];
+        };
+        MonDiskStats: {
+            /**
+             * Format: int64
+             * @description Bytes of data
+             */
+            data: number;
+            /**
+             * Format: int64
+             * @description Free bytes on its disk
+             */
+            free: number;
+        };
+        MonEngineHealth: {
+            /** @description The server that ran the rounds */
+            server: string;
+            /** Format: date-time */
+            last_round: string;
+            /** Format: double */
+            round_seconds: number;
+            /** Format: date-time */
+            heartbeat_at: string | null;
+            /** @description ntfy channels that took the last heartbeat */
+            heartbeat_channels: number;
+            heartbeat_error: string;
+        };
+        MonHealth: {
+            engine: components["schemas"]["MonEngineHealth"] | null;
+            deadman_minutes: number;
+            proxies: components["schemas"]["MonProxy"][];
         };
         MonProxy: {
             name: string;
@@ -24154,6 +24208,8 @@ export interface components {
             test_shift: number;
             /** @description Severity change for problems on the node that holds a VIP */
             vip_shift: number;
+            /** @description Dead man's switch: after this many minutes without a monitoring round the ntfy channels get an alarm; 0 is off */
+            deadman_minutes?: number;
         };
         MonMuteInput: {
             /** Format: uuid */
@@ -29440,6 +29496,27 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getMonitorHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonHealth"];
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     listMonitorProxies: {

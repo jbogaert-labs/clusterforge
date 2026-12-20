@@ -3,6 +3,7 @@
 import { askConfirm } from "@/components/Confirm";
 import {
   Empty,
+  formatBytes,
   QueryState,
   tableClass,
   tdClass,
@@ -11,23 +12,84 @@ import {
 import { toast } from "@/components/Toast";
 import { Badge, Button, Card, PageHeader } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
-import { monApi, useMonMutation, useMonProxies } from "@/lib/monitor";
+import {
+  monApi,
+  useMonHealth,
+  useMonMutation,
+  useMonProxies,
+} from "@/lib/monitor";
 import { tr } from "@/lib/tr";
 
 // Monitoring plugin: the proxies (cf-monproxy). One runs on every
 // ClusterForge node; the server spreads the hosts over the proxies that
-// are alive and moves them when one stops.
+// are alive and moves them when one stops. The card on top is the
+// self-monitoring (step 15): the last round and the dead man's switch.
 
 export default function MonitorProxiesPage() {
   const q = useMonProxies();
   const admin = useIsAdmin();
   const del = useMonMutation((name: string) => monApi.deleteProxy(name));
+  const health = useMonHealth();
+  const eng = health.data?.engine;
+  const stale = eng
+    ? health.dataUpdatedAt - new Date(eng.last_round).getTime() > 2 * 60_000
+    : false;
   return (
     <div className="space-y-6">
       <PageHeader
         title={tr("p.monitor.proxies_title")}
         description={tr("p.monitor.proxies_desc")}
       />
+      <Card>
+        <h2 className="mb-2 font-semibold">{tr("p.monitor.self_title")}</h2>
+        <QueryState q={health}>
+          {health.data && (
+            <dl className="grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-slate-500">{tr("p.monitor.self_round")}</dt>
+                <dd>
+                  {eng ? (
+                    <>
+                      <Badge tone={stale ? "red" : "green"}>
+                        {new Date(eng.last_round).toLocaleString()}
+                      </Badge>{" "}
+                      {tr("p.monitor.self_round_took", {
+                        s: eng.round_seconds.toFixed(1),
+                        server: eng.server,
+                      })}
+                    </>
+                  ) : (
+                    tr("p.monitor.self_no_round")
+                  )}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-slate-500">{tr("p.monitor.deadman")}</dt>
+                <dd>
+                  {health.data.deadman_minutes === 0 ? (
+                    <Badge tone="amber">{tr("p.monitor.deadman_off")}</Badge>
+                  ) : eng?.heartbeat_error ? (
+                    <Badge tone="red">{eng.heartbeat_error}</Badge>
+                  ) : eng?.heartbeat_at ? (
+                    <>
+                      <Badge tone="green">
+                        {tr("p.monitor.deadman_ok", {
+                          n: eng.heartbeat_channels,
+                        })}
+                      </Badge>{" "}
+                      {tr("p.monitor.deadman_after", {
+                        m: health.data.deadman_minutes,
+                      })}
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+            </dl>
+          )}
+        </QueryState>
+      </Card>
       <Card>
         <QueryState q={q}>
           {q.data && q.data.length === 0 ? (
@@ -42,6 +104,9 @@ export default function MonitorProxiesPage() {
                     <th className={thClass}>{tr("p.monitor.hosts_title")}</th>
                     <th className={thClass}>{tr("p.monitor.proxy_checks")}</th>
                     <th className={thClass}>{tr("p.monitor.proxy_logs")}</th>
+                    <th className={thClass}>
+                      {tr("p.monitor.proxy_backlog_disk")}
+                    </th>
                     <th className={thClass}>{tr("p.monitor.version")}</th>
                     <th className={thClass}>{tr("p.monitor.last_seen")}</th>
                     {admin && <th className={thClass} />}
@@ -88,6 +153,31 @@ export default function MonitorProxiesPage() {
                           <Badge tone="amber">
                             {tr("p.monitor.logs_missing")}
                           </Badge>
+                        )}
+                      </td>
+                      <td className={`${tdClass} text-xs`}>
+                        <div>
+                          {tr("p.monitor.proxy_nats_pending", {
+                            n: p.stats.nats_pending ?? 0,
+                          })}
+                        </div>
+                        {p.stats.metrics_disk && (
+                          <div>
+                            VictoriaMetrics:{" "}
+                            {tr("p.monitor.proxy_disk", {
+                              data: formatBytes(p.stats.metrics_disk.data),
+                              free: formatBytes(p.stats.metrics_disk.free),
+                            })}
+                          </div>
+                        )}
+                        {p.stats.logs_disk && (
+                          <div>
+                            VictoriaLogs:{" "}
+                            {tr("p.monitor.proxy_disk", {
+                              data: formatBytes(p.stats.logs_disk.data),
+                              free: formatBytes(p.stats.logs_disk.free),
+                            })}
+                          </div>
                         )}
                       </td>
                       <td className={tdClass}>{p.version || "—"}</td>

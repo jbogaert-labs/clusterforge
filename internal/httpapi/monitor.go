@@ -662,3 +662,11 @@ func (s *Server) StartMonitorProblemRemedy(w http.ResponseWriter, r *http.Reques
 	v, err := s.monitor.StartRemedy(r.Context(), events.User(uid), &uid, id, in.WithoutSnapshot)
 	s.monitorWrite(w, r, http.StatusAccepted, v, err)
 }
+
+func (s *Server) GetMonitorHealth(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.Health(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}

@@ -560,6 +560,8 @@ func serve() error {
 	seal := eventseal.NewService(pool, log)
 	ntf.Box = box
 	ntf.Muted = func(action string) bool { return plg.Off(plugins.EventOwner(action)) }
+	// Dead man's switch of the monitoring, on the ntfy channels.
+	mon.SetHeartbeat(ntf.Heartbeat, ntf.CancelHeartbeat)
 	ntf.Certs = func(ctx context.Context) ([]notify.CertAlert, error) {
 		src, err := certs.Read(ctx, store.New(pool), pub)
 		if err != nil {

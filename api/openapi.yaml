@@ -2564,6 +2564,17 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/health:
+    get:
+      operationId: getMonitorHealth
+      summary: "Self-monitoring of the monitoring: the last round, the dead man's switch and the proxies with their backlog and disk (plugin monitoring)"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonHealth" }
+        "401": { $ref: "#/components/responses/Error" }
   /monitor/proxies:
     get:
       operationId: listMonitorProxies
@@ -25322,6 +25333,32 @@ components:
         syslog_received: { type: integer, format: int64, description: Syslog lines received since the proxy started }
         syslog_dropped: { type: integer, format: int64, description: "Syslog lines dropped: VictoriaLogs was too slow or away" }
         syslog_port: { type: integer, description: The UDP and TCP port the proxy takes syslog on; absent when off }
+        nats_pending: { type: integer, format: int64, description: Messages waiting in the proxy's NATS subscriptions }
+        logs_disk: { $ref: "#/components/schemas/MonDiskStats" }
+        metrics_disk: { $ref: "#/components/schemas/MonDiskStats" }
+    MonDiskStats:
+      type: object
+      required: [data, free]
+      properties:
+        data: { type: integer, format: int64, description: Bytes of data }
+        free: { type: integer, format: int64, description: Free bytes on its disk }
+    MonEngineHealth:
+      type: object
+      required: [server, last_round, round_seconds, heartbeat_at, heartbeat_channels, heartbeat_error]
+      properties:
+        server: { type: string, description: The server that ran the rounds }
+        last_round: { type: string, format: date-time }
+        round_seconds: { type: number, format: double }
+        heartbeat_at: { type: string, format: date-time, nullable: true }
+        heartbeat_channels: { type: integer, description: ntfy channels that took the last heartbeat }
+        heartbeat_error: { type: string }
+    MonHealth:
+      type: object
+      required: [engine, deadman_minutes, proxies]
+      properties:
+        engine: { allOf: [{ $ref: "#/components/schemas/MonEngineHealth" }], nullable: true }
+        deadman_minutes: { type: integer }
+        proxies: { type: array, items: { $ref: "#/components/schemas/MonProxy" } }
     MonProxy:
       type: object
       required: [name, hostname, address, version, started_at, last_seen, alive, logs_ok, stats, hosts]
@@ -25442,6 +25479,7 @@ components:
         noise_report: { type: boolean, description: Send the weekly noise report on Monday morning }
         test_shift: { type: integer, minimum: -2, maximum: 0, description: Severity change for problems in a test or lab cluster }
         vip_shift: { type: integer, minimum: 0, maximum: 2, description: Severity change for problems on the node that holds a VIP }
+        deadman_minutes: { type: integer, minimum: 0, maximum: 1440, description: "Dead man's switch: after this many minutes without a monitoring round the ntfy channels get an alarm; 0 is off" }
     MonMuteInput:
       type: object
       required: [until]

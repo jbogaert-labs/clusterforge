@@ -96,6 +96,7 @@ services:
       CF_DATABASE_URL: postgres://clusterforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/clusterforge?sslmode=disable
       CF_MON_NATS_URL: tls://server:4222
       CF_MON_LOGS_URL: http://victorialogs:9428
+      CF_MON_VM_URL: http://victoriametrics:8428
       CF_MON_PROXY_NAME: ${CF_MON_PROXY_NAME:-clusterforge}
       CF_MON_ADDRESS: ${CF_MON_ADDRESS:-}
       CF_LOG_LEVEL: ${CF_LOG_LEVEL:-info}

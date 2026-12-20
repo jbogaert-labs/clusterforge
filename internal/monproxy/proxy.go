@@ -51,7 +51,10 @@ type Options struct {
 	// SyslogAddr is where the proxy takes syslog over UDP and TCP
 	// (CF_MON_SYSLOG_ADDR, default :5514; "off" turns it off).
 	SyslogAddr string
-	Version    string
+	// VMURL is the VictoriaMetrics next to the proxy (CF_MON_VM_URL); the
+	// proxy reports its disk use for the self-monitoring.
+	VMURL   string
+	Version string
 }
 
 // FromEnv reads the options from the environment.
@@ -64,6 +67,7 @@ func FromEnv(version string) Options {
 		Address:     os.Getenv("CF_MON_ADDRESS"),
 		LogsURL:     strings.TrimRight(os.Getenv("CF_MON_LOGS_URL"), "/"),
 		SyslogAddr:  os.Getenv("CF_MON_SYSLOG_ADDR"),
+		VMURL:       strings.TrimRight(os.Getenv("CF_MON_VM_URL"), "/"),
 		Version:     version,
 	}
 	switch o.SyslogAddr {
@@ -113,6 +117,8 @@ type Proxy struct {
 	// the health check.
 	logsHTTP *http.Client
 	syslog   *receiver
+	// subs are the NATS subscriptions, for the backlog in the stats.
+	subs []*nats.Subscription
 }
 
 // Run connects and serves until ctx ends. It retries the database and NATS
@@ -173,12 +179,15 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 		data, _ := json.Marshal(res)
 		_ = m.Respond(data)
 	}
-	if _, err := nc.Subscribe(monitor.SubjectCheck(opt.Name), handle); err != nil {
+	sub, err := nc.Subscribe(monitor.SubjectCheck(opt.Name), handle)
+	if err != nil {
 		return err
 	}
-	if _, err := nc.QueueSubscribe(monitor.SubjectCheckAny, monitor.QueueGroup, handle); err != nil {
+	p.subs = append(p.subs, sub)
+	if sub, err = nc.QueueSubscribe(monitor.SubjectCheckAny, monitor.QueueGroup, handle); err != nil {
 		return err
 	}
+	p.subs = append(p.subs, sub)
 	if _, err := nc.Subscribe(monitor.SubjectLogs(opt.Name), func(m *nats.Msg) {
 		var q monitor.LogQuery
 		if err := json.Unmarshal(m.Data, &q); err != nil {
@@ -189,7 +198,7 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 	}); err != nil {
 		return err
 	}
-	if _, err := nc.QueueSubscribe(monitor.SubjectLogsIngest, monitor.QueueGroup, func(m *nats.Msg) {
+	if sub, err = nc.QueueSubscribe(monitor.SubjectLogsIngest, monitor.QueueGroup, func(m *nats.Msg) {
 		var in monitor.LogIngest
 		res := monitor.LogIngestResult{Proxy: opt.Name}
 		if err := json.Unmarshal(m.Data, &in); err != nil || len(in.Entries) > monitor.MaxIngestLines {
@@ -205,6 +214,7 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 	}); err != nil {
 		return err
 	}
+	p.subs = append(p.subs, sub)
 	if opt.SyslogAddr != "" {
 		r := newReceiver(p)
 		if err := r.listen(ctx, opt.SyslogAddr); err != nil {
@@ -239,6 +249,13 @@ func (p *Proxy) hello(ctx context.Context, nc *nats.Conn) {
 		h.Stats.SyslogDropped = p.syslog.stats.dropped.Load() + p.syslog.stats.failed.Load()
 		h.Stats.SyslogPort = portOf(p.opt.SyslogAddr)
 	}
+	for _, sub := range p.subs {
+		if n, _, err := sub.Pending(); err == nil {
+			h.Stats.NATSPending += int64(n)
+		}
+	}
+	h.Stats.LogsDisk = p.diskStats(ctx, p.opt.LogsURL, "vl")
+	h.Stats.MetricsDisk = p.diskStats(ctx, p.opt.VMURL, "vm")
 	data, _ := json.Marshal(h)
 	if err := nc.Publish(monitor.SubjectHello, data); err != nil {
 		p.log.Warn("monproxy: hello mislukt", "err", err)

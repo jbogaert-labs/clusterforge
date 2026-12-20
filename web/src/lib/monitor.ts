@@ -40,6 +40,7 @@ export type MonNetView = components["schemas"]["MonNetView"];
 export type MonNetDevice = components["schemas"]["MonNetDevice"];
 export type MonGraph = components["schemas"]["MonGraph"];
 export type MonRemedy = components["schemas"]["MonRemedy"];
+export type MonHealth = components["schemas"]["MonHealth"];
 export type MonRemedyInput = components["schemas"]["MonRemedyInput"];
 export type MonRemedyRun = components["schemas"]["MonRemedyRun"];
 export type MonGraphRange =
@@ -204,6 +205,14 @@ export function useMonLogRules() {
     queryKey: [...root, "log-rules"],
     queryFn: () => call<MonLogRule[]>("GET", "/monitor/log-rules"),
     refetchInterval: 60_000,
+  });
+}
+
+export function useMonHealth() {
+  return useQuery({
+    queryKey: [...root, "health"],
+    queryFn: () => call<MonHealth>("GET", "/monitor/health"),
+    refetchInterval: 30_000,
   });
 }
 

@@ -51,6 +51,19 @@ type ProxyStats struct {
 	// SyslogPort is the port the proxy takes syslog on (UDP and TCP); 0
 	// when the receiver is off.
 	SyslogPort int `json:"syslog_port,omitempty"`
+	// NATSPending are the messages waiting in the proxy's subscriptions:
+	// a growing number means the proxy cannot keep up.
+	NATSPending int64 `json:"nats_pending,omitempty"`
+	// LogsDisk and MetricsDisk are the disk use of the VictoriaLogs and
+	// VictoriaMetrics next to the proxy; nil when unknown.
+	LogsDisk    *DiskStats `json:"logs_disk,omitempty"`
+	MetricsDisk *DiskStats `json:"metrics_disk,omitempty"`
+}
+
+// DiskStats is the data size and the free space of a store, in bytes.
+type DiskStats struct {
+	Data int64 `json:"data"`
+	Free int64 `json:"free"`
 }
 
 // CheckRequest asks a proxy to read one item key for an address.

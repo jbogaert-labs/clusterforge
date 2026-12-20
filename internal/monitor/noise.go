@@ -50,10 +50,14 @@ type Settings struct {
 	// (-2 to 0); VIPShift that of problems on the VIP holder (0 to 2).
 	TestShift int `json:"test_shift"`
 	VIPShift  int `json:"vip_shift"`
+	// DeadmanMinutes is the dead man's switch (selfmon.go): after this many
+	// minutes without a monitoring round the ntfy channels get an alarm; 0
+	// is off.
+	DeadmanMinutes int `json:"deadman_minutes"`
 }
 
 // DefaultSettings are used until someone saves others.
-var DefaultSettings = Settings{AutocloseDays: 14, GroupThreshold: 3, NoiseReport: true, TestShift: -1, VIPShift: 1}
+var DefaultSettings = Settings{AutocloseDays: 14, GroupThreshold: 3, NoiseReport: true, TestShift: -1, VIPShift: 1, DeadmanMinutes: 15}
 
 const settingsKey = "settings"
 
@@ -86,13 +90,19 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, st Setti
 	if st.VIPShift < 0 || st.VIPShift > 2 {
 		return Settings{}, invalid("ernst op de VIP-houder: 0 tot 2")
 	}
+	if st.DeadmanMinutes != 0 && (st.DeadmanMinutes < 5 || st.DeadmanMinutes > 1440) {
+		return Settings{}, invalid("dead man's switch: 0 (uit) of 5 tot 1440 minuten")
+	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
 		settingsKey, js(st)); err != nil {
 		return Settings{}, err
 	}
+	if st.DeadmanMinutes == 0 {
+		s.stopHeartbeat(ctx)
+	}
 	s.auditName(ctx, actor, "mon_settings", settingsKey, EventSettingsSaved, map[string]any{
 		"autoclose_days": st.AutocloseDays, "group_threshold": st.GroupThreshold, "noise_report": st.NoiseReport,
-		"test_shift": st.TestShift, "vip_shift": st.VIPShift,
+		"test_shift": st.TestShift, "vip_shift": st.VIPShift, "deadman_minutes": st.DeadmanMinutes,
 	})
 	return st, nil
 }

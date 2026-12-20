@@ -13002,5 +13002,17 @@
   "p.monitor.remedy_run_desc": "Draait {command} op {host} als taak.",
   "p.monitor.remedy_without_snapshot": "Zonder snapshot vooraf",
   "p.monitor.remedy_started": "Herstel gestart als taak",
-  "nav.Herstel": "Herstel"
+  "nav.Herstel": "Herstel",
+  "p.monitor.deadman": "Dead man's switch (minuten)",
+  "p.monitor.deadman_hint": "Draait er zo lang geen monitoringronde, dan stuurt ntfy zelf een alarm naar de ntfy-kanalen van Meldingen (ntfy 2.16 of nieuwer). 0 is uit.",
+  "p.monitor.deadman_off": "Uit",
+  "p.monitor.deadman_ok": "Actief op {n} ntfy-kanalen",
+  "p.monitor.deadman_after": "alarm na {m} minuten zonder ronde",
+  "p.monitor.self_title": "Zelfbewaking",
+  "p.monitor.self_round": "Laatste ronde",
+  "p.monitor.self_round_took": "duurde {s} s op {server}",
+  "p.monitor.self_no_round": "Nog geen ronde gedraaid.",
+  "p.monitor.proxy_backlog_disk": "Achterstand en schijf",
+  "p.monitor.proxy_nats_pending": "{n} wachtende berichten",
+  "p.monitor.proxy_disk": "{data} data, {free} vrij"
 }

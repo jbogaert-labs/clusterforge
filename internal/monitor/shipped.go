@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "1.5"
+const shippedVersion = "1.6"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -43,6 +43,7 @@ func shippedTemplates() []shippedTemplate {
 	const ln, pv, op, pb = "ClusterForge Linux-node", "ClusterForge Proxmox VE", "ClusterForge OPNsense", "ClusterForge PBS"
 	const cb, web = "ClusterForge certificaten en back-ups", "ClusterForge website"
 	const fw, nd, lg = "OPNsense firewall-logs", "Netwerkontdekking", "ClusterForge logs"
+	const sm = "ClusterForge zelfbewaking"
 	return []shippedTemplate{
 		{
 			input: TemplateInput{Name: ln, Description: "CPU, geheugen, schijf, netwerk en systemd van een node met de ClusterForge-agent, uit de metrics die de agent al stuurt.",
@@ -246,6 +247,33 @@ func shippedTemplates() []shippedTemplate {
 				trig("Veel fouten in de logs", "min(/"+lg+"/log.count[level:=error,300],3m)>{$LOG.ERROR.MAX}", 2, "Zie Eigen bewaking → Logs, of de logs bij dit probleem."),
 				{Name: "Veel fouten in de logs van het cluster", Expression: "sum(last_foreach(/" + lg + "/log.count[level:=error,300]))>{$LOG.CLUSTER.ERROR.MAX}",
 					Severity: sev(3), Scope: "cluster", Description: "Samen over alle nodes van het cluster."},
+			},
+		},
+		{
+			input: TemplateInput{Name: sm, Description: "De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, en hoe lang een ronde duurt. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan meldt de dead man's switch dat via ntfy.",
+				Macros: []Macro{
+					m("{$CF.MON.DISK.FREE.MIN}", "5368709120", "Minimaal vrije schijf voor VictoriaMetrics en VictoriaLogs, in bytes (5 GiB)"),
+					m("{$CF.MON.NATS.PENDING.MAX}", "1000", "Wachtende NATS-berichten bij een proxy, 5 minuten lang"),
+					m("{$CF.MON.ROUND.MAX}", "8", "Seconden voor een monitoringronde, 5 minuten lang (een ronde start elke 10 s)"),
+				}},
+			items: []ItemInput{
+				bi("cf.mon.proxy.alive", "Monitoringproxy actief", "unsigned", "", "1m"),
+				bi("cf.mon.proxy.stat[nats_pending]", "Wachtende NATS-berichten bij de proxy", "unsigned", "", "1m"),
+				bi("cf.mon.proxy.stat[vm_free]", "Vrije schijf VictoriaMetrics", "unsigned", "B", "5m"),
+				bi("cf.mon.proxy.stat[vl_free]", "Vrije schijf VictoriaLogs", "unsigned", "B", "5m"),
+				bi("cf.mon.engine.round", "Duur van een monitoringronde", "float", "s", "1m"),
+			},
+			triggers: []TriggerInput{
+				trig("Monitoringproxy meldt zich niet", "max(/"+sm+"/cf.mon.proxy.alive,3m)=0", 3,
+					"Zijn hosts gaan naar de andere proxies; zonder andere proxy worden apparaten zonder agent niet meer gecontroleerd."),
+				trig("VictoriaMetrics: schijf bijna vol", "last(/"+sm+"/cf.mon.proxy.stat[vm_free])<{$CF.MON.DISK.FREE.MIN}", 3,
+					"Metingen en grafieken stoppen als de schijf vol is.", "Monitoringproxy meldt zich niet"),
+				trig("VictoriaLogs: schijf bijna vol", "last(/"+sm+"/cf.mon.proxy.stat[vl_free])<{$CF.MON.DISK.FREE.MIN}", 3,
+					"Firewall-logs en bewaarde logs stoppen als de schijf vol is.", "Monitoringproxy meldt zich niet"),
+				trig("Monitoringproxy loopt achter", "min(/"+sm+"/cf.mon.proxy.stat[nats_pending],5m)>{$CF.MON.NATS.PENDING.MAX}", 2,
+					"De proxy krijgt meer controles en logregels dan hij kan verwerken.", "Monitoringproxy meldt zich niet"),
+				trig("Monitoringronde te traag", "min(/"+sm+"/cf.mon.engine.round,5m)>{$CF.MON.ROUND.MAX}", 2,
+					"Rondes duren langer dan de pauze ertussen; alarmen komen later."),
 			},
 		},
 	}

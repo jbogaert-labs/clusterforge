@@ -61,6 +61,9 @@ type engineState struct {
 	groupsLoaded bool
 	// trendHour is the last hour folded into trends.
 	trendHour time.Time
+	// lastRound, roundTook and healthAt are for the self-monitoring.
+	lastRound, healthAt time.Time
+	roundTook           time.Duration
 }
 
 type itemRef struct {
@@ -340,8 +343,12 @@ func (s *Service) RunEngine(ctx context.Context) {
 		s.eng.mu.Unlock()
 		t := time.NewTicker(Round)
 		for ctx.Err() == nil {
-			if err := s.Tick(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			start := time.Now()
+			if err := s.Tick(ctx, start); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: ronde mislukt", "err", err)
+			} else if err == nil {
+				// Only a round that worked keeps the dead man's switch quiet.
+				s.roundDone(ctx, start, time.Now())
 			}
 			if err := s.maybeNoiseReport(ctx, time.Now()); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: ruisrapport mislukt", "err", err)
@@ -358,6 +365,12 @@ func (s *Service) RunEngine(ctx context.Context) {
 			}
 		}
 		t.Stop()
+		if s.enabled != nil && !s.enabled() {
+			// The plugin was turned off: no alarm for a stop on purpose.
+			bg, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			s.stopHeartbeat(bg)
+			cancel()
+		}
 		_, _ = conn.Exec(context.Background(), `SELECT pg_advisory_unlock(hashtext('cf-monitor-engine'))`)
 		conn.Release()
 	}

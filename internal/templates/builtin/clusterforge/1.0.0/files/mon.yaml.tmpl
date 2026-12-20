@@ -20,6 +20,7 @@ services:
     environment:
       CF_MON_NATS_URL: "tls://{{ .params.vip }}:4222"
       CF_MON_LOGS_URL: "http://127.0.0.1:9428"
+      CF_MON_VM_URL: "http://127.0.0.1:8428"
       CF_MON_PROXY_NAME: "{{ .node.hostname }}"
       CF_MON_ADDRESS: "{{ .node.address }}"
   victorialogs:

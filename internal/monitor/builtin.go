@@ -117,6 +117,8 @@ type builtinRun struct {
 
 	logs map[string]logsCount
 
+	proxies []Proxy
+
 	certsDone, backupsDone bool
 	certsList              []CertInfo
 	backupList             []backupRow

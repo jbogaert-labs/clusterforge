@@ -242,6 +242,22 @@ function SettingsForm({ initial }: { initial: MonSettings }) {
             }
           />
         </Field>
+        <Field
+          label={tr("p.monitor.deadman")}
+          htmlFor="ns-deadman"
+          hint={tr("p.monitor.deadman_hint")}
+        >
+          <Input
+            id="ns-deadman"
+            type="number"
+            min={0}
+            max={1440}
+            value={st.deadman_minutes ?? 15}
+            onChange={(e) =>
+              setSt({ ...st, deadman_minutes: Number(e.target.value) })
+            }
+          />
+        </Field>
         <label className="flex items-center gap-2 text-sm sm:col-span-2">
           <input
             type="checkbox"

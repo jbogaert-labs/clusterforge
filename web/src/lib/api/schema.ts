@@ -2472,6 +2472,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/maintenances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Maintenance windows of the monitoring plugin, the active ones first */
+        get: operations["listMonitorMaintenances"];
+        put?: never;
+        /** Add a maintenance window (admin, plugin monitoring) */
+        post: operations["createMonitorMaintenance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/maintenances/{maintenanceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                maintenanceId: string;
+            };
+            cookie?: never;
+        };
+        /** One maintenance window (plugin monitoring) */
+        get: operations["getMonitorMaintenance"];
+        /** Change a maintenance window (admin, plugin monitoring) */
+        put: operations["updateMonitorMaintenance"];
+        post?: never;
+        /** Delete a maintenance window (admin, plugin monitoring) */
+        delete: operations["deleteMonitorMaintenance"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/remedies": {
         parameters: {
             query?: never;
@@ -14395,7 +14434,7 @@ export interface components {
             cluster_ids: string[];
             cluster_names: string[];
             /** @description Leeg = alle lees-routes; anders alleen de genoemde capabilities */
-            scopes: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs")[];
+            scopes: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send")[];
             /** Format: date-time */
             expires_at: string | null;
             /** Format: date-time */
@@ -14497,7 +14536,7 @@ export interface components {
             /** @description Leeg = alle clusters */
             cluster_ids?: string[];
             /** @description Leeg = alle lees-routes */
-            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs")[];
+            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send")[];
             /** @enum {string} */
             rate?: "normal" | "high";
         };
@@ -14506,7 +14545,7 @@ export interface components {
             /** @description Leeg of weg = alle clusters */
             cluster_ids?: string[];
             /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (GET /api/v1/pentest/nodes) en de bevindingen sturen (POST /api/v1/pentest/findings), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen (tools, toestand, elke GET zonder geheimen), 'ai.logs' = ook de logs van de nodes, 'ai.propose' = acties voorstellen die een beheerder in ClusterForge bevestigt. */
-            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs")[];
+            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send")[];
             /** @description 0 of weg = verloopt nooit */
             ttl_days?: number;
             /**
@@ -22977,7 +23016,7 @@ export interface components {
              * @description email: only for the notifications of ClusterForge, sent through the Postfix relay
              * @enum {string}
              */
-            kind: "ntfy" | "discord" | "slack" | "telegram" | "webhook" | "email";
+            kind: "ntfy" | "discord" | "slack" | "telegram" | "gotify" | "mattermost" | "teams" | "webhook" | "email";
             name: string;
             /** @description Adres zonder geheim deel */
             target: string;
@@ -23039,7 +23078,7 @@ export interface components {
              * @description email: only for the notifications of ClusterForge, sent through the Postfix relay
              * @enum {string}
              */
-            kind: "ntfy" | "discord" | "slack" | "telegram" | "webhook" | "email";
+            kind: "ntfy" | "discord" | "slack" | "telegram" | "gotify" | "mattermost" | "teams" | "webhook" | "email";
             name?: string;
             /** @description Adres (Telegram: chat-id; email: mailadressen gescheiden door komma's); leeg bij een bestaand kanaal houdt het */
             url?: string;
@@ -24358,6 +24397,18 @@ export interface components {
             syslog_port?: number;
             /**
              * Format: int64
+             * @description Values received with the sender protocol since the proxy started
+             */
+            sender_received?: number;
+            /**
+             * Format: int64
+             * @description Values the server refused (unknown host or key
+             */
+            sender_failed?: number;
+            /** @description The TCP port of the sender protocol; absent when off */
+            sender_port?: number;
+            /**
+             * Format: int64
              * @description Messages waiting in the proxy's NATS subscriptions
              */
             nats_pending?: number;
@@ -24603,6 +24654,61 @@ export interface components {
             description?: string;
             widgets: components["schemas"]["MonWidget"][];
             is_default?: boolean;
+        };
+        /** @description once: from start for duration. daily: every `every` days at start_time. weekly: every `every` weeks on days (1 Monday to 7 Sunday). monthly: in months (empty = every month) on day, or on days of week `week` (5 = last). */
+        MonMaintenancePeriod: {
+            /** @enum {string} */
+            type: "once" | "daily" | "weekly" | "monthly";
+            /** Format: date-time */
+            start?: string;
+            /** @description HH:MM in the time zone of the window */
+            start_time?: string;
+            /** @description For example 30m, 2h or 1d */
+            duration: string;
+            every?: number;
+            days?: number[];
+            day?: number;
+            week?: number;
+            months?: number[];
+        };
+        MonMaintenance: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            /** Format: date-time */
+            active_since: string;
+            /** Format: date-time */
+            active_till: string | null;
+            /** @description Empty is the time zone of the server */
+            timezone: string;
+            /** @description Keep collecting values during the window */
+            collect: boolean;
+            host_ids: string[];
+            cluster_ids: string[];
+            host_tags: components["schemas"]["MonTag"][];
+            periods: components["schemas"]["MonMaintenancePeriod"][];
+            active: boolean;
+            /** Format: date-time */
+            active_until: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MonMaintenanceInput: {
+            name: string;
+            description?: string;
+            /** Format: date-time */
+            active_since?: string;
+            /** Format: date-time */
+            active_till?: string | null;
+            timezone?: string;
+            collect?: boolean;
+            host_ids?: string[];
+            cluster_ids?: string[];
+            host_tags?: components["schemas"]["MonTag"][];
+            periods: components["schemas"]["MonMaintenancePeriod"][];
         };
         MonRemedy: {
             /** Format: uuid */
@@ -30447,6 +30553,133 @@ export interface operations {
             header?: never;
             path: {
                 dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorMaintenances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMaintenance"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonMaintenanceInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMaintenance"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getMonitorMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                maintenanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMaintenance"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateMonitorMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                maintenanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonMaintenanceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMaintenance"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                maintenanceId: string;
             };
             cookie?: never;
         };

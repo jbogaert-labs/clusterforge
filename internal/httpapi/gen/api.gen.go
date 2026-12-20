@@ -557,13 +557,14 @@ func (e ApiTokenRate) Valid() bool {
 
 // Defines values for ApiTokenScopes.
 const (
-	ApiTokenScopesAiLogs    ApiTokenScopes = "ai.logs"
-	ApiTokenScopesAiPropose ApiTokenScopes = "ai.propose"
-	ApiTokenScopesAiRead    ApiTokenScopes = "ai.read"
-	ApiTokenScopesDashboard ApiTokenScopes = "dashboard"
-	ApiTokenScopesMetrics   ApiTokenScopes = "metrics"
-	ApiTokenScopesPentest   ApiTokenScopes = "pentest"
-	ApiTokenScopesZfs       ApiTokenScopes = "zfs"
+	ApiTokenScopesAiLogs      ApiTokenScopes = "ai.logs"
+	ApiTokenScopesAiPropose   ApiTokenScopes = "ai.propose"
+	ApiTokenScopesAiRead      ApiTokenScopes = "ai.read"
+	ApiTokenScopesDashboard   ApiTokenScopes = "dashboard"
+	ApiTokenScopesMetrics     ApiTokenScopes = "metrics"
+	ApiTokenScopesMonitorSend ApiTokenScopes = "monitor.send"
+	ApiTokenScopesPentest     ApiTokenScopes = "pentest"
+	ApiTokenScopesZfs         ApiTokenScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenScopes enum.
@@ -578,6 +579,8 @@ func (e ApiTokenScopes) Valid() bool {
 	case ApiTokenScopesDashboard:
 		return true
 	case ApiTokenScopesMetrics:
+		return true
+	case ApiTokenScopesMonitorSend:
 		return true
 	case ApiTokenScopesPentest:
 		return true
@@ -608,13 +611,14 @@ func (e ApiTokenInputRate) Valid() bool {
 
 // Defines values for ApiTokenInputScopes.
 const (
-	ApiTokenInputScopesAiLogs    ApiTokenInputScopes = "ai.logs"
-	ApiTokenInputScopesAiPropose ApiTokenInputScopes = "ai.propose"
-	ApiTokenInputScopesAiRead    ApiTokenInputScopes = "ai.read"
-	ApiTokenInputScopesDashboard ApiTokenInputScopes = "dashboard"
-	ApiTokenInputScopesMetrics   ApiTokenInputScopes = "metrics"
-	ApiTokenInputScopesPentest   ApiTokenInputScopes = "pentest"
-	ApiTokenInputScopesZfs       ApiTokenInputScopes = "zfs"
+	ApiTokenInputScopesAiLogs      ApiTokenInputScopes = "ai.logs"
+	ApiTokenInputScopesAiPropose   ApiTokenInputScopes = "ai.propose"
+	ApiTokenInputScopesAiRead      ApiTokenInputScopes = "ai.read"
+	ApiTokenInputScopesDashboard   ApiTokenInputScopes = "dashboard"
+	ApiTokenInputScopesMetrics     ApiTokenInputScopes = "metrics"
+	ApiTokenInputScopesMonitorSend ApiTokenInputScopes = "monitor.send"
+	ApiTokenInputScopesPentest     ApiTokenInputScopes = "pentest"
+	ApiTokenInputScopesZfs         ApiTokenInputScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenInputScopes enum.
@@ -629,6 +633,8 @@ func (e ApiTokenInputScopes) Valid() bool {
 	case ApiTokenInputScopesDashboard:
 		return true
 	case ApiTokenInputScopesMetrics:
+		return true
+	case ApiTokenInputScopesMonitorSend:
 		return true
 	case ApiTokenInputScopesPentest:
 		return true
@@ -659,13 +665,14 @@ func (e ApiTokenUpdateRate) Valid() bool {
 
 // Defines values for ApiTokenUpdateScopes.
 const (
-	ApiTokenUpdateScopesAiLogs    ApiTokenUpdateScopes = "ai.logs"
-	ApiTokenUpdateScopesAiPropose ApiTokenUpdateScopes = "ai.propose"
-	ApiTokenUpdateScopesAiRead    ApiTokenUpdateScopes = "ai.read"
-	ApiTokenUpdateScopesDashboard ApiTokenUpdateScopes = "dashboard"
-	ApiTokenUpdateScopesMetrics   ApiTokenUpdateScopes = "metrics"
-	ApiTokenUpdateScopesPentest   ApiTokenUpdateScopes = "pentest"
-	ApiTokenUpdateScopesZfs       ApiTokenUpdateScopes = "zfs"
+	ApiTokenUpdateScopesAiLogs      ApiTokenUpdateScopes = "ai.logs"
+	ApiTokenUpdateScopesAiPropose   ApiTokenUpdateScopes = "ai.propose"
+	ApiTokenUpdateScopesAiRead      ApiTokenUpdateScopes = "ai.read"
+	ApiTokenUpdateScopesDashboard   ApiTokenUpdateScopes = "dashboard"
+	ApiTokenUpdateScopesMetrics     ApiTokenUpdateScopes = "metrics"
+	ApiTokenUpdateScopesMonitorSend ApiTokenUpdateScopes = "monitor.send"
+	ApiTokenUpdateScopesPentest     ApiTokenUpdateScopes = "pentest"
+	ApiTokenUpdateScopesZfs         ApiTokenUpdateScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenUpdateScopes enum.
@@ -680,6 +687,8 @@ func (e ApiTokenUpdateScopes) Valid() bool {
 	case ApiTokenUpdateScopesDashboard:
 		return true
 	case ApiTokenUpdateScopesMetrics:
+		return true
+	case ApiTokenUpdateScopesMonitorSend:
 		return true
 	case ApiTokenUpdateScopesPentest:
 		return true
@@ -1778,12 +1787,15 @@ func (e CrowdSecNotifyChannelDigests) Valid() bool {
 
 // Defines values for CrowdSecNotifyChannelKind.
 const (
-	CrowdSecNotifyChannelKindDiscord  CrowdSecNotifyChannelKind = "discord"
-	CrowdSecNotifyChannelKindEmail    CrowdSecNotifyChannelKind = "email"
-	CrowdSecNotifyChannelKindNtfy     CrowdSecNotifyChannelKind = "ntfy"
-	CrowdSecNotifyChannelKindSlack    CrowdSecNotifyChannelKind = "slack"
-	CrowdSecNotifyChannelKindTelegram CrowdSecNotifyChannelKind = "telegram"
-	CrowdSecNotifyChannelKindWebhook  CrowdSecNotifyChannelKind = "webhook"
+	CrowdSecNotifyChannelKindDiscord    CrowdSecNotifyChannelKind = "discord"
+	CrowdSecNotifyChannelKindEmail      CrowdSecNotifyChannelKind = "email"
+	CrowdSecNotifyChannelKindGotify     CrowdSecNotifyChannelKind = "gotify"
+	CrowdSecNotifyChannelKindMattermost CrowdSecNotifyChannelKind = "mattermost"
+	CrowdSecNotifyChannelKindNtfy       CrowdSecNotifyChannelKind = "ntfy"
+	CrowdSecNotifyChannelKindSlack      CrowdSecNotifyChannelKind = "slack"
+	CrowdSecNotifyChannelKindTeams      CrowdSecNotifyChannelKind = "teams"
+	CrowdSecNotifyChannelKindTelegram   CrowdSecNotifyChannelKind = "telegram"
+	CrowdSecNotifyChannelKindWebhook    CrowdSecNotifyChannelKind = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the CrowdSecNotifyChannelKind enum.
@@ -1793,9 +1805,15 @@ func (e CrowdSecNotifyChannelKind) Valid() bool {
 		return true
 	case CrowdSecNotifyChannelKindEmail:
 		return true
+	case CrowdSecNotifyChannelKindGotify:
+		return true
+	case CrowdSecNotifyChannelKindMattermost:
+		return true
 	case CrowdSecNotifyChannelKindNtfy:
 		return true
 	case CrowdSecNotifyChannelKindSlack:
+		return true
+	case CrowdSecNotifyChannelKindTeams:
 		return true
 	case CrowdSecNotifyChannelKindTelegram:
 		return true
@@ -1889,12 +1907,15 @@ func (e CrowdSecNotifyChannelInputDigests) Valid() bool {
 
 // Defines values for CrowdSecNotifyChannelInputKind.
 const (
-	CrowdSecNotifyChannelInputKindDiscord  CrowdSecNotifyChannelInputKind = "discord"
-	CrowdSecNotifyChannelInputKindEmail    CrowdSecNotifyChannelInputKind = "email"
-	CrowdSecNotifyChannelInputKindNtfy     CrowdSecNotifyChannelInputKind = "ntfy"
-	CrowdSecNotifyChannelInputKindSlack    CrowdSecNotifyChannelInputKind = "slack"
-	CrowdSecNotifyChannelInputKindTelegram CrowdSecNotifyChannelInputKind = "telegram"
-	CrowdSecNotifyChannelInputKindWebhook  CrowdSecNotifyChannelInputKind = "webhook"
+	CrowdSecNotifyChannelInputKindDiscord    CrowdSecNotifyChannelInputKind = "discord"
+	CrowdSecNotifyChannelInputKindEmail      CrowdSecNotifyChannelInputKind = "email"
+	CrowdSecNotifyChannelInputKindGotify     CrowdSecNotifyChannelInputKind = "gotify"
+	CrowdSecNotifyChannelInputKindMattermost CrowdSecNotifyChannelInputKind = "mattermost"
+	CrowdSecNotifyChannelInputKindNtfy       CrowdSecNotifyChannelInputKind = "ntfy"
+	CrowdSecNotifyChannelInputKindSlack      CrowdSecNotifyChannelInputKind = "slack"
+	CrowdSecNotifyChannelInputKindTeams      CrowdSecNotifyChannelInputKind = "teams"
+	CrowdSecNotifyChannelInputKindTelegram   CrowdSecNotifyChannelInputKind = "telegram"
+	CrowdSecNotifyChannelInputKindWebhook    CrowdSecNotifyChannelInputKind = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the CrowdSecNotifyChannelInputKind enum.
@@ -1904,9 +1925,15 @@ func (e CrowdSecNotifyChannelInputKind) Valid() bool {
 		return true
 	case CrowdSecNotifyChannelInputKindEmail:
 		return true
+	case CrowdSecNotifyChannelInputKindGotify:
+		return true
+	case CrowdSecNotifyChannelInputKindMattermost:
+		return true
 	case CrowdSecNotifyChannelInputKindNtfy:
 		return true
 	case CrowdSecNotifyChannelInputKindSlack:
+		return true
+	case CrowdSecNotifyChannelInputKindTeams:
 		return true
 	case CrowdSecNotifyChannelInputKindTelegram:
 		return true
@@ -4680,6 +4707,30 @@ func (e MonLogRuleInputLevels) Valid() bool {
 	case MonLogRuleInputLevelsInfo:
 		return true
 	case MonLogRuleInputLevelsWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonMaintenancePeriodType.
+const (
+	MonMaintenancePeriodTypeDaily   MonMaintenancePeriodType = "daily"
+	MonMaintenancePeriodTypeMonthly MonMaintenancePeriodType = "monthly"
+	MonMaintenancePeriodTypeOnce    MonMaintenancePeriodType = "once"
+	MonMaintenancePeriodTypeWeekly  MonMaintenancePeriodType = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the MonMaintenancePeriodType enum.
+func (e MonMaintenancePeriodType) Valid() bool {
+	switch e {
+	case MonMaintenancePeriodTypeDaily:
+		return true
+	case MonMaintenancePeriodTypeMonthly:
+		return true
+	case MonMaintenancePeriodTypeOnce:
+		return true
+	case MonMaintenancePeriodTypeWeekly:
 		return true
 	default:
 		return false
@@ -17739,6 +17790,63 @@ type MonMacro struct {
 	Value string `json:"value"`
 }
 
+// MonMaintenance defines model for MonMaintenance.
+type MonMaintenance struct {
+	Active      bool                         `json:"active"`
+	ActiveSince time.Time                    `json:"active_since"`
+	ActiveTill  nullable.Nullable[time.Time] `json:"active_till"`
+	ActiveUntil nullable.Nullable[time.Time] `json:"active_until"`
+	ClusterIds  []openapi_types.UUID         `json:"cluster_ids"`
+
+	// Collect Keep collecting values during the window
+	Collect     bool                   `json:"collect"`
+	CreatedAt   time.Time              `json:"created_at"`
+	Description string                 `json:"description"`
+	HostIds     []openapi_types.UUID   `json:"host_ids"`
+	HostTags    []MonTag               `json:"host_tags"`
+	Id          openapi_types.UUID     `json:"id"`
+	Name        string                 `json:"name"`
+	Periods     []MonMaintenancePeriod `json:"periods"`
+
+	// Timezone Empty is the time zone of the server
+	Timezone  string    `json:"timezone"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// MonMaintenanceInput defines model for MonMaintenanceInput.
+type MonMaintenanceInput struct {
+	ActiveSince *time.Time                   `json:"active_since,omitempty"`
+	ActiveTill  nullable.Nullable[time.Time] `json:"active_till,omitempty"`
+	ClusterIds  *[]openapi_types.UUID        `json:"cluster_ids,omitempty"`
+	Collect     *bool                        `json:"collect,omitempty"`
+	Description *string                      `json:"description,omitempty"`
+	HostIds     *[]openapi_types.UUID        `json:"host_ids,omitempty"`
+	HostTags    *[]MonTag                    `json:"host_tags,omitempty"`
+	Name        string                       `json:"name"`
+	Periods     []MonMaintenancePeriod       `json:"periods"`
+	Timezone    *string                      `json:"timezone,omitempty"`
+}
+
+// MonMaintenancePeriod once: from start for duration. daily: every `every` days at start_time. weekly: every `every` weeks on days (1 Monday to 7 Sunday). monthly: in months (empty = every month) on day, or on days of week `week` (5 = last).
+type MonMaintenancePeriod struct {
+	Day  *int   `json:"day,omitempty"`
+	Days *[]int `json:"days,omitempty"`
+
+	// Duration For example 30m, 2h or 1d
+	Duration string     `json:"duration"`
+	Every    *int       `json:"every,omitempty"`
+	Months   *[]int     `json:"months,omitempty"`
+	Start    *time.Time `json:"start,omitempty"`
+
+	// StartTime HH:MM in the time zone of the window
+	StartTime *string                  `json:"start_time,omitempty"`
+	Type      MonMaintenancePeriodType `json:"type"`
+	Week      *int                     `json:"week,omitempty"`
+}
+
+// MonMaintenancePeriodType defines model for MonMaintenancePeriod.Type.
+type MonMaintenancePeriodType string
+
 // MonMigrateHost defines model for MonMigrateHost.
 type MonMigrateHost struct {
 	Action  MonMigrateHostAction `json:"action"`
@@ -17989,6 +18097,15 @@ type MonProxyStats struct {
 
 	// NatsPending Messages waiting in the proxy's NATS subscriptions
 	NatsPending *int64 `json:"nats_pending,omitempty"`
+
+	// SenderFailed Values the server refused (unknown host or key
+	SenderFailed *int64 `json:"sender_failed,omitempty"`
+
+	// SenderPort The TCP port of the sender protocol; absent when off
+	SenderPort *int `json:"sender_port,omitempty"`
+
+	// SenderReceived Values received with the sender protocol since the proxy started
+	SenderReceived *int64 `json:"sender_received,omitempty"`
 
 	// SyslogDropped Syslog lines dropped: VictoriaLogs was too slow or away
 	SyslogDropped *int64 `json:"syslog_dropped,omitempty"`
@@ -25471,6 +25588,12 @@ type CreateMonitorLogRuleJSONRequestBody = MonLogRuleInput
 // UpdateMonitorLogRuleJSONRequestBody defines body for UpdateMonitorLogRule for application/json ContentType.
 type UpdateMonitorLogRuleJSONRequestBody = MonLogRuleInput
 
+// CreateMonitorMaintenanceJSONRequestBody defines body for CreateMonitorMaintenance for application/json ContentType.
+type CreateMonitorMaintenanceJSONRequestBody = MonMaintenanceInput
+
+// UpdateMonitorMaintenanceJSONRequestBody defines body for UpdateMonitorMaintenance for application/json ContentType.
+type UpdateMonitorMaintenanceJSONRequestBody = MonMaintenanceInput
+
 // MigrateMonitorFromZabbixJSONRequestBody defines body for MigrateMonitorFromZabbix for application/json ContentType.
 type MigrateMonitorFromZabbixJSONRequestBody = MonMigrateInput
 
@@ -27282,6 +27405,21 @@ type ServerInterface interface {
 	// GetMonitorProblemLogs The stored logs of the problem's node (or cluster) from 10 minutes before to 5 minutes after it opened (plugin monitoring-logs)
 	// (GET /monitor/logs/problems/{problemId})
 	GetMonitorProblemLogs(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID)
+	// ListMonitorMaintenances Maintenance windows of the monitoring plugin, the active ones first
+	// (GET /monitor/maintenances)
+	ListMonitorMaintenances(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorMaintenance Add a maintenance window (admin, plugin monitoring)
+	// (POST /monitor/maintenances)
+	CreateMonitorMaintenance(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorMaintenance Delete a maintenance window (admin, plugin monitoring)
+	// (DELETE /monitor/maintenances/{maintenanceId})
+	DeleteMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID)
+	// GetMonitorMaintenance One maintenance window (plugin monitoring)
+	// (GET /monitor/maintenances/{maintenanceId})
+	GetMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID)
+	// UpdateMonitorMaintenance Change a maintenance window (admin, plugin monitoring)
+	// (PUT /monitor/maintenances/{maintenanceId})
+	UpdateMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID)
 	// MigrateMonitorFromZabbix Bring the templates and hosts over from the Zabbix API (address and token of the Zabbix plugin); dry_run only reports (admin, plugin monitoring)
 	// (POST /monitor/migrate/zabbix)
 	MigrateMonitorFromZabbix(w http.ResponseWriter, r *http.Request)
@@ -31083,6 +31221,36 @@ func (_ Unimplemented) SearchMonitorLogs(w http.ResponseWriter, r *http.Request,
 // GetMonitorProblemLogs The stored logs of the problem's node (or cluster) from 10 minutes before to 5 minutes after it opened (plugin monitoring-logs)
 // (GET /monitor/logs/problems/{problemId})
 func (_ Unimplemented) GetMonitorProblemLogs(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorMaintenances Maintenance windows of the monitoring plugin, the active ones first
+// (GET /monitor/maintenances)
+func (_ Unimplemented) ListMonitorMaintenances(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorMaintenance Add a maintenance window (admin, plugin monitoring)
+// (POST /monitor/maintenances)
+func (_ Unimplemented) CreateMonitorMaintenance(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorMaintenance Delete a maintenance window (admin, plugin monitoring)
+// (DELETE /monitor/maintenances/{maintenanceId})
+func (_ Unimplemented) DeleteMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorMaintenance One maintenance window (plugin monitoring)
+// (GET /monitor/maintenances/{maintenanceId})
+func (_ Unimplemented) GetMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorMaintenance Change a maintenance window (admin, plugin monitoring)
+// (PUT /monitor/maintenances/{maintenanceId})
+func (_ Unimplemented) UpdateMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -45626,6 +45794,112 @@ func (siw *ServerInterfaceWrapper) GetMonitorProblemLogs(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorMaintenances operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorMaintenances(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorMaintenances(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorMaintenance operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorMaintenance(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorMaintenance(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorMaintenance operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorMaintenance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "maintenanceId" -------------
+	var maintenanceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "maintenanceId", chi.URLParam(r, "maintenanceId"), &maintenanceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maintenanceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorMaintenance(w, r, maintenanceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorMaintenance operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorMaintenance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "maintenanceId" -------------
+	var maintenanceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "maintenanceId", chi.URLParam(r, "maintenanceId"), &maintenanceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maintenanceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorMaintenance(w, r, maintenanceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorMaintenance operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorMaintenance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "maintenanceId" -------------
+	var maintenanceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "maintenanceId", chi.URLParam(r, "maintenanceId"), &maintenanceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maintenanceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorMaintenance(w, r, maintenanceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MigrateMonitorFromZabbix operation middleware
 func (siw *ServerInterfaceWrapper) MigrateMonitorFromZabbix(w http.ResponseWriter, r *http.Request) {
 
@@ -53980,6 +54254,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/monitor/dashboards/{dashboardId}", wrapper.UpdateMonitorDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/maintenances", wrapper.ListMonitorMaintenances)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/maintenances", wrapper.CreateMonitorMaintenance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/maintenances/{maintenanceId}", wrapper.DeleteMonitorMaintenance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/maintenances/{maintenanceId}", wrapper.GetMonitorMaintenance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/maintenances/{maintenanceId}", wrapper.UpdateMonitorMaintenance)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/remedies", wrapper.ListMonitorRemedies)

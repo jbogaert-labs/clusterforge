@@ -30,6 +30,11 @@ const (
 	// dicht (alleen wat een andere regel al toelaat), voor een poort die
 	// zonder parameter niemand buiten het cluster nodig heeft.
 	ClassParamOnlyPrefix = "param-only:"
+	// ClassPeers: the other members of the cluster, like ClassCluster, but
+	// the LAN when ClusterForge knows no members. For software that keeps
+	// a cluster of its own outside ClusterForge (corosync of Proxmox VE):
+	// closing it would break that cluster.
+	ClassPeers = "peers"
 	// ClassIgnore: niet openzetten en niet als onbekend tonen (ufw laat
 	// het zelf toe, zoals DHCP en mDNS, of het is uitgaand).
 	ClassIgnore = "ignore"
@@ -140,7 +145,14 @@ var Catalog = []Software{
 		Ports: slices.Concat(lbl("agents (NATS)", tcp(ClassLAN, "4222")), lbl("web", tcp(ClassLAN, "8080"))), Default: ClassLAN},
 	{Key: "crowdsec", Name: "CrowdSec", Procs: []string{"crowdsec", "crowdsec-firew"}, Units: []string{"crowdsec"}, Default: ClassAdmin},
 	{Key: "dns", Name: "DNS", Procs: []string{"named", "unbound", "pihole-FTL", "dnsmasq", "coredns"}, Ports: append(tcp(ClassLAN, "53"), udp(ClassLAN, "53")...), Default: ClassLAN},
-	{Key: "nfs", Name: "NFS", Procs: []string{"rpcbind", "rpc.mountd", "rpc.statd"}, Units: []string{"nfs-server"}, Ports: append(tcp(ClassLAN, "111", "2049"), udp(ClassLAN, "111")...), Default: ClassLAN},
+	// Proxmox VE cluster communication (corosync/knet) and rpcbind, which
+	// Proxmox hosts run for NFS storage. An NFS server opens 111 for the
+	// LAN through its unit (entry nfs below).
+	{Key: "corosync", Name: "Corosync (Proxmox-cluster)", Procs: []string{"corosync"}, Units: []string{"corosync"},
+		Ports: udp(ClassPeers, "5404", "5405", "5406", "5407", "5408", "5409", "5410", "5411", "5412"), Default: ClassPeers},
+	{Key: "rpcbind", Name: "rpcbind", Procs: []string{"rpcbind"}, Units: []string{"rpcbind", "rpcbind.socket"},
+		Ports: append(tcp(ClassPeers, "111"), udp(ClassPeers, "111")...), Default: ClassPeers},
+	{Key: "nfs", Name: "NFS", Procs: []string{"rpc.mountd", "rpc.statd"}, Units: []string{"nfs-server"}, Ports: append(tcp(ClassLAN, "111", "2049"), udp(ClassLAN, "111")...), Default: ClassLAN},
 	{Key: "samba", Name: "Samba", Procs: []string{"smbd"}, Units: []string{"smbd"}, Ports: tcp(ClassLAN, "139", "445"), Default: ClassLAN},
 	{Key: "rsync", Name: "rsync-daemon", Procs: []string{"rsync"}, Units: []string{"rsync"}, Ports: tcp(ClassCluster, "873"), Default: ClassCluster},
 	{Key: "k3s", Name: "k3s", Procs: []string{"k3s-server", "k3s-agent", "k3s"}, Units: []string{"k3s", "k3s-agent"},
@@ -294,6 +306,42 @@ func identify(proc, unit, image string) (Software, bool) {
 	for _, s := range Catalog {
 		if s.matchProc(proc) || s.matchUnit(unit) {
 			return s, true
+		}
+	}
+	return Software{}, false
+}
+
+// catalogEntry returns the catalog entry with this key.
+func catalogEntry(key string) Software {
+	for _, s := range Catalog {
+		if s.Key == key {
+			return s
+		}
+	}
+	return Software{}
+}
+
+// socketOwners are processes that hold a listening socket for another
+// service (socket activation): systemd opens 111 for rpcbind before
+// rpcbind runs, and the listener then shows systemd.
+var socketOwners = map[string]bool{"systemd": true, "init": true}
+
+// identifyPort recognises a port by number when the process does not
+// tell: a socket systemd holds, or a listener without a process.
+func identifyPort(proc, proto, port string) (Software, bool) {
+	if proc != "" && !socketOwners[proc] {
+		return Software{}, false
+	}
+	for _, key := range []string{"rpcbind", "corosync"} {
+		for _, s := range Catalog {
+			if s.Key != key {
+				continue
+			}
+			for _, p := range s.Ports {
+				if p.Proto == proto && p.Port == port {
+					return s, true
+				}
+			}
 		}
 	}
 	return Software{}, false

@@ -512,6 +512,8 @@ var Known = map[string]Spec{
 	"monitor.hosts_switched":       {CategoryStatus, "Monitoring: stand van hosts omgezet"},
 	"monitor.dashboard_saved":      {CategoryStatus, "Monitoring: dashboard bewaard"},
 	"monitor.dashboard_deleted":    {CategoryStatus, "Monitoring: dashboard verwijderd"},
+	"monitor.maintenance_saved":    {CategoryStatus, "Monitoring: onderhoudsvenster bewaard"},
+	"monitor.maintenance_deleted":  {CategoryStatus, "Monitoring: onderhoudsvenster verwijderd"},
 	"monitor.action_saved":         {CategoryStatus, "Monitoring: alarmactie bewaard"},
 	"monitor.action_deleted":       {CategoryStatus, "Monitoring: alarmactie verwijderd"},
 	"monitor.problem_escalated":    {CategoryStatus, "Monitoring: probleem geëscaleerd"},

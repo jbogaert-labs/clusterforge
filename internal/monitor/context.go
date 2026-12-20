@@ -74,6 +74,8 @@ type evalRound struct {
 	pending []pendingOpen
 	// jobs: running job title per node and per cluster.
 	jobs map[uuid.UUID]string
+	// maint: the maintenance windows that are on.
+	maint []Maintenance
 	// clusterOpen: per cluster, per template, the open cluster problem.
 	clusterOpen map[uuid.UUID]map[uuid.UUID]string
 	quiet       map[string]*Expr
@@ -179,6 +181,9 @@ func (r *evalRound) contextReason(h *engHost, hist History) string {
 		if j := r.jobs[*h.clusterID]; j != "" {
 			return suppressTask + j
 		}
+	}
+	if name, ok := maintenanceFor(r.maint, h); ok {
+		return suppressMaint + name
 	}
 	switch h.lifecycle {
 	case "maintenance":

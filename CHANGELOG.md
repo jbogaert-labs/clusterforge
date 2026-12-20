@@ -10,6 +10,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Added
+
+- Monitoring switchover from Zabbix: a new page *Monitoring → Switchover* compares per host the open problems (matched by name) and the items with a value in the last 15 minutes in Zabbix and in ClusterForge, and says which hosts are ready for mode *CF only*. Hosts move to another mode one by one, per cluster or per tag (host groups from Zabbix are the tag `hostgroup`), optionally only the ready ones, with a preview first; every switch keeps the previous mode and can be undone. API `POST /monitor/switchover/compare` and `POST /monitor/switchover`; migration 00274. Zabbix itself is not changed.
+
 ### Changed
 
 - Monitoring uses its own names: imported templates call the "Zabbix agent" simply the agent (for example *Linux by agent*), and the screens speak of item keys, trigger expressions and base templates. Templates imported earlier are renamed by migration 00272. Zabbix is only named where you import or migrate from it.

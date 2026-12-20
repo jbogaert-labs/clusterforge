@@ -4812,6 +4812,27 @@ func (e MonRemedyRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for MonSwitchInputMode.
+const (
+	MonSwitchInputModeBoth   MonSwitchInputMode = "both"
+	MonSwitchInputModeCf     MonSwitchInputMode = "cf"
+	MonSwitchInputModeZabbix MonSwitchInputMode = "zabbix"
+)
+
+// Valid indicates whether the value is a known member of the MonSwitchInputMode enum.
+func (e MonSwitchInputMode) Valid() bool {
+	switch e {
+	case MonSwitchInputModeBoth:
+		return true
+	case MonSwitchInputModeCf:
+		return true
+	case MonSwitchInputModeZabbix:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonTemplateSource.
 const (
 	MonTemplateSourceBuiltin MonTemplateSource = "builtin"
@@ -17137,6 +17158,45 @@ type MonCheckResult struct {
 	Value  string  `json:"value"`
 }
 
+// MonCompareHost defines model for MonCompareHost.
+type MonCompareHost struct {
+	// CfItems ClusterForge items with a value in the last 15 minutes
+	CfItems  int                `json:"cf_items"`
+	Id       openapi_types.UUID `json:"id"`
+	InZabbix bool               `json:"in_zabbix"`
+	Mode     string             `json:"mode"`
+
+	// ModeBefore Mode before the last switch; empty when there is nothing to undo
+	ModeBefore string              `json:"mode_before"`
+	Name       string              `json:"name"`
+	OnlyCf     int                 `json:"only_cf"`
+	OnlyZabbix int                 `json:"only_zabbix"`
+	Problems   []MonCompareProblem `json:"problems"`
+
+	// Ready The host can move to mode cf
+	Ready   bool     `json:"ready"`
+	Reasons []string `json:"reasons"`
+
+	// ZabbixItems Zabbix items with a value in the last 15 minutes
+	ZabbixItems int `json:"zabbix_items"`
+}
+
+// MonCompareProblem defines model for MonCompareProblem.
+type MonCompareProblem struct {
+	Cf       bool                         `json:"cf"`
+	Name     string                       `json:"name"`
+	Severity int                          `json:"severity"`
+	Since    nullable.Nullable[time.Time] `json:"since"`
+	Zabbix   bool                         `json:"zabbix"`
+}
+
+// MonCompareReport defines model for MonCompareReport.
+type MonCompareReport struct {
+	Hosts         []MonCompareHost `json:"hosts"`
+	Ready         int              `json:"ready"`
+	ZabbixVersion string           `json:"zabbix_version"`
+}
+
 // MonDashboard defines model for MonDashboard.
 type MonDashboard struct {
 	CreatedAt   time.Time          `json:"created_at"`
@@ -17387,6 +17447,13 @@ type MonHostInput struct {
 
 // MonHostInputMode Who alerts during the switch from Zabbix
 type MonHostInputMode string
+
+// MonHostSelection Hosts by id, cluster or tag ("name" or "name=value", such as hostgroup=Network); the parts narrow each other, all empty = every host.
+type MonHostSelection struct {
+	ClusterId nullable.Nullable[openapi_types.UUID] `json:"cluster_id,omitempty"`
+	HostIds   *[]openapi_types.UUID                 `json:"host_ids,omitempty"`
+	Tag       *string                               `json:"tag,omitempty"`
+}
 
 // MonImportInput defines model for MonImportInput.
 type MonImportInput struct {
@@ -18026,6 +18093,40 @@ type MonStep struct {
 
 	// Type Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, PROMETHEUS_PATTERN, ...
 	Type string `json:"type"`
+}
+
+// MonSwitchHost defines model for MonSwitchHost.
+type MonSwitchHost struct {
+	From    string             `json:"from"`
+	Id      openapi_types.UUID `json:"id"`
+	Name    string             `json:"name"`
+	Skipped *string            `json:"skipped,omitempty"`
+	To      string             `json:"to"`
+}
+
+// MonSwitchInput defines model for MonSwitchInput.
+type MonSwitchInput struct {
+	ClusterId nullable.Nullable[openapi_types.UUID] `json:"cluster_id,omitempty"`
+	DryRun    *bool                                 `json:"dry_run,omitempty"`
+	HostIds   *[]openapi_types.UUID                 `json:"host_ids,omitempty"`
+	Mode      *MonSwitchInputMode                   `json:"mode,omitempty"`
+
+	// OnlyReady With mode cf
+	OnlyReady *bool   `json:"only_ready,omitempty"`
+	Tag       *string `json:"tag,omitempty"`
+
+	// Undo Back to the mode before the last switch
+	Undo *bool `json:"undo,omitempty"`
+}
+
+// MonSwitchInputMode defines model for MonSwitchInput.Mode.
+type MonSwitchInputMode string
+
+// MonSwitchReport defines model for MonSwitchReport.
+type MonSwitchReport struct {
+	Changed int             `json:"changed"`
+	DryRun  bool            `json:"dry_run"`
+	Hosts   []MonSwitchHost `json:"hosts"`
 }
 
 // MonSyslogReceiver defines model for MonSyslogReceiver.
@@ -25400,6 +25501,12 @@ type UpdateMonitorRemedyJSONRequestBody = MonRemedyInput
 // PutMonitorSettingsJSONRequestBody defines body for PutMonitorSettings for application/json ContentType.
 type PutMonitorSettingsJSONRequestBody = MonSettings
 
+// SwitchMonitorHostsJSONRequestBody defines body for SwitchMonitorHosts for application/json ContentType.
+type SwitchMonitorHostsJSONRequestBody = MonSwitchInput
+
+// CompareMonitorWithZabbixJSONRequestBody defines body for CompareMonitorWithZabbix for application/json ContentType.
+type CompareMonitorWithZabbixJSONRequestBody = MonHostSelection
+
 // CreateMonitorTemplateJSONRequestBody defines body for CreateMonitorTemplate for application/json ContentType.
 type CreateMonitorTemplateJSONRequestBody = MonTemplateInput
 
@@ -27253,6 +27360,12 @@ type ServerInterface interface {
 	// PutMonitorSettings Change the noise settings (admin, plugin monitoring)
 	// (PUT /monitor/settings)
 	PutMonitorSettings(w http.ResponseWriter, r *http.Request)
+	// SwitchMonitorHosts Move the selected hosts to another mode in one go, or back to the mode they had before (undo); dry_run only reports (admin, plugin monitoring)
+	// (POST /monitor/switchover)
+	SwitchMonitorHosts(w http.ResponseWriter, r *http.Request)
+	// CompareMonitorWithZabbix Compare the open problems and fresh values of Zabbix and ClusterForge per host, for a selection of hosts; writes nothing (admin, plugin monitoring)
+	// (POST /monitor/switchover/compare)
+	CompareMonitorWithZabbix(w http.ResponseWriter, r *http.Request)
 	// ListMonitorTemplates Monitoring templates with their counts (plugin monitoring)
 	// (GET /monitor/templates)
 	ListMonitorTemplates(w http.ResponseWriter, r *http.Request)
@@ -31126,6 +31239,18 @@ func (_ Unimplemented) GetMonitorSettings(w http.ResponseWriter, r *http.Request
 // PutMonitorSettings Change the noise settings (admin, plugin monitoring)
 // (PUT /monitor/settings)
 func (_ Unimplemented) PutMonitorSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SwitchMonitorHosts Move the selected hosts to another mode in one go, or back to the mode they had before (undo); dry_run only reports (admin, plugin monitoring)
+// (POST /monitor/switchover)
+func (_ Unimplemented) SwitchMonitorHosts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CompareMonitorWithZabbix Compare the open problems and fresh values of Zabbix and ClusterForge per host, for a selection of hosts; writes nothing (admin, plugin monitoring)
+// (POST /monitor/switchover/compare)
+func (_ Unimplemented) CompareMonitorWithZabbix(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46054,6 +46179,34 @@ func (siw *ServerInterfaceWrapper) PutMonitorSettings(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// SwitchMonitorHosts operation middleware
+func (siw *ServerInterfaceWrapper) SwitchMonitorHosts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SwitchMonitorHosts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompareMonitorWithZabbix operation middleware
+func (siw *ServerInterfaceWrapper) CompareMonitorWithZabbix(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompareMonitorWithZabbix(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorTemplates operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorTemplates(w http.ResponseWriter, r *http.Request) {
 
@@ -53857,6 +54010,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/migrate/zabbix", wrapper.MigrateMonitorFromZabbix)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/switchover/compare", wrapper.CompareMonitorWithZabbix)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/switchover", wrapper.SwitchMonitorHosts)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/templates/{templateId}/testrun", wrapper.TestMonitorTemplate)

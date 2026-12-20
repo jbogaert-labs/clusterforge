@@ -2956,6 +2956,42 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /monitor/switchover/compare:
+    post:
+      operationId: compareMonitorWithZabbix
+      summary: Compare the open problems and fresh values of Zabbix and ClusterForge per host, for a selection of hosts; writes nothing (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonHostSelection" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonCompareReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/switchover:
+    post:
+      operationId: switchMonitorHosts
+      summary: Move the selected hosts to another mode in one go, or back to the mode they had before (undo); dry_run only reports (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonSwitchInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSwitchReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /monitor/templates/{templateId}/testrun:
     parameters:
       - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -25810,6 +25846,70 @@ components:
         missing: { type: array, items: { type: string }, description: Linked templates ClusterForge does not have }
         macros: { type: integer }
         tags: { type: integer }
+    MonHostSelection:
+      type: object
+      description: Hosts by id, cluster or tag ("name" or "name=value", such as hostgroup=Network); the parts narrow each other, all empty = every host.
+      properties:
+        host_ids: { type: array, items: { type: string, format: uuid } }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        tag: { type: string }
+    MonCompareProblem:
+      type: object
+      required: [name, severity, since, zabbix, cf]
+      properties:
+        name: { type: string }
+        severity: { type: integer }
+        since: { type: string, format: date-time, nullable: true }
+        zabbix: { type: boolean }
+        cf: { type: boolean }
+    MonCompareHost:
+      type: object
+      required: [id, name, mode, mode_before, in_zabbix, zabbix_items, cf_items, problems, only_zabbix, only_cf, ready, reasons]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        mode: { type: string }
+        mode_before: { type: string, description: Mode before the last switch; empty when there is nothing to undo }
+        in_zabbix: { type: boolean }
+        zabbix_items: { type: integer, description: Zabbix items with a value in the last 15 minutes }
+        cf_items: { type: integer, description: ClusterForge items with a value in the last 15 minutes }
+        problems: { type: array, items: { $ref: "#/components/schemas/MonCompareProblem" } }
+        only_zabbix: { type: integer }
+        only_cf: { type: integer }
+        ready: { type: boolean, description: The host can move to mode cf }
+        reasons: { type: array, items: { type: string } }
+    MonCompareReport:
+      type: object
+      required: [zabbix_version, hosts, ready]
+      properties:
+        zabbix_version: { type: string }
+        hosts: { type: array, items: { $ref: "#/components/schemas/MonCompareHost" } }
+        ready: { type: integer }
+    MonSwitchInput:
+      allOf:
+        - { $ref: "#/components/schemas/MonHostSelection" }
+        - type: object
+          properties:
+            mode: { type: string, enum: [zabbix, both, cf] }
+            undo: { type: boolean, description: Back to the mode before the last switch }
+            only_ready: { type: boolean, description: With mode cf, skip hosts the comparison does not call ready }
+            dry_run: { type: boolean }
+    MonSwitchHost:
+      type: object
+      required: [id, name, from, to]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        from: { type: string }
+        to: { type: string }
+        skipped: { type: string }
+    MonSwitchReport:
+      type: object
+      required: [dry_run, hosts, changed]
+      properties:
+        dry_run: { type: boolean }
+        hosts: { type: array, items: { $ref: "#/components/schemas/MonSwitchHost" } }
+        changed: { type: integer }
     MonMigrateReport:
       type: object
       required: [dry_run, zabbix_version, templates, hosts, secret_macros]

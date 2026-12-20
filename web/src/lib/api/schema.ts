@@ -2598,6 +2598,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/switchover/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare the open problems and fresh values of Zabbix and ClusterForge per host, for a selection of hosts; writes nothing (admin, plugin monitoring) */
+        post: operations["compareMonitorWithZabbix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/switchover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move the selected hosts to another mode in one go, or back to the mode they had before (undo); dry_run only reports (admin, plugin monitoring) */
+        post: operations["switchMonitorHosts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/templates/{templateId}/testrun": {
         parameters: {
             query?: never;
@@ -24458,6 +24492,67 @@ export interface components {
             macros: number;
             tags: number;
         };
+        /** @description Hosts by id, cluster or tag ("name" or "name=value", such as hostgroup=Network); the parts narrow each other, all empty = every host. */
+        MonHostSelection: {
+            host_ids?: string[];
+            /** Format: uuid */
+            cluster_id?: string | null;
+            tag?: string;
+        };
+        MonCompareProblem: {
+            name: string;
+            severity: number;
+            /** Format: date-time */
+            since: string | null;
+            zabbix: boolean;
+            cf: boolean;
+        };
+        MonCompareHost: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            mode: string;
+            /** @description Mode before the last switch; empty when there is nothing to undo */
+            mode_before: string;
+            in_zabbix: boolean;
+            /** @description Zabbix items with a value in the last 15 minutes */
+            zabbix_items: number;
+            /** @description ClusterForge items with a value in the last 15 minutes */
+            cf_items: number;
+            problems: components["schemas"]["MonCompareProblem"][];
+            only_zabbix: number;
+            only_cf: number;
+            /** @description The host can move to mode cf */
+            ready: boolean;
+            reasons: string[];
+        };
+        MonCompareReport: {
+            zabbix_version: string;
+            hosts: components["schemas"]["MonCompareHost"][];
+            ready: number;
+        };
+        MonSwitchInput: components["schemas"]["MonHostSelection"] & {
+            /** @enum {string} */
+            mode?: "zabbix" | "both" | "cf";
+            /** @description Back to the mode before the last switch */
+            undo?: boolean;
+            /** @description With mode cf */
+            only_ready?: boolean;
+            dry_run?: boolean;
+        };
+        MonSwitchHost: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            from: string;
+            to: string;
+            skipped?: string;
+        };
+        MonSwitchReport: {
+            dry_run: boolean;
+            hosts: components["schemas"]["MonSwitchHost"][];
+            changed: number;
+        };
         MonMigrateReport: {
             dry_run: boolean;
             zabbix_version: string;
@@ -30610,6 +30705,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonMigrateReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    compareMonitorWithZabbix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonHostSelection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonCompareReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    switchMonitorHosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonSwitchInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSwitchReport"];
                 };
             };
             400: components["responses"]["Error"];

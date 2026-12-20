@@ -786,6 +786,31 @@ func (s *Server) MigrateMonitorFromZabbix(w http.ResponseWriter, r *http.Request
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
 
+func (s *Server) CompareMonitorWithZabbix(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.monitorAdmin(w, r); !ok {
+		return
+	}
+	var in monitor.HostSelection
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.CompareWithZabbix(r.Context(), in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) SwitchMonitorHosts(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.SwitchInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SwitchHosts(r.Context(), actor, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
 func (s *Server) ListMonitorDashboards(w http.ResponseWriter, r *http.Request) {
 	if !s.monitorReady(w) {
 		return

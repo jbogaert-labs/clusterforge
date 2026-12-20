@@ -49,6 +49,11 @@ export type MonDashboardInput = components["schemas"]["MonDashboardInput"];
 export type MonWidget = components["schemas"]["MonWidget"];
 export type MonMigrateInput = components["schemas"]["MonMigrateInput"];
 export type MonMigrateReport = components["schemas"]["MonMigrateReport"];
+export type MonHostSelection = components["schemas"]["MonHostSelection"];
+export type MonCompareHost = components["schemas"]["MonCompareHost"];
+export type MonCompareReport = components["schemas"]["MonCompareReport"];
+export type MonSwitchInput = components["schemas"]["MonSwitchInput"];
+export type MonSwitchReport = components["schemas"]["MonSwitchReport"];
 export type MonActionInput = components["schemas"]["MonActionInput"];
 export type MonActionStep = components["schemas"]["MonActionStep"];
 export type MonActionTest = components["schemas"]["MonActionTest"];
@@ -328,6 +333,10 @@ export const monApi = {
     call<void>("DELETE", `/monitor/dashboards/${id}`),
   migrateFromZabbix: (b: MonMigrateInput) =>
     call<MonMigrateReport>("POST", "/monitor/migrate/zabbix", b),
+  compareWithZabbix: (b: MonHostSelection) =>
+    call<MonCompareReport>("POST", "/monitor/switchover/compare", b),
+  switchHosts: (b: MonSwitchInput) =>
+    call<MonSwitchReport>("POST", "/monitor/switchover", b),
   createAction: (b: MonActionInput) =>
     call<MonAction>("POST", "/monitor/actions", b),
   updateAction: (id: string, b: MonActionInput) =>

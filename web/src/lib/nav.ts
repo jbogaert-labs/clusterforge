@@ -190,6 +190,7 @@ export const navGroups: NavGroup[] = [
           { href: "/monitor/actions", label: "Alarmacties", keywords: "meldingen ntfy mail escalatie herhalen bevestigen kanaal ernst" },
           { href: "/monitor/remedies", label: "Herstel", keywords: "zelfherstel commando trigger automatisch snapshot vangrails" },
           { href: "/monitor/noise", label: "Ruis", keywords: "dempen ruisrapport samenvoegen vanzelf sluiten" },
+          { href: "/monitor/switchover", label: "Overstap", keywords: "zabbix vergelijken omzetten stand hostgroep terugzetten migratie" },
           { href: "/monitor/proxies", label: "Proxies", keywords: "monproxy victorialogs verdeling nodes" },
         ],
       },

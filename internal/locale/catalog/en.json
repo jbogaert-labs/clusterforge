@@ -10337,5 +10337,10 @@
 "VIP op meer dan één node (split-brain)": "VIP on more than one node (split-brain)",
 "Twee nodes denken dat ze de VIP dragen; verkeer gaat afwisselend naar beide.": "Two nodes believe they hold the VIP; traffic alternates between them.",
 "Een template kan zichzelf niet koppelen": "A template cannot link itself",
-"md5 wordt niet ondersteund; gebruik sha256": "md5 is not supported; use sha256"
+"md5 wordt niet ondersteund; gebruik sha256": "md5 is not supported; use sha256",
+"Monitoring: stand van hosts omgezet": "Monitoring: hosts switched to another mode",
+"%s hosts terug naar hun vorige stand": "%s hosts back to their previous mode",
+"%s hosts naar stand %s": "%s hosts to mode %s",
+"kies hosts, een cluster of een tag": "choose hosts, a cluster or a tag",
+"de Zabbix API is niet beschikbaar: %v": "the Zabbix API is not available: %v"
 }

@@ -25256,15 +25256,17 @@ components:
             type: object
             required: [value, newvalue]
             properties:
+              type: { type: string, enum: [EQUAL, GREATER_OR_EQUAL, LESS_OR_EQUAL, IN_RANGE, REGEXP, DEFAULT] }
               value: { type: string }
               newvalue: { type: string }
     MonStep:
       type: object
       required: [type, parameters]
       properties:
-        type: { type: string, description: "Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, ..." }
+        type: { type: string, description: "Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, PROMETHEUS_PATTERN, ..." }
         parameters: { type: array, items: { type: string } }
-        error_handler: { type: string }
+        error_handler: { type: string, description: "ORIGINAL_ERROR (default), DISCARD_VALUE, CUSTOM_VALUE or CUSTOM_ERROR" }
+        error_handler_params: { type: string, description: The value or error of a CUSTOM_* handler }
     MonTemplateInput:
       type: object
       required: [name]
@@ -25632,6 +25634,7 @@ components:
         clock: { type: string, format: date-time, description: When the value was read }
         error: { type: string, description: The last error reading the item; empty when fine }
         checked_at: { type: string, format: date-time }
+        mapped: { type: string, description: The value through the value map of the item, if it has one }
     MonProblemComment:
       type: object
       required: [at, user, message, closed]

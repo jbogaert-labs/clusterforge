@@ -144,6 +144,19 @@ func (e *Expr) EvalEach(now time.Time, started time.Time, hist History, each Eac
 	return v.truth(), last, true
 }
 
+// Value evaluates the expression as the formula of a calculated item: a
+// number or a string, or ok false when a value is missing.
+func (e *Expr) Value(now time.Time, started time.Time, hist History, macros func(name, context string) (string, bool)) (string, bool) {
+	v := e.root.eval(&evalCtx{now: now, hist: hist, macros: macros, started: started})
+	if v.unknown || v.isVec {
+		return "", false
+	}
+	if v.isStr {
+		return v.str, true
+	}
+	return formatFloat(v.num), true
+}
+
 // --- lexer -------------------------------------------------------------------
 
 type tokKind int

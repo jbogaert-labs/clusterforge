@@ -23886,15 +23886,20 @@ export interface components {
         MonValueMap: {
             name: string;
             mappings: {
+                /** @enum {string} */
+                type?: "EQUAL" | "GREATER_OR_EQUAL" | "LESS_OR_EQUAL" | "IN_RANGE" | "REGEXP" | "DEFAULT";
                 value: string;
                 newvalue: string;
             }[];
         };
         MonStep: {
-            /** @description Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, ... */
+            /** @description Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, PROMETHEUS_PATTERN, ... */
             type: string;
             parameters: string[];
+            /** @description ORIGINAL_ERROR (default), DISCARD_VALUE, CUSTOM_VALUE or CUSTOM_ERROR */
             error_handler?: string;
+            /** @description The value or error of a CUSTOM_* handler */
+            error_handler_params?: string;
         };
         MonTemplateInput: {
             name: string;
@@ -24337,6 +24342,8 @@ export interface components {
             error: string;
             /** Format: date-time */
             checked_at: string;
+            /** @description The value through the value map of the item */
+            mapped?: string;
         };
         MonProblemComment: {
             /** Format: date-time */

@@ -59,6 +59,8 @@ type engineState struct {
 	// were read back after a start.
 	groups       map[uuid.UUID]groupState
 	groupsLoaded bool
+	// pp is what the change and throttling preprocessing steps remember.
+	pp map[ppKey]*ppState
 	// trendHour is the last hour folded into trends.
 	trendHour time.Time
 	// lastRound, roundTook and healthAt are for the self-monitoring.
@@ -101,10 +103,11 @@ type engHost struct {
 }
 
 type engTemplate struct {
-	id     uuid.UUID
-	name   string
-	source string
-	macros []Macro
+	id        uuid.UUID
+	name      string
+	source    string
+	macros    []Macro
+	valueMaps []ValueMap
 }
 
 type engItem struct {
@@ -114,6 +117,9 @@ type engItem struct {
 	typ        string
 	delay      string
 	params     map[string]any
+	pre        []Step
+	masterKey  string
+	valueMap   string
 }
 
 type engTrigger struct {
@@ -135,6 +141,9 @@ type engConfig struct {
 	items     []engItem
 	triggers  []*engTrigger
 	rules     []*engRule
+	// index is the items of each host by key, built on first use.
+	indexMu sync.Mutex
+	index   map[uuid.UUID]*hostItems
 }
 
 func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
@@ -169,18 +178,19 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		return nil, err
 	}
 
-	rows, err = s.pool.Query(ctx, `SELECT id, name, source, macros FROM mon_templates`)
+	rows, err = s.pool.Query(ctx, `SELECT id, name, source, macros, valuemaps FROM mon_templates`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		t := &engTemplate{}
-		var macros []byte
-		if err := rows.Scan(&t.id, &t.name, &t.source, &macros); err != nil {
+		var macros, vms []byte
+		if err := rows.Scan(&t.id, &t.name, &t.source, &macros, &vms); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		unjs(macros, &t.macros)
+		unjs(vms, &t.valueMaps)
 		cfg.templates[t.id] = t
 	}
 	rows.Close()
@@ -213,18 +223,19 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		return nil, err
 	}
 
-	rows, err = s.pool.Query(ctx, `SELECT template_id, host_id, key, type, delay, params FROM mon_items WHERE enabled`)
+	rows, err = s.pool.Query(ctx, `SELECT template_id, host_id, key, type, delay, params, preprocessing, master_key, valuemap FROM mon_items WHERE enabled`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var it engItem
-		var params []byte
-		if err := rows.Scan(&it.templateID, &it.hostID, &it.key, &it.typ, &it.delay, &params); err != nil {
+		var params, pre []byte
+		if err := rows.Scan(&it.templateID, &it.hostID, &it.key, &it.typ, &it.delay, &params, &pre, &it.masterKey, &it.valueMap); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		unjs(params, &it.params)
+		unjs(pre, &it.pre)
 		cfg.items = append(cfg.items, it)
 	}
 	rows.Close()
@@ -408,6 +419,7 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	s.collectBuiltin(ctx, cfg, now)
 	s.collectAgent(ctx, cfg, now)
 	s.collect(ctx, cfg, now)
+	s.collectCalculated(ctx, cfg, now)
 	s.collectDiscovery(ctx, cfg, now)
 	return s.evaluate(ctx, cfg, now)
 }
@@ -452,7 +464,7 @@ func (s *Service) collectBuiltin(ctx context.Context, cfg *engConfig, now time.T
 		if err != nil {
 			errText = err.Error()
 		}
-		s.Record(ctx, j.h.id, j.key, now, v, errText)
+		s.ingestValue(ctx, cfg, j.h, j.key, v, errText, now)
 	}
 }
 
@@ -510,7 +522,7 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 			if name, _ := ParseKey(j.key); name == ScenarioKeyName {
 				s.recordScenario(ctx, j.h, j.query, res.Value, res.Error, now)
 			}
-			s.Record(ctx, j.h.id, j.key, now, res.Value, res.Error)
+			s.ingestValue(ctx, cfg, j.h, j.key, res.Value, res.Error, now)
 		}(j)
 	}
 	wg.Wait()
@@ -891,7 +903,11 @@ func (s *Service) LatestValues(ctx context.Context, host uuid.UUID) ([]ItemValue
 		}
 		out = append(out, v)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	s.mapValues(ctx, host, out)
+	return out, nil
 }
 
 // ItemValue is the last value of an item on a host.
@@ -901,4 +917,6 @@ type ItemValue struct {
 	Clock     time.Time `json:"clock"`
 	Error     string    `json:"error"`
 	CheckedAt time.Time `json:"checked_at"`
+	// Mapped is the value through the value map of the item, if any.
+	Mapped string `json:"mapped,omitempty"`
 }

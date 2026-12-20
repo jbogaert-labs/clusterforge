@@ -100,25 +100,21 @@ type zbxTemplate struct {
 }
 
 type zbxItem struct {
-	Name          string                `yaml:"name"`
-	Type          string                `yaml:"type"`
-	Key           string                `yaml:"key"`
-	Delay         string                `yaml:"delay"`
-	History       string                `yaml:"history"`
-	Trends        string                `yaml:"trends"`
-	ValueType     string                `yaml:"value_type"`
-	Units         string                `yaml:"units"`
-	Description   string                `yaml:"description"`
-	Status        string                `yaml:"status"`
-	Master        *struct{ Key string } `yaml:"master_item"`
-	Preprocessing []struct {
-		Type         string   `yaml:"type"`
-		Parameters   []string `yaml:"parameters"`
-		ErrorHandler string   `yaml:"error_handler"`
-	} `yaml:"preprocessing"`
-	ValueMap *struct{ Name string } `yaml:"valuemap"`
-	Tags     []Tag                  `yaml:"tags"`
-	Triggers []zbxTrigger           `yaml:"triggers"`
+	Name          string                 `yaml:"name"`
+	Type          string                 `yaml:"type"`
+	Key           string                 `yaml:"key"`
+	Delay         string                 `yaml:"delay"`
+	History       string                 `yaml:"history"`
+	Trends        string                 `yaml:"trends"`
+	ValueType     string                 `yaml:"value_type"`
+	Units         string                 `yaml:"units"`
+	Description   string                 `yaml:"description"`
+	Status        string                 `yaml:"status"`
+	Master        *struct{ Key string }  `yaml:"master_item"`
+	Preprocessing []zbxStep              `yaml:"preprocessing"`
+	ValueMap      *struct{ Name string } `yaml:"valuemap"`
+	Tags          []Tag                  `yaml:"tags"`
+	Triggers      []zbxTrigger           `yaml:"triggers"`
 	// Kept for the item types that need them.
 	URL        string `yaml:"url"`
 	SNMPOID    string `yaml:"snmp_oid"`
@@ -136,6 +132,21 @@ type zbxItem struct {
 	StatusCodes     string    `yaml:"status_codes"`
 	FollowRedirects string    `yaml:"follow_redirects"`
 	RetrieveMode    string    `yaml:"retrieve_mode"`
+}
+
+type zbxStep struct {
+	Type               string   `yaml:"type"`
+	Parameters         []string `yaml:"parameters"`
+	ErrorHandler       string   `yaml:"error_handler"`
+	ErrorHandlerParams string   `yaml:"error_handler_params"`
+}
+
+func zbxSteps(in []zbxStep) []Step {
+	var out []Step
+	for _, st := range in {
+		out = append(out, Step{Type: st.Type, Parameters: st.Parameters, ErrorHandler: st.ErrorHandler, ErrorHandlerParams: st.ErrorHandlerParams})
+	}
+	return out
 }
 
 type zbxPair struct {
@@ -168,20 +179,16 @@ type zbxHTTPTest struct {
 }
 
 type zbxRule struct {
-	Name          string `yaml:"name"`
-	Type          string `yaml:"type"`
-	Key           string `yaml:"key"`
-	Delay         string `yaml:"delay"`
-	Lifetime      string `yaml:"lifetime"`
-	Description   string `yaml:"description"`
-	Status        string `yaml:"status"`
-	Preprocessing []struct {
-		Type         string   `yaml:"type"`
-		Parameters   []string `yaml:"parameters"`
-		ErrorHandler string   `yaml:"error_handler"`
-	} `yaml:"preprocessing"`
-	Master *struct{ Key string } `yaml:"master_item"`
-	Filter struct {
+	Name          string                `yaml:"name"`
+	Type          string                `yaml:"type"`
+	Key           string                `yaml:"key"`
+	Delay         string                `yaml:"delay"`
+	Lifetime      string                `yaml:"lifetime"`
+	Description   string                `yaml:"description"`
+	Status        string                `yaml:"status"`
+	Preprocessing []zbxStep             `yaml:"preprocessing"`
+	Master        *struct{ Key string } `yaml:"master_item"`
+	Filter        struct {
 		EvalType   string `yaml:"evaltype"`
 		Formula    string `yaml:"formula"`
 		Conditions []struct {
@@ -224,6 +231,7 @@ type zbxTrigger struct {
 type zbxValueMap struct {
 	Name     string `yaml:"name"`
 	Mappings []struct {
+		Type     string `yaml:"type"`
 		Value    string `yaml:"value"`
 		NewValue string `yaml:"newvalue"`
 	} `yaml:"mappings"`
@@ -323,7 +331,7 @@ func planImport(x *zbxExport) []plannedTemplate {
 		for _, vm := range t.ValueMaps {
 			m := ValueMap{Name: vm.Name}
 			for _, mp := range vm.Mappings {
-				m.Mappings = append(m.Mappings, ValueMapMapping{Value: mp.Value, NewValue: mp.NewValue})
+				m.Mappings = append(m.Mappings, ValueMapMapping{Type: mp.Type, Value: mp.Value, NewValue: mp.NewValue})
 			}
 			p.input.ValueMaps = append(p.input.ValueMaps, m)
 		}
@@ -425,12 +433,12 @@ func planImport(x *zbxExport) []plannedTemplate {
 		p.report.Items, p.report.Triggers = len(p.items), len(p.triggers)
 		p.report.Macros, p.report.ValueMaps = len(p.input.Macros), len(p.input.ValueMaps)
 		for _, in := range p.items {
-			if proxyTypes[in.Type] || isBuiltin(in.Type, in.Key) {
+			if readableByCF(in.Type, in.Key) {
 				p.report.ReadableNow++
 			}
 		}
 		if p.report.ReadableNow < len(p.items) {
-			p.report.ReadableHint = "de andere items leest Zabbix tot de item-runner ze overneemt"
+			p.report.ReadableHint = "de andere items (SNMP, traps, scripts, logs) leest Zabbix nog"
 		}
 		plans = append(plans, p)
 	}
@@ -467,9 +475,7 @@ func zbxItemInput(it zbxItem) (ItemInput, error) {
 	if it.ValueMap != nil {
 		in.ValueMap = it.ValueMap.Name
 	}
-	for _, st := range it.Preprocessing {
-		in.Preprocessing = append(in.Preprocessing, Step{Type: st.Type, Parameters: st.Parameters, ErrorHandler: st.ErrorHandler})
-	}
+	in.Preprocessing = zbxSteps(it.Preprocessing)
 	params := zbxParams(it.URL, it.SNMPOID, it.Params, it.Timeout)
 	for _, pr := range it.Parameters {
 		params["param."+pr.Name] = pr.Value
@@ -603,9 +609,7 @@ func zbxRuleInput(r zbxRule, template string) (DiscoveryRuleInput, []SkipEntry, 
 		f := false
 		in.Enabled = &f
 	}
-	for _, st := range r.Preprocessing {
-		in.Preprocessing = append(in.Preprocessing, Step{Type: st.Type, Parameters: st.Parameters, ErrorHandler: st.ErrorHandler})
-	}
+	in.Preprocessing = zbxSteps(r.Preprocessing)
 	for _, mp := range r.MacroPaths {
 		in.MacroPaths = append(in.MacroPaths, MacroPath{Macro: mp.Macro, Path: mp.Path})
 	}
@@ -644,6 +648,17 @@ func zbxRuleInput(r zbxRule, template string) (DiscoveryRuleInput, []SkipEntry, 
 		return in, skipped, err
 	}
 	return in, skipped, nil
+}
+
+// readableByCF says whether ClusterForge reads an item of this type itself:
+// through the proxy, from its own data, through the agent (item runner),
+// from a master item, or by calculation.
+func readableByCF(typ, key string) bool {
+	switch typ {
+	case "agent", "dependent", "calculated":
+		return true
+	}
+	return proxyTypes[typ] || isBuiltin(typ, key)
 }
 
 func uniq(l []string) []string {

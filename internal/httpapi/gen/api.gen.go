@@ -4824,6 +4824,36 @@ func (e MonTriggerInputScope) Valid() bool {
 	}
 }
 
+// Defines values for MonValueMapMappingsType.
+const (
+	DEFAULT        MonValueMapMappingsType = "DEFAULT"
+	EQUAL          MonValueMapMappingsType = "EQUAL"
+	GREATEROREQUAL MonValueMapMappingsType = "GREATER_OR_EQUAL"
+	INRANGE        MonValueMapMappingsType = "IN_RANGE"
+	LESSOREQUAL    MonValueMapMappingsType = "LESS_OR_EQUAL"
+	REGEXP         MonValueMapMappingsType = "REGEXP"
+)
+
+// Valid indicates whether the value is a known member of the MonValueMapMappingsType enum.
+func (e MonValueMapMappingsType) Valid() bool {
+	switch e {
+	case DEFAULT:
+		return true
+	case EQUAL:
+		return true
+	case GREATEROREQUAL:
+		return true
+	case INRANGE:
+		return true
+	case LESSOREQUAL:
+		return true
+	case REGEXP:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NodeDriftStatus.
 const (
 	NodeDriftStatusDrift  NodeDriftStatus = "drift"
@@ -17214,7 +17244,10 @@ type MonItemValue struct {
 	// Error The last error reading the item; empty when fine
 	Error string `json:"error"`
 	Key   string `json:"key"`
-	Value string `json:"value"`
+
+	// Mapped The value through the value map of the item
+	Mapped *string `json:"mapped,omitempty"`
+	Value  string  `json:"value"`
 }
 
 // MonLLDFilter defines model for MonLLDFilter.
@@ -17633,10 +17666,14 @@ type MonSettings struct {
 
 // MonStep defines model for MonStep.
 type MonStep struct {
-	ErrorHandler *string  `json:"error_handler,omitempty"`
-	Parameters   []string `json:"parameters"`
+	// ErrorHandler ORIGINAL_ERROR (default), DISCARD_VALUE, CUSTOM_VALUE or CUSTOM_ERROR
+	ErrorHandler *string `json:"error_handler,omitempty"`
 
-	// Type Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, ...
+	// ErrorHandlerParams The value or error of a CUSTOM_* handler
+	ErrorHandlerParams *string  `json:"error_handler_params,omitempty"`
+	Parameters         []string `json:"parameters"`
+
+	// Type Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, PROMETHEUS_PATTERN, ...
 	Type string `json:"type"`
 }
 
@@ -17780,11 +17817,15 @@ type MonTriggerInputScope string
 // MonValueMap defines model for MonValueMap.
 type MonValueMap struct {
 	Mappings []struct {
-		Newvalue string `json:"newvalue"`
-		Value    string `json:"value"`
+		Newvalue string                   `json:"newvalue"`
+		Type     *MonValueMapMappingsType `json:"type,omitempty"`
+		Value    string                   `json:"value"`
 	} `json:"mappings"`
 	Name string `json:"name"`
 }
+
+// MonValueMapMappingsType defines model for MonValueMap.Mappings.Type.
+type MonValueMapMappingsType string
 
 // NavUsage defines model for NavUsage.
 type NavUsage struct {

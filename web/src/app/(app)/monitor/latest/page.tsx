@@ -110,7 +110,9 @@ export default function MonitorLatestPage() {
                           )}
                         </td>
                         <td className={`${tdClass} font-mono`}>
-                          {v.value || "—"}
+                          {v.mapped
+                            ? `${v.mapped} (${v.value})`
+                            : v.value || "—"}
                           {v.error && (
                             <div className="text-xs text-red-600 dark:text-red-400">
                               {v.error}

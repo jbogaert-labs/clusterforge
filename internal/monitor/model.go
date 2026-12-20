@@ -76,6 +76,9 @@ type ValueMap struct {
 
 // ValueMapMapping is one value of a ValueMap.
 type ValueMapMapping struct {
+	// Type as in Zabbix 6: EQUAL (empty), GREATER_OR_EQUAL,
+	// LESS_OR_EQUAL, IN_RANGE, REGEXP or DEFAULT.
+	Type     string `json:"type,omitempty"`
 	Value    string `json:"value"`
 	NewValue string `json:"newvalue"`
 }
@@ -86,6 +89,8 @@ type Step struct {
 	Type         string   `json:"type"`
 	Parameters   []string `json:"parameters"`
 	ErrorHandler string   `json:"error_handler,omitempty"`
+	// ErrorHandlerParams is the value or error of a CUSTOM_* handler.
+	ErrorHandlerParams string `json:"error_handler_params,omitempty"`
 }
 
 // Template groups items and triggers.

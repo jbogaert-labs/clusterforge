@@ -98,7 +98,7 @@ func TestImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := dry.Templates[0]
-	if !dry.DryRun || r.Action != "created" || r.ID != nil || r.Items != 3 || r.Triggers != 2 || r.Discovery != 1 || r.ReadableNow != 1 {
+	if !dry.DryRun || r.Action != "created" || r.ID != nil || r.Items != 3 || r.Triggers != 2 || r.Discovery != 1 || r.ReadableNow != 3 {
 		t.Fatalf("dry run: %+v", r)
 	}
 	reasons := map[string]string{}

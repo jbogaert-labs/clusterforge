@@ -94,7 +94,7 @@ func (s *Service) collectAgent(ctx context.Context, cfg *engConfig, now time.Tim
 					default:
 						errText = "geen antwoord voor dit item"
 					}
-					s.Record(ctx, j.h.id, j.key, now, v, errText)
+					s.ingestValue(ctx, cfg, j.h, j.key, v, errText, now)
 				}
 			}(node, batch)
 		}

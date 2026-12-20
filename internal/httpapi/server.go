@@ -622,6 +622,9 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireAPIToken, s.requireScope("zfs", false)).Get("/zfs/hosts", s.zfsHostsAPI)
 		api.With(s.requireAPIToken, s.requireScope("zfs", false)).Get("/zfs/hosts/{node}", s.zfsStateAPI)
 		api.With(s.apiToken(true), s.requireScope("zfs", false)).Post("/zfs/hosts/{node}/actions", s.zfsActionAPI)
+		// Values for trapper items of the monitoring plugin, sent in by
+		// scripts; only with the scope monitor.send.
+		api.With(s.apiToken(true), s.requireScope("monitor.send", false)).Post("/monitor/sender", s.monitorSenderAPI)
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
 		// Jonas 1/12, punt 1: dezelfde scope geeft de geschiedenis als
 		// tabellen voor Power BI of Excel.

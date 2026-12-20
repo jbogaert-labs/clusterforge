@@ -557,13 +557,14 @@ func (e ApiTokenRate) Valid() bool {
 
 // Defines values for ApiTokenScopes.
 const (
-	ApiTokenScopesAiLogs    ApiTokenScopes = "ai.logs"
-	ApiTokenScopesAiPropose ApiTokenScopes = "ai.propose"
-	ApiTokenScopesAiRead    ApiTokenScopes = "ai.read"
-	ApiTokenScopesDashboard ApiTokenScopes = "dashboard"
-	ApiTokenScopesMetrics   ApiTokenScopes = "metrics"
-	ApiTokenScopesPentest   ApiTokenScopes = "pentest"
-	ApiTokenScopesZfs       ApiTokenScopes = "zfs"
+	ApiTokenScopesAiLogs      ApiTokenScopes = "ai.logs"
+	ApiTokenScopesAiPropose   ApiTokenScopes = "ai.propose"
+	ApiTokenScopesAiRead      ApiTokenScopes = "ai.read"
+	ApiTokenScopesDashboard   ApiTokenScopes = "dashboard"
+	ApiTokenScopesMetrics     ApiTokenScopes = "metrics"
+	ApiTokenScopesMonitorSend ApiTokenScopes = "monitor.send"
+	ApiTokenScopesPentest     ApiTokenScopes = "pentest"
+	ApiTokenScopesZfs         ApiTokenScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenScopes enum.
@@ -578,6 +579,8 @@ func (e ApiTokenScopes) Valid() bool {
 	case ApiTokenScopesDashboard:
 		return true
 	case ApiTokenScopesMetrics:
+		return true
+	case ApiTokenScopesMonitorSend:
 		return true
 	case ApiTokenScopesPentest:
 		return true
@@ -608,13 +611,14 @@ func (e ApiTokenInputRate) Valid() bool {
 
 // Defines values for ApiTokenInputScopes.
 const (
-	ApiTokenInputScopesAiLogs    ApiTokenInputScopes = "ai.logs"
-	ApiTokenInputScopesAiPropose ApiTokenInputScopes = "ai.propose"
-	ApiTokenInputScopesAiRead    ApiTokenInputScopes = "ai.read"
-	ApiTokenInputScopesDashboard ApiTokenInputScopes = "dashboard"
-	ApiTokenInputScopesMetrics   ApiTokenInputScopes = "metrics"
-	ApiTokenInputScopesPentest   ApiTokenInputScopes = "pentest"
-	ApiTokenInputScopesZfs       ApiTokenInputScopes = "zfs"
+	ApiTokenInputScopesAiLogs      ApiTokenInputScopes = "ai.logs"
+	ApiTokenInputScopesAiPropose   ApiTokenInputScopes = "ai.propose"
+	ApiTokenInputScopesAiRead      ApiTokenInputScopes = "ai.read"
+	ApiTokenInputScopesDashboard   ApiTokenInputScopes = "dashboard"
+	ApiTokenInputScopesMetrics     ApiTokenInputScopes = "metrics"
+	ApiTokenInputScopesMonitorSend ApiTokenInputScopes = "monitor.send"
+	ApiTokenInputScopesPentest     ApiTokenInputScopes = "pentest"
+	ApiTokenInputScopesZfs         ApiTokenInputScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenInputScopes enum.
@@ -629,6 +633,8 @@ func (e ApiTokenInputScopes) Valid() bool {
 	case ApiTokenInputScopesDashboard:
 		return true
 	case ApiTokenInputScopesMetrics:
+		return true
+	case ApiTokenInputScopesMonitorSend:
 		return true
 	case ApiTokenInputScopesPentest:
 		return true
@@ -659,13 +665,14 @@ func (e ApiTokenUpdateRate) Valid() bool {
 
 // Defines values for ApiTokenUpdateScopes.
 const (
-	ApiTokenUpdateScopesAiLogs    ApiTokenUpdateScopes = "ai.logs"
-	ApiTokenUpdateScopesAiPropose ApiTokenUpdateScopes = "ai.propose"
-	ApiTokenUpdateScopesAiRead    ApiTokenUpdateScopes = "ai.read"
-	ApiTokenUpdateScopesDashboard ApiTokenUpdateScopes = "dashboard"
-	ApiTokenUpdateScopesMetrics   ApiTokenUpdateScopes = "metrics"
-	ApiTokenUpdateScopesPentest   ApiTokenUpdateScopes = "pentest"
-	ApiTokenUpdateScopesZfs       ApiTokenUpdateScopes = "zfs"
+	ApiTokenUpdateScopesAiLogs      ApiTokenUpdateScopes = "ai.logs"
+	ApiTokenUpdateScopesAiPropose   ApiTokenUpdateScopes = "ai.propose"
+	ApiTokenUpdateScopesAiRead      ApiTokenUpdateScopes = "ai.read"
+	ApiTokenUpdateScopesDashboard   ApiTokenUpdateScopes = "dashboard"
+	ApiTokenUpdateScopesMetrics     ApiTokenUpdateScopes = "metrics"
+	ApiTokenUpdateScopesMonitorSend ApiTokenUpdateScopes = "monitor.send"
+	ApiTokenUpdateScopesPentest     ApiTokenUpdateScopes = "pentest"
+	ApiTokenUpdateScopesZfs         ApiTokenUpdateScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenUpdateScopes enum.
@@ -680,6 +687,8 @@ func (e ApiTokenUpdateScopes) Valid() bool {
 	case ApiTokenUpdateScopesDashboard:
 		return true
 	case ApiTokenUpdateScopesMetrics:
+		return true
+	case ApiTokenUpdateScopesMonitorSend:
 		return true
 	case ApiTokenUpdateScopesPentest:
 		return true
@@ -17922,6 +17931,15 @@ type MonProxyStats struct {
 
 	// NatsPending Messages waiting in the proxy's NATS subscriptions
 	NatsPending *int64 `json:"nats_pending,omitempty"`
+
+	// SenderFailed Values the server refused (unknown host or key
+	SenderFailed *int64 `json:"sender_failed,omitempty"`
+
+	// SenderPort The TCP port of the sender protocol; absent when off
+	SenderPort *int `json:"sender_port,omitempty"`
+
+	// SenderReceived Values received with the sender protocol since the proxy started
+	SenderReceived *int64 `json:"sender_received,omitempty"`
 
 	// SyslogDropped Syslog lines dropped: VictoriaLogs was too slow or away
 	SyslogDropped *int64 `json:"syslog_dropped,omitempty"`

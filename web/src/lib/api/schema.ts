@@ -14361,7 +14361,7 @@ export interface components {
             cluster_ids: string[];
             cluster_names: string[];
             /** @description Leeg = alle lees-routes; anders alleen de genoemde capabilities */
-            scopes: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs")[];
+            scopes: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send")[];
             /** Format: date-time */
             expires_at: string | null;
             /** Format: date-time */
@@ -14463,7 +14463,7 @@ export interface components {
             /** @description Leeg = alle clusters */
             cluster_ids?: string[];
             /** @description Leeg = alle lees-routes */
-            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs")[];
+            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send")[];
             /** @enum {string} */
             rate?: "normal" | "high";
         };
@@ -14472,7 +14472,7 @@ export interface components {
             /** @description Leeg of weg = alle clusters */
             cluster_ids?: string[];
             /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (GET /api/v1/pentest/nodes) en de bevindingen sturen (POST /api/v1/pentest/findings), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen (tools, toestand, elke GET zonder geheimen), 'ai.logs' = ook de logs van de nodes, 'ai.propose' = acties voorstellen die een beheerder in ClusterForge bevestigt. */
-            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs")[];
+            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send")[];
             /** @description 0 of weg = verloopt nooit */
             ttl_days?: number;
             /**
@@ -24322,6 +24322,18 @@ export interface components {
             syslog_dropped?: number;
             /** @description The UDP and TCP port the proxy takes syslog on; absent when off */
             syslog_port?: number;
+            /**
+             * Format: int64
+             * @description Values received with the sender protocol since the proxy started
+             */
+            sender_received?: number;
+            /**
+             * Format: int64
+             * @description Values the server refused (unknown host or key
+             */
+            sender_failed?: number;
+            /** @description The TCP port of the sender protocol; absent when off */
+            sender_port?: number;
             /**
              * Format: int64
              * @description Messages waiting in the proxy's NATS subscriptions

@@ -13181,5 +13181,9 @@
   "p.monitor.import_cf_packs": "ClusterForge packs for Zabbix",
   "p.monitor.linked_templates": "Linked templates",
   "p.monitor.linked_templates_hint": "A host with this template also gets these templates. Macros of this template take precedence.",
-  "p.monitor.linked_templates_edit_hint": "One template name per line. A name that does not exist yet counts as soon as you import that template."
+  "p.monitor.linked_templates_edit_hint": "One template name per line. A name that does not exist yet counts as soon as you import that template.",
+  "p.monitor.trap_allowed_hosts": "Allowed senders",
+  "p.monitor.trap_allowed_hosts_hint": "Addresses and networks, separated by commas. Empty lets in every sender that reaches the API or a proxy.",
+  "c.settings.apitokenscard.monitor_send": "Send values to monitoring (trapper items)",
+  "c.settings.apitokenscard.monitor_send_hint": "Only POST {origin}/api/v1/monitor/sender with {\"data\":[{\"host\",\"key\",\"value\"}]}. zabbix_sender can also send straight to a monitoring proxy on port 10151."
 }

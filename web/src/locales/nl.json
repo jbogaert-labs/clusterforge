@@ -13181,5 +13181,9 @@
   "p.monitor.import_cf_packs": "ClusterForge-pakketten voor Zabbix",
   "p.monitor.linked_templates": "Gekoppelde templates",
   "p.monitor.linked_templates_hint": "Een host met deze template krijgt ook deze templates. Macro's van deze template gaan voor.",
-  "p.monitor.linked_templates_edit_hint": "Eén templatenaam per regel. Een naam die nog niet bestaat, telt mee zodra je die template importeert."
+  "p.monitor.linked_templates_edit_hint": "Eén templatenaam per regel. Een naam die nog niet bestaat, telt mee zodra je die template importeert.",
+  "p.monitor.trap_allowed_hosts": "Toegelaten afzenders",
+  "p.monitor.trap_allowed_hosts_hint": "Adressen en netwerken, gescheiden door komma's. Leeg laat elke afzender toe die de API of een proxy bereikt.",
+  "c.settings.apitokenscard.monitor_send": "Waarden insturen voor monitoring (trapper-items)",
+  "c.settings.apitokenscard.monitor_send_hint": "Alleen POST {origin}/api/v1/monitor/sender met {\"data\":[{\"host\",\"key\",\"value\"}]}. zabbix_sender kan ook rechtstreeks naar een monitoringproxy op poort 10151."
 }

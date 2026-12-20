@@ -50,6 +50,10 @@ type engineState struct {
 	started time.Time
 	// history per host and key, newest first.
 	history map[uuid.UUID]map[string][]Sample
+	// trapCfg is the configuration sent values are checked against, and
+	// when it was loaded (trap.go).
+	trapCfg   *engConfig
+	trapCfgAt time.Time
 	// due is when an item should be read next.
 	due map[itemRef]time.Time
 	// closed are problems closed by hand while the trigger was still in

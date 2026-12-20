@@ -1,0 +1,194 @@
+package monitor
+
+import (
+	"context"
+	"encoding/json"
+	"net/netip"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/nats-io/nats.go"
+)
+
+// Trapper items: values that are sent in instead of read. A script, a cron
+// job or a device sends host, key and value; ClusterForge keeps the value
+// when the host has an item of type trap with that key. Values come in
+// through the API (POST /api/v1/monitor/sender) or through a proxy that
+// speaks the sender protocol of Zabbix (zabbix_sender keeps working).
+//
+// An item can limit who may send: params.allowed_hosts holds addresses and
+// networks separated by commas (as "Allowed hosts" in Zabbix).
+
+// SubjectTrap is where a proxy hands in values it received (request-reply,
+// answered by one server of the queue group serverQueue).
+const SubjectTrap = "cf.mon.trap"
+
+// serverQueue spreads proxy requests over the servers.
+const serverQueue = "cfmon-server"
+
+// Limits of a batch of sent values.
+const (
+	MaxTrapValues = 1000
+	maxTrapValue  = 64 << 10
+	// trapFuture is how far a sent clock may lie ahead of ours.
+	trapFuture = 10 * time.Minute
+	// trapCfgAge is how old the cached configuration may be.
+	trapCfgAge = 30 * time.Second
+)
+
+// TrapValue is one sent value, as in the sender protocol.
+type TrapValue struct {
+	Host  string `json:"host"`
+	Key   string `json:"key"`
+	Value string `json:"value"`
+	// Clock and NS are the time of the value; 0 is now.
+	Clock int64 `json:"clock,omitempty"`
+	NS    int64 `json:"ns,omitempty"`
+}
+
+// TrapBatch is what a proxy hands in: the values and who sent them.
+type TrapBatch struct {
+	Source string      `json:"source"`
+	Values []TrapValue `json:"data"`
+}
+
+// TrapResult says how a batch went, as the sender protocol reports it.
+type TrapResult struct {
+	Processed int     `json:"processed"`
+	Failed    int     `json:"failed"`
+	Total     int     `json:"total"`
+	Seconds   float64 `json:"seconds_spent"`
+	// Errors explain the first failures (at most 20).
+	Errors []string `json:"errors,omitempty"`
+}
+
+// Info is the info line of the sender protocol.
+func (r TrapResult) Info() string {
+	return "processed: " + strconv.Itoa(r.Processed) + "; failed: " + strconv.Itoa(r.Failed) + "; total: " + strconv.Itoa(r.Total) +
+		"; seconds spent: " + strconv.FormatFloat(r.Seconds, 'f', 6, 64)
+}
+
+// trapConfig gives the engine configuration, cached for a short while: a
+// busy sender should not load it for every value.
+func (s *Service) trapConfig(ctx context.Context) (*engConfig, error) {
+	s.eng.mu.Lock()
+	cfg, at := s.eng.trapCfg, s.eng.trapCfgAt
+	s.eng.mu.Unlock()
+	if cfg != nil && time.Since(at) < trapCfgAge {
+		return cfg, nil
+	}
+	cfg, err := s.loadConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.eng.mu.Lock()
+	s.eng.trapCfg, s.eng.trapCfgAt = cfg, time.Now()
+	s.eng.mu.Unlock()
+	return cfg, nil
+}
+
+// IngestTrap keeps the values of a batch that match a trap item.
+func (s *Service) IngestTrap(ctx context.Context, b TrapBatch) (TrapResult, error) {
+	start := time.Now()
+	res := TrapResult{Total: len(b.Values)}
+	if len(b.Values) > MaxTrapValues {
+		return res, invalid("hoogstens %d waarden per keer", MaxTrapValues)
+	}
+	cfg, err := s.trapConfig(ctx)
+	if err != nil {
+		return res, err
+	}
+	byName := map[string]*engHost{}
+	for _, h := range cfg.hosts {
+		byName[strings.ToLower(h.name)] = h
+	}
+	src, _ := netip.ParseAddr(strings.TrimSpace(b.Source))
+	fail := func(v TrapValue, why string) {
+		res.Failed++
+		if len(res.Errors) < 20 {
+			res.Errors = append(res.Errors, v.Host+" "+v.Key+": "+why)
+		}
+	}
+	for _, v := range b.Values {
+		h := byName[strings.ToLower(strings.TrimSpace(v.Host))]
+		if h == nil {
+			fail(v, "onbekende host")
+			continue
+		}
+		it := cfg.hostItems(h).byKey[v.Key]
+		if it == nil || it.typ != "trap" {
+			fail(v, "geen trapper-item met die sleutel")
+			continue
+		}
+		if !trapAllowed(it, src) {
+			fail(v, "afzender niet toegelaten")
+			continue
+		}
+		if len(v.Value) > maxTrapValue {
+			fail(v, "waarde te lang")
+			continue
+		}
+		at := time.Now()
+		if v.Clock > 0 {
+			at = time.Unix(v.Clock, v.NS)
+			if at.After(time.Now().Add(trapFuture)) {
+				fail(v, "tijd ligt in de toekomst")
+				continue
+			}
+		}
+		s.ingestValue(ctx, cfg, h, v.Key, v.Value, "", at)
+		res.Processed++
+	}
+	res.Seconds = time.Since(start).Seconds()
+	return res, nil
+}
+
+// trapAllowed checks params.allowed_hosts of the item against the sender.
+// An empty list lets anyone in who can reach the API or a proxy.
+func trapAllowed(it *engItem, src netip.Addr) bool {
+	raw, _ := it.params["allowed_hosts"].(string)
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return true
+	}
+	if !src.IsValid() {
+		return false
+	}
+	src = src.Unmap()
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if p, err := netip.ParsePrefix(part); err == nil && p.Contains(src) {
+			return true
+		}
+		if a, err := netip.ParseAddr(part); err == nil && a.Unmap() == src {
+			return true
+		}
+	}
+	return false
+}
+
+// listenTraps answers the batches that proxies hand in.
+func (s *Service) listenTraps(ctx context.Context, nc *nats.Conn) (*nats.Subscription, error) {
+	return nc.QueueSubscribe(SubjectTrap, serverQueue, func(m *nats.Msg) {
+		var b TrapBatch
+		var res TrapResult
+		if err := json.Unmarshal(m.Data, &b); err != nil {
+			res.Errors = []string{"ongeldige waarden"}
+		} else {
+			c, cancel := context.WithTimeout(ctx, 20*time.Second)
+			r, err := s.IngestTrap(c, b)
+			cancel()
+			res = r
+			if err != nil {
+				res.Failed, res.Processed = res.Total, 0
+				res.Errors = append(res.Errors, err.Error())
+			}
+		}
+		data, _ := json.Marshal(res)
+		_ = m.Respond(data)
+	})
+}

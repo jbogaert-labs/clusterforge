@@ -311,6 +311,11 @@ func (b *builder) listening() {
 			// Het hoort bij een gepubliceerde poort; docker() toont die.
 			continue
 		}
+		if transientClient(p.Process) {
+			// An RPC client's own source port, not a service: it changes on
+			// every run and kept the plan changing (see transientClients).
+			continue
+		}
 		e := Entry{Proto: p.Proto, Port: port, Process: p.Process, Origin: origin}
 		switch {
 		case !ok:
@@ -592,3 +597,19 @@ func VRRPScript(peers []string) string {
 	b.WriteString("ufw status | grep -i vrrp\n")
 	return b.String()
 }
+
+// transientClients are short-lived RPC client programs. Each run binds a
+// random privileged UDP source port that shows up as a listening socket.
+// Proxmox runs showmount every few seconds for NFS storage, so a host saw a
+// new "port" on every status round; those ports were remembered for the
+// grace period, the plan kept changing and automatic apply looped until the
+// brake stopped it.
+var transientClients = map[string]bool{
+	"showmount":  true,
+	"rpcinfo":    true,
+	"mount.nfs":  true,
+	"mount.nfs4": true,
+	"umount.nfs": true,
+}
+
+func transientClient(proc string) bool { return transientClients[proc] }

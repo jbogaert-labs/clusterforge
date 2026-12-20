@@ -870,6 +870,17 @@ func (s *Service) autoLoop(id uuid.UUID, now time.Time) bool {
 	return false
 }
 
+// forgetAutoRun drops the run autoLoop recorded at now when no task was
+// started after all.
+func (s *Service) forgetAutoRun(id uuid.UUID, now time.Time) {
+	s.autoMu.Lock()
+	defer s.autoMu.Unlock()
+	runs := s.autoRuns[id]
+	if n := len(runs); n > 0 && runs[n-1].Equal(now) {
+		s.autoRuns[id] = runs[:n-1]
+	}
+}
+
 // Tick is één ronde van de poller.
 func (s *Service) Tick(ctx context.Context) error {
 	s.tick.Lock()
@@ -933,16 +944,21 @@ func (s *Service) Tick(ctx context.Context) error {
 			if n.ClusterID != nil && busy[*n.ClusterID] {
 				continue
 			}
-			if s.autoLoop(n.NodeID, now) {
-				continue
-			}
+			// The brake goes first: a node it stopped starts no task, so
+			// that round must not count as a run in autoLoop. Counting it
+			// wrote "the plan keeps changing" every hour on nodes where
+			// nothing ran at all.
 			if stop, err := s.Brake.Check(ctx, Kind, n.NodeID, n.Hostname); err != nil || stop {
 				if err != nil {
 					s.log.Warn("rem op automatisch toepassen", "node", n.Hostname, "err", err)
 				}
 				continue
 			}
+			if s.autoLoop(n.NodeID, now) {
+				continue
+			}
 			if _, err := s.ApplyBecause(ctx, events.System(), n.NodeID, "automatisch toepassen (Firewall → Instellingen): "+diffWhy(n)); err != nil {
+				s.forgetAutoRun(n.NodeID, now)
 				s.log.Warn("firewall automatisch toepassen mislukt", "node", n.Hostname, "err", err)
 			} else if n.ClusterID != nil {
 				busy[*n.ClusterID] = true

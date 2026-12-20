@@ -108,6 +108,7 @@ type engTemplate struct {
 	source    string
 	macros    []Macro
 	valueMaps []ValueMap
+	linked    []string
 }
 
 type engItem struct {
@@ -178,14 +179,14 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		return nil, err
 	}
 
-	rows, err = s.pool.Query(ctx, `SELECT id, name, source, macros, valuemaps FROM mon_templates`)
+	rows, err = s.pool.Query(ctx, `SELECT id, name, source, macros, valuemaps, linked FROM mon_templates`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		t := &engTemplate{}
 		var macros, vms []byte
-		if err := rows.Scan(&t.id, &t.name, &t.source, &macros, &vms); err != nil {
+		if err := rows.Scan(&t.id, &t.name, &t.source, &macros, &vms, &t.linked); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -222,6 +223,7 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	cfg.addLinked()
 
 	rows, err = s.pool.Query(ctx, `SELECT template_id, host_id, key, type, delay, params, preprocessing, master_key, valuemap FROM mon_items WHERE enabled`)
 	if err != nil {

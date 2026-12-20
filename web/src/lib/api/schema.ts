@@ -24028,6 +24028,8 @@ export interface components {
             macros?: components["schemas"]["MonMacro"][];
             valuemaps?: components["schemas"]["MonValueMap"][];
             tags?: components["schemas"]["MonTag"][];
+            /** @description Names of templates that come along on every host this template is linked to, as linked templates in Zabbix */
+            linked?: string[];
         };
         MonTemplate: {
             /** Format: uuid */
@@ -24040,6 +24042,7 @@ export interface components {
             macros: components["schemas"]["MonMacro"][];
             valuemaps: components["schemas"]["MonValueMap"][];
             tags: components["schemas"]["MonTag"][];
+            linked: string[];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */

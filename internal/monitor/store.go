@@ -111,16 +111,19 @@ func dbErr(err error) error {
 
 // --- Templates ---------------------------------------------------------------
 
-const templateCols = `t.id, t.name, t.description, t.source, t.version, t.macros, t.valuemaps, t.tags, t.created_at, t.updated_at`
+const templateCols = `t.id, t.name, t.description, t.source, t.version, t.macros, t.valuemaps, t.tags, t.linked, t.created_at, t.updated_at`
 
 func scanTemplate(row pgx.Row, extra ...any) (Template, error) {
 	var t Template
 	var macros, vms, tags []byte
-	dst := append([]any{&t.ID, &t.Name, &t.Description, &t.Source, &t.Version, &macros, &vms, &tags, &t.CreatedAt, &t.UpdatedAt}, extra...)
+	dst := append([]any{&t.ID, &t.Name, &t.Description, &t.Source, &t.Version, &macros, &vms, &tags, &t.Linked, &t.CreatedAt, &t.UpdatedAt}, extra...)
 	if err := row.Scan(dst...); err != nil {
 		return t, err
 	}
 	t.Macros, t.ValueMaps, t.Tags = []Macro{}, []ValueMap{}, []Tag{}
+	if t.Linked == nil {
+		t.Linked = []string{}
+	}
 	unjs(macros, &t.Macros)
 	unjs(vms, &t.ValueMaps)
 	unjs(tags, &t.Tags)
@@ -180,9 +183,9 @@ func (s *Service) createTemplate(ctx context.Context, actor events.Actor, in Tem
 	if err := in.normalize(); err != nil {
 		return Template{}, err
 	}
-	t, err := scanTemplate(s.pool.QueryRow(ctx, `INSERT INTO mon_templates AS t (name, description, source, version, macros, valuemaps, tags)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING `+templateCols,
-		in.Name, in.Description, source, version, js(in.Macros), js(in.ValueMaps), js(in.Tags)))
+	t, err := scanTemplate(s.pool.QueryRow(ctx, `INSERT INTO mon_templates AS t (name, description, source, version, macros, valuemaps, tags, linked)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING `+templateCols,
+		in.Name, in.Description, source, version, js(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked))
 	if err != nil {
 		return t, dbErr(err)
 	}
@@ -195,9 +198,9 @@ func (s *Service) UpdateTemplate(ctx context.Context, actor events.Actor, id uui
 	if err := in.normalize(); err != nil {
 		return Template{}, err
 	}
-	t, err := scanTemplate(s.pool.QueryRow(ctx, `UPDATE mon_templates t SET name = $2, description = $3, macros = $4, valuemaps = $5, tags = $6, updated_at = now()
+	t, err := scanTemplate(s.pool.QueryRow(ctx, `UPDATE mon_templates t SET name = $2, description = $3, macros = $4, valuemaps = $5, tags = $6, linked = $7, updated_at = now()
 		WHERE id = $1 RETURNING `+templateCols,
-		id, in.Name, in.Description, js(in.Macros), js(in.ValueMaps), js(in.Tags)))
+		id, in.Name, in.Description, js(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked))
 	if err != nil {
 		return t, dbErr(err)
 	}

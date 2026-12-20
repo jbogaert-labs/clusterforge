@@ -94,7 +94,10 @@ type zbxTemplate struct {
 	ValueMaps   []zbxValueMap `yaml:"valuemaps"`
 	Tags        []Tag         `yaml:"tags"`
 	HTTPTests   []zbxHTTPTest `yaml:"httptests"`
-	Vendor      struct {
+	Linked      []struct {
+		Name string `yaml:"name"`
+	} `yaml:"templates"`
+	Vendor struct {
 		Version string `yaml:"version"`
 	} `yaml:"vendor"`
 }
@@ -337,6 +340,9 @@ func planImport(x *zbxExport) []plannedTemplate {
 		}
 		p.report = TemplateReport{Name: name, Skipped: []SkipEntry{}}
 		p.input = TemplateInput{Name: name, Description: t.Description, Macros: t.Macros, Tags: t.Tags}
+		for _, l := range t.Linked {
+			p.input.Linked = append(p.input.Linked, l.Name)
+		}
 		for _, vm := range t.ValueMaps {
 			m := ValueMap{Name: vm.Name}
 			for _, mp := range vm.Mappings {
@@ -792,12 +798,12 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 	in := p.input
 	id := existing
 	if id == uuid.Nil {
-		err = tx.QueryRow(ctx, `INSERT INTO mon_templates (name, description, source, version, macros, valuemaps, tags)
-			VALUES ($1, $2, $7, $3, $4, $5, $6) RETURNING id`,
-			in.Name, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags), cmp.Or(p.source, "zabbix")).Scan(&id)
+		err = tx.QueryRow(ctx, `INSERT INTO mon_templates (name, description, source, version, macros, valuemaps, tags, linked)
+			VALUES ($1, $2, $7, $3, $4, $5, $6, $8) RETURNING id`,
+			in.Name, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags), cmp.Or(p.source, "zabbix"), in.Linked).Scan(&id)
 	} else {
-		_, err = tx.Exec(ctx, `UPDATE mon_templates SET description = $2, version = $3, macros = $4, valuemaps = $5, tags = $6, updated_at = now() WHERE id = $1`,
-			id, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags))
+		_, err = tx.Exec(ctx, `UPDATE mon_templates SET description = $2, version = $3, macros = $4, valuemaps = $5, tags = $6, linked = $7, updated_at = now() WHERE id = $1`,
+			id, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked)
 		if err == nil {
 			_, err = tx.Exec(ctx, `DELETE FROM mon_triggers WHERE template_id = $1`, id)
 		}

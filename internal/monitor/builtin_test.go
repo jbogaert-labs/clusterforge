@@ -44,6 +44,8 @@ func TestBuiltin(t *testing.T) {
 		"vips": []map[string]any{{"interface": "lan", "address": "10.0.0.1/24", "vhid": 1, "state": "MASTER"}, {"interface": "wan", "address": "x", "vhid": 2, "state": "BACKUP"}},
 		"ha":   map[string]any{"pfsync_up": true}}})
 	exec(`INSERT INTO node_facts (node_id, hash, facts, collected_at) VALUES ($1, 'x', $2, now())`, fw, facts)
+	webFacts, _ := json.Marshal(map[string]any{"hostname": "web-01", "reboot_required": true, "faults": []string{"disk almost full"}})
+	exec(`INSERT INTO node_facts (node_id, hash, facts, collected_at) VALUES ($1, 'y', $2, now())`, node, webFacts)
 	exec(`INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, vmid, name, status, data, synced_at) VALUES
 		($1, 'node/pve1', 'node', 'pve1', NULL, 'pve1', 'online', '{"cpu": 0.25, "mem": 3, "maxmem": 4}', now()),
 		($1, 'lxc/101', 'lxc', 'pve1', 101, 'web-01', 'running', '{"mem": 1, "maxmem": 4}', now()),
@@ -189,8 +191,7 @@ func TestBuiltin(t *testing.T) {
 	if _, err := s.CreateItem(ctx, admin, tplID, ItemInput{Key: "nope.key", Type: "builtin"}); err == nil {
 		t.Error("unknown builtin key accepted")
 	}
-	// A round collects the items and opens "Schijf / bijna vol" (95 > 90);
-	// its warning sibling depends on it and stays quiet.
+	// A round collects the items and opens the problems of the facts.
 	now := time.Now()
 	s.eng.started = now.Add(-time.Hour)
 	if err := s.Tick(ctx, now); err != nil {
@@ -204,8 +205,22 @@ func TestBuiltin(t *testing.T) {
 	for _, v := range vals {
 		got[v.Key] = v.Value
 	}
-	if got["agent.ping"] != "1" || got["vfs.fs.size[/,pused]"] != "95" || got["cf.units.failed.list"] != "nginx.service" {
+	if got["agent.ping"] != "1" || got["cf.reboot.required"] != "1" || got["cf.faults"] != "1" || got["cf.units.failed.list"] != "nginx.service" {
 		t.Fatalf("values: %+v", got)
+	}
+	// The Linux template brings the official Zabbix template along.
+	var zbx int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM mon_templates WHERE name = $1 AND source = 'zabbix'`, zbxLinux).Scan(&zbx); err != nil || zbx != 1 {
+		t.Fatalf("zabbix base: %d, %v", zbx, err)
+	}
+	cfg2, err := s.loadConfig(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range cfg2.hosts {
+		if h.id == web.id && len(h.templates) != 2 {
+			t.Fatalf("templates of web: %v", h.templates)
+		}
 	}
 	list, err := s.ListProblems(ctx, false, 0)
 	if err != nil {
@@ -215,7 +230,7 @@ func TestBuiltin(t *testing.T) {
 	for _, p := range list {
 		names[p.Name] = p.Suppressed
 	}
-	if crit, ok := names["Schijf / bijna vol"]; !ok || crit != "" || names["Schijf / raakt vol"] == "" {
+	if sup, ok := names["De agent vindt fouten op de node"]; !ok || sup != "" {
 		t.Fatalf("problems: %v", names)
 	}
 	if _, ok := names["Gefaalde systemd-unit"]; !ok {

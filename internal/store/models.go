@@ -2201,6 +2201,7 @@ type MonTemplate struct {
 	Tags        []byte
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Linked      []string
 }
 
 type MonTemplateLink struct {

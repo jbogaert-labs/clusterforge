@@ -23,3 +23,7 @@ because ClusterForge draws every item.
 To update, copy the files again from the new Zabbix release branch and run
 `go test ./internal/monitor -run TestOfficialZabbixTemplates`, which fails when
 an item, trigger or discovery rule of these templates can no longer be read.
+
+*Linux by Zabbix agent* is also imported automatically when it is missing,
+because the shipped template *ClusterForge Linux-node* links it. It is never
+overwritten afterwards, so changes made to it stay.

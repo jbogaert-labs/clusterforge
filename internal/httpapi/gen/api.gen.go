@@ -18040,6 +18040,7 @@ type MonTemplate struct {
 	Description string             `json:"description"`
 	Id          openapi_types.UUID `json:"id"`
 	Items       int                `json:"items"`
+	Linked      []string           `json:"linked"`
 	Links       int                `json:"links"`
 	Macros      []MonMacro         `json:"macros"`
 	Name        string             `json:"name"`
@@ -18062,6 +18063,7 @@ type MonTemplateDetail struct {
 	ItemList    []MonItem               `json:"item_list"`
 	Items       int                     `json:"items"`
 	LinkList    []MonLink               `json:"link_list"`
+	Linked      []string                `json:"linked"`
 	Links       int                     `json:"links"`
 	Macros      []MonMacro              `json:"macros"`
 	Name        string                  `json:"name"`
@@ -18079,11 +18081,14 @@ type MonTemplateDetailSource string
 
 // MonTemplateInput defines model for MonTemplateInput.
 type MonTemplateInput struct {
-	Description *string        `json:"description,omitempty"`
-	Macros      *[]MonMacro    `json:"macros,omitempty"`
-	Name        string         `json:"name"`
-	Tags        *[]MonTag      `json:"tags,omitempty"`
-	Valuemaps   *[]MonValueMap `json:"valuemaps,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// Linked Names of templates that come along on every host this template is linked to, as linked templates in Zabbix
+	Linked    *[]string      `json:"linked,omitempty"`
+	Macros    *[]MonMacro    `json:"macros,omitempty"`
+	Name      string         `json:"name"`
+	Tags      *[]MonTag      `json:"tags,omitempty"`
+	Valuemaps *[]MonValueMap `json:"valuemaps,omitempty"`
 }
 
 // MonTestRun defines model for MonTestRun.

@@ -6,6 +6,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/Jonasz1996/clusterforge/internal/events"
 )
 
 // The templates that ship with ClusterForge (step 7). They use built-in
@@ -16,13 +18,18 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "1.6"
+const shippedVersion = "2.0"
 
 type shippedTemplate struct {
 	input    TemplateInput
 	items    []ItemInput
 	triggers []TriggerInput
+	rules    []DiscoveryRuleInput
 }
+
+// zbxLinux is the official Zabbix template the ClusterForge Linux-node
+// template builds on; EnsureShipped imports it when it is missing.
+const zbxLinux = "Linux by Zabbix agent"
 
 func sev(n int) *int { return &n }
 
@@ -44,35 +51,24 @@ func shippedTemplates() []shippedTemplate {
 	const cb, web = "ClusterForge certificaten en back-ups", "ClusterForge website"
 	const fw, nd, lg = "OPNsense firewall-logs", "Netwerkontdekking", "ClusterForge logs"
 	const sm = "ClusterForge zelfbewaking"
+	const ct, vm, db, cfz = "ClusterForge LXC-container", "ClusterForge VM", "ClusterForge database", "ClusterForge zelf (HA)"
 	return []shippedTemplate{
 		{
-			input: TemplateInput{Name: ln, Description: "CPU, geheugen, schijf, netwerk en systemd van een node met de ClusterForge-agent, uit de metrics die de agent al stuurt.",
+			input: TemplateInput{Name: ln, Linked: []string{zbxLinux},
+				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop het officiële Zabbix-template \"Linux by Zabbix agent\" (dat komt automatisch mee): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, certificaten, controles van de apps, Compose-projecten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
 				Macros: []Macro{
-					m("{$CPU.UTIL.CRIT}", "90", "CPU-gebruik in procent, 5 minuten lang"),
-					m("{$CPU.IOWAIT.MAX}", "20", "iowait in procent, 5 minuten lang"),
-					m("{$LOAD.PERCPU.MAX}", "1.5", "Load (5 min) per CPU"),
-					m("{$MEMORY.UTIL.MAX}", "90", "Geheugengebruik in procent, 5 minuten lang"),
-					m("{$SWAP.PFREE.MIN}", "50", "Minimaal vrije swap in procent"),
-					m("{$VFS.FS.PUSED.MAX.WARN}", "80", "Bezetting van / in procent: waarschuwing"),
-					m("{$VFS.FS.PUSED.MAX.CRIT}", "90", "Bezetting van / in procent: hoog"),
-					m("{$VFS.FS.INODE.PFREE.MIN}", "10", "Minimaal vrije inodes van / in procent"),
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C"),
 					m("{$BACKUP.AGE.MAX}", "36", "Uren zonder back-up van de gast"),
 					m("{$VFS.FS.FULL.DAYS.MIN}", "14", "Dagen tot / vol is in het tempo van de laatste 3 dagen"),
 					m("{$BASELINE.DEV.MAX}", "4", "Standaardafwijkingen boven het gewone niveau voor dit tijdstip"),
+					m("{$UPGRADES.SECURITY.MAX}", "0", "Beveiligingsupdates die mogen wachten"),
+					m("{$APT.AGE.MAX}", "72", "Uren zonder verse pakketlijst"),
+					m("{$CERT.DAYS.WARN}", "14", "Dagen tot een certificaat op de node verloopt: waarschuwing"),
+					m("{$CERT.DAYS.CRIT}", "3", "Dagen tot een certificaat op de node verloopt: hoog"),
 				}},
 			items: []ItemInput{
 				bi("agent.ping", "Agent bereikbaar", "unsigned", "", "30s"),
 				bi("agent.version", "Agentversie", "char", "", "1h"),
-				bi("system.cpu.util", "CPU-gebruik", "float", "%", "1m"),
-				bi("system.cpu.util[,iowait]", "CPU iowait", "float", "%", "1m"),
-				bi("system.cpu.load[percpu,avg5]", "Load (5 min) per CPU", "float", "", "1m"),
-				bi("system.cpu.num", "Aantal CPU's", "unsigned", "", "1h"),
-				bi("vm.memory.utilization", "Geheugengebruik", "float", "%", "1m"),
-				bi("system.swap.size[,pfree]", "Vrije swap", "float", "%", "1m"),
-				bi("vfs.fs.size[/,pused]", "Bezetting /", "float", "%", "1m"),
-				bi("vfs.fs.inode[/,pfree]", "Vrije inodes /", "float", "%", "5m"),
-				bi("system.uptime", "Uptime", "unsigned", "s", "1m"),
 				bi("sensor.temp.max", "Hoogste temperatuur", "float", "°C", "1m"),
 				bi("cf.units.failed", "Gefaalde systemd-units", "unsigned", "", "1m"),
 				bi("cf.units.failed.list", "Namen gefaalde systemd-units", "text", "", "1m"),
@@ -80,35 +76,191 @@ func shippedTemplates() []shippedTemplate {
 				bi("vfs.fs.full.days[/]", "Dagen tot / vol is", "float", "d", "1h"),
 				bi("baseline.dev[cpu]", "CPU tegenover gewoonlijk", "float", "", "5m"),
 				bi("baseline.dev[memory]", "Geheugen tegenover gewoonlijk", "float", "", "15m"),
+				bi("cf.reboot.required", "Herstart nodig", "unsigned", "", "15m"),
+				bi("cf.kernel.pending", "Nieuwere kernel geïnstalleerd", "unsigned", "", "15m"),
+				bi("cf.upgrades[total]", "Klaarstaande updates", "unsigned", "", "15m"),
+				bi("cf.upgrades[security]", "Klaarstaande beveiligingsupdates", "unsigned", "", "15m"),
+				bi("cf.apt.age", "Leeftijd pakketlijst", "float", "h", "1h"),
+				bi("cf.faults", "Fouten volgens de agent", "unsigned", "", "1m"),
+				bi("cf.faults.list", "Fouten volgens de agent (lijst)", "text", "", "1m"),
+				bi("cf.stuck[processes]", "Vastgelopen processen", "unsigned", "", "1m"),
+				bi("cf.stuck[mounts]", "Koppelpunten die niet antwoorden", "unsigned", "", "1m"),
+				bi("cf.certs.local.days", "Dagen tot het eerste certificaat op de node verloopt", "float", "d", "1h"),
+				bi("cf.fs.pused.max", "Bezetting volste bestandssysteem", "float", "%", "5m"),
+				bi("cf.fs.pused.max.name", "Volste bestandssysteem", "char", "", "5m"),
+				bi("cf.app.checks.failed", "Mislukte controles van apps", "unsigned", "", "1m"),
+				bi("cf.docker.containers", "Docker-containers", "unsigned", "", "5m"),
+				bi("cf.docker.projects.down.list", "Compose-projecten die niet draaien", "text", "", "1m"),
+			},
+			rules: []DiscoveryRuleInput{
+				{Key: "cf.app.discovery", Name: "Controles van de apps", Type: "builtin", Delay: "10m", Lifetime: "1d",
+					ItemPrototypes: []ItemInput{
+						bi("cf.app.check[{#APP},{#CHECK}]", "{#APP}: {#LABEL}", "unsigned", "", "1m"),
+						bi("cf.app.check.detail[{#APP},{#CHECK}]", "{#APP}: {#LABEL} (toelichting)", "text", "", "1m"),
+					},
+					TriggerPrototypes: []TriggerInput{
+						trig("{#APP}: {#LABEL} niet in orde", "max(/"+ln+"/cf.app.check[{#APP},{#CHECK}],3m)=0", 3,
+							"Een controle die de app zelf doet; de toelichting staat in het item ernaast.", "Agent meldt zich niet"),
+					}},
+				{Key: "cf.docker.discovery", Name: "Compose-projecten", Type: "builtin", Delay: "10m", Lifetime: "1d",
+					ItemPrototypes: []ItemInput{
+						bi("cf.docker.project.up[{#PROJECT}]", "Compose-project {#PROJECT} draait", "unsigned", "", "1m"),
+					},
+					TriggerPrototypes: []TriggerInput{
+						trig("Compose-project {#PROJECT} draait niet helemaal", "max(/"+ln+"/cf.docker.project.up[{#PROJECT}],5m)=0", 3,
+							"Een of meer containers van het project draaien niet, of een compose-bestand ontbreekt.", "Agent meldt zich niet"),
+					}},
 			},
 			triggers: []TriggerInput{
 				trig("Agent meldt zich niet", "max(/"+ln+"/agent.ping,2m)=0", 1,
 					"ClusterForge meldt een node die niet antwoordt al zelf; deze trigger is informatief en dient als afhankelijkheid."),
-				trig("CPU-gebruik hoog", "min(/"+ln+"/system.cpu.util,5m)>{$CPU.UTIL.CRIT}", 3, "", "Agent meldt zich niet"),
-				trig("Veel iowait", "min(/"+ln+"/system.cpu.util[,iowait],5m)>{$CPU.IOWAIT.MAX}", 2, "De CPU wacht op schijf of netwerkopslag.", "Agent meldt zich niet"),
-				trig("Load hoog", "min(/"+ln+"/system.cpu.load[percpu,avg5],5m)>{$LOAD.PERCPU.MAX}", 2,
-					"In een LXC-container is dit de load van de Proxmox-host.", "Agent meldt zich niet"),
-				trig("Geheugen bijna vol", "min(/"+ln+"/vm.memory.utilization,5m)>{$MEMORY.UTIL.MAX}", 3, "", "Agent meldt zich niet"),
-				trig("Weinig vrije swap", "max(/"+ln+"/system.swap.size[,pfree],5m)<{$SWAP.PFREE.MIN}", 2, "", "Agent meldt zich niet"),
-				trig("Schijf / bijna vol", "last(/"+ln+"/vfs.fs.size[/,pused])>{$VFS.FS.PUSED.MAX.CRIT}", 4, ""),
-				trig("Schijf / raakt vol", "last(/"+ln+"/vfs.fs.size[/,pused])>{$VFS.FS.PUSED.MAX.WARN}", 2, "", "Schijf / bijna vol"),
-				trig("Weinig vrije inodes op /", "last(/"+ln+"/vfs.fs.inode[/,pfree])<{$VFS.FS.INODE.PFREE.MIN}", 3, ""),
 				trig("Temperatuur hoog", "min(/"+ln+"/sensor.temp.max,5m)>{$TEMP.MAX}", 3, ""),
-				trig("Node herstart", "last(/"+ln+"/system.uptime)<600", 1, ""),
 				trig("Gefaalde systemd-unit", "last(/"+ln+"/cf.units.failed)>0", 1,
 					"ClusterForge meldt gefaalde units al zelf; deze trigger is informatief."),
 				trig("Back-up te oud", "last(/"+ln+"/pve.backup.age)>{$BACKUP.AGE.MAX} or last(/"+ln+"/pve.backup.age)=-1", 2,
 					"Alleen voor een node die een Proxmox-gast is en in de back-upcontrole staat."),
 				trig("Schijf / binnenkort vol", "last(/"+ln+"/vfs.fs.full.days[/])>=0 and last(/"+ln+"/vfs.fs.full.days[/])<{$VFS.FS.FULL.DAYS.MIN}", 2,
-					"In het tempo van de laatste 3 dagen is / vol voor de drempel; zie de grafiek van de bezetting.", "Schijf / bijna vol"),
+					"In het tempo van de laatste 3 dagen is / vol voor de drempel; zie de grafiek van de bezetting."),
 				trig("CPU ongewoon hoog voor dit tijdstip", "min(/"+ln+"/baseline.dev[cpu],15m)>{$BASELINE.DEV.MAX}", 1,
-					"Een kwartier lang veel hoger dan hetzelfde kwartier op de vorige dagen, ook onder de vaste drempel.", "CPU-gebruik hoog"),
+					"Een kwartier lang veel hoger dan hetzelfde kwartier op de vorige dagen, ook onder de vaste drempel.", "Linux: High CPU utilization"),
 				trig("Geheugen ongewoon hoog voor dit tijdstip", "min(/"+ln+"/baseline.dev[memory],30m)>{$BASELINE.DEV.MAX}", 1,
-					"Mogelijk een lek: geheugen ligt een half uur veel hoger dan gewoonlijk.", "Geheugen bijna vol"),
+					"Mogelijk een lek: geheugen ligt een half uur veel hoger dan gewoonlijk.", "Linux: High memory utilization"),
+				trig("Herstart nodig", "last(/"+ln+"/cf.reboot.required)=1", 1,
+					"De node wacht op een herstart, bijvoorbeeld na een kernelupdate. Plan hem via Onderhoud; informatief, er gaat geen melding uit."),
+				trig("Beveiligingsupdates klaar", "last(/"+ln+"/cf.upgrades[security])>{$UPGRADES.SECURITY.MAX}", 2,
+					"Installeer ze via Updates; ClusterForge maakt eerst een back-up.", "Agent meldt zich niet"),
+				trig("Pakketlijst niet ververst", "last(/"+ln+"/cf.apt.age)>{$APT.AGE.MAX}", 1,
+					"apt update lukt niet meer: geen updates zichtbaar. Kijk naar DNS, de proxy of de bronnen.", "Agent meldt zich niet"),
+				trig("De agent vindt fouten op de node", "last(/"+ln+"/cf.faults)>0", 2, "Zie het item met de lijst.", "Agent meldt zich niet"),
+				trig("Vastgelopen processen", "min(/"+ln+"/cf.stuck[processes],5m)>0", 3,
+					"Processen hangen in de kernel (D-toestand), meestal door netwerkopslag die niet antwoordt.", "Agent meldt zich niet"),
+				trig("Koppelpunt antwoordt niet", "min(/"+ln+"/cf.stuck[mounts],5m)>0", 3,
+					"Een NFS-, CIFS- of FUSE-koppelpunt hangt.", "Agent meldt zich niet"),
+				trig("Certificaat op de node verloopt bijna", "last(/"+ln+"/cf.certs.local.days)>=0 and last(/"+ln+"/cf.certs.local.days)<{$CERT.DAYS.CRIT}", 4, ""),
+				trig("Certificaat op de node verloopt binnenkort", "last(/"+ln+"/cf.certs.local.days)>=0 and last(/"+ln+"/cf.certs.local.days)<{$CERT.DAYS.WARN}", 2, "",
+					"Certificaat op de node verloopt bijna"),
 			},
 		},
 		{
-			input: TemplateInput{Name: pv, Description: "Proxmox VE-nodes uit de inventaris die ClusterForge al bijhoudt. Koppel aan de Proxmox-hosts; de hostnaam is de naam van de Proxmox-node.",
+			input: TemplateInput{Name: ct, Linked: []string{ln},
+				Description: "Een LXC-container op Proxmox met de ClusterForge-agent. Bovenop ClusterForge Linux-node: geheugen en status zoals Proxmox ze ziet. Load en CPU-stelen in een container zijn die van de host, dus die drempels staan hier hoog.",
+				Macros: []Macro{
+					m("{$LOAD_AVG_PER_CPU.MAX.WARN}", "1000", "In een container is load die van de Proxmox-host; die meldt het Proxmox-template"),
+					m("{$CPU.STEAL.MAX}", "100", "CPU-stelen is in een container die van de host"),
+					m("{$GUEST.MEM.MAX}", "90", "Geheugen van de container tegenover zijn limiet in Proxmox, in procent"),
+				}},
+			items: []ItemInput{
+				bi("pve.guest.status", "Status volgens Proxmox", "unsigned", "", "1m"),
+				bi("pve.guest.mem.pused", "Geheugen tegenover de limiet (Proxmox)", "float", "%", "1m"),
+			},
+			triggers: []TriggerInput{
+				trig("Container draait niet volgens Proxmox", "max(/"+ct+"/pve.guest.status,3m)=0", 4, ""),
+				trig("Container zit aan zijn geheugenlimiet", "min(/"+ct+"/pve.guest.mem.pused,10m)>{$GUEST.MEM.MAX}", 3,
+					"Verhoog het geheugen van de container in Proxmox of zoek wat groeit.", "Container draait niet volgens Proxmox"),
+			},
+		},
+		{
+			input: TemplateInput{Name: vm, Linked: []string{ln},
+				Description: "Een virtuele machine op Proxmox met de ClusterForge-agent. Bovenop ClusterForge Linux-node: status en geheugen zoals Proxmox ze ziet, en CPU-stelen door een drukke host.",
+				Macros: []Macro{
+					m("{$GUEST.MEM.MAX}", "95", "Geheugen van de VM volgens Proxmox, in procent"),
+					m("{$VM.STEAL.MAX}", "20", "CPU-stelen in procent, 10 minuten lang: de host heeft te weinig CPU"),
+				}},
+			items: []ItemInput{
+				bi("pve.guest.status", "Status volgens Proxmox", "unsigned", "", "1m"),
+				bi("pve.guest.mem.pused", "Geheugen volgens Proxmox", "float", "%", "1m"),
+				bi("system.cpu.util[,steal]", "CPU-stelen", "float", "%", "1m"),
+			},
+			triggers: []TriggerInput{
+				trig("VM draait niet volgens Proxmox", "max(/"+vm+"/pve.guest.status,3m)=0", 4, ""),
+				trig("VM-geheugen vol volgens Proxmox", "min(/"+vm+"/pve.guest.mem.pused,10m)>{$GUEST.MEM.MAX}", 2, "", "VM draait niet volgens Proxmox"),
+				trig("Host steelt CPU van de VM", "min(/"+vm+"/system.cpu.util[,steal],10m)>{$VM.STEAL.MAX}", 2,
+					"De Proxmox-host heeft te weinig CPU voor zijn gasten; verhuis een gast of geef de VM minder vCPU's."),
+			},
+		},
+		{
+			input: TemplateInput{Name: db,
+				Description: "PostgreSQL (Patroni) of MariaDB (Galera) op een node met de ClusterForge-agent, uit de metingen die de agent al stuurt. Koppel aan de databasenodes of hun rol; de clustertriggers kijken over alle nodes van het cluster.",
+				Macros: []Macro{
+					m("{$DB.CONN.PUSED.MAX}", "80", "Open verbindingen in procent van max_connections, 5 minuten lang"),
+					m("{$DB.LAG.MAX}", "30", "Seconden dat een replica achter mag lopen, 5 minuten lang"),
+					m("{$DB.CACHE.HIT.MIN}", "90", "Minimaal aandeel leesopdrachten uit de cache, in procent, 30 minuten lang"),
+					m("{$GALERA.SIZE.MIN}", "3", "Nodes in het Galera-cluster"),
+					m("{$GALERA.FLOW.MAX}", "10", "Procent van de tijd dat Galera schrijven pauzeert, 10 minuten lang"),
+				}},
+			items: []ItemInput{
+				bi("cf.db.up", "Database antwoordt", "unsigned", "", "1m"),
+				bi("cf.db.primary", "Primaire database", "unsigned", "", "1m"),
+				bi("cf.db.connections", "Open verbindingen", "unsigned", "", "1m"),
+				bi("cf.db.connections.pused", "Verbindingen tegenover het maximum", "float", "%", "1m"),
+				bi("cf.db.replication.lag", "Achterstand replica", "float", "s", "1m"),
+				bi("cf.db.cache.hit", "Leesopdrachten uit de cache", "float", "%", "5m"),
+				bi("cf.db.tps", "Transacties per seconde", "float", "", "1m"),
+				bi("cf.db.galera.synced", "Galera gesynchroniseerd", "unsigned", "", "1m"),
+				bi("cf.db.galera.size", "Galera-clustergrootte", "unsigned", "", "1m"),
+				bi("cf.db.galera.recv_queue", "Galera-ontvangstwachtrij", "float", "", "1m"),
+				bi("cf.db.galera.flow_control", "Galera flow control", "float", "%", "1m"),
+			},
+			triggers: []TriggerInput{
+				trig("Database antwoordt niet", "max(/"+db+"/cf.db.up,3m)=0", 4, ""),
+				trig("Bijna alle databaseverbindingen in gebruik", "min(/"+db+"/cf.db.connections.pused,5m)>{$DB.CONN.PUSED.MAX}", 3,
+					"Nieuwe verbindingen worden straks geweigerd (fout 500 in de apps). ClusterForge breekt lege verbindingen zelf af; zoek welke app er zoveel opent.", "Database antwoordt niet"),
+				trig("Replica loopt achter", "min(/"+db+"/cf.db.replication.lag,5m)>{$DB.LAG.MAX}", 3, "", "Database antwoordt niet"),
+				trig("Weinig leesopdrachten uit de cache", "max(/"+db+"/cf.db.cache.hit,30m)<{$DB.CACHE.HIT.MIN}", 1,
+					"De database leest veel van schijf; meer shared_buffers of innodb_buffer_pool_size kan helpen.", "Database antwoordt niet"),
+				trig("Galera-node niet gesynchroniseerd", "max(/"+db+"/cf.db.galera.synced,3m)=0", 4, "", "Database antwoordt niet"),
+				trig("Galera-cluster te klein", "max(/"+db+"/cf.db.galera.size,3m)<{$GALERA.SIZE.MIN}", 3,
+					"Een Galera-node viel weg; met minder dan de helft verliest het cluster quorum.", "Database antwoordt niet"),
+				trig("Galera pauzeert schrijven", "min(/"+db+"/cf.db.galera.flow_control,10m)>{$GALERA.FLOW.MAX}", 2,
+					"Een trage node remt het hele cluster (flow control).", "Database antwoordt niet"),
+				{Name: "Geen primaire database in het cluster", Expression: "sum(last_foreach(/" + db + "/cf.db.primary))=0 and sum(last_foreach(/" + db + "/cf.db.up))>0",
+					Severity: sev(4), Scope: "cluster", Description: "Patroni koos geen leider: schrijven lukt nergens."},
+				{Name: "Meer dan één primaire database (split-brain)", Expression: "sum(last_foreach(/" + db + "/cf.db.primary))>1",
+					Severity: sev(5), Scope: "cluster", Description: "Twee nodes nemen schrijfopdrachten aan; de gegevens lopen uiteen."},
+			},
+		},
+		{
+			input: TemplateInput{Name: cfz, Linked: []string{ln, db, sm},
+				Description: "ClusterForge zelf, op de nodes van zijn HA-cluster: de diensten, de API, de VIP, NATS en de database, met clustertriggers over alle nodes. Brengt ClusterForge Linux-node, ClusterForge database en de zelfbewaking van de monitoring mee. Zet {$CF.URL} op het adres van ClusterForge.",
+				Macros: []Macro{
+					m("{$CF.URL}", "", "Adres van ClusterForge, zoals https://clusterforge.example.org"),
+					m("{$CF.VIP.COUNT}", "1", "Aantal virtuele IP's van het ClusterForge-cluster"),
+					m("{$CF.API.TIME.MAX}", "3", "Seconden voor een antwoord van de API, 5 minuten lang"),
+				}},
+			items: []ItemInput{
+				bi("cf.service.active[cf-clusterforge]", "ClusterForge-dienst actief", "unsigned", "", "1m"),
+				bi("cf.service.active[cf-clusterforge-vm]", "VictoriaMetrics actief", "unsigned", "", "1m"),
+				bi("cf.service.active[keepalived]", "keepalived actief", "unsigned", "", "1m"),
+				bi("cf.listen[8080,tcp]", "Webpoort 8080 luistert", "unsigned", "", "1m"),
+				bi("cf.listen[4222,tcp]", "NATS-poort 4222 luistert", "unsigned", "", "1m"),
+				bi("cf.vrrp.vips", "VIP's op deze node", "unsigned", "", "30s"),
+				bi("cf.certs.expiring[14]", "Certificaten die binnen 14 dagen verlopen", "unsigned", "", "1h"),
+				bi("cf.backups.stale", "Gasten met een te oude back-up", "unsigned", "", "1h"),
+				{Key: "http.status[{$CF.URL}/api/v1/health]", Name: "API-status", Type: "http", ValueType: "unsigned", Delay: "1m"},
+				{Key: "http.time[{$CF.URL}/api/v1/health]", Name: "API-antwoordtijd", Type: "http", ValueType: "float", Units: "s", Delay: "1m"},
+			},
+			triggers: []TriggerInput{
+				trig("ClusterForge-dienst staat stil op deze node", "max(/"+cfz+"/cf.service.active[cf-clusterforge],3m)=0", 3,
+					"Op een HA-node is dat normaal zolang de VIP elders staat; de clustertriggers zeggen of ClusterForge nog ergens draait.", "Agent meldt zich niet"),
+				trig("VictoriaMetrics staat stil", "max(/"+cfz+"/cf.service.active[cf-clusterforge-vm],3m)=0", 3, "Grafieken en ingebouwde items vallen weg.", "Agent meldt zich niet"),
+				trig("keepalived staat stil", "max(/"+cfz+"/cf.service.active[keepalived],3m)=0", 4, "Zonder keepalived neemt deze node de VIP niet over.", "Agent meldt zich niet"),
+				trig("API antwoordt niet goed", "max(/"+cfz+"/http.status[{$CF.URL}/api/v1/health],3m)<>200", 4,
+					"/api/v1/health geeft een fout: de database, NATS of VictoriaMetrics antwoordt niet."),
+				trig("API traag", "min(/"+cfz+"/http.time[{$CF.URL}/api/v1/health],5m)>{$CF.API.TIME.MAX}", 2, "", "API antwoordt niet goed"),
+				{Name: "Certificaten verlopen binnenkort", Expression: "max(last_foreach(/" + cfz + "/cf.certs.expiring[14]))>0",
+					Severity: sev(2), Scope: "cluster", Description: "Zie Certificaten."},
+				{Name: "Back-ups te oud", Expression: "max(last_foreach(/" + cfz + "/cf.backups.stale))>0",
+					Severity: sev(2), Scope: "cluster", Description: "Zie Back-ups."},
+				{Name: "ClusterForge draait op geen enkele node", Expression: "sum(last_foreach(/" + cfz + "/cf.listen[8080,tcp]))=0",
+					Severity: sev(5), Scope: "cluster", Description: "Geen node van het ClusterForge-cluster luistert op 8080."},
+				{Name: "Geen node draagt de VIP van ClusterForge", Expression: "sum(last_foreach(/" + cfz + "/cf.vrrp.vips))=0",
+					Severity: sev(5), Scope: "cluster", Description: "ClusterForge is via zijn VIP onbereikbaar."},
+				{Name: "VIP op meer dan één node (split-brain)", Expression: "sum(last_foreach(/" + cfz + "/cf.vrrp.vips))>{$CF.VIP.COUNT}",
+					Severity: sev(5), Scope: "cluster", Description: "Twee nodes denken dat ze de VIP dragen; verkeer gaat afwisselend naar beide."},
+			},
+		},
+		{
+			input: TemplateInput{Name: pv, Linked: []string{ln}, Description: "Proxmox VE-nodes uit de inventaris die ClusterForge al bijhoudt. Koppel aan de Proxmox-hosts; de hostnaam is de naam van de Proxmox-node.",
 				Macros: []Macro{
 					m("{$PVE.CPU.MAX}", "90", "CPU-gebruik van de node in procent, 10 minuten lang"),
 					m("{$PVE.MEM.MAX}", "90", "Geheugengebruik van de node in procent, 10 minuten lang"),
@@ -282,8 +434,19 @@ func shippedTemplates() []shippedTemplate {
 // EnsureShipped writes the shipped templates when they are missing or of
 // an older version. A template of the user with the same name stays.
 func (s *Service) EnsureShipped(ctx context.Context) error {
+	// The base the Linux template links; imported once, never overwritten,
+	// so changes the user makes to it stay.
+	var have bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM mon_templates WHERE name = $1)`, zbxLinux).Scan(&have); err != nil {
+		return err
+	}
+	if !have {
+		if _, err := s.Import(ctx, events.System(), ImportInput{Pack: "zabbix-linux"}); err != nil {
+			return err
+		}
+	}
 	for _, t := range shippedTemplates() {
-		p := plannedTemplate{input: t.input, items: t.items, triggers: t.triggers, version: shippedVersion, source: "builtin"}
+		p := plannedTemplate{input: t.input, items: t.items, triggers: t.triggers, rules: t.rules, version: shippedVersion, source: "builtin"}
 		if err := p.input.normalize(); err != nil {
 			return err
 		}
@@ -294,6 +457,11 @@ func (s *Service) EnsureShipped(ctx context.Context) error {
 		}
 		for i := range p.triggers {
 			if err := p.triggers[i].normalize(); err != nil {
+				return err
+			}
+		}
+		for i := range p.rules {
+			if err := p.rules[i].normalize(); err != nil {
 				return err
 			}
 		}

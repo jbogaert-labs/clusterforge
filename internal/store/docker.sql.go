@@ -21,7 +21,7 @@ SELECT n.id, n.hostname, n.cluster_id,
        EXISTS (SELECT 1 FROM vips v WHERE v.owner_node_id = n.id)::boolean AS vip_holder,
        d.summary, d.error AS check_error, d.checked_at,
        coalesce(c.template_name::text, '')::text AS template_name,
-       (jsonb_typeof(f.facts -> 'truenas') = 'object')::boolean AS truenas
+       coalesce(jsonb_typeof(f.facts -> 'truenas') = 'object', false)::boolean AS truenas
 FROM nodes n
 JOIN node_facts f ON f.node_id = n.id
 LEFT JOIN clusters c ON c.id = n.cluster_id

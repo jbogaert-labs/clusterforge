@@ -12,6 +12,13 @@ in het bestand uit CF_ZBX_CONF (ClusterForge zet dat zelf).
 1.1 (7/12): etcd/quorum, standby klaar, alleen-lezen/NATS/metrics uit health,
 postmaster zonder Patroni, pending_restart, reinits, PG-verbindingen, schijf,
 VIP op twee nodes (arping -D), certificaat, Docker en VictoriaMetrics.
+
+1.2 (20/12): no false alarms. A postmaster under PID 1 is normal (Patroni
+starts it through a helper that exits); it only counts as orphaned when
+Patroni reports a state other than running and is not the primary, as in
+the agent (bug 8/12). A reply to arping -D from one of our own interfaces
+or from the default gateway (proxy ARP) is not a split-brain; the MAC that
+answered is written as vip_app_dup_mac / vip_db_dup_mac.
 """
 import json, os, re, socket, ssl, subprocess, sys, time, urllib.request
 
@@ -150,16 +157,50 @@ def vip_iface(ip):
     return ""
 
 
+def own_macs():
+    """MAC addresses of this machine's interfaces, lower case."""
+    out = set()
+    try:
+        for name in os.listdir("/sys/class/net"):
+            try:
+                with open("/sys/class/net/%s/address" % name) as f:
+                    mac = f.read().strip().lower()
+                if mac and mac != "00:00:00:00:00:00":
+                    out.add(mac)
+            except OSError:
+                pass
+    except OSError:
+        pass
+    return out
+
+
+def gateway_macs():
+    """MAC addresses of the default gateways (they may answer by proxy ARP)."""
+    out = set()
+    _, routes = run(["ip", "-4", "route", "show", "default"])
+    for gw in re.findall(r"\bvia\s+(\S+)", routes):
+        _, neigh = run(["ip", "neigh", "show", gw])
+        out.update(m.lower() for m in re.findall(r"lladdr\s+([0-9a-fA-F:]{17})", neigh))
+    return out
+
+
 def vip_dup(ip, mine):
-    """1 = een ander MAC antwoordt ook op het VIP dat wij dragen; -1 = niet gemeten."""
+    """(1, mac) = another machine answers for the VIP we carry; (0, "") = nobody;
+    (-1, "") = not measured."""
     if not mine or not ip:
-        return -1
+        return -1, ""
     iface = vip_iface(ip)
     if not iface:
-        return -1
-    # arping -D (duplicate address detection): exit 1 als iemand antwoordt.
-    rc, _ = run(["arping", "-D", "-q", "-c", "2", "-w", "3", "-I", iface, ip], timeout=6)
-    return {0: 0, 1: 1}.get(rc, -1)
+        return -1, ""
+    # arping -D (duplicate address detection) prints every reply with its MAC.
+    rc, out = run(["arping", "-D", "-c", "2", "-w", "3", "-I", iface, ip], timeout=6)
+    if rc not in (0, 1):
+        return -1, ""
+    macs = {m.lower() for m in re.findall(r"\[([0-9a-fA-F:]{17})\]", out)}
+    others = macs - own_macs() - gateway_macs()
+    if not others:
+        return 0, ""
+    return 1, sorted(others)[0]
 
 
 def etcd(s):
@@ -202,8 +243,15 @@ def standby(s):
     s["standby_reason"] = f.get("reden", "")[:250]
 
 
-def pg_orphan(procs):
-    """1 = postmaster waarvan de ouder geen Patroni is (6/12)."""
+def pg_orphan(procs, state="", role=""):
+    """1 = a postmaster that Patroni does not manage (6/12).
+
+    Patroni starts PostgreSQL through a helper process that exits at once,
+    so a healthy postmaster has PID 1 (or systemd) as parent. Only when
+    Patroni answers with a state other than running and is not the primary
+    does a postmaster outside Patroni count (same rule as the agent)."""
+    if state in ("", "running") or role in ("primary", "master", "leader", "standby_leader"):
+        return 0
     rc, out = run(["ps", "-eo", "pid=,ppid=,args="])
     pids = {}
     for l in out.splitlines():
@@ -380,7 +428,7 @@ def main():
                                       and not any("walwriter" in l or "walreceiver" in l for l in procs)
                                       and s["pg_isready"] != 0) else 0
 
-    s["pg_orphan"] = pg_orphan(procs)
+    s["pg_orphan"] = pg_orphan(procs, s.get("patroni_state", ""), s.get("patroni_role_text", ""))
     s["patroni_reinit_6h"] = reinits()
     pg_conns(s)
 
@@ -394,8 +442,8 @@ def main():
     s["vm_http_ok"] = 1 if code == 200 else 0
     s["disk_root_pct"], s["disk_root_inode_pct"] = disk_pct("/")
     s["disk_pg_pct"], _ = disk_pct(CONF["PG_DATA"]) if os.path.isdir(CONF["PG_DATA"]) else (-1, -1)
-    s["vip_app_dup"] = vip_dup(CONF["APP_VIP"], s["vip_app"])
-    s["vip_db_dup"] = vip_dup(CONF["DB_VIP"], s["vip_db"])
+    s["vip_app_dup"], s["vip_app_dup_mac"] = vip_dup(CONF["APP_VIP"], s["vip_app"])
+    s["vip_db_dup"], s["vip_db_dup_mac"] = vip_dup(CONF["DB_VIP"], s["vip_db"])
     s["cert_days"] = cert_days(s["vip_app"])
 
     try:

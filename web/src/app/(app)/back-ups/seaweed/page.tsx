@@ -223,9 +223,9 @@ function ClusterCard({
                   <td className={`${tdClass} text-xs`}>{n.roles.join(", ")}</td>
                   <td className={tdClass}>
                     {!n.mount ? (
-                      <span className="text-slate-400">{tr("common.geen_2")}</span>
+                      <span className="text-slate-500 dark:text-slate-400">{tr("common.geen_2")}</span>
                     ) : !n.mount.measure ? (
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
                         {n.mount.error || tr("p.back_ups.seaweed.nog_niet_gemeten")}
                       </span>
                     ) : (

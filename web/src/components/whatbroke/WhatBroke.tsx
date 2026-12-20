@@ -48,7 +48,7 @@ export function ClassFilter({ value, onChange }: { value: TimelineClass[]; onCha
               "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
               on
                 ? "border-slate-300 bg-white text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-                : "border-transparent text-slate-400 line-through hover:text-slate-600 dark:hover:text-slate-300",
+                : "border-transparent text-slate-500 dark:text-slate-400 line-through hover:text-slate-600 dark:hover:text-slate-300",
             )}
           >
             <span className={cx("size-2 rounded-full", classes[c].dot)} aria-hidden />
@@ -100,7 +100,7 @@ function TimelineRow({ e, first }: { e: TimelineEntry; first: boolean }) {
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-label={open ? tr("common.details_verbergen") : tr("common.details_tonen")}
-          className="mt-0.5 shrink-0 rounded px-1 text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+          className="mt-0.5 shrink-0 rounded px-1 text-xs text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
         >
           {open ? "▾" : "▸"}
         </button>
@@ -274,7 +274,7 @@ function CauseItem({ c }: { c: IncidentCause }) {
         <Badge>{kindLabels[c.kind] ?? c.kind}</Badge>
         {c.hostname && <span className="text-xs text-slate-500">{c.hostname}</span>}
         {c.cluster && <span className="text-xs text-slate-500">· {c.cluster}</span>}
-        <span className="ml-auto text-xs text-slate-400 tabular-nums">{auditTimeFmt.format(new Date(c.ts))}</span>
+        <span className="ml-auto text-xs text-slate-500 dark:text-slate-400 tabular-nums">{auditTimeFmt.format(new Date(c.ts))}</span>
       </div>
       <div className="mt-1.5 font-medium break-words">
         {c.link ? (

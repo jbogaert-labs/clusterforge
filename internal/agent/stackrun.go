@@ -106,7 +106,7 @@ func (r *RunExecutor) writeStackFiles(b *backup, s protocol.StackApply, out io.W
 			return written, created, err
 		}
 		if mode == 0 {
-			mode = 0o644
+			mode = os.FileMode(f.DefaultMode())
 		}
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			return written, created, err

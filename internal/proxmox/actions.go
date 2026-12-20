@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -21,7 +22,7 @@ import (
 const KindVMAction = "proxmox.vm_action"
 
 // Actions zijn de acties op een VM of container.
-var Actions = []string{"start", "stop", "shutdown", "reboot", "snapshot", "migrate"}
+var Actions = []string{"start", "stop", "shutdown", "reboot", "snapshot", "migrate", "onboot_off", "onboot_on"}
 
 // ActionRequest is wat een gebruiker vraagt.
 type ActionRequest struct {
@@ -49,6 +50,7 @@ var snapshotName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{1,39}$`)
 var actionTitles = map[string]string{
 	"start": "Starten", "stop": "Hard uitzetten", "shutdown": "Afsluiten", "reboot": "Herstarten",
 	"snapshot": "Snapshot", "migrate": "Migreren",
+	"onboot_off": "Bewust uit (niet meer starten bij opstarten)", "onboot_on": "Weer starten bij opstarten",
 }
 
 // RequestAction controleert de vraag tegen de laatste sync en zet een taak
@@ -119,6 +121,9 @@ func (s *Service) RequestAction(ctx context.Context, actor events.Actor, connID 
 			return store.Job{}, ValidationError{"doelhost " + p.Target + " is niet online in Proxmox"}
 		}
 		title = fmt.Sprintf("Migreren naar %s: %s (%s %d)", p.Target, g.Name, kind, vmid)
+	case "onboot_off", "onboot_on":
+		// Review 20/12: a guest that is off on purpose should not stay in
+		// Service down forever; turning onboot off says so to Proxmox too.
 	default:
 		return store.Job{}, ValidationError{"onbekende actie " + req.Action}
 	}
@@ -205,12 +210,19 @@ func (s *Service) runVMAction(ctx context.Context, j *jobs.Job) error {
 			if err != nil {
 				return err
 			}
+			if upid == "" {
+				// A synchronous config change has no Proxmox task to follow.
+				return s.afterConfig(ctx, p)
+			}
 			state.UPID = upid
 			if err := st.SetState(ctx, state); err != nil {
 				return err
 			}
 		}
-		return s.waitTask(ctx, api, state.UPID, st)
+		if err := s.waitTask(ctx, api, state.UPID, st); err != nil {
+			return err
+		}
+		return s.afterConfig(ctx, p)
 	})
 }
 
@@ -229,8 +241,22 @@ func locate(ctx context.Context, api API, vmid int) (Guest, error) {
 	return Guest{}, fmt.Errorf("VM %d bestaat niet meer in Proxmox", vmid)
 }
 
+// afterConfig records an onboot change right away, so Service down does not
+// wait for the next guest-config round.
+func (s *Service) afterConfig(ctx context.Context, p vmActionParams) error {
+	if p.Action != "onboot_off" && p.Action != "onboot_on" {
+		return nil
+	}
+	return s.q.SetGuestConfigOnboot(ctx, store.SetGuestConfigOnbootParams{
+		ConnectionID: p.ConnectionID, Vmid: int32(p.VMID), Onboot: p.Action == "onboot_on"})
+}
+
 func issue(ctx context.Context, api API, g Guest, p vmActionParams) (string, error) {
 	switch p.Action {
+	case "onboot_off":
+		return api.SetConfig(ctx, g, url.Values{"onboot": {"0"}})
+	case "onboot_on":
+		return api.SetConfig(ctx, g, url.Values{"onboot": {"1"}})
 	case "start", "stop", "shutdown", "reboot":
 		return api.Power(ctx, g, p.Action)
 	case "snapshot":

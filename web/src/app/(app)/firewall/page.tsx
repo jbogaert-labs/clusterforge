@@ -163,7 +163,7 @@ function OverviewTab({ o, isAdmin, goNodes }: { o: FirewallOverview; isAdmin: bo
 }
 
 function Cell({ c, n }: { c: FirewallCell | undefined; n: FirewallNode | undefined }) {
-  if (!c) return <span className="text-slate-400">—</span>;
+  if (!c) return <span className="text-slate-500 dark:text-slate-400">—</span>;
   const managed = n?.mode === "managed";
   return (
     <span className="flex flex-col items-start gap-0.5">

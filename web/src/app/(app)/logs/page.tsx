@@ -612,7 +612,7 @@ function SourcePicker({
                     title={tr("p.logs.toevoegen_staat_op_van_nodes", { c, count: picked.length })}
                   >
                     {kind === "journal" && o === "" ? tr("p.logs.heel_het_journaal") : o}
-                    {picked.length > 1 && <span className="ml-1 text-slate-400">{c}/{picked.length}</span>}
+                    {picked.length > 1 && <span className="ml-1 text-slate-500 dark:text-slate-400">{c}/{picked.length}</span>}
                   </button>
                 ))}
               </div>
@@ -633,7 +633,7 @@ function SourcePicker({
                 <button
                   type="button"
                   aria-label={tr("p.logs.bron_weghalen")}
-                  className="rounded px-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                  className="rounded px-1 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
                   onClick={() => setSources(sources.filter((_, j) => j !== i))}
                 >
                   ×
@@ -755,7 +755,7 @@ function FilterBar({
             <input type="checkbox" checked={draft.regex} onChange={(e) => set({ regex: e.target.checked })} /> {" "}{tr("p.logs.reguliere_expressie")}</label>
           <label className="flex items-center gap-1.5">
             <input type="checkbox" checked={!draft.ignoreCase} onChange={(e) => set({ ignoreCase: !e.target.checked })} /> {" "}{tr("p.logs.hoofdlettergevoelig")}</label>
-          <span className="text-slate-400">|</span>
+          <span className="text-slate-500 dark:text-slate-400">|</span>
           <span className="text-slate-600 dark:text-slate-400">{tr("p.logs.niveau")}</span>
           {levels.map((l) => (
             <label key={l || "none"} className="flex items-center gap-1.5">
@@ -1117,7 +1117,7 @@ function Timeline({
                       style={{ boxShadow: `inset 3px 0 0 ${color(e.source)}` }}
                       onClick={() => setOpen(isOpen ? null : i)}
                     >
-                      <td className={cx("px-2 py-1 whitespace-nowrap", e.inherited && "text-slate-400")}>{fmtTime(e.ts, multiDay)}</td>
+                      <td className={cx("px-2 py-1 whitespace-nowrap", e.inherited && "text-slate-500 dark:text-slate-400")}>{fmtTime(e.ts, multiDay)}</td>
                       <td className="px-2 py-1 whitespace-nowrap" style={{ color: color(e.source) }}>
                         {s?.hostname}
                       </td>
@@ -1130,7 +1130,7 @@ function Timeline({
                       ))}
                       <td className="px-2 py-1 break-all whitespace-pre-wrap">
                         <Highlight text={isOpen ? e.msg : firstLine} re={hl} />
-                        {more && !isOpen && <span className="ml-1 text-slate-400">[+{e.msg.split("\n").length - 1} {" "}{tr("p.logs.regels_3")}</span>}
+                        {more && !isOpen && <span className="ml-1 text-slate-500 dark:text-slate-400">[+{e.msg.split("\n").length - 1} {" "}{tr("p.logs.regels_3")}</span>}
                       </td>
                     </tr>
                     {isOpen && (
@@ -1334,7 +1334,7 @@ function Patterns({
                       {r.proc && <span className="text-slate-500">{r.proc}: </span>}
                       {r.pattern}
                     </div>
-                    <div className="mt-0.5 truncate font-mono text-xs text-slate-400" title={r.example}>
+                    <div className="mt-0.5 truncate font-mono text-xs text-slate-500 dark:text-slate-400" title={r.example}>
                       {tr("p.logs.bv", { example: r.example })}</div>
                     {live.length > 1 && on.length === 1 && (
                       <Badge tone="amber">{tr("p.logs.alleen_op", { hostname: srcs[on[0]].hostname })}</Badge>
@@ -1429,7 +1429,7 @@ function Fields({
                 )}
               >
                 <span className="truncate">{s.key}</span>
-                <span className="text-slate-400">{s.total}</span>
+                <span className="text-slate-500 dark:text-slate-400">{s.total}</span>
               </button>
             ))}
           </div>

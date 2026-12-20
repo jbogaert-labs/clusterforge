@@ -1110,7 +1110,7 @@ function ComparisonList({ d }: { d: DisasterReport }) {
             <p>
               <span className="text-slate-500">{tr("c.disaster.disaster.gemeten")}{" "}</span>
               {c.match === "unknown" && c.measured.status === "unknown" ? (
-                <span className="text-slate-400">{tr("c.disaster.disaster.nog_niet_gemeten")}</span>
+                <span className="text-slate-500 dark:text-slate-400">{tr("c.disaster.disaster.nog_niet_gemeten")}</span>
               ) : (
                 <Prediction p={c.measured} />
               )}
@@ -1157,7 +1157,7 @@ function ComparisonTable({ d }: { d: DisasterReport }) {
                   </td>
                   <td className={tdClass}>
                     {c.match === "unknown" && c.measured.status === "unknown" ? (
-                      <span className="text-slate-400">{tr("c.disaster.disaster.nog_niet_gemeten")}</span>
+                      <span className="text-slate-500 dark:text-slate-400">{tr("c.disaster.disaster.nog_niet_gemeten")}</span>
                     ) : (
                       <Prediction p={c.measured} />
                     )}

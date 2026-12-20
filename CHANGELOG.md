@@ -10,6 +10,38 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-20
+
+This release follows a review of the GUI and of the Zabbix setup. Its theme is less noise: alarms and badges only where something is really wrong, and ways to say "this is off on purpose" or "I know, not now".
+
+No database migration and no agent update. The Zabbix pack *ClusterForge zelf (HA)* is redeployed automatically (version 1.2).
+
+### Added
+- **Decommission clusters and nodes from the GUI.** The cluster page has *Decommission cluster* and the node page has *Decommission*; *Back in service* reverses either. A cluster whose nodes are all decommissioned is hidden from the cluster list and tiles, with a link to show them. `GET /clusters` returns `active_node_count`.
+- **Service down: Off on purpose.** A stopped guest gets a button that turns *Start at boot* off in Proxmox, so it no longer counts as down. New VM actions `onboot_off` / `onboot_on`.
+- **Service down: Mute until.** Any line can be muted for 4 hours up to 30 days, with a reason (`POST /service-down/mute`).
+  - A muted line leaves the red bar, *What should I do* and push notifications. No false "works again" is sent.
+  - It shows under *Snoozed*, where it can be brought back early.
+- **Node page:** a *Last hour* card with small charts of CPU, memory, disk and network.
+- **What should I do:** orange lines open for more than a week move to a folded group *Open for more than a week*. Red lines always stay under *Do now*.
+
+### Changed
+- **Menu badges count only red items** (down, critical). Orange items stay in *What should I do* but no longer fill the menu with 99+.
+- Clusters and Nodes: drift and an old backup still show in the *Attention* column. They no longer count in the tiles or in the *Only with attention* filter. Decommissioned nodes are hidden from the node list unless you filter on them.
+- **Cluster page in six tabs.** The row of about 25 jump links is replaced by six tabs: Overview, Configuration, Network, Backup & recovery, Charts and History. The open tab is kept in the URL (`?tab=`).
+- **Chart legends** show the last, lowest and highest value of the period when the cursor is not on the chart, instead of "–".
+- **Zabbix proxy assignment.** With the proxy setting left empty, hosts are spread over the online Zabbix proxies instead of landing on the Zabbix server.
+  - Rendezvous hashing keeps each host on the same proxy.
+  - Every 15 minutes, managed hosts that Zabbix monitors from the server are moved to their proxy.
+  - `-` keeps the server; a proxy name pins every host to that proxy.
+- **Accessibility.** In light mode, secondary text now uses `slate-500` instead of `slate-400`, which raises the contrast from 2.9:1 to 4.8:1 (WCAG AA). All tab bars support the arrow keys and Home/End, and toggle groups use `aria-pressed`.
+
+### Fixed
+- Zabbix pack *ClusterForge zelf (HA)*: *postmaster without Patroni* no longer fires on healthy nodes. Patroni normally starts PostgreSQL under PID 1. The collector now uses the agent's rule: Patroni reports a state other than running and is not the primary.
+- Zabbix pack *ClusterForge zelf (HA)*: *VIP on two nodes (split-brain)* ignores ARP replies from the node's own interfaces and from the default gateway (proxy ARP). The MAC that answered is reported as `vip_app_dup_mac` / `vip_db_dup_mac`.
+
+## [0.14.1] - 2026-12-20
+
 ### Security
 - Database manager: a read-only session is now really read-only. Without Write, only reading statements run (SELECT, WITH, SHOW, EXPLAIN, ...); COPY, `INTO OUTFILE`/`DUMPFILE` and functions that write files or change the server (such as `lo_export`, `pg_terminate_backend`, `set_config`) are refused, also inside MariaDB's `/*! ... */`. Client commands of psql and mariadb (`\!`, `\copy ... program`, `system`, `source`, ...) are always refused, because they run shell commands on the node; mariadb also runs with `--binary-mode`. The server checks before it starts a query and the agent checks again (agent update recommended; older agents are still covered by the server check).
 - Crash reporter: passwords and tokens in JSON (`"password":"..."`, also escaped inside a string), ClusterForge tokens (`cfa_`, `cfe_`, `cfi_`, `cfr_`) and PEM private keys are now scrubbed before an entry is stored.
@@ -21,6 +53,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - `TestAgentUpgrades` failed since v0.13.0: it did not yet expect automatic agent updates to go to one node first.
 - English interface: nine server messages from v0.14.0 (deploy diagnostics, the failover test via another data node, managed script repair, a reused CT number) were still Dutch.
 - golangci-lint is clean again (unchecked errors, one capitalised error string).
+
+### Changed
+- This repository is now the source of ClusterForge. CI runs a leak scan (gitleaks over the full history, plus `scripts/lekscan.sh` for internal paths, private addresses and real domains), and Dependabot keeps dependencies up to date.
+- Workflows, Makefile, deploy files and scripts have English comments and messages. `CF_TEST_WINDOW` defaults to `sun 03:00-05:00`, which is the same window as before.
 
 ## [0.14.0] - 2026-12-19
 

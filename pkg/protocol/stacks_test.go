@@ -83,3 +83,17 @@ func TestMaskFileRoundTrip(t *testing.T) {
 		t.Fatal("onbekende plaatshouder aanvaard")
 	}
 }
+
+func TestStackFileDefaultMode(t *testing.T) {
+	for p, want := range map[string]uint32{
+		".env":            0o600,
+		"config/prod.env": 0o600,
+		"compose.yml":     0o644,
+		"nginx/site.conf": 0o644,
+		"envoy.yaml":      0o644,
+	} {
+		if got := (StackFile{Path: p}).DefaultMode(); got != want {
+			t.Errorf("%s: mode %o, want %o", p, got, want)
+		}
+	}
+}

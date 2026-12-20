@@ -146,7 +146,7 @@ export function NodeConnectionsCard({ nodeId }: { nodeId: string }) {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {outRows.map((c) => (
                     <tr key={`${c.unit}-${c.addr}-${c.port}`}>
-                      <td className={tdClass}>{c.unit || <span className="text-slate-400">–</span>}</td>
+                      <td className={tdClass}>{c.unit || <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
                       <td className={tdClass}>
                         <span className="font-mono text-xs">{addrPort(c.addr, c.port)}</span>
                       </td>
@@ -181,7 +181,7 @@ export function NodeConnectionsCard({ nodeId }: { nodeId: string }) {
                   {inRows.map((c: ConnIn) => (
                     <tr key={`${c.port}-${c.unit}-${c.peer_node_id ?? ""}`}>
                       <td className={`${tdClass} tabular-nums`}>{c.port}</td>
-                      <td className={tdClass}>{c.unit || <span className="text-slate-400">–</span>}</td>
+                      <td className={tdClass}>{c.unit || <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
                       <td className={tdClass}>
                         {c.peer_node_id ? (
                           <Link href={`/nodes/detail?id=${c.peer_node_id}`} className={linkClass}>

@@ -86,13 +86,13 @@ function NodeRow({
       </td>
       <td className={tdClass}>
         {n.skipped ? (
-          <span className="text-slate-400">{n.skipped}</span>
+          <span className="text-slate-500 dark:text-slate-400">{n.skipped}</span>
         ) : !n.measured_at ? (
-          <span className="text-slate-400">
+          <span className="text-slate-500 dark:text-slate-400">
             {n.error || tr("p.docker.subnetten.nog_niet_nagekeken")}
           </span>
         ) : !n.docker ? (
-          <span className="text-slate-400">{tr("p.docker.subnetten.geen_docker")}</span>
+          <span className="text-slate-500 dark:text-slate-400">{tr("p.docker.subnetten.geen_docker")}</span>
         ) : n.pools_ok ? (
           <>
             <Badge tone="green">{tr("common.in_orde_2")}</Badge>

@@ -34,10 +34,10 @@ export function PlanFields({ plan: p }: { plan: GitPlan }) {
                   </div>
                 </td>
                 <td className={`${tdClass} text-red-700 dark:text-red-300`}>
-                  {f.from || <span className="text-slate-400">{tr("common.leeg")}</span>}
+                  {f.from || <span className="text-slate-500 dark:text-slate-400">{tr("common.leeg")}</span>}
                 </td>
                 <td className={`${tdClass} text-emerald-700 dark:text-emerald-300`}>
-                  {f.to || <span className="text-slate-400">{tr("common.leeg")}</span>}
+                  {f.to || <span className="text-slate-500 dark:text-slate-400">{tr("common.leeg")}</span>}
                 </td>
               </tr>
             ))}
@@ -71,7 +71,7 @@ export function PlanNewNodes({ plan: p, kind }: { plan: GitPlan; kind: "create" 
                 <td className={tdClass}>{n.role}</td>
                 <td className={`${tdClass} font-mono text-xs`}>{n.address ? `${n.address}/${n.prefix}` : "DHCP"}</td>
                 <td className={`${tdClass} whitespace-nowrap`}>
-                  {n.host || <span className="text-slate-400">{kind === "update" ? tr("c.gitops.plan.kiest_de_taak") : "–"}</span>}
+                  {n.host || <span className="text-slate-500 dark:text-slate-400">{kind === "update" ? tr("c.gitops.plan.kiest_de_taak") : "–"}</span>}
                 </td>
                 <td className={`${tdClass} whitespace-nowrap`}>
                   {tr("c.gitops.plan.vcpu_gb", { cpu: n.vm.cpu, mib: mib(n.vm.memory_mib), disk_gib: n.vm.disk_gib })}</td>

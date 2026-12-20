@@ -4978,6 +4978,30 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/ServiceDownItem" }
         "401": { $ref: "#/components/responses/Error" }
+  /service-down/mute:
+    post:
+      operationId: muteServiceDown
+      summary: Een regel van Dienst plat dempen tot een tijdstip, met een reden (admin)
+      description: >-
+        Gedempt telt de regel niet meer in de rode balk, Wat moet ik doen en de meldingen tot until.
+        Terugzetten gaat zoals een weggezette regel (DELETE /attention/snoozes/servicedown:<key>).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, until, reason]
+              properties:
+                key: { type: string }
+                until: { type: string, format: date-time, description: Hoogstens 30 dagen vooruit }
+                reason: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        "204": { description: Gedempt }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /users:
     get:
       operationId: listUsers
@@ -21484,11 +21508,12 @@ components:
       allOf:
         - $ref: "#/components/schemas/Cluster"
         - type: object
-          required: [node_count, vip_count, vips, drift, impact, impacted_by, score, grade]
+          required: [node_count, active_node_count, vip_count, vips, drift, impact, impacted_by, score, grade]
           properties:
             score: { type: integer, nullable: true, description: De health score; leeg zolang ze niet berekend is }
             grade: { type: string, description: Het cijfer van A tot F; leeg zonder score }
             node_count: { type: integer }
+            active_node_count: { type: integer, description: Nodes die niet uit dienst zijn; 0 bij een afgebouwd cluster }
             vip_count: { type: integer }
             drift: { $ref: "#/components/schemas/ClusterDriftSummary" }
             impact:
@@ -22197,7 +22222,8 @@ components:
         uptime: { type: integer, format: int64 }
     VmAction:
       type: string
-      enum: [start, stop, shutdown, reboot, snapshot, migrate]
+      enum: [start, stop, shutdown, reboot, snapshot, migrate, onboot_off, onboot_on]
+      description: onboot_off zet Starten bij opstarten uit (bewust uit), onboot_on weer aan
     VmActionInput:
       type: object
       required: [action]

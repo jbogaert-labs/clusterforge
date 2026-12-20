@@ -130,7 +130,7 @@ export function Sidebar({
                 aria-expanded={open}
                 aria-label={open ? t("c.shell.sidebar.collapse", { name: g.label }) : t("c.shell.sidebar.expand", { name: g.label })}
                 disabled={here}
-                className="rounded px-2 py-2 text-slate-400 hover:text-slate-700 disabled:opacity-40 dark:hover:text-slate-200"
+                className="rounded px-2 py-2 text-slate-500 dark:text-slate-400 hover:text-slate-700 disabled:opacity-40 dark:hover:text-slate-200"
               >
                 <span aria-hidden className={cx("inline-block transition-transform", open ? "rotate-90" : "")}>
                   ›

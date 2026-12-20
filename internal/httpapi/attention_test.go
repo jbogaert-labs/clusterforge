@@ -30,7 +30,8 @@ func TestAttention(t *testing.T) {
 	if s := c.do("GET", "/api/v1/attention", nil, &a); s != 200 {
 		t.Fatalf("attention: %d", s)
 	}
-	if len(a.Items) != 1 || a.Items[0].ID != "totp-off" || a.Badges["/instellingen"].Count != 1 {
+	// Oranje telt niet in het menu (beoordeling GUI v2, 20/12).
+	if len(a.Items) != 1 || a.Items[0].ID != "totp-off" || len(a.Badges) != 0 {
 		t.Fatalf("alleen TOTP verwacht: %+v", a)
 	}
 
@@ -53,12 +54,14 @@ func TestAttention(t *testing.T) {
 	if a.Items[0].Tone != "red" {
 		t.Fatalf("rood eerst: %+v", a.Items)
 	}
-	if b := a.Badges["/clusters"]; b.Count != 2 || b.Tone != "red" {
+	// Alleen het platte cluster (rood) telt, niet het verminderde (oranje).
+	if b := a.Badges["/clusters"]; b.Count != 1 || b.Tone != "red" {
 		t.Fatalf("badge clusters: %+v", b)
 	}
 
 	// Schijfbewaking (fase 41): 85 % is let op, 93 % ernstig, met uitleg.
-	// De badge van Nodes telt ook de drie agents zonder recente hartslag.
+	// De badge van Nodes telt de drie agents zonder recente hartslag en de
+	// ernstige schijf (rood), niet de oranje.
 	if _, err := e.pool.Exec(ctx, `INSERT INTO nodes (hostname) VALUES ('ai1'), ('ai2'), ('ai3')`); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +97,7 @@ func TestAttention(t *testing.T) {
 			seen[it.ID] = it.Tone == "red" && it.Detail == "ai2 (/ 93 %)"
 		}
 	}
-	if !seen["disk-warn"] || !seen["disk-crit"] || full.Badges["/nodes"].Count != 5 {
+	if !seen["disk-warn"] || !seen["disk-crit"] || full.Badges["/nodes"].Count != 4 {
 		t.Fatalf("schijfmeldingen: %+v", full)
 	}
 }

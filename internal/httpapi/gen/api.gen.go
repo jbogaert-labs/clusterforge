@@ -6230,18 +6230,24 @@ func (e VipAdviceFirewallItemsOp) Valid() bool {
 
 // Defines values for VmAction.
 const (
-	VmActionMigrate  VmAction = "migrate"
-	VmActionReboot   VmAction = "reboot"
-	VmActionShutdown VmAction = "shutdown"
-	VmActionSnapshot VmAction = "snapshot"
-	VmActionStart    VmAction = "start"
-	VmActionStop     VmAction = "stop"
+	VmActionMigrate   VmAction = "migrate"
+	VmActionOnbootOff VmAction = "onboot_off"
+	VmActionOnbootOn  VmAction = "onboot_on"
+	VmActionReboot    VmAction = "reboot"
+	VmActionShutdown  VmAction = "shutdown"
+	VmActionSnapshot  VmAction = "snapshot"
+	VmActionStart     VmAction = "start"
+	VmActionStop      VmAction = "stop"
 )
 
 // Valid indicates whether the value is a known member of the VmAction enum.
 func (e VmAction) Valid() bool {
 	switch e {
 	case VmActionMigrate:
+		return true
+	case VmActionOnbootOff:
+		return true
+	case VmActionOnbootOn:
 		return true
 	case VmActionReboot:
 		return true
@@ -9390,6 +9396,9 @@ type ClusterInput struct {
 
 // ClusterListItem defines model for ClusterListItem.
 type ClusterListItem struct {
+	// ActiveNodeCount Nodes die niet uit dienst zijn; 0 bij een afgebouwd cluster
+	ActiveNodeCount int `json:"active_node_count"`
+
 	// AppliedRevision De revisie die op alle nodes staat; lager dan spec_revision na een mislukte toepassing
 	AppliedRevision int                 `json:"applied_revision"`
 	CreatedAt       time.Time           `json:"created_at"`
@@ -21423,11 +21432,12 @@ type VipPatch struct {
 	Vrid        nullable.Nullable[int] `json:"vrid,omitempty"`
 }
 
-// VmAction defines model for VmAction.
+// VmAction onboot_off zet Starten bij opstarten uit (bewust uit), onboot_on weer aan
 type VmAction string
 
 // VmActionInput defines model for VmActionInput.
 type VmActionInput struct {
+	// Action onboot_off zet Starten bij opstarten uit (bewust uit), onboot_on weer aan
 	Action      VmAction `json:"action"`
 	Description *string  `json:"description,omitempty"`
 
@@ -23977,6 +23987,15 @@ type UpdateSelfHostJSONBody struct {
 	TotpCode *string `json:"totp_code,omitempty"`
 }
 
+// MuteServiceDownJSONBody defines parameters for MuteServiceDown.
+type MuteServiceDownJSONBody struct {
+	Key    string `json:"key"`
+	Reason string `json:"reason"`
+
+	// Until Hoogstens 30 dagen vooruit
+	Until time.Time `json:"until"`
+}
+
 // GetSocParams defines parameters for GetSoc.
 type GetSocParams struct {
 	Window *GetSocParamsWindow `form:"window,omitempty" json:"window,omitempty"`
@@ -24989,6 +25008,9 @@ type MoveSelfHostJSONRequestBody MoveSelfHostJSONBody
 
 // UpdateSelfHostJSONRequestBody defines body for UpdateSelfHost for application/json ContentType.
 type UpdateSelfHostJSONRequestBody UpdateSelfHostJSONBody
+
+// MuteServiceDownJSONRequestBody defines body for MuteServiceDown for application/json ContentType.
+type MuteServiceDownJSONRequestBody MuteServiceDownJSONBody
 
 // CreateServiceJSONRequestBody defines body for CreateService for application/json ContentType.
 type CreateServiceJSONRequestBody = ServiceInput
@@ -27197,6 +27219,9 @@ type ServerInterface interface {
 	// GetServiceDown Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan)
 	// (GET /service-down)
 	GetServiceDown(w http.ResponseWriter, r *http.Request)
+	// MuteServiceDown Een regel van Dienst plat dempen tot een tijdstip, met een reden (admin)
+	// (POST /service-down/mute)
+	MuteServiceDown(w http.ResponseWriter, r *http.Request)
 	// CreateService Een dienst aanmaken in een cluster, op een losse node of extern (admin)
 	// (POST /services)
 	CreateService(w http.ResponseWriter, r *http.Request)
@@ -31661,6 +31686,12 @@ func (_ Unimplemented) UpdateSelfHost(w http.ResponseWriter, r *http.Request) {
 // GetServiceDown Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan)
 // (GET /service-down)
 func (_ Unimplemented) GetServiceDown(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MuteServiceDown Een regel van Dienst plat dempen tot een tijdstip, met een reden (admin)
+// (POST /service-down/mute)
+func (_ Unimplemented) MuteServiceDown(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -50239,6 +50270,20 @@ func (siw *ServerInterfaceWrapper) GetServiceDown(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// MuteServiceDown operation middleware
+func (siw *ServerInterfaceWrapper) MuteServiceDown(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MuteServiceDown(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateService operation middleware
 func (siw *ServerInterfaceWrapper) CreateService(w http.ResponseWriter, r *http.Request) {
 
@@ -52937,6 +52982,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/service-down", wrapper.GetServiceDown)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/service-down/mute", wrapper.MuteServiceDown)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/users", wrapper.ListUsers)

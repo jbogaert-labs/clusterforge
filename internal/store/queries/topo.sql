@@ -56,3 +56,8 @@ SELECT c.name, c.backup_checked_at, c.backup_error,
                 'epoch')::timestamptz AS latest
 FROM proxmox_connections c
 WHERE c.id = @connection_id;
+
+-- name: SetGuestConfigOnboot :exec
+-- Na Bewust uit (of weer aan) meteen bijwerken, zodat Dienst plat niet op
+-- de volgende configuratieronde wacht.
+UPDATE proxmox_guest_config SET onboot = $3 WHERE connection_id = $1 AND vmid = $2;

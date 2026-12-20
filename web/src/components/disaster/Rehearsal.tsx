@@ -334,7 +334,7 @@ export function RehearsalReportView({ run, d }: { run: TestRun; d: DRReport }) {
                       {n.addresses.length ? (
                         n.addresses.join(", ")
                       ) : (
-                        <span className="font-sans text-slate-400">{tr("c.disaster.rehearsal.niet_gemeld")}</span>
+                        <span className="font-sans text-slate-500 dark:text-slate-400">{tr("c.disaster.rehearsal.niet_gemeld")}</span>
                       )}
                       {n.agent_version && <span className="block font-sans text-slate-500">{tr("c.disaster.rehearsal.cf_agent", { agent_version: n.agent_version })}</span>}
                     </td>

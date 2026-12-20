@@ -8,7 +8,7 @@ zabbix_export:
     template: ClusterForge node by Zabbix agent
     name: ClusterForge node by Zabbix agent
     description: Bewaking van een ClusterForge-HA-node (CF-service, keepalived/VIP's, Patroni/PostgreSQL, etcd, standby, geheugen/OOM, schijf, certificaat). ClusterForge zet de collector en de UserParameter
-      zelf op de node (Monitoring > Zabbix > Templates, plugin Zabbix-templates). Versie 1.1 van 7/12/2026.
+      zelf op de node (Monitoring > Zabbix > Templates, plugin Zabbix-templates). Versie 1.2 van 20/12/2026.
     groups:
     - name: Templates/ClusterForge
     items:

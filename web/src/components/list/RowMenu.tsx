@@ -144,7 +144,7 @@ export function RowMenu({
           style={{ top: pos.top, right: pos.right, transform: pos.up ? "translateY(-100%)" : undefined }}
           className="fixed z-50 max-h-[80vh] min-w-52 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
         >
-          <div className="truncate px-3 pt-1 pb-1 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">{title ?? label}</div>
+          <div className="truncate px-3 pt-1 pb-1 text-[11px] font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{title ?? label}</div>
           {clean.map((i, n) =>
             i === "-" ? (
               <div key={`sep${n}`} role="separator" className="my-1 border-t border-slate-100 dark:border-slate-800" />
@@ -157,7 +157,7 @@ export function RowMenu({
                 className={cx(itemClass, "hover:bg-slate-100 focus:bg-slate-100 dark:hover:bg-slate-800 dark:focus:bg-slate-800")}
               >
                 <span>{i.label}</span>
-                {!!i.count && <span className="text-xs text-slate-400 tabular-nums">{i.count}</span>}
+                {!!i.count && <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{i.count}</span>}
               </Link>
             ) : (
               <button

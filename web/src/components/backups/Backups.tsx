@@ -24,7 +24,7 @@ import { useVerifyRuns } from "@/lib/verify";
 import { tr } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
-const none = <span className="text-slate-400">–</span>;
+const none = <span className="text-slate-500 dark:text-slate-400">–</span>;
 
 export function FreshnessBadge({ freshness, title }: { freshness: BackupFreshness; title?: string }) {
   const f = freshnessInfo[freshness];

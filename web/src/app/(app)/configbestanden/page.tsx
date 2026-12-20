@@ -110,7 +110,7 @@ function ClusterTable({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick | nul
               <tr key={p.path} className="border-t border-slate-100 dark:border-slate-800">
                 <td className="py-1 pr-3 font-mono text-xs">
                   {p.path} {p.differs && <Badge tone="amber">{tr("p.configbestanden.verschilt")}</Badge>} {p.secret && <Badge>{tr("p.configbestanden.geheim")}</Badge>}
-                  {p.validator && <span className="ml-1 text-slate-400">({p.validator})</span>}
+                  {p.validator && <span className="ml-1 text-slate-500 dark:text-slate-400">({p.validator})</span>}
                 </td>
                 {c.nodes.map((n) => {
                   const h = p.per_node[n.id];
@@ -126,7 +126,7 @@ function ClusterTable({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick | nul
                           {h}
                         </button>
                       ) : (
-                        <span className="text-xs text-slate-400">{tr("p.configbestanden.ontbreekt")}</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">{tr("p.configbestanden.ontbreekt")}</span>
                       )}
                     </td>
                   );

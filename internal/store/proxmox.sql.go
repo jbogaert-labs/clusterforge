@@ -430,6 +430,33 @@ func (q *Queries) ListProxmoxResources(ctx context.Context, connectionID uuid.UU
 	return items, nil
 }
 
+const listServiceDownMutes = `-- name: ListServiceDownMutes :many
+SELECT substr(item_id, length('servicedown:') + 1)::text AS key FROM attention_snoozes
+WHERE item_id LIKE 'servicedown:%' AND until > now()
+`
+
+// Regels van Dienst plat die gedempt zijn (opgeslagen als weggezette regel
+// met id servicedown:<key>).
+func (q *Queries) ListServiceDownMutes(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listServiceDownMutes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStoppedOnbootGuests = `-- name: ListStoppedOnbootGuests :many
 SELECT r.connection_id, c.name AS connection_name, r.vmid, r.type, r.name, r.pve_node, r.status_since,
        n.id AS node_id, n.hostname AS node_hostname, cl.id AS cluster_id, cl.name AS cluster_name, cl.environment AS cluster_env

@@ -55,7 +55,14 @@ type Service struct {
 	PollEvery time.Duration
 	tick      sync.Mutex
 	Changed   func()
+	// lastProxy is when the proxy assignment was last checked.
+	lastProxy time.Time
 }
+
+// ProxyEvery is how often managed hosts that Zabbix monitors from the
+// server are moved to their proxy (review 20/12: hosts kept landing on the
+// server).
+const ProxyEvery = 15 * time.Minute
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, runner *jobs.Runner, bus noderun.Bus, log *slog.Logger) *Service {
 	if log == nil {
@@ -515,13 +522,22 @@ func (s *Service) applySteps(ctx context.Context, j *jobs.Job, p applyParams) er
 		if n.Docker && set.DockerTemplate != "" {
 			tpls = append(tpls, set.DockerTemplate)
 		}
+		proxy, viaProxy, err := resolveProxy(ctx, api, set.Proxy, n.Hostname)
+		if err != nil {
+			return err
+		}
 		id, err := api.CreateHost(ctx, NewHost{Name: n.Hostname, IP: n.IP, Group: set.HostGroup, Templates: tpls,
-			Proxy: set.Proxy, Identity: cfg.PSKIdentity, PSK: psk})
+			ProxyID: proxy.ID, Identity: cfg.PSKIdentity, PSK: psk})
 		if err != nil {
 			return err
 		}
 		hostID = id
 		st.Logf("Host %s aangemaakt (hostid %s) in groep %s met %s.", n.Hostname, id, set.HostGroup, strings.Join(tpls, ", "))
+		if viaProxy {
+			st.Logf("Bewaakt via proxy %s.", proxy.Name)
+		} else {
+			st.Logf("Bewaakt door de Zabbix-server zelf (geen proxy online of zo ingesteld).")
+		}
 		return nil
 	}); err != nil {
 		return err
@@ -565,6 +581,12 @@ func (s *Service) Tick(ctx context.Context) error {
 		return err
 	}
 	now := s.Now()
+	if now.Sub(s.lastProxy) >= ProxyEvery {
+		s.lastProxy = now
+		if err := s.assignProxies(ctx, set, nodes); err != nil {
+			s.log.Warn("Zabbix-proxytoewijzing mislukt", "err", err)
+		}
+	}
 	for _, n := range nodes {
 		if !n.Online || !n.Supported || (n.Prod() && !set.AutoProd) || n.ApplyRunning {
 			continue
@@ -589,6 +611,54 @@ func (s *Service) Tick(ctx context.Context) error {
 		if _, err := s.Apply(ctx, events.System(), n.NodeID); err != nil {
 			s.log.Warn("Zabbix-agent automatisch toepassen mislukt", "node", n.Hostname, "err", err)
 		}
+	}
+	return nil
+}
+
+// assignProxies moves the hosts ClusterForge manages that Zabbix monitors
+// from the server to the proxy they belong to (automatic or the configured
+// one). Hosts without an agent interface stay where they are.
+func (s *Service) assignProxies(ctx context.Context, set Settings, nodes []Node) error {
+	if set.Proxy == ProxyServer {
+		return nil
+	}
+	names := map[string]string{}
+	var ids []string
+	for _, n := range nodes {
+		if n.Managed && n.ZabbixHostID != "" {
+			ids = append(ids, n.ZabbixHostID)
+			names[n.ZabbixHostID] = n.Hostname
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	api, err := s.client(set)
+	if err != nil {
+		return err
+	}
+	onServer, err := api.HostOnServer(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range onServer {
+		p, ok, err := resolveProxy(ctx, api, set.Proxy, names[id])
+		if err != nil {
+			return err
+		}
+		if !ok {
+			// No proxy online: the server keeps the host for now.
+			return nil
+		}
+		if err := api.SetProxy(ctx, id, p.ID); err != nil {
+			return err
+		}
+		s.log.Info("Zabbix-host naar proxy verplaatst", "host", names[id], "proxy", p.Name)
+		if s.ev == nil {
+			continue
+		}
+		_ = s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "zabbix_host", SubjectID: id,
+			Action: "zabbixagent.proxy_assigned", Payload: map[string]any{"host": names[id], "proxy": p.Name}})
 	}
 	return nil
 }

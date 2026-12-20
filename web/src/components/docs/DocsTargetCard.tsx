@@ -161,7 +161,7 @@ function TargetStatus({
               </span>
             </span>
           ) : (
-            <span className="text-slate-400">{tr("c.docs.docstargetcard.nog_geen")}</span>
+            <span className="text-slate-500 dark:text-slate-400">{tr("c.docs.docstargetcard.nog_geen")}</span>
           )}
         </dd>
         <dt className="text-slate-500">{tr("c.docs.docstargetcard.gecontroleerd")}</dt>

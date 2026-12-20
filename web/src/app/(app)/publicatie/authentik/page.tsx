@@ -64,7 +64,7 @@ export default function PublishAuthentikPage() {
                               <Badge tone="amber">{tr("p.publicatie.authentik.zonder_forward_auth")}</Badge>
                             )
                           ) : (
-                            <span className="text-slate-400">{tr("p.publicatie.authentik.geen_host")}</span>
+                            <span className="text-slate-500 dark:text-slate-400">{tr("p.publicatie.authentik.geen_host")}</span>
                           )}
                         </td>
                         <td className={tdClass}>

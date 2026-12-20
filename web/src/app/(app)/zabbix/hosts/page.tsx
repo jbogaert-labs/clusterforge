@@ -175,7 +175,7 @@ function Hosts({ o }: { o: ZabbixOverview }) {
                         <span className="tabular-nums">{h.problems}</span>
                       </a>
                     ) : (
-                      <span className="text-slate-400">—</span>
+                      <span className="text-slate-500 dark:text-slate-400">—</span>
                     )}
                   </td>
                   <td className={cx(tdClass, "text-xs whitespace-nowrap")}>{h.proxy || <span className="text-slate-500">{tr("p.zabbix.hosts.server")}</span>}</td>

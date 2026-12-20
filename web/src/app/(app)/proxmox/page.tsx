@@ -319,7 +319,7 @@ function Guests({
                     <td className={`${tdClass} tabular-nums text-slate-500`}>{g.vmid}</td>
                     <td className={tdClass}>
                       <span className="font-medium">{g.name || "–"}</span>{" "}
-                      <span className="text-xs text-slate-400">{g.type === "lxc" ? tr("common.container_2") : "VM"}</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">{g.type === "lxc" ? tr("common.container_2") : "VM"}</span>
                       {g.sandbox && (
                         <span className="ml-1" title={tr("p.proxmox.tijdelijke_vm_van_een_back")}>
                           <Badge tone="blue">{tr("common.sandbox")}</Badge>
@@ -362,7 +362,7 @@ function Guests({
                     {isAdmin && (
                       <td className={`${tdClass} text-right`}>
                         {g.sandbox ? (
-                          <span className="text-xs text-slate-400">–</span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400">–</span>
                         ) : (
                           <GuestActions proxmoxId={conn.id} guest={g} hosts={hosts} onResult={onResult} />
                         )}
@@ -392,7 +392,7 @@ function NodeCell({ conn, guest, nodes, isAdmin }: { conn: ProxmoxConnection; gu
       </Link>
     );
   }
-  if (!isAdmin || guest.template || guest.sandbox) return <span className="text-slate-400">–</span>;
+  if (!isAdmin || guest.template || guest.sandbox) return <span className="text-slate-500 dark:text-slate-400">–</span>;
   const link = { connection_id: conn.id, vmid: guest.vmid };
   const short = guest.name.toLowerCase();
   const match = nodes.find((n) => !n.proxmox && (n.hostname.toLowerCase() === short || n.hostname.toLowerCase().split(".")[0] === short));

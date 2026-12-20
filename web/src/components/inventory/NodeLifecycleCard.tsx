@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { NodeImpact } from "@/components/deps/ImpactList";
+import { RetireNodeButton } from "@/components/inventory/RetireButton";
 import { Modal } from "@/components/Modal";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
@@ -90,6 +91,12 @@ export function NodeLifecycleCard({
               {tr("c.inventory.nodelifecyclecard.herstarten")}</Button>
             <Button variant="secondary-danger" disabled={!!busy || !usable} onClick={() => setDialog("shutdown")}>
               {tr("c.inventory.nodelifecyclecard.afsluiten")}</Button>
+            <RetireNodeButton node={node} />
+          </div>
+        )}
+        {isAdmin && node.lifecycle === "decommissioned" && (
+          <div className="flex flex-wrap gap-2">
+            <RetireNodeButton node={node} />
           </div>
         )}
       </div>

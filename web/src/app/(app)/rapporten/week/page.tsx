@@ -1061,7 +1061,7 @@ function CompareCard({
                   <td className={tdClass}>{fmt(b)}</td>
                   <td className={tdClass}>
                     {!known || Math.abs(diff) < 1e-9 ? (
-                      <span className="text-slate-400">{tr("p.rapporten.week.gelijk")}</span>
+                      <span className="text-slate-500 dark:text-slate-400">{tr("p.rapporten.week.gelijk")}</span>
                     ) : (
                       <Badge tone={good ? "green" : "red"}>
                         {diff > 0 ? "+" : "−"}

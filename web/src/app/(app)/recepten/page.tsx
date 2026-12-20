@@ -261,7 +261,7 @@ function Plan({ recipe }: { recipe: RecipeParsed }) {
                 {notifies(s.spec).length > 0 && (
                   <span className="text-xs text-slate-500">{tr("p.recepten.herstart_bij_wijziging", { notifies: notifies(s.spec).join(", ") })}</span>
                 )}
-                <span className="text-xs text-slate-400">{tr("p.recepten.regel", { line: s.line })}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">{tr("p.recepten.regel", { line: s.line })}</span>
               </li>
             ))}
           </ol>

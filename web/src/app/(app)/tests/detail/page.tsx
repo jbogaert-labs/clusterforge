@@ -90,8 +90,8 @@ function TestRunInner() {
                   <span>{isBackup || rehearsal ? tr("p.tests.detail.wordt_afgebroken_en_opgeruimd") : tr("p.tests.detail.wordt_afgebroken_en_hersteld")}</span>
                 )}
                 <span>{fmt.format(new Date(run.data.created_at))}</span>
-                {run.data.trigger === "schedule" && <span className="text-slate-400">{tr("p.tests.detail.gepland_in_het_testvenster")}</span>}
-                {run.data.requested_by && <span className="text-slate-400">{tr("p.tests.detail.door", { requested_by: run.data.requested_by })}</span>}
+                {run.data.trigger === "schedule" && <span className="text-slate-500 dark:text-slate-400">{tr("p.tests.detail.gepland_in_het_testvenster")}</span>}
+                {run.data.requested_by && <span className="text-slate-500 dark:text-slate-400">{tr("p.tests.detail.door", { requested_by: run.data.requested_by })}</span>}
               </span>
             }
             actions={

@@ -320,9 +320,9 @@ function SchemaTree({
                         onClick={() => setOpen(expanded ? undefined : key)}
                         className="flex min-w-0 flex-1 items-center gap-1 rounded px-1 py-0.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
                       >
-                        <span className="w-3 text-slate-400">{expanded ? "▾" : "▸"}</span>
+                        <span className="w-3 text-slate-500 dark:text-slate-400">{expanded ? "▾" : "▸"}</span>
                         <span className="truncate font-mono">
-                          {target.engine === "postgresql" && t.schema !== "public" && <span className="text-slate-400">{t.schema}.</span>}
+                          {target.engine === "postgresql" && t.schema !== "public" && <span className="text-slate-500 dark:text-slate-400">{t.schema}.</span>}
                           {t.name}
                         </span>
                         {t.view && <Badge>{tr("dbc.view")}</Badge>}
@@ -423,7 +423,7 @@ function Agents({ target, run, journal, journalError }: { target: ConsoleTarget;
                 )}
               </header>
               <ul className="min-h-16 space-y-0.5 px-3 py-2 font-mono text-xs" aria-label={tr("dbc.agent_log")}>
-                {lines.length === 0 ? <li className="text-slate-400">{tr("dbc.no_steps")}</li> : lines.map((l, i) => <LogRow key={i} l={l} />)}
+                {lines.length === 0 ? <li className="text-slate-500 dark:text-slate-400">{tr("dbc.no_steps")}</li> : lines.map((l, i) => <LogRow key={i} l={l} />)}
               </ul>
               <div className="border-t border-slate-200 px-3 py-2 dark:border-slate-800">
                 <p className="mb-1 text-xs font-medium text-slate-500">{tr("dbc.journal", { unit })}</p>
@@ -440,7 +440,7 @@ function Agents({ target, run, journal, journalError }: { target: ConsoleTarget;
 function LogRow({ l }: { l: ConsoleLogLine }) {
   return (
     <li className={cx("break-words", levelClass[l.level] ?? levelClass.info)}>
-      <span className="mr-1.5 text-slate-400">{time(l.at)}</span>
+      <span className="mr-1.5 text-slate-500 dark:text-slate-400">{time(l.at)}</span>
       {logText(l)}
       {l.detail && <span className="block pl-14 text-slate-500 dark:text-slate-400">{l.detail}</span>}
     </li>
@@ -454,7 +454,7 @@ function JournalLines({ lines, error }: { lines: NonNullable<Journal>["entries"]
     if (box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [lines.length]);
   if (error) return <p className="text-xs text-amber-700 dark:text-amber-300">{error}</p>;
-  if (lines.length === 0) return <p className="text-xs text-slate-400">{tr("dbc.journal_empty")}</p>;
+  if (lines.length === 0) return <p className="text-xs text-slate-500 dark:text-slate-400">{tr("dbc.journal_empty")}</p>;
   return (
     <div ref={box} className="max-h-48 overflow-y-auto rounded bg-slate-950 p-2 font-mono text-[11px] leading-4 text-slate-200">
       {lines.map((e, i) => (
@@ -525,7 +525,7 @@ function ResultTable({ r }: { r: ConsoleResult }) {
           <table className="w-full text-left font-mono text-xs">
             <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800">
               <tr>
-                <th className="px-2 py-1.5 text-right font-normal text-slate-400">#</th>
+                <th className="px-2 py-1.5 text-right font-normal text-slate-500 dark:text-slate-400">#</th>
                 {r.columns.map((c, i) => (
                   <th key={i} className="px-2 py-1.5 font-semibold whitespace-nowrap">
                     {c}
@@ -536,10 +536,10 @@ function ResultTable({ r }: { r: ConsoleResult }) {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {r.rows.map((row, i) => (
                 <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                  <td className="px-2 py-1 text-right text-slate-400">{i + 1}</td>
+                  <td className="px-2 py-1 text-right text-slate-500 dark:text-slate-400">{i + 1}</td>
                   {row.map((v, j) => (
                     <td key={j} className="max-w-md truncate px-2 py-1 whitespace-nowrap" title={v ?? "NULL"}>
-                      {v == null ? <span className="text-slate-400 italic">NULL</span> : v}
+                      {v == null ? <span className="text-slate-500 dark:text-slate-400 italic">NULL</span> : v}
                     </td>
                   ))}
                 </tr>

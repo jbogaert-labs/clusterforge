@@ -57,6 +57,21 @@ function timeTicks(_u: uPlot, splits: number[]) {
   });
 }
 
+// seriesStats gives the last, lowest and highest measured value of a line,
+// or null when it has no measurements.
+export function seriesStats(values: readonly (number | null | undefined)[]) {
+  let last: number | null = null;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const v of values) {
+    if (v == null || Number.isNaN(v)) continue;
+    last = v;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  return last === null ? null : { last, min, max };
+}
+
 export function formatValue(v: number, unit: Unit) {
   switch (unit) {
     case "percent":
@@ -171,7 +186,15 @@ export function TimeChart({
           label,
           stroke: palette[i % palette.length],
           width: 1.5,
-          value: (_u: uPlot, v: number | null) => (v == null ? "–" : fv(v)),
+          // Review 20/12: without the cursor on the chart the legend showed
+          // only "–"; it now shows last, min and max of the period.
+          value: (u: uPlot, v: number | null, si: number, idx: number | null) => {
+            if (idx != null) return v == null ? "–" : fv(v);
+            const st = seriesStats((u.data[si] ?? []) as (number | null)[]);
+            return st === null
+              ? "–"
+              : tr("c.charts.timechart.laatst_min_max", { last: fv(st.last), min: fv(st.min), max: fv(st.max) });
+          },
         })),
       ],
       axes: [

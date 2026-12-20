@@ -119,7 +119,7 @@ export function CrowdSecNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
               <ul className="space-y-1 text-sm">
                 {n.plan.profiles.map((p) => (
                   <li key={p.key}>
-                    <span className={cx("font-medium", p.origin === "off" && "text-slate-400 line-through")}>{p.name}</span>{" "}
+                    <span className={cx("font-medium", p.origin === "off" && "text-slate-500 dark:text-slate-400 line-through")}>{p.name}</span>{" "}
                     <span className="text-xs text-slate-500">
                       {originLabel[p.origin]}
                       {p.reason && ` (${p.reason})`}

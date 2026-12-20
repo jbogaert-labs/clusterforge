@@ -114,7 +114,7 @@ export function SeaweedCard({ seaweed: s }: { seaweed: Seaweed }) {
                 <tr key={`${p.role}-${p.pid}`}>
                   <td className={tdClass}>
                     {p.role}
-                    <div className="text-[11px] text-slate-400">{owner(p)}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{owner(p)}</div>
                   </td>
                   <td className={`${tdClass} tabular-nums`}>
                     {Object.entries(p.ports ?? {})

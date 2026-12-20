@@ -1,7 +1,7 @@
 "use client";
 
-import { SectionNav } from "@/components/shell/SectionNav";
-import { Tile, TileGrid } from "@/components/Tiles";
+import { Tabs } from "@/components/Tabs";
+import { Tile, TileGrid, ViewToggle } from "@/components/Tiles";
 import { ClusterZabbixTile } from "@/components/zabbix/NodeZabbix";
 import { askConfirm } from "@/components/Confirm";
 import Link from "next/link";
@@ -64,8 +64,14 @@ import {
 import { useJobs } from "@/lib/proxmox";
 import { RecentChangesCard } from "@/components/whatbroke/WhatBroke";
 import { ReplaceCard } from "@/components/replace/ReplaceCard";
+import { RetireClusterButton } from "@/components/inventory/RetireButton";
 import { ClusterGrade, ClusterRiskCard } from "@/components/risk/Risk";
 import { tr, fmtLocale } from "@/lib/tr";
+
+// Review 20/12: the cluster page had a row of 25 jump links. The cards are
+// now grouped in six tabs; the tab is kept in ?tab= so a link can open it.
+const clusterTabs = ["overzicht", "configuratie", "netwerk", "herstel", "grafieken", "geschiedenis"] as const;
+type ClusterTab = (typeof clusterTabs)[number];
 
 export default function ClusterDetailPage() {
   return (
@@ -76,7 +82,10 @@ export default function ClusterDetailPage() {
 }
 
 function ClusterDetailInner() {
-  const id = useSearchParams().get("id") ?? "";
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
+  const tabParam = params.get("tab") as ClusterTab | null;
+  const tab: ClusterTab = tabParam && clusterTabs.includes(tabParam) ? tabParam : "overzicht";
   const cluster = useCluster(id);
   const info = useInfo();
   const isAdmin = useIsAdmin();
@@ -105,7 +114,7 @@ function ClusterDetailInner() {
                 <ClusterGrade clusterId={id} />
                 <EnvBadge env={cluster.data.environment} />
                 <span>{typeLabel(cluster.data.type)}</span>
-                <span className="text-slate-400">·</span>
+                <span className="text-slate-500 dark:text-slate-400">·</span>
                 <code className="text-xs">{cluster.data.slug}</code>
               </span>
             }
@@ -121,6 +130,7 @@ function ClusterDetailInner() {
                     <>
                       <Button variant="secondary" onClick={() => setEditing(true)}>
                         {tr("common.bewerken")}</Button>
+                      <RetireClusterButton c={cluster.data} />
                       {!cluster.data.git_managed && (
                         <Button variant="danger" disabled={remove.isPending} onClick={() => setDeleting(true)}>
                           {tr("common.verwijderen")}</Button>
@@ -131,7 +141,23 @@ function ClusterDetailInner() {
               )
             }
           />
-          <SectionNav views />
+          <div className="flex items-end gap-3">
+            <Tabs
+              className="min-w-0 flex-1"
+              label={tr("p.clusters.detail.tabs.label")}
+              value={tab}
+              onChange={(k) => {
+                const q = new URLSearchParams(params.toString());
+                if (k === "overzicht") q.delete("tab");
+                else q.set("tab", k);
+                router.replace(`/clusters/detail?${q.toString()}`, { scroll: false });
+              }}
+              tabs={clusterTabs.map((k) => ({ key: k, label: tr(`p.clusters.detail.tabs.${k}`) }))}
+            />
+            <span className="shrink-0 pb-1 print:hidden">
+              <ViewToggle />
+            </span>
+          </div>
           <ClusterMutedBanner clusterId={id} />
 
           {deleting && (
@@ -165,110 +191,140 @@ function ClusterDetailInner() {
             </Card>
           )}
 
-          <TileGrid>
-            <Tile wide>
-              <NodesCard c={cluster.data} isAdmin={isAdmin} />
-            </Tile>
-            {!editing && (
-              <Tile>
-                <Info c={cluster.data} />
-              </Tile>
+          <div role="tabpanel" aria-label={tr(`p.clusters.detail.tabs.${tab}`)}>
+            {tab === "overzicht" && (
+              <TileGrid>
+                <Tile wide>
+                  <NodesCard c={cluster.data} isAdmin={isAdmin} />
+                </Tile>
+                {!editing && (
+                  <Tile>
+                    <Info c={cluster.data} />
+                  </Tile>
+                )}
+                <Tile>
+                  <ClusterRiskCard clusterId={id} isAdmin={isAdmin} />
+                </Tile>
+                <Tile>
+                  <ClusterDriftCard clusterId={id} isAdmin={isAdmin} />
+                </Tile>
+                <Tile>
+                  <ClusterAppsCard clusterId={id} />
+                </Tile>
+                <Tile wide>
+                  <RecentChangesCard kind="cluster" id={id} />
+                </Tile>
+              </TileGrid>
             )}
-            <Tile>
-              <ClusterRiskCard clusterId={id} isAdmin={isAdmin} />
-            </Tile>
-            <Tile wide>
-              <RecentChangesCard kind="cluster" id={id} />
-            </Tile>
-            <Tile>
-              <ClusterDriftCard clusterId={id} isAdmin={isAdmin} />
-            </Tile>
-            <Tile>
-              <ClusterAppsCard clusterId={id} />
-            </Tile>
-            {cluster.data.template_name && (
-              <Tile>
-                <SpecCard cluster={cluster.data} isAdmin={isAdmin} />
-              </Tile>
+            {tab === "configuratie" && (
+              <TileGrid>
+                {cluster.data.template_name && (
+                  <Tile>
+                    <SpecCard cluster={cluster.data} isAdmin={isAdmin} />
+                  </Tile>
+                )}
+                {cluster.data.template_name && (
+                  <Tile>
+                    <GitCard c={cluster.data} isAdmin={isAdmin} />
+                  </Tile>
+                )}
+                <Tile>
+                  <ClusterDatabaseCard c={cluster.data} isAdmin={isAdmin} />
+                </Tile>
+                {cluster.data.template_name === "postfix-relay" && (
+                  <Tile wide>
+                    <MailRelayCard clusterId={id} isAdmin={isAdmin} />
+                  </Tile>
+                )}
+                {cluster.data.template_name === "postfix-relay" && (
+                  <Tile wide>
+                    <NtfyCard clusterId={id} isAdmin={isAdmin} />
+                  </Tile>
+                )}
+                {cluster.data.template_name?.startsWith("eigen-") && (
+                  <Tile>
+                    <ConnectionCard clusterId={id} isAdmin={isAdmin} />
+                  </Tile>
+                )}
+                <Tile>
+                  <ClusterDocsCard clusterId={id} />
+                </Tile>
+              </TileGrid>
             )}
-            {cluster.data.template_name && (
-              <Tile>
-                <GitCard c={cluster.data} isAdmin={isAdmin} />
-              </Tile>
+            {tab === "netwerk" && (
+              <TileGrid>
+                <Tile wide>
+                  <VipsCard c={cluster.data} isAdmin={isAdmin} />
+                </Tile>
+                <Tile wide>
+                  <ClusterNetReqsCard clusterId={id} isAdmin={isAdmin} />
+                </Tile>
+                <Tile>
+                  <ClusterDepsCard clusterId={id} isAdmin={isAdmin} />
+                </Tile>
+              </TileGrid>
             )}
-            <Tile wide>
-              <VipsCard c={cluster.data} isAdmin={isAdmin} />
-            </Tile>
-            {cluster.data.vips.length > 0 && (
-              <Tile wide>
-                <ReplaceCard c={cluster.data} isAdmin={isAdmin} />
-              </Tile>
+            {tab === "herstel" && (
+              <TileGrid>
+                <Tile>
+                  <ClusterBackupsCard clusterId={id} isAdmin={isAdmin} />
+                </Tile>
+                <Tile>
+                  <FailoverCard clusterId={id} isAdmin={isAdmin} />
+                </Tile>
+                {cluster.data.vips.length > 0 && (
+                  <Tile wide>
+                    <ReplaceCard c={cluster.data} isAdmin={isAdmin} />
+                  </Tile>
+                )}
+                <Tile>
+                  <DisasterCard clusterId={id} isAdmin={isAdmin} />
+                </Tile>
+              </TileGrid>
             )}
-            <Tile>
-              <ClusterDatabaseCard c={cluster.data} isAdmin={isAdmin} />
-            </Tile>
-            {cluster.data.template_name === "postfix-relay" && (
-              <Tile wide>
-                <MailRelayCard clusterId={id} isAdmin={isAdmin} />
-              </Tile>
-            )}
-            {cluster.data.template_name === "postfix-relay" && (
-              <Tile wide>
-                <NtfyCard clusterId={id} isAdmin={isAdmin} />
-              </Tile>
-            )}
-            {cluster.data.template_name?.startsWith("eigen-") && (
-              <Tile>
-                <ConnectionCard clusterId={id} isAdmin={isAdmin} />
-              </Tile>
-            )}
-            <Tile wide>
-              <ClusterNetReqsCard clusterId={id} isAdmin={isAdmin} />
-            </Tile>
-            <Tile>
-              <ClusterDepsCard clusterId={id} isAdmin={isAdmin} />
-            </Tile>
-            <Tile>
-              <ClusterBackupsCard clusterId={id} isAdmin={isAdmin} />
-            </Tile>
-            <Tile>
-              <FailoverCard clusterId={id} isAdmin={isAdmin} />
-            </Tile>
-            <Tile>
-              <DisasterCard clusterId={id} isAdmin={isAdmin} />
-            </Tile>
-            <Tile>
-              <ClusterDocsCard clusterId={id} />
-            </Tile>
-            {(jobs.data?.length ?? 0) > 0 && (
-              <Tile wide>
-                <Card title={tr("common.taken")}>
-                  <JobList jobs={jobs.data!} />
-                </Card>
-              </Tile>
-            )}
-            <Tile wide>
-              <HistoryCard filter={{ cluster: id }} isAdmin={isAdmin} />
-            </Tile>
-            <ClusterZabbixTile clusterId={id} />
-            {cluster.data.nodes.some((n) => n.agent) && (
-              <Tile wide tall>
-                <MetricsPanels
-                  kind="cluster"
-                  id={id}
-                  actions={
-                    <GrafanaButton
-                      href={grafanaLink(info.data?.grafana_cluster_url ?? "", {
-                        cluster: cluster.data.slug,
-                        cluster_id: cluster.data.id,
-                        env: cluster.data.environment,
-                      })}
+            {tab === "grafieken" && (
+              <TileGrid>
+                {cluster.data.nodes.some((n) => n.agent) ? (
+                  <Tile wide tall>
+                    <MetricsPanels
+                      kind="cluster"
+                      id={id}
+                      actions={
+                        <GrafanaButton
+                          href={grafanaLink(info.data?.grafana_cluster_url ?? "", {
+                            cluster: cluster.data.slug,
+                            cluster_id: cluster.data.id,
+                            env: cluster.data.environment,
+                          })}
+                        />
+                      }
                     />
-                  }
-                />
-              </Tile>
+                  </Tile>
+                ) : (
+                  <Tile wide>
+                    <Card title={tr("p.clusters.detail.tabs.grafieken")}>
+                      <Empty>{tr("p.clusters.detail.tabs.geen_grafieken")}</Empty>
+                    </Card>
+                  </Tile>
+                )}
+                <ClusterZabbixTile clusterId={id} />
+              </TileGrid>
             )}
-          </TileGrid>
+            {tab === "geschiedenis" && (
+              <TileGrid>
+                {(jobs.data?.length ?? 0) > 0 && (
+                  <Tile wide>
+                    <Card title={tr("common.taken")}>
+                      <JobList jobs={jobs.data!} />
+                    </Card>
+                  </Tile>
+                )}
+                <Tile wide>
+                  <HistoryCard filter={{ cluster: id }} isAdmin={isAdmin} />
+                </Tile>
+              </TileGrid>
+            )}
+          </div>
         </div>
       )}
     </QueryState>
@@ -278,9 +334,9 @@ function ClusterDetailInner() {
 function Info({ c }: { c: ClusterDetail }) {
   const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
   const rows: [string, React.ReactNode][] = [
-    [tr("common.beschrijving"), c.description || <span className="text-slate-400">{tr("common.geen")}</span>],
-    [tr("p.clusters.detail.owners"), c.owners.length ? c.owners.map((o) => o.username).join(", ") : <span className="text-slate-400">{tr("common.geen")}</span>],
-    [tr("p.clusters.detail.tags"), c.tags.length ? <Tags tags={c.tags} /> : <span className="text-slate-400">{tr("common.geen")}</span>],
+    [tr("common.beschrijving"), c.description || <span className="text-slate-500 dark:text-slate-400">{tr("common.geen")}</span>],
+    [tr("p.clusters.detail.owners"), c.owners.length ? c.owners.map((o) => o.username).join(", ") : <span className="text-slate-500 dark:text-slate-400">{tr("common.geen")}</span>],
+    [tr("p.clusters.detail.tags"), c.tags.length ? <Tags tags={c.tags} /> : <span className="text-slate-500 dark:text-slate-400">{tr("common.geen")}</span>],
     ...(c.template_name
       ? ([
           [
@@ -296,7 +352,7 @@ function Info({ c }: { c: ClusterDetail }) {
       : []),
     [
       tr("p.clusters.detail.git_repository"),
-      c.git_repo_url ? <code className="text-xs break-all">{c.git_repo_url}</code> : <span className="text-slate-400">{tr("common.geen")}</span>,
+      c.git_repo_url ? <code className="text-xs break-all">{c.git_repo_url}</code> : <span className="text-slate-500 dark:text-slate-400">{tr("common.geen")}</span>,
     ],
     [tr("p.clusters.detail.laatst_gewijzigd"), fmt.format(new Date(c.updated_at))],
   ];
@@ -419,9 +475,9 @@ function NodesCard({ c, isAdmin: admin }: { c: ClusterDetail; isAdmin: boolean }
                         {n.hostname}
                       </Link>
                     </td>
-                    <td className={tdClass}>{n.role || <span className="text-slate-400">–</span>}</td>
+                    <td className={tdClass}>{n.role || <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
                     <td className={`${tdClass} font-mono text-xs`}>
-                      {n.primary_ip ?? <span className="text-slate-400">–</span>}
+                      {n.primary_ip ?? <span className="text-slate-500 dark:text-slate-400">–</span>}
                     </td>
                     <td className={tdClass}>
                       {n.agent ? <StatusBadge status={n.status} reason={n.status_reason} /> : <AgentBadge agent={null} />}
@@ -541,9 +597,9 @@ function VipRow({ v, isAdmin }: { v: Vip; isAdmin: boolean }) {
   return (
     <tr>
       <td className={`${tdClass} font-mono text-xs`}>{v.address}</td>
-      <td className={tdClass}>{v.interface || <span className="text-slate-400">–</span>}</td>
-      <td className={`${tdClass} tabular-nums`}>{v.vrid ?? <span className="text-slate-400">–</span>}</td>
-      <td className={tdClass}>{v.owner_hostname ?? <span className="text-slate-400">{tr("p.clusters.detail.onbekend")}</span>}</td>
+      <td className={tdClass}>{v.interface || <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
+      <td className={`${tdClass} tabular-nums`}>{v.vrid ?? <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
+      <td className={tdClass}>{v.owner_hostname ?? <span className="text-slate-500 dark:text-slate-400">{tr("p.clusters.detail.onbekend")}</span>}</td>
       <td className={tdClass}>{v.description}</td>
       {isAdmin && (
         <td className={`${tdClass} whitespace-nowrap text-right`}>

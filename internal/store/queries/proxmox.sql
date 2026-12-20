@@ -124,3 +124,9 @@ JOIN nodes n ON n.id = f.node_id
 LEFT JOIN clusters cl ON cl.id = n.cluster_id
 WHERE f.facts ? 'stuck' AND f.collected_at > sqlc.arg('since')::timestamptz AND n.lifecycle = 'active'
 ORDER BY n.hostname;
+
+-- name: ListServiceDownMutes :many
+-- Regels van Dienst plat die gedempt zijn (opgeslagen als weggezette regel
+-- met id servicedown:<key>).
+SELECT substr(item_id, length('servicedown:') + 1)::text AS key FROM attention_snoozes
+WHERE item_id LIKE 'servicedown:%' AND until > now();

@@ -4180,6 +4180,7 @@
 "PBS gaf geen fingerprint van zijn certificaat": "PBS returned no fingerprint of its certificate",
 "PBS weigerde de aanroep": "PBS refused the call",
 "PSK van Zabbix-agent vernieuwd": "Zabbix agent PSK renewed",
+"Zabbix-proxy aan node toegewezen": "Zabbix proxy assigned to node",
 "Pakket %%s: %%d bestand(en) in %%s, %%d voor de Zabbix-server, collector %%s.": "Package %%s: %%d file(s) in %%s, %%d for the Zabbix server, collector %%s.",
 "Pakketlijst ophalen mislukt: %s": "Fetching package list failed: %s",
 "Pakketten bijwerken op %s": "Updating packages on %s",

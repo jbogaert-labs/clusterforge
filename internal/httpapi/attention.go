@@ -568,8 +568,14 @@ func attentionFinish(items []gen.AttentionItem, red gen.AttentionItemTone) gen.A
 		}
 		return b.Count - a.Count
 	})
+	// Menutellers alleen voor rood (beoordeling GUI v2, 20/12): met elke
+	// oranje regel erbij stond het menu vol 99+ en zag je niets meer. Oranje
+	// blijft in Wat moet ik doen staan.
 	badges := map[string]gen.AttentionBadge{}
 	for _, it := range items {
+		if it.Tone != red {
+			continue
+		}
 		href, _, _ := strings.Cut(it.Href, "#")
 		href, _, _ = strings.Cut(href, "?")
 		// Kwetsbaarheden is één menu-item met tabbladen.
@@ -589,9 +595,7 @@ func attentionFinish(items []gen.AttentionItem, red gen.AttentionItemTone) gen.A
 		}
 		b := badges[href]
 		b.Count += it.Count
-		if b.Tone != gen.AttentionBadgeToneRed {
-			b.Tone = gen.AttentionBadgeTone(it.Tone)
-		}
+		b.Tone = gen.AttentionBadgeToneRed
 		badges[href] = b
 	}
 	if items == nil {

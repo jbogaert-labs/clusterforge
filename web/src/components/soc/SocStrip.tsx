@@ -65,7 +65,7 @@ export function SocStrip() {
           </div>
         ))}
       </dl>
-      <span aria-hidden className="absolute top-3 right-4 text-slate-400 sm:static group-hover:text-slate-600 dark:group-hover:text-slate-200">
+      <span aria-hidden className="absolute top-3 right-4 text-slate-500 dark:text-slate-400 sm:static group-hover:text-slate-600 dark:group-hover:text-slate-200">
         ›
       </span>
     </Link>

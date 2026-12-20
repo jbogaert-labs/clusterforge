@@ -169,6 +169,7 @@ func (q *Queries) ListClusterOwners(ctx context.Context, clusterID uuid.UUID) ([
 const listClusters = `-- name: ListClusters :many
 SELECT c.id, c.slug, c.name, c.description, c.type, c.environment, c.git_repo_url, c.tags, c.status, c.spec, c.spec_revision, c.template_name, c.template_version, c.created_at, c.updated_at, c.status_reason, c.status_since, c.git_repo_id, c.applied_revision, c.rto_target_minutes, c.rpo_target_hours, c.apply_snapshot,
        (SELECT count(*) FROM nodes n WHERE n.cluster_id = c.id)::int AS node_count,
+       (SELECT count(*) FROM nodes n WHERE n.cluster_id = c.id AND n.lifecycle <> 'decommissioned')::int AS active_node_count,
        (SELECT count(*) FROM vips v WHERE v.cluster_id = c.id)::int AS vip_count,
        (SELECT count(*) FROM nodes n JOIN drift_checks d ON d.node_id = n.id
         WHERE n.cluster_id = c.id AND n.lifecycle = 'active' AND d.status = 'drift')::int AS drift_nodes,
@@ -181,12 +182,13 @@ ORDER BY c.name
 `
 
 type ListClustersRow struct {
-	Cluster        Cluster
-	NodeCount      int32
-	VipCount       int32
-	DriftNodes     int32
-	DriftUnknown   int32
-	DriftCheckedAt interface{}
+	Cluster         Cluster
+	NodeCount       int32
+	ActiveNodeCount int32
+	VipCount        int32
+	DriftNodes      int32
+	DriftUnknown    int32
+	DriftCheckedAt  interface{}
 }
 
 // Met de samenvatting van de drift over de actieve nodes: hoeveel drift
@@ -225,6 +227,7 @@ func (q *Queries) ListClusters(ctx context.Context) ([]ListClustersRow, error) {
 			&i.Cluster.RpoTargetHours,
 			&i.Cluster.ApplySnapshot,
 			&i.NodeCount,
+			&i.ActiveNodeCount,
 			&i.VipCount,
 			&i.DriftNodes,
 			&i.DriftUnknown,

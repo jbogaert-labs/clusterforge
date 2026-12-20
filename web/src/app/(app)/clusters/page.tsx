@@ -40,15 +40,21 @@ function ClustersInner() {
   const [search, setSearch] = useUrlFilter("zoek");
   const [env, setEnv] = useUrlFilter("omgeving");
   const [attentionParam, setAttentionParam] = useUrlFilter("aandacht");
+  // Afgebouwde clusters (alle nodes uit dienst) alleen op vraag.
+  const [retiredParam, setRetiredParam] = useUrlFilter("afgebouwd");
+  const showRetired = retiredParam === "1";
   const onlyAttention = attentionParam === "1";
   const setOnlyAttention = (on: boolean) => setAttentionParam(on ? "1" : "");
   const clusterMenu = useClusterMenu();
   useOpenFlag(tr("p.clusters.nieuw"), isAdmin, () => setAdding(true));
 
+  // Afgebouwd: alle nodes uit dienst (de status is dan "geen actieve nodes").
+  const retired = (c: Cluster) => c.node_count > 0 && c.active_node_count === 0;
   const filtered = useMemo(() => {
     const s = search.trim().toLowerCase();
     return (clusters.data ?? []).filter(
       (c) =>
+        retired(c) === showRetired &&
         (env === "" || c.environment === env) &&
         (s === "" ||
           c.name.toLowerCase().includes(s) ||
@@ -56,7 +62,7 @@ function ClustersInner() {
           c.tags.some((t) => t.includes(s)) ||
           typeLabel(c.type).toLowerCase().includes(s)),
     );
-  }, [clusters.data, search, env]);
+  }, [clusters.data, search, env, showRetired]);
 
   // Aandacht is alles wat afwijkt; wat in orde is, toont de lijst niet
   // apart (groen is stil).
@@ -64,10 +70,15 @@ function ClustersInner() {
     const f = backupOf.get(c.id);
     return !!f && f !== "ok";
   };
+  // Drift en een oude back-up staan in de kolom, maar tellen niet mee als
+  // aandacht (beoordeling GUI v2, 20/12): 16 van 17 clusters "aandacht"
+  // door drift zei niets meer.
   const needsAttention = (c: Cluster) =>
-    (c.status !== "healthy" && c.status !== "unknown") || c.drift.status === "drift" || (c.impact !== "none" && c.impacted_by.length > 0) || badBackup(c);
+    (c.status !== "healthy" && c.status !== "unknown") || (c.impact !== "none" && c.impacted_by.length > 0);
   const visible = onlyAttention ? filtered.filter(needsAttention) : filtered;
-  const all = clusters.data ?? [];
+  // De tegels tellen afgebouwde clusters niet mee.
+  const all = (clusters.data ?? []).filter((c) => !retired(c));
+  const retiredCount = (clusters.data ?? []).length - all.length;
   const healthy = all.filter((c) => c.status === "healthy").length;
   const attention = all.filter(needsAttention).length;
   const nodeCount = all.reduce((n, c) => n + c.node_count, 0);
@@ -135,10 +146,15 @@ function ClustersInner() {
                 <input type="checkbox" checked={onlyAttention} onChange={(e) => setOnlyAttention(e.target.checked)} />
                 {tr("c.list.alleen_met_aandacht")}
               </label>
-              {visible.length !== all.length && (
+              {!showRetired && visible.length !== all.length && (
                 <span className="text-sm text-slate-500" aria-live="polite">
                   {tr("c.list.getoond", { shown: visible.length, total: all.length })}
                 </span>
+              )}
+              {(retiredCount > 0 || showRetired) && (
+                <button type="button" className="text-sm text-sky-700 underline dark:text-sky-400" onClick={() => setRetiredParam(showRetired ? "" : "1")}>
+                  {showRetired ? tr("p.clusters.terug_naar_in_dienst") : tr("p.clusters.afgebouwd_verborgen", { count: retiredCount })}
+                </button>
               )}
             </div>
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -177,14 +193,14 @@ function ClustersInner() {
                         </span>
                       </td>
                       <td className={tdClass}>
-                        {needsAttention(c) || c.drift.status === "unknown" ? (
+                        {needsAttention(c) || c.drift.status === "drift" || c.drift.status === "unknown" || badBackup(c) ? (
                           <span className="flex flex-wrap gap-1">
                             <ImpactBadge impact={c.impact} by={c.impacted_by} />
                             <DriftBadge drift={c.drift} href={`/clusters/detail?id=${c.id}`} />
                             {badBackup(c) && <BackupBadge freshness={backupOf.get(c.id)} />}
                           </span>
                         ) : (
-                          <span className="text-slate-400">–</span>
+                          <span className="text-slate-500 dark:text-slate-400">–</span>
                         )}
                       </td>
                       <td className={tdClass}>{typeLabel(c.type)}</td>

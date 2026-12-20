@@ -87,11 +87,11 @@ function HostRow({
       </td>
       <td className={tdClass + " tabular-nums"}>
         {!h.measured_at ? (
-          <span className="text-slate-400">
+          <span className="text-slate-500 dark:text-slate-400">
             {h.error || tr("common.nog_niet_gemeten")}
           </span>
         ) : !h.zfs ? (
-          <span className="text-slate-400">{tr("p.proxmox.zfs.geen_zfs")}</span>
+          <span className="text-slate-500 dark:text-slate-400">{tr("p.proxmox.zfs.geen_zfs")}</span>
         ) : (
           <>
             {h.current}%

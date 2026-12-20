@@ -1,0 +1,166 @@
+name: Security
+
+# Public security scanners on the code (CodeQL is in codeql.yml), the dependencies and the container
+# image. Results of Semgrep and Trivy go to the repository's
+# Security -> Code scanning tab as SARIF. govulncheck and the Trivy
+# dependency gate fail the run when a fixable vulnerability is reachable,
+# so it shows up on the pull request that introduces it.
+#
+# The DAST job (OWASP ZAP baseline) only ever scans a throwaway instance
+# that this workflow starts itself on the runner, never a real deployment.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly, so new advisories against unchanged code are still reported.
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0
+  SEMGREP_IMAGE: semgrep/semgrep:1.190.0
+  ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.1
+
+jobs:
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      # Exits non-zero only when our code actually calls a vulnerable
+      # function, in a dependency or in the Go standard library.
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Community rules only, no account or token. Findings are reported in
+      # Code scanning; they do not fail the run.
+      - name: semgrep scan
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --metrics=off \
+              --config p/default --config p/golang --config p/typescript --config p/dockerfile \
+              --exclude 'web/demo' --exclude '*_test.go' \
+              --sarif --output semgrep.sarif
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always() && hashFiles('semgrep.sarif') != ''
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  trivy-fs:
+    name: Trivy (dependencies and config)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Trivy runs from its pinned container image instead of a third-party
+      # action, so no extra code with access to the workflow token runs.
+      - name: report (SARIF)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$TRIVY_IMAGE" fs --quiet \
+            --scanners vuln,misconfig,secret --skip-dirs web/node_modules \
+            --format sarif --output trivy-fs.sarif .
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always() && hashFiles('trivy-fs.sarif') != ''
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+      - name: gate on fixable high and critical vulnerabilities
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$TRIVY_IMAGE" fs --quiet \
+            --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL \
+            --skip-dirs web/node_modules --exit-code 1 .
+
+  image:
+    name: Image scan and ZAP baseline
+    # Builds the full server image, so only on main, weekly and on demand.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build image
+        run: docker build -f deploy/Dockerfile -t clusterforge-server:scan .
+      - name: Trivy image report (SARIF)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out" "$TRIVY_IMAGE" \
+            image --quiet --format sarif --output /out/trivy-image.sarif clusterforge-server:scan
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always() && hashFiles('trivy-image.sarif') != ''
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
+      - name: Trivy image summary
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
+            image --quiet --severity HIGH,CRITICAL --ignore-unfixed clusterforge-server:scan
+
+      # DAST: start a disposable instance from the image just built, with
+      # the same compose file as the one-line install, and run the ZAP
+      # baseline (passive) scan against it on localhost only.
+      - name: start test instance
+        env:
+          CF_IMAGE: clusterforge-server:scan
+          POSTGRES_PASSWORD: zap-baseline-only
+          CF_SECURE_COOKIES: "false"
+        run: |
+          docker compose -f compose.yaml up -d server
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null && exit 0
+            sleep 5
+          done
+          docker compose -f compose.yaml logs server
+          exit 1
+      - name: ZAP baseline
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" "$ZAP_IMAGE" \
+            zap-baseline.py -t http://127.0.0.1:8080 -j -I \
+              -r zap-report.html -J zap-report.json -w zap-report.md
+      - name: ZAP summary
+        if: always()
+        run: test -f zap/zap-report.md && cat zap/zap-report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap-baseline
+          path: zap/
+          retention-days: 30
+      - name: stop test instance
+        if: always()
+        env:
+          CF_IMAGE: clusterforge-server:scan
+          POSTGRES_PASSWORD: zap-baseline-only
+        run: docker compose -f compose.yaml down -v

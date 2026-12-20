@@ -233,7 +233,7 @@ var classes = map[string]Class{
 	"zabbixpacks.imported": ClassChange, "zabbixpacks.import_failed": ClassInfo, "zabbixpacks.applied": ClassChange,
 	"zabbixpacks.removed": ClassChange, "zabbixpacks.apply_failed": ClassInfo, "zabbixpacks.cluster_host": ClassChange,
 	"zabbixagent.settings_changed": ClassChange, "zabbixagent.node_managed": ClassChange, "zabbixagent.node_unmanaged": ClassChange,
-	"zabbixagent.psk_rotated": ClassChange, "zabbixagent.apply_failed": ClassInfo,
+	"zabbixagent.psk_rotated": ClassChange, "zabbixagent.apply_failed": ClassInfo, "zabbixagent.proxy_assigned": ClassChange,
 	"zabbix.host_linked": ClassInfo, "zabbix.host_unlinked": ClassInfo,
 	"zabbix.dashboard_created": ClassInfo, "zabbix.dashboard_updated": ClassInfo, "zabbix.dashboard_deleted": ClassInfo,
 	"zabbix.problem_started": ClassSymptom, "zabbix.problem_resolved": ClassInfo,

@@ -1,5 +1,6 @@
 "use client";
 
+import { Tabs } from "@/components/Tabs";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
@@ -301,27 +302,13 @@ function DocView({
   return (
     <div className="min-w-0 space-y-4">
       {docRef.scope === "cluster" && (
-        <div
-          className="hidden gap-1 overflow-x-auto border-b border-slate-200 lg:flex print:hidden dark:border-slate-800"
-          role="tablist"
-        >
-          {chapters.map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={docRef.kind === k}
-              onClick={() => onOpen(clusterSlug, k)}
-              className={cx(
-                "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium",
-                docRef.kind === k
-                  ? "border-brand-600 text-brand-700 dark:border-sky-400 dark:text-white"
-                  : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white",
-              )}
-            >
-              {kindLabels[k]}
-            </button>
-          ))}
+        <div className="hidden lg:block print:hidden">
+          <Tabs
+            label={tr("p.documentatie.hoofdstukken")}
+            value={docRef.kind}
+            onChange={(k) => onOpen(clusterSlug, k)}
+            tabs={chapters.map((k) => ({ key: k, label: kindLabels[k] }))}
+          />
         </div>
       )}
       <article className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs sm:p-6 print:border-0 print:p-0 print:shadow-none dark:border-slate-800 dark:bg-slate-900">

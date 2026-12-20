@@ -108,13 +108,21 @@ WHERE r.started_at < now() - interval '90 days'
 -- stuurt (met exitcode, protocol.SyncBeforeSkip) telt wel: zo blijft een
 -- oude fout van die node, van vóór een failover of van een agent die dat
 -- nog niet kende, niet open.
-SELECT DISTINCT ON (r.job_id, r.node_id) r.job_id, r.node_id, n.hostname, r.result, r.exit_code, r.started_at,
+-- One index probe per job and node (cron_runs_latest_finished_idx) instead of
+-- sorting the whole table: this runs after every status round.
+SELECT j.id AS job_id, n.id AS node_id, n.hostname, r.result, r.exit_code, r.started_at,
        j.name, j.cluster_id, j.alert, j.enabled
-FROM cron_runs r
-JOIN cron_jobs j ON j.id = r.job_id
-JOIN nodes n ON n.id = r.node_id
-WHERE r.result IN ('ok', 'failed', 'timeout') OR (r.result = 'skipped' AND r.exit_code IS NOT NULL)
-ORDER BY r.job_id, r.node_id, r.started_at DESC;
+FROM cron_jobs j
+CROSS JOIN nodes n
+CROSS JOIN LATERAL (
+    SELECT cr.result, cr.exit_code, cr.started_at
+    FROM cron_runs cr
+    WHERE cr.job_id = j.id AND cr.node_id = n.id
+      AND (cr.result IN ('ok', 'failed', 'timeout') OR (cr.result = 'skipped' AND cr.exit_code IS NOT NULL))
+    ORDER BY cr.started_at DESC
+    LIMIT 1
+) r
+ORDER BY j.id, n.id;
 
 -- name: ListCronJobRunStarts :many
 -- De starttijden van de runs sinds @since, voor gemiste runs.

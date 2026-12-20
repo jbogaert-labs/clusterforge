@@ -481,7 +481,7 @@ function AttackersCard({ o, onOpen }: { o: SocOverview; onOpen: (ip: string) => 
                         {flag(a.country)} {a.country} <span className="text-slate-500">{a.as}</span>
                       </span>
                     ) : (
-                      <span className="text-slate-400">—</span>
+                      <span className="text-slate-500 dark:text-slate-400">—</span>
                     )}
                   </td>
                   <td className={cx(tdClass, "text-xs")}>
@@ -511,7 +511,7 @@ function AttackersCard({ o, onOpen }: { o: SocOverview; onOpen: (ip: string) => 
                     ) : a.kind === "extern" && a.alerts > 0 ? (
                       <Badge tone="amber">{tr("p.soc.niet_geband")}</Badge>
                     ) : (
-                      <span className="text-slate-400">—</span>
+                      <span className="text-slate-500 dark:text-slate-400">—</span>
                     )}
                   </td>
                 </tr>
@@ -583,7 +583,7 @@ const stateInfo: Record<string, StateInfo> = {
 };
 
 function State({ s }: { s: string }) {
-  if (!s) return <span className="text-slate-400">—</span>;
+  if (!s) return <span className="text-slate-500 dark:text-slate-400">—</span>;
   const i = stateInfo[s] ?? { label: s, tone: "slate", icon: "?" };
   return (
     <Badge tone={i.tone}>
@@ -669,7 +669,7 @@ function CoverageCard({ rows }: { rows: SocCoverage[] }) {
                           <Badge tone="amber">{tr("p.soc.beveiliging", { security_updates: r.security_updates })}</Badge>
                         </Link>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-500 dark:text-slate-400">—</span>
                       )}
                     </td>
                     {zabbix && (

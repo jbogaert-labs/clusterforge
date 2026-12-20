@@ -135,6 +135,10 @@ type restoreParams struct {
 	ComponentID uuid.UUID `json:"component_id"`
 	DumpID      uuid.UUID `json:"dump_id"`
 	Target      string    `json:"target"`
+	// Test: a scheduled restore test (restoretest.go). The copy is
+	// checked and dropped again; only the outcome stays.
+	Test     bool   `json:"test,omitempty"`
+	Database string `json:"database,omitempty"`
 }
 
 // restoreState is wat de stap van terugzetten onthoudt, zodat een hervatte
@@ -979,7 +983,7 @@ func (s *Service) runRestore(ctx context.Context, j *jobs.Job) error {
 	}
 	n := Node{NodeID: *d.NodeID, Hostname: d.Hostname}
 	pg := comp.Engine == protocol.DBPostgreSQL
-	return j.Step(ctx, fmt.Sprintf("%s terugzetten als %s op %s", d.File, p.Target, d.Hostname), func(ctx context.Context, st *jobs.Step) error {
+	err = j.Step(ctx, fmt.Sprintf("%s terugzetten als %s op %s", d.File, p.Target, d.Hostname), func(ctx context.Context, st *jobs.Step) error {
 		var state restoreState
 		if !st.State(&state) {
 			req := protocol.DBDumpRequest{Action: protocol.DBDumpRestore, Database: d.Database, File: d.File, Target: p.Target}
@@ -1012,6 +1016,14 @@ func (s *Service) runRestore(ctx context.Context, j *jobs.Job) error {
 		}
 		done := func(msg string) error {
 			s.dropRestoreLogin(ctx, st, comp, state.Role)
+			if p.Test {
+				// The test writes its own outcome after the check.
+				if msg != "" {
+					s.restoreTestEvent(ctx, comp, d, nil, msg)
+					return errors.New(msg)
+				}
+				return nil
+			}
 			return s.restoreEvent(ctx, j, comp, d, p.Target, msg)
 		}
 		reported := int64(0)
@@ -1042,7 +1054,9 @@ func (s *Service) runRestore(ctx context.Context, j *jobs.Job) error {
 				if r := res.Restores[i]; r.Error != "" {
 					return done(r.Error)
 				}
-				if pg {
+				if p.Test {
+					st.Logf("Klaar. %s staat naast %s; nu controleren.", p.Target, d.Database)
+				} else if pg {
 					st.Logf("Klaar. %s staat naast %s; kijk erin als root op %s met: runuser -u postgres -- psql %s", p.Target, d.Database, state.Primary, p.Target)
 				} else {
 					st.Logf("Klaar. %s staat naast %s; kijk erin als root op %s met: mariadb %s", p.Target, d.Database, d.Hostname, p.Target)
@@ -1056,6 +1070,10 @@ func (s *Service) runRestore(ctx context.Context, j *jobs.Job) error {
 			}
 		}
 	})
+	if err != nil || !p.Test {
+		return err
+	}
+	return s.checkRestoreTest(ctx, j, comp, d, p.Target)
 }
 
 // restoreLogin maakt op de primary van PostgreSQL een tijdelijke beheerder

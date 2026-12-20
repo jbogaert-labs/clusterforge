@@ -564,6 +564,8 @@ var Known = map[string]Spec{
 	"backup.db_dump_failed":             {CategoryBackups, "Dump van database mislukt"},
 	"backup.db_restored":                {CategoryBackups, "Dump teruggezet in een nieuwe database"},
 	"backup.db_restore_failed":          {CategoryBackups, "Dump terugzetten mislukt"},
+	"backup.restore_test_ok":            {CategoryBackups, "Proefterugzetting van een dump geslaagd"},
+	"backup.restore_test_failed":        {CategoryBackups, "Proefterugzetting van een dump mislukt"},
 	"backup.db_settings":                {CategoryBackups, "Nachtelijke dump van databases ingesteld"},
 
 	"drift.detected":                {CategoryDrift, "Drift gevonden"},

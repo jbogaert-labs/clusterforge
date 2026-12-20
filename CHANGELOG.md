@@ -18,6 +18,49 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
   Every action is checked against a fresh state of the host and can be a dry run. Nothing passes `-f`. A new disk must be an empty whole disk, checked again on the host. There is no free shell and no way to destroy a pool or a dataset. Every run is logged as `zfs.action_done` or `zfs.action_failed`. See `docs/zfs-actions.md`.
 
+## [0.16.0] - 2026-12-20
+
+This release adds a monitoring plugin that can take over from Zabbix: templates, items, triggers, problems and alert actions inside ClusterForge, fed by the agents that are already installed. Zabbix keeps running next to it; hosts switch over one at a time. The plugin is off by default.
+
+Database migrations 00259 to 00269 run automatically on start. **Update the agents** after the server: agent items, filesystem and service discovery and the DNS/NTP checks need agent protocol 72; older agents keep working, but those items report "agent too old". The monitoring proxy runs on every ClusterForge node with the Compose profile `monitoring`, together with VictoriaLogs and a second VictoriaMetrics for hourly trends.
+
+### Added
+- **Monitoring plugin** (*Monitoring*, off by default). Templates with items, triggers and macros; problems with severity 0-5, acknowledge and close; trigger expressions in Zabbix syntax evaluated every 10 seconds under an advisory lock, so only one server instance evaluates at a time.
+  - **Monitoring proxy** (`clusterforge-server monproxy`): runs active checks (ICMP, TCP, HTTP and HTTPS, TLS certificate age, DNS, NTP, web scenarios, SNMP v1/v2c/v3) on every ClusterForge node. It talks to the server only over NATS (`cf.mon.*`, pinned certificate). Hosts are spread over the live proxies; a proxy that reports a network serves the hosts in it (most specific prefix wins).
+  - **Built-in items** from data ClusterForge already has: agent heartbeat, failed units, Proxmox resources and tasks, Proxmox Backup Server, OPNsense, certificates and backup age. Six shipped templates (*ClusterForge*, certificates and backups, OPNsense firewall logs, network discovery, ClusterForge logs, self-monitoring), never linked automatically.
+  - **Agent items**: native Zabbix keys (`proc.num`, `net.tcp.listen`, `vfs.file.*`, `systemd.unit.info`, `system.*`, ...) and existing `UserParameter`s from the Zabbix agent configuration, run as the `zabbix` user with a 3-second limit. `system.run` is always refused.
+  - **Low-level discovery** with filters, global regular expressions, JSONPath macros and lifetime for lost entities; discovery for filesystems, network interfaces, block devices, CPUs, systemd units and SNMP walks.
+  - **Preprocessing**: all Zabbix step types including JavaScript (5-second limit), Prometheus, CSV, JSONPath, SNMP walk steps and error handlers; dependent and calculated items; value maps.
+  - **Cluster triggers** over all nodes of a cluster, with suppression during tasks, maintenance and quiet hours, and alarms that were held back shown afterwards.
+  - **Noise control**: problems grouped per trigger, mute until, auto-close after 14 days and a weekly noise report.
+  - **Alert actions** (*Monitoring → Actions*): conditions on severity, host, template and tags; channels per action, including the new **email** channel through the mail relay; escalation steps, repeats, and messages on acknowledge and recovery. A default action *All problems* keeps the previous behaviour.
+  - **Zabbix import and migration**: import Zabbix template exports (YAML, XML or JSON) with a dry run and a test run against a host, or migrate templates and hosts directly from the Zabbix API (`POST /monitor/migrate/zabbix`). SNMP interfaces become `{$CF.SNMP.*}` macros.
+  - **Dashboards** (*Monitoring → Dashboards*) with problem, graph and latest-value widgets.
+  - **Graphs and trends**: raw values for 90 days, hourly trends for 2 years, with markers for problems and cluster changes; baseline deviation and *disk full in N days* keys.
+  - **Remedies**: a command per trigger that runs as a ClusterForge task, manually or automatically, with a snapshot first, never automatically on production, at most three per host per day and paused after three failures.
+  - **Self-monitoring**: a dead man's switch through a scheduled ntfy message, proxy and engine health, and `GET /monitor/health`.
+- **Firewall logs plugin**: the monitoring proxy receives OPNsense filter logs over syslog (UDP and TCP 5514) into VictoriaLogs. *Monitoring → Firewall* searches them; a button sets the syslog destination on OPNsense.
+- **Network discovery plugin**: every 5 minutes, new devices per firewall and VLAN from the ARP/NDP tables and DHCP leases, with an optional ping sweep through the proxy.
+- **Monitoring logs plugin**: rules that keep node journal lines (warning and error by default) in VictoriaLogs, searchable per problem.
+- **Monthly restore test of the nightly database dumps**: each database is restored into a temporary copy, its tables and rows are counted, and the copy is dropped. A failed test fails the job and notifies. Templates can expose the date of the last good test (cssthema shows it).
+- `/.well-known/security.txt` (RFC 9116), pointing to private vulnerability reporting.
+- A language button (`EN` / `NL`) in the top bar.
+
+### Changed
+- *Maintenance → Resources* answers at once with the last proposals and recomputes in the background.
+- The Proxmox backups page serves storage listings from a 3-minute cache that refreshes in the background, so it no longer waits 5 seconds per Proxmox Backup Server datastore.
+
+### Fixed
+- Automatic package updates no longer time out waiting for a node that was already offline before the update started.
+- Firewall apply no longer loops on Proxmox hosts with NFS storage: short-lived RPC client ports (`showmount`, `mount.nfs`, ...) are not planned, and a braked node is no longer reported as "the plan keeps changing".
+- CrowdSec is never planned or applied on OPNsense, TrueNAS or FreeBSD nodes; manual apply explains why.
+- *OPNsense → HA* shows the drift with a warning when the CARP roles are wrong, instead of an error.
+- TrueNAS update checks use `update.status` first (TrueNAS 25.10 and later), so the page no longer logs a 502.
+
+### Security
+- API responses carry `Cache-Control: no-store`.
+- Monitoring proxy checks verify TLS certificates; the certificate age check reads the certificate without trusting it, and TLS 1.2 is the minimum.
+
 ## [0.15.0] - 2026-12-20
 
 This release follows a review of the GUI and of the Zabbix setup. Its theme is less noise: alarms and badges only where something is really wrong, and ways to say "this is off on purpose" or "I know, not now".

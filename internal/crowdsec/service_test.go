@@ -447,3 +447,12 @@ func TestConsoleEnroll(t *testing.T) {
 		t.Error("aanmelden zonder sleutel aanvaard")
 	}
 }
+
+func TestUnsupportedReason(t *testing.T) {
+	if got := (Node{Hostname: "fw1", Appliance: "OPNsense"}).unsupported(); !strings.Contains(got, "OPNsense") || strings.Contains(got, "te oud") {
+		t.Errorf("appliance: %q", got)
+	}
+	if got := (Node{Hostname: "web1"}).unsupported(); !strings.Contains(got, "te oud") {
+		t.Errorf("old agent: %q", got)
+	}
+}

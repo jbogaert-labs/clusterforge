@@ -4179,6 +4179,7 @@
 "PBS gaf geen antwoord": "PBS did not answer",
 "PBS gaf geen fingerprint van zijn certificaat": "PBS returned no fingerprint of its certificate",
 "PBS weigerde de aanroep": "PBS refused the call",
+"%s: %s, CrowdSec wordt daar niet door ClusterForge beheerd": "%s: %s, ClusterForge does not manage CrowdSec there",
 "PSK van Zabbix-agent vernieuwd": "Zabbix agent PSK renewed",
 "Zabbix-proxy aan node toegewezen": "Zabbix proxy assigned to node",
 "Pakket %%s: %%d bestand(en) in %%s, %%d voor de Zabbix-server, collector %%s.": "Package %%s: %%d file(s) in %%s, %%d for the Zabbix server, collector %%s.",

@@ -151,6 +151,12 @@ func securityHeaders(next http.Handler) http.Handler {
 		// Zonder inline scripts; de pagina's van de webinterface krijgen
 		// van webui hun eigen beleid met de hashes van hun scripts.
 		h.Set("Content-Security-Policy", webui.BaseCSP)
+		// API answers carry session-bound data (settings, tokens, audit):
+		// never keep them in a browser or proxy cache. Handlers that serve
+		// cacheable files set their own Cache-Control and override this.
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("Cache-Control", "no-store")
+		}
 		next.ServeHTTP(w, r)
 	})
 }

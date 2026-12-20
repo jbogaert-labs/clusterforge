@@ -191,7 +191,7 @@ export function CssthemaLink({
 function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
   const st = v.settings;
   const [enabled, setEnabled] = useState(st.enabled);
-  const [url, setUrl] = useState(st.url || "http://192.168.1.30");
+  const [url, setUrl] = useState(st.url || "http://192.0.2.30");
   const [key, setKey] = useState("");
   const [skip, setSkip] = useState(st.skip.join(", "));
   const [extra, setExtra] = useState(st.extra_paths.join(", "));

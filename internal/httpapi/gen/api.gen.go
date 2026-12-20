@@ -11241,6 +11241,8 @@ type CrowdSecLists struct {
 
 // CrowdSecNode defines model for CrowdSecNode.
 type CrowdSecNode struct {
+	// Appliance OPNsense, TrueNAS or FreeBSD: ClusterForge does not manage CrowdSec there
+	Appliance     *string                               `json:"appliance,omitempty"`
 	AppliedAt     nullable.Nullable[time.Time]          `json:"applied_at"`
 	AppliedHash   string                                `json:"applied_hash"`
 	ApplyError    string                                `json:"apply_error"`
@@ -11282,7 +11284,7 @@ type CrowdSecNode struct {
 	Status        nullable.Nullable[CrowdSecStatus] `json:"status"`
 	StatusAt      nullable.Nullable[time.Time]      `json:"status_at"`
 
-	// Supported De agent kent CrowdSec (protocol 28)
+	// Supported The agent knows CrowdSec (protocol 28) and the node is a plain Linux node
 	Supported bool `json:"supported"`
 }
 

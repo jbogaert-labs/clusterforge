@@ -14,7 +14,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 This release follows a review of the GUI and of the Zabbix setup. Its theme is less noise: alarms and badges only where something is really wrong, and ways to say "this is off on purpose" or "I know, not now".
 
-No database migration and no agent update. The Zabbix pack *ClusterForge zelf (HA)* is redeployed automatically (version 1.2).
+No database migration. An agent update is recommended for the `.env` permission fix below. The Zabbix pack *ClusterForge zelf (HA)* is redeployed automatically (version 1.2).
 
 ### Added
 - **Decommission clusters and nodes from the GUI.** The cluster page has *Decommission cluster* and the node page has *Decommission*; *Back in service* reverses either. A cluster whose nodes are all decommissioned is hidden from the cluster list and tiles, with a link to show them. `GET /clusters` returns `active_node_count`.
@@ -36,9 +36,16 @@ No database migration and no agent update. The Zabbix pack *ClusterForge zelf (H
   - `-` keeps the server; a proxy name pins every host to that proxy.
 - **Accessibility.** In light mode, secondary text now uses `slate-500` instead of `slate-400`, which raises the contrast from 2.9:1 to 4.8:1 (WCAG AA). All tab bars support the arrow keys and Home/End, and toggle groups use `aria-pressed`.
 
+### Security
+- **Agent:** a new Docker stack file named `.env` (or ending in `.env`) without an explicit mode is now created `0600` instead of `0644`, so passwords and tokens in it are no longer readable by every local user on the node. Other files keep `0644`; existing files keep their permissions.
+- **Dependencies:** `golang.org/x/net` 0.65.0, `klauspost/compress` 1.21.0 and `kin-openapi` 0.154.0, and the Go toolchain is set to 1.26.12. `govulncheck` reported 37 vulnerabilities reachable from the code before; it now reports none.
+- **Web interface:** placeholders and help texts use documentation addresses (`192.0.2.x`) instead of addresses from a real private network.
+- **CI:** CodeQL, govulncheck, Semgrep, Trivy (dependencies, configuration and the container image), OpenSSF Scorecard and an OWASP ZAP baseline scan of a throwaway instance now run on every pull request or weekly. All actions are pinned to commit SHAs.
+
 ### Fixed
 - Zabbix pack *ClusterForge zelf (HA)*: *postmaster without Patroni* no longer fires on healthy nodes. Patroni normally starts PostgreSQL under PID 1. The collector now uses the agent's rule: Patroni reports a state other than running and is not the primary.
 - Zabbix pack *ClusterForge zelf (HA)*: *VIP on two nodes (split-brain)* ignores ARP replies from the node's own interfaces and from the default gateway (proxy ARP). The MAC that answered is reported as `vip_app_dup_mac` / `vip_db_dup_mac`.
+- The audit action of the automatic Zabbix proxy assignment was missing from the event catalog, so the timeline showed its raw name.
 
 ## [0.14.1] - 2026-12-20
 

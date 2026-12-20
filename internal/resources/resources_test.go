@@ -1,8 +1,10 @@
 package resources
 
 import (
+	"context"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDependencies(t *testing.T) {
@@ -42,5 +44,17 @@ func TestDefaultsPerEnv(t *testing.T) {
 	d := Defaults
 	if d["prod"].DiskPct >= d["lab"].DiskPct {
 		t.Errorf("prod moet strenger zijn dan lab: %+v", d)
+	}
+}
+
+func TestProposalsServesStaleResultWithoutWaiting(t *testing.T) {
+	now := time.Date(2026, 12, 20, 16, 0, 0, 0, time.UTC)
+	cached := []Proposal{{ID: "disk:a"}}
+	// busy: a background refresh is already running, so none is started
+	// (the service has no database here).
+	s := &Service{Now: func() time.Time { return now }, cached: cached, at: now.Add(-10 * time.Minute), busy: true}
+	got, err := s.Proposals(context.Background(), false)
+	if err != nil || len(got) != 1 || got[0].ID != "disk:a" {
+		t.Fatalf("got %v, %v; want the cached result", got, err)
 	}
 }

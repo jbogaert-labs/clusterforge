@@ -432,7 +432,7 @@ function NetworkCard({ srv }: { srv: PbsServer }) {
           title={tr("common.f.wijzigen", { name: edit.name })}
           intro={tr("p.pbs.systeem.de_wijziging_staat_klaar_tot")}
           fields={[
-            { key: "cidr", label: tr("p.pbs.systeem.adres_cidr"), placeholder: "192.168.10.20/24" },
+            { key: "cidr", label: tr("p.pbs.systeem.adres_cidr"), placeholder: "192.0.2.20/24" },
             { key: "gateway", label: tr("common.gateway") },
             { key: "comments", label: tr("common.omschrijving") },
             { key: "autostart", label: tr("p.pbs.systeem.bij_opstarten_aan"), type: "checkbox" },

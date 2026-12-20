@@ -296,6 +296,9 @@ function Drift({ c }: { c: OpnCluster }) {
         <p className="text-sm text-slate-500">{tr("p.opnsense.ha.vergelijken")}</p>
       ) : (
         <div className="space-y-3 text-sm">
+          {q.data.warning && (
+            <Alert kind="info">{tr("p.opnsense.ha.rollen_kloppen_niet", { warning: q.data.warning, master: q.data.master })}</Alert>
+          )}
           {q.data.rows.map((r) => (
             <div key={r.node_id}>
               <p className="flex flex-wrap items-center gap-2">

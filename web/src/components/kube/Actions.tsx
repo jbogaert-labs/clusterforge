@@ -141,7 +141,7 @@ export function KubeActions({
                 className={cx(
                   "block w-full px-3 py-1.5 text-left text-sm",
                   x.disabled
-                    ? "cursor-not-allowed text-slate-400 dark:text-slate-500"
+                    ? "cursor-not-allowed text-slate-500 dark:text-slate-500"
                     : "hover:bg-slate-50 dark:hover:bg-slate-800",
                   x.danger && !x.disabled && "text-red-700 dark:text-red-300",
                 )}

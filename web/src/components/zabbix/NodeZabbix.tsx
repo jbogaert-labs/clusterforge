@@ -126,7 +126,7 @@ function NodeZabbixSummary({ host }: { host: ZabbixHost | null }) {
       <span>{availLabel[host.available]}</span>
       {host.problems > 0 ? (
         <>
-          <span className="text-slate-400">·</span>
+          <span className="text-slate-500 dark:text-slate-400">·</span>
           <SeverityBadge s={host.worst} />
           <span>
             {tr("c.zabbix.nodezabbix.probleem", { problems: host.problems })}{host.problems === 1 ? "" : tr("common.en_2")}
@@ -281,7 +281,7 @@ function LatestData({
                     {i.error ? (
                       <span className="text-xs text-red-600 dark:text-red-400">{i.error}</span>
                     ) : (
-                      <span className={cx("break-words", i.numeric && "tabular-nums")}>{formatItem(i) || <span className="text-slate-400">—</span>}</span>
+                      <span className={cx("break-words", i.numeric && "tabular-nums")}>{formatItem(i) || <span className="text-slate-500 dark:text-slate-400">—</span>}</span>
                     )}
                   </span>
                 </button>

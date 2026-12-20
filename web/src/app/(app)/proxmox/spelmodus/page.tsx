@@ -225,7 +225,7 @@ function HostGameMode({ node }: { node: string }) {
                               )}
                             </span>
                           ) : (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-slate-500 dark:text-slate-400">—</span>
                           )}
                         </td>
                       </tr>

@@ -83,8 +83,8 @@ export function ClusterDepsCard({ clusterId, isAdmin }: { clusterId: string; isA
                         </Link>
                       </td>
                       <td className={tdClass}>{kindLabel(s.kind)}</td>
-                      <td className={cx(tdClass, "font-mono text-xs")}>{s.unit || <span className="text-slate-400">{tr("common.geen_2")}</span>}</td>
-                      <td className={tdClass}>{s.port ?? <span className="text-slate-400">{tr("common.geen_2")}</span>}</td>
+                      <td className={cx(tdClass, "font-mono text-xs")}>{s.unit || <span className="text-slate-500 dark:text-slate-400">{tr("common.geen_2")}</span>}</td>
+                      <td className={tdClass}>{s.port ?? <span className="text-slate-500 dark:text-slate-400">{tr("common.geen_2")}</span>}</td>
                       <td className={tdClass}>
                         {s.state === "suggested" ? <Badge tone="blue">{tr("common.voorstel")}</Badge> : <ServiceStatusText s={s} />}
                       </td>

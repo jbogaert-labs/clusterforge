@@ -127,19 +127,19 @@ function Problems({ o }: { o: ZabbixOverview }) {
     <>
       <div
         className="flex flex-wrap items-center gap-2"
-        role="tablist"
+        role="group"
         aria-label={tr("p.zabbix.problemen.weergave")}
       >
         <button
-          role="tab"
-          aria-selected={!resolvedTab}
+          type="button"
+          aria-pressed={!resolvedTab}
           className={tab(!resolvedTab)}
           onClick={() => set("weergave", "")}
         >
           {tr("p.zabbix.problemen.open")}</button>
         <button
-          role="tab"
-          aria-selected={resolvedTab}
+          type="button"
+          aria-pressed={resolvedTab}
           className={tab(resolvedTab)}
           onClick={() => set("weergave", "opgelost")}
         >

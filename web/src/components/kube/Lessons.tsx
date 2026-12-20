@@ -273,7 +273,7 @@ function StepIcon({ state, n }: { state: KubeLessonStep["state"]; n: number }) {
         "flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
         state === "done" && "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200",
         state === "current" && "bg-brand-600 text-white dark:bg-sky-500",
-        state === "locked" && "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500",
+        state === "locked" && "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-500",
       )}
     >
       {state === "done" ? "✓" : n}

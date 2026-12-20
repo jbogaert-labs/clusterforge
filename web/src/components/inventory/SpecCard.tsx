@@ -15,7 +15,7 @@ import type { ClusterDetail } from "@/lib/inventory";
 import { tr, fmtLocale } from "@/lib/tr";
 
 const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
-const none = <span className="text-slate-400">–</span>;
+const none = <span className="text-slate-500 dark:text-slate-400">–</span>;
 
 // SpecCard toont de gewenste staat van een cluster uit een template: de
 // templateversie, de parameters, wat er niet klopt en elke revisie. Een

@@ -197,7 +197,7 @@ function Row({ c }: { c: CertificateItem }) {
       <td className={cx(tdClass, "whitespace-nowrap")}>
         {c.not_after && <div>{new Date(c.not_after).toLocaleDateString(fmtLocale(), { day: "numeric", month: "long", year: "numeric" })}</div>}
         <div className="text-xs text-slate-500">{leftText(c)}</div>
-        {c.seen_at && <div className="text-xs text-slate-400">{tr("p.certificaten.gelezen", { ago: ago(c.seen_at) })}</div>}
+        {c.seen_at && <div className="text-xs text-slate-500 dark:text-slate-400">{tr("p.certificaten.gelezen", { ago: ago(c.seen_at) })}</div>}
       </td>
     </tr>
   );

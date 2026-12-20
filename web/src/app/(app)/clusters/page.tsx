@@ -200,7 +200,7 @@ function ClustersInner() {
                             {badBackup(c) && <BackupBadge freshness={backupOf.get(c.id)} />}
                           </span>
                         ) : (
-                          <span className="text-slate-400">–</span>
+                          <span className="text-slate-500 dark:text-slate-400">–</span>
                         )}
                       </td>
                       <td className={tdClass}>{typeLabel(c.type)}</td>

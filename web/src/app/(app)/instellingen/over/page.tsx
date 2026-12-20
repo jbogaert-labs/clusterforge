@@ -89,7 +89,7 @@ function HeroCard({ d, isAdmin }: { d: AboutStatus; isAdmin: boolean }) {
           <p className="mt-1 font-mono text-2xl font-semibold">{current}</p>
           <p className="mt-1 text-xs text-slate-500">{d.managed ? t("about.mode.cluster") : t("about.mode.compose")}</p>
         </div>
-        <div className="flex items-center text-2xl text-slate-400" aria-hidden>
+        <div className="flex items-center text-2xl text-slate-500 dark:text-slate-400" aria-hidden>
           →
         </div>
         <div

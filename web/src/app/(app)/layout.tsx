@@ -113,7 +113,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     >
       <SearchIcon />
       <span className="hidden truncate sm:inline lg:hidden xl:inline">{t("shell.search")}</span>
-      <kbd className="ml-4 hidden rounded border border-slate-200 px-1 text-[10px] text-slate-400 sm:inline lg:hidden xl:inline dark:border-slate-700">Ctrl K</kbd>
+      <kbd className="ml-4 hidden rounded border border-slate-200 px-1 text-[10px] text-slate-500 dark:text-slate-400 sm:inline lg:hidden xl:inline dark:border-slate-700">Ctrl K</kbd>
     </button>
   );
 
@@ -136,7 +136,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </div>
             <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-5 py-3 dark:border-slate-800">
               <span className="truncate text-sm text-slate-600 dark:text-slate-400">
-                {me.data.user.username} <span className="text-slate-400">· {me.data.user.role}</span>
+                {me.data.user.username} <span className="text-slate-500 dark:text-slate-400">· {me.data.user.role}</span>
               </span>
               <Button variant="secondary" onClick={() => void logout()}>
                 {t("shell.logout")}
@@ -206,7 +206,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               <AdminMenu pathname={pathname} isAdmin={isAdmin} badges={badges} />
             </span>
             <Link href="/instellingen" className="hidden text-sm whitespace-nowrap text-slate-600 hover:underline xl:inline dark:text-slate-400">
-              {me.data.user.username} <span className="text-slate-400">· {me.data.user.role}</span>
+              {me.data.user.username} <span className="text-slate-500 dark:text-slate-400">· {me.data.user.role}</span>
             </Link>
             <span className="hidden sm:block">
               <Button variant="secondary" onClick={() => void logout()}>

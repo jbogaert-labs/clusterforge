@@ -217,7 +217,7 @@ function IPs({ v }: { v: TrafficView }) {
                         <div className="mt-1 text-slate-500">{p.why}</div>
                       </>
                     ) : (
-                      <span className="text-slate-400">{tr("p.publicatie.verkeer.geen_ban")}</span>
+                      <span className="text-slate-500 dark:text-slate-400">{tr("p.publicatie.verkeer.geen_ban")}</span>
                     )}
                   </td>
                   <td className={`${tdClass} text-xs whitespace-nowrap`}>{when.format(new Date(p.last))}</td>

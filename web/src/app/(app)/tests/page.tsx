@@ -112,7 +112,7 @@ function RunTable({ runs, empty }: { runs: TestRun[]; empty: string }) {
               </td>
               <td className={`${tdClass} whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-400`}>
                 {fmt.format(new Date(r.created_at))}
-                {r.trigger === "schedule" && <div className="text-xs text-slate-400">{tr("p.tests.gepland")}</div>}
+                {r.trigger === "schedule" && <div className="text-xs text-slate-500 dark:text-slate-400">{tr("p.tests.gepland")}</div>}
               </td>
             </tr>
           ))}

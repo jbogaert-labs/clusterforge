@@ -264,7 +264,7 @@ function NodesInner() {
                             {n.hostname}
                           </Link>
                         </td>
-                        <td className={`${tdClass} text-slate-600 dark:text-slate-400`}>{n.role || <span className="text-slate-400">–</span>}</td>
+                        <td className={`${tdClass} text-slate-600 dark:text-slate-400`}>{n.role || <span className="text-slate-500">–</span>}</td>
                         <td className={`${tdClass} font-mono text-xs text-slate-600 dark:text-slate-400`}>{n.primary_ip ?? "–"}</td>
                         <td className={tdClass}>{n.agent ? <StatusBadge status={n.status} reason={n.status_reason} /> : <AgentBadge agent={null} />}</td>
                         <td className={tdClass}>
@@ -279,7 +279,7 @@ function NodesInner() {
                               {a.lifecycle && <LifecycleBadge lifecycle={n.lifecycle} />}
                             </span>
                           ) : (
-                            <span className="text-slate-400">–</span>
+                            <span className="text-slate-500 dark:text-slate-400">–</span>
                           )}
                         </td>
                         <td className={tdClass}>

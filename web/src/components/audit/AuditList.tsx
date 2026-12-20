@@ -40,7 +40,7 @@ function AuditRow({ e, compact }: { e: AuditEntry; compact: boolean }) {
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-label={open ? tr("common.details_verbergen") : tr("common.details_tonen")}
-          className="mt-0.5 shrink-0 rounded px-1 text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+          className="mt-0.5 shrink-0 rounded px-1 text-xs text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
         >
           {open ? "▾" : "▸"}
         </button>
@@ -96,8 +96,8 @@ function AuditDetails({ e }: { e: AuditEntry }) {
             {e.changes.map((c) => (
               <tr key={c.field} className="align-top">
                 <td className="py-1 pr-3 text-slate-600 dark:text-slate-400">{c.label}</td>
-                <td className="py-1 pr-3 break-all">{c.from || <span className="text-slate-400">{tr("common.leeg")}</span>}</td>
-                <td className="py-1 break-all">{c.to || <span className="text-slate-400">{tr("common.leeg")}</span>}</td>
+                <td className="py-1 pr-3 break-all">{c.from || <span className="text-slate-500 dark:text-slate-400">{tr("common.leeg")}</span>}</td>
+                <td className="py-1 break-all">{c.to || <span className="text-slate-500 dark:text-slate-400">{tr("common.leeg")}</span>}</td>
               </tr>
             ))}
           </tbody>

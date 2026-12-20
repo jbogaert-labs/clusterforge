@@ -482,7 +482,7 @@ function ClusterTable({ clusters }: { clusters: RiskClusterOutcome[] }) {
                 {c.after_ha ? (
                   <Prediction p={c.after_ha} show={c.after_ha.reason !== c.during.reason} />
                 ) : (
-                  <span className="text-slate-400" title={tr("p.risico.ha_herstart_in_dit_cluster")}>
+                  <span className="text-slate-500 dark:text-slate-400" title={tr("p.risico.ha_herstart_in_dit_cluster")}>
                     –
                   </span>
                 )}

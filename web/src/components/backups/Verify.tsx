@@ -28,7 +28,7 @@ const dateFmt = new Intl.DateTimeFormat(fmtLocale(), { day: "2-digit", month: "2
 const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { hour: "2-digit", minute: "2-digit" });
 const dlClass = "grid gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[9rem_1fr]";
 const dtClass = "text-slate-500";
-const none = <span className="text-slate-400">–</span>;
+const none = <span className="text-slate-500 dark:text-slate-400">–</span>;
 
 // deepProblem is de reden dat de diepe controle van een run niet liep,
 // als ClusterForge daar stappen voor kan geven.

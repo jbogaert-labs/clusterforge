@@ -397,7 +397,7 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
           </div>
           <details className="group rounded-md border border-slate-200 dark:border-slate-800">
             <summary className="cursor-pointer list-none px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800/50 [&::-webkit-details-marker]:hidden">
-              <span aria-hidden className="mr-1 inline-block text-slate-400 transition group-open:rotate-90">
+              <span aria-hidden className="mr-1 inline-block text-slate-500 dark:text-slate-400 transition group-open:rotate-90">
                 ›
               </span>
               {tr("p.updates.geavanceerd")}{custom && (

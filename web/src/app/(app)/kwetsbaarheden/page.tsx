@@ -297,7 +297,7 @@ function NodesTab({ o, isAdmin }: { o: SecurityOverview; isAdmin: boolean }) {
                       {severities.every((s) => !n.counts[s]) && <Badge tone="green">{tr("p.kwetsbaarheden.niets_bekend")}</Badge>}
                     </Link>
                   ) : (
-                    <span className="text-slate-400">–</span>
+                    <span className="text-slate-500 dark:text-slate-400">–</span>
                   )}
                 </td>
                 <td className={cx(tdClass, "text-right")}>

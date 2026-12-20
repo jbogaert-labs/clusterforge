@@ -301,7 +301,7 @@ function TaskCard({ task, defaultOpen }: { task: Task; defaultOpen: boolean }) {
           </span>
           <span className="mt-0.5 block text-sm text-slate-500">{task.wanneer}</span>
         </span>
-        <span aria-hidden className={cx("mt-1 text-slate-400 transition", open && "rotate-90")}>
+        <span aria-hidden className={cx("mt-1 text-slate-500 dark:text-slate-400 transition", open && "rotate-90")}>
           ›
         </span>
       </button>

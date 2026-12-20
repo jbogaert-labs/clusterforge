@@ -141,7 +141,7 @@ function PublishServices() {
                         </td>
                         <td className={tdClass}>
                           {s.published.length === 0 ? (
-                            <span className="text-slate-400">{tr("common.nee")}</span>
+                            <span className="text-slate-500 dark:text-slate-400">{tr("common.nee")}</span>
                           ) : (
                             <ul className="space-y-1">
                               {s.published.map((p) => (

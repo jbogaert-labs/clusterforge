@@ -105,7 +105,7 @@ function Recovery({ r }: { r: RecoveryReport }) {
 }
 
 function Count({ total, passed }: { total: number; passed: number }) {
-  if (total === 0) return <span className="text-slate-400">{tr("common.geen_2")}</span>;
+  if (total === 0) return <span className="text-slate-500 dark:text-slate-400">{tr("common.geen_2")}</span>;
   return (
     <Badge tone={passed === total ? "green" : "amber"}>
       {tr("p.rapporten.van", { passed, total })}</Badge>
@@ -147,7 +147,7 @@ function Summary({ r }: { r: RecoveryReport }) {
                   </td>
                   <td className={tdClass}>
                     {c.backups.length === 0 ? (
-                      <span className="text-slate-400">{tr("common.geen_2")}</span>
+                      <span className="text-slate-500 dark:text-slate-400">{tr("common.geen_2")}</span>
                     ) : (
                       <Badge tone={fresh === c.backups.length ? "green" : "amber"}>
                         {tr("p.rapporten.van_2", { fresh, count: c.backups.length })}</Badge>
@@ -172,7 +172,7 @@ function Summary({ r }: { r: RecoveryReport }) {
                         <Measure label="RPO" value={c.dr.rpo_seconds} goal={c.rpo_target_hours * 60} met={c.dr.rpo_met} />
                       </div>
                     ) : (
-                      <span className="text-slate-400">{tr("p.rapporten.niet_gemeten")}</span>
+                      <span className="text-slate-500 dark:text-slate-400">{tr("p.rapporten.niet_gemeten")}</span>
                     )}
                   </td>
                 </tr>
@@ -191,7 +191,7 @@ function Measure({ label, value, goal, met }: { label: string; value: number | n
   return (
     <div className="flex items-center gap-2">
       <span className="w-8 text-xs font-medium text-slate-500">{label}</span>
-      {value === null ? <span className="text-slate-400">{tr("p.rapporten.niet_gemeten")}</span> : duration(value)}
+      {value === null ? <span className="text-slate-500 dark:text-slate-400">{tr("p.rapporten.niet_gemeten")}</span> : duration(value)}
       <span className="text-xs text-slate-500">{tr("p.rapporten.doel")}{" "}{goalText(goal)}</span>
       <Met met={met} />
     </div>
@@ -281,7 +281,7 @@ function ClusterReport({ c, month }: { c: RecoveryReportCluster; month: string }
                             </div>
                           </>
                         ) : (
-                          <span className="text-slate-400">{tr("common.geen_2")}</span>
+                          <span className="text-slate-500 dark:text-slate-400">{tr("common.geen_2")}</span>
                         )}
                       </td>
                       <td className={tdClass}>
@@ -299,7 +299,7 @@ function ClusterReport({ c, month }: { c: RecoveryReportCluster; month: string }
                             </span>
                           </div>
                         ) : (
-                          <span className="text-slate-400">{tr("common.nooit")}</span>
+                          <span className="text-slate-500 dark:text-slate-400">{tr("common.nooit")}</span>
                         )}
                       </td>
                     </tr>

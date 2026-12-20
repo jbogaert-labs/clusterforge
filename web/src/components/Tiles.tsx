@@ -327,7 +327,7 @@ export function Tile({ children, wide = false, tall = false }: { children: React
             >
               {tr("c.tiles.terug_naar_het_overzicht")}</button>
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
-            <span className="hidden text-xs text-slate-400 sm:inline">{tr("c.tiles.esc_sluit")}</span>
+            <span className="hidden text-xs text-slate-500 dark:text-slate-400 sm:inline">{tr("c.tiles.esc_sluit")}</span>
           </div>
         )}
         <div
@@ -373,7 +373,7 @@ export function TileButton() {
       onClick={t.expand}
       title={tr("c.tiles.openen_op_het_hele_scherm")}
       aria-label={tr("c.tiles.openen_op_het_hele_scherm")}
-      className="-mr-1 shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 print:hidden dark:hover:bg-slate-800 dark:hover:text-slate-200"
+      className="-mr-1 shrink-0 rounded-md p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-700 print:hidden dark:hover:bg-slate-800 dark:hover:text-slate-200"
     >
       <ExpandIcon />
     </button>

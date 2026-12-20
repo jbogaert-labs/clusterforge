@@ -125,7 +125,7 @@ function RepoCard({ repo, isAdmin, interval }: { repo: GitRepo | null; isAdmin: 
           )}
         </dd>
         <dt className="text-slate-500">{tr("p.gitops.laatste_commit")}</dt>
-        <dd>{repo.head ? <CommitLine c={repo.head} /> : <span className="text-slate-400">{tr("p.gitops.nog_niet_gelezen")}</span>}</dd>
+        <dd>{repo.head ? <CommitLine c={repo.head} /> : <span className="text-slate-500 dark:text-slate-400">{tr("p.gitops.nog_niet_gelezen")}</span>}</dd>
         <dt className="text-slate-500">{tr("p.gitops.gelezen")}</dt>
         <dd>
           {repo.last_sync_at ? ago(repo.last_sync_at) : tr("common.nog_niet")}{" "}
@@ -197,7 +197,7 @@ function FilesCard({ repo, isAdmin }: { repo: GitRepo; isAdmin: boolean }) {
                           {f.cluster_name}
                         </Link>
                       ) : (
-                        <span className="text-slate-400">{f.slug}</span>
+                        <span className="text-slate-500 dark:text-slate-400">{f.slug}</span>
                       )}
                     </td>
                     <td className={tdClass}>

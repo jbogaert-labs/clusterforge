@@ -198,7 +198,7 @@ function SettingsCard({
             "proxy",
             tr("p.zabbix.proxy_voor_nieuwe_hosts"),
             tr("p.zabbix.naam_van_de_proxy_in"),
-            "zabbix-proxy-01",
+            tr("p.zabbix.proxy_automatisch"),
           )}
           {text(
             "templates",

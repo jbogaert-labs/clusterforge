@@ -134,9 +134,10 @@ type NewHost struct {
 	IP        string
 	Group     string
 	Templates []string
-	Proxy     string
-	Identity  string
-	PSK       string
+	// ProxyID: the proxy that monitors the host; empty is the server.
+	ProxyID  string
+	Identity string
+	PSK      string
 }
 
 // CreateHost maakt de host aan met een agent-interface en PSK; de groep
@@ -165,12 +166,8 @@ func (c *Client) CreateHost(ctx context.Context, h NewHost) (string, error) {
 		}
 		params["templates"] = ts
 	}
-	if h.Proxy != "" {
-		pid, err := c.proxyID(ctx, h.Proxy)
-		if err != nil {
-			return "", err
-		}
-		params["monitored_by"], params["proxyid"] = 1, pid
+	if h.ProxyID != "" {
+		params["monitored_by"], params["proxyid"] = 1, h.ProxyID
 	}
 	var r struct {
 		HostIDs []string `json:"hostids"`

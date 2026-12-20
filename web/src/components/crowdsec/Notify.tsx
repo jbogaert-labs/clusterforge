@@ -23,11 +23,19 @@ const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
   { k: "webhook", label: tr("c.crowdsec.notify.eigen_webhook_json"), url: "http(s)-adres", token: tr("c.crowdsec.notify.bearer_token_optioneel") },
 ];
 
+// toRows: CrowdSec has no mail channels (only ClusterForge's own
+// notifications do), so the server never returns one here.
+function toRows(chans: CrowdSecOverview["settings"]["notify"]["channels"]): Row[] {
+  return chans.flatMap((c) =>
+    c.kind === "email" ? [] : [{ id: c.id, kind: c.kind, name: c.name, url: "", token: "", target: c.target }],
+  );
+}
+
 export function NotifyTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
   const n = o.settings.notify;
   const save = useCrowdSecNotify();
   const test = useTestCrowdSecNotify();
-  const [rows, setRows] = useState<Row[]>(n.channels.map((c) => ({ id: c.id, kind: c.kind, name: c.name, url: "", token: "", target: c.target })));
+  const [rows, setRows] = useState<Row[]>(toRows(n.channels));
   const [f, setF] = useState({
     auto_block: n.auto_block,
     new_alerts: n.new_alerts,
@@ -146,7 +154,7 @@ export function NotifyTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolea
                     },
                     {
                       onSuccess: (s) =>
-                        setRows(s.notify.channels.map((c) => ({ id: c.id, kind: c.kind, name: c.name, url: "", token: "", target: c.target }))),
+                        setRows(toRows(s.notify.channels)),
                     },
                   )
                 }

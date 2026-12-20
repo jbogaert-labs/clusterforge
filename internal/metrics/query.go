@@ -342,3 +342,70 @@ func (c *Client) Ping(ctx context.Context) error {
 	_, err := c.queryInstant(ctx, "1", time.Now())
 	return err
 }
+
+// InstantSample is one series of an instant query: its labels and value.
+type InstantSample struct {
+	Labels map[string]string
+	Value  float64
+}
+
+// Instant runs one PromQL expression at a moment. Series without a usable
+// value (NaN, Inf) are left out.
+func (c *Client) Instant(ctx context.Context, expr string, at time.Time) ([]InstantSample, error) {
+	if !c.Enabled() {
+		return nil, ErrDisabled
+	}
+	raw, err := c.queryInstant(ctx, expr, at)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]InstantSample, 0, len(raw))
+	for _, r := range raw {
+		if v, ok := sampleValue(r.Value); ok {
+			out = append(out, InstantSample{Labels: r.Metric, Value: v})
+		}
+	}
+	return out, nil
+}
+
+// Point is one value of a range query.
+type Point struct {
+	T int64   `json:"t"`
+	V float64 `json:"v"`
+}
+
+// RangeSeries is one series of a range query: its labels and points.
+type RangeSeries struct {
+	Labels map[string]string
+	Points []Point
+}
+
+// Range runs one PromQL expression over a time range. Points without a
+// usable value are left out.
+func (c *Client) Range(ctx context.Context, expr string, start, end time.Time, step time.Duration) ([]RangeSeries, error) {
+	if !c.Enabled() {
+		return nil, ErrDisabled
+	}
+	raw, err := c.queryRange(ctx, expr, start, end, step)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RangeSeries, 0, len(raw))
+	for _, r := range raw {
+		s := RangeSeries{Labels: r.Metric, Points: make([]Point, 0, len(r.Values))}
+		for _, p := range r.Values {
+			ts, ok := p[0].(float64)
+			str, ok2 := p[1].(string)
+			if !ok || !ok2 {
+				continue
+			}
+			v, err := strconv.ParseFloat(str, 64)
+			if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+				continue
+			}
+			s.Points = append(s.Points, Point{T: int64(ts), V: v})
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}

@@ -1949,6 +1949,285 @@ type ModlabSecret struct {
 	UpdatedBy *uuid.UUID
 }
 
+type MonAction struct {
+	ID         uuid.UUID
+	Name       string
+	Enabled    bool
+	Position   int32
+	Conditions []byte
+	Steps      []byte
+	OnRecovery bool
+	OnAck      bool
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type MonActionRun struct {
+	ProblemID    uuid.UUID
+	ActionID     uuid.UUID
+	Step         int32
+	LastSent     *time.Time
+	SentChannels []string
+	SentAll      bool
+}
+
+type MonDashboard struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	Widgets     []byte
+	IsDefault   bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type MonDiscoveryRule struct {
+	ID                uuid.UUID
+	TemplateID        *uuid.UUID
+	HostID            *uuid.UUID
+	Key               string
+	Name              string
+	Type              string
+	Delay             string
+	Lifetime          string
+	MasterKey         string
+	Params            []byte
+	Preprocessing     []byte
+	MacroPaths        []byte
+	Filter            []byte
+	ItemPrototypes    []byte
+	TriggerPrototypes []byte
+	Description       string
+	Enabled           bool
+}
+
+type MonDiscoveryState struct {
+	RuleID   uuid.UUID
+	HostID   uuid.UUID
+	RanAt    time.Time
+	Error    string
+	Entities int32
+}
+
+type MonHost struct {
+	ID           uuid.UUID
+	NodeID       *uuid.UUID
+	Name         string
+	Address      string
+	Kind         string
+	Mode         string
+	Macros       []byte
+	Tags         []byte
+	Enabled      bool
+	CreatedAt    time.Time
+	Proxy        *string
+	ProxyFixed   bool
+	ProxyNetwork string
+}
+
+type MonItem struct {
+	ID            uuid.UUID
+	TemplateID    *uuid.UUID
+	HostID        *uuid.UUID
+	Key           string
+	Name          string
+	Type          string
+	ValueType     string
+	Delay         string
+	History       string
+	Trends        string
+	Units         string
+	MasterKey     string
+	Params        []byte
+	Preprocessing []byte
+	Valuemap      string
+	Tags          []byte
+	Description   string
+	Enabled       bool
+	DiscoveredBy  *uuid.UUID
+	LostAt        *time.Time
+}
+
+type MonItemValue struct {
+	HostID    uuid.UUID
+	Key       string
+	Value     string
+	Clock     time.Time
+	Error     string
+	CheckedAt time.Time
+}
+
+type MonLogCursor struct {
+	RuleID    uuid.UUID
+	NodeID    uuid.UUID
+	LastTs    *time.Time
+	Lines     int64
+	Error     string
+	CheckedAt time.Time
+}
+
+type MonLogRule struct {
+	ID        uuid.UUID
+	Name      string
+	Enabled   bool
+	ClusterID *uuid.UUID
+	Role      string
+	NodeID    *uuid.UUID
+	Kind      string
+	Source    string
+	Levels    []string
+	Pattern   string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type MonMute struct {
+	ID        uuid.UUID
+	TriggerID *uuid.UUID
+	HostID    *uuid.UUID
+	ClusterID *uuid.UUID
+	Until     time.Time
+	Reason    string
+	CreatedBy string
+	CreatedAt time.Time
+}
+
+type MonNetDevice struct {
+	ID        uuid.UUID
+	Firewall  string
+	Mac       string
+	Interface string
+	Ip        string
+	Vlan      *int32
+	Cidr      string
+	Vendor    string
+	Hostname  string
+	Sources   []string
+	FirstSeen time.Time
+	LastSeen  time.Time
+	Known     bool
+	Name      string
+	Note      string
+	NodeID    *uuid.UUID
+}
+
+type MonNetScan struct {
+	Firewall  string
+	NodeID    *uuid.UUID
+	ScannedAt time.Time
+	Devices   int32
+	Conflicts []byte
+	Nets      []byte
+	Error     string
+}
+
+type MonProblem struct {
+	ID             uuid.UUID
+	TriggerID      *uuid.UUID
+	HostID         *uuid.UUID
+	ClusterID      *uuid.UUID
+	Name           string
+	Severity       int16
+	OpenedAt       time.Time
+	ResolvedAt     *time.Time
+	AcknowledgedAt *time.Time
+	AcknowledgedBy *uuid.UUID
+	Suppressed     string
+	LastValue      string
+	Comments       []byte
+	ValueChangedAt time.Time
+	ClosedReason   string
+}
+
+type MonProxy struct {
+	Name      string
+	Hostname  string
+	Version   string
+	StartedAt time.Time
+	LastSeen  time.Time
+	Stats     []byte
+	Address   string
+	LogsOk    bool
+	Networks  []string
+}
+
+type MonRemedy struct {
+	ID           uuid.UUID
+	TemplateID   *uuid.UUID
+	HostID       *uuid.UUID
+	TriggerName  string
+	CommandID    uuid.UUID
+	Mode         string
+	Snapshot     bool
+	Failures     int32
+	PausedAt     *time.Time
+	PausedReason string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type MonRemedyRun struct {
+	ID          uuid.UUID
+	RemedyID    *uuid.UUID
+	ProblemID   *uuid.UUID
+	HostID      *uuid.UUID
+	NodeID      *uuid.UUID
+	ClusterID   *uuid.UUID
+	JobID       *uuid.UUID
+	Command     string
+	Auto        bool
+	Status      string
+	Reason      string
+	Snapshot    string
+	RequestedBy *uuid.UUID
+	CreatedAt   time.Time
+	FinishedAt  *time.Time
+}
+
+type MonSetting struct {
+	Key   string
+	Value []byte
+}
+
+type MonTemplate struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	Source      string
+	Version     string
+	Macros      []byte
+	Valuemaps   []byte
+	Tags        []byte
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type MonTemplateLink struct {
+	ID         uuid.UUID
+	TemplateID uuid.UUID
+	HostID     *uuid.UUID
+	ClusterID  *uuid.UUID
+	Role       *string
+}
+
+type MonTrigger struct {
+	ID                 uuid.UUID
+	TemplateID         *uuid.UUID
+	HostID             *uuid.UUID
+	Name               string
+	Expression         string
+	RecoveryExpression string
+	Severity           int16
+	Scope              string
+	DependsOn          []byte
+	ManualClose        bool
+	Tags               []byte
+	Description        string
+	Enabled            bool
+	DiscoveredBy       *uuid.UUID
+	LostAt             *time.Time
+}
+
 type NetreqsCluster struct {
 	ClusterID uuid.UUID
 	Extra     string

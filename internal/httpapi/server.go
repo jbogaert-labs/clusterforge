@@ -66,6 +66,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
 	"github.com/Jonasz1996/clusterforge/internal/modlab"
+	"github.com/Jonasz1996/clusterforge/internal/monitor"
 	"github.com/Jonasz1996/clusterforge/internal/netreqs"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/internal/ollamaaccess"
@@ -155,6 +156,7 @@ type Server struct {
 	zfs          *zfstune.Service
 	dockerNet    *dockernet.Service
 	seaweedCheck *seaweedcheck.Service
+	monitor      *monitor.Service
 	modlab       *modlab.Service
 	lokaleai     *lokaleai.Service
 	cloudflare   *cloudflare.Service
@@ -363,6 +365,8 @@ type Deps struct {
 	PreCopy *precopy.Service
 	// ZabbixAgents zet zabbix-agent2 met een eigen PSK op de nodes.
 	ZabbixAgents *zabbixagent.Service
+	// Monitor is the monitoring plugin (Zabbix-style, plan 20/12).
+	Monitor *monitor.Service
 	// ZabbixPacks rolt Zabbix-templates per app uit (plugin zabbixtemplates).
 	ZabbixPacks *zabbixpacks.Service
 	// ZabbixMon leest de Zabbix-API voor de dashboards (fase 33).
@@ -478,6 +482,7 @@ func New(d Deps) *Server {
 		precopy:      d.PreCopy,
 		zabbixAgents: d.ZabbixAgents,
 		zabbixPacks:  d.ZabbixPacks,
+		monitor:      d.Monitor,
 		zabbixMon:    d.ZabbixMon,
 		soc:          d.SOC,
 		stacks:       d.Stacks,

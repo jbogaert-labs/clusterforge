@@ -87,6 +87,8 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
 	"github.com/Jonasz1996/clusterforge/internal/modlab"
+	"github.com/Jonasz1996/clusterforge/internal/monitor"
+	"github.com/Jonasz1996/clusterforge/internal/monproxy"
 	"github.com/Jonasz1996/clusterforge/internal/netreqs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
@@ -186,6 +188,11 @@ func run(args []string) error {
 		return migrateOnly()
 	case "healthcheck":
 		return healthcheck()
+	case "monproxy":
+		// The monitoring proxy (plugin monitoring), in its own container.
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return monproxy.Run(ctx, monproxy.FromEnv(version), newLogger(os.Getenv("CF_LOG_LEVEL")))
 	case "update-script":
 		// Installaties zonder agent (docs/updating.md, één bepaalde versie): het script
 		// van de zelfupdate (back-up, nieuw image, healthcheck,
@@ -243,6 +250,7 @@ func usage() error {
   user break-glass <name> on|off          mark the break-glass account
   db selfheal [<cluster> auto|notify|off] show or set MariaDB self-healing
   healthcheck                             exit 0 when the server is healthy
+  monproxy                                run a monitoring proxy (plugin monitoring)
   update-script <image>                   print the update script for that image
   version                                 print the version`)
 }
@@ -438,6 +446,23 @@ func serve() error {
 	zbm := zabbixmon.NewService(pool, ev, zba, log)
 	zba.Box = box
 	zbp := zabbixpacks.NewService(pool, ev, runner, bus, zba, log)
+	// Own Zabbix-style monitoring (plugin monitoring, plan 20/12).
+	mon := monitor.NewService(pool, ev, log)
+	mon.SetConn(bus.Conn())
+	mon.SetEnabled(func() bool { return plg.Enabled(monitor.Plugin) })
+	mon.SetMetrics(metrics.NewClient(cfg.VictoriaMetricsURL))
+	// Item values go to VictoriaMetrics for graphs; hourly trends to a
+	// second VictoriaMetrics that keeps two years (CF_MON_TRENDS_URL).
+	mon.SetValueWriter(ingest.Write)
+	trendIngest := metrics.NewIngester(os.Getenv("CF_MON_TRENDS_URL"), nil, log)
+	trendIngest.SetMirrors(os.Getenv("CF_MON_TRENDS_MIRRORS"))
+	if trendIngest.Enabled() {
+		mon.SetTrends(trendIngest.Write, metrics.NewClient(os.Getenv("CF_MON_TRENDS_URL")))
+	}
+	if err := mon.LoadProxyToken(ctx); err != nil {
+		log.Warn("monitoring: proxytoken lezen mislukt; proxies kunnen niet verbinden", "err", err)
+	}
+	bus.SetProxyAuth(mon.ProxyAuth)
 	// Fase 21: Docker-stacks via agentprotocol 33 en runs.
 	stk := stacks.NewService(pool, ev, runner, bus, log)
 	stk.Box = box
@@ -490,6 +515,17 @@ func serve() error {
 	// Fase 32: Proxmox Backup Server via de agent (protocol 49).
 	pbsSvc := pbs.NewService(pool, ev, log, runner, bus)
 	pbsSvc.Box, pbsSvc.Hosts = box, pvh
+	mon.SetPBS(func(ctx context.Context, node uuid.UUID) (monitor.PBSStatus, error) {
+		o, err := pbsSvc.Overview(ctx, node)
+		if err != nil {
+			return monitor.PBSStatus{}, err
+		}
+		st := monitor.PBSStatus{Datastores: map[string]monitor.PBSDatastore{}, FailedTasks: len(o.Failed)}
+		for _, d := range o.Datastores {
+			st.Datastores[d.Store] = monitor.PBSDatastore{Used: d.Used, Total: d.Total, FullAt: d.EstimatedFull}
+		}
+		return st, nil
+	})
 	opnSvc := opnsense.NewService(pool, ev, log, runner, bus)
 	tnSvc := truenas.NewService(pool, ev, log, runner, bus)
 	aivSvc := aiverslag.NewService(pool, ev, log, runner, bus)
@@ -524,6 +560,8 @@ func serve() error {
 	seal := eventseal.NewService(pool, log)
 	ntf.Box = box
 	ntf.Muted = func(action string) bool { return plg.Off(plugins.EventOwner(action)) }
+	// Dead man's switch of the monitoring, on the ntfy channels.
+	mon.SetHeartbeat(ntf.Heartbeat, ntf.CancelHeartbeat)
 	ntf.Certs = func(ctx context.Context) ([]notify.CertAlert, error) {
 		src, err := certs.Read(ctx, store.New(pool), pub)
 		if err != nil {
@@ -537,6 +575,64 @@ func serve() error {
 		}
 		return out, nil
 	}
+	mon.SetCerts(func(ctx context.Context) ([]monitor.CertInfo, error) {
+		src, err := certs.Read(ctx, store.New(pool), pub)
+		if err != nil {
+			return nil, err
+		}
+		var out []monitor.CertInfo
+		for _, it := range certs.Build(src, time.Now()).Items {
+			out = append(out, monitor.CertInfo{Name: it.Name, DNSNames: it.DNSNames, NodeID: it.NodeID, Days: it.Days, Known: it.NotAfter != nil})
+		}
+		return out, nil
+	})
+	// Agent items: Zabbix keys and UserParameters read by the agents.
+	mon.SetZabbixAPI(func(ctx context.Context) (monitor.ZabbixCaller, error) {
+		c, _, err := zba.APIClient(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
+	})
+	mon.SetAgentItems(func(ctx context.Context, node uuid.UUID, req protocol.ItemsRequest) (protocol.ItemsResponse, error) {
+		r, err := bus.Items(ctx, node, req)
+		if errors.Is(err, agentbus.ErrAgentOffline) {
+			return r, monitor.ErrAgentUnreachable
+		}
+		return r, err
+	})
+	// Stored logs (plugin monitoring-logs): the agents read the lines.
+	mon.SetLogReader(func(ctx context.Context, node uuid.UUID, src protocol.LogSource, f protocol.LogFilter) ([]protocol.LogEntry, error) {
+		r, err := bus.Logs(ctx, node, protocol.LogsRequest{Op: protocol.LogsOpRead, Source: src, Filter: f})
+		if err != nil {
+			return nil, err
+		}
+		if r.Error != "" {
+			return nil, errors.New(r.Error)
+		}
+		return r.Entries, nil
+	})
+	// Network discovery (plugin network-discovery): the neighbours of the
+	// OPNsense firewalls.
+	mon.SetNeighbours(func(ctx context.Context) ([]monitor.NetSet, error) {
+		sets, err := opnSvc.Neighbours(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]monitor.NetSet, 0, len(sets))
+		for _, s := range sets {
+			ns := monitor.NetSet{Firewall: s.Firewall, NodeID: s.NodeID, Own: s.Own, Error: s.Error}
+			for _, n := range s.Nets {
+				ns.Nets = append(ns.Nets, monitor.NetNet{Interface: n.Interface, Descr: n.Descr, VLAN: n.VLAN, CIDR: n.CIDR})
+			}
+			for _, d := range s.Devices {
+				ns.Devices = append(ns.Devices, monitor.NetSeen{MAC: d.MAC, IP: d.IP, Interface: d.Interface, Vendor: d.Vendor,
+					Hostname: d.Hostname, Source: d.Source, Permanent: d.Permanent})
+			}
+			out = append(out, ns)
+		}
+		return out, nil
+	})
 	// Dienst plat (testronde 30/11): kritieke push als een cluster plat
 	// ligt of een container met onboot=1 een kwartier uit staat.
 	// Backlog 32: een Authentik-outpost die zich niet meldt, is ook een
@@ -553,6 +649,13 @@ func serve() error {
 	// Spelmodus (testronde 30/11, punt 13): herinnering als de tijd om is.
 	ntf.Due = pvh.GameModeReminders
 	upd.Snaps = pvehost.UpdateSnapshots{S: pvh}
+	// Remedies from a monitoring trigger: a task with a snapshot of the
+	// guest first, the same kind as before an update.
+	mon.SetRemedies(runner, bus, func(ctx context.Context, l noderun.Log, node, job uuid.UUID) (string, bool, error) {
+		name := updates.SnapshotName(time.Now())
+		_, ok, err := pvehost.UpdateSnapshots{S: pvh}.Take(ctx, l, node, job, name)
+		return name, ok, err
+	})
 	capa := capacity.NewService(pool, log)
 	// Backlog 27: het logboek doorsturen naar syslog.
 	sfw := syslogfwd.NewService(pool, audit.NewService(q), ev, log)
@@ -582,6 +685,7 @@ func serve() error {
 	mcs.Relay, mcs.Zabbix, mcs.Notify = mrl, zbm, ntf
 	mcs.ZabbixOn = func() bool { return plg.Enabled("zabbix") }
 	ntf.SetCentral(mcs, func() bool { return plg.Enabled(meldcentrum.Plugin) })
+	ntf.Mailer = mcs.MailTo
 	// Bugs 7/12 punt 2: ZFS-instellingen van de Proxmox-hosts (plugin zfs).
 	zfs := zfstune.NewService(pool, ev, log, &noderun.Runner{Bus: bus}, pvh)
 	// Bug 8/12: Docker-subnetten buiten 192.168 (plugin docker-subnetten);
@@ -811,6 +915,13 @@ func serve() error {
 		plg.Go(ctx, plugins.LoopOwner(name), name, startLoop, run)
 	}
 	loop("hub", hub.Run)
+	loop("monitor", mon.Run)
+	if trendIngest.Enabled() {
+		loop("montrends", trendIngest.Run)
+	}
+	loop("monengine", mon.RunEngine)
+	loop("netdisc", mon.RunNetDiscovery)
+	loop("monlogs", mon.RunLogCollector)
 	loop("releasecheck", abt.Loop)
 	loop("eval", eval.Run)
 	loop("ingest", ingest.Run)
@@ -919,7 +1030,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Crash: crash, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, DockerNet: dnet, SeaweedCheck: swc, ModLab: mlab, LokaleAI: lai, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, SecUpdates: secu, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Crash: crash, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, DockerNet: dnet, SeaweedCheck: swc, ModLab: mlab, LokaleAI: lai, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, Monitor: mon, ZabbixMon: zbm, SOC: socs, Security: secs, SecUpdates: secu, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,

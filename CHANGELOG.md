@@ -10,7 +10,11 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
-Monitoring templates are now built on the official Zabbix templates and extended with what ClusterForge already knows. Migration 00271 runs automatically. Update the agents for the new Linux agent keys. The shipped templates move to version 2.0 and are replaced on start; links and host macros stay.
+## [0.17.0] - 2026-12-20
+
+Monitoring templates are now built on the official Zabbix templates and extended with what ClusterForge already knows, and media gets a ZFS actions API for its disk management.
+
+Migration 00271 runs automatically on start. **Update the agents** after the server for the new Linux agent keys. The shipped monitoring templates move to version 2.0 and are replaced on start; links and host macros stay. Coming from 0.14.x, this one update also runs the migrations of 0.15.0 and 0.16.0 (00259 to 00270) and brings the agent changes of both.
 
 ### Added
 - **ZFS actions API** (plugin ZFS, for the disk management of media). There is a new API token purpose, *ZFS actions* (scope `zfs`, all clusters), with three routes:

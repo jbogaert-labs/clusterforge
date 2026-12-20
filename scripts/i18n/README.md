@@ -1,26 +1,26 @@
-# Vertalingen van de Go-kant (EN/NL)
+# Translations on the Go side (EN/NL)
 
-De server schrijft zijn teksten in het Nederlands. `internal/locale/catalog/en.json`
-vertaalt ze naar het Engels op de rand:
+The server writes its texts in Dutch. `internal/locale/catalog/en.json`
+translates them to English at the edge:
 
-- **API**: de middleware `localize` (internal/httpapi/localize.go) vertaalt elke
-  JSON-tekst met een spatie in het antwoord als de browser `X-CF-Locale: en`
-  (of `?lang=en`) meestuurt. De webapp doet dat vanzelf.
-- **Meldingen en e-mails** (ntfy, mail, meldcentrum): `notify.Localize` in de
-  standaardtaal van de installatie (`locale.Server()`).
+- **API**: the middleware `localize` (internal/httpapi/localize.go) translates
+  every JSON text with a space in the response when the browser sends
+  `X-CF-Locale: en` (or `?lang=en`). The web app does that by itself.
+- **Notifications and e-mails** (ntfy, mail, notification centre):
+  `notify.Localize` in the installation's default language (`locale.Server()`).
 
-Een sleutel is de Nederlandse tekst zoals in de code, met `%s`, `%d`, `%v`, `%q`
-of `%w` voor wat erin komt (`%%` voor een letterlijk procentteken). De Engelse
-waarde heeft dezelfde verbs; de volgorde omwisselen kan met `%[2]s`. Wat in een
-`%s` komt, wordt zelf ook vertaald, en foutketens (`a: b`) per deel.
+A key is the Dutch text as in the code, with `%s`, `%d`, `%v`, `%q` or `%w`
+for what goes in (`%%` for a literal percent sign). The English value has the
+same verbs; reorder them with `%[2]s`. What goes into a `%s` is translated as
+well, and error chains (`a: b`) part by part.
 
-Nieuwe teksten vinden:
+Finding new texts:
 
 ```sh
 (go run ./scripts/i18n/goextract internal; go run ./scripts/i18n/goextract cmd) > /tmp/nl.jsonl
 python3 scripts/i18n/missing.py /tmp/nl.jsonl
 ```
 
-Bewust niet vertaald: shellscripts, SQL, configbestanden, prompts voor de
-AI, uitvoer van commando's en korte losse woorden (die zouden te breed matchen).
-`go test ./internal/locale` controleert de catalogus.
+Deliberately not translated: shell scripts, SQL, config files, prompts for the
+AI, command output and short single words (they would match too widely).
+`go test ./internal/locale` checks the catalog.

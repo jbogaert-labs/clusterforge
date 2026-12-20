@@ -1,4 +1,4 @@
-# ClusterForge – ontwikkeltaken. `make help` toont een overzicht.
+# ClusterForge – development tasks. `make help` lists them.
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
@@ -7,51 +7,51 @@ TEST_DATABASE_URL ?= postgres://clusterforge:clusterforge@localhost:5432/cluster
 SQLC_VERSION := v1.29.0
 
 .PHONY: help
-help: ## Toon deze hulp
+help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
 
 .PHONY: dev-up
-dev-up: ## Start PostgreSQL en VictoriaMetrics voor ontwikkeling
+dev-up: ## Start PostgreSQL and VictoriaMetrics for development
 	docker compose -f deploy/docker-compose.dev.yml up -d
 
 .PHONY: dev-down
-dev-down: ## Stop de ontwikkelcontainers
+dev-down: ## Stop the development containers
 	docker compose -f deploy/docker-compose.dev.yml down
 
 .PHONY: dev-server
-dev-server: ## Start de Go-server op :8080 tegen de ontwikkeldatabase
+dev-server: ## Start the Go server on :8080 against the development database
 	CF_DATABASE_URL="$(DEV_DATABASE_URL)" CF_SECURE_COOKIES=false CF_LOG_LEVEL=debug CF_AGENT_DIR=bin/agents CF_VICTORIAMETRICS_URL=http://127.0.0.1:8428 go run ./cmd/clusterforge-server serve
 
 .PHONY: dev-web
-dev-web: ## Start de Next.js-devserver op :3000 (stuurt /api door naar :8080)
+dev-web: ## Start the Next.js dev server on :3000 (proxies /api to :8080)
 	cd web && pnpm dev
 
 .PHONY: dev-github
-dev-github: ## Start een nep-GitHub op :8098 die de map DIR als repository toont, voor GitOps
+dev-github: ## Start a fake GitHub on :8098 that serves folder DIR as a repository, for GitOps
 	go run ./cmd/ghfake-dev -dir $(or $(DIR),/tmp/cf-config)
 
 .PHONY: dev-admin
-dev-admin: ## Maak een beheerder aan in de ontwikkeldatabase (USER=naam)
+dev-admin: ## Create an admin in the development database (USER=name)
 	CF_DATABASE_URL="$(DEV_DATABASE_URL)" go run ./cmd/clusterforge-server admin create -username $(or $(USER),admin)
 
 .PHONY: generate
-generate: ## Genereer sqlc-, OpenAPI-server- en TypeScript-code opnieuw
+generate: ## Regenerate sqlc, OpenAPI server and TypeScript code
 	go run github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VERSION) generate
 	go generate ./...
 	cd web && pnpm generate:api
 
 .PHONY: web
-web: ## Bouw de webinterface en kopieer hem naar internal/webui/dist
+web: ## Build the web interface and copy it to internal/webui/dist
 	cd web && pnpm install --frozen-lockfile && pnpm build
 	find internal/webui/dist -mindepth 1 ! -name .gitkeep -delete
 	cp -r web/out/. internal/webui/dist/
 
 .PHONY: build
-build: web ## Bouw bin/clusterforge-server met ingebedde webinterface
+build: web ## Build bin/clusterforge-server with the embedded web interface
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/clusterforge-server ./cmd/clusterforge-server
 
 .PHONY: agent
-agent: ## Bouw cf-agent voor Linux amd64/arm64 en FreeBSD amd64 (OPNsense) in bin/agents
+agent: ## Build cf-agent for Linux amd64/arm64 and FreeBSD amd64 (OPNsense) in bin/agents
 	mkdir -p bin/agents
 	for target in linux-amd64 linux-arm64 freebsd-amd64; do \
 		os=$$(echo $$target | cut -d- -f1); arch=$$(echo $$target | cut -d- -f2); \
@@ -60,15 +60,15 @@ agent: ## Bouw cf-agent voor Linux amd64/arm64 en FreeBSD amd64 (OPNsense) in bi
 	done
 
 .PHONY: test
-test: ## Draai alle Go-tests (integratietests tegen TEST_DATABASE_URL)
+test: ## Run all Go tests (integration tests against TEST_DATABASE_URL)
 	CF_TEST_DATABASE_URL="$(TEST_DATABASE_URL)" go test -p 1 ./...
 
 .PHONY: lint
-lint: ## Lint Go en de webinterface
+lint: ## Lint Go and the web interface
 	go vet ./...
 	test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
 	cd web && pnpm lint && pnpm typecheck
 
 .PHONY: docker
-docker: ## Bouw de container-image
+docker: ## Build the container image
 	docker build -f deploy/Dockerfile --build-arg VERSION=$(VERSION) -t clusterforge-server:$(VERSION) .

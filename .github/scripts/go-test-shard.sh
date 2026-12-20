@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Draait deel <shard> van <shards> van de tests van één Go-pakket (backlog
-# 35): de tests op naam gesorteerd en om beurten verdeeld, zodat elke test
-# in precies één deel zit, ook een nieuwe.
+# Runs part <shard> of <shards> of the tests of one Go package: the tests
+# sorted by name and dealt out in turn, so every test (also a new one) is in
+# exactly one part.
 #
-#   .github/scripts/go-test-shard.sh <pakket> <shard> <shards> [go test-vlaggen...]
+#   .github/scripts/go-test-shard.sh <package> <shard> <shards> [go test flags...]
 #
-# Met SHARD_LIST=1 toont hij alleen welke tests in dat deel zitten. <shard>
-# telt vanaf 0.
+# With SHARD_LIST=1 it only lists the tests in that part. <shard> counts
+# from 0.
 set -euo pipefail
 pkg=$1 shard=$2 shards=$3
 shift 3
@@ -15,7 +15,7 @@ mine=()
 for i in "${!tests[@]}"; do
   if (( i % shards == shard )); then mine+=("${tests[$i]}"); fi
 done
-echo "deel $((shard + 1)) van $shards: ${#mine[@]} van ${#tests[@]} tests"
+echo "part $((shard + 1)) of $shards: ${#mine[@]} of ${#tests[@]} tests"
 if (( ${#mine[@]} == 0 )); then exit 0; fi
 run=$(IFS='|'; echo "${mine[*]}")
 [[ -n "${SHARD_LIST:-}" ]] && exec go test -list "^(${run})\$" "$pkg"

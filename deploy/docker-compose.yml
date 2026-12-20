@@ -1,30 +1,31 @@
-# Productie-opzet op één VM of LXC. Zet de waarden in een .env-bestand naast
-# dit bestand (zie .env.example) en zet de server achter je reverse proxy met TLS.
+# Production setup on one VM or LXC, building from source. Put the values in a
+# .env file next to this file (see .env.example) and put the server behind your
+# reverse proxy with TLS. For the published images use compose.yaml in the root.
 services:
   server:
-    # Standaard bouwt `docker compose up -d --build` het image hier zelf (vraagt
-    # zo'n 3 GB geheugen). Zonder bouwen: CF_IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v0.11.0
-    # (of :pr-97, :47d7ecc uit CI) in .env en `docker compose pull && docker compose up -d`.
+    # By default `docker compose up -d --build` builds the image here (needs about
+    # 3 GB of memory). Without building: CF_IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v0.11.0
+    # (or :pr-97, :47d7ecc from CI) in .env and `docker compose pull && docker compose up -d`.
     image: ${CF_IMAGE:-clusterforge-server:local}
     build:
       context: ..
       dockerfile: deploy/Dockerfile
       args:
-        # Zichtbaar in de webinterface en op /api/v1/health; zie de docs bij Bijwerken.
+        # Shown in the web interface and on /api/v1/health; see Updating in the docs.
         VERSION: ${CF_VERSION:-dev}
-        # Minder geheugen bij het bouwen, ten koste van tijd; zie de docs bij Bijwerken.
+        # Less memory while building, at the cost of time; see Updating in the docs.
         GOFLAGS: ${CF_BUILD_GOFLAGS:-}
         GOGC: ${CF_BUILD_GOGC:-}
     restart: unless-stopped
-    # Lopende taken krijgen bij het stoppen tot 15 seconden om zich netjes in
-    # de wachtrij terug te zetten; de standaard van 10 is te kort.
+    # Running jobs get up to 15 seconds on stop to put themselves back in the
+    # queue cleanly; the default of 10 is too short.
     stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "/usr/local/bin/clusterforge-server", "healthcheck"]
       interval: 30s
       timeout: 10s
       retries: 3
-      # De eerste start voert alle databasemigraties uit.
+      # The first start runs all database migrations.
       start_period: 120s
     depends_on:
       postgres:
@@ -32,58 +33,58 @@ services:
       victoriametrics:
         condition: service_started
     environment:
-      CF_DATABASE_URL: postgres://clusterforge:${POSTGRES_PASSWORD:?zet POSTGRES_PASSWORD}@postgres:5432/clusterforge?sslmode=disable
+      CF_DATABASE_URL: postgres://clusterforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/clusterforge?sslmode=disable
       CF_LISTEN: ":8080"
       CF_SECURE_COOKIES: ${CF_SECURE_COOKIES:-true}
       CF_TRUST_PROXY_HEADERS: ${CF_TRUST_PROXY_HEADERS:-false}
       CF_SESSION_TTL: ${CF_SESSION_TTL:-12h}
-      # Commando onder "Wachtwoord vergeten of kan niet inloggen?", {code} = herstelcode.
+      # Command shown under "Forgot your password or cannot sign in?", {code} = recovery code.
       CF_RESET_COMMAND: ${CF_RESET_COMMAND:-}
       CF_SESSION_MAX_AGE: ${CF_SESSION_MAX_AGE:-720h}
       CF_NATS_ADVERTISE: ${CF_NATS_ADVERTISE:-}
-      # Waar de webserver op de host luistert; op 127.0.0.1 (achter een proxy
-      # op dezelfde host) leidt ClusterForge geen intern adres voor agents af.
+      # Where the web server listens on the host; on 127.0.0.1 (behind a proxy
+      # on the same host) ClusterForge derives no internal address for agents.
       CF_HTTP_BIND: ${CF_BIND:-127.0.0.1}
       CF_VICTORIAMETRICS_URL: http://victoriametrics:8428
       CF_GRAFANA_NODE_URL: ${CF_GRAFANA_NODE_URL:-}
       CF_GRAFANA_CLUSTER_URL: ${CF_GRAFANA_CLUSTER_URL:-}
       CF_DRIFT_INTERVAL: ${CF_DRIFT_INTERVAL:-15m}
       CF_MASTER_KEY: ${CF_MASTER_KEY:-}
-      CF_TEST_WINDOW: ${CF_TEST_WINDOW:-zo 03:00-05:00}
+      CF_TEST_WINDOW: ${CF_TEST_WINDOW:-sun 03:00-05:00}
       CF_LOG_LEVEL: ${CF_LOG_LEVEL:-info}
       CF_SANDBOX_STORAGE: ${CF_SANDBOX_STORAGE:-}
       CF_SANDBOX_BOOT_TIMEOUT: ${CF_SANDBOX_BOOT_TIMEOUT:-}
       CF_JOURNAL_SSH_LOGINS: ${CF_JOURNAL_SSH_LOGINS:-}
       CF_DOCS_USERNAMES: ${CF_DOCS_USERNAMES:-}
-      # Het eigen image: Instellingen → ClusterForge zelf toont het en
-      # bijwerken kiest de tag ernaast (fase 45).
+      # Its own image: Settings → ClusterForge itself shows it and an update
+      # picks the tag next to it.
       CF_IMAGE: ${CF_IMAGE:-}
-      # Over & updates en taal (13/12); ook instelbaar in de webinterface.
+      # About & updates and language; can also be set in the web interface.
       CF_DEFAULT_LANGUAGE: ${CF_DEFAULT_LANGUAGE:-}
       CF_RELEASES_URL: ${CF_RELEASES_URL:-}
       CF_RELEASES_IMAGE: ${CF_RELEASES_IMAGE:-}
       CF_DOCS_URL: ${CF_DOCS_URL:-}
       CF_COFFEE_URL: ${CF_COFFEE_URL:-}
-      # Het testvenster rekent op deze klok, met zomer- en wintertijd.
+      # The test window uses this clock, with daylight saving time.
       TZ: ${TZ:-Europe/Brussels}
     volumes:
-      # Gedeeld met de scannercontainer: daar zet "Scannercontainer koppelen"
-      # het aanmeldbestand.
+      # Shared with the scanner container: "Link scanner container" puts the
+      # enrolment file there.
       - scanner:/var/lib/clusterforge/scanner
-      # Verhuizen naar het eigen cluster (fase 45): de agent op de host zet
-      # hier de dump; de server geeft hem (alleen lezen) aan de nieuwe
-      # VIP-node met de eenmalige sleutel van de taak.
+      # Moving to its own cluster: the agent on the host puts the dump here;
+      # the server hands it (read-only) to the new VIP node with the job's
+      # one-time key.
       - ${CF_EXPORT_DIR:-/var/lib/clusterforge-export}:/var/lib/clusterforge/export:ro
     ports:
       - "${CF_BIND:-127.0.0.1}:8080:8080"
-      # Agents verbinden hier rechtstreeks mee (TLS), niet via de reverse proxy.
+      # Agents connect here directly (TLS), not through the reverse proxy.
       - "${CF_NATS_BIND:-0.0.0.0}:4222:4222"
 
-  # Scannercontainer (fase 27): cf-agent met nmap, in het netwerk van de host
-  # zodat hij je VLAN's ziet zoals de server. Alleen met het profiel scanner:
-  # COMPOSE_PROFILES=scanner in .env. Daarna Kwetsbaarheden → Scans →
-  # "Scannercontainer koppelen"; hij meldt zich vanzelf aan als cf-scanner en
-  # scant alleen binnen de eigen scopes.
+  # Scanner container: cf-agent with nmap, in the host network so it sees your
+  # VLANs like the server does. Only with the profile scanner:
+  # COMPOSE_PROFILES=scanner in .env. Then Vulnerabilities → Scans →
+  # "Link scanner container"; it enrols itself as cf-scanner and only scans
+  # within your own scopes.
   scanner:
     profiles: [scanner]
     image: ${CF_IMAGE:-clusterforge-server:local}-scanner
@@ -106,7 +107,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: clusterforge
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?zet POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: clusterforge
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
@@ -119,8 +120,8 @@ services:
     restart: unless-stopped
     command: ["-retentionPeriod=${CF_VM_RETENTION:-90d}"]
     volumes: [vmdata:/victoria-metrics-data]
-    # Alleen nodig als Grafana de metrics rechtstreeks leest. VictoriaMetrics
-    # heeft geen login; open dit alleen naar je Grafana.
+    # Only needed when Grafana reads the metrics directly. VictoriaMetrics has
+    # no login; only open this to your Grafana.
     ports:
       - "${CF_VM_BIND:-127.0.0.1}:8428:8428"
 

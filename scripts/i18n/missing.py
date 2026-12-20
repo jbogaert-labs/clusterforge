@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Toont de Nederlandse Go-teksten die nog niet in de catalogus staan.
+"""Lists the Dutch Go texts that are not in the catalog yet.
 
   go run ./scripts/i18n/goextract internal > /tmp/nl.jsonl
   go run ./scripts/i18n/goextract cmd >> /tmp/nl.jsonl
   python3 scripts/i18n/missing.py /tmp/nl.jsonl
 
-Elke regel: bestand:regel<TAB>tekst. Vertaal ze in
-internal/locale/catalog/en.json (sleutel = de Nederlandse tekst met %s/%d
-zoals in de code, waarde = Engels; volgorde omwisselen kan met %[2]s).
+Each line: file:line<TAB>text. Translate them in
+internal/locale/catalog/en.json (key = the Dutch text with %s/%d as in the
+code, value = English; reorder arguments with %[2]s).
 """
 import json, os, sys
 
@@ -18,7 +18,7 @@ for line in open(sys.argv[1], encoding="utf-8"):
     if not line:
         continue
     for o in (json.loads(line) if line.startswith("[") else [json.loads(line)]):
-        # Een Sprintf met een samengevoegd formaat staat soms met %% in de
-        # catalogus (oudere extractie); die telt ook.
+        # A Sprintf with a concatenated format is sometimes in the catalog
+        # with %% (older extraction); that counts too.
         if o["p"] not in cat and o["p"].replace("%", "%%") not in cat:
             print(f'{o["f"]}:{o["l"]}\t{o["p"]!r}')

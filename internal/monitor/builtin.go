@@ -113,9 +113,11 @@ type builtinRun struct {
 	mu    sync.Mutex
 	prom  map[string]promResult
 	nodes map[uuid.UUID]*nodeInfo
-	pve   *pveData
-	pbs   map[uuid.UUID]pbsResult
-	errs  map[string]error
+	// factsCache holds the facts of the nodes (builtin_facts.go).
+	factsCache map[uuid.UUID]*protocol.Facts
+	pve        *pveData
+	pbs        map[uuid.UUID]pbsResult
+	errs       map[string]error
 
 	logs map[string]logsCount
 

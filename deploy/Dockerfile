@@ -8,7 +8,7 @@ RUN pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm build
 
-# Go cross-compileert; zo draait de build voor arm64 niet onder emulatie.
+# Go cross-compiles, so the arm64 build does not run under emulation.
 FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS server
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -16,41 +16,41 @@ RUN go mod download
 COPY . .
 COPY --from=web /src/web/out/ ./internal/webui/dist/
 ARG VERSION=dev
-# Over & updates (13/12): commit en builddatum (RFC 3339) in de binary.
+# About & updates: commit and build date (RFC 3339) in the binary.
 ARG COMMIT=
 ARG BUILD_DATE=
 ARG TARGETOS=linux
 ARG TARGETARCH
-# Op een LXC met weinig geheugen: CF_BUILD_GOFLAGS en CF_BUILD_GOGC in deploy/.env
-# (zie Bijwerken in docs/install-proxmox-lxc.md). Leeg = de standaard van Go.
+# On an LXC with little memory: CF_BUILD_GOFLAGS and CF_BUILD_GOGC in deploy/.env.
+# Empty = the Go default.
 ARG GOFLAGS=
 ARG GOGC=
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}" -o /out/clusterforge-server ./cmd/clusterforge-server
-# De server biedt de agent aan om te downloaden: Linux amd64 en arm64, en
-# FreeBSD amd64 voor OPNsense (fase 34).
+# The server offers the agent for download: Linux amd64 and arm64, and
+# FreeBSD amd64 for OPNsense.
 RUN for target in linux-amd64 linux-arm64 freebsd-amd64; do \
       os=$(echo $target | cut -d- -f1); arch=$(echo $target | cut -d- -f2); \
       CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
         -o /out/agents/cf-agent-$target ./cmd/cf-agent && \
       (cd /out/agents && sha256sum cf-agent-$target > cf-agent-$target.sha256) || exit 1; \
     done
-# Ondertekenen (14/12): cf-agent.manifest (versie, protocol, sha256) met een
-# minisign-handtekening. De geheime sleutel komt alleen als BuildKit-geheim
-# binnen (cf_agent_signing_key, uit het GitHub-geheim CF_AGENT_SIGNING_KEY) en
-# belandt in geen enkele laag. Zonder geheim: alleen het manifest, niet
-# ondertekend; met SIGN_REQUIRE=1 (release) is dat een fout.
+# Signing: cf-agent.manifest (version, protocol, sha256) with a minisign
+# signature. The secret key only comes in as a BuildKit secret
+# (cf_agent_signing_key, from the GitHub secret CF_AGENT_SIGNING_KEY) and ends
+# up in no layer. Without the secret: only the manifest, unsigned; with
+# SIGN_REQUIRE=1 (release) that is an error.
 ARG SIGN_REQUIRE=
 RUN CGO_ENABLED=0 GOOS= GOARCH= go build -trimpath -o /tmp/cf-release-sign ./cmd/cf-release-sign
 RUN --mount=type=secret,id=cf_agent_signing_key,env=CF_AGENT_SIGNING_KEY \
     --mount=type=secret,id=cf_agent_signing_password,env=CF_AGENT_SIGNING_PASSWORD \
     /tmp/cf-release-sign agents -dir /out/agents -version "${VERSION}" ${SIGN_REQUIRE:+-require}
-# De map die de server met de scannercontainer deelt (aanmeldbestand).
+# The folder the server shares with the scanner container (enrolment file).
 RUN mkdir -p /out/scanner
 
-# De scannercontainer (fase 27, profiel scanner in docker-compose.yml): een
-# cf-agent met nmap op Debian 13. Hij meldt zich aan met het bestand dat
-# "Scannercontainer koppelen" in de gedeelde map zet, en scant alleen binnen
-# de eigen scopes. Bouwen: --target scanner.
+# The scanner container (profile scanner in docker-compose.yml): a cf-agent
+# with nmap on Debian 13. It enrols with the file that "Link scanner
+# container" puts in the shared folder, and only scans within your own
+# scopes. Build: --target scanner.
 FROM debian:13-slim AS scanner
 ARG TARGETARCH
 RUN apt-get update \
@@ -60,21 +60,21 @@ COPY --from=server /out/agents/cf-agent-linux-${TARGETARCH} /usr/local/bin/cf-ag
 ENTRYPOINT ["/usr/local/bin/cf-agent"]
 CMD ["run"]
 
-# Alleen de agents (met manifest en handtekening), voor de bijlagen van een
-# GitHub Release: --target agents --output type=local,dest=...
+# Only the agents (with manifest and signature), for the assets of a GitHub
+# release: --target agents --output type=local,dest=...
 FROM scratch AS agents
 COPY --from=server /out/agents/ /
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=server /out/clusterforge-server /usr/local/bin/clusterforge-server
 COPY --from=server /out/agents/ /usr/share/clusterforge/agents/
-# Het compose-bestand van deze versie (images, niet bouwen): bijwerken vanuit
-# de webinterface zet het op de host als die geen git-checkout heeft (fase 45).
-# Hetzelfde bestand als dat van de 1-regel-installatie (compose.yaml).
+# The compose file of this version (images, no build): updating from the web
+# interface puts it on the host when the host has no git checkout. The same
+# file as the one-line install uses (compose.yaml).
 COPY compose.yaml /usr/share/clusterforge/deploy/docker-compose.yml
 COPY deploy/.env.example /usr/share/clusterforge/deploy/.env.example
 COPY --from=server --chown=65532:65532 /out/scanner /var/lib/clusterforge/scanner
-# 8080: webinterface en API (achter je reverse proxy). 4222: NATS voor de agents.
+# 8080: web interface and API (behind your reverse proxy). 4222: NATS for the agents.
 EXPOSE 8080 4222
 USER nonroot:nonroot
 ENTRYPOINT ["/usr/local/bin/clusterforge-server"]

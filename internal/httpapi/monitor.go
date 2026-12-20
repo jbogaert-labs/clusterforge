@@ -835,3 +835,53 @@ func (s *Server) DeleteMonitorDashboard(w http.ResponseWriter, r *http.Request, 
 	}
 	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteDashboard(r.Context(), actor, id))
 }
+
+func (s *Server) ListMonitorMaintenances(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.Maintenances(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) GetMonitorMaintenance(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.Maintenance(r.Context(), id)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) CreateMonitorMaintenance(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.MaintenanceInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveMaintenance(r.Context(), actor, nil, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) UpdateMonitorMaintenance(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.MaintenanceInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveMaintenance(r.Context(), actor, &id, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) DeleteMonitorMaintenance(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteMaintenance(r.Context(), actor, id))
+}

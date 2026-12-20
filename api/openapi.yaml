@@ -2811,6 +2811,76 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/maintenances:
+    get:
+      operationId: listMonitorMaintenances
+      summary: Maintenance windows of the monitoring plugin, the active ones first
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonMaintenance" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorMaintenance
+      summary: Add a maintenance window (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMaintenanceInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMaintenance" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/maintenances/{maintenanceId}:
+    parameters:
+      - { name: maintenanceId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorMaintenance
+      summary: One maintenance window (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMaintenance" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateMonitorMaintenance
+      summary: Change a maintenance window (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMaintenanceInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMaintenance" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorMaintenance
+      summary: Delete a maintenance window (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/remedies:
     get:
       operationId: listMonitorRemedies
@@ -24407,7 +24477,7 @@ components:
       required: [id, kind, name, target]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [ntfy, discord, slack, telegram, webhook, email], description: "email: only for the notifications of ClusterForge, sent through the Postfix relay" }
+        kind: { type: string, enum: [ntfy, discord, slack, telegram, gotify, mattermost, teams, webhook, email], description: "email: only for the notifications of ClusterForge, sent through the Postfix relay" }
         name: { type: string }
         target: { type: string, description: Adres zonder geheim deel }
         min_level: { type: string, enum: [all, warning, critical], description: "Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)" }
@@ -24453,7 +24523,7 @@ components:
       required: [kind]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [ntfy, discord, slack, telegram, webhook, email], description: "email: only for the notifications of ClusterForge, sent through the Postfix relay" }
+        kind: { type: string, enum: [ntfy, discord, slack, telegram, gotify, mattermost, teams, webhook, email], description: "email: only for the notifications of ClusterForge, sent through the Postfix relay" }
         name: { type: string }
         url: { type: string, description: "Adres (Telegram: chat-id; email: mailadressen gescheiden door komma's); leeg bij een bestaand kanaal houdt het" }
         token: { type: string, description: "ntfy/webhook: bearer-token; Telegram: bot-token" }
@@ -25866,6 +25936,56 @@ components:
         description: { type: string, maxLength: 1000 }
         widgets: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/MonWidget" } }
         is_default: { type: boolean }
+    MonMaintenancePeriod:
+      type: object
+      required: [type, duration]
+      description: >-
+        once: from start for duration. daily: every `every` days at start_time.
+        weekly: every `every` weeks on days (1 Monday to 7 Sunday). monthly: in
+        months (empty = every month) on day, or on days of week `week` (5 = last).
+      properties:
+        type: { type: string, enum: [once, daily, weekly, monthly] }
+        start: { type: string, format: date-time }
+        start_time: { type: string, description: "HH:MM in the time zone of the window" }
+        duration: { type: string, description: "For example 30m, 2h or 1d" }
+        every: { type: integer }
+        days: { type: array, items: { type: integer } }
+        day: { type: integer }
+        week: { type: integer }
+        months: { type: array, items: { type: integer } }
+    MonMaintenance:
+      type: object
+      required: [id, name, description, active_since, active_till, timezone, collect, host_ids, cluster_ids, host_tags, periods, active, active_until, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        active_since: { type: string, format: date-time }
+        active_till: { type: string, format: date-time, nullable: true }
+        timezone: { type: string, description: Empty is the time zone of the server }
+        collect: { type: boolean, description: Keep collecting values during the window }
+        host_ids: { type: array, items: { type: string, format: uuid } }
+        cluster_ids: { type: array, items: { type: string, format: uuid } }
+        host_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        periods: { type: array, items: { $ref: "#/components/schemas/MonMaintenancePeriod" } }
+        active: { type: boolean }
+        active_until: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    MonMaintenanceInput:
+      type: object
+      required: [name, periods]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: string, maxLength: 2000 }
+        active_since: { type: string, format: date-time }
+        active_till: { type: string, format: date-time, nullable: true }
+        timezone: { type: string }
+        collect: { type: boolean }
+        host_ids: { type: array, items: { type: string, format: uuid } }
+        cluster_ids: { type: array, items: { type: string, format: uuid } }
+        host_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        periods: { type: array, minItems: 1, maxItems: 20, items: { $ref: "#/components/schemas/MonMaintenancePeriod" } }
     MonRemedy:
       type: object
       required: [id, template_id, host_id, owner, trigger_name, command_id, command_name, mode, snapshot, failures, paused_at, paused_reason, runs, last_run_at, last_status]

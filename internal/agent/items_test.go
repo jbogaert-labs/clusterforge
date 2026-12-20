@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -49,11 +50,14 @@ func itemsRoot(t *testing.T) string {
 
 func TestItemReader(t *testing.T) {
 	root := itemsRoot(t)
+	var mu sync.Mutex
 	var ranAs string
 	var ranCmd []string
 	r := &itemReader{root: root, version: "1.2.3", now: func() time.Time { return time.Unix(1_800_000_000, 0) },
 		run: func(ctx context.Context, user string, argv, env []string, out io.Writer) (int, error) {
+			mu.Lock()
 			ranAs, ranCmd = user, argv
+			mu.Unlock()
 			cmd := argv[2]
 			if cmd == "false" {
 				return 1, nil

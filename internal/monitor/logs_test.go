@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -99,6 +100,7 @@ func TestFirewallLogs(t *testing.T) {
 			}
 		},
 	}
+	var qmu sync.Mutex
 	var lastQuery string
 	for name, fn := range answers {
 		if _, err := s.hello(ctx, Hello{Name: name, Hostname: name, Address: "192.0.2.1" + name[len(name)-1:],
@@ -108,7 +110,9 @@ func TestFirewallLogs(t *testing.T) {
 		if _, err := nc.Subscribe(SubjectLogs(name), func(m *nats.Msg) {
 			var q LogQuery
 			_ = json.Unmarshal(m.Data, &q)
+			qmu.Lock()
 			lastQuery = q.Query
+			qmu.Unlock()
 			data, _ := json.Marshal(LogResult{Proxy: name, Rows: fn(q.Query)})
 			_ = m.Respond(data)
 		}); err != nil {
@@ -144,7 +148,10 @@ func TestFirewallLogs(t *testing.T) {
 			t.Errorf("%s = %q, %v; want %s", key, got, err, want)
 		}
 	}
-	if !strings.Contains(lastQuery, `sender:="192.0.2.1"`) {
-		t.Errorf("host filter not in query: %s", lastQuery)
+	qmu.Lock()
+	lq := lastQuery
+	qmu.Unlock()
+	if !strings.Contains(lq, `sender:="192.0.2.1"`) {
+		t.Errorf("host filter not in query: %s", lq)
 	}
 }

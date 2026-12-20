@@ -54,6 +54,9 @@ type engineState struct {
 	// when it was loaded (trap.go).
 	trapCfg   *engConfig
 	trapCfgAt time.Time
+	// noData are the hosts in a maintenance window without data collection:
+	// their values are dropped.
+	noData map[uuid.UUID]bool
 	// due is when an item should be read next.
 	due map[itemRef]time.Time
 	// closed are problems closed by hand while the trigger was still in
@@ -611,6 +614,12 @@ func (s *Service) checkWith(ctx context.Context, nc *nats.Conn, proxy string, re
 // Record keeps a value of an item (or the error reading it). Other parts
 // of ClusterForge (agent data, PR 7) record through here too.
 func (s *Service) Record(ctx context.Context, host uuid.UUID, key string, at time.Time, value, errText string) {
+	s.eng.mu.Lock()
+	drop := s.eng.noData[host]
+	s.eng.mu.Unlock()
+	if drop {
+		return
+	}
 	if errText == "" {
 		s.eng.mu.Lock()
 		m := s.eng.history[host]
@@ -711,8 +720,16 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 	if err != nil {
 		return err
 	}
+	maint, err := s.activeMaintenances(ctx, now)
+	if err != nil {
+		return err
+	}
+	noData := noDataHosts(maint, cfg.hosts)
+	s.eng.mu.Lock()
+	s.eng.noData = noData
+	s.eng.mu.Unlock()
 	r := &evalRound{s: s, ctx: ctx, cfg: cfg, now: now, started: started, set: set, mutes: mutes, open: open,
-		seen: map[problemKey]bool{}, jobs: jobs, clusterOpen: map[uuid.UUID]map[uuid.UUID]string{}, quiet: map[string]*Expr{}}
+		seen: map[problemKey]bool{}, jobs: jobs, maint: maint, clusterOpen: map[uuid.UUID]map[uuid.UUID]string{}, quiet: map[string]*Expr{}}
 	// Cluster triggers first: an open cluster problem stands in for the
 	// node problems of the same template below it.
 	for _, c := range r.clusterSubjects() {

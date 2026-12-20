@@ -119,7 +119,7 @@ function NetFields({ bridges, bridge, setBridge, vlan, setVlan, ip, setIP, gw, s
         <Input id="cg-vlan" inputMode="numeric" value={vlan} onChange={(e) => setVlan(e.target.value.replace(/\D/g, ""))} />
       </Field>
       <Field label={tr("common.adres")} htmlFor="cg-ip" hint={dhcpLabel}>
-        <Input id="cg-ip" value={ip} onChange={(e) => setIP(e.target.value)} placeholder="192.168.20.11/24" />
+        <Input id="cg-ip" value={ip} onChange={(e) => setIP(e.target.value)} placeholder="192.0.2.11/24" />
       </Field>
       <Field label={tr("common.gateway")} htmlFor="cg-gw" hint={tr("c.pve.createguest.leeg_het_eerste_adres_van")}>
         <Input id="cg-gw" value={gw} onChange={(e) => setGW(e.target.value)} placeholder={ip ? firstHost(ip) : ""} />
@@ -349,7 +349,7 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
                 <Input id="vm-cip" type="password" autoComplete="new-password" value={cipass} onChange={(e) => setCipass(e.target.value)} />
               </Field>
               <Field label="DNS" htmlFor="vm-dns" hint={tr("c.pve.createguest.leeg_die_van_de_host")}>
-                <Input id="vm-dns" value={dns} onChange={(e) => setDns(e.target.value)} placeholder="192.168.10.1" />
+                <Input id="vm-dns" value={dns} onChange={(e) => setDns(e.target.value)} placeholder="192.0.2.1" />
               </Field>
             </div>
             <Field label={tr("common.ssh_sleutels")} htmlFor="vm-keys" hint={tr("c.pve.createguest.een_publieke_sleutel_per_regel")}>
@@ -536,7 +536,7 @@ export function CreateCTDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
             dhcpLabel={tr("c.pve.createguest.leeg_dhcp")}
           />
           <Field label="DNS" htmlFor="ct-dns" hint={tr("c.pve.createguest.leeg_die_van_de_host")}>
-            <Input id="ct-dns" value={dns} onChange={(e) => setDns(e.target.value)} placeholder="192.168.10.1" />
+            <Input id="ct-dns" value={dns} onChange={(e) => setDns(e.target.value)} placeholder="192.0.2.1" />
           </Field>
         </Section>
         <Section title={tr("common.opties")}>

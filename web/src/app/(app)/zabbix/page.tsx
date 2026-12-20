@@ -147,19 +147,19 @@ function SettingsCard({
             "server",
             tr("p.zabbix.server"),
             tr("p.zabbix.wie_de_agent_mag_bevragen"),
-            "192.168.199.14",
+            "192.0.2.14",
           )}
           {text(
             "server_active",
             "ServerActive",
             tr("p.zabbix.waar_de_agent_actieve_checks"),
-            "192.168.199.14",
+            "192.0.2.14",
           )}
           {text(
             "api_url",
             tr("p.zabbix.zabbix_api"),
             tr("p.zabbix.adres_van_de_webinterface_api"),
-            "http://192.168.1.40/api_jsonrpc.php",
+            "http://192.0.2.40/api_jsonrpc.php",
           )}
           <Field
             label={tr("p.zabbix.api_token")}

@@ -174,7 +174,7 @@ function SettingsCard({ data }: { data: OllamaAccess }) {
           htmlFor="ollama-extra"
           hint={tr("p.firewall.ollama.adressen_of_subnetten_die_ook")}
         >
-          <Textarea id="ollama-extra" rows={3} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="192.168.90.10" />
+          <Textarea id="ollama-extra" rows={3} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="192.0.2.10" />
         </Field>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-0.5" checked={only} onChange={(e) => setOnly(e.target.checked)} />

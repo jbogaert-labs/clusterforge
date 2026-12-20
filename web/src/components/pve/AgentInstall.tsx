@@ -82,7 +82,7 @@ export function AgentInstallDialog({ dc, guests, onClose }: { dc: Datacenter; gu
             {tr("c.pve.agentinstall.de_proxmox_host_zet_cf")}</p>
           {skipped > 0 && <Alert kind="info">{tr("c.pve.agentinstall.gekozen_vm_s_of_templates", { skipped })}</Alert>}
           <Field label={tr("common.adres_van_clusterforge")} htmlFor="ai-server" hint={tr("c.pve.agentinstall.zoals_de_ct_het_bereikt")}>
-            <Input id="ai-server" value={server} onChange={(e) => setServer(e.target.value)} placeholder="http://192.168.1.10:8080" />
+            <Input id="ai-server" value={server} onChange={(e) => setServer(e.target.value)} placeholder="http://192.0.2.10:8080" />
           </Field>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={onClose}>

@@ -600,7 +600,7 @@ function NetDialog({ ctx, netKey, isNew, onClose }: { ctx: GuestCtx; netKey: str
         {ctx.type === "lxc" && (
           <>
             <Field label={tr("common.adres")} htmlFor="nd-ip" hint={tr("c.pve.guest.config.leeg_dhcp")}>
-              <Input id="nd-ip" value={ip} onChange={(e) => setIP(e.target.value)} placeholder="192.168.20.11/24" />
+              <Input id="nd-ip" value={ip} onChange={(e) => setIP(e.target.value)} placeholder="192.0.2.11/24" />
             </Field>
             <Field label={tr("common.gateway")} htmlFor="nd-gw" hint={tr("c.pve.guest.config.leeg_het_eerste_adres_van")}>
               <Input id="nd-gw" value={gw} onChange={(e) => setGW(e.target.value)} placeholder={ip ? firstHost(ip) : ""} />
@@ -671,7 +671,7 @@ export function CloudInitTab({ ctx }: { ctx: GuestCtx }) {
             <Input id="ci-pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" disabled={!ctx.isAdmin} />
           </Field>
           <Field label={tr("common.adres")} htmlFor="ci-ip" hint={tr("c.pve.guest.config.leeg_dhcp")}>
-            <Input id="ci-ip" value={ip} onChange={(e) => setIP(e.target.value)} placeholder="192.168.20.11/24" disabled={!ctx.isAdmin} />
+            <Input id="ci-ip" value={ip} onChange={(e) => setIP(e.target.value)} placeholder="192.0.2.11/24" disabled={!ctx.isAdmin} />
           </Field>
           <Field label={tr("common.gateway")} htmlFor="ci-gw" hint={tr("c.pve.guest.config.leeg_het_eerste_adres_van")}>
             <Input id="ci-gw" value={gw} onChange={(e) => setGW(e.target.value)} placeholder={ip ? firstHost(ip) : ""} disabled={!ctx.isAdmin} />

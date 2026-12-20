@@ -64,8 +64,11 @@ function ClustersInner() {
     const f = backupOf.get(c.id);
     return !!f && f !== "ok";
   };
+  // Drift en een oude back-up staan in de kolom, maar tellen niet mee als
+  // aandacht (beoordeling GUI v2, 20/12): 16 van 17 clusters "aandacht"
+  // door drift zei niets meer.
   const needsAttention = (c: Cluster) =>
-    (c.status !== "healthy" && c.status !== "unknown") || c.drift.status === "drift" || (c.impact !== "none" && c.impacted_by.length > 0) || badBackup(c);
+    (c.status !== "healthy" && c.status !== "unknown") || (c.impact !== "none" && c.impacted_by.length > 0);
   const visible = onlyAttention ? filtered.filter(needsAttention) : filtered;
   const all = clusters.data ?? [];
   const healthy = all.filter((c) => c.status === "healthy").length;
@@ -177,7 +180,7 @@ function ClustersInner() {
                         </span>
                       </td>
                       <td className={tdClass}>
-                        {needsAttention(c) || c.drift.status === "unknown" ? (
+                        {needsAttention(c) || c.drift.status === "drift" || c.drift.status === "unknown" || badBackup(c) ? (
                           <span className="flex flex-wrap gap-1">
                             <ImpactBadge impact={c.impact} by={c.impacted_by} />
                             <DriftBadge drift={c.drift} href={`/clusters/detail?id=${c.id}`} />

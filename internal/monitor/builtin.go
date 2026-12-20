@@ -107,6 +107,8 @@ type builtinRun struct {
 	s   *Service
 	ctx context.Context
 	now time.Time
+	// cfg is the configuration of the round, when the engine runs it.
+	cfg *engConfig
 
 	mu    sync.Mutex
 	prom  map[string]promResult

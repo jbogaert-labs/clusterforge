@@ -515,6 +515,7 @@ func serve() error {
 	// Fase 32: Proxmox Backup Server via de agent (protocol 49).
 	pbsSvc := pbs.NewService(pool, ev, log, runner, bus)
 	pbsSvc.Box, pbsSvc.Hosts = box, pvh
+	mon.SetProxmoxAPI(pve.GetRaw)
 	mon.SetPBS(func(ctx context.Context, node uuid.UUID) (monitor.PBSStatus, error) {
 		o, err := pbsSvc.Overview(ctx, node)
 		if err != nil {

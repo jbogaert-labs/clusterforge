@@ -419,6 +419,7 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	s.collectBuiltin(ctx, cfg, now)
 	s.collectAgent(ctx, cfg, now)
 	s.collect(ctx, cfg, now)
+	s.collectProxmoxAPI(ctx, cfg, now)
 	s.collectCalculated(ctx, cfg, now)
 	s.collectDiscovery(ctx, cfg, now)
 	if err := s.evaluate(ctx, cfg, now); err != nil {
@@ -464,6 +465,7 @@ func (s *Service) collectBuiltin(ctx context.Context, cfg *engConfig, now time.T
 		return
 	}
 	run := s.newBuiltinRun(ctx, now)
+	run.cfg = cfg
 	for _, j := range jobs {
 		v, err := run.value(j.h, j.query)
 		errText := ""
@@ -493,7 +495,7 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 			continue
 		}
 		for _, it := range cfg.items {
-			if !proxyTypes[it.typ] || !applies(h, it.templateID, it.hostID) {
+			if !proxyTypes[it.typ] || s.pveAPIItem(it.typ, it.key) || !applies(h, it.templateID, it.hostID) {
 				continue
 			}
 			ref := itemRef{h.id, it.key}

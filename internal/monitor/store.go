@@ -51,6 +51,8 @@ type Service struct {
 	acts actionCache
 	// zbxAPI reads Zabbix for the migration (zbxmigrate.go).
 	zbxAPI ZabbixAPIFunc
+	// pveAPI answers the Proxmox API items of Zabbix templates (pveapi.go).
+	pveAPI ProxmoxAPIFunc
 }
 
 // NewService makes the service; ev may be nil in tests.

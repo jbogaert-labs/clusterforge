@@ -25487,8 +25487,33 @@ components:
         filter: { $ref: "#/components/schemas/MonLLDFilter" }
         item_prototypes: { type: array, items: { $ref: "#/components/schemas/MonItemInput" } }
         trigger_prototypes: { type: array, items: { $ref: "#/components/schemas/MonTriggerInput" } }
+        overrides: { type: array, items: { $ref: "#/components/schemas/MonLLDOverride" } }
         description: { type: string }
         enabled: { type: boolean }
+    MonLLDOverride:
+      type: object
+      description: Changes prototypes for the discovered things that match its filter, as Zabbix overrides do
+      required: [name, step, stop, filter, operations]
+      properties:
+        name: { type: string }
+        step: { type: integer, description: Overrides run in step order }
+        stop: { type: boolean, description: Stop processing the next overrides for a thing this one matched }
+        filter: { $ref: "#/components/schemas/MonLLDFilter" }
+        operations:
+          type: array
+          items:
+            type: object
+            required: [object]
+            properties:
+              object: { type: string, enum: [item_prototype, trigger_prototype] }
+              operator: { type: string, enum: [EQUAL, NOT_EQUAL, LIKE, NOT_LIKE, REGEXP, NOT_REGEXP], description: Compared with the prototype name }
+              value: { type: string }
+              discover: { type: boolean, description: false skips the prototype for the thing }
+              enabled: { type: boolean }
+              severity: { type: integer, minimum: 0, maximum: 5 }
+              delay: { type: string }
+              history: { type: string }
+              tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
     MonLLDFilter:
       type: object
       properties:
@@ -25508,7 +25533,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/MonDiscoveryRuleInput"
         - type: object
-          required: [id, template_id, host_id, name, type, delay, lifetime, master_key, params, preprocessing, macro_paths, filter, item_prototypes, trigger_prototypes, description, enabled]
+          required: [id, template_id, host_id, name, type, delay, lifetime, master_key, params, preprocessing, macro_paths, filter, item_prototypes, trigger_prototypes, overrides, description, enabled]
           properties:
             id: { type: string, format: uuid }
             template_id: { type: string, format: uuid, nullable: true }
@@ -26136,15 +26161,16 @@ components:
         value_type: { type: string }
     MonImportPack:
       type: object
-      required: [key, name]
+      required: [key, name, official]
       properties:
         key: { type: string }
         name: { type: string }
+        official: { type: boolean, description: "An unmodified template of Zabbix itself (Zabbix 7.0); the others are the ClusterForge packs for Zabbix" }
     MonImportInput:
       type: object
       properties:
         content: { type: string, maxLength: 4194304, description: A Zabbix template export in YAML or JSON }
-        pack: { type: string, description: "Key of a built-in pack instead of content; all imports every pack" }
+        pack: { type: string, description: "Key of a built-in pack instead of content; all imports every ClusterForge pack, zabbix-all every official Zabbix template" }
         dry_run: { type: boolean }
         replace: { type: boolean, description: Overwrite templates from an earlier import with the same name }
     MonImportReport:

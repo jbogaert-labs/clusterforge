@@ -3,6 +3,7 @@ package proxmox
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -18,6 +19,28 @@ import (
 func (s *Service) API(ctx context.Context, id uuid.UUID) (API, error) {
 	api, _, err := s.apiByID(ctx, id)
 	return api, err
+}
+
+// ReadPaths are the API paths that GetRaw reads for the monitoring.
+var ReadPaths = map[string]bool{"/cluster/resources": true, "/cluster/status": true, "/version": true}
+
+// GetRaw reads one of ReadPaths over connection id and gives the "data"
+// member of the answer.
+func (s *Service) GetRaw(ctx context.Context, id uuid.UUID, path string) (json.RawMessage, error) {
+	if !ReadPaths[path] {
+		return nil, fmt.Errorf("pad %s wordt niet gelezen", path)
+	}
+	api, err := s.API(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	c, ok := api.(interface {
+		GetRaw(ctx context.Context, path string) (json.RawMessage, error)
+	})
+	if !ok {
+		return nil, errors.New("deze Proxmox-verbinding kan geen ruwe API-antwoorden geven")
+	}
+	return c.GetRaw(ctx, path)
 }
 
 // Image beschrijft een golden image: een VM-template om nieuwe VM's uit te

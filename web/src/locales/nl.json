@@ -3924,6 +3924,8 @@
   "c.settings.apitokenscard.alleen_api_v1_metrics_in": "Alleen {origin}/api/v1/metrics in het Prometheus-formaat, voor een scraper. Geldt altijd voor alle clusters.",
   "c.settings.apitokenscard.alleen_de_dashboard_api": "Alleen de dashboard-API",
   "c.settings.apitokenscard.alleen_de_pentest_inventaris": "Alleen de pentest-inventaris",
+  "c.settings.apitokenscard.zfs_handelingen": "ZFS-handelingen (schijfbeheer van media)",
+  "c.settings.apitokenscard.zfs_hint": "Alleen /api/v1/zfs: de ZFS-toestand van de Proxmox-hosts lezen en de vaste lijst ZFS-handelingen uitvoeren (scrub, snapshots, pool uitbreiden, log/cache, datasets, ARC). Voor het schijfbeheer van media; geldt voor alle clusters. Een pool of dataset verwijderen kan er niet mee.",
   "c.settings.apitokenscard.alleen_een_beheerder_maakt_of": "Alleen een beheerder maakt of trekt tokens in.",
   "c.settings.apitokenscard.alleen_met_een_token_voor": "(alleen met een token voor alle clusters; ?strict=1: HTTP 503 vanaf niveau verhoogd)",
   "c.settings.apitokenscard.altijd_tot_je_het_intrekt": "Altijd (tot je het intrekt)",

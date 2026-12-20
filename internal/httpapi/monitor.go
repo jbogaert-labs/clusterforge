@@ -420,3 +420,70 @@ func (s *Server) GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request, 
 	v, err := s.monitor.FirewallLogs(r.Context(), q)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
+
+// Network discovery (plugin network-discovery).
+
+func (s *Server) GetMonitorNetwork(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.Network(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) ScanMonitorNetwork(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.monitorAdmin(w, r); !ok {
+		return
+	}
+	v, err := s.monitor.ScanNetwork(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) AcceptMonitorNetworkDevices(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Firewall string `json:"firewall"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	n, err := s.monitor.AcceptNetDevices(r.Context(), actor, in.Firewall)
+	s.monitorWrite(w, r, http.StatusOK, map[string]int{"accepted": n}, err)
+}
+
+func (s *Server) PutMonitorNetworkSettings(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.NetSettings
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveNetSettings(r.Context(), actor, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) UpdateMonitorNetworkDevice(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.NetDeviceInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveNetDevice(r.Context(), actor, id, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) DeleteMonitorNetworkDevice(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteNetDevice(r.Context(), actor, id))
+}

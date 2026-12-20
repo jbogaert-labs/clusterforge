@@ -27,9 +27,10 @@ type Service struct {
 	// enabled says whether the plugin is on; nil means on.
 	enabled func() bool
 	// metrics and pbs answer the built-in items (builtin.go).
-	metrics *metrics.Client
-	pbs     func(ctx context.Context, node uuid.UUID) (PBSStatus, error)
-	certs   func(ctx context.Context) ([]CertInfo, error)
+	metrics    *metrics.Client
+	pbs        func(ctx context.Context, node uuid.UUID) (PBSStatus, error)
+	certs      func(ctx context.Context) ([]CertInfo, error)
+	neighbours func(ctx context.Context) ([]NetSet, error)
 }
 
 // NewService makes the service; ev may be nil in tests.

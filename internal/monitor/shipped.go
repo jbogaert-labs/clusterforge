@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "1.2"
+const shippedVersion = "1.3"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -42,7 +42,7 @@ func m(name, value, desc string) Macro { return Macro{Macro: name, Value: value,
 func shippedTemplates() []shippedTemplate {
 	const ln, pv, op, pb = "ClusterForge Linux-node", "ClusterForge Proxmox VE", "ClusterForge OPNsense", "ClusterForge PBS"
 	const cb, web = "ClusterForge certificaten en back-ups", "ClusterForge website"
-	const fw = "OPNsense firewall-logs"
+	const fw, nd = "OPNsense firewall-logs", "Netwerkontdekking"
 	return []shippedTemplate{
 		{
 			input: TemplateInput{Name: ln, Description: "CPU, geheugen, schijf, netwerk en systemd van een node met de ClusterForge-agent, uit de metrics die de agent al stuurt.",
@@ -198,6 +198,27 @@ func shippedTemplates() []shippedTemplate {
 				trig("Mogelijke poortscan", "last(/"+fw+"/fw.dst.ports[block,300])>{$FW.SCAN.PORTS}", 2, "Zie Eigen bewaking → Firewall-logs, gesorteerd op bron."),
 				trig("Eén bron wordt massaal geblokkeerd", "last(/"+fw+"/fw.src.max[block,300])>{$FW.SRC.MAX}", 2, ""),
 				trig("Golf van blokkades", "min(/"+fw+"/fw.count[block,300],3m)>{$FW.BLOCK.MAX}", 3, ""),
+			},
+		},
+		{
+			input: TemplateInput{Name: nd, Description: "De apparaten die de firewall in zijn netwerken ziet (plugin network-discovery). Koppel aan de OPNsense-hosts. Markeer een apparaat als bekend onder Eigen bewaking → Netwerk, dan sluit het probleem.",
+				Macros: []Macro{
+					m("{$NET.UNKNOWN.HOURS}", "24", "Uren dat een onbekend apparaat meetelt"),
+				}},
+			items: []ItemInput{
+				bi("net.unknown[{$NET.UNKNOWN.HOURS}]", "Onbekende apparaten", "unsigned", "", "5m"),
+				bi("net.unknown.list[{$NET.UNKNOWN.HOURS}]", "Onbekende apparaten (lijst)", "text", "", "5m"),
+				bi("net.moved[{$NET.UNKNOWN.HOURS}]", "Apparaten in een ander VLAN", "unsigned", "", "5m"),
+				bi("net.ip.conflicts", "IP-conflicten", "unsigned", "", "5m"),
+				bi("net.ip.conflicts.list", "IP-conflicten (lijst)", "text", "", "5m"),
+				bi("net.devices", "Apparaten in het netwerk", "unsigned", "", "5m"),
+				bi("net.scan.age", "Tijd sinds de laatste scan", "unsigned", "s", "5m"),
+			},
+			triggers: []TriggerInput{
+				trig("Onbekend apparaat in het netwerk", "last(/"+nd+"/net.unknown[{$NET.UNKNOWN.HOURS}])>0", 2, "Zie het item met de lijst, of Eigen bewaking → Netwerk."),
+				trig("Bekend apparaat in een ander VLAN", "last(/"+nd+"/net.moved[{$NET.UNKNOWN.HOURS}])>0", 3, ""),
+				trig("IP-conflict", "last(/"+nd+"/net.ip.conflicts)>0", 3, "Twee apparaten gebruiken hetzelfde IP-adres."),
+				trig("Netwerkscan loopt niet", "last(/"+nd+"/net.scan.age)>1800 or last(/"+nd+"/net.scan.age)<0", 2, "De firewall is al een half uur niet gelezen."),
 			},
 		},
 	}

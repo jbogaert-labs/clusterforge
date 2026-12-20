@@ -36,6 +36,10 @@ export type MonTestRun = components["schemas"]["MonTestRun"];
 export type MonBuiltinKey = components["schemas"]["MonBuiltinKey"];
 export type MonFirewallView = components["schemas"]["MonFirewallView"];
 export type MonLogCount = components["schemas"]["MonLogCount"];
+export type MonNetView = components["schemas"]["MonNetView"];
+export type MonNetDevice = components["schemas"]["MonNetDevice"];
+export type MonNetDeviceInput = components["schemas"]["MonNetDeviceInput"];
+export type MonNetScanResult = components["schemas"]["MonNetScanResult"];
 
 // The filters of the firewall log page; empty values are left out.
 export type MonFirewallFilter = {
@@ -133,6 +137,14 @@ export function useMonFirewallLogs(f: MonFirewallFilter, enabled: boolean) {
   });
 }
 
+export function useMonNetwork() {
+  return useQuery({
+    queryKey: [...root, "network"],
+    queryFn: () => call<MonNetView>("GET", "/monitor/network"),
+    refetchInterval: 60_000,
+  });
+}
+
 export function useMonBuiltinKeys() {
   return useQuery({
     queryKey: [...root, "builtin-keys"],
@@ -158,6 +170,15 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
 }
 
 export const monApi = {
+  scanNetwork: () => call<MonNetScanResult>("POST", "/monitor/network/scan"),
+  acceptNetwork: (firewall: string) =>
+    call<{ accepted: number }>("POST", "/monitor/network/accept", { firewall }),
+  saveNetSettings: (sweep: string[]) =>
+    call<{ sweep: string[] }>("PUT", "/monitor/network/settings", { sweep }),
+  updateNetDevice: (id: string, b: MonNetDeviceInput) =>
+    call<MonNetDevice>("PATCH", `/monitor/network/devices/${id}`, b),
+  deleteNetDevice: (id: string) =>
+    call<void>("DELETE", `/monitor/network/devices/${id}`),
   createTemplate: (b: MonTemplateInput) =>
     call<MonTemplate>("POST", "/monitor/templates", b),
   updateTemplate: (id: string, b: MonTemplateInput) =>

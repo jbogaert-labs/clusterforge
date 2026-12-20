@@ -576,6 +576,27 @@ func serve() error {
 		}
 		return out, nil
 	})
+	// Network discovery (plugin network-discovery): the neighbours of the
+	// OPNsense firewalls.
+	mon.SetNeighbours(func(ctx context.Context) ([]monitor.NetSet, error) {
+		sets, err := opnSvc.Neighbours(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]monitor.NetSet, 0, len(sets))
+		for _, s := range sets {
+			ns := monitor.NetSet{Firewall: s.Firewall, NodeID: s.NodeID, Own: s.Own, Error: s.Error}
+			for _, n := range s.Nets {
+				ns.Nets = append(ns.Nets, monitor.NetNet{Interface: n.Interface, Descr: n.Descr, VLAN: n.VLAN, CIDR: n.CIDR})
+			}
+			for _, d := range s.Devices {
+				ns.Devices = append(ns.Devices, monitor.NetSeen{MAC: d.MAC, IP: d.IP, Interface: d.Interface, Vendor: d.Vendor,
+					Hostname: d.Hostname, Source: d.Source, Permanent: d.Permanent})
+			}
+			out = append(out, ns)
+		}
+		return out, nil
+	})
 	// Dienst plat (testronde 30/11): kritieke push als een cluster plat
 	// ligt of een container met onboot=1 een kwartier uit staat.
 	// Backlog 32: een Authentik-outpost die zich niet meldt, is ook een
@@ -852,6 +873,7 @@ func serve() error {
 	loop("hub", hub.Run)
 	loop("monitor", mon.Run)
 	loop("monengine", mon.RunEngine)
+	loop("netdisc", mon.RunNetDiscovery)
 	loop("releasecheck", abt.Loop)
 	loop("eval", eval.Run)
 	loop("ingest", ingest.Run)

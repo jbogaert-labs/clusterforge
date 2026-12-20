@@ -183,6 +183,7 @@ export const navGroups: NavGroup[] = [
           { href: "/monitor/hosts", label: "Hosts", keywords: "apparaten zonder agent switch ups overstap zabbix" },
           { href: "/monitor/problems", label: "Problemen", keywords: "alarmen triggers ernst bevestigen sluiten" },
           { href: "/monitor/latest", label: "Laatste gegevens", keywords: "latest data waarden items metingen" },
+          { href: "/monitor/network", label: "Netwerk", keywords: "netwerkontdekking apparaten mac arp dhcp vlan onbekend ip-conflict" },
           { href: "/monitor/firewall", label: "Firewall-logs", keywords: "opnsense filterlog syslog blokkades poortscan victorialogs" },
           { href: "/monitor/noise", label: "Ruis", keywords: "dempen ruisrapport samenvoegen vanzelf sluiten" },
           { href: "/monitor/proxies", label: "Proxies", keywords: "monproxy victorialogs verdeling nodes" },

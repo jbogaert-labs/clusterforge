@@ -536,6 +536,16 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Monitoringproxy %s gestopt; zijn hosts gaan naar de andere proxies", r.SubjectID)
 	case "monitor.proxy_back":
 		return fmt.Sprintf("Monitoringproxy %s weer actief", r.SubjectID)
+	case "monitor.netdevice_saved":
+		s := fmt.Sprintf("Apparaat %s (%s) bewaard", str(p, "mac"), str(p, "ip"))
+		if k, _ := p["known"].(bool); k {
+			s += ", bekend"
+		}
+		return s
+	case "monitor.netdevice_deleted":
+		return fmt.Sprintf("Apparaat %s (%s) vergeten", str(p, "mac"), str(p, "ip"))
+	case "monitor.netdevices_accepted":
+		return fmt.Sprintf("%s onbekende apparaten als bekend gemarkeerd", num(p["count"]))
 	case "monitor.template_imported":
 		return fmt.Sprintf("Zabbix-template %s geïmporteerd: %s items, %s triggers, %s overgeslagen",
 			str(p, "name"), num(p["items"]), num(p["triggers"]), num(p["skipped"]))

@@ -2501,6 +2501,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The devices the OPNsense firewalls see per network, the last scan of each firewall and the settings (plugin network-discovery) */
+        get: operations["getMonitorNetwork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/network/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sweep the chosen networks and read the firewalls now (admin, plugin network-discovery) */
+        post: operations["scanMonitorNetwork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/network/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark every unknown device known, of one firewall or of all (admin, plugin network-discovery) */
+        post: operations["acceptMonitorNetworkDevices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/network/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the networks a proxy pings before each scan (admin, plugin network-discovery) */
+        put: operations["putMonitorNetworkSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/network/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget a device; it comes back as unknown when it is seen again (admin, plugin network-discovery) */
+        delete: operations["deleteMonitorNetworkDevice"];
+        options?: never;
+        head?: never;
+        /** Mark a device known or unknown, name it or link it to a node (admin, plugin network-discovery) */
+        patch: operations["updateMonitorNetworkDevice"];
+        trace?: never;
+    };
     "/modlab": {
         parameters: {
             query?: never;
@@ -23843,11 +23931,91 @@ export interface components {
             /** Format: int64 */
             dropped: number;
         };
+        MonNetView: {
+            devices: components["schemas"]["MonNetDevice"][];
+            scans: components["schemas"]["MonNetScan"][];
+            settings: components["schemas"]["MonNetSettings"];
+        };
+        MonNetDevice: {
+            /** Format: uuid */
+            id: string;
+            firewall: string;
+            mac: string;
+            interface: string;
+            ip: string;
+            vlan?: number;
+            cidr: string;
+            vendor: string;
+            hostname: string;
+            sources: ("arp" | "ndp" | "lease")[];
+            /** Format: date-time */
+            first_seen: string;
+            /** Format: date-time */
+            last_seen: string;
+            known: boolean;
+            name: string;
+            note: string;
+            /** Format: uuid */
+            node_id?: string;
+            node_name?: string;
+            /** @description Unknown on this interface but known on another one: the device moved to another VLAN */
+            moved: boolean;
+            /** @description Seen in the last scan of its firewall */
+            online: boolean;
+        };
+        MonNetScan: {
+            firewall: string;
+            /** Format: date-time */
+            scanned_at: string;
+            devices: number;
+            conflicts: components["schemas"]["MonNetConflict"][];
+            nets: components["schemas"]["MonNetNet"][];
+            error: string;
+        };
+        MonNetConflict: {
+            ip: string;
+            interface: string;
+            macs: string[];
+        };
+        MonNetNet: {
+            interface: string;
+            descr?: string;
+            vlan?: number;
+            cidr: string;
+        };
+        MonNetSettings: {
+            /** @description IPv4 networks (at most /22) a proxy pings before each scan */
+            sweep: string[];
+        };
+        MonNetScanResult: {
+            firewalls: number;
+            devices: number;
+            new: number;
+            conflicts: number;
+            swept: string[];
+            errors: string[];
+        };
+        MonNetAcceptInput: {
+            /** @description Only this firewall; empty for all */
+            firewall?: string;
+        };
+        MonNetAcceptResult: {
+            accepted: number;
+        };
+        MonNetDeviceInput: {
+            known?: boolean;
+            name?: string;
+            note?: string;
+            /** Format: uuid */
+            node_id?: string;
+            /** @description Remove the link to a node */
+            unlink?: boolean;
+        };
         MonBuiltinKey: {
             /** @description The key with its parameters, such as vfs.fs.size[<mount point>,<mode>] */
             key: string;
             /** @enum {string} */
-            group: "agent" | "clusterforge" | "opnsense" | "proxmox" | "pbs" | "firewall-logs";
+            group: "agent" | "clusterforge" | "opnsense" | "proxmox" | "pbs" | "firewall-logs" | "network-discovery";
             description: string;
             units: string;
             value_type: string;
@@ -29316,6 +29484,156 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+        };
+    };
+    getMonitorNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonNetView"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    scanMonitorNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonNetScanResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    acceptMonitorNetworkDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonNetAcceptInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonNetAcceptResult"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    putMonitorNetworkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonNetSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonNetSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorNetworkDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateMonitorNetworkDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonNetDeviceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonNetDevice"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getModlab: {

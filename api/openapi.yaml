@@ -2795,6 +2795,94 @@ paths:
               schema: { $ref: "#/components/schemas/MonFirewallView" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+  /monitor/network:
+    get:
+      operationId: getMonitorNetwork
+      summary: The devices the OPNsense firewalls see per network, the last scan of each firewall and the settings (plugin network-discovery)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNetView" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/network/scan:
+    post:
+      operationId: scanMonitorNetwork
+      summary: Sweep the chosen networks and read the firewalls now (admin, plugin network-discovery)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNetScanResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/network/accept:
+    post:
+      operationId: acceptMonitorNetworkDevices
+      summary: Mark every unknown device known, of one firewall or of all (admin, plugin network-discovery)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonNetAcceptInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNetAcceptResult" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/network/settings:
+    put:
+      operationId: putMonitorNetworkSettings
+      summary: Choose the networks a proxy pings before each scan (admin, plugin network-discovery)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonNetSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNetSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/network/devices/{deviceId}:
+    parameters:
+      - { name: deviceId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateMonitorNetworkDevice
+      summary: Mark a device known or unknown, name it or link it to a node (admin, plugin network-discovery)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonNetDeviceInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNetDevice" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorNetworkDevice
+      summary: Forget a device; it comes back as unknown when it is seen again (admin, plugin network-discovery)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /modlab:
     get:
       operationId: getModlab
@@ -25100,12 +25188,99 @@ components:
         port: { type: integer }
         received: { type: integer, format: int64 }
         dropped: { type: integer, format: int64 }
+    MonNetView:
+      type: object
+      required: [devices, scans, settings]
+      properties:
+        devices: { type: array, items: { $ref: "#/components/schemas/MonNetDevice" } }
+        scans: { type: array, items: { $ref: "#/components/schemas/MonNetScan" } }
+        settings: { $ref: "#/components/schemas/MonNetSettings" }
+    MonNetDevice:
+      type: object
+      required: [id, firewall, mac, interface, ip, cidr, vendor, hostname, sources, first_seen, last_seen, known, name, note, moved, online]
+      properties:
+        id: { type: string, format: uuid }
+        firewall: { type: string }
+        mac: { type: string }
+        interface: { type: string }
+        ip: { type: string }
+        vlan: { type: integer }
+        cidr: { type: string }
+        vendor: { type: string }
+        hostname: { type: string }
+        sources: { type: array, items: { type: string, enum: [arp, ndp, lease] } }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        known: { type: boolean }
+        name: { type: string }
+        note: { type: string }
+        node_id: { type: string, format: uuid }
+        node_name: { type: string }
+        moved: { type: boolean, description: "Unknown on this interface but known on another one: the device moved to another VLAN" }
+        online: { type: boolean, description: Seen in the last scan of its firewall }
+    MonNetScan:
+      type: object
+      required: [firewall, scanned_at, devices, conflicts, nets, error]
+      properties:
+        firewall: { type: string }
+        scanned_at: { type: string, format: date-time }
+        devices: { type: integer }
+        conflicts: { type: array, items: { $ref: "#/components/schemas/MonNetConflict" } }
+        nets: { type: array, items: { $ref: "#/components/schemas/MonNetNet" } }
+        error: { type: string }
+    MonNetConflict:
+      type: object
+      required: [ip, interface, macs]
+      properties:
+        ip: { type: string }
+        interface: { type: string }
+        macs: { type: array, items: { type: string } }
+    MonNetNet:
+      type: object
+      required: [interface, cidr]
+      properties:
+        interface: { type: string }
+        descr: { type: string }
+        vlan: { type: integer }
+        cidr: { type: string }
+    MonNetSettings:
+      type: object
+      required: [sweep]
+      properties:
+        sweep: { type: array, maxItems: 64, items: { type: string }, description: "IPv4 networks (at most /22) a proxy pings before each scan" }
+    MonNetScanResult:
+      type: object
+      required: [firewalls, devices, new, conflicts, swept, errors]
+      properties:
+        firewalls: { type: integer }
+        devices: { type: integer }
+        new: { type: integer }
+        conflicts: { type: integer }
+        swept: { type: array, items: { type: string } }
+        errors: { type: array, items: { type: string } }
+    MonNetAcceptInput:
+      type: object
+      properties:
+        firewall: { type: string, description: Only this firewall; empty for all }
+    MonNetAcceptResult:
+      type: object
+      required: [accepted]
+      properties:
+        accepted: { type: integer }
+    MonNetDeviceInput:
+      type: object
+      properties:
+        known: { type: boolean }
+        name: { type: string, maxLength: 128 }
+        note: { type: string, maxLength: 1000 }
+        node_id: { type: string, format: uuid }
+        unlink: { type: boolean, description: Remove the link to a node }
     MonBuiltinKey:
       type: object
       required: [key, group, description, units, value_type]
       properties:
         key: { type: string, description: "The key with its parameters, such as vfs.fs.size[<mount point>,<mode>]" }
-        group: { type: string, enum: [agent, clusterforge, opnsense, proxmox, pbs, firewall-logs] }
+        group: { type: string, enum: [agent, clusterforge, opnsense, proxmox, pbs, firewall-logs, network-discovery] }
         description: { type: string }
         units: { type: string }
         value_type: { type: string }

@@ -4166,12 +4166,13 @@ func (e MetricsRange) Valid() bool {
 
 // Defines values for MonBuiltinKeyGroup.
 const (
-	MonBuiltinKeyGroupAgent        MonBuiltinKeyGroup = "agent"
-	MonBuiltinKeyGroupClusterforge MonBuiltinKeyGroup = "clusterforge"
-	MonBuiltinKeyGroupFirewallLogs MonBuiltinKeyGroup = "firewall-logs"
-	MonBuiltinKeyGroupOpnsense     MonBuiltinKeyGroup = "opnsense"
-	MonBuiltinKeyGroupPbs          MonBuiltinKeyGroup = "pbs"
-	MonBuiltinKeyGroupProxmox      MonBuiltinKeyGroup = "proxmox"
+	MonBuiltinKeyGroupAgent            MonBuiltinKeyGroup = "agent"
+	MonBuiltinKeyGroupClusterforge     MonBuiltinKeyGroup = "clusterforge"
+	MonBuiltinKeyGroupFirewallLogs     MonBuiltinKeyGroup = "firewall-logs"
+	MonBuiltinKeyGroupNetworkDiscovery MonBuiltinKeyGroup = "network-discovery"
+	MonBuiltinKeyGroupOpnsense         MonBuiltinKeyGroup = "opnsense"
+	MonBuiltinKeyGroupPbs              MonBuiltinKeyGroup = "pbs"
+	MonBuiltinKeyGroupProxmox          MonBuiltinKeyGroup = "proxmox"
 )
 
 // Valid indicates whether the value is a known member of the MonBuiltinKeyGroup enum.
@@ -4182,6 +4183,8 @@ func (e MonBuiltinKeyGroup) Valid() bool {
 	case MonBuiltinKeyGroupClusterforge:
 		return true
 	case MonBuiltinKeyGroupFirewallLogs:
+		return true
+	case MonBuiltinKeyGroupNetworkDiscovery:
 		return true
 	case MonBuiltinKeyGroupOpnsense:
 		return true
@@ -4362,6 +4365,27 @@ func (e MonItemInputValueType) Valid() bool {
 	case MonItemInputValueTypeText:
 		return true
 	case MonItemInputValueTypeUnsigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonNetDeviceSources.
+const (
+	Arp   MonNetDeviceSources = "arp"
+	Lease MonNetDeviceSources = "lease"
+	Ndp   MonNetDeviceSources = "ndp"
+)
+
+// Valid indicates whether the value is a known member of the MonNetDeviceSources enum.
+func (e MonNetDeviceSources) Valid() bool {
+	switch e {
+	case Arp:
+		return true
+	case Lease:
+		return true
+	case Ndp:
 		return true
 	default:
 		return false
@@ -16681,6 +16705,106 @@ type MonMuteInput struct {
 	Until     time.Time                             `json:"until"`
 }
 
+// MonNetAcceptInput defines model for MonNetAcceptInput.
+type MonNetAcceptInput struct {
+	// Firewall Only this firewall; empty for all
+	Firewall *string `json:"firewall,omitempty"`
+}
+
+// MonNetAcceptResult defines model for MonNetAcceptResult.
+type MonNetAcceptResult struct {
+	Accepted int `json:"accepted"`
+}
+
+// MonNetConflict defines model for MonNetConflict.
+type MonNetConflict struct {
+	Interface string   `json:"interface"`
+	Ip        string   `json:"ip"`
+	Macs      []string `json:"macs"`
+}
+
+// MonNetDevice defines model for MonNetDevice.
+type MonNetDevice struct {
+	Cidr      string             `json:"cidr"`
+	Firewall  string             `json:"firewall"`
+	FirstSeen time.Time          `json:"first_seen"`
+	Hostname  string             `json:"hostname"`
+	Id        openapi_types.UUID `json:"id"`
+	Interface string             `json:"interface"`
+	Ip        string             `json:"ip"`
+	Known     bool               `json:"known"`
+	LastSeen  time.Time          `json:"last_seen"`
+	Mac       string             `json:"mac"`
+
+	// Moved Unknown on this interface but known on another one: the device moved to another VLAN
+	Moved    bool                `json:"moved"`
+	Name     string              `json:"name"`
+	NodeId   *openapi_types.UUID `json:"node_id,omitempty"`
+	NodeName *string             `json:"node_name,omitempty"`
+	Note     string              `json:"note"`
+
+	// Online Seen in the last scan of its firewall
+	Online  bool                  `json:"online"`
+	Sources []MonNetDeviceSources `json:"sources"`
+	Vendor  string                `json:"vendor"`
+	Vlan    *int                  `json:"vlan,omitempty"`
+}
+
+// MonNetDeviceSources defines model for MonNetDevice.Sources.
+type MonNetDeviceSources string
+
+// MonNetDeviceInput defines model for MonNetDeviceInput.
+type MonNetDeviceInput struct {
+	Known  *bool               `json:"known,omitempty"`
+	Name   *string             `json:"name,omitempty"`
+	NodeId *openapi_types.UUID `json:"node_id,omitempty"`
+	Note   *string             `json:"note,omitempty"`
+
+	// Unlink Remove the link to a node
+	Unlink *bool `json:"unlink,omitempty"`
+}
+
+// MonNetNet defines model for MonNetNet.
+type MonNetNet struct {
+	Cidr      string  `json:"cidr"`
+	Descr     *string `json:"descr,omitempty"`
+	Interface string  `json:"interface"`
+	Vlan      *int    `json:"vlan,omitempty"`
+}
+
+// MonNetScan defines model for MonNetScan.
+type MonNetScan struct {
+	Conflicts []MonNetConflict `json:"conflicts"`
+	Devices   int              `json:"devices"`
+	Error     string           `json:"error"`
+	Firewall  string           `json:"firewall"`
+	Nets      []MonNetNet      `json:"nets"`
+	ScannedAt time.Time        `json:"scanned_at"`
+}
+
+// MonNetScanResult defines model for MonNetScanResult.
+type MonNetScanResult struct {
+	Conflicts int      `json:"conflicts"`
+	Devices   int      `json:"devices"`
+	Errors    []string `json:"errors"`
+	Firewalls int      `json:"firewalls"`
+	New       int      `json:"new"`
+	Swept     []string `json:"swept"`
+}
+
+// MonNetSettings defines model for MonNetSettings.
+type MonNetSettings struct {
+	// Sweep IPv4 networks (at most /22) a proxy pings before each scan
+	Sweep []string `json:"sweep"`
+}
+
+// MonNetView defines model for MonNetView.
+type MonNetView struct {
+	Devices  []MonNetDevice `json:"devices"`
+	Scans    []MonNetScan   `json:"scans"`
+	Settings MonNetSettings `json:"settings"`
+}
+
 // MonNoiseRow defines model for MonNoiseRow.
 type MonNoiseRow struct {
 	Acked      int     `json:"acked"`
@@ -24024,6 +24148,15 @@ type UpdateMonitorItemJSONRequestBody = MonItemInput
 // CreateMonitorMuteJSONRequestBody defines body for CreateMonitorMute for application/json ContentType.
 type CreateMonitorMuteJSONRequestBody = MonMuteInput
 
+// AcceptMonitorNetworkDevicesJSONRequestBody defines body for AcceptMonitorNetworkDevices for application/json ContentType.
+type AcceptMonitorNetworkDevicesJSONRequestBody = MonNetAcceptInput
+
+// UpdateMonitorNetworkDeviceJSONRequestBody defines body for UpdateMonitorNetworkDevice for application/json ContentType.
+type UpdateMonitorNetworkDeviceJSONRequestBody = MonNetDeviceInput
+
+// PutMonitorNetworkSettingsJSONRequestBody defines body for PutMonitorNetworkSettings for application/json ContentType.
+type PutMonitorNetworkSettingsJSONRequestBody = MonNetSettings
+
 // AckMonitorProblemJSONRequestBody defines body for AckMonitorProblem for application/json ContentType.
 type AckMonitorProblemJSONRequestBody = MonAckInput
 
@@ -25745,6 +25878,24 @@ type ServerInterface interface {
 	// DeleteMonitorMute End a mute now (admin, plugin monitoring)
 	// (DELETE /monitor/mutes/{muteId})
 	DeleteMonitorMute(w http.ResponseWriter, r *http.Request, muteId openapi_types.UUID)
+	// GetMonitorNetwork The devices the OPNsense firewalls see per network, the last scan of each firewall and the settings (plugin network-discovery)
+	// (GET /monitor/network)
+	GetMonitorNetwork(w http.ResponseWriter, r *http.Request)
+	// AcceptMonitorNetworkDevices Mark every unknown device known, of one firewall or of all (admin, plugin network-discovery)
+	// (POST /monitor/network/accept)
+	AcceptMonitorNetworkDevices(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorNetworkDevice Forget a device; it comes back as unknown when it is seen again (admin, plugin network-discovery)
+	// (DELETE /monitor/network/devices/{deviceId})
+	DeleteMonitorNetworkDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID)
+	// UpdateMonitorNetworkDevice Mark a device known or unknown, name it or link it to a node (admin, plugin network-discovery)
+	// (PATCH /monitor/network/devices/{deviceId})
+	UpdateMonitorNetworkDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID)
+	// ScanMonitorNetwork Sweep the chosen networks and read the firewalls now (admin, plugin network-discovery)
+	// (POST /monitor/network/scan)
+	ScanMonitorNetwork(w http.ResponseWriter, r *http.Request)
+	// PutMonitorNetworkSettings Choose the networks a proxy pings before each scan (admin, plugin network-discovery)
+	// (PUT /monitor/network/settings)
+	PutMonitorNetworkSettings(w http.ResponseWriter, r *http.Request)
 	// GetMonitorNoise The triggers that fired most in the last days without anyone acting (plugin monitoring)
 	// (GET /monitor/noise)
 	GetMonitorNoise(w http.ResponseWriter, r *http.Request, params GetMonitorNoiseParams)
@@ -29366,6 +29517,42 @@ func (_ Unimplemented) CreateMonitorMute(w http.ResponseWriter, r *http.Request)
 // DeleteMonitorMute End a mute now (admin, plugin monitoring)
 // (DELETE /monitor/mutes/{muteId})
 func (_ Unimplemented) DeleteMonitorMute(w http.ResponseWriter, r *http.Request, muteId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorNetwork The devices the OPNsense firewalls see per network, the last scan of each firewall and the settings (plugin network-discovery)
+// (GET /monitor/network)
+func (_ Unimplemented) GetMonitorNetwork(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AcceptMonitorNetworkDevices Mark every unknown device known, of one firewall or of all (admin, plugin network-discovery)
+// (POST /monitor/network/accept)
+func (_ Unimplemented) AcceptMonitorNetworkDevices(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorNetworkDevice Forget a device; it comes back as unknown when it is seen again (admin, plugin network-discovery)
+// (DELETE /monitor/network/devices/{deviceId})
+func (_ Unimplemented) DeleteMonitorNetworkDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorNetworkDevice Mark a device known or unknown, name it or link it to a node (admin, plugin network-discovery)
+// (PATCH /monitor/network/devices/{deviceId})
+func (_ Unimplemented) UpdateMonitorNetworkDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ScanMonitorNetwork Sweep the chosen networks and read the firewalls now (admin, plugin network-discovery)
+// (POST /monitor/network/scan)
+func (_ Unimplemented) ScanMonitorNetwork(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutMonitorNetworkSettings Choose the networks a proxy pings before each scan (admin, plugin network-discovery)
+// (PUT /monitor/network/settings)
+func (_ Unimplemented) PutMonitorNetworkSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -43256,6 +43443,114 @@ func (siw *ServerInterfaceWrapper) DeleteMonitorMute(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetMonitorNetwork operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorNetwork(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorNetwork(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptMonitorNetworkDevices operation middleware
+func (siw *ServerInterfaceWrapper) AcceptMonitorNetworkDevices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptMonitorNetworkDevices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorNetworkDevice operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorNetworkDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deviceId" -------------
+	var deviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deviceId", chi.URLParam(r, "deviceId"), &deviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deviceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorNetworkDevice(w, r, deviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorNetworkDevice operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorNetworkDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deviceId" -------------
+	var deviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deviceId", chi.URLParam(r, "deviceId"), &deviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deviceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorNetworkDevice(w, r, deviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ScanMonitorNetwork operation middleware
+func (siw *ServerInterfaceWrapper) ScanMonitorNetwork(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScanMonitorNetwork(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutMonitorNetworkSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutMonitorNetworkSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMonitorNetworkSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMonitorNoise operation middleware
 func (siw *ServerInterfaceWrapper) GetMonitorNoise(w http.ResponseWriter, r *http.Request) {
 
@@ -51120,6 +51415,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/firewall-logs", wrapper.GetMonitorFirewallLogs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/network", wrapper.GetMonitorNetwork)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/network/scan", wrapper.ScanMonitorNetwork)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/network/accept", wrapper.AcceptMonitorNetworkDevices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/network/settings", wrapper.PutMonitorNetworkSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/network/devices/{deviceId}", wrapper.DeleteMonitorNetworkDevice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/monitor/network/devices/{deviceId}", wrapper.UpdateMonitorNetworkDevice)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/modlab", wrapper.GetModlab)

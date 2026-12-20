@@ -2005,6 +2005,35 @@ type MonMute struct {
 	CreatedAt time.Time
 }
 
+type MonNetDevice struct {
+	ID        uuid.UUID
+	Firewall  string
+	Mac       string
+	Interface string
+	Ip        string
+	Vlan      *int32
+	Cidr      string
+	Vendor    string
+	Hostname  string
+	Sources   []string
+	FirstSeen time.Time
+	LastSeen  time.Time
+	Known     bool
+	Name      string
+	Note      string
+	NodeID    *uuid.UUID
+}
+
+type MonNetScan struct {
+	Firewall  string
+	NodeID    *uuid.UUID
+	ScannedAt time.Time
+	Devices   int32
+	Conflicts []byte
+	Nets      []byte
+	Error     string
+}
+
 type MonProblem struct {
 	ID             uuid.UUID
 	TriggerID      *uuid.UUID

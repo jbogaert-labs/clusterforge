@@ -178,3 +178,17 @@ func freeAddr(t *testing.T) string {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+func TestSweepLimits(t *testing.T) {
+	ctx := context.Background()
+	for _, bad := range []string{"", "10.0.0.0/8", "2001:db8::/120", "x"} {
+		if _, err := runCheck(ctx, monitor.CheckRequest{Key: "net.sweep[" + bad + "]"}); err == nil {
+			t.Errorf("sweep %q accepted", bad)
+		}
+	}
+	// 127.0.0.0/30 pings 127.0.0.1 and .2; without ICMP rights it just
+	// finds nothing.
+	if _, err := runCheck(ctx, monitor.CheckRequest{Key: "net.sweep[127.0.0.0/30]"}); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
@@ -45,6 +47,39 @@ func TestMonitorPlugin(t *testing.T) {
 	}
 	if s := c.do("GET", "/api/v1/monitor/firewall-logs?window=1h", nil, &fwBad); s != http.StatusBadRequest {
 		t.Fatalf("firewall-logs without proxies: %d %+v", s, fwBad)
+	}
+
+	// Network discovery needs OPNsense too.
+	var ndOff aiErr
+	if s := c.do("GET", "/api/v1/monitor/network", nil, &ndOff); s != http.StatusNotFound || ndOff.Error != "plugin_off" {
+		t.Fatalf("network off: %d %+v", s, ndOff)
+	}
+	for _, p := range []string{"opnsense", "network-discovery"} {
+		if s := c.do("PUT", "/api/v1/plugins/"+p, map[string]any{"enabled": true}, nil); s != http.StatusOK {
+			t.Fatalf("%s on: %d", p, s)
+		}
+	}
+	if err := e.api.plugins.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var nv monitor.NetView
+	if s := c.do("GET", "/api/v1/monitor/network", nil, &nv); s != http.StatusOK || len(nv.Devices) != 0 || nv.Settings.Sweep == nil {
+		t.Fatalf("network: %d %+v", s, nv)
+	}
+	if s := c.do("PUT", "/api/v1/monitor/network/settings", map[string]any{"sweep": []string{"10.0.0.0/8"}}, nil); s != http.StatusBadRequest {
+		t.Fatalf("big sweep: %d", s)
+	}
+	if s := c.do("PUT", "/api/v1/monitor/network/settings", map[string]any{"sweep": []string{"192.0.2.0/24"}}, nil); s != http.StatusOK {
+		t.Fatalf("sweep: %d", s)
+	}
+	if s := c.do("PATCH", "/api/v1/monitor/network/devices/"+uuid.NewString(), map[string]any{"known": true}, nil); s != http.StatusNotFound {
+		t.Fatalf("unknown device: %d", s)
+	}
+	var acc struct {
+		Accepted int `json:"accepted"`
+	}
+	if s := c.do("POST", "/api/v1/monitor/network/accept", map[string]any{}, &acc); s != http.StatusOK || acc.Accepted != 0 {
+		t.Fatalf("accept: %d %+v", s, acc)
 	}
 
 	var tpl struct {

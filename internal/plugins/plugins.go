@@ -183,6 +183,10 @@ var Catalog = []Plugin{
 	// triggers.
 	{Key: "firewall-logs", Experimental: true, Name: "Firewall-logs", Description: "De monitoringproxy's ontvangen syslog (UDP en TCP, poort 5514) en bewaren het filterlog van OPNsense 30 dagen in VictoriaLogs. Zoek per bron, doel, poort en interface, zie wie het meest geblokkeerd wordt, en laat triggers alarmeren bij een poortscan of een golf blokkades.",
 		Default: false, Requires: []string{"monitoring"}, API: []string{"/monitor/firewall-logs"}, Web: []string{"/monitor/firewall"}},
+	// Network discovery (step 11 of the monitoring plan): the devices the
+	// OPNsense firewalls see, per VLAN, with triggers on unknown devices.
+	{Key: "network-discovery", Experimental: true, Name: "Netwerkontdekking", Description: "Elke 5 minuten leest ClusterForge de ARP- en NDP-tabel en de DHCP-leases van de OPNsense-firewalls: elk apparaat per VLAN met MAC-adres, fabrikant, naam, eerst en laatst gezien. Een ping-sweep vanaf de monitoringproxy vindt ook stille apparaten. Triggers melden een onbekend apparaat, een bekend apparaat in een ander VLAN en een IP-conflict. De eerste scan geldt als basis: alles wat er dan is, is bekend.",
+		Default: false, Requires: []string{"monitoring", "opnsense"}, Loops: []string{"netdisc"}, API: []string{"/monitor/network"}, Web: []string{"/monitor/network"}},
 }
 
 // LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.

@@ -722,3 +722,53 @@ func (s *Server) RunMonitorHostDiscovery(w http.ResponseWriter, r *http.Request,
 	s.monitor.RunDiscoveryNow(id)
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (s *Server) ListMonitorActions(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.Actions(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) CreateMonitorAction(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.ActionInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveAction(r.Context(), actor, nil, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) UpdateMonitorAction(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.ActionInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveAction(r.Context(), actor, &id, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) DeleteMonitorAction(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteAction(r.Context(), actor, id))
+}
+
+func (s *Server) TestMonitorProblemActions(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.TestActions(r.Context(), id)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}

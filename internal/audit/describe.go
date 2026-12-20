@@ -550,6 +550,12 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Ontdekkingsregel %s bewaard", str(p, "key"))
 	case "monitor.discovery_deleted":
 		return fmt.Sprintf("Ontdekkingsregel %s verwijderd, met wat ze aanmaakte", str(p, "key"))
+	case "monitor.action_saved":
+		return fmt.Sprintf("Alarmactie %s bewaard", str(p, "name"))
+	case "monitor.action_deleted":
+		return fmt.Sprintf("Alarmactie %s verwijderd", str(p, "name"))
+	case "monitor.problem_escalated":
+		return fmt.Sprintf("Probleem %s op %s: stap %s van actie %s", str(p, "name"), str(p, "host"), num(p["step"]), str(p, "action"))
 	case "monitor.remedy_saved":
 		return fmt.Sprintf("Herstel bij trigger %s: commando %s (%s)", str(p, "trigger"), str(p, "command"), str(p, "mode"))
 	case "monitor.remedy_deleted":

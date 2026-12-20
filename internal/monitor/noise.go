@@ -402,7 +402,12 @@ func (s *Service) groupEvent(ctx context.Context, action string, g groupState, c
 	if s.ev == nil {
 		return
 	}
-	payload := map[string]any{"group": g.key, "name": g.name, "severity": g.severity, "notify": notifies(g.severity, "")}
+	payload := map[string]any{"group": g.key, "name": g.name, "severity": g.severity}
+	if notifies(g.severity, "") {
+		s.routeGroup(ctx, g.name, g.severity, g.cluster).apply(payload)
+	} else {
+		payload["notify"] = false
+	}
 	if action == EventProblemGrouped {
 		payload["count"] = count
 		payload["hosts"] = hosts

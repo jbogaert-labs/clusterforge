@@ -1770,6 +1770,7 @@ func (e CrowdSecNotifyChannelDigests) Valid() bool {
 // Defines values for CrowdSecNotifyChannelKind.
 const (
 	CrowdSecNotifyChannelKindDiscord  CrowdSecNotifyChannelKind = "discord"
+	CrowdSecNotifyChannelKindEmail    CrowdSecNotifyChannelKind = "email"
 	CrowdSecNotifyChannelKindNtfy     CrowdSecNotifyChannelKind = "ntfy"
 	CrowdSecNotifyChannelKindSlack    CrowdSecNotifyChannelKind = "slack"
 	CrowdSecNotifyChannelKindTelegram CrowdSecNotifyChannelKind = "telegram"
@@ -1780,6 +1781,8 @@ const (
 func (e CrowdSecNotifyChannelKind) Valid() bool {
 	switch e {
 	case CrowdSecNotifyChannelKindDiscord:
+		return true
+	case CrowdSecNotifyChannelKindEmail:
 		return true
 	case CrowdSecNotifyChannelKindNtfy:
 		return true
@@ -1878,6 +1881,7 @@ func (e CrowdSecNotifyChannelInputDigests) Valid() bool {
 // Defines values for CrowdSecNotifyChannelInputKind.
 const (
 	CrowdSecNotifyChannelInputKindDiscord  CrowdSecNotifyChannelInputKind = "discord"
+	CrowdSecNotifyChannelInputKindEmail    CrowdSecNotifyChannelInputKind = "email"
 	CrowdSecNotifyChannelInputKindNtfy     CrowdSecNotifyChannelInputKind = "ntfy"
 	CrowdSecNotifyChannelInputKindSlack    CrowdSecNotifyChannelInputKind = "slack"
 	CrowdSecNotifyChannelInputKindTelegram CrowdSecNotifyChannelInputKind = "telegram"
@@ -1888,6 +1892,8 @@ const (
 func (e CrowdSecNotifyChannelInputKind) Valid() bool {
 	switch e {
 	case CrowdSecNotifyChannelInputKindDiscord:
+		return true
+	case CrowdSecNotifyChannelInputKindEmail:
 		return true
 	case CrowdSecNotifyChannelInputKindNtfy:
 		return true
@@ -11216,7 +11222,9 @@ type CrowdSecNotifyChannel struct {
 	// Digests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
 	Digests *CrowdSecNotifyChannelDigests `json:"digests,omitempty"`
 	Id      string                        `json:"id"`
-	Kind    CrowdSecNotifyChannelKind     `json:"kind"`
+
+	// Kind email: only for the notifications of ClusterForge, sent through the Postfix relay
+	Kind CrowdSecNotifyChannelKind `json:"kind"`
 
 	// Last Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt
 	Last *NotifyChannelLast `json:"last,omitempty"`
@@ -11241,7 +11249,7 @@ type CrowdSecNotifyChannel struct {
 // CrowdSecNotifyChannelDigests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
 type CrowdSecNotifyChannelDigests string
 
-// CrowdSecNotifyChannelKind defines model for CrowdSecNotifyChannel.Kind.
+// CrowdSecNotifyChannelKind email: only for the notifications of ClusterForge, sent through the Postfix relay
 type CrowdSecNotifyChannelKind string
 
 // CrowdSecNotifyChannelMinLevel Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)
@@ -11258,7 +11266,9 @@ type CrowdSecNotifyChannelInput struct {
 	// Digests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
 	Digests *CrowdSecNotifyChannelInputDigests `json:"digests,omitempty"`
 	Id      *string                            `json:"id,omitempty"`
-	Kind    CrowdSecNotifyChannelInputKind     `json:"kind"`
+
+	// Kind email: only for the notifications of ClusterForge, sent through the Postfix relay
+	Kind CrowdSecNotifyChannelInputKind `json:"kind"`
 
 	// MinLevel Alleen bij de meldingen van ClusterForge; leeg = alles
 	MinLevel *CrowdSecNotifyChannelInputMinLevel `json:"min_level,omitempty"`
@@ -11273,14 +11283,14 @@ type CrowdSecNotifyChannelInput struct {
 	// Token ntfy/webhook: bearer-token; Telegram: bot-token
 	Token *string `json:"token,omitempty"`
 
-	// Url Adres (Telegram: chat-id); leeg bij een bestaand kanaal houdt het
+	// Url Adres (Telegram: chat-id; email: mailadressen gescheiden door komma's); leeg bij een bestaand kanaal houdt het
 	Url *string `json:"url,omitempty"`
 }
 
 // CrowdSecNotifyChannelInputDigests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
 type CrowdSecNotifyChannelInputDigests string
 
-// CrowdSecNotifyChannelInputKind defines model for CrowdSecNotifyChannelInput.Kind.
+// CrowdSecNotifyChannelInputKind email: only for the notifications of ClusterForge, sent through the Postfix relay
 type CrowdSecNotifyChannelInputKind string
 
 // CrowdSecNotifyChannelInputMinLevel Alleen bij de meldingen van ClusterForge; leeg = alles
@@ -16867,6 +16877,66 @@ type MonAckInput struct {
 	// Close Close the problem (only when its trigger allows closing by hand)
 	Close   *bool   `json:"close,omitempty"`
 	Message *string `json:"message,omitempty"`
+}
+
+// MonAction defines model for MonAction.
+type MonAction struct {
+	Conditions MonActionConditions `json:"conditions"`
+	CreatedAt  time.Time           `json:"created_at"`
+	Enabled    bool                `json:"enabled"`
+	Id         openapi_types.UUID  `json:"id"`
+	Name       string              `json:"name"`
+	OnAck      bool                `json:"on_ack"`
+	OnRecovery bool                `json:"on_recovery"`
+
+	// OpenMatches Open problems this action follows
+	OpenMatches int             `json:"open_matches"`
+	Position    int             `json:"position"`
+	Steps       []MonActionStep `json:"steps"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+}
+
+// MonActionConditions defines model for MonActionConditions.
+type MonActionConditions struct {
+	Clusters    *[]openapi_types.UUID `json:"clusters,omitempty"`
+	Hosts       *[]openapi_types.UUID `json:"hosts,omitempty"`
+	MinSeverity *int                  `json:"min_severity,omitempty"`
+
+	// NameMatch Regular expression on the problem name
+	NameMatch *string   `json:"name_match,omitempty"`
+	Tags      *[]MonTag `json:"tags,omitempty"`
+}
+
+// MonActionInput defines model for MonActionInput.
+type MonActionInput struct {
+	Conditions MonActionConditions `json:"conditions"`
+	Enabled    *bool               `json:"enabled,omitempty"`
+	Name       string              `json:"name"`
+	OnAck      *bool               `json:"on_ack,omitempty"`
+	OnRecovery *bool               `json:"on_recovery,omitempty"`
+	Position   *int                `json:"position,omitempty"`
+	Steps      []MonActionStep     `json:"steps"`
+}
+
+// MonActionStep defines model for MonActionStep.
+type MonActionStep struct {
+	// AfterMinutes Minutes after the problem opened
+	AfterMinutes int `json:"after_minutes"`
+
+	// Channels Notification channel ids; empty sends to every channel
+	Channels []string `json:"channels"`
+
+	// RepeatMinutes Repeat until acknowledged; 0 sends once
+	RepeatMinutes *int `json:"repeat_minutes,omitempty"`
+}
+
+// MonActionTest defines model for MonActionTest.
+type MonActionTest struct {
+	Actions []string `json:"actions"`
+
+	// All The first alert goes to every channel
+	All      bool     `json:"all"`
+	Channels []string `json:"channels"`
 }
 
 // MonBuiltinKey defines model for MonBuiltinKey.
@@ -24945,6 +25015,12 @@ type SetLokaleAISecretJSONRequestBody = LokaleAISecretInput
 // SetModlabSecretJSONRequestBody defines body for SetModlabSecret for application/json ContentType.
 type SetModlabSecretJSONRequestBody = ModlabSecretInput
 
+// CreateMonitorActionJSONRequestBody defines body for CreateMonitorAction for application/json ContentType.
+type CreateMonitorActionJSONRequestBody = MonActionInput
+
+// UpdateMonitorActionJSONRequestBody defines body for UpdateMonitorAction for application/json ContentType.
+type UpdateMonitorActionJSONRequestBody = MonActionInput
+
 // UpdateMonitorDiscoveryRuleJSONRequestBody defines body for UpdateMonitorDiscoveryRule for application/json ContentType.
 type UpdateMonitorDiscoveryRuleJSONRequestBody = MonDiscoveryRuleInput
 
@@ -26669,6 +26745,18 @@ type ServerInterface interface {
 	// SetModlabSecret Een geheim van de .env van ModLab zetten (versleuteld bewaard, daarna op de host als secrets.env); de waarde komt nooit terug (admin, plugin modlab)
 	// (PUT /modlab/clusters/{clusterId}/secrets/{name})
 	SetModlabSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string)
+	// ListMonitorActions Alert actions that decide which problems go to which notification channels (plugin monitoring)
+	// (GET /monitor/actions)
+	ListMonitorActions(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorAction Add an alert action (admin, plugin monitoring)
+	// (POST /monitor/actions)
+	CreateMonitorAction(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorAction Delete an alert action (admin, plugin monitoring)
+	// (DELETE /monitor/actions/{actionId})
+	DeleteMonitorAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID)
+	// UpdateMonitorAction Change an alert action (admin, plugin monitoring)
+	// (PUT /monitor/actions/{actionId})
+	UpdateMonitorAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID)
 	// ListMonitorBuiltinKeys The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
 	// (GET /monitor/builtin-keys)
 	ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request)
@@ -26780,6 +26868,9 @@ type ServerInterface interface {
 	// AckMonitorProblem Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring)
 	// (POST /monitor/problems/{problemId}/ack)
 	AckMonitorProblem(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID)
+	// TestMonitorProblemActions Which alert actions a problem matches and where its first alert goes, without sending anything (plugin monitoring)
+	// (GET /monitor/problems/{problemId}/actions)
+	TestMonitorProblemActions(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID)
 	// GetMonitorProblemRemedy The remedy of the problem's trigger; 404 when it has none (plugin monitoring)
 	// (GET /monitor/problems/{problemId}/remedy)
 	GetMonitorProblemRemedy(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID)
@@ -30332,6 +30423,30 @@ func (_ Unimplemented) SetModlabSecret(w http.ResponseWriter, r *http.Request, c
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMonitorActions Alert actions that decide which problems go to which notification channels (plugin monitoring)
+// (GET /monitor/actions)
+func (_ Unimplemented) ListMonitorActions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorAction Add an alert action (admin, plugin monitoring)
+// (POST /monitor/actions)
+func (_ Unimplemented) CreateMonitorAction(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorAction Delete an alert action (admin, plugin monitoring)
+// (DELETE /monitor/actions/{actionId})
+func (_ Unimplemented) DeleteMonitorAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorAction Change an alert action (admin, plugin monitoring)
+// (PUT /monitor/actions/{actionId})
+func (_ Unimplemented) UpdateMonitorAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMonitorBuiltinKeys The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
 // (GET /monitor/builtin-keys)
 func (_ Unimplemented) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request) {
@@ -30551,6 +30666,12 @@ func (_ Unimplemented) ListMonitorProblems(w http.ResponseWriter, r *http.Reques
 // AckMonitorProblem Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring)
 // (POST /monitor/problems/{problemId}/ack)
 func (_ Unimplemented) AckMonitorProblem(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestMonitorProblemActions Which alert actions a problem matches and where its first alert goes, without sending anything (plugin monitoring)
+// (GET /monitor/problems/{problemId}/actions)
+func (_ Unimplemented) TestMonitorProblemActions(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -44059,6 +44180,86 @@ func (siw *ServerInterfaceWrapper) SetModlabSecret(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorActions operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorActions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorActions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorAction operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorAction(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorAction(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorAction operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "actionId" -------------
+	var actionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "actionId", chi.URLParam(r, "actionId"), &actionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorAction(w, r, actionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorAction operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "actionId" -------------
+	var actionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "actionId", chi.URLParam(r, "actionId"), &actionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorAction(w, r, actionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorBuiltinKeys operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request) {
 
@@ -45057,6 +45258,32 @@ func (siw *ServerInterfaceWrapper) AckMonitorProblem(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AckMonitorProblem(w, r, problemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestMonitorProblemActions operation middleware
+func (siw *ServerInterfaceWrapper) TestMonitorProblemActions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "problemId" -------------
+	var problemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "problemId", chi.URLParam(r, "problemId"), &problemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "problemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestMonitorProblemActions(w, r, problemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -53068,6 +53295,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/problems/{problemId}/remedy", wrapper.StartMonitorProblemRemedy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/actions", wrapper.ListMonitorActions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/actions", wrapper.CreateMonitorAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/actions/{actionId}", wrapper.DeleteMonitorAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/actions/{actionId}", wrapper.UpdateMonitorAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/problems/{problemId}/actions", wrapper.TestMonitorProblemActions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/remedies", wrapper.ListMonitorRemedies)

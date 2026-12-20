@@ -2376,6 +2376,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alert actions that decide which problems go to which notification channels (plugin monitoring) */
+        get: operations["listMonitorActions"];
+        put?: never;
+        /** Add an alert action (admin, plugin monitoring) */
+        post: operations["createMonitorAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/actions/{actionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change an alert action (admin, plugin monitoring) */
+        put: operations["updateMonitorAction"];
+        post?: never;
+        /** Delete an alert action (admin, plugin monitoring) */
+        delete: operations["deleteMonitorAction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/problems/{problemId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problemId: string;
+            };
+            cookie?: never;
+        };
+        /** Which alert actions a problem matches and where its first alert goes, without sending anything (plugin monitoring) */
+        get: operations["testMonitorProblemActions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/remedies": {
         parameters: {
             query?: never;
@@ -22826,8 +22883,11 @@ export interface components {
         };
         CrowdSecNotifyChannel: {
             id: string;
-            /** @enum {string} */
-            kind: "ntfy" | "discord" | "slack" | "telegram" | "webhook";
+            /**
+             * @description email: only for the notifications of ClusterForge, sent through the Postfix relay
+             * @enum {string}
+             */
+            kind: "ntfy" | "discord" | "slack" | "telegram" | "webhook" | "email";
             name: string;
             /** @description Adres zonder geheim deel */
             target: string;
@@ -22885,10 +22945,13 @@ export interface components {
         };
         CrowdSecNotifyChannelInput: {
             id?: string;
-            /** @enum {string} */
-            kind: "ntfy" | "discord" | "slack" | "telegram" | "webhook";
+            /**
+             * @description email: only for the notifications of ClusterForge, sent through the Postfix relay
+             * @enum {string}
+             */
+            kind: "ntfy" | "discord" | "slack" | "telegram" | "webhook" | "email";
             name?: string;
-            /** @description Adres (Telegram: chat-id); leeg bij een bestaand kanaal houdt het */
+            /** @description Adres (Telegram: chat-id; email: mailadressen gescheiden door komma's); leeg bij een bestaand kanaal houdt het */
             url?: string;
             /** @description ntfy/webhook: bearer-token; Telegram: bot-token */
             token?: string;
@@ -24226,6 +24289,54 @@ export interface components {
             message?: string;
             /** @description Close the problem (only when its trigger allows closing by hand) */
             close?: boolean;
+        };
+        MonActionConditions: {
+            min_severity?: number;
+            clusters?: string[];
+            hosts?: string[];
+            tags?: components["schemas"]["MonTag"][];
+            /** @description Regular expression on the problem name */
+            name_match?: string;
+        };
+        MonActionStep: {
+            /** @description Minutes after the problem opened */
+            after_minutes: number;
+            /** @description Repeat until acknowledged; 0 sends once */
+            repeat_minutes?: number;
+            /** @description Notification channel ids; empty sends to every channel */
+            channels: string[];
+        };
+        MonAction: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            enabled: boolean;
+            position: number;
+            conditions: components["schemas"]["MonActionConditions"];
+            steps: components["schemas"]["MonActionStep"][];
+            on_recovery: boolean;
+            on_ack: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description Open problems this action follows */
+            open_matches: number;
+        };
+        MonActionInput: {
+            name: string;
+            enabled?: boolean;
+            position?: number;
+            conditions: components["schemas"]["MonActionConditions"];
+            steps: components["schemas"]["MonActionStep"][];
+            on_recovery?: boolean;
+            on_ack?: boolean;
+        };
+        MonActionTest: {
+            actions: string[];
+            /** @description The first alert goes to every channel */
+            all: boolean;
+            channels: string[];
         };
         MonRemedy: {
             /** Format: uuid */
@@ -29829,6 +29940,133 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    listMonitorActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonAction"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonActionInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonAction"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonActionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonAction"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    testMonitorProblemActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonActionTest"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listMonitorRemedies: {

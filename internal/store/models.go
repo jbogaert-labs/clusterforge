@@ -1949,6 +1949,28 @@ type ModlabSecret struct {
 	UpdatedBy *uuid.UUID
 }
 
+type MonAction struct {
+	ID         uuid.UUID
+	Name       string
+	Enabled    bool
+	Position   int32
+	Conditions []byte
+	Steps      []byte
+	OnRecovery bool
+	OnAck      bool
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type MonActionRun struct {
+	ProblemID    uuid.UUID
+	ActionID     uuid.UUID
+	Step         int32
+	LastSent     *time.Time
+	SentChannels []string
+	SentAll      bool
+}
+
 type MonDiscoveryRule struct {
 	ID                uuid.UUID
 	TemplateID        *uuid.UUID

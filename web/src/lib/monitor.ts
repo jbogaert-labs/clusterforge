@@ -43,6 +43,10 @@ export type MonRemedy = components["schemas"]["MonRemedy"];
 export type MonHealth = components["schemas"]["MonHealth"];
 export type MonRemedyInput = components["schemas"]["MonRemedyInput"];
 export type MonRemedyRun = components["schemas"]["MonRemedyRun"];
+export type MonAction = components["schemas"]["MonAction"];
+export type MonActionInput = components["schemas"]["MonActionInput"];
+export type MonActionStep = components["schemas"]["MonActionStep"];
+export type MonActionTest = components["schemas"]["MonActionTest"];
 export type MonGraphRange =
   | "1h"
   | "6h"
@@ -238,6 +242,22 @@ export function useMonHealth() {
   });
 }
 
+export function useMonActions() {
+  return useQuery({
+    queryKey: [...root, "actions"],
+    queryFn: () => call<MonAction[]>("GET", "/monitor/actions"),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMonProblemActions(problem: string) {
+  return useQuery({
+    queryKey: [...root, "problem-actions", problem],
+    queryFn: () =>
+      call<MonActionTest>("GET", `/monitor/problems/${problem}/actions`),
+  });
+}
+
 export function useMonRemedies() {
   return useQuery({
     queryKey: [...root, "remedies"],
@@ -288,6 +308,11 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
 }
 
 export const monApi = {
+  createAction: (b: MonActionInput) =>
+    call<MonAction>("POST", "/monitor/actions", b),
+  updateAction: (id: string, b: MonActionInput) =>
+    call<MonAction>("PUT", `/monitor/actions/${id}`, b),
+  deleteAction: (id: string) => call<void>("DELETE", `/monitor/actions/${id}`),
   createRemedy: (b: MonRemedyInput) =>
     call<MonRemedy>("POST", "/monitor/remedies", b),
   updateRemedy: (id: string, b: MonRemedyInput) =>

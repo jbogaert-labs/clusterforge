@@ -47,6 +47,8 @@ type Service struct {
 	cancelHeartbeat func(ctx context.Context, seq string) error
 	// agentItems reads agent items on the nodes (agentitems.go).
 	agentItems AgentItemsFunc
+	// acts caches the alert actions (actions.go).
+	acts actionCache
 }
 
 // NewService makes the service; ev may be nil in tests.

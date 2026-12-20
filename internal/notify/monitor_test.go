@@ -43,3 +43,25 @@ func TestMonitorMessage(t *testing.T) {
 		t.Fatal("group resolved")
 	}
 }
+
+// Alert actions: the escalation and acknowledgement messages, and the
+// channels they chose.
+func TestMonitorActionMessages(t *testing.T) {
+	e := audit.Entry{Action: "monitor.problem_escalated", Payload: map[string]any{
+		"problem_id": "p1", "name": "db down", "host": "db-1", "severity": float64(4), "notify": true,
+		"step": float64(2), "minutes": float64(10), "channels": []any{"mail"},
+	}}
+	m, ok := monitorMessage(e)
+	if !ok || m.Title != "Nog open: db-1: db down" || len(m.Channels) != 1 || m.Channels[0] != "mail" {
+		t.Fatalf("escalated: %+v %v", m, ok)
+	}
+	if k, _, _ := ProblemKey(e); k != "" {
+		t.Fatalf("an escalation is no new problem: %q", k)
+	}
+	e = audit.Entry{Action: "monitor.problem_acked", Payload: map[string]any{
+		"name": "db down", "host": "db-1", "severity": float64(4), "notify": true, "by": "jonas",
+	}}
+	if m, ok := monitorMessage(e); !ok || m.Level != "info" || m.Channels != nil {
+		t.Fatalf("acked: %+v %v", m, ok)
+	}
+}

@@ -63,7 +63,28 @@ func (s *Service) mailNow(ctx context.Context, st Settings, relay mailrelay.Cent
 	if !s.allowMail() {
 		return errors.New("meer dan 20 mails in een uur: tegengehouden")
 	}
-	msg := buildMail(relay.Sender, to, m, note, s.Now())
+	return s.viaRelay(ctx, relay, to, buildMail(relay.Sender, to, m, note, s.Now()))
+}
+
+// MailTo mails a message to the given addresses through the relay, for
+// the mail channels of the notifications (notify.Service.Mailer). It shares
+// the hourly limit with the safety net.
+func (s *Service) MailTo(ctx context.Context, to []string, m notify.Message) error {
+	relay, ok := s.central(ctx)
+	if !ok {
+		return errors.New("geen Postfix-relay met ntfy: mailen kan niet")
+	}
+	if relay.Sender == "" {
+		return errors.New("de relay heeft geen afzender (parameter sender)")
+	}
+	if !s.allowMail() {
+		return errors.New("meer dan 20 mails in een uur: tegengehouden")
+	}
+	return s.viaRelay(ctx, relay, to, buildMail(relay.Sender, to, m, "", s.Now()))
+}
+
+// viaRelay hands a mail to the relay: the VIP first, then every node.
+func (s *Service) viaRelay(ctx context.Context, relay mailrelay.Central, to []string, msg []byte) error {
 	var addrs []string
 	if relay.Host != "" {
 		addrs = append(addrs, hostOnly(relay.Host))

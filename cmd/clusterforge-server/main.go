@@ -678,6 +678,7 @@ func serve() error {
 	mcs.Relay, mcs.Zabbix, mcs.Notify = mrl, zbm, ntf
 	mcs.ZabbixOn = func() bool { return plg.Enabled("zabbix") }
 	ntf.SetCentral(mcs, func() bool { return plg.Enabled(meldcentrum.Plugin) })
+	ntf.Mailer = mcs.MailTo
 	// Bugs 7/12 punt 2: ZFS-instellingen van de Proxmox-hosts (plugin zfs).
 	zfs := zfstune.NewService(pool, ev, log, &noderun.Runner{Bus: bus}, pvh)
 	// Bug 8/12: Docker-subnetten buiten 192.168 (plugin docker-subnetten);

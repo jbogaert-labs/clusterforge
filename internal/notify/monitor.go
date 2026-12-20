@@ -12,7 +12,8 @@ import (
 // false for severity below warning, a dependency or a Zabbix template on a
 // host Zabbix still watches.
 var MonitorActions = []string{"monitor.problem_opened", "monitor.problem_resolved",
-	"monitor.problem_grouped", "monitor.group_resolved", "monitor.noise_report"}
+	"monitor.problem_grouped", "monitor.group_resolved", "monitor.noise_report",
+	"monitor.problem_escalated", "monitor.problem_acked"}
 
 // monitorSeverity are the names of the Zabbix severities 0-5.
 var monitorSeverity = []string{"niet ingedeeld", "informatie", "waarschuwing", "gemiddeld", "hoog", "ramp"}
@@ -44,6 +45,30 @@ func monitorMessage(e audit.Entry) (Message, bool) {
 		if v := str("value"); v != "" {
 			m.Body += " Laatste waarde: " + v + "."
 		}
+	case "monitor.problem_escalated":
+		step, minutes := 0, 0
+		if v, ok := e.Payload["step"].(float64); ok {
+			step = int(v)
+		}
+		if v, ok := e.Payload["minutes"].(float64); ok {
+			minutes = int(v)
+		}
+		m.Title = fmt.Sprintf("Nog open: %s: %s", host, name)
+		if rem, _ := e.Payload["reminder"].(bool); rem {
+			m.Body = fmt.Sprintf("Herinnering: het probleem (%s) op %s is na %d minuten nog niet bevestigd.", monitorSeverity[sev], host, minutes)
+		} else {
+			m.Body = fmt.Sprintf("Escalatie, stap %d: het probleem (%s) op %s is na %d minuten nog niet bevestigd.", step, monitorSeverity[sev], host, minutes)
+		}
+		if v := str("value"); v != "" {
+			m.Body += " Laatste waarde: " + v + "."
+		}
+	case "monitor.problem_acked":
+		m.Title = fmt.Sprintf("Bevestigd: %s: %s", host, name)
+		m.Body = fmt.Sprintf("%s bevestigde het probleem op %s.", str("by"), host)
+		if v := str("message"); v != "" {
+			m.Body += " " + v
+		}
+		m.Level, m.Tags, m.Priority = "info", []string{"eyes"}, 0
 	case "monitor.problem_resolved":
 		m.Title = fmt.Sprintf("Opgelost: %s: %s", host, name)
 		m.Body = fmt.Sprintf("Het probleem op %s is voorbij.", host)
@@ -74,6 +99,10 @@ func monitorMessage(e audit.Entry) (Message, bool) {
 		m.Level, m.Tags, m.Priority = "info", []string{"bar_chart"}, 2
 	default:
 		return Message{}, false
+	}
+	// An alert action chose the channels.
+	if v, ok := e.Payload["channels"].([]any); ok {
+		m.Channels = strList(v)
 	}
 	return m, true
 }

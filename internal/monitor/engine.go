@@ -421,7 +421,13 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	s.collect(ctx, cfg, now)
 	s.collectCalculated(ctx, cfg, now)
 	s.collectDiscovery(ctx, cfg, now)
-	return s.evaluate(ctx, cfg, now)
+	if err := s.evaluate(ctx, cfg, now); err != nil {
+		return err
+	}
+	if err := s.escalate(ctx, now); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: escalatie mislukt", "err", err)
+	}
+	return nil
 }
 
 // --- collecting --------------------------------------------------------------------
@@ -817,7 +823,24 @@ func (s *Service) problemEvent(ctx context.Context, action string, id uuid.UUID,
 	}
 	payload := map[string]any{
 		"problem_id": id.String(), "name": name, "severity": severity, "host": h.name,
-		"host_id": h.id.String(), "notify": notifies(severity, suppressed),
+		"host_id": h.id.String(),
+	}
+	// The alert actions decide whether and where the alert goes.
+	if notifies(severity, suppressed) {
+		var r route
+		switch action {
+		case EventProblemOpened:
+			sub := alertSubject{clusterID: h.clusterID, tags: h.allTags(), name: name, severity: severity}
+			if !h.isCluster {
+				sub.host = &h.id
+			}
+			r = s.routeOpened(ctx, id, sub)
+		default:
+			r = s.routeFollowUp(ctx, id, false)
+		}
+		r.apply(payload)
+	} else {
+		payload["notify"] = false
 	}
 	if h.isCluster {
 		payload["cluster"] = true
@@ -873,8 +896,20 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 		s.eng.closed[problemKey{*trig, *host}] = true
 		s.eng.mu.Unlock()
 	}
-	s.audit(ctx, actor, "mon_problem", id, EventProblemAcked, map[string]any{"message": message, "closed": close})
-	return s.problem(ctx, id)
+	p, err := s.problem(ctx, id)
+	if err != nil {
+		return p, err
+	}
+	payload := map[string]any{"message": message, "closed": close, "name": p.Name, "severity": p.Severity,
+		"host": p.HostName, "by": userName}
+	if p.HostName == "" {
+		payload["host"] = p.ClusterName
+	}
+	if p.Suppressed == "" && notifies(p.Severity, "") {
+		s.routeFollowUp(ctx, id, true).apply(payload)
+	}
+	s.audit(ctx, actor, "mon_problem", id, EventProblemAcked, payload)
+	return p, nil
 }
 
 func (s *Service) problem(ctx context.Context, id uuid.UUID) (Problem, error) {

@@ -12,6 +12,7 @@ import {
 } from "@/components/inventory/bits";
 import { Modal } from "@/components/Modal";
 import { SourceBadge } from "@/components/monitor/bits";
+import { ImportModal } from "@/components/monitor/ImportModal";
 import {
   Alert,
   Button,
@@ -32,6 +33,7 @@ export default function MonitorTemplatesPage() {
   const q = useMonTemplates();
   const admin = useIsAdmin();
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   return (
     <div className="space-y-6">
       <PageHeader
@@ -39,9 +41,14 @@ export default function MonitorTemplatesPage() {
         description={tr("p.monitor.templates_desc")}
         actions={
           admin && (
-            <Button onClick={() => setAdding(true)}>
-              {tr("p.monitor.new_template")}
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="secondary" onClick={() => setImporting(true)}>
+                {tr("p.monitor.import_button")}
+              </Button>
+              <Button onClick={() => setAdding(true)}>
+                {tr("p.monitor.new_template")}
+              </Button>
+            </div>
           )
         }
       />
@@ -101,6 +108,7 @@ export default function MonitorTemplatesPage() {
         </QueryState>
       </Card>
       {adding && <NewTemplate onClose={() => setAdding(false)} />}
+      {importing && <ImportModal onClose={() => setImporting(false)} />}
     </div>
   );
 }

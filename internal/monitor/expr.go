@@ -511,7 +511,7 @@ func (p *parser) parsePrimary() (node, error) {
 		}
 		p.inArgs--
 		p.next()
-		if spec.item && f.ref == "" {
+		if spec.item && !spec.either && f.ref == "" {
 			return nil, p.errorf("%s heeft een item nodig: %s(/host/sleutel)", name, name)
 		}
 		if !spec.item && f.ref != "" {
@@ -646,12 +646,15 @@ func (n *binNode) eval(c *evalCtx) value {
 
 type funcSpec struct {
 	item bool
+	// either: the function takes an item reference or, as in
+	// length(last(/host/key)), a nested expression.
+	either bool
 }
 
 var functions = map[string]funcSpec{
 	"last": {item: true}, "prev": {item: true}, "min": {item: true}, "max": {item: true},
 	"avg": {item: true}, "sum": {item: true}, "count": {item: true}, "nodata": {item: true},
-	"change": {item: true}, "find": {item: true}, "length": {item: true},
+	"change": {item: true}, "find": {item: true}, "length": {item: true, either: true},
 	"abs": {}, "between": {}, "in": {},
 }
 
@@ -717,6 +720,14 @@ func (n *funcNode) eval(c *evalCtx) value {
 			return unknownValue()
 		}
 		return boolVal(x >= lo && x <= hi)
+	case "length":
+		if n.ref == "" {
+			v := arg(0)
+			if v.unknown {
+				return unknownValue()
+			}
+			return num(float64(len([]rune(v.String()))))
+		}
 	case "in":
 		x := arg(0)
 		for i := 1; i < len(n.args); i++ {

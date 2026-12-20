@@ -2621,6 +2621,55 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/import:
+    get:
+      operationId: listMonitorImportPacks
+      summary: The Zabbix template packs that ship with ClusterForge and can be imported (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonImportPack" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: importMonitorTemplates
+      summary: Import Zabbix templates (YAML or JSON export, or a built-in pack); dry_run only reports (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonImportInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonImportReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/templates/{templateId}/testrun:
+    parameters:
+      - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: testMonitorTemplate
+      summary: Read the items of a template on one host now and evaluate its triggers, without storing anything (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonTestRunInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonTestRun" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/hosts/{hostId}/values:
     parameters:
       - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -24981,6 +25030,76 @@ components:
         reason: { type: string }
         created_by: { type: string }
         created_at: { type: string, format: date-time }
+    MonImportPack:
+      type: object
+      required: [key, name]
+      properties:
+        key: { type: string }
+        name: { type: string }
+    MonImportInput:
+      type: object
+      properties:
+        content: { type: string, maxLength: 4194304, description: A Zabbix template export in YAML or JSON }
+        pack: { type: string, description: "Key of a built-in pack instead of content; all imports every pack" }
+        dry_run: { type: boolean }
+        replace: { type: boolean, description: Overwrite templates from an earlier import with the same name }
+    MonImportReport:
+      type: object
+      required: [dry_run, templates]
+      properties:
+        dry_run: { type: boolean }
+        templates: { type: array, items: { $ref: "#/components/schemas/MonImportTemplateReport" } }
+    MonImportTemplateReport:
+      type: object
+      required: [name, action, items, triggers, macros, valuemaps, discovery_rules_skipped, skipped, readable_now]
+      properties:
+        name: { type: string }
+        action: { type: string, enum: [created, replaced, skipped] }
+        reason: { type: string }
+        id: { type: string, format: uuid }
+        items: { type: integer }
+        triggers: { type: integer }
+        macros: { type: integer }
+        valuemaps: { type: integer }
+        discovery_rules_skipped: { type: integer }
+        skipped: { type: array, items: { $ref: "#/components/schemas/MonImportSkip" } }
+        readable_now: { type: integer, description: Items the monitoring proxy can read today }
+        readable_hint: { type: string }
+    MonImportSkip:
+      type: object
+      required: [kind, name, reason]
+      properties:
+        kind: { type: string, enum: [item, trigger] }
+        name: { type: string }
+        reason: { type: string }
+    MonTestRunInput:
+      type: object
+      required: [host_id]
+      properties:
+        host_id: { type: string, format: uuid }
+    MonTestRun:
+      type: object
+      required: [host, items, triggers]
+      properties:
+        host: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, value, status]
+            properties:
+              key: { type: string }
+              value: { type: string }
+              error: { type: string }
+              status: { type: string, enum: [ok, error, later], description: later = read by the item runner of a later step }
+        triggers:
+          type: array
+          items:
+            type: object
+            required: [name, result]
+            properties:
+              name: { type: string }
+              result: { type: string, enum: [problem, ok, unknown] }
     MonNoiseRow:
       type: object
       required: [trigger_id, name, opened, hosts, short, acked, autoclosed, avg_minutes]

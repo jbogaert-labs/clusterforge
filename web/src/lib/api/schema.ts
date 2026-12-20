@@ -2339,6 +2339,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Zabbix template packs that ship with ClusterForge and can be imported (plugin monitoring) */
+        get: operations["listMonitorImportPacks"];
+        put?: never;
+        /** Import Zabbix templates (YAML or JSON export, or a built-in pack); dry_run only reports (admin, plugin monitoring) */
+        post: operations["importMonitorTemplates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/templates/{templateId}/testrun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the items of a template on one host now and evaluate its triggers, without storing anything (admin, plugin monitoring) */
+        post: operations["testMonitorTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/hosts/{hostId}/values": {
         parameters: {
             query?: never;
@@ -23719,6 +23756,68 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        MonImportPack: {
+            key: string;
+            name: string;
+        };
+        MonImportInput: {
+            /** @description A Zabbix template export in YAML or JSON */
+            content?: string;
+            /** @description Key of a built-in pack instead of content; all imports every pack */
+            pack?: string;
+            dry_run?: boolean;
+            /** @description Overwrite templates from an earlier import with the same name */
+            replace?: boolean;
+        };
+        MonImportReport: {
+            dry_run: boolean;
+            templates: components["schemas"]["MonImportTemplateReport"][];
+        };
+        MonImportTemplateReport: {
+            name: string;
+            /** @enum {string} */
+            action: "created" | "replaced" | "skipped";
+            reason?: string;
+            /** Format: uuid */
+            id?: string;
+            items: number;
+            triggers: number;
+            macros: number;
+            valuemaps: number;
+            discovery_rules_skipped: number;
+            skipped: components["schemas"]["MonImportSkip"][];
+            /** @description Items the monitoring proxy can read today */
+            readable_now: number;
+            readable_hint?: string;
+        };
+        MonImportSkip: {
+            /** @enum {string} */
+            kind: "item" | "trigger";
+            name: string;
+            reason: string;
+        };
+        MonTestRunInput: {
+            /** Format: uuid */
+            host_id: string;
+        };
+        MonTestRun: {
+            host: string;
+            items: {
+                key: string;
+                value: string;
+                error?: string;
+                /**
+                 * @description later = read by the item runner of a later step
+                 * @enum {string}
+                 */
+                status: "ok" | "error" | "later";
+            }[];
+            triggers: {
+                name: string;
+                /** @enum {string} */
+                result: "problem" | "ok" | "unknown";
+            }[];
+        };
         MonNoiseRow: {
             /** Format: uuid */
             trigger_id: string | null;
@@ -28814,6 +28913,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonProblem"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorImportPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonImportPack"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    importMonitorTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonImportInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonImportReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    testMonitorTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonTestRunInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonTestRun"];
                 };
             };
             400: components["responses"]["Error"];

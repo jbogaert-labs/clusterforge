@@ -536,6 +536,9 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Monitoringproxy %s gestopt; zijn hosts gaan naar de andere proxies", r.SubjectID)
 	case "monitor.proxy_back":
 		return fmt.Sprintf("Monitoringproxy %s weer actief", r.SubjectID)
+	case "monitor.template_imported":
+		return fmt.Sprintf("Zabbix-template %s geïmporteerd: %s items, %s triggers, %s overgeslagen",
+			str(p, "name"), num(p["items"]), num(p["triggers"]), num(p["skipped"]))
 	case "seaweed.fsck_lost":
 		return fmt.Sprintf("SeaweedFS van %s: %s bestanden missen chunks op alle kopieën (volume.fsck op %s)", str(p, "name"), num(p["lost"]), str(p, "hostname"))
 	case "seaweed.fsck_lost_resolved":

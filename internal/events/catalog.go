@@ -497,6 +497,7 @@ var Known = map[string]Spec{
 	"monitor.mute_deleted":         {CategoryStatus, "Monitoring: dempen opgeheven"},
 	"monitor.settings_saved":       {CategoryStatus, "Monitoring: instellingen bewaard"},
 	"monitor.noise_report":         {CategoryStatus, "Monitoring: wekelijks ruisrapport"},
+	"monitor.template_imported":    {CategoryStatus, "Monitoring: Zabbix-template geïmporteerd"},
 	"zabbixpacks.saved":            {CategoryAgents, "Zabbix-template (pakket) bewaard"},
 	"zabbixpacks.deleted":          {CategoryAgents, "Zabbix-template (pakket) verwijderd"},
 	"zabbixpacks.apply_requested":  {CategoryAgents, "Zabbix-template meteen toepassen gevraagd"},

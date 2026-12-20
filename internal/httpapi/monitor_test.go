@@ -110,6 +110,26 @@ func TestMonitorPlugin(t *testing.T) {
 		t.Fatalf("end mute: %d", s)
 	}
 
+	// Import: a dry run of a built-in pack writes nothing, then the import.
+	var packs []monitor.PackInfo
+	if s := c.do("GET", "/api/v1/monitor/import", nil, &packs); s != http.StatusOK || len(packs) == 0 {
+		t.Fatalf("packs: %d %+v", s, packs)
+	}
+	var rep monitor.ImportReport
+	if s := c.do("POST", "/api/v1/monitor/import", map[string]any{"pack": "homepage", "dry_run": true}, &rep); s != http.StatusOK || !rep.DryRun || len(rep.Templates) == 0 || rep.Templates[0].ID != nil {
+		t.Fatalf("import dry run: %d %+v", s, rep)
+	}
+	if s := c.do("POST", "/api/v1/monitor/import", map[string]any{"pack": "homepage"}, &rep); s != http.StatusOK || rep.Templates[0].Action != "created" || rep.Templates[0].ID == nil {
+		t.Fatalf("import: %d %+v", s, rep)
+	}
+	if s := c.do("POST", "/api/v1/monitor/import", map[string]any{"content": "<zabbix_export/>"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("xml import: %d", s)
+	}
+	var run monitor.TestRun
+	if s := c.do("POST", "/api/v1/monitor/templates/"+rep.Templates[0].ID.String()+"/testrun", map[string]any{"host_id": dev.ID}, &run); s != http.StatusOK || run.Host != "ups" || len(run.Items) == 0 {
+		t.Fatalf("test run: %d %+v", s, run)
+	}
+
 	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)
 	v := e.client()
 	if s, _, _ := v.login("kijker", "een-lang-wachtwoord", ""); s != http.StatusOK {

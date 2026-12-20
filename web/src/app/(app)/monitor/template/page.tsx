@@ -43,6 +43,7 @@ import {
   type MonItem,
   type MonItemInput,
   type MonTemplateDetail,
+  type MonTestRun,
   type MonTrigger,
   type MonTriggerInput,
 } from "@/lib/monitor";
@@ -90,6 +91,7 @@ function TemplateView() {
   const [item, setItem] = useState<MonItem | "new" | null>(null);
   const [trigger, setTrigger] = useState<MonTrigger | "new" | null>(null);
   const [linking, setLinking] = useState(false);
+  const [testing, setTesting] = useState(false);
   const del = useMonMutation((fn: () => Promise<unknown>) => fn());
 
   const remove = async (
@@ -133,6 +135,9 @@ function TemplateView() {
             actions={
               admin && (
                 <div className="flex gap-2">
+                  <Button variant="secondary" onClick={() => setTesting(true)}>
+                    {tr("p.monitor.testrun")}
+                  </Button>
                   <Button variant="secondary" onClick={() => setEditTpl(true)}>
                     {tr("common.bewerken")}
                   </Button>
@@ -399,6 +404,9 @@ function TemplateView() {
               trigger={trigger === "new" ? null : trigger}
               onClose={() => setTrigger(null)}
             />
+          )}
+          {testing && (
+            <TestRunModal template={q.data} onClose={() => setTesting(false)} />
           )}
           {linking && (
             <LinkForm tpl={q.data} onClose={() => setLinking(false)} />
@@ -964,6 +972,115 @@ function LinkForm({
           label={tr("p.monitor.add_link")}
         />
       </form>
+    </Modal>
+  );
+}
+
+// TestRunModal reads the items of the template on one host now and shows
+// what its triggers would say, without storing anything.
+function TestRunModal({
+  template,
+  onClose,
+}: {
+  template: MonTemplateDetail;
+  onClose: () => void;
+}) {
+  const hosts = useMonHosts();
+  const [host, setHost] = useState("");
+  const [run, setRun] = useState<MonTestRun | null>(null);
+  const m = useMonMutation((h: string) => monApi.testTemplate(template.id, h));
+  const go = () =>
+    m.mutate(host, { onSuccess: (r) => setRun(r as MonTestRun) });
+  const statusTone = (s: string) =>
+    s === "ok" ? "green" : s === "error" ? "red" : "slate";
+  const resultTone = (s: string) =>
+    s === "problem" ? "red" : s === "ok" ? "green" : "slate";
+  return (
+    <Modal
+      title={tr("p.monitor.testrun_title", { name: template.name })}
+      onClose={onClose}
+      wide
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {tr("p.monitor.testrun_intro")}
+        </p>
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <Field label={tr("p.monitor.host")} htmlFor="tr-host">
+              <Select
+                id="tr-host"
+                value={host}
+                onChange={(e) => {
+                  setHost(e.target.value);
+                  setRun(null);
+                }}
+              >
+                <option value="">{tr("p.monitor.choose_host")}</option>
+                {(hosts.data ?? []).map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <Button disabled={!host || m.isPending} onClick={go}>
+            {m.isPending
+              ? tr("p.monitor.testrun_busy")
+              : tr("p.monitor.testrun_go")}
+          </Button>
+        </div>
+        {m.error && <Alert>{m.error.message}</Alert>}
+        {run && (
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <h3 className="mb-1 text-sm font-semibold">
+                {tr("p.monitor.items")}
+              </h3>
+              <ul className="space-y-1 text-xs">
+                {run.items.map((it) => (
+                  <li
+                    key={it.key}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <Badge tone={statusTone(it.status)}>
+                      {it.status === "ok"
+                        ? tr("p.monitor.testrun_ok")
+                        : it.status === "error"
+                          ? tr("p.monitor.testrun_error")
+                          : tr("p.monitor.testrun_later")}
+                    </Badge>
+                    <span className="font-mono">{it.key}</span>
+                    <span className="text-slate-500">
+                      {it.error || it.value}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="mb-1 text-sm font-semibold">
+                {tr("p.monitor.triggers")}
+              </h3>
+              <ul className="space-y-1 text-xs">
+                {run.triggers.map((t) => (
+                  <li key={t.name} className="flex items-center gap-2">
+                    <Badge tone={resultTone(t.result)}>
+                      {t.result === "problem"
+                        ? tr("p.monitor.testrun_problem")
+                        : t.result === "ok"
+                          ? tr("p.monitor.testrun_ok")
+                          : tr("p.monitor.testrun_unknown")}
+                    </Badge>
+                    {t.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }

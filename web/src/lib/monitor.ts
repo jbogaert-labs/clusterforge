@@ -29,6 +29,10 @@ export type MonSettings = components["schemas"]["MonSettings"];
 export type MonMute = components["schemas"]["MonMute"];
 export type MonMuteInput = components["schemas"]["MonMuteInput"];
 export type MonNoiseRow = components["schemas"]["MonNoiseRow"];
+export type MonImportPack = components["schemas"]["MonImportPack"];
+export type MonImportInput = components["schemas"]["MonImportInput"];
+export type MonImportReport = components["schemas"]["MonImportReport"];
+export type MonTestRun = components["schemas"]["MonTestRun"];
 
 const root = ["monitor"];
 
@@ -104,6 +108,13 @@ export function useMonNoise(days: number) {
   });
 }
 
+export function useMonImportPacks() {
+  return useQuery({
+    queryKey: [...root, "packs"],
+    queryFn: () => call<MonImportPack[]>("GET", "/monitor/import"),
+  });
+}
+
 // useMonMutation runs a write and refreshes everything of the plugin.
 export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
   const qc = useQueryClient();
@@ -146,6 +157,12 @@ export const monApi = {
     call<MonSettings>("PUT", "/monitor/settings", b),
   createMute: (b: MonMuteInput) => call<MonMute>("POST", "/monitor/mutes", b),
   deleteMute: (id: string) => call<void>("DELETE", `/monitor/mutes/${id}`),
+  importTemplates: (b: MonImportInput) =>
+    call<MonImportReport>("POST", "/monitor/import", b),
+  testTemplate: (id: string, host: string) =>
+    call<MonTestRun>("POST", `/monitor/templates/${id}/testrun`, {
+      host_id: host,
+    }),
   deleteProxy: (name: string) =>
     call<void>("DELETE", `/monitor/proxies/${encodeURIComponent(name)}`),
 };

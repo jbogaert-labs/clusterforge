@@ -57,6 +57,7 @@ func TestExpressions(t *testing.T) {
 		{"last(/App/app.status)<>\"ok\"", true, true},
 		{"change(/App/app.status)=1", true, true},
 		{"length(/App/app.status)>5", true, true},
+		{"length(last(/App/app.status))>5", true, true},
 		{`last(/x/proc.num[,,,"a,b"])=0`, true, true},
 		{"change(/x/net.if.in[eth0,bytes])=200", true, true},
 		{"(last(/x/net.if.in[eth0,bytes])-100)/2=100", true, true},

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
+	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
 )
 
@@ -333,4 +335,70 @@ func (s *Server) GetMonitorNoise(w http.ResponseWriter, r *http.Request, params 
 	}
 	v, err := s.monitor.Noise(r.Context(), days)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) ListMonitorImportPacks(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	writeJSON(w, http.StatusOK, monitor.Packs())
+}
+
+// maxImportBody leaves room for a 4 MiB export with JSON escaping.
+const maxImportBody = 6 << 20
+
+func (s *Server) ImportMonitorTemplates(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.ImportInput
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxImportBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "ongeldige JSON: "+err.Error())
+		return
+	}
+	if len(in.Content) > 4<<20 {
+		writeError(w, http.StatusBadRequest, "invalid", "de export is te groot (hoogstens 4 MB)")
+		return
+	}
+	rep, err := s.monitor.Import(r.Context(), actor, in)
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
+	// The reasons in the report in the language of the user.
+	if lang := requestLang(r); lang != "" && lang != "nl" {
+		for i := range rep.Templates {
+			t := &rep.Templates[i]
+			t.Reason = locale.Translate(lang, t.Reason)
+			t.ReadableHint = locale.Translate(lang, t.ReadableHint)
+			for j := range t.Skipped {
+				t.Skipped[j].Reason = locale.Translate(lang, t.Skipped[j].Reason)
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, rep)
+}
+
+func (s *Server) TestMonitorTemplate(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	_, ok := s.monitorAdmin(w, r)
+	var in struct {
+		HostID uuid.UUID `json:"host_id"`
+	}
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	run, err := s.monitor.TestTemplate(r.Context(), id, in.HostID)
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
+	if lang := requestLang(r); lang != "" && lang != "nl" {
+		for i := range run.Items {
+			run.Items[i].Error = locale.Translate(lang, run.Items[i].Error)
+		}
+	}
+	writeJSON(w, http.StatusOK, run)
 }

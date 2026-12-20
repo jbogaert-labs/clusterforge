@@ -4224,6 +4224,45 @@ func (e MonHostInputMode) Valid() bool {
 	}
 }
 
+// Defines values for MonImportSkipKind.
+const (
+	Item    MonImportSkipKind = "item"
+	Trigger MonImportSkipKind = "trigger"
+)
+
+// Valid indicates whether the value is a known member of the MonImportSkipKind enum.
+func (e MonImportSkipKind) Valid() bool {
+	switch e {
+	case Item:
+		return true
+	case Trigger:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonImportTemplateReportAction.
+const (
+	MonImportTemplateReportActionCreated  MonImportTemplateReportAction = "created"
+	MonImportTemplateReportActionReplaced MonImportTemplateReportAction = "replaced"
+	MonImportTemplateReportActionSkipped  MonImportTemplateReportAction = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the MonImportTemplateReportAction enum.
+func (e MonImportTemplateReportAction) Valid() bool {
+	switch e {
+	case MonImportTemplateReportActionCreated:
+		return true
+	case MonImportTemplateReportActionReplaced:
+		return true
+	case MonImportTemplateReportActionSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonItemInputType.
 const (
 	MonItemInputTypeAgent      MonItemInputType = "agent"
@@ -4335,6 +4374,48 @@ func (e MonTemplateDetailSource) Valid() bool {
 	case MonTemplateDetailSourceCustom:
 		return true
 	case MonTemplateDetailSourceZabbix:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonTestRunItemsStatus.
+const (
+	MonTestRunItemsStatusError MonTestRunItemsStatus = "error"
+	MonTestRunItemsStatusLater MonTestRunItemsStatus = "later"
+	MonTestRunItemsStatusOk    MonTestRunItemsStatus = "ok"
+)
+
+// Valid indicates whether the value is a known member of the MonTestRunItemsStatus enum.
+func (e MonTestRunItemsStatus) Valid() bool {
+	switch e {
+	case MonTestRunItemsStatusError:
+		return true
+	case MonTestRunItemsStatusLater:
+		return true
+	case MonTestRunItemsStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonTestRunTriggersResult.
+const (
+	MonTestRunTriggersResultOk      MonTestRunTriggersResult = "ok"
+	MonTestRunTriggersResultProblem MonTestRunTriggersResult = "problem"
+	MonTestRunTriggersResultUnknown MonTestRunTriggersResult = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the MonTestRunTriggersResult enum.
+func (e MonTestRunTriggersResult) Valid() bool {
+	switch e {
+	case MonTestRunTriggersResultOk:
+		return true
+	case MonTestRunTriggersResultProblem:
+		return true
+	case MonTestRunTriggersResultUnknown:
 		return true
 	default:
 		return false
@@ -16304,6 +16385,62 @@ type MonHostInput struct {
 // MonHostInputMode Who alerts during the switch from Zabbix
 type MonHostInputMode string
 
+// MonImportInput defines model for MonImportInput.
+type MonImportInput struct {
+	// Content A Zabbix template export in YAML or JSON
+	Content *string `json:"content,omitempty"`
+	DryRun  *bool   `json:"dry_run,omitempty"`
+
+	// Pack Key of a built-in pack instead of content; all imports every pack
+	Pack *string `json:"pack,omitempty"`
+
+	// Replace Overwrite templates from an earlier import with the same name
+	Replace *bool `json:"replace,omitempty"`
+}
+
+// MonImportPack defines model for MonImportPack.
+type MonImportPack struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+// MonImportReport defines model for MonImportReport.
+type MonImportReport struct {
+	DryRun    bool                      `json:"dry_run"`
+	Templates []MonImportTemplateReport `json:"templates"`
+}
+
+// MonImportSkip defines model for MonImportSkip.
+type MonImportSkip struct {
+	Kind   MonImportSkipKind `json:"kind"`
+	Name   string            `json:"name"`
+	Reason string            `json:"reason"`
+}
+
+// MonImportSkipKind defines model for MonImportSkip.Kind.
+type MonImportSkipKind string
+
+// MonImportTemplateReport defines model for MonImportTemplateReport.
+type MonImportTemplateReport struct {
+	Action                MonImportTemplateReportAction `json:"action"`
+	DiscoveryRulesSkipped int                           `json:"discovery_rules_skipped"`
+	Id                    *openapi_types.UUID           `json:"id,omitempty"`
+	Items                 int                           `json:"items"`
+	Macros                int                           `json:"macros"`
+	Name                  string                        `json:"name"`
+	ReadableHint          *string                       `json:"readable_hint,omitempty"`
+
+	// ReadableNow Items the monitoring proxy can read today
+	ReadableNow int             `json:"readable_now"`
+	Reason      *string         `json:"reason,omitempty"`
+	Skipped     []MonImportSkip `json:"skipped"`
+	Triggers    int             `json:"triggers"`
+	Valuemaps   int             `json:"valuemaps"`
+}
+
+// MonImportTemplateReportAction defines model for MonImportTemplateReport.Action.
+type MonImportTemplateReportAction string
+
 // MonItem defines model for MonItem.
 type MonItem struct {
 	Delay         string                                `json:"delay"`
@@ -16567,6 +16704,34 @@ type MonTemplateInput struct {
 	Name        string         `json:"name"`
 	Tags        *[]MonTag      `json:"tags,omitempty"`
 	Valuemaps   *[]MonValueMap `json:"valuemaps,omitempty"`
+}
+
+// MonTestRun defines model for MonTestRun.
+type MonTestRun struct {
+	Host  string `json:"host"`
+	Items []struct {
+		Error *string `json:"error,omitempty"`
+		Key   string  `json:"key"`
+
+		// Status later = read by the item runner of a later step
+		Status MonTestRunItemsStatus `json:"status"`
+		Value  string                `json:"value"`
+	} `json:"items"`
+	Triggers []struct {
+		Name   string                   `json:"name"`
+		Result MonTestRunTriggersResult `json:"result"`
+	} `json:"triggers"`
+}
+
+// MonTestRunItemsStatus later = read by the item runner of a later step
+type MonTestRunItemsStatus string
+
+// MonTestRunTriggersResult defines model for MonTestRun.Triggers.Result.
+type MonTestRunTriggersResult string
+
+// MonTestRunInput defines model for MonTestRunInput.
+type MonTestRunInput struct {
+	HostId openapi_types.UUID `json:"host_id"`
 }
 
 // MonTrigger defines model for MonTrigger.
@@ -23674,6 +23839,9 @@ type UpdateMonitorHostJSONRequestBody = MonHostInput
 // CheckMonitorHostJSONRequestBody defines body for CheckMonitorHost for application/json ContentType.
 type CheckMonitorHostJSONRequestBody = MonCheckInput
 
+// ImportMonitorTemplatesJSONRequestBody defines body for ImportMonitorTemplates for application/json ContentType.
+type ImportMonitorTemplatesJSONRequestBody = MonImportInput
+
 // UpdateMonitorItemJSONRequestBody defines body for UpdateMonitorItem for application/json ContentType.
 type UpdateMonitorItemJSONRequestBody = MonItemInput
 
@@ -23697,6 +23865,9 @@ type CreateMonitorItemJSONRequestBody = MonItemInput
 
 // CreateMonitorLinkJSONRequestBody defines body for CreateMonitorLink for application/json ContentType.
 type CreateMonitorLinkJSONRequestBody = MonLinkInput
+
+// TestMonitorTemplateJSONRequestBody defines body for TestMonitorTemplate for application/json ContentType.
+type TestMonitorTemplateJSONRequestBody = MonTestRunInput
 
 // CreateMonitorTriggerJSONRequestBody defines body for CreateMonitorTrigger for application/json ContentType.
 type CreateMonitorTriggerJSONRequestBody = MonTriggerInput
@@ -25368,6 +25539,12 @@ type ServerInterface interface {
 	// ListMonitorHostValues The last value of every item of a host (plugin monitoring)
 	// (GET /monitor/hosts/{hostId}/values)
 	ListMonitorHostValues(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// ListMonitorImportPacks The Zabbix template packs that ship with ClusterForge and can be imported (plugin monitoring)
+	// (GET /monitor/import)
+	ListMonitorImportPacks(w http.ResponseWriter, r *http.Request)
+	// ImportMonitorTemplates Import Zabbix templates (YAML or JSON export, or a built-in pack); dry_run only reports (admin, plugin monitoring)
+	// (POST /monitor/import)
+	ImportMonitorTemplates(w http.ResponseWriter, r *http.Request)
 	// DeleteMonitorItem Delete an item, unless dependent items use it (admin, plugin monitoring)
 	// (DELETE /monitor/items/{itemId})
 	DeleteMonitorItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
@@ -25428,6 +25605,9 @@ type ServerInterface interface {
 	// CreateMonitorLink Apply a template to a host, a cluster or a role (admin, plugin monitoring)
 	// (POST /monitor/templates/{templateId}/links)
 	CreateMonitorLink(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// TestMonitorTemplate Read the items of a template on one host now and evaluate its triggers, without storing anything (admin, plugin monitoring)
+	// (POST /monitor/templates/{templateId}/testrun)
+	TestMonitorTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
 	// CreateMonitorTrigger Add a trigger to a template (admin, plugin monitoring)
 	// (POST /monitor/templates/{templateId}/triggers)
 	CreateMonitorTrigger(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
@@ -28947,6 +29127,18 @@ func (_ Unimplemented) ListMonitorHostValues(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMonitorImportPacks The Zabbix template packs that ship with ClusterForge and can be imported (plugin monitoring)
+// (GET /monitor/import)
+func (_ Unimplemented) ListMonitorImportPacks(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportMonitorTemplates Import Zabbix templates (YAML or JSON export, or a built-in pack); dry_run only reports (admin, plugin monitoring)
+// (POST /monitor/import)
+func (_ Unimplemented) ImportMonitorTemplates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteMonitorItem Delete an item, unless dependent items use it (admin, plugin monitoring)
 // (DELETE /monitor/items/{itemId})
 func (_ Unimplemented) DeleteMonitorItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
@@ -29064,6 +29256,12 @@ func (_ Unimplemented) CreateMonitorItem(w http.ResponseWriter, r *http.Request,
 // CreateMonitorLink Apply a template to a host, a cluster or a role (admin, plugin monitoring)
 // (POST /monitor/templates/{templateId}/links)
 func (_ Unimplemented) CreateMonitorLink(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestMonitorTemplate Read the items of a template on one host now and evaluate its triggers, without storing anything (admin, plugin monitoring)
+// (POST /monitor/templates/{templateId}/testrun)
+func (_ Unimplemented) TestMonitorTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42566,6 +42764,34 @@ func (siw *ServerInterfaceWrapper) ListMonitorHostValues(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorImportPacks operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorImportPacks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorImportPacks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportMonitorTemplates operation middleware
+func (siw *ServerInterfaceWrapper) ImportMonitorTemplates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportMonitorTemplates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteMonitorItem operation middleware
 func (siw *ServerInterfaceWrapper) DeleteMonitorItem(w http.ResponseWriter, r *http.Request) {
 
@@ -43007,6 +43233,32 @@ func (siw *ServerInterfaceWrapper) CreateMonitorLink(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateMonitorLink(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestMonitorTemplate operation middleware
+func (siw *ServerInterfaceWrapper) TestMonitorTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestMonitorTemplate(w, r, templateId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -50500,6 +50752,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/problems/{problemId}/ack", wrapper.AckMonitorProblem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/import", wrapper.ListMonitorImportPacks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/import", wrapper.ImportMonitorTemplates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/templates/{templateId}/testrun", wrapper.TestMonitorTemplate)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/values", wrapper.ListMonitorHostValues)

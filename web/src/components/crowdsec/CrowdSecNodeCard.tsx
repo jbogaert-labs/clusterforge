@@ -89,7 +89,11 @@ export function CrowdSecNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
       }
     >
       {msg && <Alert kind="info">{msg}</Alert>}
-      {!n.supported && <p className="text-sm text-slate-500">{tr("c.crowdsec.crowdsecnodecard.de_agent_is_te_oud")}</p>}
+      {!n.supported && (
+        <p className="text-sm text-slate-500">
+          {n.appliance ? tr("c.crowdsec.crowdsecnodecard.appliance", { appliance: n.appliance }) : tr("c.crowdsec.crowdsecnodecard.de_agent_is_te_oud")}
+        </p>
+      )}
       {n.supported && !n.enabled && (
         <p className="text-sm text-slate-500">
           {tr("c.crowdsec.crowdsecnodecard.crowdsec_staat_hier_niet_aan")}</p>

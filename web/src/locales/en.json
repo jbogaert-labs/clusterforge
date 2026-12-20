@@ -738,6 +738,7 @@
   "c.crowdsec.crowdsecnodecard.crowdsec_op": "CrowdSec on {hostname}",
   "c.crowdsec.crowdsecnodecard.crowdsec_staat_hier_niet_aan": "CrowdSec is not on here. Turning it on installs CrowdSec and the bouncer and sets the profiles for the software ClusterForge detects on this node.",
   "c.crowdsec.crowdsecnodecard.cscli": "cscli: {errors}",
+  "c.crowdsec.crowdsecnodecard.appliance": "{appliance} has its own management: ClusterForge does not install or manage CrowdSec here.",
   "c.crowdsec.crowdsecnodecard.de_agent_is_te_oud": "The agent is too old for CrowdSec. Update it via Nodes → Update agents.",
   "c.crowdsec.crowdsecnodecard.een_nieuwe_wijziging_is_klaar": " · a new change is ready",
   "c.crowdsec.crowdsecnodecard.herkend": "Detected",

@@ -22699,8 +22699,10 @@ export interface components {
             cluster_template: string;
             online: boolean;
             protocol: number;
-            /** @description De agent kent CrowdSec (protocol 28) */
+            /** @description The agent knows CrowdSec (protocol 28) and the node is a plain Linux node */
             supported: boolean;
+            /** @description OPNsense, TrueNAS or FreeBSD: ClusterForge does not manage CrowdSec there */
+            appliance?: string;
             /** @description CrowdSec staat aan in ClusterForge */
             enabled: boolean;
             managed: boolean;

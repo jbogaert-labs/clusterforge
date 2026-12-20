@@ -182,7 +182,7 @@ func (s *Service) Enable(ctx context.Context, actor events.Actor, ids []uuid.UUI
 			return nil, err
 		}
 		if !n.Supported {
-			skipped = append(skipped, n.Hostname+": agent te oud (protocol 28 nodig; Nodes → Agents bijwerken)")
+			skipped = append(skipped, n.unsupported())
 			continue
 		}
 		if _, err := s.pool.Exec(ctx, `INSERT INTO crowdsec_nodes (node_id, managed, bouncer) VALUES ($1, true, $2)
@@ -290,7 +290,7 @@ func (s *Service) Apply(ctx context.Context, actor events.Actor, id uuid.UUID, r
 	}
 	switch {
 	case !n.Supported:
-		return uuid.Nil, &FieldError{n.Hostname + ": agent te oud (protocol 28 nodig; Nodes → Agents bijwerken)"}
+		return uuid.Nil, &FieldError{n.unsupported()}
 	case !n.Online:
 		return uuid.Nil, &FieldError{n.Hostname + " is offline"}
 	case !remove && !n.Enabled:

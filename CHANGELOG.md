@@ -10,19 +10,35 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-20
+
+This release follows a review of the GUI and of the Zabbix setup. Its theme is less noise: alarms and badges only where something is really wrong, and ways to say "this is off on purpose" or "I know, not now".
+
+No database migration and no agent update. The Zabbix pack *ClusterForge zelf (HA)* is redeployed automatically (version 1.2).
+
+### Added
+- **Decommission clusters and nodes from the GUI.** The cluster page has *Decommission cluster* and the node page has *Decommission*; *Back in service* reverses either. A cluster whose nodes are all decommissioned is hidden from the cluster list and tiles, with a link to show them. `GET /clusters` returns `active_node_count`.
+- **Service down: Off on purpose.** A stopped guest gets a button that turns *Start at boot* off in Proxmox, so it no longer counts as down. New VM actions `onboot_off` / `onboot_on`.
+- **Service down: Mute until.** Any line can be muted for 4 hours up to 30 days, with a reason (`POST /service-down/mute`).
+  - A muted line leaves the red bar, *What should I do* and push notifications. No false "works again" is sent.
+  - It shows under *Snoozed*, where it can be brought back early.
+- **Node page:** a *Last hour* card with small charts of CPU, memory, disk and network.
+- **What should I do:** orange lines open for more than a week move to a folded group *Open for more than a week*. Red lines always stay under *Do now*.
+
 ### Changed
-- Menu badges only count red items (down, critical). Orange items stay in "What should I do", but no longer fill the menu with 99+.
-- Nodes and Clusters: drift and an old backup still show in the Attention column, but no longer count as attention in the tiles and the "Only with attention" filter.
-- Nodes: decommissioned nodes are hidden from the list and the tiles; a link shows them (the lifecycle filter still works).
-- Clusters and nodes can be decommissioned from their page (Decommission cluster / Decommission, Back in service). A cluster whose nodes are all decommissioned is hidden from the cluster list and tiles; a link shows them.
-- Service down: a guest that is off on purpose gets an **Off on purpose** button, which turns Start at boot off in Proxmox (new VM actions `onboot_off` / `onboot_on`). Every line can be muted until a set time with a reason (**Mute until**, up to 30 days); muted lines leave the bar, What should I do and push notifications, without a false "works again", and can be brought back under Snoozed.
-- Cluster page: the row of 25 jump links is replaced by six tabs (Overview, Configuration, Network, Backup & recovery, Charts, History). The open tab is kept in the URL (`?tab=`), and the arrow keys move between tabs.
-- Charts: when the cursor is not on a chart, the legend shows the last, lowest and highest value of the period instead of "–".
-- Node page: a *Last hour* card with small charts of CPU, memory, disk and network next to the agent card.
-- What should I do: orange lines that have been open for more than a week move to a folded group *Open for more than a week* at the bottom, so new items stand out. Red lines always stay under *Do now*.
-- Accessibility: secondary text that used `slate-400` on a light background (contrast 2.9:1) now uses `slate-500` (4.8:1, WCAG AA) in light mode; dark mode is unchanged. The host network and documentation chapter tabs use the shared tab bar (arrow keys, Home/End), and two toggle groups that pretended to be tabs are now buttons with `aria-pressed`.
-- Zabbix agents: with the proxy setting empty, hosts are now spread automatically over the online Zabbix proxies (rendezvous hashing, stable per host) instead of landing on the Zabbix server. Every 15 minutes, hosts managed by ClusterForge that Zabbix monitors from the server are moved to their proxy. `-` keeps the old behaviour (server); a proxy name pins all hosts to that proxy.
-- Zabbix pack *ClusterForge zelf (HA)* 1.2: two alarms that stayed open on healthy clusters are fixed. *postmaster without Patroni* no longer fires for a postmaster whose parent is PID 1, which is how Patroni normally starts PostgreSQL; it now uses the same rule as the agent (Patroni answers with a state other than running and is not the primary). *VIP on two nodes (split-brain)* ignores ARP replies from the node's own interfaces and from the default gateway (proxy ARP); the MAC that answered is reported as `vip_app_dup_mac` / `vip_db_dup_mac` in the status item.
+- **Menu badges count only red items** (down, critical). Orange items stay in *What should I do* but no longer fill the menu with 99+.
+- Clusters and Nodes: drift and an old backup still show in the *Attention* column. They no longer count in the tiles or in the *Only with attention* filter. Decommissioned nodes are hidden from the node list unless you filter on them.
+- **Cluster page in six tabs.** The row of about 25 jump links is replaced by six tabs: Overview, Configuration, Network, Backup & recovery, Charts and History. The open tab is kept in the URL (`?tab=`).
+- **Chart legends** show the last, lowest and highest value of the period when the cursor is not on the chart, instead of "–".
+- **Zabbix proxy assignment.** With the proxy setting left empty, hosts are spread over the online Zabbix proxies instead of landing on the Zabbix server.
+  - Rendezvous hashing keeps each host on the same proxy.
+  - Every 15 minutes, managed hosts that Zabbix monitors from the server are moved to their proxy.
+  - `-` keeps the server; a proxy name pins every host to that proxy.
+- **Accessibility.** In light mode, secondary text now uses `slate-500` instead of `slate-400`, which raises the contrast from 2.9:1 to 4.8:1 (WCAG AA). All tab bars support the arrow keys and Home/End, and toggle groups use `aria-pressed`.
+
+### Fixed
+- Zabbix pack *ClusterForge zelf (HA)*: *postmaster without Patroni* no longer fires on healthy nodes. Patroni normally starts PostgreSQL under PID 1. The collector now uses the agent's rule: Patroni reports a state other than running and is not the primary.
+- Zabbix pack *ClusterForge zelf (HA)*: *VIP on two nodes (split-brain)* ignores ARP replies from the node's own interfaces and from the default gateway (proxy ARP). The MAC that answered is reported as `vip_app_dup_mac` / `vip_db_dup_mac`.
 
 ## [0.14.1] - 2026-12-20
 

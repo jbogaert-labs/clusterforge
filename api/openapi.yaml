@@ -2600,6 +2600,40 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/MonProblem" } }
         "401": { $ref: "#/components/responses/Error" }
+  /monitor/problems/{problemId}/ack:
+    parameters:
+      - { name: problemId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: ackMonitorProblem
+      summary: Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonAckInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonProblem" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/values:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listMonitorHostValues
+      summary: The last value of every item of a host (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonItemValue" } }
+        "401": { $ref: "#/components/responses/Error" }
   /modlab:
     get:
       operationId: getModlab
@@ -24814,9 +24848,31 @@ components:
         logs_ok: { type: boolean, description: The VictoriaLogs next to the proxy answers }
         stats: { $ref: "#/components/schemas/MonProxyStats" }
         hosts: { type: integer }
+    MonAckInput:
+      type: object
+      properties:
+        message: { type: string, maxLength: 2000 }
+        close: { type: boolean, description: Close the problem (only when its trigger allows closing by hand) }
+    MonItemValue:
+      type: object
+      required: [key, value, clock, error, checked_at]
+      properties:
+        key: { type: string }
+        value: { type: string }
+        clock: { type: string, format: date-time, description: When the value was read }
+        error: { type: string, description: The last error reading the item; empty when fine }
+        checked_at: { type: string, format: date-time }
+    MonProblemComment:
+      type: object
+      required: [at, user, message, closed]
+      properties:
+        at: { type: string, format: date-time }
+        user: { type: string }
+        message: { type: string }
+        closed: { type: boolean }
     MonProblem:
       type: object
-      required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, suppressed, last_value]
+      required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, acknowledged_by, suppressed, last_value, manual_close, comments]
       properties:
         id: { type: string, format: uuid }
         trigger_id: { type: string, format: uuid, nullable: true }
@@ -24830,6 +24886,9 @@ components:
         resolved_at: { type: string, format: date-time, nullable: true }
         acknowledged_at: { type: string, format: date-time, nullable: true }
         suppressed: { type: string, description: "Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted" }
+        acknowledged_by: { type: string, description: User name of who acknowledged first }
+        manual_close: { type: boolean }
+        comments: { type: array, items: { $ref: "#/components/schemas/MonProblemComment" } }
         last_value: { type: string }
     SeaweedFsckStarted:
       type: object

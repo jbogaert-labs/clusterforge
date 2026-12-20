@@ -262,8 +262,20 @@ type Problem struct {
 	OpenedAt       time.Time  `json:"opened_at"`
 	ResolvedAt     *time.Time `json:"resolved_at"`
 	AcknowledgedAt *time.Time `json:"acknowledged_at"`
+	AcknowledgedBy string     `json:"acknowledged_by"`
 	Suppressed     string     `json:"suppressed"`
 	LastValue      string     `json:"last_value"`
+	// ManualClose says the trigger allows closing the problem by hand.
+	ManualClose bool             `json:"manual_close"`
+	Comments    []ProblemComment `json:"comments"`
+}
+
+// ProblemComment is a message added when acknowledging a problem.
+type ProblemComment struct {
+	At      time.Time `json:"at"`
+	User    string    `json:"user"`
+	Message string    `json:"message"`
+	Closed  bool      `json:"closed"`
 }
 
 // Item types, value types, scopes and host modes.
@@ -448,6 +460,13 @@ func (in *TriggerInput) normalize() error {
 	}
 	if !strings.Contains(in.Expression, "(") {
 		return invalid("expressie %q gebruikt geen functie, zoals last(/host/key)", in.Expression)
+	}
+	if err := ValidateExpression(in.Expression); err != nil {
+		return err
+	}
+	in.RecoveryExpression = strings.TrimSpace(in.RecoveryExpression)
+	if err := ValidateExpression(in.RecoveryExpression); err != nil {
+		return err
 	}
 	if in.Severity == nil {
 		s := 2

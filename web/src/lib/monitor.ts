@@ -23,6 +23,8 @@ export type MonTag = components["schemas"]["MonTag"];
 export type MonMacro = components["schemas"]["MonMacro"];
 export type MonProxy = components["schemas"]["MonProxy"];
 export type MonCheckResult = components["schemas"]["MonCheckResult"];
+export type MonProblem = components["schemas"]["MonProblem"];
+export type MonItemValue = components["schemas"]["MonItemValue"];
 
 const root = ["monitor"];
 
@@ -46,6 +48,23 @@ export function useMonProxies() {
   return useQuery({
     queryKey: [...root, "proxies"],
     queryFn: () => call<MonProxy[]>("GET", "/monitor/proxies"),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useMonProblems(resolved: boolean) {
+  return useQuery({
+    queryKey: [...root, "problems", resolved],
+    queryFn: () => call<MonProblem[]>("GET", `/monitor/problems${resolved ? "?resolved=true" : ""}`),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useMonValues(host: string | null) {
+  return useQuery({
+    queryKey: [...root, "values", host],
+    queryFn: () => call<MonItemValue[]>("GET", `/monitor/hosts/${host}/values`),
+    enabled: !!host,
     refetchInterval: 15_000,
   });
 }
@@ -75,6 +94,7 @@ export const monApi = {
   updateHost: (id: string, b: MonHostInput) => call<MonHost>("PUT", `/monitor/hosts/${id}`, b),
   deleteHost: (id: string) => call<void>("DELETE", `/monitor/hosts/${id}`),
   checkHost: (id: string, key: string) => call<MonCheckResult>("POST", `/monitor/hosts/${id}/check`, { key }),
+  ackProblem: (id: string, message: string, close: boolean) => call<MonProblem>("POST", `/monitor/problems/${id}/ack`, { message, close }),
   deleteProxy: (name: string) => call<void>("DELETE", `/monitor/proxies/${encodeURIComponent(name)}`),
 };
 

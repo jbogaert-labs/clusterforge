@@ -250,3 +250,28 @@ func (s *Server) DeleteMonitorProxy(w http.ResponseWriter, r *http.Request, name
 	}
 	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteProxy(r.Context(), actor, name))
 }
+
+func (s *Server) AckMonitorProblem(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.monitorReady(w) {
+		return
+	}
+	var in struct {
+		Message string `json:"message"`
+		Close   bool   `json:"close"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	uid := p.User.ID
+	v, err := s.monitor.AckProblem(r.Context(), events.User(uid), &uid, p.User.Username, id, in.Message, in.Close)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) ListMonitorHostValues(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.LatestValues(r.Context(), id)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}

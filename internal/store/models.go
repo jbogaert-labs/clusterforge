@@ -1985,6 +1985,15 @@ type MonItem struct {
 	Enabled       bool
 }
 
+type MonItemValue struct {
+	HostID    uuid.UUID
+	Key       string
+	Value     string
+	Clock     time.Time
+	Error     string
+	CheckedAt time.Time
+}
+
 type MonProblem struct {
 	ID             uuid.UUID
 	TriggerID      *uuid.UUID

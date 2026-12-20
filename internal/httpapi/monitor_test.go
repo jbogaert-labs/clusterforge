@@ -82,6 +82,18 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := c.do("PUT", "/api/v1/monitor/hosts/"+dev.ID.String(), map[string]any{"name": "ups", "address": "192.0.2.9", "mode": "cf", "proxy": "nope"}, nil); s != http.StatusBadRequest {
 		t.Fatalf("unknown proxy: %d", s)
 	}
+	var vals []monitor.ItemValue
+	if s := c.do("GET", "/api/v1/monitor/hosts/"+dev.ID.String()+"/values", nil, &vals); s != http.StatusOK || len(vals) != 0 {
+		t.Fatalf("values: %d %+v", s, vals)
+	}
+	// A bad trigger expression is refused with a readable error.
+	var badExpr struct{ Code, Message string }
+	if s := c.do("POST", "/api/v1/monitor/templates/"+tpl.ID+"/triggers", map[string]any{"name": "Bad", "expression": "last(/x/y)>"}, &badExpr); s != http.StatusBadRequest {
+		t.Fatalf("bad expression: %d %+v", s, badExpr)
+	}
+	if s := c.do("POST", "/api/v1/monitor/problems/"+dev.ID.String()+"/ack", map[string]any{"message": "x"}, nil); s != http.StatusNotFound {
+		t.Fatalf("ack unknown problem: %d", s)
+	}
 
 	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)
 	v := e.client()

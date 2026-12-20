@@ -2320,6 +2320,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/problems/{problemId}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring) */
+        post: operations["ackMonitorProblem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/hosts/{hostId}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        /** The last value of every item of a host (plugin monitoring) */
+        get: operations["listMonitorHostValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/modlab": {
         parameters: {
             query?: never;
@@ -23546,6 +23584,31 @@ export interface components {
             stats: components["schemas"]["MonProxyStats"];
             hosts: number;
         };
+        MonAckInput: {
+            message?: string;
+            /** @description Close the problem (only when its trigger allows closing by hand) */
+            close?: boolean;
+        };
+        MonItemValue: {
+            key: string;
+            value: string;
+            /**
+             * Format: date-time
+             * @description When the value was read
+             */
+            clock: string;
+            /** @description The last error reading the item; empty when fine */
+            error: string;
+            /** Format: date-time */
+            checked_at: string;
+        };
+        MonProblemComment: {
+            /** Format: date-time */
+            at: string;
+            user: string;
+            message: string;
+            closed: boolean;
+        };
         MonProblem: {
             /** Format: uuid */
             id: string;
@@ -23567,6 +23630,10 @@ export interface components {
             acknowledged_at: string | null;
             /** @description Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted */
             suppressed: string;
+            /** @description User name of who acknowledged first */
+            acknowledged_by: string;
+            manual_close: boolean;
+            comments: components["schemas"]["MonProblemComment"][];
             last_value: string;
         };
         SeaweedFsckStarted: {
@@ -28598,6 +28665,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonProblem"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    ackMonitorProblem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonAckInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonProblem"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorHostValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonItemValue"][];
                 };
             };
             401: components["responses"]["Error"];

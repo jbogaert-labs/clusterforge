@@ -16235,6 +16235,13 @@ type ModlabView struct {
 	Items []ModlabHost `json:"items"`
 }
 
+// MonAckInput defines model for MonAckInput.
+type MonAckInput struct {
+	// Close Close the problem (only when its trigger allows closing by hand)
+	Close   *bool   `json:"close,omitempty"`
+	Message *string `json:"message,omitempty"`
+}
+
 // MonCheckInput defines model for MonCheckInput.
 type MonCheckInput struct {
 	// Key Example: net.tcp.service[ssh]
@@ -16349,6 +16356,19 @@ type MonItemInputType string
 // MonItemInputValueType defines model for MonItemInput.ValueType.
 type MonItemInputValueType string
 
+// MonItemValue defines model for MonItemValue.
+type MonItemValue struct {
+	CheckedAt time.Time `json:"checked_at"`
+
+	// Clock When the value was read
+	Clock time.Time `json:"clock"`
+
+	// Error The last error reading the item; empty when fine
+	Error string `json:"error"`
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
 // MonLink defines model for MonLink.
 type MonLink struct {
 	ClusterId nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
@@ -16379,13 +16399,18 @@ type MonMacro struct {
 
 // MonProblem defines model for MonProblem.
 type MonProblem struct {
-	AcknowledgedAt nullable.Nullable[time.Time]          `json:"acknowledged_at"`
+	AcknowledgedAt nullable.Nullable[time.Time] `json:"acknowledged_at"`
+
+	// AcknowledgedBy User name of who acknowledged first
+	AcknowledgedBy string                                `json:"acknowledged_by"`
 	ClusterId      nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
 	ClusterName    string                                `json:"cluster_name"`
+	Comments       []MonProblemComment                   `json:"comments"`
 	HostId         nullable.Nullable[openapi_types.UUID] `json:"host_id"`
 	HostName       string                                `json:"host_name"`
 	Id             openapi_types.UUID                    `json:"id"`
 	LastValue      string                                `json:"last_value"`
+	ManualClose    bool                                  `json:"manual_close"`
 	Name           string                                `json:"name"`
 	OpenedAt       time.Time                             `json:"opened_at"`
 	ResolvedAt     nullable.Nullable[time.Time]          `json:"resolved_at"`
@@ -16394,6 +16419,14 @@ type MonProblem struct {
 	// Suppressed Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted
 	Suppressed string                                `json:"suppressed"`
 	TriggerId  nullable.Nullable[openapi_types.UUID] `json:"trigger_id"`
+}
+
+// MonProblemComment defines model for MonProblemComment.
+type MonProblemComment struct {
+	At      time.Time `json:"at"`
+	Closed  bool      `json:"closed"`
+	Message string    `json:"message"`
+	User    string    `json:"user"`
 }
 
 // MonProxy defines model for MonProxy.
@@ -23589,6 +23622,9 @@ type CheckMonitorHostJSONRequestBody = MonCheckInput
 // UpdateMonitorItemJSONRequestBody defines body for UpdateMonitorItem for application/json ContentType.
 type UpdateMonitorItemJSONRequestBody = MonItemInput
 
+// AckMonitorProblemJSONRequestBody defines body for AckMonitorProblem for application/json ContentType.
+type AckMonitorProblemJSONRequestBody = MonAckInput
+
 // CreateMonitorTemplateJSONRequestBody defines body for CreateMonitorTemplate for application/json ContentType.
 type CreateMonitorTemplateJSONRequestBody = MonTemplateInput
 
@@ -25268,6 +25304,9 @@ type ServerInterface interface {
 	// CheckMonitorHost Read one item key for this host now, through its proxy (admin, plugin monitoring)
 	// (POST /monitor/hosts/{hostId}/check)
 	CheckMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// ListMonitorHostValues The last value of every item of a host (plugin monitoring)
+	// (GET /monitor/hosts/{hostId}/values)
+	ListMonitorHostValues(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
 	// DeleteMonitorItem Delete an item, unless dependent items use it (admin, plugin monitoring)
 	// (DELETE /monitor/items/{itemId})
 	DeleteMonitorItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
@@ -25280,6 +25319,9 @@ type ServerInterface interface {
 	// ListMonitorProblems Open problems, or with resolved=true also those resolved in the last 7 days (plugin monitoring)
 	// (GET /monitor/problems)
 	ListMonitorProblems(w http.ResponseWriter, r *http.Request, params ListMonitorProblemsParams)
+	// AckMonitorProblem Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring)
+	// (POST /monitor/problems/{problemId}/ack)
+	AckMonitorProblem(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID)
 	// ListMonitorProxies The monitoring proxies (cf-monproxy) and how many hosts each checks (plugin monitoring)
 	// (GET /monitor/proxies)
 	ListMonitorProxies(w http.ResponseWriter, r *http.Request)
@@ -28820,6 +28862,12 @@ func (_ Unimplemented) CheckMonitorHost(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMonitorHostValues The last value of every item of a host (plugin monitoring)
+// (GET /monitor/hosts/{hostId}/values)
+func (_ Unimplemented) ListMonitorHostValues(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteMonitorItem Delete an item, unless dependent items use it (admin, plugin monitoring)
 // (DELETE /monitor/items/{itemId})
 func (_ Unimplemented) DeleteMonitorItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
@@ -28841,6 +28889,12 @@ func (_ Unimplemented) DeleteMonitorLink(w http.ResponseWriter, r *http.Request,
 // ListMonitorProblems Open problems, or with resolved=true also those resolved in the last 7 days (plugin monitoring)
 // (GET /monitor/problems)
 func (_ Unimplemented) ListMonitorProblems(w http.ResponseWriter, r *http.Request, params ListMonitorProblemsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AckMonitorProblem Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring)
+// (POST /monitor/problems/{problemId}/ack)
+func (_ Unimplemented) AckMonitorProblem(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42371,6 +42425,32 @@ func (siw *ServerInterfaceWrapper) CheckMonitorHost(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorHostValues operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorHostValues(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorHostValues(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteMonitorItem operation middleware
 func (siw *ServerInterfaceWrapper) DeleteMonitorItem(w http.ResponseWriter, r *http.Request) {
 
@@ -42473,6 +42553,32 @@ func (siw *ServerInterfaceWrapper) ListMonitorProblems(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMonitorProblems(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AckMonitorProblem operation middleware
+func (siw *ServerInterfaceWrapper) AckMonitorProblem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "problemId" -------------
+	var problemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "problemId", chi.URLParam(r, "problemId"), &problemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "problemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AckMonitorProblem(w, r, problemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -50161,6 +50267,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/problems", wrapper.ListMonitorProblems)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/problems/{problemId}/ack", wrapper.AckMonitorProblem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/values", wrapper.ListMonitorHostValues)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/modlab", wrapper.GetModlab)

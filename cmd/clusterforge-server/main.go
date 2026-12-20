@@ -828,6 +828,7 @@ func serve() error {
 	}
 	loop("hub", hub.Run)
 	loop("monitor", mon.Run)
+	loop("monengine", mon.RunEngine)
 	loop("releasecheck", abt.Loop)
 	loop("eval", eval.Run)
 	loop("ingest", ingest.Run)

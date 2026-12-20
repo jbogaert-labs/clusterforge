@@ -1,0 +1,877 @@
+package monitor
+
+import (
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Trigger expressions use the Zabbix 5.4+ syntax, so imported templates
+// work unchanged:
+//
+//	last(/Linux by Zabbix agent/system.cpu.util)>90
+//	avg(/host/vfs.fs.size[/,pused],5m)>{$FS.PUSED.MAX.CRIT} and nodata(/host/agent.ping,3m)=0
+//
+// The host part of an item reference is ignored: a trigger always reads
+// the items of the host it is evaluated for (in a template that part is the
+// template name). Supported: numbers with the suffixes K M G T and s m h d w,
+// strings, {$MACRO} and {$MACRO:"context"}, + - * /, = <> < <= > >=, and,
+// or, not, parentheses, and the functions below. A value that is missing
+// makes the result unknown; a trigger with an unknown result keeps its
+// state, as in Zabbix.
+
+// Expr is a parsed trigger expression.
+type Expr struct {
+	root node
+	// Refs are the item keys the expression reads.
+	Refs []string
+}
+
+type node interface {
+	eval(*evalCtx) value
+}
+
+// value is a number, a string or unknown.
+type value struct {
+	num     float64
+	str     string
+	isStr   bool
+	unknown bool
+}
+
+func num(f float64) value  { return value{num: f} }
+func str(s string) value   { return value{str: s, isStr: true} }
+func unknownValue() value  { return value{unknown: true} }
+func boolVal(b bool) value { return num(b2f(b)) }
+
+func b2f(b bool) float64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func (v value) truth() bool {
+	if v.isStr {
+		return v.str != ""
+	}
+	return v.num != 0
+}
+
+// asNum gives the number of a value; a string that is a number counts.
+func (v value) asNum() (float64, bool) {
+	if !v.isStr {
+		return v.num, true
+	}
+	f, err := strconv.ParseFloat(strings.TrimSpace(v.str), 64)
+	return f, err == nil
+}
+
+func (v value) String() string {
+	if v.unknown {
+		return "?"
+	}
+	if v.isStr {
+		return v.str
+	}
+	return strconv.FormatFloat(v.num, 'f', -1, 64)
+}
+
+// Sample is one value of an item.
+type Sample struct {
+	At    time.Time
+	Value string
+}
+
+// History gives the values of an item of the host being evaluated, newest
+// first. ok is false when the item does not exist on the host.
+type History func(key string) (samples []Sample, ok bool)
+
+type evalCtx struct {
+	now     time.Time
+	hist    History
+	macros  func(name, context string) (string, bool)
+	started time.Time
+}
+
+// ParseExpression parses a trigger expression. Macros stay as they are
+// until evaluation.
+func ParseExpression(s string) (*Expr, error) {
+	p := &parser{src: s}
+	p.next()
+	n, err := p.parseOr()
+	if err != nil {
+		return nil, err
+	}
+	if p.tok.kind != tEOF {
+		return nil, p.errorf("onverwacht %q", p.tok.text)
+	}
+	return &Expr{root: n, Refs: p.refs}, nil
+}
+
+// Eval evaluates the expression at now. The result is true, false or
+// unknown (ok false).
+func (e *Expr) Eval(now time.Time, started time.Time, hist History, macros func(name, context string) (string, bool)) (result bool, last string, ok bool) {
+	c := &evalCtx{now: now, hist: hist, macros: macros, started: started}
+	v := e.root.eval(c)
+	if v.unknown {
+		return false, "", false
+	}
+	// The last value of the first item, shown with the problem.
+	if len(e.Refs) > 0 {
+		if s, ok := hist(e.Refs[0]); ok && len(s) > 0 {
+			last = s[0].Value
+		}
+	}
+	return v.truth(), last, true
+}
+
+// --- lexer -------------------------------------------------------------------
+
+type tokKind int
+
+const (
+	tEOF tokKind = iota
+	tNum
+	tStr
+	tMacro
+	tIdent
+	tOp
+	tLParen
+	tRParen
+	tComma
+	tRef
+)
+
+type token struct {
+	kind tokKind
+	text string
+	num  float64
+}
+
+type parser struct {
+	src  string
+	pos  int
+	tok  token
+	err  error
+	refs []string
+	// inArgs is true while reading the arguments of a function: a / then
+	// starts an item reference.
+	inArgs int
+}
+
+func (p *parser) errorf(format string, a ...any) error {
+	return invalid("trigger-expressie: "+format, a...)
+}
+
+var suffixes = map[byte]float64{
+	'K': 1024, 'M': 1024 * 1024, 'G': 1 << 30, 'T': 1 << 40,
+	's': 1, 'm': 60, 'h': 3600, 'd': 86400, 'w': 7 * 86400,
+}
+
+func (p *parser) next() {
+	for p.pos < len(p.src) && strings.ContainsRune(" \t\r\n", rune(p.src[p.pos])) {
+		p.pos++
+	}
+	if p.pos >= len(p.src) {
+		p.tok = token{kind: tEOF}
+		return
+	}
+	c := p.src[p.pos]
+	start := p.pos
+	switch {
+	case c == '(':
+		p.pos++
+		p.tok = token{kind: tLParen, text: "("}
+	case c == ')':
+		p.pos++
+		p.tok = token{kind: tRParen, text: ")"}
+	case c == ',':
+		p.pos++
+		p.tok = token{kind: tComma, text: ","}
+	case c == '/' && p.inArgs > 0 && p.prevAllowsRef():
+		p.tok = token{kind: tRef, text: p.readRef()}
+	case strings.ContainsRune("+-*/=", rune(c)):
+		p.pos++
+		p.tok = token{kind: tOp, text: string(c)}
+	case c == '<':
+		p.pos++
+		if p.pos < len(p.src) && (p.src[p.pos] == '=' || p.src[p.pos] == '>') {
+			p.pos++
+		}
+		p.tok = token{kind: tOp, text: p.src[start:p.pos]}
+	case c == '>':
+		p.pos++
+		if p.pos < len(p.src) && p.src[p.pos] == '=' {
+			p.pos++
+		}
+		p.tok = token{kind: tOp, text: p.src[start:p.pos]}
+	case c == '"':
+		p.pos++
+		var b strings.Builder
+		for p.pos < len(p.src) && p.src[p.pos] != '"' {
+			if p.src[p.pos] == '\\' && p.pos+1 < len(p.src) {
+				p.pos++
+			}
+			b.WriteByte(p.src[p.pos])
+			p.pos++
+		}
+		if p.pos >= len(p.src) {
+			p.err = p.errorf("aanhalingsteken niet gesloten")
+			p.tok = token{kind: tEOF}
+			return
+		}
+		p.pos++
+		p.tok = token{kind: tStr, text: b.String()}
+	case c == '{':
+		end := strings.IndexByte(p.src[p.pos:], '}')
+		if end < 0 {
+			p.err = p.errorf("macro niet gesloten")
+			p.tok = token{kind: tEOF}
+			return
+		}
+		p.pos += end + 1
+		p.tok = token{kind: tMacro, text: p.src[start:p.pos]}
+	case c == '#':
+		// #N in a function: the N-th value. Read as a string "#N".
+		p.pos++
+		for p.pos < len(p.src) && p.src[p.pos] >= '0' && p.src[p.pos] <= '9' {
+			p.pos++
+		}
+		p.tok = token{kind: tStr, text: p.src[start:p.pos]}
+	case c >= '0' && c <= '9' || c == '.':
+		for p.pos < len(p.src) && (p.src[p.pos] >= '0' && p.src[p.pos] <= '9' || p.src[p.pos] == '.') {
+			p.pos++
+		}
+		f, err := strconv.ParseFloat(p.src[start:p.pos], 64)
+		if err != nil {
+			p.err = p.errorf("ongeldig getal %q", p.src[start:p.pos])
+		}
+		text := p.src[start:p.pos]
+		if p.pos < len(p.src) {
+			if m, ok := suffixes[p.src[p.pos]]; ok && !(p.pos+1 < len(p.src) && isIdent(p.src[p.pos+1])) {
+				f *= m
+				text += string(p.src[p.pos])
+				p.pos++
+			}
+		}
+		p.tok = token{kind: tNum, num: f, text: text}
+	case isIdent(c):
+		for p.pos < len(p.src) && (isIdent(p.src[p.pos]) || p.src[p.pos] >= '0' && p.src[p.pos] <= '9') {
+			p.pos++
+		}
+		p.tok = token{kind: tIdent, text: p.src[start:p.pos]}
+	default:
+		p.err = p.errorf("onverwacht teken %q", string(c))
+		p.tok = token{kind: tEOF}
+	}
+}
+
+func (p *parser) prevAllowsRef() bool {
+	// A reference starts right after ( or , of a function call.
+	i := p.pos - 1
+	for i >= 0 && p.src[i] == ' ' {
+		i--
+	}
+	return i >= 0 && (p.src[i] == '(' || p.src[i] == ',')
+}
+
+func isIdent(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_' }
+
+// readRef reads /host/key, where the key can hold brackets, quotes and
+// commas inside its brackets.
+func (p *parser) readRef() string {
+	p.pos++ // first /
+	slash := strings.IndexByte(p.src[p.pos:], '/')
+	if slash < 0 {
+		p.err = p.errorf("itemverwijzing zonder sleutel")
+		return ""
+	}
+	p.pos += slash + 1
+	start := p.pos
+	depth, quoted := 0, false
+	for p.pos < len(p.src) {
+		c := p.src[p.pos]
+		if quoted {
+			if c == '\\' {
+				p.pos++
+			} else if c == '"' {
+				quoted = false
+			}
+			p.pos++
+			continue
+		}
+		if c == '"' && depth > 0 {
+			quoted = true
+		} else if c == '[' {
+			depth++
+		} else if c == ']' {
+			depth--
+		} else if depth == 0 && (c == ',' || c == ')' || c == ' ') {
+			break
+		}
+		p.pos++
+	}
+	key := p.src[start:p.pos]
+	if key == "" {
+		p.err = p.errorf("itemverwijzing zonder sleutel")
+	}
+	return key
+}
+
+// --- parser ------------------------------------------------------------------
+
+type binNode struct {
+	op   string
+	l, r node
+}
+
+type notNode struct{ n node }
+type negNode struct{ n node }
+type constNode struct{ v value }
+type macroNode struct{ name, context string }
+type funcNode struct {
+	name string
+	ref  string
+	args []node
+}
+
+func (p *parser) word(w string) bool {
+	return p.tok.kind == tIdent && strings.EqualFold(p.tok.text, w)
+}
+
+func (p *parser) parseOr() (node, error) {
+	l, err := p.parseAnd()
+	for err == nil && p.word("or") {
+		p.next()
+		var r node
+		r, err = p.parseAnd()
+		l = &binNode{op: "or", l: l, r: r}
+	}
+	return l, p.firstErr(err)
+}
+
+func (p *parser) parseAnd() (node, error) {
+	l, err := p.parseNot()
+	for err == nil && p.word("and") {
+		p.next()
+		var r node
+		r, err = p.parseNot()
+		l = &binNode{op: "and", l: l, r: r}
+	}
+	return l, p.firstErr(err)
+}
+
+func (p *parser) parseNot() (node, error) {
+	if p.word("not") {
+		p.next()
+		n, err := p.parseNot()
+		return &notNode{n}, err
+	}
+	return p.parseCmp()
+}
+
+func (p *parser) parseCmp() (node, error) {
+	l, err := p.parseAdd()
+	if err != nil {
+		return nil, err
+	}
+	for p.tok.kind == tOp && cmpOps[p.tok.text] {
+		op := p.tok.text
+		p.next()
+		r, err := p.parseAdd()
+		if err != nil {
+			return nil, err
+		}
+		l = &binNode{op: op, l: l, r: r}
+	}
+	return l, p.firstErr(nil)
+}
+
+var cmpOps = map[string]bool{"=": true, "<>": true, "<": true, "<=": true, ">": true, ">=": true}
+
+func (p *parser) parseAdd() (node, error) {
+	l, err := p.parseMul()
+	for err == nil && p.tok.kind == tOp && (p.tok.text == "+" || p.tok.text == "-") {
+		op := p.tok.text
+		p.next()
+		var r node
+		r, err = p.parseMul()
+		l = &binNode{op: op, l: l, r: r}
+	}
+	return l, p.firstErr(err)
+}
+
+func (p *parser) parseMul() (node, error) {
+	l, err := p.parseUnary()
+	for err == nil && p.tok.kind == tOp && (p.tok.text == "*" || p.tok.text == "/") {
+		op := p.tok.text
+		p.next()
+		var r node
+		r, err = p.parseUnary()
+		l = &binNode{op: op, l: l, r: r}
+	}
+	return l, p.firstErr(err)
+}
+
+func (p *parser) parseUnary() (node, error) {
+	if p.tok.kind == tOp && p.tok.text == "-" {
+		p.next()
+		n, err := p.parseUnary()
+		return &negNode{n}, err
+	}
+	return p.parsePrimary()
+}
+
+func (p *parser) firstErr(err error) error {
+	if p.err != nil {
+		return p.err
+	}
+	return err
+}
+
+var macroRe = regexp.MustCompile(`^\{\$([A-Z0-9_.]+)(?::"?(.*?)"?)?\}$`)
+
+func (p *parser) parsePrimary() (node, error) {
+	if p.err != nil {
+		return nil, p.err
+	}
+	t := p.tok
+	switch t.kind {
+	case tNum:
+		p.next()
+		return &constNode{num(t.num)}, p.firstErr(nil)
+	case tStr:
+		p.next()
+		return &constNode{str(t.text)}, p.firstErr(nil)
+	case tMacro:
+		p.next()
+		m := macroRe.FindStringSubmatch(t.text)
+		if m == nil {
+			return nil, p.errorf("onbekende macro %s", t.text)
+		}
+		return &macroNode{name: "{$" + m[1] + "}", context: m[2]}, p.firstErr(nil)
+	case tLParen:
+		p.next()
+		n, err := p.parseOr()
+		if err != nil {
+			return nil, err
+		}
+		if p.tok.kind != tRParen {
+			return nil, p.errorf(") ontbreekt")
+		}
+		p.next()
+		return n, p.firstErr(nil)
+	case tIdent:
+		name := strings.ToLower(t.text)
+		spec, ok := functions[name]
+		if !ok {
+			return nil, p.errorf("onbekende functie %s", t.text)
+		}
+		p.next()
+		if p.tok.kind != tLParen {
+			return nil, p.errorf("( ontbreekt na %s", name)
+		}
+		p.inArgs++
+		p.next()
+		f := &funcNode{name: name}
+		first := true
+		for p.tok.kind != tRParen {
+			if p.err != nil {
+				return nil, p.err
+			}
+			if !first {
+				if p.tok.kind != tComma {
+					return nil, p.errorf(", of ) verwacht in %s", name)
+				}
+				p.next()
+			}
+			if first && p.tok.kind == tRef {
+				f.ref = p.tok.text
+				p.refs = append(p.refs, f.ref)
+				p.next()
+				first = false
+				continue
+			}
+			first = false
+			if p.tok.kind == tComma || p.tok.kind == tRParen {
+				// An empty parameter.
+				f.args = append(f.args, &constNode{str("")})
+				continue
+			}
+			p.inArgs--
+			n, err := p.parseOr()
+			p.inArgs++
+			if err != nil {
+				return nil, err
+			}
+			f.args = append(f.args, n)
+		}
+		p.inArgs--
+		p.next()
+		if spec.item && f.ref == "" {
+			return nil, p.errorf("%s heeft een item nodig: %s(/host/sleutel)", name, name)
+		}
+		if !spec.item && f.ref != "" {
+			return nil, p.errorf("%s leest geen item", name)
+		}
+		return f, p.firstErr(nil)
+	}
+	if t.kind == tEOF {
+		return nil, p.errorf("expressie onvolledig")
+	}
+	return nil, p.errorf("onverwacht %q", t.text)
+}
+
+// --- evaluation ----------------------------------------------------------------
+
+func (n *constNode) eval(*evalCtx) value { return n.v }
+
+func (n *macroNode) eval(c *evalCtx) value {
+	if c.macros == nil {
+		return unknownValue()
+	}
+	v, ok := c.macros(n.name, n.context)
+	if !ok {
+		return unknownValue()
+	}
+	if f, ok := parseNumber(v); ok {
+		return num(f)
+	}
+	return str(v)
+}
+
+// parseNumber reads a number with an optional suffix (90, 5m, 10G).
+func parseNumber(s string) (float64, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, false
+	}
+	mul := 1.0
+	if m, ok := suffixes[s[len(s)-1]]; ok && len(s) > 1 {
+		mul, s = m, s[:len(s)-1]
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	return f * mul, err == nil
+}
+
+func (n *notNode) eval(c *evalCtx) value {
+	v := n.n.eval(c)
+	if v.unknown {
+		return v
+	}
+	return boolVal(!v.truth())
+}
+
+func (n *negNode) eval(c *evalCtx) value {
+	v := n.n.eval(c)
+	f, ok := v.asNum()
+	if v.unknown || !ok {
+		return unknownValue()
+	}
+	return num(-f)
+}
+
+func (n *binNode) eval(c *evalCtx) value {
+	l := n.l.eval(c)
+	switch n.op {
+	case "and":
+		if !l.unknown && !l.truth() {
+			return num(0)
+		}
+		r := n.r.eval(c)
+		if !r.unknown && !r.truth() {
+			return num(0)
+		}
+		if l.unknown || r.unknown {
+			return unknownValue()
+		}
+		return num(1)
+	case "or":
+		if !l.unknown && l.truth() {
+			return num(1)
+		}
+		r := n.r.eval(c)
+		if !r.unknown && r.truth() {
+			return num(1)
+		}
+		if l.unknown || r.unknown {
+			return unknownValue()
+		}
+		return num(0)
+	}
+	r := n.r.eval(c)
+	if l.unknown || r.unknown {
+		return unknownValue()
+	}
+	lf, lok := l.asNum()
+	rf, rok := r.asNum()
+	if n.op == "=" || n.op == "<>" {
+		eq := false
+		if lok && rok {
+			eq = math.Abs(lf-rf) <= 1e-9*math.Max(1, math.Max(math.Abs(lf), math.Abs(rf)))
+		} else {
+			eq = l.String() == r.String()
+		}
+		return boolVal(eq == (n.op == "="))
+	}
+	if !lok || !rok {
+		return unknownValue()
+	}
+	switch n.op {
+	case "+":
+		return num(lf + rf)
+	case "-":
+		return num(lf - rf)
+	case "*":
+		return num(lf * rf)
+	case "/":
+		if rf == 0 {
+			return unknownValue()
+		}
+		return num(lf / rf)
+	case "<":
+		return boolVal(lf < rf)
+	case "<=":
+		return boolVal(lf <= rf)
+	case ">":
+		return boolVal(lf > rf)
+	case ">=":
+		return boolVal(lf >= rf)
+	}
+	return unknownValue()
+}
+
+type funcSpec struct {
+	item bool
+}
+
+var functions = map[string]funcSpec{
+	"last": {item: true}, "prev": {item: true}, "min": {item: true}, "max": {item: true},
+	"avg": {item: true}, "sum": {item: true}, "count": {item: true}, "nodata": {item: true},
+	"change": {item: true}, "find": {item: true}, "length": {item: true},
+	"abs": {}, "between": {}, "in": {},
+}
+
+// window reads a period argument: "5m" (seconds back) or "#3" (values).
+func window(c *evalCtx, args []node, i int) (d time.Duration, n int, ok bool) {
+	if i >= len(args) {
+		return 0, 0, false
+	}
+	v := args[i].eval(c)
+	if v.unknown {
+		return 0, 0, false
+	}
+	s := v.String()
+	if v.isStr && strings.HasPrefix(s, "#") {
+		n, err := strconv.Atoi(s[1:])
+		return 0, n, err == nil && n > 0
+	}
+	f, ok := v.asNum()
+	if v.isStr {
+		f, ok = parseNumber(s)
+	}
+	if !ok || f <= 0 {
+		return 0, 0, false
+	}
+	return time.Duration(f * float64(time.Second)), 0, true
+}
+
+// selectSamples gives the samples within the window (newest first).
+func selectSamples(c *evalCtx, s []Sample, d time.Duration, n int) []Sample {
+	if n > 0 {
+		if len(s) < n {
+			return s
+		}
+		return s[:n]
+	}
+	from := c.now.Add(-d)
+	i := 0
+	for i < len(s) && !s[i].At.Before(from) {
+		i++
+	}
+	return s[:i]
+}
+
+func (n *funcNode) eval(c *evalCtx) value {
+	arg := func(i int) value {
+		if i < len(n.args) {
+			return n.args[i].eval(c)
+		}
+		return str("")
+	}
+	switch n.name {
+	case "abs":
+		f, ok := arg(0).asNum()
+		if !ok {
+			return unknownValue()
+		}
+		return num(math.Abs(f))
+	case "between":
+		x, ok1 := arg(0).asNum()
+		lo, ok2 := arg(1).asNum()
+		hi, ok3 := arg(2).asNum()
+		if !ok1 || !ok2 || !ok3 {
+			return unknownValue()
+		}
+		return boolVal(x >= lo && x <= hi)
+	case "in":
+		x := arg(0)
+		for i := 1; i < len(n.args); i++ {
+			if (&binNode{op: "=", l: &constNode{x}, r: n.args[i]}).eval(c).truth() {
+				return num(1)
+			}
+		}
+		return num(0)
+	}
+	hist, ok := c.hist(n.ref)
+	if !ok {
+		return unknownValue()
+	}
+	sampleValue := func(s Sample) value {
+		if f, err := strconv.ParseFloat(s.Value, 64); err == nil {
+			return num(f)
+		}
+		return str(s.Value)
+	}
+	switch n.name {
+	case "last", "prev":
+		idx := 0
+		if n.name == "prev" {
+			idx = 1
+		} else if _, k, ok := window(c, n.args, 0); ok && k > 0 {
+			idx = k - 1
+		}
+		if idx >= len(hist) {
+			return unknownValue()
+		}
+		return sampleValue(hist[idx])
+	case "change":
+		if len(hist) < 2 {
+			return unknownValue()
+		}
+		a, ok1 := sampleValue(hist[0]).asNum()
+		b, ok2 := sampleValue(hist[1]).asNum()
+		if !ok1 || !ok2 {
+			return boolVal(hist[0].Value != hist[1].Value)
+		}
+		return num(a - b)
+	case "length":
+		if len(hist) == 0 {
+			return unknownValue()
+		}
+		return num(float64(len([]rune(hist[0].Value))))
+	case "nodata":
+		d, _, ok := window(c, n.args, 0)
+		if !ok {
+			return unknownValue()
+		}
+		if len(hist) > 0 && !hist[0].At.Before(c.now.Add(-d)) {
+			return num(0)
+		}
+		// Right after a start the server cannot know yet.
+		if c.now.Sub(c.started) < d {
+			return unknownValue()
+		}
+		return num(1)
+	case "find":
+		if len(hist) == 0 {
+			return unknownValue()
+		}
+		return boolVal(match(hist[0].Value, arg(1).String(), arg(2).String()))
+	case "count":
+		d, k, ok := window(c, n.args, 0)
+		if !ok {
+			return unknownValue()
+		}
+		sel := selectSamples(c, hist, d, k)
+		op, pattern := arg(1).String(), arg(2).String()
+		cnt := 0
+		for _, s := range sel {
+			if op == "" || match(s.Value, op, pattern) {
+				cnt++
+			}
+		}
+		return num(float64(cnt))
+	}
+	d, k, ok := window(c, n.args, 0)
+	if !ok {
+		return unknownValue()
+	}
+	sel := selectSamples(c, hist, d, k)
+	if len(sel) == 0 {
+		return unknownValue()
+	}
+	var acc float64
+	for i, s := range sel {
+		f, ok := sampleValue(s).asNum()
+		if !ok {
+			return unknownValue()
+		}
+		switch {
+		case i == 0:
+			acc = f
+		case n.name == "min":
+			acc = math.Min(acc, f)
+		case n.name == "max":
+			acc = math.Max(acc, f)
+		default:
+			acc += f
+		}
+	}
+	if n.name == "avg" {
+		acc /= float64(len(sel))
+	}
+	return num(acc)
+}
+
+// match compares a value as count() and find() do: eq, ne, gt, ge, lt, le
+// (numbers), like (substring), regexp and iregexp. An empty operator is eq.
+func match(v, op, pattern string) bool {
+	switch op {
+	case "", "eq", "ne", "gt", "ge", "lt", "le":
+		a, err1 := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		b, err2 := strconv.ParseFloat(strings.TrimSpace(pattern), 64)
+		if err1 != nil || err2 != nil {
+			eq := v == pattern
+			if op == "ne" {
+				return !eq
+			}
+			return (op == "" || op == "eq") && eq
+		}
+		switch op {
+		case "", "eq":
+			return a == b
+		case "ne":
+			return a != b
+		case "gt":
+			return a > b
+		case "ge":
+			return a >= b
+		case "lt":
+			return a < b
+		default:
+			return a <= b
+		}
+	case "like":
+		return strings.Contains(v, pattern)
+	case "regexp", "iregexp":
+		if op == "iregexp" {
+			pattern = "(?i)" + pattern
+		}
+		re, err := regexp.Compile(pattern)
+		return err == nil && re.MatchString(v)
+	}
+	return false
+}
+
+// ValidateExpression parses s and returns a readable error.
+func ValidateExpression(s string) error {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	_, err := ParseExpression(s)
+	return err
+}

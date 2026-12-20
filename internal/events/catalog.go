@@ -474,6 +474,23 @@ var Known = map[string]Spec{
 	"pbs.linked":                     {CategoryProxmox, "Proxmox Backup Server aan Proxmox gekoppeld"},
 	// Zabbix: agents (zbxfix) en monitoring (fase 33).
 	// Zabbix-templates per app (plugin zabbixtemplates, 7/12).
+	// Plugin monitoring (plan 20/12).
+	"monitor.template_saved":       {CategoryStatus, "Monitoring: template bewaard"},
+	"monitor.template_deleted":     {CategoryStatus, "Monitoring: template verwijderd"},
+	"monitor.item_saved":           {CategoryStatus, "Monitoring: item bewaard"},
+	"monitor.item_deleted":         {CategoryStatus, "Monitoring: item verwijderd"},
+	"monitor.trigger_saved":        {CategoryStatus, "Monitoring: trigger bewaard"},
+	"monitor.trigger_deleted":      {CategoryStatus, "Monitoring: trigger verwijderd"},
+	"monitor.link_saved":           {CategoryStatus, "Monitoring: template gekoppeld"},
+	"monitor.link_deleted":         {CategoryStatus, "Monitoring: koppeling verwijderd"},
+	"monitor.host_saved":           {CategoryStatus, "Monitoring: host bewaard"},
+	"monitor.host_deleted":         {CategoryStatus, "Monitoring: host verwijderd"},
+	"monitor.proxy_deleted":        {CategoryStatus, "Monitoring: proxy vergeten"},
+	"monitor.proxy_lost":           {CategoryStatus, "Monitoring: proxy gestopt, hosts verdeeld over de andere"},
+	"monitor.proxy_back":           {CategoryStatus, "Monitoring: proxy weer actief"},
+	"monitor.problem_opened":       {CategoryStatus, "Monitoring: probleem"},
+	"monitor.problem_resolved":     {CategoryStatus, "Monitoring: probleem opgelost"},
+	"monitor.problem_acked":        {CategoryStatus, "Monitoring: probleem bevestigd"},
 	"zabbixpacks.saved":            {CategoryAgents, "Zabbix-template (pakket) bewaard"},
 	"zabbixpacks.deleted":          {CategoryAgents, "Zabbix-template (pakket) verwijderd"},
 	"zabbixpacks.apply_requested":  {CategoryAgents, "Zabbix-template meteen toepassen gevraagd"},

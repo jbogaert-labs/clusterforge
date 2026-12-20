@@ -520,6 +520,18 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			s += " (mislukt: " + e + ")"
 		}
 		return s
+	case "monitor.problem_opened":
+		s := fmt.Sprintf("Probleem op %s: %s", str(p, "host"), str(p, "name"))
+		if v := str(p, "suppressed"); v != "" {
+			s += " (geen melding: " + v + ")"
+		}
+		return s
+	case "monitor.problem_resolved":
+		return fmt.Sprintf("Opgelost op %s: %s", str(p, "host"), str(p, "name"))
+	case "monitor.proxy_lost":
+		return fmt.Sprintf("Monitoringproxy %s gestopt; zijn hosts gaan naar de andere proxies", r.SubjectID)
+	case "monitor.proxy_back":
+		return fmt.Sprintf("Monitoringproxy %s weer actief", r.SubjectID)
 	case "seaweed.fsck_lost":
 		return fmt.Sprintf("SeaweedFS van %s: %s bestanden missen chunks op alle kopieën (volume.fsck op %s)", str(p, "name"), num(p["lost"]), str(p, "hostname"))
 	case "seaweed.fsck_lost_resolved":

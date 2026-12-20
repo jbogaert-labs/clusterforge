@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"sort"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -21,6 +22,7 @@ type Service struct {
 	ev   *events.Writer
 	log  *slog.Logger
 	px   proxyState
+	eng  engineState
 	// enabled says whether the plugin is on; nil means on.
 	enabled func() bool
 }
@@ -30,7 +32,9 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Servic
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Service{pool: pool, ev: ev, log: log}
+	return &Service{pool: pool, ev: ev, log: log, eng: engineState{
+		history: map[uuid.UUID]map[string][]Sample{}, due: map[itemRef]time.Time{}, closed: map[problemKey]bool{},
+	}}
 }
 
 func (s *Service) audit(ctx context.Context, actor events.Actor, subject string, id uuid.UUID, action string, payload map[string]any) {
@@ -696,13 +700,20 @@ func (s *Service) ListProblems(ctx context.Context, resolved bool, limit int) ([
 	if resolved {
 		where = `(p.resolved_at IS NULL OR p.resolved_at > now() - interval '7 days')`
 	}
+	return s.listProblems(ctx, where+` ORDER BY p.resolved_at IS NOT NULL, p.severity DESC, p.opened_at DESC LIMIT $1`, limit)
+}
+
+func (s *Service) listProblems(ctx context.Context, where string, args ...any) ([]Problem, error) {
 	rows, err := s.pool.Query(ctx, `SELECT p.id, p.trigger_id, p.host_id, coalesce(h.name, ''), coalesce(p.cluster_id, n.cluster_id), coalesce(c.name, ''),
-		p.name, p.severity, p.opened_at, p.resolved_at, p.acknowledged_at, p.suppressed, p.last_value
+		p.name, p.severity, p.opened_at, p.resolved_at, p.acknowledged_at, coalesce(u.username, ''), p.suppressed, p.last_value, p.comments,
+		coalesce(t.manual_close, false)
 		FROM mon_problems p
 		LEFT JOIN mon_hosts h ON h.id = p.host_id
 		LEFT JOIN nodes n ON n.id = h.node_id
 		LEFT JOIN clusters c ON c.id = coalesce(p.cluster_id, n.cluster_id)
-		WHERE `+where+` ORDER BY p.resolved_at IS NOT NULL, p.severity DESC, p.opened_at DESC LIMIT $1`, limit)
+		LEFT JOIN users u ON u.id = p.acknowledged_by
+		LEFT JOIN mon_triggers t ON t.id = p.trigger_id
+		WHERE `+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -711,11 +722,14 @@ func (s *Service) ListProblems(ctx context.Context, resolved bool, limit int) ([
 	for rows.Next() {
 		var p Problem
 		var sev int16
+		var comments []byte
 		if err := rows.Scan(&p.ID, &p.TriggerID, &p.HostID, &p.HostName, &p.ClusterID, &p.ClusterName, &p.Name, &sev,
-			&p.OpenedAt, &p.ResolvedAt, &p.AcknowledgedAt, &p.Suppressed, &p.LastValue); err != nil {
+			&p.OpenedAt, &p.ResolvedAt, &p.AcknowledgedAt, &p.AcknowledgedBy, &p.Suppressed, &p.LastValue, &comments, &p.ManualClose); err != nil {
 			return nil, err
 		}
 		p.Severity = int(sev)
+		p.Comments = []ProblemComment{}
+		unjs(comments, &p.Comments)
 		out = append(out, p)
 	}
 	return out, rows.Err()

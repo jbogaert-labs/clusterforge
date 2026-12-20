@@ -800,6 +800,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 		"cluster.database_replica_healed", "cluster.database_replica_reinit_failed")
 	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, 8/12): altijd.
 	actions = append(actions, SeaweedActions...)
+	// Problems of the plugin monitoring (plan 20/12): always; the event says
+	// whether it alerts.
+	actions = append(actions, MonitorActions...)
 	// VIP van buiten onbereikbaar (plugin vip-bereik, incident 13/12): altijd.
 	actions = append(actions, VIPReachActions...)
 	// ntfy-gebruikers per relay-node gelijkgezet of verschillend (bug 13/12):
@@ -894,6 +897,17 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 			m.Link = r.Link + "/logboek?category=security"
 		}
 		return m, true
+	}
+	if strings.HasPrefix(e.Action, "monitor.problem_") {
+		mm, ok := monitorMessage(e)
+		if !ok {
+			return m, false
+		}
+		mm.At, mm.Event, mm.Cluster, mm.Node = m.At, m.Event, m.Cluster, m.Node
+		if r.Link != "" {
+			mm.Link = r.Link + "/monitor/problems"
+		}
+		return mm, true
 	}
 	if strings.HasPrefix(e.Action, "seaweed.") {
 		// Plugin seaweed-controle (Jonas 8/12): kapotte bestanden in SeaweedFS.

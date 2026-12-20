@@ -176,7 +176,7 @@ var Catalog = []Plugin{
 	// problems; values come from the agents through the cf-monproxy
 	// containers and are stored in VictoriaMetrics and VictoriaLogs.
 	{Key: "monitoring", Experimental: true, Name: "Monitoring (Zabbix-stijl)", Description: "Eigen bewaking zoals Zabbix, naast Zabbix: templates met items en triggers, problemen met ernst 0-5, clustertriggers over alle nodes van een cluster, en import van Zabbix-templates. De waarden komen van de cf-agents die er al staan; Zabbix blijft werken tot je per host overstapt.",
-		Default: false, Loops: []string{"monitor"}, API: []string{"/monitor"}, Web: []string{"/monitor"}, Events: []string{"monitor."}},
+		Default: false, Loops: []string{"monitor", "monengine"}, API: []string{"/monitor"}, Web: []string{"/monitor"}, Events: []string{"monitor."}},
 }
 
 // LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.

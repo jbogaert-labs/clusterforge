@@ -49,6 +49,8 @@ type Service struct {
 	agentItems AgentItemsFunc
 	// acts caches the alert actions (actions.go).
 	acts actionCache
+	// zbxAPI reads Zabbix for the migration (zbxmigrate.go).
+	zbxAPI ZabbixAPIFunc
 }
 
 // NewService makes the service; ev may be nil in tests.

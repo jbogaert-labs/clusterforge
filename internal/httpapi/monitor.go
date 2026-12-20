@@ -772,3 +772,16 @@ func (s *Server) TestMonitorProblemActions(w http.ResponseWriter, r *http.Reques
 	v, err := s.monitor.TestActions(r.Context(), id)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
+
+func (s *Server) MigrateMonitorFromZabbix(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.MigrateInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.MigrateFromZabbix(r.Context(), actor, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}

@@ -13117,5 +13117,20 @@
   "nav.Alarmacties": "Alarmacties",
   "p.monitor.proxy_networks_hint": "De netwerken van deze proxy: hosts daarin gaan eerst naar hem.",
   "p.monitor.proxy_network_hint": "Gekozen omdat host en proxy in hetzelfde netwerk zitten; zo hoeft de controle niet door de firewall.",
-  "p.monitor.proxy_same_network": "zelfde netwerk {net}"
+  "p.monitor.proxy_same_network": "zelfde netwerk {net}",
+  "p.monitor.import_from_zabbix": "Rechtstreeks uit Zabbix (API)",
+  "p.monitor.migrate_intro": "ClusterForge leest via de Zabbix-API (adres en token bij Zabbix → Agents) alle hosts, de templates die ze gebruiken (met de templates die daarin gekoppeld zijn), en neemt ze in één keer over: hosts met hun macro's, tags en hostgroepen (als tag hostgroup), en de koppelingen. Hosts die al een ClusterForge-node zijn, worden aan die node gekoppeld. Controleren schrijft niets.",
+  "p.monitor.migrate_mode": "Wie controleert de hosts",
+  "p.monitor.migrate_mode_hint": "Beide: ClusterForge leest en alarmeert ook, Zabbix blijft draaien. Later zet je hosts op Alleen ClusterForge.",
+  "p.monitor.migrate_mode_both": "Beide (aanbevolen)",
+  "p.monitor.migrate_mode_zabbix": "Alleen Zabbix (ClusterForge toont enkel)",
+  "p.monitor.migrate_mode_cf": "Alleen ClusterForge",
+  "p.monitor.migrate_disabled": "Ook hosts die in Zabbix uitgeschakeld zijn (als uitgeschakeld)",
+  "p.monitor.migrate_summary": "Zabbix {version}: {hosts} hosts, {templates} templates.",
+  "p.monitor.migrate_secret": "{n} geheime macro's geeft Zabbix niet vrij: vul ze met de hand in bij de host.",
+  "p.monitor.migrate_action_created": "nieuw",
+  "p.monitor.migrate_action_updated": "bijgewerkt",
+  "p.monitor.migrate_action_node": "node",
+  "p.monitor.migrate_action_skipped": "overgeslagen",
+  "p.monitor.migrate_missing": "Ontbreekt in ClusterForge: {list}"
 }

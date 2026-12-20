@@ -2542,6 +2542,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/migrate/zabbix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring the templates and hosts over from the Zabbix API (address and token of the Zabbix plugin); dry_run only reports (admin, plugin monitoring) */
+        post: operations["migrateMonitorFromZabbix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/templates/{templateId}/testrun": {
         parameters: {
             query?: never;
@@ -24342,6 +24359,42 @@ export interface components {
             all: boolean;
             channels: string[];
         };
+        MonMigrateInput: {
+            dry_run?: boolean;
+            /** @description Renew templates imported earlier */
+            replace?: boolean;
+            /**
+             * @description Mode of the hosts; default both
+             * @enum {string}
+             */
+            mode?: "zabbix" | "both" | "cf";
+            /** @description Only these Zabbix host names; empty = all */
+            hosts?: string[];
+            /** @description Also hosts that are disabled in Zabbix */
+            disabled?: boolean;
+        };
+        MonMigrateHost: {
+            name: string;
+            address: string;
+            /** @enum {string} */
+            action: "created" | "updated" | "node" | "skipped";
+            reason?: string;
+            /** Format: uuid */
+            id?: string;
+            templates: string[];
+            /** @description Linked templates ClusterForge does not have */
+            missing: string[];
+            macros: number;
+            tags: number;
+        };
+        MonMigrateReport: {
+            dry_run: boolean;
+            zabbix_version: string;
+            templates: components["schemas"]["MonImportReport"];
+            hosts: components["schemas"]["MonMigrateHost"][];
+            /** @description Secret and vault macros Zabbix does not hand out */
+            secret_macros: number;
+        };
         MonRemedy: {
             /** Format: uuid */
             id: string;
@@ -30287,6 +30340,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonImportReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    migrateMonitorFromZabbix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonMigrateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMigrateReport"];
                 };
             };
             400: components["responses"]["Error"];

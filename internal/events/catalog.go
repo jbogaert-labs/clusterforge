@@ -506,6 +506,7 @@ var Known = map[string]Spec{
 	"monitor.logrule_deleted":      {CategoryStatus, "Bewaarde logs: regel verwijderd"},
 	"monitor.discovery_saved":      {CategoryStatus, "Monitoring: ontdekkingsregel bewaard"},
 	"monitor.discovery_deleted":    {CategoryStatus, "Monitoring: ontdekkingsregel verwijderd"},
+	"monitor.zabbix_migrated":      {CategoryStatus, "Monitoring: templates en hosts uit Zabbix overgenomen"},
 	"monitor.action_saved":         {CategoryStatus, "Monitoring: alarmactie bewaard"},
 	"monitor.action_deleted":       {CategoryStatus, "Monitoring: alarmactie verwijderd"},
 	"monitor.problem_escalated":    {CategoryStatus, "Monitoring: probleem geëscaleerd"},

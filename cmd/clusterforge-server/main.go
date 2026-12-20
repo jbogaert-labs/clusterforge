@@ -587,6 +587,13 @@ func serve() error {
 		return out, nil
 	})
 	// Agent items: Zabbix keys and UserParameters read by the agents.
+	mon.SetZabbixAPI(func(ctx context.Context) (monitor.ZabbixCaller, error) {
+		c, _, err := zba.APIClient(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
+	})
 	mon.SetAgentItems(func(ctx context.Context, node uuid.UUID, req protocol.ItemsRequest) (protocol.ItemsResponse, error) {
 		r, err := bus.Items(ctx, node, req)
 		if errors.Is(err, agentbus.ErrAgentOffline) {

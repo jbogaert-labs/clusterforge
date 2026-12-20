@@ -13117,5 +13117,20 @@
   "nav.Alarmacties": "Alert actions",
   "p.monitor.proxy_networks_hint": "The networks of this proxy: hosts in them go to it first.",
   "p.monitor.proxy_network_hint": "Chosen because host and proxy share this network, so the check does not cross the firewall.",
-  "p.monitor.proxy_same_network": "same network {net}"
+  "p.monitor.proxy_same_network": "same network {net}",
+  "p.monitor.import_from_zabbix": "Straight from Zabbix (API)",
+  "p.monitor.migrate_intro": "ClusterForge reads through the Zabbix API (address and token under Zabbix → Agents) every host and the templates they use (with the templates linked into those), and brings them over in one go: hosts with their macros, tags and host groups (as tag hostgroup), and the links. Hosts that are a ClusterForge node already are matched to that node. Check writes nothing.",
+  "p.monitor.migrate_mode": "Who checks the hosts",
+  "p.monitor.migrate_mode_hint": "Both: ClusterForge reads and alerts too, Zabbix keeps running. Later you set hosts to ClusterForge only.",
+  "p.monitor.migrate_mode_both": "Both (recommended)",
+  "p.monitor.migrate_mode_zabbix": "Zabbix only (ClusterForge only shows)",
+  "p.monitor.migrate_mode_cf": "ClusterForge only",
+  "p.monitor.migrate_disabled": "Also hosts that are disabled in Zabbix (as disabled)",
+  "p.monitor.migrate_summary": "Zabbix {version}: {hosts} hosts, {templates} templates.",
+  "p.monitor.migrate_secret": "Zabbix does not hand out {n} secret macros: fill them in by hand on the host.",
+  "p.monitor.migrate_action_created": "new",
+  "p.monitor.migrate_action_updated": "updated",
+  "p.monitor.migrate_action_node": "node",
+  "p.monitor.migrate_action_skipped": "skipped",
+  "p.monitor.migrate_missing": "Missing in ClusterForge: {list}"
 }

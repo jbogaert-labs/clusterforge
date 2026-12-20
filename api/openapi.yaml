@@ -2868,6 +2868,24 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /monitor/migrate/zabbix:
+    post:
+      operationId: migrateMonitorFromZabbix
+      summary: Bring the templates and hosts over from the Zabbix API (address and token of the Zabbix plugin); dry_run only reports (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMigrateInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMigrateReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /monitor/templates/{templateId}/testrun:
     parameters:
       - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -25673,6 +25691,36 @@ components:
         actions: { type: array, items: { type: string } }
         all: { type: boolean, description: The first alert goes to every channel }
         channels: { type: array, items: { type: string } }
+    MonMigrateInput:
+      type: object
+      properties:
+        dry_run: { type: boolean }
+        replace: { type: boolean, description: Renew templates imported earlier }
+        mode: { type: string, enum: [zabbix, both, cf], description: "Mode of the hosts; default both" }
+        hosts: { type: array, items: { type: string }, description: Only these Zabbix host names; empty = all }
+        disabled: { type: boolean, description: Also hosts that are disabled in Zabbix }
+    MonMigrateHost:
+      type: object
+      required: [name, address, action, templates, missing, macros, tags]
+      properties:
+        name: { type: string }
+        address: { type: string }
+        action: { type: string, enum: [created, updated, node, skipped] }
+        reason: { type: string }
+        id: { type: string, format: uuid }
+        templates: { type: array, items: { type: string } }
+        missing: { type: array, items: { type: string }, description: Linked templates ClusterForge does not have }
+        macros: { type: integer }
+        tags: { type: integer }
+    MonMigrateReport:
+      type: object
+      required: [dry_run, zabbix_version, templates, hosts, secret_macros]
+      properties:
+        dry_run: { type: boolean }
+        zabbix_version: { type: string }
+        templates: { $ref: "#/components/schemas/MonImportReport" }
+        hosts: { type: array, items: { $ref: "#/components/schemas/MonMigrateHost" } }
+        secret_macros: { type: integer, description: Secret and vault macros Zabbix does not hand out }
     MonRemedy:
       type: object
       required: [id, template_id, host_id, owner, trigger_name, command_id, command_name, mode, snapshot, failures, paused_at, paused_reason, runs, last_run_at, last_status]

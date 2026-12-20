@@ -18,6 +18,7 @@ import {
   useMonMutation,
   type MonImportInput,
   type MonImportReport,
+  type MonMigrateReport,
 } from "@/lib/monitor";
 import { tr } from "@/lib/tr";
 
@@ -27,19 +28,38 @@ import { tr } from "@/lib/tr";
 
 export function ImportModal({ onClose }: { onClose: () => void }) {
   const packs = useMonImportPacks();
-  const [source, setSource] = useState<"paste" | "pack">("paste");
+  const [source, setSource] = useState<"paste" | "pack" | "zabbix">("paste");
+  const [mode, setMode] = useState<"zabbix" | "both" | "cf">("both");
+  const [disabled, setDisabled] = useState(false);
+  const [migrated, setMigrated] = useState<MonMigrateReport | null>(null);
   const [content, setContent] = useState("");
   const [pack, setPack] = useState("all");
   const [replace, setReplace] = useState(false);
   const [report, setReport] = useState<MonImportReport | null>(null);
+  const mig = useMonMutation((dryRun: boolean) =>
+    monApi.migrateFromZabbix({ dry_run: dryRun, replace, mode, disabled }),
+  );
   const m = useMonMutation((dryRun: boolean) => {
     const b: MonImportInput = { dry_run: dryRun, replace };
     if (source === "pack") b.pack = pack;
     else b.content = content;
     return monApi.importTemplates(b);
   });
-  const run = (dryRun: boolean) =>
+  const run = (dryRun: boolean) => {
+    setReport(null);
+    setMigrated(null);
+    if (source === "zabbix") {
+      mig.mutate(dryRun, {
+        onSuccess: (r) => {
+          const rep = r as MonMigrateReport;
+          setMigrated(rep);
+          setReport(rep.templates);
+        },
+      });
+      return;
+    }
     m.mutate(dryRun, { onSuccess: (r) => setReport(r as MonImportReport) });
+  };
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -48,7 +68,8 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
       setReport(null);
     });
   };
-  const ready = source === "pack" || content.trim() !== "";
+  const ready = source !== "paste" || content.trim() !== "";
+  const pending = m.isPending || mig.isPending;
   return (
     <Modal title={tr("p.monitor.import_title")} onClose={onClose} wide>
       <div className="space-y-4">
@@ -78,8 +99,53 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
             />
             {tr("p.monitor.import_from_pack")}
           </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              checked={source === "zabbix"}
+              onChange={() => {
+                setSource("zabbix");
+                setReport(null);
+                setMigrated(null);
+              }}
+            />
+            {tr("p.monitor.import_from_zabbix")}
+          </label>
         </div>
-        {source === "paste" ? (
+        {source === "zabbix" ? (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              {tr("p.monitor.migrate_intro")}
+            </p>
+            <Field
+              label={tr("p.monitor.migrate_mode")}
+              htmlFor="imp-mode"
+              hint={tr("p.monitor.migrate_mode_hint")}
+            >
+              <Select
+                id="imp-mode"
+                value={mode}
+                onChange={(e) =>
+                  setMode(e.target.value as "zabbix" | "both" | "cf")
+                }
+              >
+                <option value="both">{tr("p.monitor.migrate_mode_both")}</option>
+                <option value="zabbix">
+                  {tr("p.monitor.migrate_mode_zabbix")}
+                </option>
+                <option value="cf">{tr("p.monitor.migrate_mode_cf")}</option>
+              </Select>
+            </Field>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={disabled}
+                onChange={(e) => setDisabled(e.target.checked)}
+              />
+              {tr("p.monitor.migrate_disabled")}
+            </label>
+          </div>
+        ) : source === "paste" ? (
           <>
             <Field label={tr("p.monitor.import_file")} htmlFor="imp-file">
               <Input
@@ -137,6 +203,8 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
           {tr("p.monitor.import_replace")}
         </label>
         {m.error && <Alert>{m.error.message}</Alert>}
+        {mig.error && <Alert>{mig.error.message}</Alert>}
+        {migrated && <MigrateHosts report={migrated} />}
         {report && <Report report={report} onClose={onClose} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
@@ -145,14 +213,14 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
           <Button
             type="button"
             variant="secondary"
-            disabled={!ready || m.isPending}
+            disabled={!ready || pending}
             onClick={() => run(true)}
           >
             {tr("p.monitor.import_check")}
           </Button>
           <Button
             type="button"
-            disabled={!ready || m.isPending}
+            disabled={!ready || pending}
             onClick={() => run(false)}
           >
             {tr("p.monitor.import_do")}
@@ -250,6 +318,66 @@ function Report({
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+const hostTone = {
+  created: "green",
+  updated: "blue",
+  node: "blue",
+  skipped: "slate",
+} as const;
+
+// MigrateHosts lists the Zabbix hosts of a migration and what happens
+// to each.
+function MigrateHosts({ report }: { report: MonMigrateReport }) {
+  return (
+    <div className="space-y-2 text-sm">
+      <div className="text-slate-600 dark:text-slate-300">
+        {tr("p.monitor.migrate_summary", {
+          version: report.zabbix_version,
+          hosts: report.hosts.length,
+          templates: report.templates.templates.length,
+        })}
+      </div>
+      {report.secret_macros > 0 && (
+        <Alert kind="info">
+          {tr("p.monitor.migrate_secret", { n: report.secret_macros })}
+        </Alert>
+      )}
+      <div className="max-h-72 overflow-y-auto rounded-md border border-slate-200 dark:border-slate-700">
+        <table className="w-full text-left text-sm">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {report.hosts.map((h) => (
+              <tr key={h.name}>
+                <td className="px-3 py-1.5">
+                  <div className="font-medium">{h.name}</div>
+                  <div className="text-xs text-slate-500">{h.address}</div>
+                </td>
+                <td className="px-3 py-1.5">
+                  <Badge tone={hostTone[h.action]}>
+                    {tr(`p.monitor.migrate_action_${h.action}`)}
+                  </Badge>
+                  {h.reason && (
+                    <div className="text-xs text-slate-500">{h.reason}</div>
+                  )}
+                </td>
+                <td className="px-3 py-1.5 text-xs">
+                  {h.templates.join(", ")}
+                  {h.missing.length > 0 && (
+                    <div className="text-amber-700 dark:text-amber-300">
+                      {tr("p.monitor.migrate_missing", {
+                        list: h.missing.join(", "),
+                      })}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

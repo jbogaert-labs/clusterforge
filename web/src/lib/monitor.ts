@@ -44,6 +44,8 @@ export type MonHealth = components["schemas"]["MonHealth"];
 export type MonRemedyInput = components["schemas"]["MonRemedyInput"];
 export type MonRemedyRun = components["schemas"]["MonRemedyRun"];
 export type MonAction = components["schemas"]["MonAction"];
+export type MonMigrateInput = components["schemas"]["MonMigrateInput"];
+export type MonMigrateReport = components["schemas"]["MonMigrateReport"];
 export type MonActionInput = components["schemas"]["MonActionInput"];
 export type MonActionStep = components["schemas"]["MonActionStep"];
 export type MonActionTest = components["schemas"]["MonActionTest"];
@@ -308,6 +310,8 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
 }
 
 export const monApi = {
+  migrateFromZabbix: (b: MonMigrateInput) =>
+    call<MonMigrateReport>("POST", "/monitor/migrate/zabbix", b),
   createAction: (b: MonActionInput) =>
     call<MonAction>("POST", "/monitor/actions", b),
   updateAction: (id: string, b: MonActionInput) =>

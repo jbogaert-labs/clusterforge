@@ -4629,6 +4629,51 @@ func (e MonLogRuleInputLevels) Valid() bool {
 	}
 }
 
+// Defines values for MonMigrateHostAction.
+const (
+	MonMigrateHostActionCreated MonMigrateHostAction = "created"
+	MonMigrateHostActionNode    MonMigrateHostAction = "node"
+	MonMigrateHostActionSkipped MonMigrateHostAction = "skipped"
+	MonMigrateHostActionUpdated MonMigrateHostAction = "updated"
+)
+
+// Valid indicates whether the value is a known member of the MonMigrateHostAction enum.
+func (e MonMigrateHostAction) Valid() bool {
+	switch e {
+	case MonMigrateHostActionCreated:
+		return true
+	case MonMigrateHostActionNode:
+		return true
+	case MonMigrateHostActionSkipped:
+		return true
+	case MonMigrateHostActionUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonMigrateInputMode.
+const (
+	MonMigrateInputModeBoth   MonMigrateInputMode = "both"
+	MonMigrateInputModeCf     MonMigrateInputMode = "cf"
+	MonMigrateInputModeZabbix MonMigrateInputMode = "zabbix"
+)
+
+// Valid indicates whether the value is a known member of the MonMigrateInputMode enum.
+func (e MonMigrateInputMode) Valid() bool {
+	switch e {
+	case MonMigrateInputModeBoth:
+		return true
+	case MonMigrateInputModeCf:
+		return true
+	case MonMigrateInputModeZabbix:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonNetDeviceSources.
 const (
 	Arp   MonNetDeviceSources = "arp"
@@ -17445,6 +17490,54 @@ type MonMacro struct {
 	Value string `json:"value"`
 }
 
+// MonMigrateHost defines model for MonMigrateHost.
+type MonMigrateHost struct {
+	Action  MonMigrateHostAction `json:"action"`
+	Address string               `json:"address"`
+	Id      *openapi_types.UUID  `json:"id,omitempty"`
+	Macros  int                  `json:"macros"`
+
+	// Missing Linked templates ClusterForge does not have
+	Missing   []string `json:"missing"`
+	Name      string   `json:"name"`
+	Reason    *string  `json:"reason,omitempty"`
+	Tags      int      `json:"tags"`
+	Templates []string `json:"templates"`
+}
+
+// MonMigrateHostAction defines model for MonMigrateHost.Action.
+type MonMigrateHostAction string
+
+// MonMigrateInput defines model for MonMigrateInput.
+type MonMigrateInput struct {
+	// Disabled Also hosts that are disabled in Zabbix
+	Disabled *bool `json:"disabled,omitempty"`
+	DryRun   *bool `json:"dry_run,omitempty"`
+
+	// Hosts Only these Zabbix host names; empty = all
+	Hosts *[]string `json:"hosts,omitempty"`
+
+	// Mode Mode of the hosts; default both
+	Mode *MonMigrateInputMode `json:"mode,omitempty"`
+
+	// Replace Renew templates imported earlier
+	Replace *bool `json:"replace,omitempty"`
+}
+
+// MonMigrateInputMode Mode of the hosts; default both
+type MonMigrateInputMode string
+
+// MonMigrateReport defines model for MonMigrateReport.
+type MonMigrateReport struct {
+	DryRun bool             `json:"dry_run"`
+	Hosts  []MonMigrateHost `json:"hosts"`
+
+	// SecretMacros Secret and vault macros Zabbix does not hand out
+	SecretMacros  int             `json:"secret_macros"`
+	Templates     MonImportReport `json:"templates"`
+	ZabbixVersion string          `json:"zabbix_version"`
+}
+
 // MonMute defines model for MonMute.
 type MonMute struct {
 	ClusterId   nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
@@ -25051,6 +25144,9 @@ type CreateMonitorLogRuleJSONRequestBody = MonLogRuleInput
 // UpdateMonitorLogRuleJSONRequestBody defines body for UpdateMonitorLogRule for application/json ContentType.
 type UpdateMonitorLogRuleJSONRequestBody = MonLogRuleInput
 
+// MigrateMonitorFromZabbixJSONRequestBody defines body for MigrateMonitorFromZabbix for application/json ContentType.
+type MigrateMonitorFromZabbixJSONRequestBody = MonMigrateInput
+
 // CreateMonitorMuteJSONRequestBody defines body for CreateMonitorMute for application/json ContentType.
 type CreateMonitorMuteJSONRequestBody = MonMuteInput
 
@@ -26838,6 +26934,9 @@ type ServerInterface interface {
 	// GetMonitorProblemLogs The stored logs of the problem's node (or cluster) from 10 minutes before to 5 minutes after it opened (plugin monitoring-logs)
 	// (GET /monitor/logs/problems/{problemId})
 	GetMonitorProblemLogs(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID)
+	// MigrateMonitorFromZabbix Bring the templates and hosts over from the Zabbix API (address and token of the Zabbix plugin); dry_run only reports (admin, plugin monitoring)
+	// (POST /monitor/migrate/zabbix)
+	MigrateMonitorFromZabbix(w http.ResponseWriter, r *http.Request)
 	// ListMonitorMutes Mutes that are still running (plugin monitoring)
 	// (GET /monitor/mutes)
 	ListMonitorMutes(w http.ResponseWriter, r *http.Request)
@@ -30600,6 +30699,12 @@ func (_ Unimplemented) SearchMonitorLogs(w http.ResponseWriter, r *http.Request,
 // GetMonitorProblemLogs The stored logs of the problem's node (or cluster) from 10 minutes before to 5 minutes after it opened (plugin monitoring-logs)
 // (GET /monitor/logs/problems/{problemId})
 func (_ Unimplemented) GetMonitorProblemLogs(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MigrateMonitorFromZabbix Bring the templates and hosts over from the Zabbix API (address and token of the Zabbix plugin); dry_run only reports (admin, plugin monitoring)
+// (POST /monitor/migrate/zabbix)
+func (_ Unimplemented) MigrateMonitorFromZabbix(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -45019,6 +45124,20 @@ func (siw *ServerInterfaceWrapper) GetMonitorProblemLogs(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// MigrateMonitorFromZabbix operation middleware
+func (siw *ServerInterfaceWrapper) MigrateMonitorFromZabbix(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MigrateMonitorFromZabbix(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorMutes operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorMutes(w http.ResponseWriter, r *http.Request) {
 
@@ -53343,6 +53462,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/import", wrapper.ImportMonitorTemplates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/migrate/zabbix", wrapper.MigrateMonitorFromZabbix)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/templates/{templateId}/testrun", wrapper.TestMonitorTemplate)

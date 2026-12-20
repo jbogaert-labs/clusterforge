@@ -10116,5 +10116,11 @@
 "geef een of meer mailadressen, gescheiden door komma's": "give one or more email addresses, separated by commas",
 "hoogstens %d mailadressen per kanaal": "at most %d email addresses per channel",
 "mailen kan niet: ClusterForge kent geen Postfix-relay": "cannot send mail: ClusterForge knows no Postfix relay",
-"geen Postfix-relay met ntfy: mailen kan niet": "no Postfix relay with ntfy: cannot send mail"
+"geen Postfix-relay met ntfy: mailen kan niet": "no Postfix relay with ntfy: cannot send mail",
+"Monitoring: templates en hosts uit Zabbix overgenomen": "Monitoring: templates and hosts brought over from Zabbix",
+"Uit Zabbix %s overgenomen: %s templates, %s hosts nieuw, %s bijgewerkt": "Brought over from Zabbix %s: %s templates, %s new hosts, %s updated",
+"de Zabbix API is niet beschikbaar": "the Zabbix API is not available",
+"Zabbix API: %v (vul adres en token in bij Zabbix → Agents)": "Zabbix API: %v (fill in address and token under Zabbix → Agents)",
+"geen adres in Zabbix (geen interface)": "no address in Zabbix (no interface)",
+"template %s koppelen aan %s: %w": "linking template %s to %s: %w"
 }

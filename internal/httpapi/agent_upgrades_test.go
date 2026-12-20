@@ -281,11 +281,23 @@ func TestAgentUpgrades(t *testing.T) {
 	n2.mu.Lock()
 	n2.broken = true
 	n2.mu.Unlock()
+	// Nog geen enkele agent draait de nieuwe build: vanzelf doet eerst één
+	// node buiten prod (web01, productie 19/12), de rest pas daarna.
 	if err := e.upg.AutoRun(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	c.do("GET", "/api/v1/jobs?limit=20", nil, &jobs)
-	if len(jobs.Items) != 5 || !strings.HasSuffix(jobs.Items[0].Title, "(vanzelf)") {
+	if len(jobs.Items) != 5 || !strings.Contains(jobs.Items[0].Title, "web01") {
+		t.Fatalf("vanzelf derde, eerst één node: %+v", jobs.Items)
+	}
+	if j := waitJob(t, c, jobs.Items[0].ID); j.Status != "succeeded" {
+		t.Fatalf("eerste node: %+v", j)
+	}
+	if err := e.upg.AutoRun(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	c.do("GET", "/api/v1/jobs?limit=20", nil, &jobs)
+	if len(jobs.Items) != 6 || !strings.HasSuffix(jobs.Items[0].Title, "(vanzelf)") || !strings.Contains(jobs.Items[0].Title, "web02") {
 		t.Fatalf("vanzelf derde: %+v", jobs.Items)
 	}
 	if j := waitJob(t, c, jobs.Items[0].ID); j.Status != "failed" || !strings.Contains(j.Error, "start niet") {
@@ -299,7 +311,7 @@ func TestAgentUpgrades(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.do("GET", "/api/v1/jobs?limit=20", nil, &jobs)
-	if len(jobs.Items) != 5 {
+	if len(jobs.Items) != 6 {
 		t.Fatalf("vanzelf opnieuw na een mislukte update: %+v", jobs.Items[0])
 	}
 

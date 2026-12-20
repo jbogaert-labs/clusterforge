@@ -14,16 +14,20 @@ Copyright (C) Zabbix SIA. Zabbix 7.0 and its templates are licensed under the
 GNU Affero General Public License v3.0, the same license as ClusterForge.
 
 ClusterForge ships them as import packs (*Monitoring → Templates → Import →
-Zabbix base templates*) so a host can start from the same template as in
+Base templates*) so a host can start from the same template as in
 Zabbix. ClusterForge answers their items itself: agent keys through the
 ClusterForge agent, the Proxmox API items through its own Proxmox connection,
 and SNMP through the monitoring proxy. Graph prototypes are not imported,
 because ClusterForge draws every item.
 
+On import, ClusterForge renames "Zabbix agent" to "agent" and "Zabbix
+server/proxy" to "monitoring server/proxy" in names, expressions and
+dependencies (for example *Linux by agent*). The files here stay unmodified.
+
 To update, copy the files again from the new Zabbix release branch and run
 `go test ./internal/monitor -run TestOfficialZabbixTemplates`, which fails when
 an item, trigger or discovery rule of these templates can no longer be read.
 
-*Linux by Zabbix agent* is also imported automatically when it is missing,
+*Linux by agent* is also imported automatically when it is missing,
 because the shipped template *ClusterForge Linux-node* links it. It is never
 overwritten afterwards, so changes made to it stay.

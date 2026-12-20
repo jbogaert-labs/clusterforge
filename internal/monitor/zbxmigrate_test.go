@@ -99,7 +99,7 @@ func TestMigrateFromZabbix(t *testing.T) {
 	if byName["switch-1"].Action != "created" || byName["node-a"].Action != "node" || len(byName["switch-1"].Missing) != 0 {
 		t.Fatalf("dry hosts: %+v", dry.Hosts)
 	}
-	if !slices.Equal(byName["node-a"].Missing, []string{"Linux by Zabbix agent"}) {
+	if !slices.Equal(byName["node-a"].Missing, []string{"Linux by agent"}) {
 		t.Fatalf("missing: %+v", byName["node-a"])
 	}
 	if hs, _ := s.ListHosts(ctx); len(hs) != 1 {

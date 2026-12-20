@@ -243,7 +243,7 @@ function StartDialog({ c, onClose, onJob }: { c: ClusterDetail; onClose: () => v
         </Field>
         {!node && (
           <Field label={tr("c.replace.replacecard.ip_van_de_oude_installatie")} htmlFor="rs-addr">
-            <Input id="rs-addr" value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="192.168.10.20" />
+            <Input id="rs-addr" value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="192.0.2.20" />
           </Field>
         )}
         <label className="flex items-start gap-2">

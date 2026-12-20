@@ -349,7 +349,7 @@ function RuleDialog({ base, edit, groups, isGuest, run, pending, onClose }: { ba
         {!isGroup && (
           <>
             <Field label={tr("common.van_2")} htmlFor="fr-s" hint={tr("p.proxmox.firewall.leeg_is_overal")}>
-              <Input id="fr-s" value={source} onChange={(e) => setSource(e.target.value.trim())} className="font-mono" placeholder="192.168.90.0/24" />
+              <Input id="fr-s" value={source} onChange={(e) => setSource(e.target.value.trim())} className="font-mono" placeholder="192.0.2.0/24" />
             </Field>
             <Field label={tr("common.naar")} htmlFor="fr-d" hint={tr("p.proxmox.firewall.leeg_is_overal")}>
               <Input id="fr-d" value={dest} onChange={(e) => setDest(e.target.value.trim())} className="font-mono" />
@@ -559,7 +559,7 @@ function SmallDialog({ kind, base, set, run, pending, onClose }: { kind: "alias"
       )}
       {kind !== "ipset" && (
         <Field label={tr("p.proxmox.firewall.adres_of_subnet")} htmlFor="sd-c">
-          <Input id="sd-c" value={cidr} onChange={(e) => setCidr(e.target.value.trim())} className="font-mono" placeholder="192.168.90.0/24" />
+          <Input id="sd-c" value={cidr} onChange={(e) => setCidr(e.target.value.trim())} className="font-mono" placeholder="192.0.2.0/24" />
         </Field>
       )}
       <Field label={tr("common.opmerking")} htmlFor="sd-cm">

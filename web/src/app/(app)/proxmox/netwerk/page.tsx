@@ -335,10 +335,10 @@ function IfaceDialog({ node, type, edit, existing, run, pending, onClose }: { no
           </>
         )}
         <Field label={tr("p.proxmox.netwerk.adres_cidr")} htmlFor="if-c" hint={tr("p.proxmox.netwerk.leeg_voor_een_bridge_alleen")}>
-          <Input id="if-c" value={cidr} onChange={(e) => setCidr(e.target.value.trim())} className="font-mono" placeholder="192.168.10.11/24" />
+          <Input id="if-c" value={cidr} onChange={(e) => setCidr(e.target.value.trim())} className="font-mono" placeholder="192.0.2.11/24" />
         </Field>
         <Field label={tr("common.gateway")} htmlFor="if-g" hint={tr("p.proxmox.netwerk.alleen_op_de_interface_naar")}>
-          <Input id="if-g" value={gateway} onChange={(e) => setGateway(e.target.value.trim())} className="font-mono" placeholder="192.168.10.1" />
+          <Input id="if-g" value={gateway} onChange={(e) => setGateway(e.target.value.trim())} className="font-mono" placeholder="192.0.2.1" />
         </Field>
         <Field label="MTU" htmlFor="if-m" hint={tr("p.proxmox.netwerk.leeg_is_1500")}>
           <Input id="if-m" inputMode="numeric" value={mtu} onChange={(e) => setMtu(e.target.value.replace(/\D/g, ""))} />

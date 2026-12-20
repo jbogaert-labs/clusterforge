@@ -8,6 +8,7 @@ import { CommandPalette } from "@/components/shell/CommandPalette";
 import { SectionTabs } from "@/components/shell/SectionTabs";
 import { MenuIcon, MoonIcon, SearchIcon, SunIcon, SystemIcon } from "@/components/shell/icons";
 import { Sidebar } from "@/components/shell/Sidebar";
+import { LanguageToggle } from "@/components/shell/LanguageToggle";
 import { AdminMenu, TopNav } from "@/components/shell/TopNav";
 import { ToastHost } from "@/components/Toast";
 import { PageHelpBox } from "@/components/help/PageHelpBox";
@@ -202,6 +203,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             >
               {themeIcon[theme]}
             </button>
+            <LanguageToggle />
             <span className="hidden lg:block">
               <AdminMenu pathname={pathname} isAdmin={isAdmin} badges={badges} />
             </span>

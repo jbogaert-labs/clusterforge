@@ -49,7 +49,7 @@
 37 internal/heal/rules_test.go
 14 internal/homeapps/build_test.go
 3 internal/httpapi/ai_cve_test.go
-18 internal/httpapi/ai_test.go
+9 internal/httpapi/ai_test.go
 2 internal/httpapi/crowdsec_test.go
 2 internal/httpapi/dashboard_nodes_test.go
 1 internal/httpapi/dashboard_opnsense_test.go

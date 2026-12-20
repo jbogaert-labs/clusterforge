@@ -182,13 +182,13 @@ func TestDatabaseConsoleGalera(t *testing.T) {
 		t.Fatalf("nc3: %+v", v)
 	}
 
-	// Alleen-lezen weigert te schrijven, met de fout van MariaDB.
-	v = runConsole(t, c, with("sql", "UPDATE oc_users SET displayname = 'x'"))
-	if v.State != "failed" || v.Error == nil || !strings.Contains(v.Error.Detail, "READ ONLY") {
-		t.Fatalf("alleen-lezen: %+v", v)
+	// Read-only refuses a write before the query starts (the server checks
+	// the statement; MariaDB's READ ONLY session stays the second line).
+	var ae apiErr
+	if s := c.do("POST", "/api/v1/database-console/runs", with("sql", "UPDATE oc_users SET displayname = 'x'"), &ae); s != http.StatusBadRequest || ae.Code != "validation" {
+		t.Fatalf("alleen-lezen: %d %+v", s, ae)
 	}
 	// Alleen-lezen zelf uitzetten kan niet zonder Schrijven.
-	var ae apiErr
 	if s := c.do("POST", "/api/v1/database-console/runs", with("sql", "SET SESSION TRANSACTION READ WRITE; DELETE FROM t"), &ae); s != http.StatusBadRequest {
 		t.Fatalf("read write: %d %+v", s, ae)
 	}

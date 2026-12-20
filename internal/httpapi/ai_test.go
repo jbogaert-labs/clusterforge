@@ -1352,7 +1352,7 @@ func TestOllamaAccess(t *testing.T) {
 		}
 	}
 	var ai uuid.UUID
-	if err := e.pool.QueryRow(ctx, `INSERT INTO nodes (hostname, primary_ip) VALUES ('lokaleai-1', '192.168.10.151') RETURNING id`).Scan(&ai); err != nil {
+	if err := e.pool.QueryRow(ctx, `INSERT INTO nodes (hostname, primary_ip) VALUES ('lokaleai-1', '10.42.10.151') RETURNING id`).Scan(&ai); err != nil {
 		t.Fatal(err)
 	}
 	exec(`INSERT INTO agents (id, node_id, nkey_public) VALUES (gen_random_uuid(), $1, $2)`, ai, "UTEST"+uuid.NewString())
@@ -1364,14 +1364,14 @@ func TestOllamaAccess(t *testing.T) {
 	name := "a" + strings.Repeat("é", 30)
 	var media uuid.UUID
 	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment, template_name, spec)
-		VALUES ('media', $1, 'generic', 'prod', 'media-platform', '{"params":{"camera_nodes":1}}') RETURNING id`, name).Scan(&media); err != nil {
+		VALUES ('media', $1, 'generic', 'prod', 'media-platform', '{"params":{"camera_nodes":1,"ollama_url":"http://10.42.10.151:11434"}}') RETURNING id`, name).Scan(&media); err != nil {
 		t.Fatal(err)
 	}
 	for i, h := range []string{"jbogaertmedia", "jbogaertmedia2", "jbogaertmedia3"} {
-		exec(`INSERT INTO nodes (hostname, primary_ip, cluster_id, role) VALUES ($1, $2, $3, 'node')`, h, fmt.Sprintf("192.168.10.%d", 146+i), media)
+		exec(`INSERT INTO nodes (hostname, primary_ip, cluster_id, role) VALUES ($1, $2, $3, 'node')`, h, fmt.Sprintf("10.42.10.%d", 146+i), media)
 	}
 	// De camera-node praat niet met Ollama.
-	exec(`INSERT INTO nodes (hostname, primary_ip, cluster_id, role) VALUES ('camera1', '192.168.10.149', $1, 'camera')`, media)
+	exec(`INSERT INTO nodes (hostname, primary_ip, cluster_id, role) VALUES ('camera1', '10.42.10.149', $1, 'camera')`, media)
 
 	ours := func() []string {
 		t.Helper()
@@ -1399,7 +1399,7 @@ func TestOllamaAccess(t *testing.T) {
 		t.Fatalf("overzicht: %d %+v", s, ov)
 	}
 	tg := ov.Targets[0]
-	if tg.Host != "192.168.10.151" || tg.Port != "11434" || tg.NodeID == nil || *tg.NodeID != ai || tg.Firewall != "managed" ||
+	if tg.Host != "10.42.10.151" || tg.Port != "11434" || tg.NodeID == nil || *tg.NodeID != ai || tg.Firewall != "managed" ||
 		!slices.Equal(tg.Users, []string{name}) || len(tg.Sources) != 3 || len(tg.Rules) != 3 || tg.Rules[0].Present || ov.Settings.OnlyAllowed {
 		t.Fatalf("doel: %+v", tg)
 	}
@@ -1410,7 +1410,7 @@ func TestOllamaAccess(t *testing.T) {
 	if s := c.do("POST", "/api/v1/ollama-access/sync", nil, &ov); s != http.StatusOK || !ov.Targets[0].Rules[0].Present || ov.SyncedAt == nil {
 		t.Fatalf("sync: %d %+v", s, ov)
 	}
-	want := []string{"open tcp/11434 192.168.10.146", "open tcp/11434 192.168.10.147", "open tcp/11434 192.168.10.148"}
+	want := []string{"open tcp/11434 10.42.10.146", "open tcp/11434 10.42.10.147", "open tcp/11434 10.42.10.148"}
 	if got := ours(); !slices.Equal(got, want) {
 		t.Fatalf("regels: %v", got)
 	}
@@ -1431,7 +1431,7 @@ func TestOllamaAccess(t *testing.T) {
 		!slices.Equal(ov.Settings.ExtraSources, []string{"192.168.90.0/24"}) || !ov.Settings.OnlyAllowed {
 		t.Fatalf("instellingen: %d %+v", s, ov.Settings)
 	}
-	want = []string{"close tcp/11434", "open tcp/11434 192.168.10.146", "open tcp/11434 192.168.10.147", "open tcp/11434 192.168.10.148",
+	want = []string{"close tcp/11434", "open tcp/11434 10.42.10.146", "open tcp/11434 10.42.10.147", "open tcp/11434 10.42.10.148",
 		"open tcp/11434 192.168.90.0/24"}
 	if got := ours(); !slices.Equal(got, want) {
 		t.Fatalf("met extra bron en dicht: %v", got)
@@ -1441,7 +1441,7 @@ func TestOllamaAccess(t *testing.T) {
 	// hostnaam: één doel, geen dubbele regels.
 	e.oac.Resolve = func(_ context.Context, host string) ([]netip.Addr, error) {
 		if host == "lokaleai-1.lan" {
-			return []netip.Addr{netip.MustParseAddr("192.168.10.151")}, nil
+			return []netip.Addr{netip.MustParseAddr("10.42.10.151")}, nil
 		}
 		return nil, fmt.Errorf("onbekend: %s", host)
 	}
@@ -1450,12 +1450,12 @@ func TestOllamaAccess(t *testing.T) {
 		VALUES ('media2', 'Media 2', 'generic', 'lab', 'media-platform', '{"params":{"ollama_url":"http://lokaleai-1.lan:11434"}}') RETURNING id`).Scan(&media2); err != nil {
 		t.Fatal(err)
 	}
-	exec(`INSERT INTO nodes (hostname, primary_ip, cluster_id, role) VALUES ('media2-1', '192.168.10.150', $1, 'node')`, media2)
+	exec(`INSERT INTO nodes (hostname, primary_ip, cluster_id, role) VALUES ('media2-1', '10.42.10.150', $1, 'node')`, media2)
 	if s := c.do("POST", "/api/v1/ollama-access/sync", nil, &ov); s != http.StatusOK || len(ov.Targets) != 1 || !slices.Equal(ov.Targets[0].Users, []string{name, "Media 2"}) {
 		t.Fatalf("twee namen voor één Ollama: %d %+v", s, ov.Targets)
 	}
-	want = []string{"close tcp/11434", "open tcp/11434 192.168.10.146", "open tcp/11434 192.168.10.147", "open tcp/11434 192.168.10.148",
-		"open tcp/11434 192.168.10.150", "open tcp/11434 192.168.90.0/24"}
+	want = []string{"close tcp/11434", "open tcp/11434 10.42.10.146", "open tcp/11434 10.42.10.147", "open tcp/11434 10.42.10.148",
+		"open tcp/11434 10.42.10.150", "open tcp/11434 192.168.90.0/24"}
 	for range 2 {
 		if got := ours(); !slices.Equal(got, want) {
 			t.Fatalf("regels voor twee clusters: %v", got)
@@ -1466,7 +1466,7 @@ func TestOllamaAccess(t *testing.T) {
 
 	// ClusterForge zelf met de plugin ai.
 	e.oac.AIOn = func() bool { return e.api.plugins.Enabled("ai") }
-	e.oac.AIURL = func(context.Context) string { return "http://192.168.10.151:11434" }
+	e.oac.AIURL = func(context.Context) string { return "http://10.42.10.151:11434" }
 	e.oac.Self = func(context.Context) []string { return []string{"192.168.113.153"} }
 	exec(`UPDATE clusters SET spec = '{"params":{"ai_assistent":false}}' WHERE id = $1`, media)
 	c.do("POST", "/api/v1/ollama-access/sync", nil, &ov)

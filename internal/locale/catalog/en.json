@@ -10336,5 +10336,6 @@
 "ClusterForge is via zijn VIP onbereikbaar.": "ClusterForge cannot be reached through its VIP.",
 "VIP op meer dan één node (split-brain)": "VIP on more than one node (split-brain)",
 "Twee nodes denken dat ze de VIP dragen; verkeer gaat afwisselend naar beide.": "Two nodes believe they hold the VIP; traffic alternates between them.",
-"Een template kan zichzelf niet koppelen": "A template cannot link itself"
+"Een template kan zichzelf niet koppelen": "A template cannot link itself",
+"md5 wordt niet ondersteund; gebruik sha256": "md5 is not supported; use sha256"
 }

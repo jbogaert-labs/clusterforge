@@ -3,7 +3,6 @@ package agent
 import (
 	"bufio"
 	"context"
-	"crypto/md5" //nolint:gosec // vfs.file.cksum[,md5] is a Zabbix item, not a security check
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -161,8 +160,8 @@ func itemPackagesGet(_ context.Context, r *itemReader, p []string) (string, erro
 	return string(b), err
 }
 
-// itemFileCksum gives the POSIX cksum (CRC) of a file, or its md5 or
-// sha256 in hex: vfs.file.cksum[file,<crc32|md5|sha256>].
+// itemFileCksum gives the POSIX cksum (CRC) of a file, or its sha256 in
+// hex: vfs.file.cksum[file,<crc32|sha256>].
 func itemFileCksum(_ context.Context, r *itemReader, p []string) (string, error) {
 	path, err := r.filePath(p)
 	if err != nil {
@@ -178,7 +177,8 @@ func itemFileCksum(_ context.Context, r *itemReader, p []string) (string, error)
 	case "", "crc32":
 		return posixCksum(f)
 	case "md5":
-		h = md5.New() //nolint:gosec // see import
+		// MD5 is not offered; the Zabbix templates use sha256.
+		return "", errors.New("md5 wordt niet ondersteund; gebruik sha256")
 	case "sha256":
 		h = sha256.New()
 	default:

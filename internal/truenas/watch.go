@@ -80,36 +80,37 @@ func (s *Service) Refresh(ctx context.Context) {
 	s.watch.mu.Unlock()
 }
 
-// updateAvailable vraagt TrueNAS of er een update is: update.check_available
-// (tot 25.04) of update.status (25.10+). Leeg als er geen is of het niet
-// lukt.
+// updateAvailable asks TrueNAS whether an update is available. It tries
+// update.status first (TrueNAS 25.10 and later; the only method on 27) and
+// falls back to update.check_available (up to 25.04). Empty when there is no
+// update or the check fails.
 func (s *Service) updateAvailable(ctx context.Context, v Server) string {
-	if data, err := s.get(ctx, v.NodeID, protocol.PVERequest{Op: protocol.TrueNASOpGet, Path: "update.check_available"}); err == nil {
-		var u struct {
-			Status  string `json:"status"`
-			Version string `json:"version"`
+	if data, err := s.get(ctx, v.NodeID, protocol.PVERequest{Op: protocol.TrueNASOpGet, Path: "update.status"}); err == nil {
+		var st struct {
+			Status *struct {
+				NewVersion *struct {
+					Version string `json:"version"`
+				} `json:"new_version"`
+			} `json:"status"`
 		}
-		if json.Unmarshal(data, &u) == nil && u.Status == "AVAILABLE" {
-			if u.Version == "" {
-				return "nieuwe versie"
-			}
-			return u.Version
+		if json.Unmarshal(data, &st) == nil && st.Status != nil && st.Status.NewVersion != nil {
+			return st.Status.NewVersion.Version
 		}
 		return ""
 	}
-	data, err := s.get(ctx, v.NodeID, protocol.PVERequest{Op: protocol.TrueNASOpGet, Path: "update.status"})
+	data, err := s.get(ctx, v.NodeID, protocol.PVERequest{Op: protocol.TrueNASOpGet, Path: "update.check_available"})
 	if err != nil {
 		return ""
 	}
-	var st struct {
-		Status *struct {
-			NewVersion *struct {
-				Version string `json:"version"`
-			} `json:"new_version"`
-		} `json:"status"`
+	var u struct {
+		Status  string `json:"status"`
+		Version string `json:"version"`
 	}
-	if json.Unmarshal(data, &st) == nil && st.Status != nil && st.Status.NewVersion != nil {
-		return st.Status.NewVersion.Version
+	if json.Unmarshal(data, &u) == nil && u.Status == "AVAILABLE" {
+		if u.Version == "" {
+			return "nieuwe versie"
+		}
+		return u.Version
 	}
 	return ""
 }

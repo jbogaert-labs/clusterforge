@@ -151,6 +151,11 @@ func (b *builder) resolve(class string) ([]string, string) {
 			return nil, "geen andere clusterleden"
 		}
 		return out, ""
+	case ClassPeers:
+		if out := slices.Concat(b.in.Peers, b.in.VIPs); len(out) > 0 {
+			return out, ""
+		}
+		return s.LAN, ""
 	case ClassZabbix:
 		if len(s.Zabbix) > 0 {
 			return s.Zabbix, ""
@@ -281,6 +286,10 @@ func (b *builder) template() {
 	}
 }
 
+func (b *builder) hasUnit(name string) bool {
+	return slices.Contains(b.in.Units, name)
+}
+
 func (b *builder) units() {
 	for _, u := range b.in.Units {
 		for _, s := range Catalog {
@@ -295,8 +304,27 @@ func (b *builder) units() {
 }
 
 func (b *builder) listening() {
+	// A full order (not only by port), so the plan does not depend on the
+	// order the ports come in.
 	ports := slices.Clone(b.in.Ports)
-	sort.SliceStable(ports, func(i, j int) bool { return ports[i].Port < ports[j].Port })
+	sort.Slice(ports, func(i, j int) bool {
+		a, c := ports[i], ports[j]
+		switch {
+		case a.Port != c.Port:
+			return a.Port < c.Port
+		case a.Proto != c.Proto:
+			return a.Proto < c.Proto
+		case a.Addr != c.Addr:
+			return a.Addr < c.Addr
+		case a.Process != c.Process:
+			return a.Process < c.Process
+		case a.Unit != c.Unit:
+			return a.Unit < c.Unit
+		case a.Container != c.Container:
+			return a.Container < c.Container
+		}
+		return a.Listening && !c.Listening
+	})
 	for _, p := range ports {
 		if a, err := netip.ParseAddr(p.Addr); err == nil && a.Unmap().IsLoopback() {
 			continue
@@ -307,6 +335,14 @@ func (b *builder) listening() {
 		}
 		port := strconv.Itoa(p.Port)
 		s, ok := identify(p.Process, p.Unit, p.Image)
+		if !ok {
+			s, ok = identifyPort(p.Process, p.Proto, port)
+		}
+		if ok && s.Key == "rpcbind" && b.hasUnit("nfs-server") {
+			// On an NFS server the clients need the portmapper too, so 111
+			// follows the NFS rule (LAN) instead of the cluster members.
+			s = catalogEntry("nfs")
+		}
 		if p.Process == "docker-proxy" {
 			// Het hoort bij een gepubliceerde poort; docker() toont die.
 			continue
@@ -317,6 +353,15 @@ func (b *builder) listening() {
 			continue
 		}
 		e := Entry{Proto: p.Proto, Port: port, Process: p.Process, Origin: origin}
+		if !ok && p.Proto == "udp" && p.Port >= ephemeralLow && p.Process != "" {
+			// A UDP socket of unknown software in the ephemeral range is a
+			// client (a resolver, an RPC or NTP client): the kernel gives it
+			// a new port every time, and opening it kept the plan changing.
+			// Kernel sockets (no process, such as WireGuard) stay as they are.
+			e.Class, e.Note = ClassIgnore, "kortstondige clientpoort (UDP vanaf 32768)"
+			b.add(e)
+			continue
+		}
 		switch {
 		case !ok:
 			e.Unknown = true
@@ -453,10 +498,19 @@ func (b *builder) finish() Plan {
 			g.labels = append(g.labels, name)
 		}
 	}
+	// Rules in a fixed order, with sorted names in the comment: the same
+	// ports and sources always give the same plan and hash, whatever the
+	// order of units, peers or listeners (they kept the plan changing).
+	sort.Slice(order, func(i, j int) bool {
+		return ruleLess(groups[order[i]].proto, groups[order[i]].port, groups[order[j]].proto, groups[order[j]].port)
+	})
 	for _, k := range order {
 		g := groups[k]
+		slices.Sort(g.labels)
 		comment := commentText(strings.Join(g.labels, ", "))
-		for _, f := range minimal(g.froms) {
+		froms := minimal(g.froms)
+		slices.Sort(froms)
+		for _, f := range froms {
 			p.Rules = append(p.Rules, protocol.FirewallRule{Action: "allow", Proto: g.proto, Port: g.port, From: f, Comment: comment})
 		}
 	}
@@ -471,6 +525,30 @@ func (b *builder) finish() Plan {
 	}{p.Rules, p.Strict})
 	p.Hash = hex.EncodeToString(h.Sum(nil))[:16]
 	return p
+}
+
+// ruleLess orders rules by port (numerically, ranges by their start),
+// then protocol.
+func ruleLess(protoA, portA, protoB, portB string) bool {
+	na, nb := portStart(portA), portStart(portB)
+	switch {
+	case na != nb:
+		return na < nb
+	case portA != portB:
+		return portA < portB
+	}
+	return protoA < protoB
+}
+
+func portStart(p string) int {
+	if i := strings.IndexAny(p, ":,"); i >= 0 {
+		p = p[:i]
+	}
+	n, err := strconv.Atoi(p)
+	if err != nil {
+		return -1
+	}
+	return n
 }
 
 func orDash(s string) string {
@@ -613,3 +691,7 @@ var transientClients = map[string]bool{
 }
 
 func transientClient(proc string) bool { return transientClients[proc] }
+
+// ephemeralLow is the start of the ephemeral port range of Linux
+// (net.ipv4.ip_local_port_range, 32768-60999 by default).
+const ephemeralLow = 32768

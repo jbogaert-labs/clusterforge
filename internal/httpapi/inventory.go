@@ -92,7 +92,7 @@ func (s *Server) ListClusters(w http.ResponseWriter, r *http.Request) {
 			Status: c.Status, StatusReason: c.StatusReason, StatusSince: c.StatusSince,
 			TemplateName: c.TemplateName, TemplateVersion: c.TemplateVersion, SpecRevision: c.SpecRevision,
 			AppliedRevision: c.AppliedRevision, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
-			NodeCount: int(row.NodeCount), VipCount: int(row.VipCount),
+			NodeCount: int(row.NodeCount), ActiveNodeCount: int(row.ActiveNodeCount), VipCount: int(row.VipCount),
 			Vips: nonNil(vips[row.Cluster.ID]), Drift: clusterDrift(row, now),
 			Impact: imp, ImpactedBy: nonNil(impactedBy[id]),
 			Score: nullableOf(grades[id].Score), Grade: grades[id].Grade,

@@ -900,6 +900,31 @@ type ConfigbackupVersion struct {
 	Data        []byte
 }
 
+type CrashReport struct {
+	ID          int64
+	Fingerprint string
+	Level       string
+	Source      string
+	Message     string
+	Detail      string
+	Stack       string
+	Host        string
+	Version     string
+	Count       int32
+	FirstSeen   time.Time
+	LastSeen    time.Time
+}
+
+type CrashReportSetting struct {
+	ID              bool
+	Enabled         bool
+	MinLevel        string
+	Keep            int32
+	RedactAddresses bool
+	UpdatedBy       *uuid.UUID
+	UpdatedAt       time.Time
+}
+
 type CronJob struct {
 	ID             uuid.UUID
 	ClusterID      uuid.UUID
@@ -3136,20 +3161,22 @@ type Vip struct {
 }
 
 type ZabbixAgentNode struct {
-	NodeID        uuid.UUID
-	Managed       bool
-	PskIdentity   string
-	PskEnc        []byte
-	PskKeyID      string
-	PskHash       string
-	PskCreatedAt  time.Time
-	AppliedHash   string
-	AppliedAt     *time.Time
-	ApplyJobID    *uuid.UUID
-	ApplyError    string
-	ApplyFailedAt *time.Time
-	ZabbixHostID  string
-	CreatedAt     time.Time
+	NodeID          uuid.UUID
+	Managed         bool
+	PskIdentity     string
+	PskEnc          []byte
+	PskKeyID        string
+	PskHash         string
+	PskCreatedAt    time.Time
+	AppliedHash     string
+	AppliedAt       *time.Time
+	ApplyJobID      *uuid.UUID
+	ApplyError      string
+	ApplyFailedAt   *time.Time
+	ZabbixHostID    string
+	CreatedAt       time.Time
+	ApplyFailedHash string
+	ApplyFailures   int32
 }
 
 type ZabbixAgentSetting struct {

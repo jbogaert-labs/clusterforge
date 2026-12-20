@@ -8712,6 +8712,9 @@ type ClusterInput struct {
 
 // ClusterListItem defines model for ClusterListItem.
 type ClusterListItem struct {
+	// ActiveNodeCount Nodes die niet uit dienst zijn; 0 bij een afgebouwd cluster
+	ActiveNodeCount int `json:"active_node_count"`
+
 	// AppliedRevision De revisie die op alle nodes staat; lager dan spec_revision na een mislukte toepassing
 	AppliedRevision int                 `json:"applied_revision"`
 	CreatedAt       time.Time           `json:"created_at"`

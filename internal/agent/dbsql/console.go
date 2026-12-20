@@ -94,7 +94,7 @@ func readOnlySet(stmt string, pg bool) bool {
 func firstWord(s string) string {
 	s = strings.TrimSpace(s)
 	end := strings.IndexFunc(s, func(r rune) bool {
-		return !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
+		return r != '_' && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9')
 	})
 	if end < 0 {
 		return s

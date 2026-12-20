@@ -118,7 +118,7 @@ function Volumes() {
                       )}
                       <div className="mt-0.5 hidden text-slate-500 lg:block">{r.v.Mountpoint}</div>
                     </td>
-                    <td className={cx(tdClass, "hidden text-xs md:table-cell")}>{composeProject(r.v) || <span className="text-slate-400">–</span>}</td>
+                    <td className={cx(tdClass, "hidden text-xs md:table-cell")}>{composeProject(r.v) || <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
                     <td className={cx(tdClass, "text-right text-xs whitespace-nowrap tabular-nums")}>{r.size !== undefined ? formatBytes(r.size) : "–"}</td>
                     <td className={cx(tdClass, "hidden text-xs md:table-cell")}>{r.v.CreatedAt ? ago(r.v.CreatedAt) : "–"}</td>
                     <td className={cx(tdClass, "text-xs")}>{r.used.length ? r.used.join(", ") : <Badge>{tr("p.docker.volumes.ongebruikt")}</Badge>}</td>

@@ -300,7 +300,7 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                           return (
                             <td
                               key={n.id}
-                              className={cx(tdClass, "text-slate-400")}
+                              className={cx(tdClass, "text-slate-500 dark:text-slate-400")}
                             >
                               –
                             </td>

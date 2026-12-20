@@ -402,7 +402,7 @@ export function IgnoredList({ clusterId, nodeId, isAdmin }: { clusterId: string;
   return (
     <details className="group rounded-md border border-slate-200 dark:border-slate-800">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50 [&::-webkit-details-marker]:hidden">
-        <span aria-hidden className="text-slate-400 transition group-open:rotate-90">
+        <span aria-hidden className="text-slate-500 dark:text-slate-400 transition group-open:rotate-90">
           ›
         </span>
         {tr("c.drift.baseline.genegeerd", { count: rules.length })}</summary>

@@ -103,7 +103,7 @@ function TemplateCard({ t, isAdmin }: { t: Template; isAdmin: boolean }) {
                 </td>
                 <td className={tdClass}>
                   {p.default ?? (
-                    <span className="text-slate-400">
+                    <span className="text-slate-500 dark:text-slate-400">
                       {p.type === "secret" ? tr("p.templates.gegenereerd") : p.optional ? tr("common.leeg") : tr("p.templates.verplicht")}
                     </span>
                   )}

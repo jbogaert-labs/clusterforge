@@ -318,7 +318,7 @@ export default function ApiGuidePage() {
       />
       <div
         className="flex flex-wrap items-center gap-2 text-sm print:hidden"
-        role="tablist"
+        role="group"
         aria-label={tr("p.instellingen.api.taal_van_de_voorbeelden")}
       >
         <span className="text-slate-500">{tr("p.instellingen.api.voorbeelden_in")}</span>
@@ -326,8 +326,7 @@ export default function ApiGuidePage() {
           <button
             key={l.id}
             type="button"
-            role="tab"
-            aria-selected={lang === l.id}
+            aria-pressed={lang === l.id}
             onClick={() => pick(l.id)}
             className={`rounded px-2.5 py-1 ${lang === l.id ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"}`}
           >

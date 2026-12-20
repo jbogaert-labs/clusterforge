@@ -85,7 +85,7 @@ function ChangeRow({ c, showNode }: { c: NodeChange; showNode: boolean }) {
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-label={open ? tr("common.details_verbergen") : tr("common.details_tonen")}
-          className="mt-0.5 shrink-0 rounded px-1 text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+          className="mt-0.5 shrink-0 rounded px-1 text-xs text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
         >
           {open ? "▾" : "▸"}
         </button>

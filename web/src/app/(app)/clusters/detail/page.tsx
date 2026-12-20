@@ -114,7 +114,7 @@ function ClusterDetailInner() {
                 <ClusterGrade clusterId={id} />
                 <EnvBadge env={cluster.data.environment} />
                 <span>{typeLabel(cluster.data.type)}</span>
-                <span className="text-slate-400">·</span>
+                <span className="text-slate-500 dark:text-slate-400">·</span>
                 <code className="text-xs">{cluster.data.slug}</code>
               </span>
             }
@@ -334,9 +334,9 @@ function ClusterDetailInner() {
 function Info({ c }: { c: ClusterDetail }) {
   const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
   const rows: [string, React.ReactNode][] = [
-    [tr("common.beschrijving"), c.description || <span className="text-slate-400">{tr("common.geen")}</span>],
-    [tr("p.clusters.detail.owners"), c.owners.length ? c.owners.map((o) => o.username).join(", ") : <span className="text-slate-400">{tr("common.geen")}</span>],
-    [tr("p.clusters.detail.tags"), c.tags.length ? <Tags tags={c.tags} /> : <span className="text-slate-400">{tr("common.geen")}</span>],
+    [tr("common.beschrijving"), c.description || <span className="text-slate-500 dark:text-slate-400">{tr("common.geen")}</span>],
+    [tr("p.clusters.detail.owners"), c.owners.length ? c.owners.map((o) => o.username).join(", ") : <span className="text-slate-500 dark:text-slate-400">{tr("common.geen")}</span>],
+    [tr("p.clusters.detail.tags"), c.tags.length ? <Tags tags={c.tags} /> : <span className="text-slate-500 dark:text-slate-400">{tr("common.geen")}</span>],
     ...(c.template_name
       ? ([
           [
@@ -352,7 +352,7 @@ function Info({ c }: { c: ClusterDetail }) {
       : []),
     [
       tr("p.clusters.detail.git_repository"),
-      c.git_repo_url ? <code className="text-xs break-all">{c.git_repo_url}</code> : <span className="text-slate-400">{tr("common.geen")}</span>,
+      c.git_repo_url ? <code className="text-xs break-all">{c.git_repo_url}</code> : <span className="text-slate-500 dark:text-slate-400">{tr("common.geen")}</span>,
     ],
     [tr("p.clusters.detail.laatst_gewijzigd"), fmt.format(new Date(c.updated_at))],
   ];
@@ -475,9 +475,9 @@ function NodesCard({ c, isAdmin: admin }: { c: ClusterDetail; isAdmin: boolean }
                         {n.hostname}
                       </Link>
                     </td>
-                    <td className={tdClass}>{n.role || <span className="text-slate-400">–</span>}</td>
+                    <td className={tdClass}>{n.role || <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
                     <td className={`${tdClass} font-mono text-xs`}>
-                      {n.primary_ip ?? <span className="text-slate-400">–</span>}
+                      {n.primary_ip ?? <span className="text-slate-500 dark:text-slate-400">–</span>}
                     </td>
                     <td className={tdClass}>
                       {n.agent ? <StatusBadge status={n.status} reason={n.status_reason} /> : <AgentBadge agent={null} />}
@@ -597,9 +597,9 @@ function VipRow({ v, isAdmin }: { v: Vip; isAdmin: boolean }) {
   return (
     <tr>
       <td className={`${tdClass} font-mono text-xs`}>{v.address}</td>
-      <td className={tdClass}>{v.interface || <span className="text-slate-400">–</span>}</td>
-      <td className={`${tdClass} tabular-nums`}>{v.vrid ?? <span className="text-slate-400">–</span>}</td>
-      <td className={tdClass}>{v.owner_hostname ?? <span className="text-slate-400">{tr("p.clusters.detail.onbekend")}</span>}</td>
+      <td className={tdClass}>{v.interface || <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
+      <td className={`${tdClass} tabular-nums`}>{v.vrid ?? <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
+      <td className={tdClass}>{v.owner_hostname ?? <span className="text-slate-500 dark:text-slate-400">{tr("p.clusters.detail.onbekend")}</span>}</td>
       <td className={tdClass}>{v.description}</td>
       {isAdmin && (
         <td className={`${tdClass} whitespace-nowrap text-right`}>

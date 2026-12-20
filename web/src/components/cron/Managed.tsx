@@ -143,7 +143,7 @@ export function ManagedCard({ cluster }: { cluster: string }) {
                       {j.next_run ? (
                         <span title={timeFmt.format(new Date(j.next_run))}>{until(j.next_run)}</span>
                       ) : (
-                        <span className="text-slate-400">–</span>
+                        <span className="text-slate-500 dark:text-slate-400">–</span>
                       )}
                     </td>
                   </tr>
@@ -172,7 +172,7 @@ export function RunOutput({ id }: { id: string }) {
           ) : (
             <pre className="max-h-96 overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs whitespace-pre-wrap text-slate-100">
               {r.live && <span className="text-sky-300">{tr("c.cron.managed.loopt_nog_de_uitvoer_ververst")}</span>}
-              {r.output_truncated && <span className="text-slate-400">{tr("c.cron.managed.alleen_de_laatste_64_kib")}</span>}
+              {r.output_truncated && <span className="text-slate-500 dark:text-slate-400">{tr("c.cron.managed.alleen_de_laatste_64_kib")}</span>}
               {r.output}
             </pre>
           )}

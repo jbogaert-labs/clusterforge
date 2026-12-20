@@ -134,7 +134,7 @@ function Tile({ label, value, tone, hint }: { label: string; value: string | num
 }
 
 function ScoreBar({ score }: { score: number | null }) {
-  if (score === null) return <span className="text-slate-400">–</span>;
+  if (score === null) return <span className="text-slate-500 dark:text-slate-400">–</span>;
   const t = scoreTone(score);
   return (
     <div className="flex items-center gap-2">
@@ -403,7 +403,7 @@ function Checks({
                           "w-4 shrink-0 text-center font-bold",
                           x.result === "ok" && "text-emerald-600",
                           x.result === "fout" && "text-red-600",
-                          x.result === "nvt" && "text-slate-400",
+                          x.result === "nvt" && "text-slate-500 dark:text-slate-400",
                         )}
                         aria-label={x.result}
                       >

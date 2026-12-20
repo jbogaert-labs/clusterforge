@@ -183,7 +183,7 @@ function HostCard({ h, need }: { h: DockerHost; need: number }) {
               </ul>
             </details>
           )}
-          <div className="text-xs text-slate-400">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
             {s.os}
             {s.cpus > 0 && ` · ${s.cpus} CPU · ${formatBytes(s.mem_total)} RAM`}
             {h.checked_at && tr("common.f.gelezen_suffix", { v: ago(h.checked_at) })}

@@ -669,7 +669,7 @@ function ProfilesTab({ o }: { o: CrowdSecOverview }) {
                   <div className="text-xs text-slate-500">{p.description}</div>
                 </td>
                 <td className={cx(tdClass, "font-mono text-xs")}>{p.collections.join(", ")}</td>
-                <td className={cx(tdClass, "text-xs")}>{p.nodes.length ? p.nodes.join(", ") : <span className="text-slate-400">—</span>}</td>
+                <td className={cx(tdClass, "text-xs")}>{p.nodes.length ? p.nodes.join(", ") : <span className="text-slate-500 dark:text-slate-400">—</span>}</td>
               </tr>
             ))}
           </tbody>

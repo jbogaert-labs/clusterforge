@@ -215,7 +215,7 @@ export function AttentionCard() {
             )}
             {it.since && (
               <span
-                className="text-xs text-slate-400"
+                className="text-xs text-slate-500 dark:text-slate-400"
                 title={tr("c.attentioncard.sinds", { v: new Date(it.since).toLocaleString(fmtLocale()) })}
               >
                 {tr("c.attentioncard.sinds_2", { since: since(it.since) })}</span>

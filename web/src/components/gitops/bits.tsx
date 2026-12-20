@@ -16,7 +16,7 @@ export function ChangeStatusBadge({ status }: { status: GitChangeStatus }) {
 
 // CommitLink is de korte sha met een link naar de commit.
 export function CommitLink({ sha, url }: { sha: string; url?: string }) {
-  if (!sha) return <span className="text-slate-400">–</span>;
+  if (!sha) return <span className="text-slate-500 dark:text-slate-400">–</span>;
   return url ? (
     <a href={url} target="_blank" rel="noreferrer" className="font-mono text-xs text-brand-700 hover:underline dark:text-sky-300">
       {shortSha(sha)}
@@ -54,7 +54,7 @@ export function Diff({ text }: { text: string }) {
         .map((line, i) => {
           const cls =
             line.startsWith("+++") || line.startsWith("---")
-              ? "text-slate-400"
+              ? "text-slate-500 dark:text-slate-400"
               : line.startsWith("@@")
                 ? "text-sky-300"
                 : line.startsWith("+")

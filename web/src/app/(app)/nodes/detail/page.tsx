@@ -73,7 +73,7 @@ export default function NodeDetailPage() {
 }
 
 const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
-const none = <span className="text-slate-400">{tr("common.geen")}</span>;
+const none = <span className="text-slate-500 dark:text-slate-400">{tr("common.geen")}</span>;
 
 function NodeDetailInner() {
   const id = useSearchParams().get("id") ?? "";
@@ -580,7 +580,7 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
                       {i.master ? ` in ${i.master}` : ""}
                     </span>
                   )}
-                  <div className="font-mono text-[11px] text-slate-400">
+                  <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                     {i.mac}
                     {i.mtu && i.mtu !== 1500 ? ` · mtu ${i.mtu}` : ""}
                   </div>
@@ -649,7 +649,7 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
                         <span className="font-mono text-xs">{l.addr}</span>
                       )}
                     </td>
-                    <td className={tdClass}>{l.unit || <span className="text-slate-400">–</span>}</td>
+                    <td className={tdClass}>{l.unit || <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
                   </tr>
                 ))}
               </Table>
@@ -671,7 +671,7 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
                 <tr key={fs.mount + fs.device}>
                   <td className={tdClass}>
                     <span className="font-mono text-xs">{fs.mount}</span>
-                    <div className="text-[11px] text-slate-400">{fs.device}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{fs.device}</div>
                   </td>
                   <td className={tdClass}>{fs.type}</td>
                   <td className={`${tdClass} w-40`}>

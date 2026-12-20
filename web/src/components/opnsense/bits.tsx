@@ -72,7 +72,7 @@ export function ClusterStrip({ c }: { c: OpnCluster }) {
       {c.environment && <Badge tone={c.environment === "prod" ? "red" : "slate"}>{c.environment}</Badge>}
       {c.nodes.map((n) => (
         <span key={n.node_id} className="inline-flex items-center gap-1.5">
-          <span className={n.online ? "" : "text-slate-400 line-through"}>{n.hostname}</span>
+          <span className={n.online ? "" : "text-slate-500 dark:text-slate-400 line-through"}>{n.hostname}</span>
           <Badge tone={n.role === "master" ? "green" : n.role === "backup" ? "blue" : n.role === "mixed" ? "red" : "slate"}>
             {roleLabel[n.role]}
           </Badge>

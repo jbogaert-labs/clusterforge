@@ -377,7 +377,7 @@ function AliasesCard({ id, admin, onChange }: { id: string; admin: boolean; onCh
                     <td className={`${tdClass} max-w-xs truncate font-mono text-xs`} title={a.content}>
                       {(a.content ?? "").split("\n").join(", ") || "–"}
                     </td>
-                    <td className={tdClass}>{a.description || <span className="text-slate-400">–</span>}</td>
+                    <td className={tdClass}>{a.description || <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
                     {admin && (
                       <td className={`${tdClass} whitespace-nowrap text-xs`}>
                         {own(a) && (

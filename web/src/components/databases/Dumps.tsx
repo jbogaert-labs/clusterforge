@@ -21,7 +21,7 @@ import {
 import { tr } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
-const none = <span className="text-slate-400">–</span>;
+const none = <span className="text-slate-500 dark:text-slate-400">–</span>;
 
 // DumpsCard toont de dumps van de databases van een onderdeel: per
 // database de nieuwste goede dump, 'Dump nu', alle dumps en terugzetten.

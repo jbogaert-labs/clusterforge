@@ -268,7 +268,7 @@ export function FleetRiskCard({ isAdmin }: { isAdmin: boolean }) {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <div className="flex items-baseline gap-2">
-              <span className={cx("text-3xl font-semibold tabular-nums", d.score === null && "text-slate-400")}>
+              <span className={cx("text-3xl font-semibold tabular-nums", d.score === null && "text-slate-500 dark:text-slate-400")}>
                 {d.score ?? "–"}
               </span>
               <span className="text-sm text-slate-500">/ 100</span>
@@ -306,7 +306,7 @@ export function FleetRiskCard({ isAdmin }: { isAdmin: boolean }) {
           {rest.length > 0 && (
             <details className="group rounded-md border border-slate-200 dark:border-slate-800">
               <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50 [&::-webkit-details-marker]:hidden">
-                <span aria-hidden className="text-slate-400 transition group-open:rotate-90">
+                <span aria-hidden className="text-slate-500 dark:text-slate-400 transition group-open:rotate-90">
                   ›
                 </span>
                 {tr("c.risk.risk.alle_bevindingen", { count: d.findings.length })}</summary>
@@ -320,7 +320,7 @@ export function FleetRiskCard({ isAdmin }: { isAdmin: boolean }) {
                     <li key={g.check} className="py-2 text-sm">
                       <details className="group/c">
                         <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-                          <span aria-hidden className="text-slate-400 transition group-open/c:rotate-90">
+                          <span aria-hidden className="text-slate-500 dark:text-slate-400 transition group-open/c:rotate-90">
                             ›
                           </span>
                           <Badge tone={severityInfo[g.items[0].severity].tone}>{severityInfo[g.items[0].severity].label}</Badge>

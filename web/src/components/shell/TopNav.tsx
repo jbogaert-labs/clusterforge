@@ -179,7 +179,7 @@ function NavMenu({
         {icon ? <GroupIcon id={id} /> : label}
         <NavBadge badge={badge} />
         {!icon && (
-          <span aria-hidden className={cx("text-[10px] text-slate-400 transition-transform", open && "rotate-180")}>
+          <span aria-hidden className={cx("text-[10px] text-slate-500 dark:text-slate-400 transition-transform", open && "rotate-180")}>
             ▾
           </span>
         )}
@@ -221,7 +221,7 @@ function MenuLink({ item, label, on, badge, close }: { item: NavItem | { href: s
 }
 
 function ColumnTitle({ children }: { children: ReactNode }) {
-  return <div className="px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">{children}</div>;
+  return <div className="px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{children}</div>;
 }
 
 // GroupPanel is de inhoud van een uitklaplijst. Bij Infrastructuur staan de

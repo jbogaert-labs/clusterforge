@@ -73,7 +73,7 @@ export function ClusterDriftCard({ clusterId, isAdmin }: { clusterId: string; is
               <li key={n.node_id}>
                 <details className="group" open={r.nodes.length === 1 || undefined}>
                   <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 [&::-webkit-details-marker]:hidden">
-                    <span aria-hidden className="text-slate-400 transition group-open:rotate-90">
+                    <span aria-hidden className="text-slate-500 dark:text-slate-400 transition group-open:rotate-90">
                       ›
                     </span>
                     <Link

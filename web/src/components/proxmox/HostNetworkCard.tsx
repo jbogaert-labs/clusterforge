@@ -1,5 +1,6 @@
 "use client";
 
+import { Tabs } from "@/components/Tabs";
 import Link from "next/link";
 import { useState } from "react";
 import { ago, tableClass, tdClass, thClass } from "@/components/inventory/bits";
@@ -42,26 +43,20 @@ export function HostNetworkCard({ connectionId }: { connectionId: string }) {
       ) : (
         <div className="space-y-3">
           {hosts.length > 1 && (
-            <div className="flex gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">
-              {hosts.map((h) => (
-                <button
-                  key={h.host}
-                  type="button"
-                  role="tab"
-                  aria-selected={cur?.host === h.host}
-                  onClick={() => setChosen(h.host)}
-                  className={cx(
-                    "-mb-px border-b-2 px-3 py-1.5 text-sm font-medium",
-                    cur?.host === h.host
-                      ? "border-brand-600 text-brand-700 dark:text-sky-300"
-                      : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300",
-                  )}
-                >
-                  {h.host}
-                  {h.error && <span className="ml-1 text-red-600">!</span>}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              label={tr("c.proxmox.hostnetworkcard.hosts")}
+              value={cur?.host ?? hosts[0].host}
+              onChange={setChosen}
+              tabs={hosts.map((h) => ({
+                key: h.host,
+                label: (
+                  <>
+                    {h.host}
+                    {h.error && <span className="ml-1 text-red-600">!</span>}
+                  </>
+                ),
+              }))}
+            />
           )}
           {cur?.error && (
             <Alert>

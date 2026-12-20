@@ -160,7 +160,7 @@ export function JobTable({ jobs, group, single, owner }: { jobs: CronJob[]; grou
                   {j.next_run ? (
                     <span title={timeFmt.format(new Date(j.next_run))}>{until(j.next_run)}</span>
                   ) : (
-                    <span className="text-slate-400">–</span>
+                    <span className="text-slate-500 dark:text-slate-400">–</span>
                   )}
                 </td>
                 {actions && owner && (

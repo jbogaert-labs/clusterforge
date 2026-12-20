@@ -35,7 +35,7 @@ export function GuestActions({
   const action = useVmAction();
   const [dialog, setDialog] = useState<"snapshot" | "migrate" | null>(null);
 
-  if (guest.template) return <span className="text-xs text-slate-400">{tr("common.template")}</span>;
+  if (guest.template) return <span className="text-xs text-slate-500 dark:text-slate-400">{tr("common.template")}</span>;
 
   const run = async (body: VmActionInput) => {
     try {

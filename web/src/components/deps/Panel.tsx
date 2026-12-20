@@ -261,7 +261,7 @@ function EdgeList({
                 {isAdmin && (
                   <button
                     type="button"
-                    className="text-xs text-slate-400 hover:text-red-600"
+                    className="text-xs text-slate-500 dark:text-slate-400 hover:text-red-600"
                     title={tr("c.deps.panel.afhankelijkheid_verwijderen")}
                     aria-label={tr("c.deps.panel.afhankelijkheid_met_verwijderen", { name: o?.name ?? "dienst" })}
                     onClick={() => remove.mutate(e.id)}

@@ -121,7 +121,7 @@ function NoteCard({ n }: { n: AiCveNote }) {
         <Badge tone={severityTone[n.priority]}>{t(`aidiag.sev.${n.priority}`)}</Badge>
         <Badge tone={exploitTone[n.exploitable]}>{t(`aicve.exploit.${n.exploitable}`)}</Badge>
         <h3 className="font-semibold">{n.title}</h3>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-slate-500 dark:text-slate-400">
           {n.hostname}
           {n.cluster ? ` · ${n.cluster}` : ""}
           {` · ${t(`aicve.kind.${n.kind}`)}`}
@@ -154,7 +154,7 @@ function NoteCard({ n }: { n: AiCveNote }) {
         ) : (
           <span className="text-xs text-slate-500">{hostOnly ? t("aicve.hostOnly") : t("aicve.manual")}</span>
         )}
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-slate-500 dark:text-slate-400">
           {n.model} · {new Date(n.analyzed_at).toLocaleString()}
         </span>
       </div>

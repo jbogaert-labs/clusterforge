@@ -104,7 +104,7 @@ export default function DiskWearPage() {
                       <td className={tdClass}>{d.healthy ? <span className="text-slate-500">{d.health || "–"}</span> : <Badge tone="red">{d.health}</Badge>}</td>
                       <td className={tdClass + " min-w-32"}>
                         {d.used === undefined ? (
-                          <span className="text-slate-400" title={tr("p.proxmox.slijtage.een_hdd_of_een_schijf")}>
+                          <span className="text-slate-500 dark:text-slate-400" title={tr("p.proxmox.slijtage.een_hdd_of_een_schijf")}>
                             –
                           </span>
                         ) : (
@@ -119,9 +119,9 @@ export default function DiskWearPage() {
                           <Spark points={d.history} />
                           {d.per_month !== undefined && <span className="text-xs whitespace-nowrap text-slate-500">{tr("p.proxmox.slijtage.maand", { per_month: d.per_month.toFixed(1) })}</span>}
                         </span>
-                        {d.history.length > 0 && <span className="block text-xs text-slate-400">{tr("p.proxmox.slijtage.sinds")}{" "}{dateFmt.format(new Date(d.history[0].day))}</span>}
+                        {d.history.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{tr("p.proxmox.slijtage.sinds")}{" "}{dateFmt.format(new Date(d.history[0].day))}</span>}
                       </td>
-                      <td className={tdClass + " text-sm"}>{left(d.days_left) ?? <span className="text-slate-400">–</span>}</td>
+                      <td className={tdClass + " text-sm"}>{left(d.days_left) ?? <span className="text-slate-500 dark:text-slate-400">–</span>}</td>
                     </tr>
                   ))}
                 </tbody>

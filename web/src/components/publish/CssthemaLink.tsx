@@ -535,12 +535,12 @@ function Pages({
                 ) : (
                   p.domain
                 )}
-                <span className="text-slate-400">
+                <span className="text-slate-500 dark:text-slate-400">
                   {p.path !== "/" ? p.path : ""}
                 </span>
                 {p.host_id < 0 && (
                   <span
-                    className="ml-1 text-xs text-slate-400"
+                    className="ml-1 text-xs text-slate-500 dark:text-slate-400"
                     title={tr("c.publish.cssthemalink.herkende_webdienst_zonder_proxy_host")}
                     data-testid="cssthema-unpublished"
                   >

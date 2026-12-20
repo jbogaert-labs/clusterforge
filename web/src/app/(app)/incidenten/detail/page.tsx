@@ -53,7 +53,7 @@ function IncidentInner() {
           <PageHeader
             title={
               <>
-                <span className="text-slate-400 tabular-nums">#{q.data.incident.number}</span> {q.data.incident.title}
+                <span className="text-slate-500 dark:text-slate-400 tabular-nums">#{q.data.incident.number}</span> {q.data.incident.title}
               </>
             }
             description={
@@ -209,11 +209,11 @@ function Subjects({ items }: { items: IncidentSubject[] }) {
               <StatusChip status={s.first_status} />
               {s.worst_status !== s.first_status && (
                 <>
-                  <span className="text-slate-400">→</span>
+                  <span className="text-slate-500 dark:text-slate-400">→</span>
                   <StatusChip status={s.worst_status} />
                 </>
               )}
-              <span className="text-slate-400">{tr("p.incidenten.detail.laatst")}</span>
+              <span className="text-slate-500 dark:text-slate-400">{tr("p.incidenten.detail.laatst")}</span>
               <StatusChip status={s.last_status} />
             </div>
             <div className="text-xs text-slate-500 tabular-nums">

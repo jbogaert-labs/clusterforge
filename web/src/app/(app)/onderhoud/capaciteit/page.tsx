@@ -117,10 +117,10 @@ function ItemsTable({ items, mode }: { items: Item[]; mode: Mode }) {
                     {tr("p.onderhoud.capaciteit.van", { size: size(it.used_bytes), size2: size(it.size_bytes) })}</span>
                 )}
               </td>
-              <td className={tdClass}>{it.per_week_bytes === null ? <span className="text-slate-400">{tr("p.onderhoud.capaciteit.nog_te_weinig_metingen")}</span> : mode === "cpu" ? cpuGrowth(it.per_week_bytes) : size(it.per_week_bytes)}</td>
+              <td className={tdClass}>{it.per_week_bytes === null ? <span className="text-slate-500 dark:text-slate-400">{tr("p.onderhoud.capaciteit.nog_te_weinig_metingen")}</span> : mode === "cpu" ? cpuGrowth(it.per_week_bytes) : size(it.per_week_bytes)}</td>
               <td className={tdClass}>
                 {it.days_left === null ? (
-                  <span className="text-slate-400">{it.per_week_bytes === null ? "–" : tr("p.onderhoud.capaciteit.groeit_niet")}</span>
+                  <span className="text-slate-500 dark:text-slate-400">{it.per_week_bytes === null ? "–" : tr("p.onderhoud.capaciteit.groeit_niet")}</span>
                 ) : (
                   <Badge tone={it.days_left <= 7 ? "red" : it.soon ? "amber" : "slate"}>{daysText(it.days_left)}</Badge>
                 )}

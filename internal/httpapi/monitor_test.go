@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
 	"github.com/Jonasz1996/clusterforge/internal/store"
@@ -93,6 +94,20 @@ func TestMonitorPlugin(t *testing.T) {
 	}
 	if s := c.do("POST", "/api/v1/monitor/problems/"+dev.ID.String()+"/ack", map[string]any{"message": "x"}, nil); s != http.StatusNotFound {
 		t.Fatalf("ack unknown problem: %d", s)
+	}
+	var st monitor.Settings
+	if s := c.do("PUT", "/api/v1/monitor/settings", map[string]any{"autoclose_days": 7, "group_threshold": 5, "noise_report": false}, &st); s != http.StatusOK || st.GroupThreshold != 5 {
+		t.Fatalf("settings: %d %+v", s, st)
+	}
+	var mute monitor.Mute
+	if s := c.do("POST", "/api/v1/monitor/mutes", map[string]any{"host_id": dev.ID, "until": time.Now().Add(time.Hour), "reason": "werk"}, &mute); s != http.StatusCreated || mute.HostName != "ups" || mute.CreatedBy == "" {
+		t.Fatalf("mute: %d %+v", s, mute)
+	}
+	if s := c.do("GET", "/api/v1/monitor/noise?days=7", nil, nil); s != http.StatusOK {
+		t.Fatalf("noise: %d", s)
+	}
+	if s := c.do("DELETE", "/api/v1/monitor/mutes/"+mute.ID.String(), nil, nil); s != http.StatusNoContent {
+		t.Fatalf("end mute: %d", s)
 	}
 
 	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)

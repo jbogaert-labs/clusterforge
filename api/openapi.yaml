@@ -2634,6 +2634,86 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/MonItemValue" } }
         "401": { $ref: "#/components/responses/Error" }
+  /monitor/settings:
+    get:
+      operationId: getMonitorSettings
+      summary: Noise settings of the plugin monitoring
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSettings" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: putMonitorSettings
+      summary: Change the noise settings (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/mutes:
+    get:
+      operationId: listMonitorMutes
+      summary: Mutes that are still running (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonMute" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorMute
+      summary: Mute the alerts of a trigger, host or cluster until a moment (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMuteInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMute" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/mutes/{muteId}:
+    parameters:
+      - { name: muteId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: deleteMonitorMute
+      summary: End a mute now (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/noise:
+    get:
+      operationId: getMonitorNoise
+      summary: The triggers that fired most in the last days without anyone acting (plugin monitoring)
+      parameters:
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 90 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonNoiseRow" } }
+        "401": { $ref: "#/components/responses/Error" }
   /modlab:
     get:
       operationId: getModlab
@@ -24870,6 +24950,49 @@ components:
         user: { type: string }
         message: { type: string }
         closed: { type: boolean }
+    MonSettings:
+      type: object
+      required: [autoclose_days, group_threshold, noise_report]
+      properties:
+        autoclose_days: { type: integer, description: "Close a problem whose value did not change for this many days; 0 is off" }
+        group_threshold: { type: integer, description: "From this many hosts with the same trigger, one alert for all; 0 is off" }
+        noise_report: { type: boolean, description: Send the weekly noise report on Monday morning }
+    MonMuteInput:
+      type: object
+      required: [until]
+      properties:
+        trigger_id: { type: string, format: uuid, nullable: true }
+        host_id: { type: string, format: uuid, nullable: true }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        until: { type: string, format: date-time }
+        reason: { type: string, maxLength: 500 }
+    MonMute:
+      type: object
+      required: [id, trigger_id, trigger_name, host_id, host_name, cluster_id, cluster_name, until, reason, created_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        trigger_id: { type: string, format: uuid, nullable: true }
+        trigger_name: { type: string }
+        host_id: { type: string, format: uuid, nullable: true }
+        host_name: { type: string }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        cluster_name: { type: string }
+        until: { type: string, format: date-time }
+        reason: { type: string }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+    MonNoiseRow:
+      type: object
+      required: [trigger_id, name, opened, hosts, short, acked, autoclosed, avg_minutes]
+      properties:
+        trigger_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        opened: { type: integer }
+        hosts: { type: integer }
+        short: { type: integer, description: Resolved by itself within 15 minutes without anyone acting }
+        acked: { type: integer }
+        autoclosed: { type: integer }
+        avg_minutes: { type: number }
     MonProblem:
       type: object
       required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, acknowledged_by, suppressed, last_value, manual_close, comments]

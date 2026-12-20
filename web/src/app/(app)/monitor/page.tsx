@@ -3,10 +3,24 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Empty, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
+import {
+  Empty,
+  QueryState,
+  tableClass,
+  tdClass,
+  thClass,
+} from "@/components/inventory/bits";
 import { Modal } from "@/components/Modal";
 import { SourceBadge } from "@/components/monitor/bits";
-import { Alert, Button, Card, Field, Input, PageHeader, Textarea } from "@/components/ui";
+import {
+  Alert,
+  Button,
+  Card,
+  Field,
+  Input,
+  PageHeader,
+  Textarea,
+} from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { monApi, useMonMutation, useMonTemplates } from "@/lib/monitor";
 import { tr } from "@/lib/tr";
@@ -23,7 +37,13 @@ export default function MonitorTemplatesPage() {
       <PageHeader
         title={tr("p.monitor.templates_title")}
         description={tr("p.monitor.templates_desc")}
-        actions={admin && <Button onClick={() => setAdding(true)}>{tr("p.monitor.new_template")}</Button>}
+        actions={
+          admin && (
+            <Button onClick={() => setAdding(true)}>
+              {tr("p.monitor.new_template")}
+            </Button>
+          )
+        }
       />
       <Alert kind="info">{tr("p.monitor.phase1_note")}</Alert>
       <Card>
@@ -46,17 +66,32 @@ export default function MonitorTemplatesPage() {
                   {(q.data ?? []).map((t) => (
                     <tr key={t.id}>
                       <td className={tdClass}>
-                        <Link className="font-medium text-brand-700 hover:underline dark:text-sky-300" href={`/monitor/template?id=${t.id}`}>
+                        <Link
+                          className="font-medium text-brand-700 hover:underline dark:text-sky-300"
+                          href={`/monitor/template?id=${t.id}`}
+                        >
                           {t.name}
                         </Link>
-                        {t.description && <div className="text-xs text-slate-500">{t.description}</div>}
+                        {t.description && (
+                          <div className="text-xs text-slate-500">
+                            {t.description}
+                          </div>
+                        )}
                       </td>
                       <td className={tdClass}>
                         <SourceBadge source={t.source} />
                       </td>
                       <td className={tdClass}>{t.items}</td>
                       <td className={tdClass}>{t.triggers}</td>
-                      <td className={tdClass}>{t.links === 0 ? <span className="text-slate-500">{tr("p.monitor.not_linked")}</span> : t.links}</td>
+                      <td className={tdClass}>
+                        {t.links === 0 ? (
+                          <span className="text-slate-500">
+                            {tr("p.monitor.not_linked")}
+                          </span>
+                        ) : (
+                          t.links
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -88,10 +123,21 @@ function NewTemplate({ onClose }: { onClose: () => void }) {
     <Modal title={tr("p.monitor.new_template")} onClose={onClose}>
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("p.monitor.name")} htmlFor="tpl-name">
-          <Input id="tpl-name" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+          <Input
+            id="tpl-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            autoFocus
+          />
         </Field>
         <Field label={tr("p.monitor.description")} htmlFor="tpl-desc">
-          <Textarea id="tpl-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <Textarea
+            id="tpl-desc"
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
         </Field>
         {m.error && <Alert>{m.error.message}</Alert>}
         <div className="flex justify-end gap-2">

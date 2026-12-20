@@ -182,6 +182,7 @@ export const navGroups: NavGroup[] = [
           { href: "/monitor", label: "Templates", keywords: "items triggers macro's value maps" },
           { href: "/monitor/hosts", label: "Hosts", keywords: "apparaten zonder agent switch ups overstap zabbix" },
           { href: "/monitor/problems", label: "Problemen", keywords: "alarmen triggers ernst bevestigen sluiten" },
+          { href: "/monitor/noise", label: "Ruis", keywords: "dempen ruisrapport samenvoegen vanzelf sluiten" },
           { href: "/monitor/proxies", label: "Proxies", keywords: "monproxy victorialogs verdeling nodes" },
         ],
       },

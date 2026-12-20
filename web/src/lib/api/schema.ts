@@ -2358,6 +2358,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Noise settings of the plugin monitoring */
+        get: operations["getMonitorSettings"];
+        /** Change the noise settings (admin, plugin monitoring) */
+        put: operations["putMonitorSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/mutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mutes that are still running (plugin monitoring) */
+        get: operations["listMonitorMutes"];
+        put?: never;
+        /** Mute the alerts of a trigger, host or cluster until a moment (admin, plugin monitoring) */
+        post: operations["createMonitorMute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/mutes/{muteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                muteId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End a mute now (admin, plugin monitoring) */
+        delete: operations["deleteMonitorMute"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/noise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The triggers that fired most in the last days without anyone acting (plugin monitoring) */
+        get: operations["getMonitorNoise"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/modlab": {
         parameters: {
             query?: never;
@@ -23609,6 +23681,56 @@ export interface components {
             message: string;
             closed: boolean;
         };
+        MonSettings: {
+            /** @description Close a problem whose value did not change for this many days; 0 is off */
+            autoclose_days: number;
+            /** @description From this many hosts with the same trigger, one alert for all; 0 is off */
+            group_threshold: number;
+            /** @description Send the weekly noise report on Monday morning */
+            noise_report: boolean;
+        };
+        MonMuteInput: {
+            /** Format: uuid */
+            trigger_id?: string | null;
+            /** Format: uuid */
+            host_id?: string | null;
+            /** Format: uuid */
+            cluster_id?: string | null;
+            /** Format: date-time */
+            until: string;
+            reason?: string;
+        };
+        MonMute: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            trigger_id: string | null;
+            trigger_name: string;
+            /** Format: uuid */
+            host_id: string | null;
+            host_name: string;
+            /** Format: uuid */
+            cluster_id: string | null;
+            cluster_name: string;
+            /** Format: date-time */
+            until: string;
+            reason: string;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        MonNoiseRow: {
+            /** Format: uuid */
+            trigger_id: string | null;
+            name: string;
+            opened: number;
+            hosts: number;
+            /** @description Resolved by itself within 15 minutes without anyone acting */
+            short: number;
+            acked: number;
+            autoclosed: number;
+            avg_minutes: number;
+        };
         MonProblem: {
             /** Format: uuid */
             id: string;
@@ -28718,6 +28840,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonItemValue"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    getMonitorSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    putMonitorSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listMonitorMutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMute"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorMute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonMuteInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMute"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorMute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                muteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMonitorNoise: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonNoiseRow"][];
                 };
             };
             401: components["responses"]["Error"];

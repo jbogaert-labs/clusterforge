@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"sort"
 	"strings"
@@ -56,6 +57,10 @@ type engineState struct {
 	// closed are problems closed by hand while the trigger was still in
 	// problem: they open again only after the trigger was OK once.
 	closed map[problemKey]bool
+	// groups are the open group alerts per trigger; groupsLoaded says they
+	// were read back after a start.
+	groups       map[uuid.UUID]groupState
+	groupsLoaded bool
 }
 
 type itemRef struct {
@@ -317,6 +322,9 @@ func (s *Service) RunEngine(ctx context.Context) {
 			if err := s.Tick(ctx, time.Now()); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: ronde mislukt", "err", err)
 			}
+			if err := s.maybeNoiseReport(ctx, time.Now()); err != nil && ctx.Err() == nil {
+				s.log.Warn("monitoring: ruisrapport mislukt", "err", err)
+			}
 			select {
 			case <-ctx.Done():
 			case <-t.C:
@@ -340,6 +348,15 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	cfg, err := s.loadConfig(ctx)
 	if err != nil {
 		return err
+	}
+	s.eng.mu.Lock()
+	loaded := s.eng.groupsLoaded
+	s.eng.groupsLoaded = true
+	s.eng.mu.Unlock()
+	if !loaded {
+		if err := s.loadGroups(ctx); err != nil {
+			return err
+		}
 	}
 	s.collect(ctx, cfg, now)
 	return s.evaluate(ctx, cfg, now)
@@ -483,15 +500,17 @@ func (s *Service) historyOf(host uuid.UUID) History {
 // --- evaluating ----------------------------------------------------------------------
 
 type openProblem struct {
-	id        uuid.UUID
-	triggerID *uuid.UUID
-	hostID    *uuid.UUID
-	name      string
-	severity  int
+	id           uuid.UUID
+	triggerID    *uuid.UUID
+	hostID       *uuid.UUID
+	name         string
+	severity     int
+	suppressed   string
+	valueChanged time.Time
 }
 
 func (s *Service) openProblems(ctx context.Context) (map[problemKey]openProblem, []openProblem, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, trigger_id, host_id, name, severity FROM mon_problems WHERE resolved_at IS NULL AND host_id IS NOT NULL`)
+	rows, err := s.pool.Query(ctx, `SELECT id, trigger_id, host_id, name, severity, suppressed, value_changed_at FROM mon_problems WHERE resolved_at IS NULL AND host_id IS NOT NULL`)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -501,7 +520,7 @@ func (s *Service) openProblems(ctx context.Context) (map[problemKey]openProblem,
 	for rows.Next() {
 		var p openProblem
 		var sev int16
-		if err := rows.Scan(&p.id, &p.triggerID, &p.hostID, &p.name, &sev); err != nil {
+		if err := rows.Scan(&p.id, &p.triggerID, &p.hostID, &p.name, &sev, &p.suppressed, &p.valueChanged); err != nil {
 			return nil, nil, err
 		}
 		p.severity = int(sev)
@@ -525,6 +544,15 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 	if started.IsZero() {
 		started = now
 	}
+	set, err := s.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	mutes, err := s.activeMutes(ctx, now)
+	if err != nil {
+		return err
+	}
+	var pending []pendingOpen
 	seen := map[problemKey]bool{}
 	for _, h := range cfg.hosts {
 		hist := s.historyOf(h.id)
@@ -566,14 +594,15 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 						break
 					}
 				}
+				if suppressed == "" {
+					suppressed = mutes.reason(t.id, h)
+				}
 				if suppressed == "" && t.templateID != nil && h.mode == "zabbix" {
 					if tpl := cfg.templates[*t.templateID]; tpl != nil && tpl.source == "zabbix" {
 						suppressed = "hoststand Zabbix"
 					}
 				}
-				if err := s.openProblem(ctx, cfg, h, t, last, suppressed); err != nil {
-					return err
-				}
+				pending = append(pending, pendingOpen{h: h, t: t, last: last, suppressed: suppressed})
 				state[t.name] = true
 				continue
 			}
@@ -591,10 +620,24 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 				continue
 			}
 			state[t.name] = true
+			// Open and unchanged for too long: close it, with the reason.
+			if set.AutocloseDays > 0 && now.Sub(p.valueChanged) > time.Duration(set.AutocloseDays)*24*time.Hour {
+				if err := s.closeProblem(ctx, p, h, fmt.Sprintf("vanzelf gesloten na %d dagen zonder verandering", set.AutocloseDays)); err != nil {
+					return err
+				}
+				s.eng.mu.Lock()
+				s.eng.closed[k] = true
+				s.eng.mu.Unlock()
+				continue
+			}
 			if last != "" {
-				_, _ = s.pool.Exec(ctx, `UPDATE mon_problems SET last_value = $2 WHERE id = $1`, p.id, last)
+				_, _ = s.pool.Exec(ctx, `UPDATE mon_problems SET value_changed_at = CASE WHEN last_value <> $2 THEN $3 ELSE value_changed_at END, last_value = $2 WHERE id = $1`,
+					p.id, last, now)
 			}
 		}
+	}
+	if err := s.openPending(ctx, cfg, open, pending, set, now); err != nil {
+		return err
 	}
 	// A problem whose trigger or host no longer applies is over.
 	hosts := map[uuid.UUID]*engHost{}
@@ -613,7 +656,7 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 			return err
 		}
 	}
-	return nil
+	return s.endGroups(ctx)
 }
 
 var triggerHostMacro = regexp.MustCompile(`\{HOST\.(NAME|HOST|CONN|IP)\}`)
@@ -643,12 +686,12 @@ var userMacro = regexp.MustCompile(`\{\$[A-Z0-9_.]+(?::[^}]*)?\}`)
 // and not when suppressed.
 func notifies(severity int, suppressed string) bool { return severity >= 2 && suppressed == "" }
 
-func (s *Service) openProblem(ctx context.Context, cfg *engConfig, h *engHost, t *engTrigger, last, suppressed string) error {
+func (s *Service) openProblem(ctx context.Context, cfg *engConfig, h *engHost, t *engTrigger, last, suppressed string, now time.Time) error {
 	name := problemName(cfg, h, t)
 	var id uuid.UUID
-	err := s.pool.QueryRow(ctx, `INSERT INTO mon_problems (trigger_id, host_id, cluster_id, name, severity, suppressed, last_value)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-		ON CONFLICT DO NOTHING RETURNING id`, t.id, h.id, h.clusterID, name, t.severity, suppressed, last).Scan(&id)
+	err := s.pool.QueryRow(ctx, `INSERT INTO mon_problems (trigger_id, host_id, cluster_id, name, severity, suppressed, last_value, value_changed_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT DO NOTHING RETURNING id`, t.id, h.id, h.clusterID, name, t.severity, suppressed, last, now).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -660,7 +703,16 @@ func (s *Service) openProblem(ctx context.Context, cfg *engConfig, h *engHost, t
 }
 
 func (s *Service) resolveProblem(ctx context.Context, p openProblem, h *engHost, why string) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE mon_problems SET resolved_at = now() WHERE id = $1 AND resolved_at IS NULL`, p.id)
+	return s.endProblem(ctx, p, h, why, "")
+}
+
+// closeProblem ends a problem that did not recover, such as autoclose.
+func (s *Service) closeProblem(ctx context.Context, p openProblem, h *engHost, why string) error {
+	return s.endProblem(ctx, p, h, why, why)
+}
+
+func (s *Service) endProblem(ctx context.Context, p openProblem, h *engHost, why, closedReason string) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE mon_problems SET resolved_at = now(), closed_reason = $2 WHERE id = $1 AND resolved_at IS NULL`, p.id, closedReason)
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
 	}

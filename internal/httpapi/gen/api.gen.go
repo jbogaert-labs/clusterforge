@@ -16397,6 +16397,44 @@ type MonMacro struct {
 	Value string `json:"value"`
 }
 
+// MonMute defines model for MonMute.
+type MonMute struct {
+	ClusterId   nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
+	ClusterName string                                `json:"cluster_name"`
+	CreatedAt   time.Time                             `json:"created_at"`
+	CreatedBy   string                                `json:"created_by"`
+	HostId      nullable.Nullable[openapi_types.UUID] `json:"host_id"`
+	HostName    string                                `json:"host_name"`
+	Id          openapi_types.UUID                    `json:"id"`
+	Reason      string                                `json:"reason"`
+	TriggerId   nullable.Nullable[openapi_types.UUID] `json:"trigger_id"`
+	TriggerName string                                `json:"trigger_name"`
+	Until       time.Time                             `json:"until"`
+}
+
+// MonMuteInput defines model for MonMuteInput.
+type MonMuteInput struct {
+	ClusterId nullable.Nullable[openapi_types.UUID] `json:"cluster_id,omitempty"`
+	HostId    nullable.Nullable[openapi_types.UUID] `json:"host_id,omitempty"`
+	Reason    *string                               `json:"reason,omitempty"`
+	TriggerId nullable.Nullable[openapi_types.UUID] `json:"trigger_id,omitempty"`
+	Until     time.Time                             `json:"until"`
+}
+
+// MonNoiseRow defines model for MonNoiseRow.
+type MonNoiseRow struct {
+	Acked      int     `json:"acked"`
+	Autoclosed int     `json:"autoclosed"`
+	AvgMinutes float32 `json:"avg_minutes"`
+	Hosts      int     `json:"hosts"`
+	Name       string  `json:"name"`
+	Opened     int     `json:"opened"`
+
+	// Short Resolved by itself within 15 minutes without anyone acting
+	Short     int                                   `json:"short"`
+	TriggerId nullable.Nullable[openapi_types.UUID] `json:"trigger_id"`
+}
+
 // MonProblem defines model for MonProblem.
 type MonProblem struct {
 	AcknowledgedAt nullable.Nullable[time.Time] `json:"acknowledged_at"`
@@ -16450,6 +16488,18 @@ type MonProxyStats struct {
 	Checks   int64 `json:"checks"`
 	Failures int64 `json:"failures"`
 	LogLines int64 `json:"log_lines"`
+}
+
+// MonSettings defines model for MonSettings.
+type MonSettings struct {
+	// AutocloseDays Close a problem whose value did not change for this many days; 0 is off
+	AutocloseDays int `json:"autoclose_days"`
+
+	// GroupThreshold From this many hosts with the same trigger, one alert for all; 0 is off
+	GroupThreshold int `json:"group_threshold"`
+
+	// NoiseReport Send the weekly noise report on Monday morning
+	NoiseReport bool `json:"noise_report"`
 }
 
 // MonStep defines model for MonStep.
@@ -22536,6 +22586,11 @@ type GetMapParams struct {
 // GetMapParamsLayer defines parameters for GetMap.
 type GetMapParamsLayer string
 
+// GetMonitorNoiseParams defines parameters for GetMonitorNoise.
+type GetMonitorNoiseParams struct {
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
 // ListMonitorProblemsParams defines parameters for ListMonitorProblems.
 type ListMonitorProblemsParams struct {
 	Resolved *bool `form:"resolved,omitempty" json:"resolved,omitempty"`
@@ -23622,8 +23677,14 @@ type CheckMonitorHostJSONRequestBody = MonCheckInput
 // UpdateMonitorItemJSONRequestBody defines body for UpdateMonitorItem for application/json ContentType.
 type UpdateMonitorItemJSONRequestBody = MonItemInput
 
+// CreateMonitorMuteJSONRequestBody defines body for CreateMonitorMute for application/json ContentType.
+type CreateMonitorMuteJSONRequestBody = MonMuteInput
+
 // AckMonitorProblemJSONRequestBody defines body for AckMonitorProblem for application/json ContentType.
 type AckMonitorProblemJSONRequestBody = MonAckInput
+
+// PutMonitorSettingsJSONRequestBody defines body for PutMonitorSettings for application/json ContentType.
+type PutMonitorSettingsJSONRequestBody = MonSettings
 
 // CreateMonitorTemplateJSONRequestBody defines body for CreateMonitorTemplate for application/json ContentType.
 type CreateMonitorTemplateJSONRequestBody = MonTemplateInput
@@ -25316,6 +25377,18 @@ type ServerInterface interface {
 	// DeleteMonitorLink Remove a template link (admin, plugin monitoring)
 	// (DELETE /monitor/links/{linkId})
 	DeleteMonitorLink(w http.ResponseWriter, r *http.Request, linkId openapi_types.UUID)
+	// ListMonitorMutes Mutes that are still running (plugin monitoring)
+	// (GET /monitor/mutes)
+	ListMonitorMutes(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorMute Mute the alerts of a trigger, host or cluster until a moment (admin, plugin monitoring)
+	// (POST /monitor/mutes)
+	CreateMonitorMute(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorMute End a mute now (admin, plugin monitoring)
+	// (DELETE /monitor/mutes/{muteId})
+	DeleteMonitorMute(w http.ResponseWriter, r *http.Request, muteId openapi_types.UUID)
+	// GetMonitorNoise The triggers that fired most in the last days without anyone acting (plugin monitoring)
+	// (GET /monitor/noise)
+	GetMonitorNoise(w http.ResponseWriter, r *http.Request, params GetMonitorNoiseParams)
 	// ListMonitorProblems Open problems, or with resolved=true also those resolved in the last 7 days (plugin monitoring)
 	// (GET /monitor/problems)
 	ListMonitorProblems(w http.ResponseWriter, r *http.Request, params ListMonitorProblemsParams)
@@ -25328,6 +25401,12 @@ type ServerInterface interface {
 	// DeleteMonitorProxy Forget a proxy that is no longer alive; its hosts go to the others (admin, plugin monitoring)
 	// (DELETE /monitor/proxies/{name})
 	DeleteMonitorProxy(w http.ResponseWriter, r *http.Request, name string)
+	// GetMonitorSettings Noise settings of the plugin monitoring
+	// (GET /monitor/settings)
+	GetMonitorSettings(w http.ResponseWriter, r *http.Request)
+	// PutMonitorSettings Change the noise settings (admin, plugin monitoring)
+	// (PUT /monitor/settings)
+	PutMonitorSettings(w http.ResponseWriter, r *http.Request)
 	// ListMonitorTemplates Monitoring templates with their counts (plugin monitoring)
 	// (GET /monitor/templates)
 	ListMonitorTemplates(w http.ResponseWriter, r *http.Request)
@@ -28886,6 +28965,30 @@ func (_ Unimplemented) DeleteMonitorLink(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMonitorMutes Mutes that are still running (plugin monitoring)
+// (GET /monitor/mutes)
+func (_ Unimplemented) ListMonitorMutes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorMute Mute the alerts of a trigger, host or cluster until a moment (admin, plugin monitoring)
+// (POST /monitor/mutes)
+func (_ Unimplemented) CreateMonitorMute(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorMute End a mute now (admin, plugin monitoring)
+// (DELETE /monitor/mutes/{muteId})
+func (_ Unimplemented) DeleteMonitorMute(w http.ResponseWriter, r *http.Request, muteId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorNoise The triggers that fired most in the last days without anyone acting (plugin monitoring)
+// (GET /monitor/noise)
+func (_ Unimplemented) GetMonitorNoise(w http.ResponseWriter, r *http.Request, params GetMonitorNoiseParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMonitorProblems Open problems, or with resolved=true also those resolved in the last 7 days (plugin monitoring)
 // (GET /monitor/problems)
 func (_ Unimplemented) ListMonitorProblems(w http.ResponseWriter, r *http.Request, params ListMonitorProblemsParams) {
@@ -28907,6 +29010,18 @@ func (_ Unimplemented) ListMonitorProxies(w http.ResponseWriter, r *http.Request
 // DeleteMonitorProxy Forget a proxy that is no longer alive; its hosts go to the others (admin, plugin monitoring)
 // (DELETE /monitor/proxies/{name})
 func (_ Unimplemented) DeleteMonitorProxy(w http.ResponseWriter, r *http.Request, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorSettings Noise settings of the plugin monitoring
+// (GET /monitor/settings)
+func (_ Unimplemented) GetMonitorSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutMonitorSettings Change the noise settings (admin, plugin monitoring)
+// (PUT /monitor/settings)
+func (_ Unimplemented) PutMonitorSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42529,6 +42644,93 @@ func (siw *ServerInterfaceWrapper) DeleteMonitorLink(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorMutes operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorMutes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorMutes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorMute operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorMute(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorMute(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorMute operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorMute(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "muteId" -------------
+	var muteId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "muteId", chi.URLParam(r, "muteId"), &muteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "muteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorMute(w, r, muteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorNoise operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorNoise(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMonitorNoiseParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorNoise(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorProblems operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorProblems(w http.ResponseWriter, r *http.Request) {
 
@@ -42619,6 +42821,34 @@ func (siw *ServerInterfaceWrapper) DeleteMonitorProxy(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteMonitorProxy(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutMonitorSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutMonitorSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMonitorSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -50273,6 +50503,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/values", wrapper.ListMonitorHostValues)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/settings", wrapper.GetMonitorSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/settings", wrapper.PutMonitorSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/mutes", wrapper.ListMonitorMutes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/mutes", wrapper.CreateMonitorMute)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/mutes/{muteId}", wrapper.DeleteMonitorMute)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/noise", wrapper.GetMonitorNoise)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/modlab", wrapper.GetModlab)

@@ -528,6 +528,10 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return s
 	case "monitor.problem_resolved":
 		return fmt.Sprintf("Opgelost op %s: %s", str(p, "host"), str(p, "name"))
+	case "monitor.problem_grouped":
+		return fmt.Sprintf("%s op %s hosts", str(p, "name"), num(p["count"]))
+	case "monitor.group_resolved":
+		return fmt.Sprintf("Opgelost op alle hosts: %s", str(p, "name"))
 	case "monitor.proxy_lost":
 		return fmt.Sprintf("Monitoringproxy %s gestopt; zijn hosts gaan naar de andere proxies", r.SubjectID)
 	case "monitor.proxy_back":

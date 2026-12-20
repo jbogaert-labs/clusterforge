@@ -1994,6 +1994,17 @@ type MonItemValue struct {
 	CheckedAt time.Time
 }
 
+type MonMute struct {
+	ID        uuid.UUID
+	TriggerID *uuid.UUID
+	HostID    *uuid.UUID
+	ClusterID *uuid.UUID
+	Until     time.Time
+	Reason    string
+	CreatedBy string
+	CreatedAt time.Time
+}
+
 type MonProblem struct {
 	ID             uuid.UUID
 	TriggerID      *uuid.UUID
@@ -2008,6 +2019,8 @@ type MonProblem struct {
 	Suppressed     string
 	LastValue      string
 	Comments       []byte
+	ValueChangedAt time.Time
+	ClosedReason   string
 }
 
 type MonProxy struct {
@@ -2019,6 +2032,11 @@ type MonProxy struct {
 	Stats     []byte
 	Address   string
 	LogsOk    bool
+}
+
+type MonSetting struct {
+	Key   string
+	Value []byte
 }
 
 type MonTemplate struct {

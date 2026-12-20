@@ -25,11 +25,18 @@ export type MonProxy = components["schemas"]["MonProxy"];
 export type MonCheckResult = components["schemas"]["MonCheckResult"];
 export type MonProblem = components["schemas"]["MonProblem"];
 export type MonItemValue = components["schemas"]["MonItemValue"];
+export type MonSettings = components["schemas"]["MonSettings"];
+export type MonMute = components["schemas"]["MonMute"];
+export type MonMuteInput = components["schemas"]["MonMuteInput"];
+export type MonNoiseRow = components["schemas"]["MonNoiseRow"];
 
 const root = ["monitor"];
 
 export function useMonTemplates() {
-  return useQuery({ queryKey: [...root, "templates"], queryFn: () => call<MonTemplate[]>("GET", "/monitor/templates") });
+  return useQuery({
+    queryKey: [...root, "templates"],
+    queryFn: () => call<MonTemplate[]>("GET", "/monitor/templates"),
+  });
 }
 
 export function useMonTemplate(id: string | null) {
@@ -41,7 +48,10 @@ export function useMonTemplate(id: string | null) {
 }
 
 export function useMonHosts() {
-  return useQuery({ queryKey: [...root, "hosts"], queryFn: () => call<MonHost[]>("GET", "/monitor/hosts") });
+  return useQuery({
+    queryKey: [...root, "hosts"],
+    queryFn: () => call<MonHost[]>("GET", "/monitor/hosts"),
+  });
 }
 
 export function useMonProxies() {
@@ -55,7 +65,11 @@ export function useMonProxies() {
 export function useMonProblems(resolved: boolean) {
   return useQuery({
     queryKey: [...root, "problems", resolved],
-    queryFn: () => call<MonProblem[]>("GET", `/monitor/problems${resolved ? "?resolved=true" : ""}`),
+    queryFn: () =>
+      call<MonProblem[]>(
+        "GET",
+        `/monitor/problems${resolved ? "?resolved=true" : ""}`,
+      ),
     refetchInterval: 15_000,
   });
 }
@@ -69,6 +83,27 @@ export function useMonValues(host: string | null) {
   });
 }
 
+export function useMonSettings() {
+  return useQuery({
+    queryKey: [...root, "settings"],
+    queryFn: () => call<MonSettings>("GET", "/monitor/settings"),
+  });
+}
+
+export function useMonMutes() {
+  return useQuery({
+    queryKey: [...root, "mutes"],
+    queryFn: () => call<MonMute[]>("GET", "/monitor/mutes"),
+  });
+}
+
+export function useMonNoise(days: number) {
+  return useQuery({
+    queryKey: [...root, "noise", days],
+    queryFn: () => call<MonNoiseRow[]>("GET", `/monitor/noise?days=${days}`),
+  });
+}
+
 // useMonMutation runs a write and refreshes everything of the plugin.
 export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
   const qc = useQueryClient();
@@ -79,35 +114,54 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
 }
 
 export const monApi = {
-  createTemplate: (b: MonTemplateInput) => call<MonTemplate>("POST", "/monitor/templates", b),
-  updateTemplate: (id: string, b: MonTemplateInput) => call<MonTemplate>("PUT", `/monitor/templates/${id}`, b),
-  deleteTemplate: (id: string) => call<void>("DELETE", `/monitor/templates/${id}`),
-  createItem: (tpl: string, b: MonItemInput) => call<MonItem>("POST", `/monitor/templates/${tpl}/items`, b),
-  updateItem: (id: string, b: MonItemInput) => call<MonItem>("PUT", `/monitor/items/${id}`, b),
+  createTemplate: (b: MonTemplateInput) =>
+    call<MonTemplate>("POST", "/monitor/templates", b),
+  updateTemplate: (id: string, b: MonTemplateInput) =>
+    call<MonTemplate>("PUT", `/monitor/templates/${id}`, b),
+  deleteTemplate: (id: string) =>
+    call<void>("DELETE", `/monitor/templates/${id}`),
+  createItem: (tpl: string, b: MonItemInput) =>
+    call<MonItem>("POST", `/monitor/templates/${tpl}/items`, b),
+  updateItem: (id: string, b: MonItemInput) =>
+    call<MonItem>("PUT", `/monitor/items/${id}`, b),
   deleteItem: (id: string) => call<void>("DELETE", `/monitor/items/${id}`),
-  createTrigger: (tpl: string, b: MonTriggerInput) => call<MonTrigger>("POST", `/monitor/templates/${tpl}/triggers`, b),
-  updateTrigger: (id: string, b: MonTriggerInput) => call<MonTrigger>("PUT", `/monitor/triggers/${id}`, b),
-  deleteTrigger: (id: string) => call<void>("DELETE", `/monitor/triggers/${id}`),
-  createLink: (tpl: string, b: MonLinkInput) => call<MonLink>("POST", `/monitor/templates/${tpl}/links`, b),
+  createTrigger: (tpl: string, b: MonTriggerInput) =>
+    call<MonTrigger>("POST", `/monitor/templates/${tpl}/triggers`, b),
+  updateTrigger: (id: string, b: MonTriggerInput) =>
+    call<MonTrigger>("PUT", `/monitor/triggers/${id}`, b),
+  deleteTrigger: (id: string) =>
+    call<void>("DELETE", `/monitor/triggers/${id}`),
+  createLink: (tpl: string, b: MonLinkInput) =>
+    call<MonLink>("POST", `/monitor/templates/${tpl}/links`, b),
   deleteLink: (id: string) => call<void>("DELETE", `/monitor/links/${id}`),
   createHost: (b: MonHostInput) => call<MonHost>("POST", "/monitor/hosts", b),
-  updateHost: (id: string, b: MonHostInput) => call<MonHost>("PUT", `/monitor/hosts/${id}`, b),
+  updateHost: (id: string, b: MonHostInput) =>
+    call<MonHost>("PUT", `/monitor/hosts/${id}`, b),
   deleteHost: (id: string) => call<void>("DELETE", `/monitor/hosts/${id}`),
-  checkHost: (id: string, key: string) => call<MonCheckResult>("POST", `/monitor/hosts/${id}/check`, { key }),
-  ackProblem: (id: string, message: string, close: boolean) => call<MonProblem>("POST", `/monitor/problems/${id}/ack`, { message, close }),
-  deleteProxy: (name: string) => call<void>("DELETE", `/monitor/proxies/${encodeURIComponent(name)}`),
+  checkHost: (id: string, key: string) =>
+    call<MonCheckResult>("POST", `/monitor/hosts/${id}/check`, { key }),
+  ackProblem: (id: string, message: string, close: boolean) =>
+    call<MonProblem>("POST", `/monitor/problems/${id}/ack`, { message, close }),
+  saveSettings: (b: MonSettings) =>
+    call<MonSettings>("PUT", "/monitor/settings", b),
+  createMute: (b: MonMuteInput) => call<MonMute>("POST", "/monitor/mutes", b),
+  deleteMute: (id: string) => call<void>("DELETE", `/monitor/mutes/${id}`),
+  deleteProxy: (name: string) =>
+    call<void>("DELETE", `/monitor/proxies/${encodeURIComponent(name)}`),
 };
 
 // Severity 0-5 as in Zabbix.
 export function severityLabel(s: number): string {
-  return [
-    tr("p.monitor.sev_0"),
-    tr("p.monitor.sev_1"),
-    tr("p.monitor.sev_2"),
-    tr("p.monitor.sev_3"),
-    tr("p.monitor.sev_4"),
-    tr("p.monitor.sev_5"),
-  ][s] ?? String(s);
+  return (
+    [
+      tr("p.monitor.sev_0"),
+      tr("p.monitor.sev_1"),
+      tr("p.monitor.sev_2"),
+      tr("p.monitor.sev_3"),
+      tr("p.monitor.sev_4"),
+      tr("p.monitor.sev_5"),
+    ][s] ?? String(s)
+  );
 }
 
 export function severityTone(s: number): "slate" | "blue" | "amber" | "red" {
@@ -151,6 +205,8 @@ export function textToMacros(s: string): MonMacro[] {
     .filter(Boolean)
     .map((l) => {
       const i = l.indexOf("=");
-      return i < 0 ? { macro: l, value: "" } : { macro: l.slice(0, i).trim(), value: l.slice(i + 1).trim() };
+      return i < 0
+        ? { macro: l, value: "" }
+        : { macro: l.slice(0, i).trim(), value: l.slice(i + 1).trim() };
     });
 }

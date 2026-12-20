@@ -28,4 +28,18 @@ func TestMonitorMessage(t *testing.T) {
 	if _, ok := monitorMessage(e); ok {
 		t.Fatal("notify=false must not alert")
 	}
+
+	g := audit.Entry{Action: "monitor.problem_grouped", Payload: map[string]any{
+		"group": "t:1", "name": "ClamAV old", "severity": float64(3), "count": float64(5), "hosts": []any{"n1", "n2"}, "notify": true,
+	}}
+	if m, ok := monitorMessage(g); !ok || m.Title != "ClamAV old op 5 hosts" || m.Priority != 3 {
+		t.Fatalf("grouped: %+v", m)
+	}
+	if k, _, _ := ProblemKey(g); k != "monitorgroup:t:1" {
+		t.Fatalf("group key %s", k)
+	}
+	g.Action = "monitor.group_resolved"
+	if _, _, resolve := ProblemKey(g); !resolve {
+		t.Fatal("group resolved")
+	}
 }

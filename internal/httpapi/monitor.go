@@ -275,3 +275,62 @@ func (s *Server) ListMonitorHostValues(w http.ResponseWriter, r *http.Request, i
 	v, err := s.monitor.LatestValues(r.Context(), id)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
+
+func (s *Server) GetMonitorSettings(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.Settings(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) PutMonitorSettings(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.Settings
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveSettings(r.Context(), actor, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) ListMonitorMutes(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.ListMutes(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) CreateMonitorMute(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.monitorReady(w) {
+		return
+	}
+	var in monitor.MuteInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.CreateMute(r.Context(), events.User(p.User.ID), p.User.Username, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) DeleteMonitorMute(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteMute(r.Context(), actor, id))
+}
+
+func (s *Server) GetMonitorNoise(w http.ResponseWriter, r *http.Request, params gen.GetMonitorNoiseParams) {
+	if !s.monitorReady(w) {
+		return
+	}
+	days := 7
+	if params.Days != nil {
+		days = *params.Days
+	}
+	v, err := s.monitor.Noise(r.Context(), days)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}

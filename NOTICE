@@ -1,0 +1,18 @@
+ClusterForge
+Copyright (C) the ClusterForge authors
+Licensed under the GNU Affero General Public License v3.0 (see LICENSE).
+
+This product includes third-party material:
+
+Zabbix templates
+  Files: internal/monitor/zabbix/*.yaml
+  Source: https://git.zabbix.com/projects/ZBX/repos/zabbix (branch release/7.0, templates/)
+  Copyright (C) Zabbix SIA
+  License: GNU Affero General Public License v3.0
+  The files are unmodified copies, shipped as optional import packs for the
+  monitoring plugin. See internal/monitor/zabbix/README.md for the exact
+  upstream paths and how to update them.
+
+"Zabbix" is a trademark of Zabbix SIA. ClusterForge is not affiliated with or
+endorsed by Zabbix SIA; the name is only used to describe import and
+compatibility features.

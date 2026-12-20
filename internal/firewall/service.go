@@ -842,6 +842,21 @@ func (s *Service) Loop(ctx context.Context) {
 	}
 }
 
+// loopError is the apply error autoLoop writes. It is cleared once the
+// hour is over (clearLoopError): left standing, it said "apply failed" on
+// nodes long after the pause, also where the brake had stopped every run.
+const loopError = "het plan blijft veranderen: drie keer automatisch toegepast in een uur; automatisch toepassen staat een uur stil voor deze node (kijk de aanleiding in de laatste taken na)"
+
+// clearLoopError removes an apply error of autoLoop whose hour is over.
+func (s *Service) clearLoopError(ctx context.Context, n Node, now time.Time) {
+	if n.ApplyError != loopError || n.ApplyFailedAt == nil || now.Sub(*n.ApplyFailedAt) < time.Hour {
+		return
+	}
+	if _, err := s.pool.Exec(ctx, `UPDATE firewall_nodes SET apply_error = '', apply_failed_at = NULL WHERE node_id = $1 AND apply_error = $2`, n.NodeID, loopError); err != nil {
+		s.log.Debug("melding van de lus wissen mislukt", "node", n.Hostname, "err", err)
+	}
+}
+
 // autoLoop telt de automatische taken per node: meer dan drie in een uur
 // is een lus; dan stopt het automatisch toepassen voor die node een uur en
 // staat de reden bij de node.
@@ -862,7 +877,7 @@ func (s *Service) autoLoop(id uuid.UUID, now time.Time) bool {
 		if len(keep) == 3 {
 			s.autoRuns[id] = append(keep, now)
 			_, _ = s.pool.Exec(context.Background(), `UPDATE firewall_nodes SET apply_error = $2, apply_failed_at = now() WHERE node_id = $1`, id,
-				"het plan blijft veranderen: drie keer automatisch toegepast in een uur; automatisch toepassen staat een uur stil voor deze node (kijk de aanleiding in de laatste taken na)")
+				loopError)
 		}
 		return true
 	}
@@ -909,6 +924,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		}
 	}
 	for _, n := range nodes {
+		s.clearLoopError(ctx, n, now)
 		if !n.Enabled() && n.Supported && n.Online && n.hasKeepalived() {
 			// Testlijst 2, 1.4: ook zonder beheer kijken of ufw VRRP van de
 			// andere nodes binnenlaat; alleen lezen.

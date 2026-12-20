@@ -10,6 +10,11 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Fixed
+- **Firewall: the plan no longer keeps changing between rounds.** Listening ports and rule groups are now put in a fixed order before the plan hash is taken, and UDP sockets of unknown software in the ephemeral range (32768 and up) are treated as client ports instead of services. Both made the plan differ on every round, which ran automatic apply three times an hour and stopped it with "the plan keeps changing".
+- **Firewall: rpcbind and corosync are recognised.** On Proxmox hosts, rpcbind (111/tcp+udp) and corosync (5404-5412/udp) are no longer shown as unknown software open to the whole LAN: they are open to the other cluster members only, and fall back to the LAN when no members are known so a Proxmox cluster is never cut off. On an NFS server, 111 stays open to the LAN for the clients. A socket that systemd holds for these services is recognised by its port.
+- **Firewall: the "plan keeps changing" message is cleared** once its one-hour pause is over, instead of staying on the node after the pause.
+
 ## [0.17.0] - 2026-12-20
 
 Monitoring templates are now built on the official Zabbix templates and extended with what ClusterForge already knows, and media gets a ZFS actions API for its disk management.

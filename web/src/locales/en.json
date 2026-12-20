@@ -9386,6 +9386,7 @@
   "p.nodes.elke_lifecycle": "Any lifecycle",
   "p.nodes.geen_nodes_gevonden_met_dit": "No nodes found with this filter.",
   "p.nodes.in_clusters": "Clusters: {count}",
+  "p.nodes.uit_dienst_verborgen": "{count} decommissioned hidden",
   "p.nodes.installeer_de_agent_op_een": "Install the agent on a server; it then registers itself. Or add a node by hand.",
   "p.nodes.naar": " · to {cluster_name}",
   "p.nodes.nog_geen_nodes": "No nodes yet.",

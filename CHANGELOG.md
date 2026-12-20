@@ -8,6 +8,13 @@ All notable changes to ClusterForge are listed here. The format follows [Keep a 
 
 A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z` on `main`). The release workflow then builds the images and attaches the agents; when the release has no notes, it fills them from this file (the `## [X.Y.Z]` section).
 
+## [Unreleased]
+
+### Changed
+- Menu badges only count red items (down, critical). Orange items stay in "What should I do", but no longer fill the menu with 99+.
+- Nodes and Clusters: drift and an old backup still show in the Attention column, but no longer count as attention in the tiles and the "Only with attention" filter.
+- Nodes: decommissioned nodes are hidden from the list and the tiles; a link shows them (the lifecycle filter still works).
+
 ## [0.14.1] - 2026-12-20
 
 ### Security

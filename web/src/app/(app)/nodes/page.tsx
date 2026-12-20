@@ -70,10 +70,11 @@ function NodesInner() {
     badBackup: !!backupOf.get(n.id) && backupOf.get(n.id) !== "ok",
     lifecycle: n.lifecycle !== "active",
   });
-  const needsAttention = (n: Node) => {
-    const a = attentionOf(n);
-    return !n.agent || (n.status !== "healthy" && n.status !== "unknown") || a.drift || a.badBackup;
-  };
+  // Drift en een oude back-up staan in de kolom Aandacht, maar tellen niet
+  // mee (beoordeling GUI v2, 20/12): bijna elke node had drift, waardoor
+  // "aandacht" niets meer zei. Een node uit dienst vraagt nooit aandacht.
+  const retired = (n: Node) => n.lifecycle === "decommissioned";
+  const needsAttention = (n: Node) => !retired(n) && (!n.agent || (n.status !== "healthy" && n.status !== "unknown"));
 
   // De clusters met hun aantal nodes, voor de filter en de kopregels.
   const clusters = useMemo(() => {
@@ -103,12 +104,16 @@ function NodesInner() {
         n.status_reason.toLowerCase().includes(s));
     const key = (n: Node) => (n.cluster_id ? `0${n.cluster_name ?? ""}` : "1");
     return (nodes.data ?? [])
+      // Uit dienst alleen als je daarop filtert.
+      .filter((n) => lifecycle !== "" || !retired(n))
       .filter(match)
       .sort((a, b) => key(a).localeCompare(key(b), fmtLocale()) || a.hostname.localeCompare(b.hostname, fmtLocale(), { numeric: true }));
   }, [nodes.data, search, lifecycle, cluster]);
   const visible = onlyAttention ? rows.filter(needsAttention) : rows;
 
-  const all = nodes.data ?? [];
+  // De tegels tellen nodes uit dienst niet mee.
+  const all = (nodes.data ?? []).filter((n) => !retired(n));
+  const retiredCount = (nodes.data ?? []).length - all.length;
   const healthy = all.filter((n) => n.agent && n.status === "healthy").length;
   const attention = all.filter(needsAttention).length;
   const noAgent = all.filter((n) => !n.agent).length;
@@ -203,6 +208,11 @@ function NodesInner() {
                 <span className="text-sm text-slate-500" aria-live="polite">
                   {tr("c.list.getoond", { shown: visible.length, total: all.length })}
                 </span>
+              )}
+              {lifecycle === "" && retiredCount > 0 && (
+                <button type="button" className="text-sm text-sky-700 underline dark:text-sky-400" onClick={() => setLifecycle("decommissioned")}>
+                  {tr("p.nodes.uit_dienst_verborgen", { count: retiredCount })}
+                </button>
               )}
             </div>
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">

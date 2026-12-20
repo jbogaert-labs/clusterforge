@@ -10,6 +10,14 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Added
+- **ZFS actions API** (plugin ZFS, for the disk management of media). There is a new API token purpose, *ZFS actions* (scope `zfs`, all clusters), with three routes:
+  - `GET /api/v1/zfs/hosts` lists the Proxmox hosts with an agent.
+  - `GET /api/v1/zfs/hosts/{node}` reads the pools with their devices, the datasets, the snapshots and the ARC of one host.
+  - `POST /api/v1/zfs/hosts/{node}/actions` runs one action from a fixed list: scrub, create or destroy a snapshot, add a vdev, attach, replace or expand a disk, add a log, cache or special device, remove a log or cache device, autoexpand/autotrim, create a dataset or set its properties, set the ARC limit, import a pool that another system (such as TrueNAS) exported, and bind a dataset into a container read-only or read-write.
+
+  Every action is checked against a fresh state of the host and can be a dry run. Nothing passes `-f`. A new disk must be an empty whole disk, checked again on the host. There is no free shell and no way to destroy a pool or a dataset. Every run is logged as `zfs.action_done` or `zfs.action_failed`. See `docs/zfs-actions.md`.
+
 ## [0.16.0] - 2026-12-20
 
 This release adds a monitoring plugin that can take over from Zabbix: templates, items, triggers, problems and alert actions inside ClusterForge, fed by the agents that are already installed. Zabbix keeps running next to it; hosts switch over one at a time. The plugin is off by default.

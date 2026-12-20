@@ -2248,6 +2248,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/hosts/{hostId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read one item key for this host now, through its proxy (admin, plugin monitoring) */
+        post: operations["checkMonitorHost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/proxies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The monitoring proxies (cf-monproxy) and how many hosts each checks (plugin monitoring) */
+        get: operations["listMonitorProxies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/proxies/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget a proxy that is no longer alive; its hosts go to the others (admin, plugin monitoring) */
+        delete: operations["deleteMonitorProxy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/problems": {
         parameters: {
             query?: never;
@@ -23430,6 +23485,8 @@ export interface components {
             macros?: components["schemas"]["MonMacro"][];
             tags?: components["schemas"]["MonTag"][];
             enabled?: boolean;
+            /** @description Fix the proxy of this host; empty lets ClusterForge choose, absent leaves it */
+            proxy?: string | null;
         };
         MonHost: {
             /** Format: uuid */
@@ -23451,6 +23508,43 @@ export interface components {
             cluster_id: string | null;
             cluster_name: string;
             templates: string[];
+            /** @description The proxy that checks this host; empty when none */
+            proxy: string;
+            /** @description The proxy was chosen by hand */
+            proxy_fixed: boolean;
+        };
+        MonCheckInput: {
+            /** @example net.tcp.service[ssh] */
+            key: string;
+        };
+        MonCheckResult: {
+            value: string;
+            error?: string;
+            proxy: string;
+            took_ms: number;
+        };
+        MonProxyStats: {
+            /** Format: int64 */
+            checks: number;
+            /** Format: int64 */
+            failures: number;
+            /** Format: int64 */
+            log_lines: number;
+        };
+        MonProxy: {
+            name: string;
+            hostname: string;
+            address: string;
+            version: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            last_seen: string;
+            alive: boolean;
+            /** @description The VictoriaLogs next to the proxy answers */
+            logs_ok: boolean;
+            stats: components["schemas"]["MonProxyStats"];
+            hosts: number;
         };
         MonProblem: {
             /** Format: uuid */
@@ -28409,6 +28503,81 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    checkMonitorHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonCheckInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonCheckResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorProxies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonProxy"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorProxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listMonitorProblems: {

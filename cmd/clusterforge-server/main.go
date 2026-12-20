@@ -88,6 +88,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
 	"github.com/Jonasz1996/clusterforge/internal/modlab"
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
+	"github.com/Jonasz1996/clusterforge/internal/monproxy"
 	"github.com/Jonasz1996/clusterforge/internal/netreqs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
@@ -187,6 +188,11 @@ func run(args []string) error {
 		return migrateOnly()
 	case "healthcheck":
 		return healthcheck()
+	case "monproxy":
+		// The monitoring proxy (plugin monitoring), in its own container.
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return monproxy.Run(ctx, monproxy.FromEnv(version), newLogger(os.Getenv("CF_LOG_LEVEL")))
 	case "update-script":
 		// Installaties zonder agent (docs/updating.md, één bepaalde versie): het script
 		// van de zelfupdate (back-up, nieuw image, healthcheck,
@@ -244,6 +250,7 @@ func usage() error {
   user break-glass <name> on|off          mark the break-glass account
   db selfheal [<cluster> auto|notify|off] show or set MariaDB self-healing
   healthcheck                             exit 0 when the server is healthy
+  monproxy                                run a monitoring proxy (plugin monitoring)
   update-script <image>                   print the update script for that image
   version                                 print the version`)
 }
@@ -441,6 +448,12 @@ func serve() error {
 	zbp := zabbixpacks.NewService(pool, ev, runner, bus, zba, log)
 	// Own Zabbix-style monitoring (plugin monitoring, plan 20/12).
 	mon := monitor.NewService(pool, ev, log)
+	mon.SetConn(bus.Conn())
+	mon.SetEnabled(func() bool { return plg.Enabled(monitor.Plugin) })
+	if err := mon.LoadProxyToken(ctx); err != nil {
+		log.Warn("monitoring: proxytoken lezen mislukt; proxies kunnen niet verbinden", "err", err)
+	}
+	bus.SetProxyAuth(mon.ProxyAuth)
 	// Fase 21: Docker-stacks via agentprotocol 33 en runs.
 	stk := stacks.NewService(pool, ev, runner, bus, log)
 	stk.Box = box
@@ -814,6 +827,7 @@ func serve() error {
 		plg.Go(ctx, plugins.LoopOwner(name), name, startLoop, run)
 	}
 	loop("hub", hub.Run)
+	loop("monitor", mon.Run)
 	loop("releasecheck", abt.Loop)
 	loop("eval", eval.Run)
 	loop("ingest", ingest.Run)

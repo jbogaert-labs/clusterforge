@@ -21,6 +21,8 @@ export type MonHost = components["schemas"]["MonHost"];
 export type MonHostInput = components["schemas"]["MonHostInput"];
 export type MonTag = components["schemas"]["MonTag"];
 export type MonMacro = components["schemas"]["MonMacro"];
+export type MonProxy = components["schemas"]["MonProxy"];
+export type MonCheckResult = components["schemas"]["MonCheckResult"];
 
 const root = ["monitor"];
 
@@ -38,6 +40,14 @@ export function useMonTemplate(id: string | null) {
 
 export function useMonHosts() {
   return useQuery({ queryKey: [...root, "hosts"], queryFn: () => call<MonHost[]>("GET", "/monitor/hosts") });
+}
+
+export function useMonProxies() {
+  return useQuery({
+    queryKey: [...root, "proxies"],
+    queryFn: () => call<MonProxy[]>("GET", "/monitor/proxies"),
+    refetchInterval: 15_000,
+  });
 }
 
 // useMonMutation runs a write and refreshes everything of the plugin.
@@ -64,6 +74,8 @@ export const monApi = {
   createHost: (b: MonHostInput) => call<MonHost>("POST", "/monitor/hosts", b),
   updateHost: (id: string, b: MonHostInput) => call<MonHost>("PUT", `/monitor/hosts/${id}`, b),
   deleteHost: (id: string) => call<void>("DELETE", `/monitor/hosts/${id}`),
+  checkHost: (id: string, key: string) => call<MonCheckResult>("POST", `/monitor/hosts/${id}/check`, { key }),
+  deleteProxy: (name: string) => call<void>("DELETE", `/monitor/proxies/${encodeURIComponent(name)}`),
 };
 
 // Severity 0-5 as in Zabbix.

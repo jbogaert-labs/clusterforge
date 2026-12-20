@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/Jonasz1996/clusterforge/internal/monitor"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -64,6 +65,22 @@ func TestMonitorPlugin(t *testing.T) {
 	}
 	if s := c.do("GET", "/api/v1/monitor/problems?resolved=true", nil, nil); s != http.StatusOK {
 		t.Fatalf("problems: %d", s)
+	}
+	var proxies []monitor.Proxy
+	if s := c.do("GET", "/api/v1/monitor/proxies", nil, &proxies); s != http.StatusOK || len(proxies) != 0 {
+		t.Fatalf("proxies: %d %+v", s, proxies)
+	}
+	var dev monitor.Host
+	if s := c.do("POST", "/api/v1/monitor/hosts", map[string]any{"name": "ups", "address": "192.0.2.9", "mode": "cf"}, &dev); s != http.StatusCreated {
+		t.Fatalf("device: %d", s)
+	}
+	// No proxy runs in this test: the check says so instead of hanging.
+	var noProxy struct{ Code string }
+	if s := c.do("POST", "/api/v1/monitor/hosts/"+dev.ID.String()+"/check", map[string]any{"key": "icmpping"}, &noProxy); s != http.StatusBadRequest || noProxy.Code != "invalid" {
+		t.Fatalf("check without proxy: %d %+v", s, noProxy)
+	}
+	if s := c.do("PUT", "/api/v1/monitor/hosts/"+dev.ID.String(), map[string]any{"name": "ups", "address": "192.0.2.9", "mode": "cf", "proxy": "nope"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("unknown proxy: %d", s)
 	}
 
 	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)

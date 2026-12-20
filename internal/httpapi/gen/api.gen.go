@@ -16235,6 +16235,20 @@ type ModlabView struct {
 	Items []ModlabHost `json:"items"`
 }
 
+// MonCheckInput defines model for MonCheckInput.
+type MonCheckInput struct {
+	// Key Example: net.tcp.service[ssh]
+	Key string `json:"key"`
+}
+
+// MonCheckResult defines model for MonCheckResult.
+type MonCheckResult struct {
+	Error  *string `json:"error,omitempty"`
+	Proxy  string  `json:"proxy"`
+	TookMs float32 `json:"took_ms"`
+	Value  string  `json:"value"`
+}
+
 // MonHost defines model for MonHost.
 type MonHost struct {
 	Address     string                                `json:"address"`
@@ -16248,8 +16262,14 @@ type MonHost struct {
 	Mode        MonHostMode                           `json:"mode"`
 	Name        string                                `json:"name"`
 	NodeId      nullable.Nullable[openapi_types.UUID] `json:"node_id"`
-	Tags        []MonTag                              `json:"tags"`
-	Templates   []string                              `json:"templates"`
+
+	// Proxy The proxy that checks this host; empty when none
+	Proxy string `json:"proxy"`
+
+	// ProxyFixed The proxy was chosen by hand
+	ProxyFixed bool     `json:"proxy_fixed"`
+	Tags       []MonTag `json:"tags"`
+	Templates  []string `json:"templates"`
 }
 
 // MonHostKind defines model for MonHost.Kind.
@@ -16268,7 +16288,10 @@ type MonHostInput struct {
 	// Mode Who alerts during the switch from Zabbix
 	Mode *MonHostInputMode `json:"mode,omitempty"`
 	Name *string           `json:"name,omitempty"`
-	Tags *[]MonTag         `json:"tags,omitempty"`
+
+	// Proxy Fix the proxy of this host; empty lets ClusterForge choose, absent leaves it
+	Proxy nullable.Nullable[string] `json:"proxy,omitempty"`
+	Tags  *[]MonTag                 `json:"tags,omitempty"`
 }
 
 // MonHostInputMode Who alerts during the switch from Zabbix
@@ -16371,6 +16394,29 @@ type MonProblem struct {
 	// Suppressed Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted
 	Suppressed string                                `json:"suppressed"`
 	TriggerId  nullable.Nullable[openapi_types.UUID] `json:"trigger_id"`
+}
+
+// MonProxy defines model for MonProxy.
+type MonProxy struct {
+	Address  string    `json:"address"`
+	Alive    bool      `json:"alive"`
+	Hostname string    `json:"hostname"`
+	Hosts    int       `json:"hosts"`
+	LastSeen time.Time `json:"last_seen"`
+
+	// LogsOk The VictoriaLogs next to the proxy answers
+	LogsOk    bool          `json:"logs_ok"`
+	Name      string        `json:"name"`
+	StartedAt time.Time     `json:"started_at"`
+	Stats     MonProxyStats `json:"stats"`
+	Version   string        `json:"version"`
+}
+
+// MonProxyStats defines model for MonProxyStats.
+type MonProxyStats struct {
+	Checks   int64 `json:"checks"`
+	Failures int64 `json:"failures"`
+	LogLines int64 `json:"log_lines"`
 }
 
 // MonStep defines model for MonStep.
@@ -23537,6 +23583,9 @@ type CreateMonitorHostJSONRequestBody = MonHostInput
 // UpdateMonitorHostJSONRequestBody defines body for UpdateMonitorHost for application/json ContentType.
 type UpdateMonitorHostJSONRequestBody = MonHostInput
 
+// CheckMonitorHostJSONRequestBody defines body for CheckMonitorHost for application/json ContentType.
+type CheckMonitorHostJSONRequestBody = MonCheckInput
+
 // UpdateMonitorItemJSONRequestBody defines body for UpdateMonitorItem for application/json ContentType.
 type UpdateMonitorItemJSONRequestBody = MonItemInput
 
@@ -25216,6 +25265,9 @@ type ServerInterface interface {
 	// UpdateMonitorHost Change a host; for a node only mode, macros, tags and enabled (admin, plugin monitoring)
 	// (PUT /monitor/hosts/{hostId})
 	UpdateMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// CheckMonitorHost Read one item key for this host now, through its proxy (admin, plugin monitoring)
+	// (POST /monitor/hosts/{hostId}/check)
+	CheckMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
 	// DeleteMonitorItem Delete an item, unless dependent items use it (admin, plugin monitoring)
 	// (DELETE /monitor/items/{itemId})
 	DeleteMonitorItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
@@ -25228,6 +25280,12 @@ type ServerInterface interface {
 	// ListMonitorProblems Open problems, or with resolved=true also those resolved in the last 7 days (plugin monitoring)
 	// (GET /monitor/problems)
 	ListMonitorProblems(w http.ResponseWriter, r *http.Request, params ListMonitorProblemsParams)
+	// ListMonitorProxies The monitoring proxies (cf-monproxy) and how many hosts each checks (plugin monitoring)
+	// (GET /monitor/proxies)
+	ListMonitorProxies(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorProxy Forget a proxy that is no longer alive; its hosts go to the others (admin, plugin monitoring)
+	// (DELETE /monitor/proxies/{name})
+	DeleteMonitorProxy(w http.ResponseWriter, r *http.Request, name string)
 	// ListMonitorTemplates Monitoring templates with their counts (plugin monitoring)
 	// (GET /monitor/templates)
 	ListMonitorTemplates(w http.ResponseWriter, r *http.Request)
@@ -28756,6 +28814,12 @@ func (_ Unimplemented) UpdateMonitorHost(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CheckMonitorHost Read one item key for this host now, through its proxy (admin, plugin monitoring)
+// (POST /monitor/hosts/{hostId}/check)
+func (_ Unimplemented) CheckMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteMonitorItem Delete an item, unless dependent items use it (admin, plugin monitoring)
 // (DELETE /monitor/items/{itemId})
 func (_ Unimplemented) DeleteMonitorItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
@@ -28777,6 +28841,18 @@ func (_ Unimplemented) DeleteMonitorLink(w http.ResponseWriter, r *http.Request,
 // ListMonitorProblems Open problems, or with resolved=true also those resolved in the last 7 days (plugin monitoring)
 // (GET /monitor/problems)
 func (_ Unimplemented) ListMonitorProblems(w http.ResponseWriter, r *http.Request, params ListMonitorProblemsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorProxies The monitoring proxies (cf-monproxy) and how many hosts each checks (plugin monitoring)
+// (GET /monitor/proxies)
+func (_ Unimplemented) ListMonitorProxies(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorProxy Forget a proxy that is no longer alive; its hosts go to the others (admin, plugin monitoring)
+// (DELETE /monitor/proxies/{name})
+func (_ Unimplemented) DeleteMonitorProxy(w http.ResponseWriter, r *http.Request, name string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42269,6 +42345,32 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorHost(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// CheckMonitorHost operation middleware
+func (siw *ServerInterfaceWrapper) CheckMonitorHost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckMonitorHost(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteMonitorItem operation middleware
 func (siw *ServerInterfaceWrapper) DeleteMonitorItem(w http.ResponseWriter, r *http.Request) {
 
@@ -42371,6 +42473,46 @@ func (siw *ServerInterfaceWrapper) ListMonitorProblems(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMonitorProblems(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorProxies operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorProxies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorProxies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorProxy operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorProxy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorProxy(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -50007,6 +50149,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/monitor/hosts/{hostId}", wrapper.UpdateMonitorHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/hosts/{hostId}/check", wrapper.CheckMonitorHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/proxies", wrapper.ListMonitorProxies)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/proxies/{name}", wrapper.DeleteMonitorProxy)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/problems", wrapper.ListMonitorProblems)

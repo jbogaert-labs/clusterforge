@@ -9521,5 +9521,21 @@
 "%d afhankelijke items gebruiken %s als master; pas die eerst aan": "%d dependent items use %s as master; change those first",
 "%d afhankelijke items gebruiken %s als master; verwijder die eerst": "%d dependent items use %s as master; delete those first",
 "afhankelijk van %q: geen trigger met die naam in deze template": "depends on %q: no trigger with that name in this template",
-"kies precies één: een host, een cluster of een rol": "choose exactly one: a host, a cluster or a role"
+"kies precies één: een host, een cluster of een rol": "choose exactly one: a host, a cluster or a role",
+"ongeldige proxynaam": "invalid proxy name",
+"proxy %s is nog actief; stop hem eerst": "proxy %s is still active; stop it first",
+"onbekende proxy %q": "unknown proxy %q",
+"geen proxy bereikbaar": "no proxy reachable",
+"item-sleutel niet ondersteund door de proxy: %s": "item key not supported by the proxy: %s",
+"item-sleutel niet ondersteund door de proxy: dienst %q": "item key not supported by the proxy: service %q",
+"ongeldige poort %q": "invalid port %q",
+"adres %q niet gevonden": "address %q not found",
+"ICMP niet toegestaan: %s": "ICMP not allowed: %s",
+"CF_DATABASE_URL ontbreekt": "CF_DATABASE_URL is missing",
+"geen naam voor de proxy (CF_MON_PROXY_NAME)": "no name for the proxy (CF_MON_PROXY_NAME)",
+"NATS-certificaat onleesbaar": "NATS certificate unreadable",
+"NATS-certificaat klopt niet met dat in de database": "NATS certificate does not match the one in the database",
+"NATS: %s": "NATS: %s",
+"Monitoringproxy starten": "Start monitoring proxy",
+"Monitoringproxy uit": "Monitoring proxy off"
 }

@@ -1,0 +1,268 @@
+// Package monproxy is the monitoring proxy (cf-monproxy) of the plugin
+// monitoring. It runs as "clusterforge-server monproxy" in its own
+// container on every ClusterForge node, next to a VictoriaLogs.
+//
+// The proxy reads two things from the ClusterForge database: the token of
+// the proxies and the TLS certificate of NATS, which it pins. With those it
+// connects to the embedded NATS of the server, says hello every 15 seconds
+// and runs the checks the server sends it (cf.mon.proxy.<name>.check) or
+// any proxy may take (cf.mon.check, queue group cfmon). It needs no other
+// rights: NATS only lets it use cf.mon.
+package monproxy
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/nats-io/nats.go"
+
+	"github.com/Jonasz1996/clusterforge/internal/agentbus"
+	"github.com/Jonasz1996/clusterforge/internal/monitor"
+)
+
+// Options configure a proxy. FromEnv reads them from the environment.
+type Options struct {
+	// DatabaseURL is the ClusterForge database (CF_DATABASE_URL).
+	DatabaseURL string
+	// NATSURL is the NATS of the server (CF_MON_NATS_URL), e.g.
+	// tls://server:4222 or tls://<VIP>:4222 on a ClusterForge cluster.
+	NATSURL string
+	// Name identifies the proxy (CF_MON_PROXY_NAME, default the hostname).
+	Name string
+	// Address is where the proxy can be reached (CF_MON_ADDRESS), shown in
+	// the web interface.
+	Address string
+	// LogsURL is the VictoriaLogs next to the proxy (CF_MON_LOGS_URL).
+	LogsURL string
+	Version string
+}
+
+// FromEnv reads the options from the environment.
+func FromEnv(version string) Options {
+	host, _ := os.Hostname()
+	o := Options{
+		DatabaseURL: os.Getenv("CF_DATABASE_URL"),
+		NATSURL:     os.Getenv("CF_MON_NATS_URL"),
+		Name:        os.Getenv("CF_MON_PROXY_NAME"),
+		Address:     os.Getenv("CF_MON_ADDRESS"),
+		LogsURL:     strings.TrimRight(os.Getenv("CF_MON_LOGS_URL"), "/"),
+		Version:     version,
+	}
+	if o.NATSURL == "" {
+		o.NATSURL = "tls://server:4222"
+	}
+	if o.Name == "" {
+		o.Name = host
+	}
+	o.Name = cleanName(o.Name)
+	return o
+}
+
+// cleanName keeps letters, digits, - and _ (a NATS subject token).
+func cleanName(n string) string {
+	var b strings.Builder
+	for _, r := range n {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+			b.WriteRune(r)
+		case r == '.':
+			b.WriteRune('-')
+		}
+	}
+	s := b.String()
+	if len(s) > 63 {
+		s = s[:63]
+	}
+	return s
+}
+
+// Proxy is a running proxy.
+type Proxy struct {
+	opt     Options
+	log     *slog.Logger
+	started time.Time
+	checks  atomic.Int64
+	fails   atomic.Int64
+	lines   atomic.Int64
+	http    *http.Client
+}
+
+// Run connects and serves until ctx ends. It retries the database and NATS
+// until they are there.
+func Run(ctx context.Context, opt Options, log *slog.Logger) error {
+	if opt.DatabaseURL == "" {
+		return errors.New("CF_DATABASE_URL ontbreekt")
+	}
+	if opt.Name == "" {
+		return errors.New("geen naam voor de proxy (CF_MON_PROXY_NAME)")
+	}
+	p := &Proxy{opt: opt, log: log, started: time.Now().UTC(), http: &http.Client{Timeout: 3 * time.Second}}
+	var token string
+	var cert []byte
+	for {
+		var err error
+		token, cert, err = readSecrets(ctx, opt.DatabaseURL)
+		if err == nil {
+			break
+		}
+		log.Warn("monproxy: database nog niet bereikbaar", "err", err)
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(10 * time.Second):
+		}
+	}
+	tlsConf, err := pinned(cert)
+	if err != nil {
+		return err
+	}
+	nc, err := nats.Connect(opt.NATSURL,
+		nats.Token(token),
+		nats.Secure(tlsConf),
+		nats.CustomInboxPrefix(agentbus.ProxyInbox),
+		nats.Name("cf-monproxy "+opt.Name),
+		nats.MaxReconnects(-1),
+		nats.ReconnectWait(5*time.Second),
+		nats.RetryOnFailedConnect(true),
+		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
+			if err != nil {
+				log.Warn("monproxy: NATS verbroken", "err", err)
+			}
+		}),
+		nats.ReconnectHandler(func(*nats.Conn) { log.Info("monproxy: NATS weer verbonden") }),
+	)
+	if err != nil {
+		return fmt.Errorf("NATS: %w", err)
+	}
+	defer nc.Close()
+	handle := func(m *nats.Msg) {
+		var req monitor.CheckRequest
+		if err := json.Unmarshal(m.Data, &req); err != nil {
+			return
+		}
+		res := p.check(ctx, req)
+		data, _ := json.Marshal(res)
+		_ = m.Respond(data)
+	}
+	if _, err := nc.Subscribe(monitor.SubjectCheck(opt.Name), handle); err != nil {
+		return err
+	}
+	if _, err := nc.QueueSubscribe(monitor.SubjectCheckAny, monitor.QueueGroup, handle); err != nil {
+		return err
+	}
+	log.Info("monproxy gestart", "name", opt.Name, "nats", opt.NATSURL, "logs", opt.LogsURL)
+	t := time.NewTicker(monitor.HelloEvery)
+	defer t.Stop()
+	for {
+		p.hello(ctx, nc)
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+		}
+	}
+}
+
+func (p *Proxy) hello(ctx context.Context, nc *nats.Conn) {
+	host, _ := os.Hostname()
+	h := monitor.Hello{
+		Name: p.opt.Name, Hostname: host, Address: p.opt.Address, Version: p.opt.Version,
+		StartedAt: p.started, LogsOK: p.logsOK(ctx),
+		Stats: monitor.ProxyStats{Checks: p.checks.Load(), Failures: p.fails.Load(), LogLines: p.lines.Load()},
+	}
+	data, _ := json.Marshal(h)
+	if err := nc.Publish(monitor.SubjectHello, data); err != nil {
+		p.log.Warn("monproxy: hello mislukt", "err", err)
+	}
+}
+
+// logsOK asks the VictoriaLogs next to the proxy whether it is healthy.
+func (p *Proxy) logsOK(ctx context.Context) bool {
+	if p.opt.LogsURL == "" {
+		return false
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.opt.LogsURL+"/health", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := p.http.Do(req)
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
+}
+
+// readSecrets reads the proxy token and the NATS certificate.
+func readSecrets(ctx context.Context, url string) (string, []byte, error) {
+	c, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(c, url)
+	if err != nil {
+		return "", nil, err
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	var tok, cert []byte
+	if err := conn.QueryRow(c, `SELECT value FROM server_secrets WHERE name = $1`, monitor.TokenSecret).Scan(&tok); err != nil {
+		return "", nil, fmt.Errorf("proxytoken: %w (staat de plugin monitoring aan?)", err)
+	}
+	if err := conn.QueryRow(c, `SELECT value FROM server_secrets WHERE name = $1`, monitor.NATSCertSecret).Scan(&cert); err != nil {
+		return "", nil, fmt.Errorf("NATS-certificaat: %w", err)
+	}
+	return strings.TrimSpace(string(tok)), cert, nil
+}
+
+// pinned trusts exactly the certificate of the server's NATS.
+func pinned(certPEM []byte) (*tls.Config, error) {
+	block, _ := pem.Decode(certPEM)
+	if block == nil {
+		return nil, errors.New("NATS-certificaat onleesbaar")
+	}
+	if _, err := x509.ParseCertificate(block.Bytes); err != nil {
+		return nil, err
+	}
+	want := block.Bytes
+	return &tls.Config{
+		MinVersion: tls.VersionTLS12,
+		// The certificate is self-signed and the address differs per
+		// install; the pin below replaces the usual checks.
+		InsecureSkipVerify: true, //nolint:gosec // pinned in VerifyPeerCertificate
+		VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
+			if len(raw) == 0 || !bytes.Equal(raw[0], want) {
+				return errors.New("NATS-certificaat klopt niet met dat in de database")
+			}
+			return nil
+		},
+	}, nil
+}
+
+// timeout is the timeout of a check request.
+func timeout(req monitor.CheckRequest) time.Duration {
+	if req.Timeout <= 0 || req.Timeout > 30 {
+		return 3 * time.Second
+	}
+	return time.Duration(req.Timeout) * time.Second
+}
+
+// tryConnect connects once with token, for tests and diagnosis.
+func tryConnect(url, token string, conf *tls.Config) error {
+	nc, err := nats.Connect(url, nats.Token(token), nats.Secure(conf), nats.CustomInboxPrefix(agentbus.ProxyInbox), nats.Timeout(3*time.Second))
+	if err != nil {
+		return err
+	}
+	nc.Close()
+	return nil
+}

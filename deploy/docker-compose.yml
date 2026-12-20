@@ -102,6 +102,33 @@ services:
     volumes:
       - scanner:/etc/clusterforge
 
+  # Monitoring proxy and VictoriaLogs (plugin monitoring). Only with the
+  # profile monitoring: COMPOSE_PROFILES=monitoring in .env (add it to other
+  # profiles with a comma). The proxy reads its token from the database and
+  # connects to the NATS of the server; turn the plugin on under Settings →
+  # Plugins. VictoriaLogs keeps 30 days of logs, at most 15 GiB.
+  monproxy:
+    profiles: [monitoring]
+    image: ${CF_IMAGE:-clusterforge-server:local}
+    command: ["monproxy"]
+    restart: unless-stopped
+    depends_on:
+      - server
+    environment:
+      CF_DATABASE_URL: postgres://clusterforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/clusterforge?sslmode=disable
+      CF_MON_NATS_URL: tls://server:4222
+      CF_MON_LOGS_URL: http://victorialogs:9428
+      CF_MON_PROXY_NAME: ${CF_MON_PROXY_NAME:-clusterforge}
+      CF_LOG_LEVEL: ${CF_LOG_LEVEL:-info}
+      TZ: ${TZ:-Europe/Brussels}
+
+  victorialogs:
+    profiles: [monitoring]
+    image: victoriametrics/victoria-logs:v1.56.0
+    restart: unless-stopped
+    command: ["-retentionPeriod=${CF_LOGS_RETENTION:-30d}", "-retention.maxDiskSpaceUsageBytes=${CF_LOGS_MAX_DISK:-15GiB}", "-storageDataPath=/victoria-logs-data"]
+    volumes: [vldata:/victoria-logs-data]
+
   postgres:
     image: postgres:16.16-alpine
     restart: unless-stopped
@@ -128,4 +155,5 @@ services:
 volumes:
   pgdata:
   vmdata:
+  vldata:
   scanner:

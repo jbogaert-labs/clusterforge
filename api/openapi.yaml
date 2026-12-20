@@ -2543,6 +2543,50 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/check:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: checkMonitorHost
+      summary: Read one item key for this host now, through its proxy (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonCheckInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonCheckResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/proxies:
+    get:
+      operationId: listMonitorProxies
+      summary: The monitoring proxies (cf-monproxy) and how many hosts each checks (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonProxy" } }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/proxies/{name}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteMonitorProxy
+      summary: Forget a proxy that is no longer alive; its hosts go to the others (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/problems:
     get:
       operationId: listMonitorProblems
@@ -24716,9 +24760,10 @@ components:
         macros: { type: array, items: { $ref: "#/components/schemas/MonMacro" } }
         tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
         enabled: { type: boolean }
+        proxy: { type: string, nullable: true, description: "Fix the proxy of this host; empty lets ClusterForge choose, absent leaves it" }
     MonHost:
       type: object
-      required: [id, node_id, name, address, kind, mode, macros, tags, enabled, created_at, cluster_id, cluster_name, templates]
+      required: [id, node_id, name, address, kind, mode, macros, tags, enabled, created_at, cluster_id, cluster_name, templates, proxy, proxy_fixed]
       properties:
         id: { type: string, format: uuid }
         node_id: { type: string, format: uuid, nullable: true }
@@ -24733,6 +24778,42 @@ components:
         cluster_id: { type: string, format: uuid, nullable: true }
         cluster_name: { type: string }
         templates: { type: array, items: { type: string } }
+        proxy: { type: string, description: "The proxy that checks this host; empty when none" }
+        proxy_fixed: { type: boolean, description: The proxy was chosen by hand }
+    MonCheckInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, example: "net.tcp.service[ssh]" }
+    MonCheckResult:
+      type: object
+      required: [value, proxy, took_ms]
+      properties:
+        value: { type: string }
+        error: { type: string }
+        proxy: { type: string }
+        took_ms: { type: number }
+    MonProxyStats:
+      type: object
+      required: [checks, failures, log_lines]
+      properties:
+        checks: { type: integer, format: int64 }
+        failures: { type: integer, format: int64 }
+        log_lines: { type: integer, format: int64 }
+    MonProxy:
+      type: object
+      required: [name, hostname, address, version, started_at, last_seen, alive, logs_ok, stats, hosts]
+      properties:
+        name: { type: string }
+        hostname: { type: string }
+        address: { type: string }
+        version: { type: string }
+        started_at: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        alive: { type: boolean }
+        logs_ok: { type: boolean, description: The VictoriaLogs next to the proxy answers }
+        stats: { $ref: "#/components/schemas/MonProxyStats" }
+        hosts: { type: integer }
     MonProblem:
       type: object
       required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, suppressed, last_value]

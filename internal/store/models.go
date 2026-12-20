@@ -1950,16 +1950,18 @@ type ModlabSecret struct {
 }
 
 type MonHost struct {
-	ID        uuid.UUID
-	NodeID    *uuid.UUID
-	Name      string
-	Address   string
-	Kind      string
-	Mode      string
-	Macros    []byte
-	Tags      []byte
-	Enabled   bool
-	CreatedAt time.Time
+	ID         uuid.UUID
+	NodeID     *uuid.UUID
+	Name       string
+	Address    string
+	Kind       string
+	Mode       string
+	Macros     []byte
+	Tags       []byte
+	Enabled    bool
+	CreatedAt  time.Time
+	Proxy      *string
+	ProxyFixed bool
 }
 
 type MonItem struct {
@@ -2006,6 +2008,8 @@ type MonProxy struct {
 	StartedAt time.Time
 	LastSeen  time.Time
 	Stats     []byte
+	Address   string
+	LogsOk    bool
 }
 
 type MonTemplate struct {

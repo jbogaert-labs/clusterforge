@@ -7,7 +7,7 @@ import { Modal } from "@/components/Modal";
 import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
-import { modeLabel, monApi, tagsToText, textToTags, useMonHosts, useMonMutation, type MonHost } from "@/lib/monitor";
+import { modeLabel, monApi, tagsToText, textToTags, useMonHosts, useMonMutation, useMonProxies, type MonCheckResult, type MonHost } from "@/lib/monitor";
 import { tr } from "@/lib/tr";
 
 // Monitoring plugin: the hosts. Every ClusterForge node is a host by
@@ -20,6 +20,7 @@ export default function MonitorHostsPage() {
   const q = useMonHosts();
   const admin = useIsAdmin();
   const [edit, setEdit] = useState<MonHost | "new" | null>(null);
+  const [check, setCheck] = useState<MonHost | null>(null);
   const del = useMonMutation((id: string) => monApi.deleteHost(id));
   const setMode = useMonMutation((b: { h: MonHost; mode: string }) =>
     monApi.updateHost(b.h.id, { mode: b.mode as MonHost["mode"], macros: b.h.macros, tags: b.h.tags, enabled: b.h.enabled, name: b.h.name, address: b.h.address }),
@@ -45,6 +46,7 @@ export default function MonitorHostsPage() {
                     <th className={thClass}>{tr("p.monitor.cluster")}</th>
                     <th className={thClass}>{tr("p.monitor.templates_title")}</th>
                     <th className={thClass}>{tr("p.monitor.mode")}</th>
+                    <th className={thClass}>{tr("p.monitor.proxy")}</th>
                     {admin && <th className={thClass} />}
                   </tr>
                 </thead>
@@ -83,8 +85,20 @@ export default function MonitorHostsPage() {
                           modeLabel(h.mode)
                         )}
                       </td>
+                      <td className={tdClass}>
+                        {h.proxy ? (
+                          <>
+                            {h.proxy} {h.proxy_fixed && <Badge>{tr("p.monitor.proxy_fixed")}</Badge>}
+                          </>
+                        ) : (
+                          <span className="text-slate-500">{h.mode === "zabbix" ? tr("p.monitor.proxy_none_zabbix") : tr("p.monitor.proxy_none")}</span>
+                        )}
+                      </td>
                       {admin && (
                         <td className={`${tdClass} whitespace-nowrap text-right`}>
+                          <Button variant="ghost" onClick={() => setCheck(h)}>
+                            {tr("p.monitor.check")}
+                          </Button>
                           <Button variant="ghost" onClick={() => setEdit(h)}>
                             {tr("common.bewerken")}
                           </Button>
@@ -111,6 +125,7 @@ export default function MonitorHostsPage() {
       </Card>
       <p className="text-sm text-slate-500">{tr("p.monitor.mode_explain")}</p>
       {edit && <HostForm host={edit === "new" ? null : edit} onClose={() => setEdit(null)} />}
+      {check && <CheckForm host={check} onClose={() => setCheck(null)} />}
     </div>
   );
 }
@@ -122,8 +137,10 @@ function HostForm({ host, onClose }: { host: MonHost | null; onClose: () => void
   const [mode, setMode] = useState(host?.mode ?? "zabbix");
   const [tags, setTags] = useState(tagsToText(host?.tags ?? []));
   const [enabled, setEnabled] = useState(host?.enabled ?? true);
+  const [proxy, setProxy] = useState(host?.proxy_fixed ? host.proxy : "");
+  const proxies = useMonProxies();
   const m = useMonMutation(() => {
-    const b = { name, address, mode, tags: textToTags(tags), macros: host?.macros ?? [], enabled };
+    const b = { name, address, mode, tags: textToTags(tags), macros: host?.macros ?? [], enabled, proxy };
     return host ? monApi.updateHost(host.id, b) : monApi.createHost(b);
   });
   const submit = (e: FormEvent) => {
@@ -152,6 +169,17 @@ function HostForm({ host, onClose }: { host: MonHost | null; onClose: () => void
             ))}
           </Select>
         </Field>
+        <Field label={tr("p.monitor.proxy")} htmlFor="h-proxy" hint={tr("p.monitor.proxy_hint")}>
+          <Select id="h-proxy" value={proxy} onChange={(e) => setProxy(e.target.value)}>
+            <option value="">{tr("p.monitor.proxy_auto")}</option>
+            {(proxies.data ?? []).map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+                {p.alive ? "" : ` (${tr("p.monitor.proxy_dead")})`}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label={tr("p.monitor.tags")} htmlFor="h-tags" hint={tr("p.monitor.tags_hint")}>
           <Input id="h-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
         </Field>
@@ -166,6 +194,60 @@ function HostForm({ host, onClose }: { host: MonHost | null; onClose: () => void
           </Button>
           <Button type="submit" disabled={m.isPending}>
             {tr("common.opslaan")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// CheckForm reads one item key for a host now, through its proxy: to try a
+// key before putting it in a template.
+function CheckForm({ host, onClose }: { host: MonHost; onClose: () => void }) {
+  const [key, setKey] = useState("icmpping");
+  const [res, setRes] = useState<MonCheckResult | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr("");
+    setRes(null);
+    try {
+      setRes(await monApi.checkHost(host.id, key));
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : String(x));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={tr("p.monitor.check_title", { name: host.name })} onClose={onClose}>
+      <form className="space-y-4" onSubmit={submit}>
+        <Field label={tr("p.monitor.key")} htmlFor="c-key" hint={tr("p.monitor.check_hint")}>
+          <Input id="c-key" value={key} onChange={(e) => setKey(e.target.value)} required autoFocus className="font-mono" />
+        </Field>
+        {err && <Alert>{err}</Alert>}
+        {res && (
+          <div className="rounded border border-slate-200 p-3 text-sm dark:border-slate-700">
+            {res.error ? (
+              <div className="text-red-600 dark:text-red-400">{res.error}</div>
+            ) : (
+              <div>
+                {tr("p.monitor.check_value")}: <span className="font-mono font-medium">{res.value}</span>
+              </div>
+            )}
+            <div className="mt-1 text-xs text-slate-500">
+              {tr("p.monitor.check_via", { proxy: res.proxy, ms: res.took_ms.toFixed(1) })}
+            </div>
+          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {tr("common.sluiten")}
+          </Button>
+          <Button type="submit" disabled={busy}>
+            {tr("p.monitor.check")}
           </Button>
         </div>
       </form>

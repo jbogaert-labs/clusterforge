@@ -20,6 +20,9 @@ type Service struct {
 	pool *pgxpool.Pool
 	ev   *events.Writer
 	log  *slog.Logger
+	px   proxyState
+	// enabled says whether the plugin is on; nil means on.
+	enabled func() bool
 }
 
 // NewService makes the service; ev may be nil in tests.
@@ -31,10 +34,15 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Servic
 }
 
 func (s *Service) audit(ctx context.Context, actor events.Actor, subject string, id uuid.UUID, action string, payload map[string]any) {
+	s.auditName(ctx, actor, subject, id.String(), action, payload)
+}
+
+// auditName writes an event about something that has a name, not an id.
+func (s *Service) auditName(ctx context.Context, actor events.Actor, subject, id string, action string, payload map[string]any) {
 	if s.ev == nil {
 		return
 	}
-	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: subject, SubjectID: id.String(), Action: action, Payload: payload}); err != nil {
+	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: subject, SubjectID: id, Action: action, Payload: payload}); err != nil {
 		s.log.Warn("monitor: audit", "action", action, "err", err)
 	}
 }
@@ -520,12 +528,12 @@ func (s *Service) SyncNodes(ctx context.Context) error {
 	return err
 }
 
-const hostCols = `h.id, h.node_id, h.name, h.address, h.kind, h.mode, h.macros, h.tags, h.enabled, h.created_at, n.cluster_id, coalesce(c.name, '')`
+const hostCols = `h.id, h.node_id, h.name, h.address, h.kind, h.mode, h.macros, h.tags, h.enabled, h.created_at, n.cluster_id, coalesce(c.name, ''), coalesce(h.proxy, ''), h.proxy_fixed`
 
 func scanHost(row pgx.Row) (Host, error) {
 	var h Host
 	var macros, tags []byte
-	if err := row.Scan(&h.ID, &h.NodeID, &h.Name, &h.Address, &h.Kind, &h.Mode, &macros, &tags, &h.Enabled, &h.CreatedAt, &h.ClusterID, &h.ClusterName); err != nil {
+	if err := row.Scan(&h.ID, &h.NodeID, &h.Name, &h.Address, &h.Kind, &h.Mode, &macros, &tags, &h.Enabled, &h.CreatedAt, &h.ClusterID, &h.ClusterName, &h.Proxy, &h.ProxyFixed); err != nil {
 		return h, err
 	}
 	h.Macros, h.Tags, h.Templates = []Macro{}, []Tag{}, []string{}
@@ -618,6 +626,11 @@ func (s *Service) CreateHost(ctx context.Context, actor events.Actor, in HostInp
 	if err != nil {
 		return Host{}, dbErr(err)
 	}
+	if in.Proxy != nil && *in.Proxy != "" {
+		if err := s.setProxy(ctx, id, *in.Proxy); err != nil {
+			return Host{}, err
+		}
+	}
 	s.audit(ctx, actor, "mon_host", id, EventHostSaved, map[string]any{"name": in.Name, "new": true})
 	return s.host(ctx, id)
 }
@@ -644,6 +657,12 @@ func (s *Service) UpdateHost(ctx context.Context, actor events.Actor, id uuid.UU
 	payload := map[string]any{"name": in.Name}
 	if old.Mode != in.Mode {
 		payload["mode"] = in.Mode
+	}
+	if in.Proxy != nil && (*in.Proxy != old.Proxy || (*in.Proxy != "") != old.ProxyFixed) {
+		if err := s.setProxy(ctx, id, *in.Proxy); err != nil {
+			return old, err
+		}
+		payload["proxy"] = *in.Proxy
 	}
 	s.audit(ctx, actor, "mon_host", id, EventHostSaved, payload)
 	return s.host(ctx, id)

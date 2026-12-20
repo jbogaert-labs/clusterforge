@@ -222,3 +222,31 @@ func (s *Server) ListMonitorProblems(w http.ResponseWriter, r *http.Request, par
 	v, err := s.monitor.ListProblems(r.Context(), params.Resolved != nil && *params.Resolved, 0)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
+
+func (s *Server) CheckMonitorHost(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	_, ok := s.monitorAdmin(w, r)
+	var in struct {
+		Key string `json:"key"`
+	}
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.Check(r.Context(), id, in.Key)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) ListMonitorProxies(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.ListProxies(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) DeleteMonitorProxy(w http.ResponseWriter, r *http.Request, name string) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteProxy(r.Context(), actor, name))
+}

@@ -34,6 +34,9 @@ const (
 	EventLinkDeleted     = "monitor.link_deleted"
 	EventHostSaved       = "monitor.host_saved"
 	EventHostDeleted     = "monitor.host_deleted"
+	EventProxyDeleted    = "monitor.proxy_deleted"
+	EventProxyLost       = "monitor.proxy_lost"
+	EventProxyBack       = "monitor.proxy_back"
 )
 
 var (
@@ -227,6 +230,10 @@ type Host struct {
 	// Templates are the names of the templates that apply, directly or
 	// through the cluster or a role.
 	Templates []string `json:"templates"`
+	// Proxy is the monitoring proxy that checks this host ("" = none yet);
+	// ProxyFixed says it was chosen by hand.
+	Proxy      string `json:"proxy"`
+	ProxyFixed bool   `json:"proxy_fixed"`
 }
 
 // HostInput is what a user sends to create or change a host. For a node
@@ -238,6 +245,8 @@ type HostInput struct {
 	Macros  []Macro `json:"macros"`
 	Tags    []Tag   `json:"tags"`
 	Enabled *bool   `json:"enabled"`
+	// Proxy fixes the proxy for this host; "" lets ClusterForge choose.
+	Proxy *string `json:"proxy"`
 }
 
 // Problem is a trigger that fires (or fired) for a host or cluster.

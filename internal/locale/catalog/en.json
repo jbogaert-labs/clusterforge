@@ -10358,5 +10358,7 @@
 "hosttag %d: geef een naam": "host tag %d: give a name",
 "kies minstens één host, cluster of hosttag": "choose at least one host, cluster or host tag",
 "geef 1 tot %d periodes": "give 1 to %d periods",
-"periode": "period"
+"periode": "period",
+"Gotify heeft een app-token nodig": "Gotify needs an app token",
+"onbekend kanaal %q (ntfy, discord, slack, telegram, gotify, mattermost, teams of webhook)": "unknown channel %q (ntfy, discord, slack, telegram, gotify, mattermost, teams or webhook)"
 }

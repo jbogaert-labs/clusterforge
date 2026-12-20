@@ -1,5 +1,5 @@
-// Package notify stuurt meldingen naar ntfy, Discord, Slack, Telegram of
-// een eigen webhook. CrowdSec (fase 47) en de algemene meldingen van
+// Package notify stuurt meldingen naar ntfy, Discord, Slack, Telegram,
+// Gotify, Mattermost, Microsoft Teams of een eigen webhook. CrowdSec (fase 47) en de algemene meldingen van
 // ClusterForge gebruiken dezelfde verzender.
 package notify
 
@@ -19,7 +19,7 @@ import (
 )
 
 // Kinds zijn de soorten kanalen.
-var Kinds = []string{"ntfy", "discord", "slack", "telegram", "webhook"}
+var Kinds = []string{"ntfy", "discord", "slack", "telegram", "gotify", "mattermost", "teams", "webhook"}
 
 // Secret is het geheime deel van een kanaal: het adres (bij Telegram het
 // chat-id) en een token.
@@ -103,7 +103,7 @@ func (e *FieldError) Error() string { return e.Msg }
 // Check controleert een kanaal.
 func Check(kind string, sec Secret) error {
 	switch kind {
-	case "ntfy", "discord", "slack", "webhook":
+	case "ntfy", "discord", "slack", "webhook", "gotify", "mattermost", "teams":
 		u, err := url.Parse(sec.URL)
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 			return &FieldError{"geef een http(s)-adres voor het kanaal " + kind}
@@ -111,12 +111,15 @@ func Check(kind string, sec Secret) error {
 		if kind == "ntfy" && strings.Trim(u.Path, "/") == "" {
 			return &FieldError{"geef het adres met het topic, zoals https://ntfy.sh/mijn-topic"}
 		}
+		if kind == "gotify" && sec.Token == "" {
+			return &FieldError{"Gotify heeft een app-token nodig"}
+		}
 	case "telegram":
 		if sec.URL == "" || sec.Token == "" {
 			return &FieldError{"Telegram heeft een chat-id en een bot-token nodig"}
 		}
 	default:
-		return &FieldError{fmt.Sprintf("onbekend kanaal %q (ntfy, discord, slack, telegram of webhook)", kind)}
+		return &FieldError{fmt.Sprintf("onbekend kanaal %q (ntfy, discord, slack, telegram, gotify, mattermost, teams of webhook)", kind)}
 	}
 	return nil
 }
@@ -140,7 +143,7 @@ func Target(kind, raw string) string {
 	}
 	p := u.Path
 	switch kind {
-	case "discord", "slack":
+	case "discord", "slack", "mattermost", "teams":
 		p = ""
 	case "ntfy":
 		if len(p) > 4 {
@@ -176,17 +179,7 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 		}
 		pu.Path = "/"
 		u = pu.String()
-		prio := 3
-		switch m.Level {
-		case "warning":
-			prio = 4
-		case "critical":
-			prio = 5
-		}
-		if m.Priority >= 1 && m.Priority <= 5 {
-			prio = m.Priority
-		}
-		p := map[string]any{"topic": topic, "title": m.Title, "message": body, "priority": prio}
+		p := map[string]any{"topic": topic, "title": m.Title, "message": body, "priority": ntfyPriority(m)}
 		if m.Seq != "" {
 			p["sequence_id"] = m.Seq
 		}
@@ -204,6 +197,27 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 		u, payload = sec.URL, map[string]any{"content": mark(m) + "**" + m.Title + "**\n" + body + linkLine(m.Link)}
 	case "slack":
 		u, payload = sec.URL, map[string]any{"text": mark(m) + "*" + m.Title + "*\n" + body + linkLine(m.Link)}
+	case "mattermost":
+		// Incoming webhook of Mattermost: Markdown text.
+		u, payload = sec.URL, map[string]any{"text": mark(m) + "**" + m.Title + "**\n" + body + linkLine(m.Link)}
+	case "gotify":
+		// POST /message with the app token; priority 0-10.
+		gu, err := url.Parse(sec.URL)
+		if err != nil {
+			return err
+		}
+		gu.Path = strings.TrimRight(gu.Path, "/") + "/message"
+		u = gu.String()
+		p := map[string]any{"title": m.Title, "message": body + linkLine(m.Link), "priority": gotifyPriority(m)}
+		if m.Link != "" {
+			p["extras"] = map[string]any{"client::notification": map[string]any{"click": map[string]any{"url": m.Link}}}
+		}
+		payload = p
+		headers["X-Gotify-Key"] = sec.Token
+	case "teams":
+		// A Teams workflow ("post to a channel when a webhook request is
+		// received") takes an Adaptive Card.
+		u, payload = sec.URL, teamsCard(m, body)
 	case "telegram":
 		u = "https://api.telegram.org/bot" + sec.Token + "/sendMessage"
 		// Jonas 1/12, punt 3: info komt stil binnen (geen geluid op de
@@ -214,6 +228,15 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 		if m.Link != "" {
 			p["link"] = m.Link
 		}
+		// Problem fields, so a receiver can open and close its own ticket.
+		if m.Key != "" {
+			p["key"] = m.Key
+			p["resolved"] = m.Resolve
+		}
+		if m.Seq != "" {
+			p["problem_id"] = m.Seq
+		}
+		p["priority"] = ntfyPriority(m)
 		u, payload = sec.URL, p
 		if sec.Token != "" {
 			headers["Authorization"] = "Bearer " + sec.Token
@@ -251,6 +274,52 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// ntfyPriority is the priority 1-5 of a message: its own, or from its level.
+func ntfyPriority(m Message) int {
+	if m.Priority >= 1 && m.Priority <= 5 {
+		return m.Priority
+	}
+	switch m.Level {
+	case "warning":
+		return 4
+	case "critical":
+		return 5
+	}
+	return 3
+}
+
+// gotifyPriority maps the priority to Gotify's 0-10 (8 and up rings on
+// Android).
+func gotifyPriority(m Message) int {
+	if m.Resolve {
+		return 2
+	}
+	return []int{0, 1, 3, 5, 8, 10}[ntfyPriority(m)]
+}
+
+// teamsCard is an Adaptive Card for a Teams workflow.
+func teamsCard(m Message, body string) map[string]any {
+	color := "Default"
+	switch {
+	case m.Resolve:
+		color = "Good"
+	case m.Level == "critical":
+		color = "Attention"
+	case m.Level == "warning":
+		color = "Warning"
+	}
+	blocks := []any{
+		map[string]any{"type": "TextBlock", "text": m.Title, "weight": "Bolder", "size": "Medium", "color": color, "wrap": true},
+		map[string]any{"type": "TextBlock", "text": body, "wrap": true},
+	}
+	card := map[string]any{"type": "AdaptiveCard", "$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "version": "1.4", "body": blocks}
+	if m.Link != "" {
+		card["actions"] = []any{map[string]any{"type": "Action.OpenUrl", "title": "ClusterForge", "url": m.Link}}
+	}
+	return map[string]any{"type": "message", "attachments": []any{map[string]any{
+		"contentType": "application/vnd.microsoft.card.adaptive", "content": card}}}
 }
 
 // Localize zet titel en tekst van een melding in de standaardtaal van de

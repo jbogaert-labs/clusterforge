@@ -1778,12 +1778,15 @@ func (e CrowdSecNotifyChannelDigests) Valid() bool {
 
 // Defines values for CrowdSecNotifyChannelKind.
 const (
-	CrowdSecNotifyChannelKindDiscord  CrowdSecNotifyChannelKind = "discord"
-	CrowdSecNotifyChannelKindEmail    CrowdSecNotifyChannelKind = "email"
-	CrowdSecNotifyChannelKindNtfy     CrowdSecNotifyChannelKind = "ntfy"
-	CrowdSecNotifyChannelKindSlack    CrowdSecNotifyChannelKind = "slack"
-	CrowdSecNotifyChannelKindTelegram CrowdSecNotifyChannelKind = "telegram"
-	CrowdSecNotifyChannelKindWebhook  CrowdSecNotifyChannelKind = "webhook"
+	CrowdSecNotifyChannelKindDiscord    CrowdSecNotifyChannelKind = "discord"
+	CrowdSecNotifyChannelKindEmail      CrowdSecNotifyChannelKind = "email"
+	CrowdSecNotifyChannelKindGotify     CrowdSecNotifyChannelKind = "gotify"
+	CrowdSecNotifyChannelKindMattermost CrowdSecNotifyChannelKind = "mattermost"
+	CrowdSecNotifyChannelKindNtfy       CrowdSecNotifyChannelKind = "ntfy"
+	CrowdSecNotifyChannelKindSlack      CrowdSecNotifyChannelKind = "slack"
+	CrowdSecNotifyChannelKindTeams      CrowdSecNotifyChannelKind = "teams"
+	CrowdSecNotifyChannelKindTelegram   CrowdSecNotifyChannelKind = "telegram"
+	CrowdSecNotifyChannelKindWebhook    CrowdSecNotifyChannelKind = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the CrowdSecNotifyChannelKind enum.
@@ -1793,9 +1796,15 @@ func (e CrowdSecNotifyChannelKind) Valid() bool {
 		return true
 	case CrowdSecNotifyChannelKindEmail:
 		return true
+	case CrowdSecNotifyChannelKindGotify:
+		return true
+	case CrowdSecNotifyChannelKindMattermost:
+		return true
 	case CrowdSecNotifyChannelKindNtfy:
 		return true
 	case CrowdSecNotifyChannelKindSlack:
+		return true
+	case CrowdSecNotifyChannelKindTeams:
 		return true
 	case CrowdSecNotifyChannelKindTelegram:
 		return true
@@ -1889,12 +1898,15 @@ func (e CrowdSecNotifyChannelInputDigests) Valid() bool {
 
 // Defines values for CrowdSecNotifyChannelInputKind.
 const (
-	CrowdSecNotifyChannelInputKindDiscord  CrowdSecNotifyChannelInputKind = "discord"
-	CrowdSecNotifyChannelInputKindEmail    CrowdSecNotifyChannelInputKind = "email"
-	CrowdSecNotifyChannelInputKindNtfy     CrowdSecNotifyChannelInputKind = "ntfy"
-	CrowdSecNotifyChannelInputKindSlack    CrowdSecNotifyChannelInputKind = "slack"
-	CrowdSecNotifyChannelInputKindTelegram CrowdSecNotifyChannelInputKind = "telegram"
-	CrowdSecNotifyChannelInputKindWebhook  CrowdSecNotifyChannelInputKind = "webhook"
+	CrowdSecNotifyChannelInputKindDiscord    CrowdSecNotifyChannelInputKind = "discord"
+	CrowdSecNotifyChannelInputKindEmail      CrowdSecNotifyChannelInputKind = "email"
+	CrowdSecNotifyChannelInputKindGotify     CrowdSecNotifyChannelInputKind = "gotify"
+	CrowdSecNotifyChannelInputKindMattermost CrowdSecNotifyChannelInputKind = "mattermost"
+	CrowdSecNotifyChannelInputKindNtfy       CrowdSecNotifyChannelInputKind = "ntfy"
+	CrowdSecNotifyChannelInputKindSlack      CrowdSecNotifyChannelInputKind = "slack"
+	CrowdSecNotifyChannelInputKindTeams      CrowdSecNotifyChannelInputKind = "teams"
+	CrowdSecNotifyChannelInputKindTelegram   CrowdSecNotifyChannelInputKind = "telegram"
+	CrowdSecNotifyChannelInputKindWebhook    CrowdSecNotifyChannelInputKind = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the CrowdSecNotifyChannelInputKind enum.
@@ -1904,9 +1916,15 @@ func (e CrowdSecNotifyChannelInputKind) Valid() bool {
 		return true
 	case CrowdSecNotifyChannelInputKindEmail:
 		return true
+	case CrowdSecNotifyChannelInputKindGotify:
+		return true
+	case CrowdSecNotifyChannelInputKindMattermost:
+		return true
 	case CrowdSecNotifyChannelInputKindNtfy:
 		return true
 	case CrowdSecNotifyChannelInputKindSlack:
+		return true
+	case CrowdSecNotifyChannelInputKindTeams:
 		return true
 	case CrowdSecNotifyChannelInputKindTelegram:
 		return true

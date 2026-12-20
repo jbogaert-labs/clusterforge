@@ -13250,5 +13250,8 @@
   "p.monitor.maint_month_9": "sep",
   "p.monitor.maint_month_10": "okt",
   "p.monitor.maint_month_11": "nov",
-  "p.monitor.maint_month_12": "dec"
+  "p.monitor.maint_month_12": "dec",
+  "c.settings.notifycard.gotify_url": "Adres van de Gotify-server",
+  "c.settings.notifycard.gotify_token": "App-token",
+  "c.settings.notifycard.teams_url": "Webhook-URL van een Teams-workflow (Post to a channel when a webhook request is received)"
 }

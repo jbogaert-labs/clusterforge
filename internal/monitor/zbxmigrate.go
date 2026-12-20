@@ -353,7 +353,7 @@ func (s *Service) migrateHost(ctx context.Context, actor events.Actor, in Migrat
 	tags = dedupTags(tags)
 	mh.Macros, mh.Tags = len(macros), len(tags)
 	for _, t := range zh.Parents {
-		mh.Templates = append(mh.Templates, t.Host)
+		mh.Templates = append(mh.Templates, ownNames(t.Host))
 	}
 	sort.Strings(mh.Templates)
 

@@ -10,6 +10,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Changed
+
+- Monitoring uses its own names: imported templates call the "Zabbix agent" simply the agent (for example *Linux by agent*), and the screens speak of item keys, trigger expressions and base templates. Templates imported earlier are renamed by migration 00272. Zabbix is only named where you import or migrate from it.
+
 ## [0.17.0] - 2026-12-20
 
 Monitoring templates are now built on the official Zabbix templates and extended with what ClusterForge already knows, and media gets a ZFS actions API for its disk management.

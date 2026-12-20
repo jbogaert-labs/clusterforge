@@ -42,7 +42,14 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "unrs-resolver"
-    ]
+    ],
+    "overrides": {
+      "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1",
+      "zod@<4.6.6": "^4.6.6",
+      "minimatch@>=7.0.0 <11.0.8": "^11.0.8",
+      "semver@>=7.0.0 <7.8.6": "^7.8.6",
+      "semver@>=6.0.0 <6.3.2": "^6.3.2"
+    }
   },
   "license": "AGPL-3.0-only"
 }

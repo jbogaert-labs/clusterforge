@@ -102,6 +102,20 @@ func TestSecretsScrubbed(t *testing.T) {
 	}
 }
 
+func TestScrubJSONAndTokens(t *testing.T) {
+	in := `body {"user":"jonas","password":"hunter2","client_secret": "s3cr3t","nested":"{\"api_key\":\"k-999\"}"} ` +
+		`token cfa_AbCdEfGh12345678 en cfi_ZZZZyyyy0000 ` + "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaA\n-----END OPENSSH PRIVATE KEY-----"
+	out := Scrub(in)
+	for _, bad := range []string{"hunter2", "s3cr3t", "k-999", "AbCdEfGh12345678", "ZZZZyyyy0000", "b3BlbnNzaA"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("%q niet weggepoetst: %s", bad, out)
+		}
+	}
+	if !strings.Contains(out, `"user":"jonas"`) {
+		t.Errorf("gewone velden moeten blijven: %s", out)
+	}
+}
+
 func TestRedactAddresses(t *testing.T) {
 	in := "verbinding met 192.168.10.50:8006 en fe80::1:2:3 mislukt, mail jan@voorbeeld.be om 12:30:45"
 	out := RedactAddresses(in)

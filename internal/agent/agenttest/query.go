@@ -30,7 +30,7 @@ type QueryResult struct {
 }
 
 // writeRe herkent een statement dat schrijft, voor de alleen-lezen sessie.
-var writeRe = regexp.MustCompile(`(?i)^\s*(insert|update|delete|create|drop|alter|truncate|grant|revoke|replace)\b`)
+var writeRe = regexp.MustCompile(`(?i)^\s*(insert|update|delete|create|drop|alter|truncate|grant|revoke|replace)\b|\bas\s*\(\s*(insert|update|delete)\b`)
 
 func (h *Host) answer(q Query) QueryResult {
 	if h.Query != nil {

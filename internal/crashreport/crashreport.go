@@ -364,8 +364,14 @@ func clip(s string, n int) string {
 }
 
 var (
-	secretKey  = regexp.MustCompile(`(?i)(pass(word)?|secret|token|api[_-]?key|private[_-]?key|authorization|cookie|totp|otp|credential)`)
-	secretVal  = regexp.MustCompile(`(?i)\b(pass(word)?|secret|token|api[_-]?key|authorization|cookie)(\s*[=:]\s*|\s+)("[^"]*"|'[^']*'|[^\s,;&]+)`)
+	secretKey = regexp.MustCompile(`(?i)(pass(word)?|secret|token|api[_-]?key|private[_-]?key|authorization|cookie|totp|otp|credential)`)
+	secretVal = regexp.MustCompile(`(?i)\b(pass(word)?|secret|token|api[_-]?key|authorization|cookie)(\s*[=:]\s*|\s+)("[^"]*"|'[^']*'|[^\s,;&]+)`)
+	// jsonSecret is "password":"..." en "client_secret": "..." in JSON (ook
+	// met \" in een string die zelf JSON bevat).
+	jsonSecret = regexp.MustCompile(`(?i)(\\?"[a-z0-9_-]*(pass(word)?|secret|token|api[_-]?key|authorization|cookie)[a-z0-9_-]*\\?"\s*:\s*)(\\?"(?:[^"\\]|\\[^"])*\\?"|[^\s,}]+)`)
+	// cfToken zijn de tokens van ClusterForge zelf (cfa_, cfe_, cfi_, cfr_).
+	cfToken    = regexp.MustCompile(`\bcf[aeir]_[A-Za-z0-9_-]{8,}`)
+	pemKey     = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|$)`)
 	bearer     = regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`)
 	urlUser    = regexp.MustCompile(`([a-z][a-z0-9+.-]*://)[^/@\s:]+:[^/@\s]+@`)
 	ipv4       = regexp.MustCompile(`\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b`)
@@ -380,6 +386,9 @@ func Scrub(s string) string {
 	if s == "" {
 		return s
 	}
+	s = pemKey.ReplaceAllString(s, "[hidden private key]")
+	s = jsonSecret.ReplaceAllString(s, `${1}"[hidden]"`)
+	s = cfToken.ReplaceAllString(s, "[hidden token]")
 	s = urlUser.ReplaceAllString(s, "${1}[hidden]@")
 	s = bearer.ReplaceAllString(s, "${1} [hidden]")
 	s = secretVal.ReplaceAllString(s, "${1}${3}[hidden]")
@@ -669,6 +678,6 @@ func WriteFatal(p any, stack []byte) {
 	if err != nil {
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	_, _ = fmt.Fprintf(f, "panic in the server: %v\n\n%s\n", p, stack)
 }

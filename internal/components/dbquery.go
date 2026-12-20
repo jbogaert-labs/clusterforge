@@ -31,6 +31,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Jonasz1996/clusterforge/internal/agent/dbsql"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -238,6 +239,9 @@ func (s *Service) StartQuery(ctx context.Context, actor events.Actor, in QueryIn
 	r, err := s.dbComponent(ctx, in.ClusterID, in.ComponentID)
 	if err != nil {
 		return QueryRun{}, err
+	}
+	if err := dbsql.CheckConsole(in.SQL, r.Engine, in.Write); err != nil {
+		return QueryRun{}, &InvalidError{"sql", err.Error()}
 	}
 	spec, err := parseSpec(r.Spec)
 	if err != nil {

@@ -58,6 +58,9 @@ func (a *Agent) dbQuery(ctx context.Context, engine string, req *protocol.DBQuer
 	case req.Database != "" && !queryDatabase.MatchString(req.Database):
 		return queryErr("ongeldige databasenaam " + strconv.Quote(req.Database))
 	}
+	if err := dbsql.CheckConsole(req.SQL, engine, req.Write); err != nil {
+		return queryErr(err.Error())
+	}
 	limits := queryLimits{rows: req.MaxRows}
 	if limits.rows <= 0 {
 		limits.rows = protocol.DBQueryDefaultRows
@@ -105,7 +108,9 @@ func mariaScript(req *protocol.DBQueryRequest) string {
 }
 
 func (a *Agent) mariaRun(ctx context.Context, req *protocol.DBQueryRequest, lim queryLimits) (*protocol.DBQueryResult, error) {
-	args := []string{"--xml", "--skip-print-query-on-error", "--default-character-set=utf8mb4"}
+	// --binary-mode: de client voert geen eigen opdrachten (\!, system)
+	// uit; CheckConsole weigert die al, dit is de tweede grens.
+	args := []string{"--xml", "--binary-mode", "--skip-print-query-on-error", "--default-character-set=utf8mb4"}
 	if req.Database != "" {
 		args = append(args, "--database="+req.Database)
 	}
@@ -409,7 +414,7 @@ type capWriter struct {
 func (c *capWriter) Write(p []byte) (int, error) {
 	if room := c.max - c.n; room > 0 {
 		k := min(room, len(p))
-		c.w.Write(p[:k])
+		_, _ = c.w.Write(p[:k])
 		c.n += k
 	}
 	return len(p), nil

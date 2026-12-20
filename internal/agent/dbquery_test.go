@@ -61,10 +61,17 @@ func TestDBQueryMariaRead(t *testing.T) {
 	if !slices.Equal(q.Columns, []string{"id", "naam", "notitie"}) || len(q.Rows) != 2 || q.Rows[0][2] != nil || *q.Rows[1][1] != "a<b & \"c\"" || q.Affected != -1 {
 		t.Errorf("resultaat %+v", q)
 	}
-	// Alleen-lezen weigert te schrijven, met de fout van MariaDB.
+	// Zonder Write weigert de agent een schrijfquery zelf, nog voor MariaDB.
 	res = dbRequest(t, a, protocol.DBRequest{Op: protocol.DBQuery, Query: &protocol.DBQueryRequest{SQL: "DELETE FROM t"}})
-	if !strings.Contains(res.Error, "READ ONLY transaction") {
+	if !strings.Contains(res.Error, "zonder Schrijven") {
 		t.Errorf("fout %q", res.Error)
+	}
+	// Opdrachten van de client (shell op de node) nooit, ook niet met Write.
+	for _, sql := range []string{"\\! id", "system id", "SELECT 1;\nsource /tmp/x.sql"} {
+		res = dbRequest(t, a, protocol.DBRequest{Op: protocol.DBQuery, Query: &protocol.DBQueryRequest{SQL: sql, Write: true}})
+		if !strings.Contains(res.Error, "opdrachten van de client") {
+			t.Errorf("%q: fout %q", sql, res.Error)
+		}
 	}
 }
 
@@ -137,8 +144,20 @@ func TestDBQueryPostgres(t *testing.T) {
 		t.Errorf("antwoord %+v %+v", res, res.Query)
 	}
 	res = pgRequest(t, a, protocol.DBRequest{Op: protocol.DBQuery, Query: &protocol.DBQueryRequest{SQL: "UPDATE t SET a = 1"}})
+	if !strings.Contains(res.Error, "zonder Schrijven") {
+		t.Errorf("fout %q", res.Error)
+	}
+	// Een schrijvende CTE komt door de controle; de alleen-lezen sessie
+	// van PostgreSQL houdt hem tegen.
+	res = pgRequest(t, a, protocol.DBRequest{Op: protocol.DBQuery, Query: &protocol.DBQueryRequest{SQL: "WITH x AS (UPDATE t SET a = 1 RETURNING a) SELECT * FROM x"}})
 	if !strings.Contains(res.Error, "read-only transaction") || strings.Contains(res.Error, "psql:") {
 		t.Errorf("fout %q", res.Error)
+	}
+	for _, sql := range []string{"\\! id", "COPY (SELECT 1) TO PROGRAM 'id'", "SELECT lo_export(1, '/tmp/x')"} {
+		res = pgRequest(t, a, protocol.DBRequest{Op: protocol.DBQuery, Query: &protocol.DBQueryRequest{SQL: sql}})
+		if res.Error == "" {
+			t.Errorf("%q kwam door", sql)
+		}
 	}
 	// Een replica schrijft niet, ook niet met Write.
 	h.Postgres.Recovery = true

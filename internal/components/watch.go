@@ -72,6 +72,9 @@ func (s *Service) Run(ctx context.Context) {
 		if err := s.RunBackups(ctx, s.Now()); err != nil && ctx.Err() == nil {
 			s.log.Warn("nachtelijke dumps plannen mislukt", "err", err)
 		}
+		if err := s.RunRestoreTests(ctx, s.Now()); err != nil && ctx.Err() == nil {
+			s.log.Warn("proefterugzettingen plannen mislukt", "err", err)
+		}
 		select {
 		case <-ctx.Done():
 			return

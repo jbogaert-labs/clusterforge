@@ -30,6 +30,10 @@ database:
     max_connections: 200
   steps:
     - { kind: db_user, user: cssthema, password: "{{ .params.db_password }}", grant_on: cssthema }
+  # Monthly restore test of the nightly dump: ClusterForge writes the time of
+  # the last successful test here, Beheer › Systeem shows it; the sync
+  # cssthema-bestanden takes it along like laatste-backup.
+  restore_test_marker: /var/lib/cssthema/laatste-controle
 
 params:
   - name: vip

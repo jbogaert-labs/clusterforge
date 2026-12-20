@@ -9491,5 +9491,10 @@
 "✗ %%s: HTTP %%d zonder doorsturen naar Authentik": "✗ %%s: HTTP %%d without redirect to Authentik",
 "✗ API: andere waarden voor %%s": "✗ API: different values for %%s",
 "✗ API: nginx-fout %%s": "✗ API: nginx error %%s",
-"✗ de CT bereikt %s niet\n": "✗ the CT does not reach %s\n"
+"✗ de CT bereikt %s niet\n": "✗ the CT does not reach %s\n",
+"Proefterugzetting van een dump geslaagd": "Restore test of a dump succeeded",
+"Proefterugzetting van een dump mislukt": "Restore test of a dump failed",
+"Proefterugzetting van %s van cluster %s geslaagd: %s tabellen, %s rijen": "Restore test of %s of cluster %s succeeded: %s tables, %s rows",
+"Proefterugzetting van %s van cluster %s mislukt": "Restore test of %s of cluster %s failed",
+"Proefterugzetting van %s op %s": "Restore test of %s on %s"
 }

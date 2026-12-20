@@ -1278,6 +1278,10 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Dump van %s van cluster %s teruggezet als %s op %s", str(p, "database"), name, str(p, "target"), str(p, "node"))
 	case "backup.db_restore_failed":
 		return fmt.Sprintf("Dump van %s van cluster %s terugzetten als %s mislukt", str(p, "database"), name, str(p, "target")) + colon(str(p, "message"))
+	case "backup.restore_test_ok":
+		return fmt.Sprintf("Proefterugzetting van %s van cluster %s geslaagd: %s tabellen, %s rijen", str(p, "database"), name, num(p["tables"]), num(p["rows"]))
+	case "backup.restore_test_failed":
+		return fmt.Sprintf("Proefterugzetting van %s van cluster %s mislukt", str(p, "database"), name) + colon(str(p, "message"))
 	case "backup.db_settings":
 		if on, ok := p["on"].(bool); ok && !on {
 			return "Nachtelijke dump van de databases van cluster " + name + " uitgezet"

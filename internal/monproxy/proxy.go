@@ -57,7 +57,7 @@ type Options struct {
 	// Networks are the networks the proxy sits in (CF_MON_NETWORKS, CIDRs
 	// separated by commas); empty reads them from the interfaces.
 	Networks []string
-	Version string
+	Version  string
 }
 
 // FromEnv reads the options from the environment.

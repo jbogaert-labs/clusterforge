@@ -1,5 +1,5 @@
-# Wekelijkse updates van afhankelijkheden, gegroepeerd zodat er per
-# ecosysteem één PR per week komt. Beveiligingsupdates komen altijd meteen.
+# Weekly dependency updates, grouped so each ecosystem opens one pull request
+# a week. Security updates still arrive right away.
 version: 2
 updates:
   - package-ecosystem: gomod

@@ -1,14 +1,14 @@
-# Geheimenscan (gitleaks, in CI op elke PR en push naar main).
-# Standaardregels van gitleaks; alleen testbestanden en vertalingen met
-# zichtbaar nepgeheimen zijn uitgezonderd. Een echt geheim hoort nooit in de
-# repo: zet het in .env of in de geheimenkluis van ClusterForge.
+# Secret scan (gitleaks, in CI on every pull request and push to main).
+# Default gitleaks rules; only tests, translations and demo fixtures with
+# obvious fake secrets are excluded. A real secret never belongs in the
+# repository: put it in .env or in the ClusterForge secret store.
 title = "ClusterForge"
 
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Testfixtures en vertaalteksten"
+description = "Test fixtures and translations"
 paths = [
   '''_test\.go$''',
   '''^web/src/locales/[a-z]+\.json$''',
@@ -16,6 +16,6 @@ paths = [
 ]
 regexTarget = "line"
 regexes = [
-  # alfabet voor gegenereerde wachtwoorden, geen geheim
+  # alphabet for generated passwords, not a secret
   '''secretAlphabet\s*=''',
 ]

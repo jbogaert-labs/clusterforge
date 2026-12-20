@@ -1,0 +1,471 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { components } from "@/lib/api/schema";
+import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
+
+// Monitoring plugin (plan 20/12): ClusterForge's own Zabbix-style
+// monitoring. Follows internal/monitor.
+
+export type MonTemplate = components["schemas"]["MonTemplate"];
+export type MonTemplateDetail = components["schemas"]["MonTemplateDetail"];
+export type MonTemplateInput = components["schemas"]["MonTemplateInput"];
+export type MonItem = components["schemas"]["MonItem"];
+export type MonItemInput = components["schemas"]["MonItemInput"];
+export type MonTrigger = components["schemas"]["MonTrigger"];
+export type MonTriggerInput = components["schemas"]["MonTriggerInput"];
+export type MonLink = components["schemas"]["MonLink"];
+export type MonLinkInput = components["schemas"]["MonLinkInput"];
+export type MonHost = components["schemas"]["MonHost"];
+export type MonHostInput = components["schemas"]["MonHostInput"];
+export type MonTag = components["schemas"]["MonTag"];
+export type MonMacro = components["schemas"]["MonMacro"];
+export type MonProxy = components["schemas"]["MonProxy"];
+export type MonCheckResult = components["schemas"]["MonCheckResult"];
+export type MonProblem = components["schemas"]["MonProblem"];
+export type MonItemValue = components["schemas"]["MonItemValue"];
+export type MonSettings = components["schemas"]["MonSettings"];
+export type MonMute = components["schemas"]["MonMute"];
+export type MonMuteInput = components["schemas"]["MonMuteInput"];
+export type MonNoiseRow = components["schemas"]["MonNoiseRow"];
+export type MonImportPack = components["schemas"]["MonImportPack"];
+export type MonImportInput = components["schemas"]["MonImportInput"];
+export type MonImportReport = components["schemas"]["MonImportReport"];
+export type MonTestRun = components["schemas"]["MonTestRun"];
+export type MonBuiltinKey = components["schemas"]["MonBuiltinKey"];
+export type MonFirewallView = components["schemas"]["MonFirewallView"];
+export type MonLogCount = components["schemas"]["MonLogCount"];
+export type MonNetView = components["schemas"]["MonNetView"];
+export type MonNetDevice = components["schemas"]["MonNetDevice"];
+export type MonGraph = components["schemas"]["MonGraph"];
+export type MonRemedy = components["schemas"]["MonRemedy"];
+export type MonHealth = components["schemas"]["MonHealth"];
+export type MonRemedyInput = components["schemas"]["MonRemedyInput"];
+export type MonRemedyRun = components["schemas"]["MonRemedyRun"];
+export type MonAction = components["schemas"]["MonAction"];
+export type MonDashboard = components["schemas"]["MonDashboard"];
+export type MonDashboardInput = components["schemas"]["MonDashboardInput"];
+export type MonWidget = components["schemas"]["MonWidget"];
+export type MonMigrateInput = components["schemas"]["MonMigrateInput"];
+export type MonMigrateReport = components["schemas"]["MonMigrateReport"];
+export type MonActionInput = components["schemas"]["MonActionInput"];
+export type MonActionStep = components["schemas"]["MonActionStep"];
+export type MonActionTest = components["schemas"]["MonActionTest"];
+export type MonGraphRange =
+  | "1h"
+  | "6h"
+  | "1d"
+  | "7d"
+  | "30d"
+  | "90d"
+  | "1y"
+  | "2y";
+export type MonNetDeviceInput = components["schemas"]["MonNetDeviceInput"];
+export type MonNetScanResult = components["schemas"]["MonNetScanResult"];
+export type MonLogLines = components["schemas"]["MonLogLines"];
+export type MonLogRule = components["schemas"]["MonLogRule"];
+export type MonDiscoveryRule = components["schemas"]["MonDiscoveryRule"];
+export type MonDiscoveryRuleInput =
+  components["schemas"]["MonDiscoveryRuleInput"];
+export type MonDiscoveryState = components["schemas"]["MonDiscoveryState"];
+export type MonLogRuleInput = components["schemas"]["MonLogRuleInput"];
+
+// The filters of the log search; empty values are left out.
+export type MonLogFilter = {
+  query: string;
+  window: string;
+  level: string;
+  node_id: string;
+  cluster_id: string;
+};
+
+// The filters of the firewall log page; empty values are left out.
+export type MonFirewallFilter = {
+  window: string;
+  action: string;
+  src: string;
+  dst: string;
+  port: string;
+  interface: string;
+  host: string;
+};
+
+const root = ["monitor"];
+
+export function useMonTemplates() {
+  return useQuery({
+    queryKey: [...root, "templates"],
+    queryFn: () => call<MonTemplate[]>("GET", "/monitor/templates"),
+  });
+}
+
+export function useMonTemplate(id: string | null) {
+  return useQuery({
+    queryKey: [...root, "template", id],
+    queryFn: () => call<MonTemplateDetail>("GET", `/monitor/templates/${id}`),
+    enabled: !!id,
+  });
+}
+
+export function useMonDiscoveryRules(tpl: string | null) {
+  return useQuery({
+    queryKey: [...root, "discovery", tpl],
+    queryFn: () =>
+      call<MonDiscoveryRule[]>("GET", `/monitor/templates/${tpl}/discovery`),
+    enabled: !!tpl,
+  });
+}
+
+export function useMonHostDiscovery(host: string | null) {
+  return useQuery({
+    queryKey: [...root, "host-discovery", host],
+    queryFn: () =>
+      call<MonDiscoveryState[]>("GET", `/monitor/hosts/${host}/discovery`),
+    enabled: !!host,
+  });
+}
+
+export function useMonHosts() {
+  return useQuery({
+    queryKey: [...root, "hosts"],
+    queryFn: () => call<MonHost[]>("GET", "/monitor/hosts"),
+  });
+}
+
+export function useMonProxies() {
+  return useQuery({
+    queryKey: [...root, "proxies"],
+    queryFn: () => call<MonProxy[]>("GET", "/monitor/proxies"),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useMonProblems(resolved: boolean) {
+  return useQuery({
+    queryKey: [...root, "problems", resolved],
+    queryFn: () =>
+      call<MonProblem[]>(
+        "GET",
+        `/monitor/problems${resolved ? "?resolved=true" : ""}`,
+      ),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useMonGraph(host: string, key: string, range: MonGraphRange) {
+  const q = new URLSearchParams({ key, range });
+  return useQuery({
+    queryKey: [...root, "graph", host, key, range],
+    queryFn: () =>
+      call<MonGraph>("GET", `/monitor/hosts/${host}/graph?${q.toString()}`),
+    refetchInterval: range === "1h" || range === "6h" ? 30_000 : 300_000,
+  });
+}
+
+export function useMonValues(host: string | null) {
+  return useQuery({
+    queryKey: [...root, "values", host],
+    queryFn: () => call<MonItemValue[]>("GET", `/monitor/hosts/${host}/values`),
+    enabled: !!host,
+    refetchInterval: 15_000,
+  });
+}
+
+export function useMonSettings() {
+  return useQuery({
+    queryKey: [...root, "settings"],
+    queryFn: () => call<MonSettings>("GET", "/monitor/settings"),
+  });
+}
+
+export function useMonMutes() {
+  return useQuery({
+    queryKey: [...root, "mutes"],
+    queryFn: () => call<MonMute[]>("GET", "/monitor/mutes"),
+  });
+}
+
+export function useMonNoise(days: number) {
+  return useQuery({
+    queryKey: [...root, "noise", days],
+    queryFn: () => call<MonNoiseRow[]>("GET", `/monitor/noise?days=${days}`),
+  });
+}
+
+export function useMonFirewallLogs(f: MonFirewallFilter, enabled: boolean) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v.trim()) q.set(k, v.trim());
+  return useQuery({
+    queryKey: [...root, "firewall-logs", q.toString()],
+    queryFn: () =>
+      call<MonFirewallView>("GET", `/monitor/firewall-logs?${q.toString()}`),
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMonNetwork() {
+  return useQuery({
+    queryKey: [...root, "network"],
+    queryFn: () => call<MonNetView>("GET", "/monitor/network"),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useMonLogs(f: MonLogFilter, enabled: boolean) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v.trim()) q.set(k, v.trim());
+  return useQuery({
+    queryKey: [...root, "logs", q.toString()],
+    queryFn: () => call<MonLogLines>("GET", `/monitor/logs?${q.toString()}`),
+    enabled,
+  });
+}
+
+export function useMonProblemLogs(id: string | null) {
+  return useQuery({
+    queryKey: [...root, "problem-logs", id],
+    queryFn: () => call<MonLogLines>("GET", `/monitor/logs/problems/${id}`),
+    enabled: !!id,
+  });
+}
+
+export function useMonLogRules() {
+  return useQuery({
+    queryKey: [...root, "log-rules"],
+    queryFn: () => call<MonLogRule[]>("GET", "/monitor/log-rules"),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useMonHealth() {
+  return useQuery({
+    queryKey: [...root, "health"],
+    queryFn: () => call<MonHealth>("GET", "/monitor/health"),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMonDashboards() {
+  return useQuery({
+    queryKey: [...root, "dashboards"],
+    queryFn: () => call<MonDashboard[]>("GET", "/monitor/dashboards"),
+  });
+}
+
+export function useMonActions() {
+  return useQuery({
+    queryKey: [...root, "actions"],
+    queryFn: () => call<MonAction[]>("GET", "/monitor/actions"),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMonProblemActions(problem: string) {
+  return useQuery({
+    queryKey: [...root, "problem-actions", problem],
+    queryFn: () =>
+      call<MonActionTest>("GET", `/monitor/problems/${problem}/actions`),
+  });
+}
+
+export function useMonRemedies() {
+  return useQuery({
+    queryKey: [...root, "remedies"],
+    queryFn: () => call<MonRemedy[]>("GET", "/monitor/remedies"),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMonProblemRemedy(problem: string) {
+  return useQuery({
+    queryKey: [...root, "problem-remedy", problem],
+    queryFn: () =>
+      call<MonRemedy>("GET", `/monitor/problems/${problem}/remedy`),
+  });
+}
+
+export function useMonRemedyRuns() {
+  return useQuery({
+    queryKey: [...root, "remedy-runs"],
+    queryFn: () =>
+      call<MonRemedyRun[]>("GET", "/monitor/remedy-runs?limit=100"),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useMonBuiltinKeys() {
+  return useQuery({
+    queryKey: [...root, "builtin-keys"],
+    queryFn: () => call<MonBuiltinKey[]>("GET", "/monitor/builtin-keys"),
+    staleTime: Infinity,
+  });
+}
+
+export function useMonImportPacks() {
+  return useQuery({
+    queryKey: [...root, "packs"],
+    queryFn: () => call<MonImportPack[]>("GET", "/monitor/import"),
+  });
+}
+
+// useMonMutation runs a write and refreshes everything of the plugin.
+export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: root }),
+  });
+}
+
+export const monApi = {
+  createDashboard: (b: MonDashboardInput) =>
+    call<MonDashboard>("POST", "/monitor/dashboards", b),
+  updateDashboard: (id: string, b: MonDashboardInput) =>
+    call<MonDashboard>("PUT", `/monitor/dashboards/${id}`, b),
+  deleteDashboard: (id: string) =>
+    call<void>("DELETE", `/monitor/dashboards/${id}`),
+  migrateFromZabbix: (b: MonMigrateInput) =>
+    call<MonMigrateReport>("POST", "/monitor/migrate/zabbix", b),
+  createAction: (b: MonActionInput) =>
+    call<MonAction>("POST", "/monitor/actions", b),
+  updateAction: (id: string, b: MonActionInput) =>
+    call<MonAction>("PUT", `/monitor/actions/${id}`, b),
+  deleteAction: (id: string) => call<void>("DELETE", `/monitor/actions/${id}`),
+  createRemedy: (b: MonRemedyInput) =>
+    call<MonRemedy>("POST", "/monitor/remedies", b),
+  updateRemedy: (id: string, b: MonRemedyInput) =>
+    call<MonRemedy>("PUT", `/monitor/remedies/${id}`, b),
+  deleteRemedy: (id: string) => call<void>("DELETE", `/monitor/remedies/${id}`),
+  resumeRemedy: (id: string) =>
+    call<MonRemedy>("POST", `/monitor/remedies/${id}/resume`),
+  startRemedy: (problem: string, withoutSnapshot: boolean) =>
+    call<MonRemedyRun>("POST", `/monitor/problems/${problem}/remedy`, {
+      without_snapshot: withoutSnapshot,
+    }),
+  createLogRule: (b: MonLogRuleInput) =>
+    call<MonLogRule>("POST", "/monitor/log-rules", b),
+  updateLogRule: (id: string, b: MonLogRuleInput) =>
+    call<MonLogRule>("PUT", `/monitor/log-rules/${id}`, b),
+  deleteLogRule: (id: string) =>
+    call<void>("DELETE", `/monitor/log-rules/${id}`),
+  scanNetwork: () => call<MonNetScanResult>("POST", "/monitor/network/scan"),
+  acceptNetwork: (firewall: string) =>
+    call<{ accepted: number }>("POST", "/monitor/network/accept", { firewall }),
+  saveNetSettings: (sweep: string[]) =>
+    call<{ sweep: string[] }>("PUT", "/monitor/network/settings", { sweep }),
+  updateNetDevice: (id: string, b: MonNetDeviceInput) =>
+    call<MonNetDevice>("PATCH", `/monitor/network/devices/${id}`, b),
+  deleteNetDevice: (id: string) =>
+    call<void>("DELETE", `/monitor/network/devices/${id}`),
+  createTemplate: (b: MonTemplateInput) =>
+    call<MonTemplate>("POST", "/monitor/templates", b),
+  updateTemplate: (id: string, b: MonTemplateInput) =>
+    call<MonTemplate>("PUT", `/monitor/templates/${id}`, b),
+  deleteTemplate: (id: string) =>
+    call<void>("DELETE", `/monitor/templates/${id}`),
+  createItem: (tpl: string, b: MonItemInput) =>
+    call<MonItem>("POST", `/monitor/templates/${tpl}/items`, b),
+  updateItem: (id: string, b: MonItemInput) =>
+    call<MonItem>("PUT", `/monitor/items/${id}`, b),
+  deleteItem: (id: string) => call<void>("DELETE", `/monitor/items/${id}`),
+  createTrigger: (tpl: string, b: MonTriggerInput) =>
+    call<MonTrigger>("POST", `/monitor/templates/${tpl}/triggers`, b),
+  updateTrigger: (id: string, b: MonTriggerInput) =>
+    call<MonTrigger>("PUT", `/monitor/triggers/${id}`, b),
+  deleteTrigger: (id: string) =>
+    call<void>("DELETE", `/monitor/triggers/${id}`),
+  createDiscoveryRule: (tpl: string, b: MonDiscoveryRuleInput) =>
+    call<MonDiscoveryRule>("POST", `/monitor/templates/${tpl}/discovery`, b),
+  updateDiscoveryRule: (id: string, b: MonDiscoveryRuleInput) =>
+    call<MonDiscoveryRule>("PUT", `/monitor/discovery/${id}`, b),
+  deleteDiscoveryRule: (id: string) =>
+    call<void>("DELETE", `/monitor/discovery/${id}`),
+  runHostDiscovery: (host: string) =>
+    call<void>("POST", `/monitor/hosts/${host}/discovery`),
+  createLink: (tpl: string, b: MonLinkInput) =>
+    call<MonLink>("POST", `/monitor/templates/${tpl}/links`, b),
+  deleteLink: (id: string) => call<void>("DELETE", `/monitor/links/${id}`),
+  createHost: (b: MonHostInput) => call<MonHost>("POST", "/monitor/hosts", b),
+  updateHost: (id: string, b: MonHostInput) =>
+    call<MonHost>("PUT", `/monitor/hosts/${id}`, b),
+  deleteHost: (id: string) => call<void>("DELETE", `/monitor/hosts/${id}`),
+  checkHost: (id: string, key: string) =>
+    call<MonCheckResult>("POST", `/monitor/hosts/${id}/check`, { key }),
+  ackProblem: (id: string, message: string, close: boolean) =>
+    call<MonProblem>("POST", `/monitor/problems/${id}/ack`, { message, close }),
+  saveSettings: (b: MonSettings) =>
+    call<MonSettings>("PUT", "/monitor/settings", b),
+  createMute: (b: MonMuteInput) => call<MonMute>("POST", "/monitor/mutes", b),
+  deleteMute: (id: string) => call<void>("DELETE", `/monitor/mutes/${id}`),
+  importTemplates: (b: MonImportInput) =>
+    call<MonImportReport>("POST", "/monitor/import", b),
+  testTemplate: (id: string, host: string) =>
+    call<MonTestRun>("POST", `/monitor/templates/${id}/testrun`, {
+      host_id: host,
+    }),
+  deleteProxy: (name: string) =>
+    call<void>("DELETE", `/monitor/proxies/${encodeURIComponent(name)}`),
+};
+
+// Severity 0-5 as in Zabbix.
+export function severityLabel(s: number): string {
+  return (
+    [
+      tr("p.monitor.sev_0"),
+      tr("p.monitor.sev_1"),
+      tr("p.monitor.sev_2"),
+      tr("p.monitor.sev_3"),
+      tr("p.monitor.sev_4"),
+      tr("p.monitor.sev_5"),
+    ][s] ?? String(s)
+  );
+}
+
+export function severityTone(s: number): "slate" | "blue" | "amber" | "red" {
+  if (s >= 4) return "red";
+  if (s >= 2) return "amber";
+  if (s === 1) return "blue";
+  return "slate";
+}
+
+export function modeLabel(m: string): string {
+  if (m === "cf") return tr("p.monitor.mode_cf");
+  if (m === "both") return tr("p.monitor.mode_both");
+  return tr("p.monitor.mode_zabbix");
+}
+
+// Tags are edited as "tag=value, tag2=value2".
+export function tagsToText(tags: MonTag[]): string {
+  return tags.map((t) => (t.value ? `${t.tag}=${t.value}` : t.tag)).join(", ");
+}
+
+export function textToTags(s: string): MonTag[] {
+  return s
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => {
+      const [tag, ...rest] = p.split("=");
+      return { tag: tag.trim(), value: rest.join("=").trim() };
+    });
+}
+
+// Macros are edited one per line: {$NAME}=value.
+export function macrosToText(ms: MonMacro[]): string {
+  return ms.map((m) => `${m.macro}=${m.value}`).join("\n");
+}
+
+export function textToMacros(s: string): MonMacro[] {
+  return s
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const i = l.indexOf("=");
+      return i < 0
+        ? { macro: l, value: "" }
+        : { macro: l.slice(0, i).trim(), value: l.slice(i + 1).trim() };
+    });
+}

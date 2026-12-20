@@ -253,13 +253,20 @@ const cacheFor = time.Minute
 
 // Proposals geeft de voorstellen, gesorteerd op ernst en node.
 func (s *Service) Proposals(ctx context.Context, fresh bool) ([]Proposal, error) {
-	s.mu.Lock()
-	if !fresh && s.cached != nil && s.Now().Sub(s.at) < cacheFor {
+	if !fresh {
+		// Serve the last result, also when it is older than cacheFor: a full
+		// computation asks every Proxmox host and Docker node and can take
+		// many seconds. Peek recomputes in the background when it is stale.
+		// Only without any result (first call, or after a change cleared it)
+		// does the caller wait.
+		s.mu.Lock()
 		out := s.cached
 		s.mu.Unlock()
-		return out, nil
+		if out != nil {
+			s.Peek()
+			return out, nil
+		}
 	}
-	s.mu.Unlock()
 	out, err := s.compute(ctx)
 	if err != nil {
 		return nil, err

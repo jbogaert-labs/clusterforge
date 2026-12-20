@@ -520,6 +520,65 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			s += " (mislukt: " + e + ")"
 		}
 		return s
+	case "monitor.problem_opened":
+		s := fmt.Sprintf("Probleem op %s: %s", str(p, "host"), str(p, "name"))
+		if v := str(p, "suppressed"); v != "" {
+			s += " (geen melding: " + v + ")"
+		}
+		return s
+	case "monitor.problem_resolved":
+		return fmt.Sprintf("Opgelost op %s: %s", str(p, "host"), str(p, "name"))
+	case "monitor.problem_grouped":
+		return fmt.Sprintf("%s op %s hosts", str(p, "name"), num(p["count"]))
+	case "monitor.group_resolved":
+		return fmt.Sprintf("Opgelost op alle hosts: %s", str(p, "name"))
+	case "monitor.proxy_lost":
+		return fmt.Sprintf("Monitoringproxy %s gestopt; zijn hosts gaan naar de andere proxies", r.SubjectID)
+	case "monitor.proxy_back":
+		return fmt.Sprintf("Monitoringproxy %s weer actief", r.SubjectID)
+	case "monitor.netdevice_saved":
+		s := fmt.Sprintf("Apparaat %s (%s) bewaard", str(p, "mac"), str(p, "ip"))
+		if k, _ := p["known"].(bool); k {
+			s += ", bekend"
+		}
+		return s
+	case "monitor.netdevice_deleted":
+		return fmt.Sprintf("Apparaat %s (%s) vergeten", str(p, "mac"), str(p, "ip"))
+	case "monitor.netdevices_accepted":
+		return fmt.Sprintf("%s onbekende apparaten als bekend gemarkeerd", num(p["count"]))
+	case "monitor.discovery_saved":
+		return fmt.Sprintf("Ontdekkingsregel %s bewaard", str(p, "key"))
+	case "monitor.discovery_deleted":
+		return fmt.Sprintf("Ontdekkingsregel %s verwijderd, met wat ze aanmaakte", str(p, "key"))
+	case "monitor.zabbix_migrated":
+		return fmt.Sprintf("Uit Zabbix %s overgenomen: %s templates, %s hosts nieuw, %s bijgewerkt", str(p, "version"), num(p["templates"]), num(p["created"]), num(p["updated"]))
+	case "monitor.dashboard_saved":
+		return fmt.Sprintf("Dashboard %s bewaard (%s widgets)", str(p, "name"), num(p["widgets"]))
+	case "monitor.dashboard_deleted":
+		return fmt.Sprintf("Dashboard %s verwijderd", str(p, "name"))
+	case "monitor.action_saved":
+		return fmt.Sprintf("Alarmactie %s bewaard", str(p, "name"))
+	case "monitor.action_deleted":
+		return fmt.Sprintf("Alarmactie %s verwijderd", str(p, "name"))
+	case "monitor.problem_escalated":
+		return fmt.Sprintf("Probleem %s op %s: stap %s van actie %s", str(p, "name"), str(p, "host"), num(p["step"]), str(p, "action"))
+	case "monitor.remedy_saved":
+		return fmt.Sprintf("Herstel bij trigger %s: commando %s (%s)", str(p, "trigger"), str(p, "command"), str(p, "mode"))
+	case "monitor.remedy_deleted":
+		return fmt.Sprintf("Herstel bij trigger %s verwijderd", str(p, "trigger"))
+	case "monitor.remedy_resumed":
+		return fmt.Sprintf("Automatisch herstel bij trigger %s hervat", str(p, "trigger"))
+	case "monitor.remedy_ran":
+		s := fmt.Sprintf("Herstel %s op %s voor %s: %s", str(p, "command"), str(p, "hostname"), str(p, "problem"), str(p, "result"))
+		if a, _ := p["auto"].(bool); a {
+			s += " (automatisch)"
+		}
+		return s + colon(str(p, "error"))
+	case "monitor.remedy_skipped":
+		return fmt.Sprintf("Automatisch herstel %s voor %s overgeslagen", str(p, "command"), str(p, "problem")) + colon(str(p, "reason"))
+	case "monitor.template_imported":
+		return fmt.Sprintf("Zabbix-template %s geïmporteerd: %s items, %s triggers, %s overgeslagen",
+			str(p, "name"), num(p["items"]), num(p["triggers"]), num(p["skipped"]))
 	case "seaweed.fsck_lost":
 		return fmt.Sprintf("SeaweedFS van %s: %s bestanden missen chunks op alle kopieën (volume.fsck op %s)", str(p, "name"), num(p["lost"]), str(p, "hostname"))
 	case "seaweed.fsck_lost_resolved":

@@ -1,0 +1,117 @@
+package monitor
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
+)
+
+// Agent items (step 16). Items of type agent that ClusterForge does not
+// answer from its own data are read by the ClusterForge agent on the node:
+// native Zabbix keys (proc.num, net.tcp.listen, vfs.file.*, ...) and the
+// UserParameters of the Zabbix agent configuration there. This only runs
+// for hosts that are a ClusterForge node and that ClusterForge checks
+// itself (mode cf or both); in mode zabbix the Zabbix agent still reads
+// them.
+
+// AgentItemsFunc asks the agent of a node for a batch of keys.
+type AgentItemsFunc func(ctx context.Context, node uuid.UUID, req protocol.ItemsRequest) (protocol.ItemsResponse, error)
+
+// errAgentTooOld is what an item shows when the agent of its node does
+// not answer item requests.
+var errAgentTooOld = errors.New("agent te oud of offline (items vanaf agentprotocol 72); werk de agent bij")
+
+// SetAgentItems gives the way to ask the agents for items.
+func (s *Service) SetAgentItems(f AgentItemsFunc) { s.agentItems = f }
+
+// agentItemsTimeout bounds one batch.
+const agentItemsTimeout = 20 * time.Second
+
+// collectAgent reads the due agent items through the agents, one batch per
+// node, the nodes at the same time.
+func (s *Service) collectAgent(ctx context.Context, cfg *engConfig, now time.Time) {
+	if s.agentItems == nil {
+		return
+	}
+	type job struct {
+		h     *engHost
+		key   string // as in the item: the values are kept under it
+		query string // with the macros filled in
+	}
+	perNode := map[uuid.UUID][]job{}
+	s.eng.mu.Lock()
+	for _, h := range cfg.hosts {
+		if h.nodeID == nil || h.mode == "zabbix" || h.isCluster {
+			continue
+		}
+		for _, it := range cfg.items {
+			if it.typ != "agent" || isBuiltin(it.typ, it.key) || !applies(h, it.templateID, it.hostID) {
+				continue
+			}
+			ref := itemRef{h.id, it.key}
+			if d, ok := s.eng.due[ref]; ok && now.Before(d) {
+				continue
+			}
+			s.eng.due[ref] = now.Add(cfg.delay(h, it.delay))
+			perNode[*h.nodeID] = append(perNode[*h.nodeID], job{h, it.key, cfg.expandKey(h, it.key)})
+		}
+	}
+	s.eng.mu.Unlock()
+	if len(perNode) == 0 {
+		return
+	}
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 16)
+	for node, jobs := range perNode {
+		for start := 0; start < len(jobs); start += protocol.MaxItemsPerRequest {
+			batch := jobs[start:min(start+protocol.MaxItemsPerRequest, len(jobs))]
+			wg.Add(1)
+			sem <- struct{}{}
+			go func(node uuid.UUID, batch []job) {
+				defer wg.Done()
+				defer func() { <-sem }()
+				req := protocol.ItemsRequest{}
+				for _, j := range batch {
+					req.Items = append(req.Items, protocol.ItemQuery{Key: j.query})
+				}
+				c, cancel := context.WithTimeout(ctx, agentItemsTimeout)
+				res, err := s.agentItems(c, node, req)
+				cancel()
+				for i, j := range batch {
+					v, errText := "", ""
+					switch {
+					case err != nil:
+						errText = agentItemsError(err).Error()
+					case res.Error != "":
+						errText = res.Error
+					case i < len(res.Results):
+						v, errText = res.Results[i].Value, res.Results[i].Error
+					default:
+						errText = "geen antwoord voor dit item"
+					}
+					s.ingestValue(ctx, cfg, j.h, j.key, v, errText, now)
+				}
+			}(node, batch)
+		}
+	}
+	wg.Wait()
+}
+
+// agentItemsError explains a failed request; an agent that does not know
+// the subject answers nothing at all, so no responders means too old or
+// offline.
+func agentItemsError(err error) error {
+	if errors.Is(err, ErrAgentUnreachable) {
+		return errAgentTooOld
+	}
+	return err
+}
+
+// ErrAgentUnreachable is what an AgentItemsFunc returns when no agent
+// answers the subject. main maps agentbus.ErrAgentOffline to it.
+var ErrAgentUnreachable = errors.New("agent onbereikbaar")

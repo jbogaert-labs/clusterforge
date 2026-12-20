@@ -46,6 +46,9 @@ services:
       # on the same host) ClusterForge derives no internal address for agents.
       CF_HTTP_BIND: ${CF_BIND:-127.0.0.1}
       CF_VICTORIAMETRICS_URL: http://victoriametrics:8428
+      # Hourly trends of the monitoring plugin, kept two years. Set to
+      # http://vmtrends:8428 together with COMPOSE_PROFILES=monitoring.
+      CF_MON_TRENDS_URL: ${CF_MON_TRENDS_URL:-}
       CF_GRAFANA_NODE_URL: ${CF_GRAFANA_NODE_URL:-}
       CF_GRAFANA_CLUSTER_URL: ${CF_GRAFANA_CLUSTER_URL:-}
       CF_DRIFT_INTERVAL: ${CF_DRIFT_INTERVAL:-15m}
@@ -102,6 +105,51 @@ services:
     volumes:
       - scanner:/etc/clusterforge
 
+  # Monitoring proxy and VictoriaLogs (plugin monitoring). Only with the
+  # profile monitoring: COMPOSE_PROFILES=monitoring in .env (add it to other
+  # profiles with a comma). The proxy reads its token from the database and
+  # connects to the NATS of the server; turn the plugin on under Settings →
+  # Plugins. VictoriaLogs keeps 30 days of logs, at most 15 GiB.
+  monproxy:
+    profiles: [monitoring]
+    image: ${CF_IMAGE:-clusterforge-server:local}
+    command: ["monproxy"]
+    restart: unless-stopped
+    depends_on:
+      - server
+    environment:
+      CF_DATABASE_URL: postgres://clusterforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/clusterforge?sslmode=disable
+      CF_MON_NATS_URL: tls://server:4222
+      CF_MON_LOGS_URL: http://victorialogs:9428
+      CF_MON_VM_URL: http://victoriametrics:8428
+      CF_MON_PROXY_NAME: ${CF_MON_PROXY_NAME:-clusterforge}
+      CF_MON_ADDRESS: ${CF_MON_ADDRESS:-}
+      # The networks of the Docker host (CIDRs), so hosts there go to this
+      # proxy; inside a container the proxy only sees its bridge network.
+      CF_MON_NETWORKS: ${CF_MON_NETWORKS:-}
+      CF_LOG_LEVEL: ${CF_LOG_LEVEL:-info}
+      TZ: ${TZ:-Europe/Brussels}
+    # Syslog from firewalls and other devices (plugin firewall-logs).
+    ports:
+      - "${CF_SYSLOG_BIND:-0.0.0.0}:${CF_SYSLOG_PORT:-5514}:5514/udp"
+      - "${CF_SYSLOG_BIND:-0.0.0.0}:${CF_SYSLOG_PORT:-5514}:5514/tcp"
+
+  victorialogs:
+    profiles: [monitoring]
+    image: victoriametrics/victoria-logs:v1.56.0
+    restart: unless-stopped
+    command: ["-retentionPeriod=${CF_LOGS_RETENTION:-30d}", "-retention.maxDiskSpaceUsageBytes=${CF_LOGS_MAX_DISK:-15GiB}", "-storageDataPath=/victoria-logs-data"]
+    volumes: [vldata:/victoria-logs-data]
+
+  # Hourly min/avg/max of every monitoring item, kept two years (graphs
+  # beyond 7 days). Only with the profile monitoring.
+  vmtrends:
+    profiles: [monitoring]
+    image: victoriametrics/victoria-metrics:v1.158.0
+    restart: unless-stopped
+    command: ["-retentionPeriod=${CF_TRENDS_RETENTION:-2y}", "-storageDataPath=/victoria-metrics-data"]
+    volumes: [vmtrends:/victoria-metrics-data]
+
   postgres:
     image: postgres:16.16-alpine
     restart: unless-stopped
@@ -128,4 +176,6 @@ services:
 volumes:
   pgdata:
   vmdata:
+  vldata:
+  vmtrends:
   scanner:

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -54,8 +55,12 @@ type Node struct {
 	Template    string     `json:"cluster_template"`
 	Online      bool       `json:"online"`
 	Protocol    int        `json:"protocol"`
-	// Supported: de agent kent CrowdSec (protocol 28).
+	// Supported: de agent kent CrowdSec (protocol 28) and the node is a
+	// plain Linux node. The apply script is Linux-only.
 	Supported bool `json:"supported"`
+	// Appliance is set for OPNsense, TrueNAS and other non-Linux nodes:
+	// ClusterForge does not install CrowdSec there, so nothing is planned.
+	Appliance string `json:"appliance,omitempty"`
 	// Enabled: CrowdSec staat aan in ClusterForge (er is een rij).
 	Enabled          bool                     `json:"enabled"`
 	Managed          bool                     `json:"managed"`
@@ -228,6 +233,9 @@ func (s *Service) nodes(ctx context.Context, sql string, args ...any) ([]Node, e
 			var f protocol.Facts
 			if json.Unmarshal(facts, &f) == nil {
 				n.facts = &f
+				if n.Appliance = f.Appliance(); n.Appliance != "" {
+					n.Supported = false
+				}
 			}
 		}
 		if len(st) > 0 {
@@ -254,4 +262,12 @@ func (s *Service) nodes(ctx context.Context, sql string, args ...any) ([]Node, e
 		out = append(out, n)
 	}
 	return out, rows.Err()
+}
+
+// unsupported says why CrowdSec cannot be managed on n.
+func (n Node) unsupported() string {
+	if n.Appliance != "" {
+		return fmt.Sprintf("%s: %s, CrowdSec wordt daar niet door ClusterForge beheerd", n.Hostname, n.Appliance)
+	}
+	return n.Hostname + ": agent te oud (protocol 28 nodig; Nodes → Agents bijwerken)"
 }

@@ -70,6 +70,38 @@ type Bus struct {
 	cronRuns atomic.Pointer[CronRunsFunc]
 	// compat weigert te oude agents (zie compat.go).
 	compat compat
+	// proxyAuth checks the token of a monitoring proxy (cf-monproxy); nil
+	// refuses every proxy.
+	proxyAuth atomic.Pointer[ProxyAuthFunc]
+}
+
+// ProxyAuthFunc reports whether token belongs to a monitoring proxy.
+type ProxyAuthFunc func(token string) bool
+
+// SetProxyAuth sets who checks the token of a monitoring proxy.
+func (b *Bus) SetProxyAuth(fn ProxyAuthFunc) { b.proxyAuth.Store(&fn) }
+
+// Conn is the server's own NATS connection, for packages that talk to
+// something other than an agent (the monitoring proxies).
+func (b *Bus) Conn() *nats.Conn { return b.nc }
+
+// ProxyPrefix is the subject prefix of the monitoring proxies. A proxy may
+// only publish and subscribe below it (and to its own inbox).
+const ProxyPrefix = "cf.mon"
+
+// ProxyUser is the NATS user name of a monitoring proxy.
+const ProxyUser = "cf-monproxy"
+
+// ProxyInbox is the inbox prefix of a monitoring proxy; it cannot read the
+// inboxes of agents.
+const ProxyInbox = "_INBOX.cfmon"
+
+func proxyPermissions() *server.Permissions {
+	return &server.Permissions{
+		Publish:   &server.SubjectPermission{Allow: []string{ProxyPrefix + ".>"}},
+		Subscribe: &server.SubjectPermission{Allow: []string{ProxyPrefix + ".>", ProxyInbox + ".>"}},
+		Response:  &server.ResponsePermission{MaxMsgs: 1, Expires: time.Minute},
+	}
 }
 
 // CronRunsFunc bewaart de runs van beheerde cronjobs van een node.
@@ -248,6 +280,10 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 			c.RegisterUser(&server.User{Username: "clusterforge-server"})
 			return true
 		}
+		if fn := b.proxyAuth.Load(); fn != nil && (*fn)(o.Token) {
+			c.RegisterUser(&server.User{Username: ProxyUser, Permissions: proxyPermissions()})
+			return true
+		}
 		return false
 	}
 	if o.Nkey == "" || o.Sig == "" || !nkeys.IsValidPublicUserKey(o.Nkey) {
@@ -380,6 +416,7 @@ func agentPermissions(nodeID uuid.UUID) *server.Permissions {
 			protocol.Subject(id, protocol.SubjectDocker),
 			protocol.Subject(id, protocol.SubjectWeb),
 			protocol.Subject(id, protocol.SubjectLogs),
+			protocol.Subject(id, protocol.SubjectItems),
 			protocol.Subject(id, protocol.SubjectConfigBackup),
 			protocol.Subject(id, protocol.SubjectSecurity),
 			protocol.Subject(id, protocol.SubjectConsole),

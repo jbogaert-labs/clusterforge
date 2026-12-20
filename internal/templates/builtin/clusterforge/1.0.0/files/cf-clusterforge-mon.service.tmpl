@@ -1,0 +1,18 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# Monitoringproxy en VictoriaLogs van ClusterForge (plugin monitoring), op
+# elke node. Wacht op het image: dat komt pas na de verhuizing met de sync.
+[Unit]
+Description=Monitoringproxy van ClusterForge ({{ .cluster.slug }})
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+ExecStartPre=/usr/bin/test -s /etc/cf-clusterforge/image.env
+ExecStart=/usr/bin/docker compose -p cf-clusterforge-mon --project-directory /opt/cf-clusterforge --env-file /etc/cf-clusterforge/image.env -f /opt/cf-clusterforge/mon.yaml up --no-build --remove-orphans
+ExecStop=/usr/bin/docker compose -p cf-clusterforge-mon --project-directory /opt/cf-clusterforge --env-file /etc/cf-clusterforge/image.env -f /opt/cf-clusterforge/mon.yaml stop
+Restart=always
+RestartSec=30
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

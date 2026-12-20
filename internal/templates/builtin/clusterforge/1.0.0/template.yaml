@@ -62,6 +62,14 @@ params:
     label: Scannercontainer
     help: De nmap-scanner van Kwetsbaarheden, naast de server op de node met het VIP. Na de verhuizing koppel je hem opnieuw bij Kwetsbaarheden → Scans.
     default: true
+  - name: monitoring
+    type: bool
+    label: Monitoringproxy
+    help: >-
+      Plugin monitoring: een monitoringproxy en VictoriaLogs op elke node.
+      Zet ook de plugin aan bij Instellingen → Plugins. VictoriaLogs bewaart
+      30 dagen logs, hoogstens 15 GiB per node.
+    default: false
   - name: vm_retention
     type: string
     label: Metrics bewaren
@@ -190,6 +198,34 @@ roles:
           template: cf-clusterforge-vm.service.tmpl
           notify: [service:cf-clusterforge-vm:restart]
       - service: { name: cf-clusterforge-vm, enabled: true, state: started }
+      # Plugin monitoring: proxy en VictoriaLogs op elke node, alleen met de
+      # parameter monitoring. Een gewijzigde mon.yaml herstart de proxy.
+      - directory: { path: /var/lib/cf-clusterforge/vl, mode: "0755" }
+      - directory: { path: /var/lib/cf-clusterforge/vmtrends, mode: "0755" }
+      - file:
+          path: /opt/cf-clusterforge/mon.yaml
+          template: mon.yaml.tmpl
+      - file:
+          path: /etc/systemd/system/cf-clusterforge-mon.service
+          template: cf-clusterforge-mon.service.tmpl
+      - command:
+          title: Monitoringproxy {{ if .params.monitoring }}starten{{ else }}uit{{ end }}
+          run: |-
+            if [ -n '{{ if .params.monitoring }}1{{ end }}' ]; then
+              systemctl daemon-reload
+              systemctl enable cf-clusterforge-mon
+              systemctl restart cf-clusterforge-mon
+              touch /var/lib/cf-clusterforge/mon.started
+            else
+              systemctl disable --now cf-clusterforge-mon 2>/dev/null || true
+              rm -f /var/lib/cf-clusterforge/mon.started
+            fi
+          unless: |-
+            if [ -n '{{ if .params.monitoring }}1{{ end }}' ]; then
+              systemctl is-enabled --quiet cf-clusterforge-mon && [ /var/lib/cf-clusterforge/mon.started -nt /opt/cf-clusterforge/mon.yaml ] && [ /var/lib/cf-clusterforge/mon.started -nt /etc/systemd/system/cf-clusterforge-mon.service ]
+            else
+              ! systemctl is-enabled --quiet cf-clusterforge-mon 2>/dev/null
+            fi
       # cf-clusterforge is niet enabled: keepalived start het op de node met
       # het VIP, en pas na de verhuizing (met een hoofdsleutel).
       - file:

@@ -100,6 +100,8 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 			o.Stats.Blocklist = n.Blocklist
 		}
 		switch {
+		case n.Appliance != "":
+			continue
 		case !n.Supported:
 			warn("agent te oud voor CrowdSec (protocol %d nodig)", protocol.CrowdSecSince)
 			continue

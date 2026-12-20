@@ -12,6 +12,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"io"
 	"net/http"
+	"net/mail"
 	"net/url"
 	"strings"
 	"time"
@@ -65,6 +66,33 @@ type Message struct {
 	// Seq is de probleem-ID als ntfy-sequence-ID: een volgend bericht met
 	// dezelfde Seq (zoals Opgelost) vervangt de melding op de gsm (ntfy 2.16+).
 	Seq string
+	// Channels limits the message to these channel ids (alert actions of
+	// the monitoring plugin); nil sends to every channel that wants it.
+	Channels []string
+}
+
+// KindEmail is a channel that mails through the Postfix relay that
+// ClusterForge manages (Service.Mailer); its URL holds the addresses. Only
+// the notifications of ClusterForge itself know it, not CrowdSec.
+const KindEmail = "email"
+
+// maxMailRecipients bounds the addresses of a mail channel.
+const maxMailRecipients = 10
+
+// MailAddresses parses the addresses of a mail channel.
+func MailAddresses(raw string) ([]string, error) {
+	list, err := mail.ParseAddressList(strings.ReplaceAll(raw, ";", ","))
+	if err != nil || len(list) == 0 {
+		return nil, &FieldError{"geef een of meer mailadressen, gescheiden door komma's"}
+	}
+	if len(list) > maxMailRecipients {
+		return nil, &FieldError{fmt.Sprintf("hoogstens %d mailadressen per kanaal", maxMailRecipients)}
+	}
+	out := make([]string, 0, len(list))
+	for _, a := range list {
+		out = append(out, a.Address)
+	}
+	return out, nil
 }
 
 // FieldError is een fout in wat de gebruiker invulde.
@@ -97,6 +125,12 @@ func Check(kind string, sec Secret) error {
 // hoogstens het begin van het ntfy-topic (dat is het geheim), of het
 // chat-id.
 func Target(kind, raw string) string {
+	if kind == KindEmail {
+		if to, err := MailAddresses(raw); err == nil {
+			return strings.Join(to, ", ")
+		}
+		return "?"
+	}
 	if kind == "telegram" {
 		return "chat " + raw
 	}

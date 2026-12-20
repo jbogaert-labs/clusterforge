@@ -15,6 +15,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - Nodes and Clusters: drift and an old backup still show in the Attention column, but no longer count as attention in the tiles and the "Only with attention" filter.
 - Nodes: decommissioned nodes are hidden from the list and the tiles; a link shows them (the lifecycle filter still works).
 - Clusters and nodes can be decommissioned from their page (Decommission cluster / Decommission, Back in service). A cluster whose nodes are all decommissioned is hidden from the cluster list and tiles; a link shows them.
+- Service down: a guest that is off on purpose gets an **Off on purpose** button, which turns Start at boot off in Proxmox (new VM actions `onboot_off` / `onboot_on`). Every line can be muted until a set time with a reason (**Mute until**, up to 30 days); muted lines leave the bar, What should I do and push notifications, without a false "works again", and can be brought back under Snoozed.
 
 ## [0.14.1] - 2026-12-20
 

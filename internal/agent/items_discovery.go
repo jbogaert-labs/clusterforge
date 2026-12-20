@@ -9,6 +9,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/Jonasz1996/clusterforge/internal/netcheck"
 )
 
 // Discovery keys of the item runner (monitoring plan step 17): the lists
@@ -22,6 +25,22 @@ func init() {
 	nativeItems["vfs.dev.discovery"] = itemDevDiscovery
 	nativeItems["system.cpu.discovery"] = itemCPUDiscovery
 	nativeItems["systemd.unit.discovery"] = itemUnitDiscovery
+	for _, k := range []string{"net.dns", "net.dns.record", "net.dns.perf"} {
+		nativeItems[k] = itemNetCheck(k, netcheck.DNS)
+	}
+	for _, k := range []string{"net.udp.service", "net.udp.service.perf"} {
+		nativeItems[k] = itemNetCheck(k, func(ctx context.Context, name string, param func(int) string, to time.Duration) (string, error) {
+			return netcheck.UDPService(ctx, name, param, "127.0.0.1", to)
+		})
+	}
+}
+
+// itemNetCheck runs a check of package netcheck from the node, as the
+// Zabbix agent does for net.dns and net.udp.service.
+func itemNetCheck(name string, f func(ctx context.Context, name string, param func(int) string, to time.Duration) (string, error)) nativeItem {
+	return func(ctx context.Context, _ *itemReader, p []string) (string, error) {
+		return f(ctx, name, func(i int) string { return param(p, i) }, 3*time.Second)
+	}
 }
 
 func lldJSON(v any) (string, error) {

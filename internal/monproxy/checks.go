@@ -100,6 +100,15 @@ func runCheck(ctx context.Context, req monitor.CheckRequest) (string, error) {
 		}
 	case "http.status", "http.time", "http.find", "tls.cert.days":
 		return webCheck(ctx, name, param, req.Address, to)
+	case "net.dns", "net.dns.record", "net.dns.perf":
+		return dnsCheck(ctx, name, param, req.Address, to)
+	case "net.udp.service", "net.udp.service.perf":
+		return udpService(ctx, name, param, req.Address, to)
+	case monitor.ScenarioKeyName:
+		return runScenario(ctx, req.Params, req.Address, to)
+	}
+	if u, ok := req.Params["url"].(string); ok && u != "" {
+		return httpAgent(ctx, req.Params, req.Address, to)
 	}
 	return "", fmt.Errorf("%w: %s", errUnsupported, name)
 }

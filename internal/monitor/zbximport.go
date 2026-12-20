@@ -93,6 +93,7 @@ type zbxTemplate struct {
 	Macros      []Macro       `yaml:"macros"`
 	ValueMaps   []zbxValueMap `yaml:"valuemaps"`
 	Tags        []Tag         `yaml:"tags"`
+	HTTPTests   []zbxHTTPTest `yaml:"httptests"`
 	Vendor      struct {
 		Version string `yaml:"version"`
 	} `yaml:"vendor"`
@@ -127,6 +128,43 @@ type zbxItem struct {
 		Name  string `yaml:"name"`
 		Value string `yaml:"value"`
 	} `yaml:"parameters"`
+	// HTTP agent items.
+	RequestMethod   string    `yaml:"request_method"`
+	Posts           string    `yaml:"posts"`
+	Headers         []zbxPair `yaml:"headers"`
+	QueryFields     []zbxPair `yaml:"query_fields"`
+	StatusCodes     string    `yaml:"status_codes"`
+	FollowRedirects string    `yaml:"follow_redirects"`
+	RetrieveMode    string    `yaml:"retrieve_mode"`
+}
+
+type zbxPair struct {
+	Name  string `yaml:"name" json:"name"`
+	Value string `yaml:"value" json:"value"`
+}
+
+// zbxHTTPTest is a web scenario in the export.
+type zbxHTTPTest struct {
+	Name      string    `yaml:"name"`
+	Delay     string    `yaml:"delay"`
+	Attempts  string    `yaml:"attempts"`
+	Status    string    `yaml:"status"`
+	Variables []zbxPair `yaml:"variables"`
+	Headers   []zbxPair `yaml:"headers"`
+	Tags      []Tag     `yaml:"tags"`
+	Steps     []struct {
+		Name            string    `yaml:"name"`
+		URL             string    `yaml:"url"`
+		QueryFields     []zbxPair `yaml:"query_fields"`
+		Posts           any       `yaml:"posts"`
+		Variables       []zbxPair `yaml:"variables"`
+		Headers         []zbxPair `yaml:"headers"`
+		FollowRedirects string    `yaml:"follow_redirects"`
+		RetrieveMode    string    `yaml:"retrieve_mode"`
+		Timeout         string    `yaml:"timeout"`
+		Required        string    `yaml:"required"`
+		StatusCodes     string    `yaml:"status_codes"`
+	} `yaml:"steps"`
 }
 
 type zbxRule struct {
@@ -312,6 +350,18 @@ func planImport(x *zbxExport) []plannedTemplate {
 			kept = append(kept, in)
 		}
 		p.items = kept
+		for _, ht := range t.HTTPTests {
+			in, derived, err := zbxScenarioInput(ht)
+			if err != nil {
+				p.report.Skipped = append(p.report.Skipped, SkipEntry{"item", "web.scenario[" + ht.Name + "]", err.Error()})
+				continue
+			}
+			p.items = append(p.items, in)
+			keys[in.Key] = true
+			for _, k := range derived {
+				keys[k] = true
+			}
+		}
 		triggers = append(triggers, topLevel[t.Template]...)
 		names := map[string]bool{}
 		for _, tr := range triggers {
@@ -424,6 +474,18 @@ func zbxItemInput(it zbxItem) (ItemInput, error) {
 	for _, pr := range it.Parameters {
 		params["param."+pr.Name] = pr.Value
 	}
+	for k, v := range map[string]string{"request_method": it.RequestMethod, "posts": it.Posts, "status_codes": it.StatusCodes,
+		"follow_redirects": it.FollowRedirects, "retrieve_mode": it.RetrieveMode} {
+		if v != "" {
+			params[k] = v
+		}
+	}
+	if len(it.Headers) > 0 {
+		params["headers"] = pairList(it.Headers)
+	}
+	if len(it.QueryFields) > 0 {
+		params["query_fields"] = pairList(it.QueryFields)
+	}
 	if len(params) > 0 {
 		in.Params = params
 	}
@@ -432,6 +494,56 @@ func zbxItemInput(it zbxItem) (ItemInput, error) {
 		in.Enabled = &f
 	}
 	return in, in.normalize()
+}
+
+func pairList(ps []zbxPair) []any {
+	out := make([]any, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, map[string]any{"name": p.Name, "value": p.Value})
+	}
+	return out
+}
+
+// zbxScenarioInput turns an exported web scenario into a web.scenario
+// item, with the keys of the values it will write.
+func zbxScenarioInput(ht zbxHTTPTest) (ItemInput, []string, error) {
+	if len(ht.Steps) == 0 {
+		return ItemInput{}, nil, errors.New("webscenario zonder stappen")
+	}
+	steps := []any{}
+	names := []string{}
+	for _, st := range ht.Steps {
+		m := map[string]any{"name": st.Name, "url": st.URL, "required": st.Required, "status_codes": st.StatusCodes,
+			"follow_redirects": st.FollowRedirects, "retrieve_mode": st.RetrieveMode, "timeout": st.Timeout,
+			"query_fields": pairList(st.QueryFields), "variables": pairList(st.Variables), "headers": pairList(st.Headers)}
+		switch p := st.Posts.(type) {
+		case string:
+			m["posts"] = p
+		case []any:
+			// Form fields: name=value&...
+			var parts []string
+			for _, e := range p {
+				if f, ok := e.(map[string]any); ok {
+					parts = append(parts, fmt.Sprint(f["name"])+"="+fmt.Sprint(f["value"]))
+				}
+			}
+			m["posts"] = strings.Join(parts, "&")
+		}
+		steps = append(steps, m)
+		names = append(names, st.Name)
+	}
+	in := ItemInput{Key: ScenarioKeyName + "[" + keyParam(ht.Name) + "]", Name: "Web scenario: " + ht.Name, Type: "http",
+		ValueType: "text", Delay: ht.Delay, Tags: ht.Tags,
+		Params: map[string]any{"scenario": map[string]any{"steps": steps, "attempts": ht.Attempts,
+			"variables": pairList(ht.Variables), "headers": pairList(ht.Headers)}}}
+	if in.Delay == "" {
+		in.Delay = "1m"
+	}
+	if ht.Status == "DISABLED" {
+		f := false
+		in.Enabled = &f
+	}
+	return in, scenarioKeys(ht.Name, names), in.normalize()
 }
 
 func zbxParams(url, oid, params, timeout string) map[string]any {

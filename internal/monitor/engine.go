@@ -113,6 +113,7 @@ type engItem struct {
 	key        string
 	typ        string
 	delay      string
+	params     map[string]any
 }
 
 type engTrigger struct {
@@ -212,16 +213,18 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		return nil, err
 	}
 
-	rows, err = s.pool.Query(ctx, `SELECT template_id, host_id, key, type, delay FROM mon_items WHERE enabled`)
+	rows, err = s.pool.Query(ctx, `SELECT template_id, host_id, key, type, delay, params FROM mon_items WHERE enabled`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var it engItem
-		if err := rows.Scan(&it.templateID, &it.hostID, &it.key, &it.typ, &it.delay); err != nil {
+		var params []byte
+		if err := rows.Scan(&it.templateID, &it.hostID, &it.key, &it.typ, &it.delay, &params); err != nil {
 			rows.Close()
 			return nil, err
 		}
+		unjs(params, &it.params)
 		cfg.items = append(cfg.items, it)
 	}
 	rows.Close()
@@ -460,9 +463,10 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 		return
 	}
 	type job struct {
-		h     *engHost
-		key   string // as in the item: the values are kept under it
-		query string // with the macros filled in
+		h      *engHost
+		key    string // as in the item: the values are kept under it
+		query  string // with the macros filled in
+		params map[string]any
 	}
 	var jobs []job
 	s.eng.mu.Lock()
@@ -479,7 +483,11 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 				continue
 			}
 			s.eng.due[ref] = now.Add(cfg.delay(h, it.delay))
-			jobs = append(jobs, job{h, it.key, cfg.expandKey(h, it.key)})
+			var params map[string]any
+			if len(it.params) > 0 {
+				params, _ = cfg.expandParams(h, it.params).(map[string]any)
+			}
+			jobs = append(jobs, job{h, it.key, cfg.expandKey(h, it.key), params})
 		}
 	}
 	s.eng.mu.Unlock()
@@ -494,9 +502,13 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 		go func(j job) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			res, err := s.checkVia(ctx, nc, j.h.proxy, j.query, j.h.address)
+			res, err := s.checkWith(ctx, nc, j.h.proxy, CheckRequest{Key: j.query, Address: j.h.address,
+				Timeout: checkTimeout(j.query, j.params), Params: j.params})
 			if err != nil {
 				res = CheckResult{Error: err.Error()}
+			}
+			if name, _ := ParseKey(j.key); name == ScenarioKeyName {
+				s.recordScenario(ctx, j.h, j.query, res.Value, res.Error, now)
 			}
 			s.Record(ctx, j.h.id, j.key, now, res.Value, res.Error)
 		}(j)
@@ -549,8 +561,14 @@ func (cfg *engConfig) delay(h *engHost, d string) time.Duration {
 }
 
 func (s *Service) checkVia(ctx context.Context, nc *nats.Conn, proxy, key, address string) (CheckResult, error) {
-	data, _ := json.Marshal(CheckRequest{Key: key, Address: address, Timeout: 5})
-	c, cancel := context.WithTimeout(ctx, 10*time.Second)
+	return s.checkWith(ctx, nc, proxy, CheckRequest{Key: key, Address: address, Timeout: 5})
+}
+
+// checkWith asks a proxy for one check and waits a little longer than the
+// check may take.
+func (s *Service) checkWith(ctx context.Context, nc *nats.Conn, proxy string, req CheckRequest) (CheckResult, error) {
+	data, _ := json.Marshal(req)
+	c, cancel := context.WithTimeout(ctx, time.Duration(max(req.Timeout, 5)+5)*time.Second)
 	defer cancel()
 	msg, err := nc.RequestWithContext(c, SubjectCheck(proxy), data)
 	if err != nil {

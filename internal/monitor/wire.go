@@ -73,6 +73,9 @@ type CheckRequest struct {
 	Address string `json:"address"`
 	// Timeout in seconds; 0 means 3.
 	Timeout int `json:"timeout,omitempty"`
+	// Params are the item parameters the check needs: the request of an
+	// HTTP agent item, or the steps of a web scenario (step 18).
+	Params map[string]any `json:"params,omitempty"`
 }
 
 // CheckResult is the answer of a proxy. Error is set when the item is not

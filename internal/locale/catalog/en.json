@@ -10056,5 +10056,19 @@
 "%d overrides niet overgenomen": "%d overrides not taken over",
 "%d grafiek- of hostprototypes niet nodig (ClusterForge tekent zelf)": "%d graph or host prototypes not needed (ClusterForge draws its own)",
 "ongeldig unittype": "invalid unit type",
-"systemctl list-units mislukt": "systemctl list-units failed"
+"systemctl list-units mislukt": "systemctl list-units failed",
+"ongeldig protocol %q: udp of tcp": "invalid protocol %q: udp or tcp",
+"ongeldige DNS-server %q: geef een IP-adres": "invalid DNS server %q: give an IP address",
+"geef een naam: net.dns[,voorbeeld.be]": "give a name: net.dns[,example.org]",
+"recordtype %s niet ondersteund": "record type %s not supported",
+"naam niet gevonden": "name not found",
+"DNS-server antwoordt niet": "DNS server does not answer",
+"%s: dienst %q (alleen ntp)": "%s: service %q (ntp only)",
+"item-sleutel niet ondersteund": "item key not supported",
+"antwoord %d, verwacht %s": "answer %d, expected %s",
+"webscenario zonder stappen": "web scenario without steps",
+"stap %s": "step %s",
+"ongeldige reguliere expressie in vereiste tekst": "invalid regular expression in required text",
+"vereiste tekst niet gevonden": "required text not found",
+"onleesbaar antwoord van de proxy": "unreadable answer from the proxy"
 }

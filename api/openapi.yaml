@@ -15993,7 +15993,7 @@ components:
           items: { type: string }
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send] }
           description: Leeg = alle lees-routes; anders alleen de genoemde capabilities
         expires_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
@@ -16089,7 +16089,7 @@ components:
           description: Leeg = alle clusters
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send] }
           description: Leeg = alle lees-routes
         rate: { type: string, enum: [normal, high] }
     ApiTokenInput:
@@ -16103,7 +16103,7 @@ components:
           description: Leeg of weg = alle clusters
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send] }
           description: >-
             Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het
             token alleen die capabilities lezen: 'pentest' = enkel de
@@ -25765,6 +25765,9 @@ components:
         syslog_received: { type: integer, format: int64, description: Syslog lines received since the proxy started }
         syslog_dropped: { type: integer, format: int64, description: "Syslog lines dropped: VictoriaLogs was too slow or away" }
         syslog_port: { type: integer, description: The UDP and TCP port the proxy takes syslog on; absent when off }
+        sender_received: { type: integer, format: int64, description: Values received with the sender protocol since the proxy started }
+        sender_failed: { type: integer, format: int64, description: Values the server refused (unknown host or key, sender not allowed) }
+        sender_port: { type: integer, description: The TCP port of the sender protocol; absent when off }
         nats_pending: { type: integer, format: int64, description: Messages waiting in the proxy's NATS subscriptions }
         logs_disk: { $ref: "#/components/schemas/MonDiskStats" }
         metrics_disk: { $ref: "#/components/schemas/MonDiskStats" }

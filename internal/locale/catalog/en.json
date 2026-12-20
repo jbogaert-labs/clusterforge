@@ -10360,5 +10360,13 @@
 "geef 1 tot %d periodes": "give 1 to %d periods",
 "periode": "period",
 "Gotify heeft een app-token nodig": "Gotify needs an app token",
-"onbekend kanaal %q (ntfy, discord, slack, telegram, gotify, mattermost, teams of webhook)": "unknown channel %q (ntfy, discord, slack, telegram, gotify, mattermost, teams or webhook)"
+"onbekend kanaal %q (ntfy, discord, slack, telegram, gotify, mattermost, teams of webhook)": "unknown channel %q (ntfy, discord, slack, telegram, gotify, mattermost, teams or webhook)",
+"hoogstens %d waarden per keer": "at most %d values at a time",
+"onbekende host": "unknown host",
+"geen trapper-item met die sleutel": "no trapper item with that key",
+"afzender niet toegelaten": "sender not allowed",
+"waarde te lang": "value too long",
+"tijd ligt in de toekomst": "time lies in the future",
+"ongeldige waarden": "invalid values",
+"de body is geen geldige JSON (max 4 MB)": "the body is not valid JSON (max 4 MB)"
 }

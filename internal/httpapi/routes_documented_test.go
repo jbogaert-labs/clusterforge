@@ -89,4 +89,6 @@ var undocumentedRoutes = []string{
 	"GET /zfs/hosts",
 	"GET /zfs/hosts/{}",
 	"POST /zfs/hosts/{}/actions",
+	// Values for trapper items, behind a token with the scope monitor.send.
+	"POST /monitor/sender",
 }

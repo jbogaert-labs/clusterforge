@@ -51,6 +51,9 @@ type Options struct {
 	// SyslogAddr is where the proxy takes syslog over UDP and TCP
 	// (CF_MON_SYSLOG_ADDR, default :5514; "off" turns it off).
 	SyslogAddr string
+	// SenderAddr is where the proxy takes values in the sender protocol of
+	// Zabbix (CF_MON_SENDER_ADDR, for example :10051); empty is off.
+	SenderAddr string
 	// VMURL is the VictoriaMetrics next to the proxy (CF_MON_VM_URL); the
 	// proxy reports its disk use for the self-monitoring.
 	VMURL string
@@ -70,6 +73,7 @@ func FromEnv(version string) Options {
 		Address:     os.Getenv("CF_MON_ADDRESS"),
 		LogsURL:     strings.TrimRight(os.Getenv("CF_MON_LOGS_URL"), "/"),
 		SyslogAddr:  os.Getenv("CF_MON_SYSLOG_ADDR"),
+		SenderAddr:  os.Getenv("CF_MON_SENDER_ADDR"),
 		VMURL:       strings.TrimRight(os.Getenv("CF_MON_VM_URL"), "/"),
 		Networks:    splitList(os.Getenv("CF_MON_NETWORKS")),
 		Version:     version,
@@ -79,6 +83,10 @@ func FromEnv(version string) Options {
 		o.SyslogAddr = ":5514"
 	case "off", "0", "false":
 		o.SyslogAddr = ""
+	}
+	switch o.SenderAddr {
+	case "off", "0", "false":
+		o.SenderAddr = ""
 	}
 	if o.NATSURL == "" {
 		o.NATSURL = "tls://server:4222"
@@ -121,6 +129,7 @@ type Proxy struct {
 	// the health check.
 	logsHTTP *http.Client
 	syslog   *receiver
+	sender   *senderStats
 	// subs are the NATS subscriptions, for the backlog in the stats.
 	subs []*nats.Subscription
 }
@@ -228,7 +237,15 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 			p.syslog = r
 		}
 	}
-	log.Info("monproxy gestart", "syslog", opt.SyslogAddr, "name", opt.Name, "nats", opt.NATSURL, "logs", opt.LogsURL)
+	if opt.SenderAddr != "" {
+		st := &senderStats{}
+		if _, err := listenSender(ctx, opt.SenderAddr, natsHandIn(nc), st); err != nil {
+			log.Warn("monproxy: sender-ontvanger niet gestart", "err", err)
+		} else {
+			p.sender = st
+		}
+	}
+	log.Info("monproxy gestart", "syslog", opt.SyslogAddr, "sender", opt.SenderAddr, "name", opt.Name, "nats", opt.NATSURL, "logs", opt.LogsURL)
 	t := time.NewTicker(monitor.HelloEvery)
 	defer t.Stop()
 	for {
@@ -252,6 +269,11 @@ func (p *Proxy) hello(ctx context.Context, nc *nats.Conn) {
 		h.Stats.SyslogReceived = p.syslog.stats.received.Load()
 		h.Stats.SyslogDropped = p.syslog.stats.dropped.Load() + p.syslog.stats.failed.Load()
 		h.Stats.SyslogPort = portOf(p.opt.SyslogAddr)
+	}
+	if p.sender != nil {
+		h.Stats.SenderReceived = p.sender.received.Load()
+		h.Stats.SenderFailed = p.sender.failed.Load()
+		h.Stats.SenderPort = portOf(p.opt.SenderAddr)
 	}
 	for _, sub := range p.subs {
 		if n, _, err := sub.Pending(); err == nil {

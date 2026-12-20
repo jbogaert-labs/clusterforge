@@ -50,6 +50,10 @@ type engineState struct {
 	started time.Time
 	// history per host and key, newest first.
 	history map[uuid.UUID]map[string][]Sample
+	// trapCfg is the configuration sent values are checked against, and
+	// when it was loaded (trap.go).
+	trapCfg   *engConfig
+	trapCfgAt time.Time
 	// noData are the hosts in a maintenance window without data collection:
 	// their values are dropped.
 	noData map[uuid.UUID]bool

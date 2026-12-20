@@ -21,6 +21,20 @@ type State struct {
 	// DevicesKnown: zpool status -j worked (OpenZFS 2.3, Proxmox VE 9), so
 	// the members of every pool are known.
 	DevicesKnown bool `json:"devices_known"`
+	// Importable are the pools zpool import finds that are not imported,
+	// such as the pool of a TrueNAS system whose disks moved here.
+	Importable []Importable `json:"importable"`
+}
+
+// Importable is a pool that can be imported.
+type Importable struct {
+	Name string `json:"name"`
+	ID   string `json:"id"`
+	// State as zpool import shows it: ONLINE, DEGRADED, UNAVAIL, ...
+	State string `json:"state"`
+	// OtherSystem: the pool was not exported by the system that used it
+	// last. Importing it would need -f, which is never used here.
+	OtherSystem bool `json:"other_system"`
 }
 
 // Pool is one ZFS pool.
@@ -111,6 +125,13 @@ get() { awk -v k="$1" '$1==k {print $3; exit}' "$a"; }
 conf=$(grep -hsE '^[[:space:]]*options[[:space:]]+zfs[[:space:]]+zfs_arc_max=[0-9]+' /etc/modprobe.d/*.conf | tail -n1 | sed -E 's/.*zfs_arc_max=([0-9]+).*/\1/')
 echo "CFZO arc	$(cat /sys/module/zfs/parameters/zfs_arc_max)	${conf:--}	$(get size)	$(get c)	$(get c_max)	$(get hits)	$(get misses)	$(get l2_size)"
 echo "CFZO mem	$(awk '/^MemTotal:/ {print $2*1024; exit}' /proc/meminfo)"
+timeout 60 zpool import 2>/dev/null | awk '
+function out() { if (n != "") printf "CFZO imp\t%s\t%s\t%s\t%d\n", n, id, s, o }
+$1 == "pool:" { out(); n = $2; id = ""; s = ""; o = 0 }
+$1 == "id:" { id = $2 }
+$1 == "state:" { s = $2 }
+/accessed by another system|in use by another system|currently imported on another system/ { o = 1 }
+END { out() }' || true
 `
 
 func num(s string) int64 {
@@ -120,7 +141,7 @@ func num(s string) int64 {
 
 // ParseState reads the output of StateScript.
 func ParseState(lines []string) State {
-	st := State{Pools: []Pool{}, Datasets: []Dataset{}, Snapshots: []Snapshot{}}
+	st := State{Pools: []Pool{}, Datasets: []Dataset{}, Snapshots: []Snapshot{}, Importable: []Importable{}}
 	statuses := map[string]map[string]any{}
 	var snapCount int64
 	for _, l := range lines {
@@ -179,6 +200,11 @@ func ParseState(lines []string) State {
 			}
 		case "mem":
 			st.MemTotal = num(rest)
+		case "imp":
+			if len(f) < 4 {
+				continue
+			}
+			st.Importable = append(st.Importable, Importable{Name: f[0], ID: f[1], State: f[2], OtherSystem: f[3] == "1"})
 		}
 	}
 	st.Truncated = snapCount > int64(len(st.Snapshots))

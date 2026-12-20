@@ -13,7 +13,7 @@ Create an API token under **Settings → API tokens** with the purpose **ZFS act
 | Method | Path | Returns |
 | --- | --- | --- |
 | GET | `/api/v1/zfs/hosts` | `hosts` (`node` = the Proxmox node name, `online`, `problem` when the agent cannot run anything) and `actions` |
-| GET | `/api/v1/zfs/hosts/{node}` | the ZFS state of the host: `pools` (sizes, health, layout, autoexpand/autotrim, scrubbing, `devices` with class `data`/`log`/`cache`/`spare`/`special`/`dedup`), `datasets` (with compression, recordsize, atime, sync, quota, reservation), `snapshots` (oldest first, at most 5000), `arc` (`max`, `configured`, `size`, `c_max`, hits, misses), `mem_total` |
+| GET | `/api/v1/zfs/hosts/{node}` | the ZFS state of the host: `pools` (sizes, health, layout, autoexpand/autotrim, scrubbing, `devices` with class `data`/`log`/`cache`/`spare`/`special`/`dedup`), `datasets` (with compression, recordsize, atime, sync, quota, reservation), `snapshots` (oldest first, at most 5000), `arc` (`max`, `configured`, `size`, `c_max`, hits, misses), `mem_total`, `importable` (pools that `zpool import` finds: `name`, `id`, `state`, `other_system`) |
 | POST | `/api/v1/zfs/hosts/{node}/actions` | body `{action, params, dry_run}`: the `plan` (`command`, `warnings`, `devices`, `undoable`) and, after a run, the last 200 lines of `output` |
 
 Every action is checked against a fresh state of the host. With `dry_run: true` it is only checked and nothing runs. One action runs per host at a time, and every run (also a failed one) is written to the event log as `zfs.action_done` or `zfs.action_failed`, with the command and the token name.
@@ -37,6 +37,8 @@ Every action is checked against a fresh state of the host. With `dry_run: true` 
 | `dataset_create` | `dataset` (below an existing one), `props` | `zfs create -o …` |
 | `dataset_set` | `dataset`, `props` | `zfs set …` |
 | `arc_max` | `bytes` (0 = the ZFS default, otherwise 1 GiB to 90 % of the memory) | `zfs_arc_max`, live and in `/etc/modprobe.d/zfs.conf` |
+| `pool_import` | `pool`, `id` (needed when two pools have that name), `new_name` (optional) | `zpool import <id> [<new name>]`: only a pool that was exported cleanly |
+| `ct_bind_mount` | `dataset`, `vmid`, `ct_path`, `read_only` | `pct set <vmid> -mpN <mountpoint>,mp=<ct_path>[,ro=1]` at the first free `mpN` |
 
 Dataset properties on the list: `compression`, `recordsize`, `atime`, `relatime`, `sync`, `xattr`, `acltype`, `snapdir`, `canmount`, `quota`, `refquota`, `reservation`, `refreservation`, `mountpoint`, and `casesensitivity` (only at creation). Each has a fixed set or pattern of values.
 
@@ -45,7 +47,9 @@ Dataset properties on the list: `compression`, `recordsize`, `atime`, `relatime`
 - There is no free shell. Each action is a template, and its parameters must match strict patterns, so no value needs shell quoting.
 - Nothing passes `-f`. That means `zpool` and `zfs` still refuse a disk that is in use, or a vdev with a different redundancy than the pool.
 - A disk that joins a pool must be a whole disk (a partition is allowed only for log and cache), it must not be in a pool, and on the host it must have no file system and no mount. This is checked again right before the command runs.
-- Destroying a pool or a dataset, rolling back, and exporting or importing are not on the list.
+- Destroying a pool or a dataset, rolling back and exporting are not on the list.
+- `pool_import` never forces: a pool that another system did not export (`other_system`) is refused, and so is a name that is already in use (give `new_name`). The pool is not upgraded, so it can still go back to the system it came from.
+- `ct_bind_mount` binds the mountpoint of a ZFS file system only, never the root of the host or the disk of a guest (`subvol-*`, `vm-*`, `*/ROOT`), and never over a system directory of the container (`/etc`, `/usr`, `/proc`, ...). On the host it checks that the container is there, the dataset is mounted and neither path is bound yet.
 - Members of a pool (for attach, replace, expand and remove) are read with `zpool status -j`, which needs OpenZFS 2.3 or newer (Proxmox VE 9).
 
 ### Warnings
@@ -64,6 +68,18 @@ A plan carries warning codes that a client shows before running:
 - `recordsize_new_files`: a new recordsize applies to new files only.
 - `mountpoint_moves`: the dataset moves.
 - `arc_large`: the ARC limit is above half of the memory.
+- `import_mountpoints`: the datasets of an imported pool mount where the pool says (often `/<pool>`).
+- `import_no_upgrade`: the pool keeps its feature flags; `zpool upgrade` is left to the admin.
+- `pool_degraded`: the pool is imported without full redundancy.
+- `bind_uid_map`: in an unprivileged container, files of host user N show up as user N − 100000, so files of TrueNAS users may only be readable when they are readable for everyone.
+- `bind_writable`: the container can change and delete the files.
+- `bind_restart`: a running container may only see the mount after a restart.
+
+## Moving off TrueNAS
+
+1. In TrueNAS, export the pool (Storage → Export/Disconnect, without destroying data) and move the disks to the Proxmox host.
+2. `GET /zfs/hosts/{node}` lists it under `importable`. Run `pool_import` (with `new_name` if the name is taken).
+3. Run `ct_bind_mount` with `read_only: true` to show a dataset inside the container, for example under the import folder of media, and import the files from there.
 
 ## Errors
 

@@ -52,7 +52,6 @@ export default function MonitorTemplatesPage() {
           )
         }
       />
-      <Alert kind="info">{tr("p.monitor.phase1_note")}</Alert>
       <Card>
         <QueryState q={q}>
           {q.data && q.data.length === 0 ? (

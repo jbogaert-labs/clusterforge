@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -134,5 +135,27 @@ func TestAvailabilityKey(t *testing.T) {
 	r := &builtinRun{s: &Service{}, now: time.Now()}
 	if v, _ := availability(r, &engHost{}, []string{"host", "snmp", "available"}); v != "0" {
 		t.Fatalf("without engine config: %s", v)
+	}
+}
+
+func TestOwnNames(t *testing.T) {
+	x, err := parseExport(officialPacks[0].content())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tpl := x.Export.Templates[0]
+	if tpl.Name != "Linux by agent" {
+		t.Fatalf("template name %q", tpl.Name)
+	}
+	for _, it := range tpl.Items {
+		if strings.Contains(it.Name, "Zabbix agent") {
+			t.Fatalf("item name %q", it.Name)
+		}
+		if it.Key == "agent.ping" && it.Name != "agent ping" {
+			t.Fatalf("agent.ping named %q", it.Name)
+		}
+	}
+	if got := ownNames("zabbix[host,agent,available] Zabbix server"); got != "zabbix[host,agent,available] monitoring server" {
+		t.Fatalf("ownNames: %q", got)
 	}
 }

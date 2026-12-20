@@ -467,7 +467,14 @@ func (s *Service) readRule(ctx context.Context, cfg *engConfig, h *engHost, r *e
 		if nc == nil || h.proxy == "" {
 			return "", errors.New("geen proxy voor deze host")
 		}
-		res, err := s.checkVia(ctx, nc, h.proxy, key, h.address)
+		var params map[string]any
+		if len(r.Params) > 0 {
+			params, _ = cfg.expandParams(h, r.Params).(map[string]any)
+		}
+		if r.Type == "snmp" {
+			params = cfg.withSNMP(h, params)
+		}
+		res, err := s.checkWith(ctx, nc, h.proxy, CheckRequest{Key: key, Address: h.address, Timeout: checkTimeout(key, params), Params: params})
 		if err != nil {
 			return "", err
 		}

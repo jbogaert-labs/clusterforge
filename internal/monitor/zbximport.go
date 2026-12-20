@@ -438,7 +438,7 @@ func planImport(x *zbxExport) []plannedTemplate {
 			}
 		}
 		if p.report.ReadableNow < len(p.items) {
-			p.report.ReadableHint = "de andere items (SNMP, traps, scripts, logs) leest Zabbix nog"
+			p.report.ReadableHint = "de andere items (traps, scripts, logs) leest Zabbix nog"
 		}
 		plans = append(plans, p)
 	}

@@ -46,6 +46,10 @@ func runCheck(ctx context.Context, req monitor.CheckRequest) (string, error) {
 		return ""
 	}
 	to := timeout(req)
+	// SNMP items have any key; the OID says what to read.
+	if oid, ok := req.Params["snmp_oid"].(string); ok && oid != "" {
+		return snmpCheck(ctx, req, to)
+	}
 	switch name {
 	case "agent.ping":
 		return "1", nil

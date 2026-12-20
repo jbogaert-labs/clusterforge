@@ -125,13 +125,17 @@ func checkTimeout(key string, params map[string]any) int {
 	if name, _ := ParseKey(key); name == ScenarioKeyName {
 		return scenarioTimeout
 	}
-	if t, ok := params["timeout"].(string); ok {
+	long := snmpLong(params)
+	if t, ok := params["timeout"].(string); ok && !long {
 		if d, err := time.ParseDuration(t); err == nil && d >= time.Second && d <= 30*time.Second {
 			return int(d / time.Second)
 		}
 		if n, err := strconv.Atoi(t); err == nil && n >= 1 && n <= 30 {
 			return n
 		}
+	}
+	if long {
+		return snmpTimeout
 	}
 	return 5
 }

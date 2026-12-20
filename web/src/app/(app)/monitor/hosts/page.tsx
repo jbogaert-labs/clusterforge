@@ -294,6 +294,9 @@ function HostForm({
                 required
               />
             </Field>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {tr("p.monitor.snmp_hint")}
+            </p>
           </>
         )}
         <Field label={tr("p.monitor.mode")} htmlFor="h-mode">

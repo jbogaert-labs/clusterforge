@@ -51,7 +51,7 @@ func init() {
 	// Discovery rules use the same steps (lld.go).
 	for _, t := range []string{"MULTIPLIER", "RTRIM", "LTRIM", "BOOL_TO_DECIMAL", "OCTAL_TO_DECIMAL", "HEX_TO_DECIMAL",
 		"IN_RANGE", "MATCHES_REGEX", "NOT_MATCHES_REGEX", "CHECK_JSON_ERROR", "CHECK_REGEX_ERROR", "JAVASCRIPT",
-		"PROMETHEUS_PATTERN", "PROMETHEUS_TO_JSON", "CSV_TO_JSON"} {
+		"PROMETHEUS_PATTERN", "PROMETHEUS_TO_JSON", "CSV_TO_JSON", "SNMP_WALK_VALUE", "SNMP_WALK_TO_JSON", "SNMP_GET_VALUE"} {
 		t := t
 		preprocessors[t] = func(st Step, v string, expand func(string) string) (string, error) {
 			out, _, err := stepValue(Step{Type: t, Parameters: expandAll(st.Parameters, expand)}, v, nil, time.Time{})
@@ -299,6 +299,15 @@ func stepValue(st Step, v string, state *ppState, at time.Time) (string, bool, e
 		return out, false, err
 	case "CSV_TO_JSON":
 		out, err := csvToJSON(v, p0(st, 0), p0(st, 1), p0(st, 2))
+		return out, false, err
+	case "SNMP_WALK_VALUE":
+		out, err := snmpWalkValue(v, p0(st, 0), p0(st, 1))
+		return out, false, err
+	case "SNMP_WALK_TO_JSON":
+		out, err := snmpWalkToJSON(v, st.Parameters)
+		return out, false, err
+	case "SNMP_GET_VALUE":
+		out, err := snmpFormat(v, p0(st, 0))
 		return out, false, err
 	}
 	return "", false, fmt.Errorf("preprocessing %s wordt niet ondersteund", st.Type)

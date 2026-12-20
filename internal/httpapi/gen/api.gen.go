@@ -4169,6 +4169,7 @@ const (
 	MonBuiltinKeyGroupAgent            MonBuiltinKeyGroup = "agent"
 	MonBuiltinKeyGroupClusterforge     MonBuiltinKeyGroup = "clusterforge"
 	MonBuiltinKeyGroupFirewallLogs     MonBuiltinKeyGroup = "firewall-logs"
+	MonBuiltinKeyGroupMonitoringLogs   MonBuiltinKeyGroup = "monitoring-logs"
 	MonBuiltinKeyGroupNetworkDiscovery MonBuiltinKeyGroup = "network-discovery"
 	MonBuiltinKeyGroupOpnsense         MonBuiltinKeyGroup = "opnsense"
 	MonBuiltinKeyGroupPbs              MonBuiltinKeyGroup = "pbs"
@@ -4183,6 +4184,8 @@ func (e MonBuiltinKeyGroup) Valid() bool {
 	case MonBuiltinKeyGroupClusterforge:
 		return true
 	case MonBuiltinKeyGroupFirewallLogs:
+		return true
+	case MonBuiltinKeyGroupMonitoringLogs:
 		return true
 	case MonBuiltinKeyGroupNetworkDiscovery:
 		return true
@@ -4365,6 +4368,96 @@ func (e MonItemInputValueType) Valid() bool {
 	case MonItemInputValueTypeText:
 		return true
 	case MonItemInputValueTypeUnsigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonLogRuleKind.
+const (
+	MonLogRuleKindDocker  MonLogRuleKind = "docker"
+	MonLogRuleKindFile    MonLogRuleKind = "file"
+	MonLogRuleKindJournal MonLogRuleKind = "journal"
+)
+
+// Valid indicates whether the value is a known member of the MonLogRuleKind enum.
+func (e MonLogRuleKind) Valid() bool {
+	switch e {
+	case MonLogRuleKindDocker:
+		return true
+	case MonLogRuleKindFile:
+		return true
+	case MonLogRuleKindJournal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonLogRuleLevels.
+const (
+	MonLogRuleLevelsDebug MonLogRuleLevels = "debug"
+	MonLogRuleLevelsError MonLogRuleLevels = "error"
+	MonLogRuleLevelsInfo  MonLogRuleLevels = "info"
+	MonLogRuleLevelsWarn  MonLogRuleLevels = "warn"
+)
+
+// Valid indicates whether the value is a known member of the MonLogRuleLevels enum.
+func (e MonLogRuleLevels) Valid() bool {
+	switch e {
+	case MonLogRuleLevelsDebug:
+		return true
+	case MonLogRuleLevelsError:
+		return true
+	case MonLogRuleLevelsInfo:
+		return true
+	case MonLogRuleLevelsWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonLogRuleInputKind.
+const (
+	MonLogRuleInputKindDocker  MonLogRuleInputKind = "docker"
+	MonLogRuleInputKindFile    MonLogRuleInputKind = "file"
+	MonLogRuleInputKindJournal MonLogRuleInputKind = "journal"
+)
+
+// Valid indicates whether the value is a known member of the MonLogRuleInputKind enum.
+func (e MonLogRuleInputKind) Valid() bool {
+	switch e {
+	case MonLogRuleInputKindDocker:
+		return true
+	case MonLogRuleInputKindFile:
+		return true
+	case MonLogRuleInputKindJournal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonLogRuleInputLevels.
+const (
+	MonLogRuleInputLevelsDebug MonLogRuleInputLevels = "debug"
+	MonLogRuleInputLevelsError MonLogRuleInputLevels = "error"
+	MonLogRuleInputLevelsInfo  MonLogRuleInputLevels = "info"
+	MonLogRuleInputLevelsWarn  MonLogRuleInputLevels = "warn"
+)
+
+// Valid indicates whether the value is a known member of the MonLogRuleInputLevels enum.
+func (e MonLogRuleInputLevels) Valid() bool {
+	switch e {
+	case MonLogRuleInputLevelsDebug:
+		return true
+	case MonLogRuleInputLevelsError:
+		return true
+	case MonLogRuleInputLevelsInfo:
+		return true
+	case MonLogRuleInputLevelsWarn:
 		return true
 	default:
 		return false
@@ -6666,6 +6759,60 @@ func (e GetMonitorFirewallLogsParamsAction) Valid() bool {
 	case GetMonitorFirewallLogsParamsActionPass:
 		return true
 	case GetMonitorFirewallLogsParamsActionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchMonitorLogsParamsWindow.
+const (
+	SearchMonitorLogsParamsWindowN15m SearchMonitorLogsParamsWindow = "15m"
+	SearchMonitorLogsParamsWindowN1h  SearchMonitorLogsParamsWindow = "1h"
+	SearchMonitorLogsParamsWindowN24h SearchMonitorLogsParamsWindow = "24h"
+	SearchMonitorLogsParamsWindowN30d SearchMonitorLogsParamsWindow = "30d"
+	SearchMonitorLogsParamsWindowN6h  SearchMonitorLogsParamsWindow = "6h"
+	SearchMonitorLogsParamsWindowN7d  SearchMonitorLogsParamsWindow = "7d"
+)
+
+// Valid indicates whether the value is a known member of the SearchMonitorLogsParamsWindow enum.
+func (e SearchMonitorLogsParamsWindow) Valid() bool {
+	switch e {
+	case SearchMonitorLogsParamsWindowN15m:
+		return true
+	case SearchMonitorLogsParamsWindowN1h:
+		return true
+	case SearchMonitorLogsParamsWindowN24h:
+		return true
+	case SearchMonitorLogsParamsWindowN30d:
+		return true
+	case SearchMonitorLogsParamsWindowN6h:
+		return true
+	case SearchMonitorLogsParamsWindowN7d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchMonitorLogsParamsLevel.
+const (
+	SearchMonitorLogsParamsLevelDebug SearchMonitorLogsParamsLevel = "debug"
+	SearchMonitorLogsParamsLevelError SearchMonitorLogsParamsLevel = "error"
+	SearchMonitorLogsParamsLevelInfo  SearchMonitorLogsParamsLevel = "info"
+	SearchMonitorLogsParamsLevelWarn  SearchMonitorLogsParamsLevel = "warn"
+)
+
+// Valid indicates whether the value is a known member of the SearchMonitorLogsParamsLevel enum.
+func (e SearchMonitorLogsParamsLevel) Valid() bool {
+	switch e {
+	case SearchMonitorLogsParamsLevelDebug:
+		return true
+	case SearchMonitorLogsParamsLevelError:
+		return true
+	case SearchMonitorLogsParamsLevelInfo:
+		return true
+	case SearchMonitorLogsParamsLevelWarn:
 		return true
 	default:
 		return false
@@ -16672,6 +16819,74 @@ type MonLogCount struct {
 	Value string `json:"value"`
 }
 
+// MonLogLines defines model for MonLogLines.
+type MonLogLines struct {
+	Errors []string  `json:"errors"`
+	From   time.Time `json:"from"`
+
+	// Lines Newest first: _time, _msg, host, app, level, node_id, cluster, role, source, rule
+	Lines []map[string]string `json:"lines"`
+
+	// Query The full LogsQL filter that ran
+	Query string    `json:"query"`
+	To    time.Time `json:"to"`
+}
+
+// MonLogRule defines model for MonLogRule.
+type MonLogRule struct {
+	ClusterId   *openapi_types.UUID `json:"cluster_id,omitempty"`
+	ClusterName *string             `json:"cluster_name,omitempty"`
+	Enabled     bool                `json:"enabled"`
+
+	// Errors Last error per node
+	Errors map[string]string  `json:"errors"`
+	Id     openapi_types.UUID `json:"id"`
+	Kind   MonLogRuleKind     `json:"kind"`
+
+	// Last Time of the newest stored line
+	Last   *time.Time         `json:"last,omitempty"`
+	Levels []MonLogRuleLevels `json:"levels"`
+
+	// Lines Lines stored so far
+	Lines    int64               `json:"lines"`
+	Name     string              `json:"name"`
+	NodeId   *openapi_types.UUID `json:"node_id,omitempty"`
+	NodeName *string             `json:"node_name,omitempty"`
+
+	// Nodes Nodes the rule covers now
+	Nodes   int    `json:"nodes"`
+	Pattern string `json:"pattern"`
+	Role    string `json:"role"`
+
+	// Source Unit (empty is the whole journal), path under /var/log or container name
+	Source string `json:"source"`
+}
+
+// MonLogRuleKind defines model for MonLogRule.Kind.
+type MonLogRuleKind string
+
+// MonLogRuleLevels defines model for MonLogRule.Levels.
+type MonLogRuleLevels string
+
+// MonLogRuleInput defines model for MonLogRuleInput.
+type MonLogRuleInput struct {
+	ClusterId *openapi_types.UUID      `json:"cluster_id,omitempty"`
+	Enabled   *bool                    `json:"enabled,omitempty"`
+	Kind      MonLogRuleInputKind      `json:"kind"`
+	Levels    *[]MonLogRuleInputLevels `json:"levels,omitempty"`
+	Name      string                   `json:"name"`
+	NodeId    *openapi_types.UUID      `json:"node_id,omitempty"`
+	Pattern   *string                  `json:"pattern,omitempty"`
+	Role      *string                  `json:"role,omitempty"`
+	Source    *string                  `json:"source,omitempty"`
+}
+
+// MonLogRuleInputKind defines model for MonLogRuleInput.Kind.
+type MonLogRuleInputKind string
+
+// MonLogRuleInputLevels defines model for MonLogRuleInput.Levels.
+type MonLogRuleInputLevels string
+
 // MonMacro defines model for MonMacro.
 type MonMacro struct {
 	Description *string `json:"description,omitempty"`
@@ -23051,6 +23266,23 @@ type GetMonitorFirewallLogsParamsWindow string
 // GetMonitorFirewallLogsParamsAction defines parameters for GetMonitorFirewallLogs.
 type GetMonitorFirewallLogsParamsAction string
 
+// SearchMonitorLogsParams defines parameters for SearchMonitorLogs.
+type SearchMonitorLogsParams struct {
+	// Query LogsQL filter without pipes, such as level:=error or "out of memory"
+	Query     *string                        `form:"query,omitempty" json:"query,omitempty"`
+	Window    *SearchMonitorLogsParamsWindow `form:"window,omitempty" json:"window,omitempty"`
+	NodeId    *openapi_types.UUID            `form:"node_id,omitempty" json:"node_id,omitempty"`
+	ClusterId *openapi_types.UUID            `form:"cluster_id,omitempty" json:"cluster_id,omitempty"`
+	Level     *SearchMonitorLogsParamsLevel  `form:"level,omitempty" json:"level,omitempty"`
+	Limit     *int                           `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// SearchMonitorLogsParamsWindow defines parameters for SearchMonitorLogs.
+type SearchMonitorLogsParamsWindow string
+
+// SearchMonitorLogsParamsLevel defines parameters for SearchMonitorLogs.
+type SearchMonitorLogsParamsLevel string
+
 // GetMonitorNoiseParams defines parameters for GetMonitorNoise.
 type GetMonitorNoiseParams struct {
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
@@ -24144,6 +24376,12 @@ type ImportMonitorTemplatesJSONRequestBody = MonImportInput
 
 // UpdateMonitorItemJSONRequestBody defines body for UpdateMonitorItem for application/json ContentType.
 type UpdateMonitorItemJSONRequestBody = MonItemInput
+
+// CreateMonitorLogRuleJSONRequestBody defines body for CreateMonitorLogRule for application/json ContentType.
+type CreateMonitorLogRuleJSONRequestBody = MonLogRuleInput
+
+// UpdateMonitorLogRuleJSONRequestBody defines body for UpdateMonitorLogRule for application/json ContentType.
+type UpdateMonitorLogRuleJSONRequestBody = MonLogRuleInput
 
 // CreateMonitorMuteJSONRequestBody defines body for CreateMonitorMute for application/json ContentType.
 type CreateMonitorMuteJSONRequestBody = MonMuteInput
@@ -25869,6 +26107,24 @@ type ServerInterface interface {
 	// DeleteMonitorLink Remove a template link (admin, plugin monitoring)
 	// (DELETE /monitor/links/{linkId})
 	DeleteMonitorLink(w http.ResponseWriter, r *http.Request, linkId openapi_types.UUID)
+	// ListMonitorLogRules The rules that say which node logs are stored (plugin monitoring-logs)
+	// (GET /monitor/log-rules)
+	ListMonitorLogRules(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorLogRule Add a collection rule (admin, plugin monitoring-logs)
+	// (POST /monitor/log-rules)
+	CreateMonitorLogRule(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorLogRule Delete a collection rule; stored lines stay until they expire (admin, plugin monitoring-logs)
+	// (DELETE /monitor/log-rules/{ruleId})
+	DeleteMonitorLogRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+	// UpdateMonitorLogRule Change a collection rule (admin, plugin monitoring-logs)
+	// (PUT /monitor/log-rules/{ruleId})
+	UpdateMonitorLogRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+	// SearchMonitorLogs Search the stored node logs with LogsQL, newest first (plugin monitoring-logs)
+	// (GET /monitor/logs)
+	SearchMonitorLogs(w http.ResponseWriter, r *http.Request, params SearchMonitorLogsParams)
+	// GetMonitorProblemLogs The stored logs of the problem's node (or cluster) from 10 minutes before to 5 minutes after it opened (plugin monitoring-logs)
+	// (GET /monitor/logs/problems/{problemId})
+	GetMonitorProblemLogs(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID)
 	// ListMonitorMutes Mutes that are still running (plugin monitoring)
 	// (GET /monitor/mutes)
 	ListMonitorMutes(w http.ResponseWriter, r *http.Request)
@@ -29499,6 +29755,42 @@ func (_ Unimplemented) UpdateMonitorItem(w http.ResponseWriter, r *http.Request,
 // DeleteMonitorLink Remove a template link (admin, plugin monitoring)
 // (DELETE /monitor/links/{linkId})
 func (_ Unimplemented) DeleteMonitorLink(w http.ResponseWriter, r *http.Request, linkId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorLogRules The rules that say which node logs are stored (plugin monitoring-logs)
+// (GET /monitor/log-rules)
+func (_ Unimplemented) ListMonitorLogRules(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorLogRule Add a collection rule (admin, plugin monitoring-logs)
+// (POST /monitor/log-rules)
+func (_ Unimplemented) CreateMonitorLogRule(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorLogRule Delete a collection rule; stored lines stay until they expire (admin, plugin monitoring-logs)
+// (DELETE /monitor/log-rules/{ruleId})
+func (_ Unimplemented) DeleteMonitorLogRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorLogRule Change a collection rule (admin, plugin monitoring-logs)
+// (PUT /monitor/log-rules/{ruleId})
+func (_ Unimplemented) UpdateMonitorLogRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchMonitorLogs Search the stored node logs with LogsQL, newest first (plugin monitoring-logs)
+// (GET /monitor/logs)
+func (_ Unimplemented) SearchMonitorLogs(w http.ResponseWriter, r *http.Request, params SearchMonitorLogsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorProblemLogs The stored logs of the problem's node (or cluster) from 10 minutes before to 5 minutes after it opened (plugin monitoring-logs)
+// (GET /monitor/logs/problems/{problemId})
+func (_ Unimplemented) GetMonitorProblemLogs(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -43389,6 +43681,210 @@ func (siw *ServerInterfaceWrapper) DeleteMonitorLink(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorLogRules operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorLogRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorLogRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorLogRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorLogRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorLogRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorLogRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorLogRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorLogRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorLogRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorLogRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorLogRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchMonitorLogs operation middleware
+func (siw *ServerInterfaceWrapper) SearchMonitorLogs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchMonitorLogsParams
+
+	// ------------- Optional query parameter "query" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "query", r.URL.Query(), &params.Query, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "query"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "query", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "window" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "window", r.URL.Query(), &params.Window, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "window"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "window", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "node_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "node_id", r.URL.Query(), &params.NodeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "node_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cluster_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cluster_id", r.URL.Query(), &params.ClusterId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "level" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "level", r.URL.Query(), &params.Level, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "level"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "level", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchMonitorLogs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorProblemLogs operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorProblemLogs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "problemId" -------------
+	var problemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "problemId", chi.URLParam(r, "problemId"), &problemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "problemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorProblemLogs(w, r, problemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorMutes operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorMutes(w http.ResponseWriter, r *http.Request) {
 
@@ -51433,6 +51929,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/monitor/network/devices/{deviceId}", wrapper.UpdateMonitorNetworkDevice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/logs", wrapper.SearchMonitorLogs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/logs/problems/{problemId}", wrapper.GetMonitorProblemLogs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/log-rules", wrapper.ListMonitorLogRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/log-rules", wrapper.CreateMonitorLogRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/log-rules/{ruleId}", wrapper.DeleteMonitorLogRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/log-rules/{ruleId}", wrapper.UpdateMonitorLogRule)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/modlab", wrapper.GetModlab)

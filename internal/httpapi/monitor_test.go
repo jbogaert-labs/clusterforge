@@ -82,6 +82,41 @@ func TestMonitorPlugin(t *testing.T) {
 		t.Fatalf("accept: %d %+v", s, acc)
 	}
 
+	// Stored logs.
+	var lgOff aiErr
+	if s := c.do("GET", "/api/v1/monitor/log-rules", nil, &lgOff); s != http.StatusNotFound || lgOff.Error != "plugin_off" {
+		t.Fatalf("logs off: %d %+v", s, lgOff)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/monitoring-logs", map[string]any{"enabled": true}, nil); s != http.StatusOK {
+		t.Fatalf("logs on: %d", s)
+	}
+	if err := e.api.plugins.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var rules []monitor.LogRule
+	if s := c.do("GET", "/api/v1/monitor/log-rules", nil, &rules); s != http.StatusOK || len(rules) != 1 {
+		t.Fatalf("rules: %d %+v", s, rules)
+	}
+	var rule monitor.LogRule
+	if s := c.do("POST", "/api/v1/monitor/log-rules", map[string]any{"name": "sshd", "kind": "journal", "source": "ssh.service"}, &rule); s != http.StatusCreated || rule.Source != "ssh.service" {
+		t.Fatalf("create rule: %d %+v", s, rule)
+	}
+	if s := c.do("POST", "/api/v1/monitor/log-rules", map[string]any{"name": "bad", "kind": "file", "source": "/etc/passwd"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("bad rule: %d", s)
+	}
+	if s := c.do("PUT", "/api/v1/monitor/log-rules/"+rule.ID.String(), map[string]any{"name": "sshd", "kind": "journal", "source": "ssh.service", "enabled": false}, &rule); s != http.StatusOK || rule.Enabled {
+		t.Fatalf("update rule: %d %+v", s, rule)
+	}
+	if s := c.do("DELETE", "/api/v1/monitor/log-rules/"+rule.ID.String(), nil, nil); s != http.StatusNoContent {
+		t.Fatalf("delete rule: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/monitor/logs?query=a%20%7C%20delete", nil, nil); s != http.StatusBadRequest {
+		t.Fatalf("pipe in search: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/monitor/logs/problems/"+uuid.NewString(), nil, nil); s != http.StatusNotFound {
+		t.Fatalf("problem logs: %d", s)
+	}
+
 	var tpl struct {
 		ID string `json:"id"`
 	}

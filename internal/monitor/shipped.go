@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "1.3"
+const shippedVersion = "1.4"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -42,7 +42,7 @@ func m(name, value, desc string) Macro { return Macro{Macro: name, Value: value,
 func shippedTemplates() []shippedTemplate {
 	const ln, pv, op, pb = "ClusterForge Linux-node", "ClusterForge Proxmox VE", "ClusterForge OPNsense", "ClusterForge PBS"
 	const cb, web = "ClusterForge certificaten en back-ups", "ClusterForge website"
-	const fw, nd = "OPNsense firewall-logs", "Netwerkontdekking"
+	const fw, nd, lg = "OPNsense firewall-logs", "Netwerkontdekking", "ClusterForge logs"
 	return []shippedTemplate{
 		{
 			input: TemplateInput{Name: ln, Description: "CPU, geheugen, schijf, netwerk en systemd van een node met de ClusterForge-agent, uit de metrics die de agent al stuurt.",
@@ -219,6 +219,22 @@ func shippedTemplates() []shippedTemplate {
 				trig("Bekend apparaat in een ander VLAN", "last(/"+nd+"/net.moved[{$NET.UNKNOWN.HOURS}])>0", 3, ""),
 				trig("IP-conflict", "last(/"+nd+"/net.ip.conflicts)>0", 3, "Twee apparaten gebruiken hetzelfde IP-adres."),
 				trig("Netwerkscan loopt niet", "last(/"+nd+"/net.scan.age)>1800 or last(/"+nd+"/net.scan.age)<0", 2, "De firewall is al een half uur niet gelezen."),
+			},
+		},
+		{
+			input: TemplateInput{Name: lg, Description: "Foutregels in de logs die ClusterForge bewaart (plugin monitoring-logs). Koppel aan de nodes of clusters waarvan je de logs bewaart.",
+				Macros: []Macro{
+					m("{$LOG.ERROR.MAX}", "50", "Foutregels van één node in 5 minuten"),
+					m("{$LOG.CLUSTER.ERROR.MAX}", "200", "Foutregels van het hele cluster in 5 minuten"),
+				}},
+			items: []ItemInput{
+				bi("log.count[level:=error,300]", "Foutregels (5 min)", "unsigned", "", "1m"),
+				bi("log.last[level:=error,3600]", "Laatste foutregel", "text", "", "1m"),
+			},
+			triggers: []TriggerInput{
+				trig("Veel fouten in de logs", "min(/"+lg+"/log.count[level:=error,300],3m)>{$LOG.ERROR.MAX}", 2, "Zie Eigen bewaking → Logs, of de logs bij dit probleem."),
+				{Name: "Veel fouten in de logs van het cluster", Expression: "sum(last_foreach(/" + lg + "/log.count[level:=error,300]))>{$LOG.CLUSTER.ERROR.MAX}",
+					Severity: sev(3), Scope: "cluster", Description: "Samen over alle nodes van het cluster."},
 			},
 		},
 	}

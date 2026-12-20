@@ -502,6 +502,8 @@ var Known = map[string]Spec{
 	"monitor.netdevice_deleted":    {CategoryStatus, "Netwerkontdekking: apparaat vergeten"},
 	"monitor.netdevices_accepted":  {CategoryStatus, "Netwerkontdekking: onbekende apparaten als bekend gemarkeerd"},
 	"monitor.netdisc_settings":     {CategoryStatus, "Netwerkontdekking: instellingen bewaard"},
+	"monitor.logrule_saved":        {CategoryStatus, "Bewaarde logs: regel bewaard"},
+	"monitor.logrule_deleted":      {CategoryStatus, "Bewaarde logs: regel verwijderd"},
 	"zabbixpacks.saved":            {CategoryAgents, "Zabbix-template (pakket) bewaard"},
 	"zabbixpacks.deleted":          {CategoryAgents, "Zabbix-template (pakket) verwijderd"},
 	"zabbixpacks.apply_requested":  {CategoryAgents, "Zabbix-template meteen toepassen gevraagd"},

@@ -40,6 +40,18 @@ export type MonNetView = components["schemas"]["MonNetView"];
 export type MonNetDevice = components["schemas"]["MonNetDevice"];
 export type MonNetDeviceInput = components["schemas"]["MonNetDeviceInput"];
 export type MonNetScanResult = components["schemas"]["MonNetScanResult"];
+export type MonLogLines = components["schemas"]["MonLogLines"];
+export type MonLogRule = components["schemas"]["MonLogRule"];
+export type MonLogRuleInput = components["schemas"]["MonLogRuleInput"];
+
+// The filters of the log search; empty values are left out.
+export type MonLogFilter = {
+  query: string;
+  window: string;
+  level: string;
+  node_id: string;
+  cluster_id: string;
+};
 
 // The filters of the firewall log page; empty values are left out.
 export type MonFirewallFilter = {
@@ -145,6 +157,32 @@ export function useMonNetwork() {
   });
 }
 
+export function useMonLogs(f: MonLogFilter, enabled: boolean) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v.trim()) q.set(k, v.trim());
+  return useQuery({
+    queryKey: [...root, "logs", q.toString()],
+    queryFn: () => call<MonLogLines>("GET", `/monitor/logs?${q.toString()}`),
+    enabled,
+  });
+}
+
+export function useMonProblemLogs(id: string | null) {
+  return useQuery({
+    queryKey: [...root, "problem-logs", id],
+    queryFn: () => call<MonLogLines>("GET", `/monitor/logs/problems/${id}`),
+    enabled: !!id,
+  });
+}
+
+export function useMonLogRules() {
+  return useQuery({
+    queryKey: [...root, "log-rules"],
+    queryFn: () => call<MonLogRule[]>("GET", "/monitor/log-rules"),
+    refetchInterval: 60_000,
+  });
+}
+
 export function useMonBuiltinKeys() {
   return useQuery({
     queryKey: [...root, "builtin-keys"],
@@ -170,6 +208,12 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
 }
 
 export const monApi = {
+  createLogRule: (b: MonLogRuleInput) =>
+    call<MonLogRule>("POST", "/monitor/log-rules", b),
+  updateLogRule: (id: string, b: MonLogRuleInput) =>
+    call<MonLogRule>("PUT", `/monitor/log-rules/${id}`, b),
+  deleteLogRule: (id: string) =>
+    call<void>("DELETE", `/monitor/log-rules/${id}`),
   scanNetwork: () => call<MonNetScanResult>("POST", "/monitor/network/scan"),
   acceptNetwork: (firewall: string) =>
     call<{ accepted: number }>("POST", "/monitor/network/accept", { firewall }),

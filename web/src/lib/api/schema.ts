@@ -2589,6 +2589,78 @@ export interface paths {
         patch: operations["updateMonitorNetworkDevice"];
         trace?: never;
     };
+    "/monitor/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the stored node logs with LogsQL, newest first (plugin monitoring-logs) */
+        get: operations["searchMonitorLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/logs/problems/{problemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stored logs of the problem's node (or cluster) from 10 minutes before to 5 minutes after it opened (plugin monitoring-logs) */
+        get: operations["getMonitorProblemLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/log-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The rules that say which node logs are stored (plugin monitoring-logs) */
+        get: operations["listMonitorLogRules"];
+        put?: never;
+        /** Add a collection rule (admin, plugin monitoring-logs) */
+        post: operations["createMonitorLogRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/log-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a collection rule (admin, plugin monitoring-logs) */
+        put: operations["updateMonitorLogRule"];
+        post?: never;
+        /** Delete a collection rule; stored lines stay until they expire (admin, plugin monitoring-logs) */
+        delete: operations["deleteMonitorLogRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/modlab": {
         parameters: {
             query?: never;
@@ -24011,11 +24083,73 @@ export interface components {
             /** @description Remove the link to a node */
             unlink?: boolean;
         };
+        MonLogLines: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** @description The full LogsQL filter that ran */
+            query: string;
+            /** @description Newest first: _time, _msg, host, app, level, node_id, cluster, role, source, rule */
+            lines: {
+                [key: string]: string;
+            }[];
+            errors: string[];
+        };
+        MonLogRule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            enabled: boolean;
+            /** Format: uuid */
+            cluster_id?: string;
+            cluster_name?: string;
+            role: string;
+            /** Format: uuid */
+            node_id?: string;
+            node_name?: string;
+            /** @enum {string} */
+            kind: "journal" | "file" | "docker";
+            /** @description Unit (empty is the whole journal), path under /var/log or container name */
+            source: string;
+            levels: ("error" | "warn" | "info" | "debug")[];
+            pattern: string;
+            /** @description Nodes the rule covers now */
+            nodes: number;
+            /**
+             * Format: int64
+             * @description Lines stored so far
+             */
+            lines: number;
+            /** @description Last error per node */
+            errors: {
+                [key: string]: string;
+            };
+            /**
+             * Format: date-time
+             * @description Time of the newest stored line
+             */
+            last?: string;
+        };
+        MonLogRuleInput: {
+            name: string;
+            enabled?: boolean;
+            /** Format: uuid */
+            cluster_id?: string;
+            role?: string;
+            /** Format: uuid */
+            node_id?: string;
+            /** @enum {string} */
+            kind: "journal" | "file" | "docker";
+            source?: string;
+            levels?: ("error" | "warn" | "info" | "debug")[];
+            pattern?: string;
+        };
         MonBuiltinKey: {
             /** @description The key with its parameters, such as vfs.fs.size[<mount point>,<mode>] */
             key: string;
             /** @enum {string} */
-            group: "agent" | "clusterforge" | "opnsense" | "proxmox" | "pbs" | "firewall-logs" | "network-discovery";
+            group: "agent" | "clusterforge" | "opnsense" | "proxmox" | "pbs" | "firewall-logs" | "network-discovery" | "monitoring-logs";
             description: string;
             units: string;
             value_type: string;
@@ -29631,6 +29765,164 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    searchMonitorLogs: {
+        parameters: {
+            query?: {
+                /** @description LogsQL filter without pipes, such as level:=error or "out of memory" */
+                query?: string;
+                window?: "15m" | "1h" | "6h" | "24h" | "7d" | "30d";
+                node_id?: string;
+                cluster_id?: string;
+                level?: "error" | "warn" | "info" | "debug";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonLogLines"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    getMonitorProblemLogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonLogLines"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorLogRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonLogRule"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorLogRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonLogRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonLogRule"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorLogRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonLogRuleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonLogRule"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorLogRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

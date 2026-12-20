@@ -2883,6 +2883,99 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/logs:
+    get:
+      operationId: searchMonitorLogs
+      summary: Search the stored node logs with LogsQL, newest first (plugin monitoring-logs)
+      parameters:
+        - { name: query, in: query, required: false, description: "LogsQL filter without pipes, such as level:=error or \"out of memory\"", schema: { type: string, maxLength: 2000 } }
+        - { name: window, in: query, required: false, schema: { type: string, enum: ["15m", "1h", "6h", "24h", "7d", "30d"] } }
+        - { name: node_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: cluster_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: level, in: query, required: false, schema: { type: string, enum: [error, warn, info, debug] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonLogLines" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/logs/problems/{problemId}:
+    get:
+      operationId: getMonitorProblemLogs
+      summary: The stored logs of the problem's node (or cluster) from 10 minutes before to 5 minutes after it opened (plugin monitoring-logs)
+      parameters:
+        - { name: problemId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonLogLines" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/log-rules:
+    get:
+      operationId: listMonitorLogRules
+      summary: The rules that say which node logs are stored (plugin monitoring-logs)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonLogRule" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorLogRule
+      summary: Add a collection rule (admin, plugin monitoring-logs)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonLogRuleInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonLogRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/log-rules/{ruleId}:
+    parameters:
+      - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorLogRule
+      summary: Change a collection rule (admin, plugin monitoring-logs)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonLogRuleInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonLogRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorLogRule
+      summary: Delete a collection rule; stored lines stay until they expire (admin, plugin monitoring-logs)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /modlab:
     get:
       operationId: getModlab
@@ -25275,12 +25368,57 @@ components:
         note: { type: string, maxLength: 1000 }
         node_id: { type: string, format: uuid }
         unlink: { type: boolean, description: Remove the link to a node }
+    MonLogLines:
+      type: object
+      required: [from, to, query, lines, errors]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        query: { type: string, description: The full LogsQL filter that ran }
+        lines:
+          type: array
+          description: "Newest first: _time, _msg, host, app, level, node_id, cluster, role, source, rule"
+          items: { type: object, additionalProperties: { type: string } }
+        errors: { type: array, items: { type: string } }
+    MonLogRule:
+      type: object
+      required: [id, name, enabled, role, kind, source, levels, pattern, nodes, lines, errors]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        enabled: { type: boolean }
+        cluster_id: { type: string, format: uuid }
+        cluster_name: { type: string }
+        role: { type: string }
+        node_id: { type: string, format: uuid }
+        node_name: { type: string }
+        kind: { type: string, enum: [journal, file, docker] }
+        source: { type: string, description: "Unit (empty is the whole journal), path under /var/log or container name" }
+        levels: { type: array, items: { type: string, enum: [error, warn, info, debug] } }
+        pattern: { type: string }
+        nodes: { type: integer, description: Nodes the rule covers now }
+        lines: { type: integer, format: int64, description: Lines stored so far }
+        errors: { type: object, additionalProperties: { type: string }, description: Last error per node }
+        last: { type: string, format: date-time, description: Time of the newest stored line }
+    MonLogRuleInput:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string, maxLength: 120 }
+        enabled: { type: boolean }
+        cluster_id: { type: string, format: uuid }
+        role: { type: string }
+        node_id: { type: string, format: uuid }
+        kind: { type: string, enum: [journal, file, docker] }
+        source: { type: string }
+        levels: { type: array, items: { type: string, enum: [error, warn, info, debug] } }
+        pattern: { type: string, maxLength: 500 }
     MonBuiltinKey:
       type: object
       required: [key, group, description, units, value_type]
       properties:
         key: { type: string, description: "The key with its parameters, such as vfs.fs.size[<mount point>,<mode>]" }
-        group: { type: string, enum: [agent, clusterforge, opnsense, proxmox, pbs, firewall-logs, network-discovery] }
+        group: { type: string, enum: [agent, clusterforge, opnsense, proxmox, pbs, firewall-logs, network-discovery, monitoring-logs] }
         description: { type: string }
         units: { type: string }
         value_type: { type: string }

@@ -1994,6 +1994,30 @@ type MonItemValue struct {
 	CheckedAt time.Time
 }
 
+type MonLogCursor struct {
+	RuleID    uuid.UUID
+	NodeID    uuid.UUID
+	LastTs    *time.Time
+	Lines     int64
+	Error     string
+	CheckedAt time.Time
+}
+
+type MonLogRule struct {
+	ID        uuid.UUID
+	Name      string
+	Enabled   bool
+	ClusterID *uuid.UUID
+	Role      string
+	NodeID    *uuid.UUID
+	Kind      string
+	Source    string
+	Levels    []string
+	Pattern   string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type MonMute struct {
 	ID        uuid.UUID
 	TriggerID *uuid.UUID

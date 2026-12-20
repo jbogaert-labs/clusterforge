@@ -31,6 +31,7 @@ type Service struct {
 	pbs        func(ctx context.Context, node uuid.UUID) (PBSStatus, error)
 	certs      func(ctx context.Context) ([]CertInfo, error)
 	neighbours func(ctx context.Context) ([]NetSet, error)
+	logReader  LogReader
 }
 
 // NewService makes the service; ev may be nil in tests.

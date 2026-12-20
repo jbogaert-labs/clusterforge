@@ -487,3 +487,76 @@ func (s *Server) DeleteMonitorNetworkDevice(w http.ResponseWriter, r *http.Reque
 	}
 	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteNetDevice(r.Context(), actor, id))
 }
+
+// Stored logs (plugin monitoring-logs).
+
+func (s *Server) SearchMonitorLogs(w http.ResponseWriter, r *http.Request, params gen.SearchMonitorLogsParams) {
+	if !s.monitorReady(w) {
+		return
+	}
+	q := monitor.LogSearch{NodeID: params.NodeId, ClusterID: params.ClusterId}
+	if params.Query != nil {
+		q.Query = *params.Query
+	}
+	if params.Window != nil {
+		q.Window = string(*params.Window)
+	}
+	if params.Level != nil {
+		q.Level = string(*params.Level)
+	}
+	if params.Limit != nil {
+		q.Limit = *params.Limit
+	}
+	v, err := s.monitor.SearchLogs(r.Context(), q)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) GetMonitorProblemLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.ProblemLogs(r.Context(), id)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) ListMonitorLogRules(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.LogRules(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) CreateMonitorLogRule(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.LogRuleInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveLogRule(r.Context(), actor, nil, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) UpdateMonitorLogRule(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.LogRuleInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveLogRule(r.Context(), actor, &id, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) DeleteMonitorLogRule(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteLogRule(r.Context(), actor, id))
+}

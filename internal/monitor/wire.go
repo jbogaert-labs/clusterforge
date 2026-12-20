@@ -144,3 +144,23 @@ type LogResult struct {
 	Error     string              `json:"error,omitempty"`
 	Proxy     string              `json:"proxy"`
 }
+
+// SubjectLogsIngest: the server hands collected log lines to any proxy
+// (queue group QueueGroup), which writes them to its VictoriaLogs.
+const SubjectLogsIngest = "cf.mon.logs.ingest"
+
+// LogIngest is a batch of lines for VictoriaLogs (_msg, _time, host, app
+// and the other fields), at most MaxIngestLines.
+type LogIngest struct {
+	Entries []map[string]string `json:"entries"`
+}
+
+// MaxIngestLines is the most lines in one LogIngest.
+const MaxIngestLines = 2000
+
+// LogIngestResult is the answer of the proxy.
+type LogIngestResult struct {
+	Written int    `json:"written"`
+	Error   string `json:"error,omitempty"`
+	Proxy   string `json:"proxy"`
+}

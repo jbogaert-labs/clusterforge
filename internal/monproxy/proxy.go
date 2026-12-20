@@ -189,6 +189,22 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 	}); err != nil {
 		return err
 	}
+	if _, err := nc.QueueSubscribe(monitor.SubjectLogsIngest, monitor.QueueGroup, func(m *nats.Msg) {
+		var in monitor.LogIngest
+		res := monitor.LogIngestResult{Proxy: opt.Name}
+		if err := json.Unmarshal(m.Data, &in); err != nil || len(in.Entries) > monitor.MaxIngestLines {
+			res.Error = "ongeldige logregels"
+		} else if err := p.insertLogs(ctx, toEntries(in.Entries)); err != nil {
+			res.Error = err.Error()
+		} else {
+			res.Written = len(in.Entries)
+			p.lines.Add(int64(res.Written))
+		}
+		data, _ := json.Marshal(res)
+		_ = m.Respond(data)
+	}); err != nil {
+		return err
+	}
 	if opt.SyslogAddr != "" {
 		r := newReceiver(p)
 		if err := r.listen(ctx, opt.SyslogAddr); err != nil {
@@ -315,4 +331,12 @@ func portOf(addr string) int {
 	}
 	n, _ := strconv.Atoi(addr[i+1:])
 	return n
+}
+
+func toEntries(in []map[string]string) []LogEntry {
+	out := make([]LogEntry, len(in))
+	for i, e := range in {
+		out[i] = e
+	}
+	return out
 }

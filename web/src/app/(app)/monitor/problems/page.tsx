@@ -10,6 +10,7 @@ import {
 } from "@/components/inventory/bits";
 import { Modal } from "@/components/Modal";
 import { SeverityBadge } from "@/components/monitor/bits";
+import { LogTable } from "@/components/monitor/LogTable";
 import {
   Alert,
   Badge,
@@ -25,9 +26,11 @@ import { useIsAdmin } from "@/lib/inventory";
 import {
   monApi,
   useMonMutation,
+  useMonProblemLogs,
   useMonProblems,
   type MonProblem,
 } from "@/lib/monitor";
+import { usePluginOn } from "@/lib/plugins";
 import { tr } from "@/lib/tr";
 
 // Monitoring plugin: the problems. A trigger that fires opens one; it
@@ -50,6 +53,8 @@ export default function MonitorProblemsPage() {
   const admin = useIsAdmin();
   const [ack, setAck] = useState<MonProblem | null>(null);
   const [mute, setMute] = useState<MonProblem | null>(null);
+  const [logs, setLogs] = useState<MonProblem | null>(null);
+  const logsOn = usePluginOn("monitoring-logs");
   const [grouped, setGrouped] = useState(false);
   const rows = grouped
     ? groupRows(q.data ?? [])
@@ -95,7 +100,7 @@ export default function MonitorProblemsPage() {
                     <th className={thClass}>{tr("p.monitor.duration")}</th>
                     <th className={thClass}>{tr("p.monitor.last_value")}</th>
                     <th className={thClass}>{tr("p.monitor.status")}</th>
-                    {admin && <th className={thClass} />}
+                    {(admin || logsOn) && <th className={thClass} />}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -186,9 +191,14 @@ export default function MonitorProblemsPage() {
                           <Badge tone="red">{tr("p.monitor.open")}</Badge>
                         )}
                       </td>
-                      {admin && (
+                      {(admin || logsOn) && (
                         <td className={`${tdClass} text-right`}>
-                          {!p.resolved_at && count === 1 && (
+                          {logsOn && count === 1 && (
+                            <Button variant="ghost" onClick={() => setLogs(p)}>
+                              {tr("p.monitor.logs_tab")}
+                            </Button>
+                          )}
+                          {admin && !p.resolved_at && count === 1 && (
                             <>
                               <Button variant="ghost" onClick={() => setAck(p)}>
                                 {tr("p.monitor.ack")}
@@ -213,6 +223,7 @@ export default function MonitorProblemsPage() {
       </Card>
       {ack && <AckForm problem={ack} onClose={() => setAck(null)} />}
       {mute && <MuteForm problem={mute} onClose={() => setMute(null)} />}
+      {logs && <ProblemLogs problem={logs} onClose={() => setLogs(null)} />}
     </div>
   );
 }
@@ -389,6 +400,41 @@ function MuteForm({
           </Button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+// ProblemLogs shows the stored logs around the moment the problem opened
+// (plugin monitoring-logs).
+function ProblemLogs({
+  problem,
+  onClose,
+}: {
+  problem: MonProblem;
+  onClose: () => void;
+}) {
+  const q = useMonProblemLogs(problem.id);
+  return (
+    <Modal
+      title={tr("p.monitor.logs_around", { name: problem.name })}
+      onClose={onClose}
+      wide
+    >
+      <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
+        {tr("p.monitor.logs_around_desc")}
+      </p>
+      <QueryState q={q}>
+        {q.data && (
+          <>
+            {q.data.errors.length > 0 && (
+              <Alert>{q.data.errors.join("; ")}</Alert>
+            )}
+            <div className="max-h-[60vh] overflow-y-auto">
+              <LogTable lines={q.data.lines} />
+            </div>
+          </>
+        )}
+      </QueryState>
     </Modal>
   );
 }

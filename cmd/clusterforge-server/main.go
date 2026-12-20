@@ -576,6 +576,17 @@ func serve() error {
 		}
 		return out, nil
 	})
+	// Stored logs (plugin monitoring-logs): the agents read the lines.
+	mon.SetLogReader(func(ctx context.Context, node uuid.UUID, src protocol.LogSource, f protocol.LogFilter) ([]protocol.LogEntry, error) {
+		r, err := bus.Logs(ctx, node, protocol.LogsRequest{Op: protocol.LogsOpRead, Source: src, Filter: f})
+		if err != nil {
+			return nil, err
+		}
+		if r.Error != "" {
+			return nil, errors.New(r.Error)
+		}
+		return r.Entries, nil
+	})
 	// Network discovery (plugin network-discovery): the neighbours of the
 	// OPNsense firewalls.
 	mon.SetNeighbours(func(ctx context.Context) ([]monitor.NetSet, error) {
@@ -874,6 +885,7 @@ func serve() error {
 	loop("monitor", mon.Run)
 	loop("monengine", mon.RunEngine)
 	loop("netdisc", mon.RunNetDiscovery)
+	loop("monlogs", mon.RunLogCollector)
 	loop("releasecheck", abt.Loop)
 	loop("eval", eval.Run)
 	loop("ingest", ingest.Run)

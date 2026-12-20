@@ -187,6 +187,10 @@ var Catalog = []Plugin{
 	// OPNsense firewalls see, per VLAN, with triggers on unknown devices.
 	{Key: "network-discovery", Experimental: true, Name: "Netwerkontdekking", Description: "Elke 5 minuten leest ClusterForge de ARP- en NDP-tabel en de DHCP-leases van de OPNsense-firewalls: elk apparaat per VLAN met MAC-adres, fabrikant, naam, eerst en laatst gezien. Een ping-sweep vanaf de monitoringproxy vindt ook stille apparaten. Triggers melden een onbekend apparaat, een bekend apparaat in een ander VLAN en een IP-conflict. De eerste scan geldt als basis: alles wat er dan is, is bekend.",
 		Default: false, Requires: []string{"monitoring", "opnsense"}, Loops: []string{"netdisc"}, API: []string{"/monitor/network"}, Web: []string{"/monitor/network"}},
+	// Stored logs (step 12 of the monitoring plan): node logs collected into
+	// VictoriaLogs, searchable, with log items for triggers.
+	{Key: "monitoring-logs", Experimental: true, Name: "Bewaarde logs", Description: "ClusterForge haalt elke minuut de nieuwe logregels van de nodes op (journaal, een unit, een bestand onder /var/log of een container; de agent maskeert geheimen) en bewaart ze 30 dagen in VictoriaLogs. Zoek met LogsQL over alle nodes, bekijk de logs rond een probleem en laat triggers alarmeren op logregels, ook over een heel cluster. Standaard: waarschuwingen en fouten uit het journaal van elke node.",
+		Default: false, Requires: []string{"monitoring"}, Loops: []string{"monlogs"}, API: []string{"/monitor/logs", "/monitor/log-rules"}, Web: []string{"/monitor/logs"}},
 }
 
 // LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.

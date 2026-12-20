@@ -37,6 +37,8 @@ import { tr, fmtLocale } from "@/lib/tr";
 // Zoeken en groeperen verschijnen pas vanaf zoveel regels (backlog 48).
 const toolsFrom = 6;
 const groupKey = "cf-attention-group";
+// longOpenMs: an orange line open longer than this goes to "Open for a long time".
+const longOpenMs = 7 * 24 * 3600_000;
 
 // aiQuestion is de vraag die Vraag de AI invult; versturen doe je zelf.
 function aiQuestion(it: AttentionItem): string {
@@ -87,7 +89,14 @@ export function AttentionCard() {
   const tools = items.length >= toolsFrom;
   const shown = tools ? items.filter((i) => attentionMatches(i, query)) : items;
   const now = shown.filter((i) => i.tone === "red");
-  const later = shown.filter((i) => i.tone !== "red");
+  // Review 20/12: orange lines that have been open for more than a week
+  // drowned the fresh ones. They move to a folded group "Open for a long
+  // time" at the bottom; red lines always stay under "Do now".
+  const [mountedAt] = useState(() => Date.now());
+  const longOpen = (i: AttentionItem) =>
+    i.tone !== "red" && !!i.since && mountedAt - new Date(i.since).getTime() > longOpenMs;
+  const later = shown.filter((i) => i.tone !== "red" && !longOpen(i));
+  const old = shown.filter(longOpen);
   // Backlog 218: een gebundelde melding linkt naar /#attention-list; de
   // lijst staat er pas na het laden, dus dan pas scrollen (één keer).
   const loaded = q.isSuccess;
@@ -347,6 +356,17 @@ export function AttentionCard() {
                   {tr("c.attentioncard.mag_even_wachten")}</h3>
                 <ul className="-mx-2 space-y-0.5">{later.map(row)}</ul>
               </section>
+            )}
+            {old.length > 0 && (
+              <details
+                className={now.length + later.length > 0 ? "mt-4" : ""}
+                open={now.length + later.length === 0}
+              >
+                <summary className="mb-1 cursor-pointer text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-300">
+                  {tr("c.attentioncard.al_lang_open", { count: old.length })}
+                </summary>
+                <ul className="-mx-2 space-y-0.5">{old.map(row)}</ul>
+              </details>
             )}
           </>
         )}

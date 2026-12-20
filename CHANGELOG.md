@@ -19,6 +19,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - Cluster page: the row of 25 jump links is replaced by six tabs (Overview, Configuration, Network, Backup & recovery, Charts, History). The open tab is kept in the URL (`?tab=`), and the arrow keys move between tabs.
 - Charts: when the cursor is not on a chart, the legend shows the last, lowest and highest value of the period instead of "–".
 - Node page: a *Last hour* card with small charts of CPU, memory, disk and network next to the agent card.
+- What should I do: orange lines that have been open for more than a week move to a folded group *Open for more than a week* at the bottom, so new items stand out. Red lines always stay under *Do now*.
 
 ## [0.14.1] - 2026-12-20
 

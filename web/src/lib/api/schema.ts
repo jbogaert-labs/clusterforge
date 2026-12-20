@@ -3585,6 +3585,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/service-down/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Een regel van Dienst plat dempen tot een tijdstip, met een reden (admin)
+         * @description Gedempt telt de regel niet meer in de rode balk, Wat moet ik doen en de meldingen tot until. Terugzetten gaat zoals een weggezette regel (DELETE /attention/snoozes/servicedown:<key>).
+         */
+        post: operations["muteServiceDown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -20005,8 +20025,11 @@ export interface components {
             /** Format: int64 */
             uptime: number;
         };
-        /** @enum {string} */
-        VmAction: "start" | "stop" | "shutdown" | "reboot" | "snapshot" | "migrate";
+        /**
+         * @description onboot_off zet Starten bij opstarten uit (bewust uit), onboot_on weer aan
+         * @enum {string}
+         */
+        VmAction: "start" | "stop" | "shutdown" | "reboot" | "snapshot" | "migrate" | "onboot_off" | "onboot_on";
         VmActionInput: {
             action: components["schemas"]["VmAction"];
             /** @description Leeg geeft cf-<datum>-<tijd> */
@@ -30313,6 +30336,40 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    muteServiceDown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                    /**
+                     * Format: date-time
+                     * @description Hoogstens 30 dagen vooruit
+                     */
+                    until: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Gedempt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listUsers: {

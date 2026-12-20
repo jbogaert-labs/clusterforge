@@ -285,6 +285,23 @@ func (q *Queries) SetGuestConfigError(ctx context.Context, arg SetGuestConfigErr
 	return err
 }
 
+const setGuestConfigOnboot = `-- name: SetGuestConfigOnboot :exec
+UPDATE proxmox_guest_config SET onboot = $3 WHERE connection_id = $1 AND vmid = $2
+`
+
+type SetGuestConfigOnbootParams struct {
+	ConnectionID uuid.UUID
+	Vmid         int32
+	Onboot       bool
+}
+
+// Na Bewust uit (of weer aan) meteen bijwerken, zodat Dienst plat niet op
+// de volgende configuratieronde wacht.
+func (q *Queries) SetGuestConfigOnboot(ctx context.Context, arg SetGuestConfigOnbootParams) error {
+	_, err := q.db.Exec(ctx, setGuestConfigOnboot, arg.ConnectionID, arg.Vmid, arg.Onboot)
+	return err
+}
+
 const setSelfLocation = `-- name: SetSelfLocation :exec
 INSERT INTO self_location (singleton, connection_id, vmid, updated_by)
 VALUES (true, $1, $2, $3)

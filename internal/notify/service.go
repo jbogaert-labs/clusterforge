@@ -294,6 +294,9 @@ type DownAlert struct {
 	// Cluster en Node: waar het over gaat, als dat bekend is (centrale
 	// meldingen: het kanaal van de app).
 	Cluster, Node string
+	// Muted: still down, but an admin muted it until a set time. It sends
+	// no "Service down" push and, while it stays down, no "works again".
+	Muted bool
 }
 
 // Service stuurt de meldingen.
@@ -1384,7 +1387,7 @@ func (s *Service) downMessages(ctx context.Context, st Settings) ([]Message, err
 	}
 	var out []Message
 	for _, d := range list {
-		if slices.Contains(old, d.Key) {
+		if d.Muted || slices.Contains(old, d.Key) {
 			continue
 		}
 		out = append(out, Message{Title: "Dienst plat: " + d.Title, Body: d.Body, Level: "critical", Event: "service.down",
@@ -1486,13 +1489,14 @@ func durText(sec int) string {
 // einde-tot-einde-test (backlog 14) dezelfde keten test als de server.
 func ServiceDown(q *store.Queries, now func() time.Time) func(ctx context.Context) ([]DownAlert, error) {
 	return func(ctx context.Context) ([]DownAlert, error) {
-		items, err := servicedown.List(ctx, q, now())
+		items, err := servicedown.ListAll(ctx, q, now())
 		if err != nil {
 			return nil, err
 		}
 		out := make([]DownAlert, 0, len(items))
 		for _, it := range items {
-			out = append(out, DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab, Cluster: it.Cluster, Node: it.Node})
+			out = append(out, DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab, Cluster: it.Cluster, Node: it.Node,
+				Muted: it.Muted})
 		}
 		return out, nil
 	}

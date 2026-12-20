@@ -61,4 +61,41 @@ func TestServiceDown(t *testing.T) {
 	if !found {
 		t.Fatalf("aandacht: %+v", a.Items)
 	}
+
+	// Mute the container line for a day (review 20/12): it leaves the bar
+	// and the attention list, and shows under the snoozes.
+	key := "guest:" + conn.String() + ":120"
+	body := map[string]any{"key": key, "until": time.Now().Add(24 * time.Hour), "reason": "oude container"}
+	if s := c.do("POST", "/api/v1/service-down/mute", body, nil); s != http.StatusNoContent {
+		t.Fatalf("dempen: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/service-down", nil, &sd); s != http.StatusOK || len(sd.Items) != 1 || sd.Items[0].Kind != "cluster" {
+		t.Fatalf("na dempen: %d %+v", s, sd)
+	}
+	a.Items = nil
+	c.do("GET", "/api/v1/attention", nil, &a)
+	for _, it := range a.Items {
+		if it.ID == "guests-onboot-stopped" {
+			t.Fatalf("gedempt staat nog in aandacht: %+v", it)
+		}
+	}
+	// Too far ahead, no reason, or an unknown line are refused.
+	for _, b := range []map[string]any{
+		{"key": key, "until": time.Now().Add(40 * 24 * time.Hour), "reason": "x"},
+		{"key": key, "until": time.Now().Add(time.Hour), "reason": " "},
+	} {
+		if s := c.do("POST", "/api/v1/service-down/mute", b, nil); s != http.StatusBadRequest {
+			t.Fatalf("ongeldig dempen %v: %d", b, s)
+		}
+	}
+	if s := c.do("POST", "/api/v1/service-down/mute", map[string]any{"key": "guest:x:1", "until": time.Now().Add(time.Hour), "reason": "x"}, nil); s != http.StatusNotFound {
+		t.Fatalf("onbekende regel: %d", s)
+	}
+	// Bring it back.
+	if s := c.do("DELETE", "/api/v1/attention/snoozes/servicedown:"+key, nil, nil); s != http.StatusNoContent {
+		t.Fatalf("terugzetten: %d", s)
+	}
+	if c.do("GET", "/api/v1/service-down", nil, &sd); len(sd.Items) != 2 {
+		t.Fatalf("na terugzetten: %+v", sd)
+	}
 }

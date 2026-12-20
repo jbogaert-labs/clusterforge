@@ -50,6 +50,8 @@ type Item struct {
 	Since         *time.Time
 	Guest         *Guest
 	Mount         *Mount
+	// Muted: an admin muted this item until a set time (review 20/12).
+	Muted bool
 }
 
 // Mount is een FUSE-mount die niet meer antwoordt (testronde 30/11, punt
@@ -75,7 +77,15 @@ type Guest struct {
 }
 
 // List geeft wat nu plat ligt: clusters eerst, dan VM's en containers.
+// Gedempte regels vallen weg.
 func List(ctx context.Context, q *store.Queries, now time.Time) ([]Item, error) {
+	items, err := ListAll(ctx, q, now)
+	return slices.DeleteFunc(items, func(it Item) bool { return it.Muted }), err
+}
+
+// ListAll is List with the muted items kept and marked Muted. The push
+// notifications use it, so muting does not send a false "works again".
+func ListAll(ctx context.Context, q *store.Queries, now time.Time) ([]Item, error) {
 	clusters, err := q.ListClusters(ctx)
 	if err != nil {
 		return nil, err
@@ -169,6 +179,13 @@ func List(ctx context.Context, q *store.Queries, now time.Time) ([]Item, error) 
 			}
 			out = append(out, it)
 		}
+	}
+	muted, err := q.ListServiceDownMutes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Muted = slices.Contains(muted, out[i].Key)
 	}
 	return out, nil
 }

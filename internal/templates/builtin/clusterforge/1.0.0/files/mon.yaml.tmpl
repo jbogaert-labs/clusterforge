@@ -10,7 +10,9 @@
 # het VIP sturen, dan blijft het werken na een failover. vmtrends bewaart
 # de uurtrends van de items twee jaar (poort 8429, alleen tussen de nodes).
 # Scripts en apparaten kunnen waarden insturen met het sender-protocol
-# (zabbix_sender -z <VIP> -p 10151): poort 10151 (TCP).
+# (zabbix_sender -z <VIP> -p 10151): poort 10151 (TCP). SNMP-traps komen
+# binnen op UDP 10162 (de proxy draait niet als root en mag 162 niet openen):
+# stel het apparaat in op poort 10162, of stuur 162 door op de firewall.
 services:
   monproxy:
     image: ${CF_IMAGE:?geen image in /etc/cf-clusterforge/image.env}
@@ -26,6 +28,7 @@ services:
       CF_MON_PROXY_NAME: "{{ .node.hostname }}"
       CF_MON_ADDRESS: "{{ .node.address }}"
       CF_MON_SENDER_ADDR: ":10151"
+      CF_MON_SNMPTRAP_ADDR: ":10162"
   victorialogs:
     image: victoriametrics/victoria-logs:v1.56.0
     container_name: cf-clusterforge-vl

@@ -24,12 +24,12 @@ func TestOfficialZabbixTemplates(t *testing.T) {
 			_, ok := pveAPIKeys[name]
 			return ok || typ == "http"
 		}
-		return proxyTypes[typ] || typ == "dependent" || typ == "calculated"
+		// Trap items (trapper and SNMP traps) are sent in.
+		return proxyTypes[typ] || typ == "dependent" || typ == "calculated" || typ == "trap"
 	}
-	// Losses that are expected: ClusterForge draws its own graphs, and
-	// SNMP traps are not received.
+	// Losses that are expected: ClusterForge draws its own graphs.
 	allowed := func(e SkipEntry) bool {
-		return strings.Contains(e.Reason, "grafiek- of hostprototypes") || e.Name == "snmptrap.fallback"
+		return strings.Contains(e.Reason, "grafiek- of hostprototypes")
 	}
 	for _, pk := range officialPacks {
 		x, err := parseExport(pk.content())

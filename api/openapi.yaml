@@ -25698,6 +25698,9 @@ components:
         sender_received: { type: integer, format: int64, description: Values received with the sender protocol since the proxy started }
         sender_failed: { type: integer, format: int64, description: Values the server refused (unknown host or key, sender not allowed) }
         sender_port: { type: integer, description: The TCP port of the sender protocol; absent when off }
+        snmptraps_received: { type: integer, format: int64, description: SNMP traps received since the proxy started }
+        snmptraps_refused: { type: integer, format: int64, description: "SNMP traps refused: wrong community, unknown sender or no matching item" }
+        snmptrap_port: { type: integer, description: The UDP port of the SNMP trap receiver; absent when off }
         nats_pending: { type: integer, format: int64, description: Messages waiting in the proxy's NATS subscriptions }
         logs_disk: { $ref: "#/components/schemas/MonDiskStats" }
         metrics_disk: { $ref: "#/components/schemas/MonDiskStats" }

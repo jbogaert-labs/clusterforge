@@ -243,7 +243,7 @@ type zbxValueMap struct {
 var zbxItemTypes = map[string]string{
 	"": "agent", "ZABBIX_PASSIVE": "agent", "ZABBIX_ACTIVE": "agent", "DEPENDENT": "dependent",
 	"SIMPLE": "simple", "CALCULATED": "calculated", "HTTP_AGENT": "http", "SNMP_AGENT": "snmp",
-	"TRAP": "trap", "SCRIPT": "script",
+	"TRAP": "trap", "SNMP_TRAP": "trap", "SCRIPT": "script",
 }
 
 var zbxValueTypes = map[string]string{
@@ -678,7 +678,7 @@ func zbxRuleInput(r zbxRule, template string) (DiscoveryRuleInput, []SkipEntry, 
 // from a master item, or by calculation.
 func readableByCF(typ, key string) bool {
 	switch typ {
-	case "agent", "dependent", "calculated":
+	case "agent", "dependent", "calculated", "trap":
 		return true
 	}
 	return proxyTypes[typ] || isBuiltin(typ, key)

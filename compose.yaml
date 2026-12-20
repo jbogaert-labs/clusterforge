@@ -104,6 +104,10 @@ services:
       CF_MON_NETWORKS: ${CF_MON_NETWORKS:-}
       # Values sent in with the sender protocol (zabbix_sender -p 10151).
       CF_MON_SENDER_ADDR: ":10051"
+      # SNMP traps from devices (UDP 162 on the host); communities separated
+      # by commas, empty hears every community.
+      CF_MON_SNMPTRAP_ADDR: ":10162"
+      CF_MON_SNMPTRAP_COMMUNITIES: ${CF_MON_SNMPTRAP_COMMUNITIES:-}
       CF_LOG_LEVEL: ${CF_LOG_LEVEL:-info}
       TZ: ${TZ:-UTC}
     # Syslog from firewalls and other devices (plugin firewall-logs).
@@ -111,6 +115,7 @@ services:
       - "${CF_SYSLOG_BIND:-0.0.0.0}:${CF_SYSLOG_PORT:-5514}:5514/udp"
       - "${CF_SYSLOG_BIND:-0.0.0.0}:${CF_SYSLOG_PORT:-5514}:5514/tcp"
       - "${CF_SENDER_BIND:-0.0.0.0}:${CF_SENDER_PORT:-10151}:10051/tcp"
+      - "${CF_SNMPTRAP_BIND:-0.0.0.0}:${CF_SNMPTRAP_PORT:-162}:10162/udp"
 
   victorialogs:
     profiles: [monitoring]

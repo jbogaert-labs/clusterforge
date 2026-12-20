@@ -68,3 +68,43 @@ func TestIngestTrap(t *testing.T) {
 		t.Fatal("too many values accepted")
 	}
 }
+
+func TestSNMPTraps(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, events.NewWriter(nil, nil), nil)
+	s.ev = nil
+	admin := events.Actor{Type: "user", ID: uuid.NewString()}
+	tpl, err := s.CreateTemplate(ctx, admin, TemplateInput{Name: "UPS traps"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{`snmptrap["upsTrapOnBattery|1\.3\.6\.1\.4\.1\.318\.0\.5"]`, "snmptrap.fallback"} {
+		if _, err := s.CreateItem(ctx, admin, tpl.ID, ItemInput{Key: k, Type: "trap", ValueType: "log"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h, err := s.CreateHost(ctx, admin, HostInput{Name: "ups-1", Address: "192.0.2.30", Mode: "cf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateLink(ctx, admin, tpl.ID, LinkInput{HostID: &h.ID}); err != nil {
+		t.Fatal(err)
+	}
+	onBattery := "2026-12-21T01:00:00Z ZBXTRAP 192.0.2.30\nVARBINDS:\n  1.3.6.1.6.3.1.1.4.1.0 type=6 value=1.3.6.1.4.1.318.0.5\n"
+	other := "2026-12-21T01:00:00Z ZBXTRAP 192.0.2.30\nVARBINDS:\n  1.3.6.1.6.3.1.1.4.1.0 type=6 value=1.3.6.1.4.1.318.0.9\n"
+	res, err := s.IngestTrap(ctx, TrapBatch{Source: "192.0.2.30", SNMP: []string{onBattery, other}})
+	if err != nil || res.Processed != 2 {
+		t.Fatalf("traps: %+v %v", res, err)
+	}
+	if v, ok := s.historyOf(h.ID)(`snmptrap["upsTrapOnBattery|1\.3\.6\.1\.4\.1\.318\.0\.5"]`); !ok || v[0].Value != onBattery {
+		t.Fatalf("matched item: %+v", v)
+	}
+	if v, ok := s.historyOf(h.ID)("snmptrap.fallback"); !ok || v[0].Value != other {
+		t.Fatalf("fallback: %+v", v)
+	}
+	res, err = s.IngestTrap(ctx, TrapBatch{Source: "192.0.2.99", SNMP: []string{other}})
+	if err != nil || res.Failed != 1 {
+		t.Fatalf("unknown sender: %+v %v", res, err)
+	}
+}

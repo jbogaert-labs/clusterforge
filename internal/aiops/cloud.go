@@ -170,7 +170,7 @@ func (s *Service) chatCloud(ctx context.Context, src Source, st Settings, kind s
 		if errors.As(err, &ae) {
 			return resp, permanent{"Anthropic: " + cloudErr(err)}
 		}
-		return resp, fmt.Errorf("Anthropic: %s", cloudErr(err))
+		return resp, fmt.Errorf("cloud-API (Anthropic): %s", cloudErr(err))
 	}
 	s.audit(ctx, entry)
 	if msg.StopReason == anthropic.BetaStopReasonRefusal {

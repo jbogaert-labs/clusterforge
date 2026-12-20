@@ -110,9 +110,9 @@ func TestGitHubReleases(t *testing.T) {
 		calls.Add(1)
 		switch r.URL.Path {
 		case "/repos/jbogaert-labs/vaultx/releases/latest":
-			w.Write([]byte(`{"tag_name":"v0.9.3","draft":false,"prerelease":false}`))
+			_, _ = w.Write([]byte(`{"tag_name":"v0.9.3","draft":false,"prerelease":false}`))
 		case "/repos/jbogaert-labs/raar/releases/latest":
-			w.Write([]byte(`{"tag_name":"v1.0.0; rm -rf /","draft":false,"prerelease":false}`))
+			_, _ = w.Write([]byte(`{"tag_name":"v1.0.0; rm -rf /","draft":false,"prerelease":false}`))
 		default:
 			http.NotFound(w, r)
 		}

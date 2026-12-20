@@ -133,7 +133,7 @@ func main() {
 		seen[k] = true
 		res = append(res, out{rel, ps.Line, c, p})
 	}
-	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+	_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -254,7 +254,7 @@ func main() {
 	})
 	enc := json.NewEncoder(os.Stdout)
 	for _, r := range res {
-		enc.Encode(r)
+		_ = enc.Encode(r)
 	}
 	fmt.Fprintln(os.Stderr, len(res))
 }

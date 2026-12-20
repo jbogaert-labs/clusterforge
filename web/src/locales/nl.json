@@ -9540,6 +9540,7 @@
   "p.onderhoud.resources.drempels_bewaard": "Drempels bewaard.",
   "p.onderhoud.resources.drempels_per_omgeving": "Drempels per omgeving",
   "p.onderhoud.resources.geen_voorstellen": "Geen voorstellen.",
+  "p.onderhoud.resources.voorstellen_laden": "Voorstellen laden… (de eerste keer kan dit even duren)",
   "p.onderhoud.resources.geheugen": "Geheugen",
   "p.onderhoud.resources.geheugen_p95_vanaf": "Geheugen p95 vanaf (%)",
   "p.onderhoud.resources.herstartende_container": "Herstartende container",

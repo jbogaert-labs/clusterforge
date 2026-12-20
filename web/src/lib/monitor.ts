@@ -39,6 +39,9 @@ export type MonLogCount = components["schemas"]["MonLogCount"];
 export type MonNetView = components["schemas"]["MonNetView"];
 export type MonNetDevice = components["schemas"]["MonNetDevice"];
 export type MonGraph = components["schemas"]["MonGraph"];
+export type MonRemedy = components["schemas"]["MonRemedy"];
+export type MonRemedyInput = components["schemas"]["MonRemedyInput"];
+export type MonRemedyRun = components["schemas"]["MonRemedyRun"];
 export type MonGraphRange =
   | "1h"
   | "6h"
@@ -204,6 +207,31 @@ export function useMonLogRules() {
   });
 }
 
+export function useMonRemedies() {
+  return useQuery({
+    queryKey: [...root, "remedies"],
+    queryFn: () => call<MonRemedy[]>("GET", "/monitor/remedies"),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMonProblemRemedy(problem: string) {
+  return useQuery({
+    queryKey: [...root, "problem-remedy", problem],
+    queryFn: () =>
+      call<MonRemedy>("GET", `/monitor/problems/${problem}/remedy`),
+  });
+}
+
+export function useMonRemedyRuns() {
+  return useQuery({
+    queryKey: [...root, "remedy-runs"],
+    queryFn: () =>
+      call<MonRemedyRun[]>("GET", "/monitor/remedy-runs?limit=100"),
+    refetchInterval: 15_000,
+  });
+}
+
 export function useMonBuiltinKeys() {
   return useQuery({
     queryKey: [...root, "builtin-keys"],
@@ -229,6 +257,17 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
 }
 
 export const monApi = {
+  createRemedy: (b: MonRemedyInput) =>
+    call<MonRemedy>("POST", "/monitor/remedies", b),
+  updateRemedy: (id: string, b: MonRemedyInput) =>
+    call<MonRemedy>("PUT", `/monitor/remedies/${id}`, b),
+  deleteRemedy: (id: string) => call<void>("DELETE", `/monitor/remedies/${id}`),
+  resumeRemedy: (id: string) =>
+    call<MonRemedy>("POST", `/monitor/remedies/${id}/resume`),
+  startRemedy: (problem: string, withoutSnapshot: boolean) =>
+    call<MonRemedyRun>("POST", `/monitor/problems/${problem}/remedy`, {
+      without_snapshot: withoutSnapshot,
+    }),
   createLogRule: (b: MonLogRuleInput) =>
     call<MonLogRule>("POST", "/monitor/log-rules", b),
   updateLogRule: (id: string, b: MonLogRuleInput) =>

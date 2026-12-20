@@ -2339,6 +2339,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/problems/{problemId}/remedy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problemId: string;
+            };
+            cookie?: never;
+        };
+        /** The remedy of the problem's trigger; 404 when it has none (plugin monitoring) */
+        get: operations["getMonitorProblemRemedy"];
+        put?: never;
+        /** Run the remedy of the problem's trigger on its node as a task, with a snapshot first unless left out (admin, plugin monitoring) */
+        post: operations["startMonitorProblemRemedy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/remedies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Remedies of triggers, with their last run (plugin monitoring) */
+        get: operations["listMonitorRemedies"];
+        put?: never;
+        /** Link a trigger to a saved command, run after a click or automatically (admin, plugin monitoring) */
+        post: operations["createMonitorRemedy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/remedies/{remedyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                remedyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a remedy (admin, plugin monitoring) */
+        put: operations["updateMonitorRemedy"];
+        post?: never;
+        /** Delete a remedy; its runs stay listed (admin, plugin monitoring) */
+        delete: operations["deleteMonitorRemedy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/remedies/{remedyId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                remedyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume automatic runs after they stopped on failures (admin, plugin monitoring) */
+        post: operations["resumeMonitorRemedy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/remedy-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest remedy runs, also the automatic ones a guardrail stopped (plugin monitoring) */
+        get: operations["listMonitorRemedyRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/builtin-keys": {
         parameters: {
             query?: never;
@@ -23926,6 +24020,67 @@ export interface components {
             /** @description Close the problem (only when its trigger allows closing by hand) */
             close?: boolean;
         };
+        MonRemedy: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            template_id: string | null;
+            /** Format: uuid */
+            host_id: string | null;
+            /** @description Name of the template or host of the trigger */
+            owner: string;
+            trigger_name: string;
+            /** Format: uuid */
+            command_id: string;
+            command_name: string;
+            /** @enum {string} */
+            mode: "confirm" | "auto";
+            snapshot: boolean;
+            /** @description Failed runs in a row */
+            failures: number;
+            /** Format: date-time */
+            paused_at: string | null;
+            paused_reason: string;
+            runs: number;
+            /** Format: date-time */
+            last_run_at: string | null;
+            last_status: string;
+        };
+        MonRemedyInput: {
+            /** Format: uuid */
+            template_id?: string | null;
+            /** Format: uuid */
+            host_id?: string | null;
+            trigger_name: string;
+            /** Format: uuid */
+            command_id: string;
+            /** @enum {string} */
+            mode?: "confirm" | "auto";
+            snapshot?: boolean;
+        };
+        MonRemedyRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            remedy_id: string | null;
+            /** Format: uuid */
+            problem_id: string | null;
+            problem_name: string;
+            host_name: string;
+            /** Format: uuid */
+            job_id: string | null;
+            command: string;
+            auto: boolean;
+            /** @enum {string} */
+            status: "running" | "ok" | "failed" | "skipped";
+            reason: string;
+            /** @description Name of the snapshot taken first */
+            snapshot: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+        };
         MonGraphPoint: {
             /**
              * Format: int64
@@ -29383,6 +29538,216 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getMonitorProblemRemedy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonRemedy"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    startMonitorProblemRemedy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Run without the snapshot of the Proxmox guest first */
+                    without_snapshot?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonRemedyRun"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listMonitorRemedies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonRemedy"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorRemedy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonRemedyInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonRemedy"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorRemedy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                remedyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonRemedyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonRemedy"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorRemedy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                remedyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    resumeMonitorRemedy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                remedyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonRemedy"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorRemedyRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonRemedyRun"][];
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     listMonitorBuiltinKeys: {

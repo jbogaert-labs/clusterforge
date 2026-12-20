@@ -546,6 +546,20 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Apparaat %s (%s) vergeten", str(p, "mac"), str(p, "ip"))
 	case "monitor.netdevices_accepted":
 		return fmt.Sprintf("%s onbekende apparaten als bekend gemarkeerd", num(p["count"]))
+	case "monitor.remedy_saved":
+		return fmt.Sprintf("Herstel bij trigger %s: commando %s (%s)", str(p, "trigger"), str(p, "command"), str(p, "mode"))
+	case "monitor.remedy_deleted":
+		return fmt.Sprintf("Herstel bij trigger %s verwijderd", str(p, "trigger"))
+	case "monitor.remedy_resumed":
+		return fmt.Sprintf("Automatisch herstel bij trigger %s hervat", str(p, "trigger"))
+	case "monitor.remedy_ran":
+		s := fmt.Sprintf("Herstel %s op %s voor %s: %s", str(p, "command"), str(p, "hostname"), str(p, "problem"), str(p, "result"))
+		if a, _ := p["auto"].(bool); a {
+			s += " (automatisch)"
+		}
+		return s + colon(str(p, "error"))
+	case "monitor.remedy_skipped":
+		return fmt.Sprintf("Automatisch herstel %s voor %s overgeslagen", str(p, "command"), str(p, "problem")) + colon(str(p, "reason"))
 	case "monitor.template_imported":
 		return fmt.Sprintf("Zabbix-template %s geïmporteerd: %s items, %s triggers, %s overgeslagen",
 			str(p, "name"), num(p["items"]), num(p["triggers"]), num(p["skipped"]))

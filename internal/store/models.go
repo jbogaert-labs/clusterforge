@@ -2087,6 +2087,39 @@ type MonProxy struct {
 	LogsOk    bool
 }
 
+type MonRemedy struct {
+	ID           uuid.UUID
+	TemplateID   *uuid.UUID
+	HostID       *uuid.UUID
+	TriggerName  string
+	CommandID    uuid.UUID
+	Mode         string
+	Snapshot     bool
+	Failures     int32
+	PausedAt     *time.Time
+	PausedReason string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type MonRemedyRun struct {
+	ID          uuid.UUID
+	RemedyID    *uuid.UUID
+	ProblemID   *uuid.UUID
+	HostID      *uuid.UUID
+	NodeID      *uuid.UUID
+	ClusterID   *uuid.UUID
+	JobID       *uuid.UUID
+	Command     string
+	Auto        bool
+	Status      string
+	Reason      string
+	Snapshot    string
+	RequestedBy *uuid.UUID
+	CreatedAt   time.Time
+	FinishedAt  *time.Time
+}
+
 type MonSetting struct {
 	Key   string
 	Value []byte

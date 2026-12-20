@@ -11,6 +11,7 @@ import {
 import { Modal } from "@/components/Modal";
 import { SeverityBadge } from "@/components/monitor/bits";
 import { LogTable } from "@/components/monitor/LogTable";
+import { toast } from "@/components/Toast";
 import {
   Alert,
   Badge,
@@ -27,7 +28,9 @@ import {
   monApi,
   useMonMutation,
   useMonProblemLogs,
+  useMonProblemRemedy,
   useMonProblems,
+  useMonRemedies,
   type MonProblem,
 } from "@/lib/monitor";
 import { usePluginOn } from "@/lib/plugins";
@@ -55,6 +58,9 @@ export default function MonitorProblemsPage() {
   const [mute, setMute] = useState<MonProblem | null>(null);
   const [logs, setLogs] = useState<MonProblem | null>(null);
   const logsOn = usePluginOn("monitoring-logs");
+  const remedies = useMonRemedies();
+  const [remedy, setRemedy] = useState<MonProblem | null>(null);
+  const remedyNames = new Set((remedies.data ?? []).map((r) => r.trigger_name));
   const [grouped, setGrouped] = useState(false);
   const rows = grouped
     ? groupRows(q.data ?? [])
@@ -200,6 +206,14 @@ export default function MonitorProblemsPage() {
                           )}
                           {admin && !p.resolved_at && count === 1 && (
                             <>
+                              {p.host_id && remedyNames.has(p.name) && (
+                                <Button
+                                  variant="ghost"
+                                  onClick={() => setRemedy(p)}
+                                >
+                                  {tr("p.monitor.remedy_run")}
+                                </Button>
+                              )}
                               <Button variant="ghost" onClick={() => setAck(p)}>
                                 {tr("p.monitor.ack")}
                               </Button>
@@ -224,6 +238,9 @@ export default function MonitorProblemsPage() {
       {ack && <AckForm problem={ack} onClose={() => setAck(null)} />}
       {mute && <MuteForm problem={mute} onClose={() => setMute(null)} />}
       {logs && <ProblemLogs problem={logs} onClose={() => setLogs(null)} />}
+      {remedy && (
+        <RemedyStart problem={remedy} onClose={() => setRemedy(null)} />
+      )}
     </div>
   );
 }
@@ -433,6 +450,67 @@ function ProblemLogs({
               <LogTable lines={q.data.lines} />
             </div>
           </>
+        )}
+      </QueryState>
+    </Modal>
+  );
+}
+
+// RemedyStart runs the remedy of the problem's trigger after a click
+// (step 14): a task with a snapshot of the guest first, unless left out.
+function RemedyStart({
+  problem,
+  onClose,
+}: {
+  problem: MonProblem;
+  onClose: () => void;
+}) {
+  const q = useMonProblemRemedy(problem.id);
+  const [noSnap, setNoSnap] = useState(false);
+  const m = useMonMutation(() => monApi.startRemedy(problem.id, noSnap));
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    m.mutate(undefined, {
+      onSuccess: () => {
+        toast(tr("p.monitor.remedy_started"), "success");
+        onClose();
+      },
+    });
+  };
+  return (
+    <Modal
+      title={tr("p.monitor.remedy_run_title", { name: problem.name })}
+      onClose={onClose}
+    >
+      <QueryState q={q}>
+        {q.data && (
+          <form className="space-y-4" onSubmit={submit}>
+            <p className="text-sm">
+              {tr("p.monitor.remedy_run_desc", {
+                command: q.data.command_name,
+                host: problem.host_name,
+              })}
+            </p>
+            {q.data.snapshot && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={noSnap}
+                  onChange={(e) => setNoSnap(e.target.checked)}
+                />
+                {tr("p.monitor.remedy_without_snapshot")}
+              </label>
+            )}
+            {m.error && <Alert>{m.error.message}</Alert>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={onClose}>
+                {tr("common.annuleren")}
+              </Button>
+              <Button type="submit" disabled={m.isPending}>
+                {tr("p.monitor.remedy_run")}
+              </Button>
+            </div>
+          </form>
         )}
       </QueryState>
     </Modal>

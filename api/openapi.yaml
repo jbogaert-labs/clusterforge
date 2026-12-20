@@ -2621,6 +2621,130 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/problems/{problemId}/remedy:
+    parameters:
+      - { name: problemId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorProblemRemedy
+      summary: The remedy of the problem's trigger; 404 when it has none (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonRemedy" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: startMonitorProblemRemedy
+      summary: Run the remedy of the problem's trigger on its node as a task, with a snapshot first unless left out (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                without_snapshot: { type: boolean, description: "Run without the snapshot of the Proxmox guest first" }
+      responses:
+        "202":
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonRemedyRun" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/remedies:
+    get:
+      operationId: listMonitorRemedies
+      summary: Remedies of triggers, with their last run (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonRemedy" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorRemedy
+      summary: Link a trigger to a saved command, run after a click or automatically (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonRemedyInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonRemedy" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/remedies/{remedyId}:
+    parameters:
+      - { name: remedyId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorRemedy
+      summary: Change a remedy (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonRemedyInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonRemedy" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorRemedy
+      summary: Delete a remedy; its runs stay listed (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/remedies/{remedyId}/resume:
+    parameters:
+      - { name: remedyId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: resumeMonitorRemedy
+      summary: Resume automatic runs after they stopped on failures (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonRemedy" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/remedy-runs:
+    get:
+      operationId: listMonitorRemedyRuns
+      summary: The newest remedy runs, also the automatic ones a guardrail stopped (plugin monitoring)
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonRemedyRun" } }
+        "401": { $ref: "#/components/responses/Error" }
   /monitor/builtin-keys:
     get:
       operationId: listMonitorBuiltinKeys
@@ -25217,6 +25341,52 @@ components:
       properties:
         message: { type: string, maxLength: 2000 }
         close: { type: boolean, description: Close the problem (only when its trigger allows closing by hand) }
+    MonRemedy:
+      type: object
+      required: [id, template_id, host_id, owner, trigger_name, command_id, command_name, mode, snapshot, failures, paused_at, paused_reason, runs, last_run_at, last_status]
+      properties:
+        id: { type: string, format: uuid }
+        template_id: { type: string, format: uuid, nullable: true }
+        host_id: { type: string, format: uuid, nullable: true }
+        owner: { type: string, description: Name of the template or host of the trigger }
+        trigger_name: { type: string }
+        command_id: { type: string, format: uuid }
+        command_name: { type: string }
+        mode: { type: string, enum: [confirm, auto] }
+        snapshot: { type: boolean }
+        failures: { type: integer, description: Failed runs in a row }
+        paused_at: { type: string, format: date-time, nullable: true }
+        paused_reason: { type: string }
+        runs: { type: integer }
+        last_run_at: { type: string, format: date-time, nullable: true }
+        last_status: { type: string }
+    MonRemedyInput:
+      type: object
+      required: [trigger_name, command_id]
+      properties:
+        template_id: { type: string, format: uuid, nullable: true }
+        host_id: { type: string, format: uuid, nullable: true }
+        trigger_name: { type: string, minLength: 1, maxLength: 255 }
+        command_id: { type: string, format: uuid }
+        mode: { type: string, enum: [confirm, auto] }
+        snapshot: { type: boolean }
+    MonRemedyRun:
+      type: object
+      required: [id, remedy_id, problem_id, problem_name, host_name, job_id, command, auto, status, reason, snapshot, created_at, finished_at]
+      properties:
+        id: { type: string, format: uuid }
+        remedy_id: { type: string, format: uuid, nullable: true }
+        problem_id: { type: string, format: uuid, nullable: true }
+        problem_name: { type: string }
+        host_name: { type: string }
+        job_id: { type: string, format: uuid, nullable: true }
+        command: { type: string }
+        auto: { type: boolean }
+        status: { type: string, enum: [running, ok, failed, skipped] }
+        reason: { type: string }
+        snapshot: { type: string, description: Name of the snapshot taken first }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time, nullable: true }
     MonGraphPoint:
       type: object
       required: [t, v]

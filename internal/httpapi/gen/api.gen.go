@@ -4521,6 +4521,66 @@ func (e MonNetDeviceSources) Valid() bool {
 	}
 }
 
+// Defines values for MonRemedyMode.
+const (
+	MonRemedyModeAuto    MonRemedyMode = "auto"
+	MonRemedyModeConfirm MonRemedyMode = "confirm"
+)
+
+// Valid indicates whether the value is a known member of the MonRemedyMode enum.
+func (e MonRemedyMode) Valid() bool {
+	switch e {
+	case MonRemedyModeAuto:
+		return true
+	case MonRemedyModeConfirm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonRemedyInputMode.
+const (
+	MonRemedyInputModeAuto    MonRemedyInputMode = "auto"
+	MonRemedyInputModeConfirm MonRemedyInputMode = "confirm"
+)
+
+// Valid indicates whether the value is a known member of the MonRemedyInputMode enum.
+func (e MonRemedyInputMode) Valid() bool {
+	switch e {
+	case MonRemedyInputModeAuto:
+		return true
+	case MonRemedyInputModeConfirm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonRemedyRunStatus.
+const (
+	MonRemedyRunStatusFailed  MonRemedyRunStatus = "failed"
+	MonRemedyRunStatusOk      MonRemedyRunStatus = "ok"
+	MonRemedyRunStatusRunning MonRemedyRunStatus = "running"
+	MonRemedyRunStatusSkipped MonRemedyRunStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the MonRemedyRunStatus enum.
+func (e MonRemedyRunStatus) Valid() bool {
+	switch e {
+	case MonRemedyRunStatusFailed:
+		return true
+	case MonRemedyRunStatusOk:
+		return true
+	case MonRemedyRunStatusRunning:
+		return true
+	case MonRemedyRunStatusSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonTemplateSource.
 const (
 	MonTemplateSourceBuiltin MonTemplateSource = "builtin"
@@ -17217,6 +17277,67 @@ type MonProxyStats struct {
 	SyslogReceived *int64 `json:"syslog_received,omitempty"`
 }
 
+// MonRemedy defines model for MonRemedy.
+type MonRemedy struct {
+	CommandId   openapi_types.UUID `json:"command_id"`
+	CommandName string             `json:"command_name"`
+
+	// Failures Failed runs in a row
+	Failures   int                                   `json:"failures"`
+	HostId     nullable.Nullable[openapi_types.UUID] `json:"host_id"`
+	Id         openapi_types.UUID                    `json:"id"`
+	LastRunAt  nullable.Nullable[time.Time]          `json:"last_run_at"`
+	LastStatus string                                `json:"last_status"`
+	Mode       MonRemedyMode                         `json:"mode"`
+
+	// Owner Name of the template or host of the trigger
+	Owner        string                                `json:"owner"`
+	PausedAt     nullable.Nullable[time.Time]          `json:"paused_at"`
+	PausedReason string                                `json:"paused_reason"`
+	Runs         int                                   `json:"runs"`
+	Snapshot     bool                                  `json:"snapshot"`
+	TemplateId   nullable.Nullable[openapi_types.UUID] `json:"template_id"`
+	TriggerName  string                                `json:"trigger_name"`
+}
+
+// MonRemedyMode defines model for MonRemedy.Mode.
+type MonRemedyMode string
+
+// MonRemedyInput defines model for MonRemedyInput.
+type MonRemedyInput struct {
+	CommandId   openapi_types.UUID                    `json:"command_id"`
+	HostId      nullable.Nullable[openapi_types.UUID] `json:"host_id,omitempty"`
+	Mode        *MonRemedyInputMode                   `json:"mode,omitempty"`
+	Snapshot    *bool                                 `json:"snapshot,omitempty"`
+	TemplateId  nullable.Nullable[openapi_types.UUID] `json:"template_id,omitempty"`
+	TriggerName string                                `json:"trigger_name"`
+}
+
+// MonRemedyInputMode defines model for MonRemedyInput.Mode.
+type MonRemedyInputMode string
+
+// MonRemedyRun defines model for MonRemedyRun.
+type MonRemedyRun struct {
+	Auto        bool                                  `json:"auto"`
+	Command     string                                `json:"command"`
+	CreatedAt   time.Time                             `json:"created_at"`
+	FinishedAt  nullable.Nullable[time.Time]          `json:"finished_at"`
+	HostName    string                                `json:"host_name"`
+	Id          openapi_types.UUID                    `json:"id"`
+	JobId       nullable.Nullable[openapi_types.UUID] `json:"job_id"`
+	ProblemId   nullable.Nullable[openapi_types.UUID] `json:"problem_id"`
+	ProblemName string                                `json:"problem_name"`
+	Reason      string                                `json:"reason"`
+	RemedyId    nullable.Nullable[openapi_types.UUID] `json:"remedy_id"`
+
+	// Snapshot Name of the snapshot taken first
+	Snapshot string             `json:"snapshot"`
+	Status   MonRemedyRunStatus `json:"status"`
+}
+
+// MonRemedyRunStatus defines model for MonRemedyRun.Status.
+type MonRemedyRunStatus string
+
 // MonSettings defines model for MonSettings.
 type MonSettings struct {
 	// AutocloseDays Close a problem whose value did not change for this many days; 0 is off
@@ -23418,6 +23539,17 @@ type ListMonitorProblemsParams struct {
 	Resolved *bool `form:"resolved,omitempty" json:"resolved,omitempty"`
 }
 
+// StartMonitorProblemRemedyJSONBody defines parameters for StartMonitorProblemRemedy.
+type StartMonitorProblemRemedyJSONBody struct {
+	// WithoutSnapshot Run without the snapshot of the Proxmox guest first
+	WithoutSnapshot *bool `json:"without_snapshot,omitempty"`
+}
+
+// ListMonitorRemedyRunsParams defines parameters for ListMonitorRemedyRuns.
+type ListMonitorRemedyRunsParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListNodeChangesParams defines parameters for ListNodeChanges.
 type ListNodeChangesParams struct {
 	// From Vanaf dit tijdstip; standaard 7 dagen geleden
@@ -24522,6 +24654,15 @@ type PutMonitorNetworkSettingsJSONRequestBody = MonNetSettings
 
 // AckMonitorProblemJSONRequestBody defines body for AckMonitorProblem for application/json ContentType.
 type AckMonitorProblemJSONRequestBody = MonAckInput
+
+// StartMonitorProblemRemedyJSONRequestBody defines body for StartMonitorProblemRemedy for application/json ContentType.
+type StartMonitorProblemRemedyJSONRequestBody StartMonitorProblemRemedyJSONBody
+
+// CreateMonitorRemedyJSONRequestBody defines body for CreateMonitorRemedy for application/json ContentType.
+type CreateMonitorRemedyJSONRequestBody = MonRemedyInput
+
+// UpdateMonitorRemedyJSONRequestBody defines body for UpdateMonitorRemedy for application/json ContentType.
+type UpdateMonitorRemedyJSONRequestBody = MonRemedyInput
 
 // PutMonitorSettingsJSONRequestBody defines body for PutMonitorSettings for application/json ContentType.
 type PutMonitorSettingsJSONRequestBody = MonSettings
@@ -26289,12 +26430,36 @@ type ServerInterface interface {
 	// AckMonitorProblem Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring)
 	// (POST /monitor/problems/{problemId}/ack)
 	AckMonitorProblem(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID)
+	// GetMonitorProblemRemedy The remedy of the problem's trigger; 404 when it has none (plugin monitoring)
+	// (GET /monitor/problems/{problemId}/remedy)
+	GetMonitorProblemRemedy(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID)
+	// StartMonitorProblemRemedy Run the remedy of the problem's trigger on its node as a task, with a snapshot first unless left out (admin, plugin monitoring)
+	// (POST /monitor/problems/{problemId}/remedy)
+	StartMonitorProblemRemedy(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID)
 	// ListMonitorProxies The monitoring proxies (cf-monproxy) and how many hosts each checks (plugin monitoring)
 	// (GET /monitor/proxies)
 	ListMonitorProxies(w http.ResponseWriter, r *http.Request)
 	// DeleteMonitorProxy Forget a proxy that is no longer alive; its hosts go to the others (admin, plugin monitoring)
 	// (DELETE /monitor/proxies/{name})
 	DeleteMonitorProxy(w http.ResponseWriter, r *http.Request, name string)
+	// ListMonitorRemedies Remedies of triggers, with their last run (plugin monitoring)
+	// (GET /monitor/remedies)
+	ListMonitorRemedies(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorRemedy Link a trigger to a saved command, run after a click or automatically (admin, plugin monitoring)
+	// (POST /monitor/remedies)
+	CreateMonitorRemedy(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorRemedy Delete a remedy; its runs stay listed (admin, plugin monitoring)
+	// (DELETE /monitor/remedies/{remedyId})
+	DeleteMonitorRemedy(w http.ResponseWriter, r *http.Request, remedyId openapi_types.UUID)
+	// UpdateMonitorRemedy Change a remedy (admin, plugin monitoring)
+	// (PUT /monitor/remedies/{remedyId})
+	UpdateMonitorRemedy(w http.ResponseWriter, r *http.Request, remedyId openapi_types.UUID)
+	// ResumeMonitorRemedy Resume automatic runs after they stopped on failures (admin, plugin monitoring)
+	// (POST /monitor/remedies/{remedyId}/resume)
+	ResumeMonitorRemedy(w http.ResponseWriter, r *http.Request, remedyId openapi_types.UUID)
+	// ListMonitorRemedyRuns The newest remedy runs, also the automatic ones a guardrail stopped (plugin monitoring)
+	// (GET /monitor/remedy-runs)
+	ListMonitorRemedyRuns(w http.ResponseWriter, r *http.Request, params ListMonitorRemedyRunsParams)
 	// GetMonitorSettings Noise settings of the plugin monitoring
 	// (GET /monitor/settings)
 	GetMonitorSettings(w http.ResponseWriter, r *http.Request)
@@ -30000,6 +30165,18 @@ func (_ Unimplemented) AckMonitorProblem(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetMonitorProblemRemedy The remedy of the problem's trigger; 404 when it has none (plugin monitoring)
+// (GET /monitor/problems/{problemId}/remedy)
+func (_ Unimplemented) GetMonitorProblemRemedy(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartMonitorProblemRemedy Run the remedy of the problem's trigger on its node as a task, with a snapshot first unless left out (admin, plugin monitoring)
+// (POST /monitor/problems/{problemId}/remedy)
+func (_ Unimplemented) StartMonitorProblemRemedy(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMonitorProxies The monitoring proxies (cf-monproxy) and how many hosts each checks (plugin monitoring)
 // (GET /monitor/proxies)
 func (_ Unimplemented) ListMonitorProxies(w http.ResponseWriter, r *http.Request) {
@@ -30009,6 +30186,42 @@ func (_ Unimplemented) ListMonitorProxies(w http.ResponseWriter, r *http.Request
 // DeleteMonitorProxy Forget a proxy that is no longer alive; its hosts go to the others (admin, plugin monitoring)
 // (DELETE /monitor/proxies/{name})
 func (_ Unimplemented) DeleteMonitorProxy(w http.ResponseWriter, r *http.Request, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorRemedies Remedies of triggers, with their last run (plugin monitoring)
+// (GET /monitor/remedies)
+func (_ Unimplemented) ListMonitorRemedies(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorRemedy Link a trigger to a saved command, run after a click or automatically (admin, plugin monitoring)
+// (POST /monitor/remedies)
+func (_ Unimplemented) CreateMonitorRemedy(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorRemedy Delete a remedy; its runs stay listed (admin, plugin monitoring)
+// (DELETE /monitor/remedies/{remedyId})
+func (_ Unimplemented) DeleteMonitorRemedy(w http.ResponseWriter, r *http.Request, remedyId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorRemedy Change a remedy (admin, plugin monitoring)
+// (PUT /monitor/remedies/{remedyId})
+func (_ Unimplemented) UpdateMonitorRemedy(w http.ResponseWriter, r *http.Request, remedyId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResumeMonitorRemedy Resume automatic runs after they stopped on failures (admin, plugin monitoring)
+// (POST /monitor/remedies/{remedyId}/resume)
+func (_ Unimplemented) ResumeMonitorRemedy(w http.ResponseWriter, r *http.Request, remedyId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorRemedyRuns The newest remedy runs, also the automatic ones a guardrail stopped (plugin monitoring)
+// (GET /monitor/remedy-runs)
+func (_ Unimplemented) ListMonitorRemedyRuns(w http.ResponseWriter, r *http.Request, params ListMonitorRemedyRunsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -44328,6 +44541,58 @@ func (siw *ServerInterfaceWrapper) AckMonitorProblem(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetMonitorProblemRemedy operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorProblemRemedy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "problemId" -------------
+	var problemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "problemId", chi.URLParam(r, "problemId"), &problemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "problemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorProblemRemedy(w, r, problemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartMonitorProblemRemedy operation middleware
+func (siw *ServerInterfaceWrapper) StartMonitorProblemRemedy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "problemId" -------------
+	var problemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "problemId", chi.URLParam(r, "problemId"), &problemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "problemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartMonitorProblemRemedy(w, r, problemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorProxies operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorProxies(w http.ResponseWriter, r *http.Request) {
 
@@ -44359,6 +44624,145 @@ func (siw *ServerInterfaceWrapper) DeleteMonitorProxy(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteMonitorProxy(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorRemedies operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorRemedies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorRemedies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorRemedy operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorRemedy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorRemedy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorRemedy operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorRemedy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "remedyId" -------------
+	var remedyId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "remedyId", chi.URLParam(r, "remedyId"), &remedyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "remedyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorRemedy(w, r, remedyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorRemedy operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorRemedy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "remedyId" -------------
+	var remedyId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "remedyId", chi.URLParam(r, "remedyId"), &remedyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "remedyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorRemedy(w, r, remedyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeMonitorRemedy operation middleware
+func (siw *ServerInterfaceWrapper) ResumeMonitorRemedy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "remedyId" -------------
+	var remedyId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "remedyId", chi.URLParam(r, "remedyId"), &remedyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "remedyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeMonitorRemedy(w, r, remedyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorRemedyRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorRemedyRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMonitorRemedyRunsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorRemedyRuns(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -52064,6 +52468,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/problems/{problemId}/ack", wrapper.AckMonitorProblem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/problems/{problemId}/remedy", wrapper.GetMonitorProblemRemedy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/problems/{problemId}/remedy", wrapper.StartMonitorProblemRemedy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/remedies", wrapper.ListMonitorRemedies)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/remedies", wrapper.CreateMonitorRemedy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/remedies/{remedyId}", wrapper.DeleteMonitorRemedy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/remedies/{remedyId}", wrapper.UpdateMonitorRemedy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/remedies/{remedyId}/resume", wrapper.ResumeMonitorRemedy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/remedy-runs", wrapper.ListMonitorRemedyRuns)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/builtin-keys", wrapper.ListMonitorBuiltinKeys)

@@ -27,6 +27,8 @@ func (s *Server) monitorError(w http.ResponseWriter, r *http.Request, err error)
 		writeError(w, http.StatusNotFound, "not_found", "niet gevonden")
 	case errors.Is(err, monitor.ErrConflict):
 		writeError(w, http.StatusConflict, "conflict", "die naam of sleutel bestaat al")
+	case errors.As(err, new(*monitor.RemedyBusyError)):
+		writeError(w, http.StatusConflict, "busy", err.Error())
 	case errors.Is(err, monitor.ErrBuiltin):
 		writeError(w, http.StatusConflict, "builtin", err.Error())
 	default:
@@ -572,4 +574,91 @@ func (s *Server) GetMonitorHostGraph(w http.ResponseWriter, r *http.Request, id 
 	}
 	v, err := s.monitor.HostGraph(r.Context(), id, p.Key, rng, time.Now())
 	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) ListMonitorRemedies(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.Remedies(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) CreateMonitorRemedy(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.RemedyInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveRemedy(r.Context(), actor, nil, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) UpdateMonitorRemedy(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.RemedyInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveRemedy(r.Context(), actor, &id, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) DeleteMonitorRemedy(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteRemedy(r.Context(), actor, id))
+}
+
+func (s *Server) ResumeMonitorRemedy(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	v, err := s.monitor.ResumeRemedy(r.Context(), actor, id)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) ListMonitorRemedyRuns(w http.ResponseWriter, r *http.Request, p gen.ListMonitorRemedyRunsParams) {
+	if !s.monitorReady(w) {
+		return
+	}
+	limit := 0
+	if p.Limit != nil {
+		limit = *p.Limit
+	}
+	v, err := s.monitor.RemedyRuns(r.Context(), limit)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) GetMonitorProblemRemedy(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.ProblemRemedy(r.Context(), id)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) StartMonitorProblemRemedy(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.monitorReady(w) {
+		return
+	}
+	var in struct {
+		WithoutSnapshot bool `json:"without_snapshot"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	uid := p.User.ID
+	v, err := s.monitor.StartRemedy(r.Context(), events.User(uid), &uid, id, in.WithoutSnapshot)
+	s.monitorWrite(w, r, http.StatusAccepted, v, err)
 }

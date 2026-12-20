@@ -632,6 +632,13 @@ func serve() error {
 	// Spelmodus (testronde 30/11, punt 13): herinnering als de tijd om is.
 	ntf.Due = pvh.GameModeReminders
 	upd.Snaps = pvehost.UpdateSnapshots{S: pvh}
+	// Remedies from a monitoring trigger: a task with a snapshot of the
+	// guest first, the same kind as before an update.
+	mon.SetRemedies(runner, bus, func(ctx context.Context, l noderun.Log, node, job uuid.UUID) (string, bool, error) {
+		name := updates.SnapshotName(time.Now())
+		_, ok, err := pvehost.UpdateSnapshots{S: pvh}.Take(ctx, l, node, job, name)
+		return name, ok, err
+	})
 	capa := capacity.NewService(pool, log)
 	// Backlog 27: het logboek doorsturen naar syslog.
 	sfw := syslogfwd.NewService(pool, audit.NewService(q), ev, log)

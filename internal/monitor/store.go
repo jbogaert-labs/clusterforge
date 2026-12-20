@@ -14,7 +14,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
+	"github.com/Jonasz1996/clusterforge/internal/noderun"
 )
 
 // Service keeps the monitoring configuration.
@@ -36,6 +38,10 @@ type Service struct {
 	values     func([]byte)
 	trendWrite func([]byte)
 	trends     *metrics.Client
+	// jobs, nodeRun and snap run remedies (remedy.go).
+	jobs    *jobs.Runner
+	nodeRun *noderun.Runner
+	snap    SnapshotFunc
 }
 
 // NewService makes the service; ev may be nil in tests.

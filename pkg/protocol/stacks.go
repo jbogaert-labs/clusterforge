@@ -188,8 +188,21 @@ type StackProjectInfo struct {
 type StackFile struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`
-	// Mode zijn de rechten, zoals 0644; 0 is 0644.
+	// Mode zijn de rechten, zoals 0644; 0 is DefaultMode(Path).
 	Mode uint32 `json:"mode,omitempty"`
+}
+
+// DefaultMode is the permission a new stack file gets when no mode is set.
+// Environment files (.env, app.env) usually hold passwords and API tokens
+// and are only read by docker compose itself, which runs as root, so they
+// are created 0600. Everything else stays 0644, because containers that
+// run as a non-root user may need to read a bind-mounted config file.
+func (f StackFile) DefaultMode() uint32 {
+	base := path.Base(f.Path)
+	if base == ".env" || strings.HasSuffix(base, ".env") {
+		return 0o600
+	}
+	return 0o644
 }
 
 // StackRun is een run van de soort stack.

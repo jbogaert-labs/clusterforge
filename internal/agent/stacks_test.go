@@ -132,7 +132,7 @@ func newStackExec(t *testing.T, f *fakeStack) *RunExecutor {
 
 func appStack(content string) protocol.StackApply {
 	return protocol.StackApply{Name: "app", Dir: "/srv/app", ComposeFiles: []string{"compose.yml"}, Want: protocol.StackUp,
-		Files: []protocol.StackFile{{Path: "compose.yml", Content: content}, {Path: "config/prod.env", Content: "A=1\n", Mode: 0o600}}}
+		Files: []protocol.StackFile{{Path: "compose.yml", Content: content}, {Path: "config/prod.env", Content: "A=1\n"}}}
 }
 
 func TestStackRunUpWritesFilesAndWaits(t *testing.T) {
@@ -151,6 +151,9 @@ func TestStackRunUpWritesFilesAndWaits(t *testing.T) {
 	fi, err := os.Stat(filepath.Join(f.root, "srv/app/config/prod.env"))
 	if err != nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("prod.env: %v %v", fi, err)
+	}
+	if fi, err := os.Stat(filepath.Join(f.root, "srv/app/compose.yml")); err != nil || fi.Mode().Perm() != 0o644 {
+		t.Fatalf("compose.yml: %v %v", fi, err)
 	}
 	data, _ := os.ReadFile(filepath.Join(f.root, protocol.StackListFile))
 	if got := protocol.ParseStackList(string(data)); len(got) != 1 || !got[0].Critical || got[0].Placement != protocol.PlaceVIP {

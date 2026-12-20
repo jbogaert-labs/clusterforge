@@ -335,6 +335,7 @@
   "c.attentioncard.kopieer_als_tekst": "Copy as text",
   "c.attentioncard.lijst_gekopieerd_als_tekst": "List copied as text",
   "c.attentioncard.mag_even_wachten": "Can wait",
+  "c.attentioncard.al_lang_open": "Open for more than a week ({count})",
   "c.attentioncard.n1_dag": "1 day",
   "c.attentioncard.n1_week": "1 week",
   "c.attentioncard.niets_dat_nu_een_actie": "Nothing that needs action now.",

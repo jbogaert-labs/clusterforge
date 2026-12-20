@@ -268,6 +268,8 @@ type Problem struct {
 	// ManualClose says the trigger allows closing the problem by hand.
 	ManualClose bool             `json:"manual_close"`
 	Comments    []ProblemComment `json:"comments"`
+	// Tags are those of the host with role, cluster and environment.
+	Tags []Tag `json:"tags"`
 }
 
 // ProblemComment is a message added when acknowledging a problem.

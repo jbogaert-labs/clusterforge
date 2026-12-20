@@ -46,10 +46,14 @@ type Settings struct {
 	GroupThreshold int `json:"group_threshold"`
 	// NoiseReport sends the weekly noise report (Monday morning).
 	NoiseReport bool `json:"noise_report"`
+	// TestShift changes the severity of problems in a test or lab cluster
+	// (-2 to 0); VIPShift that of problems on the VIP holder (0 to 2).
+	TestShift int `json:"test_shift"`
+	VIPShift  int `json:"vip_shift"`
 }
 
 // DefaultSettings are used until someone saves others.
-var DefaultSettings = Settings{AutocloseDays: 14, GroupThreshold: 3, NoiseReport: true}
+var DefaultSettings = Settings{AutocloseDays: 14, GroupThreshold: 3, NoiseReport: true, TestShift: -1, VIPShift: 1}
 
 const settingsKey = "settings"
 
@@ -76,12 +80,19 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, st Setti
 	if st.GroupThreshold < 0 || st.GroupThreshold == 1 || st.GroupThreshold > 1000 {
 		return Settings{}, invalid("samenvoegen: 0 (uit) of vanaf 2 hosts")
 	}
+	if st.TestShift < -2 || st.TestShift > 0 {
+		return Settings{}, invalid("ernst in testclusters: -2 tot 0")
+	}
+	if st.VIPShift < 0 || st.VIPShift > 2 {
+		return Settings{}, invalid("ernst op de VIP-houder: 0 tot 2")
+	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
 		settingsKey, js(st)); err != nil {
 		return Settings{}, err
 	}
 	s.auditName(ctx, actor, "mon_settings", settingsKey, EventSettingsSaved, map[string]any{
 		"autoclose_days": st.AutocloseDays, "group_threshold": st.GroupThreshold, "noise_report": st.NoiseReport,
+		"test_shift": st.TestShift, "vip_shift": st.VIPShift,
 	})
 	return st, nil
 }
@@ -236,6 +247,7 @@ func (ms muteSet) reason(trigger uuid.UUID, h *engHost) string {
 type pendingOpen struct {
 	h          *engHost
 	t          *engTrigger
+	severity   int
 	last       string
 	suppressed string
 }
@@ -272,8 +284,8 @@ func (s *Service) openPending(ctx context.Context, cfg *engConfig, open map[prob
 	byTrigger := map[uuid.UUID][]pendingOpen{}
 	var order []uuid.UUID
 	for _, p := range pending {
-		if p.suppressed != "" || !notifies(p.t.severity, "") {
-			if err := s.openProblem(ctx, cfg, p.h, p.t, p.last, p.suppressed, now); err != nil {
+		if p.suppressed != "" || !notifies(p.severity, "") {
+			if err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, p.suppressed, now); err != nil {
 				return err
 			}
 			continue
@@ -291,7 +303,7 @@ func (s *Service) openPending(ctx context.Context, cfg *engConfig, open map[prob
 		s.eng.mu.Unlock()
 		if !active && (set.GroupThreshold == 0 || total < set.GroupThreshold) {
 			for _, p := range list {
-				if err := s.openProblem(ctx, cfg, p.h, p.t, p.last, "", now); err != nil {
+				if err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, "", now); err != nil {
 					return err
 				}
 			}
@@ -316,7 +328,7 @@ func (s *Service) openPending(ctx context.Context, cfg *engConfig, open map[prob
 		}
 		supp := fmt.Sprintf("%s: %s op %d hosts", groupedPrefix, g.name, total)
 		for _, p := range list {
-			if err := s.openProblem(ctx, cfg, p.h, p.t, p.last, supp, now); err != nil {
+			if err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, supp, now); err != nil {
 				return err
 			}
 		}

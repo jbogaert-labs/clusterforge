@@ -16633,8 +16633,11 @@ type MonProblem struct {
 	Severity       int                                   `json:"severity"`
 
 	// Suppressed Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted
-	Suppressed string                                `json:"suppressed"`
-	TriggerId  nullable.Nullable[openapi_types.UUID] `json:"trigger_id"`
+	Suppressed string `json:"suppressed"`
+
+	// Tags Tags of the host with role
+	Tags      []MonTag                              `json:"tags"`
+	TriggerId nullable.Nullable[openapi_types.UUID] `json:"trigger_id"`
 }
 
 // MonProblemComment defines model for MonProblemComment.
@@ -16678,6 +16681,12 @@ type MonSettings struct {
 
 	// NoiseReport Send the weekly noise report on Monday morning
 	NoiseReport bool `json:"noise_report"`
+
+	// TestShift Severity change for problems in a test or lab cluster
+	TestShift int `json:"test_shift"`
+
+	// VipShift Severity change for problems on the node that holds a VIP
+	VipShift int `json:"vip_shift"`
 }
 
 // MonStep defines model for MonStep.

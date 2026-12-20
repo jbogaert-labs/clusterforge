@@ -711,7 +711,7 @@ func (s *Service) ListProblems(ctx context.Context, resolved bool, limit int) ([
 func (s *Service) listProblems(ctx context.Context, where string, args ...any) ([]Problem, error) {
 	rows, err := s.pool.Query(ctx, `SELECT p.id, p.trigger_id, p.host_id, coalesce(h.name, ''), coalesce(p.cluster_id, n.cluster_id), coalesce(c.name, ''),
 		p.name, p.severity, p.opened_at, p.resolved_at, p.acknowledged_at, coalesce(u.username, ''), p.suppressed, p.last_value, p.comments,
-		coalesce(t.manual_close, false)
+		coalesce(t.manual_close, false), coalesce(h.tags, '[]'::jsonb), coalesce(n.role, ''), coalesce(c.environment::text, '')
 		FROM mon_problems p
 		LEFT JOIN mon_hosts h ON h.id = p.host_id
 		LEFT JOIN nodes n ON n.id = h.node_id
@@ -727,11 +727,16 @@ func (s *Service) listProblems(ctx context.Context, where string, args ...any) (
 	for rows.Next() {
 		var p Problem
 		var sev int16
-		var comments []byte
+		var comments, tags []byte
+		h := &engHost{}
 		if err := rows.Scan(&p.ID, &p.TriggerID, &p.HostID, &p.HostName, &p.ClusterID, &p.ClusterName, &p.Name, &sev,
-			&p.OpenedAt, &p.ResolvedAt, &p.AcknowledgedAt, &p.AcknowledgedBy, &p.Suppressed, &p.LastValue, &comments, &p.ManualClose); err != nil {
+			&p.OpenedAt, &p.ResolvedAt, &p.AcknowledgedAt, &p.AcknowledgedBy, &p.Suppressed, &p.LastValue, &comments, &p.ManualClose,
+			&tags, &h.role, &h.env); err != nil {
 			return nil, err
 		}
+		unjs(tags, &h.tags)
+		h.clusterName = p.ClusterName
+		p.Tags = h.allTags()
 		p.Severity = int(sev)
 		p.Comments = []ProblemComment{}
 		unjs(comments, &p.Comments)

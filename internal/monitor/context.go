@@ -1,0 +1,396 @@
+package monitor
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Step 8 of the monitoring plan: cluster triggers and suppression with the
+// context ClusterForge has.
+//
+//   - A trigger with scope cluster is evaluated once per cluster, over the
+//     nodes of that cluster that have its template, with the Zabbix
+//     *_foreach functions: count(last_foreach(/*/agent.ping),"eq",0)>1.
+//     While it is open, node problems of the same template in that cluster
+//     are recorded but do not alert: one alarm, not three.
+//   - No alarm during a ClusterForge job on the node or its cluster
+//     (Toepassen, update, failover test, self-healing), for a node in
+//     maintenance, or while the quiet expression of a host is true (a game
+//     session on the gaming machine). When that ends and the problem is
+//     still there, the alarm goes out after all.
+//   - Weight: test and lab clusters one severity lower, the VIP holder one
+//     higher (settings). A decommissioned node drops out everywhere.
+//   - Tags from role, cluster and environment come with every problem.
+
+// Prefixes of a suppression that ends with its context.
+const (
+	suppressTask    = "taak bezig: "
+	suppressMaint   = "onderhoud: "
+	suppressQuiet   = "stil: "
+	suppressCluster = "clusterprobleem: "
+)
+
+// Host macros for the quiet window of a host.
+const (
+	QuietExprMacro   = "{$CF.QUIET.EXPR}"
+	QuietReasonMacro = "{$CF.QUIET.REASON}"
+)
+
+func contextual(suppressed string) bool {
+	for _, p := range []string{suppressTask, suppressMaint, suppressQuiet, suppressCluster} {
+		if strings.HasPrefix(suppressed, p) {
+			return true
+		}
+	}
+	return false
+}
+
+type subjectTrigger struct {
+	t    *engTrigger
+	each Each
+}
+
+type clusterSubject struct {
+	h        *engHost
+	triggers []subjectTrigger
+}
+
+// evalRound is one evaluation of all triggers.
+type evalRound struct {
+	s       *Service
+	ctx     context.Context
+	cfg     *engConfig
+	now     time.Time
+	started time.Time
+	set     Settings
+	mutes   muteSet
+	open    map[problemKey]openProblem
+	seen    map[problemKey]bool
+	pending []pendingOpen
+	// jobs: running job title per node and per cluster.
+	jobs map[uuid.UUID]string
+	// clusterOpen: per cluster, per template, the open cluster problem.
+	clusterOpen map[uuid.UUID]map[uuid.UUID]string
+	quiet       map[string]*Expr
+	clusters    []clusterSubject
+	clustersSet bool
+}
+
+// runningJobs gives the title of a running job per node and per cluster.
+func (s *Service) runningJobs(ctx context.Context) (map[uuid.UUID]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT coalesce(nullif(title, ''), kind), node_id, cluster_id FROM jobs WHERE status = 'running' ORDER BY started_at`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[uuid.UUID]string{}
+	for rows.Next() {
+		var title string
+		var node, cluster *uuid.UUID
+		if err := rows.Scan(&title, &node, &cluster); err != nil {
+			return nil, err
+		}
+		if node != nil {
+			out[*node] = title
+		} else if cluster != nil {
+			out[*cluster] = title
+		}
+	}
+	return out, rows.Err()
+}
+
+// clusterSubjects gives a stand-in per cluster with the cluster triggers
+// that apply to at least one of its nodes.
+func (r *evalRound) clusterSubjects() []clusterSubject {
+	if r.clustersSet {
+		return r.clusters
+	}
+	r.clustersSet = true
+	members := map[uuid.UUID][]*engHost{}
+	var ids []uuid.UUID
+	for _, h := range r.cfg.hosts {
+		if h.clusterID == nil {
+			continue
+		}
+		if _, ok := members[*h.clusterID]; !ok {
+			ids = append(ids, *h.clusterID)
+		}
+		members[*h.clusterID] = append(members[*h.clusterID], h)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i].String() < ids[j].String() })
+	for _, cid := range ids {
+		ms := members[cid]
+		c := clusterSubject{h: &engHost{id: cid, name: ms[0].clusterName, clusterName: ms[0].clusterName,
+			env: ms[0].env, mode: "cf", isCluster: true}}
+		c.h.clusterID = &c.h.id
+		tpls := map[uuid.UUID]bool{}
+		for _, t := range r.cfg.triggers {
+			if t.scope != "cluster" || t.templateID == nil {
+				continue
+			}
+			var mine []*engHost
+			for _, h := range ms {
+				if applies(h, t.templateID, nil) {
+					mine = append(mine, h)
+				}
+			}
+			if len(mine) == 0 {
+				continue
+			}
+			c.triggers = append(c.triggers, subjectTrigger{t: t, each: r.each(mine)})
+			if !tpls[*t.templateID] {
+				tpls[*t.templateID] = true
+				c.h.templates = append(c.h.templates, *t.templateID)
+			}
+		}
+		if len(c.triggers) > 0 {
+			r.clusters = append(r.clusters, c)
+		}
+	}
+	return r.clusters
+}
+
+func (r *evalRound) each(hosts []*engHost) Each {
+	return func(key string) [][]Sample {
+		var out [][]Sample
+		for _, h := range hosts {
+			if v, ok := r.s.historyOf(h.id)(key); ok {
+				out = append(out, v)
+			}
+		}
+		return out
+	}
+}
+
+// contextReason says why a host (or cluster) should not alert now, from
+// what ClusterForge knows: a running job, maintenance, its quiet window.
+func (r *evalRound) contextReason(h *engHost, hist History) string {
+	if h.nodeID != nil {
+		if j := r.jobs[*h.nodeID]; j != "" {
+			return suppressTask + j
+		}
+	}
+	if h.clusterID != nil {
+		if j := r.jobs[*h.clusterID]; j != "" {
+			return suppressTask + j
+		}
+	}
+	switch h.lifecycle {
+	case "maintenance":
+		return suppressMaint + "node in onderhoud"
+	case "draining":
+		return suppressMaint + "node wordt leeggemaakt"
+	}
+	if h.isCluster {
+		return ""
+	}
+	src, ok := r.cfg.macro(h, QuietExprMacro, "")
+	if !ok || strings.TrimSpace(src) == "" {
+		return ""
+	}
+	e, ok := r.quiet[src]
+	if !ok {
+		e, _ = ParseExpression(src)
+		r.quiet[src] = e
+	}
+	if e == nil {
+		return ""
+	}
+	macros := func(name, c string) (string, bool) { return r.cfg.macro(h, name, c) }
+	if quiet, _, known := e.Eval(r.now, r.started, hist, macros); known && quiet {
+		why, _ := r.cfg.macro(h, QuietReasonMacro, "")
+		if strings.TrimSpace(why) == "" {
+			why = "stil venster"
+		}
+		return suppressQuiet + why
+	}
+	return ""
+}
+
+// severity weighs the severity of a trigger with the context of the host:
+// lower in a test or lab cluster, higher on the VIP holder. Information
+// (and not classified) stays as it is.
+func (r *evalRound) severity(h *engHost, t *engTrigger) int {
+	sev := t.severity
+	if sev < 2 {
+		return sev
+	}
+	if h.env == "test" || h.env == "lab" {
+		sev += r.set.TestShift
+	}
+	if h.vipHolder {
+		sev += r.set.VIPShift
+	}
+	return min(max(sev, 1), 5)
+}
+
+// allTags are the tags of the host with role, cluster and environment.
+func (h *engHost) allTags() []Tag {
+	out := append([]Tag{}, h.tags...)
+	if h.role != "" {
+		out = append(out, Tag{Tag: "role", Value: h.role})
+	}
+	if h.clusterName != "" {
+		out = append(out, Tag{Tag: "cluster", Value: h.clusterName})
+	}
+	if h.env != "" {
+		out = append(out, Tag{Tag: "env", Value: h.env})
+	}
+	return out
+}
+
+// subject evaluates the triggers of one host or cluster.
+func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
+	s, ctx, now := r.s, r.ctx, r.now
+	var hist History
+	if h.isCluster {
+		hist = func(string) ([]Sample, bool) { return nil, false }
+	} else {
+		hist = s.historyOf(h.id)
+	}
+	macros := func(name, c string) (string, bool) { return r.cfg.macro(h, name, c) }
+	// State per trigger name for dependencies, within this host.
+	state := map[string]bool{}
+	// Triggers without dependencies first, so a dependency is known.
+	sort.SliceStable(list, func(i, j int) bool { return len(list[i].t.dependsOn) < len(list[j].t.dependsOn) })
+	why := ""
+	whyDone := false
+	reason := func() string {
+		if !whyDone {
+			why, whyDone = r.contextReason(h, hist), true
+		}
+		return why
+	}
+	for _, st := range list {
+		t := st.t
+		k := problemKey{t.id, h.id}
+		r.seen[k] = true
+		p, isOpen := r.open[k]
+		fired, last, known := t.expr.EvalEach(now, r.started, hist, st.each, macros)
+		if !known {
+			state[t.name] = isOpen
+			if isOpen && h.isCluster {
+				r.markCluster(h, t, p.name)
+			}
+			continue
+		}
+		if !isOpen {
+			s.eng.mu.Lock()
+			wasClosed := s.eng.closed[k]
+			if !fired {
+				delete(s.eng.closed, k)
+			}
+			s.eng.mu.Unlock()
+			state[t.name] = false
+			if !fired || wasClosed {
+				continue
+			}
+			suppressed := ""
+			for _, d := range t.dependsOn {
+				if state[d] {
+					suppressed = "afhankelijk van " + d
+					break
+				}
+			}
+			if suppressed == "" {
+				suppressed = reason()
+			}
+			if suppressed == "" && !h.isCluster && h.clusterID != nil && t.templateID != nil {
+				if name := r.clusterOpen[*h.clusterID][*t.templateID]; name != "" {
+					suppressed = suppressCluster + name
+				}
+			}
+			if suppressed == "" {
+				suppressed = r.mutes.reason(t.id, h)
+			}
+			if suppressed == "" && t.templateID != nil && h.mode == "zabbix" {
+				if tpl := r.cfg.templates[*t.templateID]; tpl != nil && tpl.source == "zabbix" {
+					suppressed = "hoststand Zabbix"
+				}
+			}
+			r.pending = append(r.pending, pendingOpen{h: h, t: t, severity: r.severity(h, t), last: last, suppressed: suppressed})
+			state[t.name] = true
+			if h.isCluster {
+				r.markCluster(h, t, problemName(r.cfg, h, t))
+			}
+			continue
+		}
+		// Open: does it recover?
+		recovered := !fired
+		if t.recovery != nil {
+			rec, _, ok := t.recovery.EvalEach(now, r.started, hist, st.each, macros)
+			recovered = ok && rec
+		}
+		if recovered {
+			if err := s.resolveProblem(ctx, p, h, "hersteld"); err != nil {
+				return err
+			}
+			state[t.name] = false
+			continue
+		}
+		state[t.name] = true
+		if h.isCluster {
+			r.markCluster(h, t, p.name)
+		}
+		// Open and unchanged for too long: close it, with the reason.
+		if r.set.AutocloseDays > 0 && now.Sub(p.valueChanged) > time.Duration(r.set.AutocloseDays)*24*time.Hour {
+			if err := s.closeProblem(ctx, p, h, fmt.Sprintf("vanzelf gesloten na %d dagen zonder verandering", r.set.AutocloseDays)); err != nil {
+				return err
+			}
+			s.eng.mu.Lock()
+			s.eng.closed[k] = true
+			s.eng.mu.Unlock()
+			continue
+		}
+		// Suppressed by a job, maintenance or a quiet window that is over,
+		// and still there: the alarm goes out after all.
+		if contextual(p.suppressed) && !r.stillSuppressed(h, t, p.suppressed, reason()) {
+			if err := s.unsuppress(ctx, p, h, last); err != nil {
+				return err
+			}
+		}
+		if last != "" {
+			_, _ = s.pool.Exec(ctx, `UPDATE mon_problems SET value_changed_at = CASE WHEN last_value <> $2 THEN $3 ELSE value_changed_at END, last_value = $2 WHERE id = $1`,
+				p.id, last, now)
+		}
+	}
+	return nil
+}
+
+// stillSuppressed says whether the context of a suppression still holds.
+func (r *evalRound) stillSuppressed(h *engHost, t *engTrigger, suppressed, reason string) bool {
+	if strings.HasPrefix(suppressed, suppressCluster) {
+		return h.clusterID != nil && t.templateID != nil && r.clusterOpen[*h.clusterID][*t.templateID] != ""
+	}
+	return reason != ""
+}
+
+func (r *evalRound) markCluster(h *engHost, t *engTrigger, name string) {
+	if t.templateID == nil {
+		return
+	}
+	m := r.clusterOpen[h.id]
+	if m == nil {
+		m = map[uuid.UUID]string{}
+		r.clusterOpen[h.id] = m
+	}
+	if m[*t.templateID] == "" {
+		m[*t.templateID] = name
+	}
+}
+
+// unsuppress lifts a suppression whose context is over and alerts.
+func (s *Service) unsuppress(ctx context.Context, p openProblem, h *engHost, last string) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE mon_problems SET suppressed = '' WHERE id = $1 AND resolved_at IS NULL`, p.id)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	why := strings.TrimSpace(p.suppressed[strings.Index(p.suppressed, ":")+1:])
+	s.problemEvent(ctx, EventProblemOpened, p.id, h, p.name, p.severity, last, "", "nog steeds na "+why)
+	return nil
+}

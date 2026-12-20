@@ -4,9 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"regexp"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -86,6 +84,15 @@ type engHost struct {
 	role      string
 	macros    []Macro
 	templates []uuid.UUID
+	// Context for suppression and weight (step 8).
+	lifecycle   string
+	clusterName string
+	env         string
+	vipHolder   bool
+	tags        []Tag
+	// isCluster marks the stand-in for a cluster in cluster triggers; id
+	// is then the cluster id.
+	isCluster bool
 }
 
 type engTemplate struct {
@@ -125,20 +132,28 @@ type engConfig struct {
 
 func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	cfg := &engConfig{templates: map[uuid.UUID]*engTemplate{}}
-	rows, err := s.pool.Query(ctx, `SELECT h.id, h.name, h.address, h.mode, coalesce(h.proxy, ''), h.node_id, n.cluster_id, coalesce(n.role, ''), h.macros
-		FROM mon_hosts h LEFT JOIN nodes n ON n.id = h.node_id WHERE h.enabled`)
+	rows, err := s.pool.Query(ctx, `SELECT h.id, h.name, h.address, h.mode, coalesce(h.proxy, ''), h.node_id, n.cluster_id, coalesce(n.role, ''), h.macros,
+		coalesce(n.lifecycle::text, ''), coalesce(c.name, ''), coalesce(c.environment::text, ''),
+		EXISTS (SELECT 1 FROM vips v WHERE v.owner_node_id = n.id), h.tags
+		FROM mon_hosts h LEFT JOIN nodes n ON n.id = h.node_id LEFT JOIN clusters c ON c.id = n.cluster_id WHERE h.enabled`)
 	if err != nil {
 		return nil, err
 	}
 	byID := map[uuid.UUID]*engHost{}
 	for rows.Next() {
 		h := &engHost{}
-		var macros []byte
-		if err := rows.Scan(&h.id, &h.name, &h.address, &h.mode, &h.proxy, &h.nodeID, &h.clusterID, &h.role, &macros); err != nil {
+		var macros, tags []byte
+		if err := rows.Scan(&h.id, &h.name, &h.address, &h.mode, &h.proxy, &h.nodeID, &h.clusterID, &h.role, &macros,
+			&h.lifecycle, &h.clusterName, &h.env, &h.vipHolder, &tags); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		unjs(macros, &h.macros)
+		unjs(tags, &h.tags)
+		// A node that is decommissioned drops out everywhere.
+		if h.lifecycle == "decommissioned" {
+			continue
+		}
 		cfg.hosts = append(cfg.hosts, h)
 		byID[h.id] = h
 	}
@@ -543,9 +558,11 @@ func (s *Service) historyOf(host uuid.UUID) History {
 // --- evaluating ----------------------------------------------------------------------
 
 type openProblem struct {
-	id           uuid.UUID
-	triggerID    *uuid.UUID
-	hostID       *uuid.UUID
+	id        uuid.UUID
+	triggerID *uuid.UUID
+	hostID    *uuid.UUID
+	// subject is the host, or the cluster of a cluster trigger.
+	subject      uuid.UUID
 	name         string
 	severity     int
 	suppressed   string
@@ -553,7 +570,8 @@ type openProblem struct {
 }
 
 func (s *Service) openProblems(ctx context.Context) (map[problemKey]openProblem, []openProblem, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, trigger_id, host_id, name, severity, suppressed, value_changed_at FROM mon_problems WHERE resolved_at IS NULL AND host_id IS NOT NULL`)
+	rows, err := s.pool.Query(ctx, `SELECT id, trigger_id, host_id, coalesce(host_id, cluster_id), name, severity, suppressed, value_changed_at
+		FROM mon_problems WHERE resolved_at IS NULL AND (host_id IS NOT NULL OR cluster_id IS NOT NULL)`)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -563,7 +581,7 @@ func (s *Service) openProblems(ctx context.Context) (map[problemKey]openProblem,
 	for rows.Next() {
 		var p openProblem
 		var sev int16
-		if err := rows.Scan(&p.id, &p.triggerID, &p.hostID, &p.name, &sev, &p.suppressed, &p.valueChanged); err != nil {
+		if err := rows.Scan(&p.id, &p.triggerID, &p.hostID, &p.subject, &p.name, &sev, &p.suppressed, &p.valueChanged); err != nil {
 			return nil, nil, err
 		}
 		p.severity = int(sev)
@@ -571,7 +589,7 @@ func (s *Service) openProblems(ctx context.Context) (map[problemKey]openProblem,
 			orphans = append(orphans, p)
 			continue
 		}
-		out[problemKey{*p.triggerID, *p.hostID}] = p
+		out[problemKey{*p.triggerID, p.subject}] = p
 	}
 	return out, orphans, rows.Err()
 }
@@ -595,90 +613,31 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 	if err != nil {
 		return err
 	}
-	var pending []pendingOpen
-	seen := map[problemKey]bool{}
-	for _, h := range cfg.hosts {
-		hist := s.historyOf(h.id)
-		macros := func(name, c string) (string, bool) { return cfg.macro(h, name, c) }
-		// State per trigger name for dependencies, within this host.
-		state := map[string]bool{}
-		var mine []*engTrigger
-		for _, t := range cfg.triggers {
-			if t.scope == "host" && applies(h, t.templateID, t.hostID) {
-				mine = append(mine, t)
-			}
-		}
-		// Triggers without dependencies first, so a dependency is known.
-		sort.SliceStable(mine, func(i, j int) bool { return len(mine[i].dependsOn) < len(mine[j].dependsOn) })
-		for _, t := range mine {
-			k := problemKey{t.id, h.id}
-			seen[k] = true
-			p, isOpen := open[k]
-			fired, last, known := t.expr.Eval(now, started, hist, macros)
-			if !known {
-				state[t.name] = isOpen
-				continue
-			}
-			if !isOpen {
-				s.eng.mu.Lock()
-				wasClosed := s.eng.closed[k]
-				if !fired {
-					delete(s.eng.closed, k)
-				}
-				s.eng.mu.Unlock()
-				state[t.name] = false
-				if !fired || wasClosed {
-					continue
-				}
-				suppressed := ""
-				for _, d := range t.dependsOn {
-					if state[d] {
-						suppressed = "afhankelijk van " + d
-						break
-					}
-				}
-				if suppressed == "" {
-					suppressed = mutes.reason(t.id, h)
-				}
-				if suppressed == "" && t.templateID != nil && h.mode == "zabbix" {
-					if tpl := cfg.templates[*t.templateID]; tpl != nil && tpl.source == "zabbix" {
-						suppressed = "hoststand Zabbix"
-					}
-				}
-				pending = append(pending, pendingOpen{h: h, t: t, last: last, suppressed: suppressed})
-				state[t.name] = true
-				continue
-			}
-			// Open: does it recover?
-			recovered := !fired
-			if t.recovery != nil {
-				r, _, ok := t.recovery.Eval(now, started, hist, macros)
-				recovered = ok && r
-			}
-			if recovered {
-				if err := s.resolveProblem(ctx, p, h, "hersteld"); err != nil {
-					return err
-				}
-				state[t.name] = false
-				continue
-			}
-			state[t.name] = true
-			// Open and unchanged for too long: close it, with the reason.
-			if set.AutocloseDays > 0 && now.Sub(p.valueChanged) > time.Duration(set.AutocloseDays)*24*time.Hour {
-				if err := s.closeProblem(ctx, p, h, fmt.Sprintf("vanzelf gesloten na %d dagen zonder verandering", set.AutocloseDays)); err != nil {
-					return err
-				}
-				s.eng.mu.Lock()
-				s.eng.closed[k] = true
-				s.eng.mu.Unlock()
-				continue
-			}
-			if last != "" {
-				_, _ = s.pool.Exec(ctx, `UPDATE mon_problems SET value_changed_at = CASE WHEN last_value <> $2 THEN $3 ELSE value_changed_at END, last_value = $2 WHERE id = $1`,
-					p.id, last, now)
-			}
+	jobs, err := s.runningJobs(ctx)
+	if err != nil {
+		return err
+	}
+	r := &evalRound{s: s, ctx: ctx, cfg: cfg, now: now, started: started, set: set, mutes: mutes, open: open,
+		seen: map[problemKey]bool{}, jobs: jobs, clusterOpen: map[uuid.UUID]map[uuid.UUID]string{}, quiet: map[string]*Expr{}}
+	// Cluster triggers first: an open cluster problem stands in for the
+	// node problems of the same template below it.
+	for _, c := range r.clusterSubjects() {
+		if err := r.subject(c.h, c.triggers); err != nil {
+			return err
 		}
 	}
+	for _, h := range cfg.hosts {
+		var mine []subjectTrigger
+		for _, t := range cfg.triggers {
+			if t.scope == "host" && applies(h, t.templateID, t.hostID) {
+				mine = append(mine, subjectTrigger{t: t})
+			}
+		}
+		if err := r.subject(h, mine); err != nil {
+			return err
+		}
+	}
+	pending, seen := r.pending, r.seen
 	if err := s.openPending(ctx, cfg, open, pending, set, now); err != nil {
 		return err
 	}
@@ -686,6 +645,9 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 	hosts := map[uuid.UUID]*engHost{}
 	for _, h := range cfg.hosts {
 		hosts[h.id] = h
+	}
+	for _, c := range r.clusterSubjects() {
+		hosts[c.h.id] = c.h
 	}
 	for k, p := range open {
 		if !seen[k] {
@@ -695,7 +657,7 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 		}
 	}
 	for _, p := range orphans {
-		if err := s.resolveProblem(ctx, p, hosts[*p.hostID], "trigger verwijderd"); err != nil {
+		if err := s.resolveProblem(ctx, p, hosts[p.subject], "trigger verwijderd"); err != nil {
 			return err
 		}
 	}
@@ -729,19 +691,23 @@ var userMacro = regexp.MustCompile(`\{\$[A-Z0-9_.]+(?::[^}]*)?\}`)
 // and not when suppressed.
 func notifies(severity int, suppressed string) bool { return severity >= 2 && suppressed == "" }
 
-func (s *Service) openProblem(ctx context.Context, cfg *engConfig, h *engHost, t *engTrigger, last, suppressed string, now time.Time) error {
+func (s *Service) openProblem(ctx context.Context, cfg *engConfig, h *engHost, t *engTrigger, severity int, last, suppressed string, now time.Time) error {
 	name := problemName(cfg, h, t)
 	var id uuid.UUID
+	var host *uuid.UUID
+	if !h.isCluster {
+		host = &h.id
+	}
 	err := s.pool.QueryRow(ctx, `INSERT INTO mon_problems (trigger_id, host_id, cluster_id, name, severity, suppressed, last_value, value_changed_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		ON CONFLICT DO NOTHING RETURNING id`, t.id, h.id, h.clusterID, name, t.severity, suppressed, last, now).Scan(&id)
+		ON CONFLICT DO NOTHING RETURNING id`, t.id, host, h.clusterID, name, severity, suppressed, last, now).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	s.problemEvent(ctx, EventProblemOpened, id, h, name, t.severity, last, suppressed, "")
+	s.problemEvent(ctx, EventProblemOpened, id, h, name, severity, last, suppressed, "")
 	return nil
 }
 
@@ -762,10 +728,7 @@ func (s *Service) endProblem(ctx context.Context, p openProblem, h *engHost, why
 	var supp string
 	_ = s.pool.QueryRow(ctx, `SELECT suppressed FROM mon_problems WHERE id = $1`, p.id).Scan(&supp)
 	if h == nil {
-		h = &engHost{}
-		if p.hostID != nil {
-			h.id = *p.hostID
-		}
+		h = &engHost{id: p.subject}
 	}
 	s.problemEvent(ctx, EventProblemResolved, p.id, h, p.name, p.severity, "", supp, why)
 	return nil
@@ -778,6 +741,12 @@ func (s *Service) problemEvent(ctx context.Context, action string, id uuid.UUID,
 	payload := map[string]any{
 		"problem_id": id.String(), "name": name, "severity": severity, "host": h.name,
 		"host_id": h.id.String(), "notify": notifies(severity, suppressed),
+	}
+	if h.isCluster {
+		payload["cluster"] = true
+	}
+	if tags := h.allTags(); len(tags) > 0 {
+		payload["tags"] = tags
 	}
 	if last != "" {
 		payload["value"] = last
@@ -801,7 +770,7 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 	var host *uuid.UUID
 	var manual bool
 	var resolved *time.Time
-	err := s.pool.QueryRow(ctx, `SELECT p.trigger_id, p.host_id, coalesce(t.manual_close, false), p.resolved_at
+	err := s.pool.QueryRow(ctx, `SELECT p.trigger_id, coalesce(p.host_id, p.cluster_id), coalesce(t.manual_close, false), p.resolved_at
 		FROM mon_problems p LEFT JOIN mon_triggers t ON t.id = p.trigger_id WHERE p.id = $1`, id).Scan(&trig, &host, &manual, &resolved)
 	if err != nil {
 		return Problem{}, dbErr(err)

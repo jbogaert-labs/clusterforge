@@ -12692,7 +12692,7 @@
   "p.monitor.role_hint": "De rol van de node in zijn cluster, bijvoorbeeld galera of nginx.",
   "p.monitor.scope": "Bereik",
   "p.monitor.scope_cluster": "cluster",
-  "p.monitor.scope_hint": "Cluster: één keer per cluster over alle nodes, in plaats van per host.",
+  "p.monitor.scope_hint": "Cluster: één keer per cluster over de nodes met deze template, met de *_foreach-functies: count(last_foreach(/*/agent.ping),\"eq\",0)>1. Een open clusterprobleem vervangt de nodeproblemen van dezelfde template.",
   "p.monitor.scope_host": "per host",
   "p.monitor.sev_0": "niet ingedeeld",
   "p.monitor.sev_1": "informatie",
@@ -12840,5 +12840,11 @@
   "p.monitor.latest_page_desc": "De laatste waarde van elk item van een host. Ingebouwde items komen uit wat ClusterForge al weet: de metrics van de agent, Proxmox, PBS en OPNsense.",
   "p.monitor.latest_filter": "Filter op sleutel",
   "p.monitor.builtin_key_hint": "Ingebouwd: {description}",
-  "p.monitor.builtin_pick_hint": "Kies een ingebouwde sleutel uit de lijst; ClusterForge beantwoordt die zelf."
+  "p.monitor.builtin_pick_hint": "Kies een ingebouwde sleutel uit de lijst; ClusterForge beantwoordt die zelf.",
+  "p.monitor.whole_cluster": "hele cluster",
+  "p.monitor.test_shift": "Ernst in test- en labclusters",
+  "p.monitor.test_shift_hint": "-1 zet een probleem in een testcluster één niveau lager (Gemiddeld wordt Waarschuwing); 0 laat het zoals het is.",
+  "p.monitor.vip_shift": "Ernst op de VIP-houder",
+  "p.monitor.vip_shift_hint": "+1 zet een probleem op de node die het VIP heeft één niveau hoger dan op een standby.",
+  "p.monitor.context_note": "Geen alarm tijdens een ClusterForge-taak op de node of het cluster, voor een node in onderhoud, of in het stille venster van een host (macro {$CF.QUIET.EXPR}, bijvoorbeeld een gamesessie). Is het probleem er daarna nog, dan komt het alarm alsnog. Afgebouwde nodes vallen overal weg."
 }

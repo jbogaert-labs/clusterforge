@@ -176,7 +176,10 @@ func refTemplates(expr string) []string {
 		if j < 0 {
 			break
 		}
-		out = append(out, expr[i+1:i+1+j])
+		// /*/key of a *_foreach function reads the hosts of a cluster.
+		if h := expr[i+1 : i+1+j]; h != "*" {
+			out = append(out, h)
+		}
 		i += j
 	}
 	return out

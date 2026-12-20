@@ -23742,6 +23742,10 @@ export interface components {
             group_threshold: number;
             /** @description Send the weekly noise report on Monday morning */
             noise_report: boolean;
+            /** @description Severity change for problems in a test or lab cluster */
+            test_shift: number;
+            /** @description Severity change for problems on the node that holds a VIP */
+            vip_shift: number;
         };
         MonMuteInput: {
             /** Format: uuid */
@@ -23881,6 +23885,8 @@ export interface components {
             acknowledged_by: string;
             manual_close: boolean;
             comments: components["schemas"]["MonProblemComment"][];
+            /** @description Tags of the host with role */
+            tags: components["schemas"]["MonTag"][];
             last_value: string;
         };
         SeaweedFsckStarted: {

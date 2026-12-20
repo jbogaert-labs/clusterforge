@@ -45,6 +45,7 @@ export default function MonitorNoisePage() {
         title={tr("p.monitor.noise_title")}
         description={tr("p.monitor.noise_desc")}
       />
+      <Alert kind="info">{tr("p.monitor.context_note")}</Alert>
       <Card
         title={
           <CardHead
@@ -206,6 +207,38 @@ function SettingsForm({ initial }: { initial: MonSettings }) {
             value={st.autoclose_days}
             onChange={(e) =>
               setSt({ ...st, autoclose_days: Number(e.target.value) })
+            }
+          />
+        </Field>
+        <Field
+          label={tr("p.monitor.test_shift")}
+          htmlFor="ns-test"
+          hint={tr("p.monitor.test_shift_hint")}
+        >
+          <Input
+            id="ns-test"
+            type="number"
+            min={-2}
+            max={0}
+            value={st.test_shift}
+            onChange={(e) =>
+              setSt({ ...st, test_shift: Number(e.target.value) })
+            }
+          />
+        </Field>
+        <Field
+          label={tr("p.monitor.vip_shift")}
+          htmlFor="ns-vip"
+          hint={tr("p.monitor.vip_shift_hint")}
+        >
+          <Input
+            id="ns-vip"
+            type="number"
+            min={0}
+            max={2}
+            value={st.vip_shift}
+            onChange={(e) =>
+              setSt({ ...st, vip_shift: Number(e.target.value) })
             }
           />
         </Field>

@@ -128,6 +128,18 @@ export default function MonitorProblemsPage() {
                             {tr("p.monitor.no_alert", { why: p.suppressed })}
                           </div>
                         )}
+                        {p.tags.length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {p.tags.map((tg) => (
+                              <span
+                                key={`${tg.tag}=${tg.value}`}
+                                className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                              >
+                                {tg.value ? `${tg.tag}:${tg.value}` : tg.tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         {p.comments.map((c, i) => (
                           <div key={i} className="text-xs text-slate-500">
                             {c.user}:{" "}
@@ -139,7 +151,15 @@ export default function MonitorProblemsPage() {
                         ))}
                       </td>
                       <td className={tdClass}>
-                        {count > 1 ? hosts.join(", ") : p.host_name || "—"}
+                        {!p.host_id && p.cluster_id ? (
+                          <Badge tone="blue">
+                            {tr("p.monitor.whole_cluster")}
+                          </Badge>
+                        ) : count > 1 ? (
+                          hosts.join(", ")
+                        ) : (
+                          p.host_name || "—"
+                        )}
                         {p.cluster_name && (
                           <div className="text-xs text-slate-500">
                             {p.cluster_name}

@@ -39,6 +39,9 @@ type value struct {
 	str     string
 	isStr   bool
 	unknown bool
+	// vec is the result of a *_foreach function: one value per host.
+	vec   []value
+	isVec bool
 }
 
 func num(f float64) value  { return value{num: f} }
@@ -94,7 +97,14 @@ type evalCtx struct {
 	hist    History
 	macros  func(name, context string) (string, bool)
 	started time.Time
+	// each gives the history of an item on every host of the cluster, for
+	// the *_foreach functions of a cluster trigger; nil on a host.
+	each Each
 }
+
+// Each gives the values of an item on every host of a cluster, one list
+// per host (newest first). Hosts without the item are left out.
+type Each func(key string) [][]Sample
 
 // ParseExpression parses a trigger expression. Macros stay as they are
 // until evaluation.
@@ -114,7 +124,13 @@ func ParseExpression(s string) (*Expr, error) {
 // Eval evaluates the expression at now. The result is true, false or
 // unknown (ok false).
 func (e *Expr) Eval(now time.Time, started time.Time, hist History, macros func(name, context string) (string, bool)) (result bool, last string, ok bool) {
-	c := &evalCtx{now: now, hist: hist, macros: macros, started: started}
+	return e.EvalEach(now, started, hist, nil, macros)
+}
+
+// EvalEach is Eval with the hosts of a cluster for the *_foreach
+// functions, as in avg(last_foreach(/*/system.cpu.util))>80.
+func (e *Expr) EvalEach(now time.Time, started time.Time, hist History, each Each, macros func(name, context string) (string, bool)) (result bool, last string, ok bool) {
+	c := &evalCtx{now: now, hist: hist, macros: macros, started: started, each: each}
 	v := e.root.eval(c)
 	if v.unknown {
 		return false, "", false
@@ -652,8 +668,10 @@ type funcSpec struct {
 }
 
 var functions = map[string]funcSpec{
-	"last": {item: true}, "prev": {item: true}, "min": {item: true}, "max": {item: true},
-	"avg": {item: true}, "sum": {item: true}, "count": {item: true}, "nodata": {item: true},
+	"last": {item: true}, "prev": {item: true}, "min": {item: true, either: true}, "max": {item: true, either: true},
+	"avg": {item: true, either: true}, "sum": {item: true, either: true}, "count": {item: true, either: true}, "nodata": {item: true},
+	"last_foreach": {item: true}, "avg_foreach": {item: true}, "min_foreach": {item: true}, "max_foreach": {item: true},
+	"sum_foreach": {item: true}, "count_foreach": {item: true},
 	"change": {item: true}, "find": {item: true}, "length": {item: true, either: true},
 	"abs": {}, "between": {}, "in": {},
 }
@@ -728,6 +746,10 @@ func (n *funcNode) eval(c *evalCtx) value {
 			}
 			return num(float64(len([]rune(v.String()))))
 		}
+	case "avg", "min", "max", "sum", "count":
+		if n.ref == "" {
+			return aggregate(n.name, arg(0), arg(1).String(), arg(2).String())
+		}
 	case "in":
 		x := arg(0)
 		for i := 1; i < len(n.args); i++ {
@@ -736,6 +758,9 @@ func (n *funcNode) eval(c *evalCtx) value {
 			}
 		}
 		return num(0)
+	}
+	if base, ok := strings.CutSuffix(n.name, "_foreach"); ok {
+		return foreach(c, n, base)
 	}
 	hist, ok := c.hist(n.ref)
 	if !ok {
@@ -834,6 +859,72 @@ func (n *funcNode) eval(c *evalCtx) value {
 	}
 	if n.name == "avg" {
 		acc /= float64(len(sel))
+	}
+	return num(acc)
+}
+
+// foreach evaluates the item function base on every host of the cluster
+// and gives the results as a vector. On a host it is the host alone.
+func foreach(c *evalCtx, n *funcNode, base string) value {
+	var series [][]Sample
+	if c.each != nil {
+		series = c.each(n.ref)
+	} else if h, ok := c.hist(n.ref); ok {
+		series = [][]Sample{h}
+	}
+	args := n.args
+	if base == "last" {
+		args = nil // the period of last_foreach only limits what counts as recent
+	}
+	out := value{isVec: true, vec: []value{}}
+	for _, h := range series {
+		sub := *c
+		sub.hist = func(string) ([]Sample, bool) { return h, true }
+		v := (&funcNode{name: base, ref: n.ref, args: args}).eval(&sub)
+		if !v.unknown {
+			out.vec = append(out.vec, v)
+		}
+	}
+	return out
+}
+
+// aggregate folds the vector of a *_foreach function: avg, min, max, sum,
+// or count (optionally of the values that match op and pattern).
+func aggregate(name string, v value, op, pattern string) value {
+	if !v.isVec {
+		return unknownValue()
+	}
+	if name == "count" {
+		n := 0
+		for _, x := range v.vec {
+			if op == "" || match(x.String(), op, pattern) {
+				n++
+			}
+		}
+		return num(float64(n))
+	}
+	if len(v.vec) == 0 {
+		return unknownValue()
+	}
+	var acc float64
+	for i, x := range v.vec {
+		f, ok := x.asNum()
+		if !ok {
+			return unknownValue()
+		}
+		switch {
+		case i == 0:
+			acc = f
+		case name == "min":
+			acc = math.Min(acc, f)
+		case name == "max":
+			acc = math.Max(acc, f)
+		default:
+			acc += f
+		}
+	}
+	if name == "avg" {
+		acc /= float64(len(v.vec))
 	}
 	return num(acc)
 }

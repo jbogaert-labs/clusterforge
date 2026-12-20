@@ -12692,7 +12692,7 @@
   "p.monitor.role_hint": "The role of the node in its cluster, for example galera or nginx.",
   "p.monitor.scope": "Scope",
   "p.monitor.scope_cluster": "cluster",
-  "p.monitor.scope_hint": "Cluster: once per cluster over all its nodes, instead of per host.",
+  "p.monitor.scope_hint": "Cluster: once per cluster over the nodes with this template, with the *_foreach functions: count(last_foreach(/*/agent.ping),\"eq\",0)>1. An open cluster problem stands in for the node problems of the same template.",
   "p.monitor.scope_host": "per host",
   "p.monitor.sev_0": "not classified",
   "p.monitor.sev_1": "information",
@@ -12840,5 +12840,11 @@
   "p.monitor.latest_page_desc": "The last value of every item of a host. Built-in items come from what ClusterForge already knows: the agent's metrics, Proxmox, PBS and OPNsense.",
   "p.monitor.latest_filter": "Filter by key",
   "p.monitor.builtin_key_hint": "Built-in: {description}",
-  "p.monitor.builtin_pick_hint": "Pick a built-in key from the list; ClusterForge answers it itself."
+  "p.monitor.builtin_pick_hint": "Pick a built-in key from the list; ClusterForge answers it itself.",
+  "p.monitor.whole_cluster": "whole cluster",
+  "p.monitor.test_shift": "Severity in test and lab clusters",
+  "p.monitor.test_shift_hint": "-1 puts a problem in a test cluster one level lower (Average becomes Warning); 0 leaves it as it is.",
+  "p.monitor.vip_shift": "Severity on the VIP holder",
+  "p.monitor.vip_shift_hint": "+1 puts a problem on the node that holds the VIP one level higher than on a standby.",
+  "p.monitor.context_note": "No alarm during a ClusterForge job on the node or cluster, for a node in maintenance, or in the quiet window of a host (macro {$CF.QUIET.EXPR}, for example a game session). When the problem is still there afterwards, the alarm goes out after all. Decommissioned nodes drop out everywhere."
 }

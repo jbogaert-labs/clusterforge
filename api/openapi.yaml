@@ -25012,11 +25012,13 @@ components:
         closed: { type: boolean }
     MonSettings:
       type: object
-      required: [autoclose_days, group_threshold, noise_report]
+      required: [autoclose_days, group_threshold, noise_report, test_shift, vip_shift]
       properties:
         autoclose_days: { type: integer, description: "Close a problem whose value did not change for this many days; 0 is off" }
         group_threshold: { type: integer, description: "From this many hosts with the same trigger, one alert for all; 0 is off" }
         noise_report: { type: boolean, description: Send the weekly noise report on Monday morning }
+        test_shift: { type: integer, minimum: -2, maximum: 0, description: Severity change for problems in a test or lab cluster }
+        vip_shift: { type: integer, minimum: 0, maximum: 2, description: Severity change for problems on the node that holds a VIP }
     MonMuteInput:
       type: object
       required: [until]
@@ -25134,7 +25136,7 @@ components:
         avg_minutes: { type: number }
     MonProblem:
       type: object
-      required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, acknowledged_by, suppressed, last_value, manual_close, comments]
+      required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, acknowledged_by, suppressed, last_value, manual_close, comments, tags]
       properties:
         id: { type: string, format: uuid }
         trigger_id: { type: string, format: uuid, nullable: true }
@@ -25151,6 +25153,7 @@ components:
         acknowledged_by: { type: string, description: User name of who acknowledged first }
         manual_close: { type: boolean }
         comments: { type: array, items: { $ref: "#/components/schemas/MonProblemComment" } }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" }, description: Tags of the host with role, cluster and environment }
         last_value: { type: string }
     SeaweedFsckStarted:
       type: object

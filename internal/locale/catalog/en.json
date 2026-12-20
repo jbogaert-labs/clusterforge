@@ -9749,5 +9749,15 @@
 "Mislukte PBS-taken (24 u)": "Failed PBS tasks (24 h)",
 "Mislukte PBS-taak": "Failed PBS task",
 "Een back-up, verify, prune of sync mislukte in de laatste 24 uur; zie PBS → Taken.": "A backup, verify, prune or sync failed in the last 24 hours; see PBS → Tasks.",
-"%s is geen ingebouwde sleutel van ClusterForge": "%s is not a built-in key of ClusterForge"
+"%s is geen ingebouwde sleutel van ClusterForge": "%s is not a built-in key of ClusterForge",
+"taak bezig: %s": "job running: %s",
+"onderhoud: %s": "maintenance: %s",
+"node in onderhoud": "node in maintenance",
+"node wordt leeggemaakt": "node is being drained",
+"stil: %s": "quiet: %s",
+"stil venster": "quiet window",
+"clusterprobleem: %s": "cluster problem: %s",
+"nog steeds na %s": "still there after %s",
+"ernst in testclusters: -2 tot 0": "severity in test clusters: -2 to 0",
+"ernst op de VIP-houder: 0 tot 2": "severity on the VIP holder: 0 to 2"
 }

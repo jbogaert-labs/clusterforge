@@ -22943,7 +22943,7 @@ export interface components {
              * @description email: only for the notifications of ClusterForge, sent through the Postfix relay
              * @enum {string}
              */
-            kind: "ntfy" | "discord" | "slack" | "telegram" | "webhook" | "email";
+            kind: "ntfy" | "discord" | "slack" | "telegram" | "gotify" | "mattermost" | "teams" | "webhook" | "email";
             name: string;
             /** @description Adres zonder geheim deel */
             target: string;
@@ -23005,7 +23005,7 @@ export interface components {
              * @description email: only for the notifications of ClusterForge, sent through the Postfix relay
              * @enum {string}
              */
-            kind: "ntfy" | "discord" | "slack" | "telegram" | "webhook" | "email";
+            kind: "ntfy" | "discord" | "slack" | "telegram" | "gotify" | "mattermost" | "teams" | "webhook" | "email";
             name?: string;
             /** @description Adres (Telegram: chat-id; email: mailadressen gescheiden door komma's); leeg bij een bestaand kanaal houdt het */
             url?: string;

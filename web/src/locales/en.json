@@ -13181,5 +13181,8 @@
   "p.monitor.import_cf_packs": "ClusterForge packs for Zabbix",
   "p.monitor.linked_templates": "Linked templates",
   "p.monitor.linked_templates_hint": "A host with this template also gets these templates. Macros of this template take precedence.",
-  "p.monitor.linked_templates_edit_hint": "One template name per line. A name that does not exist yet counts as soon as you import that template."
+  "p.monitor.linked_templates_edit_hint": "One template name per line. A name that does not exist yet counts as soon as you import that template.",
+  "c.settings.notifycard.gotify_url": "Address of the Gotify server",
+  "c.settings.notifycard.gotify_token": "App token",
+  "c.settings.notifycard.teams_url": "Webhook URL of a Teams workflow (Post to a channel when a webhook request is received)"
 }

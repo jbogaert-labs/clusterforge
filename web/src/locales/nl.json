@@ -13181,5 +13181,8 @@
   "p.monitor.import_cf_packs": "ClusterForge-pakketten voor Zabbix",
   "p.monitor.linked_templates": "Gekoppelde templates",
   "p.monitor.linked_templates_hint": "Een host met deze template krijgt ook deze templates. Macro's van deze template gaan voor.",
-  "p.monitor.linked_templates_edit_hint": "Eén templatenaam per regel. Een naam die nog niet bestaat, telt mee zodra je die template importeert."
+  "p.monitor.linked_templates_edit_hint": "Eén templatenaam per regel. Een naam die nog niet bestaat, telt mee zodra je die template importeert.",
+  "c.settings.notifycard.gotify_url": "Adres van de Gotify-server",
+  "c.settings.notifycard.gotify_token": "App-token",
+  "c.settings.notifycard.teams_url": "Webhook-URL van een Teams-workflow (Post to a channel when a webhook request is received)"
 }

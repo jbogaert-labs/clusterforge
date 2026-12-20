@@ -24407,7 +24407,7 @@ components:
       required: [id, kind, name, target]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [ntfy, discord, slack, telegram, webhook, email], description: "email: only for the notifications of ClusterForge, sent through the Postfix relay" }
+        kind: { type: string, enum: [ntfy, discord, slack, telegram, gotify, mattermost, teams, webhook, email], description: "email: only for the notifications of ClusterForge, sent through the Postfix relay" }
         name: { type: string }
         target: { type: string, description: Adres zonder geheim deel }
         min_level: { type: string, enum: [all, warning, critical], description: "Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)" }
@@ -24453,7 +24453,7 @@ components:
       required: [kind]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [ntfy, discord, slack, telegram, webhook, email], description: "email: only for the notifications of ClusterForge, sent through the Postfix relay" }
+        kind: { type: string, enum: [ntfy, discord, slack, telegram, gotify, mattermost, teams, webhook, email], description: "email: only for the notifications of ClusterForge, sent through the Postfix relay" }
         name: { type: string }
         url: { type: string, description: "Adres (Telegram: chat-id; email: mailadressen gescheiden door komma's); leeg bij een bestaand kanaal houdt het" }
         token: { type: string, description: "ntfy/webhook: bearer-token; Telegram: bot-token" }

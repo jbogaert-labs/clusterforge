@@ -10,6 +10,14 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Added
+
+- Notification channels for Gotify (with priorities), Mattermost and Microsoft Teams (Adaptive Card through a Teams workflow), next to ntfy, Discord, Slack, Telegram, mail and the own webhook. Monitoring alert actions can send to them.
+
+### Changed
+
+- The JSON of the own webhook channel now carries the problem key, whether the problem is resolved, the problem id and the priority (1-5), so a receiver can open and close its own tickets.
+
 ## [0.17.0] - 2026-12-20
 
 Monitoring templates are now built on the official Zabbix templates and extended with what ClusterForge already knows, and media gets a ZFS actions API for its disk management.

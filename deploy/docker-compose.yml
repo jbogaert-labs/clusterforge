@@ -124,6 +124,9 @@ services:
       CF_MON_VM_URL: http://victoriametrics:8428
       CF_MON_PROXY_NAME: ${CF_MON_PROXY_NAME:-clusterforge}
       CF_MON_ADDRESS: ${CF_MON_ADDRESS:-}
+      # The networks of the Docker host (CIDRs), so hosts there go to this
+      # proxy; inside a container the proxy only sees its bridge network.
+      CF_MON_NETWORKS: ${CF_MON_NETWORKS:-}
       CF_LOG_LEVEL: ${CF_LOG_LEVEL:-info}
       TZ: ${TZ:-Europe/Brussels}
     # Syslog from firewalls and other devices (plugin firewall-logs).

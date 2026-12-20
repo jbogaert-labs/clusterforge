@@ -13114,5 +13114,8 @@
   "p.monitor.action_add_step": "Stap toevoegen",
   "p.monitor.action_recovery_label": "Melden als het probleem opgelost is (aan de kanalen die erover hoorden)",
   "p.monitor.action_ack_label": "Melden wie het probleem bevestigde",
-  "nav.Alarmacties": "Alarmacties"
+  "nav.Alarmacties": "Alarmacties",
+  "p.monitor.proxy_networks_hint": "De netwerken van deze proxy: hosts daarin gaan eerst naar hem.",
+  "p.monitor.proxy_network_hint": "Gekozen omdat host en proxy in hetzelfde netwerk zitten; zo hoeft de controle niet door de firewall.",
+  "p.monitor.proxy_same_network": "zelfde netwerk {net}"
 }

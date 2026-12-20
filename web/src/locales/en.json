@@ -13114,5 +13114,8 @@
   "p.monitor.action_add_step": "Add step",
   "p.monitor.action_recovery_label": "Send a message when the problem is resolved (to the channels that heard about it)",
   "p.monitor.action_ack_label": "Send a message saying who acknowledged the problem",
-  "nav.Alarmacties": "Alert actions"
+  "nav.Alarmacties": "Alert actions",
+  "p.monitor.proxy_networks_hint": "The networks of this proxy: hosts in them go to it first.",
+  "p.monitor.proxy_network_hint": "Chosen because host and proxy share this network, so the check does not cross the firewall.",
+  "p.monitor.proxy_same_network": "same network {net}"
 }

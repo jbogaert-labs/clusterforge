@@ -17164,9 +17164,12 @@ type MonHost struct {
 	Proxy string `json:"proxy"`
 
 	// ProxyFixed The proxy was chosen by hand
-	ProxyFixed bool     `json:"proxy_fixed"`
-	Tags       []MonTag `json:"tags"`
-	Templates  []string `json:"templates"`
+	ProxyFixed bool `json:"proxy_fixed"`
+
+	// ProxyNetwork The network that chose the proxy (the host and proxy share it); empty when the host was spread over all proxies
+	ProxyNetwork string   `json:"proxy_network"`
+	Tags         []MonTag `json:"tags"`
+	Templates    []string `json:"templates"`
 }
 
 // MonHostKind defines model for MonHost.Kind.
@@ -17624,8 +17627,11 @@ type MonProxy struct {
 	LastSeen time.Time `json:"last_seen"`
 
 	// LogsOk The VictoriaLogs next to the proxy answers
-	LogsOk    bool          `json:"logs_ok"`
-	Name      string        `json:"name"`
+	LogsOk bool   `json:"logs_ok"`
+	Name   string `json:"name"`
+
+	// Networks Networks (CIDR) the proxy sits in; hosts there go to it first
+	Networks  []string      `json:"networks"`
 	StartedAt time.Time     `json:"started_at"`
 	Stats     MonProxyStats `json:"stats"`
 	Version   string        `json:"version"`

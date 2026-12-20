@@ -2000,18 +2000,19 @@ type MonDiscoveryState struct {
 }
 
 type MonHost struct {
-	ID         uuid.UUID
-	NodeID     *uuid.UUID
-	Name       string
-	Address    string
-	Kind       string
-	Mode       string
-	Macros     []byte
-	Tags       []byte
-	Enabled    bool
-	CreatedAt  time.Time
-	Proxy      *string
-	ProxyFixed bool
+	ID           uuid.UUID
+	NodeID       *uuid.UUID
+	Name         string
+	Address      string
+	Kind         string
+	Mode         string
+	Macros       []byte
+	Tags         []byte
+	Enabled      bool
+	CreatedAt    time.Time
+	Proxy        *string
+	ProxyFixed   bool
+	ProxyNetwork string
 }
 
 type MonItem struct {
@@ -2137,6 +2138,7 @@ type MonProxy struct {
 	Stats     []byte
 	Address   string
 	LogsOk    bool
+	Networks  []string
 }
 
 type MonRemedy struct {

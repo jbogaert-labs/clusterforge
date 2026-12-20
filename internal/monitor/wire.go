@@ -38,6 +38,9 @@ type Hello struct {
 	StartedAt time.Time  `json:"started_at"`
 	LogsOK    bool       `json:"logs_ok"`
 	Stats     ProxyStats `json:"stats"`
+	// Networks are the networks (CIDR) the proxy sits in; hosts in one of
+	// them go to this proxy first.
+	Networks []string `json:"networks,omitempty"`
 }
 
 // ProxyStats are the counters of a proxy since it started.

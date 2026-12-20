@@ -557,12 +557,12 @@ func (s *Service) SyncNodes(ctx context.Context) error {
 	return err
 }
 
-const hostCols = `h.id, h.node_id, h.name, h.address, h.kind, h.mode, h.macros, h.tags, h.enabled, h.created_at, n.cluster_id, coalesce(c.name, ''), coalesce(h.proxy, ''), h.proxy_fixed`
+const hostCols = `h.id, h.node_id, h.name, h.address, h.kind, h.mode, h.macros, h.tags, h.enabled, h.created_at, n.cluster_id, coalesce(c.name, ''), coalesce(h.proxy, ''), h.proxy_fixed, h.proxy_network`
 
 func scanHost(row pgx.Row) (Host, error) {
 	var h Host
 	var macros, tags []byte
-	if err := row.Scan(&h.ID, &h.NodeID, &h.Name, &h.Address, &h.Kind, &h.Mode, &macros, &tags, &h.Enabled, &h.CreatedAt, &h.ClusterID, &h.ClusterName, &h.Proxy, &h.ProxyFixed); err != nil {
+	if err := row.Scan(&h.ID, &h.NodeID, &h.Name, &h.Address, &h.Kind, &h.Mode, &macros, &tags, &h.Enabled, &h.CreatedAt, &h.ClusterID, &h.ClusterName, &h.Proxy, &h.ProxyFixed, &h.ProxyNetwork); err != nil {
 		return h, err
 	}
 	h.Macros, h.Tags, h.Templates = []Macro{}, []Tag{}, []string{}

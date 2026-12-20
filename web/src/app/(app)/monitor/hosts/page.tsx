@@ -153,6 +153,16 @@ export default function MonitorHostsPage() {
                             {h.proxy_fixed && (
                               <Badge>{tr("p.monitor.proxy_fixed")}</Badge>
                             )}
+                            {!h.proxy_fixed && h.proxy_network && (
+                              <div
+                                className="text-xs text-slate-500"
+                                title={tr("p.monitor.proxy_network_hint")}
+                              >
+                                {tr("p.monitor.proxy_same_network", {
+                                  net: h.proxy_network,
+                                })}
+                              </div>
+                            )}
                           </>
                         ) : (
                           <span className="text-slate-500">

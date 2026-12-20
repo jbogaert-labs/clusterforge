@@ -24202,6 +24202,8 @@ export interface components {
             proxy: string;
             /** @description The proxy was chosen by hand */
             proxy_fixed: boolean;
+            /** @description The network that chose the proxy (the host and proxy share it); empty when the host was spread over all proxies */
+            proxy_network: string;
         };
         MonCheckInput: {
             /** @example net.tcp.service[ssh] */
@@ -24284,6 +24286,8 @@ export interface components {
             logs_ok: boolean;
             stats: components["schemas"]["MonProxyStats"];
             hosts: number;
+            /** @description Networks (CIDR) the proxy sits in; hosts there go to it first */
+            networks: string[];
         };
         MonAckInput: {
             message?: string;

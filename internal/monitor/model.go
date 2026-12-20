@@ -239,6 +239,8 @@ type Host struct {
 	// ProxyFixed says it was chosen by hand.
 	Proxy      string `json:"proxy"`
 	ProxyFixed bool   `json:"proxy_fixed"`
+	// ProxyNetwork is the network that chose the proxy ("" = spread).
+	ProxyNetwork string `json:"proxy_network"`
 }
 
 // HostInput is what a user sends to create or change a host. For a node

@@ -8,7 +8,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/netip"
+	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -30,6 +33,7 @@ type Proxy struct {
 	LogsOK    bool       `json:"logs_ok"`
 	Stats     ProxyStats `json:"stats"`
 	Hosts     int        `json:"hosts"`
+	Networks  []string   `json:"networks"`
 }
 
 // proxyState is what the server keeps in memory for the proxies.
@@ -154,11 +158,12 @@ func (s *Service) hello(ctx context.Context, h Hello) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	_, err = s.pool.Exec(ctx, `INSERT INTO mon_proxies (name, hostname, address, version, started_at, last_seen, stats, logs_ok)
-		VALUES ($1, $2, $3, $4, $5, now(), $6, $7)
+	nets := cleanNetworks(h.Networks)
+	_, err = s.pool.Exec(ctx, `INSERT INTO mon_proxies (name, hostname, address, version, started_at, last_seen, stats, logs_ok, networks)
+		VALUES ($1, $2, $3, $4, $5, now(), $6, $7, $8)
 		ON CONFLICT (name) DO UPDATE SET hostname = EXCLUDED.hostname, address = EXCLUDED.address, version = EXCLUDED.version,
-			started_at = EXCLUDED.started_at, last_seen = now(), stats = EXCLUDED.stats, logs_ok = EXCLUDED.logs_ok`,
-		h.Name, h.Hostname, h.Address, h.Version, h.StartedAt, js(h.Stats), h.LogsOK)
+			started_at = EXCLUDED.started_at, last_seen = now(), stats = EXCLUDED.stats, logs_ok = EXCLUDED.logs_ok, networks = EXCLUDED.networks`,
+		h.Name, h.Hostname, h.Address, h.Version, h.StartedAt, js(h.Stats), h.LogsOK, nets)
 	if err != nil {
 		return false, err
 	}
@@ -181,7 +186,7 @@ func validProxyName(n string) bool {
 func (s *Service) ListProxies(ctx context.Context) ([]Proxy, error) {
 	rows, err := s.pool.Query(ctx, `SELECT p.name, p.hostname, p.address, p.version, p.started_at, p.last_seen,
 		p.last_seen > now() - $1::interval, p.logs_ok, p.stats,
-		(SELECT count(*) FROM mon_hosts h WHERE h.proxy = p.name)
+		(SELECT count(*) FROM mon_hosts h WHERE h.proxy = p.name), p.networks
 		FROM mon_proxies p ORDER BY p.name`, ProxyDeadAfter.String())
 	if err != nil {
 		return nil, err
@@ -191,7 +196,7 @@ func (s *Service) ListProxies(ctx context.Context) ([]Proxy, error) {
 	for rows.Next() {
 		var p Proxy
 		var stats []byte
-		if err := rows.Scan(&p.Name, &p.Hostname, &p.Address, &p.Version, &p.StartedAt, &p.LastSeen, &p.Alive, &p.LogsOK, &stats, &p.Hosts); err != nil {
+		if err := rows.Scan(&p.Name, &p.Hostname, &p.Address, &p.Version, &p.StartedAt, &p.LastSeen, &p.Alive, &p.LogsOK, &stats, &p.Hosts, &p.Networks); err != nil {
 			return nil, err
 		}
 		unjs(stats, &p.Stats)
@@ -228,7 +233,7 @@ func (s *Service) setProxy(ctx context.Context, id uuid.UUID, name string) error
 		_, err = s.Assign(ctx)
 		return err
 	}
-	tag, err := s.pool.Exec(ctx, `UPDATE mon_hosts SET proxy = $2, proxy_fixed = true WHERE id = $1 AND EXISTS (SELECT 1 FROM mon_proxies WHERE name = $2)`, id, name)
+	tag, err := s.pool.Exec(ctx, `UPDATE mon_hosts SET proxy = $2, proxy_fixed = true, proxy_network = '' WHERE id = $1 AND EXISTS (SELECT 1 FROM mon_proxies WHERE name = $2)`, id, name)
 	if err != nil {
 		return err
 	}
@@ -239,43 +244,54 @@ func (s *Service) setProxy(ctx context.Context, id uuid.UUID, name string) error
 }
 
 // Assign gives every host that ClusterForge checks itself (mode both or
-// cf) a proxy that is alive. Rendezvous hashing keeps a host on the same
-// proxy as long as that one lives, and moves only the hosts of a proxy
-// that stops. A proxy fixed by hand stays, alive or not. It returns how
-// many hosts moved.
+// cf) a proxy that is alive. A host whose address lies in a network of one
+// or more proxies goes to one of those (the most specific network wins),
+// so its checks stay inside that network; the others are spread over all
+// proxies. Rendezvous hashing keeps a host on the same proxy as long as
+// that one lives, and moves only the hosts of a proxy that stops. A proxy
+// fixed by hand stays, alive or not. It returns how many hosts moved.
 func (s *Service) Assign(ctx context.Context) (int, error) {
-	rows, err := s.pool.Query(ctx, `SELECT name FROM mon_proxies WHERE last_seen > now() - $1::interval ORDER BY name`, ProxyDeadAfter.String())
+	rows, err := s.pool.Query(ctx, `SELECT name, networks FROM mon_proxies WHERE last_seen > now() - $1::interval ORDER BY name`, ProxyDeadAfter.String())
 	if err != nil {
 		return 0, err
 	}
-	var live []string
+	var live []liveProxy
+	var names []string
 	for rows.Next() {
-		var n string
-		if err := rows.Scan(&n); err != nil {
+		var p liveProxy
+		var nets []string
+		if err := rows.Scan(&p.name, &nets); err != nil {
 			rows.Close()
 			return 0, err
 		}
-		live = append(live, n)
+		for _, n := range nets {
+			if pfx, err := netip.ParsePrefix(n); err == nil {
+				p.nets = append(p.nets, pfx)
+			}
+		}
+		live = append(live, p)
+		names = append(names, p.name)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return 0, err
 	}
-	s.noteAlive(ctx, live)
+	s.noteAlive(ctx, names)
 
 	type hostRow struct {
-		id    uuid.UUID
-		mode  string
-		proxy string
+		id            uuid.UUID
+		mode, address string
+		proxy, net    string
 	}
-	rows, err = s.pool.Query(ctx, `SELECT id, mode, coalesce(proxy, '') FROM mon_hosts WHERE NOT proxy_fixed`)
+	rows, err = s.pool.Query(ctx, `SELECT h.id, h.mode, coalesce(nullif(h.address, ''), host(n.primary_ip), ''), coalesce(h.proxy, ''), h.proxy_network
+		FROM mon_hosts h LEFT JOIN nodes n ON n.id = h.node_id WHERE NOT h.proxy_fixed`)
 	if err != nil {
 		return 0, err
 	}
 	var hosts []hostRow
 	for rows.Next() {
 		var h hostRow
-		if err := rows.Scan(&h.id, &h.mode, &h.proxy); err != nil {
+		if err := rows.Scan(&h.id, &h.mode, &h.address, &h.proxy, &h.net); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -287,23 +303,82 @@ func (s *Service) Assign(ctx context.Context) (int, error) {
 	}
 	moved := 0
 	for _, h := range hosts {
-		want := ""
+		want, network := "", ""
 		if h.mode != "zabbix" {
-			want = pickProxy(h.id, live)
+			want, network = chooseProxy(h.id, h.address, live)
 		}
-		if want == h.proxy {
+		if want == h.proxy && network == h.net {
 			continue
 		}
 		var p any
 		if want != "" {
 			p = want
 		}
-		if _, err := s.pool.Exec(ctx, `UPDATE mon_hosts SET proxy = $2 WHERE id = $1 AND NOT proxy_fixed`, h.id, p); err != nil {
+		if _, err := s.pool.Exec(ctx, `UPDATE mon_hosts SET proxy = $2, proxy_network = $3 WHERE id = $1 AND NOT proxy_fixed`, h.id, p, network); err != nil {
 			return moved, err
 		}
-		moved++
+		if want != h.proxy {
+			moved++
+		}
 	}
 	return moved, nil
+}
+
+// liveProxy is a proxy that is alive, with its networks.
+type liveProxy struct {
+	name string
+	nets []netip.Prefix
+}
+
+// chooseProxy picks the proxy for a host: among the proxies in the most
+// specific network that holds the address, else among all. network is
+// that network, "" when none decided.
+func chooseProxy(host uuid.UUID, address string, live []liveProxy) (proxy, network string) {
+	var names []string
+	for _, p := range live {
+		names = append(names, p.name)
+	}
+	ip, err := netip.ParseAddr(address)
+	if err != nil {
+		return pickProxy(host, names), ""
+	}
+	ip = ip.Unmap()
+	best := -1
+	var in []string
+	for _, p := range live {
+		for _, n := range p.nets {
+			if !n.Contains(ip) {
+				continue
+			}
+			switch {
+			case n.Bits() > best:
+				best, in, network = n.Bits(), []string{p.name}, n.Masked().String()
+			case n.Bits() == best && !slices.Contains(in, p.name):
+				in = append(in, p.name)
+			}
+		}
+	}
+	if len(in) == 0 {
+		return pickProxy(host, names), ""
+	}
+	return pickProxy(host, in), network
+}
+
+// cleanNetworks keeps the valid networks a proxy reports, masked and
+// without duplicates, at most 32.
+func cleanNetworks(in []string) []string {
+	out := []string{}
+	for _, n := range in {
+		p, err := netip.ParsePrefix(strings.TrimSpace(n))
+		if err != nil {
+			continue
+		}
+		m := p.Masked().String()
+		if !slices.Contains(out, m) && len(out) < 32 {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // pickProxy is rendezvous hashing: the proxy with the highest hash of

@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"net/netip"
 	"reflect"
 	"testing"
 
@@ -163,5 +164,37 @@ func TestProxies(t *testing.T) {
 	}
 	if z, _ := s.host(ctx, zbxHost.ID); z.Proxy != "" || z.ProxyFixed {
 		t.Fatalf("auto again: %+v", z)
+	}
+}
+
+// A host goes to a proxy in its own network, the most specific one
+// first; elsewhere it is spread over all proxies.
+func TestChooseProxy(t *testing.T) {
+	mk := func(name string, nets ...string) liveProxy {
+		p := liveProxy{name: name}
+		for _, n := range nets {
+			p.nets = append(p.nets, netip.MustParsePrefix(n))
+		}
+		return p
+	}
+	live := []liveProxy{mk("a", "192.0.2.0/24"), mk("b", "198.51.100.0/24", "10.0.0.0/8"), mk("c", "10.1.0.0/16"), mk("d", "10.1.0.0/16")}
+	host := uuid.New()
+	if p, n := chooseProxy(host, "192.0.2.7", live); p != "a" || n != "192.0.2.0/24" {
+		t.Fatalf("own network: %s %s", p, n)
+	}
+	if p, n := chooseProxy(host, "10.1.2.3", live); (p != "c" && p != "d") || n != "10.1.0.0/16" {
+		t.Fatalf("most specific: %s %s", p, n)
+	}
+	if p, n := chooseProxy(host, "10.9.2.3", live); p != "b" || n != "10.0.0.0/8" {
+		t.Fatalf("wider network: %s %s", p, n)
+	}
+	if p, n := chooseProxy(host, "203.0.113.5", live); p == "" || n != "" {
+		t.Fatalf("elsewhere: %s %s", p, n)
+	}
+	if p, n := chooseProxy(host, "printer.example", live); p == "" || n != "" {
+		t.Fatalf("name: %s %s", p, n)
+	}
+	if got := cleanNetworks([]string{"192.0.2.7/24", "192.0.2.0/24", "bad", " 10.0.0.1/8"}); len(got) != 2 || got[0] != "192.0.2.0/24" || got[1] != "10.0.0.0/8" {
+		t.Fatalf("clean: %v", got)
 	}
 }

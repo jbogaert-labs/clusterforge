@@ -53,7 +53,10 @@ type Options struct {
 	SyslogAddr string
 	// VMURL is the VictoriaMetrics next to the proxy (CF_MON_VM_URL); the
 	// proxy reports its disk use for the self-monitoring.
-	VMURL   string
+	VMURL string
+	// Networks are the networks the proxy sits in (CF_MON_NETWORKS, CIDRs
+	// separated by commas); empty reads them from the interfaces.
+	Networks []string
 	Version string
 }
 
@@ -68,6 +71,7 @@ func FromEnv(version string) Options {
 		LogsURL:     strings.TrimRight(os.Getenv("CF_MON_LOGS_URL"), "/"),
 		SyslogAddr:  os.Getenv("CF_MON_SYSLOG_ADDR"),
 		VMURL:       strings.TrimRight(os.Getenv("CF_MON_VM_URL"), "/"),
+		Networks:    splitList(os.Getenv("CF_MON_NETWORKS")),
 		Version:     version,
 	}
 	switch o.SyslogAddr {
@@ -241,7 +245,7 @@ func (p *Proxy) hello(ctx context.Context, nc *nats.Conn) {
 	host, _ := os.Hostname()
 	h := monitor.Hello{
 		Name: p.opt.Name, Hostname: host, Address: p.opt.Address, Version: p.opt.Version,
-		StartedAt: p.started, LogsOK: p.logsOK(ctx),
+		StartedAt: p.started, LogsOK: p.logsOK(ctx), Networks: p.networks(),
 		Stats: monitor.ProxyStats{Checks: p.checks.Load(), Failures: p.fails.Load(), LogLines: p.lines.Load()},
 	}
 	if p.syslog != nil {

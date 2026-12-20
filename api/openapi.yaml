@@ -25538,7 +25538,7 @@ components:
         proxy: { type: string, nullable: true, description: "Fix the proxy of this host; empty lets ClusterForge choose, absent leaves it" }
     MonHost:
       type: object
-      required: [id, node_id, name, address, kind, mode, macros, tags, enabled, created_at, cluster_id, cluster_name, templates, proxy, proxy_fixed]
+      required: [id, node_id, name, address, kind, mode, macros, tags, enabled, created_at, cluster_id, cluster_name, templates, proxy, proxy_fixed, proxy_network]
       properties:
         id: { type: string, format: uuid }
         node_id: { type: string, format: uuid, nullable: true }
@@ -25555,6 +25555,7 @@ components:
         templates: { type: array, items: { type: string } }
         proxy: { type: string, description: "The proxy that checks this host; empty when none" }
         proxy_fixed: { type: boolean, description: The proxy was chosen by hand }
+        proxy_network: { type: string, description: "The network that chose the proxy (the host and proxy share it); empty when the host was spread over all proxies" }
     MonCheckInput:
       type: object
       required: [key]
@@ -25606,7 +25607,7 @@ components:
         proxies: { type: array, items: { $ref: "#/components/schemas/MonProxy" } }
     MonProxy:
       type: object
-      required: [name, hostname, address, version, started_at, last_seen, alive, logs_ok, stats, hosts]
+      required: [name, hostname, address, version, started_at, last_seen, alive, logs_ok, stats, hosts, networks]
       properties:
         name: { type: string }
         hostname: { type: string }
@@ -25618,6 +25619,7 @@ components:
         logs_ok: { type: boolean, description: The VictoriaLogs next to the proxy answers }
         stats: { $ref: "#/components/schemas/MonProxyStats" }
         hosts: { type: integer }
+        networks: { type: array, items: { type: string }, description: Networks (CIDR) the proxy sits in; hosts there go to it first }
     MonAckInput:
       type: object
       properties:

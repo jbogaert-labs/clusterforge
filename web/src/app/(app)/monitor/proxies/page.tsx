@@ -122,6 +122,14 @@ export default function MonitorProxiesPage() {
                             {p.address || p.hostname}
                           </div>
                         )}
+                        {p.networks.length > 0 && (
+                          <div
+                            className="font-mono text-xs text-slate-500"
+                            title={tr("p.monitor.proxy_networks_hint")}
+                          >
+                            {p.networks.join(", ")}
+                          </div>
+                        )}
                       </td>
                       <td className={tdClass}>
                         {p.alive ? (

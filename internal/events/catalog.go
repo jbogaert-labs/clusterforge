@@ -488,6 +488,7 @@ var Known = map[string]Spec{
 	"zabbixagent.node_unmanaged":   {CategoryAgents, "Zabbix-agent van node gehaald"},
 	"zabbixagent.psk_rotated":      {CategoryAgents, "PSK van Zabbix-agent vernieuwd"},
 	"zabbixagent.apply_failed":     {CategoryAgents, "Zabbix-agent toepassen mislukt"},
+	"zabbixagent.proxy_assigned":   {CategoryAgents, "Zabbix-proxy aan node toegewezen"},
 	"zabbix.host_linked":           {CategoryInventory, "Zabbix-host aan node gekoppeld"},
 	"zabbix.host_unlinked":         {CategoryInventory, "Koppeling van Zabbix-host weggehaald"},
 	"zabbix.dashboard_created":     {CategoryInventory, "Zabbix-dashboard gemaakt"},

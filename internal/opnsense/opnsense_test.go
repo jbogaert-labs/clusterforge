@@ -689,3 +689,38 @@ func TestChangeFlow(t *testing.T) {
 		t.Fatalf("firmware: %v", bus.actions)
 	}
 }
+
+func TestDriftPeersWithWrongRoles(t *testing.T) {
+	a := fw("fw1", "192.0.2.2", "master", "192.0.2.3")
+	b := fw("fw2", "192.0.2.3", "backup", "")
+	// fw2 holds one VIP as MASTER and one as BACKUP: role "mixed".
+	b.Facts.VIPs = append(b.Facts.VIPs, protocol.OPNsenseVIP{Interface: "wan", Address: "198.51.100.1", VHID: 2, Mode: "carp", State: "MASTER"})
+	b.Role = b.Facts.Role()
+	c := groupClusters([]Firewall{a, b})[0]
+	ck := preflight(c)
+	if ck.OK {
+		t.Fatalf("preflight should refuse changes with role %q", b.Role)
+	}
+	ref, others, warning, ok := driftPeers(ck)
+	if !ok || ref == nil || len(others) != 1 || warning == "" {
+		t.Fatalf("drift refused: ok=%v ref=%v others=%d warning=%q", ok, ref, len(others), warning)
+	}
+	if ref.NodeID == others[0].NodeID {
+		t.Fatal("reference compared with itself")
+	}
+
+	// A healthy pair: no warning, master is the reference.
+	b2 := fw("fw2", "192.0.2.3", "backup", "")
+	ck = preflight(groupClusters([]Firewall{a, b2})[0])
+	ref, others, warning, ok = driftPeers(ck)
+	if !ok || ref.NodeID != a.NodeID || len(others) != 1 || warning != "" {
+		t.Fatalf("healthy pair: ok=%v ref=%v warning=%q", ok, ref, warning)
+	}
+
+	// The reference cannot be read: refuse, with the preflight reason.
+	a3 := fw("fw1", "192.0.2.2", "master", "192.0.2.3")
+	a3.Facts.API = protocol.OPNsenseAPIState{Error: "401"}
+	if _, _, _, ok := driftPeers(preflight(groupClusters([]Firewall{a3, b})[0])); ok {
+		t.Fatal("unreadable reference accepted")
+	}
+}

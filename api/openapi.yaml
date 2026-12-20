@@ -2274,6 +2274,1105 @@ paths:
               schema: { $ref: "#/components/schemas/SeaweedFsckRun" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/templates:
+    get:
+      operationId: listMonitorTemplates
+      summary: Monitoring templates with their counts (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonTemplate" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorTemplate
+      summary: Create a template (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonTemplateInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonTemplate" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/templates/{templateId}:
+    parameters:
+      - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorTemplate
+      summary: A template with its items, triggers and links (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonTemplateDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateMonitorTemplate
+      summary: Change name, description, macros, value maps and tags of a template (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonTemplateInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonTemplate" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorTemplate
+      summary: Delete a template with its items, triggers and links; built-in templates stay (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/templates/{templateId}/items:
+    post:
+      operationId: createMonitorItem
+      summary: Add an item to a template (admin, plugin monitoring)
+      parameters:
+        - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonItemInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonItem" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/items/{itemId}:
+    parameters:
+      - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorItem
+      summary: Change an item (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonItemInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonItem" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorItem
+      summary: Delete an item, unless dependent items use it (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/templates/{templateId}/triggers:
+    post:
+      operationId: createMonitorTrigger
+      summary: Add a trigger to a template (admin, plugin monitoring)
+      parameters:
+        - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonTriggerInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonTrigger" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/triggers/{triggerId}:
+    parameters:
+      - { name: triggerId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorTrigger
+      summary: Change a trigger (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonTriggerInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonTrigger" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorTrigger
+      summary: Delete a trigger (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/templates/{templateId}/links:
+    post:
+      operationId: createMonitorLink
+      summary: Apply a template to a host, a cluster or a role (admin, plugin monitoring)
+      parameters:
+        - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonLinkInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonLink" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/links/{linkId}:
+    delete:
+      operationId: deleteMonitorLink
+      summary: Remove a template link (admin, plugin monitoring)
+      parameters:
+        - { name: linkId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/hosts:
+    get:
+      operationId: listMonitorHosts
+      summary: Monitored hosts (every node, plus devices without an agent) with the templates that apply (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonHost" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorHost
+      summary: Add a device without an agent (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonHostInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonHost" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorHost
+      summary: Change a host; for a node only mode, macros, tags and enabled (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonHostInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonHost" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorHost
+      summary: Delete a device; node hosts go with their node (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/check:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: checkMonitorHost
+      summary: Read one item key for this host now, through its proxy (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonCheckInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonCheckResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/health:
+    get:
+      operationId: getMonitorHealth
+      summary: "Self-monitoring of the monitoring: the last round, the dead man's switch and the proxies with their backlog and disk (plugin monitoring)"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonHealth" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/proxies:
+    get:
+      operationId: listMonitorProxies
+      summary: The monitoring proxies (cf-monproxy) and how many hosts each checks (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonProxy" } }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/proxies/{name}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteMonitorProxy
+      summary: Forget a proxy that is no longer alive; its hosts go to the others (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/problems:
+    get:
+      operationId: listMonitorProblems
+      summary: Open problems, or with resolved=true also those resolved in the last 7 days (plugin monitoring)
+      parameters:
+        - { name: resolved, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonProblem" } }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/problems/{problemId}/ack:
+    parameters:
+      - { name: problemId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: ackMonitorProblem
+      summary: Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonAckInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonProblem" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/problems/{problemId}/remedy:
+    parameters:
+      - { name: problemId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorProblemRemedy
+      summary: The remedy of the problem's trigger; 404 when it has none (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonRemedy" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: startMonitorProblemRemedy
+      summary: Run the remedy of the problem's trigger on its node as a task, with a snapshot first unless left out (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                without_snapshot: { type: boolean, description: "Run without the snapshot of the Proxmox guest first" }
+      responses:
+        "202":
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonRemedyRun" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/actions:
+    get:
+      operationId: listMonitorActions
+      summary: Alert actions that decide which problems go to which notification channels (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonAction" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorAction
+      summary: Add an alert action (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonActionInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonAction" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/actions/{actionId}:
+    parameters:
+      - { name: actionId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorAction
+      summary: Change an alert action (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonActionInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonAction" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorAction
+      summary: Delete an alert action (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/problems/{problemId}/actions:
+    parameters:
+      - { name: problemId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: testMonitorProblemActions
+      summary: Which alert actions a problem matches and where its first alert goes, without sending anything (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonActionTest" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/dashboards:
+    get:
+      operationId: listMonitorDashboards
+      summary: Dashboards of the monitoring plugin, the default first
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonDashboard" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorDashboard
+      summary: Add a dashboard (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDashboardInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDashboard" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/dashboards/{dashboardId}:
+    parameters:
+      - { name: dashboardId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorDashboard
+      summary: One dashboard (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDashboard" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateMonitorDashboard
+      summary: Change a dashboard (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDashboardInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDashboard" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorDashboard
+      summary: Delete a dashboard (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/remedies:
+    get:
+      operationId: listMonitorRemedies
+      summary: Remedies of triggers, with their last run (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonRemedy" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorRemedy
+      summary: Link a trigger to a saved command, run after a click or automatically (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonRemedyInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonRemedy" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/remedies/{remedyId}:
+    parameters:
+      - { name: remedyId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorRemedy
+      summary: Change a remedy (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonRemedyInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonRemedy" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorRemedy
+      summary: Delete a remedy; its runs stay listed (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/remedies/{remedyId}/resume:
+    parameters:
+      - { name: remedyId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: resumeMonitorRemedy
+      summary: Resume automatic runs after they stopped on failures (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonRemedy" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/remedy-runs:
+    get:
+      operationId: listMonitorRemedyRuns
+      summary: The newest remedy runs, also the automatic ones a guardrail stopped (plugin monitoring)
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonRemedyRun" } }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/builtin-keys:
+    get:
+      operationId: listMonitorBuiltinKeys
+      summary: The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonBuiltinKey" } }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/import:
+    get:
+      operationId: listMonitorImportPacks
+      summary: The Zabbix template packs that ship with ClusterForge and can be imported (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonImportPack" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: importMonitorTemplates
+      summary: Import Zabbix templates (YAML or JSON export, or a built-in pack); dry_run only reports (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonImportInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonImportReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/migrate/zabbix:
+    post:
+      operationId: migrateMonitorFromZabbix
+      summary: Bring the templates and hosts over from the Zabbix API (address and token of the Zabbix plugin); dry_run only reports (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMigrateInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMigrateReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/templates/{templateId}/testrun:
+    parameters:
+      - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: testMonitorTemplate
+      summary: Read the items of a template on one host now and evaluate its triggers, without storing anything (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonTestRunInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonTestRun" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/values:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listMonitorHostValues
+      summary: The last value of every item of a host (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonItemValue" } }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/templates/{templateId}/discovery:
+    parameters:
+      - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listMonitorDiscoveryRules
+      summary: Discovery rules of a template (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonDiscoveryRule" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorDiscoveryRule
+      summary: Add a discovery rule with item and trigger prototypes to a template (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDiscoveryRuleInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDiscoveryRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/discovery/{ruleId}:
+    parameters:
+      - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorDiscoveryRule
+      summary: Change a discovery rule; what it made is brought in line at its next run (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDiscoveryRuleInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDiscoveryRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorDiscoveryRule
+      summary: Delete a discovery rule and the items and triggers it made (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/discovery:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorHostDiscovery
+      summary: The last run of every discovery rule on a host (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonDiscoveryState" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: runMonitorHostDiscovery
+      summary: Run the discovery rules of a host in the next round (admin, plugin monitoring)
+      responses:
+        "204": { description: Scheduled }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/graph:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorHostGraph
+      summary: One numeric item of a host over a time range, with the changes ClusterForge made and the problems of the host as markers (plugin monitoring)
+      description: Up to 7 days the graph reads the item values themselves; beyond that the hourly trends (min, avg and max) when a trends store is set, otherwise the values as far as they are kept.
+      parameters:
+        - { name: key, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 512 } }
+        - { name: range, in: query, required: false, schema: { type: string, enum: ["1h", "6h", "1d", "7d", "30d", "90d", "1y", "2y"], default: "1d" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonGraph" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/settings:
+    get:
+      operationId: getMonitorSettings
+      summary: Noise settings of the plugin monitoring
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSettings" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: putMonitorSettings
+      summary: Change the noise settings (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/mutes:
+    get:
+      operationId: listMonitorMutes
+      summary: Mutes that are still running (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonMute" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorMute
+      summary: Mute the alerts of a trigger, host or cluster until a moment (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMuteInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMute" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/mutes/{muteId}:
+    parameters:
+      - { name: muteId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: deleteMonitorMute
+      summary: End a mute now (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/noise:
+    get:
+      operationId: getMonitorNoise
+      summary: The triggers that fired most in the last days without anyone acting (plugin monitoring)
+      parameters:
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 90 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonNoiseRow" } }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/firewall-logs:
+    get:
+      operationId: getMonitorFirewallLogs
+      summary: Search the firewall logs that devices send over syslog to the monitoring proxies, with totals and the top sources, destinations, ports and firewalls (plugin firewall-logs)
+      parameters:
+        - { name: window, in: query, required: false, schema: { type: string, enum: ["15m", "1h", "6h", "24h", "7d", "30d"] } }
+        - { name: action, in: query, required: false, schema: { type: string, enum: [block, pass, reject] } }
+        - { name: src, in: query, required: false, description: "Source address or IPv4 subnet (CIDR)", schema: { type: string, maxLength: 128 } }
+        - { name: dst, in: query, required: false, description: "Destination address or IPv4 subnet (CIDR)", schema: { type: string, maxLength: 128 } }
+        - { name: port, in: query, required: false, description: Destination port, schema: { type: string, maxLength: 5 } }
+        - { name: interface, in: query, required: false, schema: { type: string, maxLength: 128 } }
+        - { name: host, in: query, required: false, description: "The firewall: its syslog host name or the address it sends from", schema: { type: string, maxLength: 128 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonFirewallView" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/network:
+    get:
+      operationId: getMonitorNetwork
+      summary: The devices the OPNsense firewalls see per network, the last scan of each firewall and the settings (plugin network-discovery)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNetView" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/network/scan:
+    post:
+      operationId: scanMonitorNetwork
+      summary: Sweep the chosen networks and read the firewalls now (admin, plugin network-discovery)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNetScanResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/network/accept:
+    post:
+      operationId: acceptMonitorNetworkDevices
+      summary: Mark every unknown device known, of one firewall or of all (admin, plugin network-discovery)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonNetAcceptInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNetAcceptResult" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/network/settings:
+    put:
+      operationId: putMonitorNetworkSettings
+      summary: Choose the networks a proxy pings before each scan (admin, plugin network-discovery)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonNetSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNetSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/network/devices/{deviceId}:
+    parameters:
+      - { name: deviceId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateMonitorNetworkDevice
+      summary: Mark a device known or unknown, name it or link it to a node (admin, plugin network-discovery)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonNetDeviceInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNetDevice" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorNetworkDevice
+      summary: Forget a device; it comes back as unknown when it is seen again (admin, plugin network-discovery)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/logs:
+    get:
+      operationId: searchMonitorLogs
+      summary: Search the stored node logs with LogsQL, newest first (plugin monitoring-logs)
+      parameters:
+        - { name: query, in: query, required: false, description: "LogsQL filter without pipes, such as level:=error or \"out of memory\"", schema: { type: string, maxLength: 2000 } }
+        - { name: window, in: query, required: false, schema: { type: string, enum: ["15m", "1h", "6h", "24h", "7d", "30d"] } }
+        - { name: node_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: cluster_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: level, in: query, required: false, schema: { type: string, enum: [error, warn, info, debug] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonLogLines" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/logs/problems/{problemId}:
+    get:
+      operationId: getMonitorProblemLogs
+      summary: The stored logs of the problem's node (or cluster) from 10 minutes before to 5 minutes after it opened (plugin monitoring-logs)
+      parameters:
+        - { name: problemId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonLogLines" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/log-rules:
+    get:
+      operationId: listMonitorLogRules
+      summary: The rules that say which node logs are stored (plugin monitoring-logs)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonLogRule" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorLogRule
+      summary: Add a collection rule (admin, plugin monitoring-logs)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonLogRuleInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonLogRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/log-rules/{ruleId}:
+    parameters:
+      - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorLogRule
+      summary: Change a collection rule (admin, plugin monitoring-logs)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonLogRuleInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonLogRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorLogRule
+      summary: Delete a collection rule; stored lines stay until they expire (admin, plugin monitoring-logs)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /modlab:
     get:
       operationId: getModlab
@@ -23308,7 +24407,7 @@ components:
       required: [id, kind, name, target]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [ntfy, discord, slack, telegram, webhook] }
+        kind: { type: string, enum: [ntfy, discord, slack, telegram, webhook, email], description: "email: only for the notifications of ClusterForge, sent through the Postfix relay" }
         name: { type: string }
         target: { type: string, description: Adres zonder geheim deel }
         min_level: { type: string, enum: [all, warning, critical], description: "Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)" }
@@ -23354,9 +24453,9 @@ components:
       required: [kind]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [ntfy, discord, slack, telegram, webhook] }
+        kind: { type: string, enum: [ntfy, discord, slack, telegram, webhook, email], description: "email: only for the notifications of ClusterForge, sent through the Postfix relay" }
         name: { type: string }
-        url: { type: string, description: "Adres (Telegram: chat-id); leeg bij een bestaand kanaal houdt het" }
+        url: { type: string, description: "Adres (Telegram: chat-id; email: mailadressen gescheiden door komma's); leeg bij een bestaand kanaal houdt het" }
         token: { type: string, description: "ntfy/webhook: bearer-token; Telegram: bot-token" }
         min_level: { type: string, enum: [all, warning, critical], description: "Alleen bij de meldingen van ClusterForge; leeg = alles" }
         digests: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level" }
@@ -23942,7 +25041,8 @@ components:
         cluster_template: { type: string }
         online: { type: boolean }
         protocol: { type: integer }
-        supported: { type: boolean, description: De agent kent CrowdSec (protocol 28) }
+        supported: { type: boolean, description: The agent knows CrowdSec (protocol 28) and the node is a plain Linux node }
+        appliance: { type: string, description: "OPNsense, TrueNAS or FreeBSD: ClusterForge does not manage CrowdSec there" }
         enabled: { type: boolean, description: CrowdSec staat aan in ClusterForge }
         managed: { type: boolean }
         bouncer: { type: boolean }
@@ -24294,6 +25394,849 @@ components:
       required: [value]
       properties:
         value: { type: string, maxLength: 4096, description: "De waarde; komt nooit terug. Geen regeleinde, aanhalingstekens of backslash" }
+    MonTag:
+      type: object
+      required: [tag, value]
+      properties:
+        tag: { type: string }
+        value: { type: string }
+    MonMacro:
+      type: object
+      required: [macro, value]
+      properties:
+        macro: { type: string, description: "User macro such as {$DISK.PFREE.MIN}" }
+        value: { type: string }
+        description: { type: string }
+    MonValueMap:
+      type: object
+      required: [name, mappings]
+      properties:
+        name: { type: string }
+        mappings:
+          type: array
+          items:
+            type: object
+            required: [value, newvalue]
+            properties:
+              type: { type: string, enum: [EQUAL, GREATER_OR_EQUAL, LESS_OR_EQUAL, IN_RANGE, REGEXP, DEFAULT] }
+              value: { type: string }
+              newvalue: { type: string }
+    MonStep:
+      type: object
+      required: [type, parameters]
+      properties:
+        type: { type: string, description: "Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, PROMETHEUS_PATTERN, ..." }
+        parameters: { type: array, items: { type: string } }
+        error_handler: { type: string, description: "ORIGINAL_ERROR (default), DISCARD_VALUE, CUSTOM_VALUE or CUSTOM_ERROR" }
+        error_handler_params: { type: string, description: The value or error of a CUSTOM_* handler }
+    MonTemplateInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        macros: { type: array, items: { $ref: "#/components/schemas/MonMacro" } }
+        valuemaps: { type: array, items: { $ref: "#/components/schemas/MonValueMap" } }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+    MonTemplate:
+      type: object
+      required: [id, name, description, source, version, macros, valuemaps, tags, created_at, updated_at, items, triggers, links]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        source: { type: string, enum: [builtin, zabbix, custom] }
+        version: { type: string }
+        macros: { type: array, items: { $ref: "#/components/schemas/MonMacro" } }
+        valuemaps: { type: array, items: { $ref: "#/components/schemas/MonValueMap" } }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        items: { type: integer }
+        triggers: { type: integer }
+        links: { type: integer }
+    MonTemplateDetail:
+      allOf:
+        - $ref: "#/components/schemas/MonTemplate"
+        - type: object
+          required: [item_list, trigger_list, link_list]
+          properties:
+            item_list: { type: array, items: { $ref: "#/components/schemas/MonItem" } }
+            trigger_list: { type: array, items: { $ref: "#/components/schemas/MonTrigger" } }
+            link_list: { type: array, items: { $ref: "#/components/schemas/MonLink" } }
+    MonDiscoveryRuleInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, description: "Key read like an item, such as vfs.fs.discovery" }
+        name: { type: string }
+        type: { type: string, enum: [builtin, agent, dependent, script, simple, http, snmp, calculated] }
+        delay: { type: string, description: "Interval such as 1h, 0 for dependent rules, or a macro" }
+        lifetime: { type: string, description: "How long things that are no longer found keep their items, such as 7d; 0 removes them at once" }
+        master_key: { type: string }
+        params: { type: object, additionalProperties: true }
+        preprocessing: { type: array, items: { $ref: "#/components/schemas/MonStep" } }
+        macro_paths:
+          type: array
+          items:
+            type: object
+            required: [lld_macro, path]
+            properties:
+              lld_macro: { type: string, description: "{#NAME}" }
+              path: { type: string, description: JSONPath in the discovered object }
+        filter: { $ref: "#/components/schemas/MonLLDFilter" }
+        item_prototypes: { type: array, items: { $ref: "#/components/schemas/MonItemInput" } }
+        trigger_prototypes: { type: array, items: { $ref: "#/components/schemas/MonTriggerInput" } }
+        description: { type: string }
+        enabled: { type: boolean }
+    MonLLDFilter:
+      type: object
+      properties:
+        evaltype: { type: string, enum: [AND_OR, AND, OR, FORMULA] }
+        formula: { type: string }
+        conditions:
+          type: array
+          items:
+            type: object
+            required: [macro]
+            properties:
+              macro: { type: string }
+              value: { type: string, description: "Regular expression, or @name of a Zabbix global expression" }
+              operator: { type: string, enum: [MATCHES_REGEX, NOT_MATCHES_REGEX, EXISTS, NOT_EXISTS] }
+              formulaid: { type: string }
+    MonDiscoveryRule:
+      allOf:
+        - $ref: "#/components/schemas/MonDiscoveryRuleInput"
+        - type: object
+          required: [id, template_id, host_id, name, type, delay, lifetime, master_key, params, preprocessing, macro_paths, filter, item_prototypes, trigger_prototypes, description, enabled]
+          properties:
+            id: { type: string, format: uuid }
+            template_id: { type: string, format: uuid, nullable: true }
+            host_id: { type: string, format: uuid, nullable: true }
+    MonDiscoveryState:
+      type: object
+      required: [rule_id, rule_name, key, ran_at, error, entities, items, triggers, lost]
+      properties:
+        rule_id: { type: string, format: uuid }
+        rule_name: { type: string }
+        key: { type: string }
+        ran_at: { type: string, format: date-time }
+        error: { type: string }
+        entities: { type: integer, description: Things found that passed the filter }
+        items: { type: integer }
+        triggers: { type: integer }
+        lost: { type: integer, description: Items whose thing was not found at the last run }
+    MonItemInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, description: "Zabbix item key, such as vfs.fs.size[/,pfree]" }
+        name: { type: string }
+        type: { type: string, enum: [builtin, agent, dependent, script, log, simple, http, snmp, trap, calculated, cluster, syslog] }
+        value_type: { type: string, enum: [float, unsigned, char, text, log] }
+        delay: { type: string, description: "Interval such as 1m, 0 for dependent items, or a macro" }
+        history: { type: string }
+        trends: { type: string }
+        units: { type: string }
+        master_key: { type: string, description: Key of the master item (dependent items only) }
+        params: { type: object, additionalProperties: true }
+        preprocessing: { type: array, items: { $ref: "#/components/schemas/MonStep" } }
+        valuemap: { type: string }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        description: { type: string }
+        enabled: { type: boolean }
+    MonItem:
+      type: object
+      required: [id, template_id, host_id, key, name, type, value_type, delay, history, trends, units, master_key, params, preprocessing, valuemap, tags, description, enabled]
+      properties:
+        id: { type: string, format: uuid }
+        template_id: { type: string, format: uuid, nullable: true }
+        host_id: { type: string, format: uuid, nullable: true }
+        key: { type: string }
+        name: { type: string }
+        type: { type: string }
+        value_type: { type: string }
+        delay: { type: string }
+        history: { type: string }
+        trends: { type: string }
+        units: { type: string }
+        master_key: { type: string }
+        params: { type: object, additionalProperties: true }
+        preprocessing: { type: array, items: { $ref: "#/components/schemas/MonStep" } }
+        valuemap: { type: string }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        description: { type: string }
+        enabled: { type: boolean }
+    MonTriggerInput:
+      type: object
+      required: [name, expression]
+      properties:
+        name: { type: string }
+        expression: { type: string, description: "Zabbix expression, such as last(/Template/key)>5" }
+        recovery_expression: { type: string }
+        severity: { type: integer, minimum: 0, maximum: 5, description: "0 not classified, 1 information, 2 warning, 3 average, 4 high, 5 disaster" }
+        scope: { type: string, enum: [host, cluster] }
+        depends_on: { type: array, items: { type: string }, description: Names of triggers in the same template }
+        manual_close: { type: boolean }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        description: { type: string }
+        enabled: { type: boolean }
+    MonTrigger:
+      type: object
+      required: [id, template_id, host_id, name, expression, recovery_expression, severity, scope, depends_on, manual_close, tags, description, enabled]
+      properties:
+        id: { type: string, format: uuid }
+        template_id: { type: string, format: uuid, nullable: true }
+        host_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        expression: { type: string }
+        recovery_expression: { type: string }
+        severity: { type: integer }
+        scope: { type: string, enum: [host, cluster] }
+        depends_on: { type: array, items: { type: string } }
+        manual_close: { type: boolean }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        description: { type: string }
+        enabled: { type: boolean }
+    MonLinkInput:
+      type: object
+      description: Exactly one of host_id, cluster_id and role.
+      properties:
+        host_id: { type: string, format: uuid }
+        cluster_id: { type: string, format: uuid }
+        role: { type: string }
+    MonLink:
+      type: object
+      required: [id, template_id, host_id, cluster_id, role, target]
+      properties:
+        id: { type: string, format: uuid }
+        template_id: { type: string, format: uuid }
+        host_id: { type: string, format: uuid, nullable: true }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        role: { type: string, nullable: true }
+        target: { type: string, description: Name of the host, cluster or role }
+    MonHostInput:
+      type: object
+      properties:
+        name: { type: string }
+        address: { type: string, description: IP address or DNS name (devices only) }
+        mode: { type: string, enum: [zabbix, both, cf], description: "Who alerts during the switch from Zabbix" }
+        macros: { type: array, items: { $ref: "#/components/schemas/MonMacro" } }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        enabled: { type: boolean }
+        proxy: { type: string, nullable: true, description: "Fix the proxy of this host; empty lets ClusterForge choose, absent leaves it" }
+    MonHost:
+      type: object
+      required: [id, node_id, name, address, kind, mode, macros, tags, enabled, created_at, cluster_id, cluster_name, templates, proxy, proxy_fixed, proxy_network]
+      properties:
+        id: { type: string, format: uuid }
+        node_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        address: { type: string }
+        kind: { type: string, enum: [node, device] }
+        mode: { type: string, enum: [zabbix, both, cf] }
+        macros: { type: array, items: { $ref: "#/components/schemas/MonMacro" } }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        enabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        cluster_name: { type: string }
+        templates: { type: array, items: { type: string } }
+        proxy: { type: string, description: "The proxy that checks this host; empty when none" }
+        proxy_fixed: { type: boolean, description: The proxy was chosen by hand }
+        proxy_network: { type: string, description: "The network that chose the proxy (the host and proxy share it); empty when the host was spread over all proxies" }
+    MonCheckInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, example: "net.tcp.service[ssh]" }
+    MonCheckResult:
+      type: object
+      required: [value, proxy, took_ms]
+      properties:
+        value: { type: string }
+        error: { type: string }
+        proxy: { type: string }
+        took_ms: { type: number }
+    MonProxyStats:
+      type: object
+      required: [checks, failures, log_lines]
+      properties:
+        checks: { type: integer, format: int64 }
+        failures: { type: integer, format: int64 }
+        log_lines: { type: integer, format: int64 }
+        syslog_received: { type: integer, format: int64, description: Syslog lines received since the proxy started }
+        syslog_dropped: { type: integer, format: int64, description: "Syslog lines dropped: VictoriaLogs was too slow or away" }
+        syslog_port: { type: integer, description: The UDP and TCP port the proxy takes syslog on; absent when off }
+        nats_pending: { type: integer, format: int64, description: Messages waiting in the proxy's NATS subscriptions }
+        logs_disk: { $ref: "#/components/schemas/MonDiskStats" }
+        metrics_disk: { $ref: "#/components/schemas/MonDiskStats" }
+    MonDiskStats:
+      type: object
+      required: [data, free]
+      properties:
+        data: { type: integer, format: int64, description: Bytes of data }
+        free: { type: integer, format: int64, description: Free bytes on its disk }
+    MonEngineHealth:
+      type: object
+      required: [server, last_round, round_seconds, heartbeat_at, heartbeat_channels, heartbeat_error]
+      properties:
+        server: { type: string, description: The server that ran the rounds }
+        last_round: { type: string, format: date-time }
+        round_seconds: { type: number, format: double }
+        heartbeat_at: { type: string, format: date-time, nullable: true }
+        heartbeat_channels: { type: integer, description: ntfy channels that took the last heartbeat }
+        heartbeat_error: { type: string }
+    MonHealth:
+      type: object
+      required: [engine, deadman_minutes, proxies]
+      properties:
+        engine: { allOf: [{ $ref: "#/components/schemas/MonEngineHealth" }], nullable: true }
+        deadman_minutes: { type: integer }
+        proxies: { type: array, items: { $ref: "#/components/schemas/MonProxy" } }
+    MonProxy:
+      type: object
+      required: [name, hostname, address, version, started_at, last_seen, alive, logs_ok, stats, hosts, networks]
+      properties:
+        name: { type: string }
+        hostname: { type: string }
+        address: { type: string }
+        version: { type: string }
+        started_at: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        alive: { type: boolean }
+        logs_ok: { type: boolean, description: The VictoriaLogs next to the proxy answers }
+        stats: { $ref: "#/components/schemas/MonProxyStats" }
+        hosts: { type: integer }
+        networks: { type: array, items: { type: string }, description: Networks (CIDR) the proxy sits in; hosts there go to it first }
+    MonAckInput:
+      type: object
+      properties:
+        message: { type: string, maxLength: 2000 }
+        close: { type: boolean, description: Close the problem (only when its trigger allows closing by hand) }
+    MonActionConditions:
+      type: object
+      properties:
+        min_severity: { type: integer, minimum: 0, maximum: 5 }
+        clusters: { type: array, items: { type: string, format: uuid } }
+        hosts: { type: array, items: { type: string, format: uuid } }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        name_match: { type: string, description: Regular expression on the problem name }
+    MonActionStep:
+      type: object
+      required: [after_minutes, channels]
+      properties:
+        after_minutes: { type: integer, minimum: 0, description: Minutes after the problem opened }
+        repeat_minutes: { type: integer, minimum: 0, description: Repeat until acknowledged; 0 sends once }
+        channels: { type: array, items: { type: string }, description: Notification channel ids; empty sends to every channel }
+    MonAction:
+      type: object
+      required: [id, name, enabled, position, conditions, steps, on_recovery, on_ack, created_at, updated_at, open_matches]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        enabled: { type: boolean }
+        position: { type: integer }
+        conditions: { $ref: "#/components/schemas/MonActionConditions" }
+        steps: { type: array, items: { $ref: "#/components/schemas/MonActionStep" } }
+        on_recovery: { type: boolean }
+        on_ack: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        open_matches: { type: integer, description: Open problems this action follows }
+    MonActionInput:
+      type: object
+      required: [name, conditions, steps]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        enabled: { type: boolean }
+        position: { type: integer }
+        conditions: { $ref: "#/components/schemas/MonActionConditions" }
+        steps: { type: array, minItems: 1, maxItems: 10, items: { $ref: "#/components/schemas/MonActionStep" } }
+        on_recovery: { type: boolean }
+        on_ack: { type: boolean }
+    MonActionTest:
+      type: object
+      required: [actions, all, channels]
+      properties:
+        actions: { type: array, items: { type: string } }
+        all: { type: boolean, description: The first alert goes to every channel }
+        channels: { type: array, items: { type: string } }
+    MonMigrateInput:
+      type: object
+      properties:
+        dry_run: { type: boolean }
+        replace: { type: boolean, description: Renew templates imported earlier }
+        mode: { type: string, enum: [zabbix, both, cf], description: "Mode of the hosts; default both" }
+        hosts: { type: array, items: { type: string }, description: Only these Zabbix host names; empty = all }
+        disabled: { type: boolean, description: Also hosts that are disabled in Zabbix }
+    MonMigrateHost:
+      type: object
+      required: [name, address, action, templates, missing, macros, tags]
+      properties:
+        name: { type: string }
+        address: { type: string }
+        action: { type: string, enum: [created, updated, node, skipped] }
+        reason: { type: string }
+        id: { type: string, format: uuid }
+        templates: { type: array, items: { type: string } }
+        missing: { type: array, items: { type: string }, description: Linked templates ClusterForge does not have }
+        macros: { type: integer }
+        tags: { type: integer }
+    MonMigrateReport:
+      type: object
+      required: [dry_run, zabbix_version, templates, hosts, secret_macros]
+      properties:
+        dry_run: { type: boolean }
+        zabbix_version: { type: string }
+        templates: { $ref: "#/components/schemas/MonImportReport" }
+        hosts: { type: array, items: { $ref: "#/components/schemas/MonMigrateHost" } }
+        secret_macros: { type: integer, description: Secret and vault macros Zabbix does not hand out }
+    MonWidgetConfig:
+      type: object
+      properties:
+        host_id: { type: string, format: uuid }
+        key: { type: string }
+        range: { type: string, enum: ["1h", "6h", "1d", "7d", "30d", "90d", "1y", "2y"] }
+        units: { type: string }
+        min_severity: { type: integer, minimum: 0, maximum: 5 }
+        cluster_id: { type: string, format: uuid }
+        tag: { type: string }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        text: { type: string, maxLength: 4000 }
+    MonWidget:
+      type: object
+      required: [id, type, title, w, h, config]
+      properties:
+        id: { type: string, pattern: "^[A-Za-z0-9_-]{1,40}$" }
+        type: { type: string, enum: [problems, graph, value, hosts, clusters, text] }
+        title: { type: string, maxLength: 128 }
+        w: { type: integer, minimum: 1, maximum: 12, description: Width in columns of 12 }
+        h: { type: integer, minimum: 1, maximum: 8, description: Height in rows }
+        config: { $ref: "#/components/schemas/MonWidgetConfig" }
+    MonDashboard:
+      type: object
+      required: [id, name, description, widgets, is_default, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        widgets: { type: array, items: { $ref: "#/components/schemas/MonWidget" } }
+        is_default: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    MonDashboardInput:
+      type: object
+      required: [name, widgets]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: string, maxLength: 1000 }
+        widgets: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/MonWidget" } }
+        is_default: { type: boolean }
+    MonRemedy:
+      type: object
+      required: [id, template_id, host_id, owner, trigger_name, command_id, command_name, mode, snapshot, failures, paused_at, paused_reason, runs, last_run_at, last_status]
+      properties:
+        id: { type: string, format: uuid }
+        template_id: { type: string, format: uuid, nullable: true }
+        host_id: { type: string, format: uuid, nullable: true }
+        owner: { type: string, description: Name of the template or host of the trigger }
+        trigger_name: { type: string }
+        command_id: { type: string, format: uuid }
+        command_name: { type: string }
+        mode: { type: string, enum: [confirm, auto] }
+        snapshot: { type: boolean }
+        failures: { type: integer, description: Failed runs in a row }
+        paused_at: { type: string, format: date-time, nullable: true }
+        paused_reason: { type: string }
+        runs: { type: integer }
+        last_run_at: { type: string, format: date-time, nullable: true }
+        last_status: { type: string }
+    MonRemedyInput:
+      type: object
+      required: [trigger_name, command_id]
+      properties:
+        template_id: { type: string, format: uuid, nullable: true }
+        host_id: { type: string, format: uuid, nullable: true }
+        trigger_name: { type: string, minLength: 1, maxLength: 255 }
+        command_id: { type: string, format: uuid }
+        mode: { type: string, enum: [confirm, auto] }
+        snapshot: { type: boolean }
+    MonRemedyRun:
+      type: object
+      required: [id, remedy_id, problem_id, problem_name, host_name, job_id, command, auto, status, reason, snapshot, created_at, finished_at]
+      properties:
+        id: { type: string, format: uuid }
+        remedy_id: { type: string, format: uuid, nullable: true }
+        problem_id: { type: string, format: uuid, nullable: true }
+        problem_name: { type: string }
+        host_name: { type: string }
+        job_id: { type: string, format: uuid, nullable: true }
+        command: { type: string }
+        auto: { type: boolean }
+        status: { type: string, enum: [running, ok, failed, skipped] }
+        reason: { type: string }
+        snapshot: { type: string, description: Name of the snapshot taken first }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time, nullable: true }
+    MonGraphPoint:
+      type: object
+      required: [t, v]
+      properties:
+        t: { type: integer, format: int64, description: Unix time in seconds }
+        v: { type: number, format: double }
+    MonGraphMarker:
+      type: object
+      required: [at, kind, action, label]
+      properties:
+        at: { type: string, format: date-time }
+        kind: { type: string, enum: [change, problem] }
+        action: { type: string }
+        label: { type: string }
+        severity: { type: integer }
+    MonGraph:
+      type: object
+      required: [key, range, source, step, start, end, points, min, max, markers]
+      properties:
+        key: { type: string }
+        range: { type: string }
+        source: { type: string, enum: [raw, trends], description: "raw: the item values; trends: hourly min, avg and max" }
+        step: { type: integer, format: int64, description: Seconds between points }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        points: { type: array, items: { $ref: "#/components/schemas/MonGraphPoint" } }
+        min: { type: array, description: Lowest value per step; empty for short ranges, items: { $ref: "#/components/schemas/MonGraphPoint" } }
+        max: { type: array, description: Highest value per step; empty for short ranges, items: { $ref: "#/components/schemas/MonGraphPoint" } }
+        markers: { type: array, items: { $ref: "#/components/schemas/MonGraphMarker" } }
+    MonItemValue:
+      type: object
+      required: [key, value, clock, error, checked_at]
+      properties:
+        key: { type: string }
+        value: { type: string }
+        clock: { type: string, format: date-time, description: When the value was read }
+        error: { type: string, description: The last error reading the item; empty when fine }
+        checked_at: { type: string, format: date-time }
+        mapped: { type: string, description: The value through the value map of the item, if it has one }
+    MonProblemComment:
+      type: object
+      required: [at, user, message, closed]
+      properties:
+        at: { type: string, format: date-time }
+        user: { type: string }
+        message: { type: string }
+        closed: { type: boolean }
+    MonSettings:
+      type: object
+      required: [autoclose_days, group_threshold, noise_report, test_shift, vip_shift]
+      properties:
+        autoclose_days: { type: integer, description: "Close a problem whose value did not change for this many days; 0 is off" }
+        group_threshold: { type: integer, description: "From this many hosts with the same trigger, one alert for all; 0 is off" }
+        noise_report: { type: boolean, description: Send the weekly noise report on Monday morning }
+        test_shift: { type: integer, minimum: -2, maximum: 0, description: Severity change for problems in a test or lab cluster }
+        vip_shift: { type: integer, minimum: 0, maximum: 2, description: Severity change for problems on the node that holds a VIP }
+        deadman_minutes: { type: integer, minimum: 0, maximum: 1440, description: "Dead man's switch: after this many minutes without a monitoring round the ntfy channels get an alarm; 0 is off" }
+    MonMuteInput:
+      type: object
+      required: [until]
+      properties:
+        trigger_id: { type: string, format: uuid, nullable: true }
+        host_id: { type: string, format: uuid, nullable: true }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        until: { type: string, format: date-time }
+        reason: { type: string, maxLength: 500 }
+    MonMute:
+      type: object
+      required: [id, trigger_id, trigger_name, host_id, host_name, cluster_id, cluster_name, until, reason, created_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        trigger_id: { type: string, format: uuid, nullable: true }
+        trigger_name: { type: string }
+        host_id: { type: string, format: uuid, nullable: true }
+        host_name: { type: string }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        cluster_name: { type: string }
+        until: { type: string, format: date-time }
+        reason: { type: string }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+    MonFirewallView:
+      type: object
+      required: [from, to, lines, totals, sources, dests, ports, hosts, errors, approx, receivers]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        lines:
+          type: array
+          description: "The latest lines, newest first: _time, _msg, host, sender, action, interface, direction, proto, src, dst, src_port, dst_port, rule"
+          items: { type: object, additionalProperties: { type: string } }
+        totals: { type: object, additionalProperties: { type: integer, format: int64 }, description: Lines per action }
+        sources: { type: array, items: { $ref: "#/components/schemas/MonLogCount" } }
+        dests: { type: array, items: { $ref: "#/components/schemas/MonLogCount" } }
+        ports: { type: array, items: { $ref: "#/components/schemas/MonLogCount" } }
+        hosts: { type: array, items: { $ref: "#/components/schemas/MonLogCount" } }
+        errors: { type: array, items: { type: string }, description: Proxies that did not answer }
+        approx: { type: boolean, description: "More than one proxy receives syslog: the top lists add up each proxy's top 25" }
+        receivers: { type: array, items: { $ref: "#/components/schemas/MonSyslogReceiver" } }
+    MonLogCount:
+      type: object
+      required: [value, count]
+      properties:
+        value: { type: string }
+        count: { type: integer, format: int64 }
+    MonSyslogReceiver:
+      type: object
+      required: [proxy, address, port, received, dropped]
+      properties:
+        proxy: { type: string }
+        address: { type: string }
+        port: { type: integer }
+        received: { type: integer, format: int64 }
+        dropped: { type: integer, format: int64 }
+    MonNetView:
+      type: object
+      required: [devices, scans, settings]
+      properties:
+        devices: { type: array, items: { $ref: "#/components/schemas/MonNetDevice" } }
+        scans: { type: array, items: { $ref: "#/components/schemas/MonNetScan" } }
+        settings: { $ref: "#/components/schemas/MonNetSettings" }
+    MonNetDevice:
+      type: object
+      required: [id, firewall, mac, interface, ip, cidr, vendor, hostname, sources, first_seen, last_seen, known, name, note, moved, online]
+      properties:
+        id: { type: string, format: uuid }
+        firewall: { type: string }
+        mac: { type: string }
+        interface: { type: string }
+        ip: { type: string }
+        vlan: { type: integer }
+        cidr: { type: string }
+        vendor: { type: string }
+        hostname: { type: string }
+        sources: { type: array, items: { type: string, enum: [arp, ndp, lease] } }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        known: { type: boolean }
+        name: { type: string }
+        note: { type: string }
+        node_id: { type: string, format: uuid }
+        node_name: { type: string }
+        moved: { type: boolean, description: "Unknown on this interface but known on another one: the device moved to another VLAN" }
+        online: { type: boolean, description: Seen in the last scan of its firewall }
+    MonNetScan:
+      type: object
+      required: [firewall, scanned_at, devices, conflicts, nets, error]
+      properties:
+        firewall: { type: string }
+        scanned_at: { type: string, format: date-time }
+        devices: { type: integer }
+        conflicts: { type: array, items: { $ref: "#/components/schemas/MonNetConflict" } }
+        nets: { type: array, items: { $ref: "#/components/schemas/MonNetNet" } }
+        error: { type: string }
+    MonNetConflict:
+      type: object
+      required: [ip, interface, macs]
+      properties:
+        ip: { type: string }
+        interface: { type: string }
+        macs: { type: array, items: { type: string } }
+    MonNetNet:
+      type: object
+      required: [interface, cidr]
+      properties:
+        interface: { type: string }
+        descr: { type: string }
+        vlan: { type: integer }
+        cidr: { type: string }
+    MonNetSettings:
+      type: object
+      required: [sweep]
+      properties:
+        sweep: { type: array, maxItems: 64, items: { type: string }, description: "IPv4 networks (at most /22) a proxy pings before each scan" }
+    MonNetScanResult:
+      type: object
+      required: [firewalls, devices, new, conflicts, swept, errors]
+      properties:
+        firewalls: { type: integer }
+        devices: { type: integer }
+        new: { type: integer }
+        conflicts: { type: integer }
+        swept: { type: array, items: { type: string } }
+        errors: { type: array, items: { type: string } }
+    MonNetAcceptInput:
+      type: object
+      properties:
+        firewall: { type: string, description: Only this firewall; empty for all }
+    MonNetAcceptResult:
+      type: object
+      required: [accepted]
+      properties:
+        accepted: { type: integer }
+    MonNetDeviceInput:
+      type: object
+      properties:
+        known: { type: boolean }
+        name: { type: string, maxLength: 128 }
+        note: { type: string, maxLength: 1000 }
+        node_id: { type: string, format: uuid }
+        unlink: { type: boolean, description: Remove the link to a node }
+    MonLogLines:
+      type: object
+      required: [from, to, query, lines, errors]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        query: { type: string, description: The full LogsQL filter that ran }
+        lines:
+          type: array
+          description: "Newest first: _time, _msg, host, app, level, node_id, cluster, role, source, rule"
+          items: { type: object, additionalProperties: { type: string } }
+        errors: { type: array, items: { type: string } }
+    MonLogRule:
+      type: object
+      required: [id, name, enabled, role, kind, source, levels, pattern, nodes, lines, errors]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        enabled: { type: boolean }
+        cluster_id: { type: string, format: uuid }
+        cluster_name: { type: string }
+        role: { type: string }
+        node_id: { type: string, format: uuid }
+        node_name: { type: string }
+        kind: { type: string, enum: [journal, file, docker] }
+        source: { type: string, description: "Unit (empty is the whole journal), path under /var/log or container name" }
+        levels: { type: array, items: { type: string, enum: [error, warn, info, debug] } }
+        pattern: { type: string }
+        nodes: { type: integer, description: Nodes the rule covers now }
+        lines: { type: integer, format: int64, description: Lines stored so far }
+        errors: { type: object, additionalProperties: { type: string }, description: Last error per node }
+        last: { type: string, format: date-time, description: Time of the newest stored line }
+    MonLogRuleInput:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string, maxLength: 120 }
+        enabled: { type: boolean }
+        cluster_id: { type: string, format: uuid }
+        role: { type: string }
+        node_id: { type: string, format: uuid }
+        kind: { type: string, enum: [journal, file, docker] }
+        source: { type: string }
+        levels: { type: array, items: { type: string, enum: [error, warn, info, debug] } }
+        pattern: { type: string, maxLength: 500 }
+    MonBuiltinKey:
+      type: object
+      required: [key, group, description, units, value_type]
+      properties:
+        key: { type: string, description: "The key with its parameters, such as vfs.fs.size[<mount point>,<mode>]" }
+        group: { type: string, enum: [agent, clusterforge, opnsense, proxmox, pbs, firewall-logs, network-discovery, monitoring-logs] }
+        description: { type: string }
+        units: { type: string }
+        value_type: { type: string }
+    MonImportPack:
+      type: object
+      required: [key, name]
+      properties:
+        key: { type: string }
+        name: { type: string }
+    MonImportInput:
+      type: object
+      properties:
+        content: { type: string, maxLength: 4194304, description: A Zabbix template export in YAML or JSON }
+        pack: { type: string, description: "Key of a built-in pack instead of content; all imports every pack" }
+        dry_run: { type: boolean }
+        replace: { type: boolean, description: Overwrite templates from an earlier import with the same name }
+    MonImportReport:
+      type: object
+      required: [dry_run, templates]
+      properties:
+        dry_run: { type: boolean }
+        templates: { type: array, items: { $ref: "#/components/schemas/MonImportTemplateReport" } }
+    MonImportTemplateReport:
+      type: object
+      required: [name, action, items, triggers, macros, valuemaps, discovery_rules, skipped, readable_now]
+      properties:
+        name: { type: string }
+        action: { type: string, enum: [created, replaced, skipped] }
+        reason: { type: string }
+        id: { type: string, format: uuid }
+        items: { type: integer }
+        triggers: { type: integer }
+        macros: { type: integer }
+        valuemaps: { type: integer }
+        discovery_rules: { type: integer, description: Discovery rules imported with their prototypes }
+        skipped: { type: array, items: { $ref: "#/components/schemas/MonImportSkip" } }
+        readable_now: { type: integer, description: Items the monitoring proxy can read today }
+        readable_hint: { type: string }
+    MonImportSkip:
+      type: object
+      required: [kind, name, reason]
+      properties:
+        kind: { type: string, enum: [item, trigger, discovery] }
+        name: { type: string }
+        reason: { type: string }
+    MonTestRunInput:
+      type: object
+      required: [host_id]
+      properties:
+        host_id: { type: string, format: uuid }
+    MonTestRun:
+      type: object
+      required: [host, items, triggers]
+      properties:
+        host: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, value, status]
+            properties:
+              key: { type: string }
+              value: { type: string }
+              error: { type: string }
+              status: { type: string, enum: [ok, error, later], description: later = read by the item runner of a later step }
+        triggers:
+          type: array
+          items:
+            type: object
+            required: [name, result]
+            properties:
+              name: { type: string }
+              result: { type: string, enum: [problem, ok, unknown] }
+    MonNoiseRow:
+      type: object
+      required: [trigger_id, name, opened, hosts, short, acked, autoclosed, avg_minutes]
+      properties:
+        trigger_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        opened: { type: integer }
+        hosts: { type: integer }
+        short: { type: integer, description: Resolved by itself within 15 minutes without anyone acting }
+        acked: { type: integer }
+        autoclosed: { type: integer }
+        avg_minutes: { type: number }
+    MonProblem:
+      type: object
+      required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, acknowledged_by, suppressed, last_value, manual_close, comments, tags]
+      properties:
+        id: { type: string, format: uuid }
+        trigger_id: { type: string, format: uuid, nullable: true }
+        host_id: { type: string, format: uuid, nullable: true }
+        host_name: { type: string }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        cluster_name: { type: string }
+        name: { type: string }
+        severity: { type: integer }
+        opened_at: { type: string, format: date-time }
+        resolved_at: { type: string, format: date-time, nullable: true }
+        acknowledged_at: { type: string, format: date-time, nullable: true }
+        suppressed: { type: string, description: "Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted" }
+        acknowledged_by: { type: string, description: User name of who acknowledged first }
+        manual_close: { type: boolean }
+        comments: { type: array, items: { $ref: "#/components/schemas/MonProblemComment" } }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" }, description: Tags of the host with role, cluster and environment }
+        last_value: { type: string }
     SeaweedFsckStarted:
       type: object
       required: [id]

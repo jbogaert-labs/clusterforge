@@ -117,6 +117,10 @@ func ProblemKey(e audit.Entry) (key string, resolvable, resolve bool) {
 		return "replica:" + cluster + ":" + str("hostname"), true, e.Action == "cluster.database_replica_healed"
 	case "cluster.database_start_alarm", "cluster.database_start_fixed":
 		return "dbstart:" + cluster + ":" + str("hostname"), true, e.Action == "cluster.database_start_fixed"
+	case "monitor.problem_opened", "monitor.problem_resolved":
+		return "monitor:" + str("problem_id"), true, e.Action == "monitor.problem_resolved"
+	case "monitor.problem_grouped", "monitor.group_resolved":
+		return "monitorgroup:" + str("group"), true, e.Action == "monitor.group_resolved"
 	case "seaweed.fsck_lost", "seaweed.fsck_lost_resolved":
 		return "seaweedlost:" + cluster, true, e.Action == "seaweed.fsck_lost_resolved"
 	case "seaweed.fsck_partial", "seaweed.fsck_partial_resolved":

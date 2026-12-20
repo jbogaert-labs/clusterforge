@@ -275,7 +275,7 @@ function FirewallDialog({ f, onClose }: { f: CbFirewall | null; onClose: () => v
         </div>
         <div>
           <Label htmlFor="fw-url">{tr("common.adres")}</Label>
-          <Input id="fw-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://192.168.10.1" />
+          <Input id="fw-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://192.0.2.1" />
         </div>
         <div>
           <Label htmlFor="fw-key">{tr("p.config_backup.api_sleutel")}{" "}{f && tr("p.config_backup.leeg_ongewijzigd")}</Label>

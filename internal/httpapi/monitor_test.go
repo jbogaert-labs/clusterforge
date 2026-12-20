@@ -1,0 +1,236 @@
+package httpapi
+
+import (
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Jonasz1996/clusterforge/internal/monitor"
+	"github.com/Jonasz1996/clusterforge/internal/store"
+)
+
+// TestMonitorPlugin (plan 20/12): the monitoring plugin is off by default;
+// on, an admin builds a template with an item, a trigger and a role link,
+// the nodes show up as hosts, and a viewer can read but not write.
+func TestMonitorPlugin(t *testing.T) {
+	e, c := adminClient(t)
+	var off aiErr
+	if s := c.do("GET", "/api/v1/monitor/templates", nil, &off); s != http.StatusNotFound || off.Error != "plugin_off" {
+		t.Fatalf("plugin off: %d %+v", s, off)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/monitoring", map[string]any{"enabled": true}, nil); s != http.StatusOK {
+		t.Fatalf("plugin on: %d", s)
+	}
+	if err := e.api.plugins.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(t.Context(), `INSERT INTO nodes (hostname, role) VALUES ('web-01', 'nginx')`); err != nil {
+		t.Fatal(err)
+	}
+
+	// Firewall logs are their own plugin on top of monitoring.
+	var fwOff aiErr
+	if s := c.do("GET", "/api/v1/monitor/firewall-logs", nil, &fwOff); s != http.StatusNotFound || fwOff.Error != "plugin_off" {
+		t.Fatalf("firewall-logs off: %d %+v", s, fwOff)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/firewall-logs", map[string]any{"enabled": true}, nil); s != http.StatusOK {
+		t.Fatalf("firewall-logs on: %d", s)
+	}
+	if err := e.api.plugins.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var fwBad aiErr
+	if s := c.do("GET", "/api/v1/monitor/firewall-logs?src=a%20b", nil, &fwBad); s != http.StatusBadRequest || fwBad.Code != "invalid" {
+		t.Fatalf("firewall-logs bad src: %d %+v", s, fwBad)
+	}
+	if s := c.do("GET", "/api/v1/monitor/firewall-logs?window=1h", nil, &fwBad); s != http.StatusBadRequest {
+		t.Fatalf("firewall-logs without proxies: %d %+v", s, fwBad)
+	}
+
+	// Network discovery needs OPNsense too.
+	var ndOff aiErr
+	if s := c.do("GET", "/api/v1/monitor/network", nil, &ndOff); s != http.StatusNotFound || ndOff.Error != "plugin_off" {
+		t.Fatalf("network off: %d %+v", s, ndOff)
+	}
+	for _, p := range []string{"opnsense", "network-discovery"} {
+		if s := c.do("PUT", "/api/v1/plugins/"+p, map[string]any{"enabled": true}, nil); s != http.StatusOK {
+			t.Fatalf("%s on: %d", p, s)
+		}
+	}
+	if err := e.api.plugins.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var nv monitor.NetView
+	if s := c.do("GET", "/api/v1/monitor/network", nil, &nv); s != http.StatusOK || len(nv.Devices) != 0 || nv.Settings.Sweep == nil {
+		t.Fatalf("network: %d %+v", s, nv)
+	}
+	if s := c.do("PUT", "/api/v1/monitor/network/settings", map[string]any{"sweep": []string{"10.0.0.0/8"}}, nil); s != http.StatusBadRequest {
+		t.Fatalf("big sweep: %d", s)
+	}
+	if s := c.do("PUT", "/api/v1/monitor/network/settings", map[string]any{"sweep": []string{"192.0.2.0/24"}}, nil); s != http.StatusOK {
+		t.Fatalf("sweep: %d", s)
+	}
+	if s := c.do("PATCH", "/api/v1/monitor/network/devices/"+uuid.NewString(), map[string]any{"known": true}, nil); s != http.StatusNotFound {
+		t.Fatalf("unknown device: %d", s)
+	}
+	var acc struct {
+		Accepted int `json:"accepted"`
+	}
+	if s := c.do("POST", "/api/v1/monitor/network/accept", map[string]any{}, &acc); s != http.StatusOK || acc.Accepted != 0 {
+		t.Fatalf("accept: %d %+v", s, acc)
+	}
+
+	// Stored logs.
+	var lgOff aiErr
+	if s := c.do("GET", "/api/v1/monitor/log-rules", nil, &lgOff); s != http.StatusNotFound || lgOff.Error != "plugin_off" {
+		t.Fatalf("logs off: %d %+v", s, lgOff)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/monitoring-logs", map[string]any{"enabled": true}, nil); s != http.StatusOK {
+		t.Fatalf("logs on: %d", s)
+	}
+	if err := e.api.plugins.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var rules []monitor.LogRule
+	if s := c.do("GET", "/api/v1/monitor/log-rules", nil, &rules); s != http.StatusOK || len(rules) != 1 {
+		t.Fatalf("rules: %d %+v", s, rules)
+	}
+	var rule monitor.LogRule
+	if s := c.do("POST", "/api/v1/monitor/log-rules", map[string]any{"name": "sshd", "kind": "journal", "source": "ssh.service"}, &rule); s != http.StatusCreated || rule.Source != "ssh.service" {
+		t.Fatalf("create rule: %d %+v", s, rule)
+	}
+	if s := c.do("POST", "/api/v1/monitor/log-rules", map[string]any{"name": "bad", "kind": "file", "source": "/etc/passwd"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("bad rule: %d", s)
+	}
+	if s := c.do("PUT", "/api/v1/monitor/log-rules/"+rule.ID.String(), map[string]any{"name": "sshd", "kind": "journal", "source": "ssh.service", "enabled": false}, &rule); s != http.StatusOK || rule.Enabled {
+		t.Fatalf("update rule: %d %+v", s, rule)
+	}
+	if s := c.do("DELETE", "/api/v1/monitor/log-rules/"+rule.ID.String(), nil, nil); s != http.StatusNoContent {
+		t.Fatalf("delete rule: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/monitor/logs?query=a%20%7C%20delete", nil, nil); s != http.StatusBadRequest {
+		t.Fatalf("pipe in search: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/monitor/logs/problems/"+uuid.NewString(), nil, nil); s != http.StatusNotFound {
+		t.Fatalf("problem logs: %d", s)
+	}
+
+	var tpl struct {
+		ID string `json:"id"`
+	}
+	if s := c.do("POST", "/api/v1/monitor/templates", map[string]any{"name": "Nginx"}, &tpl); s != http.StatusCreated {
+		t.Fatalf("template: %d", s)
+	}
+	var bad aiErr
+	if s := c.do("POST", "/api/v1/monitor/templates/"+tpl.ID+"/items", map[string]any{"key": "bad key"}, &bad); s != http.StatusBadRequest || bad.Code != "invalid" {
+		t.Fatalf("bad key: %d %+v", s, bad)
+	}
+	if s := c.do("POST", "/api/v1/monitor/templates/"+tpl.ID+"/items", map[string]any{"key": "net.tcp.port[,443]", "value_type": "unsigned"}, nil); s != http.StatusCreated {
+		t.Fatalf("item: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/templates/"+tpl.ID+"/triggers",
+		map[string]any{"name": "HTTPS down", "expression": "max(/Nginx/net.tcp.port[,443],3m)=0", "severity": 4}, nil); s != http.StatusCreated {
+		t.Fatalf("trigger: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/templates/"+tpl.ID+"/links", map[string]any{"role": "nginx"}, nil); s != http.StatusCreated {
+		t.Fatalf("link: %d", s)
+	}
+	var detail struct {
+		Items       int `json:"items"`
+		TriggerList []struct {
+			Severity int `json:"severity"`
+		} `json:"trigger_list"`
+	}
+	if s := c.do("GET", "/api/v1/monitor/templates/"+tpl.ID, nil, &detail); s != http.StatusOK || detail.Items != 1 || len(detail.TriggerList) != 1 || detail.TriggerList[0].Severity != 4 {
+		t.Fatalf("detail: %d %+v", s, detail)
+	}
+	var hosts []struct {
+		Name      string   `json:"name"`
+		Templates []string `json:"templates"`
+	}
+	if s := c.do("GET", "/api/v1/monitor/hosts", nil, &hosts); s != http.StatusOK || len(hosts) != 1 || hosts[0].Name != "web-01" || len(hosts[0].Templates) != 1 {
+		t.Fatalf("hosts: %d %+v", s, hosts)
+	}
+	if s := c.do("GET", "/api/v1/monitor/problems?resolved=true", nil, nil); s != http.StatusOK {
+		t.Fatalf("problems: %d", s)
+	}
+	var proxies []monitor.Proxy
+	if s := c.do("GET", "/api/v1/monitor/proxies", nil, &proxies); s != http.StatusOK || len(proxies) != 0 {
+		t.Fatalf("proxies: %d %+v", s, proxies)
+	}
+	var dev monitor.Host
+	if s := c.do("POST", "/api/v1/monitor/hosts", map[string]any{"name": "ups", "address": "192.0.2.9", "mode": "cf"}, &dev); s != http.StatusCreated {
+		t.Fatalf("device: %d", s)
+	}
+	// No proxy runs in this test: the check says so instead of hanging.
+	var noProxy struct{ Code string }
+	if s := c.do("POST", "/api/v1/monitor/hosts/"+dev.ID.String()+"/check", map[string]any{"key": "icmpping"}, &noProxy); s != http.StatusBadRequest || noProxy.Code != "invalid" {
+		t.Fatalf("check without proxy: %d %+v", s, noProxy)
+	}
+	if s := c.do("PUT", "/api/v1/monitor/hosts/"+dev.ID.String(), map[string]any{"name": "ups", "address": "192.0.2.9", "mode": "cf", "proxy": "nope"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("unknown proxy: %d", s)
+	}
+	var vals []monitor.ItemValue
+	if s := c.do("GET", "/api/v1/monitor/hosts/"+dev.ID.String()+"/values", nil, &vals); s != http.StatusOK || len(vals) != 0 {
+		t.Fatalf("values: %d %+v", s, vals)
+	}
+	// A bad trigger expression is refused with a readable error.
+	var badExpr struct{ Code, Message string }
+	if s := c.do("POST", "/api/v1/monitor/templates/"+tpl.ID+"/triggers", map[string]any{"name": "Bad", "expression": "last(/x/y)>"}, &badExpr); s != http.StatusBadRequest {
+		t.Fatalf("bad expression: %d %+v", s, badExpr)
+	}
+	if s := c.do("POST", "/api/v1/monitor/problems/"+dev.ID.String()+"/ack", map[string]any{"message": "x"}, nil); s != http.StatusNotFound {
+		t.Fatalf("ack unknown problem: %d", s)
+	}
+	var st monitor.Settings
+	if s := c.do("PUT", "/api/v1/monitor/settings", map[string]any{"autoclose_days": 7, "group_threshold": 5, "noise_report": false}, &st); s != http.StatusOK || st.GroupThreshold != 5 {
+		t.Fatalf("settings: %d %+v", s, st)
+	}
+	var mute monitor.Mute
+	if s := c.do("POST", "/api/v1/monitor/mutes", map[string]any{"host_id": dev.ID, "until": time.Now().Add(time.Hour), "reason": "werk"}, &mute); s != http.StatusCreated || mute.HostName != "ups" || mute.CreatedBy == "" {
+		t.Fatalf("mute: %d %+v", s, mute)
+	}
+	if s := c.do("GET", "/api/v1/monitor/noise?days=7", nil, nil); s != http.StatusOK {
+		t.Fatalf("noise: %d", s)
+	}
+	if s := c.do("DELETE", "/api/v1/monitor/mutes/"+mute.ID.String(), nil, nil); s != http.StatusNoContent {
+		t.Fatalf("end mute: %d", s)
+	}
+
+	// Import: a dry run of a built-in pack writes nothing, then the import.
+	var packs []monitor.PackInfo
+	if s := c.do("GET", "/api/v1/monitor/import", nil, &packs); s != http.StatusOK || len(packs) == 0 {
+		t.Fatalf("packs: %d %+v", s, packs)
+	}
+	var rep monitor.ImportReport
+	if s := c.do("POST", "/api/v1/monitor/import", map[string]any{"pack": "homepage", "dry_run": true}, &rep); s != http.StatusOK || !rep.DryRun || len(rep.Templates) == 0 || rep.Templates[0].ID != nil {
+		t.Fatalf("import dry run: %d %+v", s, rep)
+	}
+	if s := c.do("POST", "/api/v1/monitor/import", map[string]any{"pack": "homepage"}, &rep); s != http.StatusOK || rep.Templates[0].Action != "created" || rep.Templates[0].ID == nil {
+		t.Fatalf("import: %d %+v", s, rep)
+	}
+	if s := c.do("POST", "/api/v1/monitor/import", map[string]any{"content": "<zabbix_export/>"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("xml import: %d", s)
+	}
+	var run monitor.TestRun
+	if s := c.do("POST", "/api/v1/monitor/templates/"+rep.Templates[0].ID.String()+"/testrun", map[string]any{"host_id": dev.ID}, &run); s != http.StatusOK || run.Host != "ups" || len(run.Items) == 0 {
+		t.Fatalf("test run: %d %+v", s, run)
+	}
+
+	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)
+	v := e.client()
+	if s, _, _ := v.login("kijker", "een-lang-wachtwoord", ""); s != http.StatusOK {
+		t.Fatal("login viewer")
+	}
+	if s := v.do("GET", "/api/v1/monitor/templates", nil, nil); s != http.StatusOK {
+		t.Fatalf("viewer reads: %d", s)
+	}
+	if s := v.do("DELETE", "/api/v1/monitor/templates/"+tpl.ID, nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer deletes: %d", s)
+	}
+	if s := c.do("DELETE", "/api/v1/monitor/templates/"+tpl.ID, nil, nil); s != http.StatusNoContent {
+		t.Fatalf("delete: %d", s)
+	}
+}

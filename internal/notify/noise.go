@@ -46,7 +46,9 @@ const (
 
 // standalone zijn meldingen die altijd los gaan: overzichten, herinneringen
 // en "werkt weer" (wie hoorde dat iets plat lag, moet dat meteen zien).
-var standalone = map[string]bool{"daily": true, "weekly": true, "remind": true, "service.up": true, "certificates": true, "test": true}
+var standalone = map[string]bool{"daily": true, "weekly": true, "remind": true, "service.up": true, "certificates": true, "test": true,
+	// Reminders of an alert action repeat on purpose.
+	"monitor.problem_escalated": true}
 
 // eventLabels zijn de namen van meldingen die niet uit het logboek komen.
 var eventLabels = map[string]string{
@@ -76,6 +78,13 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 			s.logOutcome(ctx, m, OutcomeRepeat, 0)
 		}
 		msgs = keep
+	}
+	// Alert actions name channels; if none of them exists any more, the
+	// message goes to every channel rather than nowhere.
+	for i := range msgs {
+		if msgs[i].Channels != nil && !anyChannel(st.Channels, msgs[i].Channels) {
+			msgs[i].Channels = nil
+		}
 	}
 	// Backlog 201: tijdens de stille uren gaat wat niet kritiek is alleen
 	// naar de kanalen die de stille uren niet volgen.
@@ -114,7 +123,7 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 	for _, m := range rest {
 		// Een probleem met een ID gaat altijd los: Opgelost moet het kunnen
 		// vervangen.
-		if bundle && !standalone[m.Event] && m.Seq == "" {
+		if bundle && !standalone[m.Event] && m.Seq == "" && m.Channels == nil {
 			bundled = append(bundled, m)
 		} else {
 			loose = append(loose, m)
@@ -169,6 +178,17 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 
 func (s *Service) sendAll(ctx context.Context, st Settings, sec map[string]Secret, m Message) int {
 	n := 0
+	if m.Channels != nil {
+		// Chosen by an alert action: those channels, whatever level they
+		// want (deliver already dropped the ones in quiet hours).
+		for _, c := range st.Channels {
+			if slices.Contains(m.Channels, c.ID) {
+				s.sendTo(ctx, c, sec, m)
+				n++
+			}
+		}
+		return n
+	}
 	for _, c := range st.Channels {
 		if c.wants(m) {
 			s.sendTo(ctx, c, sec, m)
@@ -641,4 +661,14 @@ func (s *Service) noiseTitles(ctx context.Context, by map[string]*NoiseSource, d
 		}
 	}
 	return rows.Err()
+}
+
+// anyChannel says whether one of ids is still a configured channel.
+func anyChannel(chans []Channel, ids []string) bool {
+	for _, c := range chans {
+		if slices.Contains(ids, c.ID) {
+			return true
+		}
+	}
+	return false
 }

@@ -23,7 +23,7 @@ import { tr, fmtLocale } from "@/lib/tr";
 // Instellingen → Meldingen: wat er misgaat komt naar je telefoon (ntfy,
 // Telegram …), ook als ClusterForge niet open staat.
 
-type Kind = "ntfy" | "discord" | "slack" | "telegram" | "webhook";
+type Kind = "ntfy" | "discord" | "slack" | "telegram" | "webhook" | "email";
 type Row = {
   id?: string;
   kind: Kind;
@@ -99,6 +99,8 @@ const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
     url: "http(s)-adres",
     token: tr("c.settings.notifycard.bearer_token_optioneel"),
   },
+  // Mail through the Postfix relay that ClusterForge manages.
+  { k: "email", label: tr("c.settings.notifycard.email"), url: tr("c.settings.notifycard.email_to") },
 ];
 
 function errText(e: unknown) {

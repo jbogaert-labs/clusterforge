@@ -257,7 +257,12 @@ type ChannelStatus struct {
 
 // send stuurt naar één kanaal en onthoudt hoe dat afliep.
 func (s *Service) send(ctx context.Context, c Channel, sec Secret, m Message, test bool) error {
-	err := Send(ctx, s.HTTP, c.Kind, sec, m)
+	var err error
+	if c.Kind == KindEmail {
+		err = s.mail(ctx, sec, m)
+	} else {
+		err = Send(ctx, s.HTTP, c.Kind, sec, m)
+	}
 	st := ChannelStatus{At: s.Now(), OK: err == nil, Test: test}
 	if err != nil {
 		st.Error = err.Error()
@@ -332,6 +337,10 @@ type Service struct {
 	// remind geeft de rode regels die al after openstaan en nog geen
 	// herinnering kregen, en zet ze op herinnerd; zie SetRemind.
 	remind func(ctx context.Context, after time.Duration, repeat bool) ([]Reminder, error)
+
+	// Mailer sends a mail channel's message through the mail relay; nil
+	// makes mail channels fail with a clear error.
+	Mailer func(ctx context.Context, to []string, m Message) error
 
 	// central: de plugin centrale-meldingen (zie SetCentral).
 	centralMu sync.Mutex
@@ -459,7 +468,11 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 		if c.Token != "" {
 			v.Token = c.Token
 		}
-		if err := Check(c.Kind, v); err != nil {
+		if c.Kind == KindEmail {
+			if _, err := MailAddresses(v.URL); err != nil {
+				return Settings{}, err
+			}
+		} else if err := Check(c.Kind, v); err != nil {
 			return Settings{}, err
 		}
 		if c.Name == "" {
@@ -803,6 +816,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 		"cluster.database_replica_healed", "cluster.database_replica_reinit_failed")
 	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, 8/12): altijd.
 	actions = append(actions, SeaweedActions...)
+	// Problems of the plugin monitoring (plan 20/12): always; the event says
+	// whether it alerts.
+	actions = append(actions, MonitorActions...)
 	// VIP van buiten onbereikbaar (plugin vip-bereik, incident 13/12): altijd.
 	actions = append(actions, VIPReachActions...)
 	// ntfy-gebruikers per relay-node gelijkgezet of verschillend (bug 13/12):
@@ -897,6 +913,17 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 			m.Link = r.Link + "/logboek?category=security"
 		}
 		return m, true
+	}
+	if strings.HasPrefix(e.Action, "monitor.problem_") || strings.HasPrefix(e.Action, "monitor.group_") {
+		mm, ok := monitorMessage(e)
+		if !ok {
+			return m, false
+		}
+		mm.At, mm.Event, mm.Cluster, mm.Node = m.At, m.Event, m.Cluster, m.Node
+		if r.Link != "" {
+			mm.Link = r.Link + "/monitor/problems"
+		}
+		return mm, true
 	}
 	if strings.HasPrefix(e.Action, "seaweed.") {
 		// Plugin seaweed-controle (Jonas 8/12): kapotte bestanden in SeaweedFS.
@@ -1754,4 +1781,16 @@ func plural(n int, one, many string) string {
 		return "1 " + one
 	}
 	return fmt.Sprintf("%d %s", n, many)
+}
+
+// mail sends a message to the addresses of a mail channel.
+func (s *Service) mail(ctx context.Context, sec Secret, m Message) error {
+	to, err := MailAddresses(sec.URL)
+	if err != nil {
+		return err
+	}
+	if s.Mailer == nil {
+		return errors.New("mailen kan niet: ClusterForge kent geen Postfix-relay")
+	}
+	return s.Mailer(ctx, to, m)
 }

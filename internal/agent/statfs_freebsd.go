@@ -53,3 +53,13 @@ func sameDevice(a, b string) bool {
 	db, okb := dev(b)
 	return !oka || !okb || da == db
 }
+
+// statInodes gives the number of inodes and the free ones of the file
+// system on path.
+func statInodes(path string) (total, free uint64, ok bool) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(path, &st); err != nil {
+		return 0, 0, false
+	}
+	return st.Files, uint64(max(st.Ffree, 0)), true //nolint:gosec // checked not negative
+}

@@ -142,7 +142,15 @@ type Snapshot struct {
 	// Waiting zijn de actieve nodes met een agent die nog geen heartbeat na
 	// since stuurden.
 	Waiting []string
+	// Offline is the part of Waiting whose last heartbeat is more than
+	// OfflineBefore older than since; Settled does not wait for them. Nodes
+	// that never sent a heartbeat, and nodes in also, are never in it.
+	Offline []string
 }
+
+// OfflineBefore: a node without a heartbeat for this long before an
+// operation started counts as offline and is not waited for.
+const OfflineBefore = 5 * time.Minute
 
 // Owner geeft de enige houder van een VIP.
 func (s Snapshot) Owner(vip string) (Holder, bool) {
@@ -168,6 +176,15 @@ func (g *Gate) Look(ctx context.Context, clusterID uuid.UUID, vips []string, sin
 			continue
 		}
 		if n.HeartbeatAt == nil || !n.HeartbeatAt.After(since) {
+			// A node that was already silent well before since (powered
+			// off, broken) will not come back because of this operation.
+			// It stays in Waiting (a failover preflight must see it), and
+			// is also listed in Offline so Settled does not wait for it.
+			// A node without any heartbeat yet, or one in also (being
+			// added), is still waited for: it may be coming up.
+			if n.HeartbeatAt != nil && since.Sub(*n.HeartbeatAt) > OfflineBefore && !slices.Contains(also, n.ID) {
+				snap.Offline = append(snap.Offline, n.Hostname)
+			}
 			snap.Waiting = append(snap.Waiting, n.Hostname)
 			continue
 		}
@@ -187,16 +204,22 @@ func (g *Gate) Look(ctx context.Context, clusterID uuid.UUID, vips []string, sin
 func (g *Gate) Settled(ctx context.Context, clusterID uuid.UUID, vips []string, since time.Time, want map[string]uuid.UUID,
 	progress func(string), also ...uuid.UUID) (Snapshot, error) {
 	var snap Snapshot
-	last := ""
+	last, offline := "", ""
 	err := Poll(ctx, g.Poll, func(ctx context.Context) (bool, error) {
 		var err error
 		snap, err = g.Look(ctx, clusterID, vips, since, also...)
 		if err != nil {
 			return false, err
 		}
+		if o := strings.Join(snap.Offline, ", "); o != offline && progress != nil {
+			if o != "" {
+				progress("offline, niet afgewacht: " + o)
+			}
+			offline = o
+		}
 		var waiting []string
-		if len(snap.Waiting) > 0 {
-			waiting = append(waiting, "wacht op een heartbeat van "+strings.Join(snap.Waiting, ", "))
+		if w := slices.DeleteFunc(slices.Clone(snap.Waiting), func(h string) bool { return slices.Contains(snap.Offline, h) }); len(w) > 0 {
+			waiting = append(waiting, "wacht op een heartbeat van "+strings.Join(w, ", "))
 		}
 		for _, v := range vips {
 			h := snap.Holders[v]
@@ -210,14 +233,20 @@ func (g *Gate) Settled(ctx context.Context, clusterID uuid.UUID, vips []string, 
 			}
 		}
 		if len(waiting) > 0 {
-			if msg := strings.Join(waiting, "; "); msg != last && progress != nil {
-				progress(msg)
+			if msg := strings.Join(waiting, "; "); msg != last {
+				if progress != nil {
+					progress(msg)
+				}
 				last = msg
 			}
 			return false, nil
 		}
 		return true, nil
 	})
+	if err != nil && last != "" {
+		// Say what was still missing, not only that the time ran out.
+		err = fmt.Errorf("%s: %w", last, err)
+	}
 	return snap, err
 }
 

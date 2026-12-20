@@ -18,6 +18,16 @@ func statfs(path string) (fsStat, bool) {
 	return fsStat{size: st.Blocks * bs, free: st.Bfree * bs, avail: st.Bavail * bs}, true
 }
 
+// statInodes gives the number of inodes and the free ones of the file
+// system on path.
+func statInodes(path string) (total, free uint64, ok bool) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(path, &st); err != nil {
+		return 0, 0, false
+	}
+	return st.Files, st.Ffree, true
+}
+
 // fileOwner geeft uid en gid van een bestand.
 func fileOwner(fi fs.FileInfo) (uid, gid int, ok bool) {
 	st, ok := fi.Sys().(*syscall.Stat_t)

@@ -443,3 +443,41 @@ exit 0
 		t.Fatalf("journald: %q", j)
 	}
 }
+
+// Plugin monitoring: with the parameter monitoring every node runs a proxy
+// that connects to NATS on the VIP, and VictoriaLogs.
+func TestRenderClusterForgeMonitoring(t *testing.T) {
+	tpl, c := cfContext(t, map[string]any{"monitoring": true}, 2)
+	files, _ := npmFiles(t, tpl, c)
+	for path, want := range map[string][]string{
+		"/opt/cf-clusterforge/mon.yaml": {`command: ["monproxy"]`, `CF_MON_NATS_URL: "tls://192.0.2.60:4222"`, `CF_MON_PROXY_NAME: "cf-02"`,
+			"env_file: /etc/cf-clusterforge/base.env", "victoriametrics/victoria-logs:", "-retention.maxDiskSpaceUsageBytes=15GiB"},
+		"/etc/systemd/system/cf-clusterforge-mon.service": {"ExecStartPre=/usr/bin/test -s /etc/cf-clusterforge/image.env", "mon.yaml"},
+	} {
+		for _, w := range want {
+			if !strings.Contains(files[path], w) {
+				t.Errorf("%s mist %q:\n%s", path, w, files[path])
+			}
+		}
+	}
+	steps, err := tpl.Steps("node", c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, s := range steps {
+		if s.Command != nil && strings.HasPrefix(s.Title, "Monitoringproxy") {
+			found = true
+			if !strings.Contains(s.Command.Run, "if [ -n '1' ]") {
+				t.Errorf("monitoring aan, maar: %s", s.Command.Run)
+			}
+		}
+	}
+	if !found {
+		t.Error("geen stap voor de monitoringproxy")
+	}
+	_, off := cfContext(t, nil, 1)
+	if off.Params["monitoring"] != false {
+		t.Errorf("monitoring staat standaard aan: %v", off.Params["monitoring"])
+	}
+}

@@ -563,7 +563,7 @@ function BootstrapDialog({ guest, pending, submit, onClose }: { guest: PveGuest;
         <p className="text-sm text-slate-600 dark:text-slate-300">
           {tr("p.proxmox.hosts.de_host_zet_cf_agent")}</p>
         <Field label={tr("common.adres_van_clusterforge")} htmlFor="b-server" hint={tr("p.proxmox.hosts.zoals_de_ct_het_bereikt")}>
-          <Input id="b-server" value={server} onChange={(e) => setServer(e.target.value)} placeholder="http://192.168.1.10:8080" />
+          <Input id="b-server" value={server} onChange={(e) => setServer(e.target.value)} placeholder="http://192.0.2.10:8080" />
         </Field>
         <Actions onClose={onClose} pending={pending || !server.trim()} label={tr("p.proxmox.hosts.agent_installeren")} />
       </form>
@@ -838,7 +838,7 @@ function CreateCTDialog({ inv, pending, submit, onClose }: { inv: PveInventory; 
             <Input id="c-vlan" type="number" min={1} max={4094} value={vlan} onChange={(e) => setVlan(e.target.value)} />
           </Field>
           <Field label={tr("common.ip_adres")} htmlFor="c-ip" hint={reserved ? tr("p.proxmox.hosts.de_eerste_drie_adressen_zijn") : tr("p.proxmox.hosts.zoals_192_168_10_150")}>
-            <Input id="c-ip" value={c.address} onChange={(e) => set("address", e.target.value)} placeholder="192.168.10.150/24" />
+            <Input id="c-ip" value={c.address} onChange={(e) => set("address", e.target.value)} placeholder="192.0.2.150/24" />
           </Field>
           <Field label={tr("common.gateway")} htmlFor="c-gw" hint={parsed ? tr("p.proxmox.hosts.leeg_is", { gw: parsed.gw }) : undefined}>
             <Input id="c-gw" value={c.gateway} onChange={(e) => set("gateway", e.target.value)} placeholder={parsed?.gw ?? ""} />

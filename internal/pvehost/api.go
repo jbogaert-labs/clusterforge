@@ -149,23 +149,93 @@ type cacheEntry struct {
 type getCache struct {
 	mu sync.Mutex
 	m  map[string]cacheEntry
+	// refreshing holds the keys whose stale entry is being refreshed in the
+	// background, so a page polling every few seconds starts one refresh.
+	refreshing map[string]bool
+	// gen goes up on every clear, so a background refresh that started
+	// before a change does not put the old answer back.
+	gen uint64
 }
 
 const getCacheTTL = 4 * time.Second
 
+// staleTTL is how long a slow listing may be served from the cache while a
+// fresh copy is fetched in the background.
+const staleTTL = 3 * time.Minute
+
 func (c *getCache) get(k string) (json.RawMessage, bool) {
+	data, fresh, _ := c.lookup(k, time.Now())
+	return data, fresh
+}
+
+// lookup gives the cached answer for k: fresh within getCacheTTL, or stale
+// (ok but not fresh) within staleTTL.
+func (c *getCache) lookup(k string, now time.Time) (data json.RawMessage, fresh, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	e, ok := c.m[k]
-	if !ok || time.Since(e.at) > getCacheTTL {
-		return nil, false
+	e, found := c.m[k]
+	if !found {
+		return nil, false, false
 	}
-	return e.data, true
+	age := now.Sub(e.at)
+	switch {
+	case age <= getCacheTTL:
+		return e.data, true, true
+	case age <= staleTTL:
+		return e.data, false, true
+	}
+	return nil, false, false
+}
+
+// startRefresh marks k as being refreshed; false if a refresh already runs.
+func (c *getCache) startRefresh(k string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.refreshing[k] {
+		return false
+	}
+	if c.refreshing == nil {
+		c.refreshing = map[string]bool{}
+	}
+	c.refreshing[k] = true
+	return true
+}
+
+func (c *getCache) doneRefresh(k string) {
+	c.mu.Lock()
+	delete(c.refreshing, k)
+	c.mu.Unlock()
+}
+
+// slowListing reports whether path is a storage content listing. Listing a
+// Proxmox Backup Server datastore takes several seconds, and the Back-ups
+// page polls it every 30 seconds, so the page sat on "Loading" each time.
+func slowListing(path string) bool {
+	return strings.HasPrefix(path, "/nodes/") && strings.Contains(path, "/storage/") && strings.HasSuffix(path, "/content")
 }
 
 func (c *getCache) put(k string, v json.RawMessage) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.putLocked(k, v)
+}
+
+// putIf stores v only if the cache was not cleared since generation gen.
+func (c *getCache) putIf(gen uint64, k string, v json.RawMessage) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.gen == gen {
+		c.putLocked(k, v)
+	}
+}
+
+func (c *getCache) generation() uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.gen
+}
+
+func (c *getCache) putLocked(k string, v json.RawMessage) {
 	if c.m == nil || len(c.m) > 500 {
 		c.m = map[string]cacheEntry{}
 	}
@@ -174,6 +244,7 @@ func (c *getCache) put(k string, v json.RawMessage) {
 
 func (c *getCache) clear() {
 	c.mu.Lock()
+	c.gen++
 	c.m = nil
 	c.mu.Unlock()
 }
@@ -193,12 +264,41 @@ func (s *Service) Get(ctx context.Context, dcID, path string, params map[string]
 		return nil, err
 	}
 	key := h.NodeID.String() + path + "?" + canonical(params)
-	if v, ok := s.cache.get(key); ok {
+	v, fresh, ok := s.cache.lookup(key, time.Now())
+	if fresh {
+		return v, nil
+	}
+	if ok && slowListing(path) {
+		// Serve the last answer now and refresh it in the background.
+		// A change through Call clears the cache, so a deleted or new
+		// backup is never hidden behind a stale entry.
+		if s.cache.startRefresh(key) {
+			go func() {
+				defer s.cache.doneRefresh(key)
+				ctx, cancel := context.WithTimeout(context.Background(), protocol.PVERequestTimeout)
+				defer cancel()
+				gen := s.cache.generation()
+				res, err := s.bus.PVE(ctx, h.NodeID, req)
+				switch {
+				case err != nil:
+					s.log.Debug("Proxmox-lijst verversen mislukt", "path", path, "err", err)
+				case res.Error != "":
+					s.log.Debug("Proxmox-lijst verversen mislukt", "path", path, "err", res.Error)
+				default:
+					s.cache.putIf(gen, key, res.Data)
+				}
+			}()
+		}
 		return v, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, protocol.PVERequestTimeout)
 	defer cancel()
-	res, err := s.bus.PVE(ctx, h.NodeID, req)
+	return s.fetch(ctx, h.NodeID, key, req)
+}
+
+// fetch asks the host and caches the answer under key.
+func (s *Service) fetch(ctx context.Context, node uuid.UUID, key string, req protocol.PVERequest) (json.RawMessage, error) {
+	res, err := s.bus.PVE(ctx, node, req)
 	if err != nil {
 		return nil, err
 	}

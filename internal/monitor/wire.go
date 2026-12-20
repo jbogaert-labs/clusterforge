@@ -1,0 +1,142 @@
+package monitor
+
+import (
+	"time"
+
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
+)
+
+// The messages between the server and the monitoring proxies (cf-monproxy).
+// They travel over the embedded NATS of the server, below cf.mon, which is
+// the only part of NATS a proxy may use.
+const (
+	// SubjectHello: every proxy says hello every HelloEvery.
+	SubjectHello = "cf.mon.hello"
+	// SubjectCheckAny: a check any proxy may run (queue group QueueGroup).
+	SubjectCheckAny = "cf.mon.check"
+	// QueueGroup spreads SubjectCheckAny over the proxies.
+	QueueGroup = "cfmon"
+	// HelloEvery is how often a proxy says hello; after ProxyDeadAfter
+	// without one the server moves its hosts to the other proxies.
+	HelloEvery     = 15 * time.Second
+	ProxyDeadAfter = 90 * time.Second
+	// TokenSecret is the name of the proxy token in server_secrets.
+	TokenSecret = "monproxy_token"
+	// NATSCertSecret is the TLS certificate of NATS; a proxy pins it.
+	NATSCertSecret = "nats_tls_cert"
+)
+
+// SubjectCheck is where one proxy takes the checks meant for it.
+func SubjectCheck(proxy string) string { return "cf.mon.proxy." + proxy + ".check" }
+
+// Hello is what a proxy reports about itself.
+type Hello struct {
+	Name      string     `json:"name"`
+	Hostname  string     `json:"hostname"`
+	Address   string     `json:"address"`
+	Version   string     `json:"version"`
+	StartedAt time.Time  `json:"started_at"`
+	LogsOK    bool       `json:"logs_ok"`
+	Stats     ProxyStats `json:"stats"`
+	// Networks are the networks (CIDR) the proxy sits in; hosts in one of
+	// them go to this proxy first.
+	Networks []string `json:"networks,omitempty"`
+}
+
+// ProxyStats are the counters of a proxy since it started.
+type ProxyStats struct {
+	Checks   int64 `json:"checks"`
+	Failures int64 `json:"failures"`
+	LogLines int64 `json:"log_lines"`
+	// SyslogReceived and SyslogDropped count the syslog lines the proxy
+	// took and the ones it had to drop (VictoriaLogs too slow or away).
+	SyslogReceived int64 `json:"syslog_received,omitempty"`
+	SyslogDropped  int64 `json:"syslog_dropped,omitempty"`
+	// SyslogPort is the port the proxy takes syslog on (UDP and TCP); 0
+	// when the receiver is off.
+	SyslogPort int `json:"syslog_port,omitempty"`
+	// NATSPending are the messages waiting in the proxy's subscriptions:
+	// a growing number means the proxy cannot keep up.
+	NATSPending int64 `json:"nats_pending,omitempty"`
+	// LogsDisk and MetricsDisk are the disk use of the VictoriaLogs and
+	// VictoriaMetrics next to the proxy; nil when unknown.
+	LogsDisk    *DiskStats `json:"logs_disk,omitempty"`
+	MetricsDisk *DiskStats `json:"metrics_disk,omitempty"`
+}
+
+// DiskStats is the data size and the free space of a store, in bytes.
+type DiskStats struct {
+	Data int64 `json:"data"`
+	Free int64 `json:"free"`
+}
+
+// CheckRequest asks a proxy to read one item key for an address.
+type CheckRequest struct {
+	Key     string `json:"key"`
+	Address string `json:"address"`
+	// Timeout in seconds; 0 means 3.
+	Timeout int `json:"timeout,omitempty"`
+	// Params are the item parameters the check needs: the request of an
+	// HTTP agent item, or the steps of a web scenario (step 18).
+	Params map[string]any `json:"params,omitempty"`
+}
+
+// CheckResult is the answer of a proxy. Error is set when the item is not
+// supported or could not be read; Value is then empty.
+type CheckResult struct {
+	Value  string  `json:"value"`
+	Error  string  `json:"error,omitempty"`
+	Proxy  string  `json:"proxy"`
+	TookMS float64 `json:"took_ms"`
+}
+
+// ParseKey splits an item key in its name and parameters, the way Zabbix
+// does: net.tcp.service[http,"10.0.0.1",80] gives net.tcp.service and
+// [http 10.0.0.1 80]. Quoted parameters lose their quotes; an array
+// parameter ([a,b]) stays as written.
+func ParseKey(key string) (string, []string) { return protocol.ParseItemKey(key) }
+
+// SubjectLogs is where one proxy answers LogsQL queries on its
+// VictoriaLogs (plugin firewall-logs and the stored logs).
+func SubjectLogs(proxy string) string { return "cf.mon.proxy." + proxy + ".logs" }
+
+// LogQuery asks a proxy to run a LogsQL query on its VictoriaLogs.
+type LogQuery struct {
+	Query string    `json:"query"`
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+	// Limit is the most rows; at most MaxLogRows.
+	Limit int `json:"limit"`
+}
+
+// MaxLogRows is the most rows one proxy returns for a LogQuery.
+const MaxLogRows = 5000
+
+// LogResult is the answer of a proxy to a LogQuery: the rows as
+// VictoriaLogs returned them (field → value).
+type LogResult struct {
+	Rows      []map[string]string `json:"rows"`
+	Truncated bool                `json:"truncated,omitempty"`
+	Error     string              `json:"error,omitempty"`
+	Proxy     string              `json:"proxy"`
+}
+
+// SubjectLogsIngest: the server hands collected log lines to any proxy
+// (queue group QueueGroup), which writes them to its VictoriaLogs.
+const SubjectLogsIngest = "cf.mon.logs.ingest"
+
+// LogIngest is a batch of lines for VictoriaLogs (_msg, _time, host, app
+// and the other fields), at most MaxIngestLines.
+type LogIngest struct {
+	Entries []map[string]string `json:"entries"`
+}
+
+// MaxIngestLines is the most lines in one LogIngest.
+const MaxIngestLines = 2000
+
+// LogIngestResult is the answer of the proxy.
+type LogIngestResult struct {
+	Written int    `json:"written"`
+	Error   string `json:"error,omitempty"`
+	Proxy   string `json:"proxy"`
+}

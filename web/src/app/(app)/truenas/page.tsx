@@ -351,14 +351,16 @@ type UpdateCheck = { status?: string; version?: string; changes?: unknown[]; not
 type UpdateStatus = { status?: { current_version?: { version?: string }; new_version?: { version?: string } | null } };
 
 function UpdatesCard({ srv, current, admin, runner }: { srv: TrueNASServer; current?: string; admin: boolean; runner: Runner }) {
-  const old = useTrueNASGet<UpdateCheck>(srv.node_id, "update.check_available", undefined, { refetch: false });
-  const neu = useTrueNASGet<UpdateStatus>(srv.node_id, "update.status", undefined, { refetch: false, enabled: old.isError });
+  // update.status exists since TrueNAS 25.10 (and is the only method on 27);
+  // update.check_available only on older versions, so ask it only as fallback.
+  const neu = useTrueNASGet<UpdateStatus>(srv.node_id, "update.status", undefined, { refetch: false });
+  const old = useTrueNASGet<UpdateCheck>(srv.node_id, "update.check_available", undefined, { refetch: false, enabled: neu.isError });
   const [ask, setAsk] = useState<"" | "update" | "reboot">("");
   const [typed, setTyped] = useState("");
-  const available = old.data ? (old.data.status === "AVAILABLE" ? old.data.version || tr("p.truenas.nieuwe_versie") : "") : (neu.data?.status?.new_version?.version ?? "");
+  const available = neu.data ? (neu.data.status?.new_version?.version ?? "") : old.data?.status === "AVAILABLE" ? old.data.version || tr("p.truenas.nieuwe_versie") : "";
   const checking = old.isFetching || neu.isFetching;
   const failed = old.isError && neu.isError;
-  const method = old.data ? "update.update" : "update.run";
+  const method = neu.data ? "update.run" : "update.update";
   const word = ask === "update" ? "update" : "herstarten";
   return (
     <Card title={tr("common.updates")}>
@@ -376,7 +378,7 @@ function UpdatesCard({ srv, current, admin, runner }: { srv: TrueNASServer; curr
         )}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="secondary" disabled={checking} onClick={() => void (old.isError ? neu.refetch() : old.refetch())}>
+        <Button variant="secondary" disabled={checking} onClick={() => void (neu.isError ? old.refetch() : neu.refetch())}>
           {tr("p.truenas.opnieuw_controleren")}</Button>
         {admin && available && (
           <Button onClick={() => (setAsk("update"), setTyped(""))} disabled={runner.pending}>

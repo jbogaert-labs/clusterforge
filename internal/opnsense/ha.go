@@ -620,6 +620,10 @@ type Drift struct {
 	// Own zijn de onderdelen die op elke firewall anders horen te zijn en
 	// niet meetellen.
 	Own []string `json:"own"`
+	// Warning is set when the CARP roles are not as expected (no single
+	// MASTER, a node that is not BACKUP). Comparing is still possible and
+	// useful then; only changes are refused.
+	Warning string `json:"warning,omitempty"`
 }
 
 // ownSections verschillen altijd tussen master en backup.
@@ -631,10 +635,12 @@ func (s *Service) Drift(ctx context.Context, id uuid.UUID) (Drift, error) {
 	if err != nil {
 		return Drift{}, err
 	}
-	if !ck.OK {
+	ref, others, warning, ok := driftPeers(ck)
+	if !ok {
 		return Drift{}, ValidationError{ck.Why}
 	}
-	d := Drift{Master: ck.Master.Hostname, Rows: []DriftRow{}, SyncItems: ck.Master.Facts.HA.SyncItems, Own: ownSections}
+	ck.Master, ck.Backup = ref, others
+	d := Drift{Master: ck.Master.Hostname, Rows: []DriftRow{}, SyncItems: ck.Master.Facts.HA.SyncItems, Own: ownSections, Warning: warning}
 	if d.SyncItems == nil {
 		d.SyncItems = []string{}
 	}
@@ -657,6 +663,43 @@ func (s *Service) Drift(ctx context.Context, id uuid.UUID) (Drift, error) {
 		d.Rows = append(d.Rows, row)
 	}
 	return d, nil
+}
+
+// driftPeers picks the firewall to compare against and the ones to compare.
+// Viewing drift only reads configuration, so it must not be refused when the
+// CARP roles are wrong (that is exactly when drift is interesting): the
+// preflight for changes is only used to pick the reference. When it fails,
+// the reference is the MASTER of the cluster, else the first node that
+// reports MASTER, else the first node, as long as its API can be read; the
+// reason the preflight failed is returned as a warning.
+func driftPeers(ck Check) (ref *Firewall, others []Firewall, warning string, ok bool) {
+	if ck.OK {
+		return ck.Master, ck.Backup, "", true
+	}
+	nodes := ck.Cluster.Nodes
+	if len(nodes) == 0 {
+		return nil, nil, "", false
+	}
+	pick := -1
+	if ck.Cluster.Master != nil {
+		pick = slices.IndexFunc(nodes, func(n Firewall) bool { return n.NodeID == *ck.Cluster.Master })
+	}
+	if pick < 0 {
+		pick = slices.IndexFunc(nodes, func(n Firewall) bool { return n.Role == "master" })
+	}
+	if pick < 0 {
+		pick = 0
+	}
+	if r := nodes[pick]; r.Why != "" || r.Facts == nil || !r.Facts.API.OK {
+		return nil, nil, "", false
+	}
+	m := nodes[pick]
+	for i, n := range nodes {
+		if i != pick {
+			others = append(others, n)
+		}
+	}
+	return &m, others, ck.Why, true
 }
 
 func driftSections(a, b map[string]string) []string {

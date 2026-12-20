@@ -332,7 +332,7 @@ export const originLabel: Record<string, string> = {
   docker: tr("common.docker"),
 };
 
-/** Een regel als korte tekst: 2379/tcp van 192.168.103.243. */
+/** Een regel als korte tekst: 2379/tcp van 192.0.2.243. */
 export function ruleText(r: FirewallRule) {
   const port = r.port ? `${r.port}/${r.proto}` : r.proto;
   const from = r.from === "any" ? "iedereen" : r.from;

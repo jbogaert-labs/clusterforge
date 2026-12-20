@@ -260,3 +260,23 @@ func TestBuildMediaPlatformPostgres(t *testing.T) {
 		t.Errorf("5432 hoort bij PostgreSQL/Patroni: %+v", e)
 	}
 }
+
+func TestBuildIgnoresTransientRPCClients(t *testing.T) {
+	in := Input{Settings: testSettings, Ports: []Port{
+		{Proto: "tcp", Addr: "0.0.0.0", Port: 22, Process: "sshd", Listening: true},
+		{Proto: "udp", Addr: "0.0.0.0", Port: 619, Process: "showmount", Listening: true},
+		{Proto: "udp", Addr: "0.0.0.0", Port: 750, Process: "showmount"},
+		{Proto: "udp", Addr: "0.0.0.0", Port: 812, Process: "rpcinfo", Listening: true},
+	}}
+	p := Build(in)
+	for _, port := range []string{"619", "750", "812"} {
+		if e := findEntry(p, "udp", port); e != nil {
+			t.Errorf("udp/%s from an RPC client must not be in the plan: %+v", port, e)
+		}
+	}
+	before := p.Hash
+	in.Ports[1].Port = 633 // the next showmount run picks another source port
+	if Build(in).Hash != before {
+		t.Error("a new showmount source port changed the plan hash")
+	}
+}

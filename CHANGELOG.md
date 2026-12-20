@@ -10,6 +10,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Added
+
+- Monitoring maintenance windows: one-time, daily, weekly or monthly periods (by day of the month or the first to last weekday) for hosts, clusters or host tags, with an optional time zone and validity range. Problems in a window open held back and alert when it ends if they are still there; a window without data collection also drops the values of its hosts. New page *Monitoring → Maintenance* and API `/monitor/maintenances`; migration 00273.
+
 ### Changed
 
 - Monitoring uses its own names: imported templates call the "Zabbix agent" simply the agent (for example *Linux by agent*), and the screens speak of item keys, trigger expressions and base templates. Templates imported earlier are renamed by migration 00272. Zabbix is only named where you import or migrate from it.

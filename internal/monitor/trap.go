@@ -51,6 +51,9 @@ type TrapValue struct {
 type TrapBatch struct {
 	Source string      `json:"source"`
 	Values []TrapValue `json:"data"`
+	// SNMP are SNMP traps as text, all from the device at Source
+	// (snmptrap.go).
+	SNMP []string `json:"snmp,omitempty"`
 }
 
 // TrapResult says how a batch went, as the sender protocol reports it.
@@ -91,8 +94,8 @@ func (s *Service) trapConfig(ctx context.Context) (*engConfig, error) {
 // IngestTrap keeps the values of a batch that match a trap item.
 func (s *Service) IngestTrap(ctx context.Context, b TrapBatch) (TrapResult, error) {
 	start := time.Now()
-	res := TrapResult{Total: len(b.Values)}
-	if len(b.Values) > MaxTrapValues {
+	res := TrapResult{Total: len(b.Values) + len(b.SNMP)}
+	if len(b.Values) > MaxTrapValues || len(b.SNMP) > maxSNMPTraps {
 		return res, invalid("hoogstens %d waarden per keer", MaxTrapValues)
 	}
 	cfg, err := s.trapConfig(ctx)
@@ -140,8 +143,49 @@ func (s *Service) IngestTrap(ctx context.Context, b TrapBatch) (TrapResult, erro
 		s.ingestValue(ctx, cfg, h, v.Key, v.Value, "", at)
 		res.Processed++
 	}
+	if len(b.SNMP) > 0 {
+		s.ingestSNMPTraps(ctx, cfg, src, b.SNMP, &res)
+	}
 	res.Seconds = time.Since(start).Seconds()
 	return res, nil
+}
+
+// ingestSNMPTraps keeps SNMP traps on the items of the host at src.
+func (s *Service) ingestSNMPTraps(ctx context.Context, cfg *engConfig, src netip.Addr, traps []string, res *TrapResult) {
+	var h *engHost
+	if src.IsValid() {
+		for _, c := range cfg.hosts {
+			if a, err := netip.ParseAddr(c.address); err == nil && a.Unmap() == src.Unmap() {
+				h = c
+				break
+			}
+		}
+	}
+	for _, text := range traps {
+		if h == nil {
+			res.Failed++
+			if len(res.Errors) < 20 {
+				res.Errors = append(res.Errors, "SNMP-trap van "+src.String()+": geen host met dat adres")
+			}
+			continue
+		}
+		if len(text) > maxTrapValue {
+			text = text[:maxTrapValue]
+		}
+		keys := snmpTrapKeys(cfg.hostItems(h), text)
+		if len(keys) == 0 {
+			res.Failed++
+			if len(res.Errors) < 20 {
+				res.Errors = append(res.Errors, "SNMP-trap van "+h.name+": geen snmptrap-item dat past")
+			}
+			continue
+		}
+		now := time.Now()
+		for _, k := range keys {
+			s.ingestValue(ctx, cfg, h, k, text, "", now)
+		}
+		res.Processed++
+	}
 }
 
 // trapAllowed checks params.allowed_hosts of the item against the sender.

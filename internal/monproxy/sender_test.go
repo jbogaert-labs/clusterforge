@@ -9,6 +9,9 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/gosnmp/gosnmp"
 
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
 )
@@ -84,4 +87,56 @@ func TestSenderProtocol(t *testing.T) {
 		t.Fatal("answered a non-sender request")
 	}
 	_ = c.Close()
+}
+
+func TestSNMPTrapReceiver(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	got := make(chan monitor.TrapBatch, 2)
+	handIn := func(_ context.Context, b monitor.TrapBatch) (monitor.TrapResult, error) {
+		got <- b
+		return monitor.TrapResult{Processed: 1, Total: 1}, nil
+	}
+	st := &trapStats{}
+	// Find a free UDP port.
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := pc.LocalAddr().(*net.UDPAddr)
+	_ = pc.Close()
+	if _, err := listenSNMPTraps(ctx, addr.String(), []string{"ups"}, handIn, st); err != nil {
+		t.Fatal(err)
+	}
+	send := func(community string) {
+		g := &gosnmp.GoSNMP{Target: "127.0.0.1", Port: uint16(addr.Port), Community: community, Version: gosnmp.Version2c, Timeout: time.Second}
+		if err := g.Connect(); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = g.Conn.Close() }()
+		_, err := g.SendTrap(gosnmp.SnmpTrap{Variables: []gosnmp.SnmpPDU{
+			{Name: ".1.3.6.1.6.3.1.1.4.1.0", Type: gosnmp.ObjectIdentifier, Value: ".1.3.6.1.4.1.318.0.5"},
+			{Name: ".1.3.6.1.4.1.318.2.3.3.0", Type: gosnmp.OctetString, Value: "On battery"},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("public")
+	send("ups")
+	select {
+	case b := <-got:
+		if b.Source != "127.0.0.1" || len(b.SNMP) != 1 || !strings.Contains(b.SNMP[0], "1.3.6.1.4.1.318.0.5") || !strings.Contains(b.SNMP[0], `"On battery"`) {
+			t.Fatalf("batch %+v", b)
+		}
+		if strings.Contains(b.SNMP[0], "ups") {
+			t.Fatalf("community leaked into the text: %s", b.SNMP[0])
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no trap handed in")
+	}
+	time.Sleep(100 * time.Millisecond)
+	if st.received.Load() != 1 || st.refused.Load() != 1 {
+		t.Fatalf("stats %d received, %d refused", st.received.Load(), st.refused.Load())
+	}
 }

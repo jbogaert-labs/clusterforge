@@ -54,6 +54,12 @@ type Options struct {
 	// SenderAddr is where the proxy takes values in the sender protocol of
 	// Zabbix (CF_MON_SENDER_ADDR, for example :10051); empty is off.
 	SenderAddr string
+	// SNMPTrapAddr is where the proxy takes SNMP traps over UDP
+	// (CF_MON_SNMPTRAP_ADDR, for example :10162); empty is off.
+	SNMPTrapAddr string
+	// SNMPTrapCommunities limit the traps heard to these communities
+	// (CF_MON_SNMPTRAP_COMMUNITIES); empty hears all.
+	SNMPTrapCommunities []string
 	// VMURL is the VictoriaMetrics next to the proxy (CF_MON_VM_URL); the
 	// proxy reports its disk use for the self-monitoring.
 	VMURL string
@@ -67,16 +73,18 @@ type Options struct {
 func FromEnv(version string) Options {
 	host, _ := os.Hostname()
 	o := Options{
-		DatabaseURL: os.Getenv("CF_DATABASE_URL"),
-		NATSURL:     os.Getenv("CF_MON_NATS_URL"),
-		Name:        os.Getenv("CF_MON_PROXY_NAME"),
-		Address:     os.Getenv("CF_MON_ADDRESS"),
-		LogsURL:     strings.TrimRight(os.Getenv("CF_MON_LOGS_URL"), "/"),
-		SyslogAddr:  os.Getenv("CF_MON_SYSLOG_ADDR"),
-		SenderAddr:  os.Getenv("CF_MON_SENDER_ADDR"),
-		VMURL:       strings.TrimRight(os.Getenv("CF_MON_VM_URL"), "/"),
-		Networks:    splitList(os.Getenv("CF_MON_NETWORKS")),
-		Version:     version,
+		DatabaseURL:         os.Getenv("CF_DATABASE_URL"),
+		NATSURL:             os.Getenv("CF_MON_NATS_URL"),
+		Name:                os.Getenv("CF_MON_PROXY_NAME"),
+		Address:             os.Getenv("CF_MON_ADDRESS"),
+		LogsURL:             strings.TrimRight(os.Getenv("CF_MON_LOGS_URL"), "/"),
+		SyslogAddr:          os.Getenv("CF_MON_SYSLOG_ADDR"),
+		SenderAddr:          os.Getenv("CF_MON_SENDER_ADDR"),
+		SNMPTrapAddr:        os.Getenv("CF_MON_SNMPTRAP_ADDR"),
+		SNMPTrapCommunities: splitList(os.Getenv("CF_MON_SNMPTRAP_COMMUNITIES")),
+		VMURL:               strings.TrimRight(os.Getenv("CF_MON_VM_URL"), "/"),
+		Networks:            splitList(os.Getenv("CF_MON_NETWORKS")),
+		Version:             version,
 	}
 	switch o.SyslogAddr {
 	case "":
@@ -87,6 +95,10 @@ func FromEnv(version string) Options {
 	switch o.SenderAddr {
 	case "off", "0", "false":
 		o.SenderAddr = ""
+	}
+	switch o.SNMPTrapAddr {
+	case "off", "0", "false":
+		o.SNMPTrapAddr = ""
 	}
 	if o.NATSURL == "" {
 		o.NATSURL = "tls://server:4222"
@@ -130,6 +142,7 @@ type Proxy struct {
 	logsHTTP *http.Client
 	syslog   *receiver
 	sender   *senderStats
+	traps    *trapStats
 	// subs are the NATS subscriptions, for the backlog in the stats.
 	subs []*nats.Subscription
 }
@@ -245,7 +258,15 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 			p.sender = st
 		}
 	}
-	log.Info("monproxy gestart", "syslog", opt.SyslogAddr, "sender", opt.SenderAddr, "name", opt.Name, "nats", opt.NATSURL, "logs", opt.LogsURL)
+	if opt.SNMPTrapAddr != "" {
+		st := &trapStats{}
+		if _, err := listenSNMPTraps(ctx, opt.SNMPTrapAddr, opt.SNMPTrapCommunities, natsHandIn(nc), st); err != nil {
+			log.Warn("monproxy: SNMP-trapontvanger niet gestart", "err", err)
+		} else {
+			p.traps = st
+		}
+	}
+	log.Info("monproxy gestart", "syslog", opt.SyslogAddr, "sender", opt.SenderAddr, "snmptrap", opt.SNMPTrapAddr, "name", opt.Name, "nats", opt.NATSURL, "logs", opt.LogsURL)
 	t := time.NewTicker(monitor.HelloEvery)
 	defer t.Stop()
 	for {
@@ -274,6 +295,11 @@ func (p *Proxy) hello(ctx context.Context, nc *nats.Conn) {
 		h.Stats.SenderReceived = p.sender.received.Load()
 		h.Stats.SenderFailed = p.sender.failed.Load()
 		h.Stats.SenderPort = portOf(p.opt.SenderAddr)
+	}
+	if p.traps != nil {
+		h.Stats.SNMPTrapsReceived = p.traps.received.Load()
+		h.Stats.SNMPTrapsRefused = p.traps.refused.Load()
+		h.Stats.SNMPTrapPort = portOf(p.opt.SNMPTrapAddr)
 	}
 	for _, sub := range p.subs {
 		if n, _, err := sub.Pending(); err == nil {

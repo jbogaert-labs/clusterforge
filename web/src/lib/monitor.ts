@@ -1,0 +1,124 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { components } from "@/lib/api/schema";
+import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
+
+// Monitoring plugin (plan 20/12): ClusterForge's own Zabbix-style
+// monitoring. Follows internal/monitor.
+
+export type MonTemplate = components["schemas"]["MonTemplate"];
+export type MonTemplateDetail = components["schemas"]["MonTemplateDetail"];
+export type MonTemplateInput = components["schemas"]["MonTemplateInput"];
+export type MonItem = components["schemas"]["MonItem"];
+export type MonItemInput = components["schemas"]["MonItemInput"];
+export type MonTrigger = components["schemas"]["MonTrigger"];
+export type MonTriggerInput = components["schemas"]["MonTriggerInput"];
+export type MonLink = components["schemas"]["MonLink"];
+export type MonLinkInput = components["schemas"]["MonLinkInput"];
+export type MonHost = components["schemas"]["MonHost"];
+export type MonHostInput = components["schemas"]["MonHostInput"];
+export type MonTag = components["schemas"]["MonTag"];
+export type MonMacro = components["schemas"]["MonMacro"];
+
+const root = ["monitor"];
+
+export function useMonTemplates() {
+  return useQuery({ queryKey: [...root, "templates"], queryFn: () => call<MonTemplate[]>("GET", "/monitor/templates") });
+}
+
+export function useMonTemplate(id: string | null) {
+  return useQuery({
+    queryKey: [...root, "template", id],
+    queryFn: () => call<MonTemplateDetail>("GET", `/monitor/templates/${id}`),
+    enabled: !!id,
+  });
+}
+
+export function useMonHosts() {
+  return useQuery({ queryKey: [...root, "hosts"], queryFn: () => call<MonHost[]>("GET", "/monitor/hosts") });
+}
+
+// useMonMutation runs a write and refreshes everything of the plugin.
+export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: root }),
+  });
+}
+
+export const monApi = {
+  createTemplate: (b: MonTemplateInput) => call<MonTemplate>("POST", "/monitor/templates", b),
+  updateTemplate: (id: string, b: MonTemplateInput) => call<MonTemplate>("PUT", `/monitor/templates/${id}`, b),
+  deleteTemplate: (id: string) => call<void>("DELETE", `/monitor/templates/${id}`),
+  createItem: (tpl: string, b: MonItemInput) => call<MonItem>("POST", `/monitor/templates/${tpl}/items`, b),
+  updateItem: (id: string, b: MonItemInput) => call<MonItem>("PUT", `/monitor/items/${id}`, b),
+  deleteItem: (id: string) => call<void>("DELETE", `/monitor/items/${id}`),
+  createTrigger: (tpl: string, b: MonTriggerInput) => call<MonTrigger>("POST", `/monitor/templates/${tpl}/triggers`, b),
+  updateTrigger: (id: string, b: MonTriggerInput) => call<MonTrigger>("PUT", `/monitor/triggers/${id}`, b),
+  deleteTrigger: (id: string) => call<void>("DELETE", `/monitor/triggers/${id}`),
+  createLink: (tpl: string, b: MonLinkInput) => call<MonLink>("POST", `/monitor/templates/${tpl}/links`, b),
+  deleteLink: (id: string) => call<void>("DELETE", `/monitor/links/${id}`),
+  createHost: (b: MonHostInput) => call<MonHost>("POST", "/monitor/hosts", b),
+  updateHost: (id: string, b: MonHostInput) => call<MonHost>("PUT", `/monitor/hosts/${id}`, b),
+  deleteHost: (id: string) => call<void>("DELETE", `/monitor/hosts/${id}`),
+};
+
+// Severity 0-5 as in Zabbix.
+export function severityLabel(s: number): string {
+  return [
+    tr("p.monitor.sev_0"),
+    tr("p.monitor.sev_1"),
+    tr("p.monitor.sev_2"),
+    tr("p.monitor.sev_3"),
+    tr("p.monitor.sev_4"),
+    tr("p.monitor.sev_5"),
+  ][s] ?? String(s);
+}
+
+export function severityTone(s: number): "slate" | "blue" | "amber" | "red" {
+  if (s >= 4) return "red";
+  if (s >= 2) return "amber";
+  if (s === 1) return "blue";
+  return "slate";
+}
+
+export function modeLabel(m: string): string {
+  if (m === "cf") return tr("p.monitor.mode_cf");
+  if (m === "both") return tr("p.monitor.mode_both");
+  return tr("p.monitor.mode_zabbix");
+}
+
+// Tags are edited as "tag=value, tag2=value2".
+export function tagsToText(tags: MonTag[]): string {
+  return tags.map((t) => (t.value ? `${t.tag}=${t.value}` : t.tag)).join(", ");
+}
+
+export function textToTags(s: string): MonTag[] {
+  return s
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => {
+      const [tag, ...rest] = p.split("=");
+      return { tag: tag.trim(), value: rest.join("=").trim() };
+    });
+}
+
+// Macros are edited one per line: {$NAME}=value.
+export function macrosToText(ms: MonMacro[]): string {
+  return ms.map((m) => `${m.macro}=${m.value}`).join("\n");
+}
+
+export function textToMacros(s: string): MonMacro[] {
+  return s
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const i = l.indexOf("=");
+      return i < 0 ? { macro: l, value: "" } : { macro: l.slice(0, i).trim(), value: l.slice(i + 1).trim() };
+    });
+}

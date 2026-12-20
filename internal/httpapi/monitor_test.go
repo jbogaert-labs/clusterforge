@@ -1,0 +1,83 @@
+package httpapi
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/Jonasz1996/clusterforge/internal/store"
+)
+
+// TestMonitorPlugin (plan 20/12): the monitoring plugin is off by default;
+// on, an admin builds a template with an item, a trigger and a role link,
+// the nodes show up as hosts, and a viewer can read but not write.
+func TestMonitorPlugin(t *testing.T) {
+	e, c := adminClient(t)
+	var off aiErr
+	if s := c.do("GET", "/api/v1/monitor/templates", nil, &off); s != http.StatusNotFound || off.Error != "plugin_off" {
+		t.Fatalf("plugin off: %d %+v", s, off)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/monitoring", map[string]any{"enabled": true}, nil); s != http.StatusOK {
+		t.Fatalf("plugin on: %d", s)
+	}
+	if err := e.api.plugins.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(t.Context(), `INSERT INTO nodes (hostname, role) VALUES ('web-01', 'nginx')`); err != nil {
+		t.Fatal(err)
+	}
+
+	var tpl struct {
+		ID string `json:"id"`
+	}
+	if s := c.do("POST", "/api/v1/monitor/templates", map[string]any{"name": "Nginx"}, &tpl); s != http.StatusCreated {
+		t.Fatalf("template: %d", s)
+	}
+	var bad aiErr
+	if s := c.do("POST", "/api/v1/monitor/templates/"+tpl.ID+"/items", map[string]any{"key": "bad key"}, &bad); s != http.StatusBadRequest || bad.Code != "invalid" {
+		t.Fatalf("bad key: %d %+v", s, bad)
+	}
+	if s := c.do("POST", "/api/v1/monitor/templates/"+tpl.ID+"/items", map[string]any{"key": "net.tcp.port[,443]", "value_type": "unsigned"}, nil); s != http.StatusCreated {
+		t.Fatalf("item: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/templates/"+tpl.ID+"/triggers",
+		map[string]any{"name": "HTTPS down", "expression": "max(/Nginx/net.tcp.port[,443],3m)=0", "severity": 4}, nil); s != http.StatusCreated {
+		t.Fatalf("trigger: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/templates/"+tpl.ID+"/links", map[string]any{"role": "nginx"}, nil); s != http.StatusCreated {
+		t.Fatalf("link: %d", s)
+	}
+	var detail struct {
+		Items       int `json:"items"`
+		TriggerList []struct {
+			Severity int `json:"severity"`
+		} `json:"trigger_list"`
+	}
+	if s := c.do("GET", "/api/v1/monitor/templates/"+tpl.ID, nil, &detail); s != http.StatusOK || detail.Items != 1 || len(detail.TriggerList) != 1 || detail.TriggerList[0].Severity != 4 {
+		t.Fatalf("detail: %d %+v", s, detail)
+	}
+	var hosts []struct {
+		Name      string   `json:"name"`
+		Templates []string `json:"templates"`
+	}
+	if s := c.do("GET", "/api/v1/monitor/hosts", nil, &hosts); s != http.StatusOK || len(hosts) != 1 || hosts[0].Name != "web-01" || len(hosts[0].Templates) != 1 {
+		t.Fatalf("hosts: %d %+v", s, hosts)
+	}
+	if s := c.do("GET", "/api/v1/monitor/problems?resolved=true", nil, nil); s != http.StatusOK {
+		t.Fatalf("problems: %d", s)
+	}
+
+	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)
+	v := e.client()
+	if s, _, _ := v.login("kijker", "een-lang-wachtwoord", ""); s != http.StatusOK {
+		t.Fatal("login viewer")
+	}
+	if s := v.do("GET", "/api/v1/monitor/templates", nil, nil); s != http.StatusOK {
+		t.Fatalf("viewer reads: %d", s)
+	}
+	if s := v.do("DELETE", "/api/v1/monitor/templates/"+tpl.ID, nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer deletes: %d", s)
+	}
+	if s := c.do("DELETE", "/api/v1/monitor/templates/"+tpl.ID, nil, nil); s != http.StatusNoContent {
+		t.Fatalf("delete: %d", s)
+	}
+}

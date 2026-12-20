@@ -900,6 +900,31 @@ type ConfigbackupVersion struct {
 	Data        []byte
 }
 
+type CrashReport struct {
+	ID          int64
+	Fingerprint string
+	Level       string
+	Source      string
+	Message     string
+	Detail      string
+	Stack       string
+	Host        string
+	Version     string
+	Count       int32
+	FirstSeen   time.Time
+	LastSeen    time.Time
+}
+
+type CrashReportSetting struct {
+	ID              bool
+	Enabled         bool
+	MinLevel        string
+	Keep            int32
+	RedactAddresses bool
+	UpdatedBy       *uuid.UUID
+	UpdatedAt       time.Time
+}
+
 type CronJob struct {
 	ID             uuid.UUID
 	ClusterID      uuid.UUID
@@ -1922,6 +1947,102 @@ type ModlabSecret struct {
 	Last4     string
 	UpdatedAt time.Time
 	UpdatedBy *uuid.UUID
+}
+
+type MonHost struct {
+	ID        uuid.UUID
+	NodeID    *uuid.UUID
+	Name      string
+	Address   string
+	Kind      string
+	Mode      string
+	Macros    []byte
+	Tags      []byte
+	Enabled   bool
+	CreatedAt time.Time
+}
+
+type MonItem struct {
+	ID            uuid.UUID
+	TemplateID    *uuid.UUID
+	HostID        *uuid.UUID
+	Key           string
+	Name          string
+	Type          string
+	ValueType     string
+	Delay         string
+	History       string
+	Trends        string
+	Units         string
+	MasterKey     string
+	Params        []byte
+	Preprocessing []byte
+	Valuemap      string
+	Tags          []byte
+	Description   string
+	Enabled       bool
+}
+
+type MonProblem struct {
+	ID             uuid.UUID
+	TriggerID      *uuid.UUID
+	HostID         *uuid.UUID
+	ClusterID      *uuid.UUID
+	Name           string
+	Severity       int16
+	OpenedAt       time.Time
+	ResolvedAt     *time.Time
+	AcknowledgedAt *time.Time
+	AcknowledgedBy *uuid.UUID
+	Suppressed     string
+	LastValue      string
+	Comments       []byte
+}
+
+type MonProxy struct {
+	Name      string
+	Hostname  string
+	Version   string
+	StartedAt time.Time
+	LastSeen  time.Time
+	Stats     []byte
+}
+
+type MonTemplate struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	Source      string
+	Version     string
+	Macros      []byte
+	Valuemaps   []byte
+	Tags        []byte
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type MonTemplateLink struct {
+	ID         uuid.UUID
+	TemplateID uuid.UUID
+	HostID     *uuid.UUID
+	ClusterID  *uuid.UUID
+	Role       *string
+}
+
+type MonTrigger struct {
+	ID                 uuid.UUID
+	TemplateID         *uuid.UUID
+	HostID             *uuid.UUID
+	Name               string
+	Expression         string
+	RecoveryExpression string
+	Severity           int16
+	Scope              string
+	DependsOn          []byte
+	ManualClose        bool
+	Tags               []byte
+	Description        string
+	Enabled            bool
 }
 
 type NetreqsCluster struct {
@@ -3136,20 +3257,22 @@ type Vip struct {
 }
 
 type ZabbixAgentNode struct {
-	NodeID        uuid.UUID
-	Managed       bool
-	PskIdentity   string
-	PskEnc        []byte
-	PskKeyID      string
-	PskHash       string
-	PskCreatedAt  time.Time
-	AppliedHash   string
-	AppliedAt     *time.Time
-	ApplyJobID    *uuid.UUID
-	ApplyError    string
-	ApplyFailedAt *time.Time
-	ZabbixHostID  string
-	CreatedAt     time.Time
+	NodeID          uuid.UUID
+	Managed         bool
+	PskIdentity     string
+	PskEnc          []byte
+	PskKeyID        string
+	PskHash         string
+	PskCreatedAt    time.Time
+	AppliedHash     string
+	AppliedAt       *time.Time
+	ApplyJobID      *uuid.UUID
+	ApplyError      string
+	ApplyFailedAt   *time.Time
+	ZabbixHostID    string
+	CreatedAt       time.Time
+	ApplyFailedHash string
+	ApplyFailures   int32
 }
 
 type ZabbixAgentSetting struct {

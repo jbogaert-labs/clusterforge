@@ -2063,6 +2063,208 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monitoring templates with their counts (plugin monitoring) */
+        get: operations["listMonitorTemplates"];
+        put?: never;
+        /** Create a template (admin, plugin monitoring) */
+        post: operations["createMonitorTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        /** A template with its items, triggers and links (plugin monitoring) */
+        get: operations["getMonitorTemplate"];
+        /** Change name, description, macros, value maps and tags of a template (admin, plugin monitoring) */
+        put: operations["updateMonitorTemplate"];
+        post?: never;
+        /** Delete a template with its items, triggers and links; built-in templates stay (admin, plugin monitoring) */
+        delete: operations["deleteMonitorTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/templates/{templateId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an item to a template (admin, plugin monitoring) */
+        post: operations["createMonitorItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change an item (admin, plugin monitoring) */
+        put: operations["updateMonitorItem"];
+        post?: never;
+        /** Delete an item, unless dependent items use it (admin, plugin monitoring) */
+        delete: operations["deleteMonitorItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/templates/{templateId}/triggers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a trigger to a template (admin, plugin monitoring) */
+        post: operations["createMonitorTrigger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/triggers/{triggerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                triggerId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a trigger (admin, plugin monitoring) */
+        put: operations["updateMonitorTrigger"];
+        post?: never;
+        /** Delete a trigger (admin, plugin monitoring) */
+        delete: operations["deleteMonitorTrigger"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/templates/{templateId}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a template to a host, a cluster or a role (admin, plugin monitoring) */
+        post: operations["createMonitorLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a template link (admin, plugin monitoring) */
+        delete: operations["deleteMonitorLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monitored hosts (every node, plus devices without an agent) with the templates that apply (plugin monitoring) */
+        get: operations["listMonitorHosts"];
+        put?: never;
+        /** Add a device without an agent (admin, plugin monitoring) */
+        post: operations["createMonitorHost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/hosts/{hostId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a host; for a node only mode, macros, tags and enabled (admin, plugin monitoring) */
+        put: operations["updateMonitorHost"];
+        post?: never;
+        /** Delete a device; node hosts go with their node (admin, plugin monitoring) */
+        delete: operations["deleteMonitorHost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open problems, or with resolved=true also those resolved in the last 7 days (plugin monitoring) */
+        get: operations["listMonitorProblems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/modlab": {
         parameters: {
             query?: never;
@@ -23057,6 +23259,222 @@ export interface components {
             /** @description De waarde; komt nooit terug. Geen regeleinde, aanhalingstekens of backslash */
             value: string;
         };
+        MonTag: {
+            tag: string;
+            value: string;
+        };
+        MonMacro: {
+            /** @description User macro such as {$DISK.PFREE.MIN} */
+            macro: string;
+            value: string;
+            description?: string;
+        };
+        MonValueMap: {
+            name: string;
+            mappings: {
+                value: string;
+                newvalue: string;
+            }[];
+        };
+        MonStep: {
+            /** @description Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, ... */
+            type: string;
+            parameters: string[];
+            error_handler?: string;
+        };
+        MonTemplateInput: {
+            name: string;
+            description?: string;
+            macros?: components["schemas"]["MonMacro"][];
+            valuemaps?: components["schemas"]["MonValueMap"][];
+            tags?: components["schemas"]["MonTag"][];
+        };
+        MonTemplate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            /** @enum {string} */
+            source: "builtin" | "zabbix" | "custom";
+            version: string;
+            macros: components["schemas"]["MonMacro"][];
+            valuemaps: components["schemas"]["MonValueMap"][];
+            tags: components["schemas"]["MonTag"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            items: number;
+            triggers: number;
+            links: number;
+        };
+        MonTemplateDetail: components["schemas"]["MonTemplate"] & {
+            item_list: components["schemas"]["MonItem"][];
+            trigger_list: components["schemas"]["MonTrigger"][];
+            link_list: components["schemas"]["MonLink"][];
+        };
+        MonItemInput: {
+            /** @description Zabbix item key, such as vfs.fs.size[/,pfree] */
+            key: string;
+            name?: string;
+            /** @enum {string} */
+            type?: "builtin" | "agent" | "dependent" | "script" | "log" | "simple" | "http" | "snmp" | "trap" | "calculated" | "cluster" | "syslog";
+            /** @enum {string} */
+            value_type?: "float" | "unsigned" | "char" | "text" | "log";
+            /** @description Interval such as 1m, 0 for dependent items, or a macro */
+            delay?: string;
+            history?: string;
+            trends?: string;
+            units?: string;
+            /** @description Key of the master item (dependent items only) */
+            master_key?: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            preprocessing?: components["schemas"]["MonStep"][];
+            valuemap?: string;
+            tags?: components["schemas"]["MonTag"][];
+            description?: string;
+            enabled?: boolean;
+        };
+        MonItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            template_id: string | null;
+            /** Format: uuid */
+            host_id: string | null;
+            key: string;
+            name: string;
+            type: string;
+            value_type: string;
+            delay: string;
+            history: string;
+            trends: string;
+            units: string;
+            master_key: string;
+            params: {
+                [key: string]: unknown;
+            };
+            preprocessing: components["schemas"]["MonStep"][];
+            valuemap: string;
+            tags: components["schemas"]["MonTag"][];
+            description: string;
+            enabled: boolean;
+        };
+        MonTriggerInput: {
+            name: string;
+            /** @description Zabbix expression, such as last(/Template/key)>5 */
+            expression: string;
+            recovery_expression?: string;
+            /** @description 0 not classified, 1 information, 2 warning, 3 average, 4 high, 5 disaster */
+            severity?: number;
+            /** @enum {string} */
+            scope?: "host" | "cluster";
+            /** @description Names of triggers in the same template */
+            depends_on?: string[];
+            manual_close?: boolean;
+            tags?: components["schemas"]["MonTag"][];
+            description?: string;
+            enabled?: boolean;
+        };
+        MonTrigger: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            template_id: string | null;
+            /** Format: uuid */
+            host_id: string | null;
+            name: string;
+            expression: string;
+            recovery_expression: string;
+            severity: number;
+            /** @enum {string} */
+            scope: "host" | "cluster";
+            depends_on: string[];
+            manual_close: boolean;
+            tags: components["schemas"]["MonTag"][];
+            description: string;
+            enabled: boolean;
+        };
+        /** @description Exactly one of host_id, cluster_id and role. */
+        MonLinkInput: {
+            /** Format: uuid */
+            host_id?: string;
+            /** Format: uuid */
+            cluster_id?: string;
+            role?: string;
+        };
+        MonLink: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            template_id: string;
+            /** Format: uuid */
+            host_id: string | null;
+            /** Format: uuid */
+            cluster_id: string | null;
+            role: string | null;
+            /** @description Name of the host */
+            target: string;
+        };
+        MonHostInput: {
+            name?: string;
+            /** @description IP address or DNS name (devices only) */
+            address?: string;
+            /**
+             * @description Who alerts during the switch from Zabbix
+             * @enum {string}
+             */
+            mode?: "zabbix" | "both" | "cf";
+            macros?: components["schemas"]["MonMacro"][];
+            tags?: components["schemas"]["MonTag"][];
+            enabled?: boolean;
+        };
+        MonHost: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            node_id: string | null;
+            name: string;
+            address: string;
+            /** @enum {string} */
+            kind: "node" | "device";
+            /** @enum {string} */
+            mode: "zabbix" | "both" | "cf";
+            macros: components["schemas"]["MonMacro"][];
+            tags: components["schemas"]["MonTag"][];
+            enabled: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            cluster_id: string | null;
+            cluster_name: string;
+            templates: string[];
+        };
+        MonProblem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            trigger_id: string | null;
+            /** Format: uuid */
+            host_id: string | null;
+            host_name: string;
+            /** Format: uuid */
+            cluster_id: string | null;
+            cluster_name: string;
+            name: string;
+            severity: number;
+            /** Format: date-time */
+            opened_at: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+            /** Format: date-time */
+            acknowledged_at: string | null;
+            /** @description Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted */
+            suppressed: string;
+            last_value: string;
+        };
         SeaweedFsckStarted: {
             /** Format: uuid */
             id: string;
@@ -27534,6 +27952,486 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    listMonitorTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonTemplate"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonTemplate"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getMonitorTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonTemplateDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateMonitorTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonTemplate"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    createMonitorItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonItemInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonItem"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonItemInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonItem"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createMonitorTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonTriggerInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonTrigger"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                triggerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonTriggerInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonTrigger"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                triggerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createMonitorLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonLink"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorHosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonHost"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonHostInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonHost"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonHostInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonHost"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listMonitorProblems: {
+        parameters: {
+            query?: {
+                resolved?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonProblem"][];
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     getModlab: {

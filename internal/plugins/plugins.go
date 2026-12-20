@@ -171,6 +171,12 @@ var Catalog = []Plugin{
 	// ClusterForge nooit.
 	{Key: "lokale-ai", Experimental: true, Name: "Lokale AI", Description: "Lokale AI (de webinterface van de lokale AI-machine) op één standalone host uitrollen en beheren: de template lokale-ai (of naast ModLab met de template modlab), installeren en bijwerken met install.sh van een vaste release met --managed-by clusterforge, een kopie van de database vooraf en vanzelf terug bij een mislukte update, en de geheimen (zoals het OIDC client secret) versleuteld in ClusterForge, alleen de laatste 4 tekens zichtbaar. Een bestaande installatie neemt hij over zonder dataverlies. Ollama en Docker op die host herstart hij nooit.",
 		Default: false, Loops: []string{"lokaleaisecrets"}, API: []string{"/lokale-ai"}, Web: []string{"/apps/lokale-ai"}, Events: []string{"lokale_ai."}, Templates: []string{"lokale-ai"}},
+	// Plan 20/12 (Jonas): ClusterForge's own Zabbix-style monitoring, first
+	// next to Zabbix and later replacing it. Templates, items, triggers and
+	// problems; values come from the agents through the cf-monproxy
+	// containers and are stored in VictoriaMetrics and VictoriaLogs.
+	{Key: "monitoring", Experimental: true, Name: "Monitoring (Zabbix-stijl)", Description: "Eigen bewaking zoals Zabbix, naast Zabbix: templates met items en triggers, problemen met ernst 0-5, clustertriggers over alle nodes van een cluster, en import van Zabbix-templates. De waarden komen van de cf-agents die er al staan; Zabbix blijft werken tot je per host overstapt.",
+		Default: false, API: []string{"/monitor"}, Web: []string{"/monitor"}, Events: []string{"monitor."}},
 }
 
 // LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.

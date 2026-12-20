@@ -174,6 +174,15 @@ export const navGroups: NavGroup[] = [
           },
         ],
       },
+      {
+        href: "/monitor",
+        label: "Eigen bewaking",
+        keywords: "monitoring zabbix templates items triggers problemen hosts proxy",
+        tabs: [
+          { href: "/monitor", label: "Templates", keywords: "items triggers macro's value maps" },
+          { href: "/monitor/hosts", label: "Hosts", keywords: "apparaten zonder agent switch ups overstap zabbix" },
+        ],
+      },
     ],
   },
   {

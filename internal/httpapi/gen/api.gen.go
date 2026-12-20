@@ -4164,6 +4164,219 @@ func (e MetricsRange) Valid() bool {
 	}
 }
 
+// Defines values for MonHostKind.
+const (
+	MonHostKindDevice MonHostKind = "device"
+	MonHostKindNode   MonHostKind = "node"
+)
+
+// Valid indicates whether the value is a known member of the MonHostKind enum.
+func (e MonHostKind) Valid() bool {
+	switch e {
+	case MonHostKindDevice:
+		return true
+	case MonHostKindNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonHostMode.
+const (
+	MonHostModeBoth   MonHostMode = "both"
+	MonHostModeCf     MonHostMode = "cf"
+	MonHostModeZabbix MonHostMode = "zabbix"
+)
+
+// Valid indicates whether the value is a known member of the MonHostMode enum.
+func (e MonHostMode) Valid() bool {
+	switch e {
+	case MonHostModeBoth:
+		return true
+	case MonHostModeCf:
+		return true
+	case MonHostModeZabbix:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonHostInputMode.
+const (
+	MonHostInputModeBoth   MonHostInputMode = "both"
+	MonHostInputModeCf     MonHostInputMode = "cf"
+	MonHostInputModeZabbix MonHostInputMode = "zabbix"
+)
+
+// Valid indicates whether the value is a known member of the MonHostInputMode enum.
+func (e MonHostInputMode) Valid() bool {
+	switch e {
+	case MonHostInputModeBoth:
+		return true
+	case MonHostInputModeCf:
+		return true
+	case MonHostInputModeZabbix:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonItemInputType.
+const (
+	MonItemInputTypeAgent      MonItemInputType = "agent"
+	MonItemInputTypeBuiltin    MonItemInputType = "builtin"
+	MonItemInputTypeCalculated MonItemInputType = "calculated"
+	MonItemInputTypeCluster    MonItemInputType = "cluster"
+	MonItemInputTypeDependent  MonItemInputType = "dependent"
+	MonItemInputTypeHttp       MonItemInputType = "http"
+	MonItemInputTypeLog        MonItemInputType = "log"
+	MonItemInputTypeScript     MonItemInputType = "script"
+	MonItemInputTypeSimple     MonItemInputType = "simple"
+	MonItemInputTypeSnmp       MonItemInputType = "snmp"
+	MonItemInputTypeSyslog     MonItemInputType = "syslog"
+	MonItemInputTypeTrap       MonItemInputType = "trap"
+)
+
+// Valid indicates whether the value is a known member of the MonItemInputType enum.
+func (e MonItemInputType) Valid() bool {
+	switch e {
+	case MonItemInputTypeAgent:
+		return true
+	case MonItemInputTypeBuiltin:
+		return true
+	case MonItemInputTypeCalculated:
+		return true
+	case MonItemInputTypeCluster:
+		return true
+	case MonItemInputTypeDependent:
+		return true
+	case MonItemInputTypeHttp:
+		return true
+	case MonItemInputTypeLog:
+		return true
+	case MonItemInputTypeScript:
+		return true
+	case MonItemInputTypeSimple:
+		return true
+	case MonItemInputTypeSnmp:
+		return true
+	case MonItemInputTypeSyslog:
+		return true
+	case MonItemInputTypeTrap:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonItemInputValueType.
+const (
+	MonItemInputValueTypeChar     MonItemInputValueType = "char"
+	MonItemInputValueTypeFloat    MonItemInputValueType = "float"
+	MonItemInputValueTypeLog      MonItemInputValueType = "log"
+	MonItemInputValueTypeText     MonItemInputValueType = "text"
+	MonItemInputValueTypeUnsigned MonItemInputValueType = "unsigned"
+)
+
+// Valid indicates whether the value is a known member of the MonItemInputValueType enum.
+func (e MonItemInputValueType) Valid() bool {
+	switch e {
+	case MonItemInputValueTypeChar:
+		return true
+	case MonItemInputValueTypeFloat:
+		return true
+	case MonItemInputValueTypeLog:
+		return true
+	case MonItemInputValueTypeText:
+		return true
+	case MonItemInputValueTypeUnsigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonTemplateSource.
+const (
+	MonTemplateSourceBuiltin MonTemplateSource = "builtin"
+	MonTemplateSourceCustom  MonTemplateSource = "custom"
+	MonTemplateSourceZabbix  MonTemplateSource = "zabbix"
+)
+
+// Valid indicates whether the value is a known member of the MonTemplateSource enum.
+func (e MonTemplateSource) Valid() bool {
+	switch e {
+	case MonTemplateSourceBuiltin:
+		return true
+	case MonTemplateSourceCustom:
+		return true
+	case MonTemplateSourceZabbix:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonTemplateDetailSource.
+const (
+	MonTemplateDetailSourceBuiltin MonTemplateDetailSource = "builtin"
+	MonTemplateDetailSourceCustom  MonTemplateDetailSource = "custom"
+	MonTemplateDetailSourceZabbix  MonTemplateDetailSource = "zabbix"
+)
+
+// Valid indicates whether the value is a known member of the MonTemplateDetailSource enum.
+func (e MonTemplateDetailSource) Valid() bool {
+	switch e {
+	case MonTemplateDetailSourceBuiltin:
+		return true
+	case MonTemplateDetailSourceCustom:
+		return true
+	case MonTemplateDetailSourceZabbix:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonTriggerScope.
+const (
+	MonTriggerScopeCluster MonTriggerScope = "cluster"
+	MonTriggerScopeHost    MonTriggerScope = "host"
+)
+
+// Valid indicates whether the value is a known member of the MonTriggerScope enum.
+func (e MonTriggerScope) Valid() bool {
+	switch e {
+	case MonTriggerScopeCluster:
+		return true
+	case MonTriggerScopeHost:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonTriggerInputScope.
+const (
+	MonTriggerInputScopeCluster MonTriggerInputScope = "cluster"
+	MonTriggerInputScopeHost    MonTriggerInputScope = "host"
+)
+
+// Valid indicates whether the value is a known member of the MonTriggerInputScope enum.
+func (e MonTriggerInputScope) Valid() bool {
+	switch e {
+	case MonTriggerInputScopeCluster:
+		return true
+	case MonTriggerInputScopeHost:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NodeDriftStatus.
 const (
 	NodeDriftStatusDrift  NodeDriftStatus = "drift"
@@ -16022,6 +16235,262 @@ type ModlabView struct {
 	Items []ModlabHost `json:"items"`
 }
 
+// MonHost defines model for MonHost.
+type MonHost struct {
+	Address     string                                `json:"address"`
+	ClusterId   nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
+	ClusterName string                                `json:"cluster_name"`
+	CreatedAt   time.Time                             `json:"created_at"`
+	Enabled     bool                                  `json:"enabled"`
+	Id          openapi_types.UUID                    `json:"id"`
+	Kind        MonHostKind                           `json:"kind"`
+	Macros      []MonMacro                            `json:"macros"`
+	Mode        MonHostMode                           `json:"mode"`
+	Name        string                                `json:"name"`
+	NodeId      nullable.Nullable[openapi_types.UUID] `json:"node_id"`
+	Tags        []MonTag                              `json:"tags"`
+	Templates   []string                              `json:"templates"`
+}
+
+// MonHostKind defines model for MonHost.Kind.
+type MonHostKind string
+
+// MonHostMode defines model for MonHost.Mode.
+type MonHostMode string
+
+// MonHostInput defines model for MonHostInput.
+type MonHostInput struct {
+	// Address IP address or DNS name (devices only)
+	Address *string     `json:"address,omitempty"`
+	Enabled *bool       `json:"enabled,omitempty"`
+	Macros  *[]MonMacro `json:"macros,omitempty"`
+
+	// Mode Who alerts during the switch from Zabbix
+	Mode *MonHostInputMode `json:"mode,omitempty"`
+	Name *string           `json:"name,omitempty"`
+	Tags *[]MonTag         `json:"tags,omitempty"`
+}
+
+// MonHostInputMode Who alerts during the switch from Zabbix
+type MonHostInputMode string
+
+// MonItem defines model for MonItem.
+type MonItem struct {
+	Delay         string                                `json:"delay"`
+	Description   string                                `json:"description"`
+	Enabled       bool                                  `json:"enabled"`
+	History       string                                `json:"history"`
+	HostId        nullable.Nullable[openapi_types.UUID] `json:"host_id"`
+	Id            openapi_types.UUID                    `json:"id"`
+	Key           string                                `json:"key"`
+	MasterKey     string                                `json:"master_key"`
+	Name          string                                `json:"name"`
+	Params        map[string]interface{}                `json:"params"`
+	Preprocessing []MonStep                             `json:"preprocessing"`
+	Tags          []MonTag                              `json:"tags"`
+	TemplateId    nullable.Nullable[openapi_types.UUID] `json:"template_id"`
+	Trends        string                                `json:"trends"`
+	Type          string                                `json:"type"`
+	Units         string                                `json:"units"`
+	ValueType     string                                `json:"value_type"`
+	Valuemap      string                                `json:"valuemap"`
+}
+
+// MonItemInput defines model for MonItemInput.
+type MonItemInput struct {
+	// Delay Interval such as 1m, 0 for dependent items, or a macro
+	Delay       *string `json:"delay,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Enabled     *bool   `json:"enabled,omitempty"`
+	History     *string `json:"history,omitempty"`
+
+	// Key Zabbix item key, such as vfs.fs.size[/,pfree]
+	Key string `json:"key"`
+
+	// MasterKey Key of the master item (dependent items only)
+	MasterKey     *string                 `json:"master_key,omitempty"`
+	Name          *string                 `json:"name,omitempty"`
+	Params        *map[string]interface{} `json:"params,omitempty"`
+	Preprocessing *[]MonStep              `json:"preprocessing,omitempty"`
+	Tags          *[]MonTag               `json:"tags,omitempty"`
+	Trends        *string                 `json:"trends,omitempty"`
+	Type          *MonItemInputType       `json:"type,omitempty"`
+	Units         *string                 `json:"units,omitempty"`
+	ValueType     *MonItemInputValueType  `json:"value_type,omitempty"`
+	Valuemap      *string                 `json:"valuemap,omitempty"`
+}
+
+// MonItemInputType defines model for MonItemInput.Type.
+type MonItemInputType string
+
+// MonItemInputValueType defines model for MonItemInput.ValueType.
+type MonItemInputValueType string
+
+// MonLink defines model for MonLink.
+type MonLink struct {
+	ClusterId nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
+	HostId    nullable.Nullable[openapi_types.UUID] `json:"host_id"`
+	Id        openapi_types.UUID                    `json:"id"`
+	Role      nullable.Nullable[string]             `json:"role"`
+
+	// Target Name of the host
+	Target     string             `json:"target"`
+	TemplateId openapi_types.UUID `json:"template_id"`
+}
+
+// MonLinkInput Exactly one of host_id, cluster_id and role.
+type MonLinkInput struct {
+	ClusterId *openapi_types.UUID `json:"cluster_id,omitempty"`
+	HostId    *openapi_types.UUID `json:"host_id,omitempty"`
+	Role      *string             `json:"role,omitempty"`
+}
+
+// MonMacro defines model for MonMacro.
+type MonMacro struct {
+	Description *string `json:"description,omitempty"`
+
+	// Macro User macro such as {$DISK.PFREE.MIN}
+	Macro string `json:"macro"`
+	Value string `json:"value"`
+}
+
+// MonProblem defines model for MonProblem.
+type MonProblem struct {
+	AcknowledgedAt nullable.Nullable[time.Time]          `json:"acknowledged_at"`
+	ClusterId      nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
+	ClusterName    string                                `json:"cluster_name"`
+	HostId         nullable.Nullable[openapi_types.UUID] `json:"host_id"`
+	HostName       string                                `json:"host_name"`
+	Id             openapi_types.UUID                    `json:"id"`
+	LastValue      string                                `json:"last_value"`
+	Name           string                                `json:"name"`
+	OpenedAt       time.Time                             `json:"opened_at"`
+	ResolvedAt     nullable.Nullable[time.Time]          `json:"resolved_at"`
+	Severity       int                                   `json:"severity"`
+
+	// Suppressed Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted
+	Suppressed string                                `json:"suppressed"`
+	TriggerId  nullable.Nullable[openapi_types.UUID] `json:"trigger_id"`
+}
+
+// MonStep defines model for MonStep.
+type MonStep struct {
+	ErrorHandler *string  `json:"error_handler,omitempty"`
+	Parameters   []string `json:"parameters"`
+
+	// Type Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, ...
+	Type string `json:"type"`
+}
+
+// MonTag defines model for MonTag.
+type MonTag struct {
+	Tag   string `json:"tag"`
+	Value string `json:"value"`
+}
+
+// MonTemplate defines model for MonTemplate.
+type MonTemplate struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	Items       int                `json:"items"`
+	Links       int                `json:"links"`
+	Macros      []MonMacro         `json:"macros"`
+	Name        string             `json:"name"`
+	Source      MonTemplateSource  `json:"source"`
+	Tags        []MonTag           `json:"tags"`
+	Triggers    int                `json:"triggers"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+	Valuemaps   []MonValueMap      `json:"valuemaps"`
+	Version     string             `json:"version"`
+}
+
+// MonTemplateSource defines model for MonTemplate.Source.
+type MonTemplateSource string
+
+// MonTemplateDetail defines model for MonTemplateDetail.
+type MonTemplateDetail struct {
+	CreatedAt   time.Time               `json:"created_at"`
+	Description string                  `json:"description"`
+	Id          openapi_types.UUID      `json:"id"`
+	ItemList    []MonItem               `json:"item_list"`
+	Items       int                     `json:"items"`
+	LinkList    []MonLink               `json:"link_list"`
+	Links       int                     `json:"links"`
+	Macros      []MonMacro              `json:"macros"`
+	Name        string                  `json:"name"`
+	Source      MonTemplateDetailSource `json:"source"`
+	Tags        []MonTag                `json:"tags"`
+	TriggerList []MonTrigger            `json:"trigger_list"`
+	Triggers    int                     `json:"triggers"`
+	UpdatedAt   time.Time               `json:"updated_at"`
+	Valuemaps   []MonValueMap           `json:"valuemaps"`
+	Version     string                  `json:"version"`
+}
+
+// MonTemplateDetailSource defines model for MonTemplateDetail.Source.
+type MonTemplateDetailSource string
+
+// MonTemplateInput defines model for MonTemplateInput.
+type MonTemplateInput struct {
+	Description *string        `json:"description,omitempty"`
+	Macros      *[]MonMacro    `json:"macros,omitempty"`
+	Name        string         `json:"name"`
+	Tags        *[]MonTag      `json:"tags,omitempty"`
+	Valuemaps   *[]MonValueMap `json:"valuemaps,omitempty"`
+}
+
+// MonTrigger defines model for MonTrigger.
+type MonTrigger struct {
+	DependsOn          []string                              `json:"depends_on"`
+	Description        string                                `json:"description"`
+	Enabled            bool                                  `json:"enabled"`
+	Expression         string                                `json:"expression"`
+	HostId             nullable.Nullable[openapi_types.UUID] `json:"host_id"`
+	Id                 openapi_types.UUID                    `json:"id"`
+	ManualClose        bool                                  `json:"manual_close"`
+	Name               string                                `json:"name"`
+	RecoveryExpression string                                `json:"recovery_expression"`
+	Scope              MonTriggerScope                       `json:"scope"`
+	Severity           int                                   `json:"severity"`
+	Tags               []MonTag                              `json:"tags"`
+	TemplateId         nullable.Nullable[openapi_types.UUID] `json:"template_id"`
+}
+
+// MonTriggerScope defines model for MonTrigger.Scope.
+type MonTriggerScope string
+
+// MonTriggerInput defines model for MonTriggerInput.
+type MonTriggerInput struct {
+	// DependsOn Names of triggers in the same template
+	DependsOn   *[]string `json:"depends_on,omitempty"`
+	Description *string   `json:"description,omitempty"`
+	Enabled     *bool     `json:"enabled,omitempty"`
+
+	// Expression Zabbix expression, such as last(/Template/key)>5
+	Expression         string                `json:"expression"`
+	ManualClose        *bool                 `json:"manual_close,omitempty"`
+	Name               string                `json:"name"`
+	RecoveryExpression *string               `json:"recovery_expression,omitempty"`
+	Scope              *MonTriggerInputScope `json:"scope,omitempty"`
+
+	// Severity 0 not classified, 1 information, 2 warning, 3 average, 4 high, 5 disaster
+	Severity *int      `json:"severity,omitempty"`
+	Tags     *[]MonTag `json:"tags,omitempty"`
+}
+
+// MonTriggerInputScope defines model for MonTriggerInput.Scope.
+type MonTriggerInputScope string
+
+// MonValueMap defines model for MonValueMap.
+type MonValueMap struct {
+	Mappings []struct {
+		Newvalue string `json:"newvalue"`
+		Value    string `json:"value"`
+	} `json:"mappings"`
+	Name string `json:"name"`
+}
+
 // NavUsage defines model for NavUsage.
 type NavUsage struct {
 	Aiverslag bool `json:"aiverslag"`
@@ -21988,6 +22457,11 @@ type GetMapParams struct {
 // GetMapParamsLayer defines parameters for GetMap.
 type GetMapParamsLayer string
 
+// ListMonitorProblemsParams defines parameters for ListMonitorProblems.
+type ListMonitorProblemsParams struct {
+	Resolved *bool `form:"resolved,omitempty" json:"resolved,omitempty"`
+}
+
 // ListNodeChangesParams defines parameters for ListNodeChanges.
 type ListNodeChangesParams struct {
 	// From Vanaf dit tijdstip; standaard 7 dagen geleden
@@ -23056,6 +23530,33 @@ type SetLokaleAISecretJSONRequestBody = LokaleAISecretInput
 
 // SetModlabSecretJSONRequestBody defines body for SetModlabSecret for application/json ContentType.
 type SetModlabSecretJSONRequestBody = ModlabSecretInput
+
+// CreateMonitorHostJSONRequestBody defines body for CreateMonitorHost for application/json ContentType.
+type CreateMonitorHostJSONRequestBody = MonHostInput
+
+// UpdateMonitorHostJSONRequestBody defines body for UpdateMonitorHost for application/json ContentType.
+type UpdateMonitorHostJSONRequestBody = MonHostInput
+
+// UpdateMonitorItemJSONRequestBody defines body for UpdateMonitorItem for application/json ContentType.
+type UpdateMonitorItemJSONRequestBody = MonItemInput
+
+// CreateMonitorTemplateJSONRequestBody defines body for CreateMonitorTemplate for application/json ContentType.
+type CreateMonitorTemplateJSONRequestBody = MonTemplateInput
+
+// UpdateMonitorTemplateJSONRequestBody defines body for UpdateMonitorTemplate for application/json ContentType.
+type UpdateMonitorTemplateJSONRequestBody = MonTemplateInput
+
+// CreateMonitorItemJSONRequestBody defines body for CreateMonitorItem for application/json ContentType.
+type CreateMonitorItemJSONRequestBody = MonItemInput
+
+// CreateMonitorLinkJSONRequestBody defines body for CreateMonitorLink for application/json ContentType.
+type CreateMonitorLinkJSONRequestBody = MonLinkInput
+
+// CreateMonitorTriggerJSONRequestBody defines body for CreateMonitorTrigger for application/json ContentType.
+type CreateMonitorTriggerJSONRequestBody = MonTriggerInput
+
+// UpdateMonitorTriggerJSONRequestBody defines body for UpdateMonitorTrigger for application/json ContentType.
+type UpdateMonitorTriggerJSONRequestBody = MonTriggerInput
 
 // CreateNodeJSONRequestBody defines body for CreateNode for application/json ContentType.
 type CreateNodeJSONRequestBody = NodeInput
@@ -24703,6 +25204,60 @@ type ServerInterface interface {
 	// SetModlabSecret Een geheim van de .env van ModLab zetten (versleuteld bewaard, daarna op de host als secrets.env); de waarde komt nooit terug (admin, plugin modlab)
 	// (PUT /modlab/clusters/{clusterId}/secrets/{name})
 	SetModlabSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string)
+	// ListMonitorHosts Monitored hosts (every node, plus devices without an agent) with the templates that apply (plugin monitoring)
+	// (GET /monitor/hosts)
+	ListMonitorHosts(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorHost Add a device without an agent (admin, plugin monitoring)
+	// (POST /monitor/hosts)
+	CreateMonitorHost(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorHost Delete a device; node hosts go with their node (admin, plugin monitoring)
+	// (DELETE /monitor/hosts/{hostId})
+	DeleteMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// UpdateMonitorHost Change a host; for a node only mode, macros, tags and enabled (admin, plugin monitoring)
+	// (PUT /monitor/hosts/{hostId})
+	UpdateMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// DeleteMonitorItem Delete an item, unless dependent items use it (admin, plugin monitoring)
+	// (DELETE /monitor/items/{itemId})
+	DeleteMonitorItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+	// UpdateMonitorItem Change an item (admin, plugin monitoring)
+	// (PUT /monitor/items/{itemId})
+	UpdateMonitorItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+	// DeleteMonitorLink Remove a template link (admin, plugin monitoring)
+	// (DELETE /monitor/links/{linkId})
+	DeleteMonitorLink(w http.ResponseWriter, r *http.Request, linkId openapi_types.UUID)
+	// ListMonitorProblems Open problems, or with resolved=true also those resolved in the last 7 days (plugin monitoring)
+	// (GET /monitor/problems)
+	ListMonitorProblems(w http.ResponseWriter, r *http.Request, params ListMonitorProblemsParams)
+	// ListMonitorTemplates Monitoring templates with their counts (plugin monitoring)
+	// (GET /monitor/templates)
+	ListMonitorTemplates(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorTemplate Create a template (admin, plugin monitoring)
+	// (POST /monitor/templates)
+	CreateMonitorTemplate(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorTemplate Delete a template with its items, triggers and links; built-in templates stay (admin, plugin monitoring)
+	// (DELETE /monitor/templates/{templateId})
+	DeleteMonitorTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// GetMonitorTemplate A template with its items, triggers and links (plugin monitoring)
+	// (GET /monitor/templates/{templateId})
+	GetMonitorTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// UpdateMonitorTemplate Change name, description, macros, value maps and tags of a template (admin, plugin monitoring)
+	// (PUT /monitor/templates/{templateId})
+	UpdateMonitorTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// CreateMonitorItem Add an item to a template (admin, plugin monitoring)
+	// (POST /monitor/templates/{templateId}/items)
+	CreateMonitorItem(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// CreateMonitorLink Apply a template to a host, a cluster or a role (admin, plugin monitoring)
+	// (POST /monitor/templates/{templateId}/links)
+	CreateMonitorLink(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// CreateMonitorTrigger Add a trigger to a template (admin, plugin monitoring)
+	// (POST /monitor/templates/{templateId}/triggers)
+	CreateMonitorTrigger(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// DeleteMonitorTrigger Delete a trigger (admin, plugin monitoring)
+	// (DELETE /monitor/triggers/{triggerId})
+	DeleteMonitorTrigger(w http.ResponseWriter, r *http.Request, triggerId openapi_types.UUID)
+	// UpdateMonitorTrigger Change a trigger (admin, plugin monitoring)
+	// (PUT /monitor/triggers/{triggerId})
+	UpdateMonitorTrigger(w http.ResponseWriter, r *http.Request, triggerId openapi_types.UUID)
 	// GetNavUsage Welke onderdelen in gebruik zijn, zodat het menu de rest kan verbergen (fase 47)
 	// (GET /nav/usage)
 	GetNavUsage(w http.ResponseWriter, r *http.Request)
@@ -28174,6 +28729,114 @@ func (_ Unimplemented) DeleteModlabSecret(w http.ResponseWriter, r *http.Request
 // SetModlabSecret Een geheim van de .env van ModLab zetten (versleuteld bewaard, daarna op de host als secrets.env); de waarde komt nooit terug (admin, plugin modlab)
 // (PUT /modlab/clusters/{clusterId}/secrets/{name})
 func (_ Unimplemented) SetModlabSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorHosts Monitored hosts (every node, plus devices without an agent) with the templates that apply (plugin monitoring)
+// (GET /monitor/hosts)
+func (_ Unimplemented) ListMonitorHosts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorHost Add a device without an agent (admin, plugin monitoring)
+// (POST /monitor/hosts)
+func (_ Unimplemented) CreateMonitorHost(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorHost Delete a device; node hosts go with their node (admin, plugin monitoring)
+// (DELETE /monitor/hosts/{hostId})
+func (_ Unimplemented) DeleteMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorHost Change a host; for a node only mode, macros, tags and enabled (admin, plugin monitoring)
+// (PUT /monitor/hosts/{hostId})
+func (_ Unimplemented) UpdateMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorItem Delete an item, unless dependent items use it (admin, plugin monitoring)
+// (DELETE /monitor/items/{itemId})
+func (_ Unimplemented) DeleteMonitorItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorItem Change an item (admin, plugin monitoring)
+// (PUT /monitor/items/{itemId})
+func (_ Unimplemented) UpdateMonitorItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorLink Remove a template link (admin, plugin monitoring)
+// (DELETE /monitor/links/{linkId})
+func (_ Unimplemented) DeleteMonitorLink(w http.ResponseWriter, r *http.Request, linkId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorProblems Open problems, or with resolved=true also those resolved in the last 7 days (plugin monitoring)
+// (GET /monitor/problems)
+func (_ Unimplemented) ListMonitorProblems(w http.ResponseWriter, r *http.Request, params ListMonitorProblemsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorTemplates Monitoring templates with their counts (plugin monitoring)
+// (GET /monitor/templates)
+func (_ Unimplemented) ListMonitorTemplates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorTemplate Create a template (admin, plugin monitoring)
+// (POST /monitor/templates)
+func (_ Unimplemented) CreateMonitorTemplate(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorTemplate Delete a template with its items, triggers and links; built-in templates stay (admin, plugin monitoring)
+// (DELETE /monitor/templates/{templateId})
+func (_ Unimplemented) DeleteMonitorTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorTemplate A template with its items, triggers and links (plugin monitoring)
+// (GET /monitor/templates/{templateId})
+func (_ Unimplemented) GetMonitorTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorTemplate Change name, description, macros, value maps and tags of a template (admin, plugin monitoring)
+// (PUT /monitor/templates/{templateId})
+func (_ Unimplemented) UpdateMonitorTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorItem Add an item to a template (admin, plugin monitoring)
+// (POST /monitor/templates/{templateId}/items)
+func (_ Unimplemented) CreateMonitorItem(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorLink Apply a template to a host, a cluster or a role (admin, plugin monitoring)
+// (POST /monitor/templates/{templateId}/links)
+func (_ Unimplemented) CreateMonitorLink(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorTrigger Add a trigger to a template (admin, plugin monitoring)
+// (POST /monitor/templates/{templateId}/triggers)
+func (_ Unimplemented) CreateMonitorTrigger(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorTrigger Delete a trigger (admin, plugin monitoring)
+// (DELETE /monitor/triggers/{triggerId})
+func (_ Unimplemented) DeleteMonitorTrigger(w http.ResponseWriter, r *http.Request, triggerId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorTrigger Change a trigger (admin, plugin monitoring)
+// (PUT /monitor/triggers/{triggerId})
+func (_ Unimplemented) UpdateMonitorTrigger(w http.ResponseWriter, r *http.Request, triggerId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -41526,6 +42189,433 @@ func (siw *ServerInterfaceWrapper) SetModlabSecret(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorHosts operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorHosts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorHosts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorHost operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorHost(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorHost(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorHost operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorHost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorHost(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorHost operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorHost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorHost(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorItem operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorItem(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorItem operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorItem(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorLink operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "linkId" -------------
+	var linkId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "linkId", chi.URLParam(r, "linkId"), &linkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "linkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorLink(w, r, linkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorProblems operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorProblems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMonitorProblemsParams
+
+	// ------------- Optional query parameter "resolved" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "resolved", r.URL.Query(), &params.Resolved, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "resolved"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "resolved", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorProblems(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorTemplates operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorTemplates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorTemplates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorTemplate operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorTemplate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorTemplate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorTemplate operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorTemplate(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorTemplate operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorTemplate(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorTemplate operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorTemplate(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorItem operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorItem(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorLink operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorLink(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorTrigger operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorTrigger(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorTrigger(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorTrigger operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorTrigger(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "triggerId" -------------
+	var triggerId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "triggerId", chi.URLParam(r, "triggerId"), &triggerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "triggerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorTrigger(w, r, triggerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorTrigger operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorTrigger(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "triggerId" -------------
+	var triggerId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "triggerId", chi.URLParam(r, "triggerId"), &triggerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "triggerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorTrigger(w, r, triggerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetNavUsage operation middleware
 func (siw *ServerInterfaceWrapper) GetNavUsage(w http.ResponseWriter, r *http.Request) {
 
@@ -48866,6 +49956,60 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/seaweed-check/runs/{runId}", wrapper.GetSeaweedFsckRun)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/templates", wrapper.ListMonitorTemplates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/templates", wrapper.CreateMonitorTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/templates/{templateId}", wrapper.DeleteMonitorTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/templates/{templateId}", wrapper.GetMonitorTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/templates/{templateId}", wrapper.UpdateMonitorTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/templates/{templateId}/items", wrapper.CreateMonitorItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/items/{itemId}", wrapper.DeleteMonitorItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/items/{itemId}", wrapper.UpdateMonitorItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/templates/{templateId}/triggers", wrapper.CreateMonitorTrigger)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/triggers/{triggerId}", wrapper.DeleteMonitorTrigger)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/triggers/{triggerId}", wrapper.UpdateMonitorTrigger)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/templates/{templateId}/links", wrapper.CreateMonitorLink)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/links/{linkId}", wrapper.DeleteMonitorLink)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/hosts", wrapper.ListMonitorHosts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/hosts", wrapper.CreateMonitorHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/hosts/{hostId}", wrapper.DeleteMonitorHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/hosts/{hostId}", wrapper.UpdateMonitorHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/problems", wrapper.ListMonitorProblems)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/modlab", wrapper.GetModlab)

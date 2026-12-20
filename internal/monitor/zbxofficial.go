@@ -13,10 +13,10 @@ type officialPack struct {
 }
 
 var officialPacks = []officialPack{
-	{"zabbix-linux", "Linux by Zabbix agent (Zabbix 7.0)", "zabbix/linux_by_zabbix_agent.yaml"},
-	{"zabbix-proxmox", "Proxmox VE by HTTP (Zabbix 7.0)", "zabbix/proxmox_ve_by_http.yaml"},
-	{"zabbix-snmp-generic", "Network Generic Device by SNMP (Zabbix 7.0)", "zabbix/network_generic_device_by_snmp.yaml"},
-	{"zabbix-opnsense-snmp", "OPNsense by SNMP (Zabbix 7.0)", "zabbix/opnsense_by_snmp.yaml"},
+	{"zabbix-linux", "Linux by agent (based on Zabbix 7.0)", "zabbix/linux_by_zabbix_agent.yaml"},
+	{"zabbix-proxmox", "Proxmox VE by HTTP (based on Zabbix 7.0)", "zabbix/proxmox_ve_by_http.yaml"},
+	{"zabbix-snmp-generic", "Network Generic Device by SNMP (based on Zabbix 7.0)", "zabbix/network_generic_device_by_snmp.yaml"},
+	{"zabbix-opnsense-snmp", "OPNsense by SNMP (based on Zabbix 7.0)", "zabbix/opnsense_by_snmp.yaml"},
 }
 
 func (p officialPack) content() string {

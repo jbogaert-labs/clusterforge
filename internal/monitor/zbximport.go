@@ -293,8 +293,13 @@ func parseExport(content string) (*zbxExport, error) {
 	if strings.HasPrefix(content, "<") {
 		return nil, invalid("XML wordt niet ondersteund; exporteer in Zabbix als YAML of JSON")
 	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(content), &doc); err != nil {
+		return nil, invalid("export onleesbaar: %s", err.Error())
+	}
+	ownNamesNode(&doc)
 	var x zbxExport
-	if err := yaml.Unmarshal([]byte(content), &x); err != nil {
+	if err := doc.Decode(&x); err != nil {
 		return nil, invalid("export onleesbaar: %s", err.Error())
 	}
 	if len(x.Export.Templates) == 0 {

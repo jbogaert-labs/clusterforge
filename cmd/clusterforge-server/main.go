@@ -586,6 +586,14 @@ func serve() error {
 		}
 		return out, nil
 	})
+	// Agent items: Zabbix keys and UserParameters read by the agents.
+	mon.SetAgentItems(func(ctx context.Context, node uuid.UUID, req protocol.ItemsRequest) (protocol.ItemsResponse, error) {
+		r, err := bus.Items(ctx, node, req)
+		if errors.Is(err, agentbus.ErrAgentOffline) {
+			return r, monitor.ErrAgentUnreachable
+		}
+		return r, err
+	})
 	// Stored logs (plugin monitoring-logs): the agents read the lines.
 	mon.SetLogReader(func(ctx context.Context, node uuid.UUID, src protocol.LogSource, f protocol.LogFilter) ([]protocol.LogEntry, error) {
 		r, err := bus.Logs(ctx, node, protocol.LogsRequest{Op: protocol.LogsOpRead, Source: src, Filter: f})

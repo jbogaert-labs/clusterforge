@@ -1,8 +1,9 @@
 package monitor
 
 import (
-	"strings"
 	"time"
+
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 // The messages between the server and the monitoring proxies (cf-monproxy).
@@ -87,51 +88,7 @@ type CheckResult struct {
 // does: net.tcp.service[http,"10.0.0.1",80] gives net.tcp.service and
 // [http 10.0.0.1 80]. Quoted parameters lose their quotes; an array
 // parameter ([a,b]) stays as written.
-func ParseKey(key string) (string, []string) {
-	name, rest, ok := strings.Cut(key, "[")
-	if !ok {
-		return key, nil
-	}
-	rest = strings.TrimSuffix(rest, "]")
-	var params []string
-	var cur strings.Builder
-	quoted, depth, wasQuoted := false, 0, false
-	flush := func() {
-		p := cur.String()
-		if !wasQuoted {
-			p = strings.TrimSpace(p)
-		}
-		params = append(params, p)
-		cur.Reset()
-		wasQuoted = false
-	}
-	for i := 0; i < len(rest); i++ {
-		c := rest[i]
-		switch {
-		case quoted && c == '\\' && i+1 < len(rest) && rest[i+1] == '"':
-			cur.WriteByte('"')
-			i++
-		case c == '"' && depth == 0:
-			quoted = !quoted
-			wasQuoted = true
-		case quoted:
-			cur.WriteByte(c)
-		case c == '[':
-			depth++
-			cur.WriteByte(c)
-		case c == ']':
-			depth--
-			cur.WriteByte(c)
-		case c == ',' && depth == 0:
-			flush()
-		case c == ' ' && cur.Len() == 0:
-		default:
-			cur.WriteByte(c)
-		}
-	}
-	flush()
-	return name, params
-}
+func ParseKey(key string) (string, []string) { return protocol.ParseItemKey(key) }
 
 // SubjectLogs is where one proxy answers LogsQL queries on its
 // VictoriaLogs (plugin firewall-logs and the stored logs).

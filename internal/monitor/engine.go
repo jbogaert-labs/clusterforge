@@ -399,6 +399,7 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 		}
 	}
 	s.collectBuiltin(ctx, cfg, now)
+	s.collectAgent(ctx, cfg, now)
 	s.collect(ctx, cfg, now)
 	return s.evaluate(ctx, cfg, now)
 }

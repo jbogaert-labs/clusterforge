@@ -45,6 +45,8 @@ type Service struct {
 	// heartbeat is the dead man's switch (selfmon.go).
 	heartbeat       HeartbeatFunc
 	cancelHeartbeat func(ctx context.Context, seq string) error
+	// agentItems reads agent items on the nodes (agentitems.go).
+	agentItems AgentItemsFunc
 }
 
 // NewService makes the service; ev may be nil in tests.

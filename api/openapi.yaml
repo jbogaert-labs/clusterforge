@@ -2829,6 +2829,88 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/MonItemValue" } }
         "401": { $ref: "#/components/responses/Error" }
+  /monitor/templates/{templateId}/discovery:
+    parameters:
+      - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listMonitorDiscoveryRules
+      summary: Discovery rules of a template (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonDiscoveryRule" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorDiscoveryRule
+      summary: Add a discovery rule with item and trigger prototypes to a template (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDiscoveryRuleInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDiscoveryRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/discovery/{ruleId}:
+    parameters:
+      - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorDiscoveryRule
+      summary: Change a discovery rule; what it made is brought in line at its next run (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDiscoveryRuleInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDiscoveryRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorDiscoveryRule
+      summary: Delete a discovery rule and the items and triggers it made (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/discovery:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorHostDiscovery
+      summary: The last run of every discovery rule on a host (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonDiscoveryState" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: runMonitorHostDiscovery
+      summary: Run the discovery rules of a host in the next round (admin, plugin monitoring)
+      responses:
+        "204": { description: Scheduled }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /monitor/hosts/{hostId}/graph:
     parameters:
       - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -25218,6 +25300,68 @@ components:
             item_list: { type: array, items: { $ref: "#/components/schemas/MonItem" } }
             trigger_list: { type: array, items: { $ref: "#/components/schemas/MonTrigger" } }
             link_list: { type: array, items: { $ref: "#/components/schemas/MonLink" } }
+    MonDiscoveryRuleInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, description: "Key read like an item, such as vfs.fs.discovery" }
+        name: { type: string }
+        type: { type: string, enum: [builtin, agent, dependent, script, simple, http, snmp, calculated] }
+        delay: { type: string, description: "Interval such as 1h, 0 for dependent rules, or a macro" }
+        lifetime: { type: string, description: "How long things that are no longer found keep their items, such as 7d; 0 removes them at once" }
+        master_key: { type: string }
+        params: { type: object, additionalProperties: true }
+        preprocessing: { type: array, items: { $ref: "#/components/schemas/MonStep" } }
+        macro_paths:
+          type: array
+          items:
+            type: object
+            required: [lld_macro, path]
+            properties:
+              lld_macro: { type: string, description: "{#NAME}" }
+              path: { type: string, description: JSONPath in the discovered object }
+        filter: { $ref: "#/components/schemas/MonLLDFilter" }
+        item_prototypes: { type: array, items: { $ref: "#/components/schemas/MonItemInput" } }
+        trigger_prototypes: { type: array, items: { $ref: "#/components/schemas/MonTriggerInput" } }
+        description: { type: string }
+        enabled: { type: boolean }
+    MonLLDFilter:
+      type: object
+      properties:
+        evaltype: { type: string, enum: [AND_OR, AND, OR, FORMULA] }
+        formula: { type: string }
+        conditions:
+          type: array
+          items:
+            type: object
+            required: [macro]
+            properties:
+              macro: { type: string }
+              value: { type: string, description: "Regular expression, or @name of a Zabbix global expression" }
+              operator: { type: string, enum: [MATCHES_REGEX, NOT_MATCHES_REGEX, EXISTS, NOT_EXISTS] }
+              formulaid: { type: string }
+    MonDiscoveryRule:
+      allOf:
+        - $ref: "#/components/schemas/MonDiscoveryRuleInput"
+        - type: object
+          required: [id, template_id, host_id, name, type, delay, lifetime, master_key, params, preprocessing, macro_paths, filter, item_prototypes, trigger_prototypes, description, enabled]
+          properties:
+            id: { type: string, format: uuid }
+            template_id: { type: string, format: uuid, nullable: true }
+            host_id: { type: string, format: uuid, nullable: true }
+    MonDiscoveryState:
+      type: object
+      required: [rule_id, rule_name, key, ran_at, error, entities, items, triggers, lost]
+      properties:
+        rule_id: { type: string, format: uuid }
+        rule_name: { type: string }
+        key: { type: string }
+        ran_at: { type: string, format: date-time }
+        error: { type: string }
+        entities: { type: integer, description: Things found that passed the filter }
+        items: { type: integer }
+        triggers: { type: integer }
+        lost: { type: integer, description: Items whose thing was not found at the last run }
     MonItemInput:
       type: object
       required: [key]
@@ -25725,7 +25869,7 @@ components:
         templates: { type: array, items: { $ref: "#/components/schemas/MonImportTemplateReport" } }
     MonImportTemplateReport:
       type: object
-      required: [name, action, items, triggers, macros, valuemaps, discovery_rules_skipped, skipped, readable_now]
+      required: [name, action, items, triggers, macros, valuemaps, discovery_rules, skipped, readable_now]
       properties:
         name: { type: string }
         action: { type: string, enum: [created, replaced, skipped] }
@@ -25735,7 +25879,7 @@ components:
         triggers: { type: integer }
         macros: { type: integer }
         valuemaps: { type: integer }
-        discovery_rules_skipped: { type: integer }
+        discovery_rules: { type: integer, description: Discovery rules imported with their prototypes }
         skipped: { type: array, items: { $ref: "#/components/schemas/MonImportSkip" } }
         readable_now: { type: integer, description: Items the monitoring proxy can read today }
         readable_hint: { type: string }
@@ -25743,7 +25887,7 @@ components:
       type: object
       required: [kind, name, reason]
       properties:
-        kind: { type: string, enum: [item, trigger] }
+        kind: { type: string, enum: [item, trigger, discovery] }
         name: { type: string }
         reason: { type: string }
     MonTestRunInput:

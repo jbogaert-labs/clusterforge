@@ -504,6 +504,8 @@ var Known = map[string]Spec{
 	"monitor.netdisc_settings":     {CategoryStatus, "Netwerkontdekking: instellingen bewaard"},
 	"monitor.logrule_saved":        {CategoryStatus, "Bewaarde logs: regel bewaard"},
 	"monitor.logrule_deleted":      {CategoryStatus, "Bewaarde logs: regel verwijderd"},
+	"monitor.discovery_saved":      {CategoryStatus, "Monitoring: ontdekkingsregel bewaard"},
+	"monitor.discovery_deleted":    {CategoryStatus, "Monitoring: ontdekkingsregel verwijderd"},
 	"monitor.remedy_saved":         {CategoryStatus, "Monitoring: herstel bij trigger bewaard"},
 	"monitor.remedy_deleted":       {CategoryStatus, "Monitoring: herstel bij trigger verwijderd"},
 	"monitor.remedy_resumed":       {CategoryStatus, "Monitoring: automatisch herstel hervat"},

@@ -670,3 +670,55 @@ func (s *Server) GetMonitorHealth(w http.ResponseWriter, r *http.Request) {
 	v, err := s.monitor.Health(r.Context())
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
+
+func (s *Server) ListMonitorDiscoveryRules(w http.ResponseWriter, r *http.Request, templateID uuid.UUID) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.ListDiscoveryRules(r.Context(), templateID)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) CreateMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, templateID uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.DiscoveryRuleInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.CreateDiscoveryRule(r.Context(), actor, templateID, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) UpdateMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.DiscoveryRuleInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.UpdateDiscoveryRule(r.Context(), actor, id, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) DeleteMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteDiscoveryRule(r.Context(), actor, id))
+}
+
+func (s *Server) GetMonitorHostDiscovery(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.HostDiscovery(r.Context(), id)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) RunMonitorHostDiscovery(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if _, ok := s.monitorAdmin(w, r); !ok {
+		return
+	}
+	s.monitor.RunDiscoveryNow(id)
+	w.WriteHeader(http.StatusNoContent)
+}

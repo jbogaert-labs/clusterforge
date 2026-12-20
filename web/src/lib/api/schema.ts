@@ -2523,6 +2523,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/templates/{templateId}/discovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        /** Discovery rules of a template (plugin monitoring) */
+        get: operations["listMonitorDiscoveryRules"];
+        put?: never;
+        /** Add a discovery rule with item and trigger prototypes to a template (admin, plugin monitoring) */
+        post: operations["createMonitorDiscoveryRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/discovery/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a discovery rule; what it made is brought in line at its next run (admin, plugin monitoring) */
+        put: operations["updateMonitorDiscoveryRule"];
+        post?: never;
+        /** Delete a discovery rule and the items and triggers it made (admin, plugin monitoring) */
+        delete: operations["deleteMonitorDiscoveryRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/hosts/{hostId}/discovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        /** The last run of every discovery rule on a host (plugin monitoring) */
+        get: operations["getMonitorHostDiscovery"];
+        put?: never;
+        /** Run the discovery rules of a host in the next round (admin, plugin monitoring) */
+        post: operations["runMonitorHostDiscovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/hosts/{hostId}/graph": {
         parameters: {
             query?: never;
@@ -23867,6 +23927,69 @@ export interface components {
             trigger_list: components["schemas"]["MonTrigger"][];
             link_list: components["schemas"]["MonLink"][];
         };
+        MonDiscoveryRuleInput: {
+            /** @description Key read like an item, such as vfs.fs.discovery */
+            key: string;
+            name?: string;
+            /** @enum {string} */
+            type?: "builtin" | "agent" | "dependent" | "script" | "simple" | "http" | "snmp" | "calculated";
+            /** @description Interval such as 1h, 0 for dependent rules, or a macro */
+            delay?: string;
+            /** @description How long things that are no longer found keep their items, such as 7d; 0 removes them at once */
+            lifetime?: string;
+            master_key?: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            preprocessing?: components["schemas"]["MonStep"][];
+            macro_paths?: {
+                /** @description {#NAME} */
+                lld_macro: string;
+                /** @description JSONPath in the discovered object */
+                path: string;
+            }[];
+            filter?: components["schemas"]["MonLLDFilter"];
+            item_prototypes?: components["schemas"]["MonItemInput"][];
+            trigger_prototypes?: components["schemas"]["MonTriggerInput"][];
+            description?: string;
+            enabled?: boolean;
+        };
+        MonLLDFilter: {
+            /** @enum {string} */
+            evaltype?: "AND_OR" | "AND" | "OR" | "FORMULA";
+            formula?: string;
+            conditions?: {
+                macro: string;
+                /** @description Regular expression, or @name of a Zabbix global expression */
+                value?: string;
+                /** @enum {string} */
+                operator?: "MATCHES_REGEX" | "NOT_MATCHES_REGEX" | "EXISTS" | "NOT_EXISTS";
+                formulaid?: string;
+            }[];
+        };
+        MonDiscoveryRule: components["schemas"]["MonDiscoveryRuleInput"] & {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            template_id: string | null;
+            /** Format: uuid */
+            host_id: string | null;
+        };
+        MonDiscoveryState: {
+            /** Format: uuid */
+            rule_id: string;
+            rule_name: string;
+            key: string;
+            /** Format: date-time */
+            ran_at: string;
+            error: string;
+            /** @description Things found that passed the filter */
+            entities: number;
+            items: number;
+            triggers: number;
+            /** @description Items whose thing was not found at the last run */
+            lost: number;
+        };
         MonItemInput: {
             /** @description Zabbix item key, such as vfs.fs.size[/,pfree] */
             key: string;
@@ -24482,7 +24605,8 @@ export interface components {
             triggers: number;
             macros: number;
             valuemaps: number;
-            discovery_rules_skipped: number;
+            /** @description Discovery rules imported with their prototypes */
+            discovery_rules: number;
             skipped: components["schemas"]["MonImportSkip"][];
             /** @description Items the monitoring proxy can read today */
             readable_now: number;
@@ -24490,7 +24614,7 @@ export interface components {
         };
         MonImportSkip: {
             /** @enum {string} */
-            kind: "item" | "trigger";
+            kind: "item" | "trigger" | "discovery";
             name: string;
             reason: string;
         };
@@ -29972,6 +30096,159 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    listMonitorDiscoveryRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDiscoveryRule"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorDiscoveryRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonDiscoveryRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDiscoveryRule"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorDiscoveryRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonDiscoveryRuleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDiscoveryRule"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorDiscoveryRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMonitorHostDiscovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDiscoveryState"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    runMonitorHostDiscovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scheduled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     getMonitorHostGraph: {

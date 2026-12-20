@@ -228,6 +228,7 @@ var classes = map[string]Class{
 	"monitor.netdevice_saved": ClassChange, "monitor.netdevice_deleted": ClassChange, "monitor.netdevices_accepted": ClassChange,
 	"monitor.netdisc_settings": ClassChange, "monitor.logrule_saved": ClassChange, "monitor.logrule_deleted": ClassChange,
 	"monitor.remedy_saved": ClassChange, "monitor.remedy_deleted": ClassChange, "monitor.remedy_resumed": ClassChange,
+	"monitor.discovery_saved": ClassChange, "monitor.discovery_deleted": ClassChange,
 	"monitor.remedy_ran": ClassChange, "monitor.remedy_skipped": ClassInfo,
 	"zabbixpacks.saved": ClassChange, "zabbixpacks.deleted": ClassChange, "zabbixpacks.apply_requested": ClassChange,
 	"zabbixpacks.imported": ClassChange, "zabbixpacks.import_failed": ClassInfo, "zabbixpacks.applied": ClassChange,

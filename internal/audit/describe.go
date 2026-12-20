@@ -546,6 +546,10 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Apparaat %s (%s) vergeten", str(p, "mac"), str(p, "ip"))
 	case "monitor.netdevices_accepted":
 		return fmt.Sprintf("%s onbekende apparaten als bekend gemarkeerd", num(p["count"]))
+	case "monitor.discovery_saved":
+		return fmt.Sprintf("Ontdekkingsregel %s bewaard", str(p, "key"))
+	case "monitor.discovery_deleted":
+		return fmt.Sprintf("Ontdekkingsregel %s verwijderd, met wat ze aanmaakte", str(p, "key"))
 	case "monitor.remedy_saved":
 		return fmt.Sprintf("Herstel bij trigger %s: commando %s (%s)", str(p, "trigger"), str(p, "command"), str(p, "mode"))
 	case "monitor.remedy_deleted":

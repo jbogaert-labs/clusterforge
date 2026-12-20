@@ -131,3 +131,37 @@ func TestHandleItemsRefusesBigBatch(t *testing.T) {
 		t.Fatal("big batch accepted")
 	}
 }
+
+func TestItemDiscovery(t *testing.T) {
+	root := itemsRoot(t)
+	for p, c := range map[string]string{
+		"/proc/mounts": "/dev/sda1 / ext4 rw,relatime 0 0\nproc /proc proc rw 0 0\n/dev/sdb1 /srv/my\\040data xfs rw 0 0\n",
+		"/proc/stat":   "cpu  1 2 3\ncpu0 1 2 3\ncpu1 1 2 3\nintr 5\n",
+	} {
+		if err := os.WriteFile(filepath.Join(root, p), []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, d := range []string{"/sys/class/net/eth0", "/sys/class/net/lo", "/sys/block/sda", "/srv/my data"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := &itemReader{root: root, now: time.Now, exec: func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		return []byte("nginx.service loaded active running A high performance web server\ncron.service loaded active running Regular background program processing daemon\n"), nil
+	}}
+	cases := map[string]string{
+		"vfs.fs.discovery":       `"{#FSNAME}":"/srv/my data"`,
+		"net.if.discovery":       `[{"{#IFNAME}":"eth0"},{"{#IFNAME}":"lo"}]`,
+		"vfs.dev.discovery":      `[{"{#DEVNAME}":"sda","{#DEVTYPE}":"disk"}]`,
+		"system.cpu.discovery":   `[{"{#CPU.NUMBER}":0,"{#CPU.STATUS}":"online"},{"{#CPU.NUMBER}":1,"{#CPU.STATUS}":"online"}]`,
+		"systemd.unit.discovery": `"{#UNIT.DESCRIPTION}":"A high performance web server"`,
+		"vfs.fs.get":             `"fsname":"/srv/my data","fstype":"xfs"`,
+	}
+	for key, want := range cases {
+		v, err := r.read(context.Background(), protocol.ItemQuery{Key: key})
+		if err != nil || !strings.Contains(v, want) {
+			t.Errorf("%s: %s %v, want %s", key, v, err, want)
+		}
+	}
+}

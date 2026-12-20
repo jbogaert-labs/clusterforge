@@ -17,6 +17,7 @@ import {
   SeverityBadge,
   SourceBadge,
 } from "@/components/monitor/bits";
+import { DiscoveryCard } from "@/components/monitor/DiscoveryCard";
 import { toast } from "@/components/Toast";
 import {
   Alert,
@@ -327,6 +328,12 @@ function TemplateView() {
               </div>
             )}
           </Card>
+
+          <DiscoveryCard
+            templateId={q.data.id}
+            templateName={q.data.name}
+            admin={admin}
+          />
 
           <Card
             title={

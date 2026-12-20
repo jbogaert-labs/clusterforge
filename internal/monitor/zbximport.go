@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -22,9 +23,10 @@ import (
 // dependent items with their preprocessing, triggers (also the ones at the
 // top of the export that use one template), macros, value maps and tags.
 // What ClusterForge cannot use yet is skipped and listed in the report
-// with the reason: discovery rules (low-level discovery, phase 2), item
-// types without support, and triggers whose expression does not parse or
-// reads items of another template. A dry run gives the same report and
+// with the reason: item types without support, triggers whose expression
+// does not parse or reads items of another template, and the parts of
+// discovery rules ClusterForge does not have (overrides, graph and host
+// prototypes). A dry run gives the same report and
 // writes nothing.
 
 // EventTemplateImported is written per imported template.
@@ -60,7 +62,7 @@ type TemplateReport struct {
 	Triggers     int         `json:"triggers"`
 	Macros       int         `json:"macros"`
 	ValueMaps    int         `json:"valuemaps"`
-	Discovery    int         `json:"discovery_rules_skipped"`
+	Discovery    int         `json:"discovery_rules"`
 	Skipped      []SkipEntry `json:"skipped"`
 	ReadableNow  int         `json:"readable_now"`
 	ReadableHint string      `json:"readable_hint,omitempty"`
@@ -87,7 +89,7 @@ type zbxTemplate struct {
 	Name        string        `yaml:"name"`
 	Description string        `yaml:"description"`
 	Items       []zbxItem     `yaml:"items"`
-	Discovery   []yaml.Node   `yaml:"discovery_rules"`
+	Discovery   []zbxRule     `yaml:"discovery_rules"`
 	Macros      []Macro       `yaml:"macros"`
 	ValueMaps   []zbxValueMap `yaml:"valuemaps"`
 	Tags        []Tag         `yaml:"tags"`
@@ -125,6 +127,45 @@ type zbxItem struct {
 		Name  string `yaml:"name"`
 		Value string `yaml:"value"`
 	} `yaml:"parameters"`
+}
+
+type zbxRule struct {
+	Name          string `yaml:"name"`
+	Type          string `yaml:"type"`
+	Key           string `yaml:"key"`
+	Delay         string `yaml:"delay"`
+	Lifetime      string `yaml:"lifetime"`
+	Description   string `yaml:"description"`
+	Status        string `yaml:"status"`
+	Preprocessing []struct {
+		Type         string   `yaml:"type"`
+		Parameters   []string `yaml:"parameters"`
+		ErrorHandler string   `yaml:"error_handler"`
+	} `yaml:"preprocessing"`
+	Master *struct{ Key string } `yaml:"master_item"`
+	Filter struct {
+		EvalType   string `yaml:"evaltype"`
+		Formula    string `yaml:"formula"`
+		Conditions []struct {
+			Macro     string `yaml:"macro"`
+			Value     string `yaml:"value"`
+			Operator  string `yaml:"operator"`
+			FormulaID string `yaml:"formulaid"`
+		} `yaml:"conditions"`
+	} `yaml:"filter"`
+	MacroPaths []struct {
+		Macro string `yaml:"lld_macro"`
+		Path  string `yaml:"path"`
+	} `yaml:"lld_macro_paths"`
+	ItemPrototypes    []zbxItem    `yaml:"item_prototypes"`
+	TriggerPrototypes []zbxTrigger `yaml:"trigger_prototypes"`
+	GraphPrototypes   []yaml.Node  `yaml:"graph_prototypes"`
+	HostPrototypes    []yaml.Node  `yaml:"host_prototypes"`
+	Overrides         []yaml.Node  `yaml:"overrides"`
+	URL               string       `yaml:"url"`
+	SNMPOID           string       `yaml:"snmp_oid"`
+	Params            string       `yaml:"params"`
+	Timeout           string       `yaml:"timeout"`
 }
 
 type zbxTrigger struct {
@@ -212,6 +253,7 @@ type plannedTemplate struct {
 	source   string
 	items    []ItemInput
 	triggers []TriggerInput
+	rules    []DiscoveryRuleInput
 }
 
 // planImport turns the export into what will be written, and the report.
@@ -238,7 +280,7 @@ func planImport(x *zbxExport) []plannedTemplate {
 		if name == "" {
 			name = t.Name
 		}
-		p.report = TemplateReport{Name: name, Skipped: []SkipEntry{}, Discovery: len(t.Discovery)}
+		p.report = TemplateReport{Name: name, Skipped: []SkipEntry{}}
 		p.input = TemplateInput{Name: name, Description: t.Description, Macros: t.Macros, Tags: t.Tags}
 		for _, vm := range t.ValueMaps {
 			m := ValueMap{Name: vm.Name}
@@ -250,56 +292,8 @@ func planImport(x *zbxExport) []plannedTemplate {
 		keys := map[string]bool{}
 		var triggers []zbxTrigger
 		for _, it := range t.Items {
-			typ, ok := zbxItemTypes[it.Type]
-			if !ok {
-				p.report.Skipped = append(p.report.Skipped, SkipEntry{"item", it.Key, fmt.Sprintf("itemtype %s niet ondersteund", it.Type)})
-				continue
-			}
-			if strings.HasPrefix(it.Key, "log[") || strings.HasPrefix(it.Key, "logrt[") || strings.HasPrefix(it.Key, "log.count[") {
-				typ = "log"
-			}
-			vt, ok := zbxValueTypes[it.ValueType]
-			if !ok {
-				vt = "text"
-			}
-			in := ItemInput{Key: it.Key, Name: it.Name, Type: typ, ValueType: vt, Delay: it.Delay, History: it.History,
-				Trends: it.Trends, Units: it.Units, Description: it.Description, Tags: it.Tags}
-			if in.Delay == "" && typ != "dependent" && typ != "trap" {
-				in.Delay = "1m"
-			}
-			if it.Master != nil {
-				in.MasterKey = it.Master.Key
-			}
-			if it.ValueMap != nil {
-				in.ValueMap = it.ValueMap.Name
-			}
-			for _, st := range it.Preprocessing {
-				in.Preprocessing = append(in.Preprocessing, Step{Type: st.Type, Parameters: st.Parameters, ErrorHandler: st.ErrorHandler})
-			}
-			params := map[string]any{}
-			if it.URL != "" {
-				params["url"] = it.URL
-			}
-			if it.SNMPOID != "" {
-				params["snmp_oid"] = it.SNMPOID
-			}
-			if it.Params != "" {
-				params["params"] = it.Params
-			}
-			if it.Timeout != "" {
-				params["timeout"] = it.Timeout
-			}
-			for _, pr := range it.Parameters {
-				params["param."+pr.Name] = pr.Value
-			}
-			if len(params) > 0 {
-				in.Params = params
-			}
-			if it.Status == "DISABLED" {
-				f := false
-				in.Enabled = &f
-			}
-			if err := in.normalize(); err != nil {
+			in, err := zbxItemInput(it)
+			if err != nil {
 				p.report.Skipped = append(p.report.Skipped, SkipEntry{"item", it.Key, err.Error()})
 				continue
 			}
@@ -364,6 +358,20 @@ func planImport(x *zbxExport) []plannedTemplate {
 			}
 			p.triggers = append(p.triggers, in)
 		}
+		for _, r := range t.Discovery {
+			in, skipped, err := zbxRuleInput(r, t.Template)
+			p.report.Skipped = append(p.report.Skipped, skipped...)
+			if err != nil {
+				p.report.Skipped = append(p.report.Skipped, SkipEntry{"discovery", r.Key, err.Error()})
+				continue
+			}
+			if in.MasterKey != "" && !keys[in.MasterKey] {
+				p.report.Skipped = append(p.report.Skipped, SkipEntry{"discovery", r.Key, fmt.Sprintf("master-item %s ontbreekt", in.MasterKey)})
+				continue
+			}
+			p.rules = append(p.rules, in)
+		}
+		p.report.Discovery = len(p.rules)
 		p.report.Items, p.report.Triggers = len(p.items), len(p.triggers)
 		p.report.Macros, p.report.ValueMaps = len(p.input.Macros), len(p.input.ValueMaps)
 		for _, in := range p.items {
@@ -383,6 +391,147 @@ func planImport(x *zbxExport) []plannedTemplate {
 		}
 	}
 	return plans
+}
+
+// zbxItemInput turns an exported item (or item prototype) into an item.
+func zbxItemInput(it zbxItem) (ItemInput, error) {
+	typ, ok := zbxItemTypes[it.Type]
+	if !ok {
+		return ItemInput{}, fmt.Errorf("itemtype %s niet ondersteund", it.Type)
+	}
+	if strings.HasPrefix(it.Key, "log[") || strings.HasPrefix(it.Key, "logrt[") || strings.HasPrefix(it.Key, "log.count[") {
+		typ = "log"
+	}
+	vt, ok := zbxValueTypes[it.ValueType]
+	if !ok {
+		vt = "text"
+	}
+	in := ItemInput{Key: it.Key, Name: it.Name, Type: typ, ValueType: vt, Delay: it.Delay, History: it.History,
+		Trends: it.Trends, Units: it.Units, Description: it.Description, Tags: it.Tags}
+	if in.Delay == "" && typ != "dependent" && typ != "trap" {
+		in.Delay = "1m"
+	}
+	if it.Master != nil {
+		in.MasterKey = it.Master.Key
+	}
+	if it.ValueMap != nil {
+		in.ValueMap = it.ValueMap.Name
+	}
+	for _, st := range it.Preprocessing {
+		in.Preprocessing = append(in.Preprocessing, Step{Type: st.Type, Parameters: st.Parameters, ErrorHandler: st.ErrorHandler})
+	}
+	params := zbxParams(it.URL, it.SNMPOID, it.Params, it.Timeout)
+	for _, pr := range it.Parameters {
+		params["param."+pr.Name] = pr.Value
+	}
+	if len(params) > 0 {
+		in.Params = params
+	}
+	if it.Status == "DISABLED" {
+		f := false
+		in.Enabled = &f
+	}
+	return in, in.normalize()
+}
+
+func zbxParams(url, oid, params, timeout string) map[string]any {
+	out := map[string]any{}
+	if url != "" {
+		out["url"] = url
+	}
+	if oid != "" {
+		out["snmp_oid"] = oid
+	}
+	if params != "" {
+		out["params"] = params
+	}
+	if timeout != "" {
+		out["timeout"] = timeout
+	}
+	return out
+}
+
+// zbxTriggerInput turns an exported trigger (or prototype) into a trigger.
+func zbxTriggerInput(tr zbxTrigger) TriggerInput {
+	sev := zbxPriorities[tr.Priority]
+	in := TriggerInput{Name: tr.Name, Expression: tr.Expression, Severity: &sev, Description: tr.Description,
+		ManualClose: tr.ManualClose == "YES", Tags: tr.Tags, DependsOn: []string{}}
+	switch tr.RecoveryMode {
+	case "RECOVERY_EXPRESSION":
+		in.RecoveryExpression = tr.RecoveryExpression
+	case "NONE":
+		// Zabbix never closes these by itself.
+		in.ManualClose = true
+		in.RecoveryExpression = "0=1"
+	}
+	if tr.Status == "DISABLED" {
+		f := false
+		in.Enabled = &f
+	}
+	for _, d := range tr.Dependencies {
+		in.DependsOn = append(in.DependsOn, d.Name)
+	}
+	return in
+}
+
+// zbxRuleInput turns an exported discovery rule into a rule, with what it
+// had to leave out.
+func zbxRuleInput(r zbxRule, template string) (DiscoveryRuleInput, []SkipEntry, error) {
+	var skipped []SkipEntry
+	typ, ok := zbxItemTypes[r.Type]
+	if !ok || !slices.Contains(DiscoveryRuleTypes, typ) {
+		return DiscoveryRuleInput{}, nil, fmt.Errorf("regeltype %s niet ondersteund", r.Type)
+	}
+	in := DiscoveryRuleInput{Key: r.Key, Name: r.Name, Type: typ, Delay: r.Delay, Lifetime: r.Lifetime, Description: r.Description,
+		Params: zbxParams(r.URL, r.SNMPOID, r.Params, r.Timeout)}
+	if r.Master != nil {
+		in.MasterKey = r.Master.Key
+	}
+	if r.Status == "DISABLED" {
+		f := false
+		in.Enabled = &f
+	}
+	for _, st := range r.Preprocessing {
+		in.Preprocessing = append(in.Preprocessing, Step{Type: st.Type, Parameters: st.Parameters, ErrorHandler: st.ErrorHandler})
+	}
+	for _, mp := range r.MacroPaths {
+		in.MacroPaths = append(in.MacroPaths, MacroPath{Macro: mp.Macro, Path: mp.Path})
+	}
+	in.Filter.EvalType, in.Filter.Formula = r.Filter.EvalType, r.Filter.Formula
+	for _, c := range r.Filter.Conditions {
+		in.Filter.Conditions = append(in.Filter.Conditions, LLDCondition{Macro: c.Macro, Value: c.Value, Operator: c.Operator, FormulaID: c.FormulaID})
+	}
+	keys := map[string]bool{}
+	var triggers []zbxTrigger
+	for _, it := range r.ItemPrototypes {
+		p, err := zbxItemInput(it)
+		if err != nil {
+			skipped = append(skipped, SkipEntry{"item", it.Key, err.Error()})
+			continue
+		}
+		keys[p.Key] = true
+		in.ItemPrototypes = append(in.ItemPrototypes, p)
+		triggers = append(triggers, it.Triggers...)
+	}
+	triggers = append(triggers, r.TriggerPrototypes...)
+	for _, tr := range triggers {
+		t := zbxTriggerInput(tr)
+		if refs := uniq(refTemplates(tr.Expression + " " + tr.RecoveryExpression)); len(refs) != 1 || refs[0] != template {
+			skipped = append(skipped, SkipEntry{"trigger", tr.Name, "leest items buiten deze template"})
+			continue
+		}
+		in.TriggerPrototypes = append(in.TriggerPrototypes, t)
+	}
+	if n := len(r.Overrides); n > 0 {
+		skipped = append(skipped, SkipEntry{"discovery", r.Key, fmt.Sprintf("%d overrides niet overgenomen", n)})
+	}
+	if n := len(r.GraphPrototypes) + len(r.HostPrototypes); n > 0 {
+		skipped = append(skipped, SkipEntry{"discovery", r.Key, fmt.Sprintf("%d grafiek- of hostprototypes niet nodig (ClusterForge tekent zelf)", n)})
+	}
+	if err := in.normalize(); err != nil {
+		return in, skipped, err
+	}
+	return in, skipped, nil
 }
 
 func uniq(l []string) []string {
@@ -500,6 +649,9 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 		if err == nil {
 			_, err = tx.Exec(ctx, `DELETE FROM mon_items WHERE template_id = $1`, id)
 		}
+		if err == nil {
+			_, err = tx.Exec(ctx, `DELETE FROM mon_discovery_rules WHERE template_id = $1 AND NOT (key = ANY($2))`, id, ruleKeys(p.rules))
+		}
 	}
 	if err != nil {
 		return uuid.Nil, dbErr(err)
@@ -521,7 +673,30 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 			return uuid.Nil, fmt.Errorf("trigger %s: %w", t.Name, dbErr(err))
 		}
 	}
+	// Rules are updated in place, so what they discovered on the hosts
+	// stays and is brought in line at their next run.
+	for _, r := range p.rules {
+		enabled := r.Enabled == nil || *r.Enabled
+		if _, err := tx.Exec(ctx, `INSERT INTO mon_discovery_rules (template_id, key, name, type, delay, lifetime, master_key, params,
+			preprocessing, macro_paths, filter, item_prototypes, trigger_prototypes, description, enabled)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+			ON CONFLICT (template_id, key) WHERE template_id IS NOT NULL DO UPDATE SET name = $3, type = $4, delay = $5, lifetime = $6,
+				master_key = $7, params = $8, preprocessing = $9, macro_paths = $10, filter = $11, item_prototypes = $12,
+				trigger_prototypes = $13, description = $14, enabled = $15`,
+			id, r.Key, r.Name, r.Type, r.Delay, r.Lifetime, r.MasterKey, js(r.Params), js(r.Preprocessing), js(r.MacroPaths),
+			js(r.Filter), js(r.ItemPrototypes), js(r.TriggerPrototypes), r.Description, enabled); err != nil {
+			return uuid.Nil, fmt.Errorf("ontdekkingsregel %s: %w", r.Key, dbErr(err))
+		}
+	}
 	return id, tx.Commit(ctx)
+}
+
+func ruleKeys(rs []DiscoveryRuleInput) []string {
+	out := make([]string, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, r.Key)
+	}
+	return out
 }
 
 // --- test run ------------------------------------------------------------------------

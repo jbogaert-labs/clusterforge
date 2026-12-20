@@ -226,10 +226,10 @@ function Report({
               <span className="text-slate-500"> ({t.readable_hint})</span>
             )}
           </div>
-          {t.discovery_rules_skipped > 0 && (
+          {t.discovery_rules > 0 && (
             <div className="text-slate-500">
               {tr("p.monitor.import_discovery", {
-                n: t.discovery_rules_skipped,
+                n: t.discovery_rules,
               })}
             </div>
           )}

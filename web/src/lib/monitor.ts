@@ -56,6 +56,10 @@ export type MonNetDeviceInput = components["schemas"]["MonNetDeviceInput"];
 export type MonNetScanResult = components["schemas"]["MonNetScanResult"];
 export type MonLogLines = components["schemas"]["MonLogLines"];
 export type MonLogRule = components["schemas"]["MonLogRule"];
+export type MonDiscoveryRule = components["schemas"]["MonDiscoveryRule"];
+export type MonDiscoveryRuleInput =
+  components["schemas"]["MonDiscoveryRuleInput"];
+export type MonDiscoveryState = components["schemas"]["MonDiscoveryState"];
 export type MonLogRuleInput = components["schemas"]["MonLogRuleInput"];
 
 // The filters of the log search; empty values are left out.
@@ -92,6 +96,24 @@ export function useMonTemplate(id: string | null) {
     queryKey: [...root, "template", id],
     queryFn: () => call<MonTemplateDetail>("GET", `/monitor/templates/${id}`),
     enabled: !!id,
+  });
+}
+
+export function useMonDiscoveryRules(tpl: string | null) {
+  return useQuery({
+    queryKey: [...root, "discovery", tpl],
+    queryFn: () =>
+      call<MonDiscoveryRule[]>("GET", `/monitor/templates/${tpl}/discovery`),
+    enabled: !!tpl,
+  });
+}
+
+export function useMonHostDiscovery(host: string | null) {
+  return useQuery({
+    queryKey: [...root, "host-discovery", host],
+    queryFn: () =>
+      call<MonDiscoveryState[]>("GET", `/monitor/hosts/${host}/discovery`),
+    enabled: !!host,
   });
 }
 
@@ -309,6 +331,14 @@ export const monApi = {
     call<MonTrigger>("PUT", `/monitor/triggers/${id}`, b),
   deleteTrigger: (id: string) =>
     call<void>("DELETE", `/monitor/triggers/${id}`),
+  createDiscoveryRule: (tpl: string, b: MonDiscoveryRuleInput) =>
+    call<MonDiscoveryRule>("POST", `/monitor/templates/${tpl}/discovery`, b),
+  updateDiscoveryRule: (id: string, b: MonDiscoveryRuleInput) =>
+    call<MonDiscoveryRule>("PUT", `/monitor/discovery/${id}`, b),
+  deleteDiscoveryRule: (id: string) =>
+    call<void>("DELETE", `/monitor/discovery/${id}`),
+  runHostDiscovery: (host: string) =>
+    call<void>("POST", `/monitor/hosts/${host}/discovery`),
   createLink: (tpl: string, b: MonLinkInput) =>
     call<MonLink>("POST", `/monitor/templates/${tpl}/links`, b),
   deleteLink: (id: string) => call<void>("DELETE", `/monitor/links/${id}`),

@@ -4200,6 +4200,78 @@ func (e MonBuiltinKeyGroup) Valid() bool {
 	}
 }
 
+// Defines values for MonDiscoveryRuleType.
+const (
+	MonDiscoveryRuleTypeAgent      MonDiscoveryRuleType = "agent"
+	MonDiscoveryRuleTypeBuiltin    MonDiscoveryRuleType = "builtin"
+	MonDiscoveryRuleTypeCalculated MonDiscoveryRuleType = "calculated"
+	MonDiscoveryRuleTypeDependent  MonDiscoveryRuleType = "dependent"
+	MonDiscoveryRuleTypeHttp       MonDiscoveryRuleType = "http"
+	MonDiscoveryRuleTypeScript     MonDiscoveryRuleType = "script"
+	MonDiscoveryRuleTypeSimple     MonDiscoveryRuleType = "simple"
+	MonDiscoveryRuleTypeSnmp       MonDiscoveryRuleType = "snmp"
+)
+
+// Valid indicates whether the value is a known member of the MonDiscoveryRuleType enum.
+func (e MonDiscoveryRuleType) Valid() bool {
+	switch e {
+	case MonDiscoveryRuleTypeAgent:
+		return true
+	case MonDiscoveryRuleTypeBuiltin:
+		return true
+	case MonDiscoveryRuleTypeCalculated:
+		return true
+	case MonDiscoveryRuleTypeDependent:
+		return true
+	case MonDiscoveryRuleTypeHttp:
+		return true
+	case MonDiscoveryRuleTypeScript:
+		return true
+	case MonDiscoveryRuleTypeSimple:
+		return true
+	case MonDiscoveryRuleTypeSnmp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDiscoveryRuleInputType.
+const (
+	MonDiscoveryRuleInputTypeAgent      MonDiscoveryRuleInputType = "agent"
+	MonDiscoveryRuleInputTypeBuiltin    MonDiscoveryRuleInputType = "builtin"
+	MonDiscoveryRuleInputTypeCalculated MonDiscoveryRuleInputType = "calculated"
+	MonDiscoveryRuleInputTypeDependent  MonDiscoveryRuleInputType = "dependent"
+	MonDiscoveryRuleInputTypeHttp       MonDiscoveryRuleInputType = "http"
+	MonDiscoveryRuleInputTypeScript     MonDiscoveryRuleInputType = "script"
+	MonDiscoveryRuleInputTypeSimple     MonDiscoveryRuleInputType = "simple"
+	MonDiscoveryRuleInputTypeSnmp       MonDiscoveryRuleInputType = "snmp"
+)
+
+// Valid indicates whether the value is a known member of the MonDiscoveryRuleInputType enum.
+func (e MonDiscoveryRuleInputType) Valid() bool {
+	switch e {
+	case MonDiscoveryRuleInputTypeAgent:
+		return true
+	case MonDiscoveryRuleInputTypeBuiltin:
+		return true
+	case MonDiscoveryRuleInputTypeCalculated:
+		return true
+	case MonDiscoveryRuleInputTypeDependent:
+		return true
+	case MonDiscoveryRuleInputTypeHttp:
+		return true
+	case MonDiscoveryRuleInputTypeScript:
+		return true
+	case MonDiscoveryRuleInputTypeSimple:
+		return true
+	case MonDiscoveryRuleInputTypeSnmp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonGraphSource.
 const (
 	Raw    MonGraphSource = "raw"
@@ -4298,13 +4370,16 @@ func (e MonHostInputMode) Valid() bool {
 
 // Defines values for MonImportSkipKind.
 const (
-	Item    MonImportSkipKind = "item"
-	Trigger MonImportSkipKind = "trigger"
+	Discovery MonImportSkipKind = "discovery"
+	Item      MonImportSkipKind = "item"
+	Trigger   MonImportSkipKind = "trigger"
 )
 
 // Valid indicates whether the value is a known member of the MonImportSkipKind enum.
 func (e MonImportSkipKind) Valid() bool {
 	switch e {
+	case Discovery:
+		return true
 	case Item:
 		return true
 	case Trigger:
@@ -4404,6 +4479,54 @@ func (e MonItemInputValueType) Valid() bool {
 	case MonItemInputValueTypeText:
 		return true
 	case MonItemInputValueTypeUnsigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonLLDFilterConditionsOperator.
+const (
+	EXISTS          MonLLDFilterConditionsOperator = "EXISTS"
+	MATCHESREGEX    MonLLDFilterConditionsOperator = "MATCHES_REGEX"
+	NOTEXISTS       MonLLDFilterConditionsOperator = "NOT_EXISTS"
+	NOTMATCHESREGEX MonLLDFilterConditionsOperator = "NOT_MATCHES_REGEX"
+)
+
+// Valid indicates whether the value is a known member of the MonLLDFilterConditionsOperator enum.
+func (e MonLLDFilterConditionsOperator) Valid() bool {
+	switch e {
+	case EXISTS:
+		return true
+	case MATCHESREGEX:
+		return true
+	case NOTEXISTS:
+		return true
+	case NOTMATCHESREGEX:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonLLDFilterEvaltype.
+const (
+	AND     MonLLDFilterEvaltype = "AND"
+	ANDOR   MonLLDFilterEvaltype = "AND_OR"
+	FORMULA MonLLDFilterEvaltype = "FORMULA"
+	OR      MonLLDFilterEvaltype = "OR"
+)
+
+// Valid indicates whether the value is a known member of the MonLLDFilterEvaltype enum.
+func (e MonLLDFilterEvaltype) Valid() bool {
+	switch e {
+	case AND:
+		return true
+	case ANDOR:
+		return true
+	case FORMULA:
+		return true
+	case OR:
 		return true
 	default:
 		return false
@@ -16744,6 +16867,89 @@ type MonCheckResult struct {
 	Value  string  `json:"value"`
 }
 
+// MonDiscoveryRule defines model for MonDiscoveryRule.
+type MonDiscoveryRule struct {
+	// Delay Interval such as 1h, 0 for dependent rules, or a macro
+	Delay          string                                `json:"delay"`
+	Description    string                                `json:"description"`
+	Enabled        bool                                  `json:"enabled"`
+	Filter         MonLLDFilter                          `json:"filter"`
+	HostId         nullable.Nullable[openapi_types.UUID] `json:"host_id"`
+	Id             openapi_types.UUID                    `json:"id"`
+	ItemPrototypes []MonItemInput                        `json:"item_prototypes"`
+
+	// Key Key read like an item, such as vfs.fs.discovery
+	Key string `json:"key"`
+
+	// Lifetime How long things that are no longer found keep their items, such as 7d; 0 removes them at once
+	Lifetime   string `json:"lifetime"`
+	MacroPaths []struct {
+		// LldMacro {#NAME}
+		LldMacro string `json:"lld_macro"`
+
+		// Path JSONPath in the discovered object
+		Path string `json:"path"`
+	} `json:"macro_paths"`
+	MasterKey         string                                `json:"master_key"`
+	Name              string                                `json:"name"`
+	Params            map[string]interface{}                `json:"params"`
+	Preprocessing     []MonStep                             `json:"preprocessing"`
+	TemplateId        nullable.Nullable[openapi_types.UUID] `json:"template_id"`
+	TriggerPrototypes []MonTriggerInput                     `json:"trigger_prototypes"`
+	Type              MonDiscoveryRuleType                  `json:"type"`
+}
+
+// MonDiscoveryRuleType defines model for MonDiscoveryRule.Type.
+type MonDiscoveryRuleType string
+
+// MonDiscoveryRuleInput defines model for MonDiscoveryRuleInput.
+type MonDiscoveryRuleInput struct {
+	// Delay Interval such as 1h, 0 for dependent rules, or a macro
+	Delay          *string         `json:"delay,omitempty"`
+	Description    *string         `json:"description,omitempty"`
+	Enabled        *bool           `json:"enabled,omitempty"`
+	Filter         *MonLLDFilter   `json:"filter,omitempty"`
+	ItemPrototypes *[]MonItemInput `json:"item_prototypes,omitempty"`
+
+	// Key Key read like an item, such as vfs.fs.discovery
+	Key string `json:"key"`
+
+	// Lifetime How long things that are no longer found keep their items, such as 7d; 0 removes them at once
+	Lifetime   *string `json:"lifetime,omitempty"`
+	MacroPaths *[]struct {
+		// LldMacro {#NAME}
+		LldMacro string `json:"lld_macro"`
+
+		// Path JSONPath in the discovered object
+		Path string `json:"path"`
+	} `json:"macro_paths,omitempty"`
+	MasterKey         *string                    `json:"master_key,omitempty"`
+	Name              *string                    `json:"name,omitempty"`
+	Params            *map[string]interface{}    `json:"params,omitempty"`
+	Preprocessing     *[]MonStep                 `json:"preprocessing,omitempty"`
+	TriggerPrototypes *[]MonTriggerInput         `json:"trigger_prototypes,omitempty"`
+	Type              *MonDiscoveryRuleInputType `json:"type,omitempty"`
+}
+
+// MonDiscoveryRuleInputType defines model for MonDiscoveryRuleInput.Type.
+type MonDiscoveryRuleInputType string
+
+// MonDiscoveryState defines model for MonDiscoveryState.
+type MonDiscoveryState struct {
+	// Entities Things found that passed the filter
+	Entities int    `json:"entities"`
+	Error    string `json:"error"`
+	Items    int    `json:"items"`
+	Key      string `json:"key"`
+
+	// Lost Items whose thing was not found at the last run
+	Lost     int                `json:"lost"`
+	RanAt    time.Time          `json:"ran_at"`
+	RuleId   openapi_types.UUID `json:"rule_id"`
+	RuleName string             `json:"rule_name"`
+	Triggers int                `json:"triggers"`
+}
+
 // MonDiskStats defines model for MonDiskStats.
 type MonDiskStats struct {
 	// Data Bytes of data
@@ -16925,13 +17131,15 @@ type MonImportSkipKind string
 
 // MonImportTemplateReport defines model for MonImportTemplateReport.
 type MonImportTemplateReport struct {
-	Action                MonImportTemplateReportAction `json:"action"`
-	DiscoveryRulesSkipped int                           `json:"discovery_rules_skipped"`
-	Id                    *openapi_types.UUID           `json:"id,omitempty"`
-	Items                 int                           `json:"items"`
-	Macros                int                           `json:"macros"`
-	Name                  string                        `json:"name"`
-	ReadableHint          *string                       `json:"readable_hint,omitempty"`
+	Action MonImportTemplateReportAction `json:"action"`
+
+	// DiscoveryRules Discovery rules imported with their prototypes
+	DiscoveryRules int                 `json:"discovery_rules"`
+	Id             *openapi_types.UUID `json:"id,omitempty"`
+	Items          int                 `json:"items"`
+	Macros         int                 `json:"macros"`
+	Name           string              `json:"name"`
+	ReadableHint   *string             `json:"readable_hint,omitempty"`
 
 	// ReadableNow Items the monitoring proxy can read today
 	ReadableNow int             `json:"readable_now"`
@@ -17008,6 +17216,26 @@ type MonItemValue struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
 }
+
+// MonLLDFilter defines model for MonLLDFilter.
+type MonLLDFilter struct {
+	Conditions *[]struct {
+		Formulaid *string                         `json:"formulaid,omitempty"`
+		Macro     string                          `json:"macro"`
+		Operator  *MonLLDFilterConditionsOperator `json:"operator,omitempty"`
+
+		// Value Regular expression, or @name of a Zabbix global expression
+		Value *string `json:"value,omitempty"`
+	} `json:"conditions,omitempty"`
+	Evaltype *MonLLDFilterEvaltype `json:"evaltype,omitempty"`
+	Formula  *string               `json:"formula,omitempty"`
+}
+
+// MonLLDFilterConditionsOperator defines model for MonLLDFilter.Conditions.Operator.
+type MonLLDFilterConditionsOperator string
+
+// MonLLDFilterEvaltype defines model for MonLLDFilter.Evaltype.
+type MonLLDFilterEvaltype string
 
 // MonLink defines model for MonLink.
 type MonLink struct {
@@ -24676,6 +24904,9 @@ type SetLokaleAISecretJSONRequestBody = LokaleAISecretInput
 // SetModlabSecretJSONRequestBody defines body for SetModlabSecret for application/json ContentType.
 type SetModlabSecretJSONRequestBody = ModlabSecretInput
 
+// UpdateMonitorDiscoveryRuleJSONRequestBody defines body for UpdateMonitorDiscoveryRule for application/json ContentType.
+type UpdateMonitorDiscoveryRuleJSONRequestBody = MonDiscoveryRuleInput
+
 // CreateMonitorHostJSONRequestBody defines body for CreateMonitorHost for application/json ContentType.
 type CreateMonitorHostJSONRequestBody = MonHostInput
 
@@ -24729,6 +24960,9 @@ type CreateMonitorTemplateJSONRequestBody = MonTemplateInput
 
 // UpdateMonitorTemplateJSONRequestBody defines body for UpdateMonitorTemplate for application/json ContentType.
 type UpdateMonitorTemplateJSONRequestBody = MonTemplateInput
+
+// CreateMonitorDiscoveryRuleJSONRequestBody defines body for CreateMonitorDiscoveryRule for application/json ContentType.
+type CreateMonitorDiscoveryRuleJSONRequestBody = MonDiscoveryRuleInput
 
 // CreateMonitorItemJSONRequestBody defines body for CreateMonitorItem for application/json ContentType.
 type CreateMonitorItemJSONRequestBody = MonItemInput
@@ -26397,6 +26631,12 @@ type ServerInterface interface {
 	// ListMonitorBuiltinKeys The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
 	// (GET /monitor/builtin-keys)
 	ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorDiscoveryRule Delete a discovery rule and the items and triggers it made (admin, plugin monitoring)
+	// (DELETE /monitor/discovery/{ruleId})
+	DeleteMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+	// UpdateMonitorDiscoveryRule Change a discovery rule; what it made is brought in line at its next run (admin, plugin monitoring)
+	// (PUT /monitor/discovery/{ruleId})
+	UpdateMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
 	// GetMonitorFirewallLogs Search the firewall logs that devices send over syslog to the monitoring proxies, with totals and the top sources, destinations, ports and firewalls (plugin firewall-logs)
 	// (GET /monitor/firewall-logs)
 	GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request, params GetMonitorFirewallLogsParams)
@@ -26418,6 +26658,12 @@ type ServerInterface interface {
 	// CheckMonitorHost Read one item key for this host now, through its proxy (admin, plugin monitoring)
 	// (POST /monitor/hosts/{hostId}/check)
 	CheckMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// GetMonitorHostDiscovery The last run of every discovery rule on a host (plugin monitoring)
+	// (GET /monitor/hosts/{hostId}/discovery)
+	GetMonitorHostDiscovery(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// RunMonitorHostDiscovery Run the discovery rules of a host in the next round (admin, plugin monitoring)
+	// (POST /monitor/hosts/{hostId}/discovery)
+	RunMonitorHostDiscovery(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
 	// GetMonitorHostGraph One numeric item of a host over a time range, with the changes ClusterForge made and the problems of the host as markers (plugin monitoring)
 	// (GET /monitor/hosts/{hostId}/graph)
 	GetMonitorHostGraph(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID, params GetMonitorHostGraphParams)
@@ -26544,6 +26790,12 @@ type ServerInterface interface {
 	// UpdateMonitorTemplate Change name, description, macros, value maps and tags of a template (admin, plugin monitoring)
 	// (PUT /monitor/templates/{templateId})
 	UpdateMonitorTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// ListMonitorDiscoveryRules Discovery rules of a template (plugin monitoring)
+	// (GET /monitor/templates/{templateId}/discovery)
+	ListMonitorDiscoveryRules(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// CreateMonitorDiscoveryRule Add a discovery rule with item and trigger prototypes to a template (admin, plugin monitoring)
+	// (POST /monitor/templates/{templateId}/discovery)
+	CreateMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
 	// CreateMonitorItem Add an item to a template (admin, plugin monitoring)
 	// (POST /monitor/templates/{templateId}/items)
 	CreateMonitorItem(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
@@ -30045,6 +30297,18 @@ func (_ Unimplemented) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// DeleteMonitorDiscoveryRule Delete a discovery rule and the items and triggers it made (admin, plugin monitoring)
+// (DELETE /monitor/discovery/{ruleId})
+func (_ Unimplemented) DeleteMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorDiscoveryRule Change a discovery rule; what it made is brought in line at its next run (admin, plugin monitoring)
+// (PUT /monitor/discovery/{ruleId})
+func (_ Unimplemented) UpdateMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetMonitorFirewallLogs Search the firewall logs that devices send over syslog to the monitoring proxies, with totals and the top sources, destinations, ports and firewalls (plugin firewall-logs)
 // (GET /monitor/firewall-logs)
 func (_ Unimplemented) GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request, params GetMonitorFirewallLogsParams) {
@@ -30084,6 +30348,18 @@ func (_ Unimplemented) UpdateMonitorHost(w http.ResponseWriter, r *http.Request,
 // CheckMonitorHost Read one item key for this host now, through its proxy (admin, plugin monitoring)
 // (POST /monitor/hosts/{hostId}/check)
 func (_ Unimplemented) CheckMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorHostDiscovery The last run of every discovery rule on a host (plugin monitoring)
+// (GET /monitor/hosts/{hostId}/discovery)
+func (_ Unimplemented) GetMonitorHostDiscovery(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RunMonitorHostDiscovery Run the discovery rules of a host in the next round (admin, plugin monitoring)
+// (POST /monitor/hosts/{hostId}/discovery)
+func (_ Unimplemented) RunMonitorHostDiscovery(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -30336,6 +30612,18 @@ func (_ Unimplemented) GetMonitorTemplate(w http.ResponseWriter, r *http.Request
 // UpdateMonitorTemplate Change name, description, macros, value maps and tags of a template (admin, plugin monitoring)
 // (PUT /monitor/templates/{templateId})
 func (_ Unimplemented) UpdateMonitorTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorDiscoveryRules Discovery rules of a template (plugin monitoring)
+// (GET /monitor/templates/{templateId}/discovery)
+func (_ Unimplemented) ListMonitorDiscoveryRules(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorDiscoveryRule Add a discovery rule with item and trigger prototypes to a template (admin, plugin monitoring)
+// (POST /monitor/templates/{templateId}/discovery)
+func (_ Unimplemented) CreateMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -43744,6 +44032,58 @@ func (siw *ServerInterfaceWrapper) ListMonitorBuiltinKeys(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteMonitorDiscoveryRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorDiscoveryRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorDiscoveryRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorDiscoveryRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMonitorFirewallLogs operation middleware
 func (siw *ServerInterfaceWrapper) GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request) {
 
@@ -43979,6 +44319,58 @@ func (siw *ServerInterfaceWrapper) CheckMonitorHost(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CheckMonitorHost(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorHostDiscovery operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorHostDiscovery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorHostDiscovery(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunMonitorHostDiscovery operation middleware
+func (siw *ServerInterfaceWrapper) RunMonitorHostDiscovery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunMonitorHostDiscovery(w, r, hostId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44989,6 +45381,58 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorTemplate(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMonitorTemplate(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorDiscoveryRules operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorDiscoveryRules(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorDiscoveryRules(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorDiscoveryRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorDiscoveryRule(w, r, templateId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -52616,6 +53060,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/values", wrapper.ListMonitorHostValues)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/templates/{templateId}/discovery", wrapper.ListMonitorDiscoveryRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/templates/{templateId}/discovery", wrapper.CreateMonitorDiscoveryRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/discovery/{ruleId}", wrapper.DeleteMonitorDiscoveryRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/discovery/{ruleId}", wrapper.UpdateMonitorDiscoveryRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/discovery", wrapper.GetMonitorHostDiscovery)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/hosts/{hostId}/discovery", wrapper.RunMonitorHostDiscovery)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/graph", wrapper.GetMonitorHostGraph)

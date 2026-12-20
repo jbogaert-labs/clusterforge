@@ -133,6 +133,7 @@ type engConfig struct {
 	templates map[uuid.UUID]*engTemplate
 	items     []engItem
 	triggers  []*engTrigger
+	rules     []*engRule
 }
 
 func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
@@ -256,7 +257,10 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		cfg.triggers = append(cfg.triggers, t)
 	}
 	rows.Close()
-	return cfg, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return cfg, s.loadRules(ctx, cfg)
 }
 
 func appendUnique(l []uuid.UUID, id uuid.UUID) []uuid.UUID {
@@ -401,6 +405,7 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	s.collectBuiltin(ctx, cfg, now)
 	s.collectAgent(ctx, cfg, now)
 	s.collect(ctx, cfg, now)
+	s.collectDiscovery(ctx, cfg, now)
 	return s.evaluate(ctx, cfg, now)
 }
 

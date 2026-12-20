@@ -9,8 +9,24 @@ import {
   thClass,
 } from "@/components/inventory/bits";
 import { ItemGraph } from "@/components/monitor/ItemGraph";
-import { Card, Field, Input, PageHeader, Select } from "@/components/ui";
-import { useMonHosts, useMonValues } from "@/lib/monitor";
+import { toast } from "@/components/Toast";
+import {
+  Badge,
+  Button,
+  Card,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+} from "@/components/ui";
+import { useIsAdmin } from "@/lib/inventory";
+import {
+  monApi,
+  useMonHostDiscovery,
+  useMonHosts,
+  useMonMutation,
+  useMonValues,
+} from "@/lib/monitor";
 import { tr } from "@/lib/tr";
 
 // Latest data (step 7 of the monitoring plan): the last value of every
@@ -113,6 +129,7 @@ export default function MonitorLatestPage() {
           </QueryState>
         </Card>
       )}
+      {host && <HostDiscovery host={host} />}
       {graph && host && (
         <ItemGraph
           host={host}
@@ -122,5 +139,76 @@ export default function MonitorLatestPage() {
         />
       )}
     </div>
+  );
+}
+
+// HostDiscovery shows the last run of each discovery rule on the host.
+function HostDiscovery({ host }: { host: string }) {
+  const q = useMonHostDiscovery(host);
+  const admin = useIsAdmin();
+  const run = useMonMutation((h: string) => monApi.runHostDiscovery(h));
+  if ((q.data ?? []).length === 0) return null;
+  return (
+    <Card
+      title={
+        <div className="flex items-center justify-between">
+          <span>{tr("p.monitor.lld_title")}</span>
+          {admin && (
+            <Button
+              variant="secondary"
+              disabled={run.isPending}
+              onClick={() =>
+                run.mutate(host, {
+                  onSuccess: () => toast(tr("p.monitor.lld_run_queued")),
+                  onError: (e) => toast(e.message, "error"),
+                })
+              }
+            >
+              {tr("p.monitor.lld_run_now")}
+            </Button>
+          )}
+        </div>
+      }
+    >
+      <table className={tableClass}>
+        <thead>
+          <tr>
+            <th className={thClass}>{tr("p.monitor.name")}</th>
+            <th className={thClass}>{tr("p.monitor.lld_found")}</th>
+            <th className={thClass}>{tr("p.monitor.read_at")}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {(q.data ?? []).map((d) => (
+            <tr key={d.rule_id}>
+              <td className={tdClass}>
+                {d.rule_name}
+                <div className="font-mono text-xs text-slate-500">{d.key}</div>
+              </td>
+              <td className={tdClass}>
+                {tr("p.monitor.lld_state", {
+                  n: d.entities,
+                  items: d.items,
+                  triggers: d.triggers,
+                })}
+                {d.lost > 0 && (
+                  <span className="ml-2">
+                    <Badge tone="amber">
+                      {tr("p.monitor.lld_lost", { n: d.lost })}
+                    </Badge>
+                  </span>
+                )}
+                {d.error && (
+                  <div className="text-xs text-red-600 dark:text-red-400">
+                    {d.error}
+                  </div>
+                )}
+              </td>
+              <td className={tdClass}>{new Date(d.ran_at).toLocaleString()}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
   );
 }

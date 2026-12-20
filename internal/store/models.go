@@ -1949,6 +1949,34 @@ type ModlabSecret struct {
 	UpdatedBy *uuid.UUID
 }
 
+type MonDiscoveryRule struct {
+	ID                uuid.UUID
+	TemplateID        *uuid.UUID
+	HostID            *uuid.UUID
+	Key               string
+	Name              string
+	Type              string
+	Delay             string
+	Lifetime          string
+	MasterKey         string
+	Params            []byte
+	Preprocessing     []byte
+	MacroPaths        []byte
+	Filter            []byte
+	ItemPrototypes    []byte
+	TriggerPrototypes []byte
+	Description       string
+	Enabled           bool
+}
+
+type MonDiscoveryState struct {
+	RuleID   uuid.UUID
+	HostID   uuid.UUID
+	RanAt    time.Time
+	Error    string
+	Entities int32
+}
+
 type MonHost struct {
 	ID         uuid.UUID
 	NodeID     *uuid.UUID
@@ -1983,6 +2011,8 @@ type MonItem struct {
 	Tags          []byte
 	Description   string
 	Enabled       bool
+	DiscoveredBy  *uuid.UUID
+	LostAt        *time.Time
 }
 
 type MonItemValue struct {
@@ -2160,6 +2190,8 @@ type MonTrigger struct {
 	Tags               []byte
 	Description        string
 	Enabled            bool
+	DiscoveredBy       *uuid.UUID
+	LostAt             *time.Time
 }
 
 type NetreqsCluster struct {

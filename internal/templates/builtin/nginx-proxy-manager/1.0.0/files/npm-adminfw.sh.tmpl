@@ -18,7 +18,7 @@
 set -u
 PORT='{{ .params.admin_port }}'
 CHAIN=CF-NPM-ADMIN
-ALLOW='127.0.0.0/8 {{ .node.address }} {{ .params.vip }} {{ range .peers }}{{ .address }} {{ end }}{{ .params.admin_allow }}'
+ALLOW='127.0.0.0/8 {{ .node.address }} {{ .params.vip }} {{ range .peers }}{{ .address }} {{ end }}{{ with .params.admin_allow }}{{ . }}{{ end }}'
 
 want() {
   for src in $ALLOW; do echo "-A $CHAIN -s $src -j RETURN"; done

@@ -8,7 +8,7 @@ coverage.out
 !/internal/webui/dist/.gitkeep
 # Documentatiesite (mkdocs build)
 website/site/
-# Eigen zoekpatronen voor scripts/release-scan.sh (namen, domeinen): nooit in de repo.
+# Private search patterns for scripts/release-scan.sh (names, domains): never in the repository.
 .release-scan.local
 
 # Signing keys never in the repo

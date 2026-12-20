@@ -286,7 +286,7 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 	in.URL = strings.TrimRight(strings.TrimSpace(in.URL), "/")
 	in.URL = strings.TrimSuffix(in.URL, "/api/v1")
 	if in.URL != "" && !cssthemaURLRe.MatchString(in.URL) {
-		return CssthemaSettings{}, invalid("%q is geen adres van cssthema (zoals http://192.168.114.154)", in.URL)
+		return CssthemaSettings{}, invalid("%q is geen adres van cssthema (zoals http://192.168.1.30)", in.URL)
 	}
 	if in.Enabled && in.URL == "" {
 		return CssthemaSettings{}, invalid("vul het adres van cssthema in")
@@ -1317,7 +1317,7 @@ func (s *Service) TestCssthema(ctx context.Context, in CssthemaInput) (CssthemaT
 		base = st.URL
 	}
 	if !cssthemaURLRe.MatchString(base) {
-		return CssthemaTest{}, invalid("%q is geen adres van cssthema (zoals http://192.168.114.154)", base)
+		return CssthemaTest{}, invalid("%q is geen adres van cssthema (zoals http://192.168.1.30)", base)
 	}
 	key := strings.TrimSpace(in.APIKey)
 	if key == "" {

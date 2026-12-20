@@ -184,7 +184,7 @@ func (s *Service) list(ctx context.Context, clusterID uuid.UUID) ([]Secret, erro
 func digestOf(list []Secret) string {
 	h := sha256.New()
 	for _, s := range list {
-		fmt.Fprintf(h, "%s %d\n", s.Name, s.UpdatedAt.UnixNano())
+		_, _ = fmt.Fprintf(h, "%s %d\n", s.Name, s.UpdatedAt.UnixNano())
 	}
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }

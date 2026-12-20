@@ -159,7 +159,7 @@ function SettingsCard({
             "api_url",
             tr("p.zabbix.zabbix_api"),
             tr("p.zabbix.adres_van_de_webinterface_api"),
-            "http://192.168.199.50/api_jsonrpc.php",
+            "http://192.168.1.40/api_jsonrpc.php",
           )}
           <Field
             label={tr("p.zabbix.api_token")}

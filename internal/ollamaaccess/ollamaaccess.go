@@ -45,7 +45,7 @@ const Marker = "ollama-toegang"
 
 // Standaarden: zoals de template media-platform en de plugin ai.
 const (
-	DefaultURL = "http://192.168.10.151:11434"
+	DefaultURL = "http://ollama.home.arpa:11434"
 	// MediaTemplate is de template van het mediaplatform.
 	MediaTemplate = "media-platform"
 	maxExtra      = 20
@@ -178,7 +178,7 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, by *uuid
 			continue
 		}
 		if protocol.ValidSource(e) != nil || e == "any" {
-			return Settings{}, &FieldError{fmt.Sprintf("%q is geen IP-adres of netwerk (zoals 192.168.10.50 of 192.168.90.0/24)", e)}
+			return Settings{}, &FieldError{fmt.Sprintf("%q is geen IP-adres of netwerk (zoals 192.168.1.50 of 192.168.1.0/24)", e)}
 		}
 		clean = append(clean, e)
 	}
@@ -299,7 +299,7 @@ func SelfAddrs(ctx context.Context, pool *pgxpool.Pool, advertise, selfCluster s
 }
 
 // advertiseHost haalt de host uit "cf.lan:4222", "nats://cf.lan:4222" of
-// "192.168.113.153".
+// "192.168.1.10".
 func advertiseHost(h string) string {
 	h = strings.TrimSpace(h)
 	if h == "" {

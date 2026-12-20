@@ -8,6 +8,20 @@ All notable changes to ClusterForge are listed here. The format follows [Keep a 
 
 A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z` on `main`). The release workflow then builds the images and attaches the agents; when the release has no notes, it fills them from this file (the `## [X.Y.Z]` section).
 
+## [Unreleased]
+
+### Security
+- Database manager: a read-only session is now really read-only. Without Write, only reading statements run (SELECT, WITH, SHOW, EXPLAIN, ...); COPY, `INTO OUTFILE`/`DUMPFILE` and functions that write files or change the server (such as `lo_export`, `pg_terminate_backend`, `set_config`) are refused, also inside MariaDB's `/*! ... */`. Client commands of psql and mariadb (`\!`, `\copy ... program`, `system`, `source`, ...) are always refused, because they run shell commands on the node; mariadb also runs with `--binary-mode`. The server checks before it starts a query and the agent checks again (agent update recommended; older agents are still covered by the server check).
+- Crash reporter: passwords and tokens in JSON (`"password":"..."`, also escaped inside a string), ClusterForge tokens (`cfa_`, `cfe_`, `cfi_`, `cfr_`) and PEM private keys are now scrubbed before an entry is stored.
+- Templates no longer ship the addresses of one particular network as defaults: the LDAP outpost (`ldap_allow`) and the NPM admin UI (`admin_allow`) default to the cluster nodes only, Ollama and ntfy default to `ollama.home.arpa` / `ntfy.home.arpa`, and the firewall requirements follow the parameters (`urlhost`/`urlport`). Home Assistant gets a parameter `domotica_net` for its rule to the home-automation network. Migration 00258 stores the old default in every existing cluster that relied on it (and in the AI settings when the AI plugin was on without saved settings), so nothing changes on an existing installation. Examples in forms and error messages use neutral addresses.
+- Web interface: development dependencies with known advisories (cross-spawn, zod, minimatch, semver via ESLint) are pinned to fixed versions; `pnpm audit` is clean.
+
+### Fixed
+- Authentik and Nginx Proxy Manager: leaving "LDAP outpost only from" or "Admin UI only from" empty (documented as "only the nodes themselves") failed to render the firewall script.
+- `TestAgentUpgrades` failed since v0.13.0: it did not yet expect automatic agent updates to go to one node first.
+- English interface: nine server messages from v0.14.0 (deploy diagnostics, the failover test via another data node, managed script repair, a reused CT number) were still Dutch.
+- golangci-lint is clean again (unchecked errors, one capitalised error string).
+
 ## [0.14.0] - 2026-12-19
 
 ### Fixed

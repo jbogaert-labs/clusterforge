@@ -19,7 +19,7 @@ import (
 // /var/log/filter/filter_YYYYMMDD.log; latest.log wijst naar het bestand van
 // vandaag. Een regel ziet er zo uit (RFC 5424, sinds 21.x):
 //
-//	<134>1 2026-11-17T18:50:01+01:00 fw1.lan filterlog 812 - [meta sequenceId="4"] 96,,,fae5593,vtnet1,match,pass,in,4,0x0,,64,0,0,DF,6,tcp,60,192.168.90.20,192.168.10.50,52144,445,0,S,...
+//	<134>1 2026-11-17T18:50:01+01:00 fw1.lan filterlog 812 - [meta sequenceId="4"] 96,,,fae5593,vtnet1,match,pass,in,4,0x0,,64,0,0,DF,6,tcp,60,192.168.90.20,192.168.1.50,52144,445,0,S,...
 //
 // of in het oude formaat "Nov 17 18:50:01 fw1 filterlog[812]: 96,,,...". Na
 // de kop komt de CSV van pf: regelnummer, subregel, anker, label, interface,

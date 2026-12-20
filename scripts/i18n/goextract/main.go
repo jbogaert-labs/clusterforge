@@ -1,6 +1,6 @@
-// Command goextract zoekt Nederlandse teksten in de Go-code (letterlijke
-// strings, Sprintf-formaten en samengevoegde strings), voor de catalogus
-// internal/locale/catalog/en.json. Zie scripts/i18n/README.md.
+// Command goextract finds Dutch texts in the Go code (string literals,
+// Sprintf formats and concatenated strings) for the catalog
+// internal/locale/catalog/en.json. See scripts/i18n/README.md.
 package main
 
 import (
@@ -67,8 +67,8 @@ func lit(e ast.Expr) (string, bool) {
 	return s, err == nil
 }
 
-// constCat geeft een samengevoegde string van alleen letterlijke delen
-// ("a " + "b") als één tekst, zoals het formaat van een lange Sprintf.
+// constCat returns a concatenated string of only literal parts ("a " + "b")
+// as one text, like the format of a long Sprintf.
 func constCat(e ast.Expr) (string, bool) {
 	b, ok := e.(*ast.BinaryExpr)
 	if !ok || b.Op != token.ADD {
@@ -86,7 +86,7 @@ func constCatOrLit(e ast.Expr) (string, bool) {
 	return constCat(e)
 }
 
-// markDone markeert een uitdrukking en alles erin als verwerkt.
+// markDone marks an expression and everything in it as handled.
 func markDone(e ast.Expr, done map[ast.Node]bool) {
 	ast.Inspect(e, func(n ast.Node) bool {
 		if n != nil {
@@ -133,7 +133,7 @@ func main() {
 		seen[k] = true
 		res = append(res, out{rel, ps.Line, c, p})
 	}
-	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+	_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -254,7 +254,7 @@ func main() {
 	})
 	enc := json.NewEncoder(os.Stdout)
 	for _, r := range res {
-		enc.Encode(r)
+		_ = enc.Encode(r)
 	}
 	fmt.Fprintln(os.Stderr, len(res))
 }

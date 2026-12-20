@@ -60,7 +60,7 @@ type NetRule struct {
 	To string `yaml:"to" json:"to,omitempty"`
 	// From is bij ingress_lan de bron: een net, een alias of role:<rol> (de
 	// nodes van een andere rol van hetzelfde cluster); leeg is de LAN-bron
-	// uit de instellingen.
+	// uit de instellingen. Meerdere netten mogen, gescheiden door spaties.
 	From string `yaml:"from" json:"from,omitempty"`
 	// Target is vip (standaard als het cluster een VIP heeft) of nodes.
 	Target string `yaml:"target" json:"target,omitempty"`
@@ -204,9 +204,14 @@ func (r NetRule) check(kind string, loose bool) error {
 		if kind != "ingress_lan" {
 			return errors.New("from hoort alleen bij ingress_lan")
 		}
-		role, isRole := strings.CutPrefix(r.From, "role:")
-		if !skip(r.From) && !ValidNet(r.From) && !ValidAliasName(r.From) && (!isRole || !roleRe.MatchString(role)) {
-			return fmt.Errorf("from %q: een net, een alias of role:<rol> (de nodes van een andere rol van hetzelfde cluster)", r.From)
+		// Meerdere netten gescheiden door spaties mag (uit een parameter
+		// zoals ldap_allow); netreqs maakt er één alias van.
+		froms := strings.Fields(r.From)
+		for _, f := range froms {
+			role, isRole := strings.CutPrefix(f, "role:")
+			if !skip(r.From) && !ValidNet(f) && !ValidAliasName(f) && (!isRole || !roleRe.MatchString(role) || len(froms) > 1) {
+				return fmt.Errorf("from %q: een net, een alias of role:<rol> (de nodes van een andere rol van hetzelfde cluster)", r.From)
+			}
 		}
 	}
 	if r.Target != "" && !skip(r.Target) && r.Target != "vip" && r.Target != "nodes" {

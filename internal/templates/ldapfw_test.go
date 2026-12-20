@@ -10,10 +10,16 @@ import (
 
 // De LDAP-outpost van Authentik alleen vanaf ldap_allow (pentest 13/12).
 func TestAuthentikLDAPFirewall(t *testing.T) {
+	// Zonder ldap_allow alleen de nodes zelf en het VIP.
 	tpl, c := akContext(t, nil)
-	if c.Params["ldap_allow"] != "192.168.10.0/24" {
+	if c.Params["ldap_allow"] != nil {
 		t.Fatalf("standaard: %v", c.Params["ldap_allow"])
 	}
+	empty, _ := npmFiles(t, tpl, c)
+	if s := empty["/usr/local/lib/clusterforge/ldapfw.sh"]; !strings.Contains(s, "ALLOW='127.0.0.0/8 192.0.2.51 192.0.2.50 192.0.2.52 192.0.2.53 '") {
+		t.Fatalf("allowlist zonder ldap_allow:\n%s", s)
+	}
+	tpl, c = akContext(t, map[string]any{"ldap_allow": "192.168.10.0/24"})
 	if _, err := tpl.Validate(map[string]any{"vip": "192.0.2.50", "db_vip": "192.0.2.49", "ldap_allow": "10.0.0.0/8; rm -rf /"}); err == nil {
 		t.Fatal("shell in ldap_allow aanvaard")
 	}

@@ -230,7 +230,7 @@ const dataSetGuide: [string, string][] = [
 
 function powerQuery(origin: string) {
   return `let
-    Bron = Json.Document(Web.Contents("${origin || "http://192.168.113.153:8080"}/api/v1/data/uptime_daily",
+    Bron = Json.Document(Web.Contents("${origin || "http://192.168.1.10:8080"}/api/v1/data/uptime_daily",
         [Query = [from = "2026-01-01"], Headers = [Authorization = "Bearer cfa_..."]])),
     Tabel = Table.FromRecords(Bron)
 in

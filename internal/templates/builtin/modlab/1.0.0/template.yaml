@@ -104,14 +104,13 @@ params:
   - name: ollama_url
     type: string
     label: Ollama
-    help: MODLAB_OLLAMA_URL, nu Ollama op de AI-machine (CT 151). Leeg laat ModLab zijn eigen standaard nemen.
-    default: http://192.168.10.151:11434
+    help: MODLAB_OLLAMA_URL, zoals http://ollama.home.arpa:11434 (Ollama op de AI-machine). Leeg laat ModLab zijn eigen standaard nemen.
     optional: true
     pattern: 'https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
   - name: ai_worker_url
     type: string
     label: AI-worker
-    help: MODLAB_AI_WORKER_URL, zoals http://192.168.10.151:7860. Leeg is niet gezet (ook in te stellen op /ai.html).
+    help: MODLAB_AI_WORKER_URL, zoals http://ai.home.arpa:7860. Leeg is niet gezet (ook in te stellen op /ai.html).
     optional: true
     pattern: 'https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
   - name: upscale_url
@@ -163,8 +162,8 @@ roles:
         # yt-dlp, Freesound, Nexus Mods, cloud-AI (optioneel) en GHCR/GitHub.
         - {proto: tcp, port: 80, to: any, note: "downloads en API's: Freesound, YouTube, Nexus Mods"}
         - {proto: tcp, port: 443, to: any, note: "downloads en API's, GHCR en GitHub"}
-        - {proto: tcp, port: 11434, to: 192.168.10.151, note: Ollama (AI-machine)}
-        - {proto: tcp, port: 7860, to: 192.168.10.151, note: ModLab-AI-worker (AI-machine)}
+        - {proto: tcp, port: "{{ urlport (index .params \"ollama_url\") }}", to: "{{ urlhost (index .params \"ollama_url\") }}", when: "{{ if index .params \"ollama_url\" }}true{{ end }}", note: Ollama (AI-machine)}
+        - {proto: tcp, port: "{{ urlport (index .params \"ai_worker_url\") }}", to: "{{ urlhost (index .params \"ai_worker_url\") }}", when: "{{ if index .params \"ai_worker_url\" }}true{{ end }}", note: ModLab-AI-worker (AI-machine)}
         - {proto: tcp, port: 445, to: "{{ index .params \"game_pc\" }}", when: "{{ if index .params \"game_pc\" }}true{{ end }}", note: SMB naar de game-pc}
       ingress_lan:
         - {proto: tcp, port: "{{ .params.port }}", target: nodes, note: webinterface (via NPM met Authentik)}

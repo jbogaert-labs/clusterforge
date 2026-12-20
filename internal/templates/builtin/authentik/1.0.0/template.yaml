@@ -104,9 +104,8 @@ params:
       Adressen of netwerken (gescheiden door spaties) die de LDAP-outpost
       (3389 en 6636) mogen gebruiken, naast localhost, de Authentik-nodes en
       het VIP. De outpost draait in Docker, buiten ufw om; ClusterForge zet
-      dit in DOCKER-USER. Standaard VLAN 10 (de clients met LDAP). Leeg =
-      alleen de nodes zelf.
-    default: 192.168.10.0/24
+      dit in DOCKER-USER. Vul het net van de clients met LDAP in, zoals
+      192.168.10.0/24. Leeg = alleen de nodes zelf.
     optional: true
     pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)( [0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*'
   - name: cpu
@@ -134,8 +133,8 @@ roles:
     network:
       egress_fqdn: [goauthentik.io, version.goauthentik.io]
       ingress_lan:
-        - {proto: tcp, port: 3389, from: 192.168.10.0/24, note: LDAP-outpost}
-        - {proto: tcp, port: 6636, from: 192.168.10.0/24, note: LDAPS-outpost}
+        - {proto: tcp, port: 3389, from: "{{ index .params \"ldap_allow\" }}", when: "{{ if index .params \"ldap_allow\" }}true{{ end }}", note: LDAP-outpost}
+        - {proto: tcp, port: 6636, from: "{{ index .params \"ldap_allow\" }}", when: "{{ if index .params \"ldap_allow\" }}true{{ end }}", note: LDAPS-outpost}
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"

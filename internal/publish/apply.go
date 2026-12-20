@@ -313,7 +313,7 @@ func (s *Service) outpostFor(ctx context.Context, st Settings) (string, error) {
 			}
 		}
 	}
-	return "", invalid("vul in Instellingen → Domeinen en publicatie het adres van de Authentik-outpost in (zoals http://192.168.103.244:9000)")
+	return "", invalid("vul in Instellingen → Domeinen en publicatie het adres van de Authentik-outpost in (zoals http://192.168.1.20:9000)")
 }
 
 func boolOr(p *bool, d bool) bool {

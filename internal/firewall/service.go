@@ -348,7 +348,11 @@ func (s *Service) input(ctx context.Context, n Node, set Settings) (Input, error
 	if n.ClusterID != nil && s.Params != nil {
 		var names []string
 		for _, p := range Templates[n.Template] {
-			if name, ok := strings.CutPrefix(p.Class, ClassParamPrefix); ok && !slices.Contains(names, name) {
+			name, ok := strings.CutPrefix(p.Class, ClassParamPrefix)
+			if !ok {
+				name, ok = strings.CutPrefix(p.Class, ClassParamOnlyPrefix)
+			}
+			if ok && !slices.Contains(names, name) {
 				names = append(names, name)
 			}
 		}

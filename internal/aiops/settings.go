@@ -15,11 +15,12 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 )
 
-// Standaarden: de Ollama van AI-verslag op LokaleAI-1 (CT 151) met het
-// model en de contextgrootte die AI-verslag gebruikt (LLM_CTX 12288; een
+// Standaarden: Ollama op een eigen AI-machine (vul het adres in bij de
+// instellingen; migratie 00258 bewaarde het oude adres) met het model en
+// de contextgrootte die AI-verslag gebruikt (LLM_CTX 12288; een
 // andere num_ctx laat Ollama het model opnieuw laden).
 const (
-	DefaultURL     = "http://192.168.10.151:11434"
+	DefaultURL     = "http://ollama.home.arpa:11434"
 	DefaultModel   = "qwen3.5:9b"
 	DefaultNumCtx  = 12288
 	DefaultTimeout = 300

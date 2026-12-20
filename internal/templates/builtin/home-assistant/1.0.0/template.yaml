@@ -125,13 +125,22 @@ params:
     default: 32G
     min: 16G
     max: 1T
+  - name: domotica_net
+    type: string
+    label: Domotica-net
+    help: >-
+      Het net met je domotica-apparaten (zoals 192.168.30.0/24) waar Home
+      Assistant alles naartoe mag; alleen voor de firewallvereisten. Leeg =
+      geen regel.
+    optional: true
+    pattern: '[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?'
 
 roles:
   - name: node
     network:
       egress_fqdn: [api.met.no, alerts.home-assistant.io, version.home-assistant.io, data-v2.hacs.xyz, all.api.radio-browser.info, de1.api.radio-browser.info, nl1.api.radio-browser.info]
       egress_ports:
-        - {proto: any, to: 192.168.30.0/24, note: Home Assistant naar Domotica (VLAN 30)}
+        - {proto: any, to: "{{ index .params \"domotica_net\" }}", when: "{{ if index .params \"domotica_net\" }}true{{ end }}", note: Home Assistant naar Domotica}
       publish_npm: [{port: "{{ .params.port }}"}]
     count: "{{ .params.nodes }}"
     vm:

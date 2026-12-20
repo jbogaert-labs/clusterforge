@@ -38,7 +38,7 @@ func stepFile(t *testing.T, steps []Step, path string) string {
 }
 
 func TestRenderModLab(t *testing.T) {
-	tpl, c := modlabContext(t, map[string]any{"ollama_url": "http://192.168.10.151:11434", "modlab_ref": "a7e0fc6", "data_dir": "/srv/modlab/data", "overnemen_van": "/srv/modlab",
+	tpl, c := modlabContext(t, map[string]any{"ollama_url": "http://10.42.10.151:11434", "modlab_ref": "a7e0fc6", "data_dir": "/srv/modlab/data", "overnemen_van": "/srv/modlab",
 		"game_pc": "192.0.2.10", "ai_worker_url": ""})
 	if tpl.Roles[0].Count != "1" || len(tpl.Roles) != 1 {
 		t.Fatalf("één host: %+v", tpl.Roles)
@@ -62,7 +62,7 @@ func TestRenderModLab(t *testing.T) {
 		t.Error("eerst overnemen (kopie), dan pas het image")
 	}
 	env := stepFile(t, steps, "/etc/cf-modlab/modlab.env")
-	for _, want := range []string{"MODLAB_DATA=/data\n", "MODLAB_TELEMETRY_PORT=5685\n", "MODLAB_ANALYSIS_MB=2000\n", "MODLAB_OLLAMA_URL=http://192.168.10.151:11434\n", "TZ=Europe/Brussels"} {
+	for _, want := range []string{"MODLAB_DATA=/data\n", "MODLAB_TELEMETRY_PORT=5685\n", "MODLAB_ANALYSIS_MB=2000\n", "MODLAB_OLLAMA_URL=http://10.42.10.151:11434\n", "TZ=Europe/Brussels"} {
 		if !strings.Contains(env, want) {
 			t.Errorf("modlab.env mist %q:\n%s", want, env)
 		}

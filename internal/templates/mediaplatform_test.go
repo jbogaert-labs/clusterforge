@@ -2491,10 +2491,10 @@ func TestMediaPlatformCameraHost(t *testing.T) {
 // uit: alleen enabled op false. De waarden gaan als psql-variabelen, nooit
 // in de SQL zelf. De stand toont of Ollama vanaf de node bereikbaar is.
 func TestMediaPlatformAI(t *testing.T) {
-	tpl, c := mpContext(t, map[string]any{"ollama_model": "qwen3.5:9b", "ollama_url": "http://192.168.10.151:11434"})
+	tpl, c := mpContext(t, map[string]any{"ollama_model": "qwen3.5:9b", "ollama_url": "http://10.42.10.151:11434"})
 	files, _ := npmFiles(t, tpl, c)
 	env := files["/etc/clusterforge/platform-ai.env"]
-	for _, want := range []string{"\nAI_ASSISTENT=aan\n", "\nOLLAMA_URL=http://192.168.10.151:11434\n", "\nOLLAMA_MODEL=qwen3.5:9b\n", "\nAI_PAUZE=20-35,45-60\n"} {
+	for _, want := range []string{"\nAI_ASSISTENT=aan\n", "\nOLLAMA_URL=http://10.42.10.151:11434\n", "\nOLLAMA_MODEL=qwen3.5:9b\n", "\nAI_PAUZE=20-35,45-60\n"} {
 		if !strings.Contains(env, want) {
 			t.Fatalf("platform-ai.env mist %q:\n%s", want, env)
 		}
@@ -2540,7 +2540,7 @@ exit 0
 	if err != nil || !strings.Contains(out, "heeft de plugin assistent nog niet") {
 		t.Fatalf("ai-koppel: %v %s", err, out)
 	}
-	for _, want := range []string{"-v url=http://192.168.10.151:11434", "-v model=qwen3.5:9b", "-v pauze=20-35,45-60", "-h 192.168.10.144", "-U platform", "-d platform"} {
+	for _, want := range []string{"-v url=http://10.42.10.151:11434", "-v model=qwen3.5:9b", "-v pauze=20-35,45-60", "-h 192.168.10.144", "-U platform", "-d platform"} {
 		if !strings.Contains(l, want) {
 			t.Errorf("psql mist %q:\n%s", want, l)
 		}
@@ -2551,12 +2551,12 @@ exit 0
 			t.Errorf("SQL mist %q:\n%s", want, q)
 		}
 	}
-	if strings.Contains(q, "192.168.10.151") || strings.Contains(q, "qwen") {
+	if strings.Contains(q, "10.42.10.151") || strings.Contains(q, "qwen") {
 		t.Errorf("waarden in de SQL zelf:\n%s", q)
 	}
 	// Een versie met de plugin.
 	n.set(map[string]*string{"src/api/app/plugins/catalog.py": on(`Plugin(id="assistent")`)})
-	if out, err := n.run("ai-koppel"); err != nil || !strings.Contains(out, "aan in het platform, Ollama http://192.168.10.151:11434, model qwen3.5:9b, pauze 20-35,45-60") {
+	if out, err := n.run("ai-koppel"); err != nil || !strings.Contains(out, "aan in het platform, Ollama http://10.42.10.151:11434, model qwen3.5:9b, pauze 20-35,45-60") {
 		t.Fatalf("ai-koppel met de plugin: %v %s", err, out)
 	}
 	n.set(map[string]*string{"ai-check": on("t\n")})

@@ -110,3 +110,5 @@ The code is largely "vibe-coded" with Claude: I design, test and run it, the AI 
 ## License
 
 [GNU AGPL-3.0](LICENSE). You may use, change and share it; if you offer a modified version as a service, you must share your changes too.
+
+Third-party material and its origin is listed in [NOTICE](NOTICE).

@@ -385,15 +385,16 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 // --- collecting --------------------------------------------------------------------
 
 // proxyTypes are the item types a proxy reads itself.
-var proxyTypes = map[string]bool{"simple": true}
+var proxyTypes = map[string]bool{"simple": true, "http": true}
 
 // collectBuiltin answers the built-in items that are due (builtin.go).
 // Agent keys are answered for hosts that ClusterForge checks itself; on a
 // host in mode zabbix the Zabbix agent still reads them.
 func (s *Service) collectBuiltin(ctx context.Context, cfg *engConfig, now time.Time) {
 	type job struct {
-		h   *engHost
-		key string
+		h     *engHost
+		key   string // as in the item: the values are kept under it
+		query string // with the macros filled in
 	}
 	var jobs []job
 	s.eng.mu.Lock()
@@ -407,7 +408,7 @@ func (s *Service) collectBuiltin(ctx context.Context, cfg *engConfig, now time.T
 				continue
 			}
 			s.eng.due[ref] = now.Add(cfg.delay(h, it.delay))
-			jobs = append(jobs, job{h, expandHostMacros(it.key, h)})
+			jobs = append(jobs, job{h, it.key, cfg.expandKey(h, it.key)})
 		}
 	}
 	s.eng.mu.Unlock()
@@ -416,7 +417,7 @@ func (s *Service) collectBuiltin(ctx context.Context, cfg *engConfig, now time.T
 	}
 	run := s.newBuiltinRun(ctx, now)
 	for _, j := range jobs {
-		v, err := run.value(j.h, j.key)
+		v, err := run.value(j.h, j.query)
 		errText := ""
 		if err != nil {
 			errText = err.Error()
@@ -432,8 +433,9 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 		return
 	}
 	type job struct {
-		h   *engHost
-		key string
+		h     *engHost
+		key   string // as in the item: the values are kept under it
+		query string // with the macros filled in
 	}
 	var jobs []job
 	s.eng.mu.Lock()
@@ -450,7 +452,7 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 				continue
 			}
 			s.eng.due[ref] = now.Add(cfg.delay(h, it.delay))
-			jobs = append(jobs, job{h, expandHostMacros(it.key, h)})
+			jobs = append(jobs, job{h, it.key, cfg.expandKey(h, it.key)})
 		}
 	}
 	s.eng.mu.Unlock()
@@ -465,7 +467,7 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 		go func(j job) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			res, err := s.checkVia(ctx, nc, j.h.proxy, j.key, j.h.address)
+			res, err := s.checkVia(ctx, nc, j.h.proxy, j.query, j.h.address)
 			if err != nil {
 				res = CheckResult{Error: err.Error()}
 			}
@@ -476,6 +478,23 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 }
 
 var hostMacro = regexp.MustCompile(`\{HOST\.(CONN|IP|DNS|HOST|NAME)\}`)
+
+// expandKey fills the host and user macros in an item key, as Zabbix
+// does: http.status[{$WEB.URL}].
+func (cfg *engConfig) expandKey(h *engHost, key string) string {
+	key = userMacro.ReplaceAllStringFunc(key, func(m string) string {
+		sm := macroRe.FindStringSubmatch(m)
+		if sm == nil {
+			return m
+		}
+		if v, ok := cfg.macro(h, "{$"+sm[1]+"}", sm[2]); ok {
+			return v
+		}
+		return m
+	})
+	// After the user macros: their value may hold {HOST.CONN}.
+	return expandHostMacros(key, h)
+}
 
 // expandHostMacros fills {HOST.CONN} and friends in an item key.
 func expandHostMacros(s string, h *engHost) string {

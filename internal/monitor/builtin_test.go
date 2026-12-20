@@ -71,6 +71,16 @@ func TestBuiltin(t *testing.T) {
 	s.SetPBS(func(_ context.Context, id uuid.UUID) (PBSStatus, error) {
 		return PBSStatus{Datastores: map[string]PBSDatastore{"main": {Used: 30, Total: 120, FullAt: time.Now().Add(49 * time.Hour).Unix()}}, FailedTasks: 2}, nil
 	})
+	s.SetCerts(func(context.Context) ([]CertInfo, error) {
+		return []CertInfo{
+			{Name: "web.example", DNSNames: []string{"www.web.example"}, NodeID: &node, Days: 10, Known: true},
+			{Name: "old.example", Days: -2, Known: true},
+			{Name: "far.example", Days: 300, Known: true},
+			{Name: "nodate.example"},
+		}, nil
+	})
+	exec(`INSERT INTO backup_status (connection_id, vmid, freshness, latest_backup_at) VALUES
+		($1, 101, 'ok', now() - interval '5 hours'), ($1, 102, 'stale', now() - interval '100 hours'), ($1, 103, 'missing', NULL)`, conn)
 	if err := s.SyncNodes(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -120,6 +130,16 @@ func TestBuiltin(t *testing.T) {
 		{web, "pbs.datastore.full_days[main]", "2", ""},
 		{web, "pbs.tasks.failed", "2", ""},
 		{&engHost{name: "ups"}, "agent.ping", "", "geen ClusterForge-agent"},
+		{web, "cf.cert.days", "10", ""},
+		{web, "cf.cert.days[www.web.example]", "10", ""},
+		{web, "cf.cert.days[nope.example]", "", "niet gevonden"},
+		{web, "cf.certs.expiring", "2", ""},
+		{web, "cf.certs.expiring[400]", "3", ""},
+		{web, "pve.backup.age", "5", ""},
+		{web, "pve.backup.age[103]", "-1", ""},
+		{web, "pve.backup.age[999]", "", "back-upcontrole"},
+		{web, "cf.backups.stale", "1", ""},
+		{web, "cf.backups.missing", "1", ""},
 	} {
 		v, err := run.value(c.h, c.key)
 		if c.err != "" {
@@ -136,6 +156,11 @@ func TestBuiltin(t *testing.T) {
 	n := len(queries)
 	if _, err := run.value(fwh, "system.cpu.util"); err == nil || len(queries) != n {
 		t.Errorf("cached query: %v, %d queries", err, len(queries)-n)
+	}
+	kc := &engConfig{templates: map[uuid.UUID]*engTemplate{}}
+	mh := &engHost{name: "site", address: "192.0.2.7", macros: []Macro{{Macro: "{$WEB.URL}", Value: "https://{HOST.CONN}/x"}}}
+	if k := kc.expandKey(mh, "http.status[{$WEB.URL}]"); k != "http.status[https://192.0.2.7/x]" {
+		t.Errorf("expandKey: %s", k)
 	}
 	if !isBuiltin("agent", "vfs.fs.size[/,pused]") || isBuiltin("agent", "pve.node.status") || isBuiltin("simple", "agent.ping") {
 		t.Error("isBuiltin")

@@ -565,6 +565,17 @@ func serve() error {
 		}
 		return out, nil
 	}
+	mon.SetCerts(func(ctx context.Context) ([]monitor.CertInfo, error) {
+		src, err := certs.Read(ctx, store.New(pool), pub)
+		if err != nil {
+			return nil, err
+		}
+		var out []monitor.CertInfo
+		for _, it := range certs.Build(src, time.Now()).Items {
+			out = append(out, monitor.CertInfo{Name: it.Name, DNSNames: it.DNSNames, NodeID: it.NodeID, Days: it.Days, Known: it.NotAfter != nil})
+		}
+		return out, nil
+	})
 	// Dienst plat (testronde 30/11): kritieke push als een cluster plat
 	// ligt of een container met onboot=1 een kwartier uit staat.
 	// Backlog 32: een Authentik-outpost die zich niet meldt, is ook een

@@ -114,6 +114,10 @@ type builtinRun struct {
 	pve   *pveData
 	pbs   map[uuid.UUID]pbsResult
 	errs  map[string]error
+
+	certsDone, backupsDone bool
+	certsList              []CertInfo
+	backupList             []backupRow
 }
 
 type promResult struct {

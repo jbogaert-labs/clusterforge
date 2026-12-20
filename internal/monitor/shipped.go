@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "1.0"
+const shippedVersion = "1.1"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -41,6 +41,7 @@ func m(name, value, desc string) Macro { return Macro{Macro: name, Value: value,
 
 func shippedTemplates() []shippedTemplate {
 	const ln, pv, op, pb = "ClusterForge Linux-node", "ClusterForge Proxmox VE", "ClusterForge OPNsense", "ClusterForge PBS"
+	const cb, web = "ClusterForge certificaten en back-ups", "ClusterForge website"
 	return []shippedTemplate{
 		{
 			input: TemplateInput{Name: ln, Description: "CPU, geheugen, schijf, netwerk en systemd van een node met de ClusterForge-agent, uit de metrics die de agent al stuurt.",
@@ -54,6 +55,7 @@ func shippedTemplates() []shippedTemplate {
 					m("{$VFS.FS.PUSED.MAX.CRIT}", "90", "Bezetting van / in procent: hoog"),
 					m("{$VFS.FS.INODE.PFREE.MIN}", "10", "Minimaal vrije inodes van / in procent"),
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C"),
+					m("{$BACKUP.AGE.MAX}", "36", "Uren zonder back-up van de gast"),
 				}},
 			items: []ItemInput{
 				bi("agent.ping", "Agent bereikbaar", "unsigned", "", "30s"),
@@ -70,6 +72,7 @@ func shippedTemplates() []shippedTemplate {
 				bi("sensor.temp.max", "Hoogste temperatuur", "float", "°C", "1m"),
 				bi("cf.units.failed", "Gefaalde systemd-units", "unsigned", "", "1m"),
 				bi("cf.units.failed.list", "Namen gefaalde systemd-units", "text", "", "1m"),
+				bi("pve.backup.age", "Uren sinds de laatste back-up", "float", "h", "1h"),
 			},
 			triggers: []TriggerInput{
 				trig("Agent meldt zich niet", "max(/"+ln+"/agent.ping,2m)=0", 1,
@@ -87,6 +90,8 @@ func shippedTemplates() []shippedTemplate {
 				trig("Node herstart", "last(/"+ln+"/system.uptime)<600", 1, ""),
 				trig("Gefaalde systemd-unit", "last(/"+ln+"/cf.units.failed)>0", 1,
 					"ClusterForge meldt gefaalde units al zelf; deze trigger is informatief."),
+				trig("Back-up te oud", "last(/"+ln+"/pve.backup.age)>{$BACKUP.AGE.MAX} or last(/"+ln+"/pve.backup.age)=-1", 2,
+					"Alleen voor een node die een Proxmox-gast is en in de back-upcontrole staat."),
 			},
 		},
 		{
@@ -139,6 +144,39 @@ func shippedTemplates() []shippedTemplate {
 			},
 			triggers: []TriggerInput{
 				trig("Mislukte PBS-taak", "last(/"+pb+"/pbs.tasks.failed)>0", 2, "Een back-up, verify, prune of sync mislukte in de laatste 24 uur; zie PBS → Taken."),
+			},
+		},
+		{
+			input: TemplateInput{Name: cb, Description: "Alle certificaten en back-ups die ClusterForge kent, als items. Koppel aan één host, bijvoorbeeld een node van het ClusterForge-cluster.",
+				Macros: []Macro{m("{$CERT.DAYS.WARN}", "21", "Waarschuw zoveel dagen voor een certificaat verloopt")}},
+			items: []ItemInput{
+				bi("cf.certs.expiring[{$CERT.DAYS.WARN}]", "Certificaten die binnenkort verlopen", "unsigned", "", "1h"),
+				bi("cf.backups.stale", "Gasten met een te oude back-up", "unsigned", "", "15m"),
+				bi("cf.backups.missing", "Gasten zonder back-up", "unsigned", "", "15m"),
+			},
+			triggers: []TriggerInput{
+				trig("Certificaat verloopt binnenkort", "last(/"+cb+"/cf.certs.expiring[{$CERT.DAYS.WARN}])>0", 2, "Zie Instellingen → Certificaten. ClusterForge meldt zelf nog eens als het minder dan 7 dagen is."),
+				trig("Back-up te oud", "last(/"+cb+"/cf.backups.stale)>0", 2, "Zie Back-ups → Controle."),
+				trig("Gast zonder back-up", "last(/"+cb+"/cf.backups.missing)>0", 2, "Zie Back-ups → Controle."),
+			},
+		},
+		{
+			input: TemplateInput{Name: web, Description: "Bereikbaarheid van een website zoals een bezoeker hem ziet, gemeten door de monitoringproxy. Zet {$WEB.URL} op de host.",
+				Macros: []Macro{
+					m("{$WEB.URL}", "https://{HOST.CONN}/", "Adres van de site"),
+					m("{$WEB.TIME.MAX}", "5", "Seconden voor een antwoord"),
+					m("{$WEB.CERT.DAYS.MIN}", "14", "Minimaal dagen geldig van het certificaat"),
+				}},
+			items: []ItemInput{
+				{Key: "http.status[{$WEB.URL}]", Name: "HTTP-status", Type: "http", ValueType: "unsigned", Delay: "1m"},
+				{Key: "http.time[{$WEB.URL}]", Name: "Antwoordtijd", Type: "http", ValueType: "float", Units: "s", Delay: "1m"},
+				{Key: "tls.cert.days[{HOST.CONN},443]", Name: "Certificaat geldig (dagen)", Type: "simple", ValueType: "float", Units: "d", Delay: "1h"},
+			},
+			triggers: []TriggerInput{
+				trig("Site onbereikbaar", "nodata(/"+web+"/http.status[{$WEB.URL}],5m)=1", 4, "De proxy krijgt geen antwoord."),
+				trig("Site geeft een fout", "min(/"+web+"/http.status[{$WEB.URL}],#3)>=400", 3, "", "Site onbereikbaar"),
+				trig("Site traag", "min(/"+web+"/http.time[{$WEB.URL}],5m)>{$WEB.TIME.MAX}", 2, "", "Site onbereikbaar"),
+				trig("Certificaat van de site verloopt", "last(/"+web+"/tls.cert.days[{HOST.CONN},443])<{$WEB.CERT.DAYS.MIN}", 3, ""),
 			},
 		},
 	}

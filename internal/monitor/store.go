@@ -29,6 +29,7 @@ type Service struct {
 	// metrics and pbs answer the built-in items (builtin.go).
 	metrics *metrics.Client
 	pbs     func(ctx context.Context, node uuid.UUID) (PBSStatus, error)
+	certs   func(ctx context.Context) ([]CertInfo, error)
 }
 
 // NewService makes the service; ev may be nil in tests.

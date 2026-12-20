@@ -96,6 +96,8 @@ func runCheck(ctx context.Context, req monitor.CheckRequest) (string, error) {
 			}
 			return strconv.FormatFloat(res.avg.Seconds(), 'f', 6, 64), nil
 		}
+	case "http.status", "http.time", "http.find", "tls.cert.days":
+		return webCheck(ctx, name, param, req.Address, to)
 	}
 	return "", fmt.Errorf("%w: %s", errUnsupported, name)
 }

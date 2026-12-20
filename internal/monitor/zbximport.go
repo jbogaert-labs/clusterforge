@@ -577,7 +577,8 @@ func (s *Service) TestTemplate(ctx context.Context, templateID, hostID uuid.UUID
 	run := TestRun{Host: h.Name, Items: []TestRunItem{}, Triggers: []TestRunTrigger{}}
 	values := map[string][]Sample{}
 	now := time.Now()
-	eh := &engHost{id: h.ID, name: h.Name, address: h.Address, nodeID: h.NodeID}
+	eh := &engHost{id: h.ID, name: h.Name, address: h.Address, nodeID: h.NodeID, macros: h.Macros, templates: []uuid.UUID{templateID}}
+	tcfg := &engConfig{templates: map[uuid.UUID]*engTemplate{templateID: {id: templateID, macros: d.Macros}}}
 	var builtin *builtinRun
 	for _, it := range d.ItemList {
 		r := TestRunItem{Key: it.Key}
@@ -586,7 +587,7 @@ func (s *Service) TestTemplate(ctx context.Context, templateID, hostID uuid.UUID
 			if builtin == nil {
 				builtin = s.newBuiltinRun(ctx, now)
 			}
-			v, err := builtin.value(eh, expandHostMacros(it.Key, eh))
+			v, err := builtin.value(eh, tcfg.expandKey(eh, it.Key))
 			if err != nil {
 				r.Status, r.Error = "error", err.Error()
 			} else {
@@ -594,7 +595,7 @@ func (s *Service) TestTemplate(ctx context.Context, templateID, hostID uuid.UUID
 				values[it.Key] = []Sample{{At: now, Value: v}}
 			}
 		case proxyTypes[it.Type]:
-			res, err := s.Check(ctx, hostID, expandHostMacros(it.Key, &engHost{name: h.Name, address: h.Address}))
+			res, err := s.Check(ctx, hostID, tcfg.expandKey(eh, it.Key))
 			switch {
 			case err != nil:
 				r.Status, r.Error = "error", err.Error()

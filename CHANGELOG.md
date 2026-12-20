@@ -14,6 +14,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 - Monitoring trapper items: scripts and devices send values in instead of being polled. Values come in through `POST /api/v1/monitor/sender` (API token with the new scope `monitor.send`) or through the sender protocol of Zabbix on the monitoring proxy, so `zabbix_sender` keeps working (port 10151 on the Docker host and on ClusterForge clusters; `CF_MON_SENDER_ADDR`). An item can limit its senders to addresses and networks. The proxy page counts received and refused values.
 
+### Changed
+
+- Monitoring uses its own names: imported templates call the "Zabbix agent" simply the agent (for example *Linux by agent*), and the screens speak of item keys, trigger expressions and base templates. Templates imported earlier are renamed by migration 00272. Zabbix is only named where you import or migrate from it.
+
 ## [0.17.0] - 2026-12-20
 
 Monitoring templates are now built on the official Zabbix templates and extended with what ClusterForge already knows, and media gets a ZFS actions API for its disk management.

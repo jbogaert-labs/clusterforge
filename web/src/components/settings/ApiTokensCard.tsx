@@ -327,7 +327,7 @@ const aiPresets = {
   "ai-propose": ["ai.read", "ai.logs", "ai.propose"],
 } as const;
 type AiPreset = keyof typeof aiPresets;
-type Scope = "" | "dashboard" | "pentest" | "metrics" | AiPreset;
+type Scope = "" | "dashboard" | "pentest" | "metrics" | "zfs" | AiPreset;
 type ScopeName = NonNullable<Parameters<ReturnType<typeof useCreateApiToken>["mutateAsync"]>[0]["scopes"]>[number];
 
 function isAiScope(s: Scope): s is AiPreset {
@@ -350,7 +350,7 @@ function scopesFor(s: Scope): ScopeName[] {
 
 // allClusters: metrics en de AI-API gelden voor alle clusters.
 function allClusters(s: Scope): boolean {
-  return s === "metrics" || isAiScope(s);
+  return s === "metrics" || s === "zfs" || isAiScope(s);
 }
 
 function ScopeOptions({ ai }: { ai: boolean }) {
@@ -360,6 +360,7 @@ function ScopeOptions({ ai }: { ai: boolean }) {
       <option value="dashboard">{tr("c.settings.apitokenscard.alleen_de_dashboard_api")}</option>
       <option value="pentest">{tr("c.settings.apitokenscard.alleen_de_pentest_inventaris")}</option>
       <option value="metrics">{tr("c.settings.apitokenscard.metrics_en_data_prometheus_power")}</option>
+      <option value="zfs">{tr("c.settings.apitokenscard.zfs_handelingen")}</option>
       {ai && (
         <>
           <option value="ai-read">{tr("c.settings.apitokenscard.ai_api_lezen_ai_read")}</option>
@@ -640,7 +641,9 @@ function CreateToken({
         hint={
           scope === "metrics"
             ? tr("c.settings.apitokenscard.alleen_api_v1_metrics_in", { origin })
-            : isAiScope(scope)
+            : scope === "zfs"
+              ? tr("c.settings.apitokenscard.zfs_hint")
+              : isAiScope(scope)
               ? aiHint
               : tr("c.settings.apitokenscard.least_privilege_een_token_voor")
         }

@@ -450,6 +450,8 @@ var Known = map[string]Spec{
 	"zfs.dnode_limit_failed":          {CategoryProxmox, "ZFS: dnode-limiet toepassen mislukt"},
 	"zfs.arc_prune_alarm":             {CategoryStatus, "ZFS: arc_prune eet de CPU op"},
 	"zfs.arc_prune_resolved":          {CategoryStatus, "ZFS: arc_prune weer normaal"},
+	"zfs.action_done":                 {CategoryProxmox, "ZFS: handeling uitgevoerd (API)"},
+	"zfs.action_failed":               {CategoryProxmox, "ZFS: handeling mislukt (API)"},
 	"pbs.api_requested":               {CategoryProxmox, "Actie op Proxmox Backup Server gevraagd"},
 	"truenas.call_requested":          {CategoryProxmox, "Actie op TrueNAS gevraagd"},
 	"aiverslag.call_requested":        {CategorySecurity, "Actie in AI-verslag gevraagd"},

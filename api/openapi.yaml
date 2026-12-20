@@ -14824,7 +14824,7 @@ components:
           items: { type: string }
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs] }
           description: Leeg = alle lees-routes; anders alleen de genoemde capabilities
         expires_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
@@ -14920,7 +14920,7 @@ components:
           description: Leeg = alle clusters
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs] }
           description: Leeg = alle lees-routes
         rate: { type: string, enum: [normal, high] }
     ApiTokenInput:
@@ -14934,7 +14934,7 @@ components:
           description: Leeg of weg = alle clusters
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs] }
           description: >-
             Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het
             token alleen die capabilities lezen: 'pentest' = enkel de

@@ -3923,6 +3923,8 @@
   "c.settings.apitokenscard.alleen_api_v1_metrics_in": "Only {origin}/api/v1/metrics in Prometheus format, for a scraper. Always applies to all clusters.",
   "c.settings.apitokenscard.alleen_de_dashboard_api": "Dashboard API only",
   "c.settings.apitokenscard.alleen_de_pentest_inventaris": "Pentest inventory only",
+  "c.settings.apitokenscard.zfs_handelingen": "ZFS actions (disk management of media)",
+  "c.settings.apitokenscard.zfs_hint": "Only /api/v1/zfs: read the ZFS state of the Proxmox hosts and run the fixed list of ZFS actions (scrub, snapshots, grow a pool, log/cache, datasets, ARC). For the disk management of media; applies to all clusters. It cannot destroy a pool or a dataset.",
   "c.settings.apitokenscard.alleen_een_beheerder_maakt_of": "Only an admin creates or revokes tokens.",
   "c.settings.apitokenscard.alleen_met_een_token_voor": "(only with a token for all clusters; ?strict=1: HTTP 503 from level elevated)",
   "c.settings.apitokenscard.altijd_tot_je_het_intrekt": "Always (until you revoke it)",

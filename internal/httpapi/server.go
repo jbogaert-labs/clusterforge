@@ -99,6 +99,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/zabbixagent"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixpacks"
+	"github.com/Jonasz1996/clusterforge/internal/zfsops"
 	"github.com/Jonasz1996/clusterforge/internal/zfstune"
 )
 
@@ -153,6 +154,7 @@ type Server struct {
 	mailrelay    *mailrelay.Service
 	meldcentrum  *meldcentrum.Service
 	zfs          *zfstune.Service
+	zfsOps       *zfsops.Service
 	dockerNet    *dockernet.Service
 	seaweedCheck *seaweedcheck.Service
 	modlab       *modlab.Service
@@ -326,6 +328,8 @@ type Deps struct {
 	MeldCentrum *meldcentrum.Service
 	// ZFS: de ZFS-instellingen van de Proxmox-hosts (bugs 7/12 punt 2).
 	ZFS *zfstune.Service
+	// ZFSOps: the fixed list of ZFS actions for API clients (scope zfs).
+	ZFSOps *zfsops.Service
 	// DockerNet: Docker-subnetten buiten 192.168 (plugin docker-subnetten, 8/12).
 	DockerNet *dockernet.Service
 	// SeaweedCheck: kapotte bestanden in SeaweedFS (plugin seaweed-controle, 8/12).
@@ -459,6 +463,7 @@ func New(d Deps) *Server {
 		mailrelay:    d.MailRelay,
 		meldcentrum:  d.MeldCentrum,
 		zfs:          d.ZFS,
+		zfsOps:       d.ZFSOps,
 		dockerNet:    d.DockerNet,
 		seaweedCheck: d.SeaweedCheck,
 		modlab:       d.ModLab,
@@ -607,6 +612,11 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.apiToken(true), s.requireScope("pentest", false)).Post("/pentest/findings", s.pentestFindingsAPI)
 		// Backlog 45: metrics van ClusterForge zelf voor een scraper; enkel
 		// met de scope 'metrics' (ook een ongescoped token mag niet).
+		// ZFS actions for the disk management of media (plugin zfs): only
+		// with the scope 'zfs', never with an unscoped token.
+		api.With(s.requireAPIToken, s.requireScope("zfs", false)).Get("/zfs/hosts", s.zfsHostsAPI)
+		api.With(s.requireAPIToken, s.requireScope("zfs", false)).Get("/zfs/hosts/{node}", s.zfsStateAPI)
+		api.With(s.apiToken(true), s.requireScope("zfs", false)).Post("/zfs/hosts/{node}/actions", s.zfsActionAPI)
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
 		// Jonas 1/12, punt 1: dezelfde scope geeft de geschiedenis als
 		// tabellen voor Power BI of Excel.

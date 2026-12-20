@@ -563,6 +563,7 @@ const (
 	ApiTokenScopesDashboard ApiTokenScopes = "dashboard"
 	ApiTokenScopesMetrics   ApiTokenScopes = "metrics"
 	ApiTokenScopesPentest   ApiTokenScopes = "pentest"
+	ApiTokenScopesZfs       ApiTokenScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenScopes enum.
@@ -579,6 +580,8 @@ func (e ApiTokenScopes) Valid() bool {
 	case ApiTokenScopesMetrics:
 		return true
 	case ApiTokenScopesPentest:
+		return true
+	case ApiTokenScopesZfs:
 		return true
 	default:
 		return false
@@ -611,6 +614,7 @@ const (
 	ApiTokenInputScopesDashboard ApiTokenInputScopes = "dashboard"
 	ApiTokenInputScopesMetrics   ApiTokenInputScopes = "metrics"
 	ApiTokenInputScopesPentest   ApiTokenInputScopes = "pentest"
+	ApiTokenInputScopesZfs       ApiTokenInputScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenInputScopes enum.
@@ -627,6 +631,8 @@ func (e ApiTokenInputScopes) Valid() bool {
 	case ApiTokenInputScopesMetrics:
 		return true
 	case ApiTokenInputScopesPentest:
+		return true
+	case ApiTokenInputScopesZfs:
 		return true
 	default:
 		return false
@@ -659,6 +665,7 @@ const (
 	ApiTokenUpdateScopesDashboard ApiTokenUpdateScopes = "dashboard"
 	ApiTokenUpdateScopesMetrics   ApiTokenUpdateScopes = "metrics"
 	ApiTokenUpdateScopesPentest   ApiTokenUpdateScopes = "pentest"
+	ApiTokenUpdateScopesZfs       ApiTokenUpdateScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenUpdateScopes enum.
@@ -675,6 +682,8 @@ func (e ApiTokenUpdateScopes) Valid() bool {
 	case ApiTokenUpdateScopesMetrics:
 		return true
 	case ApiTokenUpdateScopesPentest:
+		return true
+	case ApiTokenUpdateScopesZfs:
 		return true
 	default:
 		return false

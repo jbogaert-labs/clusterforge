@@ -46,6 +46,7 @@ var classes = map[string]Class{
 	"cluster.database_start_resolved": ClassInfo, "cluster.database_root_dropin": ClassChange,
 	"zfs.arc_prune_alarm": ClassSymptom, "zfs.arc_prune_resolved": ClassInfo, "zfs.dnode_limit_applied": ClassChange,
 	"zfs.dnode_limit_set": ClassChange, "zfs.dnode_limit_failed": ClassInfo,
+	"zfs.action_done": ClassChange, "zfs.action_failed": ClassInfo,
 	"security.tool_timeout": ClassSymptom, "security.baseline_changed": ClassChange, "security.baseline_applied": ClassChange,
 	"security.baseline_ssh_kept": ClassChange, "security.baseline_ssh_rolled_back": ClassSymptom, "security.tool_off": ClassChange, "security.tool_on": ClassChange, "security.tool_stop": ClassChange,
 	"node.service_crashloop": ClassSymptom, "node.service_crashloop_over": ClassInfo,

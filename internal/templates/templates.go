@@ -97,6 +97,10 @@ type DatabaseInfo struct {
 	// Host is het adres waarmee de apps de database bereiken, zoals
 	// {{ .params.vip }} of localhost; leeg als de template het niet zegt.
 	Host string `yaml:"host,omitempty"`
+	// RestoreTestMarker is a file on the app nodes that gets the time of
+	// the last successful restore test (date -Iseconds), for an app that
+	// shows it, such as /var/lib/cssthema/laatste-controle. Empty: no file.
+	RestoreTestMarker string `yaml:"restore_test_marker,omitempty"`
 }
 
 // DBStep is een database-instructie van een recept: db_database, db_user
@@ -358,6 +362,8 @@ func Parse(fsys fs.FS) (*Template, error) {
 			return nil, fmt.Errorf("database: onbekende rol %q", d.Role)
 		case t.ClusterType == "kubernetes":
 			return nil, errors.New("database: hoort niet bij cluster_type kubernetes")
+		case d.RestoreTestMarker != "" && (!path.IsAbs(d.RestoreTestMarker) || path.Clean(d.RestoreTestMarker) != d.RestoreTestMarker):
+			return nil, errors.New("database: restore_test_marker is een absoluut, schoon pad")
 		}
 		for i, st := range d.Steps {
 			if !dbStepKinds[st.Kind] {

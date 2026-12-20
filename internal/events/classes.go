@@ -252,6 +252,7 @@ var classes = map[string]Class{
 	"backup.sandbox_destroy_failed": ClassInfo, "backup.sandbox_connection_refused": ClassInfo,
 	"backup.verify_finished": ClassInfo, "backup.db_dumped": ClassInfo, "backup.db_dump_suspect": ClassInfo,
 	"backup.db_dump_failed": ClassInfo, "backup.db_restored": ClassChange, "backup.db_restore_failed": ClassInfo,
+	"backup.restore_test_ok": ClassInfo, "backup.restore_test_failed": ClassInfo,
 	"backup.db_settings": ClassInfo,
 
 	"drift.detected": ClassChange, "drift.changed": ClassChange, "drift.resolved": ClassInfo,

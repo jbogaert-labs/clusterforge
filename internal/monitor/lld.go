@@ -58,6 +58,7 @@ type DiscoveryRuleInput struct {
 	Filter            LLDFilter      `json:"filter"`
 	ItemPrototypes    []ItemInput    `json:"item_prototypes"`
 	TriggerPrototypes []TriggerInput `json:"trigger_prototypes"`
+	Overrides         []LLDOverride  `json:"overrides"`
 	Description       string         `json:"description"`
 	Enabled           *bool          `json:"enabled,omitempty"`
 }
@@ -196,6 +197,14 @@ func (in *DiscoveryRuleInput) normalize() error {
 	if in.TriggerPrototypes == nil {
 		in.TriggerPrototypes = []TriggerInput{}
 	}
+	if in.Overrides == nil {
+		in.Overrides = []LLDOverride{}
+	}
+	for i := range in.Overrides {
+		if err := in.Overrides[i].normalize(); err != nil {
+			return err
+		}
+	}
 	for i := range in.TriggerPrototypes {
 		p := &in.TriggerPrototypes[i]
 		if err := p.normalize(); err != nil {
@@ -208,18 +217,20 @@ func (in *DiscoveryRuleInput) normalize() error {
 // --- store ----------------------------------------------------------------------------------
 
 const ruleCols = `id, template_id, host_id, key, name, type, delay, lifetime, master_key, params, preprocessing, macro_paths, filter,
-	item_prototypes, trigger_prototypes, description, enabled`
+	item_prototypes, trigger_prototypes, overrides, description, enabled`
 
 func scanRule(row pgx.Row) (DiscoveryRule, error) {
 	var r DiscoveryRule
-	var params, pre, paths, filter, items, triggers []byte
+	var params, pre, paths, filter, items, triggers, overrides []byte
 	if err := row.Scan(&r.ID, &r.TemplateID, &r.HostID, &r.Key, &r.Name, &r.Type, &r.Delay, &r.Lifetime, &r.MasterKey,
-		&params, &pre, &paths, &filter, &items, &triggers, &r.Description, &r.EnabledNow); err != nil {
+		&params, &pre, &paths, &filter, &items, &triggers, &overrides, &r.Description, &r.EnabledNow); err != nil {
 		return r, err
 	}
 	r.Params, r.Preprocessing, r.MacroPaths = map[string]any{}, []Step{}, []MacroPath{}
 	r.ItemPrototypes, r.TriggerPrototypes = []ItemInput{}, []TriggerInput{}
 	r.Filter.Conditions = []LLDCondition{}
+	r.Overrides = []LLDOverride{}
+	unjs(overrides, &r.Overrides)
 	unjs(params, &r.Params)
 	unjs(pre, &r.Preprocessing)
 	unjs(paths, &r.MacroPaths)
@@ -258,10 +269,10 @@ func (s *Service) CreateDiscoveryRule(ctx context.Context, actor events.Actor, t
 	}
 	enabled := in.Enabled == nil || *in.Enabled
 	r, err := scanRule(s.pool.QueryRow(ctx, `INSERT INTO mon_discovery_rules (template_id, key, name, type, delay, lifetime, master_key, params,
-		preprocessing, macro_paths, filter, item_prototypes, trigger_prototypes, description, enabled)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING `+ruleCols,
+		preprocessing, macro_paths, filter, item_prototypes, trigger_prototypes, description, enabled, overrides)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING `+ruleCols,
 		templateID, in.Key, in.Name, in.Type, in.Delay, in.Lifetime, in.MasterKey, js(in.Params), js(in.Preprocessing),
-		js(in.MacroPaths), js(in.Filter), js(in.ItemPrototypes), js(in.TriggerPrototypes), in.Description, enabled))
+		js(in.MacroPaths), js(in.Filter), js(in.ItemPrototypes), js(in.TriggerPrototypes), in.Description, enabled, js(in.Overrides)))
 	if err != nil {
 		return r, dbErr(err)
 	}
@@ -279,9 +290,9 @@ func (s *Service) UpdateDiscoveryRule(ctx context.Context, actor events.Actor, i
 	enabled := in.Enabled == nil || *in.Enabled
 	r, err := scanRule(s.pool.QueryRow(ctx, `UPDATE mon_discovery_rules SET key = $2, name = $3, type = $4, delay = $5, lifetime = $6,
 		master_key = $7, params = $8, preprocessing = $9, macro_paths = $10, filter = $11, item_prototypes = $12,
-		trigger_prototypes = $13, description = $14, enabled = $15 WHERE id = $1 RETURNING `+ruleCols,
+		trigger_prototypes = $13, description = $14, enabled = $15, overrides = $16 WHERE id = $1 RETURNING `+ruleCols,
 		id, in.Key, in.Name, in.Type, in.Delay, in.Lifetime, in.MasterKey, js(in.Params), js(in.Preprocessing),
-		js(in.MacroPaths), js(in.Filter), js(in.ItemPrototypes), js(in.TriggerPrototypes), in.Description, enabled))
+		js(in.MacroPaths), js(in.Filter), js(in.ItemPrototypes), js(in.TriggerPrototypes), in.Description, enabled, js(in.Overrides)))
 	if err != nil {
 		return r, dbErr(err)
 	}
@@ -941,8 +952,12 @@ func (s *Service) applyDiscovery(ctx context.Context, cfg *engConfig, h *engHost
 	items := map[string]ItemInput{}
 	triggers := map[string]TriggerInput{}
 	for _, m := range kept {
+		ops := overridesFor(r.Overrides, m, expand)
 		for _, p := range r.ItemPrototypes {
 			it := p
+			if !overrideItem(ops, p.Name, &it, expand) {
+				continue
+			}
 			it.Key = fillLLDKey(p.Key, m)
 			if lldMacro.MatchString(it.Key) {
 				continue // a macro this thing does not have
@@ -963,6 +978,9 @@ func (s *Service) applyDiscovery(ctx context.Context, cfg *engConfig, h *engHost
 		}
 		for _, p := range r.TriggerPrototypes {
 			t := p
+			if !overrideTrigger(ops, p.Name, &t, expand) {
+				continue
+			}
 			t.Name = fillLLD(p.Name, m)
 			t.Expression = fillLLDKey(p.Expression, m)
 			t.RecoveryExpression = fillLLDKey(p.RecoveryExpression, m)

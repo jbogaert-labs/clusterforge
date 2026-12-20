@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -103,6 +104,7 @@ type Template struct {
 	Macros      []Macro    `json:"macros"`
 	ValueMaps   []ValueMap `json:"valuemaps"`
 	Tags        []Tag      `json:"tags"`
+	Linked      []string   `json:"linked"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	// Counts, filled in lists.
@@ -126,6 +128,9 @@ type TemplateInput struct {
 	Macros      []Macro    `json:"macros"`
 	ValueMaps   []ValueMap `json:"valuemaps"`
 	Tags        []Tag      `json:"tags"`
+	// Linked names templates that come along with this one on every host
+	// it is linked to, as linked templates in Zabbix.
+	Linked []string `json:"linked"`
 }
 
 // Item is one thing to measure.
@@ -521,6 +526,18 @@ func (in *TemplateInput) normalize() error {
 	if in.Tags == nil {
 		in.Tags = []Tag{}
 	}
+	linked := []string{}
+	for _, l := range in.Linked {
+		l = strings.TrimSpace(l)
+		if l == "" || slices.Contains(linked, l) {
+			continue
+		}
+		if l == in.Name {
+			return invalid("een template kan zichzelf niet koppelen")
+		}
+		linked = append(linked, l)
+	}
+	in.Linked = linked
 	for _, v := range in.ValueMaps {
 		if strings.TrimSpace(v.Name) == "" {
 			return invalid("een value map heeft geen naam")

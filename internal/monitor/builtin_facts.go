@@ -1,0 +1,425 @@
+package monitor
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
+)
+
+// Items from what the ClusterForge agent already reports about a node
+// (its facts: updates, reboot, Docker, keepalived, services, listeners,
+// app checks, certificates, hung processes) and from the database metrics
+// it sends. Zabbix does not see most of this without extra scripts.
+
+// facts gives the last facts of the host's node, read once per round.
+func (r *builtinRun) facts(h *engHost) (*protocol.Facts, error) {
+	if h.nodeID == nil {
+		return nil, errNoAgent
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if f, ok := r.factsCache[*h.nodeID]; ok {
+		if f == nil {
+			return nil, errors.New("de agent heeft nog geen gegevens gestuurd")
+		}
+		return f, nil
+	}
+	if r.factsCache == nil {
+		r.factsCache = map[uuid.UUID]*protocol.Facts{}
+	}
+	var raw []byte
+	err := r.s.pool.QueryRow(r.ctx, `SELECT facts FROM node_facts WHERE node_id = $1`, *h.nodeID).Scan(&raw)
+	var f *protocol.Facts
+	if err == nil {
+		var x protocol.Facts
+		if json.Unmarshal(raw, &x) == nil {
+			f = &x
+		}
+	}
+	r.factsCache[*h.nodeID] = f
+	if f == nil {
+		return nil, errors.New("de agent heeft nog geen gegevens gestuurd")
+	}
+	return f, nil
+}
+
+func factField(f func(x *protocol.Facts, p []string, now time.Time) (string, error)) builtinFunc {
+	return func(r *builtinRun, h *engHost, p []string) (string, error) {
+		x, err := r.facts(h)
+		if err != nil {
+			return "", err
+		}
+		return f(x, p, r.now)
+	}
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+func hoursSince(t, now time.Time) string {
+	if t.IsZero() {
+		return "-1"
+	}
+	return formatFloat(math.Round(now.Sub(t).Hours()*10) / 10)
+}
+
+// composeDown says whether a Compose project is not fully running: its
+// status names another state than running, or files are missing.
+func composeDown(p protocol.ComposeProject) bool {
+	if len(p.Missing) > 0 {
+		return true
+	}
+	for _, part := range strings.Split(p.Status, ",") {
+		part = strings.TrimSpace(part)
+		if part != "" && !strings.HasPrefix(part, "running") {
+			return true
+		}
+	}
+	return p.Status == ""
+}
+
+// lld gives a discovery value: a JSON array of macro objects.
+func lld(rows []map[string]string) (string, error) {
+	if rows == nil {
+		rows = []map[string]string{}
+	}
+	b, err := json.Marshal(rows)
+	return string(b), err
+}
+
+// realFS leaves out pseudo and in-memory file systems.
+func realFS(fs protocol.Filesystem) bool {
+	switch fs.Type {
+	case "tmpfs", "devtmpfs", "overlay", "squashfs", "proc", "sysfs", "cgroup", "cgroup2", "fuse.lxcfs", "nsfs", "ramfs", "efivarfs":
+		return false
+	}
+	return fs.SizeBytes > 0
+}
+
+func appCheck(x *protocol.Facts, app, id string) (protocol.AppCheck, bool) {
+	for _, a := range x.Apps {
+		if a.App != app {
+			continue
+		}
+		for _, c := range a.Checks {
+			if c.ID == id {
+				return c, true
+			}
+		}
+	}
+	return protocol.AppCheck{}, false
+}
+
+// dbProm reads a database metric of the node; engine narrows it to
+// postgresql or mariadb.
+func dbProm(expr string) builtinFunc {
+	return func(r *builtinRun, h *engHost, p []string) (string, error) {
+		sel := ""
+		if e := param(p, 0); e != "" {
+			m, err := label("engine", e)
+			if err != nil {
+				return "", err
+			}
+			sel = m
+		}
+		return r.promValue(h, strings.ReplaceAll(expr, "$sel", sel))
+	}
+}
+
+func init() {
+	const g = "agent-data"
+	addBuiltin("cf.reboot.required", "cf.reboot.required", g, "1 als de node een herstart nodig heeft (bijvoorbeeld na een kernelupdate)", "", "unsigned",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			return boolStr(x.RebootRequired), nil
+		}))
+	addBuiltin("cf.kernel.pending", "cf.kernel.pending", g, "1 als er een nieuwere kernel geïnstalleerd is dan de draaiende", "", "unsigned",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			return boolStr(x.KernelInstalled != "" && x.KernelInstalled != x.Kernel), nil
+		}))
+	addBuiltin("cf.upgrades", "cf.upgrades[<total|security>]", g, "Aantal pakketupdates dat klaarstaat; security alleen beveiligingsupdates", "", "unsigned",
+		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
+			if x.Upgrades == nil {
+				return "", errors.New("de agent meldt geen pakketupdates (geen apt)")
+			}
+			switch param(p, 0) {
+			case "", "total":
+				return itoa(x.Upgrades.Total), nil
+			case "security":
+				return itoa(x.Upgrades.Security), nil
+			}
+			return "", fmt.Errorf("onbekende modus %q (total, security)", param(p, 0))
+		}))
+	addBuiltin("cf.apt.age", "cf.apt.age", g, "Uren sinds de pakketlijst voor het laatst ververst werd; -1 onbekend", "h", "float",
+		factField(func(x *protocol.Facts, _ []string, now time.Time) (string, error) {
+			return hoursSince(x.AptUpdatedAt, now), nil
+		}))
+	addBuiltin("cf.docker.containers", "cf.docker.containers", g, "Aantal Docker-containers op de node", "", "unsigned",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			if x.Docker == nil {
+				return "", errors.New("geen Docker op deze node")
+			}
+			return itoa(x.Docker.Containers), nil
+		}))
+	addBuiltin("cf.docker.projects.down", "cf.docker.projects.down", g, "Aantal Compose-projecten dat niet helemaal draait", "", "unsigned",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			if x.Docker == nil {
+				return "0", nil
+			}
+			n := 0
+			for _, p := range x.Docker.Projects {
+				if composeDown(p) {
+					n++
+				}
+			}
+			return itoa(n), nil
+		}))
+	addBuiltin("cf.docker.projects.down.list", "cf.docker.projects.down.list", g, "Compose-projecten die niet helemaal draaien, met hun status", "", "text",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			var out []string
+			if x.Docker != nil {
+				for _, p := range x.Docker.Projects {
+					if composeDown(p) {
+						out = append(out, p.Name+" ("+p.Status+")")
+					}
+				}
+			}
+			return strings.Join(out, ", "), nil
+		}))
+	addBuiltin("cf.docker.discovery", "cf.docker.discovery", g, "Ontdekking van de Compose-projecten: {#PROJECT}", "", "text",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			var rows []map[string]string
+			if x.Docker != nil {
+				for _, p := range x.Docker.Projects {
+					rows = append(rows, map[string]string{"{#PROJECT}": p.Name})
+				}
+			}
+			return lld(rows)
+		}))
+	addBuiltin("cf.docker.project.up", "cf.docker.project.up[<project>]", g, "1 als dit Compose-project helemaal draait", "", "unsigned",
+		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
+			if x.Docker != nil {
+				for _, pr := range x.Docker.Projects {
+					if pr.Name == param(p, 0) {
+						return boolStr(!composeDown(pr)), nil
+					}
+				}
+			}
+			return "0", nil
+		}))
+	addBuiltin("cf.vrrp.discovery", "cf.vrrp.discovery", g, "Ontdekking van de keepalived-instanties: {#INSTANCE}, {#IFNAME}, {#VRID}", "", "text",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			var rows []map[string]string
+			if x.Keepalived != nil {
+				for _, in := range x.Keepalived.Instances {
+					rows = append(rows, map[string]string{"{#INSTANCE}": in.Name, "{#IFNAME}": in.Interface, "{#VRID}": itoa(in.VRID)})
+				}
+			}
+			return lld(rows)
+		}))
+	addBuiltin("cf.vrrp.state", "cf.vrrp.state[<instance>]", g, "Toestand van een keepalived-instantie: 1 MASTER, 2 BACKUP, 3 FAULT, 0 anders", "", "unsigned",
+		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
+			if x.Keepalived == nil {
+				return "", errors.New("geen keepalived op deze node")
+			}
+			for _, in := range x.Keepalived.Instances {
+				if in.Name == param(p, 0) {
+					switch strings.ToUpper(in.State) {
+					case "MASTER":
+						return "1", nil
+					case "BACKUP":
+						return "2", nil
+					case "FAULT":
+						return "3", nil
+					}
+					return "0", nil
+				}
+			}
+			return "", fmt.Errorf("keepalived-instantie %s niet gevonden", param(p, 0))
+		}))
+	addBuiltin("cf.vrrp.vips", "cf.vrrp.vips", g, "Aantal virtuele IP's dat deze node nu draagt", "", "unsigned",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			if x.Keepalived == nil {
+				return "0", nil
+			}
+			return itoa(len(x.Keepalived.VIPs)), nil
+		}))
+	addBuiltin("cf.vrrp.active", "cf.vrrp.active", g, "1 als keepalived draait", "", "unsigned",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			return boolStr(x.Keepalived != nil && x.Keepalived.Active == "active"), nil
+		}))
+	addBuiltin("cf.service.active", "cf.service.active[<unit>]", g, "1 als deze systemd-dienst actief is", "", "unsigned",
+		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
+			u := param(p, 0)
+			if u == "" {
+				return "", errors.New("geef een dienst: cf.service.active[nginx]")
+			}
+			for _, s := range x.Services {
+				if s.Name == u || s.Name == u+".service" {
+					return boolStr(s.Active == "active"), nil
+				}
+			}
+			return "0", nil
+		}))
+	addBuiltin("cf.listen", "cf.listen[<port>,<tcp|udp>]", g, "1 als er een proces luistert op deze poort", "", "unsigned",
+		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
+			port, err := strconv.Atoi(param(p, 0))
+			if err != nil {
+				return "", errors.New("geef een poort: cf.listen[443]")
+			}
+			proto := param(p, 1)
+			for _, l := range x.Listeners {
+				if l.Port == port && (proto == "" || strings.HasPrefix(l.Proto, proto)) {
+					return "1", nil
+				}
+			}
+			return "0", nil
+		}))
+	addBuiltin("cf.faults", "cf.faults", g, "Aantal fouten dat de agent zelf op de node vindt", "", "unsigned",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) { return itoa(len(x.Faults)), nil }))
+	addBuiltin("cf.faults.list", "cf.faults.list", g, "De fouten die de agent zelf op de node vindt", "", "text",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			return strings.Join(x.Faults, "; "), nil
+		}))
+	addBuiltin("cf.stuck", "cf.stuck[<processes|mounts>]", g, "Processen die vastzitten in de kernel (D-toestand) of koppelpunten die niet antwoorden", "", "unsigned",
+		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
+			if x.Stuck == nil {
+				return "0", nil
+			}
+			switch param(p, 0) {
+			case "", "processes":
+				return itoa(len(x.Stuck.Processes) + x.Stuck.More), nil
+			case "mounts":
+				return itoa(len(x.Stuck.Mounts)), nil
+			}
+			return "", fmt.Errorf("onbekende modus %q (processes, mounts)", param(p, 0))
+		}))
+	addBuiltin("cf.certs.local.days", "cf.certs.local.days", g, "Dagen tot het eerste certificaat op de node verloopt; -1 als er geen is", "d", "float",
+		factField(func(x *protocol.Facts, _ []string, now time.Time) (string, error) {
+			best := -1.0
+			for _, c := range x.Certificates {
+				d := math.Floor(c.NotAfter.Sub(now).Hours()/24*10) / 10
+				if best < 0 || d < best {
+					best = d
+				}
+			}
+			return formatFloat(best), nil
+		}))
+	addBuiltin("cf.fs.pused.max", "cf.fs.pused.max", g, "Bezetting van het volste echte bestandssysteem in procent", "%", "float",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			best := 0.0
+			for _, fs := range x.Filesystems {
+				if realFS(fs) {
+					best = max(best, 100*float64(fs.UsedBytes)/float64(fs.SizeBytes))
+				}
+			}
+			return formatFloat(math.Round(best*100) / 100), nil
+		}))
+	addBuiltin("cf.fs.pused.max.name", "cf.fs.pused.max.name", g, "Koppelpunt van het volste echte bestandssysteem", "", "char",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			best, name := -1.0, ""
+			for _, fs := range x.Filesystems {
+				if realFS(fs) {
+					if v := float64(fs.UsedBytes) / float64(fs.SizeBytes); v > best {
+						best, name = v, fs.Mount
+					}
+				}
+			}
+			return name, nil
+		}))
+	addBuiltin("cf.app.discovery", "cf.app.discovery", g, "Ontdekking van de controles van de apps op de node: {#APP}, {#CHECK}, {#LABEL}", "", "text",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			var rows []map[string]string
+			for _, a := range x.Apps {
+				for _, c := range a.Checks {
+					rows = append(rows, map[string]string{"{#APP}": a.App, "{#CHECK}": c.ID, "{#LABEL}": c.Label, "{#SEVERITY}": c.Severity})
+				}
+			}
+			sort.Slice(rows, func(i, j int) bool {
+				return rows[i]["{#APP}"]+rows[i]["{#CHECK}"] < rows[j]["{#APP}"]+rows[j]["{#CHECK}"]
+			})
+			return lld(rows)
+		}))
+	addBuiltin("cf.app.check", "cf.app.check[<app>,<check>]", g, "1 als deze controle van de app in orde is", "", "unsigned",
+		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
+			c, ok := appCheck(x, param(p, 0), param(p, 1))
+			if !ok {
+				return "", fmt.Errorf("controle %s van %s niet gevonden", param(p, 1), param(p, 0))
+			}
+			return boolStr(c.OK), nil
+		}))
+	addBuiltin("cf.app.check.detail", "cf.app.check.detail[<app>,<check>]", g, "Toelichting bij een controle van de app", "", "text",
+		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
+			c, _ := appCheck(x, param(p, 0), param(p, 1))
+			return c.Detail, nil
+		}))
+	addBuiltin("cf.app.checks.failed", "cf.app.checks.failed", g, "Aantal controles van apps op de node dat niet in orde is", "", "unsigned",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			n := 0
+			for _, a := range x.Apps {
+				for _, c := range a.Checks {
+					if !c.OK {
+						n++
+					}
+				}
+			}
+			return itoa(n), nil
+		}))
+	addBuiltin("cf.app.value", "cf.app.value[<app>,<id>]", g, "Een waarde die de app zelf meldt (bijvoorbeeld een versie of een teller)", "", "text",
+		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
+			for _, a := range x.Apps {
+				if a.App != param(p, 0) {
+					continue
+				}
+				for _, v := range a.Values {
+					if v.ID == param(p, 1) {
+						if v.Bytes != nil {
+							return strconv.FormatUint(*v.Bytes, 10), nil
+						}
+						return v.Value, nil
+					}
+				}
+			}
+			return "", fmt.Errorf("waarde %s van %s niet gevonden", param(p, 1), param(p, 0))
+		}))
+	addBuiltin("cf.app.version", "cf.app.version[<app>]", g, "Versie van een app die ClusterForge op de node uitrolde", "", "char",
+		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
+			for _, a := range x.Apps {
+				if a.App == param(p, 0) {
+					return a.Version, nil
+				}
+			}
+			return "", fmt.Errorf("app %s niet gevonden", param(p, 0))
+		}))
+
+	const d = "database"
+	addBuiltin("cf.db.up", "cf.db.up[<postgresql|mariadb>]", d, "1 als de database op de node antwoordt", "", "unsigned",
+		dbProm(`max by (node_id) (node_db_up{$sel})`))
+	addBuiltin("cf.db.primary", "cf.db.primary[<engine>]", d, "1 als deze node de primaire database is", "", "unsigned",
+		dbProm(`max by (node_id) (node_db_primary{$sel})`))
+	addBuiltin("cf.db.connections", "cf.db.connections[<engine>]", d, "Open verbindingen met de database", "", "unsigned",
+		dbProm(`max by (node_id) (node_db_connections{$sel})`))
+	addBuiltin("cf.db.connections.pused", "cf.db.connections.pused[<engine>]", d, "Open verbindingen in procent van het maximum", "%", "float",
+		dbProm(`100 * max by (node_id) (node_db_connections{$sel}) / max by (node_id) (node_db_max_connections{$sel})`))
+	addBuiltin("cf.db.replication.lag", "cf.db.replication.lag[<engine>]", d, "Hoeveel seconden een replica achterloopt", "s", "float",
+		dbProm(`max by (node_id) (node_db_replication_lag_seconds{$sel})`))
+	addBuiltin("cf.db.cache.hit", "cf.db.cache.hit[<engine>]", d, "Aandeel van de leesopdrachten dat uit de cache komt, in procent", "%", "float",
+		dbProm(`100 * sum by (node_id) (rate(node_db_cache_hits_total{$sel}`+rateWindow+`)) / clamp_min(sum by (node_id) (rate(node_db_cache_hits_total{$sel}`+rateWindow+`)) + sum by (node_id) (rate(node_db_cache_reads_total{$sel}`+rateWindow+`)), 1e-9)`))
+	addBuiltin("cf.db.tps", "cf.db.tps[<engine>]", d, "Transacties per seconde", "", "float",
+		dbProm(`sum by (node_id) (rate(node_db_transactions_total{$sel}`+rateWindow+`))`))
+	addBuiltin("cf.db.galera.synced", "cf.db.galera.synced", d, "1 als deze Galera-node gesynchroniseerd is", "", "unsigned",
+		prom(`max by (node_id) (node_db_galera_synced)`))
+	addBuiltin("cf.db.galera.size", "cf.db.galera.size", d, "Aantal nodes in het Galera-cluster volgens deze node", "", "unsigned",
+		prom(`max by (node_id) (node_db_galera_cluster_size)`))
+	addBuiltin("cf.db.galera.recv_queue", "cf.db.galera.recv_queue", d, "Wachtrij van ontvangen Galera-schrijfopdrachten", "", "float",
+		prom(`max by (node_id) (node_db_galera_recv_queue)`))
+	addBuiltin("cf.db.galera.flow_control", "cf.db.galera.flow_control", d, "Aandeel van de tijd dat Galera schrijven pauzeert (flow control), in procent", "%", "float",
+		prom(`100 * max by (node_id) (rate(node_db_galera_flow_control_paused_seconds_total`+rateWindow+`))`))
+}

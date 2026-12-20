@@ -384,6 +384,19 @@ function TemplateView() {
             )}
           </Card>
 
+          {q.data.linked.length > 0 && (
+            <Card title={tr("p.monitor.linked_templates")}>
+              <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">
+                {tr("p.monitor.linked_templates_hint")}
+              </p>
+              <ul className="space-y-1 text-sm">
+                {q.data.linked.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
           {q.data.macros.length > 0 && (
             <Card title={tr("p.monitor.macros")}>
               <ul className="space-y-1 font-mono text-xs">
@@ -457,6 +470,7 @@ function TemplateForm({
   const [description, setDescription] = useState(tpl.description);
   const [macros, setMacros] = useState(macrosToText(tpl.macros));
   const [tags, setTags] = useState(tagsToText(tpl.tags));
+  const [linked, setLinked] = useState(tpl.linked.join("\n"));
   const m = useMonMutation(() =>
     monApi.updateTemplate(tpl.id, {
       name,
@@ -464,6 +478,10 @@ function TemplateForm({
       macros: textToMacros(macros),
       valuemaps: tpl.valuemaps,
       tags: textToTags(tags),
+      linked: linked
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean),
     }),
   );
   const submit = (e: FormEvent) => {
@@ -500,6 +518,18 @@ function TemplateForm({
             className="font-mono text-xs"
             value={macros}
             onChange={(e) => setMacros(e.target.value)}
+          />
+        </Field>
+        <Field
+          label={tr("p.monitor.linked_templates")}
+          htmlFor="t-linked"
+          hint={tr("p.monitor.linked_templates_edit_hint")}
+        >
+          <Textarea
+            id="t-linked"
+            rows={2}
+            value={linked}
+            onChange={(e) => setLinked(e.target.value)}
           />
         </Field>
         <Field

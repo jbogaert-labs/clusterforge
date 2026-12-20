@@ -1,0 +1,29 @@
+# Official Zabbix templates
+
+These files are unmodified copies of official templates from the Zabbix
+source tree, branch `release/7.0`, directory `templates/`:
+
+| File | Upstream path |
+| --- | --- |
+| `linux_by_zabbix_agent.yaml` | `templates/os/linux/template_os_linux.yaml` |
+| `proxmox_ve_by_http.yaml` | `templates/app/proxmox/template_app_proxmox.yaml` |
+| `network_generic_device_by_snmp.yaml` | `templates/net/generic_snmp/template_net_generic_snmp.yaml` |
+| `opnsense_by_snmp.yaml` | `templates/app/opnsense_snmp/template_app_opnsense_snmp.yaml` |
+
+Copyright (C) Zabbix SIA. Zabbix 7.0 and its templates are licensed under the
+GNU Affero General Public License v3.0, the same license as ClusterForge.
+
+ClusterForge ships them as import packs (*Monitoring → Templates → Import →
+Zabbix base templates*) so a host can start from the same template as in
+Zabbix. ClusterForge answers their items itself: agent keys through the
+ClusterForge agent, the Proxmox API items through its own Proxmox connection,
+and SNMP through the monitoring proxy. Graph prototypes are not imported,
+because ClusterForge draws every item.
+
+To update, copy the files again from the new Zabbix release branch and run
+`go test ./internal/monitor -run TestOfficialZabbixTemplates`, which fails when
+an item, trigger or discovery rule of these templates can no longer be read.
+
+*Linux by Zabbix agent* is also imported automatically when it is missing,
+because the shipped template *ClusterForge Linux-node* links it. It is never
+overwritten afterwards, so changes made to it stay.

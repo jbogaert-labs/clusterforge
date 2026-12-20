@@ -255,7 +255,7 @@ func (p *parser) next() {
 		p.pos++
 		p.tok = token{kind: tStr, text: b.String()}
 	case c == '{':
-		end := strings.IndexByte(p.src[p.pos:], '}')
+		end := macroEnd(p.src[p.pos:])
 		if end < 0 {
 			p.err = p.errorf("macro niet gesloten")
 			p.tok = token{kind: tEOF}
@@ -459,6 +459,29 @@ func (p *parser) firstErr(err error) error {
 		return p.err
 	}
 	return err
+}
+
+// macroEnd returns the index of the brace that closes the macro at the start
+// of s, or -1. A quoted context may hold braces and escaped quotes, as in
+// {$IF.UTIL.MAX:"{#IFNAME}"} in a trigger prototype.
+func macroEnd(s string) int {
+	colon := strings.IndexByte(s, ':')
+	brace := strings.IndexByte(s, '}')
+	if colon < 0 || brace < colon || colon+1 >= len(s) || s[colon+1] != '"' {
+		return brace
+	}
+	for i := colon + 2; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			i++
+		case '"':
+			if i+1 < len(s) && s[i+1] == '}' {
+				return i + 1
+			}
+			return -1
+		}
+	}
+	return -1
 }
 
 var macroRe = regexp.MustCompile(`^\{\$([A-Z0-9_.]+)(?::"?(.*?)"?)?\}$`)
@@ -685,7 +708,7 @@ var functions = map[string]funcSpec{
 	"avg": {item: true, either: true}, "sum": {item: true, either: true}, "count": {item: true, either: true}, "nodata": {item: true},
 	"last_foreach": {item: true}, "avg_foreach": {item: true}, "min_foreach": {item: true}, "max_foreach": {item: true},
 	"sum_foreach": {item: true}, "count_foreach": {item: true},
-	"change": {item: true}, "find": {item: true}, "length": {item: true, either: true},
+	"change": {item: true}, "find": {item: true}, "fuzzytime": {item: true}, "length": {item: true, either: true},
 	"abs": {}, "between": {}, "in": {},
 }
 
@@ -825,6 +848,19 @@ func (n *funcNode) eval(c *evalCtx) value {
 			return unknownValue()
 		}
 		return num(1)
+	case "fuzzytime":
+		// 1 when the last value, a Unix time such as system.localtime,
+		// is within the given number of seconds of the server clock.
+		d, _, ok := window(c, n.args, 0)
+		if !ok || len(hist) == 0 {
+			return unknownValue()
+		}
+		f, ok := sampleValue(hist[0]).asNum()
+		if !ok {
+			return unknownValue()
+		}
+		diff := math.Abs(f - float64(c.now.UnixNano())/1e9)
+		return boolVal(diff <= d.Seconds())
 	case "find":
 		if len(hist) == 0 {
 			return unknownValue()

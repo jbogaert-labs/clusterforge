@@ -94,7 +94,10 @@ type zbxTemplate struct {
 	ValueMaps   []zbxValueMap `yaml:"valuemaps"`
 	Tags        []Tag         `yaml:"tags"`
 	HTTPTests   []zbxHTTPTest `yaml:"httptests"`
-	Vendor      struct {
+	Linked      []struct {
+		Name string `yaml:"name"`
+	} `yaml:"templates"`
+	Vendor struct {
 		Version string `yaml:"version"`
 	} `yaml:"vendor"`
 }
@@ -202,15 +205,15 @@ type zbxRule struct {
 		Macro string `yaml:"lld_macro"`
 		Path  string `yaml:"path"`
 	} `yaml:"lld_macro_paths"`
-	ItemPrototypes    []zbxItem    `yaml:"item_prototypes"`
-	TriggerPrototypes []zbxTrigger `yaml:"trigger_prototypes"`
-	GraphPrototypes   []yaml.Node  `yaml:"graph_prototypes"`
-	HostPrototypes    []yaml.Node  `yaml:"host_prototypes"`
-	Overrides         []yaml.Node  `yaml:"overrides"`
-	URL               string       `yaml:"url"`
-	SNMPOID           string       `yaml:"snmp_oid"`
-	Params            string       `yaml:"params"`
-	Timeout           string       `yaml:"timeout"`
+	ItemPrototypes    []zbxItem     `yaml:"item_prototypes"`
+	TriggerPrototypes []zbxTrigger  `yaml:"trigger_prototypes"`
+	GraphPrototypes   []yaml.Node   `yaml:"graph_prototypes"`
+	HostPrototypes    []yaml.Node   `yaml:"host_prototypes"`
+	Overrides         []zbxOverride `yaml:"overrides"`
+	URL               string        `yaml:"url"`
+	SNMPOID           string        `yaml:"snmp_oid"`
+	Params            string        `yaml:"params"`
+	Timeout           string        `yaml:"timeout"`
 }
 
 type zbxTrigger struct {
@@ -256,7 +259,16 @@ var zbxPriorities = map[string]int{
 func refTemplates(expr string) []string {
 	var out []string
 	for i := 0; i < len(expr); i++ {
-		if expr[i] != '/' || i == 0 || (expr[i-1] != '(' && expr[i-1] != ',' && expr[i-1] != ' ') {
+		if expr[i] != '/' {
+			continue
+		}
+		// A reference follows "(" or ","; a slash after an operand is a
+		// division, as in min(/T/a,5m) / last(/T/b).
+		k := i - 1
+		for k >= 0 && (expr[k] == ' ' || expr[k] == '\t' || expr[k] == '\n' || expr[k] == '\r') {
+			k--
+		}
+		if k < 0 || (expr[k] != '(' && expr[k] != ',') {
 			continue
 		}
 		j := strings.IndexByte(expr[i+1:], '/')
@@ -328,6 +340,9 @@ func planImport(x *zbxExport) []plannedTemplate {
 		}
 		p.report = TemplateReport{Name: name, Skipped: []SkipEntry{}}
 		p.input = TemplateInput{Name: name, Description: t.Description, Macros: t.Macros, Tags: t.Tags}
+		for _, l := range t.Linked {
+			p.input.Linked = append(p.input.Linked, l.Name)
+		}
 		for _, vm := range t.ValueMaps {
 			m := ValueMap{Name: vm.Name}
 			for _, mp := range vm.Mappings {
@@ -454,6 +469,10 @@ func planImport(x *zbxExport) []plannedTemplate {
 // zbxItemInput turns an exported item (or item prototype) into an item.
 func zbxItemInput(it zbxItem) (ItemInput, error) {
 	typ, ok := zbxItemTypes[it.Type]
+	if it.Type == "INTERNAL" && isAvailabilityKey(it.Key) {
+		// zabbix[host,<interface>,available]: ClusterForge answers it.
+		typ, ok = "builtin", true
+	}
 	if !ok {
 		return ItemInput{}, fmt.Errorf("itemtype %s niet ondersteund", it.Type)
 	}
@@ -638,8 +657,12 @@ func zbxRuleInput(r zbxRule, template string) (DiscoveryRuleInput, []SkipEntry, 
 		}
 		in.TriggerPrototypes = append(in.TriggerPrototypes, t)
 	}
-	if n := len(r.Overrides); n > 0 {
-		skipped = append(skipped, SkipEntry{"discovery", r.Key, fmt.Sprintf("%d overrides niet overgenomen", n)})
+	for _, o := range r.Overrides {
+		ov, dropped := zbxOverrideInput(o)
+		in.Overrides = append(in.Overrides, ov)
+		if dropped > 0 {
+			skipped = append(skipped, SkipEntry{"discovery", r.Key, fmt.Sprintf("override %s: %d bewerkingen op grafiek- of hostprototypes niet nodig", o.Name, dropped)})
+		}
 	}
 	if n := len(r.GraphPrototypes) + len(r.HostPrototypes); n > 0 {
 		skipped = append(skipped, SkipEntry{"discovery", r.Key, fmt.Sprintf("%d grafiek- of hostprototypes niet nodig (ClusterForge tekent zelf)", n)})
@@ -698,6 +721,17 @@ func (s *Service) Import(ctx context.Context, actor events.Actor, in ImportInput
 			}
 			found = true
 			x, err := parseExport(pk.TemplateYAML)
+			if err != nil {
+				return ImportReport{}, err
+			}
+			plans = append(plans, planImport(x)...)
+		}
+		for _, pk := range officialPacks {
+			if in.Pack != pk.Key && in.Pack != "zabbix-all" {
+				continue
+			}
+			found = true
+			x, err := parseExport(pk.content())
 			if err != nil {
 				return ImportReport{}, err
 			}
@@ -764,12 +798,12 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 	in := p.input
 	id := existing
 	if id == uuid.Nil {
-		err = tx.QueryRow(ctx, `INSERT INTO mon_templates (name, description, source, version, macros, valuemaps, tags)
-			VALUES ($1, $2, $7, $3, $4, $5, $6) RETURNING id`,
-			in.Name, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags), cmp.Or(p.source, "zabbix")).Scan(&id)
+		err = tx.QueryRow(ctx, `INSERT INTO mon_templates (name, description, source, version, macros, valuemaps, tags, linked)
+			VALUES ($1, $2, $7, $3, $4, $5, $6, $8) RETURNING id`,
+			in.Name, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags), cmp.Or(p.source, "zabbix"), in.Linked).Scan(&id)
 	} else {
-		_, err = tx.Exec(ctx, `UPDATE mon_templates SET description = $2, version = $3, macros = $4, valuemaps = $5, tags = $6, updated_at = now() WHERE id = $1`,
-			id, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags))
+		_, err = tx.Exec(ctx, `UPDATE mon_templates SET description = $2, version = $3, macros = $4, valuemaps = $5, tags = $6, linked = $7, updated_at = now() WHERE id = $1`,
+			id, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked)
 		if err == nil {
 			_, err = tx.Exec(ctx, `DELETE FROM mon_triggers WHERE template_id = $1`, id)
 		}
@@ -805,13 +839,13 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 	for _, r := range p.rules {
 		enabled := r.Enabled == nil || *r.Enabled
 		if _, err := tx.Exec(ctx, `INSERT INTO mon_discovery_rules (template_id, key, name, type, delay, lifetime, master_key, params,
-			preprocessing, macro_paths, filter, item_prototypes, trigger_prototypes, description, enabled)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+			preprocessing, macro_paths, filter, item_prototypes, trigger_prototypes, description, enabled, overrides)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 			ON CONFLICT (template_id, key) WHERE template_id IS NOT NULL DO UPDATE SET name = $3, type = $4, delay = $5, lifetime = $6,
 				master_key = $7, params = $8, preprocessing = $9, macro_paths = $10, filter = $11, item_prototypes = $12,
-				trigger_prototypes = $13, description = $14, enabled = $15`,
+				trigger_prototypes = $13, description = $14, enabled = $15, overrides = $16`,
 			id, r.Key, r.Name, r.Type, r.Delay, r.Lifetime, r.MasterKey, js(r.Params), js(r.Preprocessing), js(r.MacroPaths),
-			js(r.Filter), js(r.ItemPrototypes), js(r.TriggerPrototypes), r.Description, enabled); err != nil {
+			js(r.Filter), js(r.ItemPrototypes), js(r.TriggerPrototypes), r.Description, enabled, js(r.Overrides)); err != nil {
 			return uuid.Nil, fmt.Errorf("ontdekkingsregel %s: %w", r.Key, dbErr(err))
 		}
 	}
@@ -831,6 +865,9 @@ func ruleKeys(rs []DiscoveryRuleInput) []string {
 // Packs lists the template packs that can be imported with Pack.
 func Packs() []PackInfo {
 	out := []PackInfo{}
+	for _, pk := range officialPacks {
+		out = append(out, PackInfo{Key: pk.Key, Name: pk.Name, Official: true})
+	}
 	for _, pk := range zabbixpacks.Builtin() {
 		out = append(out, PackInfo{Key: pk.Key, Name: pk.Name})
 	}
@@ -841,6 +878,9 @@ func Packs() []PackInfo {
 type PackInfo struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
+	// Official is an unmodified template of Zabbix itself; the others are
+	// the ClusterForge packs for Zabbix (zabbixpacks).
+	Official bool `json:"official"`
 }
 
 // TestRun is the result of trying a template on one host.

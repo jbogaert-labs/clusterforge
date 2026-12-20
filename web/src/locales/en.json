@@ -13175,5 +13175,11 @@
   "p.monitor.widget_hosts": "Host status",
   "p.monitor.widget_clusters": "Clusters",
   "p.monitor.widget_text": "Text",
-  "p.monitor.snmp_hint": "SNMP device? SNMP items read the host macros: {$SNMP_COMMUNITY} (default public), {$CF.SNMP.VERSION} (1, 2c or 3; default 2c), {$CF.SNMP.PORT} and for v3 {$CF.SNMP.SECNAME}, {$CF.SNMP.AUTHPASSPHRASE} and {$CF.SNMP.PRIVPASSPHRASE}. Use numeric OIDs."
+  "p.monitor.snmp_hint": "SNMP device? SNMP items read the host macros: {$SNMP_COMMUNITY} (default public), {$CF.SNMP.VERSION} (1, 2c or 3; default 2c), {$CF.SNMP.PORT} and for v3 {$CF.SNMP.SECNAME}, {$CF.SNMP.AUTHPASSPHRASE} and {$CF.SNMP.PRIVPASSPHRASE}. Use numeric OIDs.",
+  "p.monitor.import_official_packs": "Zabbix base templates (official, Zabbix 7.0)",
+  "p.monitor.import_all_official": "All Zabbix base templates",
+  "p.monitor.import_cf_packs": "ClusterForge packs for Zabbix",
+  "p.monitor.linked_templates": "Linked templates",
+  "p.monitor.linked_templates_hint": "A host with this template also gets these templates. Macros of this template take precedence.",
+  "p.monitor.linked_templates_edit_hint": "One template name per line. A name that does not exist yet counts as soon as you import that template."
 }

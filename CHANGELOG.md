@@ -10,6 +10,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+Monitoring templates are now built on the official Zabbix templates and extended with what ClusterForge already knows. Migration 00271 runs automatically. Update the agents for the new Linux agent keys. The shipped templates move to version 2.0 and are replaced on start; links and host macros stay.
+
 ### Added
 - **ZFS actions API** (plugin ZFS, for the disk management of media). There is a new API token purpose, *ZFS actions* (scope `zfs`, all clusters), with three routes:
   - `GET /api/v1/zfs/hosts` lists the Proxmox hosts with an agent.
@@ -17,6 +19,20 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
   - `POST /api/v1/zfs/hosts/{node}/actions` runs one action from a fixed list: scrub, create or destroy a snapshot, add a vdev, attach, replace or expand a disk, add a log, cache or special device, remove a log or cache device, autoexpand/autotrim, create a dataset or set its properties, set the ARC limit, import a pool that another system (such as TrueNAS) exported, and bind a dataset into a container read-only or read-write.
 
   Every action is checked against a fresh state of the host and can be a dry run. Nothing passes `-f`. A new disk must be an empty whole disk, checked again on the host. There is no free shell and no way to destroy a pool or a dataset. Every run is logged as `zfs.action_done` or `zfs.action_failed`. See `docs/zfs-actions.md`.
+- **Official Zabbix templates** *Linux by Zabbix agent*, *Proxmox VE by HTTP*, *Network Generic Device by SNMP* and *OPNsense by SNMP* (Zabbix 7.0, unmodified, AGPL-3.0) ship as import packs. They import without losses except graph prototypes and SNMP traps.
+- **Linked templates**, as in Zabbix: a template can bring other templates along on every host it is linked to; the linking template's macros win.
+- **Low-level discovery overrides**: skip, disable, re-prioritise or tag prototypes per discovered thing.
+- **Items from what the agent already reports**: pending (security) updates, reboot and kernel pending, package list age, agent-detected faults, hung processes and mount points, local certificates, fullest file system, app checks (with discovery), Docker Compose projects (with discovery), keepalived state and VIPs, services and listening ports.
+- **Database items** for PostgreSQL and MariaDB from the agent metrics: up, primary, connections against the maximum, replication lag, cache hit ratio, transactions, and Galera sync, size, receive queue and flow control.
+- **New shipped templates**: *ClusterForge LXC-container*, *ClusterForge VM*, *ClusterForge database* and *ClusterForge zelf (HA)*, with cluster triggers for split-brain, a missing primary and a missing VIP.
+- Agent keys `system.cpu.intr`, `system.cpu.switches`, `system.users.num`, `system.sw.packages.get` and `vfs.file.cksum`; `fuzzytime()` in trigger expressions; `zabbix[host,agent|snmp,available]`.
+
+### Changed
+- *ClusterForge Linux-node* links *Linux by Zabbix agent* (imported automatically when missing) and keeps only what Zabbix does not measure; *ClusterForge Proxmox VE* links *ClusterForge Linux-node*.
+- The Proxmox API items of *Proxmox VE by HTTP* are answered through ClusterForge's own Proxmox connection: no API token in macros.
+
+### Fixed
+- Zabbix import: user macros whose context holds braces, and divisions between two item functions, no longer drop the trigger.
 
 ## [0.16.0] - 2026-12-20
 

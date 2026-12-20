@@ -108,6 +108,7 @@ type engTemplate struct {
 	source    string
 	macros    []Macro
 	valueMaps []ValueMap
+	linked    []string
 }
 
 type engItem struct {
@@ -178,14 +179,14 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		return nil, err
 	}
 
-	rows, err = s.pool.Query(ctx, `SELECT id, name, source, macros, valuemaps FROM mon_templates`)
+	rows, err = s.pool.Query(ctx, `SELECT id, name, source, macros, valuemaps, linked FROM mon_templates`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		t := &engTemplate{}
 		var macros, vms []byte
-		if err := rows.Scan(&t.id, &t.name, &t.source, &macros, &vms); err != nil {
+		if err := rows.Scan(&t.id, &t.name, &t.source, &macros, &vms, &t.linked); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -222,6 +223,7 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	cfg.addLinked()
 
 	rows, err = s.pool.Query(ctx, `SELECT template_id, host_id, key, type, delay, params, preprocessing, master_key, valuemap FROM mon_items WHERE enabled`)
 	if err != nil {
@@ -419,6 +421,7 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	s.collectBuiltin(ctx, cfg, now)
 	s.collectAgent(ctx, cfg, now)
 	s.collect(ctx, cfg, now)
+	s.collectProxmoxAPI(ctx, cfg, now)
 	s.collectCalculated(ctx, cfg, now)
 	s.collectDiscovery(ctx, cfg, now)
 	if err := s.evaluate(ctx, cfg, now); err != nil {
@@ -464,6 +467,7 @@ func (s *Service) collectBuiltin(ctx context.Context, cfg *engConfig, now time.T
 		return
 	}
 	run := s.newBuiltinRun(ctx, now)
+	run.cfg = cfg
 	for _, j := range jobs {
 		v, err := run.value(j.h, j.query)
 		errText := ""
@@ -493,7 +497,7 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 			continue
 		}
 		for _, it := range cfg.items {
-			if !proxyTypes[it.typ] || !applies(h, it.templateID, it.hostID) {
+			if !proxyTypes[it.typ] || s.pveAPIItem(it.typ, it.key) || !applies(h, it.templateID, it.hostID) {
 				continue
 			}
 			ref := itemRef{h.id, it.key}

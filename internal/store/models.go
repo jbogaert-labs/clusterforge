@@ -1999,6 +1999,7 @@ type MonDiscoveryRule struct {
 	TriggerPrototypes []byte
 	Description       string
 	Enabled           bool
+	Overrides         []byte
 }
 
 type MonDiscoveryState struct {
@@ -2200,6 +2201,7 @@ type MonTemplate struct {
 	Tags        []byte
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Linked      []string
 }
 
 type MonTemplateLink struct {

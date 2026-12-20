@@ -4548,6 +4548,54 @@ func (e MonLLDFilterEvaltype) Valid() bool {
 	}
 }
 
+// Defines values for MonLLDOverrideOperationsObject.
+const (
+	ItemPrototype    MonLLDOverrideOperationsObject = "item_prototype"
+	TriggerPrototype MonLLDOverrideOperationsObject = "trigger_prototype"
+)
+
+// Valid indicates whether the value is a known member of the MonLLDOverrideOperationsObject enum.
+func (e MonLLDOverrideOperationsObject) Valid() bool {
+	switch e {
+	case ItemPrototype:
+		return true
+	case TriggerPrototype:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonLLDOverrideOperationsOperator.
+const (
+	MonLLDOverrideOperationsOperatorEQUAL     MonLLDOverrideOperationsOperator = "EQUAL"
+	MonLLDOverrideOperationsOperatorLIKE      MonLLDOverrideOperationsOperator = "LIKE"
+	MonLLDOverrideOperationsOperatorNOTEQUAL  MonLLDOverrideOperationsOperator = "NOT_EQUAL"
+	MonLLDOverrideOperationsOperatorNOTLIKE   MonLLDOverrideOperationsOperator = "NOT_LIKE"
+	MonLLDOverrideOperationsOperatorNOTREGEXP MonLLDOverrideOperationsOperator = "NOT_REGEXP"
+	MonLLDOverrideOperationsOperatorREGEXP    MonLLDOverrideOperationsOperator = "REGEXP"
+)
+
+// Valid indicates whether the value is a known member of the MonLLDOverrideOperationsOperator enum.
+func (e MonLLDOverrideOperationsOperator) Valid() bool {
+	switch e {
+	case MonLLDOverrideOperationsOperatorEQUAL:
+		return true
+	case MonLLDOverrideOperationsOperatorLIKE:
+		return true
+	case MonLLDOverrideOperationsOperatorNOTEQUAL:
+		return true
+	case MonLLDOverrideOperationsOperatorNOTLIKE:
+		return true
+	case MonLLDOverrideOperationsOperatorNOTREGEXP:
+		return true
+	case MonLLDOverrideOperationsOperatorREGEXP:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonLogRuleKind.
 const (
 	MonLogRuleKindDocker  MonLogRuleKind = "docker"
@@ -4886,28 +4934,28 @@ func (e MonTriggerInputScope) Valid() bool {
 
 // Defines values for MonValueMapMappingsType.
 const (
-	DEFAULT        MonValueMapMappingsType = "DEFAULT"
-	EQUAL          MonValueMapMappingsType = "EQUAL"
-	GREATEROREQUAL MonValueMapMappingsType = "GREATER_OR_EQUAL"
-	INRANGE        MonValueMapMappingsType = "IN_RANGE"
-	LESSOREQUAL    MonValueMapMappingsType = "LESS_OR_EQUAL"
-	REGEXP         MonValueMapMappingsType = "REGEXP"
+	MonValueMapMappingsTypeDEFAULT        MonValueMapMappingsType = "DEFAULT"
+	MonValueMapMappingsTypeEQUAL          MonValueMapMappingsType = "EQUAL"
+	MonValueMapMappingsTypeGREATEROREQUAL MonValueMapMappingsType = "GREATER_OR_EQUAL"
+	MonValueMapMappingsTypeINRANGE        MonValueMapMappingsType = "IN_RANGE"
+	MonValueMapMappingsTypeLESSOREQUAL    MonValueMapMappingsType = "LESS_OR_EQUAL"
+	MonValueMapMappingsTypeREGEXP         MonValueMapMappingsType = "REGEXP"
 )
 
 // Valid indicates whether the value is a known member of the MonValueMapMappingsType enum.
 func (e MonValueMapMappingsType) Valid() bool {
 	switch e {
-	case DEFAULT:
+	case MonValueMapMappingsTypeDEFAULT:
 		return true
-	case EQUAL:
+	case MonValueMapMappingsTypeEQUAL:
 		return true
-	case GREATEROREQUAL:
+	case MonValueMapMappingsTypeGREATEROREQUAL:
 		return true
-	case INRANGE:
+	case MonValueMapMappingsTypeINRANGE:
 		return true
-	case LESSOREQUAL:
+	case MonValueMapMappingsTypeLESSOREQUAL:
 		return true
-	case REGEXP:
+	case MonValueMapMappingsTypeREGEXP:
 		return true
 	default:
 		return false
@@ -17133,6 +17181,7 @@ type MonDiscoveryRule struct {
 	} `json:"macro_paths"`
 	MasterKey         string                                `json:"master_key"`
 	Name              string                                `json:"name"`
+	Overrides         []MonLLDOverride                      `json:"overrides"`
 	Params            map[string]interface{}                `json:"params"`
 	Preprocessing     []MonStep                             `json:"preprocessing"`
 	TemplateId        nullable.Nullable[openapi_types.UUID] `json:"template_id"`
@@ -17166,6 +17215,7 @@ type MonDiscoveryRuleInput struct {
 	} `json:"macro_paths,omitempty"`
 	MasterKey         *string                    `json:"master_key,omitempty"`
 	Name              *string                    `json:"name,omitempty"`
+	Overrides         *[]MonLLDOverride          `json:"overrides,omitempty"`
 	Params            *map[string]interface{}    `json:"params,omitempty"`
 	Preprocessing     *[]MonStep                 `json:"preprocessing,omitempty"`
 	TriggerPrototypes *[]MonTriggerInput         `json:"trigger_prototypes,omitempty"`
@@ -17344,7 +17394,7 @@ type MonImportInput struct {
 	Content *string `json:"content,omitempty"`
 	DryRun  *bool   `json:"dry_run,omitempty"`
 
-	// Pack Key of a built-in pack instead of content; all imports every pack
+	// Pack Key of a built-in pack instead of content; all imports every ClusterForge pack, zabbix-all every official Zabbix template
 	Pack *string `json:"pack,omitempty"`
 
 	// Replace Overwrite templates from an earlier import with the same name
@@ -17355,6 +17405,9 @@ type MonImportInput struct {
 type MonImportPack struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
+
+	// Official An unmodified template of Zabbix itself (Zabbix 7.0); the others are the ClusterForge packs for Zabbix
+	Official bool `json:"official"`
 }
 
 // MonImportReport defines model for MonImportReport.
@@ -17483,6 +17536,39 @@ type MonLLDFilterConditionsOperator string
 
 // MonLLDFilterEvaltype defines model for MonLLDFilter.Evaltype.
 type MonLLDFilterEvaltype string
+
+// MonLLDOverride Changes prototypes for the discovered things that match its filter, as Zabbix overrides do
+type MonLLDOverride struct {
+	Filter     MonLLDFilter `json:"filter"`
+	Name       string       `json:"name"`
+	Operations []struct {
+		Delay *string `json:"delay,omitempty"`
+
+		// Discover false skips the prototype for the thing
+		Discover *bool                          `json:"discover,omitempty"`
+		Enabled  *bool                          `json:"enabled,omitempty"`
+		History  *string                        `json:"history,omitempty"`
+		Object   MonLLDOverrideOperationsObject `json:"object"`
+
+		// Operator Compared with the prototype name
+		Operator *MonLLDOverrideOperationsOperator `json:"operator,omitempty"`
+		Severity *int                              `json:"severity,omitempty"`
+		Tags     *[]MonTag                         `json:"tags,omitempty"`
+		Value    *string                           `json:"value,omitempty"`
+	} `json:"operations"`
+
+	// Step Overrides run in step order
+	Step int `json:"step"`
+
+	// Stop Stop processing the next overrides for a thing this one matched
+	Stop bool `json:"stop"`
+}
+
+// MonLLDOverrideOperationsObject defines model for MonLLDOverride.Operations.Object.
+type MonLLDOverrideOperationsObject string
+
+// MonLLDOverrideOperationsOperator Compared with the prototype name
+type MonLLDOverrideOperationsOperator string
 
 // MonLink defines model for MonLink.
 type MonLink struct {
@@ -17963,6 +18049,7 @@ type MonTemplate struct {
 	Description string             `json:"description"`
 	Id          openapi_types.UUID `json:"id"`
 	Items       int                `json:"items"`
+	Linked      []string           `json:"linked"`
 	Links       int                `json:"links"`
 	Macros      []MonMacro         `json:"macros"`
 	Name        string             `json:"name"`
@@ -17985,6 +18072,7 @@ type MonTemplateDetail struct {
 	ItemList    []MonItem               `json:"item_list"`
 	Items       int                     `json:"items"`
 	LinkList    []MonLink               `json:"link_list"`
+	Linked      []string                `json:"linked"`
 	Links       int                     `json:"links"`
 	Macros      []MonMacro              `json:"macros"`
 	Name        string                  `json:"name"`
@@ -18002,11 +18090,14 @@ type MonTemplateDetailSource string
 
 // MonTemplateInput defines model for MonTemplateInput.
 type MonTemplateInput struct {
-	Description *string        `json:"description,omitempty"`
-	Macros      *[]MonMacro    `json:"macros,omitempty"`
-	Name        string         `json:"name"`
-	Tags        *[]MonTag      `json:"tags,omitempty"`
-	Valuemaps   *[]MonValueMap `json:"valuemaps,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// Linked Names of templates that come along on every host this template is linked to, as linked templates in Zabbix
+	Linked    *[]string      `json:"linked,omitempty"`
+	Macros    *[]MonMacro    `json:"macros,omitempty"`
+	Name      string         `json:"name"`
+	Tags      *[]MonTag      `json:"tags,omitempty"`
+	Valuemaps *[]MonValueMap `json:"valuemaps,omitempty"`
 }
 
 // MonTestRun defines model for MonTestRun.

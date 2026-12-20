@@ -1,0 +1,58 @@
+package monitor
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
+)
+
+func TestFactItems(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	id := uuid.New()
+	f := &protocol.Facts{
+		Kernel: "6.8.12-1", KernelInstalled: "6.8.12-4", RebootRequired: true,
+		AptUpdatedAt: now.Add(-30 * time.Hour),
+		Upgrades:     &protocol.Upgrades{Total: 12, Security: 3},
+		Docker: &protocol.Docker{Containers: 7, Projects: []protocol.ComposeProject{
+			{Name: "web", Status: "running(3)"}, {Name: "db", Status: "running(1), exited(1)"}, {Name: "old", Status: "running(1)", Missing: []string{"x.yml"}},
+		}},
+		Keepalived:   &protocol.Keepalived{Active: "active", VIPs: []string{"192.0.2.10"}, Instances: []protocol.VRRPInstance{{Name: "VI_1", Interface: "eth0", VRID: 51, State: "MASTER"}}},
+		Services:     []protocol.Service{{Name: "nginx.service", Active: "active"}},
+		Listeners:    []protocol.Listener{{Proto: "tcp", Port: 443}},
+		Faults:       []string{"a", "b"},
+		Certificates: []protocol.Certificate{{NotAfter: now.Add(10 * 24 * time.Hour)}, {NotAfter: now.Add(90 * 24 * time.Hour)}},
+		Filesystems:  []protocol.Filesystem{{Mount: "/", Type: "ext4", SizeBytes: 100, UsedBytes: 40}, {Mount: "/data", Type: "zfs", SizeBytes: 100, UsedBytes: 85}, {Mount: "/run", Type: "tmpfs", SizeBytes: 100, UsedBytes: 99}},
+		Apps:         []protocol.AppStatus{{App: "media", Version: "1.2.0", Checks: []protocol.AppCheck{{ID: "db", OK: true}, {ID: "disk", OK: false, Detail: "90%"}}}},
+	}
+	r := &builtinRun{s: &Service{}, now: now, factsCache: map[uuid.UUID]*protocol.Facts{id: f}}
+	h := &engHost{nodeID: &id}
+	for key, want := range map[string]string{
+		"cf.reboot.required": "1", "cf.kernel.pending": "1", "cf.upgrades[security]": "3", "cf.upgrades": "12",
+		"cf.apt.age": "30", "cf.docker.containers": "7", "cf.docker.projects.down": "2",
+		"cf.docker.projects.down.list": "db (running(1), exited(1)), old (running(1))",
+		"cf.docker.project.up[web]":    "1", "cf.docker.project.up[db]": "0",
+		"cf.vrrp.state[VI_1]": "1", "cf.vrrp.vips": "1", "cf.vrrp.active": "1",
+		"cf.service.active[nginx]": "1", "cf.service.active[apache2]": "0",
+		"cf.listen[443,tcp]": "1", "cf.listen[80]": "0", "cf.faults": "2",
+		"cf.certs.local.days": "10", "cf.fs.pused.max": "85", "cf.fs.pused.max.name": "/data",
+		"cf.app.check[media,disk]": "0", "cf.app.check.detail[media,disk]": "90%", "cf.app.checks.failed": "1",
+		"cf.app.version[media]": "1.2.0",
+	} {
+		got, err := r.value(h, key)
+		if err != nil || got != want {
+			t.Errorf("%s = %q (%v), want %q", key, got, err, want)
+		}
+	}
+	v, err := r.value(h, "cf.docker.discovery")
+	var rows []map[string]string
+	if err != nil || json.Unmarshal([]byte(v), &rows) != nil || len(rows) != 3 || rows[0]["{#PROJECT}"] != "web" {
+		t.Fatalf("discovery %s %v", v, err)
+	}
+	if _, err := r.value(&engHost{}, "cf.faults"); err == nil {
+		t.Fatal("host without agent")
+	}
+}

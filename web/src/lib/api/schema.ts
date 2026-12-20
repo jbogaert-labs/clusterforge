@@ -24028,6 +24028,8 @@ export interface components {
             macros?: components["schemas"]["MonMacro"][];
             valuemaps?: components["schemas"]["MonValueMap"][];
             tags?: components["schemas"]["MonTag"][];
+            /** @description Names of templates that come along on every host this template is linked to, as linked templates in Zabbix */
+            linked?: string[];
         };
         MonTemplate: {
             /** Format: uuid */
@@ -24040,6 +24042,7 @@ export interface components {
             macros: components["schemas"]["MonMacro"][];
             valuemaps: components["schemas"]["MonValueMap"][];
             tags: components["schemas"]["MonTag"][];
+            linked: string[];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -24077,8 +24080,35 @@ export interface components {
             filter?: components["schemas"]["MonLLDFilter"];
             item_prototypes?: components["schemas"]["MonItemInput"][];
             trigger_prototypes?: components["schemas"]["MonTriggerInput"][];
+            overrides?: components["schemas"]["MonLLDOverride"][];
             description?: string;
             enabled?: boolean;
+        };
+        /** @description Changes prototypes for the discovered things that match its filter, as Zabbix overrides do */
+        MonLLDOverride: {
+            name: string;
+            /** @description Overrides run in step order */
+            step: number;
+            /** @description Stop processing the next overrides for a thing this one matched */
+            stop: boolean;
+            filter: components["schemas"]["MonLLDFilter"];
+            operations: {
+                /** @enum {string} */
+                object: "item_prototype" | "trigger_prototype";
+                /**
+                 * @description Compared with the prototype name
+                 * @enum {string}
+                 */
+                operator?: "EQUAL" | "NOT_EQUAL" | "LIKE" | "NOT_LIKE" | "REGEXP" | "NOT_REGEXP";
+                value?: string;
+                /** @description false skips the prototype for the thing */
+                discover?: boolean;
+                enabled?: boolean;
+                severity?: number;
+                delay?: string;
+                history?: string;
+                tags?: components["schemas"]["MonTag"][];
+            }[];
         };
         MonLLDFilter: {
             /** @enum {string} */
@@ -24839,11 +24869,13 @@ export interface components {
         MonImportPack: {
             key: string;
             name: string;
+            /** @description An unmodified template of Zabbix itself (Zabbix 7.0); the others are the ClusterForge packs for Zabbix */
+            official: boolean;
         };
         MonImportInput: {
             /** @description A Zabbix template export in YAML or JSON */
             content?: string;
-            /** @description Key of a built-in pack instead of content; all imports every pack */
+            /** @description Key of a built-in pack instead of content; all imports every ClusterForge pack, zabbix-all every official Zabbix template */
             pack?: string;
             dry_run?: boolean;
             /** @description Overwrite templates from an earlier import with the same name */

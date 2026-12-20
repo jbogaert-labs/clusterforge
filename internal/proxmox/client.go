@@ -445,6 +445,15 @@ func (c *Client) Version(ctx context.Context) (Version, error) {
 	return v, nil
 }
 
+// GetRaw reads a path with GET and gives the "data" member of the answer
+// unchanged. The monitoring uses it to answer the items of the Zabbix
+// template "Proxmox VE by HTTP".
+func (c *Client) GetRaw(ctx context.Context, path string) (json.RawMessage, error) {
+	var out json.RawMessage
+	err := c.do(ctx, http.MethodGet, path, nil, &out)
+	return out, err
+}
+
 func (c *Client) Resources(ctx context.Context) ([]Resource, error) {
 	var out []Resource
 	return out, c.do(ctx, http.MethodGet, "/cluster/resources", nil, &out)

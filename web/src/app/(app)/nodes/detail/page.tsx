@@ -14,6 +14,7 @@ import { NodeBackupsCard } from "@/components/backups/Backups";
 import { NodeConnectionsCard } from "@/components/deps/NodeConnectionsCard";
 import { NodeDriftCard } from "@/components/drift/Drift";
 import { MetricsPanels } from "@/components/charts/MetricsPanels";
+import { MiniMetrics } from "@/components/charts/MiniMetrics";
 import { JobList } from "@/components/jobs/JobList";
 import { ConfirmDelete } from "@/components/inventory/ConfirmDelete";
 import { AgentUpgradeRow } from "@/components/inventory/AgentUpgrades";
@@ -211,6 +212,11 @@ function NodeDetailInner() {
             <Tile>
               <AgentCard node={node.data} runtime={runtime.data} isAdmin={isAdmin} />
             </Tile>
+            {node.data.agent && (
+              <Tile>
+                <MiniMetrics nodeId={id} />
+              </Tile>
+            )}
             {runtime.data?.facts?.stuck && (
               <Tile>
                 <StuckCard

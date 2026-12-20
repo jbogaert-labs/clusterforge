@@ -226,7 +226,7 @@ func ValidURL(raw string) (string, error) {
 	u, err := url.Parse(raw)
 	switch {
 	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
-		return "", errors.New("het adres van Ollama is zoals http://192.168.10.151:11434")
+		return "", errors.New("het adres van Ollama is zoals http://ollama.home.arpa:11434")
 	case u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "":
 		return "", errors.New("het adres van Ollama heeft geen pad, query of gebruiker: alleen http://host:poort")
 	case len(raw) > 200:

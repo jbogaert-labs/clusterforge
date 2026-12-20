@@ -16,8 +16,8 @@ import (
 )
 
 // Bug 13/12 (modlab, taak 33221ca7): de instelling "outpost" wees naar
-// 192.168.103.244, maar ClusterForge maakt nieuwe providers in het
-// Authentik-cluster met VIP .240. De outpost op .244 kende alleen de oude
+// een ingebouwde outpost van een ouder Authentik, maar ClusterForge maakt
+// nieuwe providers in het Authentik-cluster. Die outpost kende alleen de oude
 // providers: bestaande hosts werkten, elke nieuwe gaf HTTP 500 en werd
 // teruggedraaid. Vóór de forward auth in NPM gaat, vraagt ClusterForge nu
 // vanaf de NPM-node aan elke kandidaat-outpost of hij de nieuwe naam kent,

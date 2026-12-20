@@ -72,7 +72,7 @@ func TestRenderCssthemaAanmelden(t *testing.T) {
 	}
 	tpl, c = ctContext(t, map[string]any{"ntfy": true, "ntfy_token": "tk_echt"})
 	files, _ = npmFiles(t, tpl, c)
-	for _, w := range []string{"NTFY_URL=http://192.168.109.10\n", "NTFY_TOPIC=cssthema\n", "NTFY_TOKEN=tk_echt\n"} {
+	for _, w := range []string{"NTFY_URL=http://ntfy.home.arpa\n", "NTFY_TOPIC=cssthema\n", "NTFY_TOKEN=tk_echt\n"} {
 		if !strings.Contains(files[ctBase], w) {
 			t.Errorf("base.env mist %q:\n%s", w, files[ctBase])
 		}

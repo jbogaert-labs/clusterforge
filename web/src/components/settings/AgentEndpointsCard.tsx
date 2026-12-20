@@ -89,7 +89,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
           >
             <Input
               id="agent-server-url"
-              placeholder={ov.server_default || "http://192.168.113.153:8080"}
+              placeholder={ov.server_default || "http://192.168.1.10:8080"}
               value={shownServer}
               disabled={!isAdmin}
               onChange={(e) => {
@@ -105,7 +105,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
           >
             <Input
               id="agent-nats-url"
-              placeholder={ov.nats_default.replace(/^tls:\/\//, "") || "192.168.113.153:4222"}
+              placeholder={ov.nats_default.replace(/^tls:\/\//, "") || "192.168.1.10:4222"}
               value={shownNats}
               disabled={!isAdmin}
               onChange={(e) => {

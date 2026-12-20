@@ -604,6 +604,9 @@ func (p *planner) ingress(app *App, r *Role, base string, e templates.NetRule) {
 		text = "LAN naar " + e.Proto + " " + string(e.Port)
 	}
 	key := "in:" + base + "/" + e.Proto + "-" + string(e.Port)
+	if f := strings.Fields(from); len(f) > 1 {
+		from = p.alias(app.Name, aliasName(app.Slug, r.Name, "van", e.Proto, string(e.Port)), "network", text+" (bronnen)", f)
+	}
 	tg := targets(app, r, e.Target)
 	var dstIf *Iface
 	if len(tg) > 0 {

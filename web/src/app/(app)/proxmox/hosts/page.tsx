@@ -563,7 +563,7 @@ function BootstrapDialog({ guest, pending, submit, onClose }: { guest: PveGuest;
         <p className="text-sm text-slate-600 dark:text-slate-300">
           {tr("p.proxmox.hosts.de_host_zet_cf_agent")}</p>
         <Field label={tr("common.adres_van_clusterforge")} htmlFor="b-server" hint={tr("p.proxmox.hosts.zoals_de_ct_het_bereikt")}>
-          <Input id="b-server" value={server} onChange={(e) => setServer(e.target.value)} placeholder="http://192.168.113.153:8080" />
+          <Input id="b-server" value={server} onChange={(e) => setServer(e.target.value)} placeholder="http://192.168.1.10:8080" />
         </Field>
         <Actions onClose={onClose} pending={pending || !server.trim()} label={tr("p.proxmox.hosts.agent_installeren")} />
       </form>

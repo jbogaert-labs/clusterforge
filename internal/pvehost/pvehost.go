@@ -549,7 +549,7 @@ func (s *Service) bootstrapSpec(ctx context.Context, actor events.Actor, serverU
 	}
 	serverURL = strings.TrimRight(strings.TrimSpace(serverURL), "/")
 	if !strings.HasPrefix(serverURL, "https://") && !strings.HasPrefix(serverURL, "http://") {
-		return nil, ValidationError{"geef het adres waarmee de CT ClusterForge bereikt, zoals http://192.168.113.153:8080"}
+		return nil, ValidationError{"geef het adres waarmee de CT ClusterForge bereikt, zoals http://192.168.1.10:8080"}
 	}
 	sums := map[string]string{}
 	if s.AgentSHA256 != nil {

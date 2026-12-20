@@ -42,7 +42,7 @@ func NormalizeServerURL(raw string) (string, error) {
 	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Hostname() == "" {
-		return "", errors.New("geef een adres zoals http://192.168.113.153:8080 of https://clusterforge.lan")
+		return "", errors.New("geef een adres zoals http://192.168.1.10:8080 of https://clusterforge.lan")
 	}
 	if u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
 		return "", errors.New("alleen schema, host en poort: geen pad, gebruiker of query")
@@ -56,14 +56,14 @@ func NormalizeNatsURL(raw string, defaultPort int) (string, error) {
 	raw = strings.TrimSpace(raw)
 	raw = strings.TrimPrefix(raw, "tls://")
 	if strings.Contains(raw, "://") || strings.ContainsAny(raw, "/?@ ") || raw == "" {
-		return "", errors.New("geef host:poort, zoals 192.168.113.153:4222")
+		return "", errors.New("geef host:poort, zoals 192.168.1.10:4222")
 	}
 	host, port, err := net.SplitHostPort(raw)
 	if err != nil {
 		host, port = strings.Trim(raw, "[]"), ""
 	}
 	if host == "" {
-		return "", errors.New("geef host:poort, zoals 192.168.113.153:4222")
+		return "", errors.New("geef host:poort, zoals 192.168.1.10:4222")
 	}
 	if port == "" {
 		if defaultPort <= 0 {

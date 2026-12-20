@@ -163,7 +163,13 @@ func (b *builder) resolve(class string) ([]string, string) {
 		}
 		return b.resolve(ClassLAN)
 	}
-	if name, ok := strings.CutPrefix(class, ClassParamPrefix); ok {
+	name, ok := strings.CutPrefix(class, ClassParamPrefix)
+	only := false
+	if !ok {
+		name, ok = strings.CutPrefix(class, ClassParamOnlyPrefix)
+		only = ok
+	}
+	if ok {
 		if from := b.in.Params[name]; len(from) > 0 {
 			for _, f := range from {
 				if pf, err := netip.ParsePrefix(f); err == nil && pf.Addr().Is4() && pf.Bits() <= 16 {
@@ -181,6 +187,9 @@ func (b *builder) resolve(class string) ([]string, string) {
 				}
 			}
 			return out, ""
+		}
+		if only {
+			return nil, "parameter " + name + " is leeg"
 		}
 		return s.LAN, ""
 	}

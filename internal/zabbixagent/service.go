@@ -140,7 +140,7 @@ func (s *Service) UpdateSettings(ctx context.Context, actor events.Actor, userID
 	if in.APIURL != "" {
 		u, err := url.Parse(in.APIURL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return Settings{}, &FieldError{"API-adres zoals http://192.168.199.50/api_jsonrpc.php"}
+			return Settings{}, &FieldError{"API-adres zoals http://192.168.1.40/api_jsonrpc.php"}
 		}
 		if !strings.HasSuffix(u.Path, "api_jsonrpc.php") {
 			u.Path = strings.TrimSuffix(u.Path, "/") + "/api_jsonrpc.php"

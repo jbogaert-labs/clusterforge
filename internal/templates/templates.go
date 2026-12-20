@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"net"
 	"net/netip"
+	"net/url"
 	"path"
 	"regexp"
 	"slices"
@@ -475,6 +476,42 @@ var funcs = template.FuncMap{
 	// names splitst een lijst namen op komma's en spaties; nil of leeg geeft
 	// geen.
 	"names": Names,
+	// urlhost geeft de host van een adres zoals http://10.0.0.5:11434
+	// (10.0.0.5); leeg of ongeldig geeft leeg.
+	"urlhost": URLHost,
+	// urlport geeft de poort van zo'n adres, of 80/443 volgens het schema.
+	"urlport": URLPort,
+}
+
+// URLHost geeft de host (zonder poort) van een URL; leeg of ongeldig geeft "".
+func URLHost(v any) string {
+	if v == nil {
+		return ""
+	}
+	u, err := url.Parse(strings.TrimSpace(fmt.Sprint(v)))
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
+}
+
+// URLPort geeft de poort van een URL, zonder poort 443 voor https en 80
+// voor de rest; leeg of ongeldig geeft "".
+func URLPort(v any) string {
+	if v == nil {
+		return ""
+	}
+	u, err := url.Parse(strings.TrimSpace(fmt.Sprint(v)))
+	if err != nil || u.Hostname() == "" {
+		return ""
+	}
+	if p := u.Port(); p != "" {
+		return p
+	}
+	if u.Scheme == "https" {
+		return "443"
+	}
+	return "80"
 }
 
 // Names splitst een lijst namen, zoals "media, vaultx homepage", op komma's
@@ -672,7 +709,7 @@ type OwnCT struct {
 	// VLAN is de tag op net0; 0 is geen tag, voor een bridge zonder
 	// VLAN-awareness die zelf al in het juiste VLAN zit.
 	VLAN int `json:"vlan,omitempty"`
-	// Address is het adres met prefix, zoals 192.168.30.204/24.
+	// Address is het adres met prefix, zoals 192.168.1.204/24.
 	Address string   `json:"address"`
 	Gateway string   `json:"gateway"`
 	DNS     []string `json:"dns,omitempty"`
@@ -787,7 +824,7 @@ func (r *Role) ownCT(data map[string]any) (*OwnCT, error) {
 	}
 	pf, err := netip.ParsePrefix(addr)
 	if err != nil || !pf.Addr().Is4() || pf.Bits() < 8 || pf.Bits() > 30 {
-		return nil, fmt.Errorf("adres %q: geef een IPv4-adres met prefix, zoals 192.168.30.204/24", addr)
+		return nil, fmt.Errorf("adres %q: geef een IPv4-adres met prefix, zoals 192.168.1.204/24", addr)
 	}
 	if pf.Addr() == pf.Masked().Addr() {
 		return nil, fmt.Errorf("adres %q is het netwerkadres", addr)

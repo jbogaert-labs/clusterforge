@@ -2491,7 +2491,7 @@ func TestMediaPlatformCameraHost(t *testing.T) {
 // uit: alleen enabled op false. De waarden gaan als psql-variabelen, nooit
 // in de SQL zelf. De stand toont of Ollama vanaf de node bereikbaar is.
 func TestMediaPlatformAI(t *testing.T) {
-	tpl, c := mpContext(t, map[string]any{"ollama_model": "qwen3.5:9b"})
+	tpl, c := mpContext(t, map[string]any{"ollama_model": "qwen3.5:9b", "ollama_url": "http://192.168.10.151:11434"})
 	files, _ := npmFiles(t, tpl, c)
 	env := files["/etc/clusterforge/platform-ai.env"]
 	for _, want := range []string{"\nAI_ASSISTENT=aan\n", "\nOLLAMA_URL=http://192.168.10.151:11434\n", "\nOLLAMA_MODEL=qwen3.5:9b\n", "\nAI_PAUZE=20-35,45-60\n"} {

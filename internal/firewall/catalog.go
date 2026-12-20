@@ -26,6 +26,10 @@ const (
 	// die parameter van het cluster (spaties of komma's), zoals mynetworks
 	// van de Postfix-relay. Leeg of onbekend = het eigen netwerk.
 	ClassParamPrefix = "param:"
+	// ClassParamOnlyPrefix: "param-only:<naam>" zoals param:, maar leeg is
+	// dicht (alleen wat een andere regel al toelaat), voor een poort die
+	// zonder parameter niemand buiten het cluster nodig heeft.
+	ClassParamOnlyPrefix = "param-only:"
 	// ClassIgnore: niet openzetten en niet als onbekend tonen (ufw laat
 	// het zelf toe, zoals DHCP en mDNS, of het is uitgaand).
 	ClassIgnore = "ignore"
@@ -156,10 +160,10 @@ var Templates = map[string][]portSpec{
 		// Hardening 13/12: PostgreSQL alleen van de clusternodes en de eigen containers.
 		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("PostgreSQL vanuit de containers", tcp(ClassContainers, "5432")),
 		lbl("Redis", tcp(ClassCluster, "6379")), lbl("Authentik", tcp(ClassLAN, "9000", "9443")),
-		// Pentest 13/12: de LDAP-outpost alleen voor de clusternodes en VLAN 10
-		// (de clients met LDAP, zoals network.ingress_lan van het template).
-		// In Docker schermt ldapfw.sh (DOCKER-USER, param ldap_allow) af.
-		lbl("LDAP-outpost", tcp(ClassCluster, "3389", "6636")), lbl("LDAP-outpost", tcp("192.168.10.0/24", "3389", "6636"))),
+		// Pentest 13/12: de LDAP-outpost alleen voor de clusternodes en de
+		// netten in ldap_allow (de clients met LDAP, zoals network.ingress_lan
+		// van het template). In Docker schermt ldapfw.sh (DOCKER-USER) af.
+		lbl("LDAP-outpost", tcp(ClassCluster, "3389", "6636")), lbl("LDAP-outpost", tcp(ClassParamOnlyPrefix+"ldap_allow", "3389", "6636"))),
 	"keepalived-nginx":    lbl("web", tcp(ClassAny, "80", "443")),
 	"nginx-proxy-manager": slices.Concat(lbl("web", tcp(ClassAny, "80", "443")), lbl("NPM-beheer", tcp(ClassAdmin, "81"))),
 	// Pentest 13/12: MariaDB (Galera op de nodes) alleen van de clusternodes;

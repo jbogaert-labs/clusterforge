@@ -183,7 +183,7 @@ params:
     type: string
     label: URL van ntfy (meldingen)
     help: Het interne adres van de ntfy-server (VIP van het cluster Mailrelay), zonder slash. Niet de publieke naam, zodat melden ook werkt als NPM plat ligt.
-    default: http://192.168.109.10
+    default: http://ntfy.home.arpa
     pattern: 'https?://[A-Za-z0-9.:-]+'
     rebuild: true
   - name: ntfy_topic
@@ -240,7 +240,7 @@ roles:
   - name: node
     network:
       egress_ports:
-        - {proto: tcp, port: 80, to: 192.168.109.10, when: "{{ .params.ntfy }}", note: ntfy (meldingen)}
+        - {proto: tcp, port: "{{ urlport .params.ntfy_url }}", to: "{{ urlhost .params.ntfy_url }}", when: "{{ .params.ntfy }}", note: ntfy (meldingen)}
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"

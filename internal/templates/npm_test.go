@@ -568,10 +568,17 @@ func TestNPMCheckFailedStandby(t *testing.T) {
 // toegelaten netwerken, in DOCKER-USER want Docker omzeilt ufw (pentest
 // 13/12). Een nagespeelde iptables onthoudt de regels.
 func TestNPMAdminFirewall(t *testing.T) {
+	// Zonder admin_allow alleen de nodes zelf en het VIP (geen eigen
+	// netwerk als standaard in het template).
 	tpl, c := npmContext(t, nil)
-	if c.Params["admin_allow"] != "192.168.90.0/24 192.168.113.0/24 192.168.115.0/24" {
+	if c.Params["admin_allow"] != nil {
 		t.Fatalf("standaard: %v", c.Params["admin_allow"])
 	}
+	empty, _ := npmFiles(t, tpl, c)
+	if s := empty["/usr/local/lib/clusterforge/npm-adminfw.sh"]; !strings.Contains(s, "ALLOW='127.0.0.0/8 192.0.2.51 192.0.2.50 192.0.2.52 '") {
+		t.Fatalf("allowlist zonder admin_allow:\n%s", s)
+	}
+	tpl, c = npmContext(t, map[string]any{"admin_allow": "192.168.90.0/24 192.168.113.0/24 192.168.115.0/24"})
 	if _, err := tpl.Validate(map[string]any{"vip": "192.0.2.50", "admin_allow": "10.0.0.0/8; rm -rf /"}); err == nil {
 		t.Fatal("shell in admin_allow aanvaard")
 	}

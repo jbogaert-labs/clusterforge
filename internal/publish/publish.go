@@ -271,7 +271,7 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, userID *
 	in.NPMIdentity = strings.TrimSpace(in.NPMIdentity)
 	in.AuthentikOutpost = strings.TrimRight(strings.TrimSpace(in.AuthentikOutpost), "/")
 	if in.AuthentikOutpost != "" && !validOutpost(in.AuthentikOutpost) {
-		return Settings{}, invalid("het adres van de outpost moet zijn als http://192.168.103.244:9000")
+		return Settings{}, invalid("het adres van de outpost moet zijn als http://192.168.1.20:9000")
 	}
 	if in.NPMClusterID != nil && in.NPMNodeID != nil {
 		in.NPMNodeID = nil

@@ -307,7 +307,7 @@ params:
     type: string
     label: Eigen adres van de camera-node
     help: >-
-      Adres met prefix, zoals 192.168.30.204/24: de camera-node krijgt dan
+      Adres met prefix, zoals 192.168.1.204/24: de camera-node krijgt dan
       een eigen netwerk (bv. VLAN 30 van de Pi) in plaats van dat van het
       cluster, en komt als nieuwe CT op de Proxmox-host hierboven (verplicht),
       los van het image en de koppeling van het cluster. Leeg = het netwerk
@@ -426,7 +426,7 @@ params:
     help: >-
       De Ollama-server op de AI-machine (CT 151), met poort. Ook voor de
       firewallregels van Toegang tot Ollama.
-    default: "http://192.168.10.151:11434"
+    default: "http://ollama.home.arpa:11434"
     pattern: 'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?'
   - name: ollama_model
     type: string
@@ -708,7 +708,7 @@ roles:
         - {proto: tcp, port: 80, to: any, note: Prowlarr-indexers en updates}
         - {proto: tcp, port: 443, to: any, note: Prowlarr-indexers en updates}
         - {proto: tcp/udp, port: 1024-65535, to: any, when: "{{ .params.arr }}", note: torrentverkeer qBittorrent}
-        - {proto: tcp, port: 11434, to: 192.168.10.151, note: Ollama (AI-box)}
+        - {proto: tcp, port: "{{ urlport (index .params \"ollama_url\") }}", to: "{{ urlhost (index .params \"ollama_url\") }}", when: "{{ if index .params \"ollama_url\" }}true{{ end }}", note: Ollama (AI-box)}
       wan_forward:
         - {proto: tcp/udp, port: 6881, when: "{{ .params.arr }}", note: qBittorrent}
         - {proto: tcp/udp, port: 3478, when: "{{ .params.turn }}", note: Gesprekken TURN}
@@ -1012,7 +1012,7 @@ roles:
   # en Docker bouwt het image op de node zelf. De syncs van het cluster gaan
   # alleen naar nodes met dezelfde rol, dus niet hierheen.
   - name: camera
-    # De opnemer (bv. CT op de Domotica-PI, 192.168.30.204 in VLAN 30).
+    # De opnemer (bv. CT op de Domotica-PI, 192.168.1.204 in VLAN 30).
     # RTSP 554 en ONVIF 80/8000 naar de camera's blijven binnen VLAN 30 (geen
     # firewallregel); DNS en NTP via de gateway (basisregels per VLAN).
     network:

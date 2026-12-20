@@ -17,6 +17,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lekscan:
+    # De repo is publiek en de bron (20/12): geen geheimen, interne paden,
+    # interne adressen of eigen domeinen erbij. Zie scripts/lekscan.sh.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: gitleaks (hele geschiedenis)
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          "$(go env GOPATH)/bin/gitleaks" git --no-banner --redact -c .gitleaks.toml .
+      - name: interne paden, adressen en domeinen
+        run: scripts/lekscan.sh -v
+
   go:
     runs-on: ubuntu-latest
     steps:

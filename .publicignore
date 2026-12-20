@@ -1,0 +1,17 @@
+# Paden die nooit in deze (publieke) repo horen. Sinds 20/12 is
+# jbogaert-labs/clusterforge de bron: er is geen exportstap meer die deze
+# bestanden wegfiltert, dus scripts/lekscan.sh laat CI falen als er één
+# binnenkomt. Interne werkdocumentatie hoort in de projectmap, niet hier.
+/docs/design/
+/docs/runbooks/
+/docs/handleiding.md
+/docs/aanmelden.md
+/docs/install-proxmox-lxc.md
+/docs/recepten-bijwerken.md
+/docs/grafana-dashboard.json
+# eigen zoekpatronen voor de lekscan
+/.release-scan.local
+/.release-eigen
+CLAUDE.md
+*.local.yml
+.env

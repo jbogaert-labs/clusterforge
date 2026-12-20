@@ -9860,6 +9860,7 @@
   "p.opnsense.ha.upgrade_2": "Upgrade",
   "p.opnsense.ha.upgrade_op": "Upgrade op {name}",
   "p.opnsense.ha.upgrade_starten": "Upgrade starten",
+  "p.opnsense.ha.rollen_kloppen_niet": "De CARP-rollen kloppen niet ({warning}). Vergeleken met {master}; wijzigen kan pas als de rollen kloppen.",
   "p.opnsense.ha.vergelijken": "Vergelijken…",
   "p.opnsense.ha.waarom": "Waarom",
   "p.opnsense.ha.zoeken_naar_updates": "Zoeken naar updates",

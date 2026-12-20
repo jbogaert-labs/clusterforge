@@ -9860,6 +9860,7 @@
   "p.opnsense.ha.upgrade_2": "Upgrade",
   "p.opnsense.ha.upgrade_op": "Upgrade on {name}",
   "p.opnsense.ha.upgrade_starten": "Start upgrade",
+  "p.opnsense.ha.rollen_kloppen_niet": "The CARP roles are not as expected ({warning}). Compared with {master}; changes are possible once the roles are right.",
   "p.opnsense.ha.vergelijken": "Comparing…",
   "p.opnsense.ha.waarom": "Why",
   "p.opnsense.ha.zoeken_naar_updates": "Check for updates",

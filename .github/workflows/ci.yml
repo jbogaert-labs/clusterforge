@@ -1,8 +1,8 @@
 name: CI
 
-# Controle bij elke pull request en push naar main: Go (vet, tests met
-# race-detector, gofmt) en de webinterface (typecheck, lint, vertalingen,
-# build). Releases blijven in release.yml.
+# Checks on every pull request and push to main: leak scan, Go (gofmt, vet,
+# tests with the race detector) and the web interface (typecheck, lint,
+# translations, build). Releases are in release.yml.
 
 on:
   pull_request:
@@ -17,6 +17,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lekscan:
+    # This public repository is the source: no secrets, internal paths,
+    # private addresses or real domains may be added. See scripts/lekscan.sh.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: gitleaks (full history)
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          "$(go env GOPATH)/bin/gitleaks" git --no-banner --redact -c .gitleaks.toml .
+      - name: internal paths, addresses and domains
+        run: scripts/lekscan.sh -v
+
   go:
     runs-on: ubuntu-latest
     steps:

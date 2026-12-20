@@ -30,7 +30,7 @@ Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
 ## Pull requests
 
 - Keep a pull request to one topic, with a short test list in the description.
-- CI must be green.
+- CI must be green. The `lekscan` job runs gitleaks and `scripts/lekscan.sh`: no secrets, and no private addresses or real domains in code, tests or examples. Use `10.42.x.x`, `192.0.2.x` or `example.com`, or make it a parameter.
 - Database changes are new migrations in `migrations/` (never edit a released one) and must have a `-- +goose Down`.
 
 ## License

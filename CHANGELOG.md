@@ -8,7 +8,7 @@ All notable changes to ClusterForge are listed here. The format follows [Keep a 
 
 A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z` on `main`). The release workflow then builds the images and attaches the agents; when the release has no notes, it fills them from this file (the `## [X.Y.Z]` section).
 
-## [Unreleased]
+## [0.14.1] - 2026-12-20
 
 ### Security
 - Database manager: a read-only session is now really read-only. Without Write, only reading statements run (SELECT, WITH, SHOW, EXPLAIN, ...); COPY, `INTO OUTFILE`/`DUMPFILE` and functions that write files or change the server (such as `lo_export`, `pg_terminate_backend`, `set_config`) are refused, also inside MariaDB's `/*! ... */`. Client commands of psql and mariadb (`\!`, `\copy ... program`, `system`, `source`, ...) are always refused, because they run shell commands on the node; mariadb also runs with `--binary-mode`. The server checks before it starts a query and the agent checks again (agent update recommended; older agents are still covered by the server check).
@@ -21,6 +21,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - `TestAgentUpgrades` failed since v0.13.0: it did not yet expect automatic agent updates to go to one node first.
 - English interface: nine server messages from v0.14.0 (deploy diagnostics, the failover test via another data node, managed script repair, a reused CT number) were still Dutch.
 - golangci-lint is clean again (unchecked errors, one capitalised error string).
+
+### Changed
+- This repository is now the source of ClusterForge. CI runs a leak scan (gitleaks over the full history, plus `scripts/lekscan.sh` for internal paths, private addresses and real domains), and Dependabot keeps dependencies up to date.
+- Workflows, Makefile, deploy files and scripts have English comments and messages. `CF_TEST_WINDOW` defaults to `sun 03:00-05:00`, which is the same window as before.
 
 ## [0.14.0] - 2026-12-19
 

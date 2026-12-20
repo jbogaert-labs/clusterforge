@@ -39,13 +39,13 @@ func (s *Server) zfsOpsError(w http.ResponseWriter, r *http.Request, err error, 
 	var re *zfsops.RunError
 	switch {
 	case errors.As(err, &fe):
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "zfs_" + fe.Code, "message": fe.Msg})
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"code": "zfs_" + fe.Code, "message": fe.Msg})
 	case errors.Is(err, zfsops.ErrNoHost):
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "zfs_no_host", "message": err.Error()})
+		writeJSON(w, http.StatusNotFound, map[string]any{"code": "zfs_no_host", "message": err.Error()})
 	case errors.As(err, &he):
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "zfs_host", "message": he.Msg})
+		writeJSON(w, http.StatusConflict, map[string]any{"code": "zfs_host", "message": he.Msg})
 	case errors.As(err, &re):
-		out := map[string]any{"error": "zfs_failed", "message": re.Msg, "output": re.Output}
+		out := map[string]any{"code": "zfs_failed", "message": re.Msg, "output": re.Output}
 		if res != nil {
 			out["plan"] = res.Plan
 		}
@@ -91,7 +91,7 @@ func (s *Server) zfsActionAPI(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxZfsBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "zfs_body", "message": "the body is not valid JSON"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"code": "zfs_body", "message": "the body is not valid JSON"})
 		return
 	}
 	t, _ := r.Context().Value(dashboardTokenKey{}).(store.ApiToken)

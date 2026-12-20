@@ -67,9 +67,9 @@ A plan carries warning codes that a client shows before running:
 
 ## Errors
 
-The error is JSON `{error, message}`. The `error` codes are:
+The error is JSON `{code, message}`. The codes are:
 
-| HTTP | `error` | Meaning |
+| HTTP | `code` | Meaning |
 | --- | --- | --- |
 | 422 | `zfs_<code>` | the request does not pass the checks (for example `zfs_device_in_pool` or `zfs_layout_disks`) |
 | 404 | `zfs_no_host` | no Proxmox host with an agent by that node name |

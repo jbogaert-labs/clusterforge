@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "3.2"
+const shippedVersion = "3.3"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -61,7 +61,7 @@ func shippedTemplates() []shippedTemplate {
 			input: TemplateInput{Name: ln, Linked: []string{base},
 				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, certificaten, controles van de apps, Compose-projecten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
 				Macros: []Macro{
-					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C"),
+					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}"),
 					m("{$BACKUP.AGE.MAX}", "36", "Uren zonder back-up van de gast"),
 					m("{$VFS.FS.FULL.DAYS.MIN}", "14", "Dagen tot / vol is in het tempo van de laatste 3 dagen"),
 					m("{$BASELINE.DEV.MAX}", "4", "Standaardafwijkingen boven het gewone niveau voor dit tijdstip"),
@@ -74,6 +74,7 @@ func shippedTemplates() []shippedTemplate {
 				bi("agent.ping", "Agent bereikbaar", "unsigned", "", "30s"),
 				bi("agent.version", "Agentversie", "char", "", "1h"),
 				bi("sensor.temp.max", "Hoogste temperatuur", "float", "°C", "1m"),
+				bi("sensor.temp.max.source", "Sensor met de hoogste temperatuur", "char", "", "1m"),
 				bi("cf.units.failed", "Gefaalde systemd-units", "unsigned", "", "1m"),
 				bi("cf.units.failed.list", "Namen gefaalde systemd-units", "text", "", "1m"),
 				bi("pve.backup.age", "Uren sinds de laatste back-up", "float", "h", "1h"),
@@ -97,6 +98,15 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.docker.projects.down.list", "Compose-projecten die niet draaien", "text", "", "1m"),
 			},
 			rules: []DiscoveryRuleInput{
+				{Key: "sensor.temp.discovery", Name: "Temperatuurchips", Type: "builtin", Delay: "1h", Lifetime: "7d",
+					ItemPrototypes: []ItemInput{
+						bi("sensor.temp.max[{#CHIP}]", "Hoogste temperatuur {#CHIP}", "float", "°C", "1m"),
+						bi("sensor.temp.max.source[{#CHIP}]", "Sensor met de hoogste temperatuur {#CHIP}", "char", "", "5m"),
+					},
+					TriggerPrototypes: []TriggerInput{
+						trig("Temperatuur hoog: {#CHIP}", "min(/"+ln+"/sensor.temp.max[{#CHIP}],5m)>{$TEMP.MAX:\"{#CHIP}\"}", 3,
+							"Welke sensor het is, staat in het item ernaast. De drempel kan per host en per chip met een macro-context, zoals {$TEMP.MAX:\"nvme\"}. Een container meet niets: de host meldt het één keer.", "Agent meldt zich niet"),
+					}},
 				{Key: "cf.app.discovery", Name: "Controles van de apps", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					ItemPrototypes: []ItemInput{
 						bi("cf.app.check[{#APP},{#CHECK}]", "{#APP}: {#LABEL}", "unsigned", "", "1m"),
@@ -119,7 +129,6 @@ func shippedTemplates() []shippedTemplate {
 			triggers: []TriggerInput{
 				trig("Agent meldt zich niet", "max(/"+ln+"/agent.ping,2m)=0", 1,
 					"ClusterForge meldt een node die niet antwoordt al zelf; deze trigger is informatief en dient als afhankelijkheid."),
-				trig("Temperatuur hoog", "min(/"+ln+"/sensor.temp.max,5m)>{$TEMP.MAX}", 3, ""),
 				trig("Gefaalde systemd-unit", "last(/"+ln+"/cf.units.failed)>0", 1,
 					"ClusterForge meldt gefaalde units al zelf; deze trigger is informatief."),
 				trig("Back-up te oud", "last(/"+ln+"/pve.backup.age)>{$BACKUP.AGE.MAX} or last(/"+ln+"/pve.backup.age)=-1", 2,

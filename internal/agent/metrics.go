@@ -168,7 +168,8 @@ func (c *Collector) hwmonMetrics(m *metricSet) {
 	for _, dir := range dirs {
 		chip := filepath.Base(dir)
 		rel := "/sys/class/hwmon/" + chip
-		if name := c.read(rel + "/name"); name != "" {
+		name := c.read(rel + "/name")
+		if name != "" {
 			m.add("node_hwmon_chip_names", 1, "chip", chip, "chip_name", name)
 		}
 		inputs, _ := filepath.Glob(filepath.Join(dir, "temp*_input"))
@@ -182,7 +183,16 @@ func (c *Collector) hwmonMetrics(m *metricSet) {
 			if err != nil {
 				continue
 			}
-			m.add("node_hwmon_temp_celsius", v/1000, "chip", chip, "sensor", sensor)
+			// The driver name and the sensor's own label (Package id 0,
+			// Core 3, Composite) say which sensor it is.
+			labels := []string{"chip", chip, "sensor", sensor}
+			if name != "" {
+				labels = append(labels, "chip_name", name)
+			}
+			if l := c.read(rel + "/" + sensor + "_label"); l != "" {
+				labels = append(labels, "label", l)
+			}
+			m.add("node_hwmon_temp_celsius", v/1000, labels...)
 		}
 	}
 }

@@ -10551,5 +10551,15 @@
 "%s draait op de Nagios-server zelf, niet op de host": "%s runs on the Nagios server itself, not on the host",
 "%s met drempels in bytes: alleen percentages worden omgezet": "%s with thresholds in bytes: only percentages are translated",
 "geen vertaling voor %s; maak er zelf een item voor": "no translation for %s; make an item for it yourself",
-"actie %s: %w": "action %s: %w"
+"actie %s: %w": "action %s: %w",
+"Hoogste temperatuur van alle sensoren, of van één chip (coretemp, nvme, acpitz, ...); niet in een container, die leest de sensoren van zijn host": "Highest temperature of all sensors, or of one chip (coretemp, nvme, acpitz, ...); not in a container, which reads the sensors of its host",
+"Welke sensor de hoogste temperatuur levert, als chip en label (coretemp Package id 0)": "Which sensor gives the highest temperature, as chip and label (coretemp Package id 0)",
+"Ontdekking van de temperatuurchips van de node: {#CHIP}": "Discovery of the temperature chips of the node: {#CHIP}",
+"Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}": "Highest temperature in °C; per chip with a context, such as {$TEMP.MAX:\"nvme\"}",
+"Sensor met de hoogste temperatuur": "Sensor with the highest temperature",
+"Sensor met de hoogste temperatuur {#CHIP}": "Sensor with the highest temperature {#CHIP}",
+"Hoogste temperatuur {#CHIP}": "Highest temperature {#CHIP}",
+"Temperatuurchips": "Temperature chips",
+"Temperatuur hoog: {#CHIP}": "Temperature high: {#CHIP}",
+"Welke sensor het is, staat in het item ernaast. De drempel kan per host en per chip met een macro-context, zoals {$TEMP.MAX:\"nvme\"}. Een container meet niets: de host meldt het één keer.": "Which sensor it is shows in the item next to it. The threshold can be set per host and per chip with a macro context, such as {$TEMP.MAX:\"nvme\"}. A container measures nothing: the host reports it once."
 }

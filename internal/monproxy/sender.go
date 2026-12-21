@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -28,12 +29,16 @@ import (
 // then JSON: {"request":"sender data","data":[{"host","key","value","clock","ns"}]}.
 
 const (
-	senderMaxData  = 16 << 20
+	// senderMaxData bounds a message before any memory is reserved: the
+	// server takes at most 1 MiB over NATS anyway (security review CF-07).
+	senderMaxData  = 1 << 20
 	senderTimeout  = 30 * time.Second
 	maxSenderConns = 64
-	flagProtocol   = 0x01
-	flagCompressed = 0x02
-	flagLarge      = 0x04
+	// maxSenderPerSource keeps one address from taking every slot.
+	maxSenderPerSource = 8
+	flagProtocol       = 0x01
+	flagCompressed     = 0x02
+	flagLarge          = 0x04
 )
 
 var senderMagic = []byte("ZBXD")
@@ -182,6 +187,8 @@ func listenSender(ctx context.Context, addr string, handIn handInFunc, st *sende
 		_ = ln.Close()
 	}()
 	slots := make(chan struct{}, maxSenderConns)
+	var mu sync.Mutex
+	perSource := map[string]int{}
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -192,13 +199,34 @@ func listenSender(ctx context.Context, addr string, handIn handInFunc, st *sende
 				time.Sleep(100 * time.Millisecond)
 				continue
 			}
+			src := ""
+			if a, ok := c.RemoteAddr().(*net.TCPAddr); ok {
+				src = a.IP.String()
+			}
+			mu.Lock()
+			if perSource[src] >= maxSenderPerSource {
+				mu.Unlock()
+				st.failed.Add(1)
+				_ = c.Close()
+				continue
+			}
+			perSource[src]++
+			mu.Unlock()
+			release := func() {
+				mu.Lock()
+				if perSource[src]--; perSource[src] <= 0 {
+					delete(perSource, src)
+				}
+				mu.Unlock()
+			}
 			select {
 			case slots <- struct{}{}:
 				go func() {
-					defer func() { <-slots }()
+					defer func() { <-slots; release() }()
 					serveSender(ctx, c, handIn, st)
 				}()
 			default:
+				release()
 				_ = c.Close()
 			}
 		}

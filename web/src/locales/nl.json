@@ -13253,7 +13253,7 @@
   "c.settings.notifycard.gotify_token": "App-token",
   "c.settings.notifycard.teams_url": "Webhook-URL van een Teams-workflow (Post to a channel when a webhook request is received)",
   "p.monitor.trap_allowed_hosts": "Toegelaten afzenders",
-  "p.monitor.trap_allowed_hosts_hint": "Adressen en netwerken, gescheiden door komma's. Leeg laat elke afzender toe die de API of een proxy bereikt.",
+  "p.monitor.trap_allowed_hosts_hint": "Adressen en netwerken, gescheiden door komma's. Leeg laat via een proxy alleen het adres van de host zelf toe, en via de API elke afzender met een token. 0.0.0.0/0 laat iedereen toe.",
   "c.settings.apitokenscard.monitor_send": "Waarden insturen voor monitoring (trapper-items)",
   "c.settings.apitokenscard.monitor_send_hint": "Alleen POST {origin}/api/v1/monitor/sender met {\"data\":[{\"host\",\"key\",\"value\"}]}. zabbix_sender kan ook rechtstreeks naar een monitoringproxy op poort 10151.",
   "nav.Overstap": "Overstap",

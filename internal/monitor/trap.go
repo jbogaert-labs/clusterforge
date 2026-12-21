@@ -18,7 +18,8 @@ import (
 // speaks the sender protocol of Zabbix (zabbix_sender keeps working).
 //
 // An item can limit who may send: params.allowed_hosts holds addresses and
-// networks separated by commas (as "Allowed hosts" in Zabbix).
+// networks separated by commas (as "Allowed hosts" in Zabbix). Empty means
+// the host's own address, or anyone with an API token.
 
 // SubjectTrap is where a proxy hands in values it received (request-reply,
 // answered by one server of the queue group serverQueue).
@@ -54,6 +55,10 @@ type TrapBatch struct {
 	// SNMP are SNMP traps as text, all from the device at Source
 	// (snmptrap.go).
 	SNMP []string `json:"snmp,omitempty"`
+	// Authenticated: the values came in with an API token that has the
+	// scope monitor.send (POST /api/v1/monitor/sender). Never set from what
+	// a proxy hands in; the binary sender protocol has no login.
+	Authenticated bool `json:"-"`
 }
 
 // TrapResult says how a batch went, as the sender protocol reports it.
@@ -124,7 +129,7 @@ func (s *Service) IngestTrap(ctx context.Context, b TrapBatch) (TrapResult, erro
 			fail(v, "geen trapper-item met die sleutel")
 			continue
 		}
-		if !trapAllowed(it, src) {
+		if !trapAllowed(it, h, src, b.Authenticated) {
 			fail(v, "afzender niet toegelaten")
 			continue
 		}
@@ -189,12 +194,22 @@ func (s *Service) ingestSNMPTraps(ctx context.Context, cfg *engConfig, src netip
 }
 
 // trapAllowed checks params.allowed_hosts of the item against the sender.
-// An empty list lets anyone in who can reach the API or a proxy.
-func trapAllowed(it *engItem, src netip.Addr) bool {
+// An empty list lets in values sent with an API token (authenticated) and,
+// without a token, only values from the address of the host itself: the
+// sender protocol has no login, so "anyone" has to be asked for with
+// 0.0.0.0/0 (and ::/0) in allowed_hosts (security review CF-07).
+func trapAllowed(it *engItem, h *engHost, src netip.Addr, authenticated bool) bool {
 	raw, _ := it.params["allowed_hosts"].(string)
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return true
+		if authenticated {
+			return true
+		}
+		if h == nil || !src.IsValid() {
+			return false
+		}
+		a, err := netip.ParseAddr(strings.TrimSpace(h.address))
+		return err == nil && a.Unmap() == src.Unmap()
 	}
 	if !src.IsValid() {
 		return false

@@ -81,6 +81,21 @@ params:
       /etc/cf-clusterforge/base.env op een node. Uit laat ze zonder login,
       zoals vroeger; zet dan in elk geval de firewall aan.
     default: true
+  - name: snmptrap_communities
+    type: string
+    label: SNMP-trap-communities
+    help: >-
+      Met de parameter monitoring: de communities die de proxy aanneemt
+      voor SNMP-traps, gescheiden door komma's. Leeg neemt elke community
+      aan; vul er minstens één in, dan kan een toestel op het netwerk geen
+      valse traps sturen.
+    optional: true
+    pattern: '[A-Za-z0-9._,-]+'
+  - name: syslog
+    type: bool
+    label: Syslog ontvangen
+    help: Met de parameter monitoring luistert de proxy op poort 5514 (UDP en TCP) naar syslog. Uit als je het niet gebruikt.
+    default: true
   - name: vm_retention
     type: string
     label: Metrics bewaren

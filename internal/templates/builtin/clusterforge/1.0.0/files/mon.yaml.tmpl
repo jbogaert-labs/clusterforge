@@ -31,6 +31,12 @@ services:
       CF_MON_ADDRESS: "{{ .node.address }}"
       CF_MON_SENDER_ADDR: ":10151"
       CF_MON_SNMPTRAP_ADDR: ":10162"
+{{- with .params.snmptrap_communities }}
+      CF_MON_SNMPTRAP_COMMUNITIES: "{{ . }}"
+{{- end }}
+{{- if not .params.syslog }}
+      CF_MON_SYSLOG_ADDR: "off"
+{{- end }}
   victorialogs:
     image: victoriametrics/victoria-logs:v1.56.0
     container_name: cf-clusterforge-vl

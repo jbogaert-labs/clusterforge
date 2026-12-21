@@ -10537,5 +10537,6 @@
 "Twee nodes dragen dezelfde VIP; verkeer gaat afwisselend naar beide. Elke VIP telt apart: een app-VIP en een database-VIP op verschillende nodes is normaal.": "Two nodes carry the same VIP; traffic alternates between them. Each VIP counts on its own: an application VIP and a database VIP on different nodes is normal.",
 "%s (%d) open voor het netwerk": "%s (%d) open to the network",
 "Het firewallplan laat poort %d (%s) toe vanaf het netwerk, niet alleen vanaf de clusternodes. Deze dienst heeft geen eigen login waarop ClusterForge kan rekenen.": "The firewall plan allows port %d (%s) from the network, not only from the cluster nodes. This service has no login of its own that ClusterForge can rely on.",
-"Zet de poort op alleen het cluster (template of firewallvereisten) en pas het firewallplan toe. Zie docs/cluster-contract.md.": "Set the port to cluster only (template or firewall requirements) and apply the firewall plan. See docs/cluster-contract.md."
+"Zet de poort op alleen het cluster (template of firewallvereisten) en pas het firewallplan toe. Zie docs/cluster-contract.md.": "Set the port to cluster only (template or firewall requirements) and apply the firewall plan. See docs/cluster-contract.md.",
+"het probleem komt van een waarde die zonder login binnenkwam (trapper, SNMP-trap of syslog): herstel vraagt een klik": "the problem comes from a value that arrived without a login (trapper, SNMP trap or syslog): the remedy needs a click"
 }

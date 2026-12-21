@@ -245,3 +245,23 @@ func TestInstallTrueNAS(t *testing.T) {
 		t.Fatalf("--no-enroll: %d %s", code, out)
 	}
 }
+
+// TestInstallFingerprintChecks: --fingerprint only goes with https and a
+// real key pin (CF-03).
+func TestInstallFingerprintChecks(t *testing.T) {
+	e := newInstallEnv(t)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--server", e.srv, "--allow-http", "--fingerprint", "sha256//abc=", "--upgrade"}, "needs an https:// server"},
+		{[]string{"--server", "https://cf.example:8443", "--fingerprint", "sha256//a b;c", "--upgrade"}, "is not a key pin"},
+	} {
+		cmd := exec.Command("sh", append([]string{e.script}, tc.args...)...)
+		cmd.Env = append(os.Environ(), "PATH="+e.path, "CF_INSTALL_ROOT="+e.root)
+		out, err := cmd.CombinedOutput()
+		if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 2 || !strings.Contains(string(out), tc.want) {
+			t.Errorf("%v: %v %s", tc.args, err, out)
+		}
+	}
+}

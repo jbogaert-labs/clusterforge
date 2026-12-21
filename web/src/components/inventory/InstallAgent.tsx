@@ -4,16 +4,21 @@ import { copyText } from "@/lib/clipboard";
 import { useState, type FormEvent } from "react";
 import { Alert, Button, Field, Input, Select } from "@/components/ui";
 import { useClusters, useCreateEnrollmentToken, type EnrollmentToken } from "@/lib/inventory";
-import { agentServerURL, useAgentEndpoints } from "@/lib/agentEndpoints";
+import { agentServerPin, agentServerURL, useAgentEndpoints } from "@/lib/agentEndpoints";
 import { tr, fmtLocale } from "@/lib/tr";
 
 // scriptCommand is de regel die het installatiescript van deze server haalt
 // en uitvoert, op het adres voor agents (Instellingen, standaard het interne
 // adres en niet de naam achter een reverse proxy). Over http weigert het
 // script zonder --allow-http; wie dat adres over http instelde, koos daar al
-// voor.
+// voor. On ClusterForge's own HTTPS listener (self-signed) both curl and
+// the script trust only the pinned key.
 export function scriptCommand(args: string) {
   const origin = agentServerURL();
+  const pin = agentServerPin();
+  if (pin) {
+    return `curl -fsSL -k --pinnedpubkey ${pin} ${origin}/install/agent.sh | sudo sh -s -- --server ${origin} --fingerprint ${pin} ${args}`;
+  }
   const http = origin.startsWith("http://") ? " --allow-http" : "";
   return `curl -fsSL ${origin}/install/agent.sh | sudo sh -s -- --server ${origin}${http} ${args}`;
 }

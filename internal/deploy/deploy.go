@@ -62,6 +62,9 @@ type Service struct {
 	// foutregels van de diensten op de nodes op (diagnose.go). Zonder Diag
 	// gebeurt dat niet.
 	Diag *noderun.Runner
+	// PinFor gives the key pin for an agent address on ClusterForge's own
+	// HTTPS listener (empty otherwise). Nil means no pins.
+	PinFor func(server string) string
 
 	pool   *pgxpool.Pool
 	q      *store.Queries

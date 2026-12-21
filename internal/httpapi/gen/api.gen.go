@@ -8136,6 +8136,12 @@ type AgentEndpointsOverview struct {
 	NatsSource  AgentEndpointsOverviewNatsSource `json:"nats_source"`
 	NatsUrl     string                           `json:"nats_url"`
 
+	// Pin Public key pin (sha256//...) of the HTTPS listener; empty when it is off
+	Pin string `json:"pin"`
+
+	// PinProtocol Agent protocol from which agents can use the HTTPS listener with a pinned key
+	PinProtocol int `json:"pin_protocol"`
+
 	// Protocol Het agentprotocol vanaf waar agents zich laten omzetten
 	Protocol int `json:"protocol"`
 	Running  []struct {
@@ -8150,6 +8156,9 @@ type AgentEndpointsOverview struct {
 
 	// ServerUrl Het adres in het installcommando; leeg is het adres van de webinterface
 	ServerUrl string `json:"server_url"`
+
+	// TlsUrl Address of ClusterForge's own HTTPS listener for agents (CF_TLS_LISTEN); empty when it is off or no internal address is known
+	TlsUrl string `json:"tls_url"`
 }
 
 // AgentEndpointsOverviewNatsSource defines model for AgentEndpointsOverview.NatsSource.

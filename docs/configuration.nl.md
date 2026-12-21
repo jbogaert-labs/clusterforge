@@ -8,7 +8,8 @@ De meeste instellingen staan in de webinterface (Instellingen). De server zelf s
 | `CF_MASTER_KEY` | — | 64 hextekens (`openssl rand -hex 32`); versleutelt opgeslagen geheimen |
 | `CF_IMAGE` | — | Het image en de tag die draait, bv. `ghcr.io/jbogaert-labs/clusterforge-server:v1.2.0` |
 | `CF_BIND` | `127.0.0.1` | Adres van de webinterface op de host |
-| `CF_SECURE_COOKIES` | `true` | `false` alleen om zonder TLS te testen |
+| `CF_SECURE_COOKIES` | `true` | `false` alleen om zonder TLS te testen. Over de ingebouwde HTTPS-poort zijn cookies altijd secure. |
+| `CF_TLS_LISTEN` | `:8443` in `compose.yaml` | Ingebouwde HTTPS-poort voor agents en de webinterface, met het zelfondertekende NATS-certificaat. Leeg zet hem uit. Gepubliceerd op `CF_TLS_BIND` (standaard `CF_BIND`). |
 | `CF_TRUST_PROXY_HEADERS` | `false` | `X-Forwarded-For` van je reverse proxy vertrouwen |
 | `CF_NATS_BIND` / `CF_NATS_ADVERTISE` | `0.0.0.0` / — | Waar agents NATS bereiken (poort 4222) |
 | `CF_SESSION_TTL` / `CF_SESSION_MAX_AGE` | `12h` / `720h` | Hoe lang sessies gelden |

@@ -80,6 +80,7 @@ func (a *Agent) reconfigure(ctx context.Context, cmd protocol.Command) protocol.
 			return failed(nil, "serveradres: "+err.Error())
 		}
 		next.ServerURL = u
+		next.ServerPin = pinForm(r.Pin)
 	}
 	if r.NatsURL != "" {
 		u, err := protocol.NormalizeNatsURL(r.NatsURL, 4222)
@@ -88,7 +89,7 @@ func (a *Agent) reconfigure(ctx context.Context, cmd protocol.Command) protocol.
 		}
 		next.NatsURL = u
 	}
-	if next.ServerURL == a.Config.ServerURL && next.NatsURL == a.Config.NatsURL {
+	if next.ServerURL == a.Config.ServerURL && next.NatsURL == a.Config.NatsURL && next.ServerPin == a.Config.ServerPin {
 		return protocol.Result{OK: true, Repeat: true, Output: []string{"agent.json heeft deze adressen al: " + next.NatsURL + " en " + next.ServerURL}}
 	}
 
@@ -99,8 +100,8 @@ func (a *Agent) reconfigure(ctx context.Context, cmd protocol.Command) protocol.
 		}
 		out = append(out, "NATS op "+next.NatsURL+" getest: de server neemt deze agent daar aan")
 	}
-	if next.ServerURL != a.Config.ServerURL {
-		if err := a.testServer(ctx, next.ServerURL); err != nil {
+	if next.ServerURL != a.Config.ServerURL || next.ServerPin != a.Config.ServerPin {
+		if err := a.testServer(ctx, next); err != nil {
 			return failed(out, "ClusterForge op "+next.ServerURL+" werkt niet vanaf deze node: "+err.Error()+"; agent.json blijft zoals het was")
 		}
 		out = append(out, "ClusterForge op "+next.ServerURL+" getest: /api/v1/health antwoordt")
@@ -172,16 +173,16 @@ func (a *Agent) testNATS(ctx context.Context, c Config) error {
 }
 
 // testServer kijkt of /api/v1/health van ClusterForge op server antwoordt.
-func (a *Agent) testServer(ctx context.Context, server string) error {
+func (a *Agent) testServer(ctx context.Context, next Config) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(server, "/")+"/api/v1/health", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(next.ServerURL, "/")+"/api/v1/health", nil)
 	if err != nil {
 		return err
 	}
 	client := a.HTTPClient
 	if client == nil {
-		client = http.DefaultClient
+		client = next.ServerClient(0)
 	}
 	resp, err := client.Do(req)
 	if err != nil {

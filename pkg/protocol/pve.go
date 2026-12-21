@@ -358,6 +358,10 @@ type PVEBootstrapSpec struct {
 	// van ClusterForge en NATS op 4222), vóór er iets in de CT komt
 	// (fase 48). Een oudere agent slaat de controle over.
 	Reach []string `json:"reach,omitempty"`
+	// Pin is the key pin of Server when that is ClusterForge's own HTTPS
+	// listener (ServerPinSince); the download and enrolment trust only
+	// that key.
+	Pin string `json:"pin,omitempty"`
 }
 
 // PVERunResult is wat een run pve teruggeeft.

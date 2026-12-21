@@ -12,6 +12,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -43,6 +44,7 @@ type Bus struct {
 	ns          *server.Server
 	nc          *nats.Conn
 	fingerprint string
+	cert        tls.Certificate
 	// internalToken is het wachtwoord van de eigen verbinding van de server.
 	// Het bestaat alleen in het geheugen van dit proces.
 	internalToken string
@@ -144,7 +146,7 @@ func Start(ctx context.Context, listen string, pool *pgxpool.Pool, ev *events.Wr
 		return nil, err
 	}
 	b := &Bus{
-		log: log, pool: pool, q: q, ev: ev, hooks: hooks, fingerprint: fingerprint,
+		log: log, pool: pool, q: q, ev: ev, hooks: hooks, fingerprint: fingerprint, cert: cert,
 		internalToken: hex.EncodeToString(tok), refused: map[uuid.UUID]time.Time{},
 		authed: map[string]map[string]struct{}{}, started: time.Now(),
 	}
@@ -200,6 +202,23 @@ func Start(ctx context.Context, listen string, pool *pgxpool.Pool, ev *events.Wr
 
 // Fingerprint is de sha256 van het TLS-certificaat; agents pinnen die.
 func (b *Bus) Fingerprint() string { return b.fingerprint }
+
+// Certificate is the TLS certificate of NATS. The server's HTTPS listener
+// (CF_TLS_LISTEN) uses it too, so an agent pins one identity.
+func (b *Bus) Certificate() tls.Certificate { return b.cert }
+
+// WebPin is the public key pin of that certificate, as an agent and curl
+// take it (--fingerprint, --pinnedpubkey sha256//...).
+func (b *Bus) WebPin() string {
+	if len(b.cert.Certificate) == 0 {
+		return ""
+	}
+	c, err := x509.ParseCertificate(b.cert.Certificate[0])
+	if err != nil {
+		return ""
+	}
+	return protocol.PublicKeyPin(c)
+}
 
 // Healthy zegt of de ingebouwde NATS-server draait en de eigen verbinding
 // van de server open is (backlog 84). Zonder die twee horen de agents niets.

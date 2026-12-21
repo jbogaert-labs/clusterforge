@@ -26,6 +26,18 @@ Options:
 | `--skip-signature` | Only check the sha256. Not recommended. |
 | `--upgrade` | Update an enrolled agent; the enrollment stays. |
 | `--allow-http` | Allow an `http://` server, only on a trusted network. |
+| `--fingerprint sha256//...` | The server is ClusterForge's own HTTPS listener (port 8443) with its self-signed certificate. The script and the agent trust only the key with this pin. |
+
+### HTTPS without a reverse proxy
+
+ClusterForge listens for agents on HTTPS port 8443 (`CF_TLS_LISTEN`), with the same self-signed certificate as NATS. Its key pin is in the server log at start (`"pin":"sha256//..."`) and under Settings → Agent address. When you set the agent address to `https://<server>:8443`, the install command pins that key:
+
+```sh
+curl -fsSL -k --pinnedpubkey sha256//PIN https://192.0.2.10:8443/install/agent.sh \
+  | sudo sh -s -- --server https://192.0.2.10:8443 --fingerprint sha256//PIN --token cfe_...
+```
+
+`-k` only skips the check against public authorities: curl still refuses any key other than the pinned one. Existing agents switch to the HTTPS address with *Switch agents* on the same page; that needs agent protocol 73 or newer, so update older agents first. Over plain `http://`, enrolment tokens and downloaded agents cross the network unprotected.
 
 The signature is checked with `minisign` when it is installed, otherwise with `openssl` 3 (Debian 12+, Ubuntu 22.04+). On Debian 11, run `apt install minisign` first.
 

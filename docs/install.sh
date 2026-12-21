@@ -232,7 +232,8 @@ CF_MASTER_KEY=$(secret)
 CF_IMAGE=$IMAGE_REPO:$tag
 # Address of the web interface on this machine. 127.0.0.1 = only through a reverse proxy here.
 CF_BIND=$bind
-# Set to true once ClusterForge runs behind a reverse proxy with TLS (https).
+# Set to true once ClusterForge is only used over https (port 8443 or a reverse proxy).
+# Sign-ins over the HTTPS port get the Secure flag anyway.
 CF_SECURE_COOKIES=false
 CF_DEFAULT_LANGUAGE=$lang
 TZ=$(host_timezone)
@@ -329,11 +330,17 @@ main() {
 
   if [ "$fresh" = 1 ]; then create_admin; fi
 
-  local bind url
+  local bind url host pin
   bind=$(envval CF_BIND)
-  case "$bind" in "" | 0.0.0.0) url="http://$(host_address):8080" ;; *) url="http://$bind:8080" ;; esac
+  case "$bind" in "" | 0.0.0.0) host=$(host_address) ;; *) host=$bind ;; esac
+  url="https://$host:8443"
+  # The HTTPS listener uses ClusterForge's own certificate; the browser warns
+  # once. Compare the key with this pin before you accept it.
+  pin=$(dc logs server 2>/dev/null | grep -o '"pin":"sha256//[A-Za-z0-9+/=]*' | tail -n 1 | cut -d'"' -f4)
   echo
   printf '%sClusterForge is ready:%s %s\n' "$G$B" "$N" "$url"
+  if [ -n "$pin" ]; then echo "Certificate key (compare before you accept it in the browser): $pin"; fi
+  echo "Plain HTTP stays available on http://$host:8080; use it only in a trusted network or behind a reverse proxy with TLS."
   echo "Documentation: $DOCS"
   echo "Files: $DIR (compose.yaml, .env)"
   if [ "$fresh" = 1 ]; then echo "Keep a copy of $DIR/.env outside this machine: it holds CF_MASTER_KEY."; fi

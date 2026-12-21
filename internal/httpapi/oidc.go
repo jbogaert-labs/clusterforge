@@ -394,7 +394,7 @@ func (s *Server) OidcCallback(w http.ResponseWriter, r *http.Request, params gen
 		s.internalError(w, r, err)
 		return
 	}
-	s.setSessionCookie(w, sess.Token, sess.ExpiresAt)
+	s.setSessionCookie(w, r, sess.Token, sess.ExpiresAt)
 	http.Redirect(w, r, safeReturn(st.returnTo), http.StatusFound)
 }
 

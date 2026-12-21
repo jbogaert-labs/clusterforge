@@ -23388,9 +23388,12 @@ components:
         confirm: { type: string, description: "Wordt genegeerd: agents op prod bijwerken vraagt geen bevestiging meer" }
     AgentEndpointsOverview:
       type: object
-      required: [server_url, server_source, nats_url, nats_source, server_setting, nats_setting, server_default, nats_default, protocol, agents, running]
+      required: [server_url, server_source, nats_url, nats_source, server_setting, nats_setting, server_default, nats_default, protocol, agents, running, tls_url, pin, pin_protocol]
       properties:
         server_url: { type: string, description: Het adres in het installcommando; leeg is het adres van de webinterface }
+        tls_url: { type: string, description: "Address of ClusterForge's own HTTPS listener for agents (CF_TLS_LISTEN); empty when it is off or no internal address is known" }
+        pin: { type: string, description: "Public key pin (sha256//...) of the HTTPS listener; empty when it is off" }
+        pin_protocol: { type: integer, description: Agent protocol from which agents can use the HTTPS listener with a pinned key }
         server_source: { type: string, enum: [setting, advertise, request] }
         nats_url: { type: string }
         nats_source: { type: string, enum: [setting, advertise, request] }

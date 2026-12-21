@@ -142,7 +142,7 @@ var Catalog = []Software{
 	{Key: "proxmox", Name: "Proxmox VE", Procs: []string{"pveproxy", "spiceproxy", "pvedaemon"}, Units: []string{"pveproxy"},
 		Ports: tcp(ClassAdmin, "8006", "3128"), Fixed: true, Default: ClassAdmin},
 	{Key: "clusterforge", Name: "ClusterForge-server", Procs: []string{"clusterforge-se"}, Images: []string{"clusterforge-server"},
-		Ports: slices.Concat(lbl("agents (NATS)", tcp(ClassLAN, "4222")), lbl("web", tcp(ClassLAN, "8080"))), Default: ClassLAN},
+		Ports: slices.Concat(lbl("agents (NATS)", tcp(ClassLAN, "4222")), lbl("web", tcp(ClassLAN, "8080")), lbl("web (HTTPS)", tcp(ClassLAN, "8443"))), Default: ClassLAN},
 	{Key: "crowdsec", Name: "CrowdSec", Procs: []string{"crowdsec", "crowdsec-firew"}, Units: []string{"crowdsec"}, Default: ClassAdmin},
 	{Key: "dns", Name: "DNS", Procs: []string{"named", "unbound", "pihole-FTL", "dnsmasq", "coredns"}, Ports: append(tcp(ClassLAN, "53"), udp(ClassLAN, "53")...), Default: ClassLAN},
 	// Proxmox VE cluster communication (corosync/knet) and rpcbind, which

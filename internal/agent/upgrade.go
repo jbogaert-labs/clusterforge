@@ -273,7 +273,10 @@ func (a *Agent) download(ctx context.Context, bin, want string) (string, error) 
 	}
 	client := a.HTTPClient
 	if client == nil {
-		client = http.DefaultClient
+		// The binary is checked against the sha256 that came over the
+		// pinned NATS channel; the pin keeps the HTTPS download itself
+		// working with ClusterForge's own certificate.
+		client = a.Config.ServerClient(0)
 	}
 	resp, err := client.Do(req)
 	if err != nil {

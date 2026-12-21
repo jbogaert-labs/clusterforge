@@ -53,12 +53,15 @@ func (e ValidationError) Error() string { return e.Msg }
 var ErrNotFound = errors.New("geen Proxmox-host met een agent")
 
 type Service struct {
-	pool   *pgxpool.Pool
-	q      *store.Queries
-	ev     *events.Writer
-	log    *slog.Logger
-	jobs   *jobs.Runner
-	bus    Bus
+	pool *pgxpool.Pool
+	q    *store.Queries
+	ev   *events.Writer
+	log  *slog.Logger
+	jobs *jobs.Runner
+	bus  Bus
+	// PinFor gives the key pin for an agent address on ClusterForge's own
+	// HTTPS listener (empty otherwise). Nil means no pins.
+	PinFor func(server string) string
 	agents *agents.Service
 	Run    *noderun.Runner
 	// Sync leest Proxmox opnieuw na een actie.
@@ -576,6 +579,9 @@ func (s *Service) bootstrapSpec(ctx context.Context, actor events.Actor, serverU
 		return nil, err
 	}
 	b := &protocol.PVEBootstrapSpec{Server: serverURL, AllowHTTP: strings.HasPrefix(serverURL, "http://"), Token: token, SHA256: sums}
+	if s.PinFor != nil {
+		b.Pin = s.PinFor(serverURL)
+	}
 	if len(ip) > 0 {
 		b.KnownHost = ip[0]
 	} else if a := ctAddress(g); a != "" {

@@ -33,6 +33,10 @@ type AgentReconfigure struct {
 	ServerURL string `json:"server_url,omitempty"`
 	// NatsURL is tls://host:poort van NATS.
 	NatsURL string `json:"nats_url,omitempty"`
+	// Pin is the public key pin for ServerURL when that is ClusterForge's
+	// own HTTPS listener; empty for http or a certificate of a real
+	// authority (ServerPinSince).
+	Pin string `json:"pin,omitempty"`
 }
 
 // NormalizeServerURL controleert een serveradres voor agents: http(s), een

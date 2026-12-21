@@ -240,12 +240,27 @@ wait_healthy() {
   return 1
 }
 
+# export_get URL KEY PART FILE SECONDS fetches one part of the export of the
+# old server. The one-time key goes in a header read from stdin, so it is
+# neither in the URL (server logs) nor on the command line (ps).
+# With EXPORT_PIN (overnemen --pin) the old server is ClusterForge's own
+# HTTPS listener with a self-signed certificate: only that key is trusted.
+export_get() {
+  if [ -n "${EXPORT_PIN:-}" ]; then
+    printf 'Authorization: Bearer %s\n' "$2" |
+      curl -fsS -m "$5" -k --pinnedpubkey "$EXPORT_PIN" -H @- -o "$4" "${1%/}/selfexport/$3"
+  else
+    printf 'Authorization: Bearer %s\n' "$2" |
+      curl -fsS -m "$5" -H @- -o "$4" "${1%/}/selfexport/$3"
+  fi
+}
+
 # Haalt de gegevens van de oude server: hoofdsleutel, image en instellingen.
 fetch_meta() {
   url=${1%/}
   tok=$2
   dir=$3
-  curl -fsS -m 60 -o "$dir/meta" "$url/selfexport/$tok/meta" || fail "gegevens van de oude server ophalen ($url); loopt de taak Verhuizen nog?"
+  export_get "$url" "$tok" meta "$dir/meta" 60 || fail "gegevens van de oude server ophalen ($url); loopt de taak Verhuizen nog?"
   grep -q '^master_key=' "$dir/meta" || fail "de oude server gaf geen hoofdsleutel"
 }
 install_meta() {
@@ -280,8 +295,20 @@ overnemen() {
   url=${1:-}
   tok=${2:-}
   metrics=1
-  [ "${3:-}" = --zonder-metrics ] && metrics=
-  [ -n "$url" ] && [ -n "$tok" ] || fail "gebruik: $0 overnemen <url van de oude server> <sleutel> [--zonder-metrics]"
+  EXPORT_PIN=
+  shift 2 2>/dev/null || shift $#
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    --zonder-metrics) metrics= ;;
+    --pin)
+      EXPORT_PIN=${2:-}
+      case "$EXPORT_PIN" in sha256//?*) ;; *) fail "--pin needs a key pin (sha256//...)" ;; esac
+      shift
+      ;;
+    esac
+    shift
+  done
+  [ -n "$url" ] && [ -n "$tok" ] || fail "gebruik: $0 overnemen <url van de oude server> <sleutel> [--zonder-metrics] [--pin sha256//...]"
   has_vip || fail "doe dit op de node met het VIP ($VIP)"
   if [ -s "$KEY" ] && [ -n "$(schema)" ] && [ "$(schema)" != 0 ]; then
     fail "hier is al een ClusterForge overgenomen (databaseversie $(schema)); er is niets veranderd"
@@ -296,7 +323,7 @@ overnemen() {
   sum=$(field sha256 "$dir/meta")
   echo "  versie $(field version "$dir/meta"), image $(field image "$dir/meta"), databaseversie $(field schema "$dir/meta")"
   say "Dump van de database ophalen"
-  curl -fsS -m 3600 -o "$dir/clusterforge.dump" "${url%/}/selfexport/$tok/dump" || fail "dump ophalen"
+  export_get "$url" "$tok" dump "$dir/clusterforge.dump" 3600 || fail "dump ophalen"
   [ "$(sha256sum "$dir/clusterforge.dump" | cut -d' ' -f1)" = "$sum" ] || fail "de dump komt niet overeen met de controlesom van de oude server"
   echo "  $(du -h "$dir/clusterforge.dump" | cut -f1), controlesom klopt"
   say "Image halen"
@@ -339,7 +366,7 @@ EOF
     say "Metrics van de oude server ophalen"
     mdir=$STATE/metrics-import
     rm -rf "$mdir" && mkdir -p "$mdir" && chmod 0700 "$mdir" || fail "map $mdir"
-    if curl -fsS -m 3600 -o "$mdir/metrics.bin" "${url%/}/selfexport/$tok/metrics"; then
+    if export_get "$url" "$tok" metrics "$mdir/metrics.bin" 3600; then
       echo "  $(du -h "$mdir/metrics.bin" | cut -f1); inladen loopt op de achtergrond, per node"
       if command -v systemd-run >/dev/null 2>&1; then
         systemctl reset-failed cf-metrics-import 2>/dev/null

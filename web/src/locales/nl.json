@@ -12718,7 +12718,7 @@
   "p.monitor.link_role": "Rol",
   "p.monitor.link_role_long": "Alle nodes met een rol",
   "p.monitor.macros": "Macro's",
-  "p.monitor.macros_hint": "Eén per regel: {$NAAM}=waarde.",
+  "p.monitor.macros_hint": "Eén per regel: {$NAAM}=waarde. Zet ! vooraan voor een geheim (wachtwoord): !{$SSH.WACHTWOORD}=waarde. Een geheim wordt nooit getoond; laat je het leeg, dan blijft het bewaarde.",
   "p.monitor.manual_close": "Met de hand sluiten toestaan",
   "p.monitor.master_item": "Master-item",
   "p.monitor.mode": "Wie alarmeert",
@@ -13507,5 +13507,10 @@
   "p.monitor.rep_day_3": "Woensdag",
   "p.monitor.rep_day_4": "Donderdag",
   "p.monitor.rep_day_5": "Vrijdag",
-  "p.monitor.rep_day_6": "Zaterdag"
+  "p.monitor.rep_day_6": "Zaterdag",
+  "p.monitor.remote_commands": "Commando's",
+  "p.monitor.remote_commands_hint": "Wat het item op het apparaat uitvoert; de uitvoer is de waarde. Bij Telnet één commando per regel.",
+  "p.monitor.remote_username": "Gebruiker",
+  "p.monitor.remote_password": "Wachtwoord",
+  "p.monitor.remote_password_hint": "Gebruik bij voorkeur een geheime macro zoals {$SSH.PASSWORD}; een ingevuld wachtwoord wordt nooit meer getoond (******)."
 }

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -163,6 +164,20 @@ func TestMonitorPlugin(t *testing.T) {
 	var dev monitor.Host
 	if s := c.do("POST", "/api/v1/monitor/hosts", map[string]any{"name": "ups", "address": "192.0.2.9", "mode": "cf"}, &dev); s != http.StatusCreated {
 		t.Fatalf("device: %d", s)
+	}
+	// A secret macro never comes back, and saving it empty keeps it.
+	var sec monitor.Host
+	body := map[string]any{"name": "sw", "address": "192.0.2.8", "mode": "cf", "macros": []map[string]any{{"macro": "{$SSH.PASSWORD}", "value": "hunter2", "secret": true}}}
+	if s := c.do("POST", "/api/v1/monitor/hosts", body, &sec); s != http.StatusCreated || sec.Macros[0].Value != "" || !sec.Macros[0].Secret {
+		t.Fatalf("secret macro: %d %+v", s, sec.Macros)
+	}
+	body["macros"] = []map[string]any{{"macro": "{$SSH.PASSWORD}", "value": "", "secret": true}}
+	if s := c.do("PUT", "/api/v1/monitor/hosts/"+sec.ID.String(), body, nil); s != http.StatusOK {
+		t.Fatalf("secret macro keep: %d", s)
+	}
+	var stored []byte
+	if err := e.pool.QueryRow(t.Context(), `SELECT macros FROM mon_hosts WHERE id = $1`, sec.ID).Scan(&stored); err != nil || !strings.Contains(string(stored), "hunter2") {
+		t.Fatalf("stored: %s %v", stored, err)
 	}
 	// No proxy runs in this test: the check says so instead of hanging.
 	var noProxy struct{ Code string }

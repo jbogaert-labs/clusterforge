@@ -12718,7 +12718,7 @@
   "p.monitor.link_role": "Role",
   "p.monitor.link_role_long": "Every node with a role",
   "p.monitor.macros": "Macros",
-  "p.monitor.macros_hint": "One per line: {$NAME}=value.",
+  "p.monitor.macros_hint": "One per line: {$NAME}=value. Put ! in front for a secret (password): !{$SSH.PASSWORD}=value. A secret is never shown; leaving it empty keeps the stored one.",
   "p.monitor.manual_close": "Allow manual close",
   "p.monitor.master_item": "Master item",
   "p.monitor.mode": "Who alerts",
@@ -13507,5 +13507,10 @@
   "p.monitor.rep_day_3": "Wednesday",
   "p.monitor.rep_day_4": "Thursday",
   "p.monitor.rep_day_5": "Friday",
-  "p.monitor.rep_day_6": "Saturday"
+  "p.monitor.rep_day_6": "Saturday",
+  "p.monitor.remote_commands": "Commands",
+  "p.monitor.remote_commands_hint": "What the item runs on the device; the output is the value. For Telnet one command per line.",
+  "p.monitor.remote_username": "User",
+  "p.monitor.remote_password": "Password",
+  "p.monitor.remote_password_hint": "Prefer a secret macro such as {$SSH.PASSWORD}; a password typed here is never shown again (******)."
 }

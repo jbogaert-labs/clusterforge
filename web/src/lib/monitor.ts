@@ -620,8 +620,12 @@ export function textToTags(s: string): MonTag[] {
 }
 
 // Macros are edited one per line: {$NAME}=value.
+// macrosToText writes macros one per line; a secret macro starts with !
+// and shows no value (leaving it empty keeps the stored one).
 export function macrosToText(ms: MonMacro[]): string {
-  return ms.map((m) => `${m.macro}=${m.value}`).join("\n");
+  return ms
+    .map((m) => `${m.secret ? "!" : ""}${m.macro}=${m.secret ? "" : m.value}`)
+    .join("\n");
 }
 
 export function textToMacros(s: string): MonMacro[] {
@@ -630,9 +634,15 @@ export function textToMacros(s: string): MonMacro[] {
     .map((l) => l.trim())
     .filter(Boolean)
     .map((l) => {
+      const secret = l.startsWith("!");
+      if (secret) l = l.slice(1).trim();
       const i = l.indexOf("=");
       return i < 0
-        ? { macro: l, value: "" }
-        : { macro: l.slice(0, i).trim(), value: l.slice(i + 1).trim() };
+        ? { macro: l, value: "", secret }
+        : {
+            macro: l.slice(0, i).trim(),
+            value: l.slice(i + 1).trim(),
+            secret,
+          };
     });
 }

@@ -25875,6 +25875,7 @@ components:
         macro: { type: string, description: "User macro such as {$DISK.PFREE.MIN}" }
         value: { type: string }
         description: { type: string }
+        secret: { type: boolean, description: "The value is hidden: the API shows it empty and saving it empty keeps the stored value" }
     MonValueMap:
       type: object
       required: [name, mappings]
@@ -26027,7 +26028,7 @@ components:
       properties:
         key: { type: string, description: "Zabbix item key, such as vfs.fs.size[/,pfree]" }
         name: { type: string }
-        type: { type: string, enum: [builtin, agent, dependent, script, log, simple, http, snmp, trap, calculated, cluster, syslog] }
+        type: { type: string, enum: [builtin, agent, dependent, script, log, simple, http, snmp, trap, calculated, cluster, syslog, ssh, telnet] }
         value_type: { type: string, enum: [float, unsigned, char, text, log] }
         delay: { type: string, description: "Interval such as 1m, 0 for dependent items, or a macro" }
         history: { type: string }

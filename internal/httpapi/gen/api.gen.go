@@ -4506,7 +4506,9 @@ const (
 	MonItemInputTypeScript     MonItemInputType = "script"
 	MonItemInputTypeSimple     MonItemInputType = "simple"
 	MonItemInputTypeSnmp       MonItemInputType = "snmp"
+	MonItemInputTypeSsh        MonItemInputType = "ssh"
 	MonItemInputTypeSyslog     MonItemInputType = "syslog"
+	MonItemInputTypeTelnet     MonItemInputType = "telnet"
 	MonItemInputTypeTrap       MonItemInputType = "trap"
 )
 
@@ -4533,7 +4535,11 @@ func (e MonItemInputType) Valid() bool {
 		return true
 	case MonItemInputTypeSnmp:
 		return true
+	case MonItemInputTypeSsh:
+		return true
 	case MonItemInputTypeSyslog:
+		return true
+	case MonItemInputTypeTelnet:
 		return true
 	case MonItemInputTypeTrap:
 		return true
@@ -18020,7 +18026,10 @@ type MonMacro struct {
 
 	// Macro User macro such as {$DISK.PFREE.MIN}
 	Macro string `json:"macro"`
-	Value string `json:"value"`
+
+	// Secret The value is hidden: the API shows it empty and saving it empty keeps the stored value
+	Secret *bool  `json:"secret,omitempty"`
+	Value  string `json:"value"`
 }
 
 // MonMaintenance defines model for MonMaintenance.

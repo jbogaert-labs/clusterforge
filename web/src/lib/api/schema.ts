@@ -25656,13 +25656,11 @@ export interface components {
         MonImportPack: {
             key: string;
             name: string;
-            /** @description An unmodified template of Zabbix itself (Zabbix 7.0); the others are the ClusterForge packs for Zabbix */
-            official: boolean;
         };
         MonImportInput: {
             /** @description A Zabbix template export in YAML or JSON */
             content?: string;
-            /** @description Key of a built-in pack instead of content; all imports every ClusterForge pack, zabbix-all every official Zabbix template */
+            /** @description Key of a built-in pack instead of content; all imports every pack */
             pack?: string;
             dry_run?: boolean;
             /** @description Overwrite templates from an earlier import with the same name */

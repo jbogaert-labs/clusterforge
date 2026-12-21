@@ -743,17 +743,6 @@ func (s *Service) Import(ctx context.Context, actor events.Actor, in ImportInput
 			}
 			plans = append(plans, planImport(x)...)
 		}
-		for _, pk := range officialPacks {
-			if in.Pack != pk.Key && in.Pack != "zabbix-all" {
-				continue
-			}
-			found = true
-			x, err := parseExport(pk.content())
-			if err != nil {
-				return ImportReport{}, err
-			}
-			plans = append(plans, planImport(x)...)
-		}
 		if !found {
 			return ImportReport{}, invalid("onbekend pakket %s", in.Pack)
 		}
@@ -891,9 +880,6 @@ func ruleKeys(rs []DiscoveryRuleInput) []string {
 // Packs lists the template packs that can be imported with Pack.
 func Packs() []PackInfo {
 	out := []PackInfo{}
-	for _, pk := range officialPacks {
-		out = append(out, PackInfo{Key: pk.Key, Name: pk.Name, Official: true})
-	}
 	for _, pk := range zabbixpacks.Builtin() {
 		out = append(out, PackInfo{Key: pk.Key, Name: pk.Name})
 	}
@@ -904,9 +890,6 @@ func Packs() []PackInfo {
 type PackInfo struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
-	// Official is an unmodified template of Zabbix itself; the others are
-	// the ClusterForge packs for Zabbix (zabbixpacks).
-	Official bool `json:"official"`
 }
 
 // TestRun is the result of trying a template on one host.

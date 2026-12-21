@@ -27013,16 +27013,15 @@ components:
         value_type: { type: string }
     MonImportPack:
       type: object
-      required: [key, name, official]
+      required: [key, name]
       properties:
         key: { type: string }
         name: { type: string }
-        official: { type: boolean, description: "An unmodified template of Zabbix itself (Zabbix 7.0); the others are the ClusterForge packs for Zabbix" }
     MonImportInput:
       type: object
       properties:
         content: { type: string, maxLength: 4194304, description: A Zabbix template export in YAML or JSON }
-        pack: { type: string, description: "Key of a built-in pack instead of content; all imports every ClusterForge pack, zabbix-all every official Zabbix template" }
+        pack: { type: string, description: "Key of a built-in pack instead of content; all imports every pack" }
         dry_run: { type: boolean }
         replace: { type: boolean, description: Overwrite templates from an earlier import with the same name }
     MonImportReport:

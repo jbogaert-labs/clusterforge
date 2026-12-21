@@ -21,7 +21,7 @@ import (
 )
 
 // Plugin is the key in the plugin catalog.
-const Plugin = "monitoring"
+const Plugin = "clusterforge-monitoring"
 
 // Audit log actions of the plugin.
 const (

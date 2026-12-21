@@ -151,7 +151,7 @@ func writeCompat(w http.ResponseWriter, resp compatResponse) {
 // alias of the compatible API outside /api/v1.
 func (s *Server) compatPluginOn(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.plugins != nil && !s.plugins.Enabled("monitoring") {
+		if s.plugins != nil && !s.plugins.Enabled(monitor.Plugin) {
 			writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
 			return
 		}

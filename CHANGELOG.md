@@ -18,6 +18,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 - Monitoring SNMP traps on ClusterForge clusters: devices now send traps to the standard port UDP 162 on the cluster address. The monitoring proxy keeps listening on UDP 10162 as a non-root user, and its unit redirects UDP 162 to 10162 locally (IPv4 and IPv6) while it runs and removes the rule when it stops. Apply the *ClusterForge zelf (HA)* template again to get the new unit.
 - Monitoring is a main tab in the top navigation, next to Overview, Infrastructure, Services, Maintenance and Security. It shows when the monitoring plugin is on and groups the pages in four menus: Problems (with alarm actions, noise, remedies and maintenance), Dashboards (with maps, services and reports), Data (latest data, logs, firewall logs, network) and Configuration (templates, hosts, inventory, access, switchover, proxies). The metrics charts under Overview are now called *Charts*.
+- The monitoring plugin is now called *ClusterForge Monitoring* (key `clusterforge-monitoring`). Migration 00280 keeps whether it was on; the API still accepts the old key `monitoring`. Other monitoring systems are named only where ClusterForge imports from them or switches over from them.
+- The template packs that were unmodified copies of official Zabbix templates are no longer shipped; the import packs list only the ClusterForge packs. Templates exported from your own system still import as before, and templates imported earlier stay. The shipped templates move to version 3.1 (only the wording of a few hints changes).
 
 ### Security
 

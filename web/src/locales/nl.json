@@ -13175,8 +13175,6 @@
   "p.monitor.widget_clusters": "Clusters",
   "p.monitor.widget_text": "Tekst",
   "p.monitor.snmp_hint": "SNMP-apparaat? De SNMP-items lezen de macro's van de host: {$SNMP_COMMUNITY} (standaard public), {$CF.SNMP.VERSION} (1, 2c of 3; standaard 2c), {$CF.SNMP.PORT} en voor v3 {$CF.SNMP.SECNAME}, {$CF.SNMP.AUTHPASSPHRASE} en {$CF.SNMP.PRIVPASSPHRASE}. Gebruik numerieke OID's.",
-  "p.monitor.import_official_packs": "Basistemplates (gebaseerd op Zabbix 7.0, AGPL-3.0)",
-  "p.monitor.import_all_official": "Alle basistemplates",
   "p.monitor.import_cf_packs": "ClusterForge-pakketten",
   "p.monitor.linked_templates": "Gekoppelde templates",
   "p.monitor.linked_templates_hint": "Een host met deze template krijgt ook deze templates. Macro's van deze template gaan voor.",

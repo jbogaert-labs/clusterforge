@@ -2,8 +2,8 @@ package monitor
 
 // Base templates written for ClusterForge (version 3.0 of the shipped
 // templates): Linux through the ClusterForge agent, ICMP ping and a generic
-// SNMP device. They replace the official templates as the default; those
-// stay available as import packs.
+// SNMP device. They are the default; templates of other monitoring
+// systems are not shipped, users import their own.
 
 func linuxBaseTemplate(name string) shippedTemplate {
 	k := func(key string) string { return "/" + name + "/" + key }

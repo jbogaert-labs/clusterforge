@@ -139,7 +139,7 @@ func TestAvailabilityKey(t *testing.T) {
 }
 
 func TestOwnNames(t *testing.T) {
-	x, err := parseExport(officialPacks[0].content())
+	x, err := parseExport(ownNamesExport)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,3 +159,23 @@ func TestOwnNames(t *testing.T) {
 		t.Fatalf("ownNames: %q", got)
 	}
 }
+
+// ownNamesExport is a minimal export written for this test, in the format
+// of a Zabbix 7.0 template export.
+const ownNamesExport = `zabbix_export:
+  version: '7.0'
+  templates:
+    - uuid: 6b2a4f1e7c9d4e1f8a3b5c7d9e1f2a3b
+      template: 'Linux by Zabbix agent'
+      name: 'Linux by Zabbix agent'
+      groups:
+        - name: Templates/Operating systems
+      items:
+        - uuid: 1c2d3e4f5a6b4c7d8e9f0a1b2c3d4e5f
+          name: 'Zabbix agent ping'
+          key: agent.ping
+        - uuid: 2d3e4f5a6b7c4d8e9f0a1b2c3d4e5f6a
+          name: 'Version of Zabbix agent running'
+          key: agent.version
+          value_type: CHAR
+`

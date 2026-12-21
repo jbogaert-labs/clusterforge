@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "3.0"
+const shippedVersion = "3.1"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -27,8 +27,8 @@ type shippedTemplate struct {
 
 // linuxBase is the base template the ClusterForge Linux-node template
 // builds on: CPU, memory, swap, file systems and network interfaces from
-// the ClusterForge agent. Up to version 2.0 that was the official "Linux by
-// agent" template; it stays available as an import pack.
+// the ClusterForge agent. Up to version 2.0 that was the "Linux by agent"
+// template of Zabbix, which is no longer shipped.
 const linuxBase = "ClusterForge Linux-basis"
 
 func sev(n int) *int { return &n }
@@ -363,13 +363,13 @@ func shippedTemplates() []shippedTemplate {
 			},
 			triggers: []TriggerInput{
 				trig("Geen firewall-logs meer", "last(/"+fw+"/fw.count[all,900])=0", 2, "De proxy's kregen 15 minuten niets van deze firewall: kijk de syslog-bestemming na."),
-				trig("Mogelijke poortscan", "last(/"+fw+"/fw.dst.ports[block,300])>{$FW.SCAN.PORTS}", 2, "Zie Eigen bewaking → Firewall-logs, gesorteerd op bron."),
+				trig("Mogelijke poortscan", "last(/"+fw+"/fw.dst.ports[block,300])>{$FW.SCAN.PORTS}", 2, "Zie Monitoring → Firewall-logs, gesorteerd op bron."),
 				trig("Eén bron wordt massaal geblokkeerd", "last(/"+fw+"/fw.src.max[block,300])>{$FW.SRC.MAX}", 2, ""),
 				trig("Golf van blokkades", "min(/"+fw+"/fw.count[block,300],3m)>{$FW.BLOCK.MAX}", 3, ""),
 			},
 		},
 		{
-			input: TemplateInput{Name: nd, Description: "De apparaten die de firewall in zijn netwerken ziet (plugin network-discovery). Koppel aan de OPNsense-hosts. Markeer een apparaat als bekend onder Eigen bewaking → Netwerk, dan sluit het probleem.",
+			input: TemplateInput{Name: nd, Description: "De apparaten die de firewall in zijn netwerken ziet (plugin network-discovery). Koppel aan de OPNsense-hosts. Markeer een apparaat als bekend onder Monitoring → Netwerk, dan sluit het probleem.",
 				Macros: []Macro{
 					m("{$NET.UNKNOWN.HOURS}", "24", "Uren dat een onbekend apparaat meetelt"),
 				}},
@@ -383,7 +383,7 @@ func shippedTemplates() []shippedTemplate {
 				bi("net.scan.age", "Tijd sinds de laatste scan", "unsigned", "s", "5m"),
 			},
 			triggers: []TriggerInput{
-				trig("Onbekend apparaat in het netwerk", "last(/"+nd+"/net.unknown[{$NET.UNKNOWN.HOURS}])>0", 2, "Zie het item met de lijst, of Eigen bewaking → Netwerk."),
+				trig("Onbekend apparaat in het netwerk", "last(/"+nd+"/net.unknown[{$NET.UNKNOWN.HOURS}])>0", 2, "Zie het item met de lijst, of Monitoring → Netwerk."),
 				trig("Bekend apparaat in een ander VLAN", "last(/"+nd+"/net.moved[{$NET.UNKNOWN.HOURS}])>0", 3, ""),
 				trig("IP-conflict", "last(/"+nd+"/net.ip.conflicts)>0", 3, "Twee apparaten gebruiken hetzelfde IP-adres."),
 				trig("Netwerkscan loopt niet", "last(/"+nd+"/net.scan.age)>1800 or last(/"+nd+"/net.scan.age)<0", 2, "De firewall is al een half uur niet gelezen."),
@@ -400,7 +400,7 @@ func shippedTemplates() []shippedTemplate {
 				bi("log.last[level:=error,3600]", "Laatste foutregel", "text", "", "1m"),
 			},
 			triggers: []TriggerInput{
-				trig("Veel fouten in de logs", "min(/"+lg+"/log.count[level:=error,300],3m)>{$LOG.ERROR.MAX}", 2, "Zie Eigen bewaking → Logs, of de logs bij dit probleem."),
+				trig("Veel fouten in de logs", "min(/"+lg+"/log.count[level:=error,300],3m)>{$LOG.ERROR.MAX}", 2, "Zie Monitoring → Logs, of de logs bij dit probleem."),
 				{Name: "Veel fouten in de logs van het cluster", Expression: "sum(last_foreach(/" + lg + "/log.count[level:=error,300]))>{$LOG.CLUSTER.ERROR.MAX}",
 					Severity: sev(3), Scope: "cluster", Description: "Samen over alle nodes van het cluster."},
 			},

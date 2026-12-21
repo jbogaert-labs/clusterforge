@@ -10404,5 +10404,10 @@
 "verbinding %d: label te lang": "link %d: label too long",
 "cluster %s bestaat niet": "cluster %s does not exist",
 "geen clusters of hosts om op de kaart te zetten": "no clusters or hosts to put on the map",
-"te veel elementen (%d); kies minder clusters": "too many elements (%d); choose fewer clusters"
+"te veel elementen (%d); kies minder clusters": "too many elements (%d); choose fewer clusters",
+"Monitoring: inventaris van een host bewaard": "Monitoring: inventory of a host saved",
+"Inventaris bewaard: modus %s, %s velden met de hand": "Inventory saved: mode %s, %s fields entered by hand",
+"inventarismodus": "inventory mode",
+"onbekend inventarisveld %q": "unknown inventory field %q",
+"inventarisveld %s te lang": "inventory field %s too long"
 }

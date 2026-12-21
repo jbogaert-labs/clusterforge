@@ -42,6 +42,14 @@ Een proxy heeft geen toegang tot de database. In de Docker Compose-installatie e
 
 De SSH-sleutels van de doelen van `ssh.run` bewaart de server, niet elke proxy apart. De eerste sleutel die een proxy voor een `host:poort` ziet, wordt vertrouwd en bij elke check aan elke proxy meegegeven, ook na een herstart of als een andere proxy het overneemt. Toont een doel later een andere sleutel, dan weigert de proxy de verbinding, komt er een event in het logboek en blijft het item in fout tot een beheerder de nieuwe sleutel vertrouwt onder **Monitoring → Proxy's → SSH-sleutels**. Een item kan zijn sleutel nog altijd vastleggen met de parameter `host_key`.
 
+Waarden die via het sender-protocol binnenkomen (`zabbix_sender`, poort 10151 op een HA-cluster) kunnen via TLS komen met een clientcertificaat per host. Onder **Monitoring → Hosts → Sender-TLS** maakt een beheerder een certificaat voor een host; de sleutel wordt één keer getoond en niet bewaard. De proxy aanvaardt een TLS-verbinding alleen met een certificaat van de eigen CA van de monitoring, en de server neemt alleen waarden aan voor de host waarvoor het certificaat gemaakt is. Een ingetrokken certificaat wordt meteen geweigerd. Met **Alleen waarden aannemen via TLS** weigert een host gewone senders, ook vanaf zijn eigen adres; een API-token met de scope `monitor.send` blijft werken. Elke proxy met een eigen sleutel krijgt zijn servercertificaat van dezelfde CA en vernieuwt het een maand voor het afloopt; zijn privésleutel blijft op de proxy. Gewone senders blijven werken voor hosts die geen TLS eisen, zodat scripts één voor één kunnen overstappen:
+
+```
+zabbix_sender -z <proxy> -p 10151 -s "<host>" -k <sleutel> -o <waarde> \
+  --tls-connect cert --tls-ca-file sender-ca.pem \
+  --tls-cert-file <host>.crt --tls-key-file <host>.key
+```
+
 ## Geen telemetrie
 
 ClusterForge stuurt niets over je installatie naar buiten. Zie [Privacy](privacy.nl.md) voor elke uitgaande verbinding die het kan maken.

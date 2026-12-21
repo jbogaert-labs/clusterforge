@@ -3654,6 +3654,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/hosts/{hostId}/sender-tls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        /** Sender certificates of a host and whether it only takes sent values over TLS (admin, plugin monitoring) */
+        get: operations["getMonitorHostSenderTLS"];
+        /** Only take sent values for this host over TLS with its own certificate (admin, plugin monitoring) */
+        put: operations["putMonitorHostSenderTLS"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/hosts/{hostId}/sender-certs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a client certificate for the sender protocol of this host; the key is in this answer only (admin, plugin monitoring) */
+        post: operations["issueMonitorHostSenderCert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/hosts/{hostId}/sender-certs/{serial}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+                serial: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a sender certificate; values sent with it are refused from then on (admin, plugin monitoring) */
+        post: operations["revokeMonitorHostSenderCert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/hosts/{hostId}/graph": {
         parameters: {
             query?: never;
@@ -25612,6 +25671,37 @@ export interface components {
             changed_at?: string;
             trusted_by: string;
         };
+        MonSenderCert: {
+            serial: string;
+            /** Format: uuid */
+            host_id: string;
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            not_after: string;
+            issued_by: string;
+            /** Format: date-time */
+            revoked_at?: string;
+        };
+        MonSenderTLS: {
+            /** @description Sent values for this host only over TLS with its own certificate (or with an API token) */
+            tls_only: boolean;
+            certs: components["schemas"]["MonSenderCert"][];
+        };
+        MonSenderTLSInput: {
+            tls_only: boolean;
+        };
+        MonSenderCertBundle: {
+            serial: string;
+            /** Format: date-time */
+            not_after: string;
+            /** @description Client certificate (PEM) */
+            cert: string;
+            /** @description Private key (PEM); shown once */
+            key: string;
+            /** @description CA that signs the proxies' certificates (PEM) */
+            ca: string;
+        };
         MonSSHHostKeyTarget: {
             target: string;
         };
@@ -34669,6 +34759,109 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    getMonitorHostSenderTLS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSenderTLS"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putMonitorHostSenderTLS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonSenderTLSInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSenderTLS"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    issueMonitorHostSenderCert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Issued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSenderCertBundle"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    revokeMonitorHostSenderCert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+                serial: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getMonitorHostGraph: {

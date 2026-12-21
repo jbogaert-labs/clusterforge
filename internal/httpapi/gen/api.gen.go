@@ -20087,6 +20087,43 @@ type MonScriptInput struct {
 // MonScriptInputInterpreter defines model for MonScriptInput.Interpreter.
 type MonScriptInputInterpreter string
 
+// MonSenderCert defines model for MonSenderCert.
+type MonSenderCert struct {
+	HostId    openapi_types.UUID `json:"host_id"`
+	IssuedAt  time.Time          `json:"issued_at"`
+	IssuedBy  string             `json:"issued_by"`
+	NotAfter  time.Time          `json:"not_after"`
+	RevokedAt *time.Time         `json:"revoked_at,omitempty"`
+	Serial    string             `json:"serial"`
+}
+
+// MonSenderCertBundle defines model for MonSenderCertBundle.
+type MonSenderCertBundle struct {
+	// Ca CA that signs the proxies' certificates (PEM)
+	Ca string `json:"ca"`
+
+	// Cert Client certificate (PEM)
+	Cert string `json:"cert"`
+
+	// Key Private key (PEM); shown once
+	Key      string    `json:"key"`
+	NotAfter time.Time `json:"not_after"`
+	Serial   string    `json:"serial"`
+}
+
+// MonSenderTLS defines model for MonSenderTLS.
+type MonSenderTLS struct {
+	Certs []MonSenderCert `json:"certs"`
+
+	// TlsOnly Sent values for this host only over TLS with its own certificate (or with an API token)
+	TlsOnly bool `json:"tls_only"`
+}
+
+// MonSenderTLSInput defines model for MonSenderTLSInput.
+type MonSenderTLSInput struct {
+	TlsOnly bool `json:"tls_only"`
+}
+
 // MonService defines model for MonService.
 type MonService struct {
 	Algorithm   MonServiceAlgorithm                   `json:"algorithm"`
@@ -27846,6 +27883,9 @@ type CheckMonitorHostJSONRequestBody = MonCheckInput
 // PutMonitorHostInventoryJSONRequestBody defines body for PutMonitorHostInventory for application/json ContentType.
 type PutMonitorHostInventoryJSONRequestBody = MonInventoryInput
 
+// PutMonitorHostSenderTLSJSONRequestBody defines body for PutMonitorHostSenderTLS for application/json ContentType.
+type PutMonitorHostSenderTLSJSONRequestBody = MonSenderTLSInput
+
 // ImportMonitorTemplatesJSONRequestBody defines body for ImportMonitorTemplates for application/json ContentType.
 type ImportMonitorTemplatesJSONRequestBody = MonImportInput
 
@@ -29753,6 +29793,18 @@ type ServerInterface interface {
 	// PutMonitorHostInventory Set the inventory mode and the fields entered by hand of a host (admin, plugin monitoring)
 	// (PUT /monitor/hosts/{hostId}/inventory)
 	PutMonitorHostInventory(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// IssueMonitorHostSenderCert Issue a client certificate for the sender protocol of this host; the key is in this answer only (admin, plugin monitoring)
+	// (POST /monitor/hosts/{hostId}/sender-certs)
+	IssueMonitorHostSenderCert(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// RevokeMonitorHostSenderCert Revoke a sender certificate; values sent with it are refused from then on (admin, plugin monitoring)
+	// (POST /monitor/hosts/{hostId}/sender-certs/{serial}/revoke)
+	RevokeMonitorHostSenderCert(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID, serial string)
+	// GetMonitorHostSenderTLS Sender certificates of a host and whether it only takes sent values over TLS (admin, plugin monitoring)
+	// (GET /monitor/hosts/{hostId}/sender-tls)
+	GetMonitorHostSenderTLS(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// PutMonitorHostSenderTLS Only take sent values for this host over TLS with its own certificate (admin, plugin monitoring)
+	// (PUT /monitor/hosts/{hostId}/sender-tls)
+	PutMonitorHostSenderTLS(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
 	// ListMonitorHostValues The last value of every item of a host (plugin monitoring)
 	// (GET /monitor/hosts/{hostId}/values)
 	ListMonitorHostValues(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
@@ -33794,6 +33846,30 @@ func (_ Unimplemented) GetMonitorHostGraph(w http.ResponseWriter, r *http.Reques
 // PutMonitorHostInventory Set the inventory mode and the fields entered by hand of a host (admin, plugin monitoring)
 // (PUT /monitor/hosts/{hostId}/inventory)
 func (_ Unimplemented) PutMonitorHostInventory(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// IssueMonitorHostSenderCert Issue a client certificate for the sender protocol of this host; the key is in this answer only (admin, plugin monitoring)
+// (POST /monitor/hosts/{hostId}/sender-certs)
+func (_ Unimplemented) IssueMonitorHostSenderCert(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeMonitorHostSenderCert Revoke a sender certificate; values sent with it are refused from then on (admin, plugin monitoring)
+// (POST /monitor/hosts/{hostId}/sender-certs/{serial}/revoke)
+func (_ Unimplemented) RevokeMonitorHostSenderCert(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID, serial string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorHostSenderTLS Sender certificates of a host and whether it only takes sent values over TLS (admin, plugin monitoring)
+// (GET /monitor/hosts/{hostId}/sender-tls)
+func (_ Unimplemented) GetMonitorHostSenderTLS(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutMonitorHostSenderTLS Only take sent values for this host over TLS with its own certificate (admin, plugin monitoring)
+// (PUT /monitor/hosts/{hostId}/sender-tls)
+func (_ Unimplemented) PutMonitorHostSenderTLS(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -48858,6 +48934,119 @@ func (siw *ServerInterfaceWrapper) PutMonitorHostInventory(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// IssueMonitorHostSenderCert operation middleware
+func (siw *ServerInterfaceWrapper) IssueMonitorHostSenderCert(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueMonitorHostSenderCert(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeMonitorHostSenderCert operation middleware
+func (siw *ServerInterfaceWrapper) RevokeMonitorHostSenderCert(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "serial" -------------
+	var serial string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serial", chi.URLParam(r, "serial"), &serial, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serial", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeMonitorHostSenderCert(w, r, hostId, serial)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorHostSenderTLS operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorHostSenderTLS(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorHostSenderTLS(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutMonitorHostSenderTLS operation middleware
+func (siw *ServerInterfaceWrapper) PutMonitorHostSenderTLS(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMonitorHostSenderTLS(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorHostValues operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorHostValues(w http.ResponseWriter, r *http.Request) {
 
@@ -59030,6 +59219,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/hosts/{hostId}/discovery", wrapper.RunMonitorHostDiscovery)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/sender-tls", wrapper.GetMonitorHostSenderTLS)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/hosts/{hostId}/sender-tls", wrapper.PutMonitorHostSenderTLS)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/hosts/{hostId}/sender-certs", wrapper.IssueMonitorHostSenderCert)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/hosts/{hostId}/sender-certs/{serial}/revoke", wrapper.RevokeMonitorHostSenderCert)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/graph", wrapper.GetMonitorHostGraph)

@@ -191,6 +191,11 @@ func (s *Service) Run(ctx context.Context) {
 		return
 	}
 	defer func() { _ = csub.Unsubscribe() }()
+	if psub, err := s.listenProxyCerts(ctx, nc); err != nil {
+		s.log.Warn("monitoring: luisteren naar certificaataanvragen van proxy's mislukt", "err", err)
+	} else {
+		defer func() { _ = psub.Unsubscribe() }()
+	}
 	if tsub, err := s.listenTraps(ctx, nc); err != nil {
 		s.log.Warn("monitoring: luisteren naar verstuurde waarden mislukt", "err", err)
 	} else {

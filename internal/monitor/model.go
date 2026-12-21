@@ -44,6 +44,9 @@ const (
 	EventProxySecuritySaved = "monitor.proxy_security_saved"
 	EventSSHHostKeyChanged  = "monitor.ssh_host_key_changed"
 	EventSSHHostKeyTrusted  = "monitor.ssh_host_key_trusted"
+	EventSenderCertIssued   = "monitor.sender_cert_issued"
+	EventSenderCertRevoked  = "monitor.sender_cert_revoked"
+	EventSenderTLSSaved     = "monitor.sender_tls_saved"
 	EventProxyBack          = "monitor.proxy_back"
 )
 

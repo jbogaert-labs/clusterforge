@@ -46,6 +46,8 @@ export type MonProxy = components["schemas"]["MonProxy"];
 export type MonProxyKey = components["schemas"]["MonProxyKey"];
 export type MonProxySecurity = components["schemas"]["MonProxySecurity"];
 export type MonSSHHostKey = components["schemas"]["MonSSHHostKey"];
+export type MonSenderTLS = components["schemas"]["MonSenderTLS"];
+export type MonSenderCertBundle = components["schemas"]["MonSenderCertBundle"];
 export type MonCheckResult = components["schemas"]["MonCheckResult"];
 export type MonProblem = components["schemas"]["MonProblem"];
 export type MonItemValue = components["schemas"]["MonItemValue"];
@@ -208,6 +210,14 @@ export function useMonSSHHostKeys(enabled: boolean) {
     queryFn: () => call<MonSSHHostKey[]>("GET", "/monitor/ssh-host-keys"),
     refetchInterval: 30_000,
     enabled,
+  });
+}
+
+export function useMonSenderTLS(hostId: string) {
+  return useQuery({
+    queryKey: [...root, "sender-tls", hostId],
+    queryFn: () =>
+      call<MonSenderTLS>("GET", `/monitor/hosts/${hostId}/sender-tls`),
   });
 }
 
@@ -818,6 +828,17 @@ export const monApi = {
     call<void>("POST", "/monitor/ssh-host-keys/trust", { target }),
   forgetSSHHostKey: (target: string) =>
     call<void>("POST", "/monitor/ssh-host-keys/forget", { target }),
+  saveSenderTLS: (hostId: string, tlsOnly: boolean) =>
+    call<MonSenderTLS>("PUT", `/monitor/hosts/${hostId}/sender-tls`, {
+      tls_only: tlsOnly,
+    }),
+  issueSenderCert: (hostId: string) =>
+    call<MonSenderCertBundle>("POST", `/monitor/hosts/${hostId}/sender-certs`),
+  revokeSenderCert: (hostId: string, serial: string) =>
+    call<void>(
+      "POST",
+      `/monitor/hosts/${hostId}/sender-certs/${encodeURIComponent(serial)}/revoke`,
+    ),
 };
 
 // Severity 0-5 as in Zabbix.

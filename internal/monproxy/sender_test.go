@@ -44,7 +44,7 @@ func TestSenderProtocol(t *testing.T) {
 		return monitor.TrapResult{Processed: len(b.Values) - 1, Failed: 1, Total: len(b.Values)}, nil
 	}
 	st := &senderStats{}
-	addr, err := listenSender(ctx, "127.0.0.1:0", handIn, st)
+	addr, err := listenSender(ctx, "127.0.0.1:0", handIn, st, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

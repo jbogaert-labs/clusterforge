@@ -423,6 +423,27 @@ func TestMonitorPlugin(t *testing.T) {
 	if s, _ := aiCall(t, c, "GET", "/api/v1/monitor/agent/config", win.AgentKey.Key, nil, nil); s != http.StatusUnauthorized {
 		t.Fatalf("revoked agent key: %d", s)
 	}
+	// Sender certificates (CF-07): administrators only; the key comes once.
+	var bundle monitor.SenderCertBundle
+	if s := c.do("POST", "/api/v1/monitor/hosts/"+dev.ID.String()+"/sender-certs", nil, &bundle); s != http.StatusCreated || bundle.Key == "" || bundle.CA == "" {
+		t.Fatalf("issue sender certificate: %d", s)
+	}
+	var stls monitor.SenderTLS
+	if s := c.do("PUT", "/api/v1/monitor/hosts/"+dev.ID.String()+"/sender-tls", map[string]any{"tls_only": true}, &stls); s != http.StatusOK || !stls.TLSOnly || len(stls.Certs) != 1 {
+		t.Fatalf("sender TLS only: %d %+v", s, stls)
+	}
+	if s := v.do("GET", "/api/v1/monitor/hosts/"+dev.ID.String()+"/sender-tls", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer sender TLS: %d", s)
+	}
+	if s := v.do("POST", "/api/v1/monitor/hosts/"+dev.ID.String()+"/sender-certs", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer issues sender certificate: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/hosts/"+dev.ID.String()+"/sender-certs/"+bundle.Serial+"/revoke", nil, nil); s != http.StatusNoContent {
+		t.Fatalf("revoke sender certificate: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/hosts/"+dev.ID.String()+"/sender-certs/"+bundle.Serial+"/revoke", nil, nil); s != http.StatusNotFound {
+		t.Fatalf("revoke twice: %d", s)
+	}
 	// Scripts run on the nodes: administrators only, approval by hash.
 	if s := v.do("GET", "/api/v1/monitor/scripts", nil, nil); s != http.StatusForbidden {
 		t.Fatalf("viewer scripts: %d", s)

@@ -10602,5 +10602,9 @@
 "widget %d: kleur van een drempel als #rrggbb": "widget %d: threshold colour as #rrggbb",
 "widget %d: minimum moet onder het maximum liggen": "widget %d: minimum must be below maximum",
 "widget %d: query %s staat er twee keer": "widget %d: query %s appears twice",
-"widget %d: variabele %s bestaat niet": "widget %d: variable %s does not exist"
+"widget %d: variabele %s bestaat niet": "widget %d: variable %s does not exist",
+"niet beschikbaar met een beperking tot hostgroepen; vraag een beheerder": "not available with a host-group limit; ask an administrator",
+"JavaScript: de waarde is groter dan %d MiB": "JavaScript: the value is larger than %d MiB",
+"JavaScript: het resultaat is groter dan %d MiB": "JavaScript: the result is larger than %d MiB",
+"script gebruikte meer dan %d MiB geheugen": "the script used more than %d MiB of memory"
 }

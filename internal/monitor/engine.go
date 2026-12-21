@@ -380,6 +380,9 @@ func (s *Service) RunEngine(ctx context.Context) {
 			if err := s.maybeNoiseReport(ctx, time.Now()); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: ruisrapport mislukt", "err", err)
 			}
+			if err := s.maybeReports(ctx, time.Now()); err != nil && ctx.Err() == nil {
+				s.log.Warn("monitoring: rapport versturen mislukt", "err", err)
+			}
 			if err := s.AutoRemedies(ctx, time.Now()); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: automatisch herstel mislukt", "err", err)
 			}

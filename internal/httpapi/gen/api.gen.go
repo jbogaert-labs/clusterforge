@@ -4932,6 +4932,84 @@ func (e MonRemedyRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for MonReportKind.
+const (
+	MonReportKindAvailability MonReportKind = "availability"
+	MonReportKindServices     MonReportKind = "services"
+	MonReportKindTop          MonReportKind = "top"
+)
+
+// Valid indicates whether the value is a known member of the MonReportKind enum.
+func (e MonReportKind) Valid() bool {
+	switch e {
+	case MonReportKindAvailability:
+		return true
+	case MonReportKindServices:
+		return true
+	case MonReportKindTop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonReportPeriod.
+const (
+	MonReportPeriodMonth MonReportPeriod = "month"
+	MonReportPeriodWeek  MonReportPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the MonReportPeriod enum.
+func (e MonReportPeriod) Valid() bool {
+	switch e {
+	case MonReportPeriodMonth:
+		return true
+	case MonReportPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonReportInputKind.
+const (
+	MonReportInputKindAvailability MonReportInputKind = "availability"
+	MonReportInputKindServices     MonReportInputKind = "services"
+	MonReportInputKindTop          MonReportInputKind = "top"
+)
+
+// Valid indicates whether the value is a known member of the MonReportInputKind enum.
+func (e MonReportInputKind) Valid() bool {
+	switch e {
+	case MonReportInputKindAvailability:
+		return true
+	case MonReportInputKindServices:
+		return true
+	case MonReportInputKindTop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonReportInputPeriod.
+const (
+	MonReportInputPeriodMonth MonReportInputPeriod = "month"
+	MonReportInputPeriodWeek  MonReportInputPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the MonReportInputPeriod enum.
+func (e MonReportInputPeriod) Valid() bool {
+	switch e {
+	case MonReportInputPeriodMonth:
+		return true
+	case MonReportInputPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonServiceAlgorithm.
 const (
 	MonServiceAlgorithmAll   MonServiceAlgorithm = "all"
@@ -17286,6 +17364,20 @@ type MonActionTest struct {
 	Channels []string `json:"channels"`
 }
 
+// MonAvailabilityRow defines model for MonAvailabilityRow.
+type MonAvailabilityRow struct {
+	// Availability Percentage of the period without an open problem
+	Availability   float32            `json:"availability"`
+	ClusterName    string             `json:"cluster_name"`
+	Host           string             `json:"host"`
+	HostId         openapi_types.UUID `json:"host_id"`
+	ProblemSeconds float32            `json:"problem_seconds"`
+	Problems       int                `json:"problems"`
+
+	// WorstSeverity -1 when there were none
+	WorstSeverity int `json:"worst_severity"`
+}
+
 // MonBuiltinKey defines model for MonBuiltinKey.
 type MonBuiltinKey struct {
 	Description string             `json:"description"`
@@ -18405,6 +18497,49 @@ type MonRemedyRun struct {
 // MonRemedyRunStatus defines model for MonRemedyRun.Status.
 type MonRemedyRunStatus string
 
+// MonReport defines model for MonReport.
+type MonReport struct {
+	// Channels Notification channels; empty uses the normal routing
+	Channels    []string                     `json:"channels"`
+	Enabled     bool                         `json:"enabled"`
+	HostTags    []MonTag                     `json:"host_tags"`
+	Hour        int                          `json:"hour"`
+	Id          openapi_types.UUID           `json:"id"`
+	Kind        MonReportKind                `json:"kind"`
+	LastSentAt  nullable.Nullable[time.Time] `json:"last_sent_at"`
+	MinSeverity int                          `json:"min_severity"`
+	Name        string                       `json:"name"`
+	Period      MonReportPeriod              `json:"period"`
+
+	// Weekday 0 is Sunday; a monthly report goes on the first of the month
+	Weekday int `json:"weekday"`
+}
+
+// MonReportKind defines model for MonReport.Kind.
+type MonReportKind string
+
+// MonReportPeriod defines model for MonReport.Period.
+type MonReportPeriod string
+
+// MonReportInput defines model for MonReportInput.
+type MonReportInput struct {
+	Channels    *[]string             `json:"channels,omitempty"`
+	Enabled     *bool                 `json:"enabled,omitempty"`
+	HostTags    *[]MonTag             `json:"host_tags,omitempty"`
+	Hour        *int                  `json:"hour,omitempty"`
+	Kind        MonReportInputKind    `json:"kind"`
+	MinSeverity *int                  `json:"min_severity,omitempty"`
+	Name        string                `json:"name"`
+	Period      *MonReportInputPeriod `json:"period,omitempty"`
+	Weekday     *int                  `json:"weekday,omitempty"`
+}
+
+// MonReportInputKind defines model for MonReportInput.Kind.
+type MonReportInputKind string
+
+// MonReportInputPeriod defines model for MonReportInput.Period.
+type MonReportInputPeriod string
+
 // MonSLAPeriod defines model for MonSLAPeriod.
 type MonSLAPeriod struct {
 	End      time.Time `json:"end"`
@@ -18632,6 +18767,18 @@ type MonTestRunTriggersResult string
 // MonTestRunInput defines model for MonTestRunInput.
 type MonTestRunInput struct {
 	HostId openapi_types.UUID `json:"host_id"`
+}
+
+// MonTopRow defines model for MonTopRow.
+type MonTopRow struct {
+	Acked int `json:"acked"`
+
+	// Count Problems that opened in the period
+	Count         int     `json:"count"`
+	Hosts         int     `json:"hosts"`
+	Name          string  `json:"name"`
+	TotalSeconds  float32 `json:"total_seconds"`
+	WorstSeverity int     `json:"worst_severity"`
 }
 
 // MonTrigger defines model for MonTrigger.
@@ -24784,6 +24931,38 @@ type ListMonitorRemedyRunsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetMonitorAvailabilityReportParams defines parameters for GetMonitorAvailabilityReport.
+type GetMonitorAvailabilityReportParams struct {
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+
+	// From Start of the period; overrides days
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End of the period (default now)
+	To          *time.Time `form:"to,omitempty" json:"to,omitempty"`
+	MinSeverity *int       `form:"min_severity,omitempty" json:"min_severity,omitempty"`
+
+	// Tag Only hosts with this tag, as name or name=value
+	Tag   *string `form:"tag,omitempty" json:"tag,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetMonitorTopReportParams defines parameters for GetMonitorTopReport.
+type GetMonitorTopReportParams struct {
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+
+	// From Start of the period; overrides days
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End of the period (default now)
+	To          *time.Time `form:"to,omitempty" json:"to,omitempty"`
+	MinSeverity *int       `form:"min_severity,omitempty" json:"min_severity,omitempty"`
+
+	// Tag Only hosts with this tag, as name or name=value
+	Tag   *string `form:"tag,omitempty" json:"tag,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetMonitorServiceSLAParams defines parameters for GetMonitorServiceSLA.
 type GetMonitorServiceSLAParams struct {
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
@@ -25950,6 +26129,12 @@ type CreateMonitorRemedyJSONRequestBody = MonRemedyInput
 
 // UpdateMonitorRemedyJSONRequestBody defines body for UpdateMonitorRemedy for application/json ContentType.
 type UpdateMonitorRemedyJSONRequestBody = MonRemedyInput
+
+// CreateMonitorScheduledReportJSONRequestBody defines body for CreateMonitorScheduledReport for application/json ContentType.
+type CreateMonitorScheduledReportJSONRequestBody = MonReportInput
+
+// UpdateMonitorScheduledReportJSONRequestBody defines body for UpdateMonitorScheduledReport for application/json ContentType.
+type UpdateMonitorScheduledReportJSONRequestBody = MonReportInput
 
 // CreateMonitorServiceJSONRequestBody defines body for CreateMonitorService for application/json ContentType.
 type CreateMonitorServiceJSONRequestBody = MonServiceInput
@@ -27861,6 +28046,27 @@ type ServerInterface interface {
 	// ListMonitorRemedyRuns The newest remedy runs, also the automatic ones a guardrail stopped (plugin monitoring)
 	// (GET /monitor/remedy-runs)
 	ListMonitorRemedyRuns(w http.ResponseWriter, r *http.Request, params ListMonitorRemedyRunsParams)
+	// GetMonitorAvailabilityReport Availability per host over a period, worst first (plugin monitoring)
+	// (GET /monitor/reports/availability)
+	GetMonitorAvailabilityReport(w http.ResponseWriter, r *http.Request, params GetMonitorAvailabilityReportParams)
+	// ListMonitorScheduledReports Scheduled reports sent through the notification channels (plugin monitoring)
+	// (GET /monitor/reports/scheduled)
+	ListMonitorScheduledReports(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorScheduledReport Add a scheduled report (admin, plugin monitoring)
+	// (POST /monitor/reports/scheduled)
+	CreateMonitorScheduledReport(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorScheduledReport Delete a scheduled report (admin, plugin monitoring)
+	// (DELETE /monitor/reports/scheduled/{reportId})
+	DeleteMonitorScheduledReport(w http.ResponseWriter, r *http.Request, reportId openapi_types.UUID)
+	// UpdateMonitorScheduledReport Change a scheduled report (admin, plugin monitoring)
+	// (PUT /monitor/reports/scheduled/{reportId})
+	UpdateMonitorScheduledReport(w http.ResponseWriter, r *http.Request, reportId openapi_types.UUID)
+	// SendMonitorScheduledReport Send a scheduled report now, over the last full week or month (admin, plugin monitoring)
+	// (POST /monitor/reports/scheduled/{reportId}/send)
+	SendMonitorScheduledReport(w http.ResponseWriter, r *http.Request, reportId openapi_types.UUID)
+	// GetMonitorTopReport The problems that came most often over a period (plugin monitoring)
+	// (GET /monitor/reports/top)
+	GetMonitorTopReport(w http.ResponseWriter, r *http.Request, params GetMonitorTopReportParams)
 	// ListMonitorServices Business services with their state now and their SLA over 7 and 30 days (plugin monitoring)
 	// (GET /monitor/services)
 	ListMonitorServices(w http.ResponseWriter, r *http.Request)
@@ -31848,6 +32054,48 @@ func (_ Unimplemented) ResumeMonitorRemedy(w http.ResponseWriter, r *http.Reques
 // ListMonitorRemedyRuns The newest remedy runs, also the automatic ones a guardrail stopped (plugin monitoring)
 // (GET /monitor/remedy-runs)
 func (_ Unimplemented) ListMonitorRemedyRuns(w http.ResponseWriter, r *http.Request, params ListMonitorRemedyRunsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorAvailabilityReport Availability per host over a period, worst first (plugin monitoring)
+// (GET /monitor/reports/availability)
+func (_ Unimplemented) GetMonitorAvailabilityReport(w http.ResponseWriter, r *http.Request, params GetMonitorAvailabilityReportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorScheduledReports Scheduled reports sent through the notification channels (plugin monitoring)
+// (GET /monitor/reports/scheduled)
+func (_ Unimplemented) ListMonitorScheduledReports(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorScheduledReport Add a scheduled report (admin, plugin monitoring)
+// (POST /monitor/reports/scheduled)
+func (_ Unimplemented) CreateMonitorScheduledReport(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorScheduledReport Delete a scheduled report (admin, plugin monitoring)
+// (DELETE /monitor/reports/scheduled/{reportId})
+func (_ Unimplemented) DeleteMonitorScheduledReport(w http.ResponseWriter, r *http.Request, reportId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorScheduledReport Change a scheduled report (admin, plugin monitoring)
+// (PUT /monitor/reports/scheduled/{reportId})
+func (_ Unimplemented) UpdateMonitorScheduledReport(w http.ResponseWriter, r *http.Request, reportId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendMonitorScheduledReport Send a scheduled report now, over the last full week or month (admin, plugin monitoring)
+// (POST /monitor/reports/scheduled/{reportId}/send)
+func (_ Unimplemented) SendMonitorScheduledReport(w http.ResponseWriter, r *http.Request, reportId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorTopReport The problems that came most often over a period (plugin monitoring)
+// (GET /monitor/reports/top)
+func (_ Unimplemented) GetMonitorTopReport(w http.ResponseWriter, r *http.Request, params GetMonitorTopReportParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -47128,6 +47376,308 @@ func (siw *ServerInterfaceWrapper) ListMonitorRemedyRuns(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetMonitorAvailabilityReport operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorAvailabilityReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMonitorAvailabilityReportParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "min_severity" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "min_severity", r.URL.Query(), &params.MinSeverity, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "min_severity"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "min_severity", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tag" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tag"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tag", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorAvailabilityReport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorScheduledReports operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorScheduledReports(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorScheduledReports(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorScheduledReport operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorScheduledReport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorScheduledReport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorScheduledReport operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorScheduledReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reportId" -------------
+	var reportId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reportId", chi.URLParam(r, "reportId"), &reportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorScheduledReport(w, r, reportId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorScheduledReport operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorScheduledReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reportId" -------------
+	var reportId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reportId", chi.URLParam(r, "reportId"), &reportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorScheduledReport(w, r, reportId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendMonitorScheduledReport operation middleware
+func (siw *ServerInterfaceWrapper) SendMonitorScheduledReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reportId" -------------
+	var reportId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reportId", chi.URLParam(r, "reportId"), &reportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendMonitorScheduledReport(w, r, reportId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorTopReport operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorTopReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMonitorTopReportParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "min_severity" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "min_severity", r.URL.Query(), &params.MinSeverity, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "min_severity"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "min_severity", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tag" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tag"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tag", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorTopReport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorServices operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorServices(w http.ResponseWriter, r *http.Request) {
 
@@ -55129,6 +55679,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/monitor/hosts/{hostId}/inventory", wrapper.PutMonitorHostInventory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/reports/availability", wrapper.GetMonitorAvailabilityReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/reports/top", wrapper.GetMonitorTopReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/reports/scheduled", wrapper.ListMonitorScheduledReports)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/reports/scheduled", wrapper.CreateMonitorScheduledReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/reports/scheduled/{reportId}", wrapper.DeleteMonitorScheduledReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/reports/scheduled/{reportId}", wrapper.UpdateMonitorScheduledReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/reports/scheduled/{reportId}/send", wrapper.SendMonitorScheduledReport)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/maintenances", wrapper.ListMonitorMaintenances)

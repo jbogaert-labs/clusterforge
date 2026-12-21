@@ -2564,6 +2564,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/reports/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Availability per host over a period, worst first (plugin monitoring) */
+        get: operations["getMonitorAvailabilityReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/reports/top": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The problems that came most often over a period (plugin monitoring) */
+        get: operations["getMonitorTopReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/reports/scheduled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scheduled reports sent through the notification channels (plugin monitoring) */
+        get: operations["listMonitorScheduledReports"];
+        put?: never;
+        /** Add a scheduled report (admin, plugin monitoring) */
+        post: operations["createMonitorScheduledReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/reports/scheduled/{reportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a scheduled report (admin, plugin monitoring) */
+        put: operations["updateMonitorScheduledReport"];
+        post?: never;
+        /** Delete a scheduled report (admin, plugin monitoring) */
+        delete: operations["deleteMonitorScheduledReport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/reports/scheduled/{reportId}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a scheduled report now, over the last full week or month (admin, plugin monitoring) */
+        post: operations["sendMonitorScheduledReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/maintenances": {
         parameters: {
             query?: never;
@@ -24969,6 +25060,59 @@ export interface components {
                 [key: string]: string;
             };
         };
+        MonAvailabilityRow: {
+            /** Format: uuid */
+            host_id: string;
+            host: string;
+            cluster_name: string;
+            /** @description Percentage of the period without an open problem */
+            availability: number;
+            problem_seconds: number;
+            problems: number;
+            /** @description -1 when there were none */
+            worst_severity: number;
+        };
+        MonTopRow: {
+            name: string;
+            /** @description Problems that opened in the period */
+            count: number;
+            hosts: number;
+            total_seconds: number;
+            worst_severity: number;
+            acked: number;
+        };
+        MonReport: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "availability" | "top" | "services";
+            /** @enum {string} */
+            period: "week" | "month";
+            /** @description 0 is Sunday; a monthly report goes on the first of the month */
+            weekday: number;
+            hour: number;
+            min_severity: number;
+            host_tags: components["schemas"]["MonTag"][];
+            /** @description Notification channels; empty uses the normal routing */
+            channels: string[];
+            enabled: boolean;
+            /** Format: date-time */
+            last_sent_at: string | null;
+        };
+        MonReportInput: {
+            name: string;
+            /** @enum {string} */
+            kind: "availability" | "top" | "services";
+            /** @enum {string} */
+            period?: "week" | "month";
+            weekday?: number;
+            hour?: number;
+            min_severity?: number;
+            host_tags?: components["schemas"]["MonTag"][];
+            channels?: string[];
+            enabled?: boolean;
+        };
         MonMap: {
             /** Format: uuid */
             id: string;
@@ -31161,6 +31305,196 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMonitorAvailabilityReport: {
+        parameters: {
+            query?: {
+                days?: number;
+                /** @description Start of the period; overrides days */
+                from?: string;
+                /** @description End of the period (default now) */
+                to?: string;
+                min_severity?: number;
+                /** @description Only hosts with this tag, as name or name=value */
+                tag?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonAvailabilityRow"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    getMonitorTopReport: {
+        parameters: {
+            query?: {
+                days?: number;
+                /** @description Start of the period; overrides days */
+                from?: string;
+                /** @description End of the period (default now) */
+                to?: string;
+                min_severity?: number;
+                /** @description Only hosts with this tag, as name or name=value */
+                tag?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonTopRow"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    listMonitorScheduledReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonReport"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorScheduledReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonReportInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorScheduledReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonReportInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorScheduledReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    sendMonitorScheduledReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

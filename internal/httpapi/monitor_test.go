@@ -284,6 +284,22 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := v.do("GET", "/api/v1/monitor/inventory", nil, &inv); s != http.StatusOK || len(inv.Hosts) != 0 {
 		t.Fatalf("limited inventory: %d %d", s, len(inv.Hosts))
 	}
+	if s := v.do("GET", "/api/v1/monitor/reports/availability?days=7&min_severity=2", nil, nil); s != http.StatusOK {
+		t.Fatalf("availability report: %d", s)
+	}
+	if s := v.do("GET", "/api/v1/monitor/reports/top?days=400", nil, nil); s != http.StatusBadRequest {
+		t.Fatalf("top report bad days: %d", s)
+	}
+	var sched monitor.MonReport
+	if s := c.do("POST", "/api/v1/monitor/reports/scheduled", map[string]any{"name": "Weekly", "kind": "top"}, &sched); s != http.StatusCreated {
+		t.Fatalf("scheduled report: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/reports/scheduled/"+sched.ID.String()+"/send", nil, nil); s != http.StatusNoContent {
+		t.Fatalf("send report: %d", s)
+	}
+	if s := v.do("POST", "/api/v1/monitor/reports/scheduled/"+sched.ID.String()+"/send", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer sends report: %d", s)
+	}
 	var my map[string]bool
 	if s := v.do("GET", "/api/v1/monitor/my-access", nil, &my); s != http.StatusOK || !my["restricted"] || my["can_ack"] {
 		t.Fatalf("my access: %d %v", s, my)

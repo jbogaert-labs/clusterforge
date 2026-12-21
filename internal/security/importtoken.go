@@ -47,16 +47,19 @@ type ImportToken struct {
 	// Usage14d (backlog 126): aanvragen per dag van de laatste 14 dagen,
 	// oudste eerst; de API vult het in.
 	Usage14d []int64 `json:"usage_14d,omitempty"`
+	// AutoFix: uploads with this key may start the automatic fixes
+	// (pentest auto-fix); off by default (security review CF-21).
+	AutoFix bool `json:"auto_fix"`
 }
 
 // MaxImportTokenDays is de langste geldigheid die je kunt kiezen.
 const MaxImportTokenDays = 730
 
-const importCols = `id, name, created_at, last_used_at, last_used_ip, imports, expires_at, rotated_at, rate, known_ips`
+const importCols = `id, name, created_at, last_used_at, last_used_ip, imports, expires_at, rotated_at, rate, known_ips, auto_fix`
 
 func scanImportToken(row pgx.Row, now time.Time) (ImportToken, error) {
 	var t ImportToken
-	err := row.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.LastUsedIP, &t.Imports, &t.ExpiresAt, &t.RotatedAt, &t.Rate, &t.KnownIPs)
+	err := row.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.LastUsedIP, &t.Imports, &t.ExpiresAt, &t.RotatedAt, &t.Rate, &t.KnownIPs, &t.AutoFix)
 	t.Expired = t.ExpiresAt != nil && !now.Before(*t.ExpiresAt)
 	return t, err
 }
@@ -169,11 +172,13 @@ func importRate(rate string) (string, error) {
 	return "", &FieldError{"Rem: normal of high."}
 }
 
-// UpdateImportToken wijzigt naam (backlog 107) of rem (backlog 97) van een
-// sleutel; nil laat het veld staan. Het geheim blijft.
-func (s *Service) UpdateImportToken(ctx context.Context, actor events.Actor, id uuid.UUID, name, rate *string) (ImportToken, error) {
+// UpdateImportToken wijzigt naam (backlog 107), rem (backlog 97) of de
+// toestemming voor automatische fixes (CF-21) van een sleutel; nil laat het
+// veld staan. Het geheim blijft.
+func (s *Service) UpdateImportToken(ctx context.Context, actor events.Actor, id uuid.UUID, name, rate *string, autoFix *bool) (ImportToken, error) {
 	var oldName, oldRate string
-	if err := s.pool.QueryRow(ctx, `SELECT name, rate FROM security_import_tokens WHERE id = $1`, id).Scan(&oldName, &oldRate); errors.Is(err, pgx.ErrNoRows) {
+	var oldFix bool
+	if err := s.pool.QueryRow(ctx, `SELECT name, rate, auto_fix FROM security_import_tokens WHERE id = $1`, id).Scan(&oldName, &oldRate, &oldFix); errors.Is(err, pgx.ErrNoRows) {
 		return ImportToken{}, ErrNotFound
 	} else if err != nil {
 		return ImportToken{}, err
@@ -195,16 +200,20 @@ func (s *Service) UpdateImportToken(ctx context.Context, actor events.Actor, id 
 		}
 		newRate = r
 	}
-	t, err := scanImportToken(s.pool.QueryRow(ctx, `UPDATE security_import_tokens SET name = $2, rate = $3 WHERE id = $1 RETURNING `+importCols,
-		id, newName, newRate), time.Now())
+	newFix := oldFix
+	if autoFix != nil {
+		newFix = *autoFix
+	}
+	t, err := scanImportToken(s.pool.QueryRow(ctx, `UPDATE security_import_tokens SET name = $2, rate = $3, auto_fix = $4 WHERE id = $1 RETURNING `+importCols,
+		id, newName, newRate, newFix), time.Now())
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ImportToken{}, ErrNotFound
 	}
 	if err != nil {
 		return ImportToken{}, err
 	}
-	if newName != oldName || newRate != oldRate {
-		p := map[string]any{"name": t.Name, "rate": newRate}
+	if newName != oldName || newRate != oldRate || newFix != oldFix {
+		p := map[string]any{"name": t.Name, "rate": newRate, "auto_fix": newFix}
 		if newName != oldName {
 			p["old_name"] = oldName
 		}

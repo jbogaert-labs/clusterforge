@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"runtime/metrics"
 	"strconv"
 	"strings"
 	"time"
@@ -46,6 +47,34 @@ type ppResult struct {
 
 // jsTimeout bounds one JavaScript step.
 const jsTimeout = 5 * time.Second
+
+// JavaScript steps run inside the server process, and goja has no memory
+// limit of its own (security review CF-17). Input and output are capped,
+// at most jsSlots steps run at once, and a watchdog stops a step when the
+// heap grows by more than jsHeapGrowth while it runs.
+const (
+	maxJSValue   = 4 << 20
+	jsSlots      = 4
+	jsWatchEvery = 25 * time.Millisecond
+)
+
+// jsHeapGrowth is a variable only so the test can use a lower limit.
+var jsHeapGrowth uint64 = 256 << 20
+
+var jsSem = make(chan struct{}, jsSlots)
+
+// heapBytes is the live heap, read cheaply from runtime/metrics.
+func heapBytes() uint64 {
+	s := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
+	metrics.Read(s)
+	if s[0].Value.Kind() != metrics.KindUint64 {
+		return 0
+	}
+	return s[0].Value.Uint64()
+}
+
+// errJSMemory is the interrupt value of the memory watchdog.
+const errJSMemory = "geheugen"
 
 func init() {
 	// Discovery rules use the same steps (lld.go).
@@ -333,6 +362,11 @@ func zbxSeconds(s string) (time.Duration, error) {
 // the value as its argument, returning the new value. There is no network
 // or file access; Zabbix.log and console.log do nothing.
 func runJS(script, value string) (string, error) {
+	if len(value) > maxJSValue {
+		return "", fmt.Errorf("JavaScript: de waarde is groter dan %d MiB", maxJSValue>>20)
+	}
+	jsSem <- struct{}{}
+	defer func() { <-jsSem }()
 	vm := goja.New()
 	noop := func(goja.FunctionCall) goja.Value { return goja.Undefined() }
 	z := vm.NewObject()
@@ -343,6 +377,23 @@ func runJS(script, value string) (string, error) {
 	_ = vm.Set("console", con)
 	timer := time.AfterFunc(jsTimeout, func() { vm.Interrupt("tijdslimiet") })
 	defer timer.Stop()
+	stop := make(chan struct{})
+	defer close(stop)
+	go func(base uint64) {
+		t := time.NewTicker(jsWatchEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-t.C:
+				if heapBytes() > base+jsHeapGrowth {
+					vm.Interrupt(errJSMemory)
+					return
+				}
+			}
+		}
+	}(heapBytes())
 	fn, err := vm.RunString("(function (value) {\n" + script + "\n})")
 	if err != nil {
 		return "", fmt.Errorf("JavaScript: %s", jsErr(err))
@@ -358,11 +409,17 @@ func runJS(script, value string) (string, error) {
 	if goja.IsUndefined(res) || goja.IsNull(res) {
 		return "", nil
 	}
+	out := ""
 	if o, ok := res.Export().(map[string]any); ok {
 		b, _ := json.Marshal(o)
-		return string(b), nil
+		out = string(b)
+	} else {
+		out = res.String()
 	}
-	return res.String(), nil
+	if len(out) > maxJSValue {
+		return "", fmt.Errorf("JavaScript: het resultaat is groter dan %d MiB", maxJSValue>>20)
+	}
+	return out, nil
 }
 
 func jsErr(err error) string {
@@ -372,6 +429,9 @@ func jsErr(err error) string {
 	}
 	var in *goja.InterruptedError
 	if errors.As(err, &in) {
+		if v, _ := in.Value().(string); v == errJSMemory {
+			return fmt.Sprintf("script gebruikte meer dan %d MiB geheugen", jsHeapGrowth>>20)
+		}
 		return "script duurde langer dan 5 s"
 	}
 	return err.Error()

@@ -552,7 +552,7 @@ func (s *Server) ImportSecurityScan(w http.ResponseWriter, r *http.Request) {
 		s.securityError(w, r, err)
 		return
 	}
-	s.autoFixImport(run)
+	s.autoFixImport(run, events.User(p.User.ID))
 	writeJSON(w, http.StatusCreated, run)
 }
 
@@ -619,13 +619,14 @@ func (s *Server) UpdateSecurityImportToken(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var in struct {
-		Name *string `json:"name"`
-		Rate *string `json:"rate"`
+		Name    *string `json:"name"`
+		Rate    *string `json:"rate"`
+		AutoFix *bool   `json:"auto_fix"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	t, err := s.security.UpdateImportToken(r.Context(), events.User(p.User.ID), id, in.Name, in.Rate)
+	t, err := s.security.UpdateImportToken(r.Context(), events.User(p.User.ID), id, in.Name, in.Rate, in.AutoFix)
 	if err != nil {
 		s.securityError(w, r, err)
 		return
@@ -871,7 +872,9 @@ func (s *Server) importNmap(w http.ResponseWriter, r *http.Request) {
 		s.securityError(w, r, err)
 		return
 	}
-	s.autoFixImport(run)
+	if t.AutoFix {
+		s.autoFixImport(run, events.Actor{Type: events.System().Type, ID: "importsleutel:" + t.Name})
+	}
 	writeJSON(w, http.StatusCreated, map[string]any{"run_id": run.ID, "hosts_up": run.HostsUp, "open_ports": run.OpenPorts, "findings": run.Findings,
 		"url": "/kwetsbaarheden/scans?tab=uitvoeringen&run=" + run.ID.String()})
 }

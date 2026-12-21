@@ -2,21 +2,12 @@ ClusterForge
 Copyright (C) the ClusterForge authors
 Licensed under the GNU Affero General Public License v3.0 (see LICENSE).
 
-This product includes third-party material:
+ClusterForge ships no templates, configuration or code taken from other monitoring
+systems. The monitoring plugin imports templates and hosts that users export
+from their own systems; its default templates (internal/monitor/shipped*.go)
+are written for ClusterForge and only use the same item key and macro names
+for compatibility.
 
-Zabbix templates
-  Files: internal/monitor/zabbix/*.yaml
-  Source: https://git.zabbix.com/projects/ZBX/repos/zabbix (branch release/7.0, templates/)
-  Copyright (C) Zabbix SIA
-  License: GNU Affero General Public License v3.0
-  The files are unmodified copies, shipped as optional import packs for the
-  monitoring plugin, and are not imported by default. The default templates
-  of the monitoring plugin (internal/monitor/shipped*.go) are written for
-  ClusterForge; they use the same item key and macro names for compatibility,
-  but are not copied from these files. On import, product names in template,
-  item and trigger names are replaced with ClusterForge wording. See internal/monitor/zabbix/README.md for the exact
-  upstream paths and how to update them.
-
-"Zabbix" is a trademark of Zabbix SIA. ClusterForge is not affiliated with or
-endorsed by Zabbix SIA; the name is only used to describe import and
-compatibility features.
+"Zabbix" is a trademark of Zabbix SIA and "Nagios" a trademark of Nagios
+Enterprises. ClusterForge is not affiliated with or endorsed by either; the
+names are only used to describe import and compatibility features.

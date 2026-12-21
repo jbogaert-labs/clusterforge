@@ -17816,7 +17816,7 @@ type MonImportInput struct {
 	Content *string `json:"content,omitempty"`
 	DryRun  *bool   `json:"dry_run,omitempty"`
 
-	// Pack Key of a built-in pack instead of content; all imports every ClusterForge pack, zabbix-all every official Zabbix template
+	// Pack Key of a built-in pack instead of content; all imports every pack
 	Pack *string `json:"pack,omitempty"`
 
 	// Replace Overwrite templates from an earlier import with the same name
@@ -17827,9 +17827,6 @@ type MonImportInput struct {
 type MonImportPack struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
-
-	// Official An unmodified template of Zabbix itself (Zabbix 7.0); the others are the ClusterForge packs for Zabbix
-	Official bool `json:"official"`
 }
 
 // MonImportReport defines model for MonImportReport.

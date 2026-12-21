@@ -17,7 +17,7 @@ import (
 	"strings"
 )
 
-// More native keys that the official template "Linux by Zabbix agent"
+// More native keys that the Linux template of Zabbix
 // reads: interrupts and context switches, logged-in users, installed
 // packages and file checksums.
 

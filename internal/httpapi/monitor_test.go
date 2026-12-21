@@ -21,7 +21,7 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := c.do("GET", "/api/v1/monitor/templates", nil, &off); s != http.StatusNotFound || off.Error != "plugin_off" {
 		t.Fatalf("plugin off: %d %+v", s, off)
 	}
-	if s := c.do("PUT", "/api/v1/plugins/monitoring", map[string]any{"enabled": true}, nil); s != http.StatusOK {
+	if s := c.do("PUT", "/api/v1/plugins/clusterforge-monitoring", map[string]any{"enabled": true}, nil); s != http.StatusOK {
 		t.Fatalf("plugin on: %d", s)
 	}
 	if err := e.api.plugins.Load(t.Context()); err != nil {

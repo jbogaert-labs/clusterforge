@@ -4249,9 +4249,12 @@ const (
 	MonDiscoveryRuleTypeCalculated MonDiscoveryRuleType = "calculated"
 	MonDiscoveryRuleTypeDependent  MonDiscoveryRuleType = "dependent"
 	MonDiscoveryRuleTypeHttp       MonDiscoveryRuleType = "http"
+	MonDiscoveryRuleTypeOdbc       MonDiscoveryRuleType = "odbc"
 	MonDiscoveryRuleTypeScript     MonDiscoveryRuleType = "script"
 	MonDiscoveryRuleTypeSimple     MonDiscoveryRuleType = "simple"
 	MonDiscoveryRuleTypeSnmp       MonDiscoveryRuleType = "snmp"
+	MonDiscoveryRuleTypeSsh        MonDiscoveryRuleType = "ssh"
+	MonDiscoveryRuleTypeTelnet     MonDiscoveryRuleType = "telnet"
 )
 
 // Valid indicates whether the value is a known member of the MonDiscoveryRuleType enum.
@@ -4267,11 +4270,17 @@ func (e MonDiscoveryRuleType) Valid() bool {
 		return true
 	case MonDiscoveryRuleTypeHttp:
 		return true
+	case MonDiscoveryRuleTypeOdbc:
+		return true
 	case MonDiscoveryRuleTypeScript:
 		return true
 	case MonDiscoveryRuleTypeSimple:
 		return true
 	case MonDiscoveryRuleTypeSnmp:
+		return true
+	case MonDiscoveryRuleTypeSsh:
+		return true
+	case MonDiscoveryRuleTypeTelnet:
 		return true
 	default:
 		return false
@@ -4285,9 +4294,12 @@ const (
 	MonDiscoveryRuleInputTypeCalculated MonDiscoveryRuleInputType = "calculated"
 	MonDiscoveryRuleInputTypeDependent  MonDiscoveryRuleInputType = "dependent"
 	MonDiscoveryRuleInputTypeHttp       MonDiscoveryRuleInputType = "http"
+	MonDiscoveryRuleInputTypeOdbc       MonDiscoveryRuleInputType = "odbc"
 	MonDiscoveryRuleInputTypeScript     MonDiscoveryRuleInputType = "script"
 	MonDiscoveryRuleInputTypeSimple     MonDiscoveryRuleInputType = "simple"
 	MonDiscoveryRuleInputTypeSnmp       MonDiscoveryRuleInputType = "snmp"
+	MonDiscoveryRuleInputTypeSsh        MonDiscoveryRuleInputType = "ssh"
+	MonDiscoveryRuleInputTypeTelnet     MonDiscoveryRuleInputType = "telnet"
 )
 
 // Valid indicates whether the value is a known member of the MonDiscoveryRuleInputType enum.
@@ -4303,11 +4315,17 @@ func (e MonDiscoveryRuleInputType) Valid() bool {
 		return true
 	case MonDiscoveryRuleInputTypeHttp:
 		return true
+	case MonDiscoveryRuleInputTypeOdbc:
+		return true
 	case MonDiscoveryRuleInputTypeScript:
 		return true
 	case MonDiscoveryRuleInputTypeSimple:
 		return true
 	case MonDiscoveryRuleInputTypeSnmp:
+		return true
+	case MonDiscoveryRuleInputTypeSsh:
+		return true
+	case MonDiscoveryRuleInputTypeTelnet:
 		return true
 	default:
 		return false
@@ -4503,6 +4521,7 @@ const (
 	MonItemInputTypeDependent  MonItemInputType = "dependent"
 	MonItemInputTypeHttp       MonItemInputType = "http"
 	MonItemInputTypeLog        MonItemInputType = "log"
+	MonItemInputTypeOdbc       MonItemInputType = "odbc"
 	MonItemInputTypeScript     MonItemInputType = "script"
 	MonItemInputTypeSimple     MonItemInputType = "simple"
 	MonItemInputTypeSnmp       MonItemInputType = "snmp"
@@ -4528,6 +4547,8 @@ func (e MonItemInputType) Valid() bool {
 	case MonItemInputTypeHttp:
 		return true
 	case MonItemInputTypeLog:
+		return true
+	case MonItemInputTypeOdbc:
 		return true
 	case MonItemInputTypeScript:
 		return true

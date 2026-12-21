@@ -33,7 +33,7 @@ const (
 const lldMaxEntities = 1000
 
 // DiscoveryRuleTypes are the item types a rule can be read with.
-var DiscoveryRuleTypes = []string{"builtin", "agent", "dependent", "script", "simple", "http", "snmp", "calculated"}
+var DiscoveryRuleTypes = []string{"builtin", "agent", "dependent", "script", "simple", "http", "snmp", "calculated", "ssh", "telnet", "odbc"}
 
 // DiscoveryRule makes items and triggers per discovered thing.
 type DiscoveryRule struct {

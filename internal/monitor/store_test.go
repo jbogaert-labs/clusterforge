@@ -159,7 +159,7 @@ func TestStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(hosts) != 1 || hosts[0].Kind != "node" || hosts[0].ClusterName != "database" || len(hosts[0].Templates) != 1 || hosts[0].Mode != "zabbix" {
+	if len(hosts) != 1 || hosts[0].Kind != "node" || hosts[0].ClusterName != "database" || len(hosts[0].Templates) != 1 || hosts[0].Mode != "cf" {
 		t.Fatalf("hosts: %+v", hosts)
 	}
 	if err := s.DeleteHost(ctx, actor, hosts[0].ID); !errors.Is(err, ErrBuiltin) {

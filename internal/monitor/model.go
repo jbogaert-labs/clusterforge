@@ -566,9 +566,6 @@ func (in *HostInput) normalize(device bool) error {
 			return invalid("een apparaat zonder agent heeft een adres nodig (IP of DNS-naam)")
 		}
 	}
-	if in.Mode == "" {
-		in.Mode = "zabbix"
-	}
 	if err := oneOf("mode", in.Mode, HostModes); err != nil {
 		return err
 	}

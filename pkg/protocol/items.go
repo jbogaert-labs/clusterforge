@@ -66,8 +66,9 @@ type ItemScript struct {
 	Privileged  bool     `json:"privileged,omitempty"`
 }
 
-// ScriptInterpreters are the interpreters a script item may use.
-var ScriptInterpreters = []string{"sh", "bash", "python3", "node"}
+// ScriptInterpreters are the interpreters a script item may use. sh and
+// bash run on Linux only, powershell on the Windows monitoring agent only.
+var ScriptInterpreters = []string{"sh", "bash", "python3", "node", "powershell"}
 
 const (
 	// MaxScriptBytes bounds the content of a script.

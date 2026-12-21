@@ -22,6 +22,8 @@ export type MonDeviceInput = components["schemas"]["MonDeviceInput"];
 export type MonDevice = components["schemas"]["MonDevice"];
 export type MonScript = components["schemas"]["MonScript"];
 export type MonScriptInput = components["schemas"]["MonScriptInput"];
+export type MonAgentKey = components["schemas"]["MonAgentKey"];
+export type MonNewAgentKey = components["schemas"]["MonNewAgentKey"];
 export type MonScriptRun = { value: string; error?: string; took_ms: number };
 export type MonHostInput = components["schemas"]["MonHostInput"];
 export type MonTag = components["schemas"]["MonTag"];
@@ -538,7 +540,30 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
   });
 }
 
+export function useMonAgentKey(hostId: string) {
+  return useQuery({
+    queryKey: [...root, "agent-key", hostId],
+    queryFn: () =>
+      call<{ key: MonAgentKey | null }>(
+        "GET",
+        `/monitor/hosts/${hostId}/agent-key`,
+      ),
+    refetchInterval: 15_000,
+  });
+}
+
+// monAgentCommand is the PowerShell command that installs the monitoring
+// agent on a Windows machine with the key of its host.
+export function monAgentCommand(key: string): string {
+  const origin = window.location.origin;
+  return `$env:CF_MON_SERVER='${origin}'; $env:CF_MON_KEY='${key}'; irm ${origin}/install/monagent.ps1 | iex`;
+}
+
 export const monApi = {
+  createAgentKey: (hostId: string) =>
+    call<MonNewAgentKey>("POST", `/monitor/hosts/${hostId}/agent-key`),
+  deleteAgentKey: (hostId: string) =>
+    call<void>("DELETE", `/monitor/hosts/${hostId}/agent-key`),
   createScript: (b: MonScriptInput) =>
     call<MonScript>("POST", "/monitor/scripts", b),
   updateScript: (id: string, b: MonScriptInput) =>
@@ -692,7 +717,10 @@ export const monApi = {
       `/monitor/proxy-keys/${encodeURIComponent(name)}/approve`,
     ),
   revokeProxyKey: (name: string) =>
-    call<void>("POST", `/monitor/proxy-keys/${encodeURIComponent(name)}/revoke`),
+    call<void>(
+      "POST",
+      `/monitor/proxy-keys/${encodeURIComponent(name)}/revoke`,
+    ),
   deleteProxyKey: (name: string) =>
     call<void>("DELETE", `/monitor/proxy-keys/${encodeURIComponent(name)}`),
   saveProxySecurity: (b: MonProxySecurity) =>

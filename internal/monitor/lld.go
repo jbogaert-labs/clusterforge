@@ -394,8 +394,8 @@ func (s *Service) collectDiscovery(ctx context.Context, cfg *engConfig, now time
 				continue
 			}
 			delay := cfg.delay(h, r.Delay)
-			if r.Type == "dependent" {
-				delay = time.Minute // look at the master every minute
+			if r.Type == "dependent" || (r.Type == "agent" && h.monAgent && h.nodeID == nil) {
+				delay = time.Minute // look at the master or the sent value every minute
 			}
 			s.eng.due[ref] = now.Add(delay)
 			jobs = append(jobs, job{h, r})
@@ -448,6 +448,12 @@ func (s *Service) readRule(ctx context.Context, cfg *engConfig, h *engHost, r *e
 		raw = latest.Value
 	case isBuiltin(r.Type, key) || (r.Type == "builtin"):
 		v, err := s.newBuiltinRun(ctx, now).value(h, key)
+		if err != nil {
+			return "", err
+		}
+		raw = v
+	case r.Type == "agent" && h.nodeID == nil && h.monAgent:
+		v, err := s.sentDiscovery(h.id, r.ID)
 		if err != nil {
 			return "", err
 		}

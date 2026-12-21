@@ -2680,6 +2680,46 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/agent-key:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorAgentKey
+      summary: The key of the monitoring agent of a host, without the key itself; null when it has none (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key]
+                properties:
+                  key: { allOf: [{ $ref: "#/components/schemas/MonAgentKey" }], nullable: true }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorAgentKey
+      summary: Make a new key for the monitoring agent of a host without the ClusterForge agent; an older key stops working (admin)
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNewAgentKey" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorAgentKey
+      summary: Revoke the key of the monitoring agent of a host (admin)
+      responses:
+        "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/hosts/{hostId}:
     parameters:
       - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -26590,7 +26630,7 @@ components:
       properties:
         name: { type: string, description: "Used in the item key cf.script[<name>,<args>]" }
         description: { type: string }
-        interpreter: { type: string, enum: [sh, bash, python3, node] }
+        interpreter: { type: string, enum: [sh, bash, python3, node, powershell] }
         content: { type: string }
         timeout: { type: integer, minimum: 1, maximum: 60, description: Seconds; default 10 }
         privileged: { type: boolean, description: "Run as the agent user instead of nobody" }
@@ -26601,7 +26641,7 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         description: { type: string }
-        interpreter: { type: string, enum: [sh, bash, python3, node] }
+        interpreter: { type: string, enum: [sh, bash, python3, node, powershell] }
         content: { type: string }
         sha256: { type: string }
         timeout: { type: integer }
@@ -26639,12 +26679,34 @@ components:
             authpass: { type: string }
             privproto: { type: string, enum: [DES, AES128, AES192, AES256, AES192C, AES256C] }
             privpass: { type: string }
+        windows: { type: boolean, description: "A Windows machine with the monitoring agent; the answer holds its key once" }
     MonDevice:
       type: object
       required: [host, templates]
       properties:
         host: { $ref: "#/components/schemas/MonHost" }
         templates: { type: array, items: { type: string } }
+        agent_key: { $ref: "#/components/schemas/MonNewAgentKey" }
+    MonAgentKey:
+      type: object
+      required: [host_id, hint, created_by, created_at, last_seen, last_address, agent_version, os, hostname]
+      properties:
+        host_id: { type: string, format: uuid }
+        hint: { type: string, description: The start of the key }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time, nullable: true }
+        last_address: { type: string }
+        agent_version: { type: string }
+        os: { type: string }
+        hostname: { type: string }
+    MonNewAgentKey:
+      allOf:
+        - { $ref: "#/components/schemas/MonAgentKey" }
+        - type: object
+          required: [key]
+          properties:
+            key: { type: string, description: "The key in full; shown only now" }
     MonHost:
       type: object
       required: [id, node_id, name, address, kind, mode, macros, tags, enabled, created_at, cluster_id, cluster_name, templates, proxy, proxy_fixed, proxy_network]

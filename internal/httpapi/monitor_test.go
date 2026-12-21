@@ -10,6 +10,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 // TestMonitorPlugin (plan 20/12): the monitoring plugin is off by default;
@@ -337,6 +338,40 @@ func TestMonitorPlugin(t *testing.T) {
 	}
 	if s := c.do("POST", "/api/v1/monitor/devices", map[string]any{"name": "none", "address": "192.0.2.78"}, nil); s != http.StatusBadRequest {
 		t.Fatalf("device without checks: %d", s)
+	}
+	// A Windows machine with the monitoring agent: the key comes back once,
+	// signs the agent in on its own routes, and stops working when revoked.
+	var win monitor.Device
+	if s := c.do("POST", "/api/v1/monitor/devices", map[string]any{"name": "pc-01", "windows": true}, &win); s != http.StatusCreated || win.AgentKey == nil {
+		t.Fatalf("add windows: %d %+v", s, win)
+	}
+	keyPath := "/api/v1/monitor/hosts/" + win.Host.ID.String() + "/agent-key"
+	if s := v.do("GET", keyPath, nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer agent key: %d", s)
+	}
+	var info map[string]map[string]any
+	if s := c.do("GET", keyPath, nil, &info); s != http.StatusOK || info["key"]["hint"] == "" || info["key"]["key"] != nil {
+		t.Fatalf("agent key info: %d %+v", s, info)
+	}
+	var agentCfg protocol.MonAgentConfig
+	if s, _ := aiCall(t, c, "GET", "/api/v1/monitor/agent/config", win.AgentKey.Key, nil, &agentCfg); s != http.StatusOK || agentCfg.Host != "pc-01" || len(agentCfg.Items) == 0 {
+		t.Fatalf("agent config: %d %+v", s, agentCfg)
+	}
+	var agentRes protocol.MonAgentResult
+	if s, _ := aiCall(t, c, "POST", "/api/v1/monitor/agent/values", win.AgentKey.Key,
+		protocol.MonAgentValues{Version: "test", Values: []protocol.MonAgentValue{{ID: "windows.cpu.util", Value: "5"}}}, &agentRes); s != http.StatusOK || agentRes.Accepted != 1 {
+		t.Fatalf("agent values: %d %+v", s, agentRes)
+	}
+	for _, k := range []string{"", "cfm_wrong", "cfa_" + win.AgentKey.Key[4:]} {
+		if s, _ := aiCall(t, c, "GET", "/api/v1/monitor/agent/config", k, nil, nil); s != http.StatusUnauthorized {
+			t.Fatalf("agent config with %q: %d", k, s)
+		}
+	}
+	if s := c.do("DELETE", keyPath, nil, nil); s != http.StatusNoContent {
+		t.Fatalf("revoke agent key: %d", s)
+	}
+	if s, _ := aiCall(t, c, "GET", "/api/v1/monitor/agent/config", win.AgentKey.Key, nil, nil); s != http.StatusUnauthorized {
+		t.Fatalf("revoked agent key: %d", s)
 	}
 	// Scripts run on the nodes: administrators only, approval by hash.
 	if s := v.do("GET", "/api/v1/monitor/scripts", nil, nil); s != http.StatusForbidden {

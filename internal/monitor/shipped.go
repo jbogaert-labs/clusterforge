@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "3.6"
+const shippedVersion = "3.7"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -57,6 +57,7 @@ func shippedTemplates() []shippedTemplate {
 		linuxBaseTemplate(base),
 		icmpTemplate(icmp),
 		snmpTemplate(snmp),
+		windowsTemplate(TemplateWindows),
 		{
 			input: TemplateInput{Name: ln, Linked: []string{base},
 				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, certificaten, controles van de apps, Compose-projecten, temperatuur, back-ups en afwijkingen van het gewone niveau.",

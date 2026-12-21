@@ -10,6 +10,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Added
+
+- Cluster group for Proxmox hosts: a new cluster type *Proxmox hosts* and a card on **Proxmox → Hosts** that creates the group (or adopts an existing template-less cluster that holds only Proxmox hosts) and adds every Proxmox host without a cluster (`GET`/`POST /api/v1/pve-hosts/group`). ClusterForge deploys nothing on it and nothing runs on the hosts; the firewall plans of the members then open corosync and rpcbind only to the other members instead of the LAN. Creating the group is refused while a host of a Proxmox connection has no agent, unless forced. The firewall plan of a Proxmox host without a cluster now warns that corosync is open to the LAN.
+
 ### Changed
 
 - Monitoring SNMP traps on ClusterForge clusters: devices now send traps to the standard port UDP 162 on the cluster address. The monitoring proxy keeps listening on UDP 10162 as a non-root user, and its unit redirects UDP 162 to 10162 locally (IPv4 and IPv6) while it runs and removes the rule when it stops. Apply the *ClusterForge zelf (HA)* template again to get the new unit.

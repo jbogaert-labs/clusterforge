@@ -13523,5 +13523,20 @@
   "p.monitor.jmx_endpoint_hint": "JMX-items lezen via een Jolokia-agent in de Java-toepassing (JMX over HTTP). Een http(s)-URL hier wint; anders {$JMX.JOLOKIA.URL} van de host, of http://<adres>:8778/jolokia. Een RMI-adres uit een import wordt bewaard maar niet gebruikt.",
   "c.settings.apitokenscard.monitor_api": "Compatibele monitoring-API (lezen)",
   "c.settings.apitokenscard.monitor_api_ack": "Compatibele monitoring-API (lezen en problemen bevestigen)",
-  "c.settings.apitokenscard.monitor_api_hint": "JSON-RPC op POST {origin}/api/v1/monitor/jsonrpc (ook {origin}/api_jsonrpc.php) met dezelfde methoden als de Zabbix-API: host.get, item.get, history.get, trigger.get, problem.get, event.acknowledge … Zo blijven bestaande dashboards en scripts werken. Stuur het token als Authorization: Bearer."
+  "c.settings.apitokenscard.monitor_api_hint": "JSON-RPC op POST {origin}/api/v1/monitor/jsonrpc (ook {origin}/api_jsonrpc.php) met dezelfde methoden als de Zabbix-API: host.get, item.get, history.get, trigger.get, problem.get, event.acknowledge … Zo blijven bestaande dashboards en scripts werken. Stuur het token als Authorization: Bearer.",
+  "c.pve.hostgroup.title": "Clustergroep van de Proxmox-hosts",
+  "c.pve.hostgroup.intro": "Een ClusterForge-cluster van het type Proxmox met de hosts als leden. ClusterForge rolt er niets op uit; de firewall laat de clusterpoorten van Proxmox (corosync, rpcbind) dan alleen van de andere leden toe in plaats van van het hele LAN.",
+  "c.pve.hostgroup.not_yet": "{name} (bestaat nog niet)",
+  "c.pve.hostgroup.convert": "bestaand cluster van Proxmox-hosts, krijgt het type Proxmox",
+  "c.pve.hostgroup.member": "lid",
+  "c.pve.hostgroup.joins": "komt erbij",
+  "c.pve.hostgroup.other": "in {name}, blijft daar",
+  "c.pve.hostgroup.missing": "Zonder agent: {v}. ClusterForge kent die hosts niet als node, dus de firewall van de andere hosts zou corosync voor hen sluiten. Installeer eerst de agent, of maak de groep toch als zo'n host niet in een Proxmox-cluster zit.",
+  "c.pve.hostgroup.create": "Clustergroep maken",
+  "c.pve.hostgroup.update": "Hosts toevoegen",
+  "c.pve.hostgroup.force": "Toch, zonder die hosts",
+  "c.pve.hostgroup.note": "Verandert alleen de inventaris van ClusterForge; op de hosts zelf gebeurt niets. De firewallplannen van de leden passen zich aan en worden toegepast zoals altijd (automatisch of met Toepassen).",
+  "c.pve.hostgroup.confirm_create": "Cluster {name} maken met {hosts}? De firewallplannen van deze hosts laten corosync en rpcbind daarna alleen van de leden toe.",
+  "c.pve.hostgroup.confirm_update": "{hosts} toevoegen aan {name}? De firewallplannen van de leden laten corosync en rpcbind daarna alleen van de leden toe.",
+  "l.inventory.proxmox": "Proxmox-hosts"
 }

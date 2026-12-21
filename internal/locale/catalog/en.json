@@ -10506,5 +10506,7 @@
 "I/O-bezetting drukste schijf": "I/O utilization of the busiest disk",
 "Minimaal beschikbaar geheugen in procent": "Minimum available memory in percent",
 "Vrije inodes in procent: waarschuwing": "Free inodes in percent: warning",
-"Vrije inodes in procent: hoog": "Free inodes in percent: high"
+"Vrije inodes in procent: hoog": "Free inodes in percent: high",
+"%s heeft geen agent: ClusterForge kent die host niet als node, dus het firewallplan van de andere hosts zou corosync voor hem sluiten. Installeer eerst de agent, of maak de groep toch (force) als de host niet in een Proxmox-cluster zit": "%s has no agent: ClusterForge does not know that host as a node, so the firewall plan of the other hosts would close corosync to it. Install the agent first, or make the group anyway (force) if the host is not in a Proxmox cluster",
+"corosync (Proxmox-cluster) staat open voor het hele LAN omdat deze host in geen cluster zit: zet de Proxmox-hosts in hun clustergroep (Proxmox → Hosts), dan laat de firewall corosync en rpcbind alleen van de leden toe": "corosync (Proxmox cluster) is open to the whole LAN because this host is in no cluster: put the Proxmox hosts in their cluster group (Proxmox → Hosts), then the firewall allows corosync and rpcbind only from the members"
 }

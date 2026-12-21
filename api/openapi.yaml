@@ -2802,6 +2802,23 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /monitor/dashboards/query:
+    post:
+      operationId: queryMonitorDashboard
+      summary: Series of dashboard panel queries over a time range, within the hosts the user may see, with optional annotations (plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDashQueryInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDashQueryResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
   /monitor/dashboards/{dashboardId}:
     parameters:
       - { name: dashboardId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -26583,15 +26600,101 @@ components:
         tag: { type: string }
         limit: { type: integer, minimum: 1, maximum: 100 }
         text: { type: string, maxLength: 4000 }
+        queries: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/MonPanelQuery" }, description: Series of the chart panels (timeseries, stat, gauge, bargauge, table, pie) }
+        draw: { type: string, enum: [line, area, bars, points] }
+        stack: { type: boolean }
+        thresholds: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/MonThreshold" } }
+        min: { type: number }
+        max: { type: number }
+        decimals: { type: integer, minimum: 0, maximum: 6 }
+        reduce: { type: string, enum: [last, avg, min, max, sum], description: How stat, gauge, bar gauge, table and pie fold a series into one value }
+        legend: { type: string, enum: [list, table, "off"] }
+        annotations: { type: boolean, description: Show problems and ClusterForge changes on a time series }
+        repeat: { type: string, description: Draw the panel once per chosen value of this dashboard variable }
+    MonThreshold:
+      type: object
+      required: [value, color]
+      properties:
+        value: { type: number }
+        color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+    MonPanelQuery:
+      type: object
+      required: [key]
+      properties:
+        ref: { type: string, pattern: "^[A-Za-z0-9_]{0,16}$" }
+        host_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        tag: { type: string, description: '"name" or "name=value"' }
+        host_var: { type: string, description: Dashboard variable that picks the hosts; the web interface fills it in }
+        key: { type: string, description: "Item key; * matches several items, such as vfs.fs.size[*,pused]" }
+        label: { type: string, maxLength: 128, description: "Series label with {host}, {key} and {name}" }
+        agg: { type: string, enum: [avg, min, max] }
+        color: { type: string }
+        hidden: { type: boolean }
+    MonVariable:
+      type: object
+      required: [name, type]
+      properties:
+        name: { type: string, pattern: "^[a-z][a-z0-9_]{0,30}$" }
+        label: { type: string, maxLength: 64 }
+        type: { type: string, enum: [host, cluster, tag, custom] }
+        tag: { type: string, description: For type tag, the host tag whose values are the choices }
+        options: { type: array, maxItems: 100, items: { type: string } }
+        multi: { type: boolean }
+        include_all: { type: boolean }
+        default: { type: array, maxItems: 100, items: { type: string } }
+    MonDashQueryInput:
+      type: object
+      required: [queries]
+      properties:
+        queries: { type: array, minItems: 1, maxItems: 10, items: { $ref: "#/components/schemas/MonPanelQuery" } }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        points: { type: integer, minimum: 1, maximum: 1000 }
+        annotations: { type: boolean }
+    MonDashSeries:
+      type: object
+      required: [ref, host_id, host, key, name, units, points]
+      properties:
+        ref: { type: string }
+        host_id: { type: string, format: uuid }
+        host: { type: string }
+        key: { type: string }
+        name: { type: string }
+        units: { type: string }
+        points: { type: array, items: { $ref: "#/components/schemas/MonGraphPoint" } }
+    MonDashAnnotation:
+      type: object
+      required: [at, kind, label]
+      properties:
+        at: { type: string, format: date-time }
+        end: { type: string, format: date-time, nullable: true }
+        kind: { type: string, enum: [problem, change] }
+        label: { type: string }
+        severity: { type: integer }
+        host: { type: string }
+    MonDashQueryResult:
+      type: object
+      required: [from, to, step, source, series, annotations, truncated]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        step: { type: integer, format: int64, description: Seconds between points }
+        source: { type: string, enum: [raw, trends] }
+        series: { type: array, items: { $ref: "#/components/schemas/MonDashSeries" } }
+        annotations: { type: array, items: { $ref: "#/components/schemas/MonDashAnnotation" } }
+        truncated: { type: boolean, description: Some series were left out (more than 50 per query or 200 per panel) }
     MonWidget:
       type: object
       required: [id, type, title, w, h, config]
       properties:
         id: { type: string, pattern: "^[A-Za-z0-9_-]{1,40}$" }
-        type: { type: string, enum: [problems, graph, value, hosts, clusters, text] }
+        type: { type: string, enum: [problems, graph, value, hosts, clusters, text, timeseries, stat, gauge, bargauge, table, pie] }
         title: { type: string, maxLength: 128 }
+        x: { type: integer, minimum: 0, maximum: 11, description: Column of the left edge; without x and y the panel goes below the others }
+        y: { type: integer, minimum: 0, maximum: 400, description: Row of the top edge }
         w: { type: integer, minimum: 1, maximum: 12, description: Width in columns of 12 }
-        h: { type: integer, minimum: 1, maximum: 8, description: Height in rows }
+        h: { type: integer, minimum: 1, maximum: 40, description: Height in rows of the grid }
         config: { $ref: "#/components/schemas/MonWidgetConfig" }
     MonInventoryList:
       type: object
@@ -26723,12 +26826,15 @@ components:
         cluster_ids: { type: array, items: { type: string, format: uuid } }
     MonDashboard:
       type: object
-      required: [id, name, description, widgets, is_default, created_at, updated_at]
+      required: [id, name, description, widgets, variables, time_range, refresh, is_default, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         description: { type: string }
         widgets: { type: array, items: { $ref: "#/components/schemas/MonWidget" } }
+        variables: { type: array, items: { $ref: "#/components/schemas/MonVariable" } }
+        time_range: { $ref: "#/components/schemas/MonDashTimeRange" }
+        refresh: { $ref: "#/components/schemas/MonDashRefresh" }
         is_default: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -26738,8 +26844,18 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 128 }
         description: { type: string, maxLength: 1000 }
-        widgets: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/MonWidget" } }
+        widgets: { type: array, maxItems: 60, items: { $ref: "#/components/schemas/MonWidget" } }
+        variables: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/MonVariable" } }
+        time_range: { $ref: "#/components/schemas/MonDashTimeRange" }
+        refresh: { $ref: "#/components/schemas/MonDashRefresh" }
         is_default: { type: boolean }
+    MonDashTimeRange:
+      type: string
+      enum: ["15m", "1h", "3h", "6h", "12h", "1d", "2d", "7d", "30d", "90d", "1y", "2y"]
+      description: The range a dashboard opens with
+    MonDashRefresh:
+      type: string
+      enum: ["off", "30s", "1m", "5m", "15m", "1h"]
     MonMaintenancePeriod:
       type: object
       required: [type, duration]

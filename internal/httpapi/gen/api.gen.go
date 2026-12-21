@@ -4263,6 +4263,120 @@ func (e MonBuiltinKeyGroup) Valid() bool {
 	}
 }
 
+// Defines values for MonDashAnnotationKind.
+const (
+	MonDashAnnotationKindChange  MonDashAnnotationKind = "change"
+	MonDashAnnotationKindProblem MonDashAnnotationKind = "problem"
+)
+
+// Valid indicates whether the value is a known member of the MonDashAnnotationKind enum.
+func (e MonDashAnnotationKind) Valid() bool {
+	switch e {
+	case MonDashAnnotationKindChange:
+		return true
+	case MonDashAnnotationKindProblem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDashQueryResultSource.
+const (
+	MonDashQueryResultSourceRaw    MonDashQueryResultSource = "raw"
+	MonDashQueryResultSourceTrends MonDashQueryResultSource = "trends"
+)
+
+// Valid indicates whether the value is a known member of the MonDashQueryResultSource enum.
+func (e MonDashQueryResultSource) Valid() bool {
+	switch e {
+	case MonDashQueryResultSourceRaw:
+		return true
+	case MonDashQueryResultSourceTrends:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDashRefresh.
+const (
+	MonDashRefreshN15m MonDashRefresh = "15m"
+	MonDashRefreshN1h  MonDashRefresh = "1h"
+	MonDashRefreshN1m  MonDashRefresh = "1m"
+	MonDashRefreshN30s MonDashRefresh = "30s"
+	MonDashRefreshN5m  MonDashRefresh = "5m"
+	MonDashRefreshOff  MonDashRefresh = "off"
+)
+
+// Valid indicates whether the value is a known member of the MonDashRefresh enum.
+func (e MonDashRefresh) Valid() bool {
+	switch e {
+	case MonDashRefreshN15m:
+		return true
+	case MonDashRefreshN1h:
+		return true
+	case MonDashRefreshN1m:
+		return true
+	case MonDashRefreshN30s:
+		return true
+	case MonDashRefreshN5m:
+		return true
+	case MonDashRefreshOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDashTimeRange.
+const (
+	MonDashTimeRangeN12h MonDashTimeRange = "12h"
+	MonDashTimeRangeN15m MonDashTimeRange = "15m"
+	MonDashTimeRangeN1d  MonDashTimeRange = "1d"
+	MonDashTimeRangeN1h  MonDashTimeRange = "1h"
+	MonDashTimeRangeN1y  MonDashTimeRange = "1y"
+	MonDashTimeRangeN2d  MonDashTimeRange = "2d"
+	MonDashTimeRangeN2y  MonDashTimeRange = "2y"
+	MonDashTimeRangeN30d MonDashTimeRange = "30d"
+	MonDashTimeRangeN3h  MonDashTimeRange = "3h"
+	MonDashTimeRangeN6h  MonDashTimeRange = "6h"
+	MonDashTimeRangeN7d  MonDashTimeRange = "7d"
+	MonDashTimeRangeN90d MonDashTimeRange = "90d"
+)
+
+// Valid indicates whether the value is a known member of the MonDashTimeRange enum.
+func (e MonDashTimeRange) Valid() bool {
+	switch e {
+	case MonDashTimeRangeN12h:
+		return true
+	case MonDashTimeRangeN15m:
+		return true
+	case MonDashTimeRangeN1d:
+		return true
+	case MonDashTimeRangeN1h:
+		return true
+	case MonDashTimeRangeN1y:
+		return true
+	case MonDashTimeRangeN2d:
+		return true
+	case MonDashTimeRangeN2y:
+		return true
+	case MonDashTimeRangeN30d:
+		return true
+	case MonDashTimeRangeN3h:
+		return true
+	case MonDashTimeRangeN6h:
+		return true
+	case MonDashTimeRangeN7d:
+		return true
+	case MonDashTimeRangeN90d:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonDiscoveryRuleType.
 const (
 	MonDiscoveryRuleTypeAgent      MonDiscoveryRuleType = "agent"
@@ -4367,16 +4481,16 @@ func (e MonDiscoveryRuleInputType) Valid() bool {
 
 // Defines values for MonGraphSource.
 const (
-	Raw    MonGraphSource = "raw"
-	Trends MonGraphSource = "trends"
+	MonGraphSourceRaw    MonGraphSource = "raw"
+	MonGraphSourceTrends MonGraphSource = "trends"
 )
 
 // Valid indicates whether the value is a known member of the MonGraphSource enum.
 func (e MonGraphSource) Valid() bool {
 	switch e {
-	case Raw:
+	case MonGraphSourceRaw:
 		return true
-	case Trends:
+	case MonGraphSourceTrends:
 		return true
 	default:
 		return false
@@ -4977,6 +5091,27 @@ func (e MonNetDeviceSources) Valid() bool {
 	}
 }
 
+// Defines values for MonPanelQueryAgg.
+const (
+	MonPanelQueryAggAvg MonPanelQueryAgg = "avg"
+	MonPanelQueryAggMax MonPanelQueryAgg = "max"
+	MonPanelQueryAggMin MonPanelQueryAgg = "min"
+)
+
+// Valid indicates whether the value is a known member of the MonPanelQueryAgg enum.
+func (e MonPanelQueryAgg) Valid() bool {
+	switch e {
+	case MonPanelQueryAggAvg:
+		return true
+	case MonPanelQueryAggMax:
+		return true
+	case MonPanelQueryAggMin:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonRemedyMode.
 const (
 	MonRemedyModeAuto    MonRemedyMode = "auto"
@@ -5328,30 +5463,117 @@ func (e MonValueMapMappingsType) Valid() bool {
 	}
 }
 
+// Defines values for MonVariableType.
+const (
+	MonVariableTypeCluster MonVariableType = "cluster"
+	MonVariableTypeCustom  MonVariableType = "custom"
+	MonVariableTypeHost    MonVariableType = "host"
+	MonVariableTypeTag     MonVariableType = "tag"
+)
+
+// Valid indicates whether the value is a known member of the MonVariableType enum.
+func (e MonVariableType) Valid() bool {
+	switch e {
+	case MonVariableTypeCluster:
+		return true
+	case MonVariableTypeCustom:
+		return true
+	case MonVariableTypeHost:
+		return true
+	case MonVariableTypeTag:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonWidgetType.
 const (
-	MonWidgetTypeClusters MonWidgetType = "clusters"
-	MonWidgetTypeGraph    MonWidgetType = "graph"
-	MonWidgetTypeHosts    MonWidgetType = "hosts"
-	MonWidgetTypeProblems MonWidgetType = "problems"
-	MonWidgetTypeText     MonWidgetType = "text"
-	MonWidgetTypeValue    MonWidgetType = "value"
+	MonWidgetTypeBargauge   MonWidgetType = "bargauge"
+	MonWidgetTypeClusters   MonWidgetType = "clusters"
+	MonWidgetTypeGauge      MonWidgetType = "gauge"
+	MonWidgetTypeGraph      MonWidgetType = "graph"
+	MonWidgetTypeHosts      MonWidgetType = "hosts"
+	MonWidgetTypePie        MonWidgetType = "pie"
+	MonWidgetTypeProblems   MonWidgetType = "problems"
+	MonWidgetTypeStat       MonWidgetType = "stat"
+	MonWidgetTypeTable      MonWidgetType = "table"
+	MonWidgetTypeText       MonWidgetType = "text"
+	MonWidgetTypeTimeseries MonWidgetType = "timeseries"
+	MonWidgetTypeValue      MonWidgetType = "value"
 )
 
 // Valid indicates whether the value is a known member of the MonWidgetType enum.
 func (e MonWidgetType) Valid() bool {
 	switch e {
+	case MonWidgetTypeBargauge:
+		return true
 	case MonWidgetTypeClusters:
+		return true
+	case MonWidgetTypeGauge:
 		return true
 	case MonWidgetTypeGraph:
 		return true
 	case MonWidgetTypeHosts:
 		return true
+	case MonWidgetTypePie:
+		return true
 	case MonWidgetTypeProblems:
+		return true
+	case MonWidgetTypeStat:
+		return true
+	case MonWidgetTypeTable:
 		return true
 	case MonWidgetTypeText:
 		return true
+	case MonWidgetTypeTimeseries:
+		return true
 	case MonWidgetTypeValue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonWidgetConfigDraw.
+const (
+	Area   MonWidgetConfigDraw = "area"
+	Bars   MonWidgetConfigDraw = "bars"
+	Line   MonWidgetConfigDraw = "line"
+	Points MonWidgetConfigDraw = "points"
+)
+
+// Valid indicates whether the value is a known member of the MonWidgetConfigDraw enum.
+func (e MonWidgetConfigDraw) Valid() bool {
+	switch e {
+	case Area:
+		return true
+	case Bars:
+		return true
+	case Line:
+		return true
+	case Points:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonWidgetConfigLegend.
+const (
+	MonWidgetConfigLegendList  MonWidgetConfigLegend = "list"
+	MonWidgetConfigLegendOff   MonWidgetConfigLegend = "off"
+	MonWidgetConfigLegendTable MonWidgetConfigLegend = "table"
+)
+
+// Valid indicates whether the value is a known member of the MonWidgetConfigLegend enum.
+func (e MonWidgetConfigLegend) Valid() bool {
+	switch e {
+	case MonWidgetConfigLegendList:
+		return true
+	case MonWidgetConfigLegendOff:
+		return true
+	case MonWidgetConfigLegendTable:
 		return true
 	default:
 		return false
@@ -5388,6 +5610,33 @@ func (e MonWidgetConfigRange) Valid() bool {
 	case MonWidgetConfigRangeN7d:
 		return true
 	case MonWidgetConfigRangeN90d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonWidgetConfigReduce.
+const (
+	MonWidgetConfigReduceAvg  MonWidgetConfigReduce = "avg"
+	MonWidgetConfigReduceLast MonWidgetConfigReduce = "last"
+	MonWidgetConfigReduceMax  MonWidgetConfigReduce = "max"
+	MonWidgetConfigReduceMin  MonWidgetConfigReduce = "min"
+	MonWidgetConfigReduceSum  MonWidgetConfigReduce = "sum"
+)
+
+// Valid indicates whether the value is a known member of the MonWidgetConfigReduce enum.
+func (e MonWidgetConfigReduce) Valid() bool {
+	switch e {
+	case MonWidgetConfigReduceAvg:
+		return true
+	case MonWidgetConfigReduceLast:
+		return true
+	case MonWidgetConfigReduceMax:
+		return true
+	case MonWidgetConfigReduceMin:
+		return true
+	case MonWidgetConfigReduceSum:
 		return true
 	default:
 		return false
@@ -17586,6 +17835,63 @@ type MonCompareReport struct {
 	ZabbixVersion string           `json:"zabbix_version"`
 }
 
+// MonDashAnnotation defines model for MonDashAnnotation.
+type MonDashAnnotation struct {
+	At       time.Time                    `json:"at"`
+	End      nullable.Nullable[time.Time] `json:"end,omitempty"`
+	Host     *string                      `json:"host,omitempty"`
+	Kind     MonDashAnnotationKind        `json:"kind"`
+	Label    string                       `json:"label"`
+	Severity *int                         `json:"severity,omitempty"`
+}
+
+// MonDashAnnotationKind defines model for MonDashAnnotation.Kind.
+type MonDashAnnotationKind string
+
+// MonDashQueryInput defines model for MonDashQueryInput.
+type MonDashQueryInput struct {
+	Annotations *bool           `json:"annotations,omitempty"`
+	From        *time.Time      `json:"from,omitempty"`
+	Points      *int            `json:"points,omitempty"`
+	Queries     []MonPanelQuery `json:"queries"`
+	To          *time.Time      `json:"to,omitempty"`
+}
+
+// MonDashQueryResult defines model for MonDashQueryResult.
+type MonDashQueryResult struct {
+	Annotations []MonDashAnnotation      `json:"annotations"`
+	From        time.Time                `json:"from"`
+	Series      []MonDashSeries          `json:"series"`
+	Source      MonDashQueryResultSource `json:"source"`
+
+	// Step Seconds between points
+	Step int64     `json:"step"`
+	To   time.Time `json:"to"`
+
+	// Truncated Some series were left out (more than 50 per query or 200 per panel)
+	Truncated bool `json:"truncated"`
+}
+
+// MonDashQueryResultSource defines model for MonDashQueryResult.Source.
+type MonDashQueryResultSource string
+
+// MonDashRefresh defines model for MonDashRefresh.
+type MonDashRefresh string
+
+// MonDashSeries defines model for MonDashSeries.
+type MonDashSeries struct {
+	Host   string             `json:"host"`
+	HostId openapi_types.UUID `json:"host_id"`
+	Key    string             `json:"key"`
+	Name   string             `json:"name"`
+	Points []MonGraphPoint    `json:"points"`
+	Ref    string             `json:"ref"`
+	Units  string             `json:"units"`
+}
+
+// MonDashTimeRange The range a dashboard opens with
+type MonDashTimeRange string
+
 // MonDashboard defines model for MonDashboard.
 type MonDashboard struct {
 	CreatedAt   time.Time          `json:"created_at"`
@@ -17593,16 +17899,26 @@ type MonDashboard struct {
 	Id          openapi_types.UUID `json:"id"`
 	IsDefault   bool               `json:"is_default"`
 	Name        string             `json:"name"`
-	UpdatedAt   time.Time          `json:"updated_at"`
-	Widgets     []MonWidget        `json:"widgets"`
+	Refresh     MonDashRefresh     `json:"refresh"`
+
+	// TimeRange The range a dashboard opens with
+	TimeRange MonDashTimeRange `json:"time_range"`
+	UpdatedAt time.Time        `json:"updated_at"`
+	Variables []MonVariable    `json:"variables"`
+	Widgets   []MonWidget      `json:"widgets"`
 }
 
 // MonDashboardInput defines model for MonDashboardInput.
 type MonDashboardInput struct {
-	Description *string     `json:"description,omitempty"`
-	IsDefault   *bool       `json:"is_default,omitempty"`
-	Name        string      `json:"name"`
-	Widgets     []MonWidget `json:"widgets"`
+	Description *string         `json:"description,omitempty"`
+	IsDefault   *bool           `json:"is_default,omitempty"`
+	Name        string          `json:"name"`
+	Refresh     *MonDashRefresh `json:"refresh,omitempty"`
+
+	// TimeRange The range a dashboard opens with
+	TimeRange *MonDashTimeRange `json:"time_range,omitempty"`
+	Variables *[]MonVariable    `json:"variables,omitempty"`
+	Widgets   []MonWidget       `json:"widgets"`
 }
 
 // MonDiscoveryRule defines model for MonDiscoveryRule.
@@ -18527,6 +18843,31 @@ type MonNoiseRow struct {
 	TriggerId nullable.Nullable[openapi_types.UUID] `json:"trigger_id"`
 }
 
+// MonPanelQuery defines model for MonPanelQuery.
+type MonPanelQuery struct {
+	Agg       *MonPanelQueryAgg                     `json:"agg,omitempty"`
+	ClusterId nullable.Nullable[openapi_types.UUID] `json:"cluster_id,omitempty"`
+	Color     *string                               `json:"color,omitempty"`
+	Hidden    *bool                                 `json:"hidden,omitempty"`
+	HostIds   *[]openapi_types.UUID                 `json:"host_ids,omitempty"`
+
+	// HostVar Dashboard variable that picks the hosts; the web interface fills it in
+	HostVar *string `json:"host_var,omitempty"`
+
+	// Key Item key; * matches several items, such as vfs.fs.size[*,pused]
+	Key string `json:"key"`
+
+	// Label Series label with {host}, {key} and {name}
+	Label *string `json:"label,omitempty"`
+	Ref   *string `json:"ref,omitempty"`
+
+	// Tag "name" or "name=value"
+	Tag *string `json:"tag,omitempty"`
+}
+
+// MonPanelQueryAgg defines model for MonPanelQuery.Agg.
+type MonPanelQueryAgg string
+
 // MonProblem defines model for MonProblem.
 type MonProblem struct {
 	AcknowledgedAt nullable.Nullable[time.Time] `json:"acknowledged_at"`
@@ -18953,6 +19294,12 @@ type MonTestRunInput struct {
 	HostId openapi_types.UUID `json:"host_id"`
 }
 
+// MonThreshold defines model for MonThreshold.
+type MonThreshold struct {
+	Color string  `json:"color"`
+	Value float32 `json:"value"`
+}
+
 // MonTopRow defines model for MonTopRow.
 type MonTopRow struct {
 	Acked int `json:"acked"`
@@ -19042,11 +19389,28 @@ type MonValueMap struct {
 // MonValueMapMappingsType defines model for MonValueMap.Mappings.Type.
 type MonValueMapMappingsType string
 
+// MonVariable defines model for MonVariable.
+type MonVariable struct {
+	Default    *[]string `json:"default,omitempty"`
+	IncludeAll *bool     `json:"include_all,omitempty"`
+	Label      *string   `json:"label,omitempty"`
+	Multi      *bool     `json:"multi,omitempty"`
+	Name       string    `json:"name"`
+	Options    *[]string `json:"options,omitempty"`
+
+	// Tag For type tag
+	Tag  *string         `json:"tag,omitempty"`
+	Type MonVariableType `json:"type"`
+}
+
+// MonVariableType defines model for MonVariable.Type.
+type MonVariableType string
+
 // MonWidget defines model for MonWidget.
 type MonWidget struct {
 	Config MonWidgetConfig `json:"config"`
 
-	// H Height in rows
+	// H Height in rows of the grid
 	H     int           `json:"h"`
 	Id    string        `json:"id"`
 	Title string        `json:"title"`
@@ -19054,6 +19418,12 @@ type MonWidget struct {
 
 	// W Width in columns of 12
 	W int `json:"w"`
+
+	// X Column of the left edge; without x and y the panel goes below the others
+	X *int `json:"x,omitempty"`
+
+	// Y Row of the top edge
+	Y *int `json:"y,omitempty"`
 }
 
 // MonWidgetType defines model for MonWidget.Type.
@@ -19061,19 +19431,46 @@ type MonWidgetType string
 
 // MonWidgetConfig defines model for MonWidgetConfig.
 type MonWidgetConfig struct {
-	ClusterId   *openapi_types.UUID   `json:"cluster_id,omitempty"`
-	HostId      *openapi_types.UUID   `json:"host_id,omitempty"`
-	Key         *string               `json:"key,omitempty"`
-	Limit       *int                  `json:"limit,omitempty"`
-	MinSeverity *int                  `json:"min_severity,omitempty"`
-	Range       *MonWidgetConfigRange `json:"range,omitempty"`
-	Tag         *string               `json:"tag,omitempty"`
-	Text        *string               `json:"text,omitempty"`
-	Units       *string               `json:"units,omitempty"`
+	// Annotations Show problems and ClusterForge changes on a time series
+	Annotations *bool                  `json:"annotations,omitempty"`
+	ClusterId   *openapi_types.UUID    `json:"cluster_id,omitempty"`
+	Decimals    *int                   `json:"decimals,omitempty"`
+	Draw        *MonWidgetConfigDraw   `json:"draw,omitempty"`
+	HostId      *openapi_types.UUID    `json:"host_id,omitempty"`
+	Key         *string                `json:"key,omitempty"`
+	Legend      *MonWidgetConfigLegend `json:"legend,omitempty"`
+	Limit       *int                   `json:"limit,omitempty"`
+	Max         *float32               `json:"max,omitempty"`
+	Min         *float32               `json:"min,omitempty"`
+	MinSeverity *int                   `json:"min_severity,omitempty"`
+
+	// Queries Series of the chart panels (timeseries
+	Queries *[]MonPanelQuery      `json:"queries,omitempty"`
+	Range   *MonWidgetConfigRange `json:"range,omitempty"`
+
+	// Reduce How stat
+	Reduce *MonWidgetConfigReduce `json:"reduce,omitempty"`
+
+	// Repeat Draw the panel once per chosen value of this dashboard variable
+	Repeat     *string         `json:"repeat,omitempty"`
+	Stack      *bool           `json:"stack,omitempty"`
+	Tag        *string         `json:"tag,omitempty"`
+	Text       *string         `json:"text,omitempty"`
+	Thresholds *[]MonThreshold `json:"thresholds,omitempty"`
+	Units      *string         `json:"units,omitempty"`
 }
+
+// MonWidgetConfigDraw defines model for MonWidgetConfig.Draw.
+type MonWidgetConfigDraw string
+
+// MonWidgetConfigLegend defines model for MonWidgetConfig.Legend.
+type MonWidgetConfigLegend string
 
 // MonWidgetConfigRange defines model for MonWidgetConfig.Range.
 type MonWidgetConfigRange string
+
+// MonWidgetConfigReduce How stat
+type MonWidgetConfigReduce string
 
 // NavUsage defines model for NavUsage.
 type NavUsage struct {
@@ -26287,6 +26684,9 @@ type UpdateMonitorActionJSONRequestBody = MonActionInput
 // CreateMonitorDashboardJSONRequestBody defines body for CreateMonitorDashboard for application/json ContentType.
 type CreateMonitorDashboardJSONRequestBody = MonDashboardInput
 
+// QueryMonitorDashboardJSONRequestBody defines body for QueryMonitorDashboard for application/json ContentType.
+type QueryMonitorDashboardJSONRequestBody = MonDashQueryInput
+
 // UpdateMonitorDashboardJSONRequestBody defines body for UpdateMonitorDashboard for application/json ContentType.
 type UpdateMonitorDashboardJSONRequestBody = MonDashboardInput
 
@@ -28089,6 +28489,9 @@ type ServerInterface interface {
 	// CreateMonitorDashboard Add a dashboard (admin, plugin monitoring)
 	// (POST /monitor/dashboards)
 	CreateMonitorDashboard(w http.ResponseWriter, r *http.Request)
+	// QueryMonitorDashboard Series of dashboard panel queries over a time range, within the hosts the user may see, with optional annotations (plugin monitoring)
+	// (POST /monitor/dashboards/query)
+	QueryMonitorDashboard(w http.ResponseWriter, r *http.Request)
 	// DeleteMonitorDashboard Delete a dashboard (admin, plugin monitoring)
 	// (DELETE /monitor/dashboards/{dashboardId})
 	DeleteMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID)
@@ -31917,6 +32320,12 @@ func (_ Unimplemented) ListMonitorDashboards(w http.ResponseWriter, r *http.Requ
 // CreateMonitorDashboard Add a dashboard (admin, plugin monitoring)
 // (POST /monitor/dashboards)
 func (_ Unimplemented) CreateMonitorDashboard(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// QueryMonitorDashboard Series of dashboard panel queries over a time range, within the hosts the user may see, with optional annotations (plugin monitoring)
+// (POST /monitor/dashboards/query)
+func (_ Unimplemented) QueryMonitorDashboard(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46052,6 +46461,20 @@ func (siw *ServerInterfaceWrapper) CreateMonitorDashboard(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// QueryMonitorDashboard operation middleware
+func (siw *ServerInterfaceWrapper) QueryMonitorDashboard(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.QueryMonitorDashboard(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteMonitorDashboard operation middleware
 func (siw *ServerInterfaceWrapper) DeleteMonitorDashboard(w http.ResponseWriter, r *http.Request) {
 
@@ -55989,6 +56412,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/dashboards", wrapper.CreateMonitorDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/dashboards/query", wrapper.QueryMonitorDashboard)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/dashboards/{dashboardId}", wrapper.DeleteMonitorDashboard)

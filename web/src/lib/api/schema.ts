@@ -2250,6 +2250,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a device without an agent with ping, website and/or SNMP checks, linked to the shipped templates (admin, plugin monitoring) */
+        post: operations["addMonitorDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/hosts/{hostId}": {
         parameters: {
             query?: never;
@@ -2502,6 +2519,42 @@ export interface paths {
         put?: never;
         /** Add an alert action (admin, plugin monitoring) */
         post: operations["createMonitorAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/actions/{actionId}/alert-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test alarm through the channels of every step of an action (admin, plugin monitoring) */
+        post: operations["sendMonitorAlertTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/alert-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the notifications did with an alarm (a test alarm or a problem id) and its deliveries per channel (plugin monitoring) */
+        get: operations["getMonitorAlertDeliveries"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -24919,6 +24972,40 @@ export interface components {
             /** @description Fix the proxy of this host; empty lets ClusterForge choose, absent leaves it */
             proxy?: string | null;
         };
+        MonDeviceInput: {
+            /** @description Defaults to the host of the URL for a website */
+            name?: string;
+            /** @description IP address or DNS name; with only a website check it comes from the URL */
+            address?: string;
+            /** @description Fix the proxy; empty lets ClusterForge choose */
+            proxy?: string;
+            tags?: components["schemas"]["MonTag"][];
+            ping?: boolean;
+            web?: {
+                url: string;
+                /** @description HTTP codes that are fine, such as 200-399,403; empty keeps 200-399 */
+                status_ok?: string;
+            } | null;
+            snmp?: {
+                /** @enum {string} */
+                version?: "1" | "2c" | "3";
+                port?: number;
+                community?: string;
+                secname?: string;
+                /** @enum {string} */
+                seclevel?: "noAuthNoPriv" | "authNoPriv" | "authPriv";
+                /** @enum {string} */
+                authproto?: "MD5" | "SHA1" | "SHA224" | "SHA256" | "SHA384" | "SHA512";
+                authpass?: string;
+                /** @enum {string} */
+                privproto?: "DES" | "AES128" | "AES192" | "AES256" | "AES192C" | "AES256C";
+                privpass?: string;
+            } | null;
+        };
+        MonDevice: {
+            host: components["schemas"]["MonHost"];
+            templates: string[];
+        };
         MonHost: {
             /** Format: uuid */
             id: string;
@@ -25097,6 +25184,32 @@ export interface components {
             repeat_minutes?: number;
             /** @description Notification channel ids; empty sends to every channel */
             channels: string[];
+        };
+        MonAlertTest: {
+            ref: string;
+            action: string;
+            /** Format: date-time */
+            at: string;
+            all_channels: boolean;
+            channels: string[];
+        };
+        MonAlertDeliveries: {
+            ref: string;
+            outcomes: {
+                /** Format: date-time */
+                at: string;
+                /** @enum {string} */
+                outcome: "sent" | "bundled" | "repeat" | "muted" | "limited" | "quiet";
+                channels: number;
+                title: string;
+            }[];
+            deliveries: {
+                /** Format: date-time */
+                at: string;
+                channel: string;
+                kind: string;
+                ok: boolean;
+            }[];
         };
         MonAction: {
             /** Format: uuid */
@@ -31127,6 +31240,34 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    addMonitorDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonDeviceInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDevice"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
     updateMonitorHost: {
         parameters: {
             query?: never;
@@ -31577,6 +31718,56 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    sendMonitorAlertTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent off; follow it with /monitor/alert-deliveries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonAlertTest"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMonitorAlertDeliveries: {
+        parameters: {
+            query: {
+                ref: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonAlertDeliveries"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
         };
     };
     updateMonitorAction: {

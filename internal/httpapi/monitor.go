@@ -155,6 +155,9 @@ func maskMonitor(v any) any {
 		return x.Masked()
 	case monitor.Item:
 		return x.Masked()
+	case monitor.Device:
+		x.Host = x.Host.Masked()
+		return x
 	}
 	return v
 }

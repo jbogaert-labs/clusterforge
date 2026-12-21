@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
 import { askConfirm } from "@/components/Confirm";
 import {
   Empty,
@@ -26,20 +27,27 @@ import {
   type MonAction,
   type MonActionInput,
   type MonActionStep,
+  type MonAlertTest,
   type MonTag,
   monApi,
   useMonActions,
+  useMonAlertDeliveries,
   useMonHosts,
   useMonMutation,
 } from "@/lib/monitor";
 import { useNotify } from "@/lib/notify";
-import { tr } from "@/lib/tr";
+import { fmtLocale, tr } from "@/lib/tr";
 
 // Alert actions of the monitoring plugin: which problems go to which
 // notification channels, with escalation steps, reminders and messages on
 // acknowledgement and recovery. Follows internal/monitor/actions.go.
 
-type Channel = { id: string; name: string; kind: string };
+type Channel = {
+  id: string;
+  name: string;
+  kind: string;
+  last?: { at: string; ok: boolean; error?: string; test?: boolean; fails?: number };
+};
 
 function useChannels(): Channel[] {
   const q = useNotify();
@@ -47,7 +55,116 @@ function useChannels(): Channel[] {
     id: c.id,
     name: c.name,
     kind: c.kind,
+    last: c.last,
   }));
+}
+
+// ChannelsCard shows the notification channels the alarms can use and
+// whether their last delivery arrived, so a broken channel is seen here
+// and not only when an alarm goes missing.
+function ChannelsCard({ chans }: { chans: Channel[] }) {
+  if (chans.length === 0) {
+    return (
+      <Alert>
+        {tr("p.monitor.alert_no_channels")}{" "}
+        <Link href="/instellingen#meldingen" className="underline">
+          {tr("p.monitor.alert_settings")}
+        </Link>
+      </Alert>
+    );
+  }
+  const failing = chans.filter((c) => c.last && !c.last.ok);
+  return (
+    <Card>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="font-semibold">{tr("p.monitor.alert_channels")}</h2>
+        <Link href="/instellingen#meldingen" className="text-sm text-blue-600 hover:underline dark:text-blue-400">
+          {tr("p.monitor.alert_settings")}
+        </Link>
+      </div>
+      {failing.length > 0 && (
+        <div className="mb-2">
+          <Alert>{tr("p.monitor.alert_failing", { names: failing.map((c) => c.name).join(", ") })}</Alert>
+        </div>
+      )}
+      <ul className="grid gap-1 text-sm sm:grid-cols-2">
+        {chans.map((c) => (
+          <li key={c.id} className="flex items-center gap-2">
+            <Badge tone={!c.last ? "slate" : c.last.ok ? "green" : "red"}>
+              {!c.last ? tr("p.monitor.alert_never") : c.last.ok ? tr("p.monitor.alert_ok") : tr("p.monitor.alert_failed")}
+            </Badge>
+            <span className="font-medium">{c.name}</span>
+            <span className="text-xs text-slate-500">
+              {c.kind}
+              {c.last && ` · ${new Date(c.last.at).toLocaleString(fmtLocale())}`}
+              {c.last && !c.last.ok && (c.last.fails ?? 0) > 1 && ` · ${tr("p.monitor.alert_fails", { n: c.last.fails ?? 0 })}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+// AlertTestModal sends a test alarm through an action and follows it until
+// every channel answered.
+function AlertTestModal({ action, onClose }: { action: MonAction; onClose: () => void }) {
+  const send = useMonMutation((id: string) => monApi.sendAlertTest(id));
+  const [test, setTest] = useState<MonAlertTest | null>(null);
+  const [started, setStarted] = useState(0);
+  const [now, setNow] = useState(0);
+  const waiting = !!test && now - started < 120_000;
+  const q = useMonAlertDeliveries(test?.ref ?? null, waiting);
+  const outcome = q.data?.outcomes.at(-1);
+  const done = !!outcome && outcome.outcome !== "sent" ? true : !!outcome && (q.data?.deliveries.length ?? 0) >= outcome.channels;
+  useEffect(() => {
+    if (!test || done) return;
+    const t = setInterval(() => setNow(Date.now()), 3000);
+    return () => clearInterval(t);
+  }, [test, done]);
+  const start = () =>
+    send.mutate(action.id, {
+      onSuccess: (r) => {
+        const at = Date.now();
+        setTest(r as MonAlertTest);
+        setStarted(at);
+        setNow(at);
+      },
+    });
+  return (
+    <Modal title={tr("p.monitor.alert_test_title", { name: action.name })} onClose={onClose}>
+      <div className="space-y-3 text-sm">
+        <p className="text-slate-600 dark:text-slate-300">{tr("p.monitor.alert_test_intro")}</p>
+        {send.error && <Alert>{send.error.message}</Alert>}
+        {test && (
+          <div className="space-y-2">
+            {!outcome ? (
+              <p>{waiting ? tr("p.monitor.alert_test_waiting") : tr("p.monitor.alert_test_nothing")}</p>
+            ) : (
+              <p>{tr(`p.monitor.alert_outcome_${outcome.outcome}`)}</p>
+            )}
+            <ul className="space-y-1">
+              {(q.data?.deliveries ?? []).map((d, i) => (
+                <li key={i} className="flex items-center gap-2">
+                  <Badge tone={d.ok ? "green" : "red"}>{d.ok ? tr("p.monitor.alert_ok") : tr("p.monitor.alert_failed")}</Badge>
+                  {d.channel} <span className="text-xs text-slate-500">{d.kind}</span>
+                </li>
+              ))}
+            </ul>
+            {done && (q.data?.deliveries ?? []).some((d) => !d.ok) && <Alert>{tr("p.monitor.alert_test_check")}</Alert>}
+          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {tr("common.sluiten")}
+          </Button>
+          <Button onClick={start} disabled={send.isPending || (waiting && !done)}>
+            {test ? tr("p.monitor.alert_test_again") : tr("p.monitor.alert_test_send")}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
 }
 
 function channelNames(ids: string[], chans: Channel[]): string {
@@ -62,6 +179,7 @@ export default function MonitorActionsPage() {
   const q = useMonActions();
   const chans = useChannels();
   const [edit, setEdit] = useState<MonAction | "new" | null>(null);
+  const [testing, setTesting] = useState<MonAction | null>(null);
   const del = useMonMutation((id: string) => monApi.deleteAction(id));
   const toggle = useMonMutation((a: MonAction) =>
     monApi.updateAction(a.id, { ...toInput(a), enabled: !a.enabled }),
@@ -81,6 +199,7 @@ export default function MonitorActionsPage() {
         }
       />
       <Alert kind="info">{tr("p.monitor.action_how")}</Alert>
+      <ChannelsCard chans={chans} />
       <Card>
         <QueryState q={q}>
           {q.data && q.data.length === 0 ? (
@@ -152,6 +271,9 @@ export default function MonitorActionsPage() {
                               ? tr("p.monitor.action_disable")
                               : tr("p.monitor.action_enable")}
                           </Button>
+                          <Button variant="ghost" onClick={() => setTesting(a)}>
+                            {tr("p.monitor.alert_test_button")}
+                          </Button>
                           <Button variant="ghost" onClick={() => setEdit(a)}>
                             {tr("common.bewerken")}
                           </Button>
@@ -182,6 +304,7 @@ export default function MonitorActionsPage() {
           )}
         </QueryState>
       </Card>
+      {testing && <AlertTestModal action={testing} onClose={() => setTesting(null)} />}
       {edit && (
         <ActionModal
           action={edit === "new" ? null : edit}

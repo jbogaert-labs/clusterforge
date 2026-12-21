@@ -4236,6 +4236,36 @@ func (e MetricsRange) Valid() bool {
 	}
 }
 
+// Defines values for MonAlertDeliveriesOutcomesOutcome.
+const (
+	Bundled MonAlertDeliveriesOutcomesOutcome = "bundled"
+	Limited MonAlertDeliveriesOutcomesOutcome = "limited"
+	Muted   MonAlertDeliveriesOutcomesOutcome = "muted"
+	Quiet   MonAlertDeliveriesOutcomesOutcome = "quiet"
+	Repeat  MonAlertDeliveriesOutcomesOutcome = "repeat"
+	Sent    MonAlertDeliveriesOutcomesOutcome = "sent"
+)
+
+// Valid indicates whether the value is a known member of the MonAlertDeliveriesOutcomesOutcome enum.
+func (e MonAlertDeliveriesOutcomesOutcome) Valid() bool {
+	switch e {
+	case Bundled:
+		return true
+	case Limited:
+		return true
+	case Muted:
+		return true
+	case Quiet:
+		return true
+	case Repeat:
+		return true
+	case Sent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonBIExportFormat.
 const (
 	MonBIExportFormatCsv     MonBIExportFormat = "csv"
@@ -4512,6 +4542,108 @@ func (e MonDashTimeRange) Valid() bool {
 	case MonDashTimeRangeN7d:
 		return true
 	case MonDashTimeRangeN90d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDeviceInputSnmpAuthproto.
+const (
+	MD5    MonDeviceInputSnmpAuthproto = "MD5"
+	SHA1   MonDeviceInputSnmpAuthproto = "SHA1"
+	SHA224 MonDeviceInputSnmpAuthproto = "SHA224"
+	SHA256 MonDeviceInputSnmpAuthproto = "SHA256"
+	SHA384 MonDeviceInputSnmpAuthproto = "SHA384"
+	SHA512 MonDeviceInputSnmpAuthproto = "SHA512"
+)
+
+// Valid indicates whether the value is a known member of the MonDeviceInputSnmpAuthproto enum.
+func (e MonDeviceInputSnmpAuthproto) Valid() bool {
+	switch e {
+	case MD5:
+		return true
+	case SHA1:
+		return true
+	case SHA224:
+		return true
+	case SHA256:
+		return true
+	case SHA384:
+		return true
+	case SHA512:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDeviceInputSnmpPrivproto.
+const (
+	AES128  MonDeviceInputSnmpPrivproto = "AES128"
+	AES192  MonDeviceInputSnmpPrivproto = "AES192"
+	AES192C MonDeviceInputSnmpPrivproto = "AES192C"
+	AES256  MonDeviceInputSnmpPrivproto = "AES256"
+	AES256C MonDeviceInputSnmpPrivproto = "AES256C"
+	DES     MonDeviceInputSnmpPrivproto = "DES"
+)
+
+// Valid indicates whether the value is a known member of the MonDeviceInputSnmpPrivproto enum.
+func (e MonDeviceInputSnmpPrivproto) Valid() bool {
+	switch e {
+	case AES128:
+		return true
+	case AES192:
+		return true
+	case AES192C:
+		return true
+	case AES256:
+		return true
+	case AES256C:
+		return true
+	case DES:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDeviceInputSnmpSeclevel.
+const (
+	AuthNoPriv   MonDeviceInputSnmpSeclevel = "authNoPriv"
+	AuthPriv     MonDeviceInputSnmpSeclevel = "authPriv"
+	NoAuthNoPriv MonDeviceInputSnmpSeclevel = "noAuthNoPriv"
+)
+
+// Valid indicates whether the value is a known member of the MonDeviceInputSnmpSeclevel enum.
+func (e MonDeviceInputSnmpSeclevel) Valid() bool {
+	switch e {
+	case AuthNoPriv:
+		return true
+	case AuthPriv:
+		return true
+	case NoAuthNoPriv:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDeviceInputSnmpVersion.
+const (
+	MonDeviceInputSnmpVersionN1  MonDeviceInputSnmpVersion = "1"
+	MonDeviceInputSnmpVersionN2c MonDeviceInputSnmpVersion = "2c"
+	MonDeviceInputSnmpVersionN3  MonDeviceInputSnmpVersion = "3"
+)
+
+// Valid indicates whether the value is a known member of the MonDeviceInputSnmpVersion enum.
+func (e MonDeviceInputSnmpVersion) Valid() bool {
+	switch e {
+	case MonDeviceInputSnmpVersionN1:
+		return true
+	case MonDeviceInputSnmpVersionN2c:
+		return true
+	case MonDeviceInputSnmpVersionN3:
 		return true
 	default:
 		return false
@@ -17916,6 +18048,35 @@ type MonActionTest struct {
 	Channels []string `json:"channels"`
 }
 
+// MonAlertDeliveries defines model for MonAlertDeliveries.
+type MonAlertDeliveries struct {
+	Deliveries []struct {
+		At      time.Time `json:"at"`
+		Channel string    `json:"channel"`
+		Kind    string    `json:"kind"`
+		Ok      bool      `json:"ok"`
+	} `json:"deliveries"`
+	Outcomes []struct {
+		At       time.Time                         `json:"at"`
+		Channels int                               `json:"channels"`
+		Outcome  MonAlertDeliveriesOutcomesOutcome `json:"outcome"`
+		Title    string                            `json:"title"`
+	} `json:"outcomes"`
+	Ref string `json:"ref"`
+}
+
+// MonAlertDeliveriesOutcomesOutcome defines model for MonAlertDeliveries.Outcomes.Outcome.
+type MonAlertDeliveriesOutcomesOutcome string
+
+// MonAlertTest defines model for MonAlertTest.
+type MonAlertTest struct {
+	Action      string    `json:"action"`
+	AllChannels bool      `json:"all_channels"`
+	At          time.Time `json:"at"`
+	Channels    []string  `json:"channels"`
+	Ref         string    `json:"ref"`
+}
+
 // MonAvailabilityRow defines model for MonAvailabilityRow.
 type MonAvailabilityRow struct {
 	// Availability Percentage of the period without an open problem
@@ -18143,6 +18304,54 @@ type MonDashboardInput struct {
 	Variables *[]MonVariable    `json:"variables,omitempty"`
 	Widgets   []MonWidget       `json:"widgets"`
 }
+
+// MonDevice defines model for MonDevice.
+type MonDevice struct {
+	Host      MonHost  `json:"host"`
+	Templates []string `json:"templates"`
+}
+
+// MonDeviceInput defines model for MonDeviceInput.
+type MonDeviceInput struct {
+	// Address IP address or DNS name; with only a website check it comes from the URL
+	Address *string `json:"address,omitempty"`
+
+	// Name Defaults to the host of the URL for a website
+	Name *string `json:"name,omitempty"`
+	Ping *bool   `json:"ping,omitempty"`
+
+	// Proxy Fix the proxy; empty lets ClusterForge choose
+	Proxy *string `json:"proxy,omitempty"`
+	Snmp  nullable.Nullable[struct {
+		Authpass  *string                      `json:"authpass,omitempty"`
+		Authproto *MonDeviceInputSnmpAuthproto `json:"authproto,omitempty"`
+		Community *string                      `json:"community,omitempty"`
+		Port      *int                         `json:"port,omitempty"`
+		Privpass  *string                      `json:"privpass,omitempty"`
+		Privproto *MonDeviceInputSnmpPrivproto `json:"privproto,omitempty"`
+		Seclevel  *MonDeviceInputSnmpSeclevel  `json:"seclevel,omitempty"`
+		Secname   *string                      `json:"secname,omitempty"`
+		Version   *MonDeviceInputSnmpVersion   `json:"version,omitempty"`
+	}] `json:"snmp,omitempty"`
+	Tags *[]MonTag `json:"tags,omitempty"`
+	Web  nullable.Nullable[struct {
+		// StatusOk HTTP codes that are fine, such as 200-399,403; empty keeps 200-399
+		StatusOk *string `json:"status_ok,omitempty"`
+		Url      string  `json:"url"`
+	}] `json:"web,omitempty"`
+}
+
+// MonDeviceInputSnmpAuthproto defines model for MonDeviceInput.Snmp.Authproto.
+type MonDeviceInputSnmpAuthproto string
+
+// MonDeviceInputSnmpPrivproto defines model for MonDeviceInput.Snmp.Privproto.
+type MonDeviceInputSnmpPrivproto string
+
+// MonDeviceInputSnmpSeclevel defines model for MonDeviceInput.Snmp.Seclevel.
+type MonDeviceInputSnmpSeclevel string
+
+// MonDeviceInputSnmpVersion defines model for MonDeviceInput.Snmp.Version.
+type MonDeviceInputSnmpVersion string
 
 // MonDiscoveryRule defines model for MonDiscoveryRule.
 type MonDiscoveryRule struct {
@@ -25731,6 +25940,11 @@ type GetMapParams struct {
 // GetMapParamsLayer defines parameters for GetMap.
 type GetMapParamsLayer string
 
+// GetMonitorAlertDeliveriesParams defines parameters for GetMonitorAlertDeliveries.
+type GetMonitorAlertDeliveriesParams struct {
+	Ref string `form:"ref" json:"ref"`
+}
+
 // GetMonitorFirewallLogsParams defines parameters for GetMonitorFirewallLogs.
 type GetMonitorFirewallLogsParams struct {
 	Window *GetMonitorFirewallLogsParamsWindow `form:"window,omitempty" json:"window,omitempty"`
@@ -26945,6 +27159,9 @@ type QueryMonitorDashboardJSONRequestBody = MonDashQueryInput
 
 // UpdateMonitorDashboardJSONRequestBody defines body for UpdateMonitorDashboard for application/json ContentType.
 type UpdateMonitorDashboardJSONRequestBody = MonDashboardInput
+
+// AddMonitorDeviceJSONRequestBody defines body for AddMonitorDevice for application/json ContentType.
+type AddMonitorDeviceJSONRequestBody = MonDeviceInput
 
 // UpdateMonitorDiscoveryRuleJSONRequestBody defines body for UpdateMonitorDiscoveryRule for application/json ContentType.
 type UpdateMonitorDiscoveryRuleJSONRequestBody = MonDiscoveryRuleInput
@@ -28739,6 +28956,12 @@ type ServerInterface interface {
 	// UpdateMonitorAction Change an alert action (admin, plugin monitoring)
 	// (PUT /monitor/actions/{actionId})
 	UpdateMonitorAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID)
+	// SendMonitorAlertTest Send a test alarm through the channels of every step of an action (admin, plugin monitoring)
+	// (POST /monitor/actions/{actionId}/alert-test)
+	SendMonitorAlertTest(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID)
+	// GetMonitorAlertDeliveries What the notifications did with an alarm (a test alarm or a problem id) and its deliveries per channel (plugin monitoring)
+	// (GET /monitor/alert-deliveries)
+	GetMonitorAlertDeliveries(w http.ResponseWriter, r *http.Request, params GetMonitorAlertDeliveriesParams)
 	// ListMonitorBIExports Scheduled CSV/Parquet exports of the BI tables with their files (admin, plugin monitoring)
 	// (GET /monitor/bi-exports)
 	ListMonitorBIExports(w http.ResponseWriter, r *http.Request)
@@ -28778,6 +29001,9 @@ type ServerInterface interface {
 	// UpdateMonitorDashboard Change a dashboard (admin, plugin monitoring)
 	// (PUT /monitor/dashboards/{dashboardId})
 	UpdateMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID)
+	// AddMonitorDevice Add a device without an agent with ping, website and/or SNMP checks, linked to the shipped templates (admin, plugin monitoring)
+	// (POST /monitor/devices)
+	AddMonitorDevice(w http.ResponseWriter, r *http.Request)
 	// DeleteMonitorDiscoveryRule Delete a discovery rule and the items and triggers it made (admin, plugin monitoring)
 	// (DELETE /monitor/discovery/{ruleId})
 	DeleteMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
@@ -32600,6 +32826,18 @@ func (_ Unimplemented) UpdateMonitorAction(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// SendMonitorAlertTest Send a test alarm through the channels of every step of an action (admin, plugin monitoring)
+// (POST /monitor/actions/{actionId}/alert-test)
+func (_ Unimplemented) SendMonitorAlertTest(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorAlertDeliveries What the notifications did with an alarm (a test alarm or a problem id) and its deliveries per channel (plugin monitoring)
+// (GET /monitor/alert-deliveries)
+func (_ Unimplemented) GetMonitorAlertDeliveries(w http.ResponseWriter, r *http.Request, params GetMonitorAlertDeliveriesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMonitorBIExports Scheduled CSV/Parquet exports of the BI tables with their files (admin, plugin monitoring)
 // (GET /monitor/bi-exports)
 func (_ Unimplemented) ListMonitorBIExports(w http.ResponseWriter, r *http.Request) {
@@ -32675,6 +32913,12 @@ func (_ Unimplemented) GetMonitorDashboard(w http.ResponseWriter, r *http.Reques
 // UpdateMonitorDashboard Change a dashboard (admin, plugin monitoring)
 // (PUT /monitor/dashboards/{dashboardId})
 func (_ Unimplemented) UpdateMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddMonitorDevice Add a device without an agent with ping, website and/or SNMP checks, linked to the shipped templates (admin, plugin monitoring)
+// (POST /monitor/devices)
+func (_ Unimplemented) AddMonitorDevice(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46786,6 +47030,65 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorAction(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// SendMonitorAlertTest operation middleware
+func (siw *ServerInterfaceWrapper) SendMonitorAlertTest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "actionId" -------------
+	var actionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "actionId", chi.URLParam(r, "actionId"), &actionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendMonitorAlertTest(w, r, actionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorAlertDeliveries operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorAlertDeliveries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMonitorAlertDeliveriesParams
+
+	// ------------- Required query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorAlertDeliveries(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorBIExports operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorBIExports(w http.ResponseWriter, r *http.Request) {
 
@@ -47052,6 +47355,20 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorDashboard(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMonitorDashboard(w, r, dashboardId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddMonitorDevice operation middleware
+func (siw *ServerInterfaceWrapper) AddMonitorDevice(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddMonitorDevice(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -56991,6 +57308,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/monitor/hosts", wrapper.CreateMonitorHost)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/devices", wrapper.AddMonitorDevice)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/hosts/{hostId}", wrapper.DeleteMonitorHost)
 	})
 	r.Group(func(r chi.Router) {
@@ -57043,6 +57363,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/actions", wrapper.CreateMonitorAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/actions/{actionId}/alert-test", wrapper.SendMonitorAlertTest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/alert-deliveries", wrapper.GetMonitorAlertDeliveries)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/actions/{actionId}", wrapper.DeleteMonitorAction)

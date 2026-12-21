@@ -69,6 +69,10 @@ type Message struct {
 	// Channels limits the message to these channel ids (alert actions of
 	// the monitoring plugin); nil sends to every channel that wants it.
 	Channels []string
+	// Ref ties the message to what it is about (the id of a monitoring
+	// problem or of a test alarm), so its outcome and deliveries can be
+	// looked up. Does not go out.
+	Ref string
 }
 
 // KindEmail is a channel that mails through the Postfix relay that

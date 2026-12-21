@@ -10,15 +10,33 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Added
+
+- **Monitoring: test alarms per alert action.** A *Test alarm* button on the alert actions page sends a test through the same path as a real alarm and shows, per channel, whether it was delivered, or why it was held (quiet hours, muted, rate limit, bundled). The page also lists every notification channel with its last delivery and failures. Notification log entries and deliveries now carry a reference (problem id or test id) so an alarm can be traced end to end (`POST /monitor/actions/{id}/alert-test`, `GET /monitor/alert-deliveries`; migration 00285).
+- **Monitoring: add a device with its checks in one step.** *Add device* now asks what to monitor (ping, a website, SNMP v1/v2c/v3) and links the shipped templates with the right host macros; SNMP community and passphrases are stored as secret macros (`POST /monitor/devices`).
+- **Monitoring: accepted HTTP codes per website.** The *ClusterForge website* template has a `{$WEB.STATUS.OK}` macro (default `200-399`), so a site behind a LAN-only access list can be watched with `200-399,403` without a false "site returns an error". `count()` gained an `in` operator for such lists (shipped templates 3.4).
+
 ### Security
 
-- **Own key per monitoring proxy (review CF-06, part 1).** Monitoring proxies shared one token and one NATS user, so one proxy could take the checks of another. Each proxy now signs in with its own key (ed25519 nkey, kept in its state directory) and may only use its own subjects (`cf.mon.proxy.<name>.>`); the server picks a proxy for work any proxy may do instead of a shared queue. Existing proxies register their key once with the shared token and switch to it, without interruption. **Monitoring → Proxies → Proxy keys** shows the keys, approves a new proxy and revokes one (its connections close at once). When every proxy has a key, turn the shared token off there; the server refuses that while an alive proxy still lacks a key. Migration `00285`. The ClusterForge HA template keeps the key in `/var/lib/cf-clusterforge/monproxy`; `compose.yaml` in the new volume `monproxy`.
+- **Own key per monitoring proxy (review CF-06, part 1).** Monitoring proxies shared one token and one NATS user, so one proxy could take the checks of another. Each proxy now signs in with its own key (ed25519 nkey, kept in its state directory) and may only use its own subjects (`cf.mon.proxy.<name>.>`); the server picks a proxy for work any proxy may do instead of a shared queue. Existing proxies register their key once with the shared token and switch to it, without interruption. **Monitoring → Proxies → Proxy keys** shows the keys, approves a new proxy and revokes one (its connections close at once). When every proxy has a key, turn the shared token off there; the server refuses that while an alive proxy still lacks a key. Migration `00286`. The ClusterForge HA template keeps the key in `/var/lib/cf-clusterforge/monproxy`; `compose.yaml` in the new volume `monproxy`.
 
 ## [0.21.0] - 2026-12-21
 
-This release fixes the findings of an independent security review and adds monitoring dashboards with a free layout, import from Nagios, an OData feed and scheduled CSV and Parquet exports for BI tools and a cluster group for Proxmox hosts.
+This release fixes most findings of an independent security review (see *Still open from the security review* below) and adds monitoring dashboards with a free layout, import from Nagios, an OData feed and scheduled CSV and Parquet exports for BI tools and a cluster group for Proxmox hosts.
 
 Migrations 00280 to 00284 run on start. **Update the agents** after the server (Nodes → *Update agents*): file sync keys are confined to their target directory, the agent can trust the server by its pinned key over HTTPS, and temperatures carry the sensor driver. Agents from before keep working with the updated server, also before they are updated. Then apply the templates once: on *ClusterForge zelf (HA)* this closes the metrics and log stores to other hosts, on PostgreSQL and media clusters it sets the cluster contract (SeaweedFS restarts, so plan a short window). Local sign-in and standalone installations are unchanged; see *Security* for the few cases that need a setting (reverse proxy addresses, an SSO issuer on `http://`, automatic fixes through import keys).
+
+**Still open from the security review.** These findings are fixed only in part or not yet, and are planned for the next releases:
+
+- CF-06: monitoring proxies still read the database and share one proxy token and one NATS user. Next: a key per proxy that can be revoked, a NATS user per proxy limited to its own subjects, and no database access on the proxy.
+- CF-07 / CF-14: the sender protocol has no key per host (only `allowed_hosts`), and SSH host keys are pinned per check, not stored centrally.
+- CF-08: the move export is not encrypted to the receiving node.
+- CF-09: no notification on SSO link and unlink.
+- CF-11: no one-time node tokens.
+- CF-12: the NATS key, the monitoring proxy token, secret macros and the CSRF token are not sealed with the master key.
+- CF-15: images are not signed and not pulled by digest.
+- CF-16: no TLS for Galera and PostgreSQL between hosts, no etcd authentication, no VRRP firewall rule.
+- CF-20: no separate operator role.
 
 ### Added
 

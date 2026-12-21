@@ -48,7 +48,9 @@ const (
 // en "werkt weer" (wie hoorde dat iets plat lag, moet dat meteen zien).
 var standalone = map[string]bool{"daily": true, "weekly": true, "remind": true, "service.up": true, "certificates": true, "test": true,
 	// Reminders of an alert action repeat on purpose.
-	"monitor.problem_escalated": true}
+	"monitor.problem_escalated": true,
+	// A test alarm goes out every time it is asked for.
+	"monitor.alert_test": true}
 
 // eventLabels zijn de namen van meldingen die niet uit het logboek komen.
 var eventLabels = map[string]string{
@@ -247,8 +249,8 @@ func (s *Service) logOutcome(ctx context.Context, m Message, outcome string, cha
 	if len(title) > 300 {
 		title = title[:300]
 	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO notify_log (ts, event, level, title, key, outcome, channels) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		s.Now(), m.Event, m.Level, title, msgKey(m), outcome, channels); err != nil {
+	if _, err := s.pool.Exec(ctx, `INSERT INTO notify_log (ts, event, level, title, key, outcome, channels, ref) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		s.Now(), m.Event, m.Level, title, msgKey(m), outcome, channels, m.Ref); err != nil {
 		s.log.Warn("meldingen: logboek van meldingen schrijven mislukt", "err", err)
 	}
 }

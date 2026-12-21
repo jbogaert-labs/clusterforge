@@ -2455,6 +2455,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/bi-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scheduled CSV/Parquet exports of the BI tables with their files (admin, plugin monitoring) */
+        get: operations["listMonitorBIExports"];
+        put?: never;
+        /** Add a scheduled export (admin, plugin monitoring) */
+        post: operations["createMonitorBIExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/bi-exports/{exportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a scheduled export (admin, plugin monitoring) */
+        put: operations["updateMonitorBIExport"];
+        post?: never;
+        /** Remove a scheduled export and its files (admin, plugin monitoring) */
+        delete: operations["deleteMonitorBIExport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/bi-exports/{exportId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write a file for the export now (admin, plugin monitoring) */
+        post: operations["runMonitorBIExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/bi-exports/{exportId}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        /** Download a file of an export (admin, plugin monitoring) */
+        get: operations["downloadMonitorBIExportFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/dashboards": {
         parameters: {
             query?: never;
@@ -25439,6 +25516,55 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        MonBIExportInput: {
+            name: string;
+            /** @enum {string} */
+            table: "Hosts" | "Items" | "Problems" | "HourlyTrends" | "DailyTrends";
+            /** @enum {string} */
+            format: "csv" | "parquet";
+            /** @enum {string} */
+            schedule: "hourly" | "daily" | "weekly";
+            /** @description OData $filter on the table; trend tables add the period of the run themselves */
+            filter?: string;
+            /** @description Files to keep (0 = 14) */
+            keep?: number;
+            enabled?: boolean;
+        };
+        MonBIExportFile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            period_from: string | null;
+            /** Format: date-time */
+            period_to: string | null;
+            rows: number;
+            size: number;
+        };
+        MonBIExport: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            table: "Hosts" | "Items" | "Problems" | "HourlyTrends" | "DailyTrends";
+            /** @enum {string} */
+            format: "csv" | "parquet";
+            /** @enum {string} */
+            schedule: "hourly" | "daily" | "weekly";
+            filter: string;
+            keep: number;
+            enabled: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            next_run_at: string | null;
+            /** Format: date-time */
+            last_run_at: string | null;
+            last_error: string;
+            files: components["schemas"]["MonBIExportFile"][];
+        };
         MonDashboardInput: {
             name: string;
             description?: string;
@@ -31272,6 +31398,161 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorBIExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonBIExport"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createMonitorBIExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonBIExportInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonBIExport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorBIExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonBIExportInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonBIExport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorBIExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    runMonitorBIExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK, with last_error set when the run failed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonBIExport"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    downloadMonitorBIExportFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV or Parquet file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

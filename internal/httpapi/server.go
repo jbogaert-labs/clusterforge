@@ -644,6 +644,7 @@ func (s *Server) Handler() http.Handler {
 		api.Get("/monitor/odata/", s.monitorOData)
 		api.Get("/monitor/odata/{set}", s.monitorOData)
 		api.Get("/monitor/odata/{set}/{op}", s.monitorOData)
+		api.Get("/monitor/bi-files/{exportId}", s.monitorBIFile)
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
 		// Jonas 1/12, punt 1: dezelfde scope geeft de geschiedenis als
 		// tabellen voor Power BI of Excel.

@@ -521,6 +521,8 @@ var Known = map[string]Spec{
 	"monitor.service_deleted":      {CategoryStatus, "Monitoring: dienst verwijderd"},
 	"monitor.dashboard_saved":      {CategoryStatus, "Monitoring: dashboard bewaard"},
 	"monitor.dashboard_deleted":    {CategoryStatus, "Monitoring: dashboard verwijderd"},
+	"monitor.bi_export_saved":      {CategoryStatus, "Monitoring: BI-export bewaard"},
+	"monitor.bi_export_deleted":    {CategoryStatus, "Monitoring: BI-export verwijderd"},
 	"monitor.maintenance_saved":    {CategoryStatus, "Monitoring: onderhoudsvenster bewaard"},
 	"monitor.maintenance_deleted":  {CategoryStatus, "Monitoring: onderhoudsvenster verwijderd"},
 	"monitor.action_saved":         {CategoryStatus, "Monitoring: alarmactie bewaard"},

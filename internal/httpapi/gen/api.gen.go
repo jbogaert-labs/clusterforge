@@ -18107,6 +18107,15 @@ type MonProxyStats struct {
 	// SenderReceived Values received with the sender protocol since the proxy started
 	SenderReceived *int64 `json:"sender_received,omitempty"`
 
+	// SnmptrapPort The UDP port of the SNMP trap receiver; absent when off
+	SnmptrapPort *int `json:"snmptrap_port,omitempty"`
+
+	// SnmptrapsReceived SNMP traps received since the proxy started
+	SnmptrapsReceived *int64 `json:"snmptraps_received,omitempty"`
+
+	// SnmptrapsRefused SNMP traps refused: wrong community, unknown sender or no matching item
+	SnmptrapsRefused *int64 `json:"snmptraps_refused,omitempty"`
+
 	// SyslogDropped Syslog lines dropped: VictoriaLogs was too slow or away
 	SyslogDropped *int64 `json:"syslog_dropped,omitempty"`
 

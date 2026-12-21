@@ -24409,6 +24409,18 @@ export interface components {
             sender_port?: number;
             /**
              * Format: int64
+             * @description SNMP traps received since the proxy started
+             */
+            snmptraps_received?: number;
+            /**
+             * Format: int64
+             * @description SNMP traps refused: wrong community, unknown sender or no matching item
+             */
+            snmptraps_refused?: number;
+            /** @description The UDP port of the SNMP trap receiver; absent when off */
+            snmptrap_port?: number;
+            /**
+             * Format: int64
              * @description Messages waiting in the proxy's NATS subscriptions
              */
             nats_pending?: number;

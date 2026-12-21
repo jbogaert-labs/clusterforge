@@ -2729,6 +2729,36 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /monitor/actions/{actionId}/alert-test:
+    parameters:
+      - { name: actionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: sendMonitorAlertTest
+      summary: Send a test alarm through the channels of every step of an action (admin, plugin monitoring)
+      responses:
+        "200":
+          description: Sent off; follow it with /monitor/alert-deliveries
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonAlertTest" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/alert-deliveries:
+    get:
+      operationId: getMonitorAlertDeliveries
+      summary: What the notifications did with an alarm (a test alarm or a problem id) and its deliveries per channel (plugin monitoring)
+      parameters:
+        - { name: ref, in: query, required: true, schema: { type: string, maxLength: 64 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonAlertDeliveries" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
   /monitor/actions/{actionId}:
     parameters:
       - { name: actionId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -26453,6 +26483,40 @@ components:
         after_minutes: { type: integer, minimum: 0, description: Minutes after the problem opened }
         repeat_minutes: { type: integer, minimum: 0, description: Repeat until acknowledged; 0 sends once }
         channels: { type: array, items: { type: string }, description: Notification channel ids; empty sends to every channel }
+    MonAlertTest:
+      type: object
+      required: [ref, action, at, all_channels, channels]
+      properties:
+        ref: { type: string }
+        action: { type: string }
+        at: { type: string, format: date-time }
+        all_channels: { type: boolean }
+        channels: { type: array, items: { type: string } }
+    MonAlertDeliveries:
+      type: object
+      required: [ref, outcomes, deliveries]
+      properties:
+        ref: { type: string }
+        outcomes:
+          type: array
+          items:
+            type: object
+            required: [at, outcome, channels, title]
+            properties:
+              at: { type: string, format: date-time }
+              outcome: { type: string, enum: [sent, bundled, repeat, muted, limited, quiet] }
+              channels: { type: integer }
+              title: { type: string }
+        deliveries:
+          type: array
+          items:
+            type: object
+            required: [at, channel, kind, ok]
+            properties:
+              at: { type: string, format: date-time }
+              channel: { type: string }
+              kind: { type: string }
+              ok: { type: boolean }
     MonAction:
       type: object
       required: [id, name, enabled, position, conditions, steps, on_recovery, on_ack, created_at, updated_at, open_matches]

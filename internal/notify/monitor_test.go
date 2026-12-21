@@ -85,3 +85,24 @@ func TestMonitorReportMessage(t *testing.T) {
 		t.Fatalf("top: %q", m.Body)
 	}
 }
+
+// A test alarm goes to the channels of its action and carries its
+// reference; a problem message carries the problem id.
+func TestMonitorAlertTestMessage(t *testing.T) {
+	e := audit.Entry{Action: "monitor.alert_test", Payload: map[string]any{
+		"notify": true, "ref": "test:1", "action": "Team", "name": "Testalarm", "severity": float64(3), "channels": []any{"mail"},
+	}}
+	m, ok := monitorMessage(e)
+	if !ok || m.Ref != "test:1" || len(m.Channels) != 1 || m.Channels[0] != "mail" || m.Title != "Testalarm: ClusterForge Monitoring" {
+		t.Fatalf("test alarm: %+v %v", m, ok)
+	}
+	if k, _, _ := ProblemKey(e); k != "" {
+		t.Fatalf("a test alarm is no problem: %q", k)
+	}
+	p := audit.Entry{Action: "monitor.problem_opened", Payload: map[string]any{
+		"problem_id": "p9", "name": "down", "host": "h", "severity": float64(4), "notify": true,
+	}}
+	if m, _ := monitorMessage(p); m.Ref != "p9" {
+		t.Fatalf("problem ref: %q", m.Ref)
+	}
+}

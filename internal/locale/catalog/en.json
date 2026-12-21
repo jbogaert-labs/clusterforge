@@ -10618,5 +10618,13 @@
 "Monitoring: BI-export bewaard": "Monitoring: BI export saved",
 "Monitoring: BI-export verwijderd": "Monitoring: BI export removed",
 "BI-export %s bewaard (%s als %s, %s)": "BI export %s saved (%s as %s, %s)",
-"BI-export %s verwijderd": "BI export %s removed"
+"BI-export %s verwijderd": "BI export %s removed",
+"meldingen zijn niet beschikbaar": "notifications are not available",
+"ongeldige verwijzing": "invalid reference",
+"Monitoring: testalarm": "Monitoring: test alarm",
+"Testalarm via alarmactie %s": "Test alarm via alert action %s",
+"Testalarm": "Test alarm",
+"Testalarm: ClusterForge Monitoring": "Test alarm: ClusterForge Monitoring",
+"Dit is een test. Komt dit bericht aan, dan bereiken alarmen van de monitoring dit kanaal.": "This is a test. If this message arrives, monitoring alarms reach this channel.",
+"Dit is een test van alarmactie %s. Komt dit bericht aan, dan bereiken haar alarmen dit kanaal.": "This is a test of alert action %s. If this message arrives, its alarms reach this channel."
 }

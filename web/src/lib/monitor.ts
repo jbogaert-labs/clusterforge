@@ -351,6 +351,21 @@ export function useMonBIExports() {
   });
 }
 
+export type MonAlertTest = components["schemas"]["MonAlertTest"];
+export type MonAlertDeliveries = components["schemas"]["MonAlertDeliveries"];
+
+// useMonAlertDeliveries follows what happened to an alarm (a test alarm
+// or a problem id); poll keeps asking while it is not delivered yet.
+export function useMonAlertDeliveries(ref: string | null, poll: boolean) {
+  return useQuery({
+    queryKey: [...root, "alert-deliveries", ref],
+    queryFn: () =>
+      call<MonAlertDeliveries>("GET", `/monitor/alert-deliveries?ref=${encodeURIComponent(ref ?? "")}`),
+    enabled: !!ref,
+    refetchInterval: poll ? 3000 : false,
+  });
+}
+
 export function useMonScheduledReports() {
   return useQuery({
     queryKey: [...root, "reports-scheduled"],
@@ -487,6 +502,8 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
 }
 
 export const monApi = {
+  sendAlertTest: (actionId: string) =>
+    call<MonAlertTest>("POST", `/monitor/actions/${actionId}/alert-test`),
   createBIExport: (b: MonBIExportInput) =>
     call<MonBIExport>("POST", "/monitor/bi-exports", b),
   updateBIExport: (id: string, b: MonBIExportInput) =>

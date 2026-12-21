@@ -298,6 +298,28 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := v.do("POST", "/api/v1/monitor/problems/"+dev.ID.String()+"/ack", map[string]any{"message": "x"}, nil); s != http.StatusForbidden {
 		t.Fatalf("limited ack: %d", s)
 	}
+	// Test alarms: only an admin sends one; the delivery log is not for a
+	// limited viewer and needs a sane reference.
+	var acts []monitor.Action
+	if s := c.do("GET", "/api/v1/monitor/actions", nil, &acts); s != http.StatusOK || len(acts) == 0 {
+		t.Fatalf("actions: %d %d", s, len(acts))
+	}
+	var at monitor.AlertTest
+	if s := v.do("POST", "/api/v1/monitor/actions/"+acts[0].ID.String()+"/alert-test", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer alert test: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/actions/"+acts[0].ID.String()+"/alert-test", nil, &at); s != http.StatusOK || at.Ref == "" {
+		t.Fatalf("alert test: %d %+v", s, at)
+	}
+	if s := c.do("GET", "/api/v1/monitor/alert-deliveries?ref="+at.Ref, nil, nil); s != http.StatusOK {
+		t.Fatalf("alert deliveries: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/monitor/alert-deliveries?ref="+strings.Repeat("x", 65), nil, nil); s != http.StatusBadRequest {
+		t.Fatalf("alert deliveries long ref: %d", s)
+	}
+	if s := v.do("GET", "/api/v1/monitor/alert-deliveries?ref="+at.Ref, nil, nil); s != http.StatusForbidden {
+		t.Fatalf("limited alert deliveries: %d", s)
+	}
 	var gm monitor.MonMap
 	if s := c.do("POST", "/api/v1/monitor/maps/generate", map[string]any{"name": "All"}, &gm); s != http.StatusCreated || len(gm.Elements) == 0 {
 		t.Fatalf("generate map: %d %+v", s, gm)

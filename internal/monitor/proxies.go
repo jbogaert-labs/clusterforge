@@ -87,6 +87,9 @@ func (s *Service) ProxyAuth(token string) bool {
 	if s.enabled != nil && !s.enabled() {
 		return false
 	}
+	if !s.shared.on() {
+		return false
+	}
 	s.px.mu.Lock()
 	want := s.px.token
 	s.px.mu.Unlock()
@@ -122,9 +125,16 @@ func (s *Service) Run(ctx context.Context) {
 		s.log.Warn("monitoring: geen NATS-verbinding")
 		return
 	}
-	sub, err := nc.Subscribe(SubjectHello, func(m *nats.Msg) {
+	if _, err := s.ProxySecuritySettings(ctx); err != nil {
+		s.log.Warn("monitoring: aanmeldinstellingen van proxy's lezen mislukt", "err", err)
+	}
+	onHello := func(m *nats.Msg) {
 		var h Hello
 		if err := json.Unmarshal(m.Data, &h); err != nil || h.Name == "" {
+			return
+		}
+		// On its own subject a proxy can only speak for itself.
+		if n := proxyFromSubject(m.Subject); n != "" && n != h.Name {
 			return
 		}
 		c, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -140,12 +150,31 @@ func (s *Service) Run(ctx context.Context) {
 				s.log.Warn("monitoring: hosts verdelen mislukt", "err", err)
 			}
 		}
+	}
+	for _, subject := range []string{SubjectHello, SubjectProxyHello("*")} {
+		sub, err := nc.Subscribe(subject, onHello)
+		if err != nil {
+			s.log.Warn("monitoring: luisteren naar proxies mislukt", "err", err)
+			return
+		}
+		defer func() { _ = sub.Unsubscribe() }()
+	}
+	esub, err := nc.QueueSubscribe(SubjectEnroll, serverQueue, func(m *nats.Msg) {
+		var req EnrollRequest
+		res := EnrollReply{Error: "ongeldige aanvraag"}
+		if err := json.Unmarshal(m.Data, &req); err == nil {
+			c, cancel := context.WithTimeout(ctx, 10*time.Second)
+			res = s.Enroll(c, req, "")
+			cancel()
+		}
+		data, _ := json.Marshal(res)
+		_ = m.Respond(data)
 	})
 	if err != nil {
-		s.log.Warn("monitoring: luisteren naar proxies mislukt", "err", err)
+		s.log.Warn("monitoring: luisteren naar sleutels van proxy's mislukt", "err", err)
 		return
 	}
-	defer func() { _ = sub.Unsubscribe() }()
+	defer func() { _ = esub.Unsubscribe() }()
 	if tsub, err := s.listenTraps(ctx, nc); err != nil {
 		s.log.Warn("monitoring: luisteren naar verstuurde waarden mislukt", "err", err)
 	} else {
@@ -154,6 +183,9 @@ func (s *Service) Run(ctx context.Context) {
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
 	for {
+		if _, err := s.ProxySecuritySettings(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("monitoring: aanmeldinstellingen van proxy's lezen mislukt", "err", err)
+		}
 		if _, err := s.Assign(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("monitoring: hosts verdelen mislukt", "err", err)
 		}
@@ -463,12 +495,12 @@ func (s *Service) Check(ctx context.Context, hostID uuid.UUID, key string) (Chec
 		return CheckResult{}, invalid("geen proxy bereikbaar")
 	}
 	data, _ := json.Marshal(CheckRequest{Key: key, Address: h.Address, Timeout: 5})
-	subject := SubjectCheckAny
-	if h.Proxy != "" {
-		subject = SubjectCheck(h.Proxy)
-	}
 	c, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
+	subject := SubjectCheck(h.Proxy)
+	if h.Proxy == "" {
+		subject = s.anyProxy(c, SubjectCheck, SubjectCheckAny)
+	}
 	msg, err := nc.RequestWithContext(c, subject, data)
 	if err != nil {
 		if errors.Is(err, nats.ErrNoResponders) || errors.Is(err, context.DeadlineExceeded) {

@@ -32,6 +32,12 @@ De rem op inloggen telt mislukte pogingen per gebruikersnaam en adres samen: 10 
 - `.env` bevat het databasewachtwoord en `CF_MASTER_KEY`, die opgeslagen geheimen zoals Proxmox- en Git-tokens versleutelt. De scripts maken het bestand alleen leesbaar voor de eigenaar. Bewaar een kopie buiten de machine, maar nooit in een onversleutelde back-up die je netwerk verlaat.
 - Agents zijn ondertekend (minisign) en vastgepind op een versie; de server weigert te oude agents. Zie [Agents](agents.nl.md).
 
+## Monitoringproxy's
+
+Elke monitoringproxy meldt zich bij NATS van de server aan met een eigen sleutel (een ed25519-nkey). De privésleutel blijft in de statusmap van de proxy (`CF_MON_STATE_DIR`, een volume); de server bewaart de publieke sleutel onder **Monitoring → Proxy's → Sleutels van de proxy's**. Met zijn sleutel mag een proxy alleen zijn eigen berichten gebruiken (`cf.mon.proxy.<naam>.>`). Een proxy kan dus de checks of inloggegevens van een andere niet overnemen, en je kunt één proxy intrekken zonder de andere te raken.
+
+Proxy's van vroeger hadden alleen het token dat alle proxy's deelden. Na de update registreert elke proxy één keer zijn eigen sleutel met dat token en gebruikt hij daarna de sleutel. Heeft elke proxy een actieve sleutel, zet dan op dezelfde pagina het gedeelde token uit. Een nieuwe proxy staat er vanaf dan als *wacht op goedkeuring*; vergelijk de sleutel met die in de log van de proxy voor je hem goedkeurt.
+
 ## Geen telemetrie
 
 ClusterForge stuurt niets over je installatie naar buiten. Zie [Privacy](privacy.nl.md) voor elke uitgaande verbinding die het kan maken.

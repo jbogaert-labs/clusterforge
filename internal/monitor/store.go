@@ -25,7 +25,12 @@ type Service struct {
 	ev   *events.Writer
 	log  *slog.Logger
 	px   proxyState
-	eng  engineState
+	// shared caches whether the shared proxy token is allowed; the
+	// disconnect funcs close proxy connections (proxykeys.go).
+	shared           sharedTokenFlag
+	disconnectShared func()
+	disconnectKey    func(nkey string)
+	eng              engineState
 	// enabled says whether the plugin is on; nil means on.
 	enabled func() bool
 	// zabbixInUse: see SetZabbixInUse.

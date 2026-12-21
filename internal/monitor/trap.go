@@ -232,7 +232,7 @@ func trapAllowed(it *engItem, h *engHost, src netip.Addr, authenticated bool) bo
 
 // listenTraps answers the batches that proxies hand in.
 func (s *Service) listenTraps(ctx context.Context, nc *nats.Conn) (*nats.Subscription, error) {
-	return nc.QueueSubscribe(SubjectTrap, serverQueue, func(m *nats.Msg) {
+	handle := func(m *nats.Msg) {
 		var b TrapBatch
 		var res TrapResult
 		if err := json.Unmarshal(m.Data, &b); err != nil {
@@ -249,5 +249,11 @@ func (s *Service) listenTraps(ctx context.Context, nc *nats.Conn) (*nats.Subscri
 		}
 		data, _ := json.Marshal(res)
 		_ = m.Respond(data)
-	})
+	}
+	// Proxies with their own key hand in on their own subject; proxies on
+	// the shared token still on SubjectTrap.
+	if _, err := nc.QueueSubscribe(SubjectProxyTrap("*"), serverQueue, handle); err != nil {
+		return nil, err
+	}
+	return nc.QueueSubscribe(SubjectTrap, serverQueue, handle)
 }

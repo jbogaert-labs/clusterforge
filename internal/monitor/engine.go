@@ -119,6 +119,10 @@ type engTemplate struct {
 }
 
 type engItem struct {
+	id         uuid.UUID
+	name       string
+	units      string
+	valueType  string
 	templateID *uuid.UUID
 	hostID     *uuid.UUID
 	key        string
@@ -141,6 +145,8 @@ type engTrigger struct {
 	scope       string
 	dependsOn   []string
 	manualClose bool
+	// exprSrc and recoverySrc are the expressions as written.
+	exprSrc, recoverySrc string
 }
 
 type engConfig struct {
@@ -232,14 +238,14 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	}
 	cfg.addLinked()
 
-	rows, err = s.pool.Query(ctx, `SELECT template_id, host_id, key, type, delay, params, preprocessing, master_key, valuemap FROM mon_items WHERE enabled`)
+	rows, err = s.pool.Query(ctx, `SELECT id, name, units, value_type, template_id, host_id, key, type, delay, params, preprocessing, master_key, valuemap FROM mon_items WHERE enabled`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var it engItem
 		var params, pre []byte
-		if err := rows.Scan(&it.templateID, &it.hostID, &it.key, &it.typ, &it.delay, &params, &pre, &it.masterKey, &it.valueMap); err != nil {
+		if err := rows.Scan(&it.id, &it.name, &it.units, &it.valueType, &it.templateID, &it.hostID, &it.key, &it.typ, &it.delay, &params, &pre, &it.masterKey, &it.valueMap); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -267,6 +273,7 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 			return nil, err
 		}
 		t.severity = int(sev)
+		t.exprSrc, t.recoverySrc = expr, rec
 		unjs(deps, &t.dependsOn)
 		if t.expr, err = ParseExpression(expr); err != nil {
 			s.log.Warn("monitoring: trigger overgeslagen", "trigger", t.name, "err", err)

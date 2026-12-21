@@ -10,6 +10,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Added
+
+- **Monitoring: test alarms per alert action.** A *Test alarm* button on the alert actions page sends a test through the same path as a real alarm and shows, per channel, whether it was delivered, or why it was held (quiet hours, muted, rate limit, bundled). The page also lists every notification channel with its last delivery and failures. Notification log entries and deliveries now carry a reference (problem id or test id) so an alarm can be traced end to end (`POST /monitor/actions/{id}/alert-test`, `GET /monitor/alert-deliveries`; migration 00285).
+
 ## [0.21.0] - 2026-12-21
 
 This release fixes the findings of an independent security review and adds monitoring dashboards with a free layout, import from Nagios, an OData feed and scheduled CSV and Parquet exports for BI tools and a cluster group for Proxmox hosts.

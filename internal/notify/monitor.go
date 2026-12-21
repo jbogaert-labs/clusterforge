@@ -13,7 +13,7 @@ import (
 // host Zabbix still watches.
 var MonitorActions = []string{"monitor.problem_opened", "monitor.problem_resolved",
 	"monitor.problem_grouped", "monitor.group_resolved", "monitor.noise_report",
-	"monitor.problem_escalated", "monitor.problem_acked", "monitor.report"}
+	"monitor.problem_escalated", "monitor.problem_acked", "monitor.report", "monitor.alert_test"}
 
 // monitorSeverity are the names of the Zabbix severities 0-5.
 var monitorSeverity = []string{"niet ingedeeld", "informatie", "waarschuwing", "gemiddeld", "hoog", "ramp"}
@@ -97,6 +97,13 @@ func monitorMessage(e audit.Entry) (Message, bool) {
 		m.Title = "Ruisrapport monitoring (7 dagen)"
 		m.Body = "De triggers die het vaakst afgingen zonder dat iemand iets deed. Pas de drempel aan of demp ze.\n" + strings.Join(lines, "\n")
 		m.Level, m.Tags, m.Priority = "info", []string{"bar_chart"}, 2
+	case "monitor.alert_test":
+		m.Title = "Testalarm: ClusterForge Monitoring"
+		m.Body = "Dit is een test. Komt dit bericht aan, dan bereiken alarmen van de monitoring dit kanaal."
+		if a := str("action"); a != "" {
+			m.Body = fmt.Sprintf("Dit is een test van alarmactie %s. Komt dit bericht aan, dan bereiken haar alarmen dit kanaal.", a)
+		}
+		m.Level, m.Tags, m.Priority = "warning", []string{"test_tube"}, 3
 	case "monitor.report":
 		m.Title, m.Body = reportMessage(e.Payload, str)
 		m.Level, m.Tags, m.Priority = "info", []string{"bar_chart"}, 2
@@ -106,6 +113,10 @@ func monitorMessage(e audit.Entry) (Message, bool) {
 	// An alert action chose the channels.
 	if v, ok := e.Payload["channels"].([]any); ok {
 		m.Channels = strList(v)
+	}
+	m.Ref = str("problem_id")
+	if m.Ref == "" {
+		m.Ref = str("ref")
 	}
 	return m, true
 }

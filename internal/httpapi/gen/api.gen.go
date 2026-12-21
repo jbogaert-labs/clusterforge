@@ -4236,6 +4236,36 @@ func (e MetricsRange) Valid() bool {
 	}
 }
 
+// Defines values for MonAlertDeliveriesOutcomesOutcome.
+const (
+	Bundled MonAlertDeliveriesOutcomesOutcome = "bundled"
+	Limited MonAlertDeliveriesOutcomesOutcome = "limited"
+	Muted   MonAlertDeliveriesOutcomesOutcome = "muted"
+	Quiet   MonAlertDeliveriesOutcomesOutcome = "quiet"
+	Repeat  MonAlertDeliveriesOutcomesOutcome = "repeat"
+	Sent    MonAlertDeliveriesOutcomesOutcome = "sent"
+)
+
+// Valid indicates whether the value is a known member of the MonAlertDeliveriesOutcomesOutcome enum.
+func (e MonAlertDeliveriesOutcomesOutcome) Valid() bool {
+	switch e {
+	case Bundled:
+		return true
+	case Limited:
+		return true
+	case Muted:
+		return true
+	case Quiet:
+		return true
+	case Repeat:
+		return true
+	case Sent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonBIExportFormat.
 const (
 	MonBIExportFormatCsv     MonBIExportFormat = "csv"
@@ -17895,6 +17925,35 @@ type MonActionTest struct {
 	Channels []string `json:"channels"`
 }
 
+// MonAlertDeliveries defines model for MonAlertDeliveries.
+type MonAlertDeliveries struct {
+	Deliveries []struct {
+		At      time.Time `json:"at"`
+		Channel string    `json:"channel"`
+		Kind    string    `json:"kind"`
+		Ok      bool      `json:"ok"`
+	} `json:"deliveries"`
+	Outcomes []struct {
+		At       time.Time                         `json:"at"`
+		Channels int                               `json:"channels"`
+		Outcome  MonAlertDeliveriesOutcomesOutcome `json:"outcome"`
+		Title    string                            `json:"title"`
+	} `json:"outcomes"`
+	Ref string `json:"ref"`
+}
+
+// MonAlertDeliveriesOutcomesOutcome defines model for MonAlertDeliveries.Outcomes.Outcome.
+type MonAlertDeliveriesOutcomesOutcome string
+
+// MonAlertTest defines model for MonAlertTest.
+type MonAlertTest struct {
+	Action      string    `json:"action"`
+	AllChannels bool      `json:"all_channels"`
+	At          time.Time `json:"at"`
+	Channels    []string  `json:"channels"`
+	Ref         string    `json:"ref"`
+}
+
 // MonAvailabilityRow defines model for MonAvailabilityRow.
 type MonAvailabilityRow struct {
 	// Availability Percentage of the period without an open problem
@@ -25683,6 +25742,11 @@ type GetMapParams struct {
 // GetMapParamsLayer defines parameters for GetMap.
 type GetMapParamsLayer string
 
+// GetMonitorAlertDeliveriesParams defines parameters for GetMonitorAlertDeliveries.
+type GetMonitorAlertDeliveriesParams struct {
+	Ref string `form:"ref" json:"ref"`
+}
+
 // GetMonitorFirewallLogsParams defines parameters for GetMonitorFirewallLogs.
 type GetMonitorFirewallLogsParams struct {
 	Window *GetMonitorFirewallLogsParamsWindow `form:"window,omitempty" json:"window,omitempty"`
@@ -28688,6 +28752,12 @@ type ServerInterface interface {
 	// UpdateMonitorAction Change an alert action (admin, plugin monitoring)
 	// (PUT /monitor/actions/{actionId})
 	UpdateMonitorAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID)
+	// SendMonitorAlertTest Send a test alarm through the channels of every step of an action (admin, plugin monitoring)
+	// (POST /monitor/actions/{actionId}/alert-test)
+	SendMonitorAlertTest(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID)
+	// GetMonitorAlertDeliveries What the notifications did with an alarm (a test alarm or a problem id) and its deliveries per channel (plugin monitoring)
+	// (GET /monitor/alert-deliveries)
+	GetMonitorAlertDeliveries(w http.ResponseWriter, r *http.Request, params GetMonitorAlertDeliveriesParams)
 	// ListMonitorBIExports Scheduled CSV/Parquet exports of the BI tables with their files (admin, plugin monitoring)
 	// (GET /monitor/bi-exports)
 	ListMonitorBIExports(w http.ResponseWriter, r *http.Request)
@@ -32528,6 +32598,18 @@ func (_ Unimplemented) DeleteMonitorAction(w http.ResponseWriter, r *http.Reques
 // UpdateMonitorAction Change an alert action (admin, plugin monitoring)
 // (PUT /monitor/actions/{actionId})
 func (_ Unimplemented) UpdateMonitorAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendMonitorAlertTest Send a test alarm through the channels of every step of an action (admin, plugin monitoring)
+// (POST /monitor/actions/{actionId}/alert-test)
+func (_ Unimplemented) SendMonitorAlertTest(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorAlertDeliveries What the notifications did with an alarm (a test alarm or a problem id) and its deliveries per channel (plugin monitoring)
+// (GET /monitor/alert-deliveries)
+func (_ Unimplemented) GetMonitorAlertDeliveries(w http.ResponseWriter, r *http.Request, params GetMonitorAlertDeliveriesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46681,6 +46763,65 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorAction(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// SendMonitorAlertTest operation middleware
+func (siw *ServerInterfaceWrapper) SendMonitorAlertTest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "actionId" -------------
+	var actionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "actionId", chi.URLParam(r, "actionId"), &actionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendMonitorAlertTest(w, r, actionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorAlertDeliveries operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorAlertDeliveries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMonitorAlertDeliveriesParams
+
+	// ------------- Required query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorAlertDeliveries(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorBIExports operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorBIExports(w http.ResponseWriter, r *http.Request) {
 
@@ -56800,6 +56941,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/actions", wrapper.CreateMonitorAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/actions/{actionId}/alert-test", wrapper.SendMonitorAlertTest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/alert-deliveries", wrapper.GetMonitorAlertDeliveries)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/actions/{actionId}", wrapper.DeleteMonitorAction)

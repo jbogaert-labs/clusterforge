@@ -2416,6 +2416,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/actions/{actionId}/alert-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test alarm through the channels of every step of an action (admin, plugin monitoring) */
+        post: operations["sendMonitorAlertTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/alert-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the notifications did with an alarm (a test alarm or a problem id) and its deliveries per channel (plugin monitoring) */
+        get: operations["getMonitorAlertDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/actions/{actionId}": {
         parameters: {
             query?: never;
@@ -24983,6 +25019,32 @@ export interface components {
             /** @description Notification channel ids; empty sends to every channel */
             channels: string[];
         };
+        MonAlertTest: {
+            ref: string;
+            action: string;
+            /** Format: date-time */
+            at: string;
+            all_channels: boolean;
+            channels: string[];
+        };
+        MonAlertDeliveries: {
+            ref: string;
+            outcomes: {
+                /** Format: date-time */
+                at: string;
+                /** @enum {string} */
+                outcome: "sent" | "bundled" | "repeat" | "muted" | "limited" | "quiet";
+                channels: number;
+                title: string;
+            }[];
+            deliveries: {
+                /** Format: date-time */
+                at: string;
+                channel: string;
+                kind: string;
+                ok: boolean;
+            }[];
+        };
         MonAction: {
             /** Format: uuid */
             id: string;
@@ -31321,6 +31383,56 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    sendMonitorAlertTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent off; follow it with /monitor/alert-deliveries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonAlertTest"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMonitorAlertDeliveries: {
+        parameters: {
+            query: {
+                ref: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonAlertDeliveries"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
         };
     };
     updateMonitorAction: {

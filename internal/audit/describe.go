@@ -580,6 +580,8 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("%s hosts naar stand %s", num(p["count"]), str(p, "mode"))
 	case "monitor.dashboard_saved":
 		return fmt.Sprintf("Dashboard %s bewaard (%s widgets)", str(p, "name"), num(p["widgets"]))
+	case "monitor.alert_test":
+		return fmt.Sprintf("Testalarm via alarmactie %s", str(p, "action"))
 	case "monitor.dashboard_deleted":
 		return fmt.Sprintf("Dashboard %s verwijderd", str(p, "name"))
 	case "monitor.bi_export_saved":

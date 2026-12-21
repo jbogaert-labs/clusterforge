@@ -79,11 +79,12 @@ const itemTypes: NonNullable<MonItemInput["type"]>[] = [
   "telnet",
   "odbc",
   "ipmi",
+  "jmx",
 ];
 
 // remoteTypes log in with a user name and password and run commands (or
 // a query for a database item).
-const remoteTypes = ["ssh", "telnet", "odbc"];
+const remoteTypes = ["ssh", "telnet", "odbc", "jmx"];
 const valueTypes: NonNullable<MonItemInput["value_type"]>[] = [
   "float",
   "unsigned",
@@ -598,6 +599,9 @@ function ItemForm({
     connstring: String(
       (item?.params as Record<string, unknown> | undefined)?.connstring ?? "",
     ),
+    jmx_endpoint: String(
+      (item?.params as Record<string, unknown> | undefined)?.jmx_endpoint ?? "",
+    ),
     ipmi_sensor: String(
       (item?.params as Record<string, unknown> | undefined)?.ipmi_sensor ?? "",
     ),
@@ -637,7 +641,9 @@ function ItemForm({
             : remoteTypes.includes(f.type)
               ? {
                   ...(item?.params ?? {}),
-                  params: f.commands,
+                  ...(f.type === "jmx"
+                    ? { jmx_endpoint: f.jmx_endpoint.trim() }
+                    : { params: f.commands }),
                   username: f.username.trim(),
                   password: f.password,
                   ...(f.type === "odbc"
@@ -770,27 +776,43 @@ function ItemForm({
                 />
               </Field>
             )}
-            <Field
-              label={
-                f.type === "odbc"
-                  ? tr("p.monitor.db_query")
-                  : tr("p.monitor.remote_commands")
-              }
-              htmlFor="i-commands"
-              hint={
-                f.type === "odbc"
-                  ? tr("p.monitor.db_query_hint")
-                  : tr("p.monitor.remote_commands_hint")
-              }
-            >
-              <Textarea
-                id="i-commands"
-                className="font-mono"
-                rows={3}
-                value={f.commands}
-                onChange={set("commands")}
-              />
-            </Field>
+            {f.type === "jmx" ? (
+              <Field
+                label={tr("p.monitor.jmx_endpoint")}
+                htmlFor="i-jmx"
+                hint={tr("p.monitor.jmx_endpoint_hint")}
+              >
+                <Input
+                  id="i-jmx"
+                  className="font-mono"
+                  value={f.jmx_endpoint}
+                  placeholder="http://{HOST.CONN}:8778/jolokia"
+                  onChange={set("jmx_endpoint")}
+                />
+              </Field>
+            ) : (
+              <Field
+                label={
+                  f.type === "odbc"
+                    ? tr("p.monitor.db_query")
+                    : tr("p.monitor.remote_commands")
+                }
+                htmlFor="i-commands"
+                hint={
+                  f.type === "odbc"
+                    ? tr("p.monitor.db_query_hint")
+                    : tr("p.monitor.remote_commands_hint")
+                }
+              >
+                <Textarea
+                  id="i-commands"
+                  className="font-mono"
+                  rows={3}
+                  value={f.commands}
+                  onChange={set("commands")}
+                />
+              </Field>
+            )}
             <Field label={tr("p.monitor.remote_username")} htmlFor="i-user">
               <Input
                 id="i-user"

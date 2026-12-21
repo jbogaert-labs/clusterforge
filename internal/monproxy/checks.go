@@ -112,6 +112,8 @@ func runCheck(ctx context.Context, req monitor.CheckRequest) (string, error) {
 		return dnsCheck(ctx, name, param, req.Address, to)
 	case "net.udp.service", "net.udp.service.perf":
 		return udpService(ctx, name, param, req.Address, to)
+	case "jmx", "jmx.discovery", "jmx.get":
+		return jmxCheck(ctx, name, param, req, to)
 	case "db.odbc.select", "db.odbc.get", "db.odbc.discovery":
 		return dbQuery(ctx, name, param, req, to)
 	case "ssh.run":

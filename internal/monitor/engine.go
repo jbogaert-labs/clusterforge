@@ -446,7 +446,7 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 // --- collecting --------------------------------------------------------------------
 
 // proxyTypes are the item types a proxy reads itself.
-var proxyTypes = map[string]bool{"simple": true, "http": true, "snmp": true, "ssh": true, "telnet": true, "odbc": true, "ipmi": true}
+var proxyTypes = map[string]bool{"simple": true, "http": true, "snmp": true, "ssh": true, "telnet": true, "odbc": true, "ipmi": true, "jmx": true}
 
 // collectBuiltin answers the built-in items that are due (builtin.go).
 // Agent keys are answered for hosts that ClusterForge checks itself; on a
@@ -524,6 +524,8 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 				params = cfg.withSNMP(h, params)
 			case "ipmi":
 				params = cfg.withIPMI(h, params)
+			case "jmx":
+				params = cfg.withJMX(h, params)
 			}
 			jobs = append(jobs, job{h, it.key, cfg.expandKey(h, it.key), params})
 		}

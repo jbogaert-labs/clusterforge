@@ -261,3 +261,16 @@ func (cfg *engConfig) withIPMI(h *engHost, params map[string]any) map[string]any
 	out["ipmi"] = conf
 	return out
 }
+
+// withJMX adds the Jolokia URL of the host ({$JMX.JOLOKIA.URL}) to the
+// parameters of a JMX item or rule.
+func (cfg *engConfig) withJMX(h *engHost, params map[string]any) map[string]any {
+	out := make(map[string]any, len(params)+1)
+	for k, v := range params {
+		out[k] = v
+	}
+	if v, ok := cfg.macro(h, "{$JMX.JOLOKIA.URL}", ""); ok && v != "" {
+		out["jolokia_url"] = v
+	}
+	return out
+}

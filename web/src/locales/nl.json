@@ -13518,5 +13518,7 @@
   "p.monitor.db_query": "SQL-query",
   "p.monitor.db_query_hint": "Loopt in een alleen-lezen transactie. db.odbc.select geeft de eerste kolom van de eerste rij, db.odbc.get alle rijen als JSON, db.odbc.discovery de rijen als LLD-macro's.",
   "p.monitor.ipmi_sensor": "IPMI-sensor",
-  "p.monitor.ipmi_sensor_hint": "De naam van de sensor op de BMC. De host geeft het adres en de macro's {$IPMI.USER} en {$IPMI.PASSWORD} (geheim), eventueel {$IPMI.PORT}, {$IPMI.INTERFACE} (lan of lanplus) en {$IPMI.PRIVILEGE}. Met de sleutel ipmi.get komen alle sensoren als JSON."
+  "p.monitor.ipmi_sensor_hint": "De naam van de sensor op de BMC. De host geeft het adres en de macro's {$IPMI.USER} en {$IPMI.PASSWORD} (geheim), eventueel {$IPMI.PORT}, {$IPMI.INTERFACE} (lan of lanplus) en {$IPMI.PRIVILEGE}. Met de sleutel ipmi.get komen alle sensoren als JSON.",
+  "p.monitor.jmx_endpoint": "Jolokia-URL",
+  "p.monitor.jmx_endpoint_hint": "JMX-items lezen via een Jolokia-agent in de Java-toepassing (JMX over HTTP). Een http(s)-URL hier wint; anders {$JMX.JOLOKIA.URL} van de host, of http://<adres>:8778/jolokia. Een RMI-adres uit een import wordt bewaard maar niet gebruikt."
 }

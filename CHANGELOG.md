@@ -14,6 +14,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 - Monitoring secret macros: a macro on a host or template can be marked secret (`!{$NAME}=value` in the editor). Its value is stored but never sent back by the API or shown in the UI; saving without a new value keeps the old one. Item parameters that hold passwords or keys are masked the same way.
 - Monitoring SSH and Telnet items (types `ssh` and `telnet`): the monitoring proxy runs a command on the device and stores its output, with password or private-key login. The SSH host key is pinned on first contact per address, and a changed key fails the check. Imported templates keep their SSH and Telnet items.
+- Monitoring database items (type `odbc`): `db.odbc.select`, `db.odbc.get` and `db.odbc.discovery` run a query on PostgreSQL or MySQL/MariaDB from the monitoring proxy, in a read-only transaction with a timeout. The connection comes from an ODBC-style connection string or a URL, with the password in a secret macro. ODBC data source names (DSN) are not supported. Imported templates keep their database items.
 
 ## [0.19.0] - 2026-12-21
 

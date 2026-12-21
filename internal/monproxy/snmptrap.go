@@ -57,12 +57,25 @@ func varbindText(v gosnmp.SnmpPDU) string {
 	}
 }
 
+// maxTrapHandlers bounds the traps that are handed in at the same time.
+const maxTrapHandlers = 64
+
 // listenSNMPTraps receives traps on addr (UDP) until ctx ends.
 func listenSNMPTraps(ctx context.Context, addr string, communities []string, handIn handInFunc, st *trapStats) (*gosnmp.TrapListener, error) {
 	tl := gosnmp.NewTrapListener()
 	tl.Params = &gosnmp.GoSNMP{Version: gosnmp.Version2c, Timeout: 2 * time.Second, Logger: gosnmp.NewLogger(nil)}
+	// At most maxTrapHandlers traps are handed in at once; a flood beyond
+	// that is dropped and counted instead of starting a goroutine per
+	// packet (security review CF-07).
+	handlers := make(chan struct{}, maxTrapHandlers)
 	tl.OnNewTrap = func(p *gosnmp.SnmpPacket, from *net.UDPAddr) {
 		if len(communities) > 0 && !contains(communities, p.Community) {
+			st.refused.Add(1)
+			return
+		}
+		select {
+		case handlers <- struct{}{}:
+		default:
 			st.refused.Add(1)
 			return
 		}
@@ -70,6 +83,7 @@ func listenSNMPTraps(ctx context.Context, addr string, communities []string, han
 		ip := from.IP.String()
 		text := trapText(p, ip, time.Now())
 		go func() {
+			defer func() { <-handlers }()
 			hctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 			defer cancel()
 			if res, err := handIn(hctx, monitor.TrapBatch{Source: ip, SNMP: []string{text}}); err != nil || res.Processed == 0 {

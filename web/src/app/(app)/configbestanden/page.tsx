@@ -203,6 +203,7 @@ function FilePanel({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick; onPick:
               </p>
             )}
 
+            {admin && (
             <div>
               <h3 className="mb-2 text-sm font-medium">{tr("p.configbestanden.vergelijken_met_een_andere_node")}</h3>
               <Select className="w-72" value={other} onChange={(e) => setOther(e.target.value)}>
@@ -218,6 +219,7 @@ function FilePanel({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick; onPick:
               </Select>
               {other && <Compare path={pick.path} a={pick.node} b={other} onOpen={() => onPick({ node: other, path: pick.path })} />}
             </div>
+            )}
 
             <div>
               <h3 className="mb-2 text-sm font-medium">{tr("p.configbestanden.geschiedenis_versies_waarin_dit_bestand", { count: d.history.length })}</h3>
@@ -234,8 +236,10 @@ function FilePanel({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick; onPick:
                         <td className="py-1 pr-3 text-xs text-slate-500">{h.reason}</td>
                         <td className="py-1 pr-3 text-xs">{h.gone ? <Badge tone="amber">{tr("p.configbestanden.weg")}</Badge> : `${h.size} B`}</td>
                         <td className="py-1 text-right">
+                          {admin && (
                           <Button variant="ghost" onClick={() => setDiffFrom(diffFrom === h.version_id ? null : h.version_id)}>
                             {tr("p.configbestanden.verschil_met_nu")}</Button>
+                          )}
                           {admin && d.editable && !h.gone && !d.secret && (
                             <Button
                               variant="ghost"

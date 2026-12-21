@@ -1012,7 +1012,8 @@ func TestAIReadMask(t *testing.T) {
 	}
 	for p, want := range map[string]bool{
 		"/clusters": false, "/nodes/x/facts": false, "/tokens": true, "/x/Tokens": true, "/x/download": true, "/x/console": true,
-		"/users/x": true, "/users": true, "/userstats": false, "/x/unrevealed": true, "/ai": true, "/aiverslag": false,
+		"/users/x": true, "/users": true, "/userstats": true, "/x/unrevealed": true, "/ai": true, "/aiverslag": false,
+		"/config-files/compare": true, "/config-backups/versions/x/diff": true, "/commands": true, "/newthing": true, "/openapi.yaml": false,
 	} {
 		if aiReadDenied(p) != want {
 			t.Fatalf("aiReadDenied(%q) = %v", p, !want)

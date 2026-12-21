@@ -129,6 +129,27 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
           </div>
         )}
         {save.isError && <Alert>{save.error.message}</Alert>}
+        {ov.tls_url && (
+          <div className="space-y-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+            <p className="font-medium">{tr("c.settings.agentendpointscard.https_title")}</p>
+            <p className="text-slate-600 dark:text-slate-400">
+              {tr("c.settings.agentendpointscard.https_uitleg", { tls_url: ov.tls_url, protocol: ov.pin_protocol })}
+            </p>
+            <p className="font-mono text-xs break-all">{ov.pin}</p>
+            {isAdmin && ov.server_url.replace(/\/+$/, "") !== ov.tls_url && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  edit();
+                  setServer(ov.tls_url);
+                }}
+              >
+                {tr("c.settings.agentendpointscard.https_gebruiken")}
+              </Button>
+            )}
+          </div>
+        )}
+        {ov.server_url.startsWith("http://") && <Alert kind="info">{tr("c.settings.agentendpointscard.http_waarschuwing")}</Alert>}
 
         <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
           <p className="font-medium">

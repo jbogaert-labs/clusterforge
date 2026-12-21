@@ -259,6 +259,7 @@ func enroll(args []string) error {
 	caFile := fl.String("ca", "", "extra CA certificate (PEM) for the HTTPS connection")
 	config := fl.String("config", agent.DefaultConfigPath, "path of the configuration file")
 	allowHTTP := fl.Bool("allow-http", false, "allow enrolling over http (insecure: only in a trusted network)")
+	pin := fl.String("fingerprint", "", "public key pin of ClusterForge's own HTTPS listener (sha256//...), shown next to the install command")
 	_ = fl.Parse(args)
 	if *token == "" {
 		*token = os.Getenv("CF_ENROLL_TOKEN")
@@ -268,11 +269,11 @@ func enroll(args []string) error {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	return doEnroll(ctx, *server, *token, *caFile, *config, *allowHTTP)
+	return doEnroll(ctx, *server, *token, *caFile, *config, *allowHTTP, *pin)
 }
 
-func doEnroll(ctx context.Context, server, token, caFile, config string, allowHTTP bool) error {
-	c, err := agent.Enroll(ctx, agent.EnrollOptions{ServerURL: server, Token: token, CAFile: caFile, Version: version, AllowHTTP: allowHTTP})
+func doEnroll(ctx context.Context, server, token, caFile, config string, allowHTTP bool, pin string) error {
+	c, err := agent.Enroll(ctx, agent.EnrollOptions{ServerURL: server, Token: token, CAFile: caFile, Version: version, AllowHTTP: allowHTTP, Pin: pin})
 	if err != nil {
 		return err
 	}
@@ -332,7 +333,7 @@ func waitEnroll(ctx context.Context, log *slog.Logger, config, enrollFile, claim
 		switch {
 		case err == nil:
 			log.Info("aanmelden met het aanmeldbestand", "server", e.Server)
-			if err := doEnroll(ctx, e.Server, e.Token, "", config, e.AllowHTTP); err != nil {
+			if err := doEnroll(ctx, e.Server, e.Token, "", config, e.AllowHTTP, e.Pin); err != nil {
 				log.Error("aanmelden mislukt; straks opnieuw", "err", err)
 				delay = 15 * time.Second
 				break
@@ -353,7 +354,7 @@ func waitEnroll(ctx context.Context, log *slog.Logger, config, enrollFile, claim
 				log.Error("claimbestand onleesbaar", "err", err)
 				break
 			}
-			c, err := agent.Enroll(ctx, agent.EnrollOptions{ServerURL: cl.Server, Claim: true, Version: version, AllowHTTP: cl.AllowHTTP})
+			c, err := agent.Enroll(ctx, agent.EnrollOptions{ServerURL: cl.Server, Claim: true, Version: version, AllowHTTP: cl.AllowHTTP, Pin: cl.Pin})
 			switch {
 			case errors.Is(err, agent.ErrNotClaimed):
 				if !claimWaiting {

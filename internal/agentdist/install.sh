@@ -34,6 +34,11 @@
 # dan meldt het script dat en controleert het alleen de sha256, tenzij
 # --pubkey gegeven is: dan stopt het.
 #
+# --fingerprint sha256//PIN: the server is ClusterForge's own HTTPS listener
+# with a self-signed certificate. The script and the agent then trust only
+# the server key with this pin (the server shows it in its log and under
+# Settings -> Agent address). Needs curl.
+#
 # Beide plaatsen cf-agent-fault-clear.service: die draait bij het opstarten
 # de storingen van een rampoefening terug die nog in de state staan, ook als
 # de agent zelf niet start.
@@ -47,6 +52,7 @@ ALLOW_HTTP=0
 PIN=""
 PUBKEY=""
 SKIP_SIG=0
+FPR=""
 # Deze twee regels vult de server in bij het serveren (agentdist.InstallScript).
 CF_PUBKEY_DEFAULT=""
 CF_PIN_DEFAULT=""
@@ -64,6 +70,7 @@ while [ $# -gt 0 ]; do
 	--version) PIN="${2:-}"; shift 2 ;;
 	--pubkey) PUBKEY="${2:-}"; shift 2 ;;
 	--skip-signature) SKIP_SIG=1; shift ;;
+	--fingerprint) FPR="${2:-}"; shift 2 ;;
 	*) echo "onbekende optie: $1" >&2; exit 2 ;;
 	esac
 done
@@ -93,9 +100,27 @@ PIN="${PIN:-$CF_PIN_DEFAULT}"
 case "$PIN" in
 *[!0-9A-Za-z._+-]*) echo "--version bevat ongeldige tekens" >&2; exit 2 ;;
 esac
+FPR="${FPR#sha256//}"
+case "$FPR" in
+*[!0-9A-Za-z+/=]*) echo "--fingerprint is not a key pin (sha256//...)" >&2; exit 2 ;;
+esac
+if [ -n "$FPR" ]; then
+	case "$SERVER" in
+	https://*) ;;
+	*) echo "--fingerprint needs an https:// server" >&2; exit 2 ;;
+	esac
+	if ! command -v curl >/dev/null 2>&1; then
+		echo "--fingerprint needs curl" >&2
+		exit 2
+	fi
+fi
 
 fetch() {
-	if command -v curl >/dev/null 2>&1; then
+	if [ -n "$FPR" ]; then
+		# Self-signed: the pinned key replaces the check against the
+		# system authorities (-k); curl still refuses any other key.
+		curl -fsSL -k --pinnedpubkey "sha256//$FPR" "$1" -o "$2"
+	elif command -v curl >/dev/null 2>&1; then
 		curl -fsSL "$1" -o "$2"
 	else
 		wget -qO "$2" "$1"
@@ -279,7 +304,7 @@ RC
 	if [ "$ALLOW_HTTP" = 1 ]; then
 		CF_ENROLL_TOKEN="$TOKEN" "$BIN" enroll -server "$SERVER" -allow-http
 	else
-		CF_ENROLL_TOKEN="$TOKEN" "$BIN" enroll -server "$SERVER"
+		CF_ENROLL_TOKEN="$TOKEN" "$BIN" enroll -server "$SERVER" ${FPR:+-fingerprint "$FPR"}
 	fi
 	service cf_agent restart
 	echo "klaar: cf-agent draait en is aangemeld bij $SERVER"
@@ -455,7 +480,7 @@ BOOT
 	if [ "$ALLOW_HTTP" = 1 ]; then
 		CF_ENROLL_TOKEN="$TOKEN" "$RUN" enroll -server "$SERVER" -allow-http
 	else
-		CF_ENROLL_TOKEN="$TOKEN" "$RUN" enroll -server "$SERVER"
+		CF_ENROLL_TOKEN="$TOKEN" "$RUN" enroll -server "$SERVER" ${FPR:+-fingerprint "$FPR"}
 	fi
 	if [ -z "$ROOT" ]; then
 		systemctl enable cf-agent >/dev/null 2>&1 || true
@@ -525,7 +550,7 @@ echo "aanmelden bij $SERVER"
 if [ "$ALLOW_HTTP" = 1 ]; then
 	CF_ENROLL_TOKEN="$TOKEN" "$BIN" enroll -server "$SERVER" -allow-http
 else
-	CF_ENROLL_TOKEN="$TOKEN" "$BIN" enroll -server "$SERVER"
+	CF_ENROLL_TOKEN="$TOKEN" "$BIN" enroll -server "$SERVER" ${FPR:+-fingerprint "$FPR"}
 fi
 
 systemctl enable cf-agent >/dev/null 2>&1

@@ -115,7 +115,7 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	s.setSessionCookie(w, sess.Token, sess.ExpiresAt)
+	s.setSessionCookie(w, r, sess.Token, sess.ExpiresAt)
 	writeJSON(w, http.StatusOK, s.withLocale(r.Context(), toMe(auth.Principal{
 		User: sess.User, CSRFToken: sess.CSRFToken, ExpiresAt: sess.ExpiresAt, AuthMethod: sess.AuthMethod, MFA: sess.MFA,
 	})))
@@ -127,7 +127,7 @@ func (s *Server) Logout(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	s.clearSessionCookie(w)
+	s.clearSessionCookie(w, r)
 	var out gen.LogoutResult
 	if p.AuthMethod == auth.MethodOIDC {
 		if u := s.endSessionURL(r.Context()); u != "" {

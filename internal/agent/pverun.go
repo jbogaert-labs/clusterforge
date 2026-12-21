@@ -595,13 +595,13 @@ func (r *RunExecutor) pveBootstrap(ctx context.Context, dir string, p *protocol.
 	bin := filepath.Join(dir, "cf-agent")
 	url := strings.TrimRight(b.Server, "/") + "/downloads/cf-agent-linux-" + arch
 	_, _ = fmt.Fprintf(out, "cf-agent downloaden van %s\n", url)
-	if err := r.download(ctx, url, bin, want); err != nil {
+	if err := r.download(ctx, url, bin, want, b.Pin); err != nil {
 		return -1, err
 	}
 	defer func() { _ = os.Remove(bin) }()
 	_, _ = fmt.Fprintf(out, "sha256 klopt (%s…)\n", want[:12])
 
-	enroll, _ := json.Marshal(EnrollFile{Server: b.Server, Token: b.Token, AllowHTTP: b.AllowHTTP})
+	enroll, _ := json.Marshal(EnrollFile{Server: b.Server, Token: b.Token, AllowHTTP: b.AllowHTTP, Pin: b.Pin})
 	enrollFile := filepath.Join(dir, "enroll.json")
 	if err := os.WriteFile(enrollFile, append(enroll, '\n'), 0o600); err != nil {
 		return -1, err
@@ -690,7 +690,7 @@ func (r *RunExecutor) forgetToken(dir string) {
 }
 
 // download haalt url naar file en controleert de sha256.
-func (r *RunExecutor) download(ctx context.Context, url, file, want string) error {
+func (r *RunExecutor) download(ctx context.Context, url, file, want, pin string) error {
 	f, err := os.OpenFile(file, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o700)
 	if err != nil {
 		return err
@@ -700,7 +700,7 @@ func (r *RunExecutor) download(ctx context.Context, url, file, want string) erro
 	if r.Download != nil {
 		err = r.Download(ctx, url, w)
 	} else {
-		err = httpDownload(ctx, url, w)
+		err = httpDownload(ctx, url, w, pin)
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
@@ -716,14 +716,18 @@ func (r *RunExecutor) download(ctx context.Context, url, file, want string) erro
 	return nil
 }
 
-func httpDownload(ctx context.Context, url string, w io.Writer) error {
+func httpDownload(ctx context.Context, url string, w io.Writer, pin string) error {
 	ctx, cancel := context.WithTimeout(ctx, protocol.UpgradeTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	client := http.DefaultClient
+	if pin != "" {
+		client = (&Config{ServerPin: pin}).ServerClient(0)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}

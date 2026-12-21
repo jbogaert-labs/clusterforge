@@ -9,6 +9,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -405,7 +406,11 @@ func serve() error {
 	acf := agentconf.NewService(pool, ev, log, runner, bus)
 	acf.Advertise, acf.HTTPPort, acf.NATSPort = cfg.NATSAdvertise, agentconf.PortOf(cfg.Listen, 8080), bus.Port()
 	acf.HTTPLoopback = cfg.HTTPBindLoopback()
+	if cfg.TLSListen != "" {
+		acf.TLSPort, acf.Pin = agentconf.PortOf(cfg.TLSListen, 8443), bus.WebPin()
+	}
 	acf.Changed = eval.Kick
+	dep.PinFor = acf.PinFor
 	// Bug 8/12: een agent achter de publieke naam haalt de nieuwe agent
 	// eerst via het interne adres.
 	upg.URLFix = acf
@@ -415,6 +420,7 @@ func serve() error {
 	// Fase 45: ClusterForge werkt zichzelf bij vanuit de webinterface en
 	// verhuist naar een eigen cluster (template clusterforge).
 	self := selfhost.NewService(pool, ev, log, runner, bus, bus, box, acf)
+	self.PinFor = acf.PinFor
 	self.Web = bus
 	self.Version, self.Image, self.Cluster, self.Advertise = version, os.Getenv("CF_IMAGE"), os.Getenv("CF_SELF_CLUSTER"), cfg.NATSAdvertise
 	self.MasterKey, self.VMURL = cfg.MasterKey, cfg.VictoriaMetricsURL
@@ -510,6 +516,7 @@ func serve() error {
 	// Fase 17: de agent op de Proxmox-hosts (pct, qm, pveam), via
 	// agentprotocol 32; een uitrol maakt er nieuwe CT's mee.
 	pvh := pvehost.NewService(pool, ev, log, runner, bus, agents.NewService(pool, ev, bus))
+	pvh.PinFor = acf.PinFor
 	// Docker zoals Portainer (fase 28): lezen en wijzigen via de agent.
 	dkr := dockerhost.NewService(pool, ev, log, runner, bus)
 	dkr.StraysOn = func() bool { return plg.Enabled("losse-containers") }
@@ -1050,11 +1057,29 @@ func serve() error {
 
 	go cleanupSessions(ctx, log, authSvc)
 
-	errc := make(chan error, 1)
+	errc := make(chan error, 2)
 	go func() {
 		log.Info("clusterforge-server gestart", "listen", cfg.Listen, "version", version)
 		errc <- srv.ListenAndServe()
 	}()
+	// The HTTPS listener (CF_TLS_LISTEN) serves the same handler with the
+	// NATS certificate; agents pin its key when they enrol (CF-03).
+	var tlsSrv *http.Server
+	if cfg.TLSListen != "" {
+		tlsSrv = &http.Server{
+			Addr:              cfg.TLSListen,
+			Handler:           srv.Handler,
+			ReadHeaderTimeout: srv.ReadHeaderTimeout,
+			ReadTimeout:       srv.ReadTimeout,
+			WriteTimeout:      srv.WriteTimeout,
+			IdleTimeout:       srv.IdleTimeout,
+			TLSConfig:         &tls.Config{Certificates: []tls.Certificate{bus.Certificate()}, MinVersion: tls.VersionTLS12},
+		}
+		go func() {
+			log.Info("HTTPS gestart", "listen", cfg.TLSListen, "pin", "sha256//"+bus.WebPin())
+			errc <- tlsSrv.ListenAndServeTLS("", "")
+		}()
+	}
 
 	select {
 	case err := <-errc:
@@ -1065,6 +1090,9 @@ func serve() error {
 		log.Info("afsluiten")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
+		if tlsSrv != nil {
+			_ = tlsSrv.Shutdown(shutdownCtx)
+		}
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			return err
 		}

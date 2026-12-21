@@ -586,9 +586,15 @@ func (r *runCtx) enroll(ctx context.Context, n *plannedNode, logf func(string, .
 	}
 	// Een http-adres stelde de beheerder zelf zo in; de agent weigert http
 	// anders (zie agent.EnrollFile).
-	body, _ := json.Marshal(map[string]any{
+	file := map[string]any{
 		"server": r.p.ServerURL, "token": token, "allow_http": strings.HasPrefix(r.p.ServerURL, "http://"),
-	})
+	}
+	if r.s.PinFor != nil {
+		if pin := r.s.PinFor(r.p.ServerURL); pin != "" {
+			file["pin"] = pin
+		}
+	}
+	body, _ := json.Marshal(file)
 	if err := r.api.AgentFileWrite(ctx, g, enrollPath, string(body)+"\n"); err != nil {
 		return fmt.Errorf("%s: aanmeldbestand schrijven: %w", n.Hostname, err)
 	}

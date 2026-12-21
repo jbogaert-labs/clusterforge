@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -145,7 +146,12 @@ func (s *Server) selfExport(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.selfHost.ServeExport(w, r, chi.URLParam(r, "token"), chi.URLParam(r, "what"))
+	token := chi.URLParam(r, "token")
+	if token == "" {
+		token, _ = strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.selfHost.ServeExport(w, r, strings.TrimSpace(token), chi.URLParam(r, "what"))
 }
 
 // GetSelfMetricsImport zegt per node hoe het inladen van de metrics van de

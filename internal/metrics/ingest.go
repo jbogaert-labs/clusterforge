@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -372,7 +373,7 @@ func (i *Ingester) sendMirror(m *mirror) {
 	m.busy = false
 	if err != nil {
 		if !m.failing {
-			i.log.Warn("metrics naar een andere VictoriaMetrics schrijven mislukt; nieuwe poging over 30 s", "url", m.url, "err", err)
+			i.log.Warn("metrics naar een andere VictoriaMetrics schrijven mislukt; nieuwe poging over 30 s", "url", redactURL(m.url), "err", err)
 		}
 		m.failing = true
 		m.retryAt = time.Now().Add(mirrorRetry)
@@ -382,7 +383,7 @@ func (i *Ingester) sendMirror(m *mirror) {
 		return
 	}
 	if m.failing {
-		i.log.Info("andere VictoriaMetrics weer bereikbaar", "url", m.url)
+		i.log.Info("andere VictoriaMetrics weer bereikbaar", "url", redactURL(m.url))
 	}
 	m.failing = false
 	m.retryAt = time.Time{}
@@ -429,4 +430,14 @@ func Line(name string, labels [][2]string, v float64, at time.Time) []byte {
 	b.WriteString(strconv.FormatInt(at.UnixMilli(), 10))
 	b.WriteByte('\n')
 	return b.Bytes()
+}
+
+// redactURL hides the password of a store URL with a login
+// (http://cf:password@host:8428) before it goes into a log line.
+func redactURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "(ongeldige URL)"
+	}
+	return u.Redacted()
 }

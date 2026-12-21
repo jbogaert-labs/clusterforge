@@ -13,6 +13,20 @@ const key = ["agent-endpoints"] as const;
 // known is het adres voor agents zodra de server het gaf; zo nemen ook
 // commando's die buiten een hook opgebouwd worden het interne adres.
 let known = "";
+// knownPin is the key pin when the agent address is ClusterForge's own
+// HTTPS listener (self-signed): the install command then pins that key.
+let knownPin = "";
+
+function remember(ov: { server_url: string; tls_url: string; pin: string }) {
+  known = ov.server_url;
+  const trim = (u: string) => u.replace(/\/+$/, "");
+  knownPin = ov.tls_url && ov.pin && trim(ov.server_url) === trim(ov.tls_url) ? ov.pin : "";
+}
+
+// agentServerPin is the key pin for agentServerURL, empty when none is needed.
+export function agentServerPin() {
+  return known ? knownPin : "";
+}
 
 // agentServerURL is het adres waarmee nodes ClusterForge bereiken: wat bij
 // Instellingen staat of het interne adres (CF_NATS_ADVERTISE), anders het
@@ -28,7 +42,7 @@ export function useAgentEndpoints(enabled = true) {
     enabled,
     queryFn: async () => {
       const ov = unwrap(await api.GET("/agent-endpoints"));
-      known = ov.server_url;
+      remember(ov);
       return ov;
     },
     refetchInterval: (q) => ((q.state.data?.running.length ?? 0) > 0 ? 3_000 : 60_000),
@@ -40,7 +54,7 @@ export function useSetAgentEndpoints() {
   return useMutation({
     mutationFn: async (body: { server_url: string; nats_url: string }) => unwrap(await api.PUT("/agent-endpoints", { body })),
     onSuccess: (data) => {
-      known = data.server_url;
+      remember(data);
       qc.setQueryData(key, data);
     },
   });

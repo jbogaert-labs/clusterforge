@@ -16,6 +16,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/agents"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -245,6 +246,9 @@ func (s *Server) GetNodeFacts(w http.ResponseWriter, r *http.Request, id uuid.UU
 	switch {
 	case err == nil:
 		resp.Facts, resp.CollectedAt, resp.ChangedAt = f.Facts, &f.CollectedAt, &f.ChangedAt
+		if p, _ := principalFrom(ctx); p.User.Role != store.UserRoleAdmin {
+			resp.Facts = withoutMachineID(f.Facts)
+		}
 	case !errors.Is(err, pgx.ErrNoRows):
 		s.internalError(w, r, err)
 		return
@@ -300,4 +304,23 @@ func (s *Server) refuseOldAgent(w http.ResponseWriter, r *http.Request, have int
 	})
 	writeError(w, http.StatusUpgradeRequired, protocol.TooOldCode, protocol.TooOldMessage(have, want))
 	return true
+}
+
+// withoutMachineID drops machine_id from node facts for a read-only user:
+// enrolment compares it to recognise a reinstalled node, so it should not
+// be readable by everyone who can sign in (security review CF-11).
+func withoutMachineID(facts json.RawMessage) json.RawMessage {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(facts, &m) != nil || m == nil {
+		return facts
+	}
+	if _, ok := m["machine_id"]; !ok {
+		return facts
+	}
+	delete(m, "machine_id")
+	out, err := json.Marshal(m)
+	if err != nil {
+		return json.RawMessage("null")
+	}
+	return out
 }

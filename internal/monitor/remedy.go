@@ -30,6 +30,8 @@ import (
 //     as with self-healing), never while the problem is suppressed (a task,
 //     maintenance), only after the problem is open RemedyWait, once per
 //     problem and at most RemedyPerDay per host;
+//   - automatic runs never for a trigger that reads a trapper or syslog
+//     item: those values arrive without a login (security review CF-07);
 //   - after RemedyMaxFailures failures in a row the automatic runs stop
 //     until an admin resumes them.
 
@@ -282,10 +284,18 @@ type remedyTarget struct {
 	suppressed string
 	openedAt   time.Time
 	resolved   bool
+	// untrusted: the trigger reads an item that is fed by unauthenticated
+	// network input (trapper items, SNMP traps, syslog). A device on the
+	// LAN could open such a problem, so it never starts a remedy by itself
+	// (security review CF-07).
+	untrusted bool
 }
 
 const targetSelect = `SELECT r.id, p.id, p.name, h.id, h.name, h.node_id, n.cluster_id, coalesce(c.environment::text = 'prod', false),
-	p.suppressed, p.opened_at, p.resolved_at IS NOT NULL
+	p.suppressed, p.opened_at, p.resolved_at IS NOT NULL,
+	EXISTS (SELECT 1 FROM mon_items i WHERE i.type IN ('trap', 'syslog')
+		AND (i.template_id = tr.template_id OR i.host_id = h.id OR i.host_id = tr.host_id)
+		AND (position('/' || i.key || ')' IN tr.expression) > 0 OR position('/' || i.key || ',' IN tr.expression) > 0))
 	FROM mon_problems p
 	JOIN mon_triggers tr ON tr.id = p.trigger_id
 	JOIN mon_hosts h ON h.id = p.host_id
@@ -304,7 +314,7 @@ func (s *Service) scanTargets(ctx context.Context, where string, args ...any) ([
 		var t remedyTarget
 		var rid uuid.UUID
 		if err := rows.Scan(&rid, &t.problem, &t.name, &t.host, &t.hostName, &t.node, &t.cluster, &t.prod,
-			&t.suppressed, &t.openedAt, &t.resolved); err != nil {
+			&t.suppressed, &t.openedAt, &t.resolved, &t.untrusted); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -500,6 +510,9 @@ func (s *Service) AutoRemedies(ctx context.Context, now time.Time) error {
 			continue
 		case t.remedy.PausedAt != nil:
 			s.skipRemedy(ctx, t, "automatisch herstel gepauzeerd: "+t.remedy.PausedReason)
+			continue
+		case t.untrusted:
+			s.skipRemedy(ctx, t, "het probleem komt van een waarde die zonder login binnenkwam (trapper, SNMP-trap of syslog): herstel vraagt een klik")
 			continue
 		case perDay >= RemedyPerDay:
 			s.skipRemedy(ctx, t, fmt.Sprintf("al %d keer automatisch hersteld op deze host in 24 uur", perDay))

@@ -112,7 +112,11 @@ type WebChecker interface {
 
 // Service doet het bijwerken en verhuizen.
 type Service struct {
-	standby     standbyWatch
+	standby standbyWatch
+	// served holds the export parts that a move already handed out in
+	// full: each part goes out once (security review CF-08).
+	servedMu    sync.Mutex
+	served      map[string]bool
 	standbyHook func(action string)      // tests
 	alignHook   func(host, image string) // tests
 	// Web: nil slaat de poortcontrole per agent over.
@@ -139,6 +143,9 @@ type Service struct {
 	MasterKey []byte
 	// Settings zijn de meeverhuizende instellingen (CarriedSettings).
 	Settings map[string]string
+	// PinFor gives the key pin when the move address is this server's own
+	// HTTPS listener (nil: none).
+	PinFor func(server string) string
 	// ExportDir is de exportmap; VMURL VictoriaMetrics van deze server.
 	ExportDir string
 	VMURL     string
@@ -1250,6 +1257,11 @@ func (s *Service) doMove(ctx context.Context, j *jobs.Job, p moveParams) error {
 	}
 	url := p.ServerURL
 	args := []string{"overnemen", url, token}
+	if s.PinFor != nil {
+		if pin := s.PinFor(url); pin != "" {
+			args = append(args, "--pin", "sha256//"+pin)
+		}
+	}
 	if !p.Metrics {
 		args = append(args, "--zonder-metrics")
 	}
@@ -1436,8 +1448,36 @@ func (s *Service) exportJob(ctx context.Context, token string) (uuid.UUID, error
 	return uuid.Nil, ErrNoMove
 }
 
-// ServeExport is /selfexport/{token}/{meta|dump|metrics}, zonder sessie:
-// de sleutel van de lopende verhuizing is de toegang.
+// claimPart reserves a part of the export of job: false when it already
+// went out in full. done(true) marks it served for good; done(false) frees
+// it again for a retry after an interrupted download.
+func (s *Service) claimPart(job uuid.UUID, what string) (ok bool, done func(complete bool)) {
+	key := job.String() + "/" + what
+	s.servedMu.Lock()
+	defer s.servedMu.Unlock()
+	if s.served == nil {
+		s.served = map[string]bool{}
+	}
+	if _, busy := s.served[key]; busy {
+		return false, nil
+	}
+	s.served[key] = false
+	return true, func(complete bool) {
+		s.servedMu.Lock()
+		defer s.servedMu.Unlock()
+		if complete {
+			s.served[key] = true
+		} else {
+			delete(s.served, key)
+		}
+	}
+}
+
+// ServeExport is /selfexport/{meta|dump|metrics} with the key of the
+// running move as bearer token (the old /selfexport/{token}/{what} form
+// still works for nodes with an older script), without a session. Each
+// part goes out once: a second download of the master key or the dump
+// with the same key is refused (security review CF-08).
 func (s *Service) ServeExport(w http.ResponseWriter, r *http.Request, token, what string) {
 	ctx := r.Context()
 	job, err := s.exportJob(ctx, token)
@@ -1448,6 +1488,18 @@ func (s *Service) ServeExport(w http.ResponseWriter, r *http.Request, token, wha
 		http.Error(w, "geen lopende verhuizing met deze sleutel", http.StatusForbidden)
 		return
 	}
+	if what != "meta" && what != "dump" && what != "metrics" {
+		http.NotFound(w, r)
+		return
+	}
+	ok, done := s.claimPart(job, what)
+	if !ok {
+		s.log.Warn("verhuizing: export al opgehaald; tweede poging geweigerd", "what", what, "from", r.RemoteAddr, "job", job)
+		http.Error(w, "dit deel van de verhuizing is al opgehaald; start de verhuizing opnieuw", http.StatusGone)
+		return
+	}
+	complete := false
+	defer func() { done(complete) }()
 	s.log.Info("verhuizing: export opgehaald", "what", what, "from", r.RemoteAddr, "job", job)
 	switch what {
 	case "meta":
@@ -1472,7 +1524,7 @@ func (s *Service) ServeExport(w http.ResponseWriter, r *http.Request, token, wha
 			v := strings.NewReplacer("\n", " ", "\r", " ").Replace(s.Settings[k])
 			_, _ = fmt.Fprintf(bw, "env.%s=%s\n", k, v)
 		}
-		_ = bw.Flush()
+		complete = bw.Flush() == nil
 	case "dump":
 		f, err := os.Open(s.dumpPath(job))
 		if err != nil {
@@ -1482,7 +1534,8 @@ func (s *Service) ServeExport(w http.ResponseWriter, r *http.Request, token, wha
 		defer func() { _ = f.Close() }()
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Header().Set("Cache-Control", "no-store")
-		_, _ = io.Copy(w, f)
+		_, err = io.Copy(w, f)
+		complete = err == nil
 	case "metrics":
 		if s.VMURL == "" {
 			http.Error(w, "geen VictoriaMetrics", http.StatusConflict)
@@ -1504,9 +1557,8 @@ func (s *Service) ServeExport(w http.ResponseWriter, r *http.Request, token, wha
 			return
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
-		_, _ = io.Copy(w, resp.Body)
-	default:
-		http.NotFound(w, r)
+		_, err = io.Copy(w, resp.Body)
+		complete = err == nil
 	}
 }
 

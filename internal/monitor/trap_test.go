@@ -40,7 +40,7 @@ func TestIngestTrap(t *testing.T) {
 		t.Fatal(err)
 	}
 	past := time.Now().Add(-time.Hour).Unix()
-	res, err := s.IngestTrap(ctx, TrapBatch{Source: "203.0.113.5", Values: []TrapValue{
+	res, err := s.IngestTrap(ctx, TrapBatch{Source: "203.0.113.5", Authenticated: true, Values: []TrapValue{
 		{Host: "NAS-1", Key: "backup.status", Value: "1", Clock: past},
 		{Host: "nas-1", Key: "backup.secure", Value: "1"},
 		{Host: "nas-1", Key: "icmpping", Value: "1"},
@@ -63,6 +63,28 @@ func TestIngestTrap(t *testing.T) {
 	}
 	if !strings.HasPrefix(res.Info(), "processed: 1; failed: 0; total: 1; seconds spent: ") {
 		t.Fatalf("info %q", res.Info())
+	}
+	// Security review CF-07: without a token (the sender protocol of a
+	// proxy) an empty allowed_hosts means the host's own address only;
+	// 0.0.0.0/0 opens it to anyone on purpose.
+	res, err = s.IngestTrap(ctx, TrapBatch{Source: "203.0.113.5", Values: []TrapValue{{Host: "nas-1", Key: "backup.status", Value: "0"}}})
+	if err != nil || res.Processed != 0 || res.Failed != 1 {
+		t.Fatalf("foreign sender without token: %+v %v", res, err)
+	}
+	res, err = s.IngestTrap(ctx, TrapBatch{Source: "192.0.2.20", Values: []TrapValue{{Host: "nas-1", Key: "backup.status", Value: "0"}}})
+	if err != nil || res.Processed != 1 {
+		t.Fatalf("host itself without token: %+v %v", res, err)
+	}
+	if _, err := s.CreateItem(ctx, admin, tpl.ID, ItemInput{Key: "backup.open", Type: "trap", ValueType: "unsigned",
+		Params: map[string]any{"allowed_hosts": "0.0.0.0/0, ::/0"}}); err != nil {
+		t.Fatal(err)
+	}
+	s.eng.mu.Lock()
+	s.eng.trapCfg = nil
+	s.eng.mu.Unlock()
+	res, err = s.IngestTrap(ctx, TrapBatch{Source: "203.0.113.5", Values: []TrapValue{{Host: "nas-1", Key: "backup.open", Value: "0"}}})
+	if err != nil || res.Processed != 1 {
+		t.Fatalf("explicit 0.0.0.0/0: %+v %v", res, err)
 	}
 	if _, err := s.IngestTrap(ctx, TrapBatch{Values: make([]TrapValue, MaxTrapValues+1)}); err == nil {
 		t.Fatal("too many values accepted")

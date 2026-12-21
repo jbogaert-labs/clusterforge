@@ -10,6 +10,12 @@ Deze poorten zijn dicht voor app-containers, op de eigen node, op de andere node
 - **9333, 19333 (SeaweedFS master):** volumes toewijzen, collecties wissen.
 - **8080, 8081, 18080, 18081 (SeaweedFS volume server):** elk bestand rechtstreeks lezen, schrijven en wissen.
 - **8888, 18888 (SeaweedFS filer):** de hele bestandsboom.
+- **4567, 4568, 4444 (Galera):** wie erbij kan en de clusternaam kent, komt erbij als node en krijgt een volledige kopie van de database.
+- **8428, 8429, 9428 (VictoriaMetrics, trends en VictoriaLogs van het ClusterForge-cluster):** alle metrics en logs.
+
+## Poorten alleen voor de clusternodes
+
+etcd (2379, 2380), Galera (4567, 4568, 4444) en op het ClusterForge-cluster 8428, 8429 en 9428 antwoorden alleen aan de andere nodes van het cluster, niet aan het LAN. Op het ClusterForge-cluster vragen de drie opslagdiensten ook een login (parameter *store_login*, standaard aan): gebruiker `cf`, wachtwoord afgeleid van de geheimen van het cluster. Een Grafana die rechtstreeks VictoriaMetrics leest, krijgt basic auth met gebruiker `cf` en het wachtwoord uit `CF_VICTORIAMETRICS_URL` in `/etc/cf-clusterforge/base.env`, en een eigen firewallregel.
 
 ## Poorten die app-containers wel bereiken
 

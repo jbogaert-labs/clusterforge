@@ -28,6 +28,9 @@ services:
     environment:
       CF_DATABASE_URL: postgres://clusterforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/clusterforge?sslmode=disable
       CF_LISTEN: ":8080"
+      # The same interface over HTTPS with ClusterForge's own certificate.
+      # Agents enrol here with the key pinned (Settings -> Agent address).
+      CF_TLS_LISTEN: ":8443"
       CF_SECURE_COOKIES: ${CF_SECURE_COOKIES:-true}
       CF_TRUST_PROXY_HEADERS: ${CF_TRUST_PROXY_HEADERS:-false}
       CF_SESSION_TTL: ${CF_SESSION_TTL:-12h}
@@ -62,6 +65,7 @@ services:
       - ${CF_EXPORT_DIR:-./export}:/var/lib/clusterforge/export:ro
     ports:
       - "${CF_BIND:-127.0.0.1}:8080:8080"
+      - "${CF_TLS_BIND:-${CF_BIND:-127.0.0.1}}:8443:8443"
       # Agents connect here directly (TLS), not through the reverse proxy.
       - "${CF_NATS_BIND:-0.0.0.0}:4222:4222"
 

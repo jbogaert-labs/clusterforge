@@ -255,6 +255,17 @@ func TestRemedies(t *testing.T) {
 		t.Fatalf("problem remedy: %+v %v", got, err)
 	}
 
+	// Security review CF-07: a trigger on a trapper item (values without a
+	// login) never starts a remedy by itself.
+	one(`INSERT INTO mon_items (template_id, key, type, delay) VALUES ($1, 'x', 'trap', '0') RETURNING id`, tpl)
+	pTrap := problem(host(lab2), "")
+	if err := s.AutoRemedies(ctx, time.Now().Add(4*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if r := runs(pTrap); len(r) != 1 || !strings.Contains(r[0], "zonder login") {
+		t.Fatalf("trapper trigger: %v", r)
+	}
+
 	var ran int
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM events WHERE action = $1 AND subject_type = 'node'`, EventRemedyRan).Scan(&ran)
 	if ran != 6 {

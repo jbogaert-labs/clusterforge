@@ -21771,6 +21771,12 @@ export interface components {
         AgentEndpointsOverview: {
             /** @description Het adres in het installcommando; leeg is het adres van de webinterface */
             server_url: string;
+            /** @description Address of ClusterForge's own HTTPS listener for agents (CF_TLS_LISTEN); empty when it is off or no internal address is known */
+            tls_url: string;
+            /** @description Public key pin (sha256//...) of the HTTPS listener; empty when it is off */
+            pin: string;
+            /** @description Agent protocol from which agents can use the HTTPS listener with a pinned key */
+            pin_protocol: number;
             /** @enum {string} */
             server_source: "setting" | "advertise" | "request";
             nats_url: string;

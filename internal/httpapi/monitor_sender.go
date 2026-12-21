@@ -30,7 +30,7 @@ func (s *Server) monitorSenderAPI(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "validation", "de body is geen geldige JSON (max 4 MB)")
 		return
 	}
-	res, err := s.monitor.IngestTrap(r.Context(), monitor.TrapBatch{Source: clientIP(r), Values: in.Data})
+	res, err := s.monitor.IngestTrap(r.Context(), monitor.TrapBatch{Source: clientIP(r), Values: in.Data, Authenticated: true})
 	var ve *monitor.ValidationError
 	switch {
 	case errors.As(err, &ve):

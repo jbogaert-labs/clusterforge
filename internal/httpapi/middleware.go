@@ -68,7 +68,7 @@ func (s *Server) requireSession(next http.Handler) http.Handler {
 				s.internalError(w, r, fmt.Errorf("sessie controleren: %w", err))
 				return
 			}
-			s.clearSessionCookie(w)
+			s.clearSessionCookie(w, r)
 			writeError(w, http.StatusUnauthorized, "unauthenticated", "sessie verlopen")
 			return
 		}
@@ -85,7 +85,7 @@ func (s *Server) requireSession(next http.Handler) http.Handler {
 			return
 		}
 		if p.Refreshed {
-			s.setSessionCookie(w, c.Value, p.ExpiresAt)
+			s.setSessionCookie(w, r, c.Value, p.ExpiresAt)
 		}
 		// Elk event van deze request krijgt het IP en de sessie mee.
 		ctx := events.WithRequest(context.WithValue(r.Context(), principalKey, p), clientIP(r), p.SessionID)
@@ -112,26 +112,32 @@ func isSafeMethod(m string) bool {
 	return m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions
 }
 
-func (s *Server) setSessionCookie(w http.ResponseWriter, token string, expires time.Time) {
+// secureCookie: the Secure flag when the setting asks for it, and always on
+// a request that came in over TLS (the server's own HTTPS listener).
+func (s *Server) secureCookie(r *http.Request) bool {
+	return s.cfg.SecureCookies || (r != nil && r.TLS != nil)
+}
+
+func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, token string, expires time.Time) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    token,
 		Path:     "/",
 		Expires:  expires,
 		HttpOnly: true,
-		Secure:   s.cfg.SecureCookies,
+		Secure:   s.secureCookie(r),
 		SameSite: http.SameSiteStrictMode,
 	})
 }
 
-func (s *Server) clearSessionCookie(w http.ResponseWriter) {
+func (s *Server) clearSessionCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    "",
 		Path:     "/",
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   s.cfg.SecureCookies,
+		Secure:   s.secureCookie(r),
 		SameSite: http.SameSiteStrictMode,
 	})
 }
@@ -161,6 +167,18 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
+// logPath is the request path for the log, without the one-time move key
+// of the old /selfexport/{token}/{what} form (security review CF-08).
+func logPath(r *http.Request) string {
+	p := r.URL.Path
+	if rest, ok := strings.CutPrefix(p, "/selfexport/"); ok {
+		if i := strings.LastIndexByte(rest, '/'); i >= 0 {
+			return "/selfexport/[redacted]" + rest[i:]
+		}
+	}
+	return p
+}
+
 // slowRequest is hoe lang een request mag lopen voor er een waarschuwing in
 // de log komt. Zonder die regel is een request die blijft hangen (bijv. op
 // een volle databasepool) volledig onzichtbaar: de gewone regel komt pas na
@@ -174,7 +192,7 @@ func requestLogger(log *slog.Logger) func(http.Handler) http.Handler {
 			start := time.Now()
 			// Streams (live-updates, assistent, console) blijven bewust lang open.
 			if !strings.Contains(r.Header.Get("Accept"), "text/event-stream") && !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
-				method, path, ip := r.Method, r.URL.Path, clientIP(r)
+				method, path, ip := r.Method, logPath(r), clientIP(r)
 				slow := time.AfterFunc(slowRequest, func() {
 					log.LogAttrs(context.Background(), slog.LevelWarn, "request loopt nog na 30 s",
 						slog.String("method", method),
@@ -187,7 +205,7 @@ func requestLogger(log *slog.Logger) func(http.Handler) http.Handler {
 			next.ServeHTTP(ww, r)
 			log.LogAttrs(r.Context(), slog.LevelDebug, "request",
 				slog.String("method", r.Method),
-				slog.String("path", r.URL.Path),
+				slog.String("path", logPath(r)),
 				slog.Int("status", ww.Status()),
 				slog.Duration("duration", time.Since(start)),
 				slog.String("ip", clientIP(r)),

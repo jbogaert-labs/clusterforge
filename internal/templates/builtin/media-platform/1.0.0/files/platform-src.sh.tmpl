@@ -41,13 +41,13 @@ if is_commit; then
   # Een volledige commit haalt GitHub rechtstreeks; een korte zoekt in alle
   # branches en tags.
   if [ "${#REF}" = 40 ]; then
-    git -C "$SRC" fetch --tags origin "$REF"
+    git -C "$SRC" fetch --force --tags origin "$REF"
   else
-    git -C "$SRC" fetch --tags origin '+refs/heads/*:refs/remotes/origin/*'
+    git -C "$SRC" fetch --force --tags origin '+refs/heads/*:refs/remotes/origin/*'
   fi
   git -C "$SRC" checkout -q --detach "$REF^{commit}"
 else
-  git -C "$SRC" fetch --tags origin "$REF"
+  git -C "$SRC" fetch --force --tags origin "$REF"
   git -C "$SRC" checkout -q --detach FETCH_HEAD
 fi
 rev=$(git -C "$SRC" rev-parse HEAD)

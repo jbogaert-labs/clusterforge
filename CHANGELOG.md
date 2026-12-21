@@ -10,6 +10,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Fixed
+
+- **Templates: a tag moved upstream no longer blocks Apply.** The media platform, camera, ModLab and Lokale AI scripts now fetch with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag") and the update failed on every node that still had the old tag. A test now checks every shipped template for `git fetch --tags` without `--force`.
+
 ## [0.22.0] - 2026-12-21
 
 This release completes a large monitoring round: alarms that can be tested end to end, ping, website and SNMP devices in one step, richer OPNsense, Proxmox VE, PBS and database templates, service discovery, custom script items on Linux and on Windows (with the new Windows monitoring agent), discovery per subnet, data analysis and a 3D network map. It also closes most of the remaining security review findings for monitoring: every proxy signs in with its own key and no longer has database access (CF-06), SSH host keys are kept centrally (CF-14) and the sender protocol can require a certificate per host (CF-07).

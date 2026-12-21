@@ -106,7 +106,7 @@ pull() {
         rm -rf "$src" && git clone --quiet "$REPO" "$src" || fail "git clone $REPO mislukt"
       fi
       git -C "$src" remote set-url origin "$REPO"
-      git -C "$src" fetch --quiet --tags origin "+refs/heads/*:refs/remotes/origin/*" || fail "git fetch mislukt"
+      git -C "$src" fetch --quiet --force --tags origin "+refs/heads/*:refs/remotes/origin/*" || fail "git fetch mislukt"
       git -C "$src" -c advice.detachedHead=false checkout --quiet --force "origin/$ref" 2>/dev/null ||
         git -C "$src" -c advice.detachedHead=false checkout --quiet --force "$ref" 2>/dev/null ||
         git -C "$src" -c advice.detachedHead=false checkout --quiet --force "v$ref" || fail "versie $ref niet gevonden in $REPO"

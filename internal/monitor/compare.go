@@ -2,13 +2,16 @@ package monitor
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 )
@@ -119,6 +122,13 @@ func (s *Service) SelectHosts(ctx context.Context, sel HostSelection) ([]Host, e
 
 // CompareWithZabbix compares the open problems and fresh values of
 // Zabbix and ClusterForge for the selected hosts. Nothing is written.
+// compareBatch hosts go in one Zabbix call; compareDeadline bounds the
+// whole comparison below the write timeout of the web server.
+const compareBatch = 50
+
+// compareDeadline is a variable only so a test can shorten it.
+var compareDeadline = 45 * time.Second
+
 func (s *Service) CompareWithZabbix(ctx context.Context, sel HostSelection) (CompareReport, error) {
 	rep := CompareReport{Hosts: []CompareHost{}}
 	if s.zbxAPI == nil {
@@ -158,38 +168,58 @@ func (s *Service) CompareWithZabbix(ctx context.Context, sel HostSelection) (Com
 	}
 	zProblems := map[string][]CompareProblem{}
 	zItems := map[string]int{}
-	if len(ids) > 0 {
-		var trig []zbxAPIOpenTrigger
-		if err := api.Call(ctx, "trigger.get", map[string]any{
-			"hostids": ids, "output": []string{"description", "priority", "lastchange"},
-			"filter": map[string]any{"value": 1}, "monitored": true, "skipDependent": true,
-			"expandDescription": true, "selectHosts": []string{"hostid"},
-		}, &trig); err != nil {
-			return rep, err
-		}
-		for _, t := range trig {
-			prio, _ := strconv.Atoi(t.Priority)
-			p := CompareProblem{Name: t.Description, Severity: prio, Zabbix: true}
-			if sec, err := strconv.ParseInt(t.LastChange, 10, 64); err == nil && sec > 0 {
-				at := time.Unix(sec, 0).UTC()
-				p.Since = &at
+	// All clusters means every host: ask Zabbix in batches, a few at a
+	// time, within a deadline, instead of one call for every item of every
+	// host that could outlast the request (the page then showed nothing).
+	c, cancel := context.WithTimeout(ctx, compareDeadline)
+	defer cancel()
+	var mu sync.Mutex
+	g, gctx := errgroup.WithContext(c)
+	g.SetLimit(4)
+	since := time.Now().Add(-freshWindow).Unix()
+	for start := 0; start < len(ids); start += compareBatch {
+		batch := ids[start:min(start+compareBatch, len(ids))]
+		g.Go(func() error {
+			var trig []zbxAPIOpenTrigger
+			if err := api.Call(gctx, "trigger.get", map[string]any{
+				"hostids": batch, "output": []string{"description", "priority", "lastchange"},
+				"filter": map[string]any{"value": 1}, "monitored": true, "skipDependent": true,
+				"expandDescription": true, "selectHosts": []string{"hostid"},
+			}, &trig); err != nil {
+				return err
 			}
-			for _, h := range t.Hosts {
-				zProblems[h.HostID] = append(zProblems[h.HostID], p)
+			var items []zbxItemClock
+			if err := api.Call(gctx, "item.get", map[string]any{
+				"hostids": batch, "output": []string{"hostid", "lastclock"}, "monitored": true,
+			}, &items); err != nil {
+				return err
 			}
-		}
-		var items []zbxItemClock
-		if err := api.Call(ctx, "item.get", map[string]any{
-			"hostids": ids, "output": []string{"hostid", "lastclock"}, "monitored": true,
-		}, &items); err != nil {
-			return rep, err
-		}
-		since := time.Now().Add(-freshWindow).Unix()
-		for _, it := range items {
-			if c, err := strconv.ParseInt(it.LastClock, 10, 64); err == nil && c >= since {
-				zItems[it.HostID]++
+			mu.Lock()
+			defer mu.Unlock()
+			for _, t := range trig {
+				prio, _ := strconv.Atoi(t.Priority)
+				p := CompareProblem{Name: t.Description, Severity: prio, Zabbix: true}
+				if sec, err := strconv.ParseInt(t.LastChange, 10, 64); err == nil && sec > 0 {
+					at := time.Unix(sec, 0).UTC()
+					p.Since = &at
+				}
+				for _, h := range t.Hosts {
+					zProblems[h.HostID] = append(zProblems[h.HostID], p)
+				}
 			}
+			for _, it := range items {
+				if c, err := strconv.ParseInt(it.LastClock, 10, 64); err == nil && c >= since {
+					zItems[it.HostID]++
+				}
+			}
+			return nil
+		})
+	}
+	if err := g.Wait(); err != nil {
+		if errors.Is(c.Err(), context.DeadlineExceeded) {
+			return rep, invalid("Zabbix antwoordde niet binnen %d seconden; kies een cluster of hostgroep", int(compareDeadline.Seconds()))
 		}
+		return rep, err
 	}
 	cfItems, err := s.freshItems(ctx)
 	if err != nil {

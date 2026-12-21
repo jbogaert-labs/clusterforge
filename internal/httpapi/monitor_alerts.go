@@ -39,3 +39,67 @@ func (s *Server) AddMonitorDevice(w http.ResponseWriter, r *http.Request) {
 	v, err := s.monitor.AddDevice(r.Context(), actor, in)
 	s.monitorWrite(w, r, http.StatusCreated, v, err)
 }
+
+// Monitoring scripts: only administrators see and change them, since a
+// script runs on the nodes.
+
+func (s *Server) ListMonitorScripts(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.monitorAdmin(w, r); !ok {
+		return
+	}
+	v, err := s.monitor.Scripts(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) CreateMonitorScript(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.ScriptInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveScript(r.Context(), actor, nil, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) UpdateMonitorScript(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.ScriptInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveScript(r.Context(), actor, &id, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) DeleteMonitorScript(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteScript(r.Context(), actor, id))
+}
+
+func (s *Server) ApproveMonitorScript(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in struct {
+		SHA256 string `json:"sha256"`
+	}
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.ApproveScript(r.Context(), actor, id, in.SHA256)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) TestMonitorScript(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	_, ok := s.monitorAdmin(w, r)
+	var in struct {
+		HostID uuid.UUID `json:"host_id"`
+		Args   []string  `json:"args"`
+	}
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.TestScript(r.Context(), id, in.HostID, in.Args)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}

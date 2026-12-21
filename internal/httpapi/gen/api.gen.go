@@ -5544,6 +5544,54 @@ func (e MonReportInputPeriod) Valid() bool {
 	}
 }
 
+// Defines values for MonScriptInterpreter.
+const (
+	MonScriptInterpreterBash    MonScriptInterpreter = "bash"
+	MonScriptInterpreterNode    MonScriptInterpreter = "node"
+	MonScriptInterpreterPython3 MonScriptInterpreter = "python3"
+	MonScriptInterpreterSh      MonScriptInterpreter = "sh"
+)
+
+// Valid indicates whether the value is a known member of the MonScriptInterpreter enum.
+func (e MonScriptInterpreter) Valid() bool {
+	switch e {
+	case MonScriptInterpreterBash:
+		return true
+	case MonScriptInterpreterNode:
+		return true
+	case MonScriptInterpreterPython3:
+		return true
+	case MonScriptInterpreterSh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonScriptInputInterpreter.
+const (
+	MonScriptInputInterpreterBash    MonScriptInputInterpreter = "bash"
+	MonScriptInputInterpreterNode    MonScriptInputInterpreter = "node"
+	MonScriptInputInterpreterPython3 MonScriptInputInterpreter = "python3"
+	MonScriptInputInterpreterSh      MonScriptInputInterpreter = "sh"
+)
+
+// Valid indicates whether the value is a known member of the MonScriptInputInterpreter enum.
+func (e MonScriptInputInterpreter) Valid() bool {
+	switch e {
+	case MonScriptInputInterpreterBash:
+		return true
+	case MonScriptInputInterpreterNode:
+		return true
+	case MonScriptInputInterpreterPython3:
+		return true
+	case MonScriptInputInterpreterSh:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonServiceAlgorithm.
 const (
 	MonServiceAlgorithmAll   MonServiceAlgorithm = "all"
@@ -19561,6 +19609,46 @@ type MonSLAReport struct {
 	Uptime          float32            `json:"uptime"`
 }
 
+// MonScript defines model for MonScript.
+type MonScript struct {
+	// Approved The current content is approved
+	Approved    bool                         `json:"approved"`
+	ApprovedAt  nullable.Nullable[time.Time] `json:"approved_at"`
+	ApprovedBy  string                       `json:"approved_by"`
+	Content     string                       `json:"content"`
+	CreatedAt   time.Time                    `json:"created_at"`
+	Description string                       `json:"description"`
+	Id          openapi_types.UUID           `json:"id"`
+	Interpreter MonScriptInterpreter         `json:"interpreter"`
+	Name        string                       `json:"name"`
+	Privileged  bool                         `json:"privileged"`
+	Sha256      string                       `json:"sha256"`
+	Timeout     int                          `json:"timeout"`
+	UpdatedAt   time.Time                    `json:"updated_at"`
+}
+
+// MonScriptInterpreter defines model for MonScript.Interpreter.
+type MonScriptInterpreter string
+
+// MonScriptInput defines model for MonScriptInput.
+type MonScriptInput struct {
+	Content     string                    `json:"content"`
+	Description *string                   `json:"description,omitempty"`
+	Interpreter MonScriptInputInterpreter `json:"interpreter"`
+
+	// Name Used in the item key cf.script[<name>,<args>]
+	Name string `json:"name"`
+
+	// Privileged Run as the agent user instead of nobody
+	Privileged *bool `json:"privileged,omitempty"`
+
+	// Timeout Seconds; default 10
+	Timeout *int `json:"timeout,omitempty"`
+}
+
+// MonScriptInputInterpreter defines model for MonScriptInput.Interpreter.
+type MonScriptInputInterpreter string
+
 // MonService defines model for MonService.
 type MonService struct {
 	Algorithm   MonServiceAlgorithm                   `json:"algorithm"`
@@ -26068,6 +26156,17 @@ type GetMonitorTopReportParams struct {
 	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ApproveMonitorScriptJSONBody defines parameters for ApproveMonitorScript.
+type ApproveMonitorScriptJSONBody struct {
+	Sha256 string `json:"sha256"`
+}
+
+// TestMonitorScriptJSONBody defines parameters for TestMonitorScript.
+type TestMonitorScriptJSONBody struct {
+	Args   *[]string          `json:"args,omitempty"`
+	HostId openapi_types.UUID `json:"host_id"`
+}
+
 // GetMonitorServiceSLAParams defines parameters for GetMonitorServiceSLA.
 type GetMonitorServiceSLAParams struct {
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
@@ -27261,6 +27360,18 @@ type CreateMonitorScheduledReportJSONRequestBody = MonReportInput
 
 // UpdateMonitorScheduledReportJSONRequestBody defines body for UpdateMonitorScheduledReport for application/json ContentType.
 type UpdateMonitorScheduledReportJSONRequestBody = MonReportInput
+
+// CreateMonitorScriptJSONRequestBody defines body for CreateMonitorScript for application/json ContentType.
+type CreateMonitorScriptJSONRequestBody = MonScriptInput
+
+// UpdateMonitorScriptJSONRequestBody defines body for UpdateMonitorScript for application/json ContentType.
+type UpdateMonitorScriptJSONRequestBody = MonScriptInput
+
+// ApproveMonitorScriptJSONRequestBody defines body for ApproveMonitorScript for application/json ContentType.
+type ApproveMonitorScriptJSONRequestBody ApproveMonitorScriptJSONBody
+
+// TestMonitorScriptJSONRequestBody defines body for TestMonitorScript for application/json ContentType.
+type TestMonitorScriptJSONRequestBody TestMonitorScriptJSONBody
 
 // CreateMonitorServiceJSONRequestBody defines body for CreateMonitorService for application/json ContentType.
 type CreateMonitorServiceJSONRequestBody = MonServiceInput
@@ -29250,6 +29361,24 @@ type ServerInterface interface {
 	// GetMonitorTopReport The problems that came most often over a period (plugin monitoring)
 	// (GET /monitor/reports/top)
 	GetMonitorTopReport(w http.ResponseWriter, r *http.Request, params GetMonitorTopReportParams)
+	// ListMonitorScripts Monitoring scripts for the item cf.script (admin, plugin monitoring)
+	// (GET /monitor/scripts)
+	ListMonitorScripts(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorScript Add a monitoring script; it runs only after approval (admin, plugin monitoring)
+	// (POST /monitor/scripts)
+	CreateMonitorScript(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorScript Delete a monitoring script (admin)
+	// (DELETE /monitor/scripts/{scriptId})
+	DeleteMonitorScript(w http.ResponseWriter, r *http.Request, scriptId openapi_types.UUID)
+	// UpdateMonitorScript Change a monitoring script; a change of content, interpreter or privilege takes the approval away (admin)
+	// (PUT /monitor/scripts/{scriptId})
+	UpdateMonitorScript(w http.ResponseWriter, r *http.Request, scriptId openapi_types.UUID)
+	// ApproveMonitorScript Approve the current content of a script, given by its SHA-256 (admin)
+	// (POST /monitor/scripts/{scriptId}/approve)
+	ApproveMonitorScript(w http.ResponseWriter, r *http.Request, scriptId openapi_types.UUID)
+	// TestMonitorScript Run an approved script once on the agent of a host (admin)
+	// (POST /monitor/scripts/{scriptId}/test)
+	TestMonitorScript(w http.ResponseWriter, r *http.Request, scriptId openapi_types.UUID)
 	// ListMonitorServices Business services with their state now and their SLA over 7 and 30 days (plugin monitoring)
 	// (GET /monitor/services)
 	ListMonitorServices(w http.ResponseWriter, r *http.Request)
@@ -33393,6 +33522,42 @@ func (_ Unimplemented) SendMonitorScheduledReport(w http.ResponseWriter, r *http
 // GetMonitorTopReport The problems that came most often over a period (plugin monitoring)
 // (GET /monitor/reports/top)
 func (_ Unimplemented) GetMonitorTopReport(w http.ResponseWriter, r *http.Request, params GetMonitorTopReportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorScripts Monitoring scripts for the item cf.script (admin, plugin monitoring)
+// (GET /monitor/scripts)
+func (_ Unimplemented) ListMonitorScripts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorScript Add a monitoring script; it runs only after approval (admin, plugin monitoring)
+// (POST /monitor/scripts)
+func (_ Unimplemented) CreateMonitorScript(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorScript Delete a monitoring script (admin)
+// (DELETE /monitor/scripts/{scriptId})
+func (_ Unimplemented) DeleteMonitorScript(w http.ResponseWriter, r *http.Request, scriptId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorScript Change a monitoring script; a change of content, interpreter or privilege takes the approval away (admin)
+// (PUT /monitor/scripts/{scriptId})
+func (_ Unimplemented) UpdateMonitorScript(w http.ResponseWriter, r *http.Request, scriptId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveMonitorScript Approve the current content of a script, given by its SHA-256 (admin)
+// (POST /monitor/scripts/{scriptId}/approve)
+func (_ Unimplemented) ApproveMonitorScript(w http.ResponseWriter, r *http.Request, scriptId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestMonitorScript Run an approved script once on the agent of a host (admin)
+// (POST /monitor/scripts/{scriptId}/test)
+func (_ Unimplemented) TestMonitorScript(w http.ResponseWriter, r *http.Request, scriptId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -49376,6 +49541,138 @@ func (siw *ServerInterfaceWrapper) GetMonitorTopReport(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorScripts operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorScripts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorScripts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorScript operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorScript(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorScript(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorScript operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorScript(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scriptId" -------------
+	var scriptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scriptId", chi.URLParam(r, "scriptId"), &scriptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scriptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorScript(w, r, scriptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorScript operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorScript(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scriptId" -------------
+	var scriptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scriptId", chi.URLParam(r, "scriptId"), &scriptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scriptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorScript(w, r, scriptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveMonitorScript operation middleware
+func (siw *ServerInterfaceWrapper) ApproveMonitorScript(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scriptId" -------------
+	var scriptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scriptId", chi.URLParam(r, "scriptId"), &scriptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scriptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveMonitorScript(w, r, scriptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestMonitorScript operation middleware
+func (siw *ServerInterfaceWrapper) TestMonitorScript(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scriptId" -------------
+	var scriptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scriptId", chi.URLParam(r, "scriptId"), &scriptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scriptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestMonitorScript(w, r, scriptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorServices operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorServices(w http.ResponseWriter, r *http.Request) {
 
@@ -57324,6 +57621,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/hosts", wrapper.CreateMonitorHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/scripts", wrapper.ListMonitorScripts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/scripts", wrapper.CreateMonitorScript)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/scripts/{scriptId}", wrapper.DeleteMonitorScript)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/scripts/{scriptId}", wrapper.UpdateMonitorScript)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/scripts/{scriptId}/approve", wrapper.ApproveMonitorScript)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/scripts/{scriptId}/test", wrapper.TestMonitorScript)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/devices", wrapper.AddMonitorDevice)

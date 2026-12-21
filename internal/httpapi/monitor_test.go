@@ -338,6 +338,26 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := c.do("POST", "/api/v1/monitor/devices", map[string]any{"name": "none", "address": "192.0.2.78"}, nil); s != http.StatusBadRequest {
 		t.Fatalf("device without checks: %d", s)
 	}
+	// Scripts run on the nodes: administrators only, approval by hash.
+	if s := v.do("GET", "/api/v1/monitor/scripts", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer scripts: %d", s)
+	}
+	var sc monitor.Script
+	if s := c.do("POST", "/api/v1/monitor/scripts", map[string]any{"name": "hello", "interpreter": "sh", "content": "echo hi"}, &sc); s != http.StatusCreated || sc.Approved {
+		t.Fatalf("create script: %d %+v", s, sc)
+	}
+	if s := c.do("POST", "/api/v1/monitor/scripts/"+sc.ID.String()+"/approve", map[string]any{"sha256": "x"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("approve wrong hash: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/scripts/"+sc.ID.String()+"/approve", map[string]any{"sha256": sc.SHA256}, &sc); s != http.StatusOK || !sc.Approved {
+		t.Fatalf("approve: %d %+v", s, sc)
+	}
+	if s := c.do("POST", "/api/v1/monitor/scripts/"+sc.ID.String()+"/test", map[string]any{"host_id": dev.ID}, nil); s != http.StatusBadRequest {
+		t.Fatalf("test on a device without agent: %d", s)
+	}
+	if s := c.do("DELETE", "/api/v1/monitor/scripts/"+sc.ID.String(), nil, nil); s != http.StatusNoContent {
+		t.Fatalf("delete script: %d", s)
+	}
 	var gm monitor.MonMap
 	if s := c.do("POST", "/api/v1/monitor/maps/generate", map[string]any{"name": "All"}, &gm); s != http.StatusCreated || len(gm.Elements) == 0 {
 		t.Fatalf("generate map: %d %+v", s, gm)

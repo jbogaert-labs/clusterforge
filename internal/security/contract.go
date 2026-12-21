@@ -1,0 +1,175 @@
+package security
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
+)
+
+// The cluster contract (security MP-03, 21/12; docs/cluster-contract.md):
+// the internal APIs of a cluster (etcd, the Patroni REST API, SeaweedFS)
+// are for the cluster nodes, never for the app containers on them. An app
+// with a server-side request forgery would otherwise read every stored
+// file or rewrite the database configuration. This check reads what the
+// agents already report and the firewall plan of every node, and keeps a
+// finding per node while the contract does not hold.
+
+// KindContract is the kind of the cluster contract findings.
+const KindContract = "clustercontract"
+
+// contractEvery is how often the contract is checked.
+const contractEvery = 10 * time.Minute
+
+// ContractPort is a port app containers must not reach.
+type ContractPort struct {
+	Port    int    `json:"port"`
+	Service string `json:"service"`
+}
+
+// ContractPorts are the internal ports of the cluster contract. The
+// Patroni REST API (8008) may be read by the app on its own node (GET
+// only; changes need the password and come only from cluster members).
+var ContractPorts = []ContractPort{
+	{2379, "etcd"}, {2380, "etcd"},
+	{9333, "SeaweedFS master"}, {19333, "SeaweedFS master (gRPC)"},
+	{8080, "SeaweedFS volume server"}, {18080, "SeaweedFS volume server (gRPC)"},
+	{8081, "SeaweedFS volume server"}, {18081, "SeaweedFS volume server (gRPC)"},
+	{8888, "SeaweedFS filer"}, {18888, "SeaweedFS filer (gRPC)"},
+}
+
+// contractEntry is the part of a firewall plan entry the check reads.
+type contractEntry struct {
+	Proto string `json:"proto"`
+	Port  string `json:"port"`
+	Class string `json:"class"`
+	State string `json:"state"`
+	Label string `json:"label"`
+}
+
+// ContractDrafts gives the contract findings of one node from its
+// SeaweedFS facts and its firewall plan entries.
+func ContractDrafts(sw *protocol.SeaweedFacts, plan []contractEntry) []Draft {
+	var out []Draft
+	if sw != nil {
+		var roles []string
+		for _, p := range sw.Processes {
+			switch p.Role {
+			case "master", "volume", "filer", "server", "s3", "webdav":
+				if !slices.Contains(roles, p.Role) {
+					roles = append(roles, p.Role)
+				}
+			}
+		}
+		jwt := slices.ContainsFunc(sw.Configs, func(c protocol.SeaweedConfig) bool { return c.Kind == "security" && c.JWT })
+		if len(roles) > 0 && !jwt {
+			slices.Sort(roles)
+			out = append(out, Draft{Kind: KindContract, Key: "seaweedfs-noauth", Severity: SevCritical,
+				Title: "SeaweedFS zonder tokens",
+				Summary: fmt.Sprintf("SeaweedFS (%s) draait zonder security.toml met sleutels: wie de HTTP-poorten bereikt, leest, schrijft en wist elk opgeslagen bestand.",
+					strings.Join(roles, ", ")),
+				Fix:    "Pas het template van het cluster opnieuw toe: het zet /etc/seaweedfs/security.toml (tokens en guard) en herstart SeaweedFS en de mount. Zie docs/cluster-contract.md.",
+				Detail: map[string]any{"roles": roles}})
+		}
+	}
+	for _, e := range plan {
+		if e.Class != "containers" || e.State == "closed" || e.Proto != "tcp" {
+			continue
+		}
+		for _, cp := range ContractPorts {
+			if !portIn(e.Port, cp.Port) {
+				continue
+			}
+			out = append(out, Draft{Kind: KindContract, Key: "containers-" + strconv.Itoa(cp.Port), Severity: SevHigh,
+				Title:   fmt.Sprintf("Containers bereiken %s (%d)", cp.Service, cp.Port),
+				Summary: fmt.Sprintf("Het firewallplan laat de Docker-netwerken van deze node toe op poort %d (%s). Een app hoort daar niet bij te kunnen.", cp.Port, cp.Service),
+				Fix:     "Haal de poort uit de regels voor containers (template of firewallvereisten) en pas het firewallplan toe. Zie docs/cluster-contract.md.",
+				Detail:  map[string]any{"port": cp.Port, "label": e.Label}})
+		}
+	}
+	return out
+}
+
+// portIn says whether port lies in a plan port ("8081" or "30000:30009").
+func portIn(spec string, port int) bool {
+	lo, hi, ranged := strings.Cut(spec, ":")
+	a, err := strconv.Atoi(lo)
+	if err != nil {
+		return false
+	}
+	b := a
+	if ranged {
+		if b, err = strconv.Atoi(hi); err != nil {
+			return false
+		}
+	}
+	return port >= a && port <= b
+}
+
+// checkContracts keeps the contract findings of every node up to date.
+func (s *Service) checkContracts(ctx context.Context, nodes []Node) error {
+	now := s.Now()
+	s.mu.Lock()
+	if !s.contractAt.IsZero() && now.Sub(s.contractAt) < contractEvery {
+		s.mu.Unlock()
+		return nil
+	}
+	s.contractAt = now
+	s.mu.Unlock()
+
+	facts := map[uuid.UUID]*protocol.SeaweedFacts{}
+	rows, err := s.pool.Query(ctx, `SELECT node_id, facts->'seaweed' FROM node_facts WHERE facts ? 'seaweed'`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id uuid.UUID
+		var raw []byte
+		if err := rows.Scan(&id, &raw); err != nil {
+			rows.Close()
+			return err
+		}
+		var sw protocol.SeaweedFacts
+		if json.Unmarshal(raw, &sw) == nil {
+			facts[id] = &sw
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	plans := map[uuid.UUID][]contractEntry{}
+	rows, err = s.pool.Query(ctx, `SELECT node_id, coalesce(plan->'entries', '[]') FROM firewall_nodes WHERE plan IS NOT NULL`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id uuid.UUID
+		var raw []byte
+		if err := rows.Scan(&id, &raw); err != nil {
+			rows.Close()
+			return err
+		}
+		var es []contractEntry
+		if json.Unmarshal(raw, &es) == nil {
+			plans[id] = es
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, n := range nodes {
+		if err := s.sync(ctx, n, KindContract, ContractDrafts(facts[n.NodeID], plans[n.NodeID])); err != nil {
+			return err
+		}
+	}
+	return nil
+}

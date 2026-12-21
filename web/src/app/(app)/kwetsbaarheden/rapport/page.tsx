@@ -12,7 +12,7 @@ import { tr, fmtLocale } from "@/lib/tr";
 // netwerk zou zeggen, uit wat ClusterForge al weet. Af te drukken of als
 // PDF te bewaren.
 
-const kindLabel: Record<string, string> = { cve: tr("common.pakketten"), hardening: tr("common.verharding"), netwerk: tr("p.kwetsbaarheden.rapport.netwerk"), tools: tr("p.kwetsbaarheden.rapport.tools") };
+const kindLabel: Record<string, string> = { cve: tr("common.pakketten"), hardening: tr("common.verharding"), netwerk: tr("p.kwetsbaarheden.rapport.netwerk"), tools: tr("p.kwetsbaarheden.rapport.tools"), clustercontract: tr("p.kwetsbaarheden.rapport.clustercontract") };
 
 export default function ReportPage() {
   return (

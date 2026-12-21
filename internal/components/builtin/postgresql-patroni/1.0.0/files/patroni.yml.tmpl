@@ -14,6 +14,12 @@ restapi:
   # het wachtwoord uit clusterforge.env.
   authentication:
     username: clusterforge
+  # Security MP-03 (21/12): schrijven (POST, PUT, PATCH, DELETE) ook alleen
+  # vanaf localhost en de leden van het cluster, met het wachtwoord erbij.
+  allowlist:
+    - 127.0.0.1/32
+    - ::1/128
+  allowlist_include_members: true
 
 etcd3:
   hosts:{{ range .nodes }}

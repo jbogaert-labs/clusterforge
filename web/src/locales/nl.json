@@ -13523,5 +13523,6 @@
   "p.monitor.jmx_endpoint_hint": "JMX-items lezen via een Jolokia-agent in de Java-toepassing (JMX over HTTP). Een http(s)-URL hier wint; anders {$JMX.JOLOKIA.URL} van de host, of http://<adres>:8778/jolokia. Een RMI-adres uit een import wordt bewaard maar niet gebruikt.",
   "c.settings.apitokenscard.monitor_api": "Compatibele monitoring-API (lezen)",
   "c.settings.apitokenscard.monitor_api_ack": "Compatibele monitoring-API (lezen en problemen bevestigen)",
-  "c.settings.apitokenscard.monitor_api_hint": "JSON-RPC op POST {origin}/api/v1/monitor/jsonrpc (ook {origin}/api_jsonrpc.php) met dezelfde methoden als de Zabbix-API: host.get, item.get, history.get, trigger.get, problem.get, event.acknowledge … Zo blijven bestaande dashboards en scripts werken. Stuur het token als Authorization: Bearer."
+  "c.settings.apitokenscard.monitor_api_hint": "JSON-RPC op POST {origin}/api/v1/monitor/jsonrpc (ook {origin}/api_jsonrpc.php) met dezelfde methoden als de Zabbix-API: host.get, item.get, history.get, trigger.get, problem.get, event.acknowledge … Zo blijven bestaande dashboards en scripts werken. Stuur het token als Authorization: Bearer.",
+  "p.kwetsbaarheden.rapport.clustercontract": "Clustercontract"
 }

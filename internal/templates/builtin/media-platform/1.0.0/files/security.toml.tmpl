@@ -1,0 +1,35 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende uitrol overschreven.
+#
+# Toegang tot SeaweedFS (security MP-03, 21/12). Zonder dit bestand kan
+# alles wat de HTTP-poorten bereikt elk bestand lezen, schrijven en wissen.
+# - jwt.signing: de master geeft bij elke toewijzing een token; zonder token
+#   weigert een volume server schrijven en wissen.
+# - jwt.signing.read: ook lezen van een volume server vraagt een token; de
+#   filer en weed mount maken het zelf met deze sleutel.
+# - jwt.filer_signing(.read): de HTTP-API van de filer (8888) vraagt een
+#   token; weed mount praat via gRPC met de filer en heeft hem niet nodig.
+# - guard: de beheer-API van master en volume server alleen vanaf de nodes
+#   van dit cluster en localhost.
+# Elke node heeft dezelfde sleutels; ze komen uit de geheimen van het
+# cluster. Alleen root leest dit bestand.
+{{- $seed := print .cluster.slug " " .params.db_password " " .params.media_worker_key " " .params.auth_pass }}
+
+[jwt.signing]
+key = "{{ sha256 (print "seaweedfs volume write " $seed) }}"
+expires_after_seconds = 10
+
+[jwt.signing.read]
+key = "{{ sha256 (print "seaweedfs volume read " $seed) }}"
+expires_after_seconds = 60
+
+[jwt.filer_signing]
+key = "{{ sha256 (print "seaweedfs filer write " $seed) }}"
+expires_after_seconds = 10
+
+[jwt.filer_signing.read]
+key = "{{ sha256 (print "seaweedfs filer read " $seed) }}"
+expires_after_seconds = 60
+
+[guard]
+white_list = "127.0.0.1,::1{{ range .nodes }},{{ .address }}{{ end }}"

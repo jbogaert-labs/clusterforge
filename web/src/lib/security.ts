@@ -811,6 +811,8 @@ export type ImportToken = {
   known_ips?: string[];
   // Backlog 126: aanvragen per dag van 14 dagen, oudste eerst.
   usage_14d?: number[];
+  // CF-21: uploads with this key may start automatic fixes.
+  auto_fix?: boolean;
 };
 
 export function useImportTokens() {
@@ -844,8 +846,8 @@ export function useRotateImportToken() {
 export function useImportTokenRate() {
   const done = useInvalidate();
   return useMutation({
-    mutationFn: async ({ id, rate, name }: { id: string; rate?: "normal" | "high"; name?: string }) =>
-      unwrap(await api.PATCH("/security/import-tokens/{tokenId}", { params: { path: { tokenId: id } }, body: { rate, name } })),
+    mutationFn: async ({ id, rate, name, auto_fix }: { id: string; rate?: "normal" | "high"; name?: string; auto_fix?: boolean }) =>
+      unwrap(await api.PATCH("/security/import-tokens/{tokenId}", { params: { path: { tokenId: id } }, body: { rate, name, auto_fix } })),
     onSuccess: done,
   });
 }

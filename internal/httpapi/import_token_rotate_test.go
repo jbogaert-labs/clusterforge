@@ -163,6 +163,19 @@ func TestImportTokenRateLimit(t *testing.T) {
 	if s := c.do("PATCH", "/api/v1/security/import-tokens/"+made.Token.ID, map[string]any{"rate": "high"}, &upd); s != http.StatusOK || upd.Token.Rate != "high" {
 		t.Fatalf("rem wijzigen: %d %+v", s, upd)
 	}
+	// CF-21: automatic fixes are off for a new key and an explicit choice.
+	var fix struct {
+		Token struct {
+			Rate    string `json:"rate"`
+			AutoFix bool   `json:"auto_fix"`
+		} `json:"token"`
+	}
+	if s := c.do("PATCH", "/api/v1/security/import-tokens/"+made.Token.ID, map[string]any{"auto_fix": true}, &fix); s != http.StatusOK || !fix.Token.AutoFix || fix.Token.Rate != "high" {
+		t.Fatalf("auto_fix on: %d %+v", s, fix)
+	}
+	if s := c.do("PATCH", "/api/v1/security/import-tokens/"+made.Token.ID, map[string]any{"auto_fix": false}, &fix); s != http.StatusOK || fix.Token.AutoFix {
+		t.Fatalf("auto_fix off: %d %+v", s, fix)
+	}
 	for i := range 4 {
 		if r := runs(made.Secret); r.StatusCode != http.StatusOK {
 			t.Fatalf("ruim %d: %d", i, r.StatusCode)
@@ -178,7 +191,7 @@ func TestImportTokenRateLimit(t *testing.T) {
 		t.Fatalf("onbekend: %d", s)
 	}
 	var n int
-	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM events WHERE action = 'security.import_token_updated'`).Scan(&n); err != nil || n != 1 {
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM events WHERE action = 'security.import_token_updated'`).Scan(&n); err != nil || n != 3 { // rate + auto_fix on and off
 		t.Fatalf("logboek: %d %v", n, err)
 	}
 	// Backlog 107: hernoemen, het geheim en de rem blijven.

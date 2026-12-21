@@ -743,6 +743,22 @@ function AutoImport() {
                 >
                   {t.rate === "high" ? tr("p.kwetsbaarheden.scans.normale_rem") : tr("p.kwetsbaarheden.scans.ruime_rem")}
                 </button>
+                <button
+                  type="button"
+                  className="text-brand-600 underline"
+                  disabled={setRate.isPending}
+                  title={tr("p.kwetsbaarheden.scans.auto_fix_uitleg")}
+                  onClick={async () => {
+                    const next = !t.auto_fix;
+                    const ok = await askConfirm(
+                      next ? tr("p.kwetsbaarheden.scans.auto_fix_aan_vraag", { name: t.name }) : tr("p.kwetsbaarheden.scans.auto_fix_uit_vraag", { name: t.name }),
+                      { title: tr("p.kwetsbaarheden.scans.auto_fix_titel"), confirmLabel: tr("common.wijzigen"), what: tr("p.kwetsbaarheden.scans.auto_fix_uitleg") },
+                    );
+                    if (ok) setRate.mutate({ id: t.id, auto_fix: next });
+                  }}
+                >
+                  {t.auto_fix ? tr("p.kwetsbaarheden.scans.auto_fix_uitzetten") : tr("p.kwetsbaarheden.scans.auto_fix_aanzetten")}
+                </button>
                 {renaming?.id !== t.id && (
                   <button
                     type="button"

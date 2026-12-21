@@ -10606,5 +10606,6 @@
 "niet beschikbaar met een beperking tot hostgroepen; vraag een beheerder": "not available with a host-group limit; ask an administrator",
 "JavaScript: de waarde is groter dan %d MiB": "JavaScript: the value is larger than %d MiB",
 "JavaScript: het resultaat is groter dan %d MiB": "JavaScript: the result is larger than %d MiB",
-"script gebruikte meer dan %d MiB geheugen": "the script used more than %d MiB of memory"
+"script gebruikte meer dan %d MiB geheugen": "the script used more than %d MiB of memory",
+"Automatisch: geen fix voor %s; vandaag al %d keer gefixt.": "Automatic: no fix for %s; already fixed %d times today."
 }

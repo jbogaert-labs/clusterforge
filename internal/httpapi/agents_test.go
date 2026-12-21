@@ -422,8 +422,9 @@ func TestEnrollCannotTakeOverNode(t *testing.T) {
 	if status := enroll("db1", strings.Repeat("1", 32)); status != http.StatusOK {
 		t.Fatalf("eerste aanmelding: %d", status)
 	}
-	// Dezelfde machine opnieuw (agent opnieuw geïnstalleerd) mag.
-	if status := enroll("db1", strings.Repeat("1", 32)); status != http.StatusOK {
+	// CF-11: a general token never takes over a node with an active agent,
+	// not even with the same machine id (that id is no secret).
+	if status := enroll("db1", strings.Repeat("1", 32)); status != http.StatusConflict {
 		t.Fatalf("zelfde machine: %d", status)
 	}
 	// Een andere machine, of een machine zonder machine-id, niet.

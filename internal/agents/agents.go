@@ -266,9 +266,14 @@ func (s *Service) enroll(ctx context.Context, reqp *protocol.EnrollRequest, lock
 		if tok.NodeID == nil && !created && tok.ClusterID != nil && node.ClusterID != nil && *node.ClusterID != *tok.ClusterID {
 			return ConflictError{"de node " + node.Hostname + " hoort bij een ander cluster dan dit token"}
 		}
-		if cur, err := q.GetActiveAgentByNode(ctx, node.ID); err == nil {
-			if tok.NodeID == nil && (cur.MachineID == "" || req.MachineID != cur.MachineID) {
-				return ConflictError{"de node " + node.Hostname + " heeft al een agent op een andere machine; maak een token voor die node als je hem wilt vervangen"}
+		// Security review CF-11: a general token never takes over a node
+		// that has an active agent. The machine id was the proof before,
+		// but it is no secret (any process on the machine, and earlier
+		// viewers through the node facts, could read it). Re-enrolling such
+		// a node needs a token for that node (Nodes → node → Install agent).
+		if _, err := q.GetActiveAgentByNode(ctx, node.ID); err == nil {
+			if tok.NodeID == nil {
+				return ConflictError{"de node " + node.Hostname + " heeft al een actieve agent; maak een token voor die node (Nodes → " + node.Hostname + " → agent installeren) als je hem opnieuw wilt aanmelden"}
 			}
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err

@@ -2472,6 +2472,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Network maps of the monitoring plugin, without element state */
+        get: operations["listMonitorMaps"];
+        put?: never;
+        /** Add a network map (admin, plugin monitoring) */
+        post: operations["createMonitorMap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/maps/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lay out a new map from clusters and their hosts (admin, plugin monitoring) */
+        post: operations["generateMonitorMap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/maps/{mapId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
+            };
+            cookie?: never;
+        };
+        /** One network map with the state of its elements and links (plugin monitoring) */
+        get: operations["getMonitorMap"];
+        /** Change a network map (admin, plugin monitoring) */
+        put: operations["updateMonitorMap"];
+        post?: never;
+        /** Delete a network map (admin, plugin monitoring) */
+        delete: operations["deleteMonitorMap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/maintenances": {
         parameters: {
             query?: never;
@@ -24845,6 +24901,63 @@ export interface components {
             h: number;
             config: components["schemas"]["MonWidgetConfig"];
         };
+        MonMap: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            width: number;
+            height: number;
+            elements: components["schemas"]["MonMapElement"][];
+            links: components["schemas"]["MonMapLink"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MonMapElement: {
+            id: string;
+            /** @enum {string} */
+            kind: "host" | "cluster" | "service" | "map" | "label";
+            /**
+             * Format: uuid
+             * @description The host
+             */
+            ref: string | null;
+            label: string;
+            x: number;
+            y: number;
+            state?: components["schemas"]["MonMapState"];
+        };
+        MonMapState: {
+            name: string;
+            /** @description Worst severity of the open problems */
+            severity: number;
+            problems: number;
+            /** @description The element points at something that is gone or not visible to the user */
+            missing: boolean;
+        };
+        MonMapLink: {
+            from: string;
+            to: string;
+            label: string;
+            /** @description The link shows the worst state of its two ends */
+            follow: boolean;
+            /** @description Filled when the map is read; -1 is fine */
+            severity?: number;
+        };
+        MonMapInput: {
+            name: string;
+            description?: string;
+            width?: number;
+            height?: number;
+            elements?: components["schemas"]["MonMapElement"][];
+            links?: components["schemas"]["MonMapLink"][];
+        };
+        MonMapGenerateInput: {
+            name: string;
+            cluster_ids?: string[];
+        };
         MonDashboard: {
             /** Format: uuid */
             id: string;
@@ -30761,6 +30874,161 @@ export interface operations {
             header?: never;
             path: {
                 dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorMaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonMapInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    generateMonitorMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonMapGenerateInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getMonitorMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateMonitorMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonMapInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
             };
             cookie?: never;
         };

@@ -1079,3 +1079,62 @@ func (s *Server) GetMyMonitorAccess(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, out)
 }
+
+func (s *Server) ListMonitorMaps(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.Maps(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) GetMonitorMap(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if !s.monitorReady(w) {
+		return
+	}
+	sc, err := s.monitorScope(r)
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
+	v, err := s.monitor.Map(r.Context(), id, sc)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) CreateMonitorMap(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.MapInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveMap(r.Context(), actor, nil, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) GenerateMonitorMap(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.MapGenerateInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.GenerateMap(r.Context(), actor, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) UpdateMonitorMap(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.MapInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveMap(r.Context(), actor, &id, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) DeleteMonitorMap(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteMap(r.Context(), actor, id))
+}

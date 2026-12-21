@@ -277,6 +277,27 @@ export function useMonServices() {
 }
 
 export type MonMyAccess = components["schemas"]["MonMyAccess"];
+export type MonMap = components["schemas"]["MonMap"];
+export type MonMapInput = components["schemas"]["MonMapInput"];
+export type MonMapElement = components["schemas"]["MonMapElement"];
+export type MonMapLink = components["schemas"]["MonMapLink"];
+
+export function useMonMaps() {
+  return useQuery({
+    queryKey: [...root, "maps"],
+    queryFn: () => call<MonMap[]>("GET", "/monitor/maps"),
+  });
+}
+
+// useMonMap reads one map with its state, every 30 seconds.
+export function useMonMap(id: string | null) {
+  return useQuery({
+    queryKey: [...root, "maps", id],
+    queryFn: () => call<MonMap>("GET", `/monitor/maps/${id}`),
+    enabled: !!id,
+    refetchInterval: 30_000,
+  });
+}
 
 // useMonMyAccess says what the signed-in user may do in monitoring.
 export function useMonMyAccess() {
@@ -400,6 +421,12 @@ export const monApi = {
     call<MonService>("PUT", `/monitor/services/${id}`, b),
   deleteService: (id: string) =>
     call<void>("DELETE", `/monitor/services/${id}`),
+  createMap: (b: MonMapInput) => call<MonMap>("POST", "/monitor/maps", b),
+  generateMap: (b: { name: string; cluster_ids?: string[] }) =>
+    call<MonMap>("POST", "/monitor/maps/generate", b),
+  updateMap: (id: string, b: MonMapInput) =>
+    call<MonMap>("PUT", `/monitor/maps/${id}`, b),
+  deleteMap: (id: string) => call<void>("DELETE", `/monitor/maps/${id}`),
   putAccess: (userId: string, b: MonUserAccessInput) =>
     call<MonUserAccess>("PUT", `/monitor/access/${userId}`, b),
   createMaintenance: (b: MonMaintenanceInput) =>

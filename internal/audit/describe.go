@@ -556,6 +556,10 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Dienst %s bewaard", str(p, "name"))
 	case "monitor.service_deleted":
 		return fmt.Sprintf("Dienst %s verwijderd", str(p, "name"))
+	case "monitor.map_saved":
+		return fmt.Sprintf("Netwerkkaart %s bewaard (%s elementen)", str(p, "name"), num(p["elements"]))
+	case "monitor.map_deleted":
+		return fmt.Sprintf("Netwerkkaart %s verwijderd", str(p, "name"))
 	case "monitor.access_saved":
 		if num(p["tags"]) == "0" && num(p["clusters"]) == "0" {
 			return "Monitoringtoegang: ziet alle hosts"

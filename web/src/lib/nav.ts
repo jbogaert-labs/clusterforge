@@ -188,6 +188,7 @@ export const navGroups: NavGroup[] = [
           { href: "/monitor/network", label: "Netwerk", keywords: "netwerkontdekking apparaten mac arp dhcp vlan onbekend ip-conflict" },
           { href: "/monitor/firewall", label: "Firewall-logs", keywords: "opnsense filterlog syslog blokkades poortscan victorialogs" },
           { href: "/monitor/actions", label: "Alarmacties", keywords: "meldingen ntfy mail escalatie herhalen bevestigen kanaal ernst" },
+          { href: "/monitor/services", label: "Diensten", keywords: "sla beschikbaarheid uptime bedrijfsdiensten boom doel rapport" },
           { href: "/monitor/maintenance", label: "Onderhoud", keywords: "onderhoudsvenster gepland stil wekelijks maandelijks updates firmware" },
           { href: "/monitor/remedies", label: "Herstel", keywords: "zelfherstel commando trigger automatisch snapshot vangrails" },
           { href: "/monitor/noise", label: "Ruis", keywords: "dempen ruisrapport samenvoegen vanzelf sluiten" },

@@ -4863,6 +4863,42 @@ func (e MonRemedyRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for MonServiceAlgorithm.
+const (
+	MonServiceAlgorithmAll   MonServiceAlgorithm = "all"
+	MonServiceAlgorithmWorst MonServiceAlgorithm = "worst"
+)
+
+// Valid indicates whether the value is a known member of the MonServiceAlgorithm enum.
+func (e MonServiceAlgorithm) Valid() bool {
+	switch e {
+	case MonServiceAlgorithmAll:
+		return true
+	case MonServiceAlgorithmWorst:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonServiceInputAlgorithm.
+const (
+	MonServiceInputAlgorithmAll   MonServiceInputAlgorithm = "all"
+	MonServiceInputAlgorithmWorst MonServiceInputAlgorithm = "worst"
+)
+
+// Valid indicates whether the value is a known member of the MonServiceInputAlgorithm enum.
+func (e MonServiceInputAlgorithm) Valid() bool {
+	switch e {
+	case MonServiceInputAlgorithmAll:
+		return true
+	case MonServiceInputAlgorithmWorst:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonSwitchInputMode.
 const (
 	MonSwitchInputModeBoth   MonSwitchInputMode = "both"
@@ -18187,6 +18223,67 @@ type MonRemedyRun struct {
 // MonRemedyRunStatus defines model for MonRemedyRun.Status.
 type MonRemedyRunStatus string
 
+// MonSLAPeriod defines model for MonSLAPeriod.
+type MonSLAPeriod struct {
+	End      time.Time `json:"end"`
+	Problems []string  `json:"problems"`
+	Start    time.Time `json:"start"`
+}
+
+// MonSLAReport defines model for MonSLAReport.
+type MonSLAReport struct {
+	DowntimeSeconds int64              `json:"downtime_seconds"`
+	From            time.Time          `json:"from"`
+	Met             bool               `json:"met"`
+	Periods         []MonSLAPeriod     `json:"periods"`
+	ServiceId       openapi_types.UUID `json:"service_id"`
+	Target          float32            `json:"target"`
+	To              time.Time          `json:"to"`
+	Uptime          float32            `json:"uptime"`
+}
+
+// MonService defines model for MonService.
+type MonService struct {
+	Algorithm   MonServiceAlgorithm                   `json:"algorithm"`
+	CreatedAt   time.Time                             `json:"created_at"`
+	Description string                                `json:"description"`
+	Down        bool                                  `json:"down"`
+	Id          openapi_types.UUID                    `json:"id"`
+	MinSeverity int                                   `json:"min_severity"`
+	Name        string                                `json:"name"`
+	ParentId    nullable.Nullable[openapi_types.UUID] `json:"parent_id"`
+	ProblemTags []MonTag                              `json:"problem_tags"`
+	Problems    int                                   `json:"problems"`
+
+	// Severity Worst open problem behind the service; -1 when fine
+	Severity  int     `json:"severity"`
+	Sla30d    float32 `json:"sla_30d"`
+	Sla7d     float32 `json:"sla_7d"`
+	SlaTarget float32 `json:"sla_target"`
+}
+
+// MonServiceAlgorithm defines model for MonService.Algorithm.
+type MonServiceAlgorithm string
+
+// MonServiceInput defines model for MonServiceInput.
+type MonServiceInput struct {
+	// Algorithm worst: down when any child is; all: only when every child is
+	Algorithm   *MonServiceInputAlgorithm             `json:"algorithm,omitempty"`
+	Description *string                               `json:"description,omitempty"`
+	MinSeverity *int                                  `json:"min_severity,omitempty"`
+	Name        string                                `json:"name"`
+	ParentId    nullable.Nullable[openapi_types.UUID] `json:"parent_id,omitempty"`
+
+	// ProblemTags All must be on a problem; an empty value matches any value
+	ProblemTags *[]MonTag `json:"problem_tags,omitempty"`
+
+	// SlaTarget Percent; 0 = 99.9
+	SlaTarget *float32 `json:"sla_target,omitempty"`
+}
+
+// MonServiceInputAlgorithm worst: down when any child is; all: only when every child is
+type MonServiceInputAlgorithm string
+
 // MonSettings defines model for MonSettings.
 type MonSettings struct {
 	// AutocloseDays Close a problem whose value did not change for this many days; 0 is off
@@ -24483,6 +24580,11 @@ type ListMonitorRemedyRunsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetMonitorServiceSLAParams defines parameters for GetMonitorServiceSLA.
+type GetMonitorServiceSLAParams struct {
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
 // ListNodeChangesParams defines parameters for ListNodeChanges.
 type ListNodeChangesParams struct {
 	// From Vanaf dit tijdstip; standaard 7 dagen geleden
@@ -25629,6 +25731,12 @@ type CreateMonitorRemedyJSONRequestBody = MonRemedyInput
 
 // UpdateMonitorRemedyJSONRequestBody defines body for UpdateMonitorRemedy for application/json ContentType.
 type UpdateMonitorRemedyJSONRequestBody = MonRemedyInput
+
+// CreateMonitorServiceJSONRequestBody defines body for CreateMonitorService for application/json ContentType.
+type CreateMonitorServiceJSONRequestBody = MonServiceInput
+
+// UpdateMonitorServiceJSONRequestBody defines body for UpdateMonitorService for application/json ContentType.
+type UpdateMonitorServiceJSONRequestBody = MonServiceInput
 
 // PutMonitorSettingsJSONRequestBody defines body for PutMonitorSettings for application/json ContentType.
 type PutMonitorSettingsJSONRequestBody = MonSettings
@@ -27501,6 +27609,24 @@ type ServerInterface interface {
 	// ListMonitorRemedyRuns The newest remedy runs, also the automatic ones a guardrail stopped (plugin monitoring)
 	// (GET /monitor/remedy-runs)
 	ListMonitorRemedyRuns(w http.ResponseWriter, r *http.Request, params ListMonitorRemedyRunsParams)
+	// ListMonitorServices Business services with their state now and their SLA over 7 and 30 days (plugin monitoring)
+	// (GET /monitor/services)
+	ListMonitorServices(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorService Add a business service (admin, plugin monitoring)
+	// (POST /monitor/services)
+	CreateMonitorService(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorService Delete a business service; its children move up to its parent (admin, plugin monitoring)
+	// (DELETE /monitor/services/{serviceId})
+	DeleteMonitorService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID)
+	// GetMonitorService One business service (plugin monitoring)
+	// (GET /monitor/services/{serviceId})
+	GetMonitorService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID)
+	// UpdateMonitorService Change a business service (admin, plugin monitoring)
+	// (PUT /monitor/services/{serviceId})
+	UpdateMonitorService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID)
+	// GetMonitorServiceSLA The SLA of a service over the last days, with the periods it was down (plugin monitoring)
+	// (GET /monitor/services/{serviceId}/sla)
+	GetMonitorServiceSLA(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID, params GetMonitorServiceSLAParams)
 	// GetMonitorSettings Noise settings of the plugin monitoring
 	// (GET /monitor/settings)
 	GetMonitorSettings(w http.ResponseWriter, r *http.Request)
@@ -31404,6 +31530,42 @@ func (_ Unimplemented) ResumeMonitorRemedy(w http.ResponseWriter, r *http.Reques
 // ListMonitorRemedyRuns The newest remedy runs, also the automatic ones a guardrail stopped (plugin monitoring)
 // (GET /monitor/remedy-runs)
 func (_ Unimplemented) ListMonitorRemedyRuns(w http.ResponseWriter, r *http.Request, params ListMonitorRemedyRunsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorServices Business services with their state now and their SLA over 7 and 30 days (plugin monitoring)
+// (GET /monitor/services)
+func (_ Unimplemented) ListMonitorServices(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorService Add a business service (admin, plugin monitoring)
+// (POST /monitor/services)
+func (_ Unimplemented) CreateMonitorService(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorService Delete a business service; its children move up to its parent (admin, plugin monitoring)
+// (DELETE /monitor/services/{serviceId})
+func (_ Unimplemented) DeleteMonitorService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorService One business service (plugin monitoring)
+// (GET /monitor/services/{serviceId})
+func (_ Unimplemented) GetMonitorService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorService Change a business service (admin, plugin monitoring)
+// (PUT /monitor/services/{serviceId})
+func (_ Unimplemented) UpdateMonitorService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorServiceSLA The SLA of a service over the last days, with the periods it was down (plugin monitoring)
+// (GET /monitor/services/{serviceId}/sla)
+func (_ Unimplemented) GetMonitorServiceSLA(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID, params GetMonitorServiceSLAParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46434,6 +46596,154 @@ func (siw *ServerInterfaceWrapper) ListMonitorRemedyRuns(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorServices operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorServices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorServices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorService operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorService(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorService(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorService operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorService(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serviceId" -------------
+	var serviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serviceId", chi.URLParam(r, "serviceId"), &serviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serviceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorService(w, r, serviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorService operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorService(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serviceId" -------------
+	var serviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serviceId", chi.URLParam(r, "serviceId"), &serviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serviceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorService(w, r, serviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorService operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorService(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serviceId" -------------
+	var serviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serviceId", chi.URLParam(r, "serviceId"), &serviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serviceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorService(w, r, serviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorServiceSLA operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorServiceSLA(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serviceId" -------------
+	var serviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serviceId", chi.URLParam(r, "serviceId"), &serviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serviceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMonitorServiceSLAParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorServiceSLA(w, r, serviceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMonitorSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetMonitorSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -54278,6 +54588,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/monitor/maintenances/{maintenanceId}", wrapper.UpdateMonitorMaintenance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/services", wrapper.ListMonitorServices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/services", wrapper.CreateMonitorService)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/services/{serviceId}", wrapper.DeleteMonitorService)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/services/{serviceId}", wrapper.GetMonitorService)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/services/{serviceId}", wrapper.UpdateMonitorService)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/services/{serviceId}/sla", wrapper.GetMonitorServiceSLA)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/remedies", wrapper.ListMonitorRemedies)

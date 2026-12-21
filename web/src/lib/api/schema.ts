@@ -2511,6 +2511,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Business services with their state now and their SLA over 7 and 30 days (plugin monitoring) */
+        get: operations["listMonitorServices"];
+        put?: never;
+        /** Add a business service (admin, plugin monitoring) */
+        post: operations["createMonitorService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/services/{serviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        /** One business service (plugin monitoring) */
+        get: operations["getMonitorService"];
+        /** Change a business service (admin, plugin monitoring) */
+        put: operations["updateMonitorService"];
+        post?: never;
+        /** Delete a business service; its children move up to its parent (admin, plugin monitoring) */
+        delete: operations["deleteMonitorService"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/services/{serviceId}/sla": {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        /** The SLA of a service over the last days, with the periods it was down (plugin monitoring) */
+        get: operations["getMonitorServiceSLA"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/remedies": {
         parameters: {
             query?: never;
@@ -24616,6 +24676,64 @@ export interface components {
             hosts: components["schemas"]["MonSwitchHost"][];
             changed: number;
         };
+        MonService: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            problem_tags: components["schemas"]["MonTag"][];
+            min_severity: number;
+            /** @enum {string} */
+            algorithm: "worst" | "all";
+            sla_target: number;
+            /** Format: date-time */
+            created_at: string;
+            down: boolean;
+            /** @description Worst open problem behind the service; -1 when fine */
+            severity: number;
+            problems: number;
+            sla_7d: number;
+            sla_30d: number;
+        };
+        MonServiceInput: {
+            name: string;
+            description?: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            /** @description All must be on a problem; an empty value matches any value */
+            problem_tags?: components["schemas"]["MonTag"][];
+            min_severity?: number;
+            /**
+             * @description worst: down when any child is; all: only when every child is
+             * @enum {string}
+             */
+            algorithm?: "worst" | "all";
+            /** @description Percent; 0 = 99.9 */
+            sla_target?: number;
+        };
+        MonSLAPeriod: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            problems: string[];
+        };
+        MonSLAReport: {
+            /** Format: uuid */
+            service_id: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            uptime: number;
+            /** Format: int64 */
+            downtime_seconds: number;
+            target: number;
+            met: boolean;
+            periods: components["schemas"]["MonSLAPeriod"][];
+        };
         MonMigrateReport: {
             dry_run: boolean;
             zabbix_version: string;
@@ -30706,6 +30824,160 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonService"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonServiceInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonService"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getMonitorService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonService"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateMonitorService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonServiceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonService"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMonitorServiceSLA: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSLAReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

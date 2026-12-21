@@ -44,6 +44,9 @@ export type MonHealth = components["schemas"]["MonHealth"];
 export type MonRemedyInput = components["schemas"]["MonRemedyInput"];
 export type MonRemedyRun = components["schemas"]["MonRemedyRun"];
 export type MonAction = components["schemas"]["MonAction"];
+export type MonService = components["schemas"]["MonService"];
+export type MonServiceInput = components["schemas"]["MonServiceInput"];
+export type MonSLAReport = components["schemas"]["MonSLAReport"];
 export type MonMaintenance = components["schemas"]["MonMaintenance"];
 export type MonMaintenanceInput = components["schemas"]["MonMaintenanceInput"];
 export type MonMaintenancePeriod =
@@ -263,6 +266,23 @@ export function useMonDashboards() {
   });
 }
 
+export function useMonServices() {
+  return useQuery({
+    queryKey: [...root, "services"],
+    queryFn: () => call<MonService[]>("GET", "/monitor/services"),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useMonServiceSLA(id: string | null, days: number) {
+  return useQuery({
+    queryKey: [...root, "services", id, "sla", days],
+    queryFn: () =>
+      call<MonSLAReport>("GET", `/monitor/services/${id}/sla?days=${days}`),
+    enabled: !!id,
+  });
+}
+
 export function useMonMaintenances() {
   return useQuery({
     queryKey: [...root, "maintenances"],
@@ -354,6 +374,12 @@ export const monApi = {
   updateAction: (id: string, b: MonActionInput) =>
     call<MonAction>("PUT", `/monitor/actions/${id}`, b),
   deleteAction: (id: string) => call<void>("DELETE", `/monitor/actions/${id}`),
+  createService: (b: MonServiceInput) =>
+    call<MonService>("POST", "/monitor/services", b),
+  updateService: (id: string, b: MonServiceInput) =>
+    call<MonService>("PUT", `/monitor/services/${id}`, b),
+  deleteService: (id: string) =>
+    call<void>("DELETE", `/monitor/services/${id}`),
   createMaintenance: (b: MonMaintenanceInput) =>
     call<MonMaintenance>("POST", "/monitor/maintenances", b),
   updateMaintenance: (id: string, b: MonMaintenanceInput) =>

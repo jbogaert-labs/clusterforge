@@ -19856,8 +19856,11 @@ type MonProxyKeyStatus string
 
 // MonProxySecurity defines model for MonProxySecurity.
 type MonProxySecurity struct {
-	// SharedToken Proxies may still sign in with the token all proxies share
+	// SharedToken Proxies may still sign in with the token all proxies share. Off on a new installation; turning it off deletes the token
 	SharedToken bool `json:"shared_token"`
+
+	// WithoutKey Alive proxies without an active key of their own; the shared token can be turned off when this is empty
+	WithoutKey *[]string `json:"without_key,omitempty"`
 }
 
 // MonProxyStats defines model for MonProxyStats.

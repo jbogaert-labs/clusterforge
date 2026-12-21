@@ -27194,7 +27194,8 @@ components:
       type: object
       required: [shared_token]
       properties:
-        shared_token: { type: boolean, description: Proxies may still sign in with the token all proxies share }
+        shared_token: { type: boolean, description: "Proxies may still sign in with the token all proxies share. Off on a new installation; turning it off deletes the token" }
+        without_key: { type: array, readOnly: true, items: { type: string }, description: Alive proxies without an active key of their own; the shared token can be turned off when this is empty }
     MonProxy:
       type: object
       required: [name, hostname, address, version, started_at, last_seen, alive, logs_ok, stats, hosts, networks]

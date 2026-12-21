@@ -9,7 +9,7 @@ import {
   thClass,
 } from "@/components/inventory/bits";
 import { toast } from "@/components/Toast";
-import { Badge, Button, Card } from "@/components/ui";
+import { Alert, Badge, Button, Card } from "@/components/ui";
 import {
   monApi,
   useMonMutation,
@@ -72,6 +72,19 @@ export function ProxyKeysCard() {
             : tr("p.monitor.proxy_shared_turn_on")}
         </Button>
       </div>
+      {shared && sec.data && (
+        <div className="mb-4">
+          {(sec.data.without_key ?? []).length === 0 ? (
+            <Alert kind="info">{tr("p.monitor.proxy_shared_ready")}</Alert>
+          ) : (
+            <p className="text-sm text-slate-500">
+              {tr("p.monitor.proxy_shared_waiting", {
+                proxies: (sec.data.without_key ?? []).join(", "),
+              })}
+            </p>
+          )}
+        </div>
+      )}
       <QueryState q={keys}>
         {keys.data && keys.data.length === 0 ? (
           <Empty>{tr("p.monitor.proxy_keys_none")}</Empty>

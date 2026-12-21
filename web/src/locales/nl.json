@@ -12811,6 +12811,8 @@
   "p.monitor.proxy_shared_turn_on": "Gedeeld token weer toestaan",
   "p.monitor.proxy_shared_confirm_off": "Proxy's zonder eigen sleutel kunnen daarna niet meer verbinden, en een nieuwe proxy moet je hier goedkeuren. Doorgaan?",
   "p.monitor.proxy_shared_saved": "Aanmelding van proxy's bewaard",
+  "p.monitor.proxy_shared_ready": "Alle actieve proxy's hebben een eigen sleutel. Zet het gedeelde token uit: het wordt dan verwijderd.",
+  "p.monitor.proxy_shared_waiting": "Nog met het gedeelde token: {proxies}. Werk ze bij of pas de template ClusterForge zelf (HA) opnieuw toe; daarna kan het token uit.",
   "p.monitor.proxy_key": "Sleutel",
   "p.monitor.proxy_key_source": "Herkomst",
   "p.monitor.proxy_key_active": "actief",

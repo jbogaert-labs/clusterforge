@@ -50,6 +50,10 @@ func newKeyEnv(t *testing.T) *keyEnv {
 	t.Cleanup(bus.Close)
 	mon := monitor.NewService(pool, ev, log)
 	mon.SetConn(bus.Conn())
+	// An installation from before own keys: the shared token is on.
+	if _, err := pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ('proxy_security', '{"shared_token":true}')`); err != nil {
+		t.Fatal(err)
+	}
 	if err := mon.LoadProxyToken(ctx); err != nil {
 		t.Fatal(err)
 	}

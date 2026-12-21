@@ -25706,8 +25706,10 @@ export interface components {
             target: string;
         };
         MonProxySecurity: {
-            /** @description Proxies may still sign in with the token all proxies share */
+            /** @description Proxies may still sign in with the token all proxies share. Off on a new installation; turning it off deletes the token */
             shared_token: boolean;
+            /** @description Alive proxies without an active key of their own; the shared token can be turned off when this is empty */
+            readonly without_key?: string[];
         };
         MonProxy: {
             name: string;

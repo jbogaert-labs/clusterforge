@@ -51,10 +51,15 @@ type ProxyKey struct {
 
 // ProxySecurity are the sign-in settings of the proxies.
 type ProxySecurity struct {
-	// SharedToken lets proxies in with the token all proxies share. On by
-	// default, so existing proxies keep working and can move to their own
-	// key; turn it off once every proxy has one.
+	// SharedToken lets proxies in with the token all proxies share. On for
+	// installations that had proxies before own keys existed, so they keep
+	// working and can move to their own key; off on a new installation,
+	// where proxies enroll with a one-time code. Turn it off once every
+	// proxy has its own key: the token is then deleted.
 	SharedToken bool `json:"shared_token"`
+	// WithoutKey are the alive proxies that still sign in with the shared
+	// token (read only). Empty while the token is on: it can be turned off.
+	WithoutKey []string `json:"without_key"`
 }
 
 const proxySecurityKey = "proxy_security"
@@ -98,21 +103,43 @@ func (f *sharedTokenFlag) set(on bool) {
 	}
 }
 
-// ProxySecuritySettings reads the sign-in settings of the proxies.
+// ProxySecuritySettings reads the sign-in settings of the proxies. The
+// first time it decides the default once and keeps it: the shared token
+// stays on only where proxies already existed.
 func (s *Service) ProxySecuritySettings(ctx context.Context) (ProxySecurity, error) {
-	st := ProxySecurity{SharedToken: true}
+	st := ProxySecurity{WithoutKey: []string{}}
 	var raw []byte
 	err := s.pool.QueryRow(ctx, `SELECT value FROM mon_settings WHERE key = $1`, proxySecurityKey).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
-		s.shared.set(true)
-		return st, nil
+		if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM mon_proxies)`).Scan(&st.SharedToken); err != nil {
+			return st, err
+		}
+		if _, err := s.pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`,
+			proxySecurityKey, js(ProxySecurity{SharedToken: st.SharedToken})); err != nil {
+			return st, err
+		}
+		err = s.pool.QueryRow(ctx, `SELECT value FROM mon_settings WHERE key = $1`, proxySecurityKey).Scan(&raw)
 	}
 	if err != nil {
 		return st, err
 	}
 	unjs(raw, &st)
 	s.shared.set(st.SharedToken)
-	return st, nil
+	st.WithoutKey, err = s.proxiesWithoutKey(ctx)
+	return st, err
+}
+
+// proxiesWithoutKey are the alive proxies without an active key of their
+// own: they would stop when the shared token is turned off.
+func (s *Service) proxiesWithoutKey(ctx context.Context) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT p.name FROM mon_proxies p
+		WHERE p.last_seen > now() - $1::interval
+		AND NOT EXISTS (SELECT 1 FROM mon_proxy_keys k WHERE k.name = p.name AND k.status = 'active')
+		ORDER BY p.name`, ProxyDeadAfter.String())
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // SaveProxySecurity changes the sign-in settings. Turning the shared token
@@ -120,37 +147,29 @@ func (s *Service) ProxySecuritySettings(ctx context.Context) (ProxySecurity, err
 // it would stop at once.
 func (s *Service) SaveProxySecurity(ctx context.Context, actor events.Actor, st ProxySecurity) (ProxySecurity, error) {
 	if !st.SharedToken {
-		var missing []string
-		rows, err := s.pool.Query(ctx, `SELECT p.name FROM mon_proxies p
-			WHERE p.last_seen > now() - $1::interval
-			AND NOT EXISTS (SELECT 1 FROM mon_proxy_keys k WHERE k.name = p.name AND k.status = 'active')
-			ORDER BY p.name`, ProxyDeadAfter.String())
+		missing, err := s.proxiesWithoutKey(ctx)
 		if err != nil {
 			return ProxySecurity{}, err
 		}
-		for rows.Next() {
-			var n string
-			if err := rows.Scan(&n); err != nil {
-				rows.Close()
-				return ProxySecurity{}, err
-			}
-			missing = append(missing, n)
-		}
-		rows.Close()
 		if len(missing) > 0 {
 			return ProxySecurity{}, invalid("deze proxy's hebben nog geen eigen sleutel: %s; werk ze eerst bij", strings.Join(missing, ", "))
 		}
 	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-		proxySecurityKey, js(st)); err != nil {
+		proxySecurityKey, js(ProxySecurity{SharedToken: st.SharedToken})); err != nil {
 		return ProxySecurity{}, err
 	}
 	s.shared.set(st.SharedToken)
+	// Off deletes the token, so a copy of it is worth nothing even when it
+	// is turned on again; on makes a new one.
+	if err := s.LoadProxyToken(ctx); err != nil {
+		return ProxySecurity{}, err
+	}
 	s.auditName(ctx, actor, "mon_settings", proxySecurityKey, EventProxySecuritySaved, map[string]any{"shared_token": st.SharedToken})
 	if !st.SharedToken && s.disconnectShared != nil {
 		s.disconnectShared()
 	}
-	return st, nil
+	return s.ProxySecuritySettings(ctx)
 }
 
 // SetDisconnectShared tells the service how to close the connections that

@@ -9860,6 +9860,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pve-hosts/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The cluster group of the Proxmox hosts - which cluster it is and which hosts would join */
+        get: operations["getPveHostGroup"];
+        put?: never;
+        /**
+         * Make or update the cluster group of the Proxmox hosts (admin)
+         * @description Creates a cluster of type proxmox (or gives an existing cluster that holds only Proxmox hosts and no template that type)
+         *     and puts every Proxmox host without a cluster in it. Only the inventory changes; nothing runs on the hosts. The firewall
+         *     plan of the members then opens corosync and rpcbind only to the other members. Refused while a host of a Proxmox
+         *     connection has no agent, unless force is set.
+         */
+        post: operations["applyPveHostGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pve-hosts/{nodeId}/inventory": {
         parameters: {
             query?: never;
@@ -20169,7 +20193,7 @@ export interface components {
             username: string;
         };
         /** @enum {string} */
-        ClusterType: "keepalived" | "nginx" | "docker" | "cron" | "postgresql_ha" | "mariadb_ha" | "generic" | "kubernetes";
+        ClusterType: "keepalived" | "nginx" | "docker" | "cron" | "postgresql_ha" | "mariadb_ha" | "generic" | "kubernetes" | "proxmox";
         /** @enum {string} */
         Environment: "lab" | "test" | "prod";
         /** @enum {string} */
@@ -24069,6 +24093,33 @@ export interface components {
         PveObject: {
             [key: string]: unknown;
         };
+        PveHostGroupInput: {
+            /** @description Make the group although hosts of a Proxmox connection have no agent */
+            force?: boolean;
+        };
+        PveHostGroup: {
+            /** Format: uuid */
+            cluster_id?: string;
+            slug: string;
+            name: string;
+            /** @description The cluster does not exist yet */
+            create: boolean;
+            /** @description An existing cluster of Proxmox hosts gets the type proxmox */
+            convert: boolean;
+            changes: boolean;
+            /** @description Hosts of a Proxmox connection without an agent */
+            missing: string[];
+            members: {
+                /** Format: uuid */
+                node_id: string;
+                hostname: string;
+                pve_node: string;
+                online: boolean;
+                /** @enum {string} */
+                state: "member" | "add" | "other";
+                other_cluster?: string;
+            }[];
+        };
         PveActionInput: {
             op: components["schemas"]["PveObject"];
             /** @description Bij verwijderen de naam of het nummer van de gast */
@@ -25605,13 +25656,11 @@ export interface components {
         MonImportPack: {
             key: string;
             name: string;
-            /** @description An unmodified template of Zabbix itself (Zabbix 7.0); the others are the ClusterForge packs for Zabbix */
-            official: boolean;
         };
         MonImportInput: {
             /** @description A Zabbix template export in YAML or JSON */
             content?: string;
-            /** @description Key of a built-in pack instead of content; all imports every ClusterForge pack, zabbix-all every official Zabbix template */
+            /** @description Key of a built-in pack instead of content; all imports every pack */
             pack?: string;
             dry_run?: boolean;
             /** @description Overwrite templates from an earlier import with the same name */
@@ -43581,6 +43630,55 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    getPveHostGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveHostGroup"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    applyPveHostGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PveHostGroupInput"];
+            };
+        };
+        responses: {
+            /** @description The group after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveHostGroup"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     getPveHostInventory: {

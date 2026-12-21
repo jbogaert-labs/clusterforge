@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ActionMenu as Menu } from "@/components/pve/bits";
 import { JobList } from "@/components/jobs/JobList";
+import { HostGroupCard } from "@/components/pve/HostGroupCard";
 import { Modal } from "@/components/Modal";
 import { ago, Empty, formatBytes, formatDuration, QueryState, Tags, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Card, cx, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
@@ -85,6 +86,7 @@ export default function PveHostsPage() {
                 ))}
               </div>
             )}
+            {list.length > 0 && <HostGroupCard isAdmin={isAdmin} />}
             {current && <HostDetail key={current.node_id} host={current} hosts={list} isAdmin={isAdmin} protocol={hosts.data.protocol} />}
           </>
         )}

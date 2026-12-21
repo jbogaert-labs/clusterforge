@@ -112,8 +112,8 @@ export const navGroups: NavGroup[] = [
       },
       {
         href: "/monitoring",
-        label: "Monitoring",
-        keywords: "cpu ram grafiek metrics",
+        label: "Grafieken",
+        keywords: "monitoring cpu ram grafiek metrics",
       },
       {
         href: "/logs",
@@ -174,29 +174,60 @@ export const navGroups: NavGroup[] = [
           },
         ],
       },
+    ],
+  },
+  // Monitoring (plugin monitoring): its own main tab. Every page sits under
+  // /monitor, so the tab disappears with the plugin (an empty group is not
+  // shown); firewall logs, network discovery and stored logs are plugins of
+  // their own and drop out on their own.
+  {
+    id: "monitor",
+    label: "Monitoring",
+    items: [
       {
-        href: "/monitor",
-        label: "Eigen bewaking",
-        keywords: "monitoring zabbix templates items triggers problemen hosts proxy",
+        href: "/monitor/problems",
+        label: "Problemen",
+        keywords: "monitoring alarmen triggers ernst bevestigen sluiten",
         tabs: [
-          { href: "/monitor", label: "Templates", keywords: "items triggers macro's value maps" },
-          { href: "/monitor/hosts", label: "Hosts", keywords: "apparaten zonder agent switch ups overstap zabbix" },
-          { href: "/monitor/dashboards", label: "Dashboards", keywords: "overzicht widgets grafieken problemen hoststatus clusters" },
           { href: "/monitor/problems", label: "Problemen", keywords: "alarmen triggers ernst bevestigen sluiten" },
-          { href: "/monitor/latest", label: "Laatste gegevens", keywords: "latest data waarden items metingen" },
-          { href: "/monitor/logs", label: "Logs", keywords: "bewaarde logs logsql journaal victorialogs zoeken logtriggers" },
-          { href: "/monitor/network", label: "Netwerk", keywords: "netwerkontdekking apparaten mac arp dhcp vlan onbekend ip-conflict" },
-          { href: "/monitor/firewall", label: "Firewall-logs", keywords: "opnsense filterlog syslog blokkades poortscan victorialogs" },
           { href: "/monitor/actions", label: "Alarmacties", keywords: "meldingen ntfy mail escalatie herhalen bevestigen kanaal ernst" },
-          { href: "/monitor/reports", label: "Rapporten", keywords: "rapport beschikbaarheid top problemen gepland wekelijks maandelijks csv" },
-          { href: "/monitor/inventory", label: "Inventaris", keywords: "inventory serienummer locatie hardware os mac contact asset" },
+          { href: "/monitor/noise", label: "Ruis", keywords: "dempen ruisrapport samenvoegen vanzelf sluiten" },
+          { href: "/monitor/remedies", label: "Herstel", keywords: "zelfherstel commando trigger automatisch snapshot vangrails" },
+          { href: "/monitor/maintenance", label: "Onderhoud", keywords: "onderhoudsvenster gepland stil wekelijks maandelijks updates firmware" },
+        ],
+      },
+      {
+        href: "/monitor/dashboards",
+        label: "Dashboards",
+        keywords: "monitoring overzicht widgets grafieken hoststatus",
+        tabs: [
+          { href: "/monitor/dashboards", label: "Dashboards", keywords: "overzicht widgets grafieken problemen hoststatus clusters" },
           { href: "/monitor/maps", label: "Kaarten", keywords: "netwerkkaart kaart topologie map schema verbindingen status" },
           { href: "/monitor/services", label: "Diensten", keywords: "sla beschikbaarheid uptime bedrijfsdiensten boom doel rapport" },
-          { href: "/monitor/maintenance", label: "Onderhoud", keywords: "onderhoudsvenster gepland stil wekelijks maandelijks updates firmware" },
-          { href: "/monitor/remedies", label: "Herstel", keywords: "zelfherstel commando trigger automatisch snapshot vangrails" },
-          { href: "/monitor/noise", label: "Ruis", keywords: "dempen ruisrapport samenvoegen vanzelf sluiten" },
+          { href: "/monitor/reports", label: "Rapporten", keywords: "rapport beschikbaarheid top problemen gepland wekelijks maandelijks csv" },
+        ],
+      },
+      {
+        href: "/monitor/latest",
+        label: "Gegevens",
+        keywords: "monitoring latest data waarden items metingen",
+        tabs: [
+          { href: "/monitor/latest", label: "Laatste gegevens", keywords: "latest data waarden items metingen" },
+          { href: "/monitor/logs", label: "Logs", keywords: "bewaarde logs logsql journaal victorialogs zoeken logtriggers" },
+          { href: "/monitor/firewall", label: "Firewall-logs", keywords: "opnsense filterlog syslog blokkades poortscan victorialogs" },
+          { href: "/monitor/network", label: "Netwerk", keywords: "netwerkontdekking apparaten mac arp dhcp vlan onbekend ip-conflict" },
+        ],
+      },
+      {
+        href: "/monitor",
+        label: "Configuratie",
+        keywords: "monitoring templates items triggers hosts proxy",
+        tabs: [
+          { href: "/monitor", label: "Templates", keywords: "items triggers macro's value maps" },
+          { href: "/monitor/hosts", label: "Hosts", keywords: "apparaten zonder agent switch ups overstap zabbix nagios" },
+          { href: "/monitor/inventory", label: "Inventaris", keywords: "inventory serienummer locatie hardware os mac contact asset" },
           { href: "/monitor/access", label: "Toegang", keywords: "rechten hostgroep kijker alleen-lezen beperken bevestigen gebruikers" },
-          { href: "/monitor/switchover", label: "Overstap", keywords: "zabbix vergelijken omzetten stand hostgroep terugzetten migratie" },
+          { href: "/monitor/switchover", label: "Overstap", keywords: "zabbix nagios import vergelijken omzetten stand hostgroep terugzetten migratie" },
           { href: "/monitor/proxies", label: "Proxies", keywords: "monproxy victorialogs verdeling nodes" },
         ],
       },

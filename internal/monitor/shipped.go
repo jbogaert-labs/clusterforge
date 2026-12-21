@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "3.0"
+const shippedVersion = "3.2"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -27,8 +27,8 @@ type shippedTemplate struct {
 
 // linuxBase is the base template the ClusterForge Linux-node template
 // builds on: CPU, memory, swap, file systems and network interfaces from
-// the ClusterForge agent. Up to version 2.0 that was the official "Linux by
-// agent" template; it stays available as an import pack.
+// the ClusterForge agent. Up to version 2.0 that was the "Linux by agent"
+// template of Zabbix, which is no longer shipped.
 const linuxBase = "ClusterForge Linux-basis"
 
 func sev(n int) *int { return &n }
@@ -109,10 +109,11 @@ func shippedTemplates() []shippedTemplate {
 				{Key: "cf.docker.discovery", Name: "Compose-projecten", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					ItemPrototypes: []ItemInput{
 						bi("cf.docker.project.up[{#PROJECT}]", "Compose-project {#PROJECT} draait", "unsigned", "", "1m"),
+						bi("cf.docker.project.standby[{#PROJECT}]", "Compose-project {#PROJECT} is een stand-by", "unsigned", "", "1m"),
 					},
 					TriggerPrototypes: []TriggerInput{
-						trig("Compose-project {#PROJECT} draait niet helemaal", "max(/"+ln+"/cf.docker.project.up[{#PROJECT}],5m)=0", 3,
-							"Een of meer containers van het project draaien niet, of een compose-bestand ontbreekt.", "Agent meldt zich niet"),
+						trig("Compose-project {#PROJECT} draait niet helemaal", "max(/"+ln+"/cf.docker.project.up[{#PROJECT}],5m)=0 and last(/"+ln+"/cf.docker.project.standby[{#PROJECT}])=0", 3,
+							"Een of meer containers van het project draaien niet, of een compose-bestand ontbreekt. Een project dat helemaal stilstaat op een node zonder de hoofd-VIP van zijn cluster is een stand-by en telt niet.", "Agent meldt zich niet"),
 					}},
 			},
 			triggers: []TriggerInput{
@@ -228,7 +229,6 @@ func shippedTemplates() []shippedTemplate {
 				Description: "ClusterForge zelf, op de nodes van zijn HA-cluster: de diensten, de API, de VIP, NATS en de database, met clustertriggers over alle nodes. Brengt ClusterForge Linux-node, ClusterForge database en de zelfbewaking van de monitoring mee. Zet {$CF.URL} op het adres van ClusterForge.",
 				Macros: []Macro{
 					m("{$CF.URL}", "", "Adres van ClusterForge, zoals https://clusterforge.example.org"),
-					m("{$CF.VIP.COUNT}", "1", "Aantal virtuele IP's van het ClusterForge-cluster"),
 					m("{$CF.API.TIME.MAX}", "3", "Seconden voor een antwoord van de API, 5 minuten lang"),
 				}},
 			items: []ItemInput{
@@ -238,14 +238,16 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.listen[8080,tcp]", "Webpoort 8080 luistert", "unsigned", "", "1m"),
 				bi("cf.listen[4222,tcp]", "NATS-poort 4222 luistert", "unsigned", "", "1m"),
 				bi("cf.vrrp.vips", "VIP's op deze node", "unsigned", "", "30s"),
+				bi("cf.vip.main", "Draagt de hoofd-VIP", "unsigned", "", "30s"),
+				bi("cf.vrrp.vip.nodes.max", "Hoogste aantal nodes met dezelfde VIP", "unsigned", "", "30s"),
 				bi("cf.certs.expiring[14]", "Certificaten die binnen 14 dagen verlopen", "unsigned", "", "1h"),
 				bi("cf.backups.stale", "Gasten met een te oude back-up", "unsigned", "", "1h"),
 				{Key: "http.status[{$CF.URL}/api/v1/health]", Name: "API-status", Type: "http", ValueType: "unsigned", Delay: "1m"},
 				{Key: "http.time[{$CF.URL}/api/v1/health]", Name: "API-antwoordtijd", Type: "http", ValueType: "float", Units: "s", Delay: "1m"},
 			},
 			triggers: []TriggerInput{
-				trig("ClusterForge-dienst staat stil op deze node", "max(/"+cfz+"/cf.service.active[cf-clusterforge],3m)=0", 3,
-					"Op een HA-node is dat normaal zolang de VIP elders staat; de clustertriggers zeggen of ClusterForge nog ergens draait.", "Agent meldt zich niet"),
+				trig("ClusterForge-dienst staat stil op deze node", "max(/"+cfz+"/cf.service.active[cf-clusterforge],3m)=0 and last(/"+cfz+"/cf.vip.main)=1", 3,
+					"Alleen op de node met de hoofd-VIP: de stand-by-nodes draaien de server bewust niet. De clustertriggers zeggen of ClusterForge nog ergens draait.", "Agent meldt zich niet"),
 				trig("VictoriaMetrics staat stil", "max(/"+cfz+"/cf.service.active[cf-clusterforge-vm],3m)=0", 3, "Grafieken en ingebouwde items vallen weg.", "Agent meldt zich niet"),
 				trig("keepalived staat stil", "max(/"+cfz+"/cf.service.active[keepalived],3m)=0", 4, "Zonder keepalived neemt deze node de VIP niet over.", "Agent meldt zich niet"),
 				trig("API antwoordt niet goed", "max(/"+cfz+"/http.status[{$CF.URL}/api/v1/health],3m)<>200", 4,
@@ -259,8 +261,8 @@ func shippedTemplates() []shippedTemplate {
 					Severity: sev(5), Scope: "cluster", Description: "Geen node van het ClusterForge-cluster luistert op 8080."},
 				{Name: "Geen node draagt de VIP van ClusterForge", Expression: "sum(last_foreach(/" + cfz + "/cf.vrrp.vips))=0",
 					Severity: sev(5), Scope: "cluster", Description: "ClusterForge is via zijn VIP onbereikbaar."},
-				{Name: "VIP op meer dan één node (split-brain)", Expression: "sum(last_foreach(/" + cfz + "/cf.vrrp.vips))>{$CF.VIP.COUNT}",
-					Severity: sev(5), Scope: "cluster", Description: "Twee nodes denken dat ze de VIP dragen; verkeer gaat afwisselend naar beide."},
+				{Name: "VIP op meer dan één node (split-brain)", Expression: "max(last_foreach(/" + cfz + "/cf.vrrp.vip.nodes.max))>1",
+					Severity: sev(5), Scope: "cluster", Description: "Twee nodes dragen dezelfde VIP; verkeer gaat afwisselend naar beide. Elke VIP telt apart: een app-VIP en een database-VIP op verschillende nodes is normaal."},
 			},
 		},
 		{
@@ -363,13 +365,13 @@ func shippedTemplates() []shippedTemplate {
 			},
 			triggers: []TriggerInput{
 				trig("Geen firewall-logs meer", "last(/"+fw+"/fw.count[all,900])=0", 2, "De proxy's kregen 15 minuten niets van deze firewall: kijk de syslog-bestemming na."),
-				trig("Mogelijke poortscan", "last(/"+fw+"/fw.dst.ports[block,300])>{$FW.SCAN.PORTS}", 2, "Zie Eigen bewaking → Firewall-logs, gesorteerd op bron."),
+				trig("Mogelijke poortscan", "last(/"+fw+"/fw.dst.ports[block,300])>{$FW.SCAN.PORTS}", 2, "Zie Monitoring → Firewall-logs, gesorteerd op bron."),
 				trig("Eén bron wordt massaal geblokkeerd", "last(/"+fw+"/fw.src.max[block,300])>{$FW.SRC.MAX}", 2, ""),
 				trig("Golf van blokkades", "min(/"+fw+"/fw.count[block,300],3m)>{$FW.BLOCK.MAX}", 3, ""),
 			},
 		},
 		{
-			input: TemplateInput{Name: nd, Description: "De apparaten die de firewall in zijn netwerken ziet (plugin network-discovery). Koppel aan de OPNsense-hosts. Markeer een apparaat als bekend onder Eigen bewaking → Netwerk, dan sluit het probleem.",
+			input: TemplateInput{Name: nd, Description: "De apparaten die de firewall in zijn netwerken ziet (plugin network-discovery). Koppel aan de OPNsense-hosts. Markeer een apparaat als bekend onder Monitoring → Netwerk, dan sluit het probleem.",
 				Macros: []Macro{
 					m("{$NET.UNKNOWN.HOURS}", "24", "Uren dat een onbekend apparaat meetelt"),
 				}},
@@ -383,7 +385,7 @@ func shippedTemplates() []shippedTemplate {
 				bi("net.scan.age", "Tijd sinds de laatste scan", "unsigned", "s", "5m"),
 			},
 			triggers: []TriggerInput{
-				trig("Onbekend apparaat in het netwerk", "last(/"+nd+"/net.unknown[{$NET.UNKNOWN.HOURS}])>0", 2, "Zie het item met de lijst, of Eigen bewaking → Netwerk."),
+				trig("Onbekend apparaat in het netwerk", "last(/"+nd+"/net.unknown[{$NET.UNKNOWN.HOURS}])>0", 2, "Zie het item met de lijst, of Monitoring → Netwerk."),
 				trig("Bekend apparaat in een ander VLAN", "last(/"+nd+"/net.moved[{$NET.UNKNOWN.HOURS}])>0", 3, ""),
 				trig("IP-conflict", "last(/"+nd+"/net.ip.conflicts)>0", 3, "Twee apparaten gebruiken hetzelfde IP-adres."),
 				trig("Netwerkscan loopt niet", "last(/"+nd+"/net.scan.age)>1800 or last(/"+nd+"/net.scan.age)<0", 2, "De firewall is al een half uur niet gelezen."),
@@ -400,7 +402,7 @@ func shippedTemplates() []shippedTemplate {
 				bi("log.last[level:=error,3600]", "Laatste foutregel", "text", "", "1m"),
 			},
 			triggers: []TriggerInput{
-				trig("Veel fouten in de logs", "min(/"+lg+"/log.count[level:=error,300],3m)>{$LOG.ERROR.MAX}", 2, "Zie Eigen bewaking → Logs, of de logs bij dit probleem."),
+				trig("Veel fouten in de logs", "min(/"+lg+"/log.count[level:=error,300],3m)>{$LOG.ERROR.MAX}", 2, "Zie Monitoring → Logs, of de logs bij dit probleem."),
 				{Name: "Veel fouten in de logs van het cluster", Expression: "sum(last_foreach(/" + lg + "/log.count[level:=error,300]))>{$LOG.CLUSTER.ERROR.MAX}",
 					Severity: sev(3), Scope: "cluster", Description: "Samen over alle nodes van het cluster."},
 			},

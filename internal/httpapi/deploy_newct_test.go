@@ -262,6 +262,7 @@ func TestDeployNewCT(t *testing.T) {
 	if h := hosts.Hosts[0]; h.NodeID != hostID || h.PVENode != "pve1" || !h.Supported || len(hosts.Missing) != 1 || hosts.Missing[0].PVENode != "pve2" {
 		t.Fatalf("hosts: %+v", hosts)
 	}
+	checkPveHostGroup(t, c, hostID)
 	var inv struct {
 		Node      string `json:"node"`
 		Templates []struct {
@@ -441,5 +442,41 @@ func TestDeployNewCT(t *testing.T) {
 		"op": map[string]any{"action": "destroy", "vmid": 150}, "confirm": "web-01",
 	}, &de); s != http.StatusBadRequest || !strings.Contains(de.Message, "cluster Web") {
 		t.Fatalf("verwijderen: %d %+v", s, de)
+	}
+}
+
+// checkPveHostGroup: the cluster group of the Proxmox hosts. pve2 has no
+// agent, so making the group needs force; the host then joins a new
+// cluster of type proxmox, and a second call changes nothing.
+func checkPveHostGroup(t *testing.T, c *client, hostID string) {
+	t.Helper()
+	type group struct {
+		ClusterID string   `json:"cluster_id"`
+		Slug      string   `json:"slug"`
+		Create    bool     `json:"create"`
+		Changes   bool     `json:"changes"`
+		Missing   []string `json:"missing"`
+		Members   []struct {
+			NodeID string `json:"node_id"`
+			State  string `json:"state"`
+		} `json:"members"`
+	}
+	var g group
+	if s := c.do("GET", "/api/v1/pve-hosts/group", nil, &g); s != 200 || !g.Create || !g.Changes || g.Slug != "proxmox-hosts" ||
+		len(g.Members) != 1 || g.Members[0].NodeID != hostID || g.Members[0].State != "add" || len(g.Missing) != 1 {
+		t.Fatalf("group plan: %d %+v", s, g)
+	}
+	if s := c.do("POST", "/api/v1/pve-hosts/group", map[string]any{}, nil); s != 400 {
+		t.Fatalf("group with a host without agent: %d, want 400", s)
+	}
+	if s := c.do("POST", "/api/v1/pve-hosts/group", map[string]any{"force": true}, &g); s != 200 || g.Create || g.Changes || g.ClusterID == "" ||
+		g.Members[0].State != "member" {
+		t.Fatalf("group made: %d %+v", s, g)
+	}
+	var cl struct {
+		Type string `json:"type"`
+	}
+	if s := c.do("GET", "/api/v1/clusters/"+g.ClusterID, nil, &cl); s != 200 || cl.Type != "proxmox" {
+		t.Fatalf("group cluster: %d %+v", s, cl)
 	}
 }

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
+import type { components } from "./api/schema";
 import type { Job } from "./proxmox";
 import { agentServerURL } from "./agentEndpoints";
 
@@ -200,4 +201,30 @@ export function defaultServerURL() {
   if (typeof window === "undefined") return "";
   const o = agentServerURL();
   return /\/\/(localhost|127\.)/.test(o) ? "" : o;
+}
+
+// The cluster group of the Proxmox hosts (internal/pvehost/group.go): a
+// ClusterForge cluster of type proxmox with the hosts as members, so the
+// firewall opens corosync and rpcbind only to the members.
+export type PveHostGroup = components["schemas"]["PveHostGroup"];
+
+export function usePveHostGroup() {
+  return useQuery({
+    queryKey: ["pve-hosts", "group"] as const,
+    queryFn: async () => unwrap(await api.GET("/pve-hosts/group")),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useApplyPveHostGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (force: boolean) =>
+      unwrap(await api.POST("/pve-hosts/group", { body: { force } })),
+    onSuccess: (g) => {
+      qc.setQueryData(["pve-hosts", "group"], g);
+      qc.invalidateQueries({ queryKey: ["clusters"] });
+      qc.invalidateQueries({ queryKey: ["nodes"] });
+    },
+  });
 }

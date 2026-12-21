@@ -11107,6 +11107,40 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PveObject" }
         "401": { $ref: "#/components/responses/Error" }
+  /pve-hosts/group:
+    get:
+      operationId: getPveHostGroup
+      summary: The cluster group of the Proxmox hosts - which cluster it is and which hosts would join
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveHostGroup" }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: applyPveHostGroup
+      summary: Make or update the cluster group of the Proxmox hosts (admin)
+      description: |
+        Creates a cluster of type proxmox (or gives an existing cluster that holds only Proxmox hosts and no template that type)
+        and puts every Proxmox host without a cluster in it. Only the inventory changes; nothing runs on the hosts. The firewall
+        plan of the members then opens corosync and rpcbind only to the other members. Refused while a host of a Proxmox
+        connection has no agent, unless force is set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveHostGroupInput" }
+      responses:
+        "200":
+          description: The group after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveHostGroup" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /pve-hosts/{nodeId}/inventory:
     parameters:
       - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -21655,7 +21689,7 @@ components:
         username: { type: string }
     ClusterType:
       type: string
-      enum: [keepalived, nginx, docker, cron, postgresql_ha, mariadb_ha, generic, kubernetes]
+      enum: [keepalived, nginx, docker, cron, postgresql_ha, mariadb_ha, generic, kubernetes, proxmox]
     Environment:
       type: string
       enum: [lab, test, prod]
@@ -25591,6 +25625,33 @@ components:
       type: object
       description: Een object van de Proxmox-hosts (fase 17); de velden staan in web/src/lib/pvehosts.ts en pkg/protocol/pve.go.
       additionalProperties: true
+    PveHostGroupInput:
+      type: object
+      properties:
+        force: { type: boolean, description: Make the group although hosts of a Proxmox connection have no agent }
+    PveHostGroup:
+      type: object
+      required: [slug, name, create, convert, members, missing, changes]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        create: { type: boolean, description: The cluster does not exist yet }
+        convert: { type: boolean, description: An existing cluster of Proxmox hosts gets the type proxmox }
+        changes: { type: boolean }
+        missing: { type: array, items: { type: string }, description: Hosts of a Proxmox connection without an agent }
+        members:
+          type: array
+          items:
+            type: object
+            required: [node_id, hostname, pve_node, online, state]
+            properties:
+              node_id: { type: string, format: uuid }
+              hostname: { type: string }
+              pve_node: { type: string }
+              online: { type: boolean }
+              state: { type: string, enum: [member, add, other] }
+              other_cluster: { type: string }
     PveActionInput:
       type: object
       required: [op]
@@ -26952,16 +27013,15 @@ components:
         value_type: { type: string }
     MonImportPack:
       type: object
-      required: [key, name, official]
+      required: [key, name]
       properties:
         key: { type: string }
         name: { type: string }
-        official: { type: boolean, description: "An unmodified template of Zabbix itself (Zabbix 7.0); the others are the ClusterForge packs for Zabbix" }
     MonImportInput:
       type: object
       properties:
         content: { type: string, maxLength: 4194304, description: A Zabbix template export in YAML or JSON }
-        pack: { type: string, description: "Key of a built-in pack instead of content; all imports every ClusterForge pack, zabbix-all every official Zabbix template" }
+        pack: { type: string, description: "Key of a built-in pack instead of content; all imports every pack" }
         dry_run: { type: boolean }
         replace: { type: boolean, description: Overwrite templates from an earlier import with the same name }
     MonImportReport:

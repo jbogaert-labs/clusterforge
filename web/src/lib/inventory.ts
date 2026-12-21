@@ -42,6 +42,7 @@ export const clusterTypes: { value: ClusterType; label: string }[] = [
   { value: "mariadb_ha", label: tr("l.inventory.mariadb_ha") },
   { value: "generic", label: tr("l.inventory.algemeen") },
   { value: "kubernetes", label: tr("common.kubernetes") },
+  { value: "proxmox", label: tr("l.inventory.proxmox") },
 ];
 
 export const environments: { value: Environment; label: string; tone: "green" | "amber" | "red" }[] = [

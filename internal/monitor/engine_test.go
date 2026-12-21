@@ -212,7 +212,7 @@ func TestEngineZabbixMode(t *testing.T) {
 	if _, err := s.CreateTrigger(ctx, admin, tpl.ID, TriggerInput{Name: "X high", Expression: "last(/Imported/x)>1", Severity: &four}); err != nil {
 		t.Fatal(err)
 	}
-	h, _ := s.CreateHost(ctx, admin, HostInput{Name: "old", Address: "192.0.2.11"})
+	h, _ := s.CreateHost(ctx, admin, HostInput{Name: "old", Address: "192.0.2.11", Mode: "zabbix"})
 	if _, err := s.CreateLink(ctx, admin, tpl.ID, LinkInput{HostID: &h.ID}); err != nil {
 		t.Fatal(err)
 	}

@@ -1156,6 +1156,7 @@ const (
 	ClusterTypeMariadbHa    ClusterType = "mariadb_ha"
 	ClusterTypeNginx        ClusterType = "nginx"
 	ClusterTypePostgresqlHa ClusterType = "postgresql_ha"
+	ClusterTypeProxmox      ClusterType = "proxmox"
 )
 
 // Valid indicates whether the value is a known member of the ClusterType enum.
@@ -1176,6 +1177,8 @@ func (e ClusterType) Valid() bool {
 	case ClusterTypeNginx:
 		return true
 	case ClusterTypePostgresqlHa:
+		return true
+	case ClusterTypeProxmox:
 		return true
 	default:
 		return false
@@ -5697,6 +5700,27 @@ func (e PveConsoleInputKind) Valid() bool {
 	case PveConsoleInputKindSerial:
 		return true
 	case PveConsoleInputKindVnc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PveHostGroupMembersState.
+const (
+	PveHostGroupMembersStateAdd    PveHostGroupMembersState = "add"
+	PveHostGroupMembersStateMember PveHostGroupMembersState = "member"
+	PveHostGroupMembersStateOther  PveHostGroupMembersState = "other"
+)
+
+// Valid indicates whether the value is a known member of the PveHostGroupMembersState enum.
+func (e PveHostGroupMembersState) Valid() bool {
+	switch e {
+	case PveHostGroupMembersStateAdd:
+		return true
+	case PveHostGroupMembersStateMember:
+		return true
+	case PveHostGroupMembersStateOther:
 		return true
 	default:
 		return false
@@ -17792,7 +17816,7 @@ type MonImportInput struct {
 	Content *string `json:"content,omitempty"`
 	DryRun  *bool   `json:"dry_run,omitempty"`
 
-	// Pack Key of a built-in pack instead of content; all imports every ClusterForge pack, zabbix-all every official Zabbix template
+	// Pack Key of a built-in pack instead of content; all imports every pack
 	Pack *string `json:"pack,omitempty"`
 
 	// Replace Overwrite templates from an earlier import with the same name
@@ -17803,9 +17827,6 @@ type MonImportInput struct {
 type MonImportPack struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
-
-	// Official An unmodified template of Zabbix itself (Zabbix 7.0); the others are the ClusterForge packs for Zabbix
-	Official bool `json:"official"`
 }
 
 // MonImportReport defines model for MonImportReport.
@@ -20149,6 +20170,40 @@ type PveConsoleOpened struct {
 	Password *string `json:"password,omitempty"`
 	Session  string  `json:"session"`
 	Title    string  `json:"title"`
+}
+
+// PveHostGroup defines model for PveHostGroup.
+type PveHostGroup struct {
+	Changes   bool                `json:"changes"`
+	ClusterId *openapi_types.UUID `json:"cluster_id,omitempty"`
+
+	// Convert An existing cluster of Proxmox hosts gets the type proxmox
+	Convert bool `json:"convert"`
+
+	// Create The cluster does not exist yet
+	Create  bool `json:"create"`
+	Members []struct {
+		Hostname     string                   `json:"hostname"`
+		NodeId       openapi_types.UUID       `json:"node_id"`
+		Online       bool                     `json:"online"`
+		OtherCluster *string                  `json:"other_cluster,omitempty"`
+		PveNode      string                   `json:"pve_node"`
+		State        PveHostGroupMembersState `json:"state"`
+	} `json:"members"`
+
+	// Missing Hosts of a Proxmox connection without an agent
+	Missing []string `json:"missing"`
+	Name    string   `json:"name"`
+	Slug    string   `json:"slug"`
+}
+
+// PveHostGroupMembersState defines model for PveHostGroup.Members.State.
+type PveHostGroupMembersState string
+
+// PveHostGroupInput defines model for PveHostGroupInput.
+type PveHostGroupInput struct {
+	// Force Make the group although hosts of a Proxmox connection have no agent
+	Force *bool `json:"force,omitempty"`
 }
 
 // PveHostUpdateInput defines model for PveHostUpdateInput.
@@ -26391,6 +26446,9 @@ type SavePublishThemeJSONRequestBody = PveObject
 // SetPublishHostCssJSONRequestBody defines body for SetPublishHostCss for application/json ContentType.
 type SetPublishHostCssJSONRequestBody = PveObject
 
+// ApplyPveHostGroupJSONRequestBody defines body for ApplyPveHostGroup for application/json ContentType.
+type ApplyPveHostGroupJSONRequestBody = PveHostGroupInput
+
 // StartPveHostActionJSONRequestBody defines body for StartPveHostAction for application/json ContentType.
 type StartPveHostActionJSONRequestBody = PveActionInput
 
@@ -28577,6 +28635,12 @@ type ServerInterface interface {
 	// ListPveHosts Proxmox-hosts met een agent (fase 17), en hosts uit de koppelingen zonder agent
 	// (GET /pve-hosts)
 	ListPveHosts(w http.ResponseWriter, r *http.Request)
+	// GetPveHostGroup The cluster group of the Proxmox hosts - which cluster it is and which hosts would join
+	// (GET /pve-hosts/group)
+	GetPveHostGroup(w http.ResponseWriter, r *http.Request)
+	// ApplyPveHostGroup Make or update the cluster group of the Proxmox hosts (admin)
+	// (POST /pve-hosts/group)
+	ApplyPveHostGroup(w http.ResponseWriter, r *http.Request)
 	// StartPveHostAction Een actie met pct, qm of pveam op de host, als taak pvehost.action (admin)
 	// (POST /pve-hosts/{nodeId}/actions)
 	StartPveHostAction(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
@@ -33050,6 +33114,18 @@ func (_ Unimplemented) GetPublishTraffic(w http.ResponseWriter, r *http.Request,
 // ListPveHosts Proxmox-hosts met een agent (fase 17), en hosts uit de koppelingen zonder agent
 // (GET /pve-hosts)
 func (_ Unimplemented) ListPveHosts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPveHostGroup The cluster group of the Proxmox hosts - which cluster it is and which hosts would join
+// (GET /pve-hosts/group)
+func (_ Unimplemented) GetPveHostGroup(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplyPveHostGroup Make or update the cluster group of the Proxmox hosts (admin)
+// (POST /pve-hosts/group)
+func (_ Unimplemented) ApplyPveHostGroup(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -51372,6 +51448,34 @@ func (siw *ServerInterfaceWrapper) ListPveHosts(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetPveHostGroup operation middleware
+func (siw *ServerInterfaceWrapper) GetPveHostGroup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPveHostGroup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyPveHostGroup operation middleware
+func (siw *ServerInterfaceWrapper) ApplyPveHostGroup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyPveHostGroup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StartPveHostAction operation middleware
 func (siw *ServerInterfaceWrapper) StartPveHostAction(w http.ResponseWriter, r *http.Request) {
 
@@ -57122,6 +57226,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/pve-hosts", wrapper.ListPveHosts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/pve-hosts/group", wrapper.GetPveHostGroup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/pve-hosts/group", wrapper.ApplyPveHostGroup)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/pve-hosts/{nodeId}/inventory", wrapper.GetPveHostInventory)

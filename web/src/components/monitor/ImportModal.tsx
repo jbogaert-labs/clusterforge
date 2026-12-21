@@ -33,7 +33,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
   const [disabled, setDisabled] = useState(false);
   const [migrated, setMigrated] = useState<MonMigrateReport | null>(null);
   const [content, setContent] = useState("");
-  const [pack, setPack] = useState("zabbix-linux");
+  const [pack, setPack] = useState("all");
   const [replace, setReplace] = useState(false);
   const [report, setReport] = useState<MonImportReport | null>(null);
   const mig = useMonMutation((dryRun: boolean) =>
@@ -182,25 +182,13 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
                 setReport(null);
               }}
             >
-              <optgroup label={tr("p.monitor.import_official_packs")}>
-                <option value="zabbix-all">{tr("p.monitor.import_all_official")}</option>
-                {(packs.data ?? [])
-                  .filter((p) => p.official)
-                  .map((p) => (
-                    <option key={p.key} value={p.key}>
-                      {p.name}
-                    </option>
-                  ))}
-              </optgroup>
               <optgroup label={tr("p.monitor.import_cf_packs")}>
                 <option value="all">{tr("p.monitor.import_all_packs")}</option>
-                {(packs.data ?? [])
-                  .filter((p) => !p.official)
-                  .map((p) => (
-                    <option key={p.key} value={p.key}>
-                      {p.name}
-                    </option>
-                  ))}
+                {(packs.data ?? []).map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.name}
+                  </option>
+                ))}
               </optgroup>
             </Select>
           </Field>

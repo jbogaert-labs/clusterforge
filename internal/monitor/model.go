@@ -21,7 +21,7 @@ import (
 )
 
 // Plugin is the key in the plugin catalog.
-const Plugin = "monitoring"
+const Plugin = "clusterforge-monitoring"
 
 // Audit log actions of the plugin.
 const (
@@ -565,9 +565,6 @@ func (in *HostInput) normalize(device bool) error {
 		if in.Address == "" {
 			return invalid("een apparaat zonder agent heeft een adres nodig (IP of DNS-naam)")
 		}
-	}
-	if in.Mode == "" {
-		in.Mode = "zabbix"
 	}
 	if err := oneOf("mode", in.Mode, HostModes); err != nil {
 		return err

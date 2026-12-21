@@ -123,6 +123,8 @@ type builtinRun struct {
 
 	proxies []Proxy
 
+	vipCache map[uuid.UUID]*clusterVIPs
+
 	certsDone, backupsDone bool
 	certsList              []CertInfo
 	backupList             []backupRow
@@ -703,8 +705,13 @@ func init() {
 	addBuiltin("vfs.dev.util", "vfs.dev.util[<apparaat>]", a, "Hoe druk een schijf is in procent; zonder apparaat de drukste", "%", "float", devUtil)
 	addBuiltin("net.if.in", "net.if.in[<interface>,<bytes|packets|errors|dropped>]", a, "Inkomend verkeer per seconde; bytes als bits per seconde", "bps", "float", netIf("receive"))
 	addBuiltin("net.if.out", "net.if.out[<interface>,<bytes|packets|errors|dropped>]", a, "Uitgaand verkeer per seconde; bytes als bits per seconde", "bps", "float", netIf("transmit"))
-	addBuiltin("sensor.temp.max", "sensor.temp.max", a, "Hoogste temperatuur van alle sensoren", "°C", "float",
-		prom(`max by (node_id) (node_hwmon_temp_celsius)`))
+	addBuiltin("sensor.temp.max", "sensor.temp.max", a, "Hoogste temperatuur van alle sensoren; niet in een container, die leest de sensoren van zijn host", "°C", "float",
+		func(r *builtinRun, h *engHost, p []string) (string, error) {
+			if f, err := r.facts(h); err == nil && inContainer(f) {
+				return "", errInContainer
+			}
+			return r.promValue(h, `max by (node_id) (node_hwmon_temp_celsius)`)
+		})
 
 	addBuiltin("cf.units.failed", "cf.units.failed", c, "Aantal systemd-units dat gefaald is", "", "unsigned",
 		nodeField(func(n *nodeInfo, _ []string) (string, error) { return strconv.Itoa(len(n.failed)), nil }))

@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// The official Zabbix template "Proxmox VE by HTTP" reads the Proxmox API
+// The Proxmox VE template of Zabbix (as users import it) reads the Proxmox API
 // with an API token stored in host macros, and checks the API with a
 // script item. ClusterForge already holds a connection to every Proxmox
 // cluster it manages, so it answers those items itself through that

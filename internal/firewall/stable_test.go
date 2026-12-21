@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -128,6 +129,12 @@ func TestProxmoxClusterSoftwareIsKnown(t *testing.T) {
 	lone := Build(in)
 	if e := findEntry(lone, "udp", "5405"); e == nil || e.State != "open" || !slices.Equal(e.From, testSettings.LAN) {
 		t.Errorf("corosync without known members: %+v", e)
+	}
+	if !slices.ContainsFunc(lone.Warnings, func(w string) bool { return strings.Contains(w, "clustergroep") }) {
+		t.Errorf("no hint to group the Proxmox hosts: %v", lone.Warnings)
+	}
+	if slices.ContainsFunc(p.Warnings, func(w string) bool { return strings.Contains(w, "clustergroep") }) {
+		t.Errorf("group hint while the host has members: %v", p.Warnings)
 	}
 	// On an NFS server the clients need the portmapper: 111 stays LAN.
 	nfs := Build(Input{Settings: testSettings, Units: []string{"nfs-server", "rpcbind"}, Peers: []string{"192.0.2.11"},

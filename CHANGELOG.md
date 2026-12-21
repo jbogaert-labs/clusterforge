@@ -10,9 +10,17 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Added
+
+- Cluster group for Proxmox hosts: a new cluster type *Proxmox hosts* and a card on **Proxmox → Hosts** that creates the group (or adopts an existing template-less cluster that holds only Proxmox hosts) and adds every Proxmox host without a cluster (`GET`/`POST /api/v1/pve-hosts/group`). ClusterForge deploys nothing on it and nothing runs on the hosts; the firewall plans of the members then open corosync and rpcbind only to the other members instead of the LAN. Creating the group is refused while a host of a Proxmox connection has no agent, unless forced. The firewall plan of a Proxmox host without a cluster now warns that corosync is open to the LAN.
+
 ### Changed
 
 - Monitoring SNMP traps on ClusterForge clusters: devices now send traps to the standard port UDP 162 on the cluster address. The monitoring proxy keeps listening on UDP 10162 as a non-root user, and its unit redirects UDP 162 to 10162 locally (IPv4 and IPv6) while it runs and removes the rule when it stops. Apply the *ClusterForge zelf (HA)* template again to get the new unit.
+- Monitoring is a main tab in the top navigation, next to Overview, Infrastructure, Services, Maintenance and Security. It shows when the monitoring plugin is on and groups the pages in four menus: Problems (with alarm actions, noise, remedies and maintenance), Dashboards (with maps, services and reports), Data (latest data, logs, firewall logs, network) and Configuration (templates, hosts, inventory, access, switchover, proxies). The metrics charts under Overview are now called *Charts*.
+- The monitoring plugin is now called *ClusterForge Monitoring* (key `clusterforge-monitoring`). Migration 00280 keeps whether it was on; the API still accepts the old key `monitoring`. Other monitoring systems are named only where ClusterForge imports from them or switches over from them.
+- The template packs that were unmodified copies of official Zabbix templates are no longer shipped; the import packs list only the ClusterForge packs. Templates exported from your own system still import as before, and templates imported earlier stay. The shipped templates move to version 3.1 (only the wording of a few hints changes).
+- ClusterForge Monitoring works on its own on an installation without Zabbix: new hosts (nodes and devices) start in mode *CF only* unless the Zabbix plugin is on and its API is set up, in which case they start next to Zabbix as before. Existing hosts keep their mode, and saving a host without a mode no longer resets it to Zabbix.
 
 ### Security
 
@@ -29,6 +37,13 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - **Node file content only for administrators (review CF-01, High).** The live diff and the node-to-node compare of the configuration-files plugin returned file content, read as root on the node, to read-only users and to API tokens with only `ai.read`. Both routes now need the administrator role. The version diff still shows a viewer which files changed and how many lines, without the content. Postfix SASL maps, `*.psk` files, PPP and davfs2 secrets, exim client passwords, ssmtp and WireGuard files now count as secret files, and the masking also covers `PresharedKey`, `AuthPass`, `bindpw`, `<ldap_bindpw>`, `<tls>` and settings whose name ends in `key`.
 - **AI read proxy is an allow list (review CF-19).** A token with `ai.read` reads only the parts of the API that are listed as readable; a route added later stays closed until it is listed, and a test fails when a GET route has no decision. Configuration files and backups, saved commands, the database console, crash reports, the audit log and the self-hosting move are closed to AI tokens.
 - **Less for read-only users (review CF-11, CF-20).** `/users` returns only the own account to a viewer, node facts leave out `machine_id` (enrolment uses it to recognise a node), and saved command scripts are shown with passwords and tokens masked.
+
+### Fixed
+
+- Monitoring false alarms in the shipped templates (version 3.2):
+  - *VIP op meer dan één node (split-brain)* counted all VIPs of the cluster together, so an application VIP and a database VIP on different nodes looked like a split-brain. It now counts per VIP (new item `cf.vrrp.vip.nodes.max`); the macro `{$CF.VIP.COUNT}` is gone.
+  - *ClusterForge-dienst staat stil op deze node* and *Compose-project … draait niet helemaal* fired on standby nodes, where the server does not run on purpose. The first now only counts on the node with the main VIP (`cf.vip.main`); a Compose project that is fully stopped on a node without the main VIP is a standby (`cf.docker.project.standby[]`). A partly running project still alarms.
+  - *Temperatuur hoog* fired on every LXC container, which reads the sensors of its host. `sensor.temp.max` gives no value in a container; the host itself still alarms.
 
 ## [0.20.0] - 2026-12-21
 

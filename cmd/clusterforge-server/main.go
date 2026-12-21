@@ -447,10 +447,14 @@ func serve() error {
 	zbm := zabbixmon.NewService(pool, ev, zba, log)
 	zba.Box = box
 	zbp := zabbixpacks.NewService(pool, ev, runner, bus, zba, log)
-	// Own Zabbix-style monitoring (plugin monitoring, plan 20/12).
+	// ClusterForge Monitoring (plugin clusterforge-monitoring, plan 20/12).
 	mon := monitor.NewService(pool, ev, log)
 	mon.SetConn(bus.Conn())
 	mon.SetEnabled(func() bool { return plg.Enabled(monitor.Plugin) })
+	mon.SetZabbixInUse(func() bool {
+		_, _, configured := zbm.Current()
+		return plg.Enabled("zabbix") && configured
+	})
 	mon.SetMetrics(metrics.NewClient(cfg.VictoriaMetricsURL))
 	// Item values go to VictoriaMetrics for graphs; hourly trends to a
 	// second VictoriaMetrics that keeps two years (CF_MON_TRENDS_URL).

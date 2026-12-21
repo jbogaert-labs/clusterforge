@@ -2544,6 +2544,25 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /monitor/devices:
+    post:
+      operationId: addMonitorDevice
+      summary: Add a device without an agent with ping, website and/or SNMP checks, linked to the shipped templates (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDeviceInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDevice" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /monitor/hosts/{hostId}:
     parameters:
       - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -26373,6 +26392,40 @@ components:
         tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
         enabled: { type: boolean }
         proxy: { type: string, nullable: true, description: "Fix the proxy of this host; empty lets ClusterForge choose, absent leaves it" }
+    MonDeviceInput:
+      type: object
+      properties:
+        name: { type: string, description: "Defaults to the host of the URL for a website" }
+        address: { type: string, description: "IP address or DNS name; with only a website check it comes from the URL" }
+        proxy: { type: string, description: "Fix the proxy; empty lets ClusterForge choose" }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        ping: { type: boolean }
+        web:
+          type: object
+          nullable: true
+          required: [url]
+          properties:
+            url: { type: string }
+            status_ok: { type: string, description: "HTTP codes that are fine, such as 200-399,403; empty keeps 200-399" }
+        snmp:
+          type: object
+          nullable: true
+          properties:
+            version: { type: string, enum: ["1", "2c", "3"] }
+            port: { type: integer }
+            community: { type: string }
+            secname: { type: string }
+            seclevel: { type: string, enum: [noAuthNoPriv, authNoPriv, authPriv] }
+            authproto: { type: string, enum: [MD5, SHA1, SHA224, SHA256, SHA384, SHA512] }
+            authpass: { type: string }
+            privproto: { type: string, enum: [DES, AES128, AES192, AES256, AES192C, AES256C] }
+            privpass: { type: string }
+    MonDevice:
+      type: object
+      required: [host, templates]
+      properties:
+        host: { $ref: "#/components/schemas/MonHost" }
+        templates: { type: array, items: { type: string } }
     MonHost:
       type: object
       required: [id, node_id, name, address, kind, mode, macros, tags, enabled, created_at, cluster_id, cluster_name, templates, proxy, proxy_fixed, proxy_network]

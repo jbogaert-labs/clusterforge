@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "3.3"
+const shippedVersion = "3.4"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -48,11 +48,11 @@ func m(name, value, desc string) Macro { return Macro{Macro: name, Value: value,
 
 func shippedTemplates() []shippedTemplate {
 	const ln, pv, op, pb = "ClusterForge Linux-node", "ClusterForge Proxmox VE", "ClusterForge OPNsense", "ClusterForge PBS"
-	const cb, web = "ClusterForge certificaten en back-ups", "ClusterForge website"
+	const cb, web = "ClusterForge certificaten en back-ups", TemplateWebsite
 	const fw, nd, lg = "OPNsense firewall-logs", "Netwerkontdekking", "ClusterForge logs"
 	const sm = "ClusterForge zelfbewaking"
 	const ct, vm, db, cfz = "ClusterForge LXC-container", "ClusterForge VM", "ClusterForge database", "ClusterForge zelf (HA)"
-	const base, icmp, snmp = linuxBase, "ClusterForge ICMP-ping", "ClusterForge SNMP-apparaat"
+	const base, icmp, snmp = linuxBase, TemplatePing, TemplateSNMP
 	return []shippedTemplate{
 		linuxBaseTemplate(base),
 		icmpTemplate(icmp),
@@ -344,6 +344,7 @@ func shippedTemplates() []shippedTemplate {
 			input: TemplateInput{Name: web, Description: "Bereikbaarheid van een website zoals een bezoeker hem ziet, gemeten door de monitoringproxy. Zet {$WEB.URL} op de host.",
 				Macros: []Macro{
 					m("{$WEB.URL}", "https://{HOST.CONN}/", "Adres van de site"),
+					m("{$WEB.STATUS.OK}", "200-399", "HTTP-codes die goed zijn: getallen en reeksen met komma's, zoals 200-399,403 voor een site die van buiten alleen 403 geeft"),
 					m("{$WEB.TIME.MAX}", "5", "Seconden voor een antwoord"),
 					m("{$WEB.CERT.DAYS.MIN}", "14", "Minimaal dagen geldig van het certificaat"),
 				}},
@@ -354,7 +355,8 @@ func shippedTemplates() []shippedTemplate {
 			},
 			triggers: []TriggerInput{
 				trig("Site onbereikbaar", "nodata(/"+web+"/http.status[{$WEB.URL}],5m)=1", 4, "De proxy krijgt geen antwoord."),
-				trig("Site geeft een fout", "min(/"+web+"/http.status[{$WEB.URL}],#3)>=400", 3, "", "Site onbereikbaar"),
+				trig("Site geeft een fout", "count(/"+web+"/http.status[{$WEB.URL}],#3,\"in\",{$WEB.STATUS.OK})=0", 3,
+					"De laatste drie antwoorden hadden een HTTP-code buiten {$WEB.STATUS.OK}.", "Site onbereikbaar"),
 				trig("Site traag", "min(/"+web+"/http.time[{$WEB.URL}],5m)>{$WEB.TIME.MAX}", 2, "", "Site onbereikbaar"),
 				trig("Certificaat van de site verloopt", "last(/"+web+"/tls.cert.days[{HOST.CONN},443])<{$WEB.CERT.DAYS.MIN}", 3, ""),
 			},

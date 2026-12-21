@@ -4548,6 +4548,108 @@ func (e MonDashTimeRange) Valid() bool {
 	}
 }
 
+// Defines values for MonDeviceInputSnmpAuthproto.
+const (
+	MD5    MonDeviceInputSnmpAuthproto = "MD5"
+	SHA1   MonDeviceInputSnmpAuthproto = "SHA1"
+	SHA224 MonDeviceInputSnmpAuthproto = "SHA224"
+	SHA256 MonDeviceInputSnmpAuthproto = "SHA256"
+	SHA384 MonDeviceInputSnmpAuthproto = "SHA384"
+	SHA512 MonDeviceInputSnmpAuthproto = "SHA512"
+)
+
+// Valid indicates whether the value is a known member of the MonDeviceInputSnmpAuthproto enum.
+func (e MonDeviceInputSnmpAuthproto) Valid() bool {
+	switch e {
+	case MD5:
+		return true
+	case SHA1:
+		return true
+	case SHA224:
+		return true
+	case SHA256:
+		return true
+	case SHA384:
+		return true
+	case SHA512:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDeviceInputSnmpPrivproto.
+const (
+	AES128  MonDeviceInputSnmpPrivproto = "AES128"
+	AES192  MonDeviceInputSnmpPrivproto = "AES192"
+	AES192C MonDeviceInputSnmpPrivproto = "AES192C"
+	AES256  MonDeviceInputSnmpPrivproto = "AES256"
+	AES256C MonDeviceInputSnmpPrivproto = "AES256C"
+	DES     MonDeviceInputSnmpPrivproto = "DES"
+)
+
+// Valid indicates whether the value is a known member of the MonDeviceInputSnmpPrivproto enum.
+func (e MonDeviceInputSnmpPrivproto) Valid() bool {
+	switch e {
+	case AES128:
+		return true
+	case AES192:
+		return true
+	case AES192C:
+		return true
+	case AES256:
+		return true
+	case AES256C:
+		return true
+	case DES:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDeviceInputSnmpSeclevel.
+const (
+	AuthNoPriv   MonDeviceInputSnmpSeclevel = "authNoPriv"
+	AuthPriv     MonDeviceInputSnmpSeclevel = "authPriv"
+	NoAuthNoPriv MonDeviceInputSnmpSeclevel = "noAuthNoPriv"
+)
+
+// Valid indicates whether the value is a known member of the MonDeviceInputSnmpSeclevel enum.
+func (e MonDeviceInputSnmpSeclevel) Valid() bool {
+	switch e {
+	case AuthNoPriv:
+		return true
+	case AuthPriv:
+		return true
+	case NoAuthNoPriv:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDeviceInputSnmpVersion.
+const (
+	MonDeviceInputSnmpVersionN1  MonDeviceInputSnmpVersion = "1"
+	MonDeviceInputSnmpVersionN2c MonDeviceInputSnmpVersion = "2c"
+	MonDeviceInputSnmpVersionN3  MonDeviceInputSnmpVersion = "3"
+)
+
+// Valid indicates whether the value is a known member of the MonDeviceInputSnmpVersion enum.
+func (e MonDeviceInputSnmpVersion) Valid() bool {
+	switch e {
+	case MonDeviceInputSnmpVersionN1:
+		return true
+	case MonDeviceInputSnmpVersionN2c:
+		return true
+	case MonDeviceInputSnmpVersionN3:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonDiscoveryRuleType.
 const (
 	MonDiscoveryRuleTypeAgent      MonDiscoveryRuleType = "agent"
@@ -18182,6 +18284,54 @@ type MonDashboardInput struct {
 	Widgets   []MonWidget       `json:"widgets"`
 }
 
+// MonDevice defines model for MonDevice.
+type MonDevice struct {
+	Host      MonHost  `json:"host"`
+	Templates []string `json:"templates"`
+}
+
+// MonDeviceInput defines model for MonDeviceInput.
+type MonDeviceInput struct {
+	// Address IP address or DNS name; with only a website check it comes from the URL
+	Address *string `json:"address,omitempty"`
+
+	// Name Defaults to the host of the URL for a website
+	Name *string `json:"name,omitempty"`
+	Ping *bool   `json:"ping,omitempty"`
+
+	// Proxy Fix the proxy; empty lets ClusterForge choose
+	Proxy *string `json:"proxy,omitempty"`
+	Snmp  nullable.Nullable[struct {
+		Authpass  *string                      `json:"authpass,omitempty"`
+		Authproto *MonDeviceInputSnmpAuthproto `json:"authproto,omitempty"`
+		Community *string                      `json:"community,omitempty"`
+		Port      *int                         `json:"port,omitempty"`
+		Privpass  *string                      `json:"privpass,omitempty"`
+		Privproto *MonDeviceInputSnmpPrivproto `json:"privproto,omitempty"`
+		Seclevel  *MonDeviceInputSnmpSeclevel  `json:"seclevel,omitempty"`
+		Secname   *string                      `json:"secname,omitempty"`
+		Version   *MonDeviceInputSnmpVersion   `json:"version,omitempty"`
+	}] `json:"snmp,omitempty"`
+	Tags *[]MonTag `json:"tags,omitempty"`
+	Web  nullable.Nullable[struct {
+		// StatusOk HTTP codes that are fine, such as 200-399,403; empty keeps 200-399
+		StatusOk *string `json:"status_ok,omitempty"`
+		Url      string  `json:"url"`
+	}] `json:"web,omitempty"`
+}
+
+// MonDeviceInputSnmpAuthproto defines model for MonDeviceInput.Snmp.Authproto.
+type MonDeviceInputSnmpAuthproto string
+
+// MonDeviceInputSnmpPrivproto defines model for MonDeviceInput.Snmp.Privproto.
+type MonDeviceInputSnmpPrivproto string
+
+// MonDeviceInputSnmpSeclevel defines model for MonDeviceInput.Snmp.Seclevel.
+type MonDeviceInputSnmpSeclevel string
+
+// MonDeviceInputSnmpVersion defines model for MonDeviceInput.Snmp.Version.
+type MonDeviceInputSnmpVersion string
+
 // MonDiscoveryRule defines model for MonDiscoveryRule.
 type MonDiscoveryRule struct {
 	// Delay Interval such as 1h, 0 for dependent rules, or a macro
@@ -26962,6 +27112,9 @@ type QueryMonitorDashboardJSONRequestBody = MonDashQueryInput
 // UpdateMonitorDashboardJSONRequestBody defines body for UpdateMonitorDashboard for application/json ContentType.
 type UpdateMonitorDashboardJSONRequestBody = MonDashboardInput
 
+// AddMonitorDeviceJSONRequestBody defines body for AddMonitorDevice for application/json ContentType.
+type AddMonitorDeviceJSONRequestBody = MonDeviceInput
+
 // UpdateMonitorDiscoveryRuleJSONRequestBody defines body for UpdateMonitorDiscoveryRule for application/json ContentType.
 type UpdateMonitorDiscoveryRuleJSONRequestBody = MonDiscoveryRuleInput
 
@@ -28797,6 +28950,9 @@ type ServerInterface interface {
 	// UpdateMonitorDashboard Change a dashboard (admin, plugin monitoring)
 	// (PUT /monitor/dashboards/{dashboardId})
 	UpdateMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID)
+	// AddMonitorDevice Add a device without an agent with ping, website and/or SNMP checks, linked to the shipped templates (admin, plugin monitoring)
+	// (POST /monitor/devices)
+	AddMonitorDevice(w http.ResponseWriter, r *http.Request)
 	// DeleteMonitorDiscoveryRule Delete a discovery rule and the items and triggers it made (admin, plugin monitoring)
 	// (DELETE /monitor/discovery/{ruleId})
 	DeleteMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
@@ -32688,6 +32844,12 @@ func (_ Unimplemented) GetMonitorDashboard(w http.ResponseWriter, r *http.Reques
 // UpdateMonitorDashboard Change a dashboard (admin, plugin monitoring)
 // (PUT /monitor/dashboards/{dashboardId})
 func (_ Unimplemented) UpdateMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddMonitorDevice Add a device without an agent with ping, website and/or SNMP checks, linked to the shipped templates (admin, plugin monitoring)
+// (POST /monitor/devices)
+func (_ Unimplemented) AddMonitorDevice(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -47097,6 +47259,20 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorDashboard(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// AddMonitorDevice operation middleware
+func (siw *ServerInterfaceWrapper) AddMonitorDevice(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddMonitorDevice(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteMonitorDiscoveryRule operation middleware
 func (siw *ServerInterfaceWrapper) DeleteMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request) {
 
@@ -56905,6 +57081,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/hosts", wrapper.CreateMonitorHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/devices", wrapper.AddMonitorDevice)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/hosts/{hostId}", wrapper.DeleteMonitorHost)

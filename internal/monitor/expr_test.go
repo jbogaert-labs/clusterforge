@@ -107,3 +107,42 @@ func TestExpressionErrors(t *testing.T) {
 		t.Fatalf("refs: %v %v", e, err)
 	}
 }
+
+// The "in" operator of count() takes a list of codes and ranges, so a site
+// may answer 403 without an alarm ({$WEB.STATUS.OK}).
+func TestCountInRanges(t *testing.T) {
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	at := func(sec int) time.Time { return now.Add(-time.Duration(sec) * time.Second) }
+	data := map[string][]Sample{
+		"http.status[a]": {{at(1), "403"}, {at(61), "403"}, {at(121), "403"}},
+		"http.status[b]": {{at(1), "500"}, {at(61), "502"}, {at(121), "301"}},
+		"http.status[c]": {{at(1), "500"}, {at(61), "502"}, {at(121), "503"}},
+	}
+	hist := func(k string) ([]Sample, bool) { s, ok := data[k]; return s, ok }
+	for _, c := range []struct {
+		key, ok string
+		fire    bool
+	}{
+		{"a", "200-399", true},
+		{"a", "200-399,403", false},
+		{"a", " 403 ", false},
+		{"b", "200-399", false},
+		{"c", "200-399", true},
+		{"c", "500-599", false},
+	} {
+		macros := func(name, _ string) (string, bool) { return c.ok, name == "{$WEB.STATUS.OK}" }
+		e, err := ParseExpression(`count(/Web/http.status[` + c.key + `],#3,"in",{$WEB.STATUS.OK})=0`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _, ok := e.Eval(now, now.Add(-time.Hour), hist, macros)
+		if !ok || got != c.fire {
+			t.Errorf("%s with %q: %v %v", c.key, c.ok, got, ok)
+		}
+	}
+	for s, want := range map[string]bool{"200-399": true, "200-399,403": true, "200": true, "": false, "abc": false, "399-200": false, "200,": false} {
+		if ValidRanges(s) != want {
+			t.Errorf("ValidRanges(%q) = %v", s, !want)
+		}
+	}
+}

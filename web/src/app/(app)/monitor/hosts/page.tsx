@@ -36,6 +36,8 @@ import {
   useMonProxies,
   useMonValues,
   type MonCheckResult,
+  type MonDevice,
+  type MonDeviceInput,
   type MonHost,
 } from "@/lib/monitor";
 import { tr } from "@/lib/tr";
@@ -222,11 +224,9 @@ export default function MonitorHostsPage() {
         </QueryState>
       </Card>
       <p className="text-sm text-slate-500">{tr("p.monitor.mode_explain")}</p>
-      {edit && (
-        <HostForm
-          host={edit === "new" ? null : edit}
-          onClose={() => setEdit(null)}
-        />
+      {edit === "new" && <DeviceForm onClose={() => setEdit(null)} />}
+      {edit && edit !== "new" && (
+        <HostForm host={edit} onClose={() => setEdit(null)} />
       )}
       {check && <CheckForm host={check} onClose={() => setCheck(null)} />}
       {values && <ValuesModal host={values} onClose={() => setValues(null)} />}
@@ -248,7 +248,9 @@ function HostForm({
   // monitoring; otherwise ClusterForge monitors it on its own (same rule as
   // the server, Service.DefaultMode).
   const zabbixInUse = !!useNavUsage().data?.zabbix;
-  const [mode, setMode] = useState(host?.mode ?? (zabbixInUse ? "zabbix" : "cf"));
+  const [mode, setMode] = useState(
+    host?.mode ?? (zabbixInUse ? "zabbix" : "cf"),
+  );
   const [tags, setTags] = useState(tagsToText(host?.tags ?? []));
   const [macros, setMacros] = useState(macrosToText(host?.macros ?? []));
   const [enabled, setEnabled] = useState(host?.enabled ?? true);
@@ -378,6 +380,377 @@ function HostForm({
           </Button>
           <Button type="submit" disabled={m.isPending}>
             {tr("common.opslaan")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+type SnmpInput = NonNullable<MonDeviceInput["snmp"]>;
+
+// DeviceForm adds a device without an agent in one step: name and address,
+// and which checks to run (ping, a website, SNMP). The server links the
+// shipped templates and sets the macros; thresholds are changed afterwards
+// on the host.
+function DeviceForm({ onClose }: { onClose: () => void }) {
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [ping, setPing] = useState(true);
+  const [web, setWeb] = useState(false);
+  const [url, setUrl] = useState("");
+  const [statusOk, setStatusOk] = useState("");
+  const [snmp, setSnmp] = useState(false);
+  const [sn, setSn] = useState<SnmpInput>({ version: "2c", community: "" });
+  const [tags, setTags] = useState("");
+  const [proxy, setProxy] = useState("");
+  const proxies = useMonProxies();
+  const set = (p: Partial<SnmpInput>) => setSn((o) => ({ ...o, ...p }));
+  const m = useMonMutation(() =>
+    monApi.addDevice({
+      name,
+      address,
+      proxy,
+      tags: textToTags(tags),
+      ping,
+      web: web ? { url, status_ok: statusOk } : null,
+      snmp: snmp ? sn : null,
+    }),
+  );
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    m.mutate(undefined, {
+      onSuccess: (r) => {
+        const d = r as MonDevice;
+        toast(
+          tr("p.monitor.device_added", {
+            name: d.host.name,
+            templates: d.templates.join(", "),
+          }),
+          "success",
+        );
+        onClose();
+      },
+    });
+  };
+  const v3 = sn.version === "3";
+  const level = sn.seclevel ?? "authPriv";
+  // Only a website: name and address may come from the URL.
+  const webOnly = web && !ping && !snmp;
+  return (
+    <Modal title={tr("p.monitor.add_device")} onClose={onClose}>
+      <form className="space-y-4" onSubmit={submit}>
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          {tr("p.monitor.device_intro")}
+        </p>
+        <Field label={tr("p.monitor.name")} htmlFor="d-name">
+          <Input
+            id="d-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required={!webOnly}
+            autoFocus
+          />
+        </Field>
+        <Field
+          label={tr("p.monitor.address")}
+          htmlFor="d-addr"
+          hint={
+            webOnly
+              ? tr("p.monitor.device_address_from_url")
+              : tr("p.monitor.address_hint")
+          }
+        >
+          <Input
+            id="d-addr"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            required={!webOnly}
+          />
+        </Field>
+        <fieldset className="space-y-3 rounded-md border border-slate-200 p-3 dark:border-slate-700">
+          <legend className="px-1 text-sm font-medium">
+            {tr("p.monitor.device_checks")}
+          </legend>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={ping}
+              onChange={(e) => setPing(e.target.checked)}
+            />
+            <span>
+              {tr("p.monitor.device_ping")}
+              <span className="block text-xs text-slate-500">
+                {tr("p.monitor.device_ping_hint")}
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={web}
+              onChange={(e) => setWeb(e.target.checked)}
+            />
+            <span>
+              {tr("p.monitor.device_web")}
+              <span className="block text-xs text-slate-500">
+                {tr("p.monitor.device_web_hint")}
+              </span>
+            </span>
+          </label>
+          {web && (
+            <div className="space-y-3 pl-6">
+              <Field label={tr("p.monitor.device_url")} htmlFor="d-url">
+                <Input
+                  id="d-url"
+                  type="url"
+                  placeholder="https://example.com/"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field
+                label={tr("p.monitor.device_status_ok")}
+                htmlFor="d-status"
+                hint={tr("p.monitor.device_status_ok_hint")}
+              >
+                <Input
+                  id="d-status"
+                  placeholder="200-399"
+                  value={statusOk}
+                  onChange={(e) => setStatusOk(e.target.value)}
+                />
+              </Field>
+            </div>
+          )}
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={snmp}
+              onChange={(e) => setSnmp(e.target.checked)}
+            />
+            <span>
+              {tr("p.monitor.device_snmp")}
+              <span className="block text-xs text-slate-500">
+                {tr("p.monitor.device_snmp_hint")}
+              </span>
+            </span>
+          </label>
+          {snmp && (
+            <div className="grid gap-3 pl-6 sm:grid-cols-2">
+              <Field label={tr("p.monitor.snmp_version")} htmlFor="d-sv">
+                <Select
+                  id="d-sv"
+                  value={sn.version ?? "2c"}
+                  onChange={(e) =>
+                    set({ version: e.target.value as SnmpInput["version"] })
+                  }
+                >
+                  <option value="1">1</option>
+                  <option value="2c">2c</option>
+                  <option value="3">3</option>
+                </Select>
+              </Field>
+              <Field label={tr("p.monitor.snmp_port")} htmlFor="d-sp">
+                <Input
+                  id="d-sp"
+                  type="number"
+                  min={1}
+                  max={65535}
+                  placeholder="161"
+                  value={sn.port ?? ""}
+                  onChange={(e) =>
+                    set({
+                      port: e.target.value ? Number(e.target.value) : undefined,
+                    })
+                  }
+                />
+              </Field>
+              {!v3 && (
+                <Field
+                  label={tr("p.monitor.snmp_community")}
+                  htmlFor="d-sc"
+                  hint={tr("p.monitor.snmp_community_hint")}
+                >
+                  <Input
+                    id="d-sc"
+                    type="password"
+                    autoComplete="off"
+                    placeholder="public"
+                    value={sn.community ?? ""}
+                    onChange={(e) => set({ community: e.target.value })}
+                  />
+                </Field>
+              )}
+              {v3 && (
+                <>
+                  <Field label={tr("p.monitor.snmp_secname")} htmlFor="d-su">
+                    <Input
+                      id="d-su"
+                      autoComplete="off"
+                      value={sn.secname ?? ""}
+                      onChange={(e) => set({ secname: e.target.value })}
+                      required
+                    />
+                  </Field>
+                  <Field label={tr("p.monitor.snmp_seclevel")} htmlFor="d-sl">
+                    <Select
+                      id="d-sl"
+                      value={level}
+                      onChange={(e) =>
+                        set({
+                          seclevel: e.target.value as SnmpInput["seclevel"],
+                        })
+                      }
+                    >
+                      <option value="noAuthNoPriv">noAuthNoPriv</option>
+                      <option value="authNoPriv">authNoPriv</option>
+                      <option value="authPriv">authPriv</option>
+                    </Select>
+                  </Field>
+                  {level !== "noAuthNoPriv" && (
+                    <>
+                      <Field
+                        label={tr("p.monitor.snmp_authproto")}
+                        htmlFor="d-sa"
+                      >
+                        <Select
+                          id="d-sa"
+                          value={sn.authproto ?? ""}
+                          onChange={(e) =>
+                            set({
+                              authproto: e.target
+                                .value as SnmpInput["authproto"],
+                            })
+                          }
+                          required
+                        >
+                          <option value="" />
+                          {[
+                            "MD5",
+                            "SHA1",
+                            "SHA224",
+                            "SHA256",
+                            "SHA384",
+                            "SHA512",
+                          ].map((x) => (
+                            <option key={x} value={x}>
+                              {x}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <Field
+                        label={tr("p.monitor.snmp_authpass")}
+                        htmlFor="d-sap"
+                      >
+                        <Input
+                          id="d-sap"
+                          type="password"
+                          autoComplete="off"
+                          value={sn.authpass ?? ""}
+                          onChange={(e) => set({ authpass: e.target.value })}
+                          required
+                        />
+                      </Field>
+                    </>
+                  )}
+                  {level === "authPriv" && (
+                    <>
+                      <Field
+                        label={tr("p.monitor.snmp_privproto")}
+                        htmlFor="d-spp"
+                      >
+                        <Select
+                          id="d-spp"
+                          value={sn.privproto ?? ""}
+                          onChange={(e) =>
+                            set({
+                              privproto: e.target
+                                .value as SnmpInput["privproto"],
+                            })
+                          }
+                          required
+                        >
+                          <option value="" />
+                          {[
+                            "DES",
+                            "AES128",
+                            "AES192",
+                            "AES256",
+                            "AES192C",
+                            "AES256C",
+                          ].map((x) => (
+                            <option key={x} value={x}>
+                              {x}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <Field
+                        label={tr("p.monitor.snmp_privpass")}
+                        htmlFor="d-spw"
+                      >
+                        <Input
+                          id="d-spw"
+                          type="password"
+                          autoComplete="off"
+                          value={sn.privpass ?? ""}
+                          onChange={(e) => set({ privpass: e.target.value })}
+                          required
+                        />
+                      </Field>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </fieldset>
+        <Field
+          label={tr("p.monitor.proxy")}
+          htmlFor="d-proxy"
+          hint={tr("p.monitor.proxy_hint")}
+        >
+          <Select
+            id="d-proxy"
+            value={proxy}
+            onChange={(e) => setProxy(e.target.value)}
+          >
+            <option value="">{tr("p.monitor.proxy_auto")}</option>
+            {(proxies.data ?? []).map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+                {p.alive ? "" : ` (${tr("p.monitor.proxy_dead")})`}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          label={tr("p.monitor.tags")}
+          htmlFor="d-tags"
+          hint={tr("p.monitor.tags_hint")}
+        >
+          <Input
+            id="d-tags"
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+          />
+        </Field>
+        {m.error && <Alert>{m.error.message}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {tr("common.annuleren")}
+          </Button>
+          <Button
+            type="submit"
+            disabled={m.isPending || (!ping && !web && !snmp)}
+          >
+            {tr("p.monitor.add_device")}
           </Button>
         </div>
       </form>

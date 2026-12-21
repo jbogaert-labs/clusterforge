@@ -4249,6 +4249,7 @@ const (
 	MonDiscoveryRuleTypeCalculated MonDiscoveryRuleType = "calculated"
 	MonDiscoveryRuleTypeDependent  MonDiscoveryRuleType = "dependent"
 	MonDiscoveryRuleTypeHttp       MonDiscoveryRuleType = "http"
+	MonDiscoveryRuleTypeIpmi       MonDiscoveryRuleType = "ipmi"
 	MonDiscoveryRuleTypeOdbc       MonDiscoveryRuleType = "odbc"
 	MonDiscoveryRuleTypeScript     MonDiscoveryRuleType = "script"
 	MonDiscoveryRuleTypeSimple     MonDiscoveryRuleType = "simple"
@@ -4269,6 +4270,8 @@ func (e MonDiscoveryRuleType) Valid() bool {
 	case MonDiscoveryRuleTypeDependent:
 		return true
 	case MonDiscoveryRuleTypeHttp:
+		return true
+	case MonDiscoveryRuleTypeIpmi:
 		return true
 	case MonDiscoveryRuleTypeOdbc:
 		return true
@@ -4294,6 +4297,7 @@ const (
 	MonDiscoveryRuleInputTypeCalculated MonDiscoveryRuleInputType = "calculated"
 	MonDiscoveryRuleInputTypeDependent  MonDiscoveryRuleInputType = "dependent"
 	MonDiscoveryRuleInputTypeHttp       MonDiscoveryRuleInputType = "http"
+	MonDiscoveryRuleInputTypeIpmi       MonDiscoveryRuleInputType = "ipmi"
 	MonDiscoveryRuleInputTypeOdbc       MonDiscoveryRuleInputType = "odbc"
 	MonDiscoveryRuleInputTypeScript     MonDiscoveryRuleInputType = "script"
 	MonDiscoveryRuleInputTypeSimple     MonDiscoveryRuleInputType = "simple"
@@ -4314,6 +4318,8 @@ func (e MonDiscoveryRuleInputType) Valid() bool {
 	case MonDiscoveryRuleInputTypeDependent:
 		return true
 	case MonDiscoveryRuleInputTypeHttp:
+		return true
+	case MonDiscoveryRuleInputTypeIpmi:
 		return true
 	case MonDiscoveryRuleInputTypeOdbc:
 		return true
@@ -4520,6 +4526,7 @@ const (
 	MonItemInputTypeCluster    MonItemInputType = "cluster"
 	MonItemInputTypeDependent  MonItemInputType = "dependent"
 	MonItemInputTypeHttp       MonItemInputType = "http"
+	MonItemInputTypeIpmi       MonItemInputType = "ipmi"
 	MonItemInputTypeLog        MonItemInputType = "log"
 	MonItemInputTypeOdbc       MonItemInputType = "odbc"
 	MonItemInputTypeScript     MonItemInputType = "script"
@@ -4545,6 +4552,8 @@ func (e MonItemInputType) Valid() bool {
 	case MonItemInputTypeDependent:
 		return true
 	case MonItemInputTypeHttp:
+		return true
+	case MonItemInputTypeIpmi:
 		return true
 	case MonItemInputTypeLog:
 		return true

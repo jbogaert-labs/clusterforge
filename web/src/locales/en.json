@@ -13516,5 +13516,7 @@
   "p.monitor.db_connstring": "Connection string",
   "p.monitor.db_connstring_hint": "PostgreSQL or MySQL/MariaDB, as an ODBC string (Driver=...;Server=...;Database=...) or a URL (postgres://server/db, mysql://server/db). Empty = the third parameter of the key.",
   "p.monitor.db_query": "SQL query",
-  "p.monitor.db_query_hint": "Runs in a read-only transaction. db.odbc.select gives the first column of the first row, db.odbc.get all rows as JSON, db.odbc.discovery the rows as LLD macros."
+  "p.monitor.db_query_hint": "Runs in a read-only transaction. db.odbc.select gives the first column of the first row, db.odbc.get all rows as JSON, db.odbc.discovery the rows as LLD macros.",
+  "p.monitor.ipmi_sensor": "IPMI sensor",
+  "p.monitor.ipmi_sensor_hint": "The name of the sensor on the BMC. The host gives the address and the macros {$IPMI.USER} and {$IPMI.PASSWORD} (secret), optionally {$IPMI.PORT}, {$IPMI.INTERFACE} (lan or lanplus) and {$IPMI.PRIVILEGE}. The key ipmi.get gives all sensors as JSON."
 }

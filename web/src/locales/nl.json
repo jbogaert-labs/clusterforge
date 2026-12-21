@@ -13516,5 +13516,7 @@
   "p.monitor.db_connstring": "Verbindingsreeks",
   "p.monitor.db_connstring_hint": "PostgreSQL of MySQL/MariaDB, als ODBC-reeks (Driver=...;Server=...;Database=...) of als URL (postgres://server/db, mysql://server/db). Leeg = de derde parameter van de sleutel.",
   "p.monitor.db_query": "SQL-query",
-  "p.monitor.db_query_hint": "Loopt in een alleen-lezen transactie. db.odbc.select geeft de eerste kolom van de eerste rij, db.odbc.get alle rijen als JSON, db.odbc.discovery de rijen als LLD-macro's."
+  "p.monitor.db_query_hint": "Loopt in een alleen-lezen transactie. db.odbc.select geeft de eerste kolom van de eerste rij, db.odbc.get alle rijen als JSON, db.odbc.discovery de rijen als LLD-macro's.",
+  "p.monitor.ipmi_sensor": "IPMI-sensor",
+  "p.monitor.ipmi_sensor_hint": "De naam van de sensor op de BMC. De host geeft het adres en de macro's {$IPMI.USER} en {$IPMI.PASSWORD} (geheim), eventueel {$IPMI.PORT}, {$IPMI.INTERFACE} (lan of lanplus) en {$IPMI.PRIVILEGE}. Met de sleutel ipmi.get komen alle sensoren als JSON."
 }

@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "3.4"
+const shippedVersion = "3.5"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -210,6 +210,7 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.db.replication.lag", "Achterstand replica", "float", "s", "1m"),
 				bi("cf.db.cache.hit", "Leesopdrachten uit de cache", "float", "%", "5m"),
 				bi("cf.db.tps", "Transacties per seconde", "float", "", "1m"),
+				bi("cf.db.size", "Grootte van de databases", "float", "B", "15m"),
 				bi("cf.db.galera.synced", "Galera gesynchroniseerd", "unsigned", "", "1m"),
 				bi("cf.db.galera.size", "Galera-clustergrootte", "unsigned", "", "1m"),
 				bi("cf.db.galera.recv_queue", "Galera-ontvangstwachtrij", "float", "", "1m"),
@@ -280,6 +281,7 @@ func shippedTemplates() []shippedTemplate {
 					m("{$PVE.CPU.MAX}", "90", "CPU-gebruik van de node in procent, 10 minuten lang"),
 					m("{$PVE.MEM.MAX}", "90", "Geheugengebruik van de node in procent, 10 minuten lang"),
 					m("{$PVE.SYNC.MAX}", "900", "Seconden zonder nieuwe gegevens van Proxmox"),
+					m("{$PVE.STORAGE.PUSED.MAX}", "90", "Bezetting van een opslag in procent; per opslag met een context"),
 				}},
 			items: []ItemInput{
 				bi("pve.node.status", "Proxmox-node online", "unsigned", "", "1m"),
@@ -287,6 +289,18 @@ func shippedTemplates() []shippedTemplate {
 				bi("pve.node.mem.pused", "Geheugengebruik Proxmox-node", "float", "%", "1m"),
 				bi("pve.tasks.failed", "Mislukte Proxmox-taken (24 u)", "unsigned", "", "5m"),
 				bi("pve.sync.age", "Leeftijd Proxmox-gegevens", "unsigned", "s", "1m"),
+				bi("pve.cluster.quorate", "Proxmox-cluster heeft quorum", "unsigned", "", "1m"),
+				bi("pve.ha.problems", "HA-resources in fout", "unsigned", "", "1m"),
+			},
+			rules: []DiscoveryRuleInput{
+				{Key: "pve.storage.discovery", Name: "Opslag van de node", Type: "builtin", Delay: "1h", Lifetime: "7d",
+					ItemPrototypes: []ItemInput{
+						bi("pve.storage.pused[{#NODE},{#STORAGE}]", "Opslag {#STORAGE}: bezetting", "float", "%", "5m"),
+					},
+					TriggerPrototypes: []TriggerInput{
+						trig("Opslag {#STORAGE} op {#NODE} bijna vol", "min(/"+pv+"/pve.storage.pused[{#NODE},{#STORAGE}],15m)>{$PVE.STORAGE.PUSED.MAX:\"{#STORAGE}\"}", 3,
+							"Een volle opslag stopt back-ups en kan VM's en containers laten vastlopen.", "Proxmox-node offline"),
+					}},
 			},
 			triggers: []TriggerInput{
 				trig("Proxmox-node offline", "max(/"+pv+"/pve.node.status,3m)=0", 4, ""),
@@ -294,12 +308,19 @@ func shippedTemplates() []shippedTemplate {
 				trig("Proxmox-node geheugen bijna vol", "min(/"+pv+"/pve.node.mem.pused,10m)>{$PVE.MEM.MAX}", 3, "", "Proxmox-node offline"),
 				trig("Mislukte Proxmox-taak", "last(/"+pv+"/pve.tasks.failed)>0", 2, "Een taak (back-up, migratie, ...) mislukte in de laatste 24 uur; zie Proxmox → Taken."),
 				trig("ClusterForge leest Proxmox niet meer", "last(/"+pv+"/pve.sync.age)>{$PVE.SYNC.MAX}", 3, ""),
+				trig("Proxmox-cluster zonder quorum", "max(/"+pv+"/pve.cluster.quorate,3m)=0", 4,
+					"Zonder quorum start of verplaatst het cluster geen gasten en is /etc/pve alleen-lezen.", "Proxmox-node offline"),
+				trig("HA-resource in fout", "last(/"+pv+"/pve.ha.problems)>0", 3,
+					"Een HA-resource staat in error, fence of recovery; zie Proxmox → Datacenter → HA.", "Proxmox-cluster zonder quorum"),
 			},
 		},
 		{
-			input: TemplateInput{Name: op, Description: "CARP en pfsync van een OPNsense-firewall met de ClusterForge-agent.",
+			input: TemplateInput{Name: op, Description: "Een OPNsense-firewall met de ClusterForge-agent: CARP en pfsync, en via de lokale API de gateways, de diensten, het geheugen en de firmware-updates. ClusterForge leest de API via de agent; er is geen API-sleutel in een macro nodig.",
 				Macros: []Macro{
 					m("{$OPN.PFSYNC.EXPECTED}", "1", "1 als deze firewall pfsync hoort te draaien (HA-paar)"),
+					m("{$OPN.GW.LOSS.MAX}", "20", "Pakketverlies naar een gateway in procent, 5 minuten lang; per gateway met een context"),
+					m("{$OPN.GW.DELAY.MAX}", "0.25", "Antwoordtijd van een gateway in seconden, 5 minuten lang; per gateway met een context"),
+					m("{$OPN.MEM.MAX}", "90", "Geheugengebruik in procent, 10 minuten lang"),
 				}},
 			items: []ItemInput{
 				bi("opnsense.version", "OPNsense-versie", "char", "", "1h"),
@@ -308,6 +329,28 @@ func shippedTemplates() []shippedTemplate {
 				bi("opnsense.carp.allow", "CARP aan", "unsigned", "", "1m"),
 				bi("opnsense.carp.masters", "CARP-adressen als MASTER", "unsigned", "", "1m"),
 				bi("opnsense.pfsync.up", "pfsync loopt", "unsigned", "", "1m"),
+				bi("opnsense.api.up", "API van de firewall leesbaar", "unsigned", "", "1m"),
+				bi("opnsense.services.stopped", "Diensten die niet draaien", "unsigned", "", "2m"),
+				bi("opnsense.services.stopped.list", "Diensten die niet draaien (lijst)", "text", "", "2m"),
+				bi("opnsense.firmware.updates", "Firmware-updates klaar", "unsigned", "", "6h"),
+				bi("opnsense.memory.pused", "Geheugengebruik", "float", "%", "1m"),
+			},
+			rules: []DiscoveryRuleInput{
+				{Key: "opnsense.gateway.discovery", Name: "Gateways", Type: "builtin", Delay: "1h", Lifetime: "7d",
+					ItemPrototypes: []ItemInput{
+						bi("opnsense.gateway.state[{#GATEWAY}]", "Gateway {#GATEWAY}: toestand", "char", "", "1m"),
+						bi("opnsense.gateway.up[{#GATEWAY}]", "Gateway {#GATEWAY}: bereikbaar", "unsigned", "", "1m"),
+						bi("opnsense.gateway.loss[{#GATEWAY}]", "Gateway {#GATEWAY}: pakketverlies", "float", "%", "1m"),
+						bi("opnsense.gateway.delay[{#GATEWAY}]", "Gateway {#GATEWAY}: antwoordtijd", "float", "s", "1m"),
+					},
+					TriggerPrototypes: []TriggerInput{
+						trig("Gateway {#GATEWAY} is down", "max(/"+op+"/opnsense.gateway.up[{#GATEWAY}],3m)=0", 4,
+							"dpinger krijgt geen antwoord meer van de gateway; verkeer via deze gateway valt weg of gaat naar een andere.", "API van de firewall niet leesbaar"),
+						trig("Gateway {#GATEWAY}: veel pakketverlies", "min(/"+op+"/opnsense.gateway.loss[{#GATEWAY}],5m)>{$OPN.GW.LOSS.MAX:\"{#GATEWAY}\"}", 2, "",
+							"Gateway {#GATEWAY} is down"),
+						trig("Gateway {#GATEWAY}: trage antwoordtijd", "min(/"+op+"/opnsense.gateway.delay[{#GATEWAY}],5m)>{$OPN.GW.DELAY.MAX:\"{#GATEWAY}\"}", 2, "",
+							"Gateway {#GATEWAY} is down"),
+					}},
 			},
 			triggers: []TriggerInput{
 				trig("CARP zet de firewall terug", "min(/"+op+"/opnsense.carp.demotion,2m)>0", 3, "Een link is weg, pfsync is niet klaar of de onderhoudsmodus staat aan."),
@@ -315,15 +358,41 @@ func shippedTemplates() []shippedTemplate {
 				trig("CARP staat uit", "last(/"+op+"/opnsense.carp.allow)=0", 3, ""),
 				trig("pfsync loopt niet", "max(/"+op+"/opnsense.pfsync.up,3m)=0 and {$OPN.PFSYNC.EXPECTED}=1", 3, ""),
 				trig("OPNsense bijgewerkt", "change(/"+op+"/opnsense.version)=1", 1, ""),
+				trig("API van de firewall niet leesbaar", "max(/"+op+"/opnsense.api.up,5m)=0", 2,
+					"ClusterForge krijgt via de agent geen antwoord van de lokale API van OPNsense."),
+				trig("Dienst gestopt op de firewall", "last(/"+op+"/opnsense.services.stopped)>0", 3,
+					"Welke dienst, staat in het item met de lijst; starten kan in OPNsense onder System → Diagnostics → Services.", "API van de firewall niet leesbaar"),
+				trig("Geheugen van de firewall bijna vol", "min(/"+op+"/opnsense.memory.pused,10m)>{$OPN.MEM.MAX}", 3, "", "API van de firewall niet leesbaar"),
+				trig("Firmware-update beschikbaar", "last(/"+op+"/opnsense.firmware.updates)=1", 1,
+					"Bijwerken kan via OPNsense → Firmware in ClusterForge, eerst de back-up firewall."),
 			},
 		},
 		{
-			input: TemplateInput{Name: pb, Description: "Proxmox Backup Server met de ClusterForge-agent. Bezetting per datastore: item pbs.datastore.pused[<datastore>] toevoegen."},
+			input: TemplateInput{Name: pb, Description: "Proxmox Backup Server met de ClusterForge-agent: bereikbaarheid, mislukte taken en per datastore de bezetting en wanneer hij vol is.",
+				Macros: []Macro{
+					m("{$PBS.DS.PUSED.MAX}", "85", "Bezetting van een datastore in procent; per datastore met een context"),
+					m("{$PBS.DS.FULL.DAYS.MIN}", "30", "Dagen tot een datastore vol is volgens PBS"),
+				}},
 			items: []ItemInput{
+				bi("pbs.api.up", "PBS leesbaar", "unsigned", "", "1m"),
 				bi("pbs.tasks.failed", "Mislukte PBS-taken (24 u)", "unsigned", "", "5m"),
 			},
+			rules: []DiscoveryRuleInput{
+				{Key: "pbs.datastore.discovery", Name: "Datastores", Type: "builtin", Delay: "1h", Lifetime: "7d",
+					ItemPrototypes: []ItemInput{
+						bi("pbs.datastore.pused[{#DATASTORE}]", "Datastore {#DATASTORE}: bezetting", "float", "%", "15m"),
+						bi("pbs.datastore.full_days[{#DATASTORE}]", "Datastore {#DATASTORE}: dagen tot vol", "float", "d", "1h"),
+					},
+					TriggerPrototypes: []TriggerInput{
+						trig("Datastore {#DATASTORE} bijna vol", "last(/"+pb+"/pbs.datastore.pused[{#DATASTORE}])>{$PBS.DS.PUSED.MAX:\"{#DATASTORE}\"}", 3,
+							"Ruim op met prune en garbage collection, of maak de datastore groter.", "PBS niet leesbaar"),
+						trig("Datastore {#DATASTORE} binnenkort vol", "last(/"+pb+"/pbs.datastore.full_days[{#DATASTORE}])>=0 and last(/"+pb+"/pbs.datastore.full_days[{#DATASTORE}])<{$PBS.DS.FULL.DAYS.MIN}", 2,
+							"Volgens de groei die PBS zelf berekent.", "Datastore {#DATASTORE} bijna vol", "PBS niet leesbaar"),
+					}},
+			},
 			triggers: []TriggerInput{
-				trig("Mislukte PBS-taak", "last(/"+pb+"/pbs.tasks.failed)>0", 2, "Een back-up, verify, prune of sync mislukte in de laatste 24 uur; zie PBS → Taken."),
+				trig("Mislukte PBS-taak", "last(/"+pb+"/pbs.tasks.failed)>0", 2, "Een back-up, verify, prune of sync mislukte in de laatste 24 uur; zie PBS → Taken.", "PBS niet leesbaar"),
+				trig("PBS niet leesbaar", "max(/"+pb+"/pbs.api.up,10m)=0", 3, "ClusterForge kan de Proxmox Backup Server niet lezen via zijn agent."),
 			},
 		},
 		{

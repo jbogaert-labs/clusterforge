@@ -118,6 +118,9 @@ type builtinRun struct {
 	pve        *pveData
 	pbs        map[uuid.UUID]pbsResult
 	errs       map[string]error
+	// opn holds the OPNsense and Proxmox API answers of the round
+	// (builtin_infra.go).
+	opn map[string]apiResult
 
 	logs map[string]logsCount
 

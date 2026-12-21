@@ -73,6 +73,31 @@ func TestBuiltin(t *testing.T) {
 	s.SetPBS(func(_ context.Context, id uuid.UUID) (PBSStatus, error) {
 		return PBSStatus{Datastores: map[string]PBSDatastore{"main": {Used: 30, Total: 120, FullAt: time.Now().Add(49 * time.Hour).Unix()}}, FailedTasks: 2}, nil
 	})
+	s.SetOPNsenseAPI(func(_ context.Context, id uuid.UUID, path string) (json.RawMessage, error) {
+		if id != fw {
+			return nil, fmt.Errorf("not a firewall")
+		}
+		switch path {
+		case "routes/gateway/status":
+			return json.RawMessage(`{"items":[{"name":"WAN_DHCP","status":"none","loss":"0.5 %","delay":"12.0 ms"},{"name":"WAN2","status":"force_down","loss":"~","delay":"~"}],"status":"ok"}`), nil
+		case "core/service/search":
+			return json.RawMessage(`{"rows":[{"name":"unbound","description":"Unbound DNS","running":1},{"name":"dhcpd","description":"DHCPv4","running":"0"}]}`), nil
+		case "core/firmware/status":
+			return json.RawMessage(`{"status":"update"}`), nil
+		case "diagnostics/system/systemResources":
+			return json.RawMessage(`{"memory":{"total":"1000","used":250}}`), nil
+		}
+		return nil, fmt.Errorf("path %s", path)
+	})
+	s.SetProxmoxAPI(func(_ context.Context, c uuid.UUID, path string) (json.RawMessage, error) {
+		switch path {
+		case "/cluster/status":
+			return json.RawMessage(`[{"type":"cluster","name":"lab","quorate":1},{"type":"node","name":"pve1"}]`), nil
+		case "/cluster/ha/status/current":
+			return json.RawMessage(`[{"type":"quorum","status":"OK"},{"type":"service","id":"vm:100","state":"error"},{"type":"service","id":"ct:101","state":"started"}]`), nil
+		}
+		return nil, fmt.Errorf("path %s", path)
+	})
 	s.SetCerts(func(context.Context) ([]CertInfo, error) {
 		return []CertInfo{
 			{Name: "web.example", DNSNames: []string{"www.web.example"}, NodeID: &node, Days: 10, Known: true},
@@ -131,6 +156,25 @@ func TestBuiltin(t *testing.T) {
 		{web, "pbs.datastore.pused[main]", "25", ""},
 		{web, "pbs.datastore.full_days[main]", "2", ""},
 		{web, "pbs.tasks.failed", "2", ""},
+		{web, "pbs.api.up", "1", ""},
+		{web, "pbs.datastore.discovery", `[{"{#DATASTORE}":"main"}]`, ""},
+		{fwh, "opnsense.api.up", "1", ""},
+		{web, "opnsense.api.up", "0", ""},
+		{fwh, "opnsense.gateway.discovery", `[{"{#GATEWAY}":"WAN_DHCP"},{"{#GATEWAY}":"WAN2"}]`, ""},
+		{fwh, "opnsense.gateway.state[WAN_DHCP]", "online", ""},
+		{fwh, "opnsense.gateway.up[WAN2]", "0", ""},
+		{fwh, "opnsense.gateway.loss[WAN_DHCP]", "0.5000", ""},
+		{fwh, "opnsense.gateway.delay[WAN_DHCP]", "0.0120", ""},
+		{fwh, "opnsense.gateway.loss[WAN2]", "", "geen meetwaarde"},
+		{fwh, "opnsense.gateway.up[NOPE]", "", "niet gevonden"},
+		{fwh, "opnsense.services.stopped", "1", ""},
+		{fwh, "opnsense.services.stopped.list", "dhcpd (DHCPv4)", ""},
+		{fwh, "opnsense.firmware.updates", "1", ""},
+		{fwh, "opnsense.memory.pused", "25", ""},
+		{web, "pve.cluster.quorate", "1", ""},
+		{web, "pve.ha.problems", "1", ""},
+		{web, "pve.storage.discovery", `[{"{#NODE}":"pve1","{#SHARED}":"0","{#STORAGE}":"local-zfs","{#TYPE}":""}]`, ""},
+		{fwh, "pve.cluster.quorate", "", "niet gevonden"},
 		{&engHost{name: "ups"}, "agent.ping", "", "geen ClusterForge-agent"},
 		{web, "cf.cert.days", "10", ""},
 		{web, "cf.cert.days[www.web.example]", "10", ""},

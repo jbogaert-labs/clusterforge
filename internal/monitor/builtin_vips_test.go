@@ -86,3 +86,54 @@ func TestShippedTriggersParse(t *testing.T) {
 		}
 	}
 }
+
+// Every built-in item of a shipped template is a known key, and every
+// dependency names a trigger of the same template.
+func TestShippedTemplatesConsistent(t *testing.T) {
+	byName := map[string]shippedTemplate{}
+	for _, st := range shippedTemplates() {
+		byName[st.input.Name] = st
+	}
+	// The triggers of the linked templates count too.
+	var linked func(name string, names map[string]bool)
+	linked = func(name string, names map[string]bool) {
+		st := byName[name]
+		for _, tr := range st.triggers {
+			names[tr.Name] = true
+		}
+		for _, l := range st.input.Linked {
+			linked(l, names)
+		}
+	}
+	for _, st := range shippedTemplates() {
+		names := map[string]bool{}
+		for _, l := range st.input.Linked {
+			linked(l, names)
+		}
+		items := append([]ItemInput{}, st.items...)
+		triggers := append([]TriggerInput{}, st.triggers...)
+		for _, r := range st.rules {
+			if r.Type == "builtin" {
+				items = append(items, ItemInput{Key: r.Key, Type: "builtin"})
+			}
+			items = append(items, r.ItemPrototypes...)
+			triggers = append(triggers, r.TriggerPrototypes...)
+		}
+		for _, it := range items {
+			name, _ := ParseKey(it.Key)
+			if it.Type == "builtin" && builtins[name].fn == nil {
+				t.Errorf("%s: unknown built-in key %s", st.input.Name, it.Key)
+			}
+		}
+		for _, tr := range triggers {
+			names[tr.Name] = true
+		}
+		for _, tr := range triggers {
+			for _, d := range tr.DependsOn {
+				if !names[d] {
+					t.Errorf("%s: %s depends on unknown %q", st.input.Name, tr.Name, d)
+				}
+			}
+		}
+	}
+}

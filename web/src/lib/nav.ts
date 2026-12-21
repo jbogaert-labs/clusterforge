@@ -191,6 +191,7 @@ export const navGroups: NavGroup[] = [
           { href: "/monitor/maintenance", label: "Onderhoud", keywords: "onderhoudsvenster gepland stil wekelijks maandelijks updates firmware" },
           { href: "/monitor/remedies", label: "Herstel", keywords: "zelfherstel commando trigger automatisch snapshot vangrails" },
           { href: "/monitor/noise", label: "Ruis", keywords: "dempen ruisrapport samenvoegen vanzelf sluiten" },
+          { href: "/monitor/switchover", label: "Overstap", keywords: "zabbix vergelijken omzetten stand hostgroep terugzetten migratie" },
           { href: "/monitor/proxies", label: "Proxies", keywords: "monproxy victorialogs verdeling nodes" },
         ],
       },

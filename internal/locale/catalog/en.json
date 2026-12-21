@@ -10368,5 +10368,10 @@
 "waarde te lang": "value too long",
 "tijd ligt in de toekomst": "time lies in the future",
 "ongeldige waarden": "invalid values",
-"de body is geen geldige JSON (max 4 MB)": "the body is not valid JSON (max 4 MB)"
+"de body is geen geldige JSON (max 4 MB)": "the body is not valid JSON (max 4 MB)",
+"Monitoring: stand van hosts omgezet": "Monitoring: hosts switched to another mode",
+"%s hosts terug naar hun vorige stand": "%s hosts back to their previous mode",
+"%s hosts naar stand %s": "%s hosts to mode %s",
+"kies hosts, een cluster of een tag": "choose hosts, a cluster or a tag",
+"de Zabbix API is niet beschikbaar: %v": "the Zabbix API is not available: %v"
 }

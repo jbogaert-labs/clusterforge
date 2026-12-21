@@ -14,8 +14,11 @@ func TestMediaPlatformClusterContract(t *testing.T) {
 	tpl, c := mpContext(t, nil)
 	files, services := npmFiles(t, tpl, c)
 	sec := files["/etc/seaweedfs/security.toml"]
+	// The node addresses and the VIP of the test cluster (mpContext).
+	nodes := []string{c.Nodes[0].Address, c.Nodes[1].Address, c.Nodes[2].Address}
+	vip, _ := c.Params["vip"].(string)
 	for _, want := range []string{"[jwt.signing]", "[jwt.signing.read]", "[jwt.filer_signing]", "[jwt.filer_signing.read]",
-		`white_list = "127.0.0.1,::1,192.168.10.146,192.168.10.147,192.168.10.148"`} {
+		`white_list = "127.0.0.1,::1,` + strings.Join(nodes, ",") + `"`} {
 		if !strings.Contains(sec, want) {
 			t.Errorf("security.toml mist %q", want)
 		}
@@ -51,7 +54,7 @@ func TestMediaPlatformClusterContract(t *testing.T) {
 	}
 	fw := files["/usr/local/lib/clusterforge/intern-fw-seaweedfs.sh"]
 	for _, want := range []string{"CHAIN=CF-INTERN-SWFS", "PORTS=9333,19333,8080,18080,8081,18081,8888,18888",
-		"DESTS='192.168.10.146 192.168.10.147 192.168.10.148 192.168.10.150'"} {
+		"DESTS='" + strings.Join(append(nodes, vip), " ") + "'"} {
 		if !strings.Contains(fw, want) {
 			t.Errorf("intern-fw-seaweedfs.sh mist %q", want)
 		}

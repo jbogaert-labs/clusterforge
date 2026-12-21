@@ -73,7 +73,7 @@ type Service struct {
 	tick sync.Mutex
 	// contractAt is when the cluster contract was last checked (contract.go).
 	contractAt time.Time
-	mu   sync.Mutex
+	mu         sync.Mutex
 	// catalogs per release, tot de volgende feedverversing.
 	catalogs   map[string]*Catalog
 	forceFeeds bool

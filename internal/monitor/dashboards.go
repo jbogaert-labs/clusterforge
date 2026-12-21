@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -13,10 +15,14 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 )
 
-// Dashboards: a named grid of widgets, like the dashboards of Zabbix. The
-// server keeps and checks the layout; each widget reads its data in the web
-// interface from the API that already exists (problems, graphs, latest
-// data, hosts).
+// Dashboards: a named grid of panels. The server keeps and checks the
+// layout; each panel reads its data in the web interface, the chart panels
+// through DashboardQuery (dashquery.go), the others from the API that
+// already exists (problems, latest data, hosts). Panels sit at a position
+// on a grid of 12 columns and can be dragged and resized. Variables (host,
+// cluster, tag or a list of values) let one dashboard serve many hosts;
+// the web interface fills them in, also from the link, so a dashboard with
+// its time range and variables can be shared as an address.
 
 // Dashboard events.
 const (
@@ -25,34 +31,79 @@ const (
 )
 
 // Widget types.
-var WidgetTypes = []string{"problems", "graph", "value", "hosts", "clusters", "text"}
+var WidgetTypes = []string{"problems", "graph", "value", "hosts", "clusters", "text",
+	"timeseries", "stat", "gauge", "bargauge", "table", "pie"}
+
+// queryWidgets read their data through DashboardQuery.
+var queryWidgets = []string{"timeseries", "stat", "gauge", "bargauge", "table", "pie"}
+
+// Choices of the dashboard and its panels.
+var (
+	DashTimeRanges = []string{"15m", "1h", "3h", "6h", "12h", "1d", "2d", "7d", "30d", "90d", "1y", "2y"}
+	DashRefresh    = []string{"off", "30s", "1m", "5m", "15m", "1h"}
+	VariableTypes  = []string{"host", "cluster", "tag", "custom"}
+	drawStyles     = []string{"line", "area", "bars", "points"}
+	reducers       = []string{"last", "avg", "min", "max", "sum"}
+	legendModes    = []string{"list", "table", "off"}
+)
 
 const (
-	maxWidgets   = 40
-	gridColumns  = 12
-	maxRowHeight = 8
+	maxWidgets    = 60
+	gridColumns   = 12
+	maxRowHeight  = 40
+	maxGridRow    = 400
+	maxVariables  = 10
+	maxThresholds = 10
 )
 
 // Dashboard is a saved dashboard.
 type Dashboard struct {
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	Widgets     []Widget  `json:"widgets"`
-	IsDefault   bool      `json:"is_default"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          uuid.UUID  `json:"id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Widgets     []Widget   `json:"widgets"`
+	Variables   []Variable `json:"variables"`
+	// TimeRange is the range the dashboard opens with, Refresh how often
+	// its panels reload.
+	TimeRange string    `json:"time_range"`
+	Refresh   string    `json:"refresh"`
+	IsDefault bool      `json:"is_default"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// Widget is one tile; W is its width in columns of 12, H its height in
-// rows. The widgets flow left to right in their order.
+// Widget is one panel; W is its width in columns of 12, H its height in
+// rows of the grid, X and Y its place. Without a place the web interface
+// puts it below the others (dashboards from before the free layout).
 type Widget struct {
 	ID    string       `json:"id"`
 	Type  string       `json:"type"`
 	Title string       `json:"title"`
+	X     *int         `json:"x,omitempty"`
+	Y     *int         `json:"y,omitempty"`
 	W     int          `json:"w"`
 	H     int          `json:"h"`
 	Conf  WidgetConfig `json:"config"`
+}
+
+// Variable is a choice at the top of a dashboard that queries use.
+type Variable struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	// Type host, cluster, tag (the values of one host tag, such as
+	// hostgroup) or custom (Options).
+	Type       string   `json:"type"`
+	Tag        string   `json:"tag,omitempty"`
+	Options    []string `json:"options,omitempty"`
+	Multi      bool     `json:"multi"`
+	IncludeAll bool     `json:"include_all"`
+	Default    []string `json:"default,omitempty"`
+}
+
+// Threshold colours a value from Value upwards.
+type Threshold struct {
+	Value float64 `json:"value"`
+	Color string  `json:"color"`
 }
 
 // WidgetConfig holds what a widget type needs; the rest stays empty.
@@ -66,20 +117,130 @@ type WidgetConfig struct {
 	Tag         string     `json:"tag,omitempty"`
 	Limit       int        `json:"limit,omitempty"`
 	Text        string     `json:"text,omitempty"`
+
+	// Panels that read series (queryWidgets).
+	Queries     []PanelQuery `json:"queries,omitempty"`
+	Draw        string       `json:"draw,omitempty"`
+	Stack       bool         `json:"stack,omitempty"`
+	Thresholds  []Threshold  `json:"thresholds,omitempty"`
+	Min         *float64     `json:"min,omitempty"`
+	Max         *float64     `json:"max,omitempty"`
+	Decimals    *int         `json:"decimals,omitempty"`
+	Reduce      string       `json:"reduce,omitempty"`
+	Legend      string       `json:"legend,omitempty"`
+	Annotations bool         `json:"annotations,omitempty"`
+	// Repeat draws the panel once per chosen value of this variable.
+	Repeat string `json:"repeat,omitempty"`
 }
 
 // DashboardInput is a dashboard as a user saves it.
 type DashboardInput struct {
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Widgets     []Widget `json:"widgets"`
-	IsDefault   bool     `json:"is_default"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Widgets     []Widget   `json:"widgets"`
+	Variables   []Variable `json:"variables"`
+	TimeRange   string     `json:"time_range"`
+	Refresh     string     `json:"refresh"`
+	IsDefault   bool       `json:"is_default"`
 }
 
 var (
 	widgetID    = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
+	varName     = regexp.MustCompile(`^[a-z][a-z0-9_]{0,30}$`)
+	colorRe     = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 	graphRanges = []string{"1h", "6h", "1d", "7d", "30d", "90d", "1y", "2y"}
 )
+
+func (in *DashboardInput) normalizeVariables() error {
+	if len(in.Variables) > maxVariables {
+		return invalid("hoogstens %d variabelen", maxVariables)
+	}
+	if in.Variables == nil {
+		in.Variables = []Variable{}
+	}
+	seen := map[string]bool{}
+	for i := range in.Variables {
+		v := &in.Variables[i]
+		if !varName.MatchString(v.Name) || seen[v.Name] {
+			return invalid("variabele %d: naam in kleine letters, cijfers en _, en uniek", i+1)
+		}
+		seen[v.Name] = true
+		v.Label = strings.TrimSpace(v.Label)
+		if len(v.Label) > 64 {
+			return invalid("variabele %s: label te lang", v.Name)
+		}
+		if err := oneOf("variabele type", v.Type, VariableTypes); err != nil {
+			return err
+		}
+		if v.Type == "tag" && strings.TrimSpace(v.Tag) == "" {
+			return invalid("variabele %s: kies de hosttag waarvan de waarden komen", v.Name)
+		}
+		if v.Type == "custom" && (len(v.Options) == 0 || len(v.Options) > 100) {
+			return invalid("variabele %s: geef 1 tot 100 waarden", v.Name)
+		}
+		if len(v.Default) > 100 {
+			return invalid("variabele %s: te veel standaardwaarden", v.Name)
+		}
+	}
+	return nil
+}
+
+func (in *DashboardInput) normalizeQueries(i int, w *Widget) error {
+	c := &w.Conf
+	if len(c.Queries) == 0 || len(c.Queries) > maxPanelQueries {
+		return invalid("widget %d: geef 1 tot %d queries", i+1, maxPanelQueries)
+	}
+	refs := map[string]bool{}
+	for j := range c.Queries {
+		if err := c.Queries[j].normalize(j); err != nil {
+			return err
+		}
+		if refs[c.Queries[j].Ref] {
+			return invalid("widget %d: query %s staat er twee keer", i+1, c.Queries[j].Ref)
+		}
+		refs[c.Queries[j].Ref] = true
+		if hv := c.Queries[j].HostVar; hv != "" && !slices.ContainsFunc(in.Variables, func(v Variable) bool { return v.Name == hv }) {
+			return invalid("widget %d: variabele %s bestaat niet", i+1, hv)
+		}
+	}
+	if c.Draw == "" {
+		c.Draw = "line"
+	}
+	if c.Reduce == "" {
+		c.Reduce = "last"
+	}
+	if c.Legend == "" {
+		c.Legend = "list"
+	}
+	if err := oneOf("tekenstijl", c.Draw, drawStyles); err != nil {
+		return err
+	}
+	if err := oneOf("samenvatting", c.Reduce, reducers); err != nil {
+		return err
+	}
+	if err := oneOf("legende", c.Legend, legendModes); err != nil {
+		return err
+	}
+	if len(c.Thresholds) > maxThresholds {
+		return invalid("widget %d: hoogstens %d drempels", i+1, maxThresholds)
+	}
+	for _, t := range c.Thresholds {
+		if !colorRe.MatchString(t.Color) {
+			return invalid("widget %d: kleur van een drempel als #rrggbb", i+1)
+		}
+	}
+	sort.SliceStable(c.Thresholds, func(a, b int) bool { return c.Thresholds[a].Value < c.Thresholds[b].Value })
+	if c.Min != nil && c.Max != nil && *c.Min >= *c.Max {
+		return invalid("widget %d: minimum moet onder het maximum liggen", i+1)
+	}
+	if c.Decimals != nil && (*c.Decimals < 0 || *c.Decimals > 6) {
+		return invalid("widget %d: 0 tot 6 decimalen", i+1)
+	}
+	if c.Repeat != "" && !slices.ContainsFunc(in.Variables, func(v Variable) bool { return v.Name == c.Repeat }) {
+		return invalid("widget %d: variabele %s bestaat niet", i+1, c.Repeat)
+	}
+	return nil
+}
 
 func (in *DashboardInput) normalize() error {
 	in.Name = strings.TrimSpace(in.Name)
@@ -94,6 +255,21 @@ func (in *DashboardInput) normalize() error {
 	}
 	if in.Widgets == nil {
 		in.Widgets = []Widget{}
+	}
+	if in.TimeRange == "" {
+		in.TimeRange = "6h"
+	}
+	if in.Refresh == "" {
+		in.Refresh = "1m"
+	}
+	if err := oneOf("tijdvak", in.TimeRange, DashTimeRanges); err != nil {
+		return err
+	}
+	if err := oneOf("verversen", in.Refresh, DashRefresh); err != nil {
+		return err
+	}
+	if err := in.normalizeVariables(); err != nil {
+		return err
 	}
 	seen := map[string]bool{}
 	for i := range in.Widgets {
@@ -113,9 +289,22 @@ func (in *DashboardInput) normalize() error {
 			w.W = 4
 		}
 		if w.H < 1 || w.H > maxRowHeight {
-			w.H = 2
+			w.H = 6
+		}
+		if (w.X == nil) != (w.Y == nil) {
+			w.X, w.Y = nil, nil
+		}
+		if w.X != nil {
+			*w.X = min(max(*w.X, 0), gridColumns-w.W)
+			*w.Y = min(max(*w.Y, 0), maxGridRow)
 		}
 		c := &w.Conf
+		if slices.Contains(queryWidgets, w.Type) {
+			if err := in.normalizeQueries(i, w); err != nil {
+				return err
+			}
+			continue
+		}
 		switch w.Type {
 		case "graph", "value":
 			if c.HostID == nil || strings.TrimSpace(c.Key) == "" {
@@ -148,17 +337,21 @@ func (in *DashboardInput) normalize() error {
 	return nil
 }
 
-const dashboardSelect = `SELECT id, name, description, widgets, is_default, created_at, updated_at FROM mon_dashboards`
+const dashboardSelect = `SELECT id, name, description, widgets, variables, time_range, refresh, is_default, created_at, updated_at FROM mon_dashboards`
 
 func scanDashboard(row pgx.Row) (Dashboard, error) {
 	var d Dashboard
-	var w []byte
-	if err := row.Scan(&d.ID, &d.Name, &d.Description, &w, &d.IsDefault, &d.CreatedAt, &d.UpdatedAt); err != nil {
+	var w, v []byte
+	if err := row.Scan(&d.ID, &d.Name, &d.Description, &w, &v, &d.TimeRange, &d.Refresh, &d.IsDefault, &d.CreatedAt, &d.UpdatedAt); err != nil {
 		return d, err
 	}
 	unjs(w, &d.Widgets)
+	unjs(v, &d.Variables)
 	if d.Widgets == nil {
 		d.Widgets = []Widget{}
+	}
+	if d.Variables == nil {
+		d.Variables = []Variable{}
 	}
 	return d, nil
 }
@@ -208,12 +401,14 @@ func (s *Service) SaveDashboard(ctx context.Context, actor events.Actor, id *uui
 	}
 	var did uuid.UUID
 	if id == nil {
-		err = tx.QueryRow(ctx, `INSERT INTO mon_dashboards (name, description, widgets, is_default) VALUES ($1, $2, $3, $4) RETURNING id`,
-			in.Name, in.Description, js(in.Widgets), in.IsDefault).Scan(&did)
+		err = tx.QueryRow(ctx, `INSERT INTO mon_dashboards (name, description, widgets, is_default, variables, time_range, refresh)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+			in.Name, in.Description, js(in.Widgets), in.IsDefault, js(in.Variables), in.TimeRange, in.Refresh).Scan(&did)
 	} else {
 		did = *id
-		ct, e := tx.Exec(ctx, `UPDATE mon_dashboards SET name = $2, description = $3, widgets = $4, is_default = $5, updated_at = now() WHERE id = $1`,
-			did, in.Name, in.Description, js(in.Widgets), in.IsDefault)
+		ct, e := tx.Exec(ctx, `UPDATE mon_dashboards SET name = $2, description = $3, widgets = $4, is_default = $5,
+			variables = $6, time_range = $7, refresh = $8, updated_at = now() WHERE id = $1`,
+			did, in.Name, in.Description, js(in.Widgets), in.IsDefault, js(in.Variables), in.TimeRange, in.Refresh)
 		err = e
 		if e == nil && ct.RowsAffected() == 0 {
 			return Dashboard{}, ErrNotFound

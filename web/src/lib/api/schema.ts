@@ -2451,6 +2451,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/dashboards/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Series of dashboard panel queries over a time range, within the hosts the user may see, with optional annotations (plugin monitoring) */
+        post: operations["queryMonitorDashboard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/dashboards/{dashboardId}": {
         parameters: {
             query?: never;
@@ -25126,15 +25143,120 @@ export interface components {
             tag?: string;
             limit?: number;
             text?: string;
+            /** @description Series of the chart panels (timeseries */
+            queries?: components["schemas"]["MonPanelQuery"][];
+            /** @enum {string} */
+            draw?: "line" | "area" | "bars" | "points";
+            stack?: boolean;
+            thresholds?: components["schemas"]["MonThreshold"][];
+            min?: number;
+            max?: number;
+            decimals?: number;
+            /**
+             * @description How stat
+             * @enum {string}
+             */
+            reduce?: "last" | "avg" | "min" | "max" | "sum";
+            /** @enum {string} */
+            legend?: "list" | "table" | "off";
+            /** @description Show problems and ClusterForge changes on a time series */
+            annotations?: boolean;
+            /** @description Draw the panel once per chosen value of this dashboard variable */
+            repeat?: string;
+        };
+        MonThreshold: {
+            value: number;
+            color: string;
+        };
+        MonPanelQuery: {
+            ref?: string;
+            host_ids?: string[];
+            /** Format: uuid */
+            cluster_id?: string | null;
+            /** @description "name" or "name=value" */
+            tag?: string;
+            /** @description Dashboard variable that picks the hosts; the web interface fills it in */
+            host_var?: string;
+            /** @description Item key; * matches several items, such as vfs.fs.size[*,pused] */
+            key: string;
+            /** @description Series label with {host}, {key} and {name} */
+            label?: string;
+            /** @enum {string} */
+            agg?: "avg" | "min" | "max";
+            color?: string;
+            hidden?: boolean;
+        };
+        MonVariable: {
+            name: string;
+            label?: string;
+            /** @enum {string} */
+            type: "host" | "cluster" | "tag" | "custom";
+            /** @description For type tag */
+            tag?: string;
+            options?: string[];
+            multi?: boolean;
+            include_all?: boolean;
+            default?: string[];
+        };
+        MonDashQueryInput: {
+            queries: components["schemas"]["MonPanelQuery"][];
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+            points?: number;
+            annotations?: boolean;
+        };
+        MonDashSeries: {
+            ref: string;
+            /** Format: uuid */
+            host_id: string;
+            host: string;
+            key: string;
+            name: string;
+            units: string;
+            points: components["schemas"]["MonGraphPoint"][];
+        };
+        MonDashAnnotation: {
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            end?: string | null;
+            /** @enum {string} */
+            kind: "problem" | "change";
+            label: string;
+            severity?: number;
+            host?: string;
+        };
+        MonDashQueryResult: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /**
+             * Format: int64
+             * @description Seconds between points
+             */
+            step: number;
+            /** @enum {string} */
+            source: "raw" | "trends";
+            series: components["schemas"]["MonDashSeries"][];
+            annotations: components["schemas"]["MonDashAnnotation"][];
+            /** @description Some series were left out (more than 50 per query or 200 per panel) */
+            truncated: boolean;
         };
         MonWidget: {
             id: string;
             /** @enum {string} */
-            type: "problems" | "graph" | "value" | "hosts" | "clusters" | "text";
+            type: "problems" | "graph" | "value" | "hosts" | "clusters" | "text" | "timeseries" | "stat" | "gauge" | "bargauge" | "table" | "pie";
             title: string;
+            /** @description Column of the left edge; without x and y the panel goes below the others */
+            x?: number;
+            /** @description Row of the top edge */
+            y?: number;
             /** @description Width in columns of 12 */
             w: number;
-            /** @description Height in rows */
+            /** @description Height in rows of the grid */
             h: number;
             config: components["schemas"]["MonWidgetConfig"];
         };
@@ -25286,6 +25408,9 @@ export interface components {
             name: string;
             description: string;
             widgets: components["schemas"]["MonWidget"][];
+            variables: components["schemas"]["MonVariable"][];
+            time_range: components["schemas"]["MonDashTimeRange"];
+            refresh: components["schemas"]["MonDashRefresh"];
             is_default: boolean;
             /** Format: date-time */
             created_at: string;
@@ -25296,8 +25421,18 @@ export interface components {
             name: string;
             description?: string;
             widgets: components["schemas"]["MonWidget"][];
+            variables?: components["schemas"]["MonVariable"][];
+            time_range?: components["schemas"]["MonDashTimeRange"];
+            refresh?: components["schemas"]["MonDashRefresh"];
             is_default?: boolean;
         };
+        /**
+         * @description The range a dashboard opens with
+         * @enum {string}
+         */
+        MonDashTimeRange: "15m" | "1h" | "3h" | "6h" | "12h" | "1d" | "2d" | "7d" | "30d" | "90d" | "1y" | "2y";
+        /** @enum {string} */
+        MonDashRefresh: "off" | "30s" | "1m" | "5m" | "15m" | "1h";
         /** @description once: from start for duration. daily: every `every` days at start_time. weekly: every `every` weeks on days (1 Monday to 7 Sunday). monthly: in months (empty = every month) on day, or on days of week `week` (5 = last). */
         MonMaintenancePeriod: {
             /** @enum {string} */
@@ -31131,6 +31266,32 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    queryMonitorDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonDashQueryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDashQueryResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
         };
     };
     getMonitorDashboard: {

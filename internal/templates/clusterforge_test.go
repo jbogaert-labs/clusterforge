@@ -452,7 +452,8 @@ func TestRenderClusterForgeMonitoring(t *testing.T) {
 	for path, want := range map[string][]string{
 		"/opt/cf-clusterforge/mon.yaml": {`command: ["monproxy"]`, `CF_MON_NATS_URL: "tls://192.0.2.60:4222"`, `CF_MON_PROXY_NAME: "cf-02"`,
 			"env_file: /etc/cf-clusterforge/base.env", "victoriametrics/victoria-logs:", "-retention.maxDiskSpaceUsageBytes=15GiB"},
-		"/etc/systemd/system/cf-clusterforge-mon.service": {"ExecStartPre=/usr/bin/test -s /etc/cf-clusterforge/image.env", "mon.yaml"},
+		"/etc/systemd/system/cf-clusterforge-mon.service": {"ExecStartPre=/usr/bin/test -s /etc/cf-clusterforge/image.env", "mon.yaml",
+			"iptables -t nat -A PREROUTING -p udp --dport 162 -m comment --comment cf-snmptrap -j REDIRECT --to-ports 10162", "ip6tables -t nat -D PREROUTING"},
 	} {
 		for _, w := range want {
 			if !strings.Contains(files[path], w) {

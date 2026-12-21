@@ -10,6 +10,13 @@ After=docker.service network-online.target
 ExecStartPre=/usr/bin/test -s /etc/cf-clusterforge/image.env
 ExecStart=/usr/bin/docker compose -p cf-clusterforge-mon --project-directory /opt/cf-clusterforge --env-file /etc/cf-clusterforge/image.env -f /opt/cf-clusterforge/mon.yaml up --no-build --remove-orphans
 ExecStop=/usr/bin/docker compose -p cf-clusterforge-mon --project-directory /opt/cf-clusterforge --env-file /etc/cf-clusterforge/image.env -f /opt/cf-clusterforge/mon.yaml stop
+# SNMP-traps: apparaten sturen naar de standaardpoort UDP 162. De proxy
+# draait niet als root en luistert op 10162; deze regels sturen 162 lokaal
+# door naar 10162 zolang de proxy draait (IPv4 en IPv6, idempotent).
+ExecStartPost=-/bin/sh -c 'iptables -t nat -C PREROUTING -p udp --dport 162 -m comment --comment cf-snmptrap -j REDIRECT --to-ports 10162 2>/dev/null || iptables -t nat -A PREROUTING -p udp --dport 162 -m comment --comment cf-snmptrap -j REDIRECT --to-ports 10162'
+ExecStartPost=-/bin/sh -c 'ip6tables -t nat -C PREROUTING -p udp --dport 162 -m comment --comment cf-snmptrap -j REDIRECT --to-ports 10162 2>/dev/null || ip6tables -t nat -A PREROUTING -p udp --dport 162 -m comment --comment cf-snmptrap -j REDIRECT --to-ports 10162'
+ExecStopPost=-/bin/sh -c 'while iptables -t nat -D PREROUTING -p udp --dport 162 -m comment --comment cf-snmptrap -j REDIRECT --to-ports 10162 2>/dev/null; do :; done'
+ExecStopPost=-/bin/sh -c 'while ip6tables -t nat -D PREROUTING -p udp --dport 162 -m comment --comment cf-snmptrap -j REDIRECT --to-ports 10162 2>/dev/null; do :; done'
 Restart=always
 RestartSec=30
 TimeoutStartSec=300

@@ -10,6 +10,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Changed
+
+- Monitoring SNMP traps on ClusterForge clusters: devices now send traps to the standard port UDP 162 on the cluster address. The monitoring proxy keeps listening on UDP 10162 as a non-root user, and its unit redirects UDP 162 to 10162 locally (IPv4 and IPv6) while it runs and removes the rule when it stops. Apply the *ClusterForge zelf (HA)* template again to get the new unit.
+
 ## [0.20.0] - 2026-12-21
 
 Monitoring reaches the remaining agentless item types and opens up to existing tools: secret macros, SSH and Telnet, database queries, IPMI sensors, Java applications through Jolokia and VMware vSphere, a compatible JSON-RPC API for dashboards and scripts, and base templates written for ClusterForge.

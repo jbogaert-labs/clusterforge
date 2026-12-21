@@ -13298,6 +13298,7 @@
   "p.monitor.sw_tag": "Tag or host group",
   "p.monitor.sw_tag_hint": "For example hostgroup=Network (host groups from Zabbix become the tag hostgroup). Empty = all hosts.",
   "p.monitor.sw_compare": "Compare",
+  "p.monitor.sw_comparing": "Comparing… (all clusters can take a while)",
   "p.monitor.sw_summary": "Zabbix {version}: {ready} of {total} hosts are ready for CF only.",
   "p.monitor.sw_to_cf": "Ready hosts to CF only",
   "p.monitor.sw_to_both": "To Zabbix and CF",

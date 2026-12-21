@@ -13298,6 +13298,7 @@
   "p.monitor.sw_tag": "Tag of hostgroep",
   "p.monitor.sw_tag_hint": "Bijvoorbeeld hostgroup=Network (hostgroepen uit Zabbix worden de tag hostgroup). Leeg = alle hosts.",
   "p.monitor.sw_compare": "Vergelijken",
+  "p.monitor.sw_comparing": "Vergelijken… (alle clusters kan even duren)",
   "p.monitor.sw_summary": "Zabbix {version}: {ready} van {total} hosts zijn klaar voor Alleen CF.",
   "p.monitor.sw_to_cf": "Klare hosts naar Alleen CF",
   "p.monitor.sw_to_both": "Naar Zabbix en CF",

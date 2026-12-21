@@ -146,7 +146,9 @@ export default function MonitorSwitchoverPage() {
           </Field>
           <div className="flex items-end">
             <Button type="submit" disabled={compare.isPending}>
-              {tr("p.monitor.sw_compare")}
+              {compare.isPending
+                ? tr("p.monitor.sw_comparing")
+                : tr("p.monitor.sw_compare")}
             </Button>
           </div>
         </form>

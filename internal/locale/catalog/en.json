@@ -10669,5 +10669,6 @@
 "Ontdekking van de diensten die op een poort luisteren: {#SERVICE}, {#PROTO}, {#PORT}, {#ADDR}, {#SCOPE} (local of network)": "Discovery of the services listening on a port: {#SERVICE}, {#PROTO}, {#PORT}, {#ADDR}, {#SCOPE} (local or network)",
 "1 als de dienst nog op die poort luistert": "1 when the service still listens on that port",
 "geef dienst, protocol en poort: cf.service.listening[nginx,tcp,443]": "give service, protocol and port: cf.service.listening[nginx,tcp,443]",
-"Aantal diensten dat op een vaste poort luistert": "Number of services listening on a fixed port"
+"Aantal diensten dat op een vaste poort luistert": "Number of services listening on a fixed port",
+"Zabbix antwoordde niet binnen %d seconden; kies een cluster of hostgroep": "Zabbix did not answer within %d seconds; choose a cluster or host group"
 }

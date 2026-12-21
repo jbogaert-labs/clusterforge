@@ -26,6 +26,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 - **Monitoring: false "Site onbereikbaar" on websites that answer.** A monitoring proxy answered checks one at a time, so one slow website (or a ping sweep) held up the checks behind it until the server gave up on them; those items got no value and `nodata()` opened the problem on varying hosts while their last value was 200. The proxy now runs up to 64 checks at the same time, and when the proxy of a host does not answer, the server tries the check once on another proxy.
 - **Monitoring: the ping sweep of network discovery is visible.** The sweep ran only when the OPNsense plugin was on, and its result was not kept. It now runs on every scan (every 5 minutes or with *Scan now*) also without OPNsense, and the network page shows per network when it last ran, through which proxy, how many addresses answered, or why it failed.
+- **Monitoring: switchover comparison for all clusters.** *Compare* with *All clusters* asked Zabbix for every item of every host in one call, which could outlast the request, so the page showed nothing. Zabbix is now asked in batches of 50 hosts, four at a time, within 45 seconds; a Zabbix that is too slow gives a clear error, and the button shows that the comparison is running.
 
 ## [0.21.0] - 2026-12-21
 

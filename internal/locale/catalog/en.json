@@ -10574,5 +10574,11 @@
 "de node %s heeft al een actieve agent; maak een token voor die node (Nodes → %s → agent installeren) als je hem opnieuw wilt aanmelden": "node %s already has an active agent; create a token for that node (Nodes → %s → install agent) to enrol it again",
 "het TOTP-geheim is versleuteld, maar de server heeft geen masterkey (CF_MASTER_KEY)": "the TOTP secret is encrypted, but the server has no master key (CF_MASTER_KEY)",
 "TOTP-geheim is beschadigd": "TOTP secret is damaged",
-"niet beschikbaar met een beperking tot hostgroepen; vraag een beheerder": "not available with a host-group limit; ask an administrator"
+"niet beschikbaar met een beperking tot hostgroepen; vraag een beheerder": "not available with a host-group limit; ask an administrator",
+"niet beschikbaar met een beperking tot hostgroepen; vraag een beheerder": "not available with a host-group limit; ask an administrator",
+"JavaScript: de waarde is groter dan %d MiB": "JavaScript: the value is larger than %d MiB",
+"JavaScript: het resultaat is groter dan %d MiB": "JavaScript: the result is larger than %d MiB",
+"script gebruikte meer dan %d MiB geheugen": "the script used more than %d MiB of memory",
+"de SSH-sleutel van %s (%s) is niet de vastgelegde sleutel %s": "the SSH key of %s (%s) is not the pinned key %s",
+"de SSH-sleutel van %s is veranderd sinds de eerste verbinding (nu %s); leg de juiste vast met host_key": "the SSH key of %s changed since the first connection (now %s); pin the right one with host_key"
 }

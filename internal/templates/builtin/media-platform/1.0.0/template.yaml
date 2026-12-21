@@ -764,6 +764,14 @@ roles:
           template: filer.toml.tmpl
           mode: "0600"
           notify: [service:cf-seaweedfs:restart]
+      # Tokens en guard op de HTTP-API's van SeaweedFS (security MP-03); weed
+      # op de node (mount, shell) leest hetzelfde bestand. Een nieuwe sleutel
+      # herstart SeaweedFS en de mount.
+      - file:
+          path: /etc/seaweedfs/security.toml
+          template: security.toml.tmpl
+          mode: "0600"
+          notify: [service:cf-seaweedfs:restart, service:cf-platform-mount:restart]
       - file:
           path: /etc/clusterforge/seaweedfs.yaml
           template: seaweedfs.yaml.tmpl
@@ -773,6 +781,21 @@ roles:
           template: cf-seaweedfs.service.tmpl
           notify: [service:cf-seaweedfs:restart]
       - service: { name: cf-seaweedfs, enabled: true, state: started }
+      # Security MP-03 (21/12): app-containers bereiken SeaweedFS op de
+      # andere nodes niet (DOCKER-USER; docs/cluster-contract.md).
+      - file:
+          path: /usr/local/lib/clusterforge/intern-fw-seaweedfs.sh
+          template: intern-fw-seaweedfs.sh.tmpl
+          mode: "0755"
+      - file:
+          path: /etc/systemd/system/cf-intern-fw-seaweedfs.service
+          content: "# Beheerd door ClusterForge: SeaweedFS afschermen voor containers na elke start van Docker.\n[Unit]\nDescription=SeaweedFS afschermen voor containers\nAfter=docker.service\n\n[Service]\nType=oneshot\nExecStart=/usr/local/lib/clusterforge/intern-fw-seaweedfs.sh apply\n\n[Install]\nWantedBy=docker.service\n"
+          mode: "0644"
+      - service: { name: cf-intern-fw-seaweedfs, enabled: true }
+      - command:
+          title: SeaweedFS afschermen voor containers
+          run: /usr/local/lib/clusterforge/intern-fw-seaweedfs.sh apply
+          unless: /usr/local/lib/clusterforge/intern-fw-seaweedfs.sh ok
       - file:
           path: /usr/local/lib/clusterforge/platform-weed.sh
           template: platform-weed.sh.tmpl

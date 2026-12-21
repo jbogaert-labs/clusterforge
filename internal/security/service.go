@@ -71,7 +71,9 @@ type Service struct {
 	baselineNow        bool
 
 	tick sync.Mutex
-	mu   sync.Mutex
+	// contractAt is when the cluster contract was last checked (contract.go).
+	contractAt time.Time
+	mu         sync.Mutex
 	// catalogs per release, tot de volgende feedverversing.
 	catalogs   map[string]*Catalog
 	forceFeeds bool
@@ -278,6 +280,9 @@ func (s *Service) Tick(ctx context.Context) error {
 	}
 	if err := s.tickTools(ctx, nodes); err != nil {
 		s.log.Warn("tools bijwerken mislukt", "err", err)
+	}
+	if err := s.checkContracts(ctx, nodes); err != nil {
+		s.log.Warn("clustercontract nakijken mislukt", "err", err)
 	}
 	_, err = s.pool.Exec(ctx, `UPDATE security_findings SET status = 'open', accepted_until = NULL
 WHERE status = 'aanvaard' AND accepted_until IS NOT NULL AND accepted_until < $1`, now)

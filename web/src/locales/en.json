@@ -13524,6 +13524,7 @@
   "c.settings.apitokenscard.monitor_api": "Compatible monitoring API (read)",
   "c.settings.apitokenscard.monitor_api_ack": "Compatible monitoring API (read and acknowledge problems)",
   "c.settings.apitokenscard.monitor_api_hint": "JSON-RPC on POST {origin}/api/v1/monitor/jsonrpc (also {origin}/api_jsonrpc.php) with the same methods as the Zabbix API: host.get, item.get, history.get, trigger.get, problem.get, event.acknowledge … so existing dashboards and scripts keep working. Send the token as Authorization: Bearer.",
+  "p.kwetsbaarheden.rapport.clustercontract": "Cluster contract",
   "c.pve.hostgroup.title": "Cluster group of the Proxmox hosts",
   "c.pve.hostgroup.intro": "A ClusterForge cluster of type Proxmox with the hosts as members. ClusterForge deploys nothing on it; the firewall then allows the cluster ports of Proxmox (corosync, rpcbind) only from the other members instead of the whole LAN.",
   "c.pve.hostgroup.not_yet": "{name} (does not exist yet)",

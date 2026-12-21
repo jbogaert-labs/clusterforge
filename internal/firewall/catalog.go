@@ -210,9 +210,12 @@ var Templates = map[string][]portSpec{
 		// en de REST van Patroni alleen van de clusternodes.
 		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("PostgreSQL vanuit de containers", tcp(ClassContainers, "5432")),
 		lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
-		// /beheer → Systeemstatus vraagt elke node na, ook de eigen node: dat
-		// verkeer komt van het Docker-netwerk van de app, niet van een clusterlid.
-		lbl("Systeemstatus van de app (eigen node)", tcp(ClassContainers, "2379", "8008", "9333", "8081")),
+		// /beheer → Systeemstatus vraagt de eigen node na vanuit het
+		// Docker-netwerk van de app. Security MP-03 (21/12): alleen nog de
+		// REST van Patroni (lezen; schrijven vraagt een wachtwoord). etcd en de
+		// HTTP-API's van SeaweedFS zijn niet bereikbaar vanuit de containers
+		// (docs/cluster-contract.md).
+		lbl("Systeemstatus van de app (eigen node)", tcp(ClassContainers, "8008")),
 		lbl("Virusscan: clamd (plugin, eigen node)", tcp(ClassContainers, "3310")),
 		// Het platform als NAS (plugins nas-sftp, nas-ftp, nas-nfs, nas-smb;
 		// standaard uit): de app publiceert de poorten altijd, maar er luistert

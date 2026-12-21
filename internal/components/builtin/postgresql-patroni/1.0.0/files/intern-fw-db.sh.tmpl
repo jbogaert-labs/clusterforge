@@ -1,0 +1,65 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+#
+# Security MP-03 (21/12):
+# de beheerpoorten van etcd (2379, 2380) en de REST-API van Patroni (8008) alleen voor de
+# clusternodes, niet voor app-containers.
+#
+CHAIN=CF-INTERN-DB
+PORTS=2379,2380,8008
+DESTS='{{ range .nodes }}{{ .address }} {{ end }}{{ with .params.vip }}{{ . }}{{ end }}'
+BRIDGES='docker0 br-+'
+# Docker zet het verkeer van een container naar een andere node door de
+# FORWARD-keten, en maskeert het daarna als het adres van de node: op de
+# andere node lijkt het dan van een clusterlid te komen en laat ufw het
+# binnen. Deze regels staan daarom in DOCKER-USER (die Docker doorloopt en
+# nooit leegmaakt) en weigeren al het verkeer uit een Docker-netwerk naar
+# deze poorten op de clusternodes. Verkeer naar de eigen node gaat door
+# INPUT en houdt ufw tegen (alleen wat het firewallplan containers toelaat).
+# Containers in het hostnetwerk (de diensten zelf) gaan niet door FORWARD.
+#
+# Het clustercontract (welke poorten containers niet mogen bereiken) staat
+# in docs/cluster-contract.md.
+#
+#   intern-fw-db.sh apply   de regels zetten (idempotent)
+#   intern-fw-db.sh ok      staan ze er zoals het hoort?
+#   intern-fw-db.sh show    de regels tonen
+set -u
+
+want() {
+  for dst in $DESTS; do
+    echo "-A $CHAIN -d $dst/32 -p tcp -m multiport --dports $PORTS -j REJECT --reject-with tcp-reset"
+  done
+  echo "-A $CHAIN -j RETURN"
+}
+have() { iptables -S "$CHAIN" 2>/dev/null | grep -v "^-N "; }
+hooked() { iptables -C DOCKER-USER -i "$1" -j "$CHAIN" 2>/dev/null; }
+
+ok() {
+  command -v iptables >/dev/null 2>&1 || return 0
+  # Zonder DOCKER-USER (geen Docker) kan geen container iets bereiken.
+  iptables -S DOCKER-USER >/dev/null 2>&1 || return 0
+  for i in $BRIDGES; do hooked "$i" || return 1; done
+  [ "$(have)" = "$(want)" ]
+}
+
+apply() {
+  command -v iptables >/dev/null 2>&1 || { echo "geen iptables; niets te doen"; return 0; }
+  iptables -S DOCKER-USER >/dev/null 2>&1 || { echo "geen Docker (DOCKER-USER ontbreekt); niets te doen"; return 0; }
+  iptables -N "$CHAIN" 2>/dev/null || iptables -F "$CHAIN" || exit 1
+  for dst in $DESTS; do
+    iptables -A "$CHAIN" -d "$dst/32" -p tcp -m multiport --dports "$PORTS" -j REJECT --reject-with tcp-reset || exit 1
+  done
+  iptables -A "$CHAIN" -j RETURN || exit 1
+  for i in $BRIDGES; do
+    hooked "$i" || iptables -I DOCKER-USER 1 -i "$i" -j "$CHAIN" || exit 1
+  done
+  echo "containers bereiken poort $PORTS op $(echo $DESTS) niet meer"
+}
+
+case "${1:-}" in
+  apply) apply ;;
+  ok) ok ;;
+  show) iptables -S "$CHAIN" 2>/dev/null; iptables -S DOCKER-USER 2>/dev/null ;;
+  *) echo "gebruik: $0 apply|ok|show" >&2; exit 2 ;;
+esac

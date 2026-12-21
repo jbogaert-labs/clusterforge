@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"errors"
 	"net/http"
 	"time"
@@ -110,5 +111,7 @@ func (s *Server) sendBIFile(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	_, _ = w.Write(content)
+	// ServeContent also answers Range and HEAD requests, which some BI
+	// tools use for large files.
+	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(content))
 }

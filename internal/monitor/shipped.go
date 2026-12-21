@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "3.5"
+const shippedVersion = "3.6"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -62,6 +62,7 @@ func shippedTemplates() []shippedTemplate {
 				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, certificaten, controles van de apps, Compose-projecten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
 				Macros: []Macro{
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}"),
+					m("{$CF.SERVICE.IGNORE}", "^(rpcbind|rpc-statd|systemd-.*|chronyd|chrony|avahi-daemon|cups|cups-browsed)$", "Diensten die de dienstenontdekking overslaat (reguliere expressie)"),
 					m("{$BACKUP.AGE.MAX}", "36", "Uren zonder back-up van de gast"),
 					m("{$VFS.FS.FULL.DAYS.MIN}", "14", "Dagen tot / vol is in het tempo van de laatste 3 dagen"),
 					m("{$BASELINE.DEV.MAX}", "4", "Standaardafwijkingen boven het gewone niveau voor dit tijdstip"),
@@ -115,6 +116,16 @@ func shippedTemplates() []shippedTemplate {
 					TriggerPrototypes: []TriggerInput{
 						trig("{#APP}: {#LABEL} niet in orde", "max(/"+ln+"/cf.app.check[{#APP},{#CHECK}],3m)=0", 3,
 							"Een controle die de app zelf doet; de toelichting staat in het item ernaast.", "Agent meldt zich niet"),
+					}},
+				{Key: "cf.service.discovery", Name: "Diensten die luisteren", Type: "builtin", Delay: "10m", Lifetime: "1d",
+					Description: "Elke systemd-dienst die op een vaste poort luistert, zoals de agent hem ziet. Dienst uitsluiten: {$CF.SERVICE.IGNORE} (reguliere expressie) op de host of de template.",
+					Filter:      LLDFilter{EvalType: "AND", Conditions: []LLDCondition{{Macro: "{#SERVICE}", Value: "{$CF.SERVICE.IGNORE}", Operator: "NOT_MATCHES_REGEX"}}},
+					ItemPrototypes: []ItemInput{
+						bi("cf.service.listening[{#SERVICE},{#PROTO},{#PORT}]", "{#SERVICE} luistert op {#PROTO}/{#PORT}", "unsigned", "", "1m"),
+					},
+					TriggerPrototypes: []TriggerInput{
+						trig("{#SERVICE} luistert niet meer op {#PROTO}/{#PORT}", "max(/"+ln+"/cf.service.listening[{#SERVICE},{#PROTO},{#PORT}],5m)=0", 3,
+							"De dienst luisterde hier eerder en nu al 5 minuten niet meer: gestopt, gecrasht of anders ingesteld. Bewust weg? Na een dag verdwijnen het item en het probleem vanzelf.", "Agent meldt zich niet"),
 					}},
 				{Key: "cf.docker.discovery", Name: "Compose-projecten", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					ItemPrototypes: []ItemInput{

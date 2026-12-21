@@ -63,3 +63,36 @@ func TestFactItems(t *testing.T) {
 		t.Fatal("host without agent")
 	}
 }
+
+// Service discovery comes from the listeners the agent reports: one row
+// per service, protocol and fixed port.
+func TestServiceDiscovery(t *testing.T) {
+	id := uuid.New()
+	f := &protocol.Facts{Listeners: []protocol.Listener{
+		{Proto: "tcp", Addr: "0.0.0.0", Port: 443, Unit: "nginx"},
+		{Proto: "tcp", Addr: "::", Port: 443, Unit: "nginx"},
+		{Proto: "tcp", Addr: "127.0.0.1", Port: 5432, Unit: "postgresql@16-main"},
+		{Proto: "udp", Addr: "0.0.0.0", Port: 45123, Unit: "rpc-statd"},
+		{Proto: "tcp", Addr: "0.0.0.0", Port: 22},
+	}}
+	r := &builtinRun{s: &Service{}, now: time.Now(), factsCache: map[uuid.UUID]*protocol.Facts{id: f}}
+	h := &engHost{nodeID: &id}
+	v, err := r.value(h, "cf.service.discovery")
+	want := `[{"{#ADDR}":"0.0.0.0","{#PORT}":"443","{#PROTO}":"tcp","{#SCOPE}":"network","{#SERVICE}":"nginx"},` +
+		`{"{#ADDR}":"127.0.0.1","{#PORT}":"5432","{#PROTO}":"tcp","{#SCOPE}":"local","{#SERVICE}":"postgresql@16-main"}]`
+	if err != nil || v != want {
+		t.Fatalf("discovery:\n%s\n%v", v, err)
+	}
+	for key, want := range map[string]string{
+		"cf.service.listening[nginx,tcp,443]": "1", "cf.service.listening[nginx,udp,443]": "0",
+		"cf.service.listening[nginx,,443]": "1", "cf.service.listening[nginx,tcp,80]": "0",
+		"cf.services.listening": "2",
+	} {
+		if got, err := r.value(h, key); err != nil || got != want {
+			t.Errorf("%s = %q (%v), want %q", key, got, err, want)
+		}
+	}
+	if _, err := r.value(h, "cf.service.listening[nginx,tcp,x]"); err == nil {
+		t.Error("bad port accepted")
+	}
+}

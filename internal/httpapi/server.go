@@ -196,6 +196,12 @@ type Server struct {
 	commands     *commands.Service
 	recipes      *recipes.Service
 	loginLimiter *ipLimiter
+	// Separate budgets per kind of credential (security review CF-10): a
+	// scanner with a wrong import key or an SSO loop does not use up the
+	// sign-in attempts of the same address.
+	ssoLimiter       *ipLimiter
+	badTokenLimiter  *ipLimiter
+	badImportLimiter *ipLimiter
 	// tokenLimiter remt per API-token (backlog 46): een dashboard of
 	// scraper die op hol slaat, kan de server niet platleggen.
 	tokenLimiter *ipLimiter
@@ -508,7 +514,10 @@ func New(d Deps) *Server {
 		recipes:      recipes.NewService(d.Pool, ev),
 		box:          d.Box,
 		// 10 pogingen direct, daarna één per 6 seconden per IP-adres.
-		loginLimiter: newIPLimiter(6*time.Second, 10),
+		loginLimiter:     newIPLimiter(6*time.Second, 10),
+		ssoLimiter:       newIPLimiter(6*time.Second, 10),
+		badTokenLimiter:  newIPLimiter(6*time.Second, 10),
+		badImportLimiter: newIPLimiter(6*time.Second, 10),
 		// 60 aanvragen direct, daarna twee per seconde per API-token.
 		tokenLimiter:      newIPLimiter(time.Second/2, 60),
 		tokenLimiterHigh:  newIPLimiter(time.Second/10, 300),
@@ -581,7 +590,7 @@ func New(d Deps) *Server {
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	if s.cfg.TrustProxyHeaders {
-		r.Use(forwardedClientIP)
+		r.Use(forwardedClientIP(s.cfg.TrustedProxies))
 	}
 	r.Use(s.recoverPanics)
 	r.Use(requestLogger(s.log))

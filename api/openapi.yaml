@@ -301,8 +301,40 @@ paths:
       parameters:
         - { name: mode, in: query, schema: { type: string, enum: [login, reauth, link] } }
         - { name: terug, in: query, schema: { type: string }, description: Pad binnen ClusterForge om na het inloggen naar terug te gaan }
+        - { name: ticket, in: query, schema: { type: string }, description: "mode=link: the one-time ticket from POST /auth/oidc/link" }
       responses:
         "302": { description: Door naar Authentik }
+  /auth/oidc/link:
+    post:
+      operationId: startOidcLink
+      summary: Start linking your own account to Authentik (local password, CSRF header)
+      description: |
+        Linking starts with this POST instead of a plain link, so another site cannot start it for a signed-in user
+        (security review CF-09). It asks for the local password and returns a one-time ticket, valid for two minutes
+        and for this session only, in the address to open next.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        "200":
+          description: Open url to continue at Authentik
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/reauth:
     post:
       operationId: reauthLocal

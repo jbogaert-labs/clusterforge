@@ -10,7 +10,9 @@ De meeste instellingen staan in de webinterface (Instellingen). De server zelf s
 | `CF_BIND` | `127.0.0.1` | Adres van de webinterface op de host |
 | `CF_SECURE_COOKIES` | `true` | `false` alleen om zonder TLS te testen. Over de ingebouwde HTTPS-poort zijn cookies altijd secure. |
 | `CF_TLS_LISTEN` | `:8443` in `compose.yaml` | Ingebouwde HTTPS-poort voor agents en de webinterface, met het zelfondertekende NATS-certificaat. Leeg zet hem uit. Gepubliceerd op `CF_TLS_BIND` (standaard `CF_BIND`). |
-| `CF_TRUST_PROXY_HEADERS` | `false` | `X-Forwarded-For` van je reverse proxy vertrouwen |
+| `CF_TRUST_PROXY_HEADERS` | `false` | `X-Forwarded-For` van elke client vertrouwen. Gebruik liever `CF_TRUSTED_PROXIES`; de server waarschuwt bij het starten als dit aan staat zonder. |
+| `CF_TRUSTED_PROXIES` | — | Adressen of netwerken van je reverse proxy's, met komma's (`192.0.2.20, 10.0.5.0/24`). `X-Forwarded-For` telt dan alleen bij aanvragen van die adressen. |
+| `CF_OIDC_ALLOW_HTTP` | `false` | Een `http://`-issuer voor SSO toestaan op een andere host dan localhost. Sleutels en tokens gaan dan onversleuteld over het netwerk. |
 | `CF_NATS_BIND` / `CF_NATS_ADVERTISE` | `0.0.0.0` / — | Waar agents NATS bereiken (poort 4222) |
 | `CF_SESSION_TTL` / `CF_SESSION_MAX_AGE` | `12h` / `720h` | Hoe lang sessies gelden |
 | `CF_TEST_WINDOW` | `zo 03:00-05:00` | Venster voor geplande failover- en back-uptests |

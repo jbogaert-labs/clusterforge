@@ -22,7 +22,9 @@ Het firewallplan van een Proxmox VE-host zet de clusterpoorten van Proxmox (coro
 
 ## TLS en beveiligingsheaders
 
-ClusterForge zelf spreekt gewone HTTP op poort 8080: zet het achter een reverse proxy (Nginx Proxy Manager, Nginx, Caddy, Traefik) die TLS afhandelt, en zet daarna `CF_SECURE_COOKIES=true` (en `CF_TRUST_PROXY_HEADERS=true` als de server alleen via de proxy bereikbaar is). Laat de proxy HSTS en de gebruikelijke beveiligingsheaders toevoegen; zet WebSockets aan voor de live schermen.
+ClusterForge zelf spreekt gewone HTTP op poort 8080: zet het achter een reverse proxy (Nginx Proxy Manager, Nginx, Caddy, Traefik) die TLS afhandelt, en zet daarna `CF_SECURE_COOKIES=true` (en `CF_TRUST_PROXY_HEADERS=true` als de server alleen via de proxy bereikbaar is). Laat de proxy HSTS en de gebruikelijke beveiligingsheaders toevoegen; zet WebSockets aan voor de live schermen. Beter dan `CF_TRUST_PROXY_HEADERS=true` is `CF_TRUSTED_PROXIES=<adres van de proxy>`: dan kan een client die poort 8080 rechtstreeks bereikt niet kiezen welk adres de rem en het logboek zien.
+
+De rem op inloggen telt mislukte pogingen per gebruikersnaam en adres samen: 10 binnen 15 minuten blokkeren die naam vanaf dat adres 15 minuten. De naam alleen wordt pas geblokkeerd na 50 mislukkingen vanaf meerdere adressen, een adres na 30 mislukkingen voor eender welke namen. Kan geen beheerder meer inloggen, hef een blokkade dan op de server op met `clusterforge-server user unblock <naam>` (of `<naam|adres>`, of `-ip <adres>`).
 
 ## Accounts en geheimen
 

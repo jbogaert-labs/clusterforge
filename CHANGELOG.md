@@ -50,6 +50,9 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
   - A trigger that reads a trapper or syslog item never starts a remedy by itself; the run is recorded as skipped and the remedy waits for a click.
   - The sender receiver refuses messages over 1 MiB before reserving memory (was 16 MiB) and allows at most 8 connections per source address. SNMP traps are handled at most 64 at a time; the rest is dropped and counted.
   - The *ClusterForge zelf (HA)* template gets the parameters *snmptrap_communities* (communities the proxy accepts; empty accepts any, as before) and *syslog* (on by default).
+- **Sign-in throttling no longer lets others lock an administrator out.** Failed attempts now count per user name and address together (10 in 15 minutes block that name from that address); the name alone is blocked only after 50 failures. Sign-in, SSO starts, wrong API tokens and wrong import keys have separate budgets per address. `CF_TRUSTED_PROXIES` lists the reverse proxies whose `X-Forwarded-For` counts, and the server warns when `CF_TRUST_PROXY_HEADERS` trusts every client. `clusterforge-server user unblock` lifts a block from the command line.
+- **Linking an Authentik identity needs the local password.** Linking started with a plain link that any site could open for a signed-in user. It now starts with a request that carries the CSRF header and the local password, and returns a one-time address for this session, valid for two minutes.
+- **SSO accepts HS256 tokens only from providers that sign with nothing else, and `http://` issuers only on localhost.** With HS256 anyone who knows the client secret can create a token that passes. An `http://` issuer on another host needs `CF_OIDC_ALLOW_HTTP=true`; check your SSO settings before updating if your issuer uses `http://`.
 
 ### Fixed
 

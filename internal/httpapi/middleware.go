@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -216,17 +217,45 @@ func requestLogger(log *slog.Logger) func(http.Handler) http.Handler {
 
 // forwardedClientIP neemt het client-IP over uit X-Forwarded-For. Alleen het
 // laatste adres telt: dat heeft de eigen reverse proxy toegevoegd, de
-// adressen ervoor kan de client zelf verzinnen.
-func forwardedClientIP(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			parts := strings.Split(xff, ",")
-			if ip := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); ip != nil {
-				r.RemoteAddr = net.JoinHostPort(ip.String(), "0")
+// adressen ervoor kan de client zelf verzinnen. With trusted proxies
+// (CF_TRUSTED_PROXIES) the header counts only on requests that come from
+// one of them; otherwise anyone who reaches the server directly could pick
+// the address that throttling and the audit log see (security review CF-10).
+func forwardedClientIP(trusted []netip.Prefix) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if xff := r.Header.Get("X-Forwarded-For"); xff != "" && fromTrustedProxy(r, trusted) {
+				parts := strings.Split(xff, ",")
+				if ip := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); ip != nil {
+					r.RemoteAddr = net.JoinHostPort(ip.String(), "0")
+				}
 			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// fromTrustedProxy says whether the direct peer is a trusted proxy; an
+// empty list trusts every peer (CF_TRUST_PROXY_HEADERS alone, as before).
+func fromTrustedProxy(r *http.Request, trusted []netip.Prefix) bool {
+	if len(trusted) == 0 {
+		return true
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	a, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	a = a.Unmap()
+	for _, p := range trusted {
+		if p.Contains(a) {
+			return true
 		}
-		next.ServeHTTP(w, r)
-	})
+	}
+	return false
 }
 
 func clientIP(r *http.Request) string {

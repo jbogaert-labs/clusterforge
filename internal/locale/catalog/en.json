@@ -10566,5 +10566,9 @@
 "Hoogste temperatuur {#CHIP}": "Highest temperature {#CHIP}",
 "Temperatuurchips": "Temperature chips",
 "Temperatuur hoog: {#CHIP}": "Temperature high: {#CHIP}",
-"Welke sensor het is, staat in het item ernaast. De drempel kan per host en per chip met een macro-context, zoals {$TEMP.MAX:\"nvme\"}. Een container meet niets: de host meldt het één keer.": "Which sensor it is shows in the item next to it. The threshold can be set per host and per chip with a macro context, such as {$TEMP.MAX:\"nvme\"}. A container measures nothing: the host reports it once."
+"Welke sensor het is, staat in het item ernaast. De drempel kan per host en per chip met een macro-context, zoals {$TEMP.MAX:\"nvme\"}. Een container meet niets: de host meldt het één keer.": "Which sensor it is shows in the item next to it. The threshold can be set per host and per chip with a macro context, such as {$TEMP.MAX:\"nvme\"}. A container measures nothing: the host reports it once.",
+"dit account vanaf dit adres": "this account from this address",
+"koppelen moet je starten vanuit Instellingen, met je wachtwoord; probeer het daar opnieuw": "start linking from Settings, with your password; try again there",
+"issuer over http is alleen toegestaan op localhost; gebruik https:// (of zet CF_OIDC_ALLOW_HTTP=true als het netwerk vertrouwd is)": "an http issuer is only allowed on localhost; use https:// (or set CF_OIDC_ALLOW_HTTP=true if the network is trusted)",
+"token is met HS256 ondertekend, maar de provider ondertekent met een sleutel; HS256 wordt dan geweigerd": "the token is signed with HS256, but the provider signs with a key; HS256 is then refused"
 }

@@ -4189,6 +4189,65 @@ paths:
         "204": { description: Scheduled }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/sender-tls:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorHostSenderTLS
+      summary: Sender certificates of a host and whether it only takes sent values over TLS (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSenderTLS" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: putMonitorHostSenderTLS
+      summary: Only take sent values for this host over TLS with its own certificate (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonSenderTLSInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSenderTLS" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/sender-certs:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: issueMonitorHostSenderCert
+      summary: Issue a client certificate for the sender protocol of this host; the key is in this answer only (admin, plugin monitoring)
+      responses:
+        "201":
+          description: Issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSenderCertBundle" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/sender-certs/{serial}/revoke:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: serial, in: path, required: true, schema: { type: string, maxLength: 64 } }
+    post:
+      operationId: revokeMonitorHostSenderCert
+      summary: Revoke a sender certificate; values sent with it are refused from then on (admin, plugin monitoring)
+      responses:
+        "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/hosts/{hostId}/graph:
     parameters:
       - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -27096,6 +27155,36 @@ components:
         changed_fingerprint: { type: string, description: A different key the target presented, refused until trusted }
         changed_at: { type: string, format: date-time }
         trusted_by: { type: string }
+    MonSenderCert:
+      type: object
+      required: [serial, host_id, issued_at, not_after, issued_by]
+      properties:
+        serial: { type: string }
+        host_id: { type: string, format: uuid }
+        issued_at: { type: string, format: date-time }
+        not_after: { type: string, format: date-time }
+        issued_by: { type: string }
+        revoked_at: { type: string, format: date-time }
+    MonSenderTLS:
+      type: object
+      required: [tls_only, certs]
+      properties:
+        tls_only: { type: boolean, description: Sent values for this host only over TLS with its own certificate (or with an API token) }
+        certs: { type: array, items: { $ref: "#/components/schemas/MonSenderCert" } }
+    MonSenderTLSInput:
+      type: object
+      required: [tls_only]
+      properties:
+        tls_only: { type: boolean }
+    MonSenderCertBundle:
+      type: object
+      required: [serial, not_after, cert, key, ca]
+      properties:
+        serial: { type: string }
+        not_after: { type: string, format: date-time }
+        cert: { type: string, description: Client certificate (PEM) }
+        key: { type: string, description: Private key (PEM); shown once, not kept }
+        ca: { type: string, description: CA that signs the proxies' certificates (PEM) }
     MonSSHHostKeyTarget:
       type: object
       required: [target]

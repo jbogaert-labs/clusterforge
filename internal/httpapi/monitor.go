@@ -1450,3 +1450,41 @@ func (s *Server) ForgetMonitorSSHHostKey(w http.ResponseWriter, r *http.Request)
 	}
 	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.ForgetSSHHostKey(r.Context(), actor, in.Target))
 }
+
+func (s *Server) GetMonitorHostSenderTLS(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if _, ok := s.monitorAdmin(w, r); !ok {
+		return
+	}
+	v, err := s.monitor.GetSenderTLS(r.Context(), id)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) PutMonitorHostSenderTLS(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.MonSenderTLSInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveSenderTLSOnly(r.Context(), actor, id, in.TlsOnly)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) IssueMonitorHostSenderCert(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	v, err := s.monitor.IssueSenderCert(r.Context(), actor, id)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) RevokeMonitorHostSenderCert(w http.ResponseWriter, r *http.Request, id uuid.UUID, serial string) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.RevokeSenderCert(r.Context(), actor, id, serial))
+}

@@ -142,9 +142,14 @@ func natsHandIn(nc *nats.Conn, proxy string) handInFunc {
 }
 
 // serveSender answers one connection: one request, one answer.
-func serveSender(ctx context.Context, c net.Conn, handIn handInFunc, st *senderStats) {
-	defer func() { _ = c.Close() }()
-	_ = c.SetDeadline(time.Now().Add(senderTimeout))
+func serveSender(ctx context.Context, raw net.Conn, handIn handInFunc, st *senderStats, tlsc *senderTLS) {
+	defer func() { _ = raw.Close() }()
+	_ = raw.SetDeadline(time.Now().Add(senderTimeout))
+	c, peer, err := acceptSender(raw, tlsc)
+	if err != nil {
+		st.failed.Add(1)
+		return
+	}
 	data, err := readSenderFrame(c)
 	if err != nil {
 		st.failed.Add(1)
@@ -158,11 +163,11 @@ func serveSender(ctx context.Context, c net.Conn, handIn handInFunc, st *senderS
 		resp.Info = fmt.Sprintf("too many values (at most %d)", monitor.MaxTrapValues)
 	} else {
 		src := ""
-		if a, ok := c.RemoteAddr().(*net.TCPAddr); ok {
+		if a, ok := raw.RemoteAddr().(*net.TCPAddr); ok {
 			src = a.IP.String()
 		}
 		hctx, cancel := context.WithTimeout(ctx, 25*time.Second)
-		res, err := handIn(hctx, monitor.TrapBatch{Source: src, Values: req.Data})
+		res, err := handIn(hctx, monitor.TrapBatch{Source: src, Values: req.Data, CertSerial: peer.serial, CertHost: peer.host})
 		cancel()
 		if err != nil {
 			resp.Info = err.Error()
@@ -176,8 +181,9 @@ func serveSender(ctx context.Context, c net.Conn, handIn handInFunc, st *senderS
 	_ = writeSenderFrame(c, out)
 }
 
-// listenSender accepts sender connections on addr until ctx ends.
-func listenSender(ctx context.Context, addr string, handIn handInFunc, st *senderStats) (net.Addr, error) {
+// listenSender accepts sender connections on addr until ctx ends. With
+// tlsc, connections that start with TLS are served with TLS.
+func listenSender(ctx context.Context, addr string, handIn handInFunc, st *senderStats, tlsc *senderTLS) (net.Addr, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, err
@@ -223,7 +229,7 @@ func listenSender(ctx context.Context, addr string, handIn handInFunc, st *sende
 			case slots <- struct{}{}:
 				go func() {
 					defer func() { <-slots; release() }()
-					serveSender(ctx, c, handIn, st)
+					serveSender(ctx, c, handIn, st, tlsc)
 				}()
 			default:
 				release()

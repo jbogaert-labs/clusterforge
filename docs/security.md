@@ -42,6 +42,14 @@ A proxy has no access to the database. In the Docker Compose installation and on
 
 SSH host keys of `ssh.run` targets are kept by the server, not by each proxy. The first key a proxy sees for a `host:port` is trusted and given to every proxy with each check, also after a restart or when another proxy takes over. A target that later shows a different key is refused, an event is logged, and the item stays in error until an administrator trusts the new key under **Monitoring → Proxies → SSH host keys**. An item can still pin its key with the `host_key` parameter.
 
+Values sent with the sender protocol (`zabbix_sender`, port 10151 on a HA cluster) can come over TLS with a client certificate per host. Under **Monitoring → Hosts → Sender TLS** an administrator issues a certificate for a host; the key is shown once and not kept. The proxy only accepts a TLS connection with a certificate of the monitoring's own CA, and the server only takes values for the host the certificate was issued to. A revoked certificate is refused right away. With **Only accept values over TLS** a host refuses plain senders, also from its own address; an API token with the scope `monitor.send` still works. Each proxy with its own key gets its server certificate from the same CA and renews it a month before it ends; its private key stays on the proxy. Plain senders keep working for hosts that do not require TLS, so scripts can move one by one:
+
+```
+zabbix_sender -z <proxy> -p 10151 -s "<host>" -k <key> -o <value> \
+  --tls-connect cert --tls-ca-file sender-ca.pem \
+  --tls-cert-file <host>.crt --tls-key-file <host>.key
+```
+
 ## No telemetry
 
 ClusterForge sends nothing about your installation anywhere. See [Privacy](privacy.md) for every outgoing connection it can make.

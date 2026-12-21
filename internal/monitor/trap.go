@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/nats-io/nats.go"
 )
 
@@ -59,6 +60,13 @@ type TrapBatch struct {
 	// scope monitor.send (POST /api/v1/monitor/sender). Never set from what
 	// a proxy hands in; the binary sender protocol has no login.
 	Authenticated bool `json:"-"`
+	// CertSerial and CertHost name the client certificate the values came
+	// with over TLS (sendercert.go): the proxy checked it against the
+	// sender CA, the server checks that it is not revoked and that it
+	// belongs to the host of each value. Only a proxy with its own key may
+	// hand these in.
+	CertSerial string `json:"cert_serial,omitempty"`
+	CertHost   string `json:"cert_host,omitempty"`
 }
 
 // TrapResult says how a batch went, as the sender protocol reports it.
@@ -112,6 +120,13 @@ func (s *Service) IngestTrap(ctx context.Context, b TrapBatch) (TrapResult, erro
 		byName[strings.ToLower(h.name)] = h
 	}
 	src, _ := netip.ParseAddr(strings.TrimSpace(b.Source))
+	// A batch with a certificate counts only for the host it was issued
+	// to; a revoked or unknown certificate refuses the whole batch.
+	var certHost uuid.UUID
+	certOK := false
+	if b.CertSerial != "" {
+		certHost, certOK = s.senderCertHost(ctx, b.CertSerial)
+	}
 	fail := func(v TrapValue, why string) {
 		res.Failed++
 		if len(res.Errors) < 20 {
@@ -129,7 +144,19 @@ func (s *Service) IngestTrap(ctx context.Context, b TrapBatch) (TrapResult, erro
 			fail(v, "geen trapper-item met die sleutel")
 			continue
 		}
-		if !trapAllowed(it, h, src, b.Authenticated) {
+		switch {
+		case b.CertSerial != "" && !certOK:
+			fail(v, "certificaat ingetrokken, verlopen of onbekend")
+			continue
+		case b.CertSerial != "" && certHost != h.id:
+			fail(v, "certificaat hoort bij een andere host")
+			continue
+		case b.CertSerial != "":
+			// The certificate of this host: stronger than an address.
+		case h.senderTLSOnly && !b.Authenticated:
+			fail(v, "deze host neemt alleen waarden aan via TLS met zijn certificaat")
+			continue
+		case !trapAllowed(it, h, src, b.Authenticated):
 			fail(v, "afzender niet toegelaten")
 			continue
 		}
@@ -238,6 +265,10 @@ func (s *Service) listenTraps(ctx context.Context, nc *nats.Conn) (*nats.Subscri
 		if err := json.Unmarshal(m.Data, &b); err != nil {
 			res.Errors = []string{"ongeldige waarden"}
 		} else {
+			// Proxies on the shared token cannot vouch for a certificate.
+			if m.Subject == SubjectTrap {
+				b.CertSerial, b.CertHost = "", ""
+			}
 			c, cancel := context.WithTimeout(ctx, 20*time.Second)
 			r, err := s.IngestTrap(c, b)
 			cancel()

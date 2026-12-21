@@ -10,6 +10,7 @@ import {
   thClass,
 } from "@/components/inventory/bits";
 import { Modal } from "@/components/Modal";
+import { SenderTLSModal } from "@/components/monitor/SenderTLSModal";
 import { toast } from "@/components/Toast";
 import {
   Alert,
@@ -62,6 +63,7 @@ export default function MonitorHostsPage() {
     host: MonHost;
     fresh?: MonNewAgentKey;
   } | null>(null);
+  const [sender, setSender] = useState<MonHost | null>(null);
   const del = useMonMutation((id: string) => monApi.deleteHost(id));
   const setMode = useMonMutation((b: { h: MonHost; mode: string }) =>
     monApi.updateHost(b.h.id, {
@@ -198,6 +200,12 @@ export default function MonitorHostsPage() {
                             <Button variant="ghost" onClick={() => setEdit(h)}>
                               {tr("common.bewerken")}
                             </Button>
+                            <Button
+                              variant="ghost"
+                              onClick={() => setSender(h)}
+                            >
+                              {tr("p.monitor.sender_tls")}
+                            </Button>
                             {h.kind === "device" && (
                               <Button
                                 variant="ghost"
@@ -261,6 +269,9 @@ export default function MonitorHostsPage() {
       )}
       {check && <CheckForm host={check} onClose={() => setCheck(null)} />}
       {values && <ValuesModal host={values} onClose={() => setValues(null)} />}
+      {sender && (
+        <SenderTLSModal host={sender} onClose={() => setSender(null)} />
+      )}
     </div>
   );
 }

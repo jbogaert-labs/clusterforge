@@ -10774,5 +10774,18 @@
 "Monitoring: SSH-sleutel van een doel veranderd": "Monitoring: SSH host key of a target changed",
 "Monitoring: SSH-sleutel van een doel vertrouwd": "Monitoring: SSH host key of a target trusted",
 "de SSH-sleutel van %s is veranderd (vertrouwd %s, nu %s); vertrouw de nieuwe onder Monitoring → Proxy's → SSH-sleutels als dat klopt": "the SSH key of %s changed (trusted %s, now %s); trust the new one under Monitoring → Proxies → SSH host keys if that is right",
-"de SSH-sleutel van %s is niet veranderd": "the SSH key of %s has not changed"
+"de SSH-sleutel van %s is niet veranderd": "the SSH key of %s has not changed",
+"Monitoring: sendercertificaat voor een host uitgegeven": "Monitoring: sender certificate issued for a host",
+"Monitoring: sendercertificaat ingetrokken": "Monitoring: sender certificate revoked",
+"Monitoring: verzenden alleen met TLS gewijzigd": "Monitoring: send over TLS only changed",
+"certificaat ingetrokken, verlopen of onbekend": "certificate revoked, expired or unknown",
+"certificaat hoort bij een andere host": "certificate belongs to another host",
+"deze host neemt alleen waarden aan via TLS met zijn certificaat": "this host only accepts values over TLS with its certificate",
+"geen certificaataanvraag": "not a certificate request",
+"certificaataanvraag ongeldig": "invalid certificate request",
+"te veel namen in de aanvraag": "too many names in the request",
+"CA niet beschikbaar": "CA not available",
+"ondertekenen mislukt": "signing failed",
+"ongeldige aanvraag": "invalid request",
+"CA voor het sender-protocol onleesbaar": "CA of the sender protocol unreadable"
 }

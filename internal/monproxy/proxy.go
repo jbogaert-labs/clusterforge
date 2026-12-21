@@ -252,7 +252,14 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 	}
 	if opt.SenderAddr != "" {
 		st := &senderStats{}
-		if _, err := listenSender(ctx, opt.SenderAddr, natsHandIn(nc, opt.Name), st); err != nil {
+		// Only a proxy with its own key gets a certificate: the server
+		// trusts it to name the client certificate of a sender.
+		var tlsc *senderTLS
+		if keyMode {
+			tlsc = &senderTLS{}
+			go maintainSenderTLS(ctx, nc, opt.Name, opt.StateDir, tlsc, log)
+		}
+		if _, err := listenSender(ctx, opt.SenderAddr, natsHandIn(nc, opt.Name), st, tlsc); err != nil {
 			log.Warn("monproxy: sender-ontvanger niet gestart", "err", err)
 		} else {
 			p.sender = st

@@ -2881,6 +2881,92 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/services:
+    get:
+      operationId: listMonitorServices
+      summary: Business services with their state now and their SLA over 7 and 30 days (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonService" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorService
+      summary: Add a business service (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonServiceInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonService" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/services/{serviceId}:
+    parameters:
+      - { name: serviceId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorService
+      summary: One business service (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonService" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateMonitorService
+      summary: Change a business service (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonServiceInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonService" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorService
+      summary: Delete a business service; its children move up to its parent (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/services/{serviceId}/sla:
+    parameters:
+      - { name: serviceId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 365, default: 30 } }
+    get:
+      operationId: getMonitorServiceSLA
+      summary: The SLA of a service over the last days, with the periods it was down (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSLAReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/remedies:
     get:
       operationId: listMonitorRemedies
@@ -25986,6 +26072,54 @@ components:
         dry_run: { type: boolean }
         hosts: { type: array, items: { $ref: "#/components/schemas/MonSwitchHost" } }
         changed: { type: integer }
+    MonService:
+      type: object
+      required: [id, name, description, parent_id, problem_tags, min_severity, algorithm, sla_target, created_at, down, severity, problems, sla_7d, sla_30d]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        parent_id: { type: string, format: uuid, nullable: true }
+        problem_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        min_severity: { type: integer }
+        algorithm: { type: string, enum: [worst, all] }
+        sla_target: { type: number }
+        created_at: { type: string, format: date-time }
+        down: { type: boolean }
+        severity: { type: integer, description: Worst open problem behind the service; -1 when fine }
+        problems: { type: integer }
+        sla_7d: { type: number }
+        sla_30d: { type: number }
+    MonServiceInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        parent_id: { type: string, format: uuid, nullable: true }
+        problem_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" }, description: "All must be on a problem; an empty value matches any value" }
+        min_severity: { type: integer, minimum: 0, maximum: 5 }
+        algorithm: { type: string, enum: [worst, all], description: "worst: down when any child is; all: only when every child is" }
+        sla_target: { type: number, minimum: 0, maximum: 100, description: Percent; 0 = 99.9 }
+    MonSLAPeriod:
+      type: object
+      required: [start, end, problems]
+      properties:
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        problems: { type: array, items: { type: string } }
+    MonSLAReport:
+      type: object
+      required: [service_id, from, to, uptime, downtime_seconds, target, met, periods]
+      properties:
+        service_id: { type: string, format: uuid }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        uptime: { type: number }
+        downtime_seconds: { type: integer, format: int64 }
+        target: { type: number }
+        met: { type: boolean }
+        periods: { type: array, items: { $ref: "#/components/schemas/MonSLAPeriod" } }
     MonMigrateReport:
       type: object
       required: [dry_run, zabbix_version, templates, hosts, secret_macros]

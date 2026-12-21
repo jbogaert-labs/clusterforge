@@ -5,7 +5,7 @@
 -- Item keys are lower case and do not change.
 
 -- +goose StatementBegin
-CREATE FUNCTION pg_temp.cf_own_names(t text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
+CREATE OR REPLACE FUNCTION pg_temp.cf_own_names(t text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
     SELECT replace(replace(replace(t, 'Zabbix agent', 'agent'), 'Zabbix server', 'monitoring server'), 'Zabbix proxy', 'monitoring proxy')
 $$;
 -- +goose StatementEnd
@@ -48,6 +48,10 @@ FROM mon_templates t WHERE t.id = d.template_id AND t.source = 'zabbix';
 -- triggers of a linked template.
 UPDATE mon_triggers SET depends_on = pg_temp.cf_own_names(depends_on::text)::jsonb
 WHERE depends_on::text LIKE '%Zabbix%';
+
+-- The helper lives only in this session; drop it so a later run in the same
+-- connection (such as down and up again) can create it anew.
+DROP FUNCTION pg_temp.cf_own_names(text);
 
 -- +goose Down
 SELECT 1;

@@ -910,3 +910,65 @@ func (s *Server) DeleteMonitorMaintenance(w http.ResponseWriter, r *http.Request
 	}
 	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteMaintenance(r.Context(), actor, id))
 }
+
+func (s *Server) ListMonitorServices(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.Services(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) GetMonitorService(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.MonServiceByID(r.Context(), id)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) CreateMonitorService(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.MonServiceInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveMonService(r.Context(), actor, nil, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) UpdateMonitorService(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.MonServiceInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveMonService(r.Context(), actor, &id, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) DeleteMonitorService(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteMonService(r.Context(), actor, id))
+}
+
+func (s *Server) GetMonitorServiceSLA(w http.ResponseWriter, r *http.Request, id uuid.UUID, params gen.GetMonitorServiceSLAParams) {
+	if !s.monitorReady(w) {
+		return
+	}
+	days := 30
+	if params.Days != nil {
+		days = *params.Days
+	}
+	v, err := s.monitor.ServiceSLA(r.Context(), id, days)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}

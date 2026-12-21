@@ -38,6 +38,8 @@ Elke monitoringproxy meldt zich bij NATS van de server aan met een eigen sleutel
 
 Proxy's van vroeger hadden alleen het token dat alle proxy's deelden. Na de update registreert elke proxy één keer zijn eigen sleutel met dat token en gebruikt hij daarna de sleutel. Heeft elke proxy een actieve sleutel, zet dan op dezelfde pagina het gedeelde token uit. Een nieuwe proxy staat er vanaf dan als *wacht op goedkeuring*; vergelijk de sleutel met die in de log van de proxy voor je hem goedkeurt.
 
+Een proxy heeft geen toegang tot de database. In de Docker Compose-installatie en op een ClusterForge HA-cluster legt ClusterForge twee bestanden in de statusmap van de proxy: het certificaat van zijn NATS (openbaar, zodat de proxy het kan vastpinnen) en, zolang de proxy daar nog geen actieve sleutel heeft, een eenmalige inschrijfcode (`enroll.code`, alleen leesbaar voor de gebruiker van de proxy, 24 uur geldig, één keer bruikbaar). Een nieuwe proxy registreert daarmee zijn sleutel en is meteen actief, zonder het gedeelde token en zonder te wachten op goedkeuring. De verbinding die hij daarvoor gebruikt, mag niets anders dan de code afgeven. Op een HA-cluster schrijft de monitoringunit de bestanden net voor de proxy start (`clusterforge-server monproxy-bootstrap`); die stap leest het databasewachtwoord uit `base.env`, dat alleen root kan lezen, de container van de proxy krijgt het niet. Een proxy elders, zonder zo'n code, wacht zoals hierboven op goedkeuring.
+
 ## Geen telemetrie
 
 ClusterForge stuurt niets over je installatie naar buiten. Zie [Privacy](privacy.nl.md) voor elke uitgaande verbinding die het kan maken.

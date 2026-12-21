@@ -113,7 +113,9 @@ export function ProxyKeysCard() {
                     <td className={tdClass}>
                       {k.source === "shared-token"
                         ? tr("p.monitor.proxy_key_from_token")
-                        : tr("p.monitor.proxy_key_from_connect")}
+                        : k.source === "enroll-code"
+                          ? tr("p.monitor.proxy_key_from_code")
+                          : tr("p.monitor.proxy_key_from_connect")}
                     </td>
                     <td className={tdClass}>
                       {k.last_seen

@@ -26,6 +26,14 @@ import (
 // is then active at once. An unknown key that connects without that is kept
 // as pending until an administrator approves it. Once every proxy has its
 // own key, the administrator turns the shared token off.
+//
+// A proxy no longer needs the database (CF_DATABASE_URL) for this. The
+// server on the same node keeps the NATS certificate and, until the local
+// proxy has an active key, a one-time enrollment code in the proxy's state
+// directory (RunBootstrap). The proxy connects with its new key on an
+// enroll-only connection, hands in the code on SubjectEnrollCode and is
+// active at once; the code is then used up. Without a code, the key waits
+// for an administrator as before.
 
 // ProxyKey is the key of one proxy as the server knows it.
 type ProxyKey struct {
@@ -62,6 +70,8 @@ type EnrollRequest struct {
 	// Sig is the signature of EnrollMessage(Name, NKey) with the key,
 	// base64 (raw URL encoding): proof that the proxy holds it.
 	Sig string `json:"sig"`
+	// Code is the one-time enrollment code (SubjectEnrollCode).
+	Code string `json:"code,omitempty"`
 }
 
 // EnrollReply says whether the key is active.

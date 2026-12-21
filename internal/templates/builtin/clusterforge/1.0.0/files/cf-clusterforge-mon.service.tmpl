@@ -10,6 +10,11 @@ After=docker.service network-online.target
 ExecStartPre=/usr/bin/test -s /etc/cf-clusterforge/image.env
 # Eigen sleutel van de proxy; de container draait als uid 65532.
 ExecStartPre=/usr/bin/install -d -o 65532 -g 65532 -m 0700 /var/lib/cf-clusterforge/monproxy
+# Het NATS-certificaat en, zolang de proxy nog geen actieve sleutel heeft, een
+# eenmalige inschrijfcode in zijn statusmap. Alleen deze stap leest de database
+# (base.env, alleen root); de proxy zelf niet. Mislukt het, dan start de proxy
+# toch: met een eerder geregistreerde sleutel heeft hij de code niet nodig.
+ExecStartPre=-/bin/sh -c '. /etc/cf-clusterforge/image.env && /usr/bin/docker run --rm --network host --env-file /etc/cf-clusterforge/base.env -v /var/lib/cf-clusterforge/monproxy:/var/lib/cf-monproxy "$CF_IMAGE" monproxy-bootstrap /var/lib/cf-monproxy'
 ExecStart=/usr/bin/docker compose -p cf-clusterforge-mon --project-directory /opt/cf-clusterforge --env-file /etc/cf-clusterforge/image.env -f /opt/cf-clusterforge/mon.yaml up --no-build --remove-orphans
 ExecStop=/usr/bin/docker compose -p cf-clusterforge-mon --project-directory /opt/cf-clusterforge --env-file /etc/cf-clusterforge/image.env -f /opt/cf-clusterforge/mon.yaml stop
 # SNMP-traps: apparaten sturen naar de standaardpoort UDP 162. De proxy

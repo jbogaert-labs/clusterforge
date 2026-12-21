@@ -55,6 +55,7 @@ func newKeyEnv(t *testing.T) *keyEnv {
 	}
 	bus.SetProxyAuth(mon.ProxyAuth)
 	bus.SetProxyKeyAuth(mon.ProxyKeyAuth)
+	bus.SetProxyEnrollAuth(mon.ProxyEnrollAuth)
 	mon.SetDisconnectKey(bus.Disconnect)
 	mon.SetDisconnectShared(bus.DisconnectSharedProxies)
 	go mon.Run(ctx)

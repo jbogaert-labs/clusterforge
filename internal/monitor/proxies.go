@@ -175,6 +175,22 @@ func (s *Service) Run(ctx context.Context) {
 		return
 	}
 	defer func() { _ = esub.Unsubscribe() }()
+	csub, err := nc.QueueSubscribe(SubjectEnrollCode, serverQueue, func(m *nats.Msg) {
+		var req EnrollRequest
+		res := EnrollReply{Error: "ongeldige aanvraag"}
+		if err := json.Unmarshal(m.Data, &req); err == nil {
+			c, cancel := context.WithTimeout(ctx, 10*time.Second)
+			res = s.EnrollWithCode(c, req, "")
+			cancel()
+		}
+		data, _ := json.Marshal(res)
+		_ = m.Respond(data)
+	})
+	if err != nil {
+		s.log.Warn("monitoring: luisteren naar inschrijfcodes van proxy's mislukt", "err", err)
+		return
+	}
+	defer func() { _ = csub.Unsubscribe() }()
 	if tsub, err := s.listenTraps(ctx, nc); err != nil {
 		s.log.Warn("monitoring: luisteren naar verstuurde waarden mislukt", "err", err)
 	} else {

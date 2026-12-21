@@ -177,7 +177,7 @@ var Catalog = []Plugin{
 	// problems; values come from the agents through the cf-monproxy
 	// containers and are stored in VictoriaMetrics and VictoriaLogs.
 	{Key: "clusterforge-monitoring", Experimental: true, Name: "ClusterForge Monitoring", Description: "Monitoring van ClusterForge zelf: hosts, templates met items en triggers, problemen met ernst 0-5, clustertriggers over alle nodes van een cluster, dashboards, alarmacties, logs en rapporten. De waarden komen van de cf-agents die er al staan en van checks zonder agent (ping, HTTP, SNMP, ...). Werkt op zichzelf; wie al een ander monitoringsysteem heeft, kan templates en hosts importeren en per host overstappen.",
-		Default: false, Loops: []string{"monitor", "monengine", "montrends", "monsubnets"}, API: []string{"/monitor"}, Web: []string{"/monitor"}, Events: []string{"monitor."}},
+		Default: false, Loops: []string{"monitor", "monengine", "montrends", "monsubnets", "monbootstrap"}, API: []string{"/monitor"}, Web: []string{"/monitor"}, Events: []string{"monitor."}},
 	// Firewall logs (step 10 of the monitoring plan): OPNsense sends its
 	// filter log over syslog to the monitoring proxies, which keep it in
 	// VictoriaLogs; the page searches and counts it, the fw.* items feed

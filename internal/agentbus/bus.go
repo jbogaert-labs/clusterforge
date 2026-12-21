@@ -78,6 +78,9 @@ type Bus struct {
 	proxyAuth atomic.Pointer[ProxyAuthFunc]
 	// proxyKeyAuth checks the own key of a monitoring proxy; nil refuses.
 	proxyKeyAuth atomic.Pointer[ProxyKeyAuthFunc]
+	// proxyEnrollAuth lets a new proxy key in to hand in an enrollment
+	// code, and nothing else; nil refuses.
+	proxyEnrollAuth atomic.Pointer[ProxyEnrollAuthFunc]
 }
 
 // ProxyAuthFunc reports whether token belongs to a monitoring proxy.
@@ -94,6 +97,26 @@ type ProxyKeyAuthFunc func(nkey, connName, remote string) (string, bool)
 // SetProxyKeyAuth sets who checks the key of a monitoring proxy that has
 // its own key (security review CF-06).
 func (b *Bus) SetProxyKeyAuth(fn ProxyKeyAuthFunc) { b.proxyKeyAuth.Store(&fn) }
+
+// ProxyEnrollAuthFunc gives the proxy name for an enroll-only connection of
+// an unknown key (connection name "cf-monproxy-enroll <name>").
+type ProxyEnrollAuthFunc func(nkey, connName string) (string, bool)
+
+// SetProxyEnrollAuth sets who checks an enroll-only connection of a new
+// monitoring proxy.
+func (b *Bus) SetProxyEnrollAuth(fn ProxyEnrollAuthFunc) { b.proxyEnrollAuth.Store(&fn) }
+
+// ProxyEnrollSubject is the only subject an enroll-only connection may
+// publish to (monitor.SubjectEnrollCode).
+const ProxyEnrollSubject = "cf.mon.enrollcode"
+
+// proxyEnrollPermissions: hand in an enrollment code and read the answer.
+func proxyEnrollPermissions(name string) *server.Permissions {
+	return &server.Permissions{
+		Publish:   &server.SubjectPermission{Allow: []string{ProxyEnrollSubject}},
+		Subscribe: &server.SubjectPermission{Allow: []string{ProxyInbox + "." + name + ".>"}},
+	}
+}
 
 // DisconnectSharedProxies closes the connections of monitoring proxies that
 // came in with the shared token.
@@ -362,6 +385,14 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 		remote := ""
 		if ra := c.RemoteAddress(); ra != nil {
 			remote = ra.String()
+		}
+		if fn := b.proxyEnrollAuth.Load(); fn != nil && strings.HasPrefix(o.Name, "cf-monproxy-enroll ") {
+			if name, ok := (*fn)(o.Nkey, o.Name); ok {
+				c.RegisterUser(&server.User{Username: "cfmon-enroll:" + name, Permissions: proxyEnrollPermissions(name)})
+				return true
+			}
+			b.log.Warn("monitoringproxy geweigerd voor inschrijving", "nkey", o.Nkey, "remote", remote)
+			return false
 		}
 		if fn := b.proxyKeyAuth.Load(); fn != nil && strings.HasPrefix(o.Name, "cf-monproxy ") {
 			if name, ok := (*fn)(o.Nkey, o.Name, remote); ok {

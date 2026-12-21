@@ -57,6 +57,7 @@ nav:
   - Cluster contract: cluster-contract.md
   - Compatible monitoring API: monitoring-api.md
   - Monitoring data in BI tools: monitoring-bi.md
+  - Monitoring scripts: monitoring-scripts.md
   - FAQ: faq.md
   - Privacy: privacy.md
 # Internal working documents never go on the public site (and are kept out

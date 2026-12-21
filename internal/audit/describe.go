@@ -580,6 +580,15 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("%s hosts naar stand %s", num(p["count"]), str(p, "mode"))
 	case "monitor.dashboard_saved":
 		return fmt.Sprintf("Dashboard %s bewaard (%s widgets)", str(p, "name"), num(p["widgets"]))
+	case "monitor.script_saved":
+		return fmt.Sprintf("Monitoringscript %s bewaard", str(p, "name"))
+	case "monitor.script_approved":
+		if b, _ := p["privileged"].(bool); b {
+			return fmt.Sprintf("Monitoringscript %s goedgekeurd (met rechten van de agent)", str(p, "name"))
+		}
+		return fmt.Sprintf("Monitoringscript %s goedgekeurd", str(p, "name"))
+	case "monitor.script_deleted":
+		return fmt.Sprintf("Monitoringscript %s verwijderd", str(p, "name"))
 	case "monitor.alert_test":
 		return fmt.Sprintf("Testalarm via alarmactie %s", str(p, "action"))
 	case "monitor.dashboard_deleted":

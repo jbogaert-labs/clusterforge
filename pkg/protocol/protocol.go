@@ -10,7 +10,7 @@ import (
 
 // Version is de protocolversie. Een agent meldt die bij elke heartbeat, zodat
 // de server geen berichten stuurt die de agent niet kent.
-const Version = 73
+const Version = 74
 
 // ServerPinSince: from this version the agent can enrol against and switch
 // to ClusterForge's own HTTPS listener with the key pinned (agent.json

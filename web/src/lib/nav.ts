@@ -226,6 +226,7 @@ export const navGroups: NavGroup[] = [
         tabs: [
           { href: "/monitor", label: "Templates", keywords: "items triggers macro's value maps" },
           { href: "/monitor/hosts", label: "Hosts", keywords: "apparaten zonder agent switch ups overstap zabbix nagios" },
+          { href: "/monitor/scripts", label: "Scripts", keywords: "eigen items script bash python node goedkeuren hash agent userparameter" },
           { href: "/monitor/inventory", label: "Inventaris", keywords: "inventory serienummer locatie hardware os mac contact asset" },
           { href: "/monitor/access", label: "Toegang", keywords: "rechten hostgroep kijker alleen-lezen beperken bevestigen gebruikers" },
           { href: "/monitor/switchover", label: "Overstap", keywords: "zabbix nagios import vergelijken omzetten stand hostgroep terugzetten migratie" },

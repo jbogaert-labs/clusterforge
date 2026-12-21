@@ -100,6 +100,20 @@ func (s *Service) ProxyAuth(token string) bool {
 // SetEnabled tells the service whether the plugin is on.
 func (s *Service) SetEnabled(fn func() bool) { s.enabled = fn }
 
+// SetZabbixInUse tells the service whether an existing Zabbix still does
+// the monitoring (its plugin is on and its API is set up). New hosts then
+// start in mode zabbix, next to it; on an installation without Zabbix they
+// start in mode cf, so ClusterForge monitors them on its own.
+func (s *Service) SetZabbixInUse(fn func() bool) { s.zabbixInUse = fn }
+
+// DefaultMode is the mode of a new host.
+func (s *Service) DefaultMode() string {
+	if s.zabbixInUse != nil && s.zabbixInUse() {
+		return "zabbix"
+	}
+	return "cf"
+}
+
 // Run is the loop of the plugin: it listens to the proxies and spreads the
 // hosts over them.
 func (s *Service) Run(ctx context.Context) {

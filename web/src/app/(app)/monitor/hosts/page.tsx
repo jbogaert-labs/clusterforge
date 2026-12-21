@@ -23,6 +23,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
+import { useNavUsage } from "@/lib/navUsage";
 import {
   macrosToText,
   modeLabel,
@@ -243,7 +244,11 @@ function HostForm({
   const device = !host || host.kind === "device";
   const [name, setName] = useState(host?.name ?? "");
   const [address, setAddress] = useState(host?.address ?? "");
-  const [mode, setMode] = useState(host?.mode ?? "zabbix");
+  // A new host starts next to Zabbix only where Zabbix still does the
+  // monitoring; otherwise ClusterForge monitors it on its own (same rule as
+  // the server, Service.DefaultMode).
+  const zabbixInUse = !!useNavUsage().data?.zabbix;
+  const [mode, setMode] = useState(host?.mode ?? (zabbixInUse ? "zabbix" : "cf"));
   const [tags, setTags] = useState(tagsToText(host?.tags ?? []));
   const [macros, setMacros] = useState(macrosToText(host?.macros ?? []));
   const [enabled, setEnabled] = useState(host?.enabled ?? true);

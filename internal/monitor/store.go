@@ -28,6 +28,8 @@ type Service struct {
 	eng  engineState
 	// enabled says whether the plugin is on; nil means on.
 	enabled func() bool
+	// zabbixInUse: see SetZabbixInUse.
+	zabbixInUse func() bool
 	// metrics and pbs answer the built-in items (builtin.go).
 	metrics    *metrics.Client
 	pbs        func(ctx context.Context, node uuid.UUID) (PBSStatus, error)
@@ -564,11 +566,11 @@ func (s *Service) DeleteLink(ctx context.Context, actor events.Actor, id uuid.UU
 // SyncNodes makes a host for every node that has none. Node hosts go away
 // with their node (ON DELETE CASCADE).
 func (s *Service) SyncNodes(ctx context.Context) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO mon_hosts (node_id, name, address, kind)
-		SELECT n.id, n.hostname, '', 'node' FROM nodes n
+	_, err := s.pool.Exec(ctx, `INSERT INTO mon_hosts (node_id, name, address, kind, mode)
+		SELECT n.id, n.hostname, '', 'node', $1 FROM nodes n
 		WHERE NOT EXISTS (SELECT 1 FROM mon_hosts h WHERE h.node_id = n.id)
 		  AND NOT EXISTS (SELECT 1 FROM mon_hosts h WHERE h.name = n.hostname)
-		ON CONFLICT DO NOTHING`)
+		ON CONFLICT DO NOTHING`, s.DefaultMode())
 	return err
 }
 
@@ -660,6 +662,9 @@ func (s *Service) host(ctx context.Context, id uuid.UUID) (Host, error) {
 
 // CreateHost adds a device without an agent.
 func (s *Service) CreateHost(ctx context.Context, actor events.Actor, in HostInput) (Host, error) {
+	if in.Mode == "" {
+		in.Mode = s.DefaultMode()
+	}
 	if err := in.normalize(true); err != nil {
 		return Host{}, err
 	}
@@ -687,6 +692,9 @@ func (s *Service) UpdateHost(ctx context.Context, actor events.Actor, id uuid.UU
 		return old, err
 	}
 	device := old.Kind == "device"
+	if in.Mode == "" {
+		in.Mode = old.Mode
+	}
 	if err := in.normalize(device); err != nil {
 		return old, err
 	}

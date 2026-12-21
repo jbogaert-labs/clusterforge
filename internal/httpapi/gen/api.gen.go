@@ -4917,6 +4917,45 @@ func (e MonMigrateInputMode) Valid() bool {
 	}
 }
 
+// Defines values for MonNagiosActionAction.
+const (
+	MonNagiosActionActionCreated MonNagiosActionAction = "created"
+	MonNagiosActionActionExists  MonNagiosActionAction = "exists"
+)
+
+// Valid indicates whether the value is a known member of the MonNagiosActionAction enum.
+func (e MonNagiosActionAction) Valid() bool {
+	switch e {
+	case MonNagiosActionActionCreated:
+		return true
+	case MonNagiosActionActionExists:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonNagiosInputMode.
+const (
+	MonNagiosInputModeBoth   MonNagiosInputMode = "both"
+	MonNagiosInputModeCf     MonNagiosInputMode = "cf"
+	MonNagiosInputModeZabbix MonNagiosInputMode = "zabbix"
+)
+
+// Valid indicates whether the value is a known member of the MonNagiosInputMode enum.
+func (e MonNagiosInputMode) Valid() bool {
+	switch e {
+	case MonNagiosInputModeBoth:
+		return true
+	case MonNagiosInputModeCf:
+		return true
+	case MonNagiosInputModeZabbix:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonNetDeviceSources.
 const (
 	Arp   MonNetDeviceSources = "arp"
@@ -5137,6 +5176,7 @@ func (e MonSwitchInputMode) Valid() bool {
 const (
 	MonTemplateSourceBuiltin MonTemplateSource = "builtin"
 	MonTemplateSourceCustom  MonTemplateSource = "custom"
+	MonTemplateSourceNagios  MonTemplateSource = "nagios"
 	MonTemplateSourceZabbix  MonTemplateSource = "zabbix"
 )
 
@@ -5146,6 +5186,8 @@ func (e MonTemplateSource) Valid() bool {
 	case MonTemplateSourceBuiltin:
 		return true
 	case MonTemplateSourceCustom:
+		return true
+	case MonTemplateSourceNagios:
 		return true
 	case MonTemplateSourceZabbix:
 		return true
@@ -5158,6 +5200,7 @@ func (e MonTemplateSource) Valid() bool {
 const (
 	MonTemplateDetailSourceBuiltin MonTemplateDetailSource = "builtin"
 	MonTemplateDetailSourceCustom  MonTemplateDetailSource = "custom"
+	MonTemplateDetailSourceNagios  MonTemplateDetailSource = "nagios"
 	MonTemplateDetailSourceZabbix  MonTemplateDetailSource = "zabbix"
 )
 
@@ -5167,6 +5210,8 @@ func (e MonTemplateDetailSource) Valid() bool {
 	case MonTemplateDetailSourceBuiltin:
 		return true
 	case MonTemplateDetailSourceCustom:
+		return true
+	case MonTemplateDetailSourceNagios:
 		return true
 	case MonTemplateDetailSourceZabbix:
 		return true
@@ -18325,6 +18370,49 @@ type MonMyAccess struct {
 	Restricted bool `json:"restricted"`
 }
 
+// MonNagiosAction defines model for MonNagiosAction.
+type MonNagiosAction struct {
+	Action       MonNagiosActionAction `json:"action"`
+	ContactGroup string                `json:"contact_group"`
+	Contacts     []string              `json:"contacts"`
+
+	// Emails Mail addresses of the contacts
+	Emails []string            `json:"emails"`
+	Id     *openapi_types.UUID `json:"id,omitempty"`
+	Name   string              `json:"name"`
+}
+
+// MonNagiosActionAction defines model for MonNagiosAction.Action.
+type MonNagiosActionAction string
+
+// MonNagiosInput defines model for MonNagiosInput.
+type MonNagiosInput struct {
+	// Content The object configuration: define blocks of hosts, services, commands, contacts and their templates, pasted together
+	Content string `json:"content"`
+	DryRun  *bool  `json:"dry_run,omitempty"`
+
+	// Mode Mode of hosts that are created; default cf. Existing hosts keep theirs
+	Mode *MonNagiosInputMode `json:"mode,omitempty"`
+
+	// Replace Renew templates from an earlier Nagios import
+	Replace *bool `json:"replace,omitempty"`
+}
+
+// MonNagiosInputMode Mode of hosts that are created; default cf. Existing hosts keep theirs
+type MonNagiosInputMode string
+
+// MonNagiosReport defines model for MonNagiosReport.
+type MonNagiosReport struct {
+	// Actions One alert action per contact group
+	Actions   []MonNagiosAction `json:"actions"`
+	DryRun    bool              `json:"dry_run"`
+	Hosts     []MonMigrateHost  `json:"hosts"`
+	Templates MonImportReport   `json:"templates"`
+
+	// Unsupported Object types that are not read
+	Unsupported map[string]int `json:"unsupported"`
+}
+
 // MonNetAcceptInput defines model for MonNetAcceptInput.
 type MonNetAcceptInput struct {
 	// Firewall Only this firewall; empty for all
@@ -26209,6 +26297,9 @@ type PutMonitorHostInventoryJSONRequestBody = MonInventoryInput
 // ImportMonitorTemplatesJSONRequestBody defines body for ImportMonitorTemplates for application/json ContentType.
 type ImportMonitorTemplatesJSONRequestBody = MonImportInput
 
+// ImportMonitorFromNagiosJSONRequestBody defines body for ImportMonitorFromNagios for application/json ContentType.
+type ImportMonitorFromNagiosJSONRequestBody = MonNagiosInput
+
 // UpdateMonitorItemJSONRequestBody defines body for UpdateMonitorItem for application/json ContentType.
 type UpdateMonitorItemJSONRequestBody = MonItemInput
 
@@ -28041,6 +28132,9 @@ type ServerInterface interface {
 	// ImportMonitorTemplates Import Zabbix templates (YAML or JSON export, or a built-in pack); dry_run only reports (admin, plugin monitoring)
 	// (POST /monitor/import)
 	ImportMonitorTemplates(w http.ResponseWriter, r *http.Request)
+	// ImportMonitorFromNagios Import hosts, checks, host groups and contact groups from a Nagios object configuration; dry_run only reports (admin, plugin monitoring)
+	// (POST /monitor/import/nagios)
+	ImportMonitorFromNagios(w http.ResponseWriter, r *http.Request)
 	// ListMonitorInventory Inventory of the monitored hosts, with the list of fields (plugin monitoring)
 	// (GET /monitor/inventory)
 	ListMonitorInventory(w http.ResponseWriter, r *http.Request)
@@ -31917,6 +32011,12 @@ func (_ Unimplemented) ListMonitorImportPacks(w http.ResponseWriter, r *http.Req
 // ImportMonitorTemplates Import Zabbix templates (YAML or JSON export, or a built-in pack); dry_run only reports (admin, plugin monitoring)
 // (POST /monitor/import)
 func (_ Unimplemented) ImportMonitorTemplates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportMonitorFromNagios Import hosts, checks, host groups and contact groups from a Nagios object configuration; dry_run only reports (admin, plugin monitoring)
+// (POST /monitor/import/nagios)
+func (_ Unimplemented) ImportMonitorFromNagios(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46466,6 +46566,20 @@ func (siw *ServerInterfaceWrapper) ImportMonitorTemplates(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// ImportMonitorFromNagios operation middleware
+func (siw *ServerInterfaceWrapper) ImportMonitorFromNagios(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportMonitorFromNagios(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorInventory operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorInventory(w http.ResponseWriter, r *http.Request) {
 
@@ -55948,6 +56062,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/import", wrapper.ImportMonitorTemplates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/import/nagios", wrapper.ImportMonitorFromNagios)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/migrate/zabbix", wrapper.MigrateMonitorFromZabbix)

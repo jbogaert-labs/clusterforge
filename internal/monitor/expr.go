@@ -979,7 +979,8 @@ func aggregate(name string, v value, op, pattern string) value {
 }
 
 // match compares a value as count() and find() do: eq, ne, gt, ge, lt, le
-// (numbers), like (substring), regexp and iregexp. An empty operator is eq.
+// (numbers), in (a list of numbers and ranges such as "200-399,403"), like
+// (substring), regexp and iregexp. An empty operator is eq.
 func match(v, op, pattern string) bool {
 	switch op {
 	case "", "eq", "ne", "gt", "ge", "lt", "le":
@@ -1006,6 +1007,8 @@ func match(v, op, pattern string) bool {
 		default:
 			return a <= b
 		}
+	case "in":
+		return inList(v, pattern)
 	case "like":
 		return strings.Contains(v, pattern)
 	case "regexp", "iregexp":
@@ -1025,4 +1028,35 @@ func ValidateExpression(s string) error {
 	}
 	_, err := ParseExpression(s)
 	return err
+}
+
+// inList tells whether v, a number, is in a list such as "200-399,403".
+func inList(v, list string) bool {
+	f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+	return err == nil && inRanges(list, f)
+}
+
+// ValidRanges checks a list of numbers and ranges, such as "200-399,403".
+func ValidRanges(list string) bool {
+	if strings.TrimSpace(list) == "" {
+		return false
+	}
+	for _, part := range strings.Split(list, ",") {
+		part = strings.TrimSpace(part)
+		if _, ok := parseNumber(part); ok {
+			continue
+		}
+		valid := false
+		for i := 1; i < len(part) && !valid; i++ {
+			if part[i] == '-' {
+				lo, ok1 := parseNumber(part[:i])
+				hi, ok2 := parseNumber(part[i+1:])
+				valid = ok1 && ok2 && hi >= lo
+			}
+		}
+		if !valid {
+			return false
+		}
+	}
+	return true
 }

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
+	"github.com/Jonasz1996/clusterforge/internal/monitor"
 	"github.com/google/uuid"
 )
 
@@ -26,4 +27,15 @@ func (s *Server) GetMonitorAlertDeliveries(w http.ResponseWriter, r *http.Reques
 	}
 	v, err := s.monitor.AlertDeliveriesFor(r.Context(), params.Ref)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+// AddMonitorDevice adds a device without an agent with its checks.
+func (s *Server) AddMonitorDevice(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.DeviceInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.AddDevice(r.Context(), actor, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
 }

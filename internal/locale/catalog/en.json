@@ -10626,5 +10626,18 @@
 "Testalarm": "Test alarm",
 "Testalarm: ClusterForge Monitoring": "Test alarm: ClusterForge Monitoring",
 "Dit is een test. Komt dit bericht aan, dan bereiken alarmen van de monitoring dit kanaal.": "This is a test. If this message arrives, monitoring alarms reach this channel.",
-"Dit is een test van alarmactie %s. Komt dit bericht aan, dan bereiken haar alarmen dit kanaal.": "This is a test of alert action %s. If this message arrives, its alarms reach this channel."
+"Dit is een test van alarmactie %s. Komt dit bericht aan, dan bereiken haar alarmen dit kanaal.": "This is a test of alert action %s. If this message arrives, its alarms reach this channel.",
+"geef de volledige URL van de site, zoals https://voorbeeld.be/": "give the full URL of the site, such as https://example.com/",
+"goede HTTP-codes: getallen en reeksen met komma's, zoals 200-399,403": "accepted HTTP codes: numbers and ranges separated by commas, such as 200-399,403",
+"kies minstens één controle: ping, website of SNMP": "choose at least one check: ping, website or SNMP",
+"het adres is een IP-adres of een DNS-naam, zonder schema of pad": "the address is an IP address or DNS name, without scheme or path",
+"SNMP-versie is 1, 2c of 3": "SNMP version is 1, 2c or 3",
+"SNMP-poort tussen 1 en 65535": "SNMP port between 1 and 65535",
+"SNMPv3 heeft een gebruikersnaam nodig": "SNMPv3 needs a user name",
+"SNMPv3-beveiliging is noAuthNoPriv, authNoPriv of authPriv": "SNMPv3 security level is noAuthNoPriv, authNoPriv or authPriv",
+"kies een authenticatieprotocol en geef de wachtzin": "choose an authentication protocol and give the passphrase",
+"kies een versleutelingsprotocol en geef de wachtzin": "choose a privacy protocol and give the passphrase",
+"de template %s ontbreekt": "the template %s is missing",
+"HTTP-codes die goed zijn: getallen en reeksen met komma's, zoals 200-399,403 voor een site die van buiten alleen 403 geeft": "HTTP codes that are fine: numbers and ranges separated by commas, such as 200-399,403 for a site that answers 403 from outside",
+"De laatste drie antwoorden hadden een HTTP-code buiten {$WEB.STATUS.OK}.": "The last three answers had an HTTP code outside {$WEB.STATUS.OK}."
 }

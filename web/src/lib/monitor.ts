@@ -18,6 +18,8 @@ export type MonTriggerInput = components["schemas"]["MonTriggerInput"];
 export type MonLink = components["schemas"]["MonLink"];
 export type MonLinkInput = components["schemas"]["MonLinkInput"];
 export type MonHost = components["schemas"]["MonHost"];
+export type MonDeviceInput = components["schemas"]["MonDeviceInput"];
+export type MonDevice = components["schemas"]["MonDevice"];
 export type MonHostInput = components["schemas"]["MonHostInput"];
 export type MonTag = components["schemas"]["MonTag"];
 export type MonMacro = components["schemas"]["MonMacro"];
@@ -502,6 +504,8 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
 }
 
 export const monApi = {
+  addDevice: (b: MonDeviceInput) =>
+    call<MonDevice>("POST", "/monitor/devices", b),
   sendAlertTest: (actionId: string) =>
     call<MonAlertTest>("POST", `/monitor/actions/${actionId}/alert-test`),
   createBIExport: (b: MonBIExportInput) =>

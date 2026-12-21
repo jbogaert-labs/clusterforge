@@ -13,6 +13,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 ### Added
 
 - **Monitoring: test alarms per alert action.** A *Test alarm* button on the alert actions page sends a test through the same path as a real alarm and shows, per channel, whether it was delivered, or why it was held (quiet hours, muted, rate limit, bundled). The page also lists every notification channel with its last delivery and failures. Notification log entries and deliveries now carry a reference (problem id or test id) so an alarm can be traced end to end (`POST /monitor/actions/{id}/alert-test`, `GET /monitor/alert-deliveries`; migration 00285).
+- **Monitoring: add a device with its checks in one step.** *Add device* now asks what to monitor (ping, a website, SNMP v1/v2c/v3) and links the shipped templates with the right host macros; SNMP community and passphrases are stored as secret macros (`POST /monitor/devices`).
+- **Monitoring: accepted HTTP codes per website.** The *ClusterForge website* template has a `{$WEB.STATUS.OK}` macro (default `200-399`), so a site behind a LAN-only access list can be watched with `200-399,403` without a false "site returns an error". `count()` gained an `in` operator for such lists (shipped templates 3.4).
 
 ## [0.21.0] - 2026-12-21
 

@@ -2250,6 +2250,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a device without an agent with ping, website and/or SNMP checks, linked to the shipped templates (admin, plugin monitoring) */
+        post: operations["addMonitorDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/hosts/{hostId}": {
         parameters: {
             query?: never;
@@ -24863,6 +24880,40 @@ export interface components {
             /** @description Fix the proxy of this host; empty lets ClusterForge choose, absent leaves it */
             proxy?: string | null;
         };
+        MonDeviceInput: {
+            /** @description Defaults to the host of the URL for a website */
+            name?: string;
+            /** @description IP address or DNS name; with only a website check it comes from the URL */
+            address?: string;
+            /** @description Fix the proxy; empty lets ClusterForge choose */
+            proxy?: string;
+            tags?: components["schemas"]["MonTag"][];
+            ping?: boolean;
+            web?: {
+                url: string;
+                /** @description HTTP codes that are fine, such as 200-399,403; empty keeps 200-399 */
+                status_ok?: string;
+            } | null;
+            snmp?: {
+                /** @enum {string} */
+                version?: "1" | "2c" | "3";
+                port?: number;
+                community?: string;
+                secname?: string;
+                /** @enum {string} */
+                seclevel?: "noAuthNoPriv" | "authNoPriv" | "authPriv";
+                /** @enum {string} */
+                authproto?: "MD5" | "SHA1" | "SHA224" | "SHA256" | "SHA384" | "SHA512";
+                authpass?: string;
+                /** @enum {string} */
+                privproto?: "DES" | "AES128" | "AES192" | "AES256" | "AES192C" | "AES256C";
+                privpass?: string;
+            } | null;
+        };
+        MonDevice: {
+            host: components["schemas"]["MonHost"];
+            templates: string[];
+        };
         MonHost: {
             /** Format: uuid */
             id: string;
@@ -31066,6 +31117,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonHost"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    addMonitorDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonDeviceInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDevice"];
                 };
             };
             400: components["responses"]["Error"];

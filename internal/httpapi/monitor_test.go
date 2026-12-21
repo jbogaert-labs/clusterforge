@@ -320,6 +320,24 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := v.do("GET", "/api/v1/monitor/alert-deliveries?ref="+at.Ref, nil, nil); s != http.StatusForbidden {
 		t.Fatalf("limited alert deliveries: %d", s)
 	}
+	// Adding a device with its checks: admin only, and the SNMP community
+	// does not come back.
+	dv := map[string]any{"name": "ups-1", "address": "192.0.2.77", "ping": true, "snmp": map[string]any{"version": "2c", "community": "s3cret"}}
+	if s := v.do("POST", "/api/v1/monitor/devices", dv, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer add device: %d", s)
+	}
+	var added monitor.Device
+	if s := c.do("POST", "/api/v1/monitor/devices", dv, &added); s != http.StatusCreated || len(added.Templates) != 2 {
+		t.Fatalf("add device: %d %+v", s, added)
+	}
+	for _, m := range added.Host.Macros {
+		if m.Value == "s3cret" {
+			t.Fatal("community in the answer")
+		}
+	}
+	if s := c.do("POST", "/api/v1/monitor/devices", map[string]any{"name": "none", "address": "192.0.2.78"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("device without checks: %d", s)
+	}
 	var gm monitor.MonMap
 	if s := c.do("POST", "/api/v1/monitor/maps/generate", map[string]any{"name": "All"}, &gm); s != http.StatusCreated || len(gm.Elements) == 0 {
 		t.Fatalf("generate map: %d %+v", s, gm)

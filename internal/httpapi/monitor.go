@@ -932,6 +932,23 @@ func (s *Server) ListMonitorDashboards(w http.ResponseWriter, r *http.Request) {
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
 
+func (s *Server) QueryMonitorDashboard(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	var in monitor.DashQueryInput
+	if !decode(w, r, &in) {
+		return
+	}
+	sc, err := s.monitorScope(r)
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
+	v, err := s.monitor.DashboardQuery(r.Context(), sc, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
 func (s *Server) GetMonitorDashboard(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	if !s.monitorReady(w) {
 		return

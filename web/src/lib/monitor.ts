@@ -56,6 +56,15 @@ export type MonMaintenancePeriod =
 export type MonDashboard = components["schemas"]["MonDashboard"];
 export type MonDashboardInput = components["schemas"]["MonDashboardInput"];
 export type MonWidget = components["schemas"]["MonWidget"];
+export type MonPanelQuery = components["schemas"]["MonPanelQuery"];
+export type MonVariable = components["schemas"]["MonVariable"];
+export type MonThreshold = components["schemas"]["MonThreshold"];
+export type MonDashQueryInput = components["schemas"]["MonDashQueryInput"];
+export type MonDashQueryResult = components["schemas"]["MonDashQueryResult"];
+export type MonDashSeries = components["schemas"]["MonDashSeries"];
+export type MonDashAnnotation = components["schemas"]["MonDashAnnotation"];
+export type MonDashTimeRange = components["schemas"]["MonDashTimeRange"];
+export type MonDashRefresh = components["schemas"]["MonDashRefresh"];
 export type MonMigrateInput = components["schemas"]["MonMigrateInput"];
 export type MonMigrateReport = components["schemas"]["MonMigrateReport"];
 export type MonMigrateHost = components["schemas"]["MonMigrateHost"];
@@ -167,6 +176,18 @@ export function useMonProblems(resolved: boolean) {
         `/monitor/problems${resolved ? "?resolved=true" : ""}`,
       ),
     refetchInterval: 15_000,
+  });
+}
+
+// useMonDashQuery reads the series of one dashboard panel; refetch is the
+// dashboard's refresh in milliseconds (0 = off).
+export function useMonDashQuery(b: MonDashQueryInput | null, refetch: number) {
+  return useQuery({
+    queryKey: [...root, "dash-query", b],
+    queryFn: () => call<MonDashQueryResult>("POST", "/monitor/dashboards/query", b),
+    enabled: !!b,
+    refetchInterval: refetch || false,
+    placeholderData: (prev) => prev,
   });
 }
 

@@ -1,80 +1,59 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState, type FormEvent } from "react";
-import { TimeChart } from "@/components/charts/TimeChart";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { askConfirm } from "@/components/Confirm";
 import { Empty, QueryState } from "@/components/inventory/bits";
 import { Modal } from "@/components/Modal";
-import { SeverityBadge } from "@/components/monitor/bits";
+import { Grid } from "@/components/monitor/dash/Grid";
+import { NewDashboard, WidgetBody, WidgetModal, newID } from "@/components/monitor/dash/Legacy";
+import { PanelEditor } from "@/components/monitor/dash/PanelEditor";
+import { QueryPanel, type PanelContext } from "@/components/monitor/dash/QueryPanel";
+import { VariableBar, VariablesEditor } from "@/components/monitor/dash/Variables";
 import { toast } from "@/components/Toast";
+import { Alert, Button, Card, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
 import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Field,
-  Input,
-  PageHeader,
-  Select,
-  Textarea,
-} from "@/components/ui";
+  ALL,
+  currentValues,
+  isQueryPanel,
+  legacyTypes,
+  placeAll,
+  queryTypes,
+  refreshes,
+  resolveWindow,
+  timeRanges,
+  durationMs,
+  variableOptions,
+  varsFromURL,
+  viewURL,
+  windowFromURL,
+  withBoxes,
+  zoomOut,
+  type Option,
+  type TimeWindow,
+  type VarValues,
+} from "@/lib/dashboards";
 import { useClusters, useIsAdmin } from "@/lib/inventory";
 import {
   type MonDashboard,
   type MonDashboardInput,
-  type MonGraphRange,
+  type MonDashRefresh,
+  type MonDashTimeRange,
+  type MonVariable,
   type MonWidget,
   monApi,
   useMonDashboards,
-  useMonGraph,
   useMonHosts,
   useMonMutation,
-  useMonProblems,
-  useMonValues,
 } from "@/lib/monitor";
 import { fmtLocale, tr } from "@/lib/tr";
 
-// Dashboards of the monitoring plugin: a grid of widgets (problems,
-// graphs, last values, host and cluster status, text). Each widget reads
-// from the API that already exists. Follows internal/monitor/dashboards.go.
-
-type WidgetType = MonWidget["type"];
-const widgetTypes: WidgetType[] = [
-  "problems",
-  "graph",
-  "value",
-  "hosts",
-  "clusters",
-  "text",
-];
-const ranges: MonGraphRange[] = ["1h", "6h", "1d", "7d", "30d", "90d", "1y", "2y"];
-const widths = [3, 4, 6, 8, 12];
-
-const colSpan: Record<number, string> = {
-  1: "lg:col-span-1",
-  2: "lg:col-span-2",
-  3: "lg:col-span-3",
-  4: "lg:col-span-4",
-  5: "lg:col-span-5",
-  6: "lg:col-span-6",
-  7: "lg:col-span-7",
-  8: "lg:col-span-8",
-  9: "lg:col-span-9",
-  10: "lg:col-span-10",
-  11: "lg:col-span-11",
-  12: "lg:col-span-12",
-};
-const rowHeight: Record<number, string> = {
-  1: "min-h-[8rem]",
-  2: "min-h-[16rem]",
-  3: "min-h-[24rem]",
-  4: "min-h-[32rem]",
-  5: "min-h-[40rem]",
-  6: "min-h-[48rem]",
-  7: "min-h-[56rem]",
-  8: "min-h-[64rem]",
-};
+// Dashboards of the monitoring plugin. Panels sit on a 12-column grid and
+// are moved and resized by dragging. Chart panels (time series, stat,
+// gauge, bar gauge, table, pie) read series through one query call; the
+// older panels (problems, hosts, ...) read the API they always did.
+// Variables, the time window and kiosk mode live in the address, so a view
+// can be shared as a link. Follows internal/monitor/dashboards.go.
 
 function toInput(d: MonDashboard): MonDashboardInput {
   return {
@@ -82,35 +61,260 @@ function toInput(d: MonDashboard): MonDashboardInput {
     description: d.description,
     widgets: d.widgets,
     is_default: d.is_default,
+    variables: d.variables ?? [],
+    time_range: d.time_range,
+    refresh: d.refresh,
   };
 }
 
 export default function MonitorDashboardsPage() {
+  return (
+    <Suspense>
+      <Dashboards />
+    </Suspense>
+  );
+}
+
+function Dashboards() {
   const admin = useIsAdmin();
+  const router = useRouter();
+  const path = usePathname();
+  const params = useSearchParams();
   const q = useMonDashboards();
-  const [pick, setPick] = useState<string | null>(null);
+  const hostsQ = useMonHosts();
+  const clustersQ = useClusters();
   const [editing, setEditing] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [widget, setWidget] = useState<MonWidget | "new" | null>(null);
-  const save = useMonMutation((d: MonDashboard) =>
-    monApi.updateDashboard(d.id, toInput(d)),
-  );
+  const [importing, setImporting] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [varsOpen, setVarsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [panel, setPanel] = useState<MonWidget | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const save = useMonMutation((d: MonDashboard) => monApi.updateDashboard(d.id, toInput(d)));
+  const create = useMonMutation((d: MonDashboardInput) => monApi.createDashboard(d));
   const del = useMonMutation((id: string) => monApi.deleteDashboard(id));
   const onErr = (err: Error) => toast(err.message, "error");
-  const list = q.data ?? [];
-  const current = list.find((d) => d.id === pick) ?? list[0] ?? null;
-  const setWidgets = (widgets: MonWidget[]) =>
-    current && save.mutate({ ...current, widgets }, { onError: onErr });
-  const move = (i: number, by: number) => {
+
+  const list = useMemo(() => q.data ?? [], [q.data]);
+  const pick = params.get("d");
+  const current = list.find((d) => d.id === pick) ?? list.find((d) => d.is_default) ?? list[0] ?? null;
+  const kiosk = params.get("kiosk") === "1";
+  const defaultRange = current?.time_range ?? "6h";
+  const window: TimeWindow = useMemo(() => windowFromURL(params) ?? { rel: defaultRange }, [params, defaultRange]);
+  const urlVars = useMemo(() => varsFromURL(params), [params]);
+
+  const hosts = useMemo(() => hostsQ.data ?? [], [hostsQ.data]);
+  const clusters = useMemo(() => clustersQ.data ?? [], [clustersQ.data]);
+  const options = useCallback((v: MonVariable): Option[] => variableOptions(v, hosts, clusters), [hosts, clusters]);
+  const vars = useMemo(() => current?.variables ?? [], [current]);
+  const values = useMemo(() => currentValues(vars, urlVars, options), [vars, urlVars, options]);
+
+  const go = useCallback(
+    (p: { id?: string; t?: TimeWindow | null; values?: VarValues; kiosk?: boolean }) => {
+      const id = p.id ?? current?.id;
+      if (!id) return;
+      setNow(Date.now());
+      const t = p.t === null ? { rel: list.find((d) => d.id === id)?.time_range ?? "6h" } : (p.t ?? window);
+      router.replace(viewURL(path, id, t, p.values ?? (p.id && p.id !== current?.id ? {} : values), p.kiosk ?? kiosk));
+    },
+    [current, list, window, values, kiosk, path, router],
+  );
+
+  // A relative window moves along with the refresh.
+  const refresh = (current?.refresh ?? "1m") as MonDashRefresh;
+  const refreshMs = refresh === "off" ? 0 : durationMs(refresh);
+  useEffect(() => {
+    if (!refreshMs || !("rel" in window)) return;
+    const t = setInterval(() => setNow(Date.now()), refreshMs);
+    return () => clearInterval(t);
+  }, [refreshMs, window]);
+  const { from, to } = useMemo(() => resolveWindow(window, now), [window, now]);
+
+  const ctx: PanelContext = useMemo(
+    () => ({ from, to, values, vars, hosts, options, refreshMs, onZoom: (f, t) => go({ t: { from: f, to: t } }) }),
+    [from, to, values, vars, hosts, options, refreshMs, go],
+  );
+
+  const update = (d: MonDashboard) => save.mutate(d, { onError: onErr });
+  const setWidgets = (widgets: MonWidget[]) => current && update({ ...current, widgets });
+  const boxes = useMemo(() => placeAll(current?.widgets ?? []), [current]);
+
+  const savePanel = (w: MonWidget) => {
     if (!current) return;
-    const ws = [...current.widgets];
-    const j = i + by;
-    if (j < 0 || j >= ws.length) return;
-    [ws[i], ws[j]] = [ws[j], ws[i]];
-    setWidgets(ws);
+    const exists = current.widgets.some((x) => x.id === w.id);
+    if (exists) setWidgets(current.widgets.map((x) => (x.id === w.id ? w : x)));
+    else {
+      // A new panel goes below the others.
+      const bottom = boxes.reduce((m, b) => Math.max(m, b.y + b.h), 0);
+      setWidgets([...current.widgets, { ...w, x: 0, y: bottom }]);
+    }
+    setPanel(null);
   };
+  const duplicatePanel = (w: MonWidget) => {
+    if (!current) return;
+    const bottom = boxes.reduce((m, b) => Math.max(m, b.y + b.h), 0);
+    setWidgets([...current.widgets, { ...structuredClone(w), id: newID(), x: w.x ?? 0, y: bottom }]);
+  };
+  const duplicateDashboard = () => {
+    if (!current) return;
+    create.mutate(
+      { ...toInput(current), name: uniqueName(`${current.name} (${tr("p.monitor.dash2_copy")})`, list), is_default: false },
+      { onError: onErr, onSuccess: (d) => go({ id: (d as MonDashboard).id, t: null, values: {} }) },
+    );
+  };
+  const exportDashboard = () => {
+    if (!current) return;
+    const blob = new Blob([JSON.stringify(toInput(current), null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${current.name.replace(/[^\p{L}\p{N}_-]+/gu, "-")}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const share = async () => {
+    if (!current) return;
+    const url = `${location.origin}${viewURL(path, current.id, window, values, false)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast(tr("p.monitor.dash2_link_copied"), "success");
+    } catch {
+      toast(url, "info");
+    }
+  };
+
+  const titleOf = (w: MonWidget, vals: VarValues) =>
+    (w.title || tr(`p.monitor.widget_${w.type}`)).replace(/\$([a-z][a-z0-9_]*)/g, (m, name: string) => {
+      const v = vars.find((x) => x.name === name);
+      const chosen = vals[name];
+      if (!v || !chosen?.length) return m;
+      if (chosen.includes(ALL)) return tr("p.monitor.dash2_all");
+      const opts = options(v);
+      return chosen.map((c) => opts.find((o) => o.value === c)?.label ?? c).join(", ");
+    });
+
+  // A repeated panel shows one part per chosen value of its variable.
+  const parts = (w: MonWidget): VarValues[] => {
+    const name = w.config.repeat;
+    const v = name ? vars.find((x) => x.name === name) : undefined;
+    if (!v) return [values];
+    const chosen = values[v.name] ?? [];
+    const each = chosen.includes(ALL) ? options(v).map((o) => o.value) : chosen;
+    return each.slice(0, 12).map((x) => ({ ...values, [v.name]: [x] }));
+  };
+
+  const timeLabel =
+    "rel" in window
+      ? tr("p.monitor.dash2_last", { range: window.rel })
+      : `${new Date(window.from).toLocaleString(fmtLocale())} – ${new Date(window.to).toLocaleString(fmtLocale())}`;
+
+  const toolbar = current && (
+    <div className="flex flex-wrap items-center gap-2">
+      <VariableBar vars={vars} values={values} options={options} onChange={(vals) => go({ values: vals })} />
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <Select
+          aria-label={tr("p.monitor.dash2_range")}
+          value={"rel" in window ? window.rel : "abs"}
+          onChange={(e) => go({ t: { rel: e.target.value } })}
+        >
+          {!("rel" in window) && <option value="abs">{timeLabel}</option>}
+          {timeRanges.map((r) => (
+            <option key={r} value={r}>
+              {tr("p.monitor.dash2_last", { range: r })}
+            </option>
+          ))}
+        </Select>
+        <Button variant="ghost" aria-label={tr("p.monitor.dash2_zoom_out")} title={tr("p.monitor.dash2_zoom_out")} onClick={() => go({ t: zoomOut(window, now) })}>
+          −
+        </Button>
+        <Button variant="ghost" aria-label={tr("p.monitor.dash2_refresh_now")} title={tr("p.monitor.dash2_refresh_now")} onClick={() => setNow(Date.now())}>
+          ↻
+        </Button>
+        <Button variant="ghost" onClick={share}>
+          {tr("p.monitor.dash2_share")}
+        </Button>
+        <Button variant="ghost" onClick={() => go({ kiosk: !kiosk })}>
+          {kiosk ? tr("p.monitor.dash2_kiosk_off") : tr("p.monitor.dash2_kiosk")}
+        </Button>
+      </div>
+    </div>
+  );
+
+  const grid = current &&
+    (current.widgets.length === 0 ? (
+      <Card>
+        <Empty>{tr("p.monitor.dash_empty")}</Empty>
+      </Card>
+    ) : (
+      <Grid
+        boxes={boxes}
+        editing={editing && !kiosk}
+        onChange={(bs) => setWidgets(withBoxes(current.widgets, bs))}
+        render={(id, size) => {
+          const w = current.widgets.find((x) => x.id === id);
+          if (!w) return null;
+          const ps = isQueryPanel(w.type) ? parts(w) : [values];
+          return (
+            <div className="flex h-full flex-col rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+              <div data-drag-handle className={`mb-1 flex items-center justify-between gap-2 ${size.dragHandle}`}>
+                <h2 className="truncate text-sm font-semibold">{titleOf(w, values)}</h2>
+                {editing && !kiosk && (
+                  <div className="flex shrink-0 gap-1">
+                    <Button variant="ghost" onClick={() => setPanel(w)}>
+                      {tr("common.bewerken")}
+                    </Button>
+                    <Button variant="ghost" onClick={() => duplicatePanel(w)}>
+                      {tr("p.monitor.dash2_duplicate")}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setWidgets(current.widgets.filter((x) => x.id !== w.id))}>
+                      {tr("common.verwijderen")}
+                    </Button>
+                  </div>
+                )}
+              </div>
+              <div className="min-h-0 flex-1 overflow-hidden">
+                {isQueryPanel(w.type) ? (
+                  <div className="flex h-full gap-3">
+                    {ps.map((vals, i) => (
+                      <div key={i} className="flex min-w-0 flex-1 flex-col">
+                        {ps.length > 1 && <div className="truncate text-xs text-slate-500">{titleOf({ ...w, title: `$${w.config.repeat}` }, vals)}</div>}
+                        <div className="min-h-0 flex-1">
+                          <QueryPanel
+                            w={ps.length > 1 ? { ...w, w: Math.max(1, Math.round(w.w / ps.length)) } : w}
+                            ctx={vals === values ? ctx : { ...ctx, values: vals }}
+                            height={size.height - 48 - (ps.length > 1 ? 16 : 0)}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="h-full overflow-auto">
+                    <WidgetBody w={w} />
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        }}
+      />
+    ));
+
+  if (kiosk && current) {
+    return (
+      <div className="fixed inset-0 z-40 space-y-3 overflow-auto bg-slate-50 p-4 dark:bg-slate-950">
+        <div className="flex items-center gap-3">
+          <h1 className="text-lg font-semibold">{current.name}</h1>
+          <span className="text-sm text-slate-500">{timeLabel}</span>
+        </div>
+        {toolbar}
+        {grid}
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={tr("p.monitor.dash_title")}
         description={tr("p.monitor.dash_desc")}
@@ -118,13 +322,13 @@ export default function MonitorDashboardsPage() {
           admin && (
             <div className="flex gap-2">
               {current && (
-                <Button
-                  variant={editing ? "primary" : "secondary"}
-                  onClick={() => setEditing(!editing)}
-                >
+                <Button variant={editing ? "primary" : "secondary"} onClick={() => setEditing(!editing)}>
                   {editing ? tr("p.monitor.dash_done") : tr("common.bewerken")}
                 </Button>
               )}
+              <Button variant="secondary" onClick={() => setImporting(true)}>
+                {tr("p.monitor.dash2_import")}
+              </Button>
               <Button variant="secondary" onClick={() => setCreating(true)}>
                 {tr("p.monitor.dash_add")}
               </Button>
@@ -144,7 +348,7 @@ export default function MonitorDashboardsPage() {
                 <button
                   key={d.id}
                   type="button"
-                  onClick={() => setPick(d.id)}
+                  onClick={() => go({ id: d.id, t: null, values: {} })}
                   aria-pressed={current?.id === d.id}
                   className={`rounded px-3 py-1.5 text-sm font-medium ${
                     current?.id === d.id
@@ -159,46 +363,37 @@ export default function MonitorDashboardsPage() {
             </div>
             {current && (
               <>
-                {current.description && (
-                  <p className="text-sm text-slate-600 dark:text-slate-300">
-                    {current.description}
-                  </p>
-                )}
+                {current.description && <p className="text-sm text-slate-600 dark:text-slate-300">{current.description}</p>}
+                {toolbar}
                 {editing && (
                   <div className="flex flex-wrap gap-2">
-                    <Button onClick={() => setWidget("new")}>
-                      {tr("p.monitor.dash_add_widget")}
+                    <Button onClick={() => setAdding(true)}>{tr("p.monitor.dash_add_widget")}</Button>
+                    <Button variant="secondary" onClick={() => setVarsOpen(true)}>
+                      {tr("p.monitor.dash2_variables")}
+                    </Button>
+                    <Button variant="secondary" onClick={() => setSettingsOpen(true)}>
+                      {tr("p.monitor.dash2_settings")}
+                    </Button>
+                    <Button variant="secondary" onClick={duplicateDashboard}>
+                      {tr("p.monitor.dash2_duplicate")}
+                    </Button>
+                    <Button variant="secondary" onClick={exportDashboard}>
+                      {tr("p.monitor.dash2_export")}
                     </Button>
                     {!current.is_default && (
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          save.mutate(
-                            { ...current, is_default: true },
-                            { onError: onErr },
-                          )
-                        }
-                      >
+                      <Button variant="secondary" onClick={() => update({ ...current, is_default: true })}>
                         {tr("p.monitor.dash_make_default")}
                       </Button>
                     )}
                     <Button
                       variant="ghost"
                       onClick={async () => {
-                        if (
-                          !(await askConfirm(
-                            tr("p.monitor.dash_confirm_delete", {
-                              name: current.name,
-                            }),
-                            { danger: true },
-                          ))
-                        )
-                          return;
+                        if (!(await askConfirm(tr("p.monitor.dash_confirm_delete", { name: current.name }), { danger: true }))) return;
                         del.mutate(current.id, {
                           onError: onErr,
                           onSuccess: () => {
-                            setPick(null);
                             setEditing(false);
+                            router.replace(path);
                           },
                         });
                       }}
@@ -207,78 +402,59 @@ export default function MonitorDashboardsPage() {
                     </Button>
                   </div>
                 )}
-                {current.widgets.length === 0 ? (
-                  <Card>
-                    <Empty>{tr("p.monitor.dash_empty")}</Empty>
-                  </Card>
-                ) : (
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                    {current.widgets.map((w, i) => (
-                      <div
-                        key={w.id}
-                        className={`${colSpan[w.w] ?? "lg:col-span-4"} ${rowHeight[w.h] ?? "min-h-[16rem]"} flex flex-col rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900`}
-                      >
-                        <div className="mb-2 flex items-center justify-between gap-2">
-                          <h2 className="truncate font-semibold">
-                            {w.title || tr(`p.monitor.widget_${w.type}`)}
-                          </h2>
-                          {editing && (
-                            <div className="flex shrink-0 gap-1">
-                              <Button
-                                variant="ghost"
-                                aria-label={tr("p.monitor.dash_move_left")}
-                                onClick={() => move(i, -1)}
-                              >
-                                ←
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                aria-label={tr("p.monitor.dash_move_right")}
-                                onClick={() => move(i, 1)}
-                              >
-                                →
-                              </Button>
-                              <Button variant="ghost" onClick={() => setWidget(w)}>
-                                {tr("common.bewerken")}
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                onClick={() =>
-                                  setWidgets(
-                                    current.widgets.filter((x) => x.id !== w.id),
-                                  )
-                                }
-                              >
-                                {tr("common.verwijderen")}
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                        <div className="min-h-0 flex-1 overflow-auto">
-                          <WidgetBody w={w} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {grid}
               </>
             )}
           </>
         )}
       </QueryState>
-      {creating && <NewDashboard onClose={() => setCreating(false)} onMade={setPick} />}
-      {widget && current && (
-        <WidgetModal
-          widget={widget === "new" ? null : widget}
-          onClose={() => setWidget(null)}
-          onSave={(w) => {
-            const exists = current.widgets.some((x) => x.id === w.id);
-            setWidgets(
-              exists
-                ? current.widgets.map((x) => (x.id === w.id ? w : x))
-                : [...current.widgets, w],
-            );
-            setWidget(null);
+      {creating && <NewDashboard onClose={() => setCreating(false)} onMade={(id) => go({ id, t: null, values: {} })} />}
+      {importing && (
+        <ImportDashboard
+          list={list}
+          onClose={() => setImporting(false)}
+          onImport={(d) =>
+            create.mutate(d, {
+              onError: onErr,
+              onSuccess: (made) => {
+                setImporting(false);
+                go({ id: (made as MonDashboard).id, t: null, values: {} });
+              },
+            })
+          }
+        />
+      )}
+      {adding && (
+        <AddPanel
+          onClose={() => setAdding(false)}
+          onPick={(type) => {
+            setAdding(false);
+            const w: MonWidget = { id: newID(), type, title: "", w: isQueryPanel(type) ? 6 : 4, h: isQueryPanel(type) && type !== "stat" ? 8 : 6, config: {} };
+            setPanel(w);
+          }}
+        />
+      )}
+      {panel && current && isQueryPanel(panel.type) && <PanelEditor widget={panel} vars={vars} onClose={() => setPanel(null)} onSave={savePanel} />}
+      {panel && current && !isQueryPanel(panel.type) && (
+        <WidgetModal widget={current.widgets.some((x) => x.id === panel.id) ? panel : { ...panel, h: 6 }} onClose={() => setPanel(null)} onSave={savePanel} />
+      )}
+      {varsOpen && current && (
+        <VariablesEditor
+          vars={vars}
+          onClose={() => setVarsOpen(false)}
+          onSave={(variables) => {
+            update({ ...current, variables });
+            setVarsOpen(false);
+          }}
+        />
+      )}
+      {settingsOpen && current && (
+        <SettingsDialog
+          d={current}
+          onClose={() => setSettingsOpen(false)}
+          onSave={(d) => {
+            update(d);
+            setSettingsOpen(false);
           }}
         />
       )}
@@ -286,275 +462,68 @@ export default function MonitorDashboardsPage() {
   );
 }
 
-function NewDashboard({
-  onClose,
-  onMade,
-}: {
-  onClose: () => void;
-  onMade: (id: string) => void;
-}) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const m = useMonMutation((b: MonDashboardInput) => monApi.createDashboard(b));
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    m.mutate(
-      { name, description, widgets: starterWidgets() },
-      {
-        onSuccess: (d) => {
-          onMade((d as MonDashboard).id);
-          onClose();
-        },
-      },
-    );
-  };
+function uniqueName(name: string, list: MonDashboard[]): string {
+  let n = name;
+  for (let i = 2; list.some((d) => d.name === n); i++) n = `${name} ${i}`;
+  return n;
+}
+
+function AddPanel({ onClose, onPick }: { onClose: () => void; onPick: (t: MonWidget["type"]) => void }) {
   return (
-    <Modal title={tr("p.monitor.dash_add")} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        <Field label={tr("p.monitor.dash_name")} htmlFor="db-name">
-          <Input
-            id="db-name"
-            value={name}
-            required
-            maxLength={128}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
-        <Field label={tr("p.monitor.dash_description")} htmlFor="db-desc">
-          <Textarea
-            id="db-desc"
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        </Field>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          {tr("p.monitor.dash_starter")}
-        </p>
-        {m.error && <Alert>{m.error.message}</Alert>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {tr("common.annuleren")}
-          </Button>
-          <Button type="submit" disabled={m.isPending}>
-            {tr("common.opslaan")}
-          </Button>
-        </div>
-      </form>
+    <Modal title={tr("p.monitor.dash_add_widget")} onClose={onClose}>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {[...queryTypes, ...legacyTypes].map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => onPick(t)}
+            className="rounded border border-slate-200 p-3 text-left hover:border-blue-500 hover:bg-blue-50 dark:border-slate-700 dark:hover:bg-slate-800"
+          >
+            <div className="font-medium">{tr(`p.monitor.widget_${t}`)}</div>
+            <div className="text-xs text-slate-500">{tr(`p.monitor.dash2_about_${t}`)}</div>
+          </button>
+        ))}
+      </div>
     </Modal>
   );
 }
 
-// starterWidgets fill a new dashboard with the overview most people want.
-function starterWidgets(): MonWidget[] {
-  return [
-    { id: "problems", type: "problems", title: "", w: 8, h: 3, config: { min_severity: 2, limit: 20 } },
-    { id: "clusters", type: "clusters", title: "", w: 4, h: 3, config: {} },
-    { id: "hosts", type: "hosts", title: "", w: 12, h: 2, config: {} },
-  ];
-}
-
-function newID(): string {
-  return Math.random().toString(36).slice(2, 10);
-}
-
-function WidgetModal({
-  widget,
-  onClose,
-  onSave,
-}: {
-  widget: MonWidget | null;
-  onClose: () => void;
-  onSave: (w: MonWidget) => void;
-}) {
-  const hosts = useMonHosts();
-  const clusters = useClusters();
-  const [w, setW] = useState<MonWidget>(
-    widget ?? { id: newID(), type: "problems", title: "", w: 4, h: 2, config: {} },
-  );
-  const values = useMonValues(
-    w.type === "graph" || w.type === "value" ? (w.config.host_id ?? null) : null,
-  );
-  const conf = (p: Partial<MonWidget["config"]>) =>
-    setW({ ...w, config: { ...w.config, ...p } });
-  const needsItem = w.type === "graph" || w.type === "value";
+function SettingsDialog({ d, onClose, onSave }: { d: MonDashboard; onClose: () => void; onSave: (d: MonDashboard) => void }) {
+  const [name, setName] = useState(d.name);
+  const [description, setDescription] = useState(d.description ?? "");
+  const [range, setRange] = useState<MonDashTimeRange>(d.time_range ?? "6h");
+  const [refresh, setRefresh] = useState<MonDashRefresh>(d.refresh ?? "1m");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onSave(w);
+    onSave({ ...d, name: name.trim(), description, time_range: range, refresh });
   };
   return (
-    <Modal
-      title={widget ? tr("p.monitor.dash_edit_widget") : tr("p.monitor.dash_add_widget")}
-      onClose={onClose}
-    >
-      <form className="space-y-4" onSubmit={submit}>
-        <Field label={tr("p.monitor.dash_widget_type")} htmlFor="wg-type">
-          <Select
-            id="wg-type"
-            value={w.type}
-            onChange={(e) =>
-              setW({ ...w, type: e.target.value as WidgetType, config: {} })
-            }
-          >
-            {widgetTypes.map((t) => (
-              <option key={t} value={t}>
-                {tr(`p.monitor.widget_${t}`)}
+    <Modal title={tr("p.monitor.dash2_settings")} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <Field label={tr("p.monitor.dash_name")} htmlFor="ds-name">
+          <Input id="ds-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
+        </Field>
+        <Field label={tr("p.monitor.dash_description")} htmlFor="ds-desc">
+          <Textarea id="ds-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
+        </Field>
+        <Field label={tr("p.monitor.dash2_default_range")} htmlFor="ds-range">
+          <Select id="ds-range" value={range} onChange={(e) => setRange(e.target.value as MonDashTimeRange)}>
+            {timeRanges.map((r) => (
+              <option key={r} value={r}>
+                {tr("p.monitor.dash2_last", { range: r })}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label={tr("p.monitor.dash_widget_title")} htmlFor="wg-title">
-          <Input
-            id="wg-title"
-            value={w.title}
-            maxLength={128}
-            placeholder={tr(`p.monitor.widget_${w.type}`)}
-            onChange={(e) => setW({ ...w, title: e.target.value })}
-          />
+        <Field label={tr("p.monitor.dash2_refresh")} htmlFor="ds-refresh">
+          <Select id="ds-refresh" value={refresh} onChange={(e) => setRefresh(e.target.value as MonDashRefresh)}>
+            {refreshes.map((r) => (
+              <option key={r} value={r}>
+                {r === "off" ? tr("p.monitor.dash2_refresh_off") : r}
+              </option>
+            ))}
+          </Select>
         </Field>
-        <div className="flex gap-3">
-          <Field label={tr("p.monitor.dash_widget_width")} htmlFor="wg-w">
-            <Select
-              id="wg-w"
-              value={w.w}
-              onChange={(e) => setW({ ...w, w: Number(e.target.value) })}
-            >
-              {widths.map((n) => (
-                <option key={n} value={n}>
-                  {n}/12
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={tr("p.monitor.dash_widget_height")} htmlFor="wg-h">
-            <Select
-              id="wg-h"
-              value={w.h}
-              onChange={(e) => setW({ ...w, h: Number(e.target.value) })}
-            >
-              {[1, 2, 3, 4].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        {needsItem && (
-          <>
-            <Field label={tr("p.monitor.host")} htmlFor="wg-host">
-              <Select
-                id="wg-host"
-                value={w.config.host_id ?? ""}
-                required
-                onChange={(e) => conf({ host_id: e.target.value, key: "" })}
-              >
-                <option value="">{tr("p.monitor.remedy_choose")}</option>
-                {(hosts.data ?? []).map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={tr("p.monitor.dash_widget_item")} htmlFor="wg-key">
-              <Select
-                id="wg-key"
-                value={w.config.key ?? ""}
-                required
-                onChange={(e) => conf({ key: e.target.value })}
-              >
-                <option value="">{tr("p.monitor.remedy_choose")}</option>
-                {(values.data ?? []).map((v) => (
-                  <option key={v.key} value={v.key}>
-                    {v.key}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={tr("p.monitor.dash_widget_units")} htmlFor="wg-units">
-              <Input
-                id="wg-units"
-                value={w.config.units ?? ""}
-                maxLength={16}
-                onChange={(e) => conf({ units: e.target.value })}
-              />
-            </Field>
-          </>
-        )}
-        {w.type === "graph" && (
-          <Field label={tr("p.monitor.graph_range")} htmlFor="wg-range">
-            <Select
-              id="wg-range"
-              value={w.config.range ?? "1d"}
-              onChange={(e) => conf({ range: e.target.value as MonGraphRange })}
-            >
-              {ranges.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-        {(w.type === "problems" || w.type === "hosts") && (
-          <>
-            {w.type === "problems" && (
-              <Field label={tr("p.monitor.action_min_severity")} htmlFor="wg-sev">
-                <Select
-                  id="wg-sev"
-                  value={w.config.min_severity ?? 0}
-                  onChange={(e) => conf({ min_severity: Number(e.target.value) })}
-                >
-                  {[0, 1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {tr(`p.monitor.sev_${n}`)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )}
-            <Field label={tr("p.monitor.action_clusters")} htmlFor="wg-cluster">
-              <Select
-                id="wg-cluster"
-                value={w.config.cluster_id ?? ""}
-                onChange={(e) =>
-                  conf({ cluster_id: e.target.value || undefined })
-                }
-              >
-                <option value="">{tr("p.monitor.dash_all_clusters")}</option>
-                {(clusters.data ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field
-              label={tr("p.monitor.dash_widget_tag")}
-              htmlFor="wg-tag"
-              hint={tr("p.monitor.dash_widget_tag_hint")}
-            >
-              <Input
-                id="wg-tag"
-                value={w.config.tag ?? ""}
-                placeholder="env=prod"
-                onChange={(e) => conf({ tag: e.target.value })}
-              />
-            </Field>
-          </>
-        )}
-        {w.type === "text" && (
-          <Field label={tr("p.monitor.dash_widget_text")} htmlFor="wg-text">
-            <Textarea
-              id="wg-text"
-              rows={5}
-              maxLength={4000}
-              value={w.config.text ?? ""}
-              onChange={(e) => conf({ text: e.target.value })}
-            />
-          </Field>
-        )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {tr("common.annuleren")}
@@ -566,225 +535,51 @@ function WidgetModal({
   );
 }
 
-// tagMatch: "tag" or "tag=value" against a list of tags.
-function tagMatch(filter: string | undefined, tags: { tag: string; value: string }[]) {
-  if (!filter) return true;
-  const i = filter.indexOf("=");
-  const tag = (i < 0 ? filter : filter.slice(0, i)).trim();
-  const value = i < 0 ? "" : filter.slice(i + 1).trim();
-  return tags.some((t) => t.tag === tag && (value === "" || t.value === value));
-}
-
-function WidgetBody({ w }: { w: MonWidget }) {
-  switch (w.type) {
-    case "problems":
-      return <ProblemsWidget w={w} />;
-    case "graph":
-      return <GraphWidget w={w} />;
-    case "value":
-      return <ValueWidget w={w} />;
-    case "hosts":
-      return <HostsWidget w={w} />;
-    case "clusters":
-      return <ClustersWidget />;
-    default:
-      return (
-        <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
-          {w.config.text}
-        </p>
-      );
-  }
-}
-
-function ProblemsWidget({ w }: { w: MonWidget }) {
-  const q = useMonProblems(false);
-  const list = (q.data ?? [])
-    .filter(
-      (p) =>
-        p.severity >= (w.config.min_severity ?? 0) &&
-        (!w.config.cluster_id || p.cluster_id === w.config.cluster_id) &&
-        tagMatch(w.config.tag, p.tags),
-    )
-    .sort((a, b) => b.severity - a.severity || b.opened_at.localeCompare(a.opened_at))
-    .slice(0, w.config.limit ?? 20);
+function ImportDashboard({
+  list,
+  onClose,
+  onImport,
+}: {
+  list: MonDashboard[];
+  onClose: () => void;
+  onImport: (d: MonDashboardInput) => void;
+}) {
+  const [text, setText] = useState("");
+  const [err, setErr] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const d = JSON.parse(text) as MonDashboardInput;
+      if (!d || typeof d.name !== "string" || !Array.isArray(d.widgets)) throw new Error("shape");
+      onImport({ ...d, name: uniqueName(d.name, list), is_default: false });
+    } catch {
+      setErr(tr("p.monitor.dash2_import_bad"));
+    }
+  };
   return (
-    <QueryState q={q}>
-      {list.length === 0 ? (
-        <p className="text-sm text-emerald-700 dark:text-emerald-400">
-          {tr("p.monitor.dash_no_problems")}
-        </p>
-      ) : (
-        <ul className="space-y-1.5 text-sm">
-          {list.map((p) => (
-            <li key={p.id} className="flex items-start gap-2">
-              <SeverityBadge severity={p.severity} />
-              <Link
-                href="/monitor/problems"
-                className="min-w-0 flex-1 truncate hover:underline"
-              >
-                {p.name}
-              </Link>
-              <span className="shrink-0 text-xs text-slate-500">
-                {p.host_name || p.cluster_name}
-              </span>
-              {p.acknowledged_at && <Badge tone="slate">✓</Badge>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </QueryState>
-  );
-}
-
-function GraphWidget({ w }: { w: MonWidget }) {
-  const host = w.config.host_id ?? "";
-  const key = w.config.key ?? "";
-  const q = useMonGraph(host, key, w.config.range ?? "1d");
-  const g = q.data;
-  const chart = useMemo(() => {
-    if (!g) return null;
-    return {
-      ts: g.points.map((p) => p.t),
-      series: [{ label: key, values: g.points.map((p) => p.v) as (number | null)[] }],
-      markers: g.markers.map((m) => ({
-        at: Math.floor(new Date(m.at).getTime() / 1000),
-        color: m.kind === "problem" ? "#dc2626" : "#2563eb",
-      })),
-    };
-  }, [g, key]);
-  const units = w.config.units ?? "";
-  const fmt = (v: number) =>
-    `${v.toLocaleString(fmtLocale(), { maximumFractionDigits: Math.abs(v) < 10 ? 2 : 1 })}${units ? ` ${units}` : ""}`;
-  return (
-    <QueryState q={q}>
-      {chart && chart.ts.length > 0 ? (
-        <TimeChart
-          timestamps={chart.ts}
-          series={chart.series}
-          unit="count"
-          height={Math.max(120, w.h * 110)}
-          markers={chart.markers}
-          format={fmt}
-          formatKey={units}
+    <Modal title={tr("p.monitor.dash2_import")} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <p className="text-sm text-slate-600 dark:text-slate-300">{tr("p.monitor.dash2_import_intro")}</p>
+        <input
+          type="file"
+          accept="application/json,.json"
+          className="text-sm"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (f) setText(await f.text());
+          }}
         />
-      ) : (
-        <Empty>{tr("p.monitor.graph_empty")}</Empty>
-      )}
-    </QueryState>
-  );
-}
-
-function ValueWidget({ w }: { w: MonWidget }) {
-  const q = useMonValues(w.config.host_id ?? null);
-  const hosts = useMonHosts();
-  const v = q.data?.find((x) => x.key === w.config.key);
-  const host = hosts.data?.find((h) => h.id === w.config.host_id);
-  return (
-    <QueryState q={q}>
-      <div className="flex h-full flex-col justify-center">
-        <div className="text-3xl font-semibold tabular-nums">
-          {v ? (v.mapped || v.value) : "—"}
-          {v && w.config.units && (
-            <span className="ml-1 text-base font-normal text-slate-500">
-              {w.config.units}
-            </span>
-          )}
+        <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} className="font-mono text-xs" />
+        {err && <Alert>{err}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {tr("common.annuleren")}
+          </Button>
+          <Button type="submit" disabled={!text.trim()}>
+            {tr("p.monitor.dash2_import")}
+          </Button>
         </div>
-        <div className="mt-1 text-xs text-slate-500">
-          {host?.name} · <span className="font-mono">{w.config.key}</span>
-          {v?.error && <span className="text-red-600"> · {v.error}</span>}
-        </div>
-      </div>
-    </QueryState>
-  );
-}
-
-function HostsWidget({ w }: { w: MonWidget }) {
-  const hosts = useMonHosts();
-  const problems = useMonProblems(false);
-  const worst = new Map<string, number>();
-  for (const p of problems.data ?? []) {
-    if (!p.host_id || p.suppressed) continue;
-    worst.set(p.host_id, Math.max(worst.get(p.host_id) ?? -1, p.severity));
-  }
-  const list = (hosts.data ?? []).filter(
-    (h) =>
-      h.enabled &&
-      (!w.config.cluster_id || h.cluster_id === w.config.cluster_id) &&
-      tagMatch(w.config.tag, h.tags),
-  );
-  const tone = (s: number | undefined) =>
-    s === undefined
-      ? "bg-emerald-500"
-      : s >= 4
-        ? "bg-red-600"
-        : s >= 2
-          ? "bg-amber-500"
-          : "bg-sky-500";
-  return (
-    <QueryState q={hosts}>
-      <div className="flex flex-wrap gap-1.5">
-        {list.map((h) => {
-          const s = worst.get(h.id);
-          return (
-            <Link
-              key={h.id}
-              href={`/monitor/latest?host=${h.id}`}
-              title={
-                s === undefined
-                  ? h.name
-                  : `${h.name}: ${tr(`p.monitor.sev_${s}`)}`
-              }
-              className="flex items-center gap-1.5 rounded border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-            >
-              <span className={`inline-block h-2.5 w-2.5 rounded-full ${tone(s)}`} />
-              {h.name}
-            </Link>
-          );
-        })}
-      </div>
-    </QueryState>
-  );
-}
-
-function ClustersWidget() {
-  const problems = useMonProblems(false);
-  const hosts = useMonHosts();
-  const rows = useMemo(() => {
-    const by = new Map<string, { hosts: number; open: number; worst: number }>();
-    for (const h of hosts.data ?? []) {
-      const k = h.cluster_name || tr("p.monitor.dash_no_cluster");
-      const r = by.get(k) ?? { hosts: 0, open: 0, worst: -1 };
-      r.hosts++;
-      by.set(k, r);
-    }
-    for (const p of problems.data ?? []) {
-      if (p.suppressed) continue;
-      const k = p.cluster_name || tr("p.monitor.dash_no_cluster");
-      const r = by.get(k) ?? { hosts: 0, open: 0, worst: -1 };
-      r.open++;
-      r.worst = Math.max(r.worst, p.severity);
-      by.set(k, r);
-    }
-    return [...by.entries()].sort((a, b) => b[1].worst - a[1].worst || a[0].localeCompare(b[0]));
-  }, [hosts.data, problems.data]);
-  return (
-    <QueryState q={hosts}>
-      <ul className="space-y-1.5 text-sm">
-        {rows.map(([name, r]) => (
-          <li key={name} className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate">{name}</span>
-            <span className="text-xs text-slate-500">
-              {tr("p.monitor.dash_hosts_n", { n: r.hosts })}
-            </span>
-            {r.open > 0 ? (
-              <SeverityBadge severity={r.worst} />
-            ) : (
-              <Badge tone="green">{tr("p.monitor.dash_ok")}</Badge>
-            )}
-          </li>
-        ))}
-      </ul>
-    </QueryState>
+      </form>
+    </Modal>
   );
 }

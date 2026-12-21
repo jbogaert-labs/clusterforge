@@ -6,8 +6,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/Jonasz1996/clusterforge/internal/events"
 )
 
 // The templates that ship with ClusterForge (step 7). They use built-in
@@ -18,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "2.0"
+const shippedVersion = "3.0"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -27,10 +25,11 @@ type shippedTemplate struct {
 	rules    []DiscoveryRuleInput
 }
 
-// zbxLinux is the base template (from the official Zabbix template, with
-// ClusterForge names) the ClusterForge Linux-node
-// template builds on; EnsureShipped imports it when it is missing.
-const zbxLinux = "Linux by agent"
+// linuxBase is the base template the ClusterForge Linux-node template
+// builds on: CPU, memory, swap, file systems and network interfaces from
+// the ClusterForge agent. Up to version 2.0 that was the official "Linux by
+// agent" template; it stays available as an import pack.
+const linuxBase = "ClusterForge Linux-basis"
 
 func sev(n int) *int { return &n }
 
@@ -53,10 +52,14 @@ func shippedTemplates() []shippedTemplate {
 	const fw, nd, lg = "OPNsense firewall-logs", "Netwerkontdekking", "ClusterForge logs"
 	const sm = "ClusterForge zelfbewaking"
 	const ct, vm, db, cfz = "ClusterForge LXC-container", "ClusterForge VM", "ClusterForge database", "ClusterForge zelf (HA)"
+	const base, icmp, snmp = linuxBase, "ClusterForge ICMP-ping", "ClusterForge SNMP-apparaat"
 	return []shippedTemplate{
+		linuxBaseTemplate(base),
+		icmpTemplate(icmp),
+		snmpTemplate(snmp),
 		{
-			input: TemplateInput{Name: ln, Linked: []string{zbxLinux},
-				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"Linux by agent\" (die komt automatisch mee): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, certificaten, controles van de apps, Compose-projecten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
+			input: TemplateInput{Name: ln, Linked: []string{base},
+				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, certificaten, controles van de apps, Compose-projecten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
 				Macros: []Macro{
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C"),
 					m("{$BACKUP.AGE.MAX}", "36", "Uren zonder back-up van de gast"),
@@ -123,9 +126,9 @@ func shippedTemplates() []shippedTemplate {
 				trig("Schijf / binnenkort vol", "last(/"+ln+"/vfs.fs.full.days[/])>=0 and last(/"+ln+"/vfs.fs.full.days[/])<{$VFS.FS.FULL.DAYS.MIN}", 2,
 					"In het tempo van de laatste 3 dagen is / vol voor de drempel; zie de grafiek van de bezetting."),
 				trig("CPU ongewoon hoog voor dit tijdstip", "min(/"+ln+"/baseline.dev[cpu],15m)>{$BASELINE.DEV.MAX}", 1,
-					"Een kwartier lang veel hoger dan hetzelfde kwartier op de vorige dagen, ook onder de vaste drempel.", "Linux: High CPU utilization"),
+					"Een kwartier lang veel hoger dan hetzelfde kwartier op de vorige dagen, ook onder de vaste drempel.", "CPU-gebruik hoog"),
 				trig("Geheugen ongewoon hoog voor dit tijdstip", "min(/"+ln+"/baseline.dev[memory],30m)>{$BASELINE.DEV.MAX}", 1,
-					"Mogelijk een lek: geheugen ligt een half uur veel hoger dan gewoonlijk.", "Linux: High memory utilization"),
+					"Mogelijk een lek: geheugen ligt een half uur veel hoger dan gewoonlijk.", "Weinig geheugen vrij"),
 				trig("Herstart nodig", "last(/"+ln+"/cf.reboot.required)=1", 1,
 					"De node wacht op een herstart, bijvoorbeeld na een kernelupdate. Plan hem via Onderhoud; informatief, er gaat geen melding uit."),
 				trig("Beveiligingsupdates klaar", "last(/"+ln+"/cf.upgrades[security])>{$UPGRADES.SECURITY.MAX}", 2,
@@ -435,17 +438,6 @@ func shippedTemplates() []shippedTemplate {
 // EnsureShipped writes the shipped templates when they are missing or of
 // an older version. A template of the user with the same name stays.
 func (s *Service) EnsureShipped(ctx context.Context) error {
-	// The base the Linux template links; imported once, never overwritten,
-	// so changes the user makes to it stay.
-	var have bool
-	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM mon_templates WHERE name = $1)`, zbxLinux).Scan(&have); err != nil {
-		return err
-	}
-	if !have {
-		if _, err := s.Import(ctx, events.System(), ImportInput{Pack: "zabbix-linux"}); err != nil {
-			return err
-		}
-	}
 	for _, t := range shippedTemplates() {
 		p := plannedTemplate{input: t.input, items: t.items, triggers: t.triggers, rules: t.rules, version: shippedVersion, source: "builtin"}
 		if err := p.input.normalize(); err != nil {

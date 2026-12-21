@@ -28,6 +28,8 @@ To update, copy the files again from the new Zabbix release branch and run
 `go test ./internal/monitor -run TestOfficialZabbixTemplates`, which fails when
 an item, trigger or discovery rule of these templates can no longer be read.
 
-*Linux by agent* is also imported automatically when it is missing,
-because the shipped template *ClusterForge Linux-node* links it. It is never
-overwritten afterwards, so changes made to it stay.
+These packs are optional. Since version 3.0 of the shipped templates the
+default templates are written for ClusterForge (*ClusterForge Linux-basis*,
+*ClusterForge ICMP-ping*, *ClusterForge SNMP-apparaat*), and nothing here is
+imported automatically any more. A copy imported by an earlier version stays
+as it is, but *ClusterForge Linux-node* no longer links it.

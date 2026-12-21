@@ -104,6 +104,15 @@ func realFS(fs protocol.Filesystem) bool {
 	return fs.SizeBytes > 0
 }
 
+// realInterface leaves out loopback, the veth ends of containers and the
+// bridges Docker makes, which come and go with containers.
+func realInterface(i protocol.Interface) bool {
+	if i.Name == "lo" || i.Kind == "veth" || i.Kind == "tun" || i.Kind == "dummy" {
+		return false
+	}
+	return !strings.HasPrefix(i.Name, "veth") && !strings.HasPrefix(i.Name, "docker") && !strings.HasPrefix(i.Name, "br-")
+}
+
 func appCheck(x *protocol.Facts, app, id string) (protocol.AppCheck, bool) {
 	for _, a := range x.Apps {
 		if a.App != app {
@@ -333,6 +342,31 @@ func init() {
 				}
 			}
 			return name, nil
+		}))
+	addBuiltin("vfs.fs.discovery", "vfs.fs.discovery", g, "Ontdekking van de echte bestandssystemen van de node: {#FSNAME}, {#FSTYPE}, {#FSDEVICE}", "", "text",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			var rows []map[string]string
+			seen := map[string]bool{}
+			for _, fs := range x.Filesystems {
+				if realFS(fs) && !seen[fs.Mount] {
+					seen[fs.Mount] = true
+					rows = append(rows, map[string]string{"{#FSNAME}": fs.Mount, "{#FSTYPE}": fs.Type, "{#FSDEVICE}": fs.Device})
+				}
+			}
+			sort.Slice(rows, func(i, j int) bool { return rows[i]["{#FSNAME}"] < rows[j]["{#FSNAME}"] })
+			return lld(rows)
+		}))
+	addBuiltin("net.if.discovery", "net.if.discovery", g, "Ontdekking van de netwerkinterfaces van de node (zonder loopback, veth en Docker-bruggen): {#IFNAME}, {#IFKIND}", "", "text",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			var rows []map[string]string
+			for _, i := range x.Interfaces {
+				if !realInterface(i) {
+					continue
+				}
+				rows = append(rows, map[string]string{"{#IFNAME}": i.Name, "{#IFKIND}": i.Kind})
+			}
+			sort.Slice(rows, func(a, b int) bool { return rows[a]["{#IFNAME}"] < rows[b]["{#IFNAME}"] })
+			return lld(rows)
 		}))
 	addBuiltin("cf.app.discovery", "cf.app.discovery", g, "Ontdekking van de controles van de apps op de node: {#APP}, {#CHECK}, {#LABEL}", "", "text",
 		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {

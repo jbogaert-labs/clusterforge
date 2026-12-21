@@ -10,6 +10,12 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-21
+
+Monitoring grows from alerting into a full overview: business services with an SLA, network maps, a host inventory, availability and top-problem reports (also on a schedule), and read-only users that can be limited to their own host groups.
+
+Migrations 00275 to 00279 run automatically on start. No agent update is needed, and nothing changes for existing users until an administrator sets a host-group limit; hosts start in inventory mode *automatic*.
+
 ### Added
 
 - Monitoring services and SLA: business services in a tree above the hosts (page *Monitoring → Services*, API `/monitor/services`). A service is down when an open problem carries its tags (host tags, role, cluster, environment) from a minimum severity, or through its parts: when any part is down, or for redundant parts only when all are. Each service shows its state now and its SLA over 7 and 30 days against a target. `/monitor/services/{id}/sla?days=` gives the downtime periods with the problems behind them. Problems held back by a maintenance window do not count. Migration 00275.

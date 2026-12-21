@@ -2887,6 +2887,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/map3d": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The network as one graph for the 3D map, within the hosts the user may see (plugin monitoring) */
+        get: operations["getMonitorMap3D"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/analysis": {
         parameters: {
             query?: never;
@@ -25918,6 +25935,43 @@ export interface components {
             points?: number;
             annotations?: boolean;
         };
+        MonMap3DLayer: {
+            id: string;
+            cidr: string;
+            vlan?: number;
+            label: string;
+            hosts: number;
+            devices: number;
+            /** @description Worst open problem of its hosts, -1 = none */
+            severity: number;
+        };
+        MonMap3DNode: {
+            id: string;
+            /** @enum {string} */
+            kind: "network" | "host" | "device" | "cluster" | "proxy" | "firewall";
+            label: string;
+            address: string;
+            /** @description Layer id; empty between layers */
+            layer: string;
+            /** Format: uuid */
+            ref?: string;
+            severity: number;
+            problems: number;
+            enabled: boolean;
+            detail: string;
+        };
+        MonMap3DLink: {
+            from: string;
+            to: string;
+            /** @enum {string} */
+            kind: "member" | "cluster" | "proxy" | "gateway";
+        };
+        MonMap3D: {
+            layers: components["schemas"]["MonMap3DLayer"][];
+            nodes: components["schemas"]["MonMap3DNode"][];
+            links: components["schemas"]["MonMap3DLink"][];
+            truncated: boolean;
+        };
         MonAnalysisInput: {
             /** @enum {string} */
             range?: "1d" | "7d" | "30d" | "90d";
@@ -32980,6 +33034,27 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getMonitorMap3D: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap3D"];
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     analyzeMonitor: {

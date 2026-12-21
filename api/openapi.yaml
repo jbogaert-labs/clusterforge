@@ -3280,6 +3280,17 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /monitor/map3d:
+    get:
+      operationId: getMonitorMap3D
+      summary: The network as one graph for the 3D map, within the hosts the user may see (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMap3D" }
+        "401": { $ref: "#/components/responses/Error" }
   /monitor/analysis:
     post:
       operationId: analyzeMonitor
@@ -27396,6 +27407,46 @@ components:
         to: { type: string, format: date-time }
         points: { type: integer, minimum: 1, maximum: 1000 }
         annotations: { type: boolean }
+    MonMap3DLayer:
+      type: object
+      required: [id, cidr, label, hosts, devices, severity]
+      properties:
+        id: { type: string }
+        cidr: { type: string }
+        vlan: { type: integer }
+        label: { type: string }
+        hosts: { type: integer }
+        devices: { type: integer }
+        severity: { type: integer, description: "Worst open problem of its hosts, -1 = none" }
+    MonMap3DNode:
+      type: object
+      required: [id, kind, label, address, layer, severity, problems, enabled, detail]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [network, host, device, cluster, proxy, firewall] }
+        label: { type: string }
+        address: { type: string }
+        layer: { type: string, description: "Layer id; empty between layers" }
+        ref: { type: string, format: uuid }
+        severity: { type: integer }
+        problems: { type: integer }
+        enabled: { type: boolean }
+        detail: { type: string }
+    MonMap3DLink:
+      type: object
+      required: [from, to, kind]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        kind: { type: string, enum: [member, cluster, proxy, gateway] }
+    MonMap3D:
+      type: object
+      required: [layers, nodes, links, truncated]
+      properties:
+        layers: { type: array, items: { $ref: "#/components/schemas/MonMap3DLayer" } }
+        nodes: { type: array, items: { $ref: "#/components/schemas/MonMap3DNode" } }
+        links: { type: array, items: { $ref: "#/components/schemas/MonMap3DLink" } }
+        truncated: { type: boolean }
     MonAnalysisInput:
       type: object
       properties:

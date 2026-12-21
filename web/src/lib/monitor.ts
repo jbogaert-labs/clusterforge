@@ -36,6 +36,8 @@ export type MonCorrelationInput = components["schemas"]["MonCorrelationInput"];
 export type MonCorrelationResult =
   components["schemas"]["MonCorrelationResult"];
 export type MonProblemPair = components["schemas"]["MonProblemPair"];
+export type MonMap3D = components["schemas"]["MonMap3D"];
+export type MonMap3DNode = components["schemas"]["MonMap3DNode"];
 export type MonScriptRun = { value: string; error?: string; took_ms: number };
 export type MonHostInput = components["schemas"]["MonHostInput"];
 export type MonTag = components["schemas"]["MonTag"];
@@ -597,6 +599,14 @@ export function useMonRelatedProblems(range: string, window: number) {
         `/monitor/analysis/related-problems?range=${range}&window=${window}`,
       ),
     staleTime: 60_000,
+  });
+}
+
+export function useMonMap3D() {
+  return useQuery({
+    queryKey: [...root, "map3d"],
+    queryFn: () => call<MonMap3D>("GET", "/monitor/map3d"),
+    refetchInterval: 30_000,
   });
 }
 

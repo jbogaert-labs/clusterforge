@@ -62,3 +62,16 @@ func (s *Server) ListMonitorRelatedProblems(w http.ResponseWriter, r *http.Reque
 	v, err := s.monitor.RelatedProblems(r.Context(), sc, rng, window)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
+
+func (s *Server) GetMonitorMap3D(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	sc, err := s.monitorScope(r)
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
+	v, err := s.monitor.Map3D(r.Context(), sc)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}

@@ -261,6 +261,12 @@ export const navGroups: NavGroup[] = [
               "netwerkkaart kaart topologie map schema verbindingen status",
           },
           {
+            href: "/monitor/map3d",
+            label: "3D-kaart",
+            keywords:
+              "3d netwerkkaart vlan subnet lagen topologie apparaten firewall",
+          },
+          {
             href: "/monitor/services",
             label: "Diensten",
             keywords:

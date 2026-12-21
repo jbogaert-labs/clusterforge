@@ -46,6 +46,10 @@ func runCheck(ctx context.Context, req monitor.CheckRequest) (string, error) {
 		return ""
 	}
 	to := timeout(req)
+	// IPMI items have any key; the sensor says what to read.
+	if _, ok := req.Params["ipmi"]; ok {
+		return ipmiCheck(ctx, name, req, to)
+	}
 	// SNMP items have any key; the OID says what to read.
 	if oid, ok := req.Params["snmp_oid"].(string); ok && oid != "" {
 		return snmpCheck(ctx, req, to)

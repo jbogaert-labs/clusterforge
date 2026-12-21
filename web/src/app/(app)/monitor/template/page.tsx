@@ -78,6 +78,7 @@ const itemTypes: NonNullable<MonItemInput["type"]>[] = [
   "ssh",
   "telnet",
   "odbc",
+  "ipmi",
 ];
 
 // remoteTypes log in with a user name and password and run commands (or
@@ -597,6 +598,9 @@ function ItemForm({
     connstring: String(
       (item?.params as Record<string, unknown> | undefined)?.connstring ?? "",
     ),
+    ipmi_sensor: String(
+      (item?.params as Record<string, unknown> | undefined)?.ipmi_sensor ?? "",
+    ),
   });
   const [jsonErr, setJsonErr] = useState("");
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
@@ -640,7 +644,9 @@ function ItemForm({
                     ? { connstring: f.connstring.trim() }
                     : {}),
                 }
-              : (item?.params ?? {}),
+              : f.type === "ipmi"
+                ? { ...(item?.params ?? {}), ipmi_sensor: f.ipmi_sensor.trim() }
+                : (item?.params ?? {}),
         valuemap: item?.valuemap ?? "",
         enabled: f.enabled,
       },
@@ -730,6 +736,20 @@ function ItemForm({
               value={f.allowed_hosts}
               placeholder="192.0.2.10, 198.51.100.0/24"
               onChange={set("allowed_hosts")}
+            />
+          </Field>
+        )}
+        {f.type === "ipmi" && (
+          <Field
+            label={tr("p.monitor.ipmi_sensor")}
+            htmlFor="i-ipmi"
+            hint={tr("p.monitor.ipmi_sensor_hint")}
+          >
+            <Input
+              id="i-ipmi"
+              value={f.ipmi_sensor}
+              placeholder="CPU Temp"
+              onChange={set("ipmi_sensor")}
             />
           </Field>
         )}

@@ -237,3 +237,27 @@ func strconvParseHex(s string) (byte, error) {
 func hexByte(b byte) string { return strconv.FormatUint(uint64(b)|0x100, 16)[1:] }
 
 func formatUint(n uint64) string { return strconv.FormatUint(n, 10) }
+
+// ipmiMacroNames are the host macros an IPMI item reads its connection
+// from.
+var ipmiMacroNames = map[string]string{
+	"user": "{$IPMI.USER}", "password": "{$IPMI.PASSWORD}", "port": "{$IPMI.PORT}",
+	"interface": "{$IPMI.INTERFACE}", "privilege": "{$IPMI.PRIVILEGE}", "address": "{$IPMI.ADDRESS}",
+}
+
+// withIPMI adds the BMC settings of the host to the parameters of an IPMI
+// item or rule.
+func (cfg *engConfig) withIPMI(h *engHost, params map[string]any) map[string]any {
+	out := make(map[string]any, len(params)+1)
+	for k, v := range params {
+		out[k] = v
+	}
+	conf := map[string]any{}
+	for k, m := range ipmiMacroNames {
+		if v, ok := cfg.macro(h, m, ""); ok && v != "" {
+			conf[k] = v
+		}
+	}
+	out["ipmi"] = conf
+	return out
+}

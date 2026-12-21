@@ -133,6 +133,8 @@ type zbxItem struct {
 	Headers       []zbxPair `yaml:"headers"`
 	QueryFields   []zbxPair `yaml:"query_fields"`
 	StatusCodes   string    `yaml:"status_codes"`
+	// IPMISensor is the sensor an IPMI item reads.
+	IPMISensor string `yaml:"ipmi_sensor"`
 	// SSH, Telnet and database items log in with these.
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
@@ -248,7 +250,7 @@ type zbxValueMap struct {
 var zbxItemTypes = map[string]string{
 	"": "agent", "ZABBIX_PASSIVE": "agent", "ZABBIX_ACTIVE": "agent", "DEPENDENT": "dependent",
 	"SIMPLE": "simple", "CALCULATED": "calculated", "HTTP_AGENT": "http", "SNMP_AGENT": "snmp",
-	"TRAP": "trap", "SNMP_TRAP": "trap", "SCRIPT": "script", "SSH": "ssh", "TELNET": "telnet", "ODBC": "odbc",
+	"TRAP": "trap", "SNMP_TRAP": "trap", "SCRIPT": "script", "SSH": "ssh", "TELNET": "telnet", "ODBC": "odbc", "IPMI": "ipmi",
 }
 
 var zbxValueTypes = map[string]string{
@@ -509,7 +511,7 @@ func zbxItemInput(it zbxItem) (ItemInput, error) {
 	for _, pr := range it.Parameters {
 		params["param."+pr.Name] = pr.Value
 	}
-	for k, v := range map[string]string{"username": it.Username, "password": it.Password, "request_method": it.RequestMethod, "posts": it.Posts, "status_codes": it.StatusCodes,
+	for k, v := range map[string]string{"ipmi_sensor": it.IPMISensor, "username": it.Username, "password": it.Password, "request_method": it.RequestMethod, "posts": it.Posts, "status_codes": it.StatusCodes,
 		"follow_redirects": it.FollowRedirects, "retrieve_mode": it.RetrieveMode} {
 		if v != "" {
 			params[k] = v

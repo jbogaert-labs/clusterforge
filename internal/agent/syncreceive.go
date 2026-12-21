@@ -31,9 +31,19 @@ type SyncReceiver struct {
 	Exec func(argv []string) error
 }
 
-// syncShortOpts zijn de korte opties die rsync --server krijgt, zoals
-// -logDtpre.iLsfxCIvu.
-var syncShortOpts = regexp.MustCompile(`^-[A-Za-z.]+$`)
+// syncShortOpts are the short options rsync --server may get, such as
+// -logDtpre.iLsfxCIvu: an explicit list of letters taken from rrsync
+// (support/rrsync in the rsync sources), followed by the capability blob
+// after "e" that is not a set of options. Refused, as rrsync does for a
+// restricted directory other than "/": s (--protect-args, which makes the
+// server read its real arguments from the connection instead of from the
+// command line checked here), and K, L and k (--keep-dirlinks,
+// --copy-links, --copy-dirlinks), which change how links are followed.
+// Security review CF-02.
+var syncShortOpts = regexp.MustCompile(`^-(?:[ACDEHIJNORSUWXbcdglmnopqrtuvxyz]+(?:e\d*\.\w*)?|e\d*\.\w*)$`)
+
+// syncShortNum are short options with a number (-B, -@), as in rrsync.
+var syncShortNum = regexp.MustCompile(`^-[@B]\d+$`)
 
 // syncLongOpts zijn de lange opties die de bron mag sturen; --delete en
 // verwanten alleen met toestemming.
@@ -93,7 +103,7 @@ func (r *SyncReceiver) Main(from, command string) int {
 			if !rc.Delete {
 				return refuse("deze sync mag op het doel niets weghalen")
 			}
-		case syncShortOpts.MatchString(o), slices.Contains(syncLongOpts, o), syncLongArg.MatchString(o):
+		case syncShortOpts.MatchString(o), syncShortNum.MatchString(o), slices.Contains(syncLongOpts, o), syncLongArg.MatchString(o):
 		default:
 			return refuse("optie %s is niet toegestaan", o)
 		}

@@ -3,7 +3,9 @@
 #
 # Plugin monitoring: de monitoringproxy en VictoriaLogs draaien op elke node
 # (cf-clusterforge-mon). De proxy meldt zich met een eigen sleutel aan bij
-# NATS op het VIP (de eerste keer registreert hij die met het gedeelde token); valt een node weg, dan neemt een andere
+# NATS op het VIP (de eerste keer registreert hij die met een eenmalige inschrijfcode die
+# cf-clusterforge-mon.service vóór de start klaarlegt; de proxy zelf krijgt geen
+# databasewachtwoord); valt een node weg, dan neemt een andere
 # proxy zijn hosts over. VictoriaLogs bewaart 30 dagen, hoogstens 15 GiB;
 # met store_login een login (gebruiker cf); poort 9428 alleen tussen de nodes. De proxy ontvangt
 # syslog op poort 5514 (UDP en TCP, plugin firewall-logs): laat OPNsense naar
@@ -24,6 +26,11 @@ services:
     network_mode: host
     env_file: /etc/cf-clusterforge/base.env
     environment:
+      # No database access for the proxy (security review CF-06): base.env
+      # holds the database password for the server; the proxy gets its NATS
+      # certificate and a one-time enrollment code from
+      # cf-clusterforge-mon.service (monproxy-bootstrap) instead.
+      CF_DATABASE_URL: ""
       CF_MON_NATS_URL: "tls://{{ .params.vip }}:4222"
       CF_MON_STATE_DIR: /var/lib/cf-monproxy
       CF_MON_LOGS_URL: "http://{{ if .params.store_login }}cf:{{ $storepw }}@{{ end }}127.0.0.1:9428"

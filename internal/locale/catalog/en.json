@@ -10766,5 +10766,10 @@
 "Load per CPU van de host, 5 minuten lang; containers delen deze load": "Load per CPU of the host, for 5 minutes; containers share this load",
 "Load per CPU (1 minuut)": "Load per CPU (1 minute)",
 "Load hoog op de Proxmox-host": "High load on the Proxmox host",
-"Er wachten meer taken op CPU of schijf dan de host cores heeft; alle containers en VM's op de host voelen het. Zie welke gast het meeste CPU gebruikt.": "More tasks are waiting for CPU or disk than the host has cores; every container and VM on the host feels it. See which guest uses the most CPU."
+"Er wachten meer taken op CPU of schijf dan de host cores heeft; alle containers en VM's op de host voelen het. Zie welke gast het meeste CPU gebruikt.": "More tasks are waiting for CPU or disk than the host has cores; every container and VM on the host feels it. See which guest uses the most CPU.",
+"inschrijfcode onbekend, verlopen of al gebruikt": "enrollment code unknown, expired or already used",
+"inschrijfcode controleren mislukt": "checking the enrollment code failed",
+"monitoring: luisteren naar inschrijfcodes van proxy's mislukt": "monitoring: listening for proxy enrollment codes failed",
+"monitoring: inschrijving van de lokale proxy voorbereiden mislukt": "monitoring: preparing the enrollment of the local proxy failed",
+"map bestaat niet": "directory does not exist"
 }

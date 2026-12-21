@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -19,11 +20,41 @@ import (
 
 // The proxy keeps its own key and the NATS certificate of the server in its
 // state directory (CF_MON_STATE_DIR), so after the first start it needs
-// neither the database nor the shared token (security review CF-06).
+// neither the database nor the shared token (security review CF-06). The
+// server on the same node writes the certificate and a one-time enrollment
+// code there (monitor.RunBootstrap); the proxy notes its name in enrolled
+// once its key is active, so the server stops writing codes.
 const (
-	keyFile  = "proxy.nk"
-	certFile = "nats.pem"
+	keyFile      = "proxy.nk"
+	certFile     = monitor.NATSCertFile
+	codeFile     = monitor.EnrollCodeFile
+	enrolledFile = monitor.EnrolledFile
 )
+
+// readEnrollCode gives the enrollment code the server left, or "".
+func readEnrollCode(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	b, err := os.ReadFile(filepath.Join(dir, codeFile))
+	if err != nil {
+		return ""
+	}
+	return string(trimSpace(b))
+}
+
+// markEnrolled notes that the key of this proxy is active and drops a code
+// that is no longer needed.
+func markEnrolled(dir, name string) {
+	if dir == "" {
+		return
+	}
+	path := filepath.Join(dir, enrolledFile)
+	if b, err := os.ReadFile(path); err != nil || string(trimSpace(b)) != name {
+		_ = writePrivate(path, []byte(name+"\n"))
+	}
+	_ = os.Remove(filepath.Join(dir, codeFile))
+}
 
 // loadIdentity reads the key of the proxy, or makes one the first time.
 func loadIdentity(dir string) (nkeys.KeyPair, error) {
@@ -99,9 +130,11 @@ func keyOption(kp nkeys.KeyPair) (nats.Option, string, error) {
 	return nats.Nkey(pub, kp.Sign), pub, nil
 }
 
-// enroll registers the key over a connection with the shared token. The
-// server makes it active at once while the shared token is allowed.
-func enroll(ctx context.Context, nc *nats.Conn, name string, kp nkeys.KeyPair) (monitor.EnrollReply, error) {
+// enroll registers the key: on monitor.SubjectEnroll over a connection with
+// the shared token (active at once while the shared token is allowed), or on
+// monitor.SubjectEnrollCode with a one-time code over an enroll-only
+// connection of the key itself.
+func enroll(ctx context.Context, nc *nats.Conn, name string, kp nkeys.KeyPair, subject, code string) (monitor.EnrollReply, error) {
 	pub, err := kp.PublicKey()
 	if err != nil {
 		return monitor.EnrollReply{}, err
@@ -110,10 +143,10 @@ func enroll(ctx context.Context, nc *nats.Conn, name string, kp nkeys.KeyPair) (
 	if err != nil {
 		return monitor.EnrollReply{}, err
 	}
-	data, _ := json.Marshal(monitor.EnrollRequest{Name: name, NKey: pub, Sig: encodeSig(sig)})
+	data, _ := json.Marshal(monitor.EnrollRequest{Name: name, NKey: pub, Sig: encodeSig(sig), Code: code})
 	c, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	msg, err := nc.RequestWithContext(c, monitor.SubjectEnroll, data)
+	msg, err := nc.RequestWithContext(c, subject, data)
 	if err != nil {
 		return monitor.EnrollReply{}, err
 	}
@@ -127,6 +160,8 @@ func enroll(ctx context.Context, nc *nats.Conn, name string, kp nkeys.KeyPair) (
 // signIn decides how the proxy signs in to NATS, and waits until it can:
 //
 //   - with its own key when the server knows it (keyMode);
+//   - with an unknown key and an enrollment code from the server on the
+//     same node: it registers the key with the code and then uses it;
 //   - with an unknown key and the shared token (database): it registers the
 //     key first and then uses it, or stays on the token while the server
 //     keeps the key pending;
@@ -170,7 +205,7 @@ func (p *Proxy) signIn(ctx context.Context) (nats.Option, bool, *tls.Config, err
 		}
 		if cert == nil {
 			if opt.DatabaseURL == "" {
-				p.log.Warn("monproxy: geen NATS-certificaat; zet CF_MON_NATS_CERT_FILE of start de proxy één keer met CF_DATABASE_URL")
+				p.log.Warn("monproxy: nog geen NATS-certificaat; de server op deze node legt het in de statusmap (CF_MON_BOOTSTRAP_DIR), of zet CF_MON_NATS_CERT_FILE", "dir", opt.StateDir)
 			}
 			if !wait(10 * time.Second) {
 				return nil, false, nil, nil
@@ -193,6 +228,7 @@ func (p *Proxy) signIn(ctx context.Context) (nats.Option, bool, *tls.Config, err
 		}
 		err = p.probe(keyOpt, tlsConf)
 		if err == nil {
+			markEnrolled(opt.StateDir, opt.Name)
 			return keyOpt, true, tlsConf, nil
 		}
 		if !errors.Is(err, nats.ErrAuthorization) {
@@ -201,6 +237,24 @@ func (p *Proxy) signIn(ctx context.Context) (nats.Option, bool, *tls.Config, err
 				return nil, false, nil, nil
 			}
 			continue
+		}
+		if code := readEnrollCode(opt.StateDir); code != "" {
+			res, err := p.enrollWithCode(ctx, code, tlsConf, kp)
+			if err == nil && res.Status == "active" {
+				p.log.Info("monproxy: eigen sleutel geregistreerd met de inschrijfcode", "nkey", pub)
+				if err := p.probe(keyOpt, tlsConf); err == nil {
+					markEnrolled(opt.StateDir, opt.Name)
+					return keyOpt, true, tlsConf, nil
+				}
+			}
+			if err == nil && res.Error != "" {
+				err = errors.New(res.Error)
+				// A used or expired code: drop it, the server writes a new one.
+				if strings.Contains(res.Error, "inschrijfcode") {
+					_ = os.Remove(filepath.Join(opt.StateDir, codeFile))
+				}
+			}
+			p.log.Warn("monproxy: inschrijven met de code lukte niet", "nkey", pub, "err", err)
 		}
 		if token == "" {
 			p.log.Warn("monproxy: de server kent deze sleutel nog niet; keur hem goed onder Monitoring → Proxy's", "nkey", pub)
@@ -213,6 +267,7 @@ func (p *Proxy) signIn(ctx context.Context) (nats.Option, bool, *tls.Config, err
 		if err == nil && res.Status == "active" {
 			p.log.Info("monproxy: eigen sleutel geregistreerd", "nkey", pub)
 			if err := p.probe(keyOpt, tlsConf); err == nil {
+				markEnrolled(opt.StateDir, opt.Name)
 				return keyOpt, true, tlsConf, nil
 			}
 		}
@@ -242,7 +297,23 @@ func (p *Proxy) enrollWithToken(ctx context.Context, token string, conf *tls.Con
 		return monitor.EnrollReply{}, err
 	}
 	defer nc.Close()
-	return enroll(ctx, nc, p.opt.Name, kp)
+	return enroll(ctx, nc, p.opt.Name, kp, monitor.SubjectEnroll, "")
+}
+
+// enrollWithCode registers the key with a one-time code, over a connection
+// of the key itself that may only hand in the code.
+func (p *Proxy) enrollWithCode(ctx context.Context, code string, conf *tls.Config, kp nkeys.KeyPair) (monitor.EnrollReply, error) {
+	keyOpt, _, err := keyOption(kp)
+	if err != nil {
+		return monitor.EnrollReply{}, err
+	}
+	nc, err := nats.Connect(p.opt.NATSURL, keyOpt, nats.Secure(conf), nats.Name("cf-monproxy-enroll "+p.opt.Name),
+		nats.CustomInboxPrefix(monitor.ProxyInbox(p.opt.Name)), nats.Timeout(5*time.Second))
+	if err != nil {
+		return monitor.EnrollReply{}, err
+	}
+	defer nc.Close()
+	return enroll(ctx, nc, p.opt.Name, kp, monitor.SubjectEnrollCode, code)
 }
 
 func encodeSig(sig []byte) string { return base64.RawURLEncoding.EncodeToString(sig) }

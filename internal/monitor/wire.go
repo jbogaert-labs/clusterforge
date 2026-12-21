@@ -47,6 +47,12 @@ func SubjectProxyIngest(proxy string) string { return "cf.mon.proxy." + proxy + 
 // its own key. A proxy with a key cannot publish there.
 const SubjectEnroll = "cf.mon.enroll"
 
+// SubjectEnrollCode is where a new proxy without the shared token registers
+// its own key with a one-time enrollment code. Its connection (an unknown key
+// with the connection name "cf-monproxy-enroll <name>") may publish nowhere
+// else.
+const SubjectEnrollCode = "cf.mon.enrollcode"
+
 // ProxyInbox is the inbox prefix of a proxy: replies to its requests.
 func ProxyInbox(proxy string) string { return "_INBOX.cfmon." + proxy }
 

@@ -12818,6 +12818,7 @@
   "p.monitor.proxy_key_revoked": "ingetrokken",
   "p.monitor.proxy_key_from_token": "geregistreerd met het gedeelde token",
   "p.monitor.proxy_key_from_connect": "vroeg zelf om toegang",
+  "p.monitor.proxy_key_from_code": "inschrijfcode van de server",
   "p.monitor.proxy_key_approve": "Goedkeuren",
   "p.monitor.proxy_key_refuse": "Weigeren",
   "p.monitor.proxy_key_revoke": "Intrekken",

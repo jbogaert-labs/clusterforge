@@ -198,6 +198,14 @@ func run(args []string) error {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return monproxy.Run(ctx, monproxy.FromEnv(version), newLogger(os.Getenv("CF_LOG_LEVEL")))
+	case "monproxy-bootstrap":
+		// Before the monitoring proxy starts on a node without the server:
+		// the NATS certificate and a one-time enrollment code in its state
+		// directory, so the proxy needs no database access (CF-06).
+		if len(args) != 2 {
+			return errors.New("usage: clusterforge-server monproxy-bootstrap <dir>")
+		}
+		return monproxyBootstrap(args[1])
 	case "update-script":
 		// Installaties zonder agent (docs/updating.md, één bepaalde versie): het script
 		// van de zelfupdate (back-up, nieuw image, healthcheck,
@@ -260,6 +268,7 @@ func usage() error {
   db selfheal [<cluster> auto|notify|off] show or set MariaDB self-healing
   healthcheck                             exit 0 when the server is healthy
   monproxy                                run a monitoring proxy (plugin monitoring)
+  monproxy-bootstrap <dir>                write the NATS certificate and a one-time enrollment code for the proxy on this node
   update-script <image>                   print the update script for that image
   version                                 print the version`)
 }
@@ -497,6 +506,7 @@ func serve() error {
 	}
 	bus.SetProxyAuth(mon.ProxyAuth)
 	bus.SetProxyKeyAuth(mon.ProxyKeyAuth)
+	bus.SetProxyEnrollAuth(mon.ProxyEnrollAuth)
 	mon.SetDisconnectKey(bus.Disconnect)
 	mon.SetDisconnectShared(bus.DisconnectSharedProxies)
 	// Fase 21: Docker-stacks via agentprotocol 33 en runs.
@@ -963,6 +973,11 @@ func serve() error {
 		loop("montrends", trendIngest.Run)
 	}
 	loop("monengine", mon.RunEngine)
+	// The NATS certificate and a one-time enrollment code for the proxy on
+	// this node, so it needs no database access (security review CF-06).
+	if dir := os.Getenv("CF_MON_BOOTSTRAP_DIR"); dir != "" {
+		loop("monbootstrap", func(c context.Context) { mon.RunBootstrap(c, dir) })
+	}
 	loop("netdisc", mon.RunNetDiscovery)
 	loop("monsubnets", mon.RunSubnetRulesLoop)
 	loop("monlogs", mon.RunLogCollector)

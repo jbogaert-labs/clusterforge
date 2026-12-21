@@ -49,6 +49,10 @@ services:
       # Hourly trends of the monitoring plugin, kept two years. Set to
       # http://vmtrends:8428 together with COMPOSE_PROFILES=monitoring.
       CF_MON_TRENDS_URL: ${CF_MON_TRENDS_URL:-}
+      # The NATS certificate and a one-time enrollment code for the
+      # monitoring proxy, in its state volume: the proxy needs no database
+      # access (security review CF-06).
+      CF_MON_BOOTSTRAP_DIR: /var/lib/cf-monproxy
       CF_GRAFANA_NODE_URL: ${CF_GRAFANA_NODE_URL:-}
       CF_GRAFANA_CLUSTER_URL: ${CF_GRAFANA_CLUSTER_URL:-}
       CF_DRIFT_INTERVAL: ${CF_DRIFT_INTERVAL:-15m}
@@ -74,6 +78,9 @@ services:
       # Shared with the scanner container: "Link scanner container" puts the
       # enrolment file there.
       - scanner:/var/lib/clusterforge/scanner
+      # State of the monitoring proxy: the server leaves the NATS certificate
+      # and an enrollment code there.
+      - monproxy:/var/lib/cf-monproxy
       # Moving to its own cluster: the agent on the host puts the dump here;
       # the server hands it (read-only) to the new VIP node with the job's
       # one-time key.
@@ -107,9 +114,10 @@ services:
 
   # Monitoring proxy and VictoriaLogs (plugin monitoring). Only with the
   # profile monitoring: COMPOSE_PROFILES=monitoring in .env (add it to other
-  # profiles with a comma). The proxy reads its token from the database and
-  # connects to the NATS of the server; turn the plugin on under Settings →
-  # Plugins. VictoriaLogs keeps 30 days of logs, at most 15 GiB.
+  # profiles with a comma). The proxy has no database access: it signs in to
+  # the NATS of the server with its own key, enrolled once with a one-time
+  # code the server leaves in the shared volume; turn the plugin on under
+  # Settings → Plugins. VictoriaLogs keeps 30 days of logs, at most 15 GiB.
   monproxy:
     profiles: [monitoring]
     image: ${CF_IMAGE:-clusterforge-server:local}
@@ -118,7 +126,6 @@ services:
     depends_on:
       - server
     environment:
-      CF_DATABASE_URL: postgres://clusterforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/clusterforge?sslmode=disable
       CF_MON_NATS_URL: tls://server:4222
       CF_MON_STATE_DIR: /var/lib/cf-monproxy
       CF_MON_LOGS_URL: http://victorialogs:9428

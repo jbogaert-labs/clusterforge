@@ -38,6 +38,8 @@ Each monitoring proxy signs in to the server's NATS with its own key (an ed25519
 
 Proxies from before had only the token that all proxies shared. After the update each one registers its own key once, with that token, and then uses the key. When every proxy shows an active key, turn the shared token off on the same page. From then on a new proxy appears there as *waiting for approval*; compare the key with the one in the proxy's log before you approve it.
 
+A proxy has no access to the database. In the Docker Compose installation and on a ClusterForge HA cluster, ClusterForge leaves two files in the proxy's state directory: the certificate of its NATS (public, so the proxy can pin it) and, until the proxy there has an active key, a one-time enrollment code (`enroll.code`, readable only by the proxy's user, valid 24 hours, usable once). A new proxy uses that code to register its key and is active at once, without the shared token and without waiting for approval. The connection it uses for this may do nothing but hand in the code. On a HA cluster the monitoring unit writes the files just before the proxy starts (`clusterforge-server monproxy-bootstrap`); that step reads the database password from the root-only `base.env`, the proxy container does not get it. A proxy elsewhere, without such a code, waits for approval as above.
+
 ## No telemetry
 
 ClusterForge sends nothing about your installation anywhere. See [Privacy](privacy.md) for every outgoing connection it can make.

@@ -67,6 +67,43 @@ func (s *Service) collectAgent(ctx context.Context, cfg *engConfig, now time.Tim
 	}
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 16)
+	// Script items go one per request, with the time the script may take.
+	for node, jobs := range perNode {
+		var plain []job
+		for _, j := range jobs {
+			if name, _ := ParseKey(j.query); name != protocol.ScriptItemKey {
+				plain = append(plain, j)
+				continue
+			}
+			q, err := s.scriptQuery(ctx, j.query)
+			if err != nil {
+				s.ingestValue(ctx, cfg, j.h, j.key, "", err.Error(), now)
+				continue
+			}
+			wg.Add(1)
+			sem <- struct{}{}
+			go func(node uuid.UUID, j job, q protocol.ItemQuery) {
+				defer wg.Done()
+				defer func() { <-sem }()
+				c, cancel := context.WithTimeout(ctx, time.Duration(q.Script.Timeout+10)*time.Second)
+				res, err := s.agentItems(c, node, protocol.ItemsRequest{Items: []protocol.ItemQuery{q}})
+				cancel()
+				v, errText := "", ""
+				switch {
+				case err != nil:
+					errText = agentItemsError(err).Error()
+				case res.Error != "":
+					errText = res.Error
+				case len(res.Results) == 1:
+					v, errText = res.Results[0].Value, scriptAgentError(res.Results[0].Error)
+				default:
+					errText = "geen antwoord voor dit item"
+				}
+				s.ingestValue(ctx, cfg, j.h, j.key, v, errText, now)
+			}(node, j, q)
+		}
+		perNode[node] = plain
+	}
 	for node, jobs := range perNode {
 		for start := 0; start < len(jobs); start += protocol.MaxItemsPerRequest {
 			batch := jobs[start:min(start+protocol.MaxItemsPerRequest, len(jobs))]

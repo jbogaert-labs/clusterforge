@@ -221,6 +221,7 @@ var classes = map[string]Class{
 	"monitor.template_saved":         ClassChange, "monitor.template_deleted": ClassChange, "monitor.item_saved": ClassChange,
 	"monitor.item_deleted": ClassChange, "monitor.trigger_saved": ClassChange, "monitor.trigger_deleted": ClassChange,
 	"monitor.link_saved": ClassChange, "monitor.link_deleted": ClassChange, "monitor.host_saved": ClassChange,
+	"monitor.script_saved": ClassChange, "monitor.script_approved": ClassChange, "monitor.script_deleted": ClassChange,
 	"monitor.host_deleted": ClassChange, "monitor.proxy_deleted": ClassChange, "monitor.proxy_lost": ClassSymptom,
 	"monitor.proxy_back": ClassInfo, "monitor.problem_opened": ClassSymptom, "monitor.problem_resolved": ClassInfo,
 	"monitor.problem_acked": ClassChange, "monitor.problem_grouped": ClassSymptom, "monitor.group_resolved": ClassInfo,

@@ -84,6 +84,13 @@ func (a *Agent) handleItems(data []byte) protocol.ItemsResponse {
 		return protocol.ItemsResponse{Error: "itemverzoek verlopen; klopt de klok van deze node?"}
 	}
 	timeout := protocol.ItemsRequestTimeout - 2*time.Second
+	for _, q := range req.Items {
+		if q.Script != nil {
+			// A script may run longer than a batch of plain keys.
+			timeout = time.Duration(protocol.MaxScriptTimeout+10) * time.Second
+			break
+		}
+	}
 	if !req.Deadline.IsZero() {
 		if d := time.Until(req.Deadline) - time.Second; d < timeout {
 			timeout = d
@@ -107,6 +114,10 @@ type itemReader struct {
 	now  func() time.Time
 	// dial checks a TCP port; nil is net.Dialer.
 	dial func(ctx context.Context, network, addr string) (net.Conn, error)
+	// runIn runs a script item with its program on stdin; nil is
+	// runArgvEnvIn. lookPath finds an interpreter; nil is exec.LookPath.
+	runIn    func(ctx context.Context, user string, argv, env []string, stdin io.Reader, out io.Writer) (int, error)
+	lookPath func(string) (string, error)
 
 	once   sync.Once
 	params []userParam
@@ -158,6 +169,9 @@ func (r *itemReader) read(ctx context.Context, q protocol.ItemQuery) (string, er
 	name, p := protocol.ParseItemKey(q.Key)
 	if name == "system.run" {
 		return "", errors.New("system.run is uitgeschakeld in ClusterForge")
+	}
+	if name == protocol.ScriptItemKey {
+		return r.runScript(ctx, q.Script)
 	}
 	if f, ok := nativeItems[name]; ok {
 		return f(ctx, r, p)

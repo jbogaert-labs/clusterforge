@@ -20,6 +20,9 @@ export type MonLinkInput = components["schemas"]["MonLinkInput"];
 export type MonHost = components["schemas"]["MonHost"];
 export type MonDeviceInput = components["schemas"]["MonDeviceInput"];
 export type MonDevice = components["schemas"]["MonDevice"];
+export type MonScript = components["schemas"]["MonScript"];
+export type MonScriptInput = components["schemas"]["MonScriptInput"];
+export type MonScriptRun = { value: string; error?: string; took_ms: number };
 export type MonHostInput = components["schemas"]["MonHostInput"];
 export type MonTag = components["schemas"]["MonTag"];
 export type MonMacro = components["schemas"]["MonMacro"];
@@ -186,7 +189,8 @@ export function useMonProblems(resolved: boolean) {
 export function useMonDashQuery(b: MonDashQueryInput | null, refetch: number) {
   return useQuery({
     queryKey: [...root, "dash-query", b],
-    queryFn: () => call<MonDashQueryResult>("POST", "/monitor/dashboards/query", b),
+    queryFn: () =>
+      call<MonDashQueryResult>("POST", "/monitor/dashboards/query", b),
     enabled: !!b,
     refetchInterval: refetch || false,
     placeholderData: (prev) => prev,
@@ -362,7 +366,10 @@ export function useMonAlertDeliveries(ref: string | null, poll: boolean) {
   return useQuery({
     queryKey: [...root, "alert-deliveries", ref],
     queryFn: () =>
-      call<MonAlertDeliveries>("GET", `/monitor/alert-deliveries?ref=${encodeURIComponent(ref ?? "")}`),
+      call<MonAlertDeliveries>(
+        "GET",
+        `/monitor/alert-deliveries?ref=${encodeURIComponent(ref ?? "")}`,
+      ),
     enabled: !!ref,
     refetchInterval: poll ? 3000 : false,
   });
@@ -438,6 +445,13 @@ export function useMonMaintenances() {
   });
 }
 
+export function useMonScripts() {
+  return useQuery({
+    queryKey: [...root, "scripts"],
+    queryFn: () => call<MonScript[]>("GET", "/monitor/scripts"),
+  });
+}
+
 export function useMonActions() {
   return useQuery({
     queryKey: [...root, "actions"],
@@ -504,6 +518,18 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
 }
 
 export const monApi = {
+  createScript: (b: MonScriptInput) =>
+    call<MonScript>("POST", "/monitor/scripts", b),
+  updateScript: (id: string, b: MonScriptInput) =>
+    call<MonScript>("PUT", `/monitor/scripts/${id}`, b),
+  deleteScript: (id: string) => call<void>("DELETE", `/monitor/scripts/${id}`),
+  approveScript: (id: string, sha256: string) =>
+    call<MonScript>("POST", `/monitor/scripts/${id}/approve`, { sha256 }),
+  testScript: (id: string, hostId: string, args: string[]) =>
+    call<MonScriptRun>("POST", `/monitor/scripts/${id}/test`, {
+      host_id: hostId,
+      args,
+    }),
   addDevice: (b: MonDeviceInput) =>
     call<MonDevice>("POST", "/monitor/devices", b),
   sendAlertTest: (actionId: string) =>

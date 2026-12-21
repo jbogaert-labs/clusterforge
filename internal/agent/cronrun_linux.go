@@ -54,8 +54,15 @@ func chownTo(p, name string) error {
 // runArgvEnv draait argv als name (leeg is de eigen gebruiker), met extra
 // omgevingsvariabelen; afloop van ctx stopt de hele procesgroep.
 func runArgvEnv(ctx context.Context, name string, argv, extra []string, out io.Writer) (int, error) {
+	return runArgvEnvIn(ctx, name, argv, extra, nil, out)
+}
+
+// runArgvEnvIn is runArgvEnv with stdin: a script item reads its program
+// from stdin, so no file has to be written for the user it runs as.
+func runArgvEnvIn(ctx context.Context, name string, argv, extra []string, stdin io.Reader, out io.Writer) (int, error) {
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Stdout, cmd.Stderr = out, out
+	cmd.Stdin = stdin
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	env := []string{"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C.UTF-8"}
 	env = append(env, extra...)

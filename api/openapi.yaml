@@ -2544,6 +2544,123 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /monitor/scripts:
+    get:
+      operationId: listMonitorScripts
+      summary: Monitoring scripts for the item cf.script (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonScript" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorScript
+      summary: Add a monitoring script; it runs only after approval (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonScriptInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonScript" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/scripts/{scriptId}:
+    parameters:
+      - { name: scriptId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorScript
+      summary: Change a monitoring script; a change of content, interpreter or privilege takes the approval away (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonScriptInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonScript" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorScript
+      summary: Delete a monitoring script (admin)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/scripts/{scriptId}/approve:
+    parameters:
+      - { name: scriptId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: approveMonitorScript
+      summary: Approve the current content of a script, given by its SHA-256 (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sha256]
+              properties:
+                sha256: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonScript" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/scripts/{scriptId}/test:
+    parameters:
+      - { name: scriptId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: testMonitorScript
+      summary: Run an approved script once on the agent of a host (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [host_id]
+              properties:
+                host_id: { type: string, format: uuid }
+                args: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [value, took_ms]
+                properties:
+                  value: { type: string }
+                  error: { type: string }
+                  took_ms: { type: number }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/devices:
     post:
       operationId: addMonitorDevice
@@ -26392,6 +26509,33 @@ components:
         tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
         enabled: { type: boolean }
         proxy: { type: string, nullable: true, description: "Fix the proxy of this host; empty lets ClusterForge choose, absent leaves it" }
+    MonScriptInput:
+      type: object
+      required: [name, interpreter, content]
+      properties:
+        name: { type: string, description: "Used in the item key cf.script[<name>,<args>]" }
+        description: { type: string }
+        interpreter: { type: string, enum: [sh, bash, python3, node] }
+        content: { type: string }
+        timeout: { type: integer, minimum: 1, maximum: 60, description: Seconds; default 10 }
+        privileged: { type: boolean, description: "Run as the agent user instead of nobody" }
+    MonScript:
+      type: object
+      required: [id, name, description, interpreter, content, sha256, timeout, privileged, approved, approved_by, approved_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        interpreter: { type: string, enum: [sh, bash, python3, node] }
+        content: { type: string }
+        sha256: { type: string }
+        timeout: { type: integer }
+        privileged: { type: boolean }
+        approved: { type: boolean, description: The current content is approved }
+        approved_by: { type: string }
+        approved_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     MonDeviceInput:
       type: object
       properties:

@@ -21,6 +21,10 @@ func runArgvEnv(context.Context, string, []string, []string, io.Writer) (int, er
 	return -1, errCronLinux
 }
 
+func runArgvEnvIn(context.Context, string, []string, []string, io.Reader, io.Writer) (int, error) {
+	return -1, errCronLinux
+}
+
 func chownTo(string, string) error { return errCronLinux }
 
 func keepOwner(string, os.FileInfo) {}

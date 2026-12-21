@@ -41,7 +41,42 @@ type ItemQuery struct {
 	Key string `json:"key"`
 	// Timeout in seconds for a UserParameter; 0 means 3, at most 30.
 	Timeout int `json:"timeout,omitempty"`
+	// Script is the approved script for the key cf.script[<name>,...].
+	Script *ItemScript `json:"script,omitempty"`
 }
+
+// ScriptItemsSince is the first protocol version that runs script items
+// (cf.script with ItemQuery.Script).
+const ScriptItemsSince = 74
+
+// ScriptItemKey is the item key of a script item: cf.script[<name>,<args>].
+const ScriptItemKey = "cf.script"
+
+// ItemScript is a monitoring script that an administrator approved. The
+// agent runs it only when the SHA-256 of Content matches SHA256, with the
+// interpreter named here, as nobody unless Privileged, with Timeout and
+// resource limits; its output is the item value.
+type ItemScript struct {
+	Name        string   `json:"name"`
+	Interpreter string   `json:"interpreter"`
+	Content     string   `json:"content"`
+	SHA256      string   `json:"sha256"`
+	Args        []string `json:"args,omitempty"`
+	Timeout     int      `json:"timeout"`
+	Privileged  bool     `json:"privileged,omitempty"`
+}
+
+// ScriptInterpreters are the interpreters a script item may use.
+var ScriptInterpreters = []string{"sh", "bash", "python3", "node"}
+
+const (
+	// MaxScriptBytes bounds the content of a script.
+	MaxScriptBytes = 256 << 10
+	// MaxScriptTimeout bounds the run time of a script in seconds.
+	MaxScriptTimeout = 60
+	// MaxScriptArgs bounds the arguments of a script item.
+	MaxScriptArgs = 9
+)
 
 // ItemsResponse holds a value or an error per key, in the order asked.
 type ItemsResponse struct {

@@ -1,6 +1,8 @@
 package templates
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
@@ -37,6 +39,10 @@ func cfContext(t *testing.T, input map[string]any, node int) (*Template, Context
 
 func TestRenderClusterForge(t *testing.T) {
 	tpl, c := cfContext(t, nil, 1)
+	// The store login (security review CF-04) is derived from the cluster
+	// and its secrets, the same on every node.
+	h := sha256.Sum256([]byte("clusterforge store login clusterforge dbWachtwoord123 geheim12"))
+	storePW := hex.EncodeToString(h[:])
 	if c.Params["nodes"] != 3 || c.Params["scanner"] != true || c.Params["vm_retention"] != "90d" || c.Params["sync_minutes"] != 5 {
 		t.Fatalf("standaarden: %+v", c.Params)
 	}
@@ -48,12 +54,12 @@ func TestRenderClusterForge(t *testing.T) {
 	}
 	for path, want := range map[string][]string{
 		"/etc/cf-clusterforge/base.env": {"CF_DATABASE_URL=postgres://clusterforge:dbWachtwoord123@192.0.2.61:5432,127.0.0.1:5432/clusterforge?sslmode=disable&target_session_attrs=any&connect_timeout=3",
-			"CF_NATS_ADVERTISE=192.0.2.60", "CF_VICTORIAMETRICS_URL=http://127.0.0.1:8428",
-			"CF_VICTORIAMETRICS_MIRRORS=http://192.0.2.63:8428,http://192.0.2.64:8428", "CF_SELF_CLUSTER=clusterforge",
+			"CF_NATS_ADVERTISE=192.0.2.60", "CF_VICTORIAMETRICS_URL=http://cf:" + storePW + "@127.0.0.1:8428",
+			"CF_VICTORIAMETRICS_MIRRORS=http://cf:" + storePW + "@192.0.2.63:8428,http://cf:" + storePW + "@192.0.2.64:8428", "CF_SELF_CLUSTER=clusterforge",
 			"CF_MASTER_KEY_FILE=/etc/clusterforge/master.key", "CF_HTTP_BIND=0.0.0.0"},
 		"/opt/cf-clusterforge/compose.yaml": {"network_mode: host", "env_file: /etc/cf-clusterforge/server.env", `restart: "no"`,
 			"/etc/cf-clusterforge/master.key:/etc/clusterforge/master.key:ro", "image: ${CF_IMAGE}-scanner", "cf-clusterforge-server"},
-		"/opt/cf-clusterforge/vm.yaml":                   {"-retentionPeriod=90d", "-httpListenAddr=:8428", "/var/lib/cf-clusterforge/vm:/victoria-metrics-data"},
+		"/opt/cf-clusterforge/vm.yaml":                   {"-retentionPeriod=90d", "-httpListenAddr=:8428", "/var/lib/cf-clusterforge/vm:/victoria-metrics-data", "-httpAuth.username=cf", "-httpAuth.password=" + storePW},
 		"/etc/keepalived/keepalived.conf":                {"virtual_router_id 70", "192.0.2.60/24 dev eth0", "nopreempt", "include /etc/keepalived/conf.d/*.conf", `script "/usr/local/lib/clusterforge/clusterforge-ctl.sh check"`},
 		"/etc/systemd/system/cf-clusterforge.service":    {"ExecStart=/usr/local/lib/clusterforge/clusterforge-ctl.sh up", "BindsTo=keepalived.service"},
 		"/etc/systemd/system/cf-clusterforge-vm.service": {"WantedBy=multi-user.target", "vm.yaml"},
@@ -79,8 +85,27 @@ func TestRenderClusterForge(t *testing.T) {
 	if strings.Contains(files2["/opt/cf-clusterforge/compose.yaml"], "\n  scanner:") {
 		t.Error("scanner zonder param")
 	}
-	if !strings.Contains(files2["/etc/cf-clusterforge/base.env"], "CF_VICTORIAMETRICS_MIRRORS=http://192.0.2.62:8428,http://192.0.2.64:8428") {
+	if !strings.Contains(files2["/etc/cf-clusterforge/base.env"], "CF_VICTORIAMETRICS_MIRRORS=http://cf:"+storePW+"@192.0.2.62:8428,http://cf:"+storePW+"@192.0.2.64:8428") {
 		t.Errorf("spiegels op node 2:\n%s", files2["/etc/cf-clusterforge/base.env"])
+	}
+	// Monitoring: the proxy, VictoriaLogs and the trends use the same login.
+	_, c3 := cfContext(t, map[string]any{"monitoring": true}, 1)
+	files3, _ := npmFiles(t, tpl, c3)
+	for _, w := range []string{"http://cf:" + storePW + "@127.0.0.1:9428", "http://cf:" + storePW + "@127.0.0.1:8428", "-httpListenAddr=:9428\", \"-storageDataPath=/victoria-logs-data\", \"-httpAuth.username=cf\""} {
+		if !strings.Contains(files3["/opt/cf-clusterforge/mon.yaml"], w) {
+			t.Errorf("mon.yaml mist %q:\n%s", w, files3["/opt/cf-clusterforge/mon.yaml"])
+		}
+	}
+	if !strings.Contains(files3["/etc/cf-clusterforge/base.env"], "CF_MON_TRENDS_URL=http://cf:"+storePW+"@127.0.0.1:8429") {
+		t.Errorf("trends zonder login:\n%s", files3["/etc/cf-clusterforge/base.env"])
+	}
+	// store_login off: as before, no login anywhere.
+	_, c4 := cfContext(t, map[string]any{"monitoring": true, "store_login": false}, 1)
+	files4, _ := npmFiles(t, tpl, c4)
+	for _, f := range []string{"/opt/cf-clusterforge/vm.yaml", "/opt/cf-clusterforge/mon.yaml", "/etc/cf-clusterforge/base.env"} {
+		if strings.Contains(files4[f], storePW) || strings.Contains(files4[f], "httpAuth") {
+			t.Errorf("%s met login zonder store_login:\n%s", f, files4[f])
+		}
 	}
 	syncs, err := tpl.RenderSyncs(c)
 	if err != nil {

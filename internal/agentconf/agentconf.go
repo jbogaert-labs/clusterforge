@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -73,7 +74,43 @@ type Endpoints struct {
 	// ServerDefault en NatsDefault zijn de adressen zonder instelling.
 	ServerDefault string
 	NatsDefault   string
+	// TLSURL is the address of the server's own HTTPS listener for agents
+	// (CF_TLS_LISTEN), empty when it is off or no internal address is
+	// known. Pin is the public key pin of its certificate. Pin is only
+	// meaningful for a ServerURL on that listener: PinFor gives it.
+	TLSURL string
+	Pin    string
 }
+
+// PinFor is the key pin an agent needs for server: the pin of the HTTPS
+// listener when server points to it, otherwise empty (a reverse proxy
+// with a certificate of a real authority needs none).
+func (e Endpoints) PinFor(server string) string {
+	if e.TLSURL == "" || e.Pin == "" {
+		return ""
+	}
+	if s := strings.TrimRight(server, "/"); s == e.TLSURL || strings.HasPrefix(s, e.TLSURL+"/") {
+		return e.Pin
+	}
+	return ""
+}
+
+// PinFor is the key pin for an agent address that points to the HTTPS
+// listener of this server: https on the TLS port. Deploy and the Proxmox
+// bootstrap put it in enroll.json, so a new agent trusts only this key.
+func (s *Service) PinFor(server string) string {
+	if s.TLSPort <= 0 || s.Pin == "" {
+		return ""
+	}
+	u, err := url.Parse(strings.TrimSpace(server))
+	if err != nil || u.Scheme != "https" || u.Port() != strconv.Itoa(s.TLSPort) {
+		return ""
+	}
+	return s.Pin
+}
+
+// Insecure says whether agents enrol over plain HTTP with this address.
+func (e Endpoints) Insecure() bool { return strings.HasPrefix(e.ServerURL, "http://") }
 
 // Service houdt de adressen bij en zet agents om.
 type Service struct {
@@ -91,6 +128,10 @@ type Service struct {
 	HTTPPort     int
 	NATSPort     int
 	HTTPLoopback bool
+	// TLSPort is the port of the HTTPS listener (0 is off) and Pin the
+	// public key pin of its certificate.
+	TLSPort int
+	Pin     string
 	// Poll is hoe vaak een omzetting kijkt of de node terug is; Back hoe
 	// lang een node daarover mag doen. RollbackAfter is na hoeveel tijd de
 	// terugvaltimer op de node afgaat.
@@ -148,6 +189,9 @@ func (s *Service) Endpoints(ctx context.Context, requestHost string) (Endpoints,
 	e := Endpoints{ServerSetting: set.ServerUrl, NatsSetting: set.NatsUrl}
 	if h := s.advertiseHost(); h != "" && !s.HTTPLoopback {
 		e.ServerDefault = "http://" + net.JoinHostPort(h, strconv.Itoa(s.HTTPPort))
+	}
+	if h := s.advertiseHost(); h != "" && s.TLSPort > 0 && !s.HTTPLoopback {
+		e.TLSURL, e.Pin = "https://"+net.JoinHostPort(h, strconv.Itoa(s.TLSPort)), s.Pin
 	}
 	if a := strings.TrimSpace(s.Advertise); a != "" {
 		e.NatsDefault, _ = protocol.NormalizeNatsURL(a, s.NATSPort)
@@ -382,6 +426,9 @@ type params struct {
 	ClusterName string      `json:"cluster_name,omitempty"`
 	ServerURL   string      `json:"server_url,omitempty"`
 	NatsURL     string      `json:"nats_url"`
+	// Pin is the key pin of ServerURL when that is ClusterForge's own
+	// HTTPS listener (security review CF-03).
+	Pin string `json:"pin,omitempty"`
 }
 
 // Start zet per cluster één taak in de wachtrij. Een cluster waar al een
@@ -408,7 +455,7 @@ func (s *Service) Start(ctx context.Context, actor events.Actor, agents []Agent,
 		g.nodes = append(g.nodes, a)
 	}
 	for _, g := range groups {
-		p := params{ClusterName: g.name, ServerURL: e.ServerURL, NatsURL: e.NatsURL}
+		p := params{ClusterName: g.name, ServerURL: e.ServerURL, NatsURL: e.NatsURL, Pin: e.PinFor(e.ServerURL)}
 		for _, a := range g.nodes {
 			p.NodeIDs = append(p.NodeIDs, a.NodeID)
 		}
@@ -544,13 +591,16 @@ func (s *Service) reconfigureNode(ctx context.Context, j *jobs.Job, st *jobs.Ste
 		case !a.Online:
 			st.Logf("overgeslagen: de agent is niet verbonden")
 			return nil
+		case p.Pin != "" && a.Protocol < protocol.ServerPinSince:
+			st.Logf("overgeslagen: protocol %d kent het HTTPS-adres met vastgepinde sleutel nog niet; werk deze agent eerst bij (protocol %d)", a.Protocol, protocol.ServerPinSince)
+			return nil
 		}
 		state = stepState{SentAt: s.Now(), FromServer: a.ServerURL, FromNats: a.NatsURL}
 		st.Logf("van NATS %s en server %s naar NATS %s en server %s", a.NatsURL, or(a.ServerURL, "(leeg)"), p.NatsURL, or(p.ServerURL, "(ongewijzigd)"))
 		cmd := protocol.Command{
 			ID: "reconfigure-" + j.ID.String() + "-" + r.ID.String(), Action: protocol.CmdAgentReconfigure,
 			Deadline: state.SentAt.Add(protocol.ReconfigureTimeout), Reason: j.Title,
-			Reconfigure: &protocol.AgentReconfigure{ServerURL: p.ServerURL, NatsURL: p.NatsURL},
+			Reconfigure: &protocol.AgentReconfigure{ServerURL: p.ServerURL, NatsURL: p.NatsURL, Pin: p.Pin},
 		}
 		cctx, cancel := context.WithTimeout(ctx, protocol.ReconfigureTimeout+30*time.Second)
 		res, err := s.bus.Command(cctx, r.ID, cmd)
@@ -683,12 +733,16 @@ func (s *Service) EnsureServerURL(ctx context.Context, logf func(string, ...any)
 		WHERE a.node_id = $1 AND a.revoked_at IS NULL`, node).Scan(&proto, &host); err != nil || int(proto) < protocol.ReconfigureSince {
 		return
 	}
+	pin := e.PinFor(e.ServerURL)
+	if pin != "" && int(proto) < protocol.ServerPinSince {
+		return
+	}
 	logf("de agent haalt bestanden van %s; eerst omzetten naar het interne adres %s", cur.ServerUrl, e.ServerURL)
 	sent := s.Now()
 	cmd := protocol.Command{
 		ID: "reconfigure-server-" + uuid.NewString(), Action: protocol.CmdAgentReconfigure,
 		Deadline: sent.Add(protocol.ReconfigureTimeout), Reason: reason,
-		Reconfigure: &protocol.AgentReconfigure{ServerURL: e.ServerURL},
+		Reconfigure: &protocol.AgentReconfigure{ServerURL: e.ServerURL, Pin: pin},
 	}
 	cctx, cancel := context.WithTimeout(ctx, protocol.ReconfigureTimeout+30*time.Second)
 	res, err := s.bus.Command(cctx, node, cmd)

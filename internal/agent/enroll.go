@@ -32,6 +32,10 @@ type EnrollOptions struct {
 	// onderscheppen, kan zich dan als ClusterForge voordoen en commando's
 	// als root naar de node sturen; daarom alleen op uitdrukkelijke vraag.
 	AllowHTTP bool
+	// Pin is the public key pin of the server's own HTTPS listener
+	// (sha256//...): the agent then trusts exactly that key, without a
+	// certificate authority (security review CF-03).
+	Pin string
 	// Claim meldt aan zonder token, voor een CT uit een CT-template: dat
 	// lukt alleen als een uitrol op deze hostname wacht (ErrNotClaimed
 	// anders). Token blijft dan leeg.
@@ -90,7 +94,13 @@ func Enroll(ctx context.Context, o EnrollOptions) (*Config, error) {
 	if o.HTTPClient != nil {
 		client = o.HTTPClient
 	}
-	if o.CAFile != "" {
+	if o.Pin != "" {
+		if !strings.HasPrefix(server, "https://") {
+			return nil, errors.New("een vastgepinde sleutel (-fingerprint) hoort bij een https-adres")
+		}
+		client = &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{TLSClientConfig: protocol.PinnedKeyTLSConfig(o.Pin), Proxy: http.ProxyFromEnvironment}}
+	}
+	if o.CAFile != "" && o.Pin == "" {
 		pem, err := os.ReadFile(o.CAFile)
 		if err != nil {
 			return nil, err
@@ -139,7 +149,7 @@ func Enroll(ctx context.Context, o EnrollOptions) (*Config, error) {
 	}
 	return &Config{
 		ServerURL: server, AgentID: er.AgentID, NodeID: er.NodeID, NatsURL: er.NatsURL,
-		NatsCertSHA256: er.NatsCertSHA256, NkeySeed: string(seed),
+		NatsCertSHA256: er.NatsCertSHA256, NkeySeed: string(seed), ServerPin: pinForm(o.Pin),
 	}, nil
 }
 
@@ -148,4 +158,12 @@ func tokenFor(o EnrollOptions) string {
 		return ""
 	}
 	return strings.TrimSpace(o.Token)
+}
+
+// pinForm stores a pin in the sha256// form, or nothing.
+func pinForm(pin string) string {
+	if pin = protocol.NormalizePin(pin); pin == "" {
+		return ""
+	}
+	return "sha256//" + pin
 }

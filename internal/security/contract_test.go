@@ -40,6 +40,25 @@ func TestContractDrafts(t *testing.T) {
 	if ds := ContractDrafts(safe, plan[2:]); len(ds) != 0 {
 		t.Fatalf("safe node: %v", keys(ds))
 	}
+	// Security review CF-04, CF-16: internal ports open to the LAN.
+	lan := []contractEntry{
+		{Proto: "tcp", Port: "4567", Class: "lan", State: "open"},
+		{Proto: "tcp", Port: "9428", Class: "any", State: "open"},
+		{Proto: "tcp", Port: "8428", Class: "lan", State: "open", Label: "ClusterForge VictoriaMetrics"},
+		{Proto: "tcp", Port: "8428", Class: "lan", State: "open"},
+		{Proto: "tcp", Port: "2379", Class: "cluster", State: "open"},
+		{Proto: "tcp", Port: "4444", Class: "lan", State: "closed"},
+	}
+	got = keys(ContractDrafts(nil, lan))
+	want = []string{"lan-4567/middel", "lan-9428/middel", "lan-8428/middel"}
+	if len(got) != len(want) {
+		t.Fatalf("lan drafts: %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("lan drafts: %v, want %v", got, want)
+		}
+	}
 	mount := &protocol.SeaweedFacts{Processes: []protocol.SeaweedProcess{{Role: "mount"}}}
 	if ds := ContractDrafts(mount, nil); len(ds) != 0 {
 		t.Fatalf("mount only: %v", keys(ds))

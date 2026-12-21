@@ -353,6 +353,14 @@ func (s *Server) writeCommand(w http.ResponseWriter, r *http.Request, id uuid.UU
 	if out.Revisions == nil {
 		out.Revisions = out.Revisions[:0:0]
 	}
+	// A read-only user sees what a saved command does, with passwords,
+	// tokens and keys masked (security review CF-20).
+	if p, _ := principalFrom(ctx); p.User.Role != store.UserRoleAdmin {
+		out.Script = protocol.MaskSecrets(out.Script)
+		for i := range out.Revisions {
+			out.Revisions[i].Script = protocol.MaskSecrets(out.Revisions[i].Script)
+		}
+	}
 	writeJSON(w, code, out)
 }
 

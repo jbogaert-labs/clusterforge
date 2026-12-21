@@ -6,8 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
+	"time"
+
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 const (
@@ -30,6 +34,19 @@ type Config struct {
 	NatsURL        string `json:"nats_url"`
 	NatsCertSHA256 string `json:"nats_cert_sha256"`
 	NkeySeed       string `json:"nkey_seed"`
+	// ServerPin is the public key pin of ServerURL when that is the
+	// server's own HTTPS listener (sha256// form, as curl takes it); the
+	// agent then trusts only that key for downloads and tests.
+	ServerPin string `json:"server_pin,omitempty"`
+}
+
+// ServerClient is the HTTP client for ServerURL: pinned to ServerPin when
+// there is one, the default client otherwise.
+func (c *Config) ServerClient(timeout time.Duration) *http.Client {
+	if c == nil || c.ServerPin == "" {
+		return &http.Client{Timeout: timeout}
+	}
+	return &http.Client{Timeout: timeout, Transport: &http.Transport{TLSClientConfig: protocol.PinnedKeyTLSConfig(c.ServerPin), Proxy: http.ProxyFromEnvironment}}
 }
 
 func LoadConfig(path string) (*Config, error) {
@@ -88,12 +105,16 @@ type EnrollFile struct {
 	// AllowHTTP: ClusterForge zelf schreef het bestand met een http-adres
 	// dat de beheerder zo instelde.
 	AllowHTTP bool `json:"allow_http,omitempty"`
+	// Pin is the public key pin of an https server on ClusterForge's own
+	// listener (security review CF-03).
+	Pin string `json:"pin,omitempty"`
 }
 
 // ClaimFile is de inhoud van DefaultClaimPath.
 type ClaimFile struct {
 	Server    string `json:"server"`
 	AllowHTTP bool   `json:"allow_http,omitempty"`
+	Pin       string `json:"pin,omitempty"`
 }
 
 func LoadClaimFile(path string) (*ClaimFile, error) {

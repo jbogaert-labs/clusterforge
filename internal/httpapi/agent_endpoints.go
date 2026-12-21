@@ -133,6 +133,10 @@ func toAPIAgentEndpoints(ov agentconf.Overview) gen.AgentEndpointsOverview {
 		NatsUrl: e.NatsURL, NatsSource: gen.AgentEndpointsOverviewNatsSource(e.NatsSource),
 		ServerSetting: e.ServerSetting, NatsSetting: e.NatsSetting, ServerDefault: e.ServerDefault, NatsDefault: e.NatsDefault,
 		Protocol: protocol.ReconfigureSince, Agents: make([]gen.AgentEndpointAgent, 0, len(ov.Agents)),
+		TlsUrl: e.TLSURL, PinProtocol: protocol.ServerPinSince,
+	}
+	if e.Pin != "" {
+		out.Pin = "sha256//" + protocol.NormalizePin(e.Pin)
 	}
 	for _, a := range ov.Agents {
 		out.Agents = append(out.Agents, gen.AgentEndpointAgent{

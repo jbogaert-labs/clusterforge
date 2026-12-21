@@ -289,16 +289,41 @@ func (s *Server) aiAPIState(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// aiReadAllow are the parts of the API (the first path segment after
+// /api/v1) that a token with ai.read may read, as a read-only user. Every
+// other part is denied, so a route added later is not readable by an AI
+// tool until someone decides it should be (security review CF-19).
+// TestAIReadDecisions fails when a GET route has no decision.
+var aiReadAllow = []string{
+	"about", "agent-endpoints", "agent-upgrades", "agents", "aiverslag", "attention", "auto-brakes", "auto-changes",
+	"backup-plan", "backup-sandboxes", "backups", "blueprints", "capacity", "certificates", "cloudflare", "clusters",
+	"component-templates", "cron-jobs", "cron-runs", "cronjobs", "crowdsec", "databases", "dependencies",
+	"dependency-graph", "deploy", "deployments", "disaster-scenarios", "disk", "disk-wear", "docker", "docker-subnets",
+	"docs", "drift-ignores", "failover-tests", "firewall", "firewall-requirements", "game-mode", "game-modes", "gitops",
+	"heal", "health", "home-apps", "impact", "incidents", "info", "jobs", "kubernetes", "locale", "logs", "map",
+	"monitor", "nav", "node-links", "nodes", "notify", "notify-central", "ntfy", "ollama-access", "openapi.yaml",
+	"opnsense", "pbs", "pbs-orphans", "plugins", "precopies", "proxmox", "publish", "pve", "pve-hosts", "recipes",
+	"replacements", "reports", "resources", "risk", "runbook-steps", "seaweed-check", "security", "self-location",
+	"service-down", "services", "settings", "soc", "stacks", "templates", "test-runs", "truenas", "update-snapshots",
+	"updates", "upkeep", "vip-advice", "vips", "week", "week-report", "zabbix", "zabbix-agents", "zabbix-problem",
+	"zabbix-templates", "zfs",
+}
+
 // aiReadDeny zijn de delen van de API die de AI niet leest: wie er
 // inlogt en hoe, sleutels en tokens, exports en downloads, de assistenten
-// zelf en de live stream.
+// zelf en de live stream. They are checked before aiReadAllow, so a deeper
+// path below an allowed part can still be denied.
 var aiReadDeny = []string{
 	"/auth", "/users", "/enrollment-tokens", "/api-tokens", "/security/import-tokens", "/security/oidc",
-	"/audit/export", "/audit/archive", "/docs/download", "/publish/logins", "/ai", "/assistant", "/stream",
+	"/audit", "/docs/download", "/publish/logins", "/ai", "/assistant", "/stream",
 	// De geheimen van ModLab (naam en laatste 4 tekens; plugin modlab).
 	"/modlab",
 	// De geheimen van Lokale AI (plugin lokale-ai).
 	"/lokale-ai",
+	// The content of node configuration files and backups (CF-01), saved
+	// scripts (CF-20), the database console, crash reports with stack
+	// traces and the self-hosting move.
+	"/config-files", "/config-backups", "/commands", "/database-console", "/crash-reports", "/self",
 }
 
 // aiReadDenySegments: een deel van een pad dat een console, een download
@@ -320,7 +345,8 @@ func aiReadDenied(p string) bool {
 			return true
 		}
 	}
-	return false
+	first, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/")
+	return !slices.Contains(aiReadAllow, first)
 }
 
 // aiReadLogs: een pad met logs (zoals /kubernetes/clusters/{id}/logs of

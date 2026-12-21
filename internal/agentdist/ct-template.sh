@@ -27,6 +27,7 @@ REPLACE=0
 ALLOW_HTTP=0
 ASK_PASSWORD=0
 SSH_KEYS=""
+FPR=""
 
 usage() {
 	cat >&2 <<'EOF'
@@ -35,6 +36,8 @@ gebruik: ct-template.sh --server https://clusterforge.example [opties]
   --server URL         adres van ClusterForge; daar komt cf-agent vandaan, en
                        daar melden de CT's zich aan
   --allow-http         een http-adres toestaan (alleen in een vertrouwd netwerk)
+  --fingerprint PIN    sha256//... key pin of ClusterForge's own HTTPS
+                       listener (self-signed); only that key is trusted
   --vmid N             nummer van de template (standaard 9100)
   --storage NAAM       storage voor de schijf (standaard local-lvm); met gedeelde
                        storage (Ceph, NFS) kan ClusterForge op elke host klonen
@@ -77,6 +80,7 @@ main() {
 		--name) NAME="$2" ;;
 		--ostemplate) OSTEMPLATE="$2" ;;
 		--ssh-keys) SSH_KEYS="$2" ;;
+		--fingerprint) FPR="${2#sha256//}" ;;
 		*) echo "onbekende optie: $1" >&2; usage ;;
 		esac
 		shift 2
@@ -89,6 +93,10 @@ main() {
 	http://*) [ "$ALLOW_HTTP" = 1 ] || fail "--server gebruikt http: dat is onveilig; gebruik https://, of voeg --allow-http toe in een vertrouwd netwerk" ;;
 	*) fail "--server moet beginnen met https://" ;;
 	esac
+	if [ -n "$FPR" ]; then
+		[[ "$FPR" =~ ^[A-Za-z0-9+/=]+$ ]] || fail "--fingerprint is not a key pin (sha256//...)"
+		[[ "$SERVER" == https://* ]] || fail "--fingerprint needs an https:// server"
+	fi
 	[ "$(id -u)" = 0 ] || fail "draai dit script als root op een Proxmox-host"
 	command -v pct >/dev/null 2>&1 || fail "pct ontbreekt; dit script hoort op een Proxmox-host"
 	[[ "$VMID" =~ ^[0-9]+$ ]] && [ "$VMID" -ge 100 ] || fail "--vmid moet een getal vanaf 100 zijn"
@@ -136,8 +144,12 @@ main() {
 	trap 'rm -rf "$TMP"' EXIT
 
 	echo "==> cf-agent downloaden van $SERVER"
-	curl -fsSL "$SERVER/downloads/cf-agent-linux-amd64" -o "$TMP/cf-agent"
-	curl -fsSL "$SERVER/downloads/cf-agent-linux-amd64.sha256" -o "$TMP/cf-agent.sha256"
+	CURL=(curl -fsSL)
+	# Self-signed: the pinned key replaces the check against the system
+	# authorities (-k); curl still refuses any other key.
+	[ -z "$FPR" ] || CURL=(curl -fsSL -k --pinnedpubkey "sha256//$FPR")
+	"${CURL[@]}" "$SERVER/downloads/cf-agent-linux-amd64" -o "$TMP/cf-agent"
+	"${CURL[@]}" "$SERVER/downloads/cf-agent-linux-amd64.sha256" -o "$TMP/cf-agent.sha256"
 	[ "$(cut -d' ' -f1 "$TMP/cf-agent.sha256")" = "$(sha256sum "$TMP/cf-agent" | cut -d' ' -f1)" ] ||
 		fail "checksum van cf-agent klopt niet"
 	chmod 0755 "$TMP/cf-agent"
@@ -145,6 +157,8 @@ main() {
 
 	if [ "$ALLOW_HTTP" = 1 ]; then
 		printf '{"server": "%s", "allow_http": true}\n' "$SERVER" >"$TMP/claim.json"
+	elif [ -n "$FPR" ]; then
+		printf '{"server": "%s", "pin": "sha256//%s"}\n' "$SERVER" "$FPR" >"$TMP/claim.json"
 	else
 		printf '{"server": "%s"}\n' "$SERVER" >"$TMP/claim.json"
 	fi

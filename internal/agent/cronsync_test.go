@@ -350,6 +350,15 @@ func TestSyncReceiveRefuses(t *testing.T) {
 		"optie":         {nodeSrc, "rsync --server --rsync-path=/bin/sh . " + data},
 		"shell":         {nodeSrc, "rsync --server . " + data + "; rm -rf /"},
 		"ander program": {nodeSrc, "sh -c id"},
+		// Security review CF-02: options that rrsync refuses for a
+		// restricted directory, and letters rsync does not know.
+		"protect-args":  {nodeSrc, "rsync --server -slogDtpre.iLsfxCIvu . " + data},
+		"protect-args2": {nodeSrc, "rsync --server -logDtpre.iLsfxCIvu -s . " + data},
+		"keep-dirlinks": {nodeSrc, "rsync --server -logDtprKe.iLsfxCIvu . " + data},
+		"copy-links":    {nodeSrc, "rsync --server -Llogtpre.iLsfxCIvu . " + data},
+		"copy-dirlinks": {nodeSrc, "rsync --server -klogDtpre.iLsfxCIvu . " + data},
+		"onbekend":      {nodeSrc, "rsync --server -logDtpZe.iLsfxCIvu . " + data},
+		"lege groep":    {nodeSrc, "rsync --server - . " + data},
 	} {
 		ran = nil
 		if code := r.Main(tc.from, tc.cmd); code != 3 || ran != nil {
@@ -358,6 +367,20 @@ func TestSyncReceiveRefuses(t *testing.T) {
 	}
 	if code := r.Main(nodeSrc, "rsync --server -logDtpre.iLsfxCIvu --partial --bwlimit=100 . "+data); code != 0 || len(ran) != 7 {
 		t.Errorf("toegestaan: %d %v", code, ran)
+	}
+	// What rsync 3.2 and 3.4 send for ClusterForge's own option sets
+	// (-a, --no-human-readable, --bwlimit, -B with a number).
+	for _, cmd := range []string{
+		"rsync --server -logDtpre.iLsfxCIvu --bwlimit=100 . " + data,
+		"rsync --server -logDtpre.iLsfxCIvu . " + data,
+		"rsync --server -logDtpr --numeric-ids . " + data,
+		"rsync --server -e.LsfxC . " + data,
+		"rsync --server -B1024 -logDtpre.iLsfxCIvu . " + data,
+	} {
+		ran = nil
+		if code := r.Main(nodeSrc, cmd); code != 0 || ran == nil {
+			t.Errorf("toegestaan %q: %d", cmd, code)
+		}
 	}
 }
 

@@ -106,7 +106,11 @@ func manifestOf(files []file, key []byte) ([]FileEntry, string) {
 }
 
 var (
-	secretPath = regexp.MustCompile(`(^/etc/pve/priv/|^/root/\.ssh/id_|^/etc/ssh/ssh_host_.*_key$|\.(key|pw|pem|p12|pfx|keytab|secret|secrets)$|/private/|^/etc/ssl/private|^/etc/proxmox-backup/(.*\.key|.*shadow.*|token\.shadow)$|^/etc/iscsi/iscsid\.conf$|^/etc/pve/.*\.pw$|credentials)`)
+	secretPath = regexp.MustCompile(`(^/etc/pve/priv/|^/root/\.ssh/id_|^/etc/ssh/ssh_host_.*_key$|\.(key|pw|pem|p12|pfx|keytab|secret|secrets|psk)$|/private/|^/etc/ssl/private|^/etc/proxmox-backup/(.*\.key|.*shadow.*|token\.shadow)$|^/etc/iscsi/iscsid\.conf$|^/etc/pve/.*\.pw$|credentials|` +
+		// Credential files whose format names no key (security review
+		// CF-01): the Postfix SASL map, PPP and davfs2 secrets, the exim
+		// client password file, ssmtp and WireGuard.
+		`(^|/)sasl_passwd(\.db|\.lmdb)?$|^/etc/ppp/(chap|pap)-secrets$|^/etc/davfs2/secrets$|(^|/)passwd\.client$|^/etc/ssmtp/|^/etc/wireguard/)`)
 	privateKey = []byte("PRIVATE KEY-----")
 )
 
@@ -118,17 +122,41 @@ func secretFile(p string, data []byte) bool {
 
 var (
 	// sleutel = waarde in configbestanden (ini, yaml, shell).
-	confSecret = regexp.MustCompile(`(?im)^(\s*[\w.-]*(?:password|passwd|passphrase|secret|token|psk|api[_-]?key|auth[_-]?key|auth_pass|requirepass|masterauth|private[_-]?key|community)[\w.-]*\s*[:= ]\s*)(\S.*)$`)
+	confSecret = regexp.MustCompile(`(?im)^(\s*[\w.-]*(?:password|passwd|passphrase|secret|token|psk|api[_-]?key|auth[_-]?key|auth_?pass|requirepass|masterauth|private[_-]?key|presharedkey|bindpw|community)[\w.-]*\s*[:= ]\s*)(\S.*)$`)
+	// Any setting whose name ends in "key" (SESSION_KEY, JWT_SIGNING_KEY,
+	// ENCRYPTION_KEY): masking a harmless one costs less than showing a
+	// real one.
+	keySecret = regexp.MustCompile(`(?im)^(\s*(?:export\s+)?[\w.-]*key\s*[:=]\s*)(\S.*)$`)
 	// <password>...</password> en dergelijke in config.xml.
-	xmlSecret = regexp.MustCompile(`(?i)(<([\w:-]*(?:password|passwd|secret|psk|prv|privkey|private|token|apikey|api_key|authkey|key)[\w:-]*)(?:\s[^>]*)?>)([^<]+)(</)`)
+	xmlSecret = regexp.MustCompile(`(?i)(<([\w:-]*(?:password|passwd|secret|psk|prv|privkey|private|token|apikey|api_key|authkey|key|bindpw)[\w:-]*|tls)(?:\s[^>]*)?>)([^<]+)(</)`)
 )
 
-// Mask maskeert wachtwoorden in een tekst om te tonen.
+// Mask maskeert wachtwoorden in een tekst om te tonen. It is a courtesy
+// for an administrator who reads a file, never the access control: who may
+// read content is decided before Mask is called.
 func Mask(s string) string {
 	s = protocol.MaskSecrets(s)
 	s = confSecret.ReplaceAllString(s, "${1}***")
+	s = keySecret.ReplaceAllString(s, "${1}***")
 	s = xmlSecret.ReplaceAllString(s, "${1}***${4}")
 	return s
+}
+
+// WithoutContent keeps which files changed and how many lines, and drops
+// the diff text: what a viewer may see of a version.
+func WithoutContent(v DiffView) DiffView {
+	files := make([]FileDiff, len(v.Files))
+	for i, f := range v.Files {
+		if f.Diff != "" {
+			f.Diff = ""
+			if f.Note == "" {
+				f.Note = "alleen een beheerder ziet de inhoud"
+			}
+		}
+		files[i] = f
+	}
+	v.Files = files
+	return v
 }
 
 // FileDiff is het verschil van één bestand tussen twee versies.

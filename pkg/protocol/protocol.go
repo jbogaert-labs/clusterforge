@@ -10,7 +10,12 @@ import (
 
 // Version is de protocolversie. Een agent meldt die bij elke heartbeat, zodat
 // de server geen berichten stuurt die de agent niet kent.
-const Version = 72
+const Version = 73
+
+// ServerPinSince: from this version the agent can enrol against and switch
+// to ClusterForge's own HTTPS listener with the key pinned (agent.json
+// server_pin, reconfigure pin; security review CF-03).
+const ServerPinSince = 73
 
 // SSHFixMergeSince: vanaf deze versie voegt de agent een SSH-oplossing bij
 // een wachtende (één timer), werkt hij met socket-activatie (ssh.socket),

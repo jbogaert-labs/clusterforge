@@ -233,6 +233,12 @@ func TestMoveExport(t *testing.T) {
 	if w := get(token, "dump"); w.Body.String() != "PGDMP-test" {
 		t.Fatalf("dump: %q", w.Body.String())
 	}
+	// Each part goes out once (CF-08): a second download is refused.
+	for _, what := range []string{"meta", "dump"} {
+		if w := get(token, what); w.Code != http.StatusGone || strings.Contains(w.Body.String(), "master_key") {
+			t.Fatalf("second %s: %d %q", what, w.Code, w.Body.String())
+		}
+	}
 	in, err := s.Info(ctx)
 	if err != nil {
 		t.Fatal(err)

@@ -43,6 +43,22 @@ var ContractPorts = []ContractPort{
 	{8080, "SeaweedFS volume server"}, {18080, "SeaweedFS volume server (gRPC)"},
 	{8081, "SeaweedFS volume server"}, {18081, "SeaweedFS volume server (gRPC)"},
 	{8888, "SeaweedFS filer"}, {18888, "SeaweedFS filer (gRPC)"},
+	// Security review CF-04 and CF-16: Galera replication and state
+	// transfer, and the stores of the ClusterForge HA cluster.
+	{4567, "Galera"}, {4568, "Galera (IST)"}, {4444, "Galera (SST)"},
+	{8428, "VictoriaMetrics"}, {8429, "ClusterForge trends"}, {9428, "VictoriaLogs"},
+}
+
+// ClusterOnlyPorts are internal ports that must answer only to the other
+// nodes of the cluster, never to the LAN: none of them has a login of its
+// own that ClusterForge can rely on (security review CF-04, CF-16).
+// VictoriaMetrics (8428) counts only where the ClusterForge template set
+// the rule; a standalone VictoriaMetrics for Grafana is a choice of its
+// owner.
+var ClusterOnlyPorts = []ContractPort{
+	{2379, "etcd"}, {2380, "etcd"},
+	{4567, "Galera"}, {4568, "Galera (IST)"}, {4444, "Galera (SST)"},
+	{8429, "ClusterForge trends"}, {9428, "VictoriaLogs"},
 }
 
 // contractEntry is the part of a firewall plan entry the check reads.
@@ -80,7 +96,27 @@ func ContractDrafts(sw *protocol.SeaweedFacts, plan []contractEntry) []Draft {
 		}
 	}
 	for _, e := range plan {
-		if e.Class != "containers" || e.State == "closed" || e.Proto != "tcp" {
+		if e.State == "closed" || e.Proto != "tcp" {
+			continue
+		}
+		if e.Class == "lan" || e.Class == "any" {
+			ports := ClusterOnlyPorts
+			if strings.HasPrefix(e.Label, "ClusterForge ") {
+				ports = append(slices.Clone(ports), ContractPort{8428, "VictoriaMetrics"})
+			}
+			for _, cp := range ports {
+				if !portIn(e.Port, cp.Port) {
+					continue
+				}
+				out = append(out, Draft{Kind: KindContract, Key: "lan-" + strconv.Itoa(cp.Port), Severity: SevMedium,
+					Title:   fmt.Sprintf("%s (%d) open voor het netwerk", cp.Service, cp.Port),
+					Summary: fmt.Sprintf("Het firewallplan laat poort %d (%s) toe vanaf het netwerk, niet alleen vanaf de clusternodes. Deze dienst heeft geen eigen login waarop ClusterForge kan rekenen.", cp.Port, cp.Service),
+					Fix:     "Zet de poort op alleen het cluster (template of firewallvereisten) en pas het firewallplan toe. Zie docs/cluster-contract.md.",
+					Detail:  map[string]any{"port": cp.Port, "label": e.Label}})
+			}
+			continue
+		}
+		if e.Class != "containers" {
 			continue
 		}
 		for _, cp := range ContractPorts {

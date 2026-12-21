@@ -26,6 +26,18 @@ Opties:
 | `--skip-signature` | Alleen de sha256 controleren. Niet aangeraden. |
 | `--upgrade` | Een aangemelde agent bijwerken; de aanmelding blijft. |
 | `--allow-http` | Een `http://`-server toelaten, alleen in een vertrouwd netwerk. |
+| `--fingerprint sha256//...` | De server is de eigen HTTPS-poort van ClusterForge (8443) met het zelfondertekende certificaat. Het script en de agent vertrouwen alleen de sleutel met deze vingerafdruk. |
+
+### HTTPS zonder reverse proxy
+
+ClusterForge luistert voor agents op HTTPS-poort 8443 (`CF_TLS_LISTEN`), met hetzelfde zelfondertekende certificaat als NATS. De vingerafdruk van de sleutel staat bij het starten in de serverlog (`"pin":"sha256//..."`) en bij Instellingen → Adres voor agents. Zet je het adres voor agents op `https://<server>:8443`, dan pint het installcommando die sleutel:
+
+```sh
+curl -fsSL -k --pinnedpubkey sha256//PIN https://192.0.2.10:8443/install/agent.sh \
+  | sudo sh -s -- --server https://192.0.2.10:8443 --fingerprint sha256//PIN --token cfe_...
+```
+
+`-k` slaat alleen de controle tegen publieke autoriteiten over: curl weigert nog altijd elke andere sleutel. Bestaande agents zet je op dezelfde pagina om naar het HTTPS-adres; dat vraagt agentprotocol 73 of nieuwer, dus werk oudere agents eerst bij. Over gewoon `http://` gaan aanmeldtokens en gedownloade agents onbeschermd over het netwerk.
 
 De handtekening wordt gecontroleerd met `minisign` als dat er is, anders met `openssl` 3 (Debian 12+, Ubuntu 22.04+). Op Debian 11 eerst `apt install minisign`.
 

@@ -1,0 +1,121 @@
+package httpapi
+
+import (
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/Jonasz1996/clusterforge/internal/store"
+)
+
+// TestViewerSensitiveReads: routes that return the content of node files,
+// read live as root, answer 403 to a read-only user and to an AI token
+// with ai.read (security review CF-01). The version diff answers, but
+// without diff text.
+func TestViewerSensitiveReads(t *testing.T) {
+	e, c := adminClient(t)
+	ctx := t.Context()
+	var node string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('web1') RETURNING id`).Scan(&node); err != nil {
+		t.Fatal(err)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/configbestanden", map[string]any{"enabled": true}, nil); s != http.StatusOK {
+		t.Fatalf("plugin configbestanden aan: %d", s)
+	}
+	e.createUser("lezer", "een-lang-wachtwoord", store.UserRoleViewer)
+	v := e.client()
+	if s, _, _ := v.login("lezer", "een-lang-wachtwoord", ""); s != http.StatusOK {
+		t.Fatalf("login kijker: %d", s)
+	}
+	for _, p := range []string{
+		"/api/v1/config-files/nodes/" + node + "/diff?path=/etc/postfix/sasl_passwd&from=live&to=live",
+		"/api/v1/config-files/compare?path=/etc/hosts&a=" + node + "&b=" + node,
+	} {
+		if s := v.do("GET", p, nil, nil); s != http.StatusForbidden {
+			t.Fatalf("kijker %s: %d", p, s)
+		}
+		if s := c.do("GET", p, nil, nil); s == http.StatusForbidden {
+			t.Fatalf("beheerder %s: %d", p, s)
+		}
+	}
+
+	// Users: a viewer sees only the own account.
+	var users struct {
+		Items []struct {
+			Username string `json:"username"`
+		} `json:"items"`
+	}
+	if s := v.do("GET", "/api/v1/users", nil, &users); s != http.StatusOK || len(users.Items) != 1 || users.Items[0].Username != "lezer" {
+		t.Fatalf("gebruikers voor kijker: %d %+v", s, users)
+	}
+	if s := c.do("GET", "/api/v1/users", nil, &users); s != http.StatusOK || len(users.Items) != 2 {
+		t.Fatalf("gebruikers voor beheerder: %d %+v", s, users)
+	}
+
+	// Node facts: machine_id only for an administrator.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO node_facts (node_id, hash, facts, collected_at) VALUES ($1, 'x', '{"hostname":"web1","machine_id":"0123456789abcdef"}', now())`, node); err != nil {
+		t.Fatal(err)
+	}
+	var facts struct {
+		Facts map[string]any `json:"facts"`
+	}
+	if s := v.do("GET", "/api/v1/nodes/"+node+"/facts", nil, &facts); s != http.StatusOK || facts.Facts["machine_id"] != nil || facts.Facts["hostname"] != "web1" {
+		t.Fatalf("facts voor kijker: %d %+v", s, facts)
+	}
+	facts.Facts = nil
+	if s := c.do("GET", "/api/v1/nodes/"+node+"/facts", nil, &facts); s != http.StatusOK || facts.Facts["machine_id"] != "0123456789abcdef" {
+		t.Fatalf("facts voor beheerder: %d %+v", s, facts)
+	}
+}
+
+// TestAIReadDecisions: every GET route of the API is either readable for
+// an AI token or denied, by an explicit decision (security review CF-19).
+// A new top-level part of the API fails here until it is added to
+// aiReadAllow or aiReadDeny.
+func TestAIReadDecisions(t *testing.T) {
+	raw, err := os.ReadFile("../../api/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Paths map[string]map[string]any `yaml:"paths"`
+	}
+	if err := yaml.Unmarshal(raw, &spec); err != nil {
+		t.Fatal(err)
+	}
+	denied := func(first string) bool {
+		return slices.ContainsFunc(aiReadDeny, func(d string) bool { return d == "/"+first })
+	}
+	var missing []string
+	for p, ops := range spec.Paths {
+		if _, ok := ops["get"]; !ok {
+			continue
+		}
+		first, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/")
+		if slices.Contains(aiReadAllow, first) || denied(first) || aiReadDenied(p) {
+			continue
+		}
+		if !slices.Contains(missing, first) {
+			missing = append(missing, first)
+		}
+	}
+	if len(missing) > 0 {
+		slices.Sort(missing)
+		t.Fatalf("GET-routes zonder AI-leesbeslissing (zet ze in aiReadAllow of aiReadDeny): %v", missing)
+	}
+	for _, a := range aiReadAllow {
+		if denied(a) {
+			t.Fatalf("%s staat in aiReadAllow en aiReadDeny", a)
+		}
+	}
+	// The content routes of CF-01 stay closed, whatever the allow list says.
+	for _, p := range []string{"/config-files/compare", "/config-files/nodes/x/diff", "/config-backups/versions/x/diff", "/commands/x", "/self/export"} {
+		if !aiReadDenied(p) {
+			t.Fatalf("%s is leesbaar voor de AI", p)
+		}
+	}
+}

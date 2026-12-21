@@ -20,6 +20,11 @@ type Config struct {
 	DatabaseURL string
 	// Listen is het adres van de HTTP-server (CF_LISTEN, standaard ":8080").
 	Listen string
+	// TLSListen is the address of the server's own HTTPS listener
+	// (CF_TLS_LISTEN, for example ":8443"; empty is off). It serves the same
+	// interface and API with the NATS certificate, so agents can enrol over
+	// HTTPS with the key pinned (security review CF-03).
+	TLSListen string
 	// SecureCookies zet de Secure-vlag op cookies (CF_SECURE_COOKIES,
 	// standaard true). Alleen uitzetten voor lokale ontwikkeling zonder TLS.
 	SecureCookies bool
@@ -127,6 +132,7 @@ func FromEnv() (Config, error) {
 		ScannerDir:         envOr("CF_SCANNER_DIR", "/var/lib/clusterforge/scanner"),
 		ScannerServerURL:   envOr("CF_SCANNER_SERVER_URL", "http://127.0.0.1:8080"),
 		HTTPBind:           os.Getenv("CF_HTTP_BIND"),
+		TLSListen:          strings.TrimSpace(os.Getenv("CF_TLS_LISTEN")),
 
 		VictoriaMetricsURL: os.Getenv("CF_VICTORIAMETRICS_URL"),
 		GrafanaNodeURL:     os.Getenv("CF_GRAFANA_NODE_URL"),

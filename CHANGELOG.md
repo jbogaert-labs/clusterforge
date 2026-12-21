@@ -10,6 +10,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Changed
+
+- Monitoring SNMP traps on ClusterForge clusters: devices now send traps to the standard port UDP 162 on the cluster address. The monitoring proxy keeps listening on UDP 10162 as a non-root user, and its unit redirects UDP 162 to 10162 locally (IPv4 and IPv6) while it runs and removes the rule when it stops. Apply the *ClusterForge zelf (HA)* template again to get the new unit.
+
 ### Security
 
 - **Internal cluster APIs closed to app containers (cluster contract).** SeaweedFS on media clusters ran without authentication and bound to all addresses. etcd has no authentication, and app containers could reach etcd, the SeaweedFS master and the volume server on their own node. Through Docker's masquerading they could reach every SeaweedFS and etcd port on the other nodes, where the traffic looks like it comes from a cluster member. A server-side request forgery in an app could therefore read, write or delete every stored file and change the PostgreSQL configuration.

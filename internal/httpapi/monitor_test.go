@@ -258,6 +258,37 @@ func TestMonitorPlugin(t *testing.T) {
 		t.Fatalf("viewer deletes: %d", s)
 	}
 
+	// Discovery per subnet: admins only, SNMP secrets masked, a run without
+	// a proxy records the error instead of failing.
+	var srule monitor.SubnetRule
+	if s := c.do("POST", "/api/v1/monitor/subnets", map[string]any{
+		"name": "lan", "cidr": "192.0.2.0/24", "interval_minutes": 60, "ports": []int{22, 443},
+		"snmp": map[string]any{"version": "2c", "community": "geheim"},
+	}, &srule); s != http.StatusCreated || srule.Name != "lan" {
+		t.Fatalf("subnet create: %d %+v", s, srule)
+	}
+	if s := c.do("POST", "/api/v1/monitor/subnets", map[string]any{"name": "groot", "cidr": "10.0.0.0/16"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("subnet too big: %d", s)
+	}
+	var srules []monitor.SubnetRule
+	if s := c.do("GET", "/api/v1/monitor/subnets", nil, &srules); s != http.StatusOK || len(srules) != 1 || srules[0].SNMP == nil || srules[0].SNMP.Community != monitor.SecretMask {
+		t.Fatalf("subnet list: %d %+v", s, srules)
+	}
+	if s := v.do("GET", "/api/v1/monitor/subnets", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer subnets: %d", s)
+	}
+	var srun monitor.SubnetRun
+	if s := c.do("POST", "/api/v1/monitor/subnets/"+srule.ID.String()+"/run", nil, &srun); s != http.StatusOK || srun.Error == "" {
+		t.Fatalf("subnet run without proxy: %d %+v", s, srun)
+	}
+	var sdev []monitor.SubnetDevice
+	if s := c.do("GET", "/api/v1/monitor/subnets/"+srule.ID.String()+"/devices", nil, &sdev); s != http.StatusOK || len(sdev) != 0 {
+		t.Fatalf("subnet devices: %d %+v", s, sdev)
+	}
+	if s := c.do("DELETE", "/api/v1/monitor/subnets/"+srule.ID.String(), nil, nil); s != http.StatusNoContent {
+		t.Fatalf("subnet delete: %d", s)
+	}
+
 	// Access per host group: limited to a tag no host has, the viewer sees
 	// no hosts, gets 404 on a host and may not acknowledge.
 	var all, mine []monitor.Host

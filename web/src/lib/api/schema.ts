@@ -2343,6 +2343,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/subnets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The discovery rules per subnet, SNMP secrets masked (admin) */
+        get: operations["listMonitorSubnetRules"];
+        put?: never;
+        /** Add a discovery rule for an IPv4 subnet up to /22 (admin) */
+        post: operations["createMonitorSubnetRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/subnets/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a discovery rule; a masked SNMP secret keeps the stored one (admin) */
+        put: operations["updateMonitorSubnetRule"];
+        post?: never;
+        /** Remove a discovery rule and what it found; hosts it added stay (admin) */
+        delete: operations["deleteMonitorSubnetRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/subnets/{ruleId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan the subnet of a rule now (up to two minutes) (admin) */
+        post: operations["runMonitorSubnetRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/subnets/{ruleId}/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        /** The addresses a rule found (admin) */
+        get: operations["listMonitorSubnetDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/subnet-devices/{deviceId}/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a found address as a host with the ping and SNMP templates that fit (admin) */
+        post: operations["addMonitorSubnetDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/hosts/{hostId}/agent-key": {
         parameters: {
             query?: never;
@@ -25139,6 +25234,92 @@ export interface components {
             templates: string[];
             agent_key?: components["schemas"]["MonNewAgentKey"];
         };
+        MonSubnetSNMP: {
+            /** @enum {string} */
+            version?: "1" | "2c" | "3";
+            community?: string;
+            secname?: string;
+            /** @enum {string} */
+            seclevel?: "noAuthNoPriv" | "authNoPriv" | "authPriv";
+            authproto?: string;
+            authpass?: string;
+            privproto?: string;
+            privpass?: string;
+        };
+        MonSubnetRuleInput: {
+            name: string;
+            /** @example 192.0.2.0/24 */
+            cidr: string;
+            /** @description Addresses or networks to skip */
+            exclude?: string[];
+            /** @description Empty: a proxy in that network, else any */
+            proxy?: string;
+            /** @description 5 to 10080; 0 means 60 */
+            interval_minutes?: number;
+            /** @description TCP ports to try, at most 32 */
+            ports?: number[];
+            snmp?: components["schemas"]["MonSubnetSNMP"] | null;
+            /** @description Add new addresses as hosts with the ping and SNMP templates */
+            add_hosts?: boolean;
+            tags?: components["schemas"]["MonTag"][];
+            /** @description Disable hosts the rule added after this many days away; 0 never */
+            disable_after_days?: number;
+            enabled?: boolean;
+        };
+        MonSubnetRule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            cidr: string;
+            exclude: string[];
+            proxy: string;
+            interval_minutes: number;
+            ports: number[];
+            snmp: components["schemas"]["MonSubnetSNMP"] | null;
+            add_hosts: boolean;
+            tags: components["schemas"]["MonTag"][];
+            disable_after_days: number;
+            enabled: boolean;
+            /** Format: date-time */
+            last_run_at: string | null;
+            last_proxy: string;
+            last_error: string;
+            last_took_ms: number;
+            found: number;
+            up: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        MonSubnetDevice: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            rule_id: string;
+            ip: string;
+            dns: string;
+            icmp: boolean;
+            ports: number[];
+            snmp_name: string;
+            snmp_descr: string;
+            snmp_oid: string;
+            /** Format: date-time */
+            first_seen: string;
+            /** Format: date-time */
+            last_seen: string;
+            up: boolean;
+            /** Format: uuid */
+            host_id: string | null;
+            host_name: string;
+        };
+        MonSubnetRun: {
+            proxy: string;
+            found: number;
+            new: number;
+            gone: number;
+            added: number;
+            took_ms: number;
+            error?: string;
+        };
         MonAgentKey: {
             /** Format: uuid */
             host_id: string;
@@ -31606,6 +31787,186 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    listMonitorSubnetRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetRule"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createMonitorSubnetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonSubnetRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetRule"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorSubnetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonSubnetRuleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetRule"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorSubnetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    runMonitorSubnetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetRun"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorSubnetDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetDevice"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    addMonitorSubnetDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetDevice"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getMonitorAgentKey: {

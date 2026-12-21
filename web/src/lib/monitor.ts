@@ -24,6 +24,10 @@ export type MonScript = components["schemas"]["MonScript"];
 export type MonScriptInput = components["schemas"]["MonScriptInput"];
 export type MonAgentKey = components["schemas"]["MonAgentKey"];
 export type MonNewAgentKey = components["schemas"]["MonNewAgentKey"];
+export type MonSubnetRule = components["schemas"]["MonSubnetRule"];
+export type MonSubnetRuleInput = components["schemas"]["MonSubnetRuleInput"];
+export type MonSubnetDevice = components["schemas"]["MonSubnetDevice"];
+export type MonSubnetRun = components["schemas"]["MonSubnetRun"];
 export type MonScriptRun = { value: string; error?: string; took_ms: number };
 export type MonHostInput = components["schemas"]["MonHostInput"];
 export type MonTag = components["schemas"]["MonTag"];
@@ -540,6 +544,23 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
   });
 }
 
+export function useMonSubnets() {
+  return useQuery({
+    queryKey: [...root, "subnets"],
+    queryFn: () => call<MonSubnetRule[]>("GET", "/monitor/subnets"),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMonSubnetDevices(ruleId: string | null) {
+  return useQuery({
+    queryKey: [...root, "subnets", ruleId, "devices"],
+    queryFn: () =>
+      call<MonSubnetDevice[]>("GET", `/monitor/subnets/${ruleId}/devices`),
+    enabled: !!ruleId,
+  });
+}
+
 export function useMonAgentKey(hostId: string) {
   return useQuery({
     queryKey: [...root, "agent-key", hostId],
@@ -560,6 +581,15 @@ export function monAgentCommand(key: string): string {
 }
 
 export const monApi = {
+  createSubnet: (b: MonSubnetRuleInput) =>
+    call<MonSubnetRule>("POST", "/monitor/subnets", b),
+  updateSubnet: (id: string, b: MonSubnetRuleInput) =>
+    call<MonSubnetRule>("PUT", `/monitor/subnets/${id}`, b),
+  deleteSubnet: (id: string) => call<void>("DELETE", `/monitor/subnets/${id}`),
+  runSubnet: (id: string) =>
+    call<MonSubnetRun>("POST", `/monitor/subnets/${id}/run`),
+  addSubnetDevice: (id: string) =>
+    call<MonSubnetDevice>("POST", `/monitor/subnet-devices/${id}/add`),
   createAgentKey: (hostId: string) =>
     call<MonNewAgentKey>("POST", `/monitor/hosts/${hostId}/agent-key`),
   deleteAgentKey: (hostId: string) =>

@@ -278,6 +278,16 @@ export function useMonServices() {
 
 export type MonMyAccess = components["schemas"]["MonMyAccess"];
 export type MonMap = components["schemas"]["MonMap"];
+export type MonHostInventory = components["schemas"]["MonHostInventory"];
+export type MonInventoryList = components["schemas"]["MonInventoryList"];
+export type MonInventoryInput = components["schemas"]["MonInventoryInput"];
+
+export function useMonInventory() {
+  return useQuery({
+    queryKey: [...root, "inventory"],
+    queryFn: () => call<MonInventoryList>("GET", "/monitor/inventory"),
+  });
+}
 export type MonMapInput = components["schemas"]["MonMapInput"];
 export type MonMapElement = components["schemas"]["MonMapElement"];
 export type MonMapLink = components["schemas"]["MonMapLink"];
@@ -421,6 +431,8 @@ export const monApi = {
     call<MonService>("PUT", `/monitor/services/${id}`, b),
   deleteService: (id: string) =>
     call<void>("DELETE", `/monitor/services/${id}`),
+  putInventory: (hostId: string, b: MonInventoryInput) =>
+    call<MonHostInventory>("PUT", `/monitor/hosts/${hostId}/inventory`, b),
   createMap: (b: MonMapInput) => call<MonMap>("POST", "/monitor/maps", b),
   generateMap: (b: { name: string; cluster_ids?: string[] }) =>
     call<MonMap>("POST", "/monitor/maps/generate", b),

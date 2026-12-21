@@ -2528,6 +2528,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inventory of the monitored hosts, with the list of fields (plugin monitoring) */
+        get: operations["listMonitorInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/hosts/{hostId}/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the inventory mode and the fields entered by hand of a host (admin, plugin monitoring) */
+        put: operations["putMonitorHostInventory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/maintenances": {
         parameters: {
             query?: never;
@@ -24901,6 +24937,38 @@ export interface components {
             h: number;
             config: components["schemas"]["MonWidgetConfig"];
         };
+        MonInventoryList: {
+            /** @description All inventory fields in display order */
+            fields: string[];
+            hosts: components["schemas"]["MonHostInventory"][];
+        };
+        MonHostInventory: {
+            /** Format: uuid */
+            host_id: string;
+            host: string;
+            cluster_name: string;
+            /** @enum {string} */
+            mode: "disabled" | "manual" | "automatic";
+            /** @description The values shown */
+            fields: {
+                [key: string]: string;
+            };
+            /** @description The values entered by hand */
+            manual: {
+                [key: string]: string;
+            };
+            /** @description Per field: manual, agent or the key of the item that filled it */
+            sources: {
+                [key: string]: string;
+            };
+        };
+        MonInventoryInput: {
+            /** @enum {string} */
+            mode?: "disabled" | "manual" | "automatic";
+            fields?: {
+                [key: string]: string;
+            };
+        };
         MonMap: {
             /** Format: uuid */
             id: string;
@@ -31041,6 +31109,58 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonInventoryList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putMonitorHostInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonInventoryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonHostInventory"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

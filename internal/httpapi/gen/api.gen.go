@@ -4410,6 +4410,27 @@ func (e MonHostInputMode) Valid() bool {
 	}
 }
 
+// Defines values for MonHostInventoryMode.
+const (
+	MonHostInventoryModeAutomatic MonHostInventoryMode = "automatic"
+	MonHostInventoryModeDisabled  MonHostInventoryMode = "disabled"
+	MonHostInventoryModeManual    MonHostInventoryMode = "manual"
+)
+
+// Valid indicates whether the value is a known member of the MonHostInventoryMode enum.
+func (e MonHostInventoryMode) Valid() bool {
+	switch e {
+	case MonHostInventoryModeAutomatic:
+		return true
+	case MonHostInventoryModeDisabled:
+		return true
+	case MonHostInventoryModeManual:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonImportSkipKind.
 const (
 	Discovery MonImportSkipKind = "discovery"
@@ -4446,6 +4467,27 @@ func (e MonImportTemplateReportAction) Valid() bool {
 	case MonImportTemplateReportActionReplaced:
 		return true
 	case MonImportTemplateReportActionSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonInventoryInputMode.
+const (
+	MonInventoryInputModeAutomatic MonInventoryInputMode = "automatic"
+	MonInventoryInputModeDisabled  MonInventoryInputMode = "disabled"
+	MonInventoryInputModeManual    MonInventoryInputMode = "manual"
+)
+
+// Valid indicates whether the value is a known member of the MonInventoryInputMode enum.
+func (e MonInventoryInputMode) Valid() bool {
+	switch e {
+	case MonInventoryInputModeAutomatic:
+		return true
+	case MonInventoryInputModeDisabled:
+		return true
+	case MonInventoryInputModeManual:
 		return true
 	default:
 		return false
@@ -17562,6 +17604,26 @@ type MonHostInput struct {
 // MonHostInputMode Who alerts during the switch from Zabbix
 type MonHostInputMode string
 
+// MonHostInventory defines model for MonHostInventory.
+type MonHostInventory struct {
+	ClusterName string `json:"cluster_name"`
+
+	// Fields The values shown
+	Fields map[string]string  `json:"fields"`
+	Host   string             `json:"host"`
+	HostId openapi_types.UUID `json:"host_id"`
+
+	// Manual The values entered by hand
+	Manual map[string]string    `json:"manual"`
+	Mode   MonHostInventoryMode `json:"mode"`
+
+	// Sources Per field: manual, agent or the key of the item that filled it
+	Sources map[string]string `json:"sources"`
+}
+
+// MonHostInventoryMode defines model for MonHostInventory.Mode.
+type MonHostInventoryMode string
+
 // MonHostSelection Hosts by id, cluster or tag ("name" or "name=value", such as hostgroup=Network); the parts narrow each other, all empty = every host.
 type MonHostSelection struct {
 	ClusterId nullable.Nullable[openapi_types.UUID] `json:"cluster_id,omitempty"`
@@ -17629,6 +17691,22 @@ type MonImportTemplateReport struct {
 
 // MonImportTemplateReportAction defines model for MonImportTemplateReport.Action.
 type MonImportTemplateReportAction string
+
+// MonInventoryInput defines model for MonInventoryInput.
+type MonInventoryInput struct {
+	Fields *map[string]string     `json:"fields,omitempty"`
+	Mode   *MonInventoryInputMode `json:"mode,omitempty"`
+}
+
+// MonInventoryInputMode defines model for MonInventoryInput.Mode.
+type MonInventoryInputMode string
+
+// MonInventoryList defines model for MonInventoryList.
+type MonInventoryList struct {
+	// Fields All inventory fields in display order
+	Fields []string           `json:"fields"`
+	Hosts  []MonHostInventory `json:"hosts"`
+}
 
 // MonItem defines model for MonItem.
 type MonItem struct {
@@ -25816,6 +25894,9 @@ type UpdateMonitorHostJSONRequestBody = MonHostInput
 // CheckMonitorHostJSONRequestBody defines body for CheckMonitorHost for application/json ContentType.
 type CheckMonitorHostJSONRequestBody = MonCheckInput
 
+// PutMonitorHostInventoryJSONRequestBody defines body for PutMonitorHostInventory for application/json ContentType.
+type PutMonitorHostInventoryJSONRequestBody = MonInventoryInput
+
 // ImportMonitorTemplatesJSONRequestBody defines body for ImportMonitorTemplates for application/json ContentType.
 type ImportMonitorTemplatesJSONRequestBody = MonImportInput
 
@@ -27630,6 +27711,9 @@ type ServerInterface interface {
 	// GetMonitorHostGraph One numeric item of a host over a time range, with the changes ClusterForge made and the problems of the host as markers (plugin monitoring)
 	// (GET /monitor/hosts/{hostId}/graph)
 	GetMonitorHostGraph(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID, params GetMonitorHostGraphParams)
+	// PutMonitorHostInventory Set the inventory mode and the fields entered by hand of a host (admin, plugin monitoring)
+	// (PUT /monitor/hosts/{hostId}/inventory)
+	PutMonitorHostInventory(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
 	// ListMonitorHostValues The last value of every item of a host (plugin monitoring)
 	// (GET /monitor/hosts/{hostId}/values)
 	ListMonitorHostValues(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
@@ -27639,6 +27723,9 @@ type ServerInterface interface {
 	// ImportMonitorTemplates Import Zabbix templates (YAML or JSON export, or a built-in pack); dry_run only reports (admin, plugin monitoring)
 	// (POST /monitor/import)
 	ImportMonitorTemplates(w http.ResponseWriter, r *http.Request)
+	// ListMonitorInventory Inventory of the monitored hosts, with the list of fields (plugin monitoring)
+	// (GET /monitor/inventory)
+	ListMonitorInventory(w http.ResponseWriter, r *http.Request)
 	// DeleteMonitorItem Delete an item, unless dependent items use it (admin, plugin monitoring)
 	// (DELETE /monitor/items/{itemId})
 	DeleteMonitorItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
@@ -31464,6 +31551,12 @@ func (_ Unimplemented) GetMonitorHostGraph(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PutMonitorHostInventory Set the inventory mode and the fields entered by hand of a host (admin, plugin monitoring)
+// (PUT /monitor/hosts/{hostId}/inventory)
+func (_ Unimplemented) PutMonitorHostInventory(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMonitorHostValues The last value of every item of a host (plugin monitoring)
 // (GET /monitor/hosts/{hostId}/values)
 func (_ Unimplemented) ListMonitorHostValues(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
@@ -31479,6 +31572,12 @@ func (_ Unimplemented) ListMonitorImportPacks(w http.ResponseWriter, r *http.Req
 // ImportMonitorTemplates Import Zabbix templates (YAML or JSON export, or a built-in pack); dry_run only reports (admin, plugin monitoring)
 // (POST /monitor/import)
 func (_ Unimplemented) ImportMonitorTemplates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorInventory Inventory of the monitored hosts, with the list of fields (plugin monitoring)
+// (GET /monitor/inventory)
+func (_ Unimplemented) ListMonitorInventory(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -45888,6 +45987,32 @@ func (siw *ServerInterfaceWrapper) GetMonitorHostGraph(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// PutMonitorHostInventory operation middleware
+func (siw *ServerInterfaceWrapper) PutMonitorHostInventory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMonitorHostInventory(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorHostValues operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorHostValues(w http.ResponseWriter, r *http.Request) {
 
@@ -45933,6 +46058,20 @@ func (siw *ServerInterfaceWrapper) ImportMonitorTemplates(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ImportMonitorTemplates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorInventory operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorInventory(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorInventory(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -54984,6 +55123,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/monitor/maps/{mapId}", wrapper.UpdateMonitorMap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/inventory", wrapper.ListMonitorInventory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/hosts/{hostId}/inventory", wrapper.PutMonitorHostInventory)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/maintenances", wrapper.ListMonitorMaintenances)

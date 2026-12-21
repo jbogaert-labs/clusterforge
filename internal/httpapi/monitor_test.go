@@ -271,6 +271,19 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := v.do("DELETE", "/api/v1/monitor/maps/"+gm.ID.String(), nil, nil); s != http.StatusForbidden {
 		t.Fatalf("viewer deletes map: %d", s)
 	}
+	var inv struct {
+		Fields []string                `json:"fields"`
+		Hosts  []monitor.HostInventory `json:"hosts"`
+	}
+	if s := c.do("PUT", "/api/v1/monitor/hosts/"+dev.ID.String()+"/inventory", map[string]any{"mode": "manual", "fields": map[string]string{"location": "Rack 1"}}, nil); s != http.StatusOK {
+		t.Fatalf("inventory put: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/monitor/inventory", nil, &inv); s != http.StatusOK || len(inv.Fields) < 50 || len(inv.Hosts) == 0 {
+		t.Fatalf("inventory: %d %d %d", s, len(inv.Fields), len(inv.Hosts))
+	}
+	if s := v.do("GET", "/api/v1/monitor/inventory", nil, &inv); s != http.StatusOK || len(inv.Hosts) != 0 {
+		t.Fatalf("limited inventory: %d %d", s, len(inv.Hosts))
+	}
 	var my map[string]bool
 	if s := v.do("GET", "/api/v1/monitor/my-access", nil, &my); s != http.StatusOK || !my["restricted"] || my["can_ack"] {
 		t.Fatalf("my access: %d %v", s, my)

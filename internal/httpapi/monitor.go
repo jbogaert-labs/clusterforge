@@ -1138,3 +1138,30 @@ func (s *Server) DeleteMonitorMap(w http.ResponseWriter, r *http.Request, id uui
 	}
 	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteMap(r.Context(), actor, id))
 }
+
+func (s *Server) ListMonitorInventory(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	sc, err := s.monitorScope(r)
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
+	hosts, err := s.monitor.Inventory(r.Context(), sc)
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"fields": monitor.InventoryFields, "hosts": hosts})
+}
+
+func (s *Server) PutMonitorHostInventory(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.InventoryInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveInventory(r.Context(), actor, id, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}

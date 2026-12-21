@@ -2900,6 +2900,39 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/inventory:
+    get:
+      operationId: listMonitorInventory
+      summary: Inventory of the monitored hosts, with the list of fields (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonInventoryList" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/inventory:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: putMonitorHostInventory
+      summary: Set the inventory mode and the fields entered by hand of a host (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonInventoryInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonHostInventory" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/maintenances:
     get:
       operationId: listMonitorMaintenances
@@ -26310,6 +26343,28 @@ components:
         w: { type: integer, minimum: 1, maximum: 12, description: Width in columns of 12 }
         h: { type: integer, minimum: 1, maximum: 8, description: Height in rows }
         config: { $ref: "#/components/schemas/MonWidgetConfig" }
+    MonInventoryList:
+      type: object
+      required: [fields, hosts]
+      properties:
+        fields: { type: array, items: { type: string }, description: All inventory fields in display order }
+        hosts: { type: array, items: { $ref: "#/components/schemas/MonHostInventory" } }
+    MonHostInventory:
+      type: object
+      required: [host_id, host, cluster_name, mode, fields, manual, sources]
+      properties:
+        host_id: { type: string, format: uuid }
+        host: { type: string }
+        cluster_name: { type: string }
+        mode: { type: string, enum: [disabled, manual, automatic] }
+        fields: { type: object, additionalProperties: { type: string }, description: The values shown }
+        manual: { type: object, additionalProperties: { type: string }, description: The values entered by hand }
+        sources: { type: object, additionalProperties: { type: string }, description: "Per field: manual, agent or the key of the item that filled it" }
+    MonInventoryInput:
+      type: object
+      properties:
+        mode: { type: string, enum: [disabled, manual, automatic] }
+        fields: { type: object, additionalProperties: { type: string } }
     MonMap:
       type: object
       required: [id, name, description, width, height, elements, links, created_at, updated_at]

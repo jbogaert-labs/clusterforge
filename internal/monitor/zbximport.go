@@ -128,13 +128,15 @@ type zbxItem struct {
 		Value string `yaml:"value"`
 	} `yaml:"parameters"`
 	// HTTP agent items.
-	RequestMethod   string    `yaml:"request_method"`
-	Posts           string    `yaml:"posts"`
-	Headers         []zbxPair `yaml:"headers"`
-	QueryFields     []zbxPair `yaml:"query_fields"`
-	StatusCodes     string    `yaml:"status_codes"`
-	FollowRedirects string    `yaml:"follow_redirects"`
-	RetrieveMode    string    `yaml:"retrieve_mode"`
+	RequestMethod string    `yaml:"request_method"`
+	Posts         string    `yaml:"posts"`
+	Headers       []zbxPair `yaml:"headers"`
+	QueryFields   []zbxPair `yaml:"query_fields"`
+	StatusCodes   string    `yaml:"status_codes"`
+	// InventoryLink fills an inventory field with the item's last value.
+	InventoryLink   string `yaml:"inventory_link"`
+	FollowRedirects string `yaml:"follow_redirects"`
+	RetrieveMode    string `yaml:"retrieve_mode"`
 }
 
 type zbxStep struct {
@@ -509,6 +511,9 @@ func zbxItemInput(it zbxItem) (ItemInput, error) {
 		if v != "" {
 			params[k] = v
 		}
+	}
+	if l := strings.ToLower(it.InventoryLink); l != "" && l != "none" {
+		params["inventory_link"] = l
 	}
 	if len(it.Headers) > 0 {
 		params["headers"] = pairList(it.Headers)

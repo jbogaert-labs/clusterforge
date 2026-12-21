@@ -12,6 +12,11 @@ import (
 // de server geen berichten stuurt die de agent niet kent.
 const Version = 74
 
+// UnitStateSince: from this version systemd.unit.discovery gives the unit
+// file state, service type, trigger and start condition of every unit, and
+// the database metrics carry the Patroni timeline.
+const UnitStateSince = 74
+
 // ServerPinSince: from this version the agent can enrol against and switch
 // to ClusterForge's own HTTPS listener with the key pinned (agent.json
 // server_pin, reconfigure pin; security review CF-03).

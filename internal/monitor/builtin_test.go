@@ -48,7 +48,7 @@ func TestBuiltin(t *testing.T) {
 	exec(`INSERT INTO node_facts (node_id, hash, facts, collected_at) VALUES ($1, 'y', $2, now())`, node, webFacts)
 	exec(`INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, vmid, name, status, data, synced_at) VALUES
 		($1, 'node/pve1', 'node', 'pve1', NULL, 'pve1', 'online', '{"cpu": 0.25, "mem": 3, "maxmem": 4}', now()),
-		($1, 'lxc/101', 'lxc', 'pve1', 101, 'web-01', 'running', '{"mem": 1, "maxmem": 4}', now()),
+		($1, 'lxc/101', 'lxc', 'pve1', 101, 'web-01', 'running', '{"cpu": 0.875, "maxcpu": 2, "mem": 1, "maxmem": 4}', now()),
 		($1, 'storage/pve1/local-zfs', 'storage', 'pve1', NULL, 'local-zfs', 'available', '{"storage": "local-zfs", "disk": 50, "maxdisk": 200}', now())`, conn)
 	exec(`INSERT INTO proxmox_tasks (connection_id, upid, pve_node, type, username, exitstatus, started_at, ended_at) VALUES
 		($1, 'UPID:1', 'pve1', 'vzdump', 'root@pam', 'job errors', now() - interval '2 hours', now() - interval '1 hour'),
@@ -151,6 +151,7 @@ func TestBuiltin(t *testing.T) {
 		{web, "pve.node.mem.pused", "75", ""},
 		{web, "pve.guest.status", "1", ""},
 		{web, "pve.guest.mem.pused[101]", "25", ""},
+		{web, "pve.guest.cpu[101]", "87.5000", ""},
 		{web, "pve.storage.pused[pve1,local-zfs]", "25", ""},
 		{web, "pve.tasks.failed", "1", ""},
 		{web, "pbs.datastore.pused[main]", "25", ""},

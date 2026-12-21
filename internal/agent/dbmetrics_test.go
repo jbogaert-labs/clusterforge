@@ -111,6 +111,28 @@ func TestDBMetricsPostgres(t *testing.T) {
 	}
 }
 
+// TestDBMetricsPatroniTimeline: with Patroni the agent also sends the
+// timeline of the node, so the monitoring sees a replica that stayed on an
+// old timeline after a failover.
+func TestDBMetricsPatroniTimeline(t *testing.T) {
+	h := agenttest.NewHost(t.TempDir(), "10.0.20.187")
+	h.SetUnit("patroni", agenttest.Unit{Enabled: true, Active: true})
+	h.Postgres = &agenttest.Postgres{Version: "17.6", Connections: 5, MaxConnections: 100, Recovery: true,
+		Source: &agenttest.PGSource{Host: "10.0.20.186", Status: "streaming", Lag: 0}}
+	h.Patroni = &agenttest.Patroni{Scope: "pg", Role: "replica", State: "running", Timeline: 7, Name: "pg2"}
+	a := dbAgent(h)
+	a.PatroniURL = h.ServePatroni(t)
+	if got := sampleMap(a.dbMetrics(context.Background(), false)); got["node_db_timeline"] != 7 {
+		t.Errorf("timeline: %v", got)
+	}
+	// Patroni not answering: the other metrics still come, without a timeline.
+	h.Patroni = nil
+	got := sampleMap(a.dbMetrics(context.Background(), false))
+	if _, ok := got["node_db_timeline"]; ok || got["node_db_up"] != 1 {
+		t.Errorf("without Patroni: %v", got)
+	}
+}
+
 // TestDBStatusQuick laat de databases en clients weg, voor de bewaking.
 func TestDBStatusQuick(t *testing.T) {
 	h := agenttest.NewHost(t.TempDir(), "10.0.20.186")

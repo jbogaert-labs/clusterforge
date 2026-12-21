@@ -804,6 +804,15 @@ func init() {
 			}
 			return pct(num64(x.data["mem"]), num64(x.data["maxmem"])), nil
 		})
+	addBuiltin("pve.guest.cpu", "pve.guest.cpu[<vmid>]", v, "CPU-gebruik van de gast in procent van zijn eigen CPU-limiet (cores) in Proxmox", "%", "float",
+		func(r *builtinRun, h *engHost, p []string) (string, error) {
+			x, err := r.pveGuest(h, p)
+			if err != nil {
+				return "", err
+			}
+			// Proxmox gives cpu as a fraction of the guest's own cores.
+			return formatFloat(100 * num64(x.data["cpu"])), nil
+		})
 	addBuiltin("pve.storage.pused", "pve.storage.pused[<node>,<opslag>]", v, "Bezetting van een Proxmox-opslag in procent", "%", "float", pveStorage)
 	addBuiltin("pve.tasks.failed", "pve.tasks.failed", v, "Aantal mislukte Proxmox-taken in de laatste 24 uur", "", "unsigned",
 		func(r *builtinRun, _ *engHost, _ []string) (string, error) {

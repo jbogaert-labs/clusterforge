@@ -203,6 +203,13 @@ func itemCPUDiscovery(_ context.Context, r *itemReader, _ []string) (string, err
 }
 
 // itemUnitDiscovery lists systemd units: systemd.unit.discovery[service].
+// Besides the columns of list-units every row has {#UNIT.UNITFILESTATE}
+// (enabled, disabled, static ...), {#UNIT.SERVICETYPE} (simple, oneshot
+// ...), {#UNIT.TRIGGEREDBY} (the timer, socket or path that starts it,
+// empty if none) and {#UNIT.CONDITION} (no when a start condition, such as
+// ConditionVirtualization, kept it from running), read with one systemctl
+// show. Templates use them to watch
+// only the services that are enabled and should keep running.
 func itemUnitDiscovery(ctx context.Context, r *itemReader, p []string) (string, error) {
 	typ := param(p, 0)
 	if typ == "" {
@@ -220,15 +227,53 @@ func itemUnitDiscovery(ctx context.Context, r *itemReader, p []string) (string, 
 		return "", errors.New("systemctl list-units mislukt")
 	}
 	out := []map[string]string{}
+	var names []string
 	for _, line := range strings.Split(string(b), "\n") {
 		f := strings.Fields(line)
-		if len(f) < 4 {
+		if len(f) < 4 || !unitNameRe.MatchString(f[0]) {
 			continue
 		}
 		out = append(out, map[string]string{
 			"{#UNIT.NAME}": f[0], "{#UNIT.LOADSTATE}": f[1], "{#UNIT.ACTIVESTATE}": f[2], "{#UNIT.SUBSTATE}": f[3],
 			"{#UNIT.DESCRIPTION}": strings.Join(f[4:], " "),
 		})
+		names = append(names, f[0])
+	}
+	if len(names) > 0 {
+		props := r.unitProps(ctx, names)
+		for _, row := range out {
+			p, ok := props[row["{#UNIT.NAME}"]]
+			if !ok {
+				continue
+			}
+			row["{#UNIT.UNITFILESTATE}"] = p["UnitFileState"]
+			row["{#UNIT.SERVICETYPE}"] = p["Type"]
+			row["{#UNIT.TRIGGEREDBY}"] = p["TriggeredBy"]
+			row["{#UNIT.CONDITION}"] = p["ConditionResult"]
+		}
 	}
 	return lldJSON(out)
+}
+
+// unitProps reads UnitFileState, Type, TriggeredBy and ConditionResult of the units in one
+// systemctl show. A unit systemd does not answer for is left out.
+func (r *itemReader) unitProps(ctx context.Context, names []string) map[string]map[string]string {
+	args := append([]string{"show", "--property=Id,UnitFileState,Type,TriggeredBy,ConditionResult"}, names...)
+	b, err := r.exec(ctx, "systemctl", args...)
+	if err != nil && len(b) == 0 {
+		return nil
+	}
+	out := map[string]map[string]string{}
+	for block := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n\n") {
+		kv := map[string]string{}
+		for line := range strings.SplitSeq(block, "\n") {
+			if k, v, ok := strings.Cut(line, "="); ok {
+				kv[k] = strings.TrimSpace(v)
+			}
+		}
+		if kv["Id"] != "" {
+			out[kv["Id"]] = kv
+		}
+	}
+	return out
 }

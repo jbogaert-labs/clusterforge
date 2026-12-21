@@ -8,9 +8,11 @@ import (
 // TestRunJSLimits: a JavaScript step that keeps allocating is stopped, and
 // oversized values are refused (security review CF-17).
 func TestRunJSLimits(t *testing.T) {
-	if testing.Short() {
-		t.Skip("allocates a few hundred MiB")
-	}
+	// A lower limit keeps the test fast on slow runners (with -race the
+	// full 256 MiB can take longer than the five-second limit).
+	old := jsHeapGrowth
+	jsHeapGrowth = 32 << 20
+	t.Cleanup(func() { jsHeapGrowth = old })
 	_, err := runJS(`var a = []; while (true) { a.push(new Array(1 << 16).fill(value)); }`, "x")
 	if err == nil || !strings.Contains(err.Error(), "geheugen") {
 		t.Fatalf("allocating script: %v", err)

@@ -55,9 +55,11 @@ const jsTimeout = 5 * time.Second
 const (
 	maxJSValue   = 4 << 20
 	jsSlots      = 4
-	jsHeapGrowth = 256 << 20
 	jsWatchEvery = 25 * time.Millisecond
 )
+
+// jsHeapGrowth is a variable only so the test can use a lower limit.
+var jsHeapGrowth uint64 = 256 << 20
 
 var jsSem = make(chan struct{}, jsSlots)
 

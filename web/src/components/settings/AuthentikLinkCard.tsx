@@ -50,10 +50,23 @@ export function AuthentikLinkCard() {
     },
   });
 
+  // CF-09: linking starts with a POST (password + CSRF header) that returns
+  // a one-time address; a plain link from elsewhere cannot start it.
+  const link = useMutation({
+    mutationFn: async () => unwrap(await api.POST("/auth/oidc/link", { body: { password } })),
+    onSuccess: (data) => {
+      setPassword("");
+      // Een API-redirect naar Authentik, geen Next.js-pagina.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`${window.location.origin}${data.url}`);
+    },
+  });
+
   if (!oidc.data?.enabled || !me.data) return null;
   const linked = me.data.authentik_linked ?? false;
   const local = me.data.auth_method === "password";
   const err = unlink.error instanceof ApiError ? unlink.error.message : null;
+  const linkErr = link.error instanceof ApiError ? link.error.message : null;
 
   return (
     <Card title={tr("c.settings.authentiklinkcard.authentik_koppelen")}>
@@ -93,22 +106,33 @@ export function AuthentikLinkCard() {
               {tr("c.settings.authentiklinkcard.ontkoppelen")}</Button>
           </>
         ) : local ? (
-          <Button
-            type="button"
-            onClick={async () => {
-              if (
-                await askConfirm(tr("c.settings.authentiklinkcard.dit_account_aan_je_authentik"), {
-                  confirmLabel: tr("c.settings.authentiklinkcard.naar_authentik"),
-                  what: tr("c.settings.authentiklinkcard.je_meldt_je_aan_bij"),
-                  undo: tr("c.settings.authentiklinkcard.ontkoppelen_kan_hier_met_je"),
-                })
-              )
-                // Een API-redirect naar Authentik, geen Next.js-pagina.
-                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-                window.location.assign(`${window.location.origin}/api/v1/auth/oidc/start?mode=link`);
-            }}
-          >
-            {tr("c.settings.authentiklinkcard.koppelen_aan_authentik")}</Button>
+          <>
+            <Field label={tr("c.settings.authentiklinkcard.je_lokale_wachtwoord")} htmlFor="authentik-link-pw">
+              <Input
+                id="authentik-link-pw"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
+            {linkErr && <Alert>{linkErr}</Alert>}
+            <Button
+              type="button"
+              disabled={!password || link.isPending}
+              onClick={async () => {
+                if (
+                  await askConfirm(tr("c.settings.authentiklinkcard.dit_account_aan_je_authentik"), {
+                    confirmLabel: tr("c.settings.authentiklinkcard.naar_authentik"),
+                    what: tr("c.settings.authentiklinkcard.je_meldt_je_aan_bij"),
+                    undo: tr("c.settings.authentiklinkcard.ontkoppelen_kan_hier_met_je"),
+                  })
+                )
+                  link.mutate();
+              }}
+            >
+              {tr("c.settings.authentiklinkcard.koppelen_aan_authentik")}</Button>
+          </>
         ) : (
           <p>{tr("c.settings.authentiklinkcard.koppelen_kan_alleen_als_je")}</p>
         )}

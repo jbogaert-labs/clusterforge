@@ -319,6 +319,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/oidc/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking your own account to Authentik (local password, CSRF header)
+         * @description Linking starts with this POST instead of a plain link, so another site cannot start it for a signed-in user
+         *     (security review CF-09). It asks for the local password and returns a one-time ticket, valid for two minutes
+         *     and for this session only, in the address to open next.
+         */
+        post: operations["startOidcLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/reauth": {
         parameters: {
             query?: never;
@@ -27505,6 +27527,8 @@ export interface operations {
                 mode?: "login" | "reauth" | "link";
                 /** @description Pad binnen ClusterForge om na het inloggen naar terug te gaan */
                 terug?: string;
+                /** @description mode=link: the one-time ticket from POST /auth/oidc/link */
+                ticket?: string;
             };
             header?: never;
             path?: never;
@@ -27519,6 +27543,38 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    startOidcLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Open url to continue at Authentik */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     reauthLocal: {

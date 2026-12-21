@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"strings"
 	"sync"
@@ -27,7 +29,10 @@ import (
 const maxRemoteOutput = 64 << 10
 
 // sshHostKeys are the host keys seen per address: the first key is kept
-// for the life of the proxy, and a different key later is refused.
+// for the life of the proxy, and a different key later is refused. An item
+// can pin the expected key in advance with params.host_key (the SHA256
+// fingerprint as ssh-keygen -lf shows it, "SHA256:..."); then only that key
+// is accepted, also after a restart of the proxy (security review CF-14).
 var sshHostKeys = newKeyMemory()
 
 type keyMemory struct {
@@ -37,12 +42,25 @@ type keyMemory struct {
 
 func newKeyMemory() *keyMemory { return &keyMemory{keys: map[string][]byte{}} }
 
-func (k *keyMemory) check(hostport string, key ssh.PublicKey) error {
+func (k *keyMemory) check(hostport, pinned string, key ssh.PublicKey) error {
+	fp := ssh.FingerprintSHA256(key)
+	if pinned = strings.TrimSpace(pinned); pinned != "" {
+		if !strings.HasPrefix(pinned, "SHA256:") {
+			pinned = "SHA256:" + pinned
+		}
+		if subtle.ConstantTimeCompare([]byte(pinned), []byte(fp)) != 1 {
+			return fmt.Errorf("de SSH-sleutel van %s (%s) is niet de vastgelegde sleutel %s", hostport, fp, pinned)
+		}
+		return nil
+	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	raw := key.Marshal()
 	if old, ok := k.keys[hostport]; ok && !bytes.Equal(old, raw) {
-		return fmt.Errorf("de SSH-sleutel van %s is veranderd sinds de eerste verbinding", hostport)
+		return fmt.Errorf("de SSH-sleutel van %s is veranderd sinds de eerste verbinding (nu %s); leg de juiste vast met host_key", hostport, fp)
+	}
+	if _, ok := k.keys[hostport]; !ok {
+		slog.Info("ssh.run: eerste SSH-sleutel van dit adres onthouden; leg hem vast met host_key", "target", hostport, "fingerprint", fp)
 	}
 	k.keys[hostport] = raw
 	return nil
@@ -103,7 +121,9 @@ func sshRun(ctx context.Context, param func(int) string, req monitor.CheckReques
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(to))
 	cfg := &ssh.ClientConfig{User: user, Auth: auth, Timeout: to,
-		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error { return sshHostKeys.check(target, key) }}
+		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
+			return sshHostKeys.check(target, str(req.Params, "host_key"), key)
+		}}
 	c, chans, reqs, err := ssh.NewClientConn(conn, target, cfg)
 	if err != nil {
 		return "", err

@@ -10,7 +10,9 @@ Most settings live in the web interface (Settings). The server itself is configu
 | `CF_BIND` | `127.0.0.1` | Address of the web interface on the host |
 | `CF_SECURE_COOKIES` | `true` | `false` only while testing without TLS. Requests over the built-in HTTPS listener always get secure cookies. |
 | `CF_TLS_LISTEN` | `:8443` in `compose.yaml` | Built-in HTTPS listener for agents and the web interface, with the self-signed NATS certificate. Empty turns it off. Published on `CF_TLS_BIND` (default `CF_BIND`). |
-| `CF_TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-For` from your reverse proxy |
+| `CF_TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-For` from every client. Prefer `CF_TRUSTED_PROXIES`; the server warns at start when this is on without it. |
+| `CF_TRUSTED_PROXIES` | — | Addresses or networks of your reverse proxies, comma-separated (`192.0.2.20, 10.0.5.0/24`). `X-Forwarded-For` then counts only on requests from these. |
+| `CF_OIDC_ALLOW_HTTP` | `false` | Allow an `http://` SSO issuer on a host other than localhost. Keys and tokens then cross the network in clear text. |
 | `CF_NATS_BIND` / `CF_NATS_ADVERTISE` | `0.0.0.0` / — | Where agents reach NATS (port 4222) |
 | `CF_SESSION_TTL` / `CF_SESSION_MAX_AGE` | `12h` / `720h` | Session lifetime |
 | `CF_TEST_WINDOW` | `zo 03:00-05:00` | Window for scheduled failover and backup tests |

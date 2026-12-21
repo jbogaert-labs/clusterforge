@@ -43,6 +43,10 @@ De handtekening wordt gecontroleerd met `minisign` als dat er is, anders met `op
 
 Een server die zonder sleutel gebouwd is (eigen build), biedt niet-ondertekende agents aan. Het script zegt dat dan en controleert alleen de sha256, tenzij je `--pubkey` gaf.
 
+### Een node opnieuw aanmelden
+
+Een algemeen aanmeldtoken (Nodes → Node toevoegen) meldt alleen nieuwe nodes aan, of nodes zonder actieve agent. Wil je een node die nog een agent heeft opnieuw aanmelden, bijvoorbeeld na het herinstalleren van de machine, maak dan een token voor die node: Nodes → de node → Agent installeren. Een algemeen token met de hostname van zo'n node wordt geweigerd.
+
 ## Ondertekende releases
 
 Elke release heeft `cf-agent.manifest` (versie, protocol en sha256 van elke agent-binary) en `cf-agent.manifest.minisig`, een [minisign](https://jedisct1.github.io/minisign/)-handtekening. De publieke sleutel staat in de release-notes en in `minisign.pub`. Met de hand nakijken:

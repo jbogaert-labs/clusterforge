@@ -24866,12 +24866,20 @@ type OidcCallbackParams struct {
 	ErrorDescription *string `form:"error_description,omitempty" json:"error_description,omitempty"`
 }
 
+// StartOidcLinkJSONBody defines parameters for StartOidcLink.
+type StartOidcLinkJSONBody struct {
+	Password string `json:"password"`
+}
+
 // StartOidcLoginParams defines parameters for StartOidcLogin.
 type StartOidcLoginParams struct {
 	Mode *StartOidcLoginParamsMode `form:"mode,omitempty" json:"mode,omitempty"`
 
 	// Terug Pad binnen ClusterForge om na het inloggen naar terug te gaan
 	Terug *string `form:"terug,omitempty" json:"terug,omitempty"`
+
+	// Ticket mode=link: the one-time ticket from POST /auth/oidc/link
+	Ticket *string `form:"ticket,omitempty" json:"ticket,omitempty"`
 }
 
 // StartOidcLoginParamsMode defines parameters for StartOidcLogin.
@@ -26250,6 +26258,9 @@ type PutMyLocaleJSONRequestBody PutMyLocaleJSONBody
 // UnlinkOidcAccountJSONRequestBody defines body for UnlinkOidcAccount for application/json ContentType.
 type UnlinkOidcAccountJSONRequestBody UnlinkOidcAccountJSONBody
 
+// StartOidcLinkJSONRequestBody defines body for StartOidcLink for application/json ContentType.
+type StartOidcLinkJSONRequestBody StartOidcLinkJSONBody
+
 // UnlinkOidcJSONRequestBody defines body for UnlinkOidc for application/json ContentType.
 type UnlinkOidcJSONRequestBody UnlinkOidcJSONBody
 
@@ -27449,6 +27460,9 @@ type ServerInterface interface {
 	// OidcCallback Authentik stuurt de browser hierheen terug (redirect URI)
 	// (GET /auth/oidc/callback)
 	OidcCallback(w http.ResponseWriter, r *http.Request, params OidcCallbackParams)
+	// StartOidcLink Start linking your own account to Authentik (local password, CSRF header)
+	// (POST /auth/oidc/link)
+	StartOidcLink(w http.ResponseWriter, r *http.Request)
 	// StartOidcLogin Naar Authentik om aan te melden (mode=login), een gevoelige actie opnieuw te bevestigen (mode=reauth) of je lokale account te koppelen (mode=link)
 	// (GET /auth/oidc/start)
 	StartOidcLogin(w http.ResponseWriter, r *http.Request, params StartOidcLoginParams)
@@ -30239,6 +30253,12 @@ func (_ Unimplemented) UnlinkOidcAccount(w http.ResponseWriter, r *http.Request,
 // OidcCallback Authentik stuurt de browser hierheen terug (redirect URI)
 // (GET /auth/oidc/callback)
 func (_ Unimplemented) OidcCallback(w http.ResponseWriter, r *http.Request, params OidcCallbackParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartOidcLink Start linking your own account to Authentik (local password, CSRF header)
+// (POST /auth/oidc/link)
+func (_ Unimplemented) StartOidcLink(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -36866,6 +36886,20 @@ func (siw *ServerInterfaceWrapper) OidcCallback(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// StartOidcLink operation middleware
+func (siw *ServerInterfaceWrapper) StartOidcLink(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartOidcLink(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StartOidcLogin operation middleware
 func (siw *ServerInterfaceWrapper) StartOidcLogin(w http.ResponseWriter, r *http.Request) {
 
@@ -36897,6 +36931,19 @@ func (siw *ServerInterfaceWrapper) StartOidcLogin(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "terug"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "terug", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ticket" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ticket", r.URL.Query(), &params.Ticket, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ticket"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ticket", Err: err})
 		}
 		return
 	}
@@ -55966,6 +56013,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/oidc/start", wrapper.StartOidcLogin)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/oidc/link", wrapper.StartOidcLink)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/reauth", wrapper.ReauthLocal)

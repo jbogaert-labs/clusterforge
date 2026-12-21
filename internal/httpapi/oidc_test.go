@@ -66,7 +66,20 @@ func oidcLinkLocal(t *testing.T, e *testEnv, f *oidctest.Fake, user, pass string
 	if s, _, _ := l.login(user, pass, ""); s != 200 {
 		t.Fatalf("lokale login %s: %d", user, s)
 	}
-	if loc := oidcLogin(t, l, f, "/api/v1/auth/oidc/start?mode=link", claims); loc != "/instellingen?authentik=gekoppeld" {
+	// CF-09: without the ticket of POST /auth/oidc/link, linking does not start.
+	if loc := l.location("/api/v1/auth/oidc/start?mode=link"); !strings.Contains(loc, "authentik_fout=koppelen+moet+je+starten") {
+		t.Fatalf("koppelen zonder ticket %s: %q", user, loc)
+	}
+	var start struct {
+		URL string `json:"url"`
+	}
+	if s := l.do("POST", "/api/v1/auth/oidc/link", map[string]any{"password": "fout"}, nil); s != 400 {
+		t.Fatalf("koppelen met fout wachtwoord %s: %d", user, s)
+	}
+	if s := l.do("POST", "/api/v1/auth/oidc/link", map[string]any{"password": pass}, &start); s != 200 || !strings.Contains(start.URL, "ticket=") {
+		t.Fatalf("koppelen starten %s: %d %+v", user, s, start)
+	}
+	if loc := oidcLogin(t, l, f, start.URL, claims); loc != "/instellingen?authentik=gekoppeld" {
 		t.Fatalf("koppelen %s: %q", user, loc)
 	}
 	return l
@@ -78,6 +91,7 @@ func TestOIDCLogin(t *testing.T) {
 	f := oidctest.New(t, "clusterforge", "geheim")
 	// Meer aanmeldingen dan de grens per IP (koppelen telt mee).
 	e.api.loginLimiter = newIPLimiter(time.Millisecond, 1000)
+	e.api.ssoLimiter = newIPLimiter(time.Millisecond, 1000)
 	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
 	e.createUser("tweede", "een-lang-wachtwoord", store.UserRoleAdmin)
 	admin := e.client()
@@ -150,7 +164,13 @@ func TestOIDCLogin(t *testing.T) {
 	// Dezelfde Authentik-gebruiker aan een tweede account: geweigerd.
 	tw := e.browser()
 	tw.login("tweede", "een-lang-wachtwoord", "")
-	if loc := oidcLogin(t, tw, f, "/api/v1/auth/oidc/start?mode=link", jonasClaims); !strings.HasPrefix(loc, "/instellingen?authentik_fout=") {
+	var twStart struct {
+		URL string `json:"url"`
+	}
+	if s := tw.do("POST", "/api/v1/auth/oidc/link", map[string]any{"password": "een-lang-wachtwoord"}, &twStart); s != 200 {
+		t.Fatalf("tweede koppeling starten: %d", s)
+	}
+	if loc := oidcLogin(t, tw, f, twStart.URL, jonasClaims); !strings.HasPrefix(loc, "/instellingen?authentik_fout=") {
 		t.Fatalf("tweede koppeling: %q", loc)
 	}
 

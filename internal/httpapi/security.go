@@ -698,7 +698,7 @@ func (s *Server) importAuth(w http.ResponseWriter, r *http.Request, count bool) 
 		return t, false
 	}
 	if !ok {
-		if !s.loginLimiter.allow(ip) {
+		if !s.badImportLimiter.allow(ip) {
 			writeError(w, http.StatusTooManyRequests, "rate_limited", "te veel foute sleutels; probeer het straks opnieuw")
 			return t, false
 		}

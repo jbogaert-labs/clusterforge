@@ -20,6 +20,7 @@ import (
 	"os/signal"
 	"regexp"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -93,6 +94,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/netreqs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
+	"github.com/Jonasz1996/clusterforge/internal/oidc"
 	"github.com/Jonasz1996/clusterforge/internal/ollamaaccess"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
@@ -222,6 +224,8 @@ func run(args []string) error {
 			return userCreate(args[2:])
 		case "break-glass":
 			return userBreakGlass(args[2:])
+		case "unblock":
+			return userUnblock(args[2:])
 		}
 		return usage()
 	case "db":
@@ -250,6 +254,8 @@ func usage() error {
                                           reset a locked-out account
   user list                               list all accounts
   user break-glass <name> on|off          mark the break-glass account
+  user unblock <name>|<name|address>|-ip <address>
+                                          lift a sign-in block (too many failed attempts)
   db selfheal [<cluster> auto|notify|off] show or set MariaDB self-healing
   healthcheck                             exit 0 when the server is healthy
   monproxy                                run a monitoring proxy (plugin monitoring)
@@ -271,6 +277,13 @@ func serve() error {
 		return err
 	}
 	log := newLogger(cfg.LogLevel)
+	if cfg.TrustProxyHeaders && len(cfg.TrustedProxies) == 0 {
+		log.Warn("CF_TRUST_PROXY_HEADERS trusts X-Forwarded-For from every client; anyone who reaches this server directly can choose the address that throttling and the audit log see. Set CF_TRUSTED_PROXIES to the address of your reverse proxy.")
+	}
+	if v, _ := strconv.ParseBool(os.Getenv("CF_OIDC_ALLOW_HTTP")); v {
+		oidc.AllowInsecureIssuer = true
+		log.Warn("CF_OIDC_ALLOW_HTTP: an http:// SSO issuer is allowed; keys and tokens cross the network in clear text")
+	}
 	// Crashreporter (Jonas 19/12): fouten en panics uit het log, en een
 	// harde crash van de vorige keer, komen in Instellingen → Crashreporter.
 	// Ook slog.Default (taken loggen hun panics daarmee) gaat erlangs.
@@ -327,6 +340,14 @@ func serve() error {
 	if cfg.MasterKey != nil {
 		if box, err = secrets.New(cfg.MasterKey); err != nil {
 			return err
+		}
+		// Security review CF-12: TOTP secrets are sealed with the master key;
+		// the ones stored before are sealed once here.
+		authSvc.SetBox(box)
+		if n, err := authSvc.SealTOTPSecrets(ctx); err != nil {
+			log.Warn("TOTP-geheimen versleutelen", "err", err)
+		} else if n > 0 {
+			log.Info("TOTP-geheimen versleuteld met de masterkey", "count", n)
 		}
 	} else {
 		log.Warn("CF_MASTER_KEY is niet gezet; Proxmox koppelen kan pas met een masterkey")

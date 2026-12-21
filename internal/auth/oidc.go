@@ -132,3 +132,26 @@ func (s *Service) AdminUnlinkOIDC(ctx context.Context, p Principal, target uuid.
 		Action: "user.oidc_unlinked", Payload: map[string]any{"username": user.Username, "by_admin": admin.Username},
 	})
 }
+
+// ConfirmPassword checks the local password of the signed-in user before a
+// sensitive step, with the same throttling and audit as unlinking. Linking
+// an Authentik identity uses it (security review CF-09).
+func (s *Service) ConfirmPassword(ctx context.Context, p Principal, password, action string) error {
+	user, err := s.q.GetUserByID(ctx, p.User.ID)
+	if err != nil {
+		return err
+	}
+	if err := s.reauth.allowed(user.ID, s.now()); err != nil {
+		return err
+	}
+	ok, err := VerifyPassword(ctx, password, user.PasswordHash)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		s.reauthFailed(ctx, user, action, "bad_password")
+		return ErrInvalidCredentials
+	}
+	s.reauth.succeeded(user.ID)
+	return nil
+}

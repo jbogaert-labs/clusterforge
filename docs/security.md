@@ -22,7 +22,9 @@ The firewall plan of a Proxmox VE host opens the cluster ports of Proxmox (coros
 
 ## TLS and security headers
 
-ClusterForge itself speaks plain HTTP on port 8080: put it behind a reverse proxy (Nginx Proxy Manager, Nginx, Caddy, Traefik) that terminates TLS, then set `CF_SECURE_COOKIES=true` (and `CF_TRUST_PROXY_HEADERS=true` when the server is only reachable through the proxy). Let the proxy add HSTS and the usual security headers; turn on WebSockets for the live views.
+ClusterForge itself speaks plain HTTP on port 8080: put it behind a reverse proxy (Nginx Proxy Manager, Nginx, Caddy, Traefik) that terminates TLS, then set `CF_SECURE_COOKIES=true` (and `CF_TRUST_PROXY_HEADERS=true` when the server is only reachable through the proxy). Let the proxy add HSTS and the usual security headers; turn on WebSockets for the live views. Better than `CF_TRUST_PROXY_HEADERS=true` is `CF_TRUSTED_PROXIES=<address of the proxy>`: then a client that reaches port 8080 directly cannot choose the address that throttling and the audit log see.
+
+Sign-in throttling counts failed attempts per user name and address together: 10 within 15 minutes block that name from that address for 15 minutes. The name alone is blocked only after 50 failures from several addresses, and an address after 30 failures for any names. When no administrator can sign in, lift a block on the server with `clusterforge-server user unblock <name>` (or `<name|address>`, or `-ip <address>`).
 
 ## Accounts and secrets
 

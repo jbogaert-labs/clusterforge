@@ -21,19 +21,21 @@ on:
         required: true
         type: string
       ref:
-        description: "Optional: build from this branch or commit instead of the tag (e.g. main)"
+        description: "Optional: build from this branch or commit instead of the tag (e.g. main); refused when the version already has images"
         required: false
         type: string
 
-permissions:
-  contents: write
-  packages: write
+# Nothing by default; each job asks for what it needs.
+permissions: {}
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.event.release.tag_name || inputs.ref || inputs.tag }}
       - id: meta
@@ -93,14 +95,28 @@ jobs:
           echo "::add-mask::$line"
           echo "CF_KEY_LINE=$line" >> "$GITHUB_ENV"
           echo "Key line found: ${#line} characters (a minisign key is 212 characters)"
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - name: Refuse to rebuild a published version from another ref
+        if: github.event_name == 'workflow_dispatch' && inputs.ref != '' && inputs.ref != inputs.tag
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          REF: ${{ inputs.tag }}
+          FROM: ${{ inputs.ref }}
+        run: |
+          # A version tag must always mean the same code. Rebuilding vX.Y.Z from
+          # another branch or commit would silently change what that tag runs;
+          # publish a new patch version instead.
+          if docker buildx imagetools inspect "$IMAGE:$REF" >/dev/null 2>&1; then
+            echo "::error::$IMAGE:$REF already exists; build a new version instead of rebuilding $REF from $FROM"
+            exit 1
+          fi
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: deploy/Dockerfile
@@ -118,7 +134,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ github.event.release.tag_name || inputs.tag }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: deploy/Dockerfile
@@ -134,7 +150,7 @@ jobs:
       # The signed agents as assets, and agent.sh with the public key and
       # this version filled in: the public install instructions use that
       # agent.sh from GitHub, not the one from the server.
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: deploy/Dockerfile
@@ -192,19 +208,19 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.event.release.tag_name || inputs.ref || inputs.tag }}
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
       - name: Build the docs (EN + NL)
         run: |
           pip install -r requirements-docs.txt
           mkdocs build --strict -d site
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: site
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

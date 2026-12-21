@@ -384,6 +384,37 @@ func (q *Queries) LinkUserOIDC(ctx context.Context, arg LinkUserOIDCParams) erro
 	return err
 }
 
+const listPlainTOTPSecrets = `-- name: ListPlainTOTPSecrets :many
+SELECT id, totp_secret FROM users WHERE totp_secret IS NOT NULL AND totp_secret NOT LIKE 'cfbox1:%'
+`
+
+type ListPlainTOTPSecretsRow struct {
+	ID         uuid.UUID
+	TotpSecret *string
+}
+
+// Users whose TOTP secret is not sealed with the master key yet (security
+// review CF-12); sealed values start with "cfbox1:".
+func (q *Queries) ListPlainTOTPSecrets(ctx context.Context) ([]ListPlainTOTPSecretsRow, error) {
+	rows, err := q.db.Query(ctx, listPlainTOTPSecrets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPlainTOTPSecretsRow{}
+	for rows.Next() {
+		var i ListPlainTOTPSecretsRow
+		if err := rows.Scan(&i.ID, &i.TotpSecret); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsers = `-- name: ListUsers :many
 SELECT id, username, role FROM users WHERE disabled_at IS NULL ORDER BY lower(username)
 `
@@ -461,6 +492,26 @@ func (q *Queries) ListUsersOverview(ctx context.Context) ([]ListUsersOverviewRow
 		return nil, err
 	}
 	return items, nil
+}
+
+const replaceTOTPSecret = `-- name: ReplaceTOTPSecret :execrows
+UPDATE users SET totp_secret = $1::text WHERE id = $2 AND totp_secret = $3::text
+`
+
+type ReplaceTOTPSecretParams struct {
+	Sealed string
+	ID     uuid.UUID
+	Plain  string
+}
+
+// Replaces a plain TOTP secret by its sealed form, only when it did not
+// change in between.
+func (q *Queries) ReplaceTOTPSecret(ctx context.Context, arg ReplaceTOTPSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, replaceTOTPSecret, arg.Sealed, arg.ID, arg.Plain)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const resetUserByCLI = `-- name: ResetUserByCLI :exec

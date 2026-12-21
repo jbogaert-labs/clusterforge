@@ -283,6 +283,18 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := v.do("GET", "/api/v1/monitor/hosts/"+dev.ID.String()+"/values", nil, nil); s != http.StatusNotFound {
 		t.Fatalf("limited host values: %d", s)
 	}
+	// CF-13: views that cannot be filtered by host group refuse a limited viewer,
+	// and still answer an unlimited one.
+	for _, path := range []string{"/api/v1/monitor/logs", "/api/v1/monitor/dashboards", "/api/v1/monitor/services", "/api/v1/monitor/network",
+		"/api/v1/monitor/noise", "/api/v1/monitor/settings", "/api/v1/monitor/actions", "/api/v1/monitor/remedies", "/api/v1/monitor/remedy-runs",
+		"/api/v1/monitor/proxies", "/api/v1/monitor/maintenances", "/api/v1/monitor/mutes", "/api/v1/monitor/firewall-logs"} {
+		if s := v.do("GET", path, nil, nil); s != http.StatusForbidden {
+			t.Errorf("limited viewer %s: %d", path, s)
+		}
+		if s := c.do("GET", path, nil, nil); s == http.StatusForbidden {
+			t.Errorf("admin %s: %d", path, s)
+		}
+	}
 	if s := v.do("POST", "/api/v1/monitor/problems/"+dev.ID.String()+"/ack", map[string]any{"message": "x"}, nil); s != http.StatusForbidden {
 		t.Fatalf("limited ack: %d", s)
 	}

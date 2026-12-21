@@ -13291,5 +13291,6 @@
   "p.monitor.sw_confirm": "{n} hosts omzetten:",
   "p.monitor.sw_apply": "Omzetten",
   "p.monitor.sw_done": "{n} hosts omgezet.",
-  "p.monitor.sw_note": "Waarden tellen als recent als ze minder dan 15 minuten oud zijn. Problemen worden op naam vergeleken. Zabbix zelf blijft draaien: in Alleen CF alarmeert alleen ClusterForge nog voor deze host."
+  "p.monitor.sw_note": "Waarden tellen als recent als ze minder dan 15 minuten oud zijn. Problemen worden op naam vergeleken. Zabbix zelf blijft draaien: in Alleen CF alarmeert alleen ClusterForge nog voor deze host.",
+  "p.kwetsbaarheden.rapport.clustercontract": "Clustercontract"
 }

@@ -1101,7 +1101,9 @@ MOUNT_DEBUG=/var/lib/cf-platform/mount-debug
 MOUNT_DEBUG_PORT=6061
 HEAP_LOG=/var/log/cf-platform-heap
 mount_start() {
-  until curl -fsS -o /dev/null --max-time 10 http://127.0.0.1:8888/; do sleep 5; done
+  # De filer vraagt een token (security.toml): elk HTTP-antwoord, ook 401,
+  # zegt dat hij draait.
+  until [ "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:8888/ 2>/dev/null)" != 000 ]; do sleep 5; done
   # Een back-up van deze CT loopt: pas daarna mounten.
   while gepauzeerd; do sleep 10; done
   # Het wisselbestand van een vorige mount is waardeloos (wat er niet

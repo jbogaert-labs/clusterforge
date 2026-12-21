@@ -13291,5 +13291,6 @@
   "p.monitor.sw_confirm": "Switch {n} hosts:",
   "p.monitor.sw_apply": "Switch",
   "p.monitor.sw_done": "{n} hosts switched.",
-  "p.monitor.sw_note": "Values count as recent when they are less than 15 minutes old. Problems are compared by name. Zabbix itself keeps running: in CF only, only ClusterForge still alerts for this host."
+  "p.monitor.sw_note": "Values count as recent when they are less than 15 minutes old. Problems are compared by name. Zabbix itself keeps running: in CF only, only ClusterForge still alerts for this host.",
+  "p.kwetsbaarheden.rapport.clustercontract": "Cluster contract"
 }

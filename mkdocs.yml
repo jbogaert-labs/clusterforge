@@ -42,6 +42,7 @@ plugins:
             Agents: Agents
             FAQ: Veelgestelde vragen
             Privacy: Privacy
+            Cluster contract: Clustercontract
 nav:
   - Home: index.md
   - Installation: install.md
@@ -52,6 +53,7 @@ nav:
   - Security: security.md
   - Agents: agents.md
   - ZFS actions API: zfs-actions.md
+  - Cluster contract: cluster-contract.md
   - FAQ: faq.md
   - Privacy: privacy.md
 # Internal working documents never go on the public site (and are kept out

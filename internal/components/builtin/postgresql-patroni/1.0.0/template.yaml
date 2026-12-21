@@ -174,6 +174,21 @@ roles:
           template: patroni.service.tmpl
           mode: "0644"
       - service: { name: patroni, enabled: true, state: started }
+      # Security MP-03 (21/12): app-containers bereiken etcd en de REST van
+      # Patroni op de andere nodes niet (DOCKER-USER; docs/cluster-contract.md).
+      - file:
+          path: /usr/local/lib/clusterforge/intern-fw-db.sh
+          template: intern-fw-db.sh.tmpl
+          mode: "0755"
+      - file:
+          path: /etc/systemd/system/cf-intern-fw-db.service
+          content: "# Beheerd door ClusterForge: etcd en Patroni afschermen voor containers na elke start van Docker.\n[Unit]\nDescription=etcd en Patroni afschermen voor containers\nAfter=docker.service\n\n[Service]\nType=oneshot\nExecStart=/usr/local/lib/clusterforge/intern-fw-db.sh apply\n\n[Install]\nWantedBy=docker.service\n"
+          mode: "0644"
+      - service: { name: cf-intern-fw-db, enabled: true }
+      - command:
+          title: etcd en Patroni afschermen voor containers
+          run: /usr/local/lib/clusterforge/intern-fw-db.sh apply
+          unless: /usr/local/lib/clusterforge/intern-fw-db.sh ok
   # De scheidsrechter stemt alleen in etcd mee, zonder PostgreSQL, zodat twee
   # datanodes een meerderheid hebben als er één wegvalt.
   - name: arbiter
@@ -207,3 +222,18 @@ roles:
           run: systemctl enable etcd && systemctl start --no-block etcd && touch /var/lib/clusterforge/etcd-{{ .cluster.slug }}
           creates: /var/lib/clusterforge/etcd-{{ .cluster.slug }}
       - service: { name: etcd, enabled: true }
+      # Security MP-03 (21/12): app-containers bereiken etcd en de REST van
+      # Patroni op de andere nodes niet (DOCKER-USER; docs/cluster-contract.md).
+      - file:
+          path: /usr/local/lib/clusterforge/intern-fw-db.sh
+          template: intern-fw-db.sh.tmpl
+          mode: "0755"
+      - file:
+          path: /etc/systemd/system/cf-intern-fw-db.service
+          content: "# Beheerd door ClusterForge: etcd en Patroni afschermen voor containers na elke start van Docker.\n[Unit]\nDescription=etcd en Patroni afschermen voor containers\nAfter=docker.service\n\n[Service]\nType=oneshot\nExecStart=/usr/local/lib/clusterforge/intern-fw-db.sh apply\n\n[Install]\nWantedBy=docker.service\n"
+          mode: "0644"
+      - service: { name: cf-intern-fw-db, enabled: true }
+      - command:
+          title: etcd en Patroni afschermen voor containers
+          run: /usr/local/lib/clusterforge/intern-fw-db.sh apply
+          unless: /usr/local/lib/clusterforge/intern-fw-db.sh ok

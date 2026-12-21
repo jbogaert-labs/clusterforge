@@ -18,9 +18,21 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [0.21.0] - 2026-12-21
 
-This release fixes the findings of an independent security review and adds monitoring dashboards with a free layout, import from Nagios, an OData feed and scheduled CSV and Parquet exports for BI tools and a cluster group for Proxmox hosts.
+This release fixes most findings of an independent security review (see *Still open from the security review* below) and adds monitoring dashboards with a free layout, import from Nagios, an OData feed and scheduled CSV and Parquet exports for BI tools and a cluster group for Proxmox hosts.
 
 Migrations 00280 to 00284 run on start. **Update the agents** after the server (Nodes → *Update agents*): file sync keys are confined to their target directory, the agent can trust the server by its pinned key over HTTPS, and temperatures carry the sensor driver. Agents from before keep working with the updated server, also before they are updated. Then apply the templates once: on *ClusterForge zelf (HA)* this closes the metrics and log stores to other hosts, on PostgreSQL and media clusters it sets the cluster contract (SeaweedFS restarts, so plan a short window). Local sign-in and standalone installations are unchanged; see *Security* for the few cases that need a setting (reverse proxy addresses, an SSO issuer on `http://`, automatic fixes through import keys).
+
+**Still open from the security review.** These findings are fixed only in part or not yet, and are planned for the next releases:
+
+- CF-06: monitoring proxies still read the database and share one proxy token and one NATS user. Next: a key per proxy that can be revoked, a NATS user per proxy limited to its own subjects, and no database access on the proxy.
+- CF-07 / CF-14: the sender protocol has no key per host (only `allowed_hosts`), and SSH host keys are pinned per check, not stored centrally.
+- CF-08: the move export is not encrypted to the receiving node.
+- CF-09: no notification on SSO link and unlink.
+- CF-11: no one-time node tokens.
+- CF-12: the NATS key, the monitoring proxy token, secret macros and the CSRF token are not sealed with the master key.
+- CF-15: images are not signed and not pulled by digest.
+- CF-16: no TLS for Galera and PostgreSQL between hosts, no etcd authentication, no VRRP firewall rule.
+- CF-20: no separate operator role.
 
 ### Added
 

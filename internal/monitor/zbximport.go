@@ -248,7 +248,7 @@ type zbxValueMap struct {
 var zbxItemTypes = map[string]string{
 	"": "agent", "ZABBIX_PASSIVE": "agent", "ZABBIX_ACTIVE": "agent", "DEPENDENT": "dependent",
 	"SIMPLE": "simple", "CALCULATED": "calculated", "HTTP_AGENT": "http", "SNMP_AGENT": "snmp",
-	"TRAP": "trap", "SNMP_TRAP": "trap", "SCRIPT": "script", "SSH": "ssh", "TELNET": "telnet",
+	"TRAP": "trap", "SNMP_TRAP": "trap", "SCRIPT": "script", "SSH": "ssh", "TELNET": "telnet", "ODBC": "odbc",
 }
 
 var zbxValueTypes = map[string]string{

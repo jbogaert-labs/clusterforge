@@ -13512,5 +13512,9 @@
   "p.monitor.remote_commands_hint": "What the item runs on the device; the output is the value. For Telnet one command per line.",
   "p.monitor.remote_username": "User",
   "p.monitor.remote_password": "Password",
-  "p.monitor.remote_password_hint": "Prefer a secret macro such as {$SSH.PASSWORD}; a password typed here is never shown again (******)."
+  "p.monitor.remote_password_hint": "Prefer a secret macro such as {$SSH.PASSWORD}; a password typed here is never shown again (******).",
+  "p.monitor.db_connstring": "Connection string",
+  "p.monitor.db_connstring_hint": "PostgreSQL or MySQL/MariaDB, as an ODBC string (Driver=...;Server=...;Database=...) or a URL (postgres://server/db, mysql://server/db). Empty = the third parameter of the key.",
+  "p.monitor.db_query": "SQL query",
+  "p.monitor.db_query_hint": "Runs in a read-only transaction. db.odbc.select gives the first column of the first row, db.odbc.get all rows as JSON, db.odbc.discovery the rows as LLD macros."
 }

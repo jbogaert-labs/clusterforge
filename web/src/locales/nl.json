@@ -13512,5 +13512,9 @@
   "p.monitor.remote_commands_hint": "Wat het item op het apparaat uitvoert; de uitvoer is de waarde. Bij Telnet één commando per regel.",
   "p.monitor.remote_username": "Gebruiker",
   "p.monitor.remote_password": "Wachtwoord",
-  "p.monitor.remote_password_hint": "Gebruik bij voorkeur een geheime macro zoals {$SSH.PASSWORD}; een ingevuld wachtwoord wordt nooit meer getoond (******)."
+  "p.monitor.remote_password_hint": "Gebruik bij voorkeur een geheime macro zoals {$SSH.PASSWORD}; een ingevuld wachtwoord wordt nooit meer getoond (******).",
+  "p.monitor.db_connstring": "Verbindingsreeks",
+  "p.monitor.db_connstring_hint": "PostgreSQL of MySQL/MariaDB, als ODBC-reeks (Driver=...;Server=...;Database=...) of als URL (postgres://server/db, mysql://server/db). Leeg = de derde parameter van de sleutel.",
+  "p.monitor.db_query": "SQL-query",
+  "p.monitor.db_query_hint": "Loopt in een alleen-lezen transactie. db.odbc.select geeft de eerste kolom van de eerste rij, db.odbc.get alle rijen als JSON, db.odbc.discovery de rijen als LLD-macro's."
 }

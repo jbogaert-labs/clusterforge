@@ -77,10 +77,12 @@ const itemTypes: NonNullable<MonItemInput["type"]>[] = [
   "syslog",
   "ssh",
   "telnet",
+  "odbc",
 ];
 
-// remoteTypes log in with a user name and password and run commands.
-const remoteTypes = ["ssh", "telnet"];
+// remoteTypes log in with a user name and password and run commands (or
+// a query for a database item).
+const remoteTypes = ["ssh", "telnet", "odbc"];
 const valueTypes: NonNullable<MonItemInput["value_type"]>[] = [
   "float",
   "unsigned",
@@ -592,6 +594,9 @@ function ItemForm({
     password: String(
       (item?.params as Record<string, unknown> | undefined)?.password ?? "",
     ),
+    connstring: String(
+      (item?.params as Record<string, unknown> | undefined)?.connstring ?? "",
+    ),
   });
   const [jsonErr, setJsonErr] = useState("");
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
@@ -631,6 +636,9 @@ function ItemForm({
                   params: f.commands,
                   username: f.username.trim(),
                   password: f.password,
+                  ...(f.type === "odbc"
+                    ? { connstring: f.connstring.trim() }
+                    : {}),
                 }
               : (item?.params ?? {}),
         valuemap: item?.valuemap ?? "",
@@ -727,10 +735,33 @@ function ItemForm({
         )}
         {remoteTypes.includes(f.type) && (
           <>
+            {f.type === "odbc" && (
+              <Field
+                label={tr("p.monitor.db_connstring")}
+                htmlFor="i-conn"
+                hint={tr("p.monitor.db_connstring_hint")}
+              >
+                <Input
+                  id="i-conn"
+                  className="font-mono"
+                  value={f.connstring}
+                  placeholder="Driver=PostgreSQL;Server=db;Port=5432;Database=app"
+                  onChange={set("connstring")}
+                />
+              </Field>
+            )}
             <Field
-              label={tr("p.monitor.remote_commands")}
+              label={
+                f.type === "odbc"
+                  ? tr("p.monitor.db_query")
+                  : tr("p.monitor.remote_commands")
+              }
               htmlFor="i-commands"
-              hint={tr("p.monitor.remote_commands_hint")}
+              hint={
+                f.type === "odbc"
+                  ? tr("p.monitor.db_query_hint")
+                  : tr("p.monitor.remote_commands_hint")
+              }
             >
               <Textarea
                 id="i-commands"

@@ -16,6 +16,10 @@ Do not open a public issue. Report it privately on GitHub: **Security → Report
 
 The installers bind the web interface to `0.0.0.0` on Linux (`127.0.0.1` on Windows). When a reverse proxy on the same machine serves ClusterForge, set `CF_BIND=127.0.0.1` in `.env` and run `docker compose up -d`.
 
+### Proxmox hosts
+
+The firewall plan of a Proxmox VE host opens the cluster ports of Proxmox (corosync on UDP 5404-5412, rpcbind on 111) only to the other members of the host's ClusterForge cluster. A host without a cluster keeps them open to the LAN, because closing them would break the Proxmox cluster, and the plan shows a warning. Put the hosts in their cluster group under **Proxmox → Hosts → Cluster group of the Proxmox hosts**: that creates a cluster of type *Proxmox hosts* and adds every Proxmox host that has an agent and no cluster yet. ClusterForge deploys nothing on that cluster and nothing runs on the hosts; only the firewall plans of the members change, and they are applied as usual. Install the agent on every member of a Proxmox cluster first: a host that ClusterForge does not know would be closed out of corosync.
+
 ## TLS and security headers
 
 ClusterForge itself speaks plain HTTP on port 8080: put it behind a reverse proxy (Nginx Proxy Manager, Nginx, Caddy, Traefik) that terminates TLS, then set `CF_SECURE_COOKIES=true` (and `CF_TRUST_PROXY_HEADERS=true` when the server is only reachable through the proxy). Let the proxy add HSTS and the usual security headers; turn on WebSockets for the live views.

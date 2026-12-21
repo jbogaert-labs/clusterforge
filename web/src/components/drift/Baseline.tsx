@@ -33,6 +33,7 @@ const typeDefaults: Record<ClusterDetail["type"], BaselineItems> = {
   mariadb_ha: { packages: [], services: ["mariadb"], files: [] },
   generic: { packages: [], services: [], files: [] },
   kubernetes: { packages: [], services: ["k3s"], files: ["/etc/rancher/k3s/config.yaml"] },
+  proxmox: { packages: ["pve-manager"], services: ["pveproxy", "pvedaemon", "corosync"], files: ["/etc/pve/corosync.conf"] },
 };
 
 // Waarom een node nu niet vast te leggen is, of null.

@@ -338,6 +338,12 @@ func (b *builder) listening() {
 		if !ok {
 			s, ok = identifyPort(p.Process, p.Proto, port)
 		}
+		if ok && s.Key == "corosync" && len(b.in.Peers) == 0 {
+			w := "corosync (Proxmox-cluster) staat open voor het hele LAN omdat deze host in geen cluster zit: zet de Proxmox-hosts in hun clustergroep (Proxmox → Hosts), dan laat de firewall corosync en rpcbind alleen van de leden toe"
+			if !slices.Contains(b.warnings, w) {
+				b.warnings = append(b.warnings, w)
+			}
+		}
 		if ok && s.Key == "rpcbind" && b.hasUnit("nfs-server") {
 			// On an NFS server the clients need the portmapper too, so 111
 			// follows the NFS rule (LAN) instead of the cluster members.

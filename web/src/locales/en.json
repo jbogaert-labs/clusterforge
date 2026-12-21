@@ -13520,5 +13520,8 @@
   "p.monitor.ipmi_sensor": "IPMI sensor",
   "p.monitor.ipmi_sensor_hint": "The name of the sensor on the BMC. The host gives the address and the macros {$IPMI.USER} and {$IPMI.PASSWORD} (secret), optionally {$IPMI.PORT}, {$IPMI.INTERFACE} (lan or lanplus) and {$IPMI.PRIVILEGE}. The key ipmi.get gives all sensors as JSON.",
   "p.monitor.jmx_endpoint": "Jolokia URL",
-  "p.monitor.jmx_endpoint_hint": "JMX items read through a Jolokia agent in the Java application (JMX over HTTP). An http(s) URL here wins; otherwise {$JMX.JOLOKIA.URL} of the host, or http://<address>:8778/jolokia. An RMI address from an import is kept but not used."
+  "p.monitor.jmx_endpoint_hint": "JMX items read through a Jolokia agent in the Java application (JMX over HTTP). An http(s) URL here wins; otherwise {$JMX.JOLOKIA.URL} of the host, or http://<address>:8778/jolokia. An RMI address from an import is kept but not used.",
+  "c.settings.apitokenscard.monitor_api": "Compatible monitoring API (read)",
+  "c.settings.apitokenscard.monitor_api_ack": "Compatible monitoring API (read and acknowledge problems)",
+  "c.settings.apitokenscard.monitor_api_hint": "JSON-RPC on POST {origin}/api/v1/monitor/jsonrpc (also {origin}/api_jsonrpc.php) with the same methods as the Zabbix API: host.get, item.get, history.get, trigger.get, problem.get, event.acknowledge … so existing dashboards and scripts keep working. Send the token as Authorization: Bearer."
 }

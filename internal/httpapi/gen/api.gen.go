@@ -562,6 +562,8 @@ const (
 	ApiTokenScopesAiRead      ApiTokenScopes = "ai.read"
 	ApiTokenScopesDashboard   ApiTokenScopes = "dashboard"
 	ApiTokenScopesMetrics     ApiTokenScopes = "metrics"
+	ApiTokenScopesMonitorAck  ApiTokenScopes = "monitor.ack"
+	ApiTokenScopesMonitorApi  ApiTokenScopes = "monitor.api"
 	ApiTokenScopesMonitorSend ApiTokenScopes = "monitor.send"
 	ApiTokenScopesPentest     ApiTokenScopes = "pentest"
 	ApiTokenScopesZfs         ApiTokenScopes = "zfs"
@@ -579,6 +581,10 @@ func (e ApiTokenScopes) Valid() bool {
 	case ApiTokenScopesDashboard:
 		return true
 	case ApiTokenScopesMetrics:
+		return true
+	case ApiTokenScopesMonitorAck:
+		return true
+	case ApiTokenScopesMonitorApi:
 		return true
 	case ApiTokenScopesMonitorSend:
 		return true
@@ -616,6 +622,8 @@ const (
 	ApiTokenInputScopesAiRead      ApiTokenInputScopes = "ai.read"
 	ApiTokenInputScopesDashboard   ApiTokenInputScopes = "dashboard"
 	ApiTokenInputScopesMetrics     ApiTokenInputScopes = "metrics"
+	ApiTokenInputScopesMonitorAck  ApiTokenInputScopes = "monitor.ack"
+	ApiTokenInputScopesMonitorApi  ApiTokenInputScopes = "monitor.api"
 	ApiTokenInputScopesMonitorSend ApiTokenInputScopes = "monitor.send"
 	ApiTokenInputScopesPentest     ApiTokenInputScopes = "pentest"
 	ApiTokenInputScopesZfs         ApiTokenInputScopes = "zfs"
@@ -633,6 +641,10 @@ func (e ApiTokenInputScopes) Valid() bool {
 	case ApiTokenInputScopesDashboard:
 		return true
 	case ApiTokenInputScopesMetrics:
+		return true
+	case ApiTokenInputScopesMonitorAck:
+		return true
+	case ApiTokenInputScopesMonitorApi:
 		return true
 	case ApiTokenInputScopesMonitorSend:
 		return true
@@ -670,6 +682,8 @@ const (
 	ApiTokenUpdateScopesAiRead      ApiTokenUpdateScopes = "ai.read"
 	ApiTokenUpdateScopesDashboard   ApiTokenUpdateScopes = "dashboard"
 	ApiTokenUpdateScopesMetrics     ApiTokenUpdateScopes = "metrics"
+	ApiTokenUpdateScopesMonitorAck  ApiTokenUpdateScopes = "monitor.ack"
+	ApiTokenUpdateScopesMonitorApi  ApiTokenUpdateScopes = "monitor.api"
 	ApiTokenUpdateScopesMonitorSend ApiTokenUpdateScopes = "monitor.send"
 	ApiTokenUpdateScopesPentest     ApiTokenUpdateScopes = "pentest"
 	ApiTokenUpdateScopesZfs         ApiTokenUpdateScopes = "zfs"
@@ -687,6 +701,10 @@ func (e ApiTokenUpdateScopes) Valid() bool {
 	case ApiTokenUpdateScopesDashboard:
 		return true
 	case ApiTokenUpdateScopesMetrics:
+		return true
+	case ApiTokenUpdateScopesMonitorAck:
+		return true
+	case ApiTokenUpdateScopesMonitorApi:
 		return true
 	case ApiTokenUpdateScopesMonitorSend:
 		return true

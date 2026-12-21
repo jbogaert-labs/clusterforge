@@ -625,6 +625,10 @@ func (s *Server) Handler() http.Handler {
 		// Values for trapper items of the monitoring plugin, sent in by
 		// scripts; only with the scope monitor.send.
 		api.With(s.apiToken(true), s.requireScope("monitor.send", false)).Post("/monitor/sender", s.monitorSenderAPI)
+		// The compatible JSON-RPC API of the monitoring plugin; it checks
+		// the token itself (scope monitor.api), as apiinfo.version needs
+		// none.
+		api.Post("/monitor/jsonrpc", s.monitorCompatAPI)
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
 		// Jonas 1/12, punt 1: dezelfde scope geeft de geschiedenis als
 		// tabellen voor Power BI of Excel.
@@ -670,6 +674,9 @@ func (s *Server) Handler() http.Handler {
 	})
 	// De nieuwe VIP-node haalt hier bij een verhuizing (fase 45) de dump en
 	// de hoofdsleutel, met de eenmalige sleutel van de taak.
+	// Clients of the compatible monitoring API that add this path to the
+	// base address themselves.
+	r.With(middleware.NoCache, s.compatPluginOn).Post("/api_jsonrpc.php", s.monitorCompatAPI)
 	r.Get("/.well-known/security.txt", securityTxt(time.Now))
 	r.Get("/selfexport/{token}/{what}", s.selfExport)
 	r.Get("/install/agent.sh", agentdist.InstallScript(s.cfg.AgentDir, s.cfg.AgentPubKey))

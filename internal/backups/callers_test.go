@@ -26,6 +26,9 @@ func TestSandboxCallers(t *testing.T) {
 		// De definitie zelf en de nep-Proxmox van de tests.
 		filepath.Join("internal", "proxmox", "client.go"): guarded,
 		workerVM: {"Destroy": true},
+		// Destroy there removes a vSphere container view (a server-side
+		// cursor of the VMware items), not a Proxmox guest.
+		filepath.Join("internal", "monproxy", "vmware.go"): {"Destroy": true},
 	}
 	found := map[string]int{}
 	for _, dir := range []string{"internal", "cmd"} {

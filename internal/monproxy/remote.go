@@ -131,18 +131,32 @@ func sshRun(ctx context.Context, param func(int) string, req monitor.CheckReques
 	return strings.TrimRight(out.String(), "\r\n"), nil
 }
 
-// limitedBuffer keeps the first maxRemoteOutput bytes.
-type limitedBuffer struct{ bytes.Buffer }
+// limitedBuffer keeps the first maxRemoteOutput bytes. It is safe for
+// concurrent writes, as the SSH session copies stdout and stderr into it
+// from two goroutines. The buffer is not embedded, so io.Copy cannot use
+// its ReadFrom and bypass the limit.
+type limitedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
 
 func (b *limitedBuffer) Write(p []byte) (int, error) {
-	if room := maxRemoteOutput - b.Len(); room > 0 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if room := maxRemoteOutput - b.buf.Len(); room > 0 {
 		if len(p) > room {
-			b.Buffer.Write(p[:room])
+			b.buf.Write(p[:room])
 		} else {
-			b.Buffer.Write(p)
+			b.buf.Write(p)
 		}
 	}
 	return len(p), nil
+}
+
+func (b *limitedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 // telnetRun logs in with the login and password prompts and runs the

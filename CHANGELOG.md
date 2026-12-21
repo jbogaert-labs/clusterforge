@@ -10,6 +10,12 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-21
+
+Monitoring gets what is needed to move off Zabbix host by host: maintenance windows, values sent in by scripts and devices, SNMP traps, more notification channels and a side-by-side comparison with a switch per host group that can be undone. The firewall plan of Proxmox hosts no longer keeps changing.
+
+Migrations 00272 to 00274 run automatically on start; 00272 renames templates imported earlier to the ClusterForge names. No agent update is needed. On ClusterForge HA clusters, apply the *ClusterForge zelf (HA)* template again to start the new receivers on the monitoring proxy (sender protocol on TCP 10151, SNMP traps on UDP 10162). Nodes whose automatic firewall apply was paused keep their pause until it is resumed.
+
 ### Added
 
 - Monitoring maintenance windows: one-time, daily, weekly or monthly periods (by day of the month or the first to last weekday) for hosts, clusters or host tags, with an optional time zone and validity range. Problems in a window open held back and alert when it ends if they are still there; a window without data collection also drops the values of its hosts. New page *Monitoring → Maintenance* and API `/monitor/maintenances`; migration 00273.

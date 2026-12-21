@@ -10513,5 +10513,6 @@
 "Containers bereiken %s (%d)": "Containers reach %s (%d)",
 "Het firewallplan laat de Docker-netwerken van deze node toe op poort %d (%s). Een app hoort daar niet bij te kunnen.": "The firewall plan lets the Docker networks of this node in on port %d (%s). An app should not be able to reach it.",
 "Haal de poort uit de regels voor containers (template of firewallvereisten) en pas het firewallplan toe. Zie docs/cluster-contract.md.": "Remove the port from the rules for containers (template or firewall requirements) and apply the firewall plan. See docs/cluster-contract.md.",
-"clustercontract nakijken mislukt": "checking the cluster contract failed"
+"clustercontract nakijken mislukt": "checking the cluster contract failed",
+"alleen een beheerder ziet de inhoud": "only an administrator sees the content"
 }

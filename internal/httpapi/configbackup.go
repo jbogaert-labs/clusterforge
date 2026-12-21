@@ -280,6 +280,12 @@ func (s *Server) DiffConfigBackupVersion(w http.ResponseWriter, r *http.Request,
 		s.cbError(w, r, err)
 		return
 	}
+	// A viewer sees which files changed and how many lines, never the
+	// content: for the first version of a node the "difference" is every
+	// file in full (security review CF-01).
+	if p, _ := principalFrom(r.Context()); p.User.Role != store.UserRoleAdmin {
+		v = configbackup.WithoutContent(v)
+	}
 	writeJSON(w, http.StatusOK, v)
 }
 
@@ -401,7 +407,9 @@ func (s *Server) GetConfigFile(w http.ResponseWriter, r *http.Request, nodeId uu
 }
 
 func (s *Server) DiffConfigFile(w http.ResponseWriter, r *http.Request, nodeId uuid.UUID, params gen.DiffConfigFileParams) {
-	if s.cbOff(w) {
+	// The content of a node file, read live as root: administrators only,
+	// like the single-file view (security review CF-01).
+	if _, ok := requireAdmin(w, r); !ok || s.cbOff(w) {
 		return
 	}
 	from, to := "", "live"
@@ -420,7 +428,9 @@ func (s *Server) DiffConfigFile(w http.ResponseWriter, r *http.Request, nodeId u
 }
 
 func (s *Server) CompareConfigFile(w http.ResponseWriter, r *http.Request, params gen.CompareConfigFileParams) {
-	if s.cbOff(w) {
+	// The content of a node file, read live as root: administrators only,
+	// like the single-file view (security review CF-01).
+	if _, ok := requireAdmin(w, r); !ok || s.cbOff(w) {
 		return
 	}
 	d, err := s.configBackup.CompareNodes(r.Context(), params.Path, params.A, params.B)

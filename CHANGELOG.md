@@ -26,6 +26,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
   Applying the templates restarts SeaweedFS and the SeaweedFS mount on media clusters, because of the new keys, so plan a short maintenance window. Patroni only reloads.
 
+- **Node file content only for administrators (review CF-01, High).** The live diff and the node-to-node compare of the configuration-files plugin returned file content, read as root on the node, to read-only users and to API tokens with only `ai.read`. Both routes now need the administrator role. The version diff still shows a viewer which files changed and how many lines, without the content. Postfix SASL maps, `*.psk` files, PPP and davfs2 secrets, exim client passwords, ssmtp and WireGuard files now count as secret files, and the masking also covers `PresharedKey`, `AuthPass`, `bindpw`, `<ldap_bindpw>`, `<tls>` and settings whose name ends in `key`.
+- **AI read proxy is an allow list (review CF-19).** A token with `ai.read` reads only the parts of the API that are listed as readable; a route added later stays closed until it is listed, and a test fails when a GET route has no decision. Configuration files and backups, saved commands, the database console, crash reports, the audit log and the self-hosting move are closed to AI tokens.
+- **Less for read-only users (review CF-11, CF-20).** `/users` returns only the own account to a viewer, node facts leave out `machine_id` (enrolment uses it to recognise a node), and saved command scripts are shown with passwords and tokens masked.
+
 ## [0.20.0] - 2026-12-21
 
 Monitoring reaches the remaining agentless item types and opens up to existing tools: secret macros, SSH and Telnet, database queries, IPMI sensors, Java applications through Jolokia and VMware vSphere, a compatible JSON-RPC API for dashboards and scripts, and base templates written for ClusterForge.

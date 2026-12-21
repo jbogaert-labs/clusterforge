@@ -32,8 +32,16 @@ func (s *Server) ListUsers(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	// Only an administrator needs the names of all accounts (owners of a
+	// cluster). A read-only user gets the own account: the list made
+	// guessing a name to lock out easy (security review CF-10, CF-20).
+	p, _ := principalFrom(r.Context())
+	admin := p.User.Role == store.UserRoleAdmin
 	items := make([]gen.UserRef, 0, len(rows))
 	for _, u := range rows {
+		if !admin && u.ID != p.User.ID {
+			continue
+		}
 		items = append(items, gen.UserRef{Id: u.ID, Username: u.Username})
 	}
 	writeJSON(w, http.StatusOK, list[gen.UserRef]{items})

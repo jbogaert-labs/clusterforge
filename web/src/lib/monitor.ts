@@ -22,6 +22,8 @@ export type MonHostInput = components["schemas"]["MonHostInput"];
 export type MonTag = components["schemas"]["MonTag"];
 export type MonMacro = components["schemas"]["MonMacro"];
 export type MonProxy = components["schemas"]["MonProxy"];
+export type MonProxyKey = components["schemas"]["MonProxyKey"];
+export type MonProxySecurity = components["schemas"]["MonProxySecurity"];
 export type MonCheckResult = components["schemas"]["MonCheckResult"];
 export type MonProblem = components["schemas"]["MonProblem"];
 export type MonItemValue = components["schemas"]["MonItemValue"];
@@ -164,6 +166,25 @@ export function useMonProxies() {
     queryKey: [...root, "proxies"],
     queryFn: () => call<MonProxy[]>("GET", "/monitor/proxies"),
     refetchInterval: 15_000,
+  });
+}
+
+// The own keys of the proxies and whether the shared token is still
+// allowed (security review CF-06); administrators only.
+export function useMonProxyKeys(enabled: boolean) {
+  return useQuery({
+    queryKey: [...root, "proxy-keys"],
+    queryFn: () => call<MonProxyKey[]>("GET", "/monitor/proxy-keys"),
+    refetchInterval: 15_000,
+    enabled,
+  });
+}
+
+export function useMonProxySecurity(enabled: boolean) {
+  return useQuery({
+    queryKey: [...root, "proxy-security"],
+    queryFn: () => call<MonProxySecurity>("GET", "/monitor/proxy-security"),
+    enabled,
   });
 }
 
@@ -618,6 +639,17 @@ export const monApi = {
     }),
   deleteProxy: (name: string) =>
     call<void>("DELETE", `/monitor/proxies/${encodeURIComponent(name)}`),
+  approveProxyKey: (name: string) =>
+    call<void>(
+      "POST",
+      `/monitor/proxy-keys/${encodeURIComponent(name)}/approve`,
+    ),
+  revokeProxyKey: (name: string) =>
+    call<void>("POST", `/monitor/proxy-keys/${encodeURIComponent(name)}/revoke`),
+  deleteProxyKey: (name: string) =>
+    call<void>("DELETE", `/monitor/proxy-keys/${encodeURIComponent(name)}`),
+  saveProxySecurity: (b: MonProxySecurity) =>
+    call<MonProxySecurity>("PUT", "/monitor/proxy-security", b),
 };
 
 // Severity 0-5 as in Zabbix.

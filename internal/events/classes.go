@@ -221,7 +221,7 @@ var classes = map[string]Class{
 	"monitor.template_saved":         ClassChange, "monitor.template_deleted": ClassChange, "monitor.item_saved": ClassChange,
 	"monitor.item_deleted": ClassChange, "monitor.trigger_saved": ClassChange, "monitor.trigger_deleted": ClassChange,
 	"monitor.link_saved": ClassChange, "monitor.link_deleted": ClassChange, "monitor.host_saved": ClassChange,
-	"monitor.host_deleted": ClassChange, "monitor.proxy_deleted": ClassChange, "monitor.proxy_lost": ClassSymptom,
+	"monitor.host_deleted": ClassChange, "monitor.proxy_deleted": ClassChange, "monitor.proxy_key_enrolled": ClassChange, "monitor.proxy_key_pending": ClassSymptom, "monitor.proxy_key_approved": ClassChange, "monitor.proxy_key_revoked": ClassChange, "monitor.proxy_security_saved": ClassChange, "monitor.proxy_lost": ClassSymptom,
 	"monitor.proxy_back": ClassInfo, "monitor.problem_opened": ClassSymptom, "monitor.problem_resolved": ClassInfo,
 	"monitor.problem_acked": ClassChange, "monitor.problem_grouped": ClassSymptom, "monitor.group_resolved": ClassInfo,
 	"monitor.mute_saved": ClassChange, "monitor.mute_deleted": ClassChange, "monitor.settings_saved": ClassChange,

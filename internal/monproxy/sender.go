@@ -125,13 +125,13 @@ func writeSenderFrame(w io.Writer, data []byte) error {
 type handInFunc func(ctx context.Context, b monitor.TrapBatch) (monitor.TrapResult, error)
 
 // natsHandIn sends a batch to the server over NATS.
-func natsHandIn(nc *nats.Conn) handInFunc {
+func natsHandIn(nc *nats.Conn, proxy string) handInFunc {
 	return func(ctx context.Context, b monitor.TrapBatch) (monitor.TrapResult, error) {
 		data, err := json.Marshal(b)
 		if err != nil {
 			return monitor.TrapResult{}, err
 		}
-		msg, err := nc.RequestWithContext(ctx, monitor.SubjectTrap, data)
+		msg, err := nc.RequestWithContext(ctx, monitor.SubjectProxyTrap(proxy), data)
 		if err != nil {
 			return monitor.TrapResult{}, fmt.Errorf("server antwoordt niet: %w", err)
 		}

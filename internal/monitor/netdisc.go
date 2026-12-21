@@ -428,7 +428,7 @@ func (s *Service) sweep(ctx context.Context, cidr string) error {
 	data, _ := json.Marshal(CheckRequest{Key: "net.sweep[" + cidr + "]", Timeout: 30})
 	c, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
-	msg, err := nc.RequestWithContext(c, SubjectCheckAny, data)
+	msg, err := nc.RequestWithContext(c, s.anyProxy(c, SubjectCheck, SubjectCheckAny), data)
 	if err != nil {
 		if errors.Is(err, nats.ErrNoResponders) {
 			return errors.New("geen proxy bereikbaar")

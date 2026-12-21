@@ -456,7 +456,7 @@ func (s *Service) ingest(ctx context.Context, lines []map[string]string) error {
 		end := min(start+MaxIngestLines, len(lines))
 		data, _ := json.Marshal(LogIngest{Entries: lines[start:end]})
 		c, cancel := context.WithTimeout(ctx, 20*time.Second)
-		msg, err := nc.RequestWithContext(c, SubjectLogsIngest, data)
+		msg, err := nc.RequestWithContext(c, s.anyProxy(c, SubjectProxyIngest, SubjectLogsIngest), data)
 		cancel()
 		if err != nil {
 			return fmt.Errorf("geen proxy bereikbaar: %w", err)

@@ -10575,7 +10575,6 @@
 "het TOTP-geheim is versleuteld, maar de server heeft geen masterkey (CF_MASTER_KEY)": "the TOTP secret is encrypted, but the server has no master key (CF_MASTER_KEY)",
 "TOTP-geheim is beschadigd": "TOTP secret is damaged",
 "niet beschikbaar met een beperking tot hostgroepen; vraag een beheerder": "not available with a host-group limit; ask an administrator",
-"niet beschikbaar met een beperking tot hostgroepen; vraag een beheerder": "not available with a host-group limit; ask an administrator",
 "JavaScript: de waarde is groter dan %d MiB": "JavaScript: the value is larger than %d MiB",
 "JavaScript: het resultaat is groter dan %d MiB": "JavaScript: the result is larger than %d MiB",
 "script gebruikte meer dan %d MiB geheugen": "the script used more than %d MiB of memory",
@@ -10603,10 +10602,6 @@
 "widget %d: minimum moet onder het maximum liggen": "widget %d: minimum must be below maximum",
 "widget %d: query %s staat er twee keer": "widget %d: query %s appears twice",
 "widget %d: variabele %s bestaat niet": "widget %d: variable %s does not exist",
-"niet beschikbaar met een beperking tot hostgroepen; vraag een beheerder": "not available with a host-group limit; ask an administrator",
-"JavaScript: de waarde is groter dan %d MiB": "JavaScript: the value is larger than %d MiB",
-"JavaScript: het resultaat is groter dan %d MiB": "JavaScript: the result is larger than %d MiB",
-"script gebruikte meer dan %d MiB geheugen": "the script used more than %d MiB of memory",
 "Automatisch: geen fix voor %s; vandaag al %d keer gefixt.": "Automatic: no fix for %s; already fixed %d times today.",
 "onbekende tabel %q": "unknown table %q",
 "formaat is csv of parquet": "format is csv or parquet",
@@ -10618,5 +10613,10 @@
 "Monitoring: BI-export bewaard": "Monitoring: BI export saved",
 "Monitoring: BI-export verwijderd": "Monitoring: BI export removed",
 "BI-export %s bewaard (%s als %s, %s)": "BI export %s saved (%s as %s, %s)",
-"BI-export %s verwijderd": "BI export %s removed"
+"BI-export %s verwijderd": "BI export %s removed",
+"Monitoring: proxy heeft een eigen sleutel": "Monitoring: proxy has its own key",
+"Monitoring: onbekende proxysleutel wacht op goedkeuring": "Monitoring: unknown proxy key waits for approval",
+"Monitoring: proxysleutel goedgekeurd": "Monitoring: proxy key approved",
+"Monitoring: proxysleutel ingetrokken": "Monitoring: proxy key revoked",
+"Monitoring: aanmelding van proxy's gewijzigd": "Monitoring: proxy sign-in changed"
 }

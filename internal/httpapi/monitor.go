@@ -1354,3 +1354,56 @@ func (s *Server) SendMonitorScheduledReport(w http.ResponseWriter, r *http.Reque
 	}
 	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.SendReportNow(r.Context(), id))
 }
+
+func (s *Server) ListMonitorProxyKeys(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.monitorAdmin(w, r); !ok {
+		return
+	}
+	v, err := s.monitor.ListProxyKeys(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) ApproveMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.ApproveProxyKey(r.Context(), actor, name))
+}
+
+func (s *Server) RevokeMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.RevokeProxyKey(r.Context(), actor, name))
+}
+
+func (s *Server) DeleteMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.ForgetProxyKey(r.Context(), actor, name))
+}
+
+func (s *Server) GetMonitorProxySecurity(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.monitorAdmin(w, r); !ok {
+		return
+	}
+	v, err := s.monitor.ProxySecuritySettings(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) PutMonitorProxySecurity(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.ProxySecurity
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveProxySecurity(r.Context(), actor, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}

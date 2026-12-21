@@ -98,7 +98,7 @@ func TestLogRules(t *testing.T) {
 	s.SetConn(nc)
 	var mu sync.Mutex
 	var stored []map[string]string
-	if _, err := nc.QueueSubscribe(SubjectLogsIngest, QueueGroup, func(m *nats.Msg) {
+	ingest := func(m *nats.Msg) {
 		var in LogIngest
 		_ = json.Unmarshal(m.Data, &in)
 		mu.Lock()
@@ -106,7 +106,13 @@ func TestLogRules(t *testing.T) {
 		mu.Unlock()
 		data, _ := json.Marshal(LogIngestResult{Written: len(in.Entries), Proxy: "p1"})
 		_ = m.Respond(data)
-	}); err != nil {
+	}
+	// The server picks an alive proxy and uses its own subject; the queue
+	// is only for proxies on the shared token.
+	if _, err := nc.Subscribe(SubjectProxyIngest("p1"), ingest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := nc.QueueSubscribe(SubjectLogsIngest, QueueGroup, ingest); err != nil {
 		t.Fatal(err)
 	}
 	var lastQuery string

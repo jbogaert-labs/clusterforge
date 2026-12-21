@@ -10,6 +10,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Security
+
+- **Own key per monitoring proxy (review CF-06, part 1).** Monitoring proxies shared one token and one NATS user, so one proxy could take the checks of another. Each proxy now signs in with its own key (ed25519 nkey, kept in its state directory) and may only use its own subjects (`cf.mon.proxy.<name>.>`); the server picks a proxy for work any proxy may do instead of a shared queue. Existing proxies register their key once with the shared token and switch to it, without interruption. **Monitoring → Proxies → Proxy keys** shows the keys, approves a new proxy and revokes one (its connections close at once). When every proxy has a key, turn the shared token off there; the server refuses that while an alive proxy still lacks a key. Migration `00285`. The ClusterForge HA template keeps the key in `/var/lib/cf-clusterforge/monproxy`; `compose.yaml` in the new volume `monproxy`.
+
 ## [0.21.0] - 2026-12-21
 
 This release fixes the findings of an independent security review and adds monitoring dashboards with a free layout, import from Nagios, an OData feed and scheduled CSV and Parquet exports for BI tools and a cluster group for Proxmox hosts.

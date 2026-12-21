@@ -10,6 +10,12 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-21
+
+This release completes a large monitoring round: alarms that can be tested end to end, ping, website and SNMP devices in one step, richer OPNsense, Proxmox VE, PBS and database templates, service discovery, custom script items on Linux and on Windows (with the new Windows monitoring agent), discovery per subnet, data analysis and a 3D network map. Every monitoring proxy now signs in with its own key (security review CF-06, part 1), and false website alarms caused by queued proxy checks are fixed.
+
+Migrations 00285 to 00289 run on start. **Update the agents** after the server (Nodes → *Update agents*) to use script items (agent protocol 74); older agents keep working without them. Monitoring proxies register their own key on their first start with the shared token; once every proxy has a key, turn the shared token off under *Monitoring → Proxies → Proxy keys*. On start the shipped templates move to version 3.7. Windows machines get the new agent from *Add device → Windows machine*.
+
 ### Added
 
 - **Monitoring: test alarms per alert action.** A *Test alarm* button on the alert actions page sends a test through the same path as a real alarm and shows, per channel, whether it was delivered, or why it was held (quiet hours, muted, rate limit, bundled). The page also lists every notification channel with its last delivery and failures. Notification log entries and deliveries now carry a reference (problem id or test id) so an alarm can be traced end to end (`POST /monitor/actions/{id}/alert-test`, `GET /monitor/alert-deliveries`; migration 00285).

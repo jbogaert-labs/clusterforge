@@ -26,6 +26,8 @@ var viewerWrites = map[string]string{
 	"DeleteAssistantConversation": "eigen gesprek", "AskAssistant": "vraag aan de assistent (leest alleen)",
 	"AskAi":                "vraag aan de AI (leest met de rechten van de kijker, geen acties; alleen als een beheerder kijkers toelaat)",
 	"DeleteAiConversation": "eigen gesprek met de AI", "CancelAiJob": "eigen vraag aan de AI annuleren",
+	"AnalyzeMonitor":    "data-analyse, leest alleen, beperkt tot de zichtbare hosts",
+	"CorrelateMonitor":  "samenhang berekenen, leest alleen, beperkt tot de zichtbare hosts",
 	"AckMonitorProblem": "probleem bevestigen, alleen met monitoringtoegang can_ack en voor de eigen hosts",
 	"ExplainRisk":       "uitleg, verandert niets", "RiskWhatIf": "berekening, verandert niets",
 	"ExplainKubeObject": "uitleg, verandert niets", "ResetKubeLesson": "eigen les", "CheckKubeLesson": "eigen les", "HintKubeLesson": "eigen les",

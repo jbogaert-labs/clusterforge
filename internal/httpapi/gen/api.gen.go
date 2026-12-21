@@ -4266,6 +4266,51 @@ func (e MonAlertDeliveriesOutcomesOutcome) Valid() bool {
 	}
 }
 
+// Defines values for MonAnalysisInputRange.
+const (
+	MonAnalysisInputRangeN1d  MonAnalysisInputRange = "1d"
+	MonAnalysisInputRangeN30d MonAnalysisInputRange = "30d"
+	MonAnalysisInputRangeN7d  MonAnalysisInputRange = "7d"
+	MonAnalysisInputRangeN90d MonAnalysisInputRange = "90d"
+)
+
+// Valid indicates whether the value is a known member of the MonAnalysisInputRange enum.
+func (e MonAnalysisInputRange) Valid() bool {
+	switch e {
+	case MonAnalysisInputRangeN1d:
+		return true
+	case MonAnalysisInputRangeN30d:
+		return true
+	case MonAnalysisInputRangeN7d:
+		return true
+	case MonAnalysisInputRangeN90d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonAnomalySeasonal.
+const (
+	MonAnomalySeasonalDaily  MonAnomalySeasonal = "daily"
+	MonAnomalySeasonalNone   MonAnomalySeasonal = "none"
+	MonAnomalySeasonalWeekly MonAnomalySeasonal = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the MonAnomalySeasonal enum.
+func (e MonAnomalySeasonal) Valid() bool {
+	switch e {
+	case MonAnomalySeasonalDaily:
+		return true
+	case MonAnomalySeasonalNone:
+		return true
+	case MonAnomalySeasonalWeekly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonBIExportFormat.
 const (
 	MonBIExportFormatCsv     MonBIExportFormat = "csv"
@@ -4428,6 +4473,48 @@ func (e MonBuiltinKeyGroup) Valid() bool {
 	case MonBuiltinKeyGroupPbs:
 		return true
 	case MonBuiltinKeyGroupProxmox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonCorrelationInputRange.
+const (
+	MonCorrelationInputRangeN1d  MonCorrelationInputRange = "1d"
+	MonCorrelationInputRangeN30d MonCorrelationInputRange = "30d"
+	MonCorrelationInputRangeN7d  MonCorrelationInputRange = "7d"
+	MonCorrelationInputRangeN90d MonCorrelationInputRange = "90d"
+)
+
+// Valid indicates whether the value is a known member of the MonCorrelationInputRange enum.
+func (e MonCorrelationInputRange) Valid() bool {
+	switch e {
+	case MonCorrelationInputRangeN1d:
+		return true
+	case MonCorrelationInputRangeN30d:
+		return true
+	case MonCorrelationInputRangeN7d:
+		return true
+	case MonCorrelationInputRangeN90d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonCorrelationInputWithin.
+const (
+	MonCorrelationInputWithinAll  MonCorrelationInputWithin = "all"
+	MonCorrelationInputWithinHost MonCorrelationInputWithin = "host"
+)
+
+// Valid indicates whether the value is a known member of the MonCorrelationInputWithin enum.
+func (e MonCorrelationInputWithin) Valid() bool {
+	switch e {
+	case MonCorrelationInputWithinAll:
+		return true
+	case MonCorrelationInputWithinHost:
 		return true
 	default:
 		return false
@@ -8163,6 +8250,27 @@ func (e GetMapParamsLayer) Valid() bool {
 	case GetMapParamsLayerNetwork:
 		return true
 	case GetMapParamsLayerPhysical:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListMonitorRelatedProblemsParamsRange.
+const (
+	ListMonitorRelatedProblemsParamsRangeN30d ListMonitorRelatedProblemsParamsRange = "30d"
+	ListMonitorRelatedProblemsParamsRangeN7d  ListMonitorRelatedProblemsParamsRange = "7d"
+	ListMonitorRelatedProblemsParamsRangeN90d ListMonitorRelatedProblemsParamsRange = "90d"
+)
+
+// Valid indicates whether the value is a known member of the ListMonitorRelatedProblemsParamsRange enum.
+func (e ListMonitorRelatedProblemsParamsRange) Valid() bool {
+	switch e {
+	case ListMonitorRelatedProblemsParamsRangeN30d:
+		return true
+	case ListMonitorRelatedProblemsParamsRangeN7d:
+		return true
+	case ListMonitorRelatedProblemsParamsRangeN90d:
 		return true
 	default:
 		return false
@@ -18188,6 +18296,54 @@ type MonAlertTest struct {
 	Ref         string    `json:"ref"`
 }
 
+// MonAnalysisInput defines model for MonAnalysisInput.
+type MonAnalysisInput struct {
+	// HorizonDays Forecast horizon in days, 1-365 (default 30)
+	HorizonDays *int                  `json:"horizon_days,omitempty"`
+	HostIds     *[]openapi_types.UUID `json:"host_ids,omitempty"`
+
+	// Key Key pattern, * as wildcard; empty = all numeric items
+	Key   *string                `json:"key,omitempty"`
+	Range *MonAnalysisInputRange `json:"range,omitempty"`
+
+	// Sensitivity Robust standard deviations for an anomaly, 2-20 (default 4)
+	Sensitivity *float32 `json:"sensitivity,omitempty"`
+	Tag         *string  `json:"tag,omitempty"`
+	Value       *string  `json:"value,omitempty"`
+}
+
+// MonAnalysisInputRange defines model for MonAnalysisInput.Range.
+type MonAnalysisInputRange string
+
+// MonAnalysisResult defines model for MonAnalysisResult.
+type MonAnalysisResult struct {
+	Anomalies []MonAnomaly  `json:"anomalies"`
+	Forecasts []MonForecast `json:"forecasts"`
+	From      time.Time     `json:"from"`
+	Series    int           `json:"series"`
+	Source    string        `json:"source"`
+	Step      int64         `json:"step"`
+	To        time.Time     `json:"to"`
+	Truncated bool          `json:"truncated"`
+}
+
+// MonAnomaly defines model for MonAnomaly.
+type MonAnomaly struct {
+	At       time.Time          `json:"at"`
+	Expected float32            `json:"expected"`
+	Host     string             `json:"host"`
+	HostId   openapi_types.UUID `json:"host_id"`
+	Key      string             `json:"key"`
+	Name     string             `json:"name"`
+	Score    float32            `json:"score"`
+	Seasonal MonAnomalySeasonal `json:"seasonal"`
+	Units    string             `json:"units"`
+	Value    float32            `json:"value"`
+}
+
+// MonAnomalySeasonal defines model for MonAnomaly.Seasonal.
+type MonAnomalySeasonal string
+
 // MonAvailabilityRow defines model for MonAvailabilityRow.
 type MonAvailabilityRow struct {
 	// Availability Percentage of the period without an open problem
@@ -18328,6 +18484,47 @@ type MonCompareReport struct {
 	Hosts         []MonCompareHost `json:"hosts"`
 	Ready         int              `json:"ready"`
 	ZabbixVersion string           `json:"zabbix_version"`
+}
+
+// MonCorrelation defines model for MonCorrelation.
+type MonCorrelation struct {
+	Host   string             `json:"host"`
+	HostId openapi_types.UUID `json:"host_id"`
+	Key    string             `json:"key"`
+
+	// Lag Seconds; positive when this item follows the chosen one
+	Lag    int64   `json:"lag"`
+	Name   string  `json:"name"`
+	Points int     `json:"points"`
+	R      float32 `json:"r"`
+	Units  string  `json:"units"`
+}
+
+// MonCorrelationInput defines model for MonCorrelationInput.
+type MonCorrelationInput struct {
+	HostId openapi_types.UUID `json:"host_id"`
+	Key    string             `json:"key"`
+
+	// Min Smallest absolute correlation, 0.3-1 (default 0.6)
+	Min    *float32                   `json:"min,omitempty"`
+	Range  *MonCorrelationInputRange  `json:"range,omitempty"`
+	Within *MonCorrelationInputWithin `json:"within,omitempty"`
+}
+
+// MonCorrelationInputRange defines model for MonCorrelationInput.Range.
+type MonCorrelationInputRange string
+
+// MonCorrelationInputWithin defines model for MonCorrelationInput.Within.
+type MonCorrelationInputWithin string
+
+// MonCorrelationResult defines model for MonCorrelationResult.
+type MonCorrelationResult struct {
+	Compared  int              `json:"compared"`
+	From      time.Time        `json:"from"`
+	Items     []MonCorrelation `json:"items"`
+	Step      int64            `json:"step"`
+	To        time.Time        `json:"to"`
+	Truncated bool             `json:"truncated"`
 }
 
 // MonDashAnnotation defines model for MonDashAnnotation.
@@ -18596,6 +18793,21 @@ type MonFirewallView struct {
 
 	// Totals Lines per action
 	Totals map[string]int64 `json:"totals"`
+}
+
+// MonForecast defines model for MonForecast.
+type MonForecast struct {
+	Current     float32            `json:"current"`
+	DaysLeft    *float32           `json:"days_left,omitempty"`
+	Host        string             `json:"host"`
+	HostId      openapi_types.UUID `json:"host_id"`
+	Key         string             `json:"key"`
+	Limit       *float32           `json:"limit,omitempty"`
+	Name        string             `json:"name"`
+	Predicted   float32            `json:"predicted"`
+	R2          float32            `json:"r2"`
+	SlopePerDay float32            `json:"slope_per_day"`
+	Units       string             `json:"units"`
 }
 
 // MonGraph defines model for MonGraph.
@@ -19484,6 +19696,18 @@ type MonProblemComment struct {
 	Closed  bool      `json:"closed"`
 	Message string    `json:"message"`
 	User    string    `json:"user"`
+}
+
+// MonProblemPair defines model for MonProblemPair.
+type MonProblemPair struct {
+	Confidence  float32 `json:"confidence"`
+	First       string  `json:"first"`
+	FirstCount  int     `json:"first_count"`
+	FirstHost   string  `json:"first_host"`
+	Second      string  `json:"second"`
+	SecondCount int     `json:"second_count"`
+	SecondHost  string  `json:"second_host"`
+	Together    int     `json:"together"`
 }
 
 // MonProxy defines model for MonProxy.
@@ -26234,6 +26458,15 @@ type GetMonitorAlertDeliveriesParams struct {
 	Ref string `form:"ref" json:"ref"`
 }
 
+// ListMonitorRelatedProblemsParams defines parameters for ListMonitorRelatedProblems.
+type ListMonitorRelatedProblemsParams struct {
+	Range  *ListMonitorRelatedProblemsParamsRange `form:"range,omitempty" json:"range,omitempty"`
+	Window *int                                   `form:"window,omitempty" json:"window,omitempty"`
+}
+
+// ListMonitorRelatedProblemsParamsRange defines parameters for ListMonitorRelatedProblems.
+type ListMonitorRelatedProblemsParamsRange string
+
 // GetMonitorFirewallLogsParams defines parameters for GetMonitorFirewallLogs.
 type GetMonitorFirewallLogsParams struct {
 	Window *GetMonitorFirewallLogsParamsWindow `form:"window,omitempty" json:"window,omitempty"`
@@ -27444,6 +27677,12 @@ type CreateMonitorActionJSONRequestBody = MonActionInput
 
 // UpdateMonitorActionJSONRequestBody defines body for UpdateMonitorAction for application/json ContentType.
 type UpdateMonitorActionJSONRequestBody = MonActionInput
+
+// AnalyzeMonitorJSONRequestBody defines body for AnalyzeMonitor for application/json ContentType.
+type AnalyzeMonitorJSONRequestBody = MonAnalysisInput
+
+// CorrelateMonitorJSONRequestBody defines body for CorrelateMonitor for application/json ContentType.
+type CorrelateMonitorJSONRequestBody = MonCorrelationInput
 
 // CreateMonitorBIExportJSONRequestBody defines body for CreateMonitorBIExport for application/json ContentType.
 type CreateMonitorBIExportJSONRequestBody = MonBIExportInput
@@ -29280,6 +29519,15 @@ type ServerInterface interface {
 	// GetMonitorAlertDeliveries What the notifications did with an alarm (a test alarm or a problem id) and its deliveries per channel (plugin monitoring)
 	// (GET /monitor/alert-deliveries)
 	GetMonitorAlertDeliveries(w http.ResponseWriter, r *http.Request, params GetMonitorAlertDeliveriesParams)
+	// AnalyzeMonitor Anomalies and forecasts in the stored values of the hosts the user may see (plugin monitoring)
+	// (POST /monitor/analysis)
+	AnalyzeMonitor(w http.ResponseWriter, r *http.Request)
+	// CorrelateMonitor Items whose changes go together with one item, with lag (plugin monitoring)
+	// (POST /monitor/analysis/correlate)
+	CorrelateMonitor(w http.ResponseWriter, r *http.Request)
+	// ListMonitorRelatedProblems Problems that often open together (plugin monitoring)
+	// (GET /monitor/analysis/related-problems)
+	ListMonitorRelatedProblems(w http.ResponseWriter, r *http.Request, params ListMonitorRelatedProblemsParams)
 	// ListMonitorBIExports Scheduled CSV/Parquet exports of the BI tables with their files (admin, plugin monitoring)
 	// (GET /monitor/bi-exports)
 	ListMonitorBIExports(w http.ResponseWriter, r *http.Request)
@@ -33201,6 +33449,24 @@ func (_ Unimplemented) SendMonitorAlertTest(w http.ResponseWriter, r *http.Reque
 // GetMonitorAlertDeliveries What the notifications did with an alarm (a test alarm or a problem id) and its deliveries per channel (plugin monitoring)
 // (GET /monitor/alert-deliveries)
 func (_ Unimplemented) GetMonitorAlertDeliveries(w http.ResponseWriter, r *http.Request, params GetMonitorAlertDeliveriesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AnalyzeMonitor Anomalies and forecasts in the stored values of the hosts the user may see (plugin monitoring)
+// (POST /monitor/analysis)
+func (_ Unimplemented) AnalyzeMonitor(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CorrelateMonitor Items whose changes go together with one item, with lag (plugin monitoring)
+// (POST /monitor/analysis/correlate)
+func (_ Unimplemented) CorrelateMonitor(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorRelatedProblems Problems that often open together (plugin monitoring)
+// (GET /monitor/analysis/related-problems)
+func (_ Unimplemented) ListMonitorRelatedProblems(w http.ResponseWriter, r *http.Request, params ListMonitorRelatedProblemsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -47551,6 +47817,80 @@ func (siw *ServerInterfaceWrapper) GetMonitorAlertDeliveries(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// AnalyzeMonitor operation middleware
+func (siw *ServerInterfaceWrapper) AnalyzeMonitor(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnalyzeMonitor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CorrelateMonitor operation middleware
+func (siw *ServerInterfaceWrapper) CorrelateMonitor(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CorrelateMonitor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorRelatedProblems operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorRelatedProblems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMonitorRelatedProblemsParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "window" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "window", r.URL.Query(), &params.Window, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "window"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "window", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorRelatedProblems(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorBIExports operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorBIExports(w http.ResponseWriter, r *http.Request) {
 
@@ -58280,6 +58620,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/dashboards", wrapper.CreateMonitorDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/analysis", wrapper.AnalyzeMonitor)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/analysis/correlate", wrapper.CorrelateMonitor)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/analysis/related-problems", wrapper.ListMonitorRelatedProblems)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/dashboards/query", wrapper.QueryMonitorDashboard)

@@ -291,6 +291,12 @@ export const navGroups: NavGroup[] = [
             keywords: "latest data waarden items metingen",
           },
           {
+            href: "/monitor/analysis",
+            label: "Analyse",
+            keywords:
+              "data-analyse afwijkingen anomalieën voorspelling trend samenhang correlatie",
+          },
+          {
             href: "/monitor/logs",
             label: "Logs",
             keywords:

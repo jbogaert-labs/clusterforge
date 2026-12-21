@@ -289,6 +289,21 @@ func TestMonitorPlugin(t *testing.T) {
 		t.Fatalf("subnet delete: %d", s)
 	}
 
+	// Data analysis is read-only and open to viewers; bad input is a 400.
+	var pairs []monitor.ProblemPair
+	if s := v.do("GET", "/api/v1/monitor/analysis/related-problems?range=30d&window=5", nil, &pairs); s != http.StatusOK {
+		t.Fatalf("related problems: %d", s)
+	}
+	if s := v.do("GET", "/api/v1/monitor/analysis/related-problems?window=90", nil, nil); s != http.StatusBadRequest {
+		t.Fatalf("related problems bad window: %d", s)
+	}
+	if s := v.do("POST", "/api/v1/monitor/analysis", map[string]any{"range": "7d", "sensitivity": 50}, nil); s != http.StatusBadRequest {
+		t.Fatalf("analysis bad sensitivity: %d", s)
+	}
+	if s := v.do("POST", "/api/v1/monitor/analysis/correlate", map[string]any{"host_id": uuid.NewString(), "key": "a*"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("correlate pattern: %d", s)
+	}
+
 	// Access per host group: limited to a tag no host has, the viewer sees
 	// no hosts, gets 404 on a host and may not acknowledge.
 	var all, mine []monitor.Host

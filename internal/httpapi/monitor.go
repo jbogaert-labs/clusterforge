@@ -107,7 +107,35 @@ func (s *Server) monitorWrite(w http.ResponseWriter, r *http.Request, status int
 		w.WriteHeader(status)
 		return
 	}
-	writeJSON(w, status, v)
+	writeJSON(w, status, maskMonitor(v))
+}
+
+// maskMonitor takes secret macro values and item credentials out of what
+// goes to the browser.
+func maskMonitor(v any) any {
+	switch x := v.(type) {
+	case monitor.Host:
+		return x.Masked()
+	case []monitor.Host:
+		out := make([]monitor.Host, len(x))
+		for i, h := range x {
+			out[i] = h.Masked()
+		}
+		return out
+	case monitor.Template:
+		return x.Masked()
+	case []monitor.Template:
+		out := make([]monitor.Template, len(x))
+		for i, t := range x {
+			out[i] = t.Masked()
+		}
+		return out
+	case monitor.TemplateDetail:
+		return x.Masked()
+	case monitor.Item:
+		return x.Masked()
+	}
+	return v
 }
 
 func (s *Server) ListMonitorTemplates(w http.ResponseWriter, r *http.Request) {

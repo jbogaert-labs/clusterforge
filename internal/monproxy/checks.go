@@ -108,6 +108,10 @@ func runCheck(ctx context.Context, req monitor.CheckRequest) (string, error) {
 		return dnsCheck(ctx, name, param, req.Address, to)
 	case "net.udp.service", "net.udp.service.perf":
 		return udpService(ctx, name, param, req.Address, to)
+	case "ssh.run":
+		return sshRun(ctx, param, req, to)
+	case "telnet.run":
+		return telnetRun(ctx, param, req, to)
 	case monitor.ScenarioKeyName:
 		return runScenario(ctx, req.Params, req.Address, to)
 	}

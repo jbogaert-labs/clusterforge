@@ -198,6 +198,13 @@ func (s *Service) UpdateTemplate(ctx context.Context, actor events.Actor, id uui
 	if err := in.normalize(); err != nil {
 		return Template{}, err
 	}
+	var oldMacros []byte
+	if err := s.pool.QueryRow(ctx, `SELECT macros FROM mon_templates WHERE id = $1`, id).Scan(&oldMacros); err != nil {
+		return Template{}, dbErr(err)
+	}
+	var stored []Macro
+	unjs(oldMacros, &stored)
+	in.Macros = keepSecretMacros(stored, in.Macros)
 	t, err := scanTemplate(s.pool.QueryRow(ctx, `UPDATE mon_templates t SET name = $2, description = $3, macros = $4, valuemaps = $5, tags = $6, linked = $7, updated_at = now()
 		WHERE id = $1 RETURNING `+templateCols,
 		id, in.Name, in.Description, js(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked))
@@ -325,6 +332,7 @@ func (s *Service) UpdateItem(ctx context.Context, actor events.Actor, id uuid.UU
 			}
 		}
 	}
+	in.Params = keepSecretParams(old.Params, in.Params)
 	enabled := in.Enabled == nil || *in.Enabled
 	it, err := scanItem(s.pool.QueryRow(ctx, `UPDATE mon_items SET key = $2, name = $3, type = $4, value_type = $5, delay = $6, history = $7, trends = $8, units = $9,
 		master_key = $10, params = $11, preprocessing = $12, valuemap = $13, tags = $14, description = $15, enabled = $16
@@ -685,6 +693,7 @@ func (s *Service) UpdateHost(ctx context.Context, actor events.Actor, id uuid.UU
 	if !device {
 		in.Name, in.Address = old.Name, old.Address
 	}
+	in.Macros = keepSecretMacros(old.Macros, in.Macros)
 	enabled := in.Enabled == nil || *in.Enabled
 	if _, err := s.pool.Exec(ctx, `UPDATE mon_hosts SET name = $2, address = $3, mode = $4, macros = $5, tags = $6, enabled = $7 WHERE id = $1`,
 		id, in.Name, in.Address, in.Mode, js(in.Macros), js(in.Tags), enabled); err != nil {

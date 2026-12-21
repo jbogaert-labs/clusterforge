@@ -133,6 +133,9 @@ type zbxItem struct {
 	Headers       []zbxPair `yaml:"headers"`
 	QueryFields   []zbxPair `yaml:"query_fields"`
 	StatusCodes   string    `yaml:"status_codes"`
+	// SSH, Telnet and database items log in with these.
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
 	// InventoryLink fills an inventory field with the item's last value.
 	InventoryLink   string `yaml:"inventory_link"`
 	FollowRedirects string `yaml:"follow_redirects"`
@@ -245,7 +248,7 @@ type zbxValueMap struct {
 var zbxItemTypes = map[string]string{
 	"": "agent", "ZABBIX_PASSIVE": "agent", "ZABBIX_ACTIVE": "agent", "DEPENDENT": "dependent",
 	"SIMPLE": "simple", "CALCULATED": "calculated", "HTTP_AGENT": "http", "SNMP_AGENT": "snmp",
-	"TRAP": "trap", "SNMP_TRAP": "trap", "SCRIPT": "script",
+	"TRAP": "trap", "SNMP_TRAP": "trap", "SCRIPT": "script", "SSH": "ssh", "TELNET": "telnet",
 }
 
 var zbxValueTypes = map[string]string{
@@ -506,7 +509,7 @@ func zbxItemInput(it zbxItem) (ItemInput, error) {
 	for _, pr := range it.Parameters {
 		params["param."+pr.Name] = pr.Value
 	}
-	for k, v := range map[string]string{"request_method": it.RequestMethod, "posts": it.Posts, "status_codes": it.StatusCodes,
+	for k, v := range map[string]string{"username": it.Username, "password": it.Password, "request_method": it.RequestMethod, "posts": it.Posts, "status_codes": it.StatusCodes,
 		"follow_redirects": it.FollowRedirects, "retrieve_mode": it.RetrieveMode} {
 		if v != "" {
 			params[k] = v
@@ -807,6 +810,15 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 	defer func() { _ = tx.Rollback(ctx) }()
 	in := p.input
 	id := existing
+	var stored []Macro
+	if id != uuid.Nil {
+		var raw []byte
+		if err := tx.QueryRow(ctx, `SELECT macros FROM mon_templates WHERE id = $1`, id).Scan(&raw); err != nil {
+			return uuid.Nil, err
+		}
+		unjs(raw, &stored)
+	}
+	in.Macros = keepSecretMacros(stored, in.Macros)
 	if id == uuid.Nil {
 		err = tx.QueryRow(ctx, `INSERT INTO mon_templates (name, description, source, version, macros, valuemaps, tags, linked)
 			VALUES ($1, $2, $7, $3, $4, $5, $6, $8) RETURNING id`,

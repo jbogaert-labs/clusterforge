@@ -24372,6 +24372,8 @@ export interface components {
             macro: string;
             value: string;
             description?: string;
+            /** @description The value is hidden: the API shows it empty and saving it empty keeps the stored value */
+            secret?: boolean;
         };
         MonValueMap: {
             name: string;
@@ -24520,7 +24522,7 @@ export interface components {
             key: string;
             name?: string;
             /** @enum {string} */
-            type?: "builtin" | "agent" | "dependent" | "script" | "log" | "simple" | "http" | "snmp" | "trap" | "calculated" | "cluster" | "syslog";
+            type?: "builtin" | "agent" | "dependent" | "script" | "log" | "simple" | "http" | "snmp" | "trap" | "calculated" | "cluster" | "syslog" | "ssh" | "telnet";
             /** @enum {string} */
             value_type?: "float" | "unsigned" | "char" | "text" | "log";
             /** @description Interval such as 1m, 0 for dependent items, or a macro */

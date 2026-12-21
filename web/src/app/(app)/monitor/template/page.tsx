@@ -75,7 +75,12 @@ const itemTypes: NonNullable<MonItemInput["type"]>[] = [
   "calculated",
   "cluster",
   "syslog",
+  "ssh",
+  "telnet",
 ];
+
+// remoteTypes log in with a user name and password and run commands.
+const remoteTypes = ["ssh", "telnet"];
 const valueTypes: NonNullable<MonItemInput["value_type"]>[] = [
   "float",
   "unsigned",
@@ -402,7 +407,7 @@ function TemplateView() {
               <ul className="space-y-1 font-mono text-xs">
                 {q.data.macros.map((m) => (
                   <li key={m.macro}>
-                    {m.macro} = {m.value}
+                    {m.macro} = {m.secret ? "••••••" : m.value}
                   </li>
                 ))}
               </ul>
@@ -578,6 +583,15 @@ function ItemForm({
       (item?.params as Record<string, unknown> | undefined)?.allowed_hosts ??
         "",
     ),
+    commands: String(
+      (item?.params as Record<string, unknown> | undefined)?.params ?? "",
+    ),
+    username: String(
+      (item?.params as Record<string, unknown> | undefined)?.username ?? "",
+    ),
+    password: String(
+      (item?.params as Record<string, unknown> | undefined)?.password ?? "",
+    ),
   });
   const [jsonErr, setJsonErr] = useState("");
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
@@ -611,7 +625,14 @@ function ItemForm({
         params:
           f.type === "trap"
             ? { ...(item?.params ?? {}), allowed_hosts: f.allowed_hosts.trim() }
-            : (item?.params ?? {}),
+            : remoteTypes.includes(f.type)
+              ? {
+                  ...(item?.params ?? {}),
+                  params: f.commands,
+                  username: f.username.trim(),
+                  password: f.password,
+                }
+              : (item?.params ?? {}),
         valuemap: item?.valuemap ?? "",
         enabled: f.enabled,
       },
@@ -703,6 +724,43 @@ function ItemForm({
               onChange={set("allowed_hosts")}
             />
           </Field>
+        )}
+        {remoteTypes.includes(f.type) && (
+          <>
+            <Field
+              label={tr("p.monitor.remote_commands")}
+              htmlFor="i-commands"
+              hint={tr("p.monitor.remote_commands_hint")}
+            >
+              <Textarea
+                id="i-commands"
+                className="font-mono"
+                rows={3}
+                value={f.commands}
+                onChange={set("commands")}
+              />
+            </Field>
+            <Field label={tr("p.monitor.remote_username")} htmlFor="i-user">
+              <Input
+                id="i-user"
+                value={f.username}
+                placeholder="{$SSH.USER}"
+                onChange={set("username")}
+              />
+            </Field>
+            <Field
+              label={tr("p.monitor.remote_password")}
+              htmlFor="i-pass"
+              hint={tr("p.monitor.remote_password_hint")}
+            >
+              <Input
+                id="i-pass"
+                value={f.password}
+                placeholder="{$SSH.PASSWORD}"
+                onChange={set("password")}
+              />
+            </Field>
+          </>
         )}
         {f.type === "dependent" ? (
           <Field label={tr("p.monitor.master_item")} htmlFor="i-master">

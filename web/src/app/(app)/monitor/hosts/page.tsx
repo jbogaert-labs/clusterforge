@@ -20,12 +20,15 @@ import {
   Input,
   PageHeader,
   Select,
+  Textarea,
 } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import {
+  macrosToText,
   modeLabel,
   monApi,
   tagsToText,
+  textToMacros,
   textToTags,
   useMonHosts,
   useMonMutation,
@@ -242,6 +245,7 @@ function HostForm({
   const [address, setAddress] = useState(host?.address ?? "");
   const [mode, setMode] = useState(host?.mode ?? "zabbix");
   const [tags, setTags] = useState(tagsToText(host?.tags ?? []));
+  const [macros, setMacros] = useState(macrosToText(host?.macros ?? []));
   const [enabled, setEnabled] = useState(host?.enabled ?? true);
   const [proxy, setProxy] = useState(host?.proxy_fixed ? host.proxy : "");
   const proxies = useMonProxies();
@@ -251,7 +255,7 @@ function HostForm({
       address,
       mode,
       tags: textToTags(tags),
-      macros: host?.macros ?? [],
+      macros: textToMacros(macros),
       enabled,
       proxy,
     };
@@ -340,6 +344,18 @@ function HostForm({
             id="h-tags"
             value={tags}
             onChange={(e) => setTags(e.target.value)}
+          />
+        </Field>
+        <Field
+          label={tr("p.monitor.macros")}
+          htmlFor="h-macros"
+          hint={tr("p.monitor.macros_hint")}
+        >
+          <Textarea
+            id="h-macros"
+            rows={3}
+            value={macros}
+            onChange={(e) => setMacros(e.target.value)}
           />
         </Field>
         <label className="flex items-center gap-2 text-sm">

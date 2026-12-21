@@ -341,6 +341,14 @@ func serve() error {
 		if box, err = secrets.New(cfg.MasterKey); err != nil {
 			return err
 		}
+		// Security review CF-12: TOTP secrets are sealed with the master key;
+		// the ones stored before are sealed once here.
+		authSvc.SetBox(box)
+		if n, err := authSvc.SealTOTPSecrets(ctx); err != nil {
+			log.Warn("TOTP-geheimen versleutelen", "err", err)
+		} else if n > 0 {
+			log.Info("TOTP-geheimen versleuteld met de masterkey", "count", n)
+		}
 	} else {
 		log.Warn("CF_MASTER_KEY is niet gezet; Proxmox koppelen kan pas met een masterkey")
 	}

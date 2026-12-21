@@ -119,3 +119,13 @@ FROM users u ORDER BY lower(u.username);
 
 -- name: SetUserBreakGlass :exec
 UPDATE users SET break_glass = $2, updated_at = now() WHERE id = $1;
+
+-- name: ListPlainTOTPSecrets :many
+-- Users whose TOTP secret is not sealed with the master key yet (security
+-- review CF-12); sealed values start with "cfbox1:".
+SELECT id, totp_secret FROM users WHERE totp_secret IS NOT NULL AND totp_secret NOT LIKE 'cfbox1:%';
+
+-- name: ReplaceTOTPSecret :execrows
+-- Replaces a plain TOTP secret by its sealed form, only when it did not
+-- change in between.
+UPDATE users SET totp_secret = sqlc.arg(sealed)::text WHERE id = sqlc.arg(id) AND totp_secret = sqlc.arg(plain)::text;

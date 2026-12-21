@@ -3,16 +3,21 @@ package auth
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/google/uuid"
+	"log/slog"
 	"regexp"
+	"strings"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -64,6 +69,9 @@ type Service struct {
 	guard     guardBackend
 	// mem: sessies als de database alleen lezen toelaat (HA 6/12, punt 2).
 	mem memSessions
+	// box seals TOTP secrets with the master key (security review CF-12);
+	// nil keeps them as before.
+	box *secrets.Box
 }
 
 func NewService(q *store.Queries, ev *events.Writer, sessionTTL time.Duration) (*Service, error) {
@@ -430,7 +438,8 @@ func (s *Service) BeginTOTPSetup(ctx context.Context, p Principal) (secret, otpa
 		return "", "", err
 	}
 	sec := key.Secret()
-	if err := s.q.SetPendingTOTPSecret(ctx, store.SetPendingTOTPSecretParams{ID: p.User.ID, TotpSecret: &sec}); err != nil {
+	stored := s.sealTOTP(p.User.ID, sec)
+	if err := s.q.SetPendingTOTPSecret(ctx, store.SetPendingTOTPSecretParams{ID: p.User.ID, TotpSecret: &stored}); err != nil {
 		return "", "", err
 	}
 	_ = s.ev.Write(ctx, nil, events.Event{
@@ -574,7 +583,12 @@ func (s *Service) useTOTP(ctx context.Context, user store.User, code string) err
 	if user.TotpSecret == nil {
 		return ErrInvalidTOTP
 	}
-	step, ok := matchTOTP(code, *user.TotpSecret, s.now())
+	sec, err := s.openTOTP(user.ID, *user.TotpSecret)
+	if err != nil {
+		slog.ErrorContext(ctx, "TOTP-geheim openen", "user", user.Username, "err", err)
+		return ErrInvalidTOTP
+	}
+	step, ok := matchTOTP(code, sec, s.now())
 	if !ok {
 		return ErrInvalidTOTP
 	}
@@ -715,4 +729,71 @@ func (s *Service) ClearKnownIPs(ctx context.Context, p Principal) (int32, error)
 		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: p.User.ID.String(),
 		Action: "auth.known_ips_cleared", Payload: map[string]any{"username": p.User.Username, "adressen": n},
 	})
+}
+
+// totpSealPrefix marks a TOTP secret sealed with the master key:
+// "cfbox1:<key id>:<base64 of the sealed secret>".
+const totpSealPrefix = "cfbox1:"
+
+// SetBox lets the service seal TOTP secrets with the master key (security
+// review CF-12). Without a box they stay as they are.
+func (s *Service) SetBox(b *secrets.Box) { s.box = b }
+
+func totpAAD(user uuid.UUID) []byte { return []byte("totp:" + user.String()) }
+
+// sealTOTP is the stored form of a TOTP secret: sealed when there is a box.
+func (s *Service) sealTOTP(user uuid.UUID, secret string) string {
+	if s.box == nil {
+		return secret
+	}
+	return totpSealPrefix + s.box.KeyID + ":" + base64.StdEncoding.EncodeToString(s.box.Seal([]byte(secret), totpAAD(user)))
+}
+
+// openTOTP gives the secret back from its stored form; a plain (older)
+// value passes unchanged.
+func (s *Service) openTOTP(user uuid.UUID, stored string) (string, error) {
+	rest, ok := strings.CutPrefix(stored, totpSealPrefix)
+	if !ok {
+		return stored, nil
+	}
+	if s.box == nil {
+		return "", errors.New("het TOTP-geheim is versleuteld, maar de server heeft geen masterkey (CF_MASTER_KEY)")
+	}
+	keyID, b64, ok := strings.Cut(rest, ":")
+	if !ok {
+		return "", errors.New("TOTP-geheim is beschadigd")
+	}
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return "", errors.New("TOTP-geheim is beschadigd")
+	}
+	out, err := s.box.Open(raw, totpAAD(user), keyID)
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
+}
+
+// SealTOTPSecrets seals the TOTP secrets that are still stored plainly,
+// once at start-up when a master key is present (security review CF-12).
+func (s *Service) SealTOTPSecrets(ctx context.Context) (int, error) {
+	if s.box == nil {
+		return 0, nil
+	}
+	rows, err := s.q.ListPlainTOTPSecrets(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, r := range rows {
+		if r.TotpSecret == nil {
+			continue
+		}
+		c, err := s.q.ReplaceTOTPSecret(ctx, store.ReplaceTOTPSecretParams{ID: r.ID, Plain: *r.TotpSecret, Sealed: s.sealTOTP(r.ID, *r.TotpSecret)})
+		if err != nil {
+			return n, err
+		}
+		n += int(c)
+	}
+	return n, nil
 }

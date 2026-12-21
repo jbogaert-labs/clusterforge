@@ -13,6 +13,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/config"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -36,6 +37,14 @@ func cliStore(ctx context.Context) (*store.Queries, *auth.Service, func(), error
 	if err != nil {
 		pool.Close()
 		return nil, nil, nil, err
+	}
+	if cfg.MasterKey != nil {
+		box, err := secrets.New(cfg.MasterKey)
+		if err != nil {
+			pool.Close()
+			return nil, nil, nil, err
+		}
+		authSvc.SetBox(box)
 	}
 	return q, authSvc, pool.Close, nil
 }

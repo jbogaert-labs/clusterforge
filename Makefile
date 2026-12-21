@@ -51,13 +51,15 @@ build: web ## Build bin/clusterforge-server with the embedded web interface
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/clusterforge-server ./cmd/clusterforge-server
 
 .PHONY: agent
-agent: ## Build cf-agent for Linux amd64/arm64 and FreeBSD amd64 (OPNsense) in bin/agents
+agent: ## Build cf-agent for Linux amd64/arm64 and FreeBSD amd64 (OPNsense), and cf-monagent for Windows, in bin/agents
 	mkdir -p bin/agents
 	for target in linux-amd64 linux-arm64 freebsd-amd64; do \
 		os=$$(echo $$target | cut -d- -f1); arch=$$(echo $$target | cut -d- -f2); \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags "$(LDFLAGS)" -o bin/agents/cf-agent-$$target ./cmd/cf-agent && \
 		(cd bin/agents && sha256sum cf-agent-$$target > cf-agent-$$target.sha256) || exit 1; \
 	done
+	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/agents/cf-monagent-windows-amd64.exe ./cmd/cf-monagent
+	cd bin/agents && sha256sum cf-monagent-windows-amd64.exe > cf-monagent-windows-amd64.exe.sha256
 
 .PHONY: test
 test: ## Run all Go tests (integration tests against TEST_DATABASE_URL)

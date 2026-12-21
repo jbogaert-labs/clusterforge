@@ -489,6 +489,8 @@ var Known = map[string]Spec{
 	"monitor.script_saved":         {CategoryStatus, "Monitoring: script bewaard"},
 	"monitor.script_approved":      {CategoryStatus, "Monitoring: script goedgekeurd"},
 	"monitor.script_deleted":       {CategoryStatus, "Monitoring: script verwijderd"},
+	"monitor.agent_key_created":    {CategoryStatus, "Monitoring: sleutel monitoringagent gemaakt"},
+	"monitor.agent_key_deleted":    {CategoryStatus, "Monitoring: sleutel monitoringagent ingetrokken"},
 	"monitor.host_deleted":         {CategoryStatus, "Monitoring: host verwijderd"},
 	"monitor.proxy_deleted":        {CategoryStatus, "Monitoring: proxy vergeten"},
 	"monitor.proxy_lost":           {CategoryStatus, "Monitoring: proxy gestopt, hosts verdeeld over de andere"},

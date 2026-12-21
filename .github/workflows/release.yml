@@ -196,7 +196,7 @@ jobs:
           if [ "$FILL" = true ]; then
             gh release edit "$REF" --notes-file notes.md
           fi
-          gh release upload "$REF" --clobber agent.sh release-agents/cf-agent-* release-agents/minisign.pub
+          gh release upload "$REF" --clobber agent.sh release-agents/cf-agent-* release-agents/cf-monagent-* release-agents/minisign.pub
 
   docs:
     runs-on: ubuntu-latest

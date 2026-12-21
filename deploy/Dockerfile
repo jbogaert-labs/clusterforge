@@ -34,6 +34,10 @@ RUN for target in linux-amd64 linux-arm64 freebsd-amd64; do \
         -o /out/agents/cf-agent-$target ./cmd/cf-agent && \
       (cd /out/agents && sha256sum cf-agent-$target > cf-agent-$target.sha256) || exit 1; \
     done
+# The monitoring agent for Windows machines without the ClusterForge agent.
+RUN CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
+      -o /out/agents/cf-monagent-windows-amd64.exe ./cmd/cf-monagent && \
+    (cd /out/agents && sha256sum cf-monagent-windows-amd64.exe > cf-monagent-windows-amd64.exe.sha256)
 # Signing: cf-agent.manifest (version, protocol, sha256) with a minisign
 # signature. The secret key only comes in as a BuildKit secret
 # (cf_agent_signing_key, from the GitHub secret CF_AGENT_SIGNING_KEY) and ends

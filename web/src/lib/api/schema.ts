@@ -2343,6 +2343,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/hosts/{hostId}/agent-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        /** The key of the monitoring agent of a host, without the key itself; null when it has none (admin) */
+        get: operations["getMonitorAgentKey"];
+        put?: never;
+        /** Make a new key for the monitoring agent of a host without the ClusterForge agent; an older key stops working (admin) */
+        post: operations["createMonitorAgentKey"];
+        /** Revoke the key of the monitoring agent of a host (admin) */
+        delete: operations["deleteMonitorAgentKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/hosts/{hostId}": {
         parameters: {
             query?: never;
@@ -25053,7 +25074,7 @@ export interface components {
             name: string;
             description?: string;
             /** @enum {string} */
-            interpreter: "sh" | "bash" | "python3" | "node";
+            interpreter: "sh" | "bash" | "python3" | "node" | "powershell";
             content: string;
             /** @description Seconds; default 10 */
             timeout?: number;
@@ -25066,7 +25087,7 @@ export interface components {
             name: string;
             description: string;
             /** @enum {string} */
-            interpreter: "sh" | "bash" | "python3" | "node";
+            interpreter: "sh" | "bash" | "python3" | "node" | "powershell";
             content: string;
             sha256: string;
             timeout: number;
@@ -25110,10 +25131,32 @@ export interface components {
                 privproto?: "DES" | "AES128" | "AES192" | "AES256" | "AES192C" | "AES256C";
                 privpass?: string;
             } | null;
+            /** @description A Windows machine with the monitoring agent; the answer holds its key once */
+            windows?: boolean;
         };
         MonDevice: {
             host: components["schemas"]["MonHost"];
             templates: string[];
+            agent_key?: components["schemas"]["MonNewAgentKey"];
+        };
+        MonAgentKey: {
+            /** Format: uuid */
+            host_id: string;
+            /** @description The start of the key */
+            hint: string;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_seen: string | null;
+            last_address: string;
+            agent_version: string;
+            os: string;
+            hostname: string;
+        };
+        MonNewAgentKey: components["schemas"]["MonAgentKey"] & {
+            /** @description The key in full; shown only now */
+            key: string;
         };
         MonHost: {
             /** Format: uuid */
@@ -31563,6 +31606,82 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getMonitorAgentKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        key: components["schemas"]["MonAgentKey"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createMonitorAgentKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonNewAgentKey"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorAgentKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     updateMonitorHost: {

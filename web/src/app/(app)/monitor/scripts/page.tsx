@@ -38,7 +38,7 @@ import { fmtLocale, tr } from "@/lib/tr";
 // administrator, runs on the agent as the item cf.script[<name>,<args>];
 // the output is the value. Changing it takes the approval away.
 
-const interpreters = ["sh", "bash", "python3", "node"] as const;
+const interpreters = ["sh", "bash", "python3", "node", "powershell"] as const;
 
 const examples: Record<(typeof interpreters)[number], string> = {
   sh: "#!/bin/sh\n# $1 is the first argument of cf.script[name,arg]\ndf -P \"${1:-/}\" | awk 'NR==2 {print $5+0}'\n",
@@ -46,6 +46,8 @@ const examples: Record<(typeof interpreters)[number], string> = {
   python3:
     'import json, sys\n# Several values at once: print JSON and read them with dependent items (JSONPath).\nprint(json.dumps({"args": sys.argv[1:], "ok": 1}))\n',
   node: "const args = process.argv.slice(2);\nconsole.log(JSON.stringify({ args, ok: 1 }));\n",
+  powershell:
+    "# Windows monitoring agent. Arguments: param() or $args.\nparam([string]$Path = 'C:\\')\n$d = Get-PSDrive -Name $Path.Substring(0, 1)\n[math]::Round($d.Free / 1GB, 1)\n",
 };
 
 export default function MonitorScriptsPage() {

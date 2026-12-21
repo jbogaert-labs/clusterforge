@@ -589,6 +589,13 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Monitoringscript %s goedgekeurd", str(p, "name"))
 	case "monitor.script_deleted":
 		return fmt.Sprintf("Monitoringscript %s verwijderd", str(p, "name"))
+	case "monitor.agent_key_created":
+		if h := str(p, "host"); h != "" {
+			return fmt.Sprintf("Nieuwe sleutel voor de monitoringagent van %s", h)
+		}
+		return "Nieuwe sleutel voor de monitoringagent"
+	case "monitor.agent_key_deleted":
+		return "Sleutel van een monitoringagent ingetrokken"
 	case "monitor.alert_test":
 		return fmt.Sprintf("Testalarm via alarmactie %s", str(p, "action"))
 	case "monitor.dashboard_deleted":

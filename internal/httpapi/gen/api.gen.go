@@ -5546,10 +5546,11 @@ func (e MonReportInputPeriod) Valid() bool {
 
 // Defines values for MonScriptInterpreter.
 const (
-	MonScriptInterpreterBash    MonScriptInterpreter = "bash"
-	MonScriptInterpreterNode    MonScriptInterpreter = "node"
-	MonScriptInterpreterPython3 MonScriptInterpreter = "python3"
-	MonScriptInterpreterSh      MonScriptInterpreter = "sh"
+	MonScriptInterpreterBash       MonScriptInterpreter = "bash"
+	MonScriptInterpreterNode       MonScriptInterpreter = "node"
+	MonScriptInterpreterPowershell MonScriptInterpreter = "powershell"
+	MonScriptInterpreterPython3    MonScriptInterpreter = "python3"
+	MonScriptInterpreterSh         MonScriptInterpreter = "sh"
 )
 
 // Valid indicates whether the value is a known member of the MonScriptInterpreter enum.
@@ -5558,6 +5559,8 @@ func (e MonScriptInterpreter) Valid() bool {
 	case MonScriptInterpreterBash:
 		return true
 	case MonScriptInterpreterNode:
+		return true
+	case MonScriptInterpreterPowershell:
 		return true
 	case MonScriptInterpreterPython3:
 		return true
@@ -5570,10 +5573,11 @@ func (e MonScriptInterpreter) Valid() bool {
 
 // Defines values for MonScriptInputInterpreter.
 const (
-	MonScriptInputInterpreterBash    MonScriptInputInterpreter = "bash"
-	MonScriptInputInterpreterNode    MonScriptInputInterpreter = "node"
-	MonScriptInputInterpreterPython3 MonScriptInputInterpreter = "python3"
-	MonScriptInputInterpreterSh      MonScriptInputInterpreter = "sh"
+	MonScriptInputInterpreterBash       MonScriptInputInterpreter = "bash"
+	MonScriptInputInterpreterNode       MonScriptInputInterpreter = "node"
+	MonScriptInputInterpreterPowershell MonScriptInputInterpreter = "powershell"
+	MonScriptInputInterpreterPython3    MonScriptInputInterpreter = "python3"
+	MonScriptInputInterpreterSh         MonScriptInputInterpreter = "sh"
 )
 
 // Valid indicates whether the value is a known member of the MonScriptInputInterpreter enum.
@@ -5582,6 +5586,8 @@ func (e MonScriptInputInterpreter) Valid() bool {
 	case MonScriptInputInterpreterBash:
 		return true
 	case MonScriptInputInterpreterNode:
+		return true
+	case MonScriptInputInterpreterPowershell:
 		return true
 	case MonScriptInputInterpreterPython3:
 		return true
@@ -18096,6 +18102,21 @@ type MonActionTest struct {
 	Channels []string `json:"channels"`
 }
 
+// MonAgentKey defines model for MonAgentKey.
+type MonAgentKey struct {
+	AgentVersion string    `json:"agent_version"`
+	CreatedAt    time.Time `json:"created_at"`
+	CreatedBy    string    `json:"created_by"`
+
+	// Hint The start of the key
+	Hint        string                       `json:"hint"`
+	HostId      openapi_types.UUID           `json:"host_id"`
+	Hostname    string                       `json:"hostname"`
+	LastAddress string                       `json:"last_address"`
+	LastSeen    nullable.Nullable[time.Time] `json:"last_seen"`
+	Os          string                       `json:"os"`
+}
+
 // MonAlertDeliveries defines model for MonAlertDeliveries.
 type MonAlertDeliveries struct {
 	Deliveries []struct {
@@ -18355,8 +18376,9 @@ type MonDashboardInput struct {
 
 // MonDevice defines model for MonDevice.
 type MonDevice struct {
-	Host      MonHost  `json:"host"`
-	Templates []string `json:"templates"`
+	AgentKey  *MonNewAgentKey `json:"agent_key,omitempty"`
+	Host      MonHost         `json:"host"`
+	Templates []string        `json:"templates"`
 }
 
 // MonDeviceInput defines model for MonDeviceInput.
@@ -18387,6 +18409,9 @@ type MonDeviceInput struct {
 		StatusOk *string `json:"status_ok,omitempty"`
 		Url      string  `json:"url"`
 	}] `json:"web,omitempty"`
+
+	// Windows A Windows machine with the monitoring agent; the answer holds its key once
+	Windows *bool `json:"windows,omitempty"`
 }
 
 // MonDeviceInputSnmpAuthproto defines model for MonDeviceInput.Snmp.Authproto.
@@ -19325,6 +19350,24 @@ type MonNetView struct {
 
 	// Sweeps The last ping sweep of each network
 	Sweeps []MonNetSweep `json:"sweeps"`
+}
+
+// MonNewAgentKey defines model for MonNewAgentKey.
+type MonNewAgentKey struct {
+	AgentVersion string    `json:"agent_version"`
+	CreatedAt    time.Time `json:"created_at"`
+	CreatedBy    string    `json:"created_by"`
+
+	// Hint The start of the key
+	Hint     string             `json:"hint"`
+	HostId   openapi_types.UUID `json:"host_id"`
+	Hostname string             `json:"hostname"`
+
+	// Key The key in full; shown only now
+	Key         string                       `json:"key"`
+	LastAddress string                       `json:"last_address"`
+	LastSeen    nullable.Nullable[time.Time] `json:"last_seen"`
+	Os          string                       `json:"os"`
 }
 
 // MonNoiseRow defines model for MonNoiseRow.
@@ -29157,6 +29200,15 @@ type ServerInterface interface {
 	// UpdateMonitorHost Change a host; for a node only mode, macros, tags and enabled (admin, plugin monitoring)
 	// (PUT /monitor/hosts/{hostId})
 	UpdateMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// DeleteMonitorAgentKey Revoke the key of the monitoring agent of a host (admin)
+	// (DELETE /monitor/hosts/{hostId}/agent-key)
+	DeleteMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// GetMonitorAgentKey The key of the monitoring agent of a host, without the key itself; null when it has none (admin)
+	// (GET /monitor/hosts/{hostId}/agent-key)
+	GetMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// CreateMonitorAgentKey Make a new key for the monitoring agent of a host without the ClusterForge agent; an older key stops working (admin)
+	// (POST /monitor/hosts/{hostId}/agent-key)
+	CreateMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
 	// CheckMonitorHost Read one item key for this host now, through its proxy (admin, plugin monitoring)
 	// (POST /monitor/hosts/{hostId}/check)
 	CheckMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
@@ -33114,6 +33166,24 @@ func (_ Unimplemented) DeleteMonitorHost(w http.ResponseWriter, r *http.Request,
 // UpdateMonitorHost Change a host; for a node only mode, macros, tags and enabled (admin, plugin monitoring)
 // (PUT /monitor/hosts/{hostId})
 func (_ Unimplemented) UpdateMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorAgentKey Revoke the key of the monitoring agent of a host (admin)
+// (DELETE /monitor/hosts/{hostId}/agent-key)
+func (_ Unimplemented) DeleteMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorAgentKey The key of the monitoring agent of a host, without the key itself; null when it has none (admin)
+// (GET /monitor/hosts/{hostId}/agent-key)
+func (_ Unimplemented) GetMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorAgentKey Make a new key for the monitoring agent of a host without the ClusterForge agent; an older key stops working (admin)
+// (POST /monitor/hosts/{hostId}/agent-key)
+func (_ Unimplemented) CreateMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -47831,6 +47901,84 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorHost(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteMonitorAgentKey operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorAgentKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorAgentKey(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorAgentKey operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorAgentKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorAgentKey(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorAgentKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorAgentKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorAgentKey(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CheckMonitorHost operation middleware
 func (siw *ServerInterfaceWrapper) CheckMonitorHost(w http.ResponseWriter, r *http.Request) {
 
@@ -57642,6 +57790,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/devices", wrapper.AddMonitorDevice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/hosts/{hostId}/agent-key", wrapper.DeleteMonitorAgentKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/agent-key", wrapper.GetMonitorAgentKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/hosts/{hostId}/agent-key", wrapper.CreateMonitorAgentKey)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/hosts/{hostId}", wrapper.DeleteMonitorHost)

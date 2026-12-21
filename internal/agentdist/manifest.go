@@ -33,7 +33,7 @@ const (
 )
 
 // Binaries zijn de agent-binaries die de server aanbiedt.
-var Binaries = []string{"cf-agent-linux-amd64", "cf-agent-linux-arm64", "cf-agent-freebsd-amd64"}
+var Binaries = []string{"cf-agent-linux-amd64", "cf-agent-linux-arm64", "cf-agent-freebsd-amd64", "cf-monagent-windows-amd64.exe"}
 
 // versionRE is wat een versie in het manifest en in install.sh mag zijn.
 var versionRE = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$`)

@@ -526,6 +526,10 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 				params = cfg.withIPMI(h, params)
 			case "jmx":
 				params = cfg.withJMX(h, params)
+			case "simple":
+				if strings.HasPrefix(it.key, "vmware.") {
+					params = cfg.withVMware(h, params)
+				}
 			}
 			jobs = append(jobs, job{h, it.key, cfg.expandKey(h, it.key), params})
 		}

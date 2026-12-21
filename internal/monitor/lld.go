@@ -489,6 +489,10 @@ func (s *Service) readRule(ctx context.Context, cfg *engConfig, h *engHost, r *e
 			params = cfg.withIPMI(h, params)
 		case "jmx":
 			params = cfg.withJMX(h, params)
+		case "simple":
+			if strings.HasPrefix(key, "vmware.") {
+				params = cfg.withVMware(h, params)
+			}
 		}
 		res, err := s.checkWith(ctx, nc, h.proxy, CheckRequest{Key: key, Address: h.address, Timeout: checkTimeout(key, params), Params: params})
 		if err != nil {

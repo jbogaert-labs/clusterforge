@@ -123,6 +123,9 @@ func runCheck(ctx context.Context, req monitor.CheckRequest) (string, error) {
 	case monitor.ScenarioKeyName:
 		return runScenario(ctx, req.Params, req.Address, to)
 	}
+	if strings.HasPrefix(name, "vmware.") {
+		return vmwareCheck(ctx, name, param, req.Params, to)
+	}
 	if u, ok := req.Params["url"].(string); ok && u != "" {
 		return httpAgent(ctx, req.Params, req.Address, to)
 	}

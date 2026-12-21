@@ -274,3 +274,16 @@ func (cfg *engConfig) withJMX(h *engHost, params map[string]any) map[string]any 
 	}
 	return out
 }
+
+// withVMware adds the certificate thumbprint of the vCenter
+// ({$VMWARE.THUMBPRINT}) to the parameters of a VMware check.
+func (cfg *engConfig) withVMware(h *engHost, params map[string]any) map[string]any {
+	out := make(map[string]any, len(params)+1)
+	for k, v := range params {
+		out[k] = v
+	}
+	if v, ok := cfg.macro(h, "{$VMWARE.THUMBPRINT}", ""); ok && v != "" {
+		out["thumbprint"] = v
+	}
+	return out
+}

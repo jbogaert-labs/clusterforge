@@ -28,3 +28,11 @@ ClusterForge Monitoring biedt zijn gegevens aan als **OData v4-feed** die je all
 - Een filter op `Time` (trends) of `OpenedAt` (problemen) bepaalt welk bereik gelezen wordt; een filter op `HostId` of `Key` leest alleen die hosts of items. Voorbeeld: `HourlyTrends?$filter=Key eq 'system.cpu.util' and Time ge 2026-12-01T00:00:00Z`.
 - Een antwoord bevat hoogstens 5.000 rijen; de rest volgt via `@odata.nextLink`, die Power BI en Excel zelf volgen. Een client kan kleinere pagina's vragen met `Prefer: odata.maxpagesize=<n>`. Een query die meer dan 1.000.000 rijen zou geven, wordt geweigerd: beperk hem met een filter.
 - Opties die de feed niet ondersteunt (zoals `$expand` of rekenen in een filter) antwoorden `501 Not Implemented`.
+
+## Geplande CSV- en Parquet-exports
+
+Onder **Monitoring → Dashboards → BI-export** voegt een beheerder exports toe die een tabel als bestand wegschrijven: elk uur (om :05), elke dag of elke maandag (om 02:15, servertijd). De trendtabellen exporteren alleen de periode sinds de vorige export, zodat elk bestand klein blijft; de andere tabellen zijn een momentopname. Een optionele OData-filter beperkt de rijen (bijvoorbeeld `Severity ge 4`). Elke export bewaart standaard zijn laatste 14 bestanden (1 tot 100); een bestand is hoogstens 64 MB.
+
+- Beheerders downloaden de bestanden op die pagina.
+- Een BI-tool leest het nieuwste bestand van een export op `https://<jouw ClusterForge>/api/v1/monitor/bi-files/<export-id>` met hetzelfde `monitor.bi`-token (Basis of Bearer); de pagina heeft een knop die deze link kopieert. Power BI leest het met **Gegevens ophalen → Web** (CSV) of de Parquet-connector.
+- CSV-bestanden zijn UTF-8 met byte order mark, tijden in RFC 3339 en UTC, en een `'` vóór tekst die een rekenblad als formule zou uitvoeren. Parquet-bestanden zijn gecomprimeerd met zstd; tijden zijn UTC-tijdstempels in milliseconden.

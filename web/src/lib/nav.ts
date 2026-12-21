@@ -205,6 +205,7 @@ export const navGroups: NavGroup[] = [
           { href: "/monitor/maps", label: "Kaarten", keywords: "netwerkkaart kaart topologie map schema verbindingen status" },
           { href: "/monitor/services", label: "Diensten", keywords: "sla beschikbaarheid uptime bedrijfsdiensten boom doel rapport" },
           { href: "/monitor/reports", label: "Rapporten", keywords: "rapport beschikbaarheid top problemen gepland wekelijks maandelijks csv" },
+          { href: "/monitor/bi-export", label: "BI-export", keywords: "power bi excel odata feed csv parquet export gepland data analyse" },
         ],
       },
       {

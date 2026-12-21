@@ -1,12 +1,15 @@
 package odata
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/parquet-go/parquet-go"
 )
 
 var testSvc = Service{Namespace: "Test.NS", Container: "C", Sets: []EntitySet{{
@@ -190,5 +193,53 @@ func TestMetadata(t *testing.T) {
 	}
 	if err := json.Unmarshal(testSvc.ServiceDocument("/x/"), &doc); err != nil || len(doc.Value) != 1 || doc.Value[0].Name != "Things" {
 		t.Errorf("service document %v %v", doc, err)
+	}
+}
+
+func TestFiles(t *testing.T) {
+	set, _ := testSvc.Set("Things")
+	rs := append(rows(), Row{"44444444-4444-4444-4444-444444444444", "=cmd()", int64(0), nil, false, time.Unix(0, 0)})
+	c, err := EncodeCSV(set, rs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(c)), "\n")
+	if !strings.HasPrefix(lines[0], "\ufeffId,Name,Severity,Value,Open,At") || len(lines) != 5 {
+		t.Fatalf("csv: %q", c)
+	}
+	if lines[2] != "22222222-2222-2222-2222-222222222222,beta,3,,false,2026-12-01T01:00:00Z" || !strings.Contains(lines[4], ",'=cmd(),") {
+		t.Fatalf("csv rows: %q", lines)
+	}
+
+	p, err := EncodeParquet(set, rs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := parquet.OpenFile(bytes.NewReader(p), int64(len(p)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.NumRows() != 4 {
+		t.Fatalf("parquet rows %d", f.NumRows())
+	}
+	r := parquet.NewReader(bytes.NewReader(p))
+	got := make([]parquet.Row, 4)
+	if n, err := r.ReadRows(got); n != 4 && err != nil {
+		t.Fatalf("read %d: %v", n, err)
+	}
+	schema := ParquetSchema(set)
+	val := func(row parquet.Row, name string) parquet.Value {
+		leaf, _ := schema.Lookup(name)
+		for _, v := range row {
+			if v.Column() == leaf.ColumnIndex {
+				return v
+			}
+		}
+		t.Fatalf("no column %s", name)
+		return parquet.Value{}
+	}
+	if string(val(got[1], "Name").ByteArray()) != "beta" || !val(got[1], "Value").IsNull() || val(got[2], "Value").Double() != 9 ||
+		val(got[0], "At").Int64() != time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC).UnixMilli() || val(got[2], "Severity").Int64() != 5 {
+		t.Fatalf("parquet values %v", got[:3])
 	}
 }

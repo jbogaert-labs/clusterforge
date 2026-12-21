@@ -10607,5 +10607,16 @@
 "JavaScript: de waarde is groter dan %d MiB": "JavaScript: the value is larger than %d MiB",
 "JavaScript: het resultaat is groter dan %d MiB": "JavaScript: the result is larger than %d MiB",
 "script gebruikte meer dan %d MiB geheugen": "the script used more than %d MiB of memory",
-"Automatisch: geen fix voor %s; vandaag al %d keer gefixt.": "Automatic: no fix for %s; already fixed %d times today."
+"Automatisch: geen fix voor %s; vandaag al %d keer gefixt.": "Automatic: no fix for %s; already fixed %d times today.",
+"onbekende tabel %q": "unknown table %q",
+"formaat is csv of parquet": "format is csv or parquet",
+"planning is hourly, daily of weekly": "schedule is hourly, daily or weekly",
+"bewaar 1 tot 100 bestanden": "keep 1 to 100 files",
+"ongeldige filter: %s": "invalid filter: %s",
+"hoogstens %d exports": "at most %d exports",
+"het bestand wordt groter dan 64 MB: beperk de export met een filter": "the file would be larger than 64 MB: narrow the export with a filter",
+"Monitoring: BI-export bewaard": "Monitoring: BI export saved",
+"Monitoring: BI-export verwijderd": "Monitoring: BI export removed",
+"BI-export %s bewaard (%s als %s, %s)": "BI export %s saved (%s as %s, %s)",
+"BI-export %s verwijderd": "BI export %s removed"
 }

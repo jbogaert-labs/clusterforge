@@ -396,6 +396,9 @@ func (s *Service) RunEngine(ctx context.Context) {
 			if err := s.maybeTrends(ctx, time.Now()); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: trends bijwerken mislukt", "err", err)
 			}
+			if err := s.maybeBIExports(ctx, time.Now()); err != nil && ctx.Err() == nil {
+				s.log.Warn("monitoring: BI-exports plannen mislukt", "err", err)
+			}
 			select {
 			case <-ctx.Done():
 			case <-t.C:

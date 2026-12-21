@@ -341,6 +341,16 @@ export function useMonTopReport(q: MonReportQuery) {
   });
 }
 
+export type MonBIExport = components["schemas"]["MonBIExport"];
+export type MonBIExportInput = components["schemas"]["MonBIExportInput"];
+
+export function useMonBIExports() {
+  return useQuery({
+    queryKey: [...root, "bi-exports"],
+    queryFn: () => call<MonBIExport[]>("GET", "/monitor/bi-exports"),
+  });
+}
+
 export function useMonScheduledReports() {
   return useQuery({
     queryKey: [...root, "reports-scheduled"],
@@ -477,6 +487,14 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
 }
 
 export const monApi = {
+  createBIExport: (b: MonBIExportInput) =>
+    call<MonBIExport>("POST", "/monitor/bi-exports", b),
+  updateBIExport: (id: string, b: MonBIExportInput) =>
+    call<MonBIExport>("PUT", `/monitor/bi-exports/${id}`, b),
+  deleteBIExport: (id: string) =>
+    call<void>("DELETE", `/monitor/bi-exports/${id}`),
+  runBIExport: (id: string) =>
+    call<MonBIExport>("POST", `/monitor/bi-exports/${id}/run`),
   createDashboard: (b: MonDashboardInput) =>
     call<MonDashboard>("POST", "/monitor/dashboards", b),
   updateDashboard: (id: string, b: MonDashboardInput) =>

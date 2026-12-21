@@ -98,4 +98,6 @@ var undocumentedRoutes = []string{
 	"GET /monitor/odata/",
 	"GET /monitor/odata/{}",
 	"GET /monitor/odata/{}/{}",
+	// The newest file of a scheduled BI export (scope monitor.bi).
+	"GET /monitor/bi-files/{}",
 }

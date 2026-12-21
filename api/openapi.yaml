@@ -2741,6 +2741,97 @@ paths:
               schema: { $ref: "#/components/schemas/MonActionTest" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/bi-exports:
+    get:
+      operationId: listMonitorBIExports
+      summary: Scheduled CSV/Parquet exports of the BI tables with their files (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonBIExport" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorBIExport
+      summary: Add a scheduled export (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonBIExportInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonBIExport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/bi-exports/{exportId}:
+    parameters:
+      - { name: exportId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorBIExport
+      summary: Change a scheduled export (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonBIExportInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonBIExport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorBIExport
+      summary: Remove a scheduled export and its files (admin, plugin monitoring)
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/bi-exports/{exportId}/run:
+    parameters:
+      - { name: exportId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: runMonitorBIExport
+      summary: Write a file for the export now (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK, with last_error set when the run failed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonBIExport" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/bi-exports/{exportId}/files/{fileId}:
+    parameters:
+      - { name: exportId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadMonitorBIExportFile
+      summary: Download a file of an export (admin, plugin monitoring)
+      responses:
+        "200":
+          description: The CSV or Parquet file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/dashboards:
     get:
       operationId: listMonitorDashboards
@@ -26806,6 +26897,45 @@ components:
         is_default: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    MonBIExportInput:
+      type: object
+      required: [name, table, format, schedule]
+      properties:
+        name: { type: string, maxLength: 100 }
+        table: { type: string, enum: [Hosts, Items, Problems, HourlyTrends, DailyTrends] }
+        format: { type: string, enum: [csv, parquet] }
+        schedule: { type: string, enum: [hourly, daily, weekly] }
+        filter: { type: string, description: "OData $filter on the table; trend tables add the period of the run themselves" }
+        keep: { type: integer, minimum: 0, maximum: 100, description: "Files to keep (0 = 14)" }
+        enabled: { type: boolean }
+    MonBIExportFile:
+      type: object
+      required: [id, name, created_at, period_from, period_to, rows, size]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        period_from: { type: string, format: date-time, nullable: true }
+        period_to: { type: string, format: date-time, nullable: true }
+        rows: { type: integer }
+        size: { type: integer }
+    MonBIExport:
+      type: object
+      required: [id, name, table, format, schedule, filter, keep, enabled, created_at, next_run_at, last_run_at, last_error, files]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        table: { type: string, enum: [Hosts, Items, Problems, HourlyTrends, DailyTrends] }
+        format: { type: string, enum: [csv, parquet] }
+        schedule: { type: string, enum: [hourly, daily, weekly] }
+        filter: { type: string }
+        keep: { type: integer }
+        enabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+        next_run_at: { type: string, format: date-time, nullable: true }
+        last_run_at: { type: string, format: date-time, nullable: true }
+        last_error: { type: string }
+        files: { type: array, items: { $ref: "#/components/schemas/MonBIExportFile" } }
     MonDashboardInput:
       type: object
       required: [name, widgets]

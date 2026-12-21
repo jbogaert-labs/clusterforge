@@ -4236,6 +4236,138 @@ func (e MetricsRange) Valid() bool {
 	}
 }
 
+// Defines values for MonBIExportFormat.
+const (
+	MonBIExportFormatCsv     MonBIExportFormat = "csv"
+	MonBIExportFormatParquet MonBIExportFormat = "parquet"
+)
+
+// Valid indicates whether the value is a known member of the MonBIExportFormat enum.
+func (e MonBIExportFormat) Valid() bool {
+	switch e {
+	case MonBIExportFormatCsv:
+		return true
+	case MonBIExportFormatParquet:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonBIExportSchedule.
+const (
+	MonBIExportScheduleDaily  MonBIExportSchedule = "daily"
+	MonBIExportScheduleHourly MonBIExportSchedule = "hourly"
+	MonBIExportScheduleWeekly MonBIExportSchedule = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the MonBIExportSchedule enum.
+func (e MonBIExportSchedule) Valid() bool {
+	switch e {
+	case MonBIExportScheduleDaily:
+		return true
+	case MonBIExportScheduleHourly:
+		return true
+	case MonBIExportScheduleWeekly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonBIExportTable.
+const (
+	MonBIExportTableDailyTrends  MonBIExportTable = "DailyTrends"
+	MonBIExportTableHosts        MonBIExportTable = "Hosts"
+	MonBIExportTableHourlyTrends MonBIExportTable = "HourlyTrends"
+	MonBIExportTableItems        MonBIExportTable = "Items"
+	MonBIExportTableProblems     MonBIExportTable = "Problems"
+)
+
+// Valid indicates whether the value is a known member of the MonBIExportTable enum.
+func (e MonBIExportTable) Valid() bool {
+	switch e {
+	case MonBIExportTableDailyTrends:
+		return true
+	case MonBIExportTableHosts:
+		return true
+	case MonBIExportTableHourlyTrends:
+		return true
+	case MonBIExportTableItems:
+		return true
+	case MonBIExportTableProblems:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonBIExportInputFormat.
+const (
+	MonBIExportInputFormatCsv     MonBIExportInputFormat = "csv"
+	MonBIExportInputFormatParquet MonBIExportInputFormat = "parquet"
+)
+
+// Valid indicates whether the value is a known member of the MonBIExportInputFormat enum.
+func (e MonBIExportInputFormat) Valid() bool {
+	switch e {
+	case MonBIExportInputFormatCsv:
+		return true
+	case MonBIExportInputFormatParquet:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonBIExportInputSchedule.
+const (
+	MonBIExportInputScheduleDaily  MonBIExportInputSchedule = "daily"
+	MonBIExportInputScheduleHourly MonBIExportInputSchedule = "hourly"
+	MonBIExportInputScheduleWeekly MonBIExportInputSchedule = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the MonBIExportInputSchedule enum.
+func (e MonBIExportInputSchedule) Valid() bool {
+	switch e {
+	case MonBIExportInputScheduleDaily:
+		return true
+	case MonBIExportInputScheduleHourly:
+		return true
+	case MonBIExportInputScheduleWeekly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonBIExportInputTable.
+const (
+	MonBIExportInputTableDailyTrends  MonBIExportInputTable = "DailyTrends"
+	MonBIExportInputTableHosts        MonBIExportInputTable = "Hosts"
+	MonBIExportInputTableHourlyTrends MonBIExportInputTable = "HourlyTrends"
+	MonBIExportInputTableItems        MonBIExportInputTable = "Items"
+	MonBIExportInputTableProblems     MonBIExportInputTable = "Problems"
+)
+
+// Valid indicates whether the value is a known member of the MonBIExportInputTable enum.
+func (e MonBIExportInputTable) Valid() bool {
+	switch e {
+	case MonBIExportInputTableDailyTrends:
+		return true
+	case MonBIExportInputTableHosts:
+		return true
+	case MonBIExportInputTableHourlyTrends:
+		return true
+	case MonBIExportInputTableItems:
+		return true
+	case MonBIExportInputTableProblems:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonBuiltinKeyGroup.
 const (
 	MonBuiltinKeyGroupAgent            MonBuiltinKeyGroup = "agent"
@@ -17777,6 +17909,67 @@ type MonAvailabilityRow struct {
 	WorstSeverity int `json:"worst_severity"`
 }
 
+// MonBIExport defines model for MonBIExport.
+type MonBIExport struct {
+	CreatedAt time.Time                    `json:"created_at"`
+	Enabled   bool                         `json:"enabled"`
+	Files     []MonBIExportFile            `json:"files"`
+	Filter    string                       `json:"filter"`
+	Format    MonBIExportFormat            `json:"format"`
+	Id        openapi_types.UUID           `json:"id"`
+	Keep      int                          `json:"keep"`
+	LastError string                       `json:"last_error"`
+	LastRunAt nullable.Nullable[time.Time] `json:"last_run_at"`
+	Name      string                       `json:"name"`
+	NextRunAt nullable.Nullable[time.Time] `json:"next_run_at"`
+	Schedule  MonBIExportSchedule          `json:"schedule"`
+	Table     MonBIExportTable             `json:"table"`
+}
+
+// MonBIExportFormat defines model for MonBIExport.Format.
+type MonBIExportFormat string
+
+// MonBIExportSchedule defines model for MonBIExport.Schedule.
+type MonBIExportSchedule string
+
+// MonBIExportTable defines model for MonBIExport.Table.
+type MonBIExportTable string
+
+// MonBIExportFile defines model for MonBIExportFile.
+type MonBIExportFile struct {
+	CreatedAt  time.Time                    `json:"created_at"`
+	Id         openapi_types.UUID           `json:"id"`
+	Name       string                       `json:"name"`
+	PeriodFrom nullable.Nullable[time.Time] `json:"period_from"`
+	PeriodTo   nullable.Nullable[time.Time] `json:"period_to"`
+	Rows       int                          `json:"rows"`
+	Size       int                          `json:"size"`
+}
+
+// MonBIExportInput defines model for MonBIExportInput.
+type MonBIExportInput struct {
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Filter OData $filter on the table; trend tables add the period of the run themselves
+	Filter *string                `json:"filter,omitempty"`
+	Format MonBIExportInputFormat `json:"format"`
+
+	// Keep Files to keep (0 = 14)
+	Keep     *int                     `json:"keep,omitempty"`
+	Name     string                   `json:"name"`
+	Schedule MonBIExportInputSchedule `json:"schedule"`
+	Table    MonBIExportInputTable    `json:"table"`
+}
+
+// MonBIExportInputFormat defines model for MonBIExportInput.Format.
+type MonBIExportInputFormat string
+
+// MonBIExportInputSchedule defines model for MonBIExportInput.Schedule.
+type MonBIExportInputSchedule string
+
+// MonBIExportInputTable defines model for MonBIExportInput.Table.
+type MonBIExportInputTable string
+
 // MonBuiltinKey defines model for MonBuiltinKey.
 type MonBuiltinKey struct {
 	Description string             `json:"description"`
@@ -26679,6 +26872,12 @@ type CreateMonitorActionJSONRequestBody = MonActionInput
 // UpdateMonitorActionJSONRequestBody defines body for UpdateMonitorAction for application/json ContentType.
 type UpdateMonitorActionJSONRequestBody = MonActionInput
 
+// CreateMonitorBIExportJSONRequestBody defines body for CreateMonitorBIExport for application/json ContentType.
+type CreateMonitorBIExportJSONRequestBody = MonBIExportInput
+
+// UpdateMonitorBIExportJSONRequestBody defines body for UpdateMonitorBIExport for application/json ContentType.
+type UpdateMonitorBIExportJSONRequestBody = MonBIExportInput
+
 // CreateMonitorDashboardJSONRequestBody defines body for CreateMonitorDashboard for application/json ContentType.
 type CreateMonitorDashboardJSONRequestBody = MonDashboardInput
 
@@ -28475,6 +28674,24 @@ type ServerInterface interface {
 	// UpdateMonitorAction Change an alert action (admin, plugin monitoring)
 	// (PUT /monitor/actions/{actionId})
 	UpdateMonitorAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID)
+	// ListMonitorBIExports Scheduled CSV/Parquet exports of the BI tables with their files (admin, plugin monitoring)
+	// (GET /monitor/bi-exports)
+	ListMonitorBIExports(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorBIExport Add a scheduled export (admin, plugin monitoring)
+	// (POST /monitor/bi-exports)
+	CreateMonitorBIExport(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorBIExport Remove a scheduled export and its files (admin, plugin monitoring)
+	// (DELETE /monitor/bi-exports/{exportId})
+	DeleteMonitorBIExport(w http.ResponseWriter, r *http.Request, exportId openapi_types.UUID)
+	// UpdateMonitorBIExport Change a scheduled export (admin, plugin monitoring)
+	// (PUT /monitor/bi-exports/{exportId})
+	UpdateMonitorBIExport(w http.ResponseWriter, r *http.Request, exportId openapi_types.UUID)
+	// DownloadMonitorBIExportFile Download a file of an export (admin, plugin monitoring)
+	// (GET /monitor/bi-exports/{exportId}/files/{fileId})
+	DownloadMonitorBIExportFile(w http.ResponseWriter, r *http.Request, exportId openapi_types.UUID, fileId openapi_types.UUID)
+	// RunMonitorBIExport Write a file for the export now (admin, plugin monitoring)
+	// (POST /monitor/bi-exports/{exportId}/run)
+	RunMonitorBIExport(w http.ResponseWriter, r *http.Request, exportId openapi_types.UUID)
 	// ListMonitorBuiltinKeys The item keys ClusterForge answers itself from agent metrics, agent facts, Proxmox VE and PBS (plugin monitoring)
 	// (GET /monitor/builtin-keys)
 	ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request)
@@ -32291,6 +32508,42 @@ func (_ Unimplemented) DeleteMonitorAction(w http.ResponseWriter, r *http.Reques
 // UpdateMonitorAction Change an alert action (admin, plugin monitoring)
 // (PUT /monitor/actions/{actionId})
 func (_ Unimplemented) UpdateMonitorAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorBIExports Scheduled CSV/Parquet exports of the BI tables with their files (admin, plugin monitoring)
+// (GET /monitor/bi-exports)
+func (_ Unimplemented) ListMonitorBIExports(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorBIExport Add a scheduled export (admin, plugin monitoring)
+// (POST /monitor/bi-exports)
+func (_ Unimplemented) CreateMonitorBIExport(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorBIExport Remove a scheduled export and its files (admin, plugin monitoring)
+// (DELETE /monitor/bi-exports/{exportId})
+func (_ Unimplemented) DeleteMonitorBIExport(w http.ResponseWriter, r *http.Request, exportId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorBIExport Change a scheduled export (admin, plugin monitoring)
+// (PUT /monitor/bi-exports/{exportId})
+func (_ Unimplemented) UpdateMonitorBIExport(w http.ResponseWriter, r *http.Request, exportId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DownloadMonitorBIExportFile Download a file of an export (admin, plugin monitoring)
+// (GET /monitor/bi-exports/{exportId}/files/{fileId})
+func (_ Unimplemented) DownloadMonitorBIExportFile(w http.ResponseWriter, r *http.Request, exportId openapi_types.UUID, fileId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RunMonitorBIExport Write a file for the export now (admin, plugin monitoring)
+// (POST /monitor/bi-exports/{exportId}/run)
+func (_ Unimplemented) RunMonitorBIExport(w http.ResponseWriter, r *http.Request, exportId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46381,6 +46634,147 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorAction(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorBIExports operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorBIExports(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorBIExports(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorBIExport operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorBIExport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorBIExport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorBIExport operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorBIExport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "exportId" -------------
+	var exportId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exportId", chi.URLParam(r, "exportId"), &exportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorBIExport(w, r, exportId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorBIExport operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorBIExport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "exportId" -------------
+	var exportId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exportId", chi.URLParam(r, "exportId"), &exportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorBIExport(w, r, exportId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadMonitorBIExportFile operation middleware
+func (siw *ServerInterfaceWrapper) DownloadMonitorBIExportFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "exportId" -------------
+	var exportId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exportId", chi.URLParam(r, "exportId"), &exportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exportId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadMonitorBIExportFile(w, r, exportId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunMonitorBIExport operation middleware
+func (siw *ServerInterfaceWrapper) RunMonitorBIExport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "exportId" -------------
+	var exportId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exportId", chi.URLParam(r, "exportId"), &exportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunMonitorBIExport(w, r, exportId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorBuiltinKeys operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request) {
 
@@ -56365,6 +56759,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/problems/{problemId}/actions", wrapper.TestMonitorProblemActions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/bi-exports", wrapper.ListMonitorBIExports)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/bi-exports", wrapper.CreateMonitorBIExport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/bi-exports/{exportId}", wrapper.DeleteMonitorBIExport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/bi-exports/{exportId}", wrapper.UpdateMonitorBIExport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/bi-exports/{exportId}/run", wrapper.RunMonitorBIExport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/bi-exports/{exportId}/files/{fileId}", wrapper.DownloadMonitorBIExportFile)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/dashboards", wrapper.ListMonitorDashboards)

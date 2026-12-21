@@ -17955,6 +17955,15 @@ type MonMuteInput struct {
 	Until     time.Time                             `json:"until"`
 }
 
+// MonMyAccess defines model for MonMyAccess.
+type MonMyAccess struct {
+	// CanAck May acknowledge and close problems (always true for an administrator)
+	CanAck bool `json:"can_ack"`
+
+	// Restricted Only some hosts are visible
+	Restricted bool `json:"restricted"`
+}
+
 // MonNetAcceptInput defines model for MonNetAcceptInput.
 type MonNetAcceptInput struct {
 	// Firewall Only this firewall; empty for all
@@ -18493,6 +18502,28 @@ type MonTriggerInput struct {
 
 // MonTriggerInputScope defines model for MonTriggerInput.Scope.
 type MonTriggerInputScope string
+
+// MonUserAccess defines model for MonUserAccess.
+type MonUserAccess struct {
+	// CanAck The user may acknowledge and close problems of the hosts it sees
+	CanAck     bool                 `json:"can_ack"`
+	ClusterIds []openapi_types.UUID `json:"cluster_ids"`
+	HostTags   []MonTag             `json:"host_tags"`
+
+	// Restricted The user sees only the hosts with these tags or of these clusters
+	Restricted bool                         `json:"restricted"`
+	Role       string                       `json:"role"`
+	UpdatedAt  nullable.Nullable[time.Time] `json:"updated_at,omitempty"`
+	UserId     openapi_types.UUID           `json:"user_id"`
+	Username   string                       `json:"username"`
+}
+
+// MonUserAccessInput defines model for MonUserAccessInput.
+type MonUserAccessInput struct {
+	CanAck     *bool                 `json:"can_ack,omitempty"`
+	ClusterIds *[]openapi_types.UUID `json:"cluster_ids,omitempty"`
+	HostTags   *[]MonTag             `json:"host_tags,omitempty"`
+}
 
 // MonValueMap defines model for MonValueMap.
 type MonValueMap struct {
@@ -25663,6 +25694,9 @@ type SetLokaleAISecretJSONRequestBody = LokaleAISecretInput
 // SetModlabSecretJSONRequestBody defines body for SetModlabSecret for application/json ContentType.
 type SetModlabSecretJSONRequestBody = ModlabSecretInput
 
+// PutMonitorAccessJSONRequestBody defines body for PutMonitorAccess for application/json ContentType.
+type PutMonitorAccessJSONRequestBody = MonUserAccessInput
+
 // CreateMonitorActionJSONRequestBody defines body for CreateMonitorAction for application/json ContentType.
 type CreateMonitorActionJSONRequestBody = MonActionInput
 
@@ -27420,6 +27454,12 @@ type ServerInterface interface {
 	// SetModlabSecret Een geheim van de .env van ModLab zetten (versleuteld bewaard, daarna op de host als secrets.env); de waarde komt nooit terug (admin, plugin modlab)
 	// (PUT /modlab/clusters/{clusterId}/secrets/{name})
 	SetModlabSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string)
+	// ListMonitorAccess Which hosts each user may see in monitoring, by host tag or cluster (admin, plugin monitoring)
+	// (GET /monitor/access)
+	ListMonitorAccess(w http.ResponseWriter, r *http.Request)
+	// PutMonitorAccess Limit a read-only user to hosts with certain tags or clusters; empty removes the limit (admin, plugin monitoring)
+	// (PUT /monitor/access/{userId})
+	PutMonitorAccess(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// ListMonitorActions Alert actions that decide which problems go to which notification channels (plugin monitoring)
 	// (GET /monitor/actions)
 	ListMonitorActions(w http.ResponseWriter, r *http.Request)
@@ -27549,6 +27589,9 @@ type ServerInterface interface {
 	// DeleteMonitorMute End a mute now (admin, plugin monitoring)
 	// (DELETE /monitor/mutes/{muteId})
 	DeleteMonitorMute(w http.ResponseWriter, r *http.Request, muteId openapi_types.UUID)
+	// GetMyMonitorAccess The monitoring access of the signed-in user (plugin monitoring)
+	// (GET /monitor/my-access)
+	GetMyMonitorAccess(w http.ResponseWriter, r *http.Request)
 	// GetMonitorNetwork The devices the OPNsense firewalls see per network, the last scan of each firewall and the settings (plugin network-discovery)
 	// (GET /monitor/network)
 	GetMonitorNetwork(w http.ResponseWriter, r *http.Request)
@@ -31155,6 +31198,18 @@ func (_ Unimplemented) SetModlabSecret(w http.ResponseWriter, r *http.Request, c
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMonitorAccess Which hosts each user may see in monitoring, by host tag or cluster (admin, plugin monitoring)
+// (GET /monitor/access)
+func (_ Unimplemented) ListMonitorAccess(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutMonitorAccess Limit a read-only user to hosts with certain tags or clusters; empty removes the limit (admin, plugin monitoring)
+// (PUT /monitor/access/{userId})
+func (_ Unimplemented) PutMonitorAccess(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMonitorActions Alert actions that decide which problems go to which notification channels (plugin monitoring)
 // (GET /monitor/actions)
 func (_ Unimplemented) ListMonitorActions(w http.ResponseWriter, r *http.Request) {
@@ -31410,6 +31465,12 @@ func (_ Unimplemented) CreateMonitorMute(w http.ResponseWriter, r *http.Request)
 // DeleteMonitorMute End a mute now (admin, plugin monitoring)
 // (DELETE /monitor/mutes/{muteId})
 func (_ Unimplemented) DeleteMonitorMute(w http.ResponseWriter, r *http.Request, muteId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyMonitorAccess The monitoring access of the signed-in user (plugin monitoring)
+// (GET /monitor/my-access)
+func (_ Unimplemented) GetMyMonitorAccess(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -45026,6 +45087,46 @@ func (siw *ServerInterfaceWrapper) SetModlabSecret(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorAccess operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorAccess(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorAccess(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutMonitorAccess operation middleware
+func (siw *ServerInterfaceWrapper) PutMonitorAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMonitorAccess(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorActions operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorActions(w http.ResponseWriter, r *http.Request) {
 
@@ -46130,6 +46231,20 @@ func (siw *ServerInterfaceWrapper) DeleteMonitorMute(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteMonitorMute(w, r, muteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyMonitorAccess operation middleware
+func (siw *ServerInterfaceWrapper) GetMyMonitorAccess(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyMonitorAccess(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -54606,6 +54721,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/services/{serviceId}/sla", wrapper.GetMonitorServiceSLA)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/access", wrapper.ListMonitorAccess)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/my-access", wrapper.GetMyMonitorAccess)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/access/{userId}", wrapper.PutMonitorAccess)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/remedies", wrapper.ListMonitorRemedies)

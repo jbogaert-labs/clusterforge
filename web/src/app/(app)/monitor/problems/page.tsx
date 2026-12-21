@@ -27,6 +27,7 @@ import { useIsAdmin } from "@/lib/inventory";
 import {
   monApi,
   useMonMutation,
+  useMonMyAccess,
   useMonProblemLogs,
   useMonProblemRemedy,
   useMonProblems,
@@ -54,6 +55,7 @@ export default function MonitorProblemsPage() {
   const [history, setHistory] = useState(false);
   const q = useMonProblems(history);
   const admin = useIsAdmin();
+  const canAck = useMonMyAccess().data?.can_ack ?? admin;
   const [ack, setAck] = useState<MonProblem | null>(null);
   const [mute, setMute] = useState<MonProblem | null>(null);
   const [logs, setLogs] = useState<MonProblem | null>(null);
@@ -197,7 +199,7 @@ export default function MonitorProblemsPage() {
                           <Badge tone="red">{tr("p.monitor.open")}</Badge>
                         )}
                       </td>
-                      {(admin || logsOn) && (
+                      {(canAck || logsOn) && (
                         <td className={`${tdClass} text-right`}>
                           {logsOn && count === 1 && (
                             <Button variant="ghost" onClick={() => setLogs(p)}>
@@ -225,6 +227,14 @@ export default function MonitorProblemsPage() {
                               </Button>
                             </>
                           )}
+                          {!admin &&
+                            canAck &&
+                            !p.resolved_at &&
+                            count === 1 && (
+                              <Button variant="ghost" onClick={() => setAck(p)}>
+                                {tr("p.monitor.ack")}
+                              </Button>
+                            )}
                         </td>
                       )}
                     </tr>

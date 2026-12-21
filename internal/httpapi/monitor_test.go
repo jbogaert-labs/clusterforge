@@ -230,6 +230,40 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := v.do("DELETE", "/api/v1/monitor/templates/"+tpl.ID, nil, nil); s != http.StatusForbidden {
 		t.Fatalf("viewer deletes: %d", s)
 	}
+
+	// Access per host group: limited to a tag no host has, the viewer sees
+	// no hosts, gets 404 on a host and may not acknowledge.
+	var all, mine []monitor.Host
+	v.do("GET", "/api/v1/monitor/hosts", nil, &all)
+	var users []monitor.UserAccess
+	if s := c.do("GET", "/api/v1/monitor/access", nil, &users); s != http.StatusOK {
+		t.Fatalf("access list: %d", s)
+	}
+	if s := v.do("GET", "/api/v1/monitor/access", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer access list: %d", s)
+	}
+	var viewerID string
+	for _, u := range users {
+		if u.Username == "kijker" {
+			viewerID = u.UserID.String()
+		}
+	}
+	if s := c.do("PUT", "/api/v1/monitor/access/"+viewerID, map[string]any{"host_tags": []map[string]string{{"tag": "hostgroup", "value": "Nothing"}}}, nil); s != http.StatusOK {
+		t.Fatalf("access put: %d", s)
+	}
+	if s := v.do("GET", "/api/v1/monitor/hosts", nil, &mine); s != http.StatusOK || len(all) == 0 || len(mine) != 0 {
+		t.Fatalf("limited hosts: %d %d/%d", s, len(mine), len(all))
+	}
+	if s := v.do("GET", "/api/v1/monitor/hosts/"+dev.ID.String()+"/values", nil, nil); s != http.StatusNotFound {
+		t.Fatalf("limited host values: %d", s)
+	}
+	if s := v.do("POST", "/api/v1/monitor/problems/"+dev.ID.String()+"/ack", map[string]any{"message": "x"}, nil); s != http.StatusForbidden {
+		t.Fatalf("limited ack: %d", s)
+	}
+	var my map[string]bool
+	if s := v.do("GET", "/api/v1/monitor/my-access", nil, &my); s != http.StatusOK || !my["restricted"] || my["can_ack"] {
+		t.Fatalf("my access: %d %v", s, my)
+	}
 	if s := c.do("DELETE", "/api/v1/monitor/templates/"+tpl.ID, nil, nil); s != http.StatusNoContent {
 		t.Fatalf("delete: %d", s)
 	}

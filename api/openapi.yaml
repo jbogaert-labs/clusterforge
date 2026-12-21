@@ -2967,6 +2967,52 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/access:
+    get:
+      operationId: listMonitorAccess
+      summary: Which hosts each user may see in monitoring, by host tag or cluster (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonUserAccess" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/my-access:
+    get:
+      operationId: getMyMonitorAccess
+      summary: The monitoring access of the signed-in user (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMyAccess" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/access/{userId}:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: putMonitorAccess
+      summary: Limit a read-only user to hosts with certain tags or clusters; empty removes the limit (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonUserAccessInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonUserAccess" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/remedies:
     get:
       operationId: listMonitorRemedies
@@ -26108,6 +26154,30 @@ components:
         start: { type: string, format: date-time }
         end: { type: string, format: date-time }
         problems: { type: array, items: { type: string } }
+    MonUserAccess:
+      type: object
+      required: [user_id, username, role, restricted, host_tags, cluster_ids, can_ack]
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: string }
+        role: { type: string }
+        restricted: { type: boolean, description: The user sees only the hosts with these tags or of these clusters }
+        host_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        cluster_ids: { type: array, items: { type: string, format: uuid } }
+        can_ack: { type: boolean, description: The user may acknowledge and close problems of the hosts it sees }
+        updated_at: { type: string, format: date-time, nullable: true }
+    MonMyAccess:
+      type: object
+      required: [restricted, can_ack]
+      properties:
+        restricted: { type: boolean, description: Only some hosts are visible }
+        can_ack: { type: boolean, description: May acknowledge and close problems (always true for an administrator) }
+    MonUserAccessInput:
+      type: object
+      properties:
+        host_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        cluster_ids: { type: array, items: { type: string, format: uuid } }
+        can_ack: { type: boolean }
     MonSLAReport:
       type: object
       required: [service_id, from, to, uptime, downtime_seconds, target, met, periods]

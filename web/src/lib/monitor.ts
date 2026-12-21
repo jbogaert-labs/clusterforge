@@ -46,6 +46,8 @@ export type MonRemedyRun = components["schemas"]["MonRemedyRun"];
 export type MonAction = components["schemas"]["MonAction"];
 export type MonService = components["schemas"]["MonService"];
 export type MonServiceInput = components["schemas"]["MonServiceInput"];
+export type MonUserAccess = components["schemas"]["MonUserAccess"];
+export type MonUserAccessInput = components["schemas"]["MonUserAccessInput"];
 export type MonSLAReport = components["schemas"]["MonSLAReport"];
 export type MonMaintenance = components["schemas"]["MonMaintenance"];
 export type MonMaintenanceInput = components["schemas"]["MonMaintenanceInput"];
@@ -274,6 +276,24 @@ export function useMonServices() {
   });
 }
 
+export type MonMyAccess = components["schemas"]["MonMyAccess"];
+
+// useMonMyAccess says what the signed-in user may do in monitoring.
+export function useMonMyAccess() {
+  return useQuery({
+    queryKey: [...root, "my-access"],
+    queryFn: () => call<MonMyAccess>("GET", "/monitor/my-access"),
+    staleTime: 60_000,
+  });
+}
+
+export function useMonAccess() {
+  return useQuery({
+    queryKey: [...root, "access"],
+    queryFn: () => call<MonUserAccess[]>("GET", "/monitor/access"),
+  });
+}
+
 export function useMonServiceSLA(id: string | null, days: number) {
   return useQuery({
     queryKey: [...root, "services", id, "sla", days],
@@ -380,6 +400,8 @@ export const monApi = {
     call<MonService>("PUT", `/monitor/services/${id}`, b),
   deleteService: (id: string) =>
     call<void>("DELETE", `/monitor/services/${id}`),
+  putAccess: (userId: string, b: MonUserAccessInput) =>
+    call<MonUserAccess>("PUT", `/monitor/access/${userId}`, b),
   createMaintenance: (b: MonMaintenanceInput) =>
     call<MonMaintenance>("POST", "/monitor/maintenances", b),
   updateMaintenance: (id: string, b: MonMaintenanceInput) =>

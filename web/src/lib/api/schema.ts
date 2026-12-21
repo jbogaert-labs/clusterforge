@@ -2571,6 +2571,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which hosts each user may see in monitoring, by host tag or cluster (admin, plugin monitoring) */
+        get: operations["listMonitorAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/my-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The monitoring access of the signed-in user (plugin monitoring) */
+        get: operations["getMyMonitorAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/access/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Limit a read-only user to hosts with certain tags or clusters; empty removes the limit (admin, plugin monitoring) */
+        put: operations["putMonitorAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/remedies": {
         parameters: {
             query?: never;
@@ -24720,6 +24773,31 @@ export interface components {
             end: string;
             problems: string[];
         };
+        MonUserAccess: {
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+            role: string;
+            /** @description The user sees only the hosts with these tags or of these clusters */
+            restricted: boolean;
+            host_tags: components["schemas"]["MonTag"][];
+            cluster_ids: string[];
+            /** @description The user may acknowledge and close problems of the hosts it sees */
+            can_ack: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        MonMyAccess: {
+            /** @description Only some hosts are visible */
+            restricted: boolean;
+            /** @description May acknowledge and close problems (always true for an administrator) */
+            can_ack: boolean;
+        };
+        MonUserAccessInput: {
+            host_tags?: components["schemas"]["MonTag"][];
+            cluster_ids?: string[];
+            can_ack?: boolean;
+        };
         MonSLAReport: {
             /** Format: uuid */
             service_id: string;
@@ -30978,6 +31056,81 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonUserAccess"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMyMonitorAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMyAccess"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putMonitorAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonUserAccessInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonUserAccess"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

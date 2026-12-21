@@ -10382,5 +10382,9 @@
 "het SLA-doel ligt tussen 0 en 100 procent": "the SLA target lies between 0 and 100 percent",
 "kies 1 tot %d dagen": "choose 1 to %d days",
 "de bovenliggende dienst bestaat niet": "the parent service does not exist",
-"een dienst kan niet onder zichzelf hangen": "a service cannot sit under itself"
+"een dienst kan niet onder zichzelf hangen": "a service cannot sit under itself",
+"Monitoring: toegang van een gebruiker gewijzigd": "Monitoring: access of a user changed",
+"Monitoringtoegang: ziet alle hosts": "Monitoring access: sees all hosts",
+"Monitoringtoegang beperkt tot %s tags en %s clusters": "Monitoring access limited to %s tags and %s clusters",
+"een beheerder ziet altijd alles; beperk alleen kijkers": "an administrator always sees everything; limit only read-only users"
 }

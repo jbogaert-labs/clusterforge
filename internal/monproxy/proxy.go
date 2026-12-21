@@ -348,11 +348,14 @@ func readSecrets(ctx context.Context, url string) (string, []byte, error) {
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
 	var tok, cert []byte
-	if err := conn.QueryRow(c, `SELECT value FROM server_secrets WHERE name = $1`, monitor.TokenSecret).Scan(&tok); err != nil {
-		return "", nil, fmt.Errorf("proxytoken: %w (staat de plugin monitoring aan?)", err)
-	}
 	if err := conn.QueryRow(c, `SELECT value FROM server_secrets WHERE name = $1`, monitor.NATSCertSecret).Scan(&cert); err != nil {
-		return "", nil, fmt.Errorf("NATS-certificaat: %w", err)
+		return "", nil, fmt.Errorf("NATS-certificaat: %w (staat de plugin monitoring aan?)", err)
+	}
+	// No token once the shared token is turned off: the proxy then needs
+	// its own key.
+	err = conn.QueryRow(c, `SELECT value FROM server_secrets WHERE name = $1`, monitor.TokenSecret).Scan(&tok)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, fmt.Errorf("proxytoken: %w", err)
 	}
 	return strings.TrimSpace(string(tok)), cert, nil
 }

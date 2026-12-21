@@ -66,6 +66,10 @@ func TestProxies(t *testing.T) {
 	if s.ProxyAuth("x") {
 		t.Fatal("auth without token")
 	}
+	// An installation from before own keys: the shared token is on.
+	if _, err := pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ('proxy_security', '{"shared_token":true}')`); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.LoadProxyToken(ctx); err != nil {
 		t.Fatal(err)
 	}

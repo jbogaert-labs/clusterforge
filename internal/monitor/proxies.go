@@ -59,9 +59,23 @@ func (s *Service) conn() *nats.Conn {
 	return s.px.nc
 }
 
-// LoadProxyToken reads the token of the proxies, and makes it the first
-// time. The proxies read it from the database too; it never leaves it.
+// LoadProxyToken reads the shared token of the proxies, and makes it the
+// first time. Proxies from before own keys read it from the database. With
+// the shared token off there is no token: it is deleted.
 func (s *Service) LoadProxyToken(ctx context.Context) error {
+	st, err := s.ProxySecuritySettings(ctx)
+	if err != nil {
+		return err
+	}
+	if !st.SharedToken {
+		if _, err := s.pool.Exec(ctx, `DELETE FROM server_secrets WHERE name = $1`, TokenSecret); err != nil {
+			return err
+		}
+		s.px.mu.Lock()
+		s.px.token = nil
+		s.px.mu.Unlock()
+		return nil
+	}
 	tok := make([]byte, 32)
 	if _, err := rand.Read(tok); err != nil {
 		return err

@@ -86,6 +86,10 @@ func TestProxyEndToEnd(t *testing.T) {
 	defer bus.Close()
 	mon := monitor.NewService(pool, ev, log)
 	mon.SetConn(bus.Conn())
+	// An installation from before own keys: the shared token is on.
+	if _, err := pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ('proxy_security', '{"shared_token":true}')`); err != nil {
+		t.Fatal(err)
+	}
 	if err := mon.LoadProxyToken(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -156,6 +160,10 @@ func TestProxyWrongToken(t *testing.T) {
 	}
 	defer bus.Close()
 	mon := monitor.NewService(pool, nil, log)
+	// An installation from before own keys: the shared token is on.
+	if _, err := pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ('proxy_security', '{"shared_token":true}')`); err != nil {
+		t.Fatal(err)
+	}
 	if err := mon.LoadProxyToken(ctx); err != nil {
 		t.Fatal(err)
 	}

@@ -12811,6 +12811,8 @@
   "p.monitor.proxy_shared_turn_on": "Allow the shared token again",
   "p.monitor.proxy_shared_confirm_off": "Proxies without their own key can no longer connect afterwards, and a new proxy has to be approved here. Continue?",
   "p.monitor.proxy_shared_saved": "Proxy sign-in saved",
+  "p.monitor.proxy_shared_ready": "Every active proxy has its own key. Turn the shared token off: it is then deleted.",
+  "p.monitor.proxy_shared_waiting": "Still on the shared token: {proxies}. Update them or apply the ClusterForge zelf (HA) template again; then the token can be turned off.",
   "p.monitor.proxy_key": "Key",
   "p.monitor.proxy_key_source": "Origin",
   "p.monitor.proxy_key_active": "active",

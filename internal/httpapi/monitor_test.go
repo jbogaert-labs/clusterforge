@@ -300,6 +300,10 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := v.do("POST", "/api/v1/monitor/analysis", map[string]any{"range": "7d", "sensitivity": 50}, nil); s != http.StatusBadRequest {
 		t.Fatalf("analysis bad sensitivity: %d", s)
 	}
+	var m3 monitor.Map3D
+	if s := v.do("GET", "/api/v1/monitor/map3d", nil, &m3); s != http.StatusOK || m3.Nodes == nil {
+		t.Fatalf("map3d: %d %+v", s, m3)
+	}
 	if s := v.do("POST", "/api/v1/monitor/analysis/correlate", map[string]any{"host_id": uuid.NewString(), "key": "a*"}, nil); s != http.StatusBadRequest {
 		t.Fatalf("correlate pattern: %d", s)
 	}

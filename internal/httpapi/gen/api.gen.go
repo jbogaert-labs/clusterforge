@@ -5319,6 +5319,60 @@ func (e MonMaintenancePeriodType) Valid() bool {
 	}
 }
 
+// Defines values for MonMap3DLinkKind.
+const (
+	MonMap3DLinkKindCluster MonMap3DLinkKind = "cluster"
+	MonMap3DLinkKindGateway MonMap3DLinkKind = "gateway"
+	MonMap3DLinkKindMember  MonMap3DLinkKind = "member"
+	MonMap3DLinkKindProxy   MonMap3DLinkKind = "proxy"
+)
+
+// Valid indicates whether the value is a known member of the MonMap3DLinkKind enum.
+func (e MonMap3DLinkKind) Valid() bool {
+	switch e {
+	case MonMap3DLinkKindCluster:
+		return true
+	case MonMap3DLinkKindGateway:
+		return true
+	case MonMap3DLinkKindMember:
+		return true
+	case MonMap3DLinkKindProxy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonMap3DNodeKind.
+const (
+	MonMap3DNodeKindCluster  MonMap3DNodeKind = "cluster"
+	MonMap3DNodeKindDevice   MonMap3DNodeKind = "device"
+	MonMap3DNodeKindFirewall MonMap3DNodeKind = "firewall"
+	MonMap3DNodeKindHost     MonMap3DNodeKind = "host"
+	MonMap3DNodeKindNetwork  MonMap3DNodeKind = "network"
+	MonMap3DNodeKindProxy    MonMap3DNodeKind = "proxy"
+)
+
+// Valid indicates whether the value is a known member of the MonMap3DNodeKind enum.
+func (e MonMap3DNodeKind) Valid() bool {
+	switch e {
+	case MonMap3DNodeKindCluster:
+		return true
+	case MonMap3DNodeKindDevice:
+		return true
+	case MonMap3DNodeKindFirewall:
+		return true
+	case MonMap3DNodeKindHost:
+		return true
+	case MonMap3DNodeKindNetwork:
+		return true
+	case MonMap3DNodeKindProxy:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonMapElementKind.
 const (
 	MonMapElementKindCluster MonMapElementKind = "cluster"
@@ -19309,6 +19363,56 @@ type MonMap struct {
 	Width       int                `json:"width"`
 }
 
+// MonMap3D defines model for MonMap3D.
+type MonMap3D struct {
+	Layers    []MonMap3DLayer `json:"layers"`
+	Links     []MonMap3DLink  `json:"links"`
+	Nodes     []MonMap3DNode  `json:"nodes"`
+	Truncated bool            `json:"truncated"`
+}
+
+// MonMap3DLayer defines model for MonMap3DLayer.
+type MonMap3DLayer struct {
+	Cidr    string `json:"cidr"`
+	Devices int    `json:"devices"`
+	Hosts   int    `json:"hosts"`
+	Id      string `json:"id"`
+	Label   string `json:"label"`
+
+	// Severity Worst open problem of its hosts, -1 = none
+	Severity int  `json:"severity"`
+	Vlan     *int `json:"vlan,omitempty"`
+}
+
+// MonMap3DLink defines model for MonMap3DLink.
+type MonMap3DLink struct {
+	From string           `json:"from"`
+	Kind MonMap3DLinkKind `json:"kind"`
+	To   string           `json:"to"`
+}
+
+// MonMap3DLinkKind defines model for MonMap3DLink.Kind.
+type MonMap3DLinkKind string
+
+// MonMap3DNode defines model for MonMap3DNode.
+type MonMap3DNode struct {
+	Address string           `json:"address"`
+	Detail  string           `json:"detail"`
+	Enabled bool             `json:"enabled"`
+	Id      string           `json:"id"`
+	Kind    MonMap3DNodeKind `json:"kind"`
+	Label   string           `json:"label"`
+
+	// Layer Layer id; empty between layers
+	Layer    string              `json:"layer"`
+	Problems int                 `json:"problems"`
+	Ref      *openapi_types.UUID `json:"ref,omitempty"`
+	Severity int                 `json:"severity"`
+}
+
+// MonMap3DNodeKind defines model for MonMap3DNode.Kind.
+type MonMap3DNodeKind string
+
 // MonMapElement defines model for MonMapElement.
 type MonMapElement struct {
 	Id    string            `json:"id"`
@@ -29675,6 +29779,9 @@ type ServerInterface interface {
 	// UpdateMonitorMaintenance Change a maintenance window (admin, plugin monitoring)
 	// (PUT /monitor/maintenances/{maintenanceId})
 	UpdateMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID)
+	// GetMonitorMap3D The network as one graph for the 3D map, within the hosts the user may see (plugin monitoring)
+	// (GET /monitor/map3d)
+	GetMonitorMap3D(w http.ResponseWriter, r *http.Request)
 	// ListMonitorMaps Network maps of the monitoring plugin, without element state
 	// (GET /monitor/maps)
 	ListMonitorMaps(w http.ResponseWriter, r *http.Request)
@@ -33761,6 +33868,12 @@ func (_ Unimplemented) GetMonitorMaintenance(w http.ResponseWriter, r *http.Requ
 // UpdateMonitorMaintenance Change a maintenance window (admin, plugin monitoring)
 // (PUT /monitor/maintenances/{maintenanceId})
 func (_ Unimplemented) UpdateMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorMap3D The network as one graph for the 3D map, within the hosts the user may see (plugin monitoring)
+// (GET /monitor/map3d)
+func (_ Unimplemented) GetMonitorMap3D(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -49157,6 +49270,20 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorMaintenance(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// GetMonitorMap3D operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorMap3D(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorMap3D(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorMaps operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorMaps(w http.ResponseWriter, r *http.Request) {
 
@@ -58620,6 +58747,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/dashboards", wrapper.CreateMonitorDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/map3d", wrapper.GetMonitorMap3D)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/analysis", wrapper.AnalyzeMonitor)

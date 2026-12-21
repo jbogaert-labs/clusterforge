@@ -58,9 +58,9 @@ const (
 
 // Dashboard is a saved dashboard.
 type Dashboard struct {
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
+	ID          uuid.UUID  `json:"id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
 	Widgets     []Widget   `json:"widgets"`
 	Variables   []Variable `json:"variables"`
 	// TimeRange is the range the dashboard opens with, Refresh how often
@@ -69,7 +69,7 @@ type Dashboard struct {
 	Refresh   string    `json:"refresh"`
 	IsDefault bool      `json:"is_default"`
 	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // Widget is one panel; W is its width in columns of 12, H its height in

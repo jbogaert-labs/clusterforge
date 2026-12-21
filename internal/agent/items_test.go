@@ -152,6 +152,9 @@ func TestItemDiscovery(t *testing.T) {
 		}
 	}
 	r := &itemReader{root: root, now: time.Now, exec: func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		if len(args) > 0 && args[0] == "show" {
+			return []byte("Id=nginx.service\nUnitFileState=enabled\nType=notify\nTriggeredBy=\nConditionResult=yes\n\nId=cron.service\nUnitFileState=disabled\nType=simple\nTriggeredBy=\n"), nil
+		}
 		return []byte("nginx.service loaded active running A high performance web server\ncron.service loaded active running Regular background program processing daemon\n"), nil
 	}}
 	cases := map[string]string{
@@ -159,7 +162,7 @@ func TestItemDiscovery(t *testing.T) {
 		"net.if.discovery":       `[{"{#IFNAME}":"eth0"},{"{#IFNAME}":"lo"}]`,
 		"vfs.dev.discovery":      `[{"{#DEVNAME}":"sda","{#DEVTYPE}":"disk"}]`,
 		"system.cpu.discovery":   `[{"{#CPU.NUMBER}":0,"{#CPU.STATUS}":"online"},{"{#CPU.NUMBER}":1,"{#CPU.STATUS}":"online"}]`,
-		"systemd.unit.discovery": `"{#UNIT.DESCRIPTION}":"A high performance web server"`,
+		"systemd.unit.discovery": `"{#UNIT.CONDITION}":"yes","{#UNIT.DESCRIPTION}":"A high performance web server","{#UNIT.LOADSTATE}":"loaded","{#UNIT.NAME}":"nginx.service","{#UNIT.SERVICETYPE}":"notify","{#UNIT.SUBSTATE}":"running","{#UNIT.TRIGGEREDBY}":"","{#UNIT.UNITFILESTATE}":"enabled"`,
 		"vfs.fs.get":             `"fsname":"/srv/my data","fstype":"xfs"`,
 	}
 	for key, want := range cases {

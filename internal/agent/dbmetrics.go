@@ -9,6 +9,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"time"
 
@@ -44,8 +45,13 @@ func (a *Agent) dbMetrics(ctx context.Context, sizes bool) []protocol.Sample {
 		}
 	}
 	if u, ok := pgUnit(units); ok && u.Active == "active" {
-		if a.pgMetrics(ctx, &m) && sizes {
-			a.dbSizes(ctx, &m, protocol.DBPostgreSQL)
+		if a.pgMetrics(ctx, &m) {
+			if u.Name == "patroni" {
+				a.patroniMetrics(ctx, &m)
+			}
+			if sizes {
+				a.dbSizes(ctx, &m, protocol.DBPostgreSQL)
+			}
 		}
 	}
 	return m.samples
@@ -117,6 +123,21 @@ func (a *Agent) pgMetrics(ctx context.Context, m *metricSet) bool {
 		m.add("node_db_replication_lag_seconds", lag, "engine", engine)
 	}
 	return true
+}
+
+// patroniMetrics adds the timeline Patroni reports for this node. A replica
+// that stays on an older timeline than the leader after a failover no
+// longer follows it; the monitoring compares the timelines of the cluster.
+func (a *Agent) patroniMetrics(ctx context.Context, m *metricSet) {
+	_, body, err := a.patroniGet(ctx, "/patroni", 2*time.Second)
+	if err != nil {
+		return
+	}
+	var v patroniState
+	if json.Unmarshal(body, &v) != nil || v.Timeline <= 0 {
+		return
+	}
+	m.add("node_db_timeline", float64(v.Timeline), "engine", protocol.DBPostgreSQL)
 }
 
 // dbSizes voegt de grootte per database toe, met dezelfde query als de

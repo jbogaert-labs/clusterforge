@@ -444,6 +444,8 @@ func init() {
 		dbProm(`100 * max by (node_id) (node_db_connections{$sel}) / max by (node_id) (node_db_max_connections{$sel})`))
 	addBuiltin("cf.db.replication.lag", "cf.db.replication.lag[<engine>]", d, "Hoeveel seconden een replica achterloopt", "s", "float",
 		dbProm(`max by (node_id) (node_db_replication_lag_seconds{$sel})`))
+	addBuiltin("cf.db.timeline", "cf.db.timeline[<engine>]", d, "Timeline van PostgreSQL volgens Patroni; stijgt bij elke failover", "", "unsigned",
+		dbProm(`max by (node_id) (node_db_timeline{$sel})`))
 	addBuiltin("cf.db.cache.hit", "cf.db.cache.hit[<engine>]", d, "Aandeel van de leesopdrachten dat uit de cache komt, in procent", "%", "float",
 		dbProm(`100 * sum by (node_id) (rate(node_db_cache_hits_total{$sel}`+rateWindow+`)) / clamp_min(sum by (node_id) (rate(node_db_cache_hits_total{$sel}`+rateWindow+`)) + sum by (node_id) (rate(node_db_cache_reads_total{$sel}`+rateWindow+`)), 1e-9)`))
 	addBuiltin("cf.db.tps", "cf.db.tps[<engine>]", d, "Transacties per seconde", "", "float",

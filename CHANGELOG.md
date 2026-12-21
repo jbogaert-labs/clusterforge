@@ -10,6 +10,18 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Security
+
+- **Internal cluster APIs closed to app containers (cluster contract).** SeaweedFS on media clusters ran without authentication and bound to all addresses. etcd has no authentication, and app containers could reach etcd, the SeaweedFS master and the volume server on their own node. Through Docker's masquerading they could reach every SeaweedFS and etcd port on the other nodes, where the traffic looks like it comes from a cluster member. A server-side request forgery in an app could therefore read, write or delete every stored file and change the PostgreSQL configuration.
+  - SeaweedFS gets `/etc/seaweedfs/security.toml`: JWT keys for writing and reading on the volume servers and on the filer HTTP API, and a guard that allows the master and volume admin API only from localhost and the cluster nodes. The keys are derived per cluster from the cluster's secrets and are the same on every node.
+  - Patroni's REST API accepts changes only from localhost and cluster members (`allowlist`, `allowlist_include_members`), in addition to the existing password.
+  - The firewall plan of media clusters no longer lets container networks reach etcd (2379), the SeaweedFS master (9333) or the volume server (8081) on the own node. Only PostgreSQL and the read-only Patroni status stay open.
+  - New `DOCKER-USER` rules on every node of a PostgreSQL or media cluster reject connections from Docker bridges to etcd, Patroni and SeaweedFS on the cluster nodes and the VIP. A systemd unit sets them again after every Docker start.
+  - A new security check, *Cluster contract*, reports per node when SeaweedFS runs without keys (critical) or a firewall plan lets containers reach one of these ports (high).
+  - The contract is documented in `docs/cluster-contract.md`.
+
+  Applying the templates restarts SeaweedFS and the SeaweedFS mount on media clusters, because of the new keys, so plan a short maintenance window. Patroni only reloads.
+
 ## [0.20.0] - 2026-12-21
 
 Monitoring reaches the remaining agentless item types and opens up to existing tools: secret macros, SSH and Telnet, database queries, IPMI sensors, Java applications through Jolokia and VMware vSphere, a compatible JSON-RPC API for dashboards and scripts, and base templates written for ClusterForge.
@@ -30,18 +42,6 @@ There are no migrations and no agent update is needed. The new item types run in
 ### Changed
 
 - *ClusterForge Linux-node* now builds on *ClusterForge Linux-basis* instead of the imported *Linux by agent* template, which is no longer imported automatically. A copy imported by an earlier version stays but is no longer linked through *ClusterForge Linux-node*; link it to hosts yourself if you want to keep its items. The official templates remain available as import packs.
-
-### Security
-
-- **Internal cluster APIs closed to app containers (cluster contract).** SeaweedFS on media clusters ran without authentication and bound to all addresses. etcd has no authentication, and app containers could reach etcd, the SeaweedFS master and the volume server on their own node. Through Docker's masquerading they could reach every SeaweedFS and etcd port on the other nodes, where the traffic looks like it comes from a cluster member. A server-side request forgery in an app could therefore read, write or delete every stored file and change the PostgreSQL configuration.
-  - SeaweedFS gets `/etc/seaweedfs/security.toml`: JWT keys for writing and reading on the volume servers and on the filer HTTP API, and a guard that allows the master and volume admin API only from localhost and the cluster nodes. The keys are derived per cluster from the cluster's secrets and are the same on every node.
-  - Patroni's REST API accepts changes only from localhost and cluster members (`allowlist`, `allowlist_include_members`), in addition to the existing password.
-  - The firewall plan of media clusters no longer lets container networks reach etcd (2379), the SeaweedFS master (9333) or the volume server (8081) on the own node. Only PostgreSQL and the read-only Patroni status stay open.
-  - New `DOCKER-USER` rules on every node of a PostgreSQL or media cluster reject connections from Docker bridges to etcd, Patroni and SeaweedFS on the cluster nodes and the VIP. A systemd unit sets them again after every Docker start.
-  - A new security check, *Cluster contract*, reports per node when SeaweedFS runs without keys (critical) or a firewall plan lets containers reach one of these ports (high).
-  - The contract is documented in `docs/cluster-contract.md`.
-
-  Applying the templates restarts SeaweedFS and the SeaweedFS mount on media clusters, because of the new keys, so plan a short maintenance window. Patroni only reloads.
 
 ## [0.19.0] - 2026-12-21
 

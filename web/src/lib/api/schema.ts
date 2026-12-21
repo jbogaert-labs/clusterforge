@@ -2916,6 +2916,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/import/nagios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import hosts, checks, host groups and contact groups from a Nagios object configuration; dry_run only reports (admin, plugin monitoring) */
+        post: operations["importMonitorFromNagios"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/migrate/zabbix": {
         parameters: {
             query?: never;
@@ -24459,7 +24476,7 @@ export interface components {
             name: string;
             description: string;
             /** @enum {string} */
-            source: "builtin" | "zabbix" | "custom";
+            source: "builtin" | "zabbix" | "nagios" | "custom";
             version: string;
             macros: components["schemas"]["MonMacro"][];
             valuemaps: components["schemas"]["MonValueMap"][];
@@ -24889,6 +24906,40 @@ export interface components {
             hosts?: string[];
             /** @description Also hosts that are disabled in Zabbix */
             disabled?: boolean;
+        };
+        MonNagiosInput: {
+            /** @description The object configuration: define blocks of hosts, services, commands, contacts and their templates, pasted together */
+            content: string;
+            dry_run?: boolean;
+            /** @description Renew templates from an earlier Nagios import */
+            replace?: boolean;
+            /**
+             * @description Mode of hosts that are created; default cf. Existing hosts keep theirs
+             * @enum {string}
+             */
+            mode?: "zabbix" | "both" | "cf";
+        };
+        MonNagiosAction: {
+            name: string;
+            contact_group: string;
+            /** @enum {string} */
+            action: "created" | "exists";
+            /** Format: uuid */
+            id?: string;
+            /** @description Mail addresses of the contacts */
+            emails: string[];
+            contacts: string[];
+        };
+        MonNagiosReport: {
+            dry_run: boolean;
+            templates: components["schemas"]["MonImportReport"];
+            hosts: components["schemas"]["MonMigrateHost"][];
+            /** @description One alert action per contact group */
+            actions: components["schemas"]["MonNagiosAction"][];
+            /** @description Object types that are not read */
+            unsupported: {
+                [key: string]: number;
+            };
         };
         MonMigrateHost: {
             name: string;
@@ -32121,6 +32172,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonImportReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    importMonitorFromNagios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonNagiosInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonNagiosReport"];
                 };
             };
             400: components["responses"]["Error"];

@@ -13539,5 +13539,16 @@
   "c.pve.hostgroup.confirm_update": "{hosts} toevoegen aan {name}? De firewallplannen van de leden laten corosync en rpcbind daarna alleen van de leden toe.",
   "l.inventory.proxmox": "Proxmox-hosts",
   "nav.Gegevens": "Gegevens",
-  "nav.Grafieken": "Grafieken"
+  "nav.Grafieken": "Grafieken",
+  "p.monitor.import_from_nagios": "Nagios-configuratie",
+  "p.monitor.source_nagios": "uit Nagios",
+  "p.monitor.nagios_intro": "Plak de objectconfiguratie van Nagios (hosts, services, commands, contacts en hun templates, bijvoorbeeld alle .cfg-bestanden uit objects/ achter elkaar). Hosts worden gekoppeld aan bestaande nodes of als apparaat aangemaakt; checks worden items en triggers, contactgroepen alarmacties.",
+  "p.monitor.nagios_mode_hint": "Voor nieuwe hosts. Bestaande hosts houden hun stand.",
+  "p.monitor.nagios_content_hint": "Nagios draait niet mee: ClusterForge leest de checks voortaan zelf. Checks die niet omgezet kunnen worden staan in het verslag.",
+  "p.monitor.nagios_summary": "Nagios: {hosts} hosts, {templates} templates, {actions} alarmacties.",
+  "p.monitor.nagios_actions": "Alarmacties per contactgroep",
+  "p.monitor.nagios_actions_hint": "Ze staan uit. Maak een mailkanaal met de adressen hieronder, kies het in de actie en zet de actie aan.",
+  "p.monitor.nagios_action_exists": "bestaat al",
+  "p.monitor.nagios_no_email": "geen mailadressen",
+  "p.monitor.nagios_unsupported": "Niet ingelezen: {list}."
 }

@@ -8,6 +8,7 @@ import { tr } from "@/lib/tr";
 export function SourceBadge({ source }: { source: string }) {
   if (source === "builtin") return <Badge tone="blue">{tr("p.monitor.source_builtin")}</Badge>;
   if (source === "zabbix") return <Badge tone="amber">{tr("p.monitor.source_zabbix")}</Badge>;
+  if (source === "nagios") return <Badge tone="amber">{tr("p.monitor.source_nagios")}</Badge>;
   return <Badge>{tr("p.monitor.source_custom")}</Badge>;
 }
 

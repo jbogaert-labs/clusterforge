@@ -13539,5 +13539,16 @@
   "c.pve.hostgroup.confirm_update": "Add {hosts} to {name}? The firewall plans of the members then allow corosync and rpcbind only from the members.",
   "l.inventory.proxmox": "Proxmox hosts",
   "nav.Gegevens": "Data",
-  "nav.Grafieken": "Charts"
+  "nav.Grafieken": "Charts",
+  "p.monitor.import_from_nagios": "Nagios configuration",
+  "p.monitor.source_nagios": "from Nagios",
+  "p.monitor.nagios_intro": "Paste the Nagios object configuration (hosts, services, commands, contacts and their templates, for example every .cfg file from objects/ one after the other). Hosts are matched to existing nodes or created as devices; checks become items and triggers, contact groups alert actions.",
+  "p.monitor.nagios_mode_hint": "For new hosts. Existing hosts keep their mode.",
+  "p.monitor.nagios_content_hint": "Nagios does not take part: ClusterForge reads the checks itself from now on. Checks that cannot be translated are listed in the report.",
+  "p.monitor.nagios_summary": "Nagios: {hosts} hosts, {templates} templates, {actions} alert actions.",
+  "p.monitor.nagios_actions": "Alert actions per contact group",
+  "p.monitor.nagios_actions_hint": "They are switched off. Make a mail channel with the addresses below, choose it in the action and switch the action on.",
+  "p.monitor.nagios_action_exists": "exists already",
+  "p.monitor.nagios_no_email": "no mail addresses",
+  "p.monitor.nagios_unsupported": "Not read: {list}."
 }

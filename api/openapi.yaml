@@ -3370,6 +3370,24 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /monitor/import/nagios:
+    post:
+      operationId: importMonitorFromNagios
+      summary: Import hosts, checks, host groups and contact groups from a Nagios object configuration; dry_run only reports (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonNagiosInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNagiosReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /monitor/migrate/zabbix:
     post:
       operationId: migrateMonitorFromZabbix
@@ -25976,7 +25994,7 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         description: { type: string }
-        source: { type: string, enum: [builtin, zabbix, custom] }
+        source: { type: string, enum: [builtin, zabbix, nagios, custom] }
         version: { type: string }
         macros: { type: array, items: { $ref: "#/components/schemas/MonMacro" } }
         valuemaps: { type: array, items: { $ref: "#/components/schemas/MonValueMap" } }
@@ -26333,6 +26351,33 @@ components:
         mode: { type: string, enum: [zabbix, both, cf], description: "Mode of the hosts; default both" }
         hosts: { type: array, items: { type: string }, description: Only these Zabbix host names; empty = all }
         disabled: { type: boolean, description: Also hosts that are disabled in Zabbix }
+    MonNagiosInput:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string, description: "The object configuration: define blocks of hosts, services, commands, contacts and their templates, pasted together" }
+        dry_run: { type: boolean }
+        replace: { type: boolean, description: Renew templates from an earlier Nagios import }
+        mode: { type: string, enum: [zabbix, both, cf], description: "Mode of hosts that are created; default cf. Existing hosts keep theirs" }
+    MonNagiosAction:
+      type: object
+      required: [name, contact_group, action, emails, contacts]
+      properties:
+        name: { type: string }
+        contact_group: { type: string }
+        action: { type: string, enum: [created, exists] }
+        id: { type: string, format: uuid }
+        emails: { type: array, items: { type: string }, description: Mail addresses of the contacts, for a mail channel to choose in the action }
+        contacts: { type: array, items: { type: string } }
+    MonNagiosReport:
+      type: object
+      required: [dry_run, templates, hosts, actions, unsupported]
+      properties:
+        dry_run: { type: boolean }
+        templates: { $ref: "#/components/schemas/MonImportReport" }
+        hosts: { type: array, items: { $ref: "#/components/schemas/MonMigrateHost" } }
+        actions: { type: array, items: { $ref: "#/components/schemas/MonNagiosAction" }, description: One alert action per contact group, created switched off }
+        unsupported: { type: object, additionalProperties: { type: integer }, description: Object types that are not read, with their count }
     MonMigrateHost:
       type: object
       required: [name, address, action, templates, missing, macros, tags]

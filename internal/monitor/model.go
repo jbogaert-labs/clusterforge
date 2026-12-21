@@ -67,6 +67,12 @@ type Macro struct {
 	Macro       string `json:"macro"`
 	Value       string `json:"value"`
 	Description string `json:"description"`
+	// Secret hides the value in the API and the web interface (passwords
+	// of SSH, Telnet, database, IPMI and VMware items); the engine still
+	// uses it. Saving a secret macro with an empty value keeps the old one.
+	Secret bool `json:"secret,omitempty" yaml:"-"`
+	// Type is the macro type of an import (SECRET_TEXT marks a secret).
+	Type string `json:"-" yaml:"type"`
 }
 
 // ValueMap turns raw values into words (1 = up).
@@ -294,7 +300,7 @@ type ProblemComment struct {
 
 // Item types, value types, scopes and host modes.
 var (
-	ItemTypes  = []string{"builtin", "agent", "dependent", "script", "log", "simple", "http", "snmp", "trap", "calculated", "cluster", "syslog"}
+	ItemTypes  = []string{"builtin", "agent", "dependent", "script", "log", "simple", "http", "snmp", "trap", "calculated", "cluster", "syslog", "ssh", "telnet", "odbc", "ipmi", "jmx"}
 	ValueTypes = []string{"float", "unsigned", "char", "text", "log"}
 	Scopes     = []string{"host", "cluster"}
 	HostModes  = []string{"zabbix", "both", "cf"}

@@ -556,6 +556,23 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Dienst %s bewaard", str(p, "name"))
 	case "monitor.service_deleted":
 		return fmt.Sprintf("Dienst %s verwijderd", str(p, "name"))
+	case "monitor.report":
+		return fmt.Sprintf("Rapport %s verstuurd", str(p, "name"))
+	case "monitor.report_saved":
+		return fmt.Sprintf("Gepland rapport %s bewaard", str(p, "name"))
+	case "monitor.report_deleted":
+		return fmt.Sprintf("Gepland rapport %s verwijderd", str(p, "name"))
+	case "monitor.inventory_saved":
+		return fmt.Sprintf("Inventaris bewaard: modus %s, %s velden met de hand", str(p, "mode"), num(p["fields"]))
+	case "monitor.map_saved":
+		return fmt.Sprintf("Netwerkkaart %s bewaard (%s elementen)", str(p, "name"), num(p["elements"]))
+	case "monitor.map_deleted":
+		return fmt.Sprintf("Netwerkkaart %s verwijderd", str(p, "name"))
+	case "monitor.access_saved":
+		if num(p["tags"]) == "0" && num(p["clusters"]) == "0" {
+			return "Monitoringtoegang: ziet alle hosts"
+		}
+		return fmt.Sprintf("Monitoringtoegang beperkt tot %s tags en %s clusters", num(p["tags"]), num(p["clusters"]))
 	case "monitor.hosts_switched":
 		if str(p, "mode") == "undo" {
 			return fmt.Sprintf("%s hosts terug naar hun vorige stand", num(p["count"]))

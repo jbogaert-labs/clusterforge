@@ -26,6 +26,7 @@ func TestFactItems(t *testing.T) {
 		Faults:       []string{"a", "b"},
 		Certificates: []protocol.Certificate{{NotAfter: now.Add(10 * 24 * time.Hour)}, {NotAfter: now.Add(90 * 24 * time.Hour)}},
 		Filesystems:  []protocol.Filesystem{{Mount: "/", Type: "ext4", SizeBytes: 100, UsedBytes: 40}, {Mount: "/data", Type: "zfs", SizeBytes: 100, UsedBytes: 85}, {Mount: "/run", Type: "tmpfs", SizeBytes: 100, UsedBytes: 99}},
+		Interfaces:   []protocol.Interface{{Name: "lo"}, {Name: "eth0", Kind: "physical"}, {Name: "veth12ab", Kind: "veth"}, {Name: "br-3f2a", Kind: "bridge"}, {Name: "vmbr0", Kind: "bridge"}},
 		Apps:         []protocol.AppStatus{{App: "media", Version: "1.2.0", Checks: []protocol.AppCheck{{ID: "db", OK: true}, {ID: "disk", OK: false, Detail: "90%"}}}},
 	}
 	r := &builtinRun{s: &Service{}, now: now, factsCache: map[uuid.UUID]*protocol.Facts{id: f}}
@@ -46,6 +47,12 @@ func TestFactItems(t *testing.T) {
 		if err != nil || got != want {
 			t.Errorf("%s = %q (%v), want %q", key, got, err, want)
 		}
+	}
+	if v, err := r.value(h, "vfs.fs.discovery"); err != nil || v != `[{"{#FSDEVICE}":"","{#FSNAME}":"/","{#FSTYPE}":"ext4"},{"{#FSDEVICE}":"","{#FSNAME}":"/data","{#FSTYPE}":"zfs"}]` {
+		t.Errorf("fs discovery: %s %v", v, err)
+	}
+	if v, err := r.value(h, "net.if.discovery"); err != nil || v != `[{"{#IFKIND}":"physical","{#IFNAME}":"eth0"},{"{#IFKIND}":"bridge","{#IFNAME}":"vmbr0"}]` {
+		t.Errorf("if discovery: %s %v", v, err)
 	}
 	v, err := r.value(h, "cf.docker.discovery")
 	var rows []map[string]string

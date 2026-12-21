@@ -54,6 +54,7 @@ nav:
   - Agents: agents.md
   - ZFS actions API: zfs-actions.md
   - Cluster contract: cluster-contract.md
+  - Compatible monitoring API: monitoring-api.md
   - FAQ: faq.md
   - Privacy: privacy.md
 # Internal working documents never go on the public site (and are kept out

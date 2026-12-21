@@ -33,7 +33,7 @@ const (
 const lldMaxEntities = 1000
 
 // DiscoveryRuleTypes are the item types a rule can be read with.
-var DiscoveryRuleTypes = []string{"builtin", "agent", "dependent", "script", "simple", "http", "snmp", "calculated"}
+var DiscoveryRuleTypes = []string{"builtin", "agent", "dependent", "script", "simple", "http", "snmp", "calculated", "ssh", "telnet", "odbc", "ipmi", "jmx"}
 
 // DiscoveryRule makes items and triggers per discovered thing.
 type DiscoveryRule struct {
@@ -482,8 +482,17 @@ func (s *Service) readRule(ctx context.Context, cfg *engConfig, h *engHost, r *e
 		if len(r.Params) > 0 {
 			params, _ = cfg.expandParams(h, r.Params).(map[string]any)
 		}
-		if r.Type == "snmp" {
+		switch r.Type {
+		case "snmp":
 			params = cfg.withSNMP(h, params)
+		case "ipmi":
+			params = cfg.withIPMI(h, params)
+		case "jmx":
+			params = cfg.withJMX(h, params)
+		case "simple":
+			if strings.HasPrefix(key, "vmware.") {
+				params = cfg.withVMware(h, params)
+			}
 		}
 		res, err := s.checkWith(ctx, nc, h.proxy, CheckRequest{Key: key, Address: h.address, Timeout: checkTimeout(key, params), Params: params})
 		if err != nil {

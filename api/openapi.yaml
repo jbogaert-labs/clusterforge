@@ -2811,6 +2811,236 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/maps:
+    get:
+      operationId: listMonitorMaps
+      summary: Network maps of the monitoring plugin, without element state
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonMap" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorMap
+      summary: Add a network map (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMapInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMap" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/maps/generate:
+    post:
+      operationId: generateMonitorMap
+      summary: Lay out a new map from clusters and their hosts (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMapGenerateInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMap" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/maps/{mapId}:
+    parameters:
+      - { name: mapId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorMap
+      summary: One network map with the state of its elements and links (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMap" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateMonitorMap
+      summary: Change a network map (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMapInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMap" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorMap
+      summary: Delete a network map (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/inventory:
+    get:
+      operationId: listMonitorInventory
+      summary: Inventory of the monitored hosts, with the list of fields (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonInventoryList" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/inventory:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: putMonitorHostInventory
+      summary: Set the inventory mode and the fields entered by hand of a host (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonInventoryInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonHostInventory" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/reports/availability:
+    get:
+      operationId: getMonitorAvailabilityReport
+      summary: Availability per host over a period, worst first (plugin monitoring)
+      parameters:
+      - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 365, default: 7 } }
+      - { name: from, in: query, required: false, description: Start of the period; overrides days, schema: { type: string, format: date-time } }
+      - { name: to, in: query, required: false, description: End of the period (default now), schema: { type: string, format: date-time } }
+      - { name: min_severity, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 5, default: 2 } }
+      - { name: tag, in: query, required: false, description: "Only hosts with this tag, as name or name=value", schema: { type: string } }
+      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonAvailabilityRow" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/reports/top:
+    get:
+      operationId: getMonitorTopReport
+      summary: The problems that came most often over a period (plugin monitoring)
+      parameters:
+      - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 365, default: 7 } }
+      - { name: from, in: query, required: false, description: Start of the period; overrides days, schema: { type: string, format: date-time } }
+      - { name: to, in: query, required: false, description: End of the period (default now), schema: { type: string, format: date-time } }
+      - { name: min_severity, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 5, default: 2 } }
+      - { name: tag, in: query, required: false, description: "Only hosts with this tag, as name or name=value", schema: { type: string } }
+      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonTopRow" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/reports/scheduled:
+    get:
+      operationId: listMonitorScheduledReports
+      summary: Scheduled reports sent through the notification channels (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonReport" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorScheduledReport
+      summary: Add a scheduled report (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonReportInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/reports/scheduled/{reportId}:
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorScheduledReport
+      summary: Change a scheduled report (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonReportInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorScheduledReport
+      summary: Delete a scheduled report (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/reports/scheduled/{reportId}/send:
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: sendMonitorScheduledReport
+      summary: Send a scheduled report now, over the last full week or month (admin, plugin monitoring)
+      responses:
+        "204": { description: Sent }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/maintenances:
     get:
       operationId: listMonitorMaintenances
@@ -2966,6 +3196,52 @@ paths:
               schema: { $ref: "#/components/schemas/MonSLAReport" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/access:
+    get:
+      operationId: listMonitorAccess
+      summary: Which hosts each user may see in monitoring, by host tag or cluster (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonUserAccess" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/my-access:
+    get:
+      operationId: getMyMonitorAccess
+      summary: The monitoring access of the signed-in user (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMyAccess" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/access/{userId}:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: putMonitorAccess
+      summary: Limit a read-only user to hosts with certain tags or clusters; empty removes the limit (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonUserAccessInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonUserAccess" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /monitor/remedies:
     get:
@@ -16115,7 +16391,7 @@ components:
           items: { type: string }
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send, monitor.api, monitor.ack] }
           description: Leeg = alle lees-routes; anders alleen de genoemde capabilities
         expires_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
@@ -16211,7 +16487,7 @@ components:
           description: Leeg = alle clusters
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send, monitor.api, monitor.ack] }
           description: Leeg = alle lees-routes
         rate: { type: string, enum: [normal, high] }
     ApiTokenInput:
@@ -16225,7 +16501,7 @@ components:
           description: Leeg of weg = alle clusters
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send, monitor.api, monitor.ack] }
           description: >-
             Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het
             token alleen die capabilities lezen: 'pentest' = enkel de
@@ -25599,6 +25875,7 @@ components:
         macro: { type: string, description: "User macro such as {$DISK.PFREE.MIN}" }
         value: { type: string }
         description: { type: string }
+        secret: { type: boolean, description: "The value is hidden: the API shows it empty and saving it empty keeps the stored value" }
     MonValueMap:
       type: object
       required: [name, mappings]
@@ -25664,7 +25941,7 @@ components:
       properties:
         key: { type: string, description: "Key read like an item, such as vfs.fs.discovery" }
         name: { type: string }
-        type: { type: string, enum: [builtin, agent, dependent, script, simple, http, snmp, calculated] }
+        type: { type: string, enum: [builtin, agent, dependent, script, simple, http, snmp, calculated, ssh, telnet, odbc, ipmi, jmx] }
         delay: { type: string, description: "Interval such as 1h, 0 for dependent rules, or a macro" }
         lifetime: { type: string, description: "How long things that are no longer found keep their items, such as 7d; 0 removes them at once" }
         master_key: { type: string }
@@ -25751,7 +26028,7 @@ components:
       properties:
         key: { type: string, description: "Zabbix item key, such as vfs.fs.size[/,pfree]" }
         name: { type: string }
-        type: { type: string, enum: [builtin, agent, dependent, script, log, simple, http, snmp, trap, calculated, cluster, syslog] }
+        type: { type: string, enum: [builtin, agent, dependent, script, log, simple, http, snmp, trap, calculated, cluster, syslog, ssh, telnet, odbc, ipmi, jmx] }
         value_type: { type: string, enum: [float, unsigned, char, text, log] }
         delay: { type: string, description: "Interval such as 1m, 0 for dependent items, or a macro" }
         history: { type: string }
@@ -26108,6 +26385,30 @@ components:
         start: { type: string, format: date-time }
         end: { type: string, format: date-time }
         problems: { type: array, items: { type: string } }
+    MonUserAccess:
+      type: object
+      required: [user_id, username, role, restricted, host_tags, cluster_ids, can_ack]
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: string }
+        role: { type: string }
+        restricted: { type: boolean, description: The user sees only the hosts with these tags or of these clusters }
+        host_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        cluster_ids: { type: array, items: { type: string, format: uuid } }
+        can_ack: { type: boolean, description: The user may acknowledge and close problems of the hosts it sees }
+        updated_at: { type: string, format: date-time, nullable: true }
+    MonMyAccess:
+      type: object
+      required: [restricted, can_ack]
+      properties:
+        restricted: { type: boolean, description: Only some hosts are visible }
+        can_ack: { type: boolean, description: May acknowledge and close problems (always true for an administrator) }
+    MonUserAccessInput:
+      type: object
+      properties:
+        host_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        cluster_ids: { type: array, items: { type: string, format: uuid } }
+        can_ack: { type: boolean }
     MonSLAReport:
       type: object
       required: [service_id, from, to, uptime, downtime_seconds, target, met, periods]
@@ -26151,6 +26452,134 @@ components:
         w: { type: integer, minimum: 1, maximum: 12, description: Width in columns of 12 }
         h: { type: integer, minimum: 1, maximum: 8, description: Height in rows }
         config: { $ref: "#/components/schemas/MonWidgetConfig" }
+    MonInventoryList:
+      type: object
+      required: [fields, hosts]
+      properties:
+        fields: { type: array, items: { type: string }, description: All inventory fields in display order }
+        hosts: { type: array, items: { $ref: "#/components/schemas/MonHostInventory" } }
+    MonHostInventory:
+      type: object
+      required: [host_id, host, cluster_name, mode, fields, manual, sources]
+      properties:
+        host_id: { type: string, format: uuid }
+        host: { type: string }
+        cluster_name: { type: string }
+        mode: { type: string, enum: [disabled, manual, automatic] }
+        fields: { type: object, additionalProperties: { type: string }, description: The values shown }
+        manual: { type: object, additionalProperties: { type: string }, description: The values entered by hand }
+        sources: { type: object, additionalProperties: { type: string }, description: "Per field: manual, agent or the key of the item that filled it" }
+    MonInventoryInput:
+      type: object
+      properties:
+        mode: { type: string, enum: [disabled, manual, automatic] }
+        fields: { type: object, additionalProperties: { type: string } }
+    MonAvailabilityRow:
+      type: object
+      required: [host_id, host, cluster_name, availability, problem_seconds, problems, worst_severity]
+      properties:
+        host_id: { type: string, format: uuid }
+        host: { type: string }
+        cluster_name: { type: string }
+        availability: { type: number, description: Percentage of the period without an open problem }
+        problem_seconds: { type: number }
+        problems: { type: integer }
+        worst_severity: { type: integer, description: -1 when there were none }
+    MonTopRow:
+      type: object
+      required: [name, count, hosts, total_seconds, worst_severity, acked]
+      properties:
+        name: { type: string }
+        count: { type: integer, description: Problems that opened in the period }
+        hosts: { type: integer }
+        total_seconds: { type: number }
+        worst_severity: { type: integer }
+        acked: { type: integer }
+    MonReport:
+      type: object
+      required: [id, name, kind, period, weekday, hour, min_severity, host_tags, channels, enabled, last_sent_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { type: string, enum: [availability, top, services] }
+        period: { type: string, enum: [week, month] }
+        weekday: { type: integer, description: 0 is Sunday; a monthly report goes on the first of the month }
+        hour: { type: integer }
+        min_severity: { type: integer }
+        host_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        channels: { type: array, items: { type: string }, description: Notification channels; empty uses the normal routing }
+        enabled: { type: boolean }
+        last_sent_at: { type: string, format: date-time, nullable: true }
+    MonReportInput:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [availability, top, services] }
+        period: { type: string, enum: [week, month] }
+        weekday: { type: integer }
+        hour: { type: integer }
+        min_severity: { type: integer }
+        host_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        channels: { type: array, items: { type: string } }
+        enabled: { type: boolean }
+    MonMap:
+      type: object
+      required: [id, name, description, width, height, elements, links, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        elements: { type: array, items: { $ref: "#/components/schemas/MonMapElement" } }
+        links: { type: array, items: { $ref: "#/components/schemas/MonMapLink" } }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    MonMapElement:
+      type: object
+      required: [id, kind, ref, label, x, y]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [host, cluster, service, map, label] }
+        ref: { type: string, format: uuid, nullable: true, description: The host, cluster, service or map; empty for a label }
+        label: { type: string }
+        x: { type: integer }
+        y: { type: integer }
+        state: { $ref: "#/components/schemas/MonMapState" }
+    MonMapState:
+      type: object
+      required: [name, severity, problems, missing]
+      properties:
+        name: { type: string }
+        severity: { type: integer, description: Worst severity of the open problems, -1 when there are none }
+        problems: { type: integer }
+        missing: { type: boolean, description: The element points at something that is gone or not visible to the user }
+    MonMapLink:
+      type: object
+      required: [from, to, label, follow]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        label: { type: string }
+        follow: { type: boolean, description: The link shows the worst state of its two ends }
+        severity: { type: integer, description: Filled when the map is read; -1 is fine }
+    MonMapInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        elements: { type: array, items: { $ref: "#/components/schemas/MonMapElement" } }
+        links: { type: array, items: { $ref: "#/components/schemas/MonMapLink" } }
+    MonMapGenerateInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        cluster_ids: { type: array, items: { type: string, format: uuid } }
     MonDashboard:
       type: object
       required: [id, name, description, widgets, is_default, created_at, updated_at]

@@ -46,6 +46,10 @@ func runCheck(ctx context.Context, req monitor.CheckRequest) (string, error) {
 		return ""
 	}
 	to := timeout(req)
+	// IPMI items have any key; the sensor says what to read.
+	if _, ok := req.Params["ipmi"]; ok {
+		return ipmiCheck(ctx, name, req, to)
+	}
 	// SNMP items have any key; the OID says what to read.
 	if oid, ok := req.Params["snmp_oid"].(string); ok && oid != "" {
 		return snmpCheck(ctx, req, to)
@@ -108,8 +112,19 @@ func runCheck(ctx context.Context, req monitor.CheckRequest) (string, error) {
 		return dnsCheck(ctx, name, param, req.Address, to)
 	case "net.udp.service", "net.udp.service.perf":
 		return udpService(ctx, name, param, req.Address, to)
+	case "jmx", "jmx.discovery", "jmx.get":
+		return jmxCheck(ctx, name, param, req, to)
+	case "db.odbc.select", "db.odbc.get", "db.odbc.discovery":
+		return dbQuery(ctx, name, param, req, to)
+	case "ssh.run":
+		return sshRun(ctx, param, req, to)
+	case "telnet.run":
+		return telnetRun(ctx, param, req, to)
 	case monitor.ScenarioKeyName:
 		return runScenario(ctx, req.Params, req.Address, to)
+	}
+	if strings.HasPrefix(name, "vmware.") {
+		return vmwareCheck(ctx, name, param, req.Params, to)
 	}
 	if u, ok := req.Params["url"].(string); ok && u != "" {
 		return httpAgent(ctx, req.Params, req.Address, to)

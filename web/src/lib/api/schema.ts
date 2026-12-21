@@ -2472,6 +2472,189 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Network maps of the monitoring plugin, without element state */
+        get: operations["listMonitorMaps"];
+        put?: never;
+        /** Add a network map (admin, plugin monitoring) */
+        post: operations["createMonitorMap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/maps/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lay out a new map from clusters and their hosts (admin, plugin monitoring) */
+        post: operations["generateMonitorMap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/maps/{mapId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
+            };
+            cookie?: never;
+        };
+        /** One network map with the state of its elements and links (plugin monitoring) */
+        get: operations["getMonitorMap"];
+        /** Change a network map (admin, plugin monitoring) */
+        put: operations["updateMonitorMap"];
+        post?: never;
+        /** Delete a network map (admin, plugin monitoring) */
+        delete: operations["deleteMonitorMap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inventory of the monitored hosts, with the list of fields (plugin monitoring) */
+        get: operations["listMonitorInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/hosts/{hostId}/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the inventory mode and the fields entered by hand of a host (admin, plugin monitoring) */
+        put: operations["putMonitorHostInventory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/reports/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Availability per host over a period, worst first (plugin monitoring) */
+        get: operations["getMonitorAvailabilityReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/reports/top": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The problems that came most often over a period (plugin monitoring) */
+        get: operations["getMonitorTopReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/reports/scheduled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scheduled reports sent through the notification channels (plugin monitoring) */
+        get: operations["listMonitorScheduledReports"];
+        put?: never;
+        /** Add a scheduled report (admin, plugin monitoring) */
+        post: operations["createMonitorScheduledReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/reports/scheduled/{reportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a scheduled report (admin, plugin monitoring) */
+        put: operations["updateMonitorScheduledReport"];
+        post?: never;
+        /** Delete a scheduled report (admin, plugin monitoring) */
+        delete: operations["deleteMonitorScheduledReport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/reports/scheduled/{reportId}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a scheduled report now, over the last full week or month (admin, plugin monitoring) */
+        post: operations["sendMonitorScheduledReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/maintenances": {
         parameters: {
             query?: never;
@@ -2564,6 +2747,59 @@ export interface paths {
         /** The SLA of a service over the last days, with the periods it was down (plugin monitoring) */
         get: operations["getMonitorServiceSLA"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which hosts each user may see in monitoring, by host tag or cluster (admin, plugin monitoring) */
+        get: operations["listMonitorAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/my-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The monitoring access of the signed-in user (plugin monitoring) */
+        get: operations["getMyMonitorAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/access/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Limit a read-only user to hosts with certain tags or clusters; empty removes the limit (admin, plugin monitoring) */
+        put: operations["putMonitorAccess"];
         post?: never;
         delete?: never;
         options?: never;
@@ -14494,7 +14730,7 @@ export interface components {
             cluster_ids: string[];
             cluster_names: string[];
             /** @description Leeg = alle lees-routes; anders alleen de genoemde capabilities */
-            scopes: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send")[];
+            scopes: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send" | "monitor.api" | "monitor.ack")[];
             /** Format: date-time */
             expires_at: string | null;
             /** Format: date-time */
@@ -14596,7 +14832,7 @@ export interface components {
             /** @description Leeg = alle clusters */
             cluster_ids?: string[];
             /** @description Leeg = alle lees-routes */
-            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send")[];
+            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send" | "monitor.api" | "monitor.ack")[];
             /** @enum {string} */
             rate?: "normal" | "high";
         };
@@ -14605,7 +14841,7 @@ export interface components {
             /** @description Leeg of weg = alle clusters */
             cluster_ids?: string[];
             /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (GET /api/v1/pentest/nodes) en de bevindingen sturen (POST /api/v1/pentest/findings), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen (tools, toestand, elke GET zonder geheimen), 'ai.logs' = ook de logs van de nodes, 'ai.propose' = acties voorstellen die een beheerder in ClusterForge bevestigt. */
-            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send")[];
+            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send" | "monitor.api" | "monitor.ack")[];
             /** @description 0 of weg = verloopt nooit */
             ttl_days?: number;
             /**
@@ -24136,6 +24372,8 @@ export interface components {
             macro: string;
             value: string;
             description?: string;
+            /** @description The value is hidden: the API shows it empty and saving it empty keeps the stored value */
+            secret?: boolean;
         };
         MonValueMap: {
             name: string;
@@ -24194,7 +24432,7 @@ export interface components {
             key: string;
             name?: string;
             /** @enum {string} */
-            type?: "builtin" | "agent" | "dependent" | "script" | "simple" | "http" | "snmp" | "calculated";
+            type?: "builtin" | "agent" | "dependent" | "script" | "simple" | "http" | "snmp" | "calculated" | "ssh" | "telnet" | "odbc" | "ipmi" | "jmx";
             /** @description Interval such as 1h, 0 for dependent rules, or a macro */
             delay?: string;
             /** @description How long things that are no longer found keep their items, such as 7d; 0 removes them at once */
@@ -24284,7 +24522,7 @@ export interface components {
             key: string;
             name?: string;
             /** @enum {string} */
-            type?: "builtin" | "agent" | "dependent" | "script" | "log" | "simple" | "http" | "snmp" | "trap" | "calculated" | "cluster" | "syslog";
+            type?: "builtin" | "agent" | "dependent" | "script" | "log" | "simple" | "http" | "snmp" | "trap" | "calculated" | "cluster" | "syslog" | "ssh" | "telnet" | "odbc" | "ipmi" | "jmx";
             /** @enum {string} */
             value_type?: "float" | "unsigned" | "char" | "text" | "log";
             /** @description Interval such as 1m, 0 for dependent items, or a macro */
@@ -24720,6 +24958,31 @@ export interface components {
             end: string;
             problems: string[];
         };
+        MonUserAccess: {
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+            role: string;
+            /** @description The user sees only the hosts with these tags or of these clusters */
+            restricted: boolean;
+            host_tags: components["schemas"]["MonTag"][];
+            cluster_ids: string[];
+            /** @description The user may acknowledge and close problems of the hosts it sees */
+            can_ack: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        MonMyAccess: {
+            /** @description Only some hosts are visible */
+            restricted: boolean;
+            /** @description May acknowledge and close problems (always true for an administrator) */
+            can_ack: boolean;
+        };
+        MonUserAccessInput: {
+            host_tags?: components["schemas"]["MonTag"][];
+            cluster_ids?: string[];
+            can_ack?: boolean;
+        };
         MonSLAReport: {
             /** Format: uuid */
             service_id: string;
@@ -24766,6 +25029,148 @@ export interface components {
             /** @description Height in rows */
             h: number;
             config: components["schemas"]["MonWidgetConfig"];
+        };
+        MonInventoryList: {
+            /** @description All inventory fields in display order */
+            fields: string[];
+            hosts: components["schemas"]["MonHostInventory"][];
+        };
+        MonHostInventory: {
+            /** Format: uuid */
+            host_id: string;
+            host: string;
+            cluster_name: string;
+            /** @enum {string} */
+            mode: "disabled" | "manual" | "automatic";
+            /** @description The values shown */
+            fields: {
+                [key: string]: string;
+            };
+            /** @description The values entered by hand */
+            manual: {
+                [key: string]: string;
+            };
+            /** @description Per field: manual, agent or the key of the item that filled it */
+            sources: {
+                [key: string]: string;
+            };
+        };
+        MonInventoryInput: {
+            /** @enum {string} */
+            mode?: "disabled" | "manual" | "automatic";
+            fields?: {
+                [key: string]: string;
+            };
+        };
+        MonAvailabilityRow: {
+            /** Format: uuid */
+            host_id: string;
+            host: string;
+            cluster_name: string;
+            /** @description Percentage of the period without an open problem */
+            availability: number;
+            problem_seconds: number;
+            problems: number;
+            /** @description -1 when there were none */
+            worst_severity: number;
+        };
+        MonTopRow: {
+            name: string;
+            /** @description Problems that opened in the period */
+            count: number;
+            hosts: number;
+            total_seconds: number;
+            worst_severity: number;
+            acked: number;
+        };
+        MonReport: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "availability" | "top" | "services";
+            /** @enum {string} */
+            period: "week" | "month";
+            /** @description 0 is Sunday; a monthly report goes on the first of the month */
+            weekday: number;
+            hour: number;
+            min_severity: number;
+            host_tags: components["schemas"]["MonTag"][];
+            /** @description Notification channels; empty uses the normal routing */
+            channels: string[];
+            enabled: boolean;
+            /** Format: date-time */
+            last_sent_at: string | null;
+        };
+        MonReportInput: {
+            name: string;
+            /** @enum {string} */
+            kind: "availability" | "top" | "services";
+            /** @enum {string} */
+            period?: "week" | "month";
+            weekday?: number;
+            hour?: number;
+            min_severity?: number;
+            host_tags?: components["schemas"]["MonTag"][];
+            channels?: string[];
+            enabled?: boolean;
+        };
+        MonMap: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            width: number;
+            height: number;
+            elements: components["schemas"]["MonMapElement"][];
+            links: components["schemas"]["MonMapLink"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MonMapElement: {
+            id: string;
+            /** @enum {string} */
+            kind: "host" | "cluster" | "service" | "map" | "label";
+            /**
+             * Format: uuid
+             * @description The host
+             */
+            ref: string | null;
+            label: string;
+            x: number;
+            y: number;
+            state?: components["schemas"]["MonMapState"];
+        };
+        MonMapState: {
+            name: string;
+            /** @description Worst severity of the open problems */
+            severity: number;
+            problems: number;
+            /** @description The element points at something that is gone or not visible to the user */
+            missing: boolean;
+        };
+        MonMapLink: {
+            from: string;
+            to: string;
+            label: string;
+            /** @description The link shows the worst state of its two ends */
+            follow: boolean;
+            /** @description Filled when the map is read; -1 is fine */
+            severity?: number;
+        };
+        MonMapInput: {
+            name: string;
+            description?: string;
+            width?: number;
+            height?: number;
+            elements?: components["schemas"]["MonMapElement"][];
+            links?: components["schemas"]["MonMapLink"][];
+        };
+        MonMapGenerateInput: {
+            name: string;
+            cluster_ids?: string[];
         };
         MonDashboard: {
             /** Format: uuid */
@@ -30700,6 +31105,403 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    listMonitorMaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonMapInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    generateMonitorMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonMapGenerateInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getMonitorMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateMonitorMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonMapInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonInventoryList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putMonitorHostInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonInventoryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonHostInventory"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMonitorAvailabilityReport: {
+        parameters: {
+            query?: {
+                days?: number;
+                /** @description Start of the period; overrides days */
+                from?: string;
+                /** @description End of the period (default now) */
+                to?: string;
+                min_severity?: number;
+                /** @description Only hosts with this tag, as name or name=value */
+                tag?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonAvailabilityRow"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    getMonitorTopReport: {
+        parameters: {
+            query?: {
+                days?: number;
+                /** @description Start of the period; overrides days */
+                from?: string;
+                /** @description End of the period (default now) */
+                to?: string;
+                min_severity?: number;
+                /** @description Only hosts with this tag, as name or name=value */
+                tag?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonTopRow"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    listMonitorScheduledReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonReport"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMonitorScheduledReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonReportInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorScheduledReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonReportInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorScheduledReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    sendMonitorScheduledReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     listMonitorMaintenances: {
         parameters: {
             query?: never;
@@ -30978,6 +31780,81 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonUserAccess"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMyMonitorAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMyAccess"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putMonitorAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonUserAccessInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonUserAccess"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

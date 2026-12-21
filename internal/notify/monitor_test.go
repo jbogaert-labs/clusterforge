@@ -65,3 +65,23 @@ func TestMonitorActionMessages(t *testing.T) {
 		t.Fatalf("acked: %+v %v", m, ok)
 	}
 }
+
+func TestMonitorReportMessage(t *testing.T) {
+	e := audit.Entry{Action: "monitor.report", Payload: map[string]any{
+		"name": "Weekly", "kind": "availability", "period": "week", "notify": true, "average": 99.5, "hosts": float64(4),
+		"channels": []any{"ops"},
+		"lines":    []any{map[string]any{"name": "web-1", "value": 98.25, "count": float64(2)}},
+	}}
+	m, ok := monitorMessage(e)
+	if !ok || m.Title != "Rapport Weekly: beschikbaarheid (vorige week)" || len(m.Channels) != 1 {
+		t.Fatalf("availability: %+v %v", m, ok)
+	}
+	if want := "Gemiddeld 99.50 % beschikbaar over 4 hosts.\nweb-1: 98.25 % beschikbaar, 2 problemen"; m.Body != want {
+		t.Fatalf("body %q", m.Body)
+	}
+	e.Payload["kind"], e.Payload["period"] = "top", "month"
+	e.Payload["lines"] = []any{map[string]any{"name": "Ping down", "value": float64(7200), "count": float64(3), "hosts": float64(2)}}
+	if m, _ := monitorMessage(e); m.Body != "De problemen die het vaakst kwamen.\nPing down: 3 keer op 2 hosts, samen 120 minuten" {
+		t.Fatalf("top: %q", m.Body)
+	}
+}

@@ -46,6 +46,8 @@ export type MonRemedyRun = components["schemas"]["MonRemedyRun"];
 export type MonAction = components["schemas"]["MonAction"];
 export type MonService = components["schemas"]["MonService"];
 export type MonServiceInput = components["schemas"]["MonServiceInput"];
+export type MonUserAccess = components["schemas"]["MonUserAccess"];
+export type MonUserAccessInput = components["schemas"]["MonUserAccessInput"];
 export type MonSLAReport = components["schemas"]["MonSLAReport"];
 export type MonMaintenance = components["schemas"]["MonMaintenance"];
 export type MonMaintenanceInput = components["schemas"]["MonMaintenanceInput"];
@@ -274,6 +276,100 @@ export function useMonServices() {
   });
 }
 
+export type MonMyAccess = components["schemas"]["MonMyAccess"];
+export type MonMap = components["schemas"]["MonMap"];
+export type MonAvailabilityRow = components["schemas"]["MonAvailabilityRow"];
+export type MonTopRow = components["schemas"]["MonTopRow"];
+export type MonReport = components["schemas"]["MonReport"];
+export type MonReportInput = components["schemas"]["MonReportInput"];
+
+export type MonReportQuery = {
+  days: number;
+  min_severity: number;
+  tag: string;
+};
+
+const reportQS = (q: MonReportQuery) => {
+  const p = new URLSearchParams({
+    days: String(q.days),
+    min_severity: String(q.min_severity),
+  });
+  if (q.tag.trim()) p.set("tag", q.tag.trim());
+  return p.toString();
+};
+
+export function useMonAvailabilityReport(q: MonReportQuery) {
+  return useQuery({
+    queryKey: [...root, "report", "availability", q],
+    queryFn: () =>
+      call<MonAvailabilityRow[]>(
+        "GET",
+        `/monitor/reports/availability?${reportQS(q)}`,
+      ),
+  });
+}
+
+export function useMonTopReport(q: MonReportQuery) {
+  return useQuery({
+    queryKey: [...root, "report", "top", q],
+    queryFn: () =>
+      call<MonTopRow[]>("GET", `/monitor/reports/top?${reportQS(q)}`),
+  });
+}
+
+export function useMonScheduledReports() {
+  return useQuery({
+    queryKey: [...root, "reports-scheduled"],
+    queryFn: () => call<MonReport[]>("GET", "/monitor/reports/scheduled"),
+  });
+}
+export type MonHostInventory = components["schemas"]["MonHostInventory"];
+export type MonInventoryList = components["schemas"]["MonInventoryList"];
+export type MonInventoryInput = components["schemas"]["MonInventoryInput"];
+
+export function useMonInventory() {
+  return useQuery({
+    queryKey: [...root, "inventory"],
+    queryFn: () => call<MonInventoryList>("GET", "/monitor/inventory"),
+  });
+}
+export type MonMapInput = components["schemas"]["MonMapInput"];
+export type MonMapElement = components["schemas"]["MonMapElement"];
+export type MonMapLink = components["schemas"]["MonMapLink"];
+
+export function useMonMaps() {
+  return useQuery({
+    queryKey: [...root, "maps"],
+    queryFn: () => call<MonMap[]>("GET", "/monitor/maps"),
+  });
+}
+
+// useMonMap reads one map with its state, every 30 seconds.
+export function useMonMap(id: string | null) {
+  return useQuery({
+    queryKey: [...root, "maps", id],
+    queryFn: () => call<MonMap>("GET", `/monitor/maps/${id}`),
+    enabled: !!id,
+    refetchInterval: 30_000,
+  });
+}
+
+// useMonMyAccess says what the signed-in user may do in monitoring.
+export function useMonMyAccess() {
+  return useQuery({
+    queryKey: [...root, "my-access"],
+    queryFn: () => call<MonMyAccess>("GET", "/monitor/my-access"),
+    staleTime: 60_000,
+  });
+}
+
+export function useMonAccess() {
+  return useQuery({
+    queryKey: [...root, "access"],
+    queryFn: () => call<MonUserAccess[]>("GET", "/monitor/access"),
+  });
+}
+
 export function useMonServiceSLA(id: string | null, days: number) {
   return useQuery({
     queryKey: [...root, "services", id, "sla", days],
@@ -380,6 +476,24 @@ export const monApi = {
     call<MonService>("PUT", `/monitor/services/${id}`, b),
   deleteService: (id: string) =>
     call<void>("DELETE", `/monitor/services/${id}`),
+  putInventory: (hostId: string, b: MonInventoryInput) =>
+    call<MonHostInventory>("PUT", `/monitor/hosts/${hostId}/inventory`, b),
+  createReport: (b: MonReportInput) =>
+    call<MonReport>("POST", "/monitor/reports/scheduled", b),
+  updateReport: (id: string, b: MonReportInput) =>
+    call<MonReport>("PUT", `/monitor/reports/scheduled/${id}`, b),
+  deleteReport: (id: string) =>
+    call<void>("DELETE", `/monitor/reports/scheduled/${id}`),
+  sendReport: (id: string) =>
+    call<void>("POST", `/monitor/reports/scheduled/${id}/send`),
+  createMap: (b: MonMapInput) => call<MonMap>("POST", "/monitor/maps", b),
+  generateMap: (b: { name: string; cluster_ids?: string[] }) =>
+    call<MonMap>("POST", "/monitor/maps/generate", b),
+  updateMap: (id: string, b: MonMapInput) =>
+    call<MonMap>("PUT", `/monitor/maps/${id}`, b),
+  deleteMap: (id: string) => call<void>("DELETE", `/monitor/maps/${id}`),
+  putAccess: (userId: string, b: MonUserAccessInput) =>
+    call<MonUserAccess>("PUT", `/monitor/access/${userId}`, b),
   createMaintenance: (b: MonMaintenanceInput) =>
     call<MonMaintenance>("POST", "/monitor/maintenances", b),
   updateMaintenance: (id: string, b: MonMaintenanceInput) =>
@@ -506,8 +620,12 @@ export function textToTags(s: string): MonTag[] {
 }
 
 // Macros are edited one per line: {$NAME}=value.
+// macrosToText writes macros one per line; a secret macro starts with !
+// and shows no value (leaving it empty keeps the stored one).
 export function macrosToText(ms: MonMacro[]): string {
-  return ms.map((m) => `${m.macro}=${m.value}`).join("\n");
+  return ms
+    .map((m) => `${m.secret ? "!" : ""}${m.macro}=${m.secret ? "" : m.value}`)
+    .join("\n");
 }
 
 export function textToMacros(s: string): MonMacro[] {
@@ -516,9 +634,15 @@ export function textToMacros(s: string): MonMacro[] {
     .map((l) => l.trim())
     .filter(Boolean)
     .map((l) => {
+      const secret = l.startsWith("!");
+      if (secret) l = l.slice(1).trim();
       const i = l.indexOf("=");
       return i < 0
-        ? { macro: l, value: "" }
-        : { macro: l.slice(0, i).trim(), value: l.slice(i + 1).trim() };
+        ? { macro: l, value: "", secret }
+        : {
+            macro: l.slice(0, i).trim(),
+            value: l.slice(i + 1).trim(),
+            secret,
+          };
     });
 }

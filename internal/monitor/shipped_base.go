@@ -1,0 +1,176 @@
+package monitor
+
+// Base templates written for ClusterForge (version 3.0 of the shipped
+// templates): Linux through the ClusterForge agent, ICMP ping and a generic
+// SNMP device. They replace the official templates as the default; those
+// stay available as import packs.
+
+func linuxBaseTemplate(name string) shippedTemplate {
+	k := func(key string) string { return "/" + name + "/" + key }
+	return shippedTemplate{
+		input: TemplateInput{Name: name,
+			Description: "CPU, geheugen, swap, bestandssystemen en netwerkinterfaces van een Linux-node, uit wat de ClusterForge-agent al meet. Er is geen andere agent nodig. De template \"ClusterForge Linux-node\" bouwt hierop verder; drempels zijn macro's.",
+			Macros: []Macro{
+				m("{$CPU.UTIL.CRIT}", "90", "CPU-gebruik in procent, 5 minuten lang"),
+				m("{$MEMORY.AVAILABLE.MIN}", "10", "Minimaal beschikbaar geheugen in procent"),
+				m("{$SWAP.PFREE.MIN.WARN}", "50", "Minimaal vrije swap in procent"),
+				m("{$VFS.FS.PUSED.MAX.WARN}", "80", "Bezetting van een bestandssysteem in procent: waarschuwing"),
+				m("{$VFS.FS.PUSED.MAX.CRIT}", "90", "Bezetting van een bestandssysteem in procent: hoog"),
+				m("{$VFS.FS.INODE.PFREE.MIN.WARN}", "20", "Vrije inodes in procent: waarschuwing"),
+				m("{$VFS.FS.INODE.PFREE.MIN.CRIT}", "10", "Vrije inodes in procent: hoog"),
+				m("{$VFS.DEV.UTIL.MAX}", "95", "I/O-bezetting van de drukste schijf in procent, 15 minuten lang"),
+				m("{$IF.ERRORS.WARN}", "2", "Fouten per seconde op een netwerkinterface, 5 minuten lang"),
+				m("{$UPTIME.MIN}", "600", "Seconden sinds de start waaronder de node pas herstart is"),
+			}},
+		items: []ItemInput{
+			bi("system.cpu.util", "CPU-gebruik", "float", "%", "1m"),
+			bi("system.cpu.util[,iowait]", "CPU-tijd wachtend op I/O", "float", "%", "1m"),
+			bi("system.cpu.util[,steal]", "CPU-tijd afgenomen door de hypervisor", "float", "%", "1m"),
+			bi("system.cpu.num", "Aantal CPU's", "unsigned", "", "1h"),
+			bi("system.cpu.load[all,avg1]", "Load (1 minuut)", "float", "", "1m"),
+			bi("system.cpu.load[all,avg5]", "Load (5 minuten)", "float", "", "1m"),
+			bi("system.cpu.load[all,avg15]", "Load (15 minuten)", "float", "", "1m"),
+			bi("vm.memory.size[total]", "Geheugen totaal", "unsigned", "B", "1h"),
+			bi("vm.memory.size[available]", "Geheugen beschikbaar", "unsigned", "B", "1m"),
+			bi("vm.memory.size[pavailable]", "Geheugen beschikbaar (procent)", "float", "%", "1m"),
+			bi("vm.memory.utilization", "Geheugengebruik", "float", "%", "1m"),
+			bi("system.swap.size[,total]", "Swap totaal", "unsigned", "B", "1h"),
+			bi("system.swap.size[,pfree]", "Swap vrij (procent)", "float", "%", "1m"),
+			bi("system.uptime", "Tijd sinds de start", "unsigned", "s", "1m"),
+			bi("system.hostname", "Hostnaam", "char", "", "1h"),
+			bi("vfs.dev.util", "I/O-bezetting drukste schijf", "float", "%", "1m"),
+		},
+		rules: []DiscoveryRuleInput{
+			{Key: "vfs.fs.discovery", Name: "Bestandssystemen", Type: "builtin", Delay: "1h", Lifetime: "7d",
+				Description: "Echte bestandssystemen; tmpfs, overlay en andere pseudobestandssystemen tellen niet.",
+				ItemPrototypes: []ItemInput{
+					bi("vfs.fs.size[{#FSNAME},pused]", "{#FSNAME}: bezetting", "float", "%", "1m"),
+					bi("vfs.fs.size[{#FSNAME},total]", "{#FSNAME}: grootte", "unsigned", "B", "1h"),
+					bi("vfs.fs.size[{#FSNAME},free]", "{#FSNAME}: vrij", "unsigned", "B", "1m"),
+					bi("vfs.fs.inode[{#FSNAME},pfree]", "{#FSNAME}: vrije inodes", "float", "%", "5m"),
+				},
+				TriggerPrototypes: []TriggerInput{
+					trig("{#FSNAME}: schijf bijna vol", "min("+k("vfs.fs.size[{#FSNAME},pused]")+",5m)>{$VFS.FS.PUSED.MAX.CRIT:\"{#FSNAME}\"}", 4,
+						"Ruim op of maak het bestandssysteem groter. De drempel kan per koppelpunt met een macro-context, zoals {$VFS.FS.PUSED.MAX.CRIT:\"/data\"}."),
+					trig("{#FSNAME}: schijf raakt vol", "min("+k("vfs.fs.size[{#FSNAME},pused]")+",5m)>{$VFS.FS.PUSED.MAX.WARN:\"{#FSNAME}\"}", 2, "",
+						"{#FSNAME}: schijf bijna vol"),
+					trig("{#FSNAME}: bijna geen inodes meer", "max("+k("vfs.fs.inode[{#FSNAME},pfree]")+",5m)<{$VFS.FS.INODE.PFREE.MIN.CRIT:\"{#FSNAME}\"}", 4,
+						"Er kunnen geen bestanden meer bij, ook al is er nog ruimte. Meestal heel veel kleine bestanden (cache, sessies, mail)."),
+					trig("{#FSNAME}: weinig inodes vrij", "max("+k("vfs.fs.inode[{#FSNAME},pfree]")+",5m)<{$VFS.FS.INODE.PFREE.MIN.WARN:\"{#FSNAME}\"}", 2, "",
+						"{#FSNAME}: bijna geen inodes meer"),
+				}},
+			{Key: "net.if.discovery", Name: "Netwerkinterfaces", Type: "builtin", Delay: "1h", Lifetime: "7d",
+				Description: "Zonder loopback, de veth-kant van containers en Docker-bruggen.",
+				ItemPrototypes: []ItemInput{
+					bi("net.if.in[{#IFNAME}]", "{#IFNAME}: inkomend", "float", "bps", "1m"),
+					bi("net.if.out[{#IFNAME}]", "{#IFNAME}: uitgaand", "float", "bps", "1m"),
+					bi("net.if.in[{#IFNAME},errors]", "{#IFNAME}: fouten inkomend", "float", "", "1m"),
+					bi("net.if.out[{#IFNAME},errors]", "{#IFNAME}: fouten uitgaand", "float", "", "1m"),
+				},
+				TriggerPrototypes: []TriggerInput{
+					trig("{#IFNAME}: veel fouten", "min("+k("net.if.in[{#IFNAME},errors]")+",5m)>{$IF.ERRORS.WARN:\"{#IFNAME}\"} or min("+k("net.if.out[{#IFNAME},errors]")+",5m)>{$IF.ERRORS.WARN:\"{#IFNAME}\"}", 2,
+						"Meestal een slechte kabel, een duplex-mismatch of een overbelaste link."),
+				}},
+		},
+		triggers: []TriggerInput{
+			trig("CPU-gebruik hoog", "min("+k("system.cpu.util")+",5m)>{$CPU.UTIL.CRIT}", 3,
+				"De CPU is 5 minuten lang bijna volledig bezet. Kijk welk proces het is; in een container telt alleen wat de container zelf gebruikt."),
+			trig("Weinig geheugen vrij", "max("+k("vm.memory.size[pavailable]")+",5m)<{$MEMORY.AVAILABLE.MIN} and last("+k("vm.memory.size[total]")+")>0", 3,
+				"Er is bijna geen geheugen meer beschikbaar; de kernel gaat processen stoppen (OOM)."),
+			trig("Weinig swap vrij", "max("+k("system.swap.size[,pfree]")+",5m)<{$SWAP.PFREE.MIN.WARN} and last("+k("system.swap.size[,total]")+")>0", 1, "",
+				"Weinig geheugen vrij"),
+			trig("Schijf-I/O lang verzadigd", "min("+k("vfs.dev.util")+",15m)>{$VFS.DEV.UTIL.MAX}", 2,
+				"De drukste schijf is een kwartier lang bijna altijd bezig; alles wat schrijft of leest wacht."),
+			trig("Pas herstart", "last("+k("system.uptime")+")<{$UPTIME.MIN}", 1,
+				"De node is de laatste minuten gestart. Informatief, er gaat geen melding uit."),
+		},
+	}
+}
+
+func icmpTemplate(name string) shippedTemplate {
+	k := func(key string) string { return "/" + name + "/" + key }
+	return shippedTemplate{
+		input: TemplateInput{Name: name,
+			Description: "Bereikbaarheid, pakketverlies en antwoordtijd met ping vanaf de monitoringproxy. Voor elk apparaat met een IP-adres, ook zonder agent.",
+			Macros: []Macro{
+				m("{$ICMP.LOSS.WARN}", "20", "Pakketverlies in procent"),
+				m("{$ICMP.RESPONSE.TIME.WARN}", "0.15", "Gemiddelde antwoordtijd in seconden"),
+			}},
+		items: []ItemInput{
+			{Key: "icmpping", Name: "Antwoordt op ping", Type: "simple", ValueType: "unsigned", Delay: "1m"},
+			{Key: "icmppingloss", Name: "Pakketverlies", Type: "simple", ValueType: "float", Units: "%", Delay: "1m"},
+			{Key: "icmppingsec", Name: "Antwoordtijd", Type: "simple", ValueType: "float", Units: "s", Delay: "1m"},
+		},
+		triggers: []TriggerInput{
+			trig("Niet bereikbaar met ping", "max("+k("icmpping")+",#3)=0", 4,
+				"Drie keer na elkaar geen antwoord op ping van de monitoringproxy."),
+			trig("Veel pakketverlies", "min("+k("icmppingloss")+",5m)>{$ICMP.LOSS.WARN} and min("+k("icmppingloss")+",5m)<100", 2, "",
+				"Niet bereikbaar met ping"),
+			trig("Trage antwoordtijd", "avg("+k("icmppingsec")+",5m)>{$ICMP.RESPONSE.TIME.WARN}", 2, "",
+				"Niet bereikbaar met ping", "Veel pakketverlies"),
+		},
+	}
+}
+
+func snmpItem(key, name, oid, vt, units, delay string, pre ...Step) ItemInput {
+	if pre == nil {
+		pre = []Step{}
+	}
+	return ItemInput{Key: key, Name: name, Type: "snmp", ValueType: vt, Units: units, Delay: delay,
+		Params: map[string]any{"snmp_oid": oid}, Preprocessing: pre}
+}
+
+func perSecond(multiplier string) []Step {
+	steps := []Step{{Type: "CHANGE_PER_SECOND", Parameters: []string{}}}
+	if multiplier != "" {
+		steps = append(steps, Step{Type: "MULTIPLIER", Parameters: []string{multiplier}})
+	}
+	return steps
+}
+
+func snmpTemplate(name string) shippedTemplate {
+	k := func(key string) string { return "/" + name + "/" + key }
+	status := k("net.if.status[ifOperStatus.{#SNMPINDEX}]")
+	return shippedTemplate{
+		input: TemplateInput{Name: name,
+			Description: "Een switch, UPS, printer of ander apparaat met SNMP (MIB-2 en IF-MIB): beschrijving, tijd sinds de start, en per interface status, verkeer en fouten. Zet de SNMP-instellingen met de macro's {$CF.SNMP.*} en {$SNMP_COMMUNITY} op de host.",
+			Macros: []Macro{
+				m("{$IF.ERRORS.WARN}", "2", "Fouten per seconde op een interface, 5 minuten lang"),
+				m("{$UPTIME.MIN}", "600", "Seconden sinds de start waaronder het apparaat pas herstart is"),
+			}},
+		items: []ItemInput{
+			snmpItem("system.descr[sysDescr.0]", "Beschrijving", "1.3.6.1.2.1.1.1.0", "text", "", "1h"),
+			snmpItem("system.name[sysName.0]", "Naam", "1.3.6.1.2.1.1.5.0", "char", "", "1h"),
+			snmpItem("system.location[sysLocation.0]", "Locatie", "1.3.6.1.2.1.1.6.0", "char", "", "1h"),
+			snmpItem("system.uptime[sysUpTime.0]", "Tijd sinds de start", "1.3.6.1.2.1.1.3.0", "unsigned", "s", "1m",
+				Step{Type: "MULTIPLIER", Parameters: []string{"0.01"}}),
+		},
+		rules: []DiscoveryRuleInput{
+			{Key: "net.if.discovery", Name: "Interfaces", Type: "snmp", Delay: "1h", Lifetime: "7d",
+				Params:      map[string]any{"snmp_oid": "discovery[{#IFNAME},1.3.6.1.2.1.31.1.1.1.1,{#IFALIAS},1.3.6.1.2.1.31.1.1.1.18,{#IFADMINSTATUS},1.3.6.1.2.1.2.2.1.7]"},
+				Description: "Alleen interfaces die administratief aan staan.",
+				Filter:      LLDFilter{EvalType: "AND_OR", Conditions: []LLDCondition{{Macro: "{#IFADMINSTATUS}", Value: "^1$", Operator: "MATCHES_REGEX"}}},
+				ItemPrototypes: []ItemInput{
+					snmpItem("net.if.status[ifOperStatus.{#SNMPINDEX}]", "{#IFNAME}: status", "1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}", "unsigned", "", "1m"),
+					snmpItem("net.if.in[ifHCInOctets.{#SNMPINDEX}]", "{#IFNAME}: inkomend", "1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}", "float", "bps", "1m", perSecond("8")...),
+					snmpItem("net.if.out[ifHCOutOctets.{#SNMPINDEX}]", "{#IFNAME}: uitgaand", "1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}", "float", "bps", "1m", perSecond("8")...),
+					snmpItem("net.if.in.errors[ifInErrors.{#SNMPINDEX}]", "{#IFNAME}: fouten inkomend", "1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}", "float", "", "1m", perSecond("")...),
+					snmpItem("net.if.out.errors[ifOutErrors.{#SNMPINDEX}]", "{#IFNAME}: fouten uitgaand", "1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}", "float", "", "1m", perSecond("")...),
+				},
+				TriggerPrototypes: []TriggerInput{
+					{Name: "{#IFNAME} ({#IFALIAS}) is uitgevallen", Severity: sev(3), DependsOn: []string{"Geen antwoord via SNMP"},
+						Expression:         "last(" + status + ")=2 and last(" + status + ",#1)<>last(" + status + ",#2)",
+						RecoveryExpression: "last(" + status + ")<>2",
+						Description:        "De interface ging van werkend naar down. Een poort die al down was (niets aangesloten) geeft geen probleem."},
+					trig("{#IFNAME}: veel fouten", "min("+k("net.if.in.errors[ifInErrors.{#SNMPINDEX}]")+",5m)>{$IF.ERRORS.WARN:\"{#IFNAME}\"} or min("+k("net.if.out.errors[ifOutErrors.{#SNMPINDEX}]")+",5m)>{$IF.ERRORS.WARN:\"{#IFNAME}\"}", 2,
+						"Meestal een slechte kabel, een duplex-mismatch of een overbelaste link.", "Geen antwoord via SNMP"),
+				}},
+		},
+		triggers: []TriggerInput{
+			trig("Geen antwoord via SNMP", "nodata("+k("system.uptime[sysUpTime.0]")+",5m)=1", 3,
+				"Al 5 minuten geen antwoord op SNMP: het apparaat is uit, onbereikbaar, of de community of de SNMPv3-gegevens kloppen niet."),
+			trig("Pas herstart", "last("+k("system.uptime[sysUpTime.0]")+")<{$UPTIME.MIN}", 1,
+				"Het apparaat is de laatste minuten gestart. Informatief, er gaat geen melding uit.", "Geen antwoord via SNMP"),
+		},
+	}
+}

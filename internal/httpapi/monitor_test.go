@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -164,6 +165,20 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := c.do("POST", "/api/v1/monitor/hosts", map[string]any{"name": "ups", "address": "192.0.2.9", "mode": "cf"}, &dev); s != http.StatusCreated {
 		t.Fatalf("device: %d", s)
 	}
+	// A secret macro never comes back, and saving it empty keeps it.
+	var sec monitor.Host
+	body := map[string]any{"name": "sw", "address": "192.0.2.8", "mode": "cf", "macros": []map[string]any{{"macro": "{$SSH.PASSWORD}", "value": "hunter2", "secret": true}}}
+	if s := c.do("POST", "/api/v1/monitor/hosts", body, &sec); s != http.StatusCreated || sec.Macros[0].Value != "" || !sec.Macros[0].Secret {
+		t.Fatalf("secret macro: %d %+v", s, sec.Macros)
+	}
+	body["macros"] = []map[string]any{{"macro": "{$SSH.PASSWORD}", "value": "", "secret": true}}
+	if s := c.do("PUT", "/api/v1/monitor/hosts/"+sec.ID.String(), body, nil); s != http.StatusOK {
+		t.Fatalf("secret macro keep: %d", s)
+	}
+	var stored []byte
+	if err := e.pool.QueryRow(t.Context(), `SELECT macros FROM mon_hosts WHERE id = $1`, sec.ID).Scan(&stored); err != nil || !strings.Contains(string(stored), "hunter2") {
+		t.Fatalf("stored: %s %v", stored, err)
+	}
 	// No proxy runs in this test: the check says so instead of hanging.
 	var noProxy struct{ Code string }
 	if s := c.do("POST", "/api/v1/monitor/hosts/"+dev.ID.String()+"/check", map[string]any{"key": "icmpping"}, &noProxy); s != http.StatusBadRequest || noProxy.Code != "invalid" {
@@ -229,6 +244,80 @@ func TestMonitorPlugin(t *testing.T) {
 	}
 	if s := v.do("DELETE", "/api/v1/monitor/templates/"+tpl.ID, nil, nil); s != http.StatusForbidden {
 		t.Fatalf("viewer deletes: %d", s)
+	}
+
+	// Access per host group: limited to a tag no host has, the viewer sees
+	// no hosts, gets 404 on a host and may not acknowledge.
+	var all, mine []monitor.Host
+	v.do("GET", "/api/v1/monitor/hosts", nil, &all)
+	var users []monitor.UserAccess
+	if s := c.do("GET", "/api/v1/monitor/access", nil, &users); s != http.StatusOK {
+		t.Fatalf("access list: %d", s)
+	}
+	if s := v.do("GET", "/api/v1/monitor/access", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer access list: %d", s)
+	}
+	var viewerID string
+	for _, u := range users {
+		if u.Username == "kijker" {
+			viewerID = u.UserID.String()
+		}
+	}
+	if s := c.do("PUT", "/api/v1/monitor/access/"+viewerID, map[string]any{"host_tags": []map[string]string{{"tag": "hostgroup", "value": "Nothing"}}}, nil); s != http.StatusOK {
+		t.Fatalf("access put: %d", s)
+	}
+	if s := v.do("GET", "/api/v1/monitor/hosts", nil, &mine); s != http.StatusOK || len(all) == 0 || len(mine) != 0 {
+		t.Fatalf("limited hosts: %d %d/%d", s, len(mine), len(all))
+	}
+	if s := v.do("GET", "/api/v1/monitor/hosts/"+dev.ID.String()+"/values", nil, nil); s != http.StatusNotFound {
+		t.Fatalf("limited host values: %d", s)
+	}
+	if s := v.do("POST", "/api/v1/monitor/problems/"+dev.ID.String()+"/ack", map[string]any{"message": "x"}, nil); s != http.StatusForbidden {
+		t.Fatalf("limited ack: %d", s)
+	}
+	var gm monitor.MonMap
+	if s := c.do("POST", "/api/v1/monitor/maps/generate", map[string]any{"name": "All"}, &gm); s != http.StatusCreated || len(gm.Elements) == 0 {
+		t.Fatalf("generate map: %d %+v", s, gm)
+	}
+	var vm monitor.MonMap
+	if s := v.do("GET", "/api/v1/monitor/maps/"+gm.ID.String(), nil, &vm); s != http.StatusOK || vm.Elements[0].State == nil || (vm.Elements[0].Kind == "host" && !vm.Elements[0].State.Missing) {
+		t.Fatalf("viewer map: %d %+v", s, vm.Elements)
+	}
+	if s := v.do("DELETE", "/api/v1/monitor/maps/"+gm.ID.String(), nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer deletes map: %d", s)
+	}
+	var inv struct {
+		Fields []string                `json:"fields"`
+		Hosts  []monitor.HostInventory `json:"hosts"`
+	}
+	if s := c.do("PUT", "/api/v1/monitor/hosts/"+dev.ID.String()+"/inventory", map[string]any{"mode": "manual", "fields": map[string]string{"location": "Rack 1"}}, nil); s != http.StatusOK {
+		t.Fatalf("inventory put: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/monitor/inventory", nil, &inv); s != http.StatusOK || len(inv.Fields) < 50 || len(inv.Hosts) == 0 {
+		t.Fatalf("inventory: %d %d %d", s, len(inv.Fields), len(inv.Hosts))
+	}
+	if s := v.do("GET", "/api/v1/monitor/inventory", nil, &inv); s != http.StatusOK || len(inv.Hosts) != 0 {
+		t.Fatalf("limited inventory: %d %d", s, len(inv.Hosts))
+	}
+	if s := v.do("GET", "/api/v1/monitor/reports/availability?days=7&min_severity=2", nil, nil); s != http.StatusOK {
+		t.Fatalf("availability report: %d", s)
+	}
+	if s := v.do("GET", "/api/v1/monitor/reports/top?days=400", nil, nil); s != http.StatusBadRequest {
+		t.Fatalf("top report bad days: %d", s)
+	}
+	var sched monitor.MonReport
+	if s := c.do("POST", "/api/v1/monitor/reports/scheduled", map[string]any{"name": "Weekly", "kind": "top"}, &sched); s != http.StatusCreated {
+		t.Fatalf("scheduled report: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/reports/scheduled/"+sched.ID.String()+"/send", nil, nil); s != http.StatusNoContent {
+		t.Fatalf("send report: %d", s)
+	}
+	if s := v.do("POST", "/api/v1/monitor/reports/scheduled/"+sched.ID.String()+"/send", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer sends report: %d", s)
+	}
+	var my map[string]bool
+	if s := v.do("GET", "/api/v1/monitor/my-access", nil, &my); s != http.StatusOK || !my["restricted"] || my["can_ack"] {
+		t.Fatalf("my access: %d %v", s, my)
 	}
 	if s := c.do("DELETE", "/api/v1/monitor/templates/"+tpl.ID, nil, nil); s != http.StatusNoContent {
 		t.Fatalf("delete: %d", s)

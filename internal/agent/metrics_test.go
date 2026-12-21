@@ -32,6 +32,8 @@ vethabc: 1 1 0 0 0 0 0 0 1 1 0 0 0 0 0 0
 `)
 	writeFile(t, root, "/sys/class/hwmon/hwmon0/name", "coretemp\n")
 	writeFile(t, root, "/sys/class/hwmon/hwmon0/temp1_input", "45000\n")
+	writeFile(t, root, "/sys/class/hwmon/hwmon0/temp1_label", "Package id 0\n")
+	writeFile(t, root, "/sys/class/hwmon/hwmon1/temp1_input", "38000\n")
 	writeFile(t, root, "/proc/sys/kernel/ostype", "Linux\n")
 	writeFile(t, root, "/proc/sys/kernel/hostname", "web01\n")
 
@@ -44,20 +46,21 @@ vethabc: 1 1 0 0 0 0 0 0 1 1 0 0 0 0 0 0
 		`node_cpu_seconds_total{cpu="0",mode="user"}`:  1,
 		`node_cpu_seconds_total{cpu="1",mode="idle"}`:  10,
 		`node_cpu_seconds_total{cpu="1",mode="steal"}`: 0.03,
-		`node_load1`:                                                0.5,
-		`node_load15`:                                               0.3,
-		`node_memory_MemTotal_bytes`:                                16000 * 1024,
-		`node_memory_MemAvailable_bytes`:                            8000 * 1024,
-		`node_memory_SwapTotal_bytes`:                               0,
-		`node_disk_read_bytes_total{device="sda"}`:                  2000 * 512,
-		`node_disk_written_bytes_total{device="sda"}`:               4000 * 512,
-		`node_disk_io_time_seconds_total{device="sda"}`:             1.5,
-		`node_network_receive_bytes_total{device="eth0"}`:           1000,
-		`node_network_transmit_errs_total{device="eth0"}`:           3,
-		`node_network_transmit_drop_total{device="eth0"}`:           4,
-		`node_hwmon_temp_celsius{chip="hwmon0",sensor="temp1"}`:     45,
-		`node_hwmon_chip_names{chip="hwmon0",chip_name="coretemp"}`: 1,
-		`node_boot_time_seconds`:                                    1700000000,
+		`node_load1`:                                      0.5,
+		`node_load15`:                                     0.3,
+		`node_memory_MemTotal_bytes`:                      16000 * 1024,
+		`node_memory_MemAvailable_bytes`:                  8000 * 1024,
+		`node_memory_SwapTotal_bytes`:                     0,
+		`node_disk_read_bytes_total{device="sda"}`:        2000 * 512,
+		`node_disk_written_bytes_total{device="sda"}`:     4000 * 512,
+		`node_disk_io_time_seconds_total{device="sda"}`:   1.5,
+		`node_network_receive_bytes_total{device="eth0"}`: 1000,
+		`node_network_transmit_errs_total{device="eth0"}`: 3,
+		`node_network_transmit_drop_total{device="eth0"}`: 4,
+		`node_hwmon_temp_celsius{chip="hwmon0",chip_name="coretemp",label="Package id 0",sensor="temp1"}`: 45,
+		`node_hwmon_temp_celsius{chip="hwmon1",sensor="temp1"}`:                                           38,
+		`node_hwmon_chip_names{chip="hwmon0",chip_name="coretemp"}`:                                       1,
+		`node_boot_time_seconds`: 1700000000,
 	}
 	for k, v := range want {
 		g, ok := got[k]

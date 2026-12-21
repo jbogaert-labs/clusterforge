@@ -2,14 +2,16 @@
 # worden bij de volgende uitrol overschreven.
 #
 # VictoriaMetrics draait op elke node (cf-clusterforge-vm). De server op de
-# VIP-node schrijft naar alle nodes en leest van zijn eigen node. Geen login:
-# open poort 8428 alleen tussen de nodes (en naar Grafana).
+# VIP-node schrijft naar alle nodes en leest van zijn eigen node. Met de
+# parameter store_login vraagt het een login (gebruiker cf); de firewall laat
+# poort 8428 alleen tussen de nodes toe.
+{{- $storepw := sha256 (print "clusterforge store login " .cluster.slug " " .params.db_password " " .params.auth_pass) }}
 services:
   victoriametrics:
     image: victoriametrics/victoria-metrics:v1.153.0
     container_name: cf-clusterforge-vm
     restart: "no"
     network_mode: host
-    command: ["-retentionPeriod={{ .params.vm_retention }}", "-httpListenAddr=:8428", "-storageDataPath=/victoria-metrics-data"]
+    command: ["-retentionPeriod={{ .params.vm_retention }}", "-httpListenAddr=:8428", "-storageDataPath=/victoria-metrics-data"{{ if .params.store_login }}, "-httpAuth.username=cf", "-httpAuth.password={{ $storepw }}"{{ end }}]
     volumes:
       - /var/lib/cf-clusterforge/vm:/victoria-metrics-data

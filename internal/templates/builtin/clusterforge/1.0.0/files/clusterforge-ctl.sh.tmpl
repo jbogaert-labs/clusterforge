@@ -444,11 +444,14 @@ metrics_import() {
   bin=$mdir/metrics.bin
   [ -s "$bin" ] || fail "geen metrics om in te laden ($bin)"
   size=$(stat -c %s "$bin" 2>/dev/null || echo 0)
+  # De login van VictoriaMetrics (parameter store_login) staat in base.env;
+  # curl krijgt hem via stdin, zodat hij niet in de proceslijst staat.
+  vmauth=$(sed -n 's#^CF_VICTORIAMETRICS_URL=http://\([^@/]*\)@.*#\1#p' /etc/cf-clusterforge/base.env 2>/dev/null)
   for a in 127.0.0.1 $PEERS; do
     (
       start=$(date +%s)
       echo "bezig $start $size" > "$mdir/$a"
-      if curl -fsS -m 7200 -X POST --data-binary "@$bin" "http://$a:8428/api/v1/import/native" >/dev/null 2>"$mdir/$a.err"; then
+      if printf 'user = "%s"\n' "$vmauth" | curl -fsS -m 7200 ${vmauth:+-K -} -X POST --data-binary "@$bin" "http://$a:8428/api/v1/import/native" >/dev/null 2>"$mdir/$a.err"; then
         echo "klaar $start $(date +%s)" > "$mdir/$a"
       else
         echo "mislukt $start $(date +%s) $(tr '\n' ' ' < "$mdir/$a.err" | cut -c1-200)" > "$mdir/$a"

@@ -10534,5 +10534,8 @@
 "Draagt de hoofd-VIP": "Carries the main VIP",
 "Hoogste aantal nodes met dezelfde VIP": "Highest number of nodes with the same VIP",
 "Alleen op de node met de hoofd-VIP: de stand-by-nodes draaien de server bewust niet. De clustertriggers zeggen of ClusterForge nog ergens draait.": "Only on the node with the main VIP: the standby nodes do not run the server on purpose. The cluster triggers say whether ClusterForge still runs anywhere.",
-"Twee nodes dragen dezelfde VIP; verkeer gaat afwisselend naar beide. Elke VIP telt apart: een app-VIP en een database-VIP op verschillende nodes is normaal.": "Two nodes carry the same VIP; traffic alternates between them. Each VIP counts on its own: an application VIP and a database VIP on different nodes is normal."
+"Twee nodes dragen dezelfde VIP; verkeer gaat afwisselend naar beide. Elke VIP telt apart: een app-VIP en een database-VIP op verschillende nodes is normaal.": "Two nodes carry the same VIP; traffic alternates between them. Each VIP counts on its own: an application VIP and a database VIP on different nodes is normal.",
+"%s (%d) open voor het netwerk": "%s (%d) open to the network",
+"Het firewallplan laat poort %d (%s) toe vanaf het netwerk, niet alleen vanaf de clusternodes. Deze dienst heeft geen eigen login waarop ClusterForge kan rekenen.": "The firewall plan allows port %d (%s) from the network, not only from the cluster nodes. This service has no login of its own that ClusterForge can rely on.",
+"Zet de poort op alleen het cluster (template of firewallvereisten) en pas het firewallplan toe. Zie docs/cluster-contract.md.": "Set the port to cluster only (template or firewall requirements) and apply the firewall plan. See docs/cluster-contract.md."
 }

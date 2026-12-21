@@ -168,6 +168,14 @@ var Catalog = []Software{
 // de dienst nog niet draait (etcd moet open staan vóór het een cluster
 // vormt).
 var Templates = map[string][]portSpec{
+	// Security review CF-04: the metrics, trends and log stores of the
+	// ClusterForge HA cluster only between its nodes (they also ask for a
+	// login with the parameter store_login), and its database like the
+	// other templates with Patroni.
+	"clusterforge": slices.Concat(lbl("ClusterForge VictoriaMetrics", tcp(ClassCluster, "8428")),
+		lbl("ClusterForge trends", tcp(ClassCluster, "8429")), lbl("ClusterForge VictoriaLogs", tcp(ClassCluster, "9428")),
+		lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
+		lbl("PostgreSQL", tcp(ClassCluster, "5432"))),
 	"authentik": slices.Concat(lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
 		// Hardening 13/12: PostgreSQL alleen van de clusternodes en de eigen containers.
 		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("PostgreSQL vanuit de containers", tcp(ClassContainers, "5432")),

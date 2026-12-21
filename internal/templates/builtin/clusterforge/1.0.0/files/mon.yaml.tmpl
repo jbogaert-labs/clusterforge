@@ -5,14 +5,16 @@
 # (cf-clusterforge-mon). De proxy leest zijn token uit de database en
 # verbindt met NATS op het VIP; valt een node weg, dan neemt een andere
 # proxy zijn hosts over. VictoriaLogs bewaart 30 dagen, hoogstens 15 GiB;
-# geen login: open poort 9428 alleen tussen de nodes. De proxy ontvangt
+# met store_login een login (gebruiker cf); poort 9428 alleen tussen de nodes. De proxy ontvangt
 # syslog op poort 5514 (UDP en TCP, plugin firewall-logs): laat OPNsense naar
 # het VIP sturen, dan blijft het werken na een failover. vmtrends bewaart
-# de uurtrends van de items twee jaar (poort 8429, alleen tussen de nodes).
+# de uurtrends van de items twee jaar (poort 8429, alleen tussen de nodes,
+# met dezelfde login).
 # Scripts en apparaten kunnen waarden insturen met het sender-protocol
 # (zabbix_sender -z <VIP> -p 10151): poort 10151 (TCP). SNMP-traps: stel het
 # apparaat in op de standaardpoort UDP 162 (naar het VIP). De proxy draait niet
 # als root en luistert op 10162; cf-clusterforge-mon stuurt 162 lokaal door.
+{{- $storepw := sha256 (print "clusterforge store login " .cluster.slug " " .params.db_password " " .params.auth_pass) }}
 services:
   monproxy:
     image: ${CF_IMAGE:?geen image in /etc/cf-clusterforge/image.env}
@@ -23,8 +25,8 @@ services:
     env_file: /etc/cf-clusterforge/base.env
     environment:
       CF_MON_NATS_URL: "tls://{{ .params.vip }}:4222"
-      CF_MON_LOGS_URL: "http://127.0.0.1:9428"
-      CF_MON_VM_URL: "http://127.0.0.1:8428"
+      CF_MON_LOGS_URL: "http://{{ if .params.store_login }}cf:{{ $storepw }}@{{ end }}127.0.0.1:9428"
+      CF_MON_VM_URL: "http://{{ if .params.store_login }}cf:{{ $storepw }}@{{ end }}127.0.0.1:8428"
       CF_MON_PROXY_NAME: "{{ .node.hostname }}"
       CF_MON_ADDRESS: "{{ .node.address }}"
       CF_MON_SENDER_ADDR: ":10151"
@@ -34,7 +36,7 @@ services:
     container_name: cf-clusterforge-vl
     restart: "no"
     network_mode: host
-    command: ["-retentionPeriod=30d", "-retention.maxDiskSpaceUsageBytes=15GiB", "-httpListenAddr=:9428", "-storageDataPath=/victoria-logs-data"]
+    command: ["-retentionPeriod=30d", "-retention.maxDiskSpaceUsageBytes=15GiB", "-httpListenAddr=:9428", "-storageDataPath=/victoria-logs-data"{{ if .params.store_login }}, "-httpAuth.username=cf", "-httpAuth.password={{ $storepw }}"{{ end }}]
     volumes:
       - /var/lib/cf-clusterforge/vl:/victoria-logs-data
   vmtrends:
@@ -42,6 +44,6 @@ services:
     container_name: cf-clusterforge-vmtrends
     restart: "no"
     network_mode: host
-    command: ["-retentionPeriod=2y", "-httpListenAddr=:8429", "-storageDataPath=/victoria-metrics-data"]
+    command: ["-retentionPeriod=2y", "-httpListenAddr=:8429", "-storageDataPath=/victoria-metrics-data"{{ if .params.store_login }}, "-httpAuth.username=cf", "-httpAuth.password={{ $storepw }}"{{ end }}]
     volumes:
       - /var/lib/cf-clusterforge/vmtrends:/victoria-metrics-data

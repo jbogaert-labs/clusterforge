@@ -70,6 +70,17 @@ params:
       Zet ook de plugin aan bij Instellingen → Plugins. VictoriaLogs bewaart
       30 dagen logs, hoogstens 15 GiB per node.
     default: false
+  - name: store_login
+    type: bool
+    label: Login op VictoriaMetrics en VictoriaLogs
+    help: >-
+      VictoriaMetrics (8428), de trends (8429) en VictoriaLogs (9428)
+      vragen een gebruiker en wachtwoord. ClusterForge zelf kent ze; leest
+      Grafana rechtstreeks van poort 8428, geef het dan basic auth met
+      gebruiker cf en het wachtwoord uit CF_VICTORIAMETRICS_URL in
+      /etc/cf-clusterforge/base.env op een node. Uit laat ze zonder login,
+      zoals vroeger; zet dan in elk geval de firewall aan.
+    default: true
   - name: vm_retention
     type: string
     label: Metrics bewaren
@@ -184,6 +195,8 @@ roles:
       - file:
           path: /opt/cf-clusterforge/vm.yaml
           template: vm.yaml.tmpl
+          mode: "0600"
+          notify: [service:cf-clusterforge-vm:restart]
       - file:
           path: /usr/local/lib/clusterforge/clusterforge-ctl.sh
           template: clusterforge-ctl.sh.tmpl
@@ -205,6 +218,7 @@ roles:
       - file:
           path: /opt/cf-clusterforge/mon.yaml
           template: mon.yaml.tmpl
+          mode: "0600"
       - file:
           path: /etc/systemd/system/cf-clusterforge-mon.service
           template: cf-clusterforge-mon.service.tmpl

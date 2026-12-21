@@ -19240,12 +19240,13 @@ type MonNetScan struct {
 
 // MonNetScanResult defines model for MonNetScanResult.
 type MonNetScanResult struct {
-	Conflicts int      `json:"conflicts"`
-	Devices   int      `json:"devices"`
-	Errors    []string `json:"errors"`
-	Firewalls int      `json:"firewalls"`
-	New       int      `json:"new"`
-	Swept     []string `json:"swept"`
+	Conflicts int           `json:"conflicts"`
+	Devices   int           `json:"devices"`
+	Errors    []string      `json:"errors"`
+	Firewalls int           `json:"firewalls"`
+	New       int           `json:"new"`
+	Sweeps    []MonNetSweep `json:"sweeps"`
+	Swept     []string      `json:"swept"`
 }
 
 // MonNetSettings defines model for MonNetSettings.
@@ -19254,11 +19255,28 @@ type MonNetSettings struct {
 	Sweep []string `json:"sweep"`
 }
 
+// MonNetSweep defines model for MonNetSweep.
+type MonNetSweep struct {
+	Addresses []string `json:"addresses"`
+
+	// Alive How many addresses answered
+	Alive int       `json:"alive"`
+	At    time.Time `json:"at"`
+	Cidr  string    `json:"cidr"`
+	Error string    `json:"error"`
+
+	// Proxy The proxy that pinged
+	Proxy string `json:"proxy"`
+}
+
 // MonNetView defines model for MonNetView.
 type MonNetView struct {
 	Devices  []MonNetDevice `json:"devices"`
 	Scans    []MonNetScan   `json:"scans"`
 	Settings MonNetSettings `json:"settings"`
+
+	// Sweeps The last ping sweep of each network
+	Sweeps []MonNetSweep `json:"sweeps"`
 }
 
 // MonNoiseRow defines model for MonNoiseRow.

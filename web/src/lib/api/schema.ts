@@ -26074,6 +26074,19 @@ export interface components {
             devices: components["schemas"]["MonNetDevice"][];
             scans: components["schemas"]["MonNetScan"][];
             settings: components["schemas"]["MonNetSettings"];
+            /** @description The last ping sweep of each network */
+            sweeps: components["schemas"]["MonNetSweep"][];
+        };
+        MonNetSweep: {
+            cidr: string;
+            /** Format: date-time */
+            at: string;
+            /** @description The proxy that pinged */
+            proxy: string;
+            /** @description How many addresses answered */
+            alive: number;
+            addresses: string[];
+            error: string;
         };
         MonNetDevice: {
             /** Format: uuid */
@@ -26133,6 +26146,7 @@ export interface components {
             conflicts: number;
             swept: string[];
             errors: string[];
+            sweeps: components["schemas"]["MonNetSweep"][];
         };
         MonNetAcceptInput: {
             /** @description Only this firewall; empty for all */

@@ -27409,11 +27409,22 @@ components:
         dropped: { type: integer, format: int64 }
     MonNetView:
       type: object
-      required: [devices, scans, settings]
+      required: [devices, scans, settings, sweeps]
       properties:
         devices: { type: array, items: { $ref: "#/components/schemas/MonNetDevice" } }
         scans: { type: array, items: { $ref: "#/components/schemas/MonNetScan" } }
         settings: { $ref: "#/components/schemas/MonNetSettings" }
+        sweeps: { type: array, items: { $ref: "#/components/schemas/MonNetSweep" }, description: The last ping sweep of each network }
+    MonNetSweep:
+      type: object
+      required: [cidr, at, proxy, alive, addresses, error]
+      properties:
+        cidr: { type: string }
+        at: { type: string, format: date-time }
+        proxy: { type: string, description: The proxy that pinged }
+        alive: { type: integer, description: How many addresses answered }
+        addresses: { type: array, items: { type: string } }
+        error: { type: string }
     MonNetDevice:
       type: object
       required: [id, firewall, mac, interface, ip, cidr, vendor, hostname, sources, first_seen, last_seen, known, name, note, moved, online]
@@ -27469,7 +27480,7 @@ components:
         sweep: { type: array, maxItems: 64, items: { type: string }, description: "IPv4 networks (at most /22) a proxy pings before each scan" }
     MonNetScanResult:
       type: object
-      required: [firewalls, devices, new, conflicts, swept, errors]
+      required: [firewalls, devices, new, conflicts, swept, errors, sweeps]
       properties:
         firewalls: { type: integer }
         devices: { type: integer }
@@ -27477,6 +27488,7 @@ components:
         conflicts: { type: integer }
         swept: { type: array, items: { type: string } }
         errors: { type: array, items: { type: string } }
+        sweeps: { type: array, items: { $ref: "#/components/schemas/MonNetSweep" } }
     MonNetAcceptInput:
       type: object
       properties:

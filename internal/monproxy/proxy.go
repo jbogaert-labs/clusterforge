@@ -194,15 +194,7 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 		return fmt.Errorf("NATS: %w", err)
 	}
 	defer nc.Close()
-	handle := func(m *nats.Msg) {
-		var req monitor.CheckRequest
-		if err := json.Unmarshal(m.Data, &req); err != nil {
-			return
-		}
-		res := p.check(ctx, req)
-		data, _ := json.Marshal(res)
-		_ = m.Respond(data)
-	}
+	handle := p.checkHandler(ctx)
 	sub, err := nc.Subscribe(monitor.SubjectCheck(opt.Name), handle)
 	if err != nil {
 		return err
@@ -429,4 +421,33 @@ func toEntries(in []map[string]string) []LogEntry {
 		out[i] = e
 	}
 	return out
+}
+
+// checkSlots is how many checks a proxy runs at the same time.
+const checkSlots = 64
+
+// checkHandler answers check requests, each in its own goroutine. NATS
+// calls the handler of a subscription one message at a time; run inline,
+// one slow website or a ping sweep held up every other check of the proxy
+// until the server gave up on them, and their items got no value (a false
+// "site unreachable" on hosts that answered fine).
+func (p *Proxy) checkHandler(ctx context.Context) nats.MsgHandler {
+	slots := make(chan struct{}, checkSlots)
+	return func(m *nats.Msg) {
+		var req monitor.CheckRequest
+		if err := json.Unmarshal(m.Data, &req); err != nil {
+			return
+		}
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			return
+		}
+		go func() {
+			defer func() { <-slots }()
+			res := p.check(ctx, req)
+			data, _ := json.Marshal(res)
+			_ = m.Respond(data)
+		}()
+	}
 }

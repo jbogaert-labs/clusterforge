@@ -201,7 +201,7 @@ fetch() {
       rm -rf "$g" && git clone --quiet "$BASE_URL/$REPO" "$g" || fail "git clone $BASE_URL/$REPO mislukt"
     fi
     git -C "$g" remote set-url origin "$BASE_URL/$REPO"
-    git -C "$g" fetch --quiet --tags origin "+refs/heads/*:refs/remotes/origin/*" || fail "git fetch mislukt"
+    git -C "$g" fetch --quiet --force --tags origin "+refs/heads/*:refs/remotes/origin/*" || fail "git fetch mislukt"
     git -C "$g" -c advice.detachedHead=false checkout --quiet --force "$GIT_REF" 2>/dev/null ||
       git -C "$g" -c advice.detachedHead=false checkout --quiet --force "origin/$GIT_REF" || fail "$GIT_REF niet gevonden in $REPO"
     SRC=$g

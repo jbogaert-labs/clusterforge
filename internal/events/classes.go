@@ -224,7 +224,7 @@ var classes = map[string]Class{
 	"monitor.script_saved": ClassChange, "monitor.script_approved": ClassChange, "monitor.script_deleted": ClassChange,
 	"monitor.agent_key_created": ClassChange,
 	"monitor.subnet_rule_saved": ClassChange, "monitor.subnet_rule_deleted": ClassChange, "monitor.subnet_host_added": ClassChange, "monitor.agent_key_deleted": ClassChange,
-	"monitor.host_deleted": ClassChange, "monitor.proxy_deleted": ClassChange, "monitor.proxy_key_enrolled": ClassChange, "monitor.proxy_key_pending": ClassSymptom, "monitor.proxy_key_approved": ClassChange, "monitor.proxy_key_revoked": ClassChange, "monitor.proxy_security_saved": ClassChange, "monitor.proxy_lost": ClassSymptom,
+	"monitor.host_deleted": ClassChange, "monitor.proxy_deleted": ClassChange, "monitor.proxy_key_enrolled": ClassChange, "monitor.proxy_key_pending": ClassSymptom, "monitor.proxy_key_approved": ClassChange, "monitor.proxy_key_revoked": ClassChange, "monitor.proxy_security_saved": ClassChange, "monitor.ssh_host_key_changed": ClassSymptom, "monitor.ssh_host_key_trusted": ClassChange, "monitor.proxy_lost": ClassSymptom,
 	"monitor.proxy_back": ClassInfo, "monitor.problem_opened": ClassSymptom, "monitor.problem_resolved": ClassInfo,
 	"monitor.problem_acked": ClassChange, "monitor.problem_grouped": ClassSymptom, "monitor.group_resolved": ClassInfo,
 	"monitor.mute_saved": ClassChange, "monitor.mute_deleted": ClassChange, "monitor.settings_saved": ClassChange,

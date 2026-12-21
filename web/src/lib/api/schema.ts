@@ -2625,6 +2625,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/ssh-host-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SSH host keys of ssh.run targets as the server trusts them; changed keys first (admin, plugin monitoring) */
+        get: operations["listMonitorSSHHostKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/ssh-host-keys/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trust the changed SSH host key of a target, as last seen (admin, plugin monitoring) */
+        post: operations["trustMonitorSSHHostKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/ssh-host-keys/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forget the SSH host key of a target; the next key seen is trusted (admin, plugin monitoring) */
+        post: operations["forgetMonitorSSHHostKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/proxy-security": {
         parameters: {
             query?: never;
@@ -25531,7 +25582,7 @@ export interface components {
             nkey: string;
             /** @enum {string} */
             status: "active" | "pending" | "revoked";
-            /** @description shared-token: registered by an existing proxy with the shared token; connect: an unknown key asked to connect */
+            /** @description shared-token: registered by an existing proxy with the shared token; enroll-code: registered with a one-time enrollment code from the server; connect: an unknown key asked to connect */
             source: string;
             remote: string;
             /** Format: date-time */
@@ -25543,6 +25594,26 @@ export interface components {
             revoked_at?: string;
             /** Format: date-time */
             last_seen?: string;
+        };
+        MonSSHHostKey: {
+            /** @description host:port */
+            target: string;
+            /** @description SHA256 fingerprint of the trusted key */
+            fingerprint: string;
+            /** Format: date-time */
+            first_seen: string;
+            /** Format: date-time */
+            last_seen: string;
+            /** @description Proxy that saw it last */
+            seen_by: string;
+            /** @description A different key the target presented */
+            changed_fingerprint: string;
+            /** Format: date-time */
+            changed_at?: string;
+            trusted_by: string;
+        };
+        MonSSHHostKeyTarget: {
+            target: string;
         };
         MonProxySecurity: {
             /** @description Proxies may still sign in with the token all proxies share */
@@ -32493,6 +32564,79 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    listMonitorSSHHostKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSSHHostKey"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    trustMonitorSSHHostKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonSSHHostKeyTarget"];
+            };
+        };
+        responses: {
+            /** @description Trusted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    forgetMonitorSSHHostKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonSSHHostKeyTarget"];
+            };
+        };
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getMonitorProxySecurity: {

@@ -10,6 +10,7 @@ import {
   thClass,
 } from "@/components/inventory/bits";
 import { ProxyKeysCard } from "@/components/monitor/ProxyKeysCard";
+import { SSHHostKeysCard } from "@/components/monitor/SSHHostKeysCard";
 import { toast } from "@/components/Toast";
 import { Badge, Button, Card, PageHeader } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
@@ -227,6 +228,7 @@ export default function MonitorProxiesPage() {
         </QueryState>
       </Card>
       {admin && <ProxyKeysCard />}
+      {admin && <SSHHostKeysCard />}
       <p className="text-sm text-slate-500">
         {tr("p.monitor.proxies_explain")}
       </p>

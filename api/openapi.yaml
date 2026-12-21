@@ -2958,6 +2958,47 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /monitor/ssh-host-keys:
+    get:
+      operationId: listMonitorSSHHostKeys
+      summary: SSH host keys of ssh.run targets as the server trusts them; changed keys first (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonSSHHostKey" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/ssh-host-keys/trust:
+    post:
+      operationId: trustMonitorSSHHostKey
+      summary: Trust the changed SSH host key of a target, as last seen (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonSSHHostKeyTarget" }
+      responses:
+        "204": { description: Trusted }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/ssh-host-keys/forget:
+    post:
+      operationId: forgetMonitorSSHHostKey
+      summary: Forget the SSH host key of a target; the next key seen is trusted (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonSSHHostKeyTarget" }
+      responses:
+        "204": { description: Forgotten }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/proxy-security:
     get:
       operationId: getMonitorProxySecurity
@@ -27036,13 +27077,30 @@ components:
         name: { type: string }
         nkey: { type: string, description: Public key (NATS nkey) of the proxy }
         status: { type: string, enum: [active, pending, revoked] }
-        source: { type: string, description: "shared-token: registered by an existing proxy with the shared token; connect: an unknown key asked to connect" }
+        source: { type: string, description: "shared-token: registered by an existing proxy with the shared token; enroll-code: registered with a one-time enrollment code from the server; connect: an unknown key asked to connect" }
         remote: { type: string }
         created_at: { type: string, format: date-time }
         approved_at: { type: string, format: date-time }
         approved_by: { type: string }
         revoked_at: { type: string, format: date-time }
         last_seen: { type: string, format: date-time }
+    MonSSHHostKey:
+      type: object
+      required: [target, fingerprint, first_seen, last_seen, seen_by, changed_fingerprint, trusted_by]
+      properties:
+        target: { type: string, description: "host:port" }
+        fingerprint: { type: string, description: SHA256 fingerprint of the trusted key }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        seen_by: { type: string, description: Proxy that saw it last }
+        changed_fingerprint: { type: string, description: A different key the target presented, refused until trusted }
+        changed_at: { type: string, format: date-time }
+        trusted_by: { type: string }
+    MonSSHHostKeyTarget:
+      type: object
+      required: [target]
+      properties:
+        target: { type: string }
     MonProxySecurity:
       type: object
       required: [shared_token]

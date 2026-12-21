@@ -636,6 +636,8 @@ func (s *Service) checkVia(ctx context.Context, nc *nats.Conn, proxy, key, addre
 // checkWith asks a proxy for one check and waits a little longer than the
 // check may take.
 func (s *Service) checkWith(ctx context.Context, nc *nats.Conn, proxy string, req CheckRequest) (CheckResult, error) {
+	target := sshTarget(req)
+	req = s.withKnownHostKey(ctx, req, target)
 	data, _ := json.Marshal(req)
 	c, cancel := context.WithTimeout(ctx, time.Duration(max(req.Timeout, 5)+5)*time.Second)
 	defer cancel()
@@ -645,6 +647,9 @@ func (s *Service) checkWith(ctx context.Context, nc *nats.Conn, proxy string, re
 	}
 	var res CheckResult
 	err = json.Unmarshal(msg.Data, &res)
+	if err == nil && res.HostKey != "" {
+		s.noteHostKey(ctx, target, res.HostKey, res.Proxy)
+	}
 	return res, err
 }
 

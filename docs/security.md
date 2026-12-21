@@ -40,6 +40,8 @@ Proxies from before had only the token that all proxies shared. After the update
 
 A proxy has no access to the database. In the Docker Compose installation and on a ClusterForge HA cluster, ClusterForge leaves two files in the proxy's state directory: the certificate of its NATS (public, so the proxy can pin it) and, until the proxy there has an active key, a one-time enrollment code (`enroll.code`, readable only by the proxy's user, valid 24 hours, usable once). A new proxy uses that code to register its key and is active at once, without the shared token and without waiting for approval. The connection it uses for this may do nothing but hand in the code. On a HA cluster the monitoring unit writes the files just before the proxy starts (`clusterforge-server monproxy-bootstrap`); that step reads the database password from the root-only `base.env`, the proxy container does not get it. A proxy elsewhere, without such a code, waits for approval as above.
 
+SSH host keys of `ssh.run` targets are kept by the server, not by each proxy. The first key a proxy sees for a `host:port` is trusted and given to every proxy with each check, also after a restart or when another proxy takes over. A target that later shows a different key is refused, an event is logged, and the item stays in error until an administrator trusts the new key under **Monitoring → Proxies → SSH host keys**. An item can still pin its key with the `host_key` parameter.
+
 ## No telemetry
 
 ClusterForge sends nothing about your installation anywhere. See [Privacy](privacy.md) for every outgoing connection it can make.

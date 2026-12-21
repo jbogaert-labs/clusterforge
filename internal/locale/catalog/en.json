@@ -10579,7 +10579,6 @@
 "JavaScript: het resultaat is groter dan %d MiB": "JavaScript: the result is larger than %d MiB",
 "script gebruikte meer dan %d MiB geheugen": "the script used more than %d MiB of memory",
 "de SSH-sleutel van %s (%s) is niet de vastgelegde sleutel %s": "the SSH key of %s (%s) is not the pinned key %s",
-"de SSH-sleutel van %s is veranderd sinds de eerste verbinding (nu %s); leg de juiste vast met host_key": "the SSH key of %s changed since the first connection (now %s); pin the right one with host_key",
 "geef 1 tot %d queries": "give 1 to %d queries",
 "het tijdvak moet tussen 1 minuut en 2 jaar liggen": "the time range must be between 1 minute and 2 years",
 "hoogstens %d variabelen": "at most %d variables",
@@ -10771,5 +10770,9 @@
 "inschrijfcode controleren mislukt": "checking the enrollment code failed",
 "monitoring: luisteren naar inschrijfcodes van proxy's mislukt": "monitoring: listening for proxy enrollment codes failed",
 "monitoring: inschrijving van de lokale proxy voorbereiden mislukt": "monitoring: preparing the enrollment of the local proxy failed",
-"map bestaat niet": "directory does not exist"
+"map bestaat niet": "directory does not exist",
+"Monitoring: SSH-sleutel van een doel veranderd": "Monitoring: SSH host key of a target changed",
+"Monitoring: SSH-sleutel van een doel vertrouwd": "Monitoring: SSH host key of a target trusted",
+"de SSH-sleutel van %s is veranderd (vertrouwd %s, nu %s); vertrouw de nieuwe onder Monitoring → Proxy's → SSH-sleutels als dat klopt": "the SSH key of %s changed (trusted %s, now %s); trust the new one under Monitoring → Proxies → SSH host keys if that is right",
+"de SSH-sleutel van %s is niet veranderd": "the SSH key of %s has not changed"
 }

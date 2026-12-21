@@ -135,6 +135,9 @@ type CheckResult struct {
 	Error  string  `json:"error,omitempty"`
 	Proxy  string  `json:"proxy"`
 	TookMS float64 `json:"took_ms"`
+	// HostKey is the SHA256 fingerprint of the SSH host key the proxy saw
+	// (ssh.run), so the server can keep it centrally (sshkeys.go).
+	HostKey string `json:"host_key,omitempty"`
 }
 
 // ParseKey splits an item key in its name and parameters, the way Zabbix

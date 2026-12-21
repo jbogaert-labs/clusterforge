@@ -12,6 +12,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
 // Monitoring plugin (plan 20/12): templates, items, triggers, links, hosts
@@ -52,6 +53,49 @@ func (s *Server) monitorAdmin(w http.ResponseWriter, r *http.Request) (events.Ac
 		return events.Actor{}, false
 	}
 	return events.User(p.User.ID), true
+}
+
+// monitorScope gives the hosts the caller may see: nil (everything) for an
+// administrator, the host-group limit of a read-only user otherwise.
+func (s *Server) monitorScope(r *http.Request) (*monitor.Scope, error) {
+	p, _ := principalFrom(r.Context())
+	if p.User.Role == store.UserRoleAdmin {
+		return nil, nil
+	}
+	return s.monitor.ScopeFor(r.Context(), p.User.ID)
+}
+
+// monitorHostVisible is monitorReady plus the host-group check for one
+// host; a host outside the limit answers 404.
+func (s *Server) monitorHostVisible(w http.ResponseWriter, r *http.Request, id uuid.UUID) bool {
+	if !s.monitorReady(w) {
+		return false
+	}
+	sc, err := s.monitorScope(r)
+	if err == nil {
+		err = s.monitor.HostAllowed(r.Context(), sc, id)
+	}
+	if err != nil {
+		s.monitorError(w, r, err)
+		return false
+	}
+	return true
+}
+
+// monitorProblemVisible is the same check for one problem.
+func (s *Server) monitorProblemVisible(w http.ResponseWriter, r *http.Request, id uuid.UUID) bool {
+	if !s.monitorReady(w) {
+		return false
+	}
+	sc, err := s.monitorScope(r)
+	if err == nil && sc.Restricted() {
+		err = s.monitor.ProblemAllowed(r.Context(), sc, id)
+	}
+	if err != nil {
+		s.monitorError(w, r, err)
+		return false
+	}
+	return true
 }
 
 func (s *Server) monitorWrite(w http.ResponseWriter, r *http.Request, status int, v any, err error) {
@@ -188,7 +232,12 @@ func (s *Server) ListMonitorHosts(w http.ResponseWriter, r *http.Request) {
 	if !s.monitorReady(w) {
 		return
 	}
-	v, err := s.monitor.ListHosts(r.Context())
+	sc, err := s.monitorScope(r)
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
+	v, err := s.monitor.HostsIn(r.Context(), sc)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
 
@@ -224,7 +273,12 @@ func (s *Server) ListMonitorProblems(w http.ResponseWriter, r *http.Request, par
 	if !s.monitorReady(w) {
 		return
 	}
-	v, err := s.monitor.ListProblems(r.Context(), params.Resolved != nil && *params.Resolved, 0)
+	sc, err := s.monitorScope(r)
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
+	v, err := s.monitor.ProblemsIn(r.Context(), sc, params.Resolved != nil && *params.Resolved, 0)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
 
@@ -256,10 +310,28 @@ func (s *Server) DeleteMonitorProxy(w http.ResponseWriter, r *http.Request, name
 	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteProxy(r.Context(), actor, name))
 }
 
+// AckMonitorProblem is open to administrators, and to read-only users whose
+// host-group access allows acknowledging (and only for problems of their
+// hosts).
 func (s *Server) AckMonitorProblem(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	p, ok := requireAdmin(w, r)
-	if !ok || !s.monitorReady(w) {
+	if !s.monitorReady(w) {
 		return
+	}
+	p, _ := principalFrom(r.Context())
+	if p.User.Role != store.UserRoleAdmin {
+		sc, err := s.monitor.ScopeFor(r.Context(), p.User.ID)
+		if err != nil {
+			s.monitorError(w, r, err)
+			return
+		}
+		if sc == nil || !sc.CanAck {
+			writeError(w, http.StatusForbidden, "forbidden", "alleen voor beheerders")
+			return
+		}
+		if err := s.monitor.ProblemAllowed(r.Context(), sc, id); err != nil {
+			s.monitorError(w, r, err)
+			return
+		}
 	}
 	var in struct {
 		Message string `json:"message"`
@@ -274,7 +346,7 @@ func (s *Server) AckMonitorProblem(w http.ResponseWriter, r *http.Request, id uu
 }
 
 func (s *Server) ListMonitorHostValues(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	if !s.monitorReady(w) {
+	if !s.monitorHostVisible(w, r, id) {
 		return
 	}
 	v, err := s.monitor.LatestValues(r.Context(), id)
@@ -515,7 +587,7 @@ func (s *Server) SearchMonitorLogs(w http.ResponseWriter, r *http.Request, param
 }
 
 func (s *Server) GetMonitorProblemLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	if !s.monitorReady(w) {
+	if !s.monitorProblemVisible(w, r, id) {
 		return
 	}
 	v, err := s.monitor.ProblemLogs(r.Context(), id)
@@ -565,7 +637,7 @@ func (s *Server) DeleteMonitorLogRule(w http.ResponseWriter, r *http.Request, id
 }
 
 func (s *Server) GetMonitorHostGraph(w http.ResponseWriter, r *http.Request, id uuid.UUID, p gen.GetMonitorHostGraphParams) {
-	if !s.monitorReady(w) {
+	if !s.monitorHostVisible(w, r, id) {
 		return
 	}
 	rng := "1d"
@@ -640,7 +712,7 @@ func (s *Server) ListMonitorRemedyRuns(w http.ResponseWriter, r *http.Request, p
 }
 
 func (s *Server) GetMonitorProblemRemedy(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	if !s.monitorReady(w) {
+	if !s.monitorProblemVisible(w, r, id) {
 		return
 	}
 	v, err := s.monitor.ProblemRemedy(r.Context(), id)
@@ -708,7 +780,7 @@ func (s *Server) DeleteMonitorDiscoveryRule(w http.ResponseWriter, r *http.Reque
 }
 
 func (s *Server) GetMonitorHostDiscovery(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	if !s.monitorReady(w) {
+	if !s.monitorHostVisible(w, r, id) {
 		return
 	}
 	v, err := s.monitor.HostDiscovery(r.Context(), id)
@@ -971,4 +1043,39 @@ func (s *Server) GetMonitorServiceSLA(w http.ResponseWriter, r *http.Request, id
 	}
 	v, err := s.monitor.ServiceSLA(r.Context(), id, days)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) ListMonitorAccess(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.monitorAdmin(w, r); !ok {
+		return
+	}
+	v, err := s.monitor.ListAccess(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) PutMonitorAccess(w http.ResponseWriter, r *http.Request, userID uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.UserAccessInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveAccess(r.Context(), actor, userID, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) GetMyMonitorAccess(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	p, _ := principalFrom(r.Context())
+	out := map[string]bool{"restricted": false, "can_ack": p.User.Role == store.UserRoleAdmin}
+	if !out["can_ack"] {
+		sc, err := s.monitor.ScopeFor(r.Context(), p.User.ID)
+		if err != nil {
+			s.monitorError(w, r, err)
+			return
+		}
+		out["restricted"], out["can_ack"] = sc.Restricted(), sc != nil && sc.CanAck
+	}
+	writeJSON(w, http.StatusOK, out)
 }

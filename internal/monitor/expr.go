@@ -709,6 +709,7 @@ var functions = map[string]funcSpec{
 	"last_foreach": {item: true}, "avg_foreach": {item: true}, "min_foreach": {item: true}, "max_foreach": {item: true},
 	"sum_foreach": {item: true}, "count_foreach": {item: true},
 	"change": {item: true}, "find": {item: true}, "fuzzytime": {item: true}, "length": {item: true, either: true},
+	"forecast": {item: true}, "timeleft": {item: true}, "anomaly": {item: true},
 	"abs": {}, "between": {}, "in": {},
 }
 
@@ -866,6 +867,8 @@ func (n *funcNode) eval(c *evalCtx) value {
 			return unknownValue()
 		}
 		return boolVal(match(hist[0].Value, arg(1).String(), arg(2).String()))
+	case "forecast", "timeleft", "anomaly":
+		return analyseHistory(c, n, hist)
 	case "count":
 		d, k, ok := window(c, n.args, 0)
 		if !ok {
@@ -1059,4 +1062,64 @@ func ValidRanges(list string) bool {
 		}
 	}
 	return true
+}
+
+// analyseHistory evaluates the analysis functions on the values of the
+// last day the engine keeps:
+//
+//	forecast(/host/key,period,time)     value expected time seconds from now
+//	timeleft(/host/key,period,limit)    seconds until the value reaches limit
+//	                                    (-1: not heading there)
+//	anomaly(/host/key,period)           how many robust standard deviations
+//	                                    the last value is from the period
+//
+// forecast and timeleft fit a straight line through the period; anomaly
+// compares the last value with the median of the others.
+func analyseHistory(c *evalCtx, n *funcNode, hist []Sample) value {
+	d, k, ok := window(c, n.args, 0)
+	if !ok {
+		return unknownValue()
+	}
+	sel := selectSamples(c, hist, d, k)
+	vs := make([]float64, 0, len(sel))
+	ts := make([]float64, 0, len(sel))
+	for _, s := range sel {
+		f, err := strconv.ParseFloat(s.Value, 64)
+		if err != nil {
+			return unknownValue()
+		}
+		vs = append(vs, f)
+		ts = append(ts, float64(s.At.UnixNano())/1e9)
+	}
+	now := float64(c.now.UnixNano()) / 1e9
+	switch n.name {
+	case "anomaly":
+		if len(vs) < 5 {
+			return unknownValue()
+		}
+		rest := vs[1:]
+		m := median(rest)
+		return num(round2((vs[0] - m) / minScale(robustScale(rest), m)))
+	case "forecast", "timeleft":
+		if len(n.args) < 2 {
+			return unknownValue()
+		}
+		xv := n.args[1].eval(c)
+		x, ok := xv.asNum()
+		if xv.isStr {
+			x, ok = parseNumber(xv.String())
+		}
+		if !ok {
+			return unknownValue()
+		}
+		a, b, _, ok := linearFit(ts, vs)
+		if !ok {
+			return unknownValue()
+		}
+		if n.name == "forecast" {
+			return num(a + b*(now+x))
+		}
+		return num(math.Round(timeLeft(a, b, now, x)))
+	}
+	return unknownValue()
 }

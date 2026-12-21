@@ -4266,6 +4266,51 @@ func (e MonAlertDeliveriesOutcomesOutcome) Valid() bool {
 	}
 }
 
+// Defines values for MonAnalysisInputRange.
+const (
+	MonAnalysisInputRangeN1d  MonAnalysisInputRange = "1d"
+	MonAnalysisInputRangeN30d MonAnalysisInputRange = "30d"
+	MonAnalysisInputRangeN7d  MonAnalysisInputRange = "7d"
+	MonAnalysisInputRangeN90d MonAnalysisInputRange = "90d"
+)
+
+// Valid indicates whether the value is a known member of the MonAnalysisInputRange enum.
+func (e MonAnalysisInputRange) Valid() bool {
+	switch e {
+	case MonAnalysisInputRangeN1d:
+		return true
+	case MonAnalysisInputRangeN30d:
+		return true
+	case MonAnalysisInputRangeN7d:
+		return true
+	case MonAnalysisInputRangeN90d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonAnomalySeasonal.
+const (
+	MonAnomalySeasonalDaily  MonAnomalySeasonal = "daily"
+	MonAnomalySeasonalNone   MonAnomalySeasonal = "none"
+	MonAnomalySeasonalWeekly MonAnomalySeasonal = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the MonAnomalySeasonal enum.
+func (e MonAnomalySeasonal) Valid() bool {
+	switch e {
+	case MonAnomalySeasonalDaily:
+		return true
+	case MonAnomalySeasonalNone:
+		return true
+	case MonAnomalySeasonalWeekly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonBIExportFormat.
 const (
 	MonBIExportFormatCsv     MonBIExportFormat = "csv"
@@ -4428,6 +4473,48 @@ func (e MonBuiltinKeyGroup) Valid() bool {
 	case MonBuiltinKeyGroupPbs:
 		return true
 	case MonBuiltinKeyGroupProxmox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonCorrelationInputRange.
+const (
+	MonCorrelationInputRangeN1d  MonCorrelationInputRange = "1d"
+	MonCorrelationInputRangeN30d MonCorrelationInputRange = "30d"
+	MonCorrelationInputRangeN7d  MonCorrelationInputRange = "7d"
+	MonCorrelationInputRangeN90d MonCorrelationInputRange = "90d"
+)
+
+// Valid indicates whether the value is a known member of the MonCorrelationInputRange enum.
+func (e MonCorrelationInputRange) Valid() bool {
+	switch e {
+	case MonCorrelationInputRangeN1d:
+		return true
+	case MonCorrelationInputRangeN30d:
+		return true
+	case MonCorrelationInputRangeN7d:
+		return true
+	case MonCorrelationInputRangeN90d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonCorrelationInputWithin.
+const (
+	MonCorrelationInputWithinAll  MonCorrelationInputWithin = "all"
+	MonCorrelationInputWithinHost MonCorrelationInputWithin = "host"
+)
+
+// Valid indicates whether the value is a known member of the MonCorrelationInputWithin enum.
+func (e MonCorrelationInputWithin) Valid() bool {
+	switch e {
+	case MonCorrelationInputWithinAll:
+		return true
+	case MonCorrelationInputWithinHost:
 		return true
 	default:
 		return false
@@ -4610,19 +4697,19 @@ func (e MonDeviceInputSnmpPrivproto) Valid() bool {
 
 // Defines values for MonDeviceInputSnmpSeclevel.
 const (
-	AuthNoPriv   MonDeviceInputSnmpSeclevel = "authNoPriv"
-	AuthPriv     MonDeviceInputSnmpSeclevel = "authPriv"
-	NoAuthNoPriv MonDeviceInputSnmpSeclevel = "noAuthNoPriv"
+	MonDeviceInputSnmpSeclevelAuthNoPriv   MonDeviceInputSnmpSeclevel = "authNoPriv"
+	MonDeviceInputSnmpSeclevelAuthPriv     MonDeviceInputSnmpSeclevel = "authPriv"
+	MonDeviceInputSnmpSeclevelNoAuthNoPriv MonDeviceInputSnmpSeclevel = "noAuthNoPriv"
 )
 
 // Valid indicates whether the value is a known member of the MonDeviceInputSnmpSeclevel enum.
 func (e MonDeviceInputSnmpSeclevel) Valid() bool {
 	switch e {
-	case AuthNoPriv:
+	case MonDeviceInputSnmpSeclevelAuthNoPriv:
 		return true
-	case AuthPriv:
+	case MonDeviceInputSnmpSeclevelAuthPriv:
 		return true
-	case NoAuthNoPriv:
+	case MonDeviceInputSnmpSeclevelNoAuthNoPriv:
 		return true
 	default:
 		return false
@@ -5232,6 +5319,60 @@ func (e MonMaintenancePeriodType) Valid() bool {
 	}
 }
 
+// Defines values for MonMap3DLinkKind.
+const (
+	MonMap3DLinkKindCluster MonMap3DLinkKind = "cluster"
+	MonMap3DLinkKindGateway MonMap3DLinkKind = "gateway"
+	MonMap3DLinkKindMember  MonMap3DLinkKind = "member"
+	MonMap3DLinkKindProxy   MonMap3DLinkKind = "proxy"
+)
+
+// Valid indicates whether the value is a known member of the MonMap3DLinkKind enum.
+func (e MonMap3DLinkKind) Valid() bool {
+	switch e {
+	case MonMap3DLinkKindCluster:
+		return true
+	case MonMap3DLinkKindGateway:
+		return true
+	case MonMap3DLinkKindMember:
+		return true
+	case MonMap3DLinkKindProxy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonMap3DNodeKind.
+const (
+	MonMap3DNodeKindCluster  MonMap3DNodeKind = "cluster"
+	MonMap3DNodeKindDevice   MonMap3DNodeKind = "device"
+	MonMap3DNodeKindFirewall MonMap3DNodeKind = "firewall"
+	MonMap3DNodeKindHost     MonMap3DNodeKind = "host"
+	MonMap3DNodeKindNetwork  MonMap3DNodeKind = "network"
+	MonMap3DNodeKindProxy    MonMap3DNodeKind = "proxy"
+)
+
+// Valid indicates whether the value is a known member of the MonMap3DNodeKind enum.
+func (e MonMap3DNodeKind) Valid() bool {
+	switch e {
+	case MonMap3DNodeKindCluster:
+		return true
+	case MonMap3DNodeKindDevice:
+		return true
+	case MonMap3DNodeKindFirewall:
+		return true
+	case MonMap3DNodeKindHost:
+		return true
+	case MonMap3DNodeKindNetwork:
+		return true
+	case MonMap3DNodeKindProxy:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonMapElementKind.
 const (
 	MonMapElementKindCluster MonMapElementKind = "cluster"
@@ -5546,10 +5687,11 @@ func (e MonReportInputPeriod) Valid() bool {
 
 // Defines values for MonScriptInterpreter.
 const (
-	MonScriptInterpreterBash    MonScriptInterpreter = "bash"
-	MonScriptInterpreterNode    MonScriptInterpreter = "node"
-	MonScriptInterpreterPython3 MonScriptInterpreter = "python3"
-	MonScriptInterpreterSh      MonScriptInterpreter = "sh"
+	MonScriptInterpreterBash       MonScriptInterpreter = "bash"
+	MonScriptInterpreterNode       MonScriptInterpreter = "node"
+	MonScriptInterpreterPowershell MonScriptInterpreter = "powershell"
+	MonScriptInterpreterPython3    MonScriptInterpreter = "python3"
+	MonScriptInterpreterSh         MonScriptInterpreter = "sh"
 )
 
 // Valid indicates whether the value is a known member of the MonScriptInterpreter enum.
@@ -5558,6 +5700,8 @@ func (e MonScriptInterpreter) Valid() bool {
 	case MonScriptInterpreterBash:
 		return true
 	case MonScriptInterpreterNode:
+		return true
+	case MonScriptInterpreterPowershell:
 		return true
 	case MonScriptInterpreterPython3:
 		return true
@@ -5570,10 +5714,11 @@ func (e MonScriptInterpreter) Valid() bool {
 
 // Defines values for MonScriptInputInterpreter.
 const (
-	MonScriptInputInterpreterBash    MonScriptInputInterpreter = "bash"
-	MonScriptInputInterpreterNode    MonScriptInputInterpreter = "node"
-	MonScriptInputInterpreterPython3 MonScriptInputInterpreter = "python3"
-	MonScriptInputInterpreterSh      MonScriptInputInterpreter = "sh"
+	MonScriptInputInterpreterBash       MonScriptInputInterpreter = "bash"
+	MonScriptInputInterpreterNode       MonScriptInputInterpreter = "node"
+	MonScriptInputInterpreterPowershell MonScriptInputInterpreter = "powershell"
+	MonScriptInputInterpreterPython3    MonScriptInputInterpreter = "python3"
+	MonScriptInputInterpreterSh         MonScriptInputInterpreter = "sh"
 )
 
 // Valid indicates whether the value is a known member of the MonScriptInputInterpreter enum.
@@ -5582,6 +5727,8 @@ func (e MonScriptInputInterpreter) Valid() bool {
 	case MonScriptInputInterpreterBash:
 		return true
 	case MonScriptInputInterpreterNode:
+		return true
+	case MonScriptInputInterpreterPowershell:
 		return true
 	case MonScriptInputInterpreterPython3:
 		return true
@@ -5622,6 +5769,48 @@ func (e MonServiceInputAlgorithm) Valid() bool {
 	case MonServiceInputAlgorithmAll:
 		return true
 	case MonServiceInputAlgorithmWorst:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonSubnetSNMPSeclevel.
+const (
+	MonSubnetSNMPSeclevelAuthNoPriv   MonSubnetSNMPSeclevel = "authNoPriv"
+	MonSubnetSNMPSeclevelAuthPriv     MonSubnetSNMPSeclevel = "authPriv"
+	MonSubnetSNMPSeclevelNoAuthNoPriv MonSubnetSNMPSeclevel = "noAuthNoPriv"
+)
+
+// Valid indicates whether the value is a known member of the MonSubnetSNMPSeclevel enum.
+func (e MonSubnetSNMPSeclevel) Valid() bool {
+	switch e {
+	case MonSubnetSNMPSeclevelAuthNoPriv:
+		return true
+	case MonSubnetSNMPSeclevelAuthPriv:
+		return true
+	case MonSubnetSNMPSeclevelNoAuthNoPriv:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonSubnetSNMPVersion.
+const (
+	MonSubnetSNMPVersionN1  MonSubnetSNMPVersion = "1"
+	MonSubnetSNMPVersionN2c MonSubnetSNMPVersion = "2c"
+	MonSubnetSNMPVersionN3  MonSubnetSNMPVersion = "3"
+)
+
+// Valid indicates whether the value is a known member of the MonSubnetSNMPVersion enum.
+func (e MonSubnetSNMPVersion) Valid() bool {
+	switch e {
+	case MonSubnetSNMPVersionN1:
+		return true
+	case MonSubnetSNMPVersionN2c:
+		return true
+	case MonSubnetSNMPVersionN3:
 		return true
 	default:
 		return false
@@ -8115,6 +8304,27 @@ func (e GetMapParamsLayer) Valid() bool {
 	case GetMapParamsLayerNetwork:
 		return true
 	case GetMapParamsLayerPhysical:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListMonitorRelatedProblemsParamsRange.
+const (
+	ListMonitorRelatedProblemsParamsRangeN30d ListMonitorRelatedProblemsParamsRange = "30d"
+	ListMonitorRelatedProblemsParamsRangeN7d  ListMonitorRelatedProblemsParamsRange = "7d"
+	ListMonitorRelatedProblemsParamsRangeN90d ListMonitorRelatedProblemsParamsRange = "90d"
+)
+
+// Valid indicates whether the value is a known member of the ListMonitorRelatedProblemsParamsRange enum.
+func (e ListMonitorRelatedProblemsParamsRange) Valid() bool {
+	switch e {
+	case ListMonitorRelatedProblemsParamsRangeN30d:
+		return true
+	case ListMonitorRelatedProblemsParamsRangeN7d:
+		return true
+	case ListMonitorRelatedProblemsParamsRangeN90d:
 		return true
 	default:
 		return false
@@ -18096,6 +18306,21 @@ type MonActionTest struct {
 	Channels []string `json:"channels"`
 }
 
+// MonAgentKey defines model for MonAgentKey.
+type MonAgentKey struct {
+	AgentVersion string    `json:"agent_version"`
+	CreatedAt    time.Time `json:"created_at"`
+	CreatedBy    string    `json:"created_by"`
+
+	// Hint The start of the key
+	Hint        string                       `json:"hint"`
+	HostId      openapi_types.UUID           `json:"host_id"`
+	Hostname    string                       `json:"hostname"`
+	LastAddress string                       `json:"last_address"`
+	LastSeen    nullable.Nullable[time.Time] `json:"last_seen"`
+	Os          string                       `json:"os"`
+}
+
 // MonAlertDeliveries defines model for MonAlertDeliveries.
 type MonAlertDeliveries struct {
 	Deliveries []struct {
@@ -18124,6 +18349,54 @@ type MonAlertTest struct {
 	Channels    []string  `json:"channels"`
 	Ref         string    `json:"ref"`
 }
+
+// MonAnalysisInput defines model for MonAnalysisInput.
+type MonAnalysisInput struct {
+	// HorizonDays Forecast horizon in days, 1-365 (default 30)
+	HorizonDays *int                  `json:"horizon_days,omitempty"`
+	HostIds     *[]openapi_types.UUID `json:"host_ids,omitempty"`
+
+	// Key Key pattern, * as wildcard; empty = all numeric items
+	Key   *string                `json:"key,omitempty"`
+	Range *MonAnalysisInputRange `json:"range,omitempty"`
+
+	// Sensitivity Robust standard deviations for an anomaly, 2-20 (default 4)
+	Sensitivity *float32 `json:"sensitivity,omitempty"`
+	Tag         *string  `json:"tag,omitempty"`
+	Value       *string  `json:"value,omitempty"`
+}
+
+// MonAnalysisInputRange defines model for MonAnalysisInput.Range.
+type MonAnalysisInputRange string
+
+// MonAnalysisResult defines model for MonAnalysisResult.
+type MonAnalysisResult struct {
+	Anomalies []MonAnomaly  `json:"anomalies"`
+	Forecasts []MonForecast `json:"forecasts"`
+	From      time.Time     `json:"from"`
+	Series    int           `json:"series"`
+	Source    string        `json:"source"`
+	Step      int64         `json:"step"`
+	To        time.Time     `json:"to"`
+	Truncated bool          `json:"truncated"`
+}
+
+// MonAnomaly defines model for MonAnomaly.
+type MonAnomaly struct {
+	At       time.Time          `json:"at"`
+	Expected float32            `json:"expected"`
+	Host     string             `json:"host"`
+	HostId   openapi_types.UUID `json:"host_id"`
+	Key      string             `json:"key"`
+	Name     string             `json:"name"`
+	Score    float32            `json:"score"`
+	Seasonal MonAnomalySeasonal `json:"seasonal"`
+	Units    string             `json:"units"`
+	Value    float32            `json:"value"`
+}
+
+// MonAnomalySeasonal defines model for MonAnomaly.Seasonal.
+type MonAnomalySeasonal string
 
 // MonAvailabilityRow defines model for MonAvailabilityRow.
 type MonAvailabilityRow struct {
@@ -18267,6 +18540,47 @@ type MonCompareReport struct {
 	ZabbixVersion string           `json:"zabbix_version"`
 }
 
+// MonCorrelation defines model for MonCorrelation.
+type MonCorrelation struct {
+	Host   string             `json:"host"`
+	HostId openapi_types.UUID `json:"host_id"`
+	Key    string             `json:"key"`
+
+	// Lag Seconds; positive when this item follows the chosen one
+	Lag    int64   `json:"lag"`
+	Name   string  `json:"name"`
+	Points int     `json:"points"`
+	R      float32 `json:"r"`
+	Units  string  `json:"units"`
+}
+
+// MonCorrelationInput defines model for MonCorrelationInput.
+type MonCorrelationInput struct {
+	HostId openapi_types.UUID `json:"host_id"`
+	Key    string             `json:"key"`
+
+	// Min Smallest absolute correlation, 0.3-1 (default 0.6)
+	Min    *float32                   `json:"min,omitempty"`
+	Range  *MonCorrelationInputRange  `json:"range,omitempty"`
+	Within *MonCorrelationInputWithin `json:"within,omitempty"`
+}
+
+// MonCorrelationInputRange defines model for MonCorrelationInput.Range.
+type MonCorrelationInputRange string
+
+// MonCorrelationInputWithin defines model for MonCorrelationInput.Within.
+type MonCorrelationInputWithin string
+
+// MonCorrelationResult defines model for MonCorrelationResult.
+type MonCorrelationResult struct {
+	Compared  int              `json:"compared"`
+	From      time.Time        `json:"from"`
+	Items     []MonCorrelation `json:"items"`
+	Step      int64            `json:"step"`
+	To        time.Time        `json:"to"`
+	Truncated bool             `json:"truncated"`
+}
+
 // MonDashAnnotation defines model for MonDashAnnotation.
 type MonDashAnnotation struct {
 	At       time.Time                    `json:"at"`
@@ -18355,8 +18669,9 @@ type MonDashboardInput struct {
 
 // MonDevice defines model for MonDevice.
 type MonDevice struct {
-	Host      MonHost  `json:"host"`
-	Templates []string `json:"templates"`
+	AgentKey  *MonNewAgentKey `json:"agent_key,omitempty"`
+	Host      MonHost         `json:"host"`
+	Templates []string        `json:"templates"`
 }
 
 // MonDeviceInput defines model for MonDeviceInput.
@@ -18387,6 +18702,9 @@ type MonDeviceInput struct {
 		StatusOk *string `json:"status_ok,omitempty"`
 		Url      string  `json:"url"`
 	}] `json:"web,omitempty"`
+
+	// Windows A Windows machine with the monitoring agent; the answer holds its key once
+	Windows *bool `json:"windows,omitempty"`
 }
 
 // MonDeviceInputSnmpAuthproto defines model for MonDeviceInput.Snmp.Authproto.
@@ -18529,6 +18847,21 @@ type MonFirewallView struct {
 
 	// Totals Lines per action
 	Totals map[string]int64 `json:"totals"`
+}
+
+// MonForecast defines model for MonForecast.
+type MonForecast struct {
+	Current     float32            `json:"current"`
+	DaysLeft    *float32           `json:"days_left,omitempty"`
+	Host        string             `json:"host"`
+	HostId      openapi_types.UUID `json:"host_id"`
+	Key         string             `json:"key"`
+	Limit       *float32           `json:"limit,omitempty"`
+	Name        string             `json:"name"`
+	Predicted   float32            `json:"predicted"`
+	R2          float32            `json:"r2"`
+	SlopePerDay float32            `json:"slope_per_day"`
+	Units       string             `json:"units"`
 }
 
 // MonGraph defines model for MonGraph.
@@ -19030,6 +19363,56 @@ type MonMap struct {
 	Width       int                `json:"width"`
 }
 
+// MonMap3D defines model for MonMap3D.
+type MonMap3D struct {
+	Layers    []MonMap3DLayer `json:"layers"`
+	Links     []MonMap3DLink  `json:"links"`
+	Nodes     []MonMap3DNode  `json:"nodes"`
+	Truncated bool            `json:"truncated"`
+}
+
+// MonMap3DLayer defines model for MonMap3DLayer.
+type MonMap3DLayer struct {
+	Cidr    string `json:"cidr"`
+	Devices int    `json:"devices"`
+	Hosts   int    `json:"hosts"`
+	Id      string `json:"id"`
+	Label   string `json:"label"`
+
+	// Severity Worst open problem of its hosts, -1 = none
+	Severity int  `json:"severity"`
+	Vlan     *int `json:"vlan,omitempty"`
+}
+
+// MonMap3DLink defines model for MonMap3DLink.
+type MonMap3DLink struct {
+	From string           `json:"from"`
+	Kind MonMap3DLinkKind `json:"kind"`
+	To   string           `json:"to"`
+}
+
+// MonMap3DLinkKind defines model for MonMap3DLink.Kind.
+type MonMap3DLinkKind string
+
+// MonMap3DNode defines model for MonMap3DNode.
+type MonMap3DNode struct {
+	Address string           `json:"address"`
+	Detail  string           `json:"detail"`
+	Enabled bool             `json:"enabled"`
+	Id      string           `json:"id"`
+	Kind    MonMap3DNodeKind `json:"kind"`
+	Label   string           `json:"label"`
+
+	// Layer Layer id; empty between layers
+	Layer    string              `json:"layer"`
+	Problems int                 `json:"problems"`
+	Ref      *openapi_types.UUID `json:"ref,omitempty"`
+	Severity int                 `json:"severity"`
+}
+
+// MonMap3DNodeKind defines model for MonMap3DNode.Kind.
+type MonMap3DNodeKind string
+
 // MonMapElement defines model for MonMapElement.
 type MonMapElement struct {
 	Id    string            `json:"id"`
@@ -19327,6 +19710,24 @@ type MonNetView struct {
 	Sweeps []MonNetSweep `json:"sweeps"`
 }
 
+// MonNewAgentKey defines model for MonNewAgentKey.
+type MonNewAgentKey struct {
+	AgentVersion string    `json:"agent_version"`
+	CreatedAt    time.Time `json:"created_at"`
+	CreatedBy    string    `json:"created_by"`
+
+	// Hint The start of the key
+	Hint     string             `json:"hint"`
+	HostId   openapi_types.UUID `json:"host_id"`
+	Hostname string             `json:"hostname"`
+
+	// Key The key in full; shown only now
+	Key         string                       `json:"key"`
+	LastAddress string                       `json:"last_address"`
+	LastSeen    nullable.Nullable[time.Time] `json:"last_seen"`
+	Os          string                       `json:"os"`
+}
+
 // MonNoiseRow defines model for MonNoiseRow.
 type MonNoiseRow struct {
 	Acked      int     `json:"acked"`
@@ -19399,6 +19800,18 @@ type MonProblemComment struct {
 	Closed  bool      `json:"closed"`
 	Message string    `json:"message"`
 	User    string    `json:"user"`
+}
+
+// MonProblemPair defines model for MonProblemPair.
+type MonProblemPair struct {
+	Confidence  float32 `json:"confidence"`
+	First       string  `json:"first"`
+	FirstCount  int     `json:"first_count"`
+	FirstHost   string  `json:"first_host"`
+	Second      string  `json:"second"`
+	SecondCount int     `json:"second_count"`
+	SecondHost  string  `json:"second_host"`
+	Together    int     `json:"together"`
 }
 
 // MonProxy defines model for MonProxy.
@@ -19724,6 +20137,104 @@ type MonStep struct {
 	// Type Zabbix preprocessing type: MULTIPLIER, CHANGE_PER_SECOND, REGEX, JSONPATH, JAVASCRIPT, PROMETHEUS_PATTERN, ...
 	Type string `json:"type"`
 }
+
+// MonSubnetDevice defines model for MonSubnetDevice.
+type MonSubnetDevice struct {
+	Dns       string                                `json:"dns"`
+	FirstSeen time.Time                             `json:"first_seen"`
+	HostId    nullable.Nullable[openapi_types.UUID] `json:"host_id"`
+	HostName  string                                `json:"host_name"`
+	Icmp      bool                                  `json:"icmp"`
+	Id        openapi_types.UUID                    `json:"id"`
+	Ip        string                                `json:"ip"`
+	LastSeen  time.Time                             `json:"last_seen"`
+	Ports     []int                                 `json:"ports"`
+	RuleId    openapi_types.UUID                    `json:"rule_id"`
+	SnmpDescr string                                `json:"snmp_descr"`
+	SnmpName  string                                `json:"snmp_name"`
+	SnmpOid   string                                `json:"snmp_oid"`
+	Up        bool                                  `json:"up"`
+}
+
+// MonSubnetRule defines model for MonSubnetRule.
+type MonSubnetRule struct {
+	AddHosts         bool                             `json:"add_hosts"`
+	Cidr             string                           `json:"cidr"`
+	CreatedAt        time.Time                        `json:"created_at"`
+	DisableAfterDays int                              `json:"disable_after_days"`
+	Enabled          bool                             `json:"enabled"`
+	Exclude          []string                         `json:"exclude"`
+	Found            int                              `json:"found"`
+	Id               openapi_types.UUID               `json:"id"`
+	IntervalMinutes  int                              `json:"interval_minutes"`
+	LastError        string                           `json:"last_error"`
+	LastProxy        string                           `json:"last_proxy"`
+	LastRunAt        nullable.Nullable[time.Time]     `json:"last_run_at"`
+	LastTookMs       float32                          `json:"last_took_ms"`
+	Name             string                           `json:"name"`
+	Ports            []int                            `json:"ports"`
+	Proxy            string                           `json:"proxy"`
+	Snmp             nullable.Nullable[MonSubnetSNMP] `json:"snmp"`
+	Tags             []MonTag                         `json:"tags"`
+	Up               int                              `json:"up"`
+}
+
+// MonSubnetRuleInput defines model for MonSubnetRuleInput.
+type MonSubnetRuleInput struct {
+	// AddHosts Add new addresses as hosts with the ping and SNMP templates
+	AddHosts *bool `json:"add_hosts,omitempty"`
+
+	// Cidr Example: 192.0.2.0/24
+	Cidr string `json:"cidr"`
+
+	// DisableAfterDays Disable hosts the rule added after this many days away; 0 never
+	DisableAfterDays *int  `json:"disable_after_days,omitempty"`
+	Enabled          *bool `json:"enabled,omitempty"`
+
+	// Exclude Addresses or networks to skip
+	Exclude *[]string `json:"exclude,omitempty"`
+
+	// IntervalMinutes 5 to 10080; 0 means 60
+	IntervalMinutes *int   `json:"interval_minutes,omitempty"`
+	Name            string `json:"name"`
+
+	// Ports TCP ports to try, at most 32
+	Ports *[]int `json:"ports,omitempty"`
+
+	// Proxy Empty: a proxy in that network, else any
+	Proxy *string                          `json:"proxy,omitempty"`
+	Snmp  nullable.Nullable[MonSubnetSNMP] `json:"snmp,omitempty"`
+	Tags  *[]MonTag                        `json:"tags,omitempty"`
+}
+
+// MonSubnetRun defines model for MonSubnetRun.
+type MonSubnetRun struct {
+	Added  int     `json:"added"`
+	Error  *string `json:"error,omitempty"`
+	Found  int     `json:"found"`
+	Gone   int     `json:"gone"`
+	New    int     `json:"new"`
+	Proxy  string  `json:"proxy"`
+	TookMs float32 `json:"took_ms"`
+}
+
+// MonSubnetSNMP defines model for MonSubnetSNMP.
+type MonSubnetSNMP struct {
+	Authpass  *string                `json:"authpass,omitempty"`
+	Authproto *string                `json:"authproto,omitempty"`
+	Community *string                `json:"community,omitempty"`
+	Privpass  *string                `json:"privpass,omitempty"`
+	Privproto *string                `json:"privproto,omitempty"`
+	Seclevel  *MonSubnetSNMPSeclevel `json:"seclevel,omitempty"`
+	Secname   *string                `json:"secname,omitempty"`
+	Version   *MonSubnetSNMPVersion  `json:"version,omitempty"`
+}
+
+// MonSubnetSNMPSeclevel defines model for MonSubnetSNMP.Seclevel.
+type MonSubnetSNMPSeclevel string
+
+// MonSubnetSNMPVersion defines model for MonSubnetSNMP.Version.
+type MonSubnetSNMPVersion string
 
 // MonSwitchHost defines model for MonSwitchHost.
 type MonSwitchHost struct {
@@ -26051,6 +26562,15 @@ type GetMonitorAlertDeliveriesParams struct {
 	Ref string `form:"ref" json:"ref"`
 }
 
+// ListMonitorRelatedProblemsParams defines parameters for ListMonitorRelatedProblems.
+type ListMonitorRelatedProblemsParams struct {
+	Range  *ListMonitorRelatedProblemsParamsRange `form:"range,omitempty" json:"range,omitempty"`
+	Window *int                                   `form:"window,omitempty" json:"window,omitempty"`
+}
+
+// ListMonitorRelatedProblemsParamsRange defines parameters for ListMonitorRelatedProblems.
+type ListMonitorRelatedProblemsParamsRange string
+
 // GetMonitorFirewallLogsParams defines parameters for GetMonitorFirewallLogs.
 type GetMonitorFirewallLogsParams struct {
 	Window *GetMonitorFirewallLogsParamsWindow `form:"window,omitempty" json:"window,omitempty"`
@@ -27262,6 +27782,12 @@ type CreateMonitorActionJSONRequestBody = MonActionInput
 // UpdateMonitorActionJSONRequestBody defines body for UpdateMonitorAction for application/json ContentType.
 type UpdateMonitorActionJSONRequestBody = MonActionInput
 
+// AnalyzeMonitorJSONRequestBody defines body for AnalyzeMonitor for application/json ContentType.
+type AnalyzeMonitorJSONRequestBody = MonAnalysisInput
+
+// CorrelateMonitorJSONRequestBody defines body for CorrelateMonitor for application/json ContentType.
+type CorrelateMonitorJSONRequestBody = MonCorrelationInput
+
 // CreateMonitorBIExportJSONRequestBody defines body for CreateMonitorBIExport for application/json ContentType.
 type CreateMonitorBIExportJSONRequestBody = MonBIExportInput
 
@@ -27381,6 +27907,12 @@ type UpdateMonitorServiceJSONRequestBody = MonServiceInput
 
 // PutMonitorSettingsJSONRequestBody defines body for PutMonitorSettings for application/json ContentType.
 type PutMonitorSettingsJSONRequestBody = MonSettings
+
+// CreateMonitorSubnetRuleJSONRequestBody defines body for CreateMonitorSubnetRule for application/json ContentType.
+type CreateMonitorSubnetRuleJSONRequestBody = MonSubnetRuleInput
+
+// UpdateMonitorSubnetRuleJSONRequestBody defines body for UpdateMonitorSubnetRule for application/json ContentType.
+type UpdateMonitorSubnetRuleJSONRequestBody = MonSubnetRuleInput
 
 // SwitchMonitorHostsJSONRequestBody defines body for SwitchMonitorHosts for application/json ContentType.
 type SwitchMonitorHostsJSONRequestBody = MonSwitchInput
@@ -29091,6 +29623,15 @@ type ServerInterface interface {
 	// GetMonitorAlertDeliveries What the notifications did with an alarm (a test alarm or a problem id) and its deliveries per channel (plugin monitoring)
 	// (GET /monitor/alert-deliveries)
 	GetMonitorAlertDeliveries(w http.ResponseWriter, r *http.Request, params GetMonitorAlertDeliveriesParams)
+	// AnalyzeMonitor Anomalies and forecasts in the stored values of the hosts the user may see (plugin monitoring)
+	// (POST /monitor/analysis)
+	AnalyzeMonitor(w http.ResponseWriter, r *http.Request)
+	// CorrelateMonitor Items whose changes go together with one item, with lag (plugin monitoring)
+	// (POST /monitor/analysis/correlate)
+	CorrelateMonitor(w http.ResponseWriter, r *http.Request)
+	// ListMonitorRelatedProblems Problems that often open together (plugin monitoring)
+	// (GET /monitor/analysis/related-problems)
+	ListMonitorRelatedProblems(w http.ResponseWriter, r *http.Request, params ListMonitorRelatedProblemsParams)
 	// ListMonitorBIExports Scheduled CSV/Parquet exports of the BI tables with their files (admin, plugin monitoring)
 	// (GET /monitor/bi-exports)
 	ListMonitorBIExports(w http.ResponseWriter, r *http.Request)
@@ -29157,6 +29698,15 @@ type ServerInterface interface {
 	// UpdateMonitorHost Change a host; for a node only mode, macros, tags and enabled (admin, plugin monitoring)
 	// (PUT /monitor/hosts/{hostId})
 	UpdateMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// DeleteMonitorAgentKey Revoke the key of the monitoring agent of a host (admin)
+	// (DELETE /monitor/hosts/{hostId}/agent-key)
+	DeleteMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// GetMonitorAgentKey The key of the monitoring agent of a host, without the key itself; null when it has none (admin)
+	// (GET /monitor/hosts/{hostId}/agent-key)
+	GetMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
+	// CreateMonitorAgentKey Make a new key for the monitoring agent of a host without the ClusterForge agent; an older key stops working (admin)
+	// (POST /monitor/hosts/{hostId}/agent-key)
+	CreateMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
 	// CheckMonitorHost Read one item key for this host now, through its proxy (admin, plugin monitoring)
 	// (POST /monitor/hosts/{hostId}/check)
 	CheckMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID)
@@ -29229,6 +29779,9 @@ type ServerInterface interface {
 	// UpdateMonitorMaintenance Change a maintenance window (admin, plugin monitoring)
 	// (PUT /monitor/maintenances/{maintenanceId})
 	UpdateMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID)
+	// GetMonitorMap3D The network as one graph for the 3D map, within the hosts the user may see (plugin monitoring)
+	// (GET /monitor/map3d)
+	GetMonitorMap3D(w http.ResponseWriter, r *http.Request)
 	// ListMonitorMaps Network maps of the monitoring plugin, without element state
 	// (GET /monitor/maps)
 	ListMonitorMaps(w http.ResponseWriter, r *http.Request)
@@ -29403,6 +29956,27 @@ type ServerInterface interface {
 	// PutMonitorSettings Change the noise settings (admin, plugin monitoring)
 	// (PUT /monitor/settings)
 	PutMonitorSettings(w http.ResponseWriter, r *http.Request)
+	// AddMonitorSubnetDevice Add a found address as a host with the ping and SNMP templates that fit (admin)
+	// (POST /monitor/subnet-devices/{deviceId}/add)
+	AddMonitorSubnetDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID)
+	// ListMonitorSubnetRules The discovery rules per subnet, SNMP secrets masked (admin)
+	// (GET /monitor/subnets)
+	ListMonitorSubnetRules(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorSubnetRule Add a discovery rule for an IPv4 subnet up to /22 (admin)
+	// (POST /monitor/subnets)
+	CreateMonitorSubnetRule(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorSubnetRule Remove a discovery rule and what it found; hosts it added stay (admin)
+	// (DELETE /monitor/subnets/{ruleId})
+	DeleteMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+	// UpdateMonitorSubnetRule Change a discovery rule; a masked SNMP secret keeps the stored one (admin)
+	// (PUT /monitor/subnets/{ruleId})
+	UpdateMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+	// ListMonitorSubnetDevices The addresses a rule found (admin)
+	// (GET /monitor/subnets/{ruleId}/devices)
+	ListMonitorSubnetDevices(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+	// RunMonitorSubnetRule Scan the subnet of a rule now (up to two minutes) (admin)
+	// (POST /monitor/subnets/{ruleId}/run)
+	RunMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
 	// SwitchMonitorHosts Move the selected hosts to another mode in one go, or back to the mode they had before (undo); dry_run only reports (admin, plugin monitoring)
 	// (POST /monitor/switchover)
 	SwitchMonitorHosts(w http.ResponseWriter, r *http.Request)
@@ -32985,6 +33559,24 @@ func (_ Unimplemented) GetMonitorAlertDeliveries(w http.ResponseWriter, r *http.
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// AnalyzeMonitor Anomalies and forecasts in the stored values of the hosts the user may see (plugin monitoring)
+// (POST /monitor/analysis)
+func (_ Unimplemented) AnalyzeMonitor(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CorrelateMonitor Items whose changes go together with one item, with lag (plugin monitoring)
+// (POST /monitor/analysis/correlate)
+func (_ Unimplemented) CorrelateMonitor(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorRelatedProblems Problems that often open together (plugin monitoring)
+// (GET /monitor/analysis/related-problems)
+func (_ Unimplemented) ListMonitorRelatedProblems(w http.ResponseWriter, r *http.Request, params ListMonitorRelatedProblemsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMonitorBIExports Scheduled CSV/Parquet exports of the BI tables with their files (admin, plugin monitoring)
 // (GET /monitor/bi-exports)
 func (_ Unimplemented) ListMonitorBIExports(w http.ResponseWriter, r *http.Request) {
@@ -33114,6 +33706,24 @@ func (_ Unimplemented) DeleteMonitorHost(w http.ResponseWriter, r *http.Request,
 // UpdateMonitorHost Change a host; for a node only mode, macros, tags and enabled (admin, plugin monitoring)
 // (PUT /monitor/hosts/{hostId})
 func (_ Unimplemented) UpdateMonitorHost(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorAgentKey Revoke the key of the monitoring agent of a host (admin)
+// (DELETE /monitor/hosts/{hostId}/agent-key)
+func (_ Unimplemented) DeleteMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorAgentKey The key of the monitoring agent of a host, without the key itself; null when it has none (admin)
+// (GET /monitor/hosts/{hostId}/agent-key)
+func (_ Unimplemented) GetMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorAgentKey Make a new key for the monitoring agent of a host without the ClusterForge agent; an older key stops working (admin)
+// (POST /monitor/hosts/{hostId}/agent-key)
+func (_ Unimplemented) CreateMonitorAgentKey(w http.ResponseWriter, r *http.Request, hostId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33258,6 +33868,12 @@ func (_ Unimplemented) GetMonitorMaintenance(w http.ResponseWriter, r *http.Requ
 // UpdateMonitorMaintenance Change a maintenance window (admin, plugin monitoring)
 // (PUT /monitor/maintenances/{maintenanceId})
 func (_ Unimplemented) UpdateMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorMap3D The network as one graph for the 3D map, within the hosts the user may see (plugin monitoring)
+// (GET /monitor/map3d)
+func (_ Unimplemented) GetMonitorMap3D(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33606,6 +34222,48 @@ func (_ Unimplemented) GetMonitorSettings(w http.ResponseWriter, r *http.Request
 // PutMonitorSettings Change the noise settings (admin, plugin monitoring)
 // (PUT /monitor/settings)
 func (_ Unimplemented) PutMonitorSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddMonitorSubnetDevice Add a found address as a host with the ping and SNMP templates that fit (admin)
+// (POST /monitor/subnet-devices/{deviceId}/add)
+func (_ Unimplemented) AddMonitorSubnetDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorSubnetRules The discovery rules per subnet, SNMP secrets masked (admin)
+// (GET /monitor/subnets)
+func (_ Unimplemented) ListMonitorSubnetRules(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorSubnetRule Add a discovery rule for an IPv4 subnet up to /22 (admin)
+// (POST /monitor/subnets)
+func (_ Unimplemented) CreateMonitorSubnetRule(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorSubnetRule Remove a discovery rule and what it found; hosts it added stay (admin)
+// (DELETE /monitor/subnets/{ruleId})
+func (_ Unimplemented) DeleteMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorSubnetRule Change a discovery rule; a masked SNMP secret keeps the stored one (admin)
+// (PUT /monitor/subnets/{ruleId})
+func (_ Unimplemented) UpdateMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorSubnetDevices The addresses a rule found (admin)
+// (GET /monitor/subnets/{ruleId}/devices)
+func (_ Unimplemented) ListMonitorSubnetDevices(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RunMonitorSubnetRule Scan the subnet of a rule now (up to two minutes) (admin)
+// (POST /monitor/subnets/{ruleId}/run)
+func (_ Unimplemented) RunMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -47272,6 +47930,80 @@ func (siw *ServerInterfaceWrapper) GetMonitorAlertDeliveries(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// AnalyzeMonitor operation middleware
+func (siw *ServerInterfaceWrapper) AnalyzeMonitor(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnalyzeMonitor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CorrelateMonitor operation middleware
+func (siw *ServerInterfaceWrapper) CorrelateMonitor(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CorrelateMonitor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorRelatedProblems operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorRelatedProblems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMonitorRelatedProblemsParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "window" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "window", r.URL.Query(), &params.Window, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "window"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "window", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorRelatedProblems(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorBIExports operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorBIExports(w http.ResponseWriter, r *http.Request) {
 
@@ -47822,6 +48554,84 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorHost(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMonitorHost(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorAgentKey operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorAgentKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorAgentKey(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorAgentKey operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorAgentKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorAgentKey(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorAgentKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorAgentKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorAgentKey(w, r, hostId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -48451,6 +49261,20 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorMaintenance(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMonitorMaintenance(w, r, maintenanceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorMap3D operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorMap3D(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorMap3D(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -49840,6 +50664,164 @@ func (siw *ServerInterfaceWrapper) PutMonitorSettings(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutMonitorSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddMonitorSubnetDevice operation middleware
+func (siw *ServerInterfaceWrapper) AddMonitorSubnetDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deviceId" -------------
+	var deviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deviceId", chi.URLParam(r, "deviceId"), &deviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deviceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddMonitorSubnetDevice(w, r, deviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorSubnetRules operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorSubnetRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorSubnetRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorSubnetRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorSubnetRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorSubnetRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorSubnetRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorSubnetRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorSubnetRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorSubnetRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorSubnetRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorSubnetRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorSubnetDevices operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorSubnetDevices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorSubnetDevices(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunMonitorSubnetRule operation middleware
+func (siw *ServerInterfaceWrapper) RunMonitorSubnetRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunMonitorSubnetRule(w, r, ruleId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -57644,6 +58626,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/monitor/devices", wrapper.AddMonitorDevice)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/subnets", wrapper.ListMonitorSubnetRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/subnets", wrapper.CreateMonitorSubnetRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/subnets/{ruleId}", wrapper.DeleteMonitorSubnetRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/subnets/{ruleId}", wrapper.UpdateMonitorSubnetRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/subnets/{ruleId}/run", wrapper.RunMonitorSubnetRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/subnets/{ruleId}/devices", wrapper.ListMonitorSubnetDevices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/subnet-devices/{deviceId}/add", wrapper.AddMonitorSubnetDevice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/hosts/{hostId}/agent-key", wrapper.DeleteMonitorAgentKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/hosts/{hostId}/agent-key", wrapper.GetMonitorAgentKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/hosts/{hostId}/agent-key", wrapper.CreateMonitorAgentKey)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/hosts/{hostId}", wrapper.DeleteMonitorHost)
 	})
 	r.Group(func(r chi.Router) {
@@ -57735,6 +58747,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/dashboards", wrapper.CreateMonitorDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/map3d", wrapper.GetMonitorMap3D)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/analysis", wrapper.AnalyzeMonitor)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/analysis/correlate", wrapper.CorrelateMonitor)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/analysis/related-problems", wrapper.ListMonitorRelatedProblems)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/dashboards/query", wrapper.QueryMonitorDashboard)

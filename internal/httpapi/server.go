@@ -634,6 +634,10 @@ func (s *Server) Handler() http.Handler {
 		// Values for trapper items of the monitoring plugin, sent in by
 		// scripts; only with the scope monitor.send.
 		api.With(s.apiToken(true), s.requireScope("monitor.send", false)).Post("/monitor/sender", s.monitorSenderAPI)
+		// The monitoring agent for machines without the ClusterForge agent
+		// (Windows); it signs in with the key of its own host (cfm_).
+		api.Get("/monitor/agent/config", s.monitorAgentConfigAPI)
+		api.Post("/monitor/agent/values", s.monitorAgentValuesAPI)
 		// The compatible JSON-RPC API of the monitoring plugin; it checks
 		// the token itself (scope monitor.api), as apiinfo.version needs
 		// none.
@@ -699,6 +703,7 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/selfexport/{what}", s.selfExport)
 	r.Get("/selfexport/{token}/{what}", s.selfExport)
 	r.Get("/install/agent.sh", agentdist.InstallScript(s.cfg.AgentDir, s.cfg.AgentPubKey))
+	r.Get("/install/monagent.ps1", agentdist.MonAgentScript)
 	r.Get("/install/golden-image.sh", agentdist.GoldenImageScript)
 	r.Get("/install/ct-template.sh", agentdist.CTTemplateScript)
 	r.Get("/downloads/*", agentdist.Downloads(s.cfg.AgentDir))

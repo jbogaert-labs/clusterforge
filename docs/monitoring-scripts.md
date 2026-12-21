@@ -25,7 +25,7 @@ The item's interval decides how often the script runs. Arguments arrive as `$1`,
 - **Opt-out per node.** If `/etc/clusterforge/scripts.disabled` exists on a node, its agent refuses all scripts.
 - Every save, approval and deletion is in the event log.
 
-Interpreters: `sh`, `bash`, `python3` (isolated mode, `-I`) and `node`; they must be installed on the node. Script items need agent protocol 74 or later (*Nodes → Update agents*). Windows (PowerShell) is planned with a separate monitoring agent.
+Interpreters: `sh`, `bash`, `python3` (isolated mode, `-I`), `node` and `powershell`; they must be installed on the machine. `sh` and `bash` run on Linux nodes, `powershell` on Windows machines with the [monitoring agent](monitoring-windows.md); Python and Node.js run on both. Script items need agent protocol 74 or later (*Nodes → Update agents*).
 
 ## Testing
 

@@ -2343,6 +2343,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/subnets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The discovery rules per subnet, SNMP secrets masked (admin) */
+        get: operations["listMonitorSubnetRules"];
+        put?: never;
+        /** Add a discovery rule for an IPv4 subnet up to /22 (admin) */
+        post: operations["createMonitorSubnetRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/subnets/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a discovery rule; a masked SNMP secret keeps the stored one (admin) */
+        put: operations["updateMonitorSubnetRule"];
+        post?: never;
+        /** Remove a discovery rule and what it found; hosts it added stay (admin) */
+        delete: operations["deleteMonitorSubnetRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/subnets/{ruleId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan the subnet of a rule now (up to two minutes) (admin) */
+        post: operations["runMonitorSubnetRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/subnets/{ruleId}/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        /** The addresses a rule found (admin) */
+        get: operations["listMonitorSubnetDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/subnet-devices/{deviceId}/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a found address as a host with the ping and SNMP templates that fit (admin) */
+        post: operations["addMonitorSubnetDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/hosts/{hostId}/agent-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        /** The key of the monitoring agent of a host, without the key itself; null when it has none (admin) */
+        get: operations["getMonitorAgentKey"];
+        put?: never;
+        /** Make a new key for the monitoring agent of a host without the ClusterForge agent; an older key stops working (admin) */
+        post: operations["createMonitorAgentKey"];
+        /** Revoke the key of the monitoring agent of a host (admin) */
+        delete: operations["deleteMonitorAgentKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/hosts/{hostId}": {
         parameters: {
             query?: never;
@@ -2765,6 +2881,74 @@ export interface paths {
         put?: never;
         /** Add a dashboard (admin, plugin monitoring) */
         post: operations["createMonitorDashboard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/map3d": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The network as one graph for the 3D map, within the hosts the user may see (plugin monitoring) */
+        get: operations["getMonitorMap3D"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anomalies and forecasts in the stored values of the hosts the user may see (plugin monitoring) */
+        post: operations["analyzeMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/analysis/correlate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Items whose changes go together with one item, with lag (plugin monitoring) */
+        post: operations["correlateMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/analysis/related-problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Problems that often open together (plugin monitoring) */
+        get: operations["listMonitorRelatedProblems"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -25053,7 +25237,7 @@ export interface components {
             name: string;
             description?: string;
             /** @enum {string} */
-            interpreter: "sh" | "bash" | "python3" | "node";
+            interpreter: "sh" | "bash" | "python3" | "node" | "powershell";
             content: string;
             /** @description Seconds; default 10 */
             timeout?: number;
@@ -25066,7 +25250,7 @@ export interface components {
             name: string;
             description: string;
             /** @enum {string} */
-            interpreter: "sh" | "bash" | "python3" | "node";
+            interpreter: "sh" | "bash" | "python3" | "node" | "powershell";
             content: string;
             sha256: string;
             timeout: number;
@@ -25110,10 +25294,118 @@ export interface components {
                 privproto?: "DES" | "AES128" | "AES192" | "AES256" | "AES192C" | "AES256C";
                 privpass?: string;
             } | null;
+            /** @description A Windows machine with the monitoring agent; the answer holds its key once */
+            windows?: boolean;
         };
         MonDevice: {
             host: components["schemas"]["MonHost"];
             templates: string[];
+            agent_key?: components["schemas"]["MonNewAgentKey"];
+        };
+        MonSubnetSNMP: {
+            /** @enum {string} */
+            version?: "1" | "2c" | "3";
+            community?: string;
+            secname?: string;
+            /** @enum {string} */
+            seclevel?: "noAuthNoPriv" | "authNoPriv" | "authPriv";
+            authproto?: string;
+            authpass?: string;
+            privproto?: string;
+            privpass?: string;
+        };
+        MonSubnetRuleInput: {
+            name: string;
+            /** @example 192.0.2.0/24 */
+            cidr: string;
+            /** @description Addresses or networks to skip */
+            exclude?: string[];
+            /** @description Empty: a proxy in that network, else any */
+            proxy?: string;
+            /** @description 5 to 10080; 0 means 60 */
+            interval_minutes?: number;
+            /** @description TCP ports to try, at most 32 */
+            ports?: number[];
+            snmp?: components["schemas"]["MonSubnetSNMP"] | null;
+            /** @description Add new addresses as hosts with the ping and SNMP templates */
+            add_hosts?: boolean;
+            tags?: components["schemas"]["MonTag"][];
+            /** @description Disable hosts the rule added after this many days away; 0 never */
+            disable_after_days?: number;
+            enabled?: boolean;
+        };
+        MonSubnetRule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            cidr: string;
+            exclude: string[];
+            proxy: string;
+            interval_minutes: number;
+            ports: number[];
+            snmp: components["schemas"]["MonSubnetSNMP"] | null;
+            add_hosts: boolean;
+            tags: components["schemas"]["MonTag"][];
+            disable_after_days: number;
+            enabled: boolean;
+            /** Format: date-time */
+            last_run_at: string | null;
+            last_proxy: string;
+            last_error: string;
+            last_took_ms: number;
+            found: number;
+            up: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        MonSubnetDevice: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            rule_id: string;
+            ip: string;
+            dns: string;
+            icmp: boolean;
+            ports: number[];
+            snmp_name: string;
+            snmp_descr: string;
+            snmp_oid: string;
+            /** Format: date-time */
+            first_seen: string;
+            /** Format: date-time */
+            last_seen: string;
+            up: boolean;
+            /** Format: uuid */
+            host_id: string | null;
+            host_name: string;
+        };
+        MonSubnetRun: {
+            proxy: string;
+            found: number;
+            new: number;
+            gone: number;
+            added: number;
+            took_ms: number;
+            error?: string;
+        };
+        MonAgentKey: {
+            /** Format: uuid */
+            host_id: string;
+            /** @description The start of the key */
+            hint: string;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_seen: string | null;
+            last_address: string;
+            agent_version: string;
+            os: string;
+            hostname: string;
+        };
+        MonNewAgentKey: components["schemas"]["MonAgentKey"] & {
+            /** @description The key in full; shown only now */
+            key: string;
         };
         MonHost: {
             /** Format: uuid */
@@ -25642,6 +25934,145 @@ export interface components {
             to?: string;
             points?: number;
             annotations?: boolean;
+        };
+        MonMap3DLayer: {
+            id: string;
+            cidr: string;
+            vlan?: number;
+            label: string;
+            hosts: number;
+            devices: number;
+            /** @description Worst open problem of its hosts, -1 = none */
+            severity: number;
+        };
+        MonMap3DNode: {
+            id: string;
+            /** @enum {string} */
+            kind: "network" | "host" | "device" | "cluster" | "proxy" | "firewall";
+            label: string;
+            address: string;
+            /** @description Layer id; empty between layers */
+            layer: string;
+            /** Format: uuid */
+            ref?: string;
+            severity: number;
+            problems: number;
+            enabled: boolean;
+            detail: string;
+        };
+        MonMap3DLink: {
+            from: string;
+            to: string;
+            /** @enum {string} */
+            kind: "member" | "cluster" | "proxy" | "gateway";
+        };
+        MonMap3D: {
+            layers: components["schemas"]["MonMap3DLayer"][];
+            nodes: components["schemas"]["MonMap3DNode"][];
+            links: components["schemas"]["MonMap3DLink"][];
+            truncated: boolean;
+        };
+        MonAnalysisInput: {
+            /** @enum {string} */
+            range?: "1d" | "7d" | "30d" | "90d";
+            host_ids?: string[];
+            tag?: string;
+            value?: string;
+            /** @description Key pattern, * as wildcard; empty = all numeric items */
+            key?: string;
+            /** @description Robust standard deviations for an anomaly, 2-20 (default 4) */
+            sensitivity?: number;
+            /** @description Forecast horizon in days, 1-365 (default 30) */
+            horizon_days?: number;
+        };
+        MonAnomaly: {
+            /** Format: uuid */
+            host_id: string;
+            host: string;
+            key: string;
+            name: string;
+            units: string;
+            /** Format: date-time */
+            at: string;
+            value: number;
+            expected: number;
+            score: number;
+            /** @enum {string} */
+            seasonal: "none" | "daily" | "weekly";
+        };
+        MonForecast: {
+            /** Format: uuid */
+            host_id: string;
+            host: string;
+            key: string;
+            name: string;
+            units: string;
+            current: number;
+            slope_per_day: number;
+            r2: number;
+            predicted: number;
+            limit?: number;
+            days_left?: number;
+        };
+        MonAnalysisResult: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: int64 */
+            step: number;
+            source: string;
+            series: number;
+            truncated: boolean;
+            anomalies: components["schemas"]["MonAnomaly"][];
+            forecasts: components["schemas"]["MonForecast"][];
+        };
+        MonCorrelationInput: {
+            /** Format: uuid */
+            host_id: string;
+            key: string;
+            /** @enum {string} */
+            range?: "1d" | "7d" | "30d" | "90d";
+            /** @enum {string} */
+            within?: "all" | "host";
+            /** @description Smallest absolute correlation, 0.3-1 (default 0.6) */
+            min?: number;
+        };
+        MonCorrelation: {
+            /** Format: uuid */
+            host_id: string;
+            host: string;
+            key: string;
+            name: string;
+            units: string;
+            r: number;
+            /**
+             * Format: int64
+             * @description Seconds; positive when this item follows the chosen one
+             */
+            lag: number;
+            points: number;
+        };
+        MonCorrelationResult: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: int64 */
+            step: number;
+            compared: number;
+            truncated: boolean;
+            items: components["schemas"]["MonCorrelation"][];
+        };
+        MonProblemPair: {
+            first: string;
+            first_host: string;
+            second: string;
+            second_host: string;
+            together: number;
+            first_count: number;
+            second_count: number;
+            confidence: number;
         };
         MonDashSeries: {
             ref: string;
@@ -31565,6 +31996,262 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    listMonitorSubnetRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetRule"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createMonitorSubnetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonSubnetRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetRule"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorSubnetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonSubnetRuleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetRule"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorSubnetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    runMonitorSubnetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetRun"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorSubnetDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetDevice"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    addMonitorSubnetDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonSubnetDevice"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMonitorAgentKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        key: components["schemas"]["MonAgentKey"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createMonitorAgentKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonNewAgentKey"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorAgentKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     updateMonitorHost: {
         parameters: {
             query?: never;
@@ -32347,6 +33034,105 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getMonitorMap3D: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonMap3D"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    analyzeMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonAnalysisInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonAnalysisResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    correlateMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonCorrelationInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonCorrelationResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorRelatedProblems: {
+        parameters: {
+            query?: {
+                range?: "7d" | "30d" | "90d";
+                window?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonProblemPair"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
         };
     };
     queryMonitorDashboard: {

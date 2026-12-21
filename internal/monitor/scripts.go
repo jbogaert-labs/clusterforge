@@ -67,7 +67,7 @@ func (in *ScriptInput) normalize() error {
 		return invalid("naam: letters, cijfers, punt, streep en underscore, hoogstens 64 tekens")
 	}
 	if !slices.Contains(protocol.ScriptInterpreters, in.Interpreter) {
-		return invalid("interpreter: sh, bash, python3 of node")
+		return invalid("interpreter: sh, bash, python3, node of powershell")
 	}
 	if strings.TrimSpace(in.Content) == "" {
 		return invalid("het script is leeg")

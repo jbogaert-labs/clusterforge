@@ -54,6 +54,8 @@ func scriptArgv(interp string, timeout int, args []string, lookPath func(string)
 		default:
 			prog = []string{p, "--max-old-space-size=256", "-"}
 		}
+	case "powershell":
+		return nil, errors.New("PowerShell-scripts draaien op de Windows-monitoringagent, niet op een Linux-node")
 	default:
 		return nil, fmt.Errorf("onbekende interpreter %q", interp)
 	}

@@ -389,6 +389,9 @@ func natsServerName(cert *x509.Certificate) string {
 
 // timeout is the timeout of a check request.
 func timeout(req monitor.CheckRequest) time.Duration {
+	if name, _ := monitor.ParseKey(req.Key); name == monitor.SubnetKeyName {
+		return discoverMax * time.Second
+	}
 	if req.Timeout <= 0 || req.Timeout > 30 {
 		return 3 * time.Second
 	}

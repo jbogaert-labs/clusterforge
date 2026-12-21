@@ -49,11 +49,19 @@ export type NavGroup = { id: string; label: string; items: NavItem[] };
 
 // NavPlatform is een platform met zijn eigen onderdelen (fase 47): het
 // staat als tabblad onder Platformen in plaats van als groep in het menu.
-export type NavPlatform = { id: string; label: string; needs: UsageKey; items: NavItem[] };
+export type NavPlatform = {
+  id: string;
+  label: string;
+  needs: UsageKey;
+  items: NavItem[];
+};
 
 // inUse: zonder gegevens over gebruik (nog laden) telt alles als in gebruik
 // behalve wat een onderdeel nodig heeft.
-export function inUse(i: { needs?: UsageKey }, usage: NavUsage | undefined): boolean {
+export function inUse(
+  i: { needs?: UsageKey },
+  usage: NavUsage | undefined,
+): boolean {
   return !i.needs || !!usage?.[i.needs];
 }
 
@@ -72,15 +80,22 @@ export const navGroups: NavGroup[] = [
       {
         href: "/ai",
         label: "AI-assistent",
-        keywords: "ai assistent scan ollama qwen lokaal model vraag impact fix voorstel actie bevestigen gpu",
+        keywords:
+          "ai assistent scan ollama qwen lokaal model vraag impact fix voorstel actie bevestigen gpu",
         tabs: [
           { href: "/ai", label: "Vragen" },
-          { href: "/ai/scan", label: "Scan", adminOnly: true, keywords: "ai scan analyse impact fix toestand" },
+          {
+            href: "/ai/scan",
+            label: "Scan",
+            adminOnly: true,
+            keywords: "ai scan analyse impact fix toestand",
+          },
           {
             href: "/ai/diagnose",
             label: "Diagnose",
             adminOnly: true,
-            keywords: "ai diagnose systeem bevindingen kritiek hoog middel laag info fix ja nee kill-switch alleen lezen",
+            keywords:
+              "ai diagnose systeem bevindingen kritiek hoog middel laag info fix ja nee kill-switch alleen lezen",
           },
           {
             href: "/ai/acties",
@@ -88,12 +103,18 @@ export const navGroups: NavGroup[] = [
             adminOnly: true,
             keywords: "ai acties voorstellen bevestigen uitvoeren weigeren",
           },
-          { href: "/ai/auditlog", label: "Auditlog", adminOnly: true, keywords: "ai audit log wie wat gelezen" },
+          {
+            href: "/ai/auditlog",
+            label: "Auditlog",
+            adminOnly: true,
+            keywords: "ai audit log wie wat gelezen",
+          },
           {
             href: "/ai/instellingen",
             label: "Instellingen",
             adminOnly: true,
-            keywords: "ai ollama model gpu venster tijdslot num_ctx context tools",
+            keywords:
+              "ai ollama model gpu venster tijdslot num_ctx context tools",
           },
         ],
       },
@@ -130,7 +151,8 @@ export const navGroups: NavGroup[] = [
           {
             href: "/rapporten/week",
             label: "Weekrapport",
-            keywords: "week wekelijks uptime beschikbaarheid updates back-ups schijven",
+            keywords:
+              "week wekelijks uptime beschikbaarheid updates back-ups schijven",
           },
           {
             href: "/risico",
@@ -141,7 +163,8 @@ export const navGroups: NavGroup[] = [
       },
       {
         href: "/zabbix/overzicht",
-        label: "Zabbix", needs: "zabbix",
+        label: "Zabbix",
+        needs: "zabbix",
         keywords:
           "zabbix problemen triggers beschikbaarheid hosts proxy ha dashboard",
         tabs: [
@@ -165,7 +188,8 @@ export const navGroups: NavGroup[] = [
           {
             href: "/zabbix/templates",
             label: "Templates",
-            keywords: "zabbix templates userparameter scripts collector uitrollen koppelen externalscripts",
+            keywords:
+              "zabbix templates userparameter scripts collector uitrollen koppelen externalscripts",
           },
           {
             href: "/zabbix",
@@ -189,11 +213,34 @@ export const navGroups: NavGroup[] = [
         label: "Problemen",
         keywords: "monitoring alarmen triggers ernst bevestigen sluiten",
         tabs: [
-          { href: "/monitor/problems", label: "Problemen", keywords: "alarmen triggers ernst bevestigen sluiten" },
-          { href: "/monitor/actions", label: "Alarmacties", keywords: "meldingen ntfy mail escalatie herhalen bevestigen kanaal ernst" },
-          { href: "/monitor/noise", label: "Ruis", keywords: "dempen ruisrapport samenvoegen vanzelf sluiten" },
-          { href: "/monitor/remedies", label: "Herstel", keywords: "zelfherstel commando trigger automatisch snapshot vangrails" },
-          { href: "/monitor/maintenance", label: "Onderhoud", keywords: "onderhoudsvenster gepland stil wekelijks maandelijks updates firmware" },
+          {
+            href: "/monitor/problems",
+            label: "Problemen",
+            keywords: "alarmen triggers ernst bevestigen sluiten",
+          },
+          {
+            href: "/monitor/actions",
+            label: "Alarmacties",
+            keywords:
+              "meldingen ntfy mail escalatie herhalen bevestigen kanaal ernst",
+          },
+          {
+            href: "/monitor/noise",
+            label: "Ruis",
+            keywords: "dempen ruisrapport samenvoegen vanzelf sluiten",
+          },
+          {
+            href: "/monitor/remedies",
+            label: "Herstel",
+            keywords:
+              "zelfherstel commando trigger automatisch snapshot vangrails",
+          },
+          {
+            href: "/monitor/maintenance",
+            label: "Onderhoud",
+            keywords:
+              "onderhoudsvenster gepland stil wekelijks maandelijks updates firmware",
+          },
         ],
       },
       {
@@ -201,11 +248,42 @@ export const navGroups: NavGroup[] = [
         label: "Dashboards",
         keywords: "monitoring overzicht widgets grafieken hoststatus",
         tabs: [
-          { href: "/monitor/dashboards", label: "Dashboards", keywords: "overzicht widgets grafieken problemen hoststatus clusters" },
-          { href: "/monitor/maps", label: "Kaarten", keywords: "netwerkkaart kaart topologie map schema verbindingen status" },
-          { href: "/monitor/services", label: "Diensten", keywords: "sla beschikbaarheid uptime bedrijfsdiensten boom doel rapport" },
-          { href: "/monitor/reports", label: "Rapporten", keywords: "rapport beschikbaarheid top problemen gepland wekelijks maandelijks csv" },
-          { href: "/monitor/bi-export", label: "BI-export", keywords: "power bi excel odata feed csv parquet export gepland data analyse" },
+          {
+            href: "/monitor/dashboards",
+            label: "Dashboards",
+            keywords:
+              "overzicht widgets grafieken problemen hoststatus clusters",
+          },
+          {
+            href: "/monitor/maps",
+            label: "Kaarten",
+            keywords:
+              "netwerkkaart kaart topologie map schema verbindingen status",
+          },
+          {
+            href: "/monitor/map3d",
+            label: "3D-kaart",
+            keywords:
+              "3d netwerkkaart vlan subnet lagen topologie apparaten firewall",
+          },
+          {
+            href: "/monitor/services",
+            label: "Diensten",
+            keywords:
+              "sla beschikbaarheid uptime bedrijfsdiensten boom doel rapport",
+          },
+          {
+            href: "/monitor/reports",
+            label: "Rapporten",
+            keywords:
+              "rapport beschikbaarheid top problemen gepland wekelijks maandelijks csv",
+          },
+          {
+            href: "/monitor/bi-export",
+            label: "BI-export",
+            keywords:
+              "power bi excel odata feed csv parquet export gepland data analyse",
+          },
         ],
       },
       {
@@ -213,10 +291,35 @@ export const navGroups: NavGroup[] = [
         label: "Gegevens",
         keywords: "monitoring latest data waarden items metingen",
         tabs: [
-          { href: "/monitor/latest", label: "Laatste gegevens", keywords: "latest data waarden items metingen" },
-          { href: "/monitor/logs", label: "Logs", keywords: "bewaarde logs logsql journaal victorialogs zoeken logtriggers" },
-          { href: "/monitor/firewall", label: "Firewall-logs", keywords: "opnsense filterlog syslog blokkades poortscan victorialogs" },
-          { href: "/monitor/network", label: "Netwerk", keywords: "netwerkontdekking apparaten mac arp dhcp vlan onbekend ip-conflict" },
+          {
+            href: "/monitor/latest",
+            label: "Laatste gegevens",
+            keywords: "latest data waarden items metingen",
+          },
+          {
+            href: "/monitor/analysis",
+            label: "Analyse",
+            keywords:
+              "data-analyse afwijkingen anomalieën voorspelling trend samenhang correlatie",
+          },
+          {
+            href: "/monitor/logs",
+            label: "Logs",
+            keywords:
+              "bewaarde logs logsql journaal victorialogs zoeken logtriggers",
+          },
+          {
+            href: "/monitor/firewall",
+            label: "Firewall-logs",
+            keywords:
+              "opnsense filterlog syslog blokkades poortscan victorialogs",
+          },
+          {
+            href: "/monitor/network",
+            label: "Netwerk",
+            keywords:
+              "netwerkontdekking apparaten mac arp dhcp vlan onbekend ip-conflict",
+          },
         ],
       },
       {
@@ -224,13 +327,52 @@ export const navGroups: NavGroup[] = [
         label: "Configuratie",
         keywords: "monitoring templates items triggers hosts proxy",
         tabs: [
-          { href: "/monitor", label: "Templates", keywords: "items triggers macro's value maps" },
-          { href: "/monitor/hosts", label: "Hosts", keywords: "apparaten zonder agent switch ups overstap zabbix nagios" },
-          { href: "/monitor/scripts", label: "Scripts", keywords: "eigen items script bash python node goedkeuren hash agent userparameter" },
-          { href: "/monitor/inventory", label: "Inventaris", keywords: "inventory serienummer locatie hardware os mac contact asset" },
-          { href: "/monitor/access", label: "Toegang", keywords: "rechten hostgroep kijker alleen-lezen beperken bevestigen gebruikers" },
-          { href: "/monitor/switchover", label: "Overstap", keywords: "zabbix nagios import vergelijken omzetten stand hostgroep terugzetten migratie" },
-          { href: "/monitor/proxies", label: "Proxies", keywords: "monproxy victorialogs verdeling nodes" },
+          {
+            href: "/monitor",
+            label: "Templates",
+            keywords: "items triggers macro's value maps",
+          },
+          {
+            href: "/monitor/hosts",
+            label: "Hosts",
+            keywords:
+              "apparaten zonder agent switch ups overstap zabbix nagios",
+          },
+          {
+            href: "/monitor/subnets",
+            label: "Subnetten",
+            keywords:
+              "netwerkontdekking subnet scan ping poorten snmp automatisch toevoegen discovery vlan",
+          },
+          {
+            href: "/monitor/scripts",
+            label: "Scripts",
+            keywords:
+              "eigen items script bash python node goedkeuren hash agent userparameter",
+          },
+          {
+            href: "/monitor/inventory",
+            label: "Inventaris",
+            keywords:
+              "inventory serienummer locatie hardware os mac contact asset",
+          },
+          {
+            href: "/monitor/access",
+            label: "Toegang",
+            keywords:
+              "rechten hostgroep kijker alleen-lezen beperken bevestigen gebruikers",
+          },
+          {
+            href: "/monitor/switchover",
+            label: "Overstap",
+            keywords:
+              "zabbix nagios import vergelijken omzetten stand hostgroep terugzetten migratie",
+          },
+          {
+            href: "/monitor/proxies",
+            label: "Proxies",
+            keywords: "monproxy victorialogs verdeling nodes",
+          },
         ],
       },
     ],
@@ -252,11 +394,13 @@ export const navGroups: NavGroup[] = [
       {
         href: "/platformen",
         label: "Platformen",
-        keywords: "proxmox pbs backup server truenas opnsense docker platform hypervisor nas firewall",
+        keywords:
+          "proxmox pbs backup server truenas opnsense docker platform hypervisor nas firewall",
       },
       {
         href: "/kaart",
-        label: "Kaart", needs: "dependencies",
+        label: "Kaart",
+        needs: "dependencies",
         keywords: "netwerk vlan map",
         tabs: [
           { href: "/kaart", label: "Netwerk" },
@@ -267,7 +411,12 @@ export const navGroups: NavGroup[] = [
           },
         ],
       },
-      { href: "/kubernetes", label: "Kubernetes", needs: "kubernetes", keywords: "k3s pods" },
+      {
+        href: "/kubernetes",
+        label: "Kubernetes",
+        needs: "kubernetes",
+        keywords: "k3s pods",
+      },
     ],
   },
   {
@@ -298,17 +447,20 @@ export const navGroups: NavGroup[] = [
           {
             href: "/publicatie/verkeer",
             label: "Verkeer",
-            keywords: "npm logs verkeer aanvragen bezoekers ip crowdsec ban verbindingen 5xx",
+            keywords:
+              "npm logs verkeer aanvragen bezoekers ip crowdsec ban verbindingen 5xx",
           },
           {
             href: "/publicatie/cloudflare",
             label: "Cloudflare",
-            keywords: "cloudflare proxied oranje wolk dns record real ip cf-connecting-ip extern wan",
+            keywords:
+              "cloudflare proxied oranje wolk dns record real ip cf-connecting-ip extern wan",
           },
           {
             href: "/publicatie/logins",
             label: "Logins",
-            keywords: "authentik logins mislukte aanmeldingen brute force gebruikers",
+            keywords:
+              "authentik logins mislukte aanmeldingen brute force gebruikers",
           },
         ],
       },
@@ -322,7 +474,8 @@ export const navGroups: NavGroup[] = [
             href: "/databases/beheer",
             label: "Databasebeheer",
             adminOnly: true,
-            keywords: "sql query console dbeaver select schema tabellen kolommen uitvoeren agents live log",
+            keywords:
+              "sql query console dbeaver select schema tabellen kolommen uitvoeren agents live log",
           },
         ],
       },
@@ -330,7 +483,8 @@ export const navGroups: NavGroup[] = [
         href: "/apps/modlab",
         label: "ModLab",
         adminOnly: true,
-        keywords: "modlab game modding forza fh6 geheimen env smb freesound commit ghcr",
+        keywords:
+          "modlab game modding forza fh6 geheimen env smb freesound commit ghcr",
       },
       {
         href: "/apps/lokale-ai",
@@ -364,24 +518,28 @@ export const navGroups: NavGroup[] = [
           {
             href: "/certificaten",
             label: "Certificaten",
-            keywords: "certificaat ssl tls https vervaldatum verlopen letsencrypt acme npm",
+            keywords:
+              "certificaat ssl tls https vervaldatum verlopen letsencrypt acme npm",
           },
         ],
       },
       {
         href: "/onderhoud",
         label: "Automatisch onderhoud",
-        keywords: "opruimen schijf logs journal docker prune database optimize vacuum analyze index automatisch",
+        keywords:
+          "opruimen schijf logs journal docker prune database optimize vacuum analyze index automatisch",
       },
       {
         href: "/onderhoud/resources",
         label: "Resources",
-        keywords: "schijf vol vergroten resize swap geheugen ram cpu load herstart herstartlus container database afhankelijkheid drempels",
+        keywords:
+          "schijf vol vergroten resize swap geheugen ram cpu load herstart herstartlus container database afhankelijkheid drempels",
       },
       {
         href: "/onderhoud/capaciteit",
         label: "Capaciteit",
-        keywords: "capaciteitsplanning trend groei vol binnen weken schijf opslag storage voorspelling",
+        keywords:
+          "capaciteitsplanning trend groei vol binnen weken schijf opslag storage voorspelling",
       },
       {
         href: "/back-ups",
@@ -392,12 +550,14 @@ export const navGroups: NavGroup[] = [
           {
             href: "/back-ups/seaweed",
             label: "SeaweedFS",
-            keywords: "seaweedfs fsck volume.fsck chunks ontbreken kapot eio 404 weed mount bestanden integriteit",
+            keywords:
+              "seaweedfs fsck volume.fsck chunks ontbreken kapot eio 404 weed mount bestanden integriteit",
           },
           {
             href: "/config-backup",
             label: "Configuratie",
-            keywords: "config back-up configuratie etc pve network interfaces opnsense config.xml versies verschil diff terugzetten restore",
+            keywords:
+              "config back-up configuratie etc pve network interfaces opnsense config.xml versies verschil diff terugzetten restore",
           },
           {
             href: "/proxmox/backups",
@@ -411,7 +571,8 @@ export const navGroups: NavGroup[] = [
         href: "/configbestanden",
         label: "Configbestanden",
         adminOnly: false,
-        keywords: "config configbestanden bewerken nginx keepalived haproxy sshd interfaces etc pve verschil tussen nodes geschiedenis terugzetten",
+        keywords:
+          "config configbestanden bewerken nginx keepalived haproxy sshd interfaces etc pve verschil tussen nodes geschiedenis terugzetten",
       },
       { href: "/cronjobs", label: "Cronjobs", keywords: "cron rsync planning" },
       {
@@ -434,7 +595,12 @@ export const navGroups: NavGroup[] = [
         label: "Tests",
         keywords: "failover disaster recovery dr",
       },
-      { href: "/gitops", label: "GitOps", needs: "gitops", keywords: "git github wijzigingen" },
+      {
+        href: "/gitops",
+        label: "GitOps",
+        needs: "gitops",
+        keywords: "git github wijzigingen",
+      },
     ],
   },
   {
@@ -452,15 +618,56 @@ export const navGroups: NavGroup[] = [
         keywords:
           "cve kev exploit debian security tracker pakketten lek patch verharding hardening cis lynis ssh sysctl suid scopes scan nmap subnet vlan pentest",
         tabs: [
-          { href: "/kwetsbaarheden", label: "Pakketten", keywords: "cve kev exploit debian security tracker lek patch bronnen" },
-          { href: "/kwetsbaarheden/verharding", label: "Verharding", keywords: "hardening cis lynis ssh sysctl suid" },
-          { href: "/kwetsbaarheden/updates", label: "Updates", keywords: "beveiligingsupdates security updates patch" },
-          { href: "/kwetsbaarheden/scans", label: "Scans", keywords: "scan nmap subnet vlan pentest poorten" },
-          { href: "/kwetsbaarheden/rapport", label: "Rapport", keywords: "rapport pdf overzicht" },
-          { href: "/kwetsbaarheden/baseline", label: "Baseline", more: true, keywords: "baseline norm afwijking" },
-          { href: "/kwetsbaarheden/ai", label: "AI-advies", more: true, keywords: "ai advies ollama" },
-          { href: "/kwetsbaarheden/tools", label: "Tools", more: true, keywords: "tools nodes scanner" },
-          { href: "/kwetsbaarheden/scopes", label: "Eigen scopes", more: true, keywords: "scopes subnet eigen" },
+          {
+            href: "/kwetsbaarheden",
+            label: "Pakketten",
+            keywords:
+              "cve kev exploit debian security tracker lek patch bronnen",
+          },
+          {
+            href: "/kwetsbaarheden/verharding",
+            label: "Verharding",
+            keywords: "hardening cis lynis ssh sysctl suid",
+          },
+          {
+            href: "/kwetsbaarheden/updates",
+            label: "Updates",
+            keywords: "beveiligingsupdates security updates patch",
+          },
+          {
+            href: "/kwetsbaarheden/scans",
+            label: "Scans",
+            keywords: "scan nmap subnet vlan pentest poorten",
+          },
+          {
+            href: "/kwetsbaarheden/rapport",
+            label: "Rapport",
+            keywords: "rapport pdf overzicht",
+          },
+          {
+            href: "/kwetsbaarheden/baseline",
+            label: "Baseline",
+            more: true,
+            keywords: "baseline norm afwijking",
+          },
+          {
+            href: "/kwetsbaarheden/ai",
+            label: "AI-advies",
+            more: true,
+            keywords: "ai advies ollama",
+          },
+          {
+            href: "/kwetsbaarheden/tools",
+            label: "Tools",
+            more: true,
+            keywords: "tools nodes scanner",
+          },
+          {
+            href: "/kwetsbaarheden/scopes",
+            label: "Eigen scopes",
+            more: true,
+            keywords: "scopes subnet eigen",
+          },
         ],
       },
       {
@@ -479,7 +686,8 @@ export const navGroups: NavGroup[] = [
       { href: "/crowdsec", label: "CrowdSec", keywords: "bans bouncer alerts" },
       {
         href: "/aiverslag",
-        label: "AI-verslag", needs: "aiverslag",
+        label: "AI-verslag",
+        needs: "aiverslag",
         keywords:
           "aiverslag ai verslag opnsense dreigingsniveau incident alarm analyse ollama bevinding fix lokaleai",
       },
@@ -492,13 +700,15 @@ export const navGroups: NavGroup[] = [
       {
         href: "/instellingen",
         label: "Instellingen",
-        keywords: "wachtwoord totp gebruikers sessies thema api-tokens meldingen ntfy telegram notificaties alarm",
+        keywords:
+          "wachtwoord totp gebruikers sessies thema api-tokens meldingen ntfy telegram notificaties alarm",
         tabs: [
           { href: "/instellingen", label: "Instellingen" },
           {
             href: "/instellingen/meldingen",
             label: "Centrale meldingen",
-            keywords: "ntfy meldingen kanaal topic per app probleem-id opgelost prioriteit vangnet mail zabbix brandjes",
+            keywords:
+              "ntfy meldingen kanaal topic per app probleem-id opgelost prioriteit vangnet mail zabbix brandjes",
           },
           {
             href: "/proxmox",
@@ -508,18 +718,21 @@ export const navGroups: NavGroup[] = [
           {
             href: "/instellingen/api",
             label: "API-handleiding",
-            keywords: "api import cfi cfa token sleutel dashboard pentest curl python powershell voorbeelden",
+            keywords:
+              "api import cfi cfa token sleutel dashboard pentest curl python powershell voorbeelden",
           },
           {
             href: "/instellingen/over",
             label: "Over & updates",
-            keywords: "about versie version release updates bijwerken update self-update zelfupdate changelog live log sponsor github documentatie docs koffie coffee",
+            keywords:
+              "about versie version release updates bijwerken update self-update zelfupdate changelog live log sponsor github documentatie docs koffie coffee",
           },
           {
             href: "/instellingen/crashreporter",
             label: "Crashreporter",
             adminOnly: true,
-            keywords: "crash crashreport crashrapport panic fout error log exporteren export bug melden issue github",
+            keywords:
+              "crash crashreport crashrapport panic fout error log exporteren export bug melden issue github",
           },
         ],
       },
@@ -543,7 +756,8 @@ export const navGroups: NavGroup[] = [
       {
         href: "/uitleg",
         label: "Woordenlijst",
-        keywords: "uitleg begrippen vakterm betekenis wat is vip failover drift quorum",
+        keywords:
+          "uitleg begrippen vakterm betekenis wat is vip failover drift quorum",
       },
     ],
   },
@@ -620,13 +834,15 @@ export const navPlatforms: NavPlatform[] = [
             href: "/proxmox/slijtage",
             more: true,
             label: "Slijtage",
-            keywords: "ssd slijtage wearout smart levensduur tbw vervangen trend schijf",
+            keywords:
+              "ssd slijtage wearout smart levensduur tbw vervangen trend schijf",
           },
           {
             href: "/proxmox/zfs",
             more: true,
             label: "ZFS",
-            keywords: "zfs arc dnode arc_prune zfs_arc_dnode_limit_percent modprobe cpu limiet",
+            keywords:
+              "zfs arc dnode arc_prune zfs_arc_dnode_limit_percent modprobe cpu limiet",
           },
         ],
       },
@@ -665,7 +881,11 @@ export const navPlatforms: NavPlatform[] = [
         keywords:
           "pve gebruiker groep rechten acl rol api token realm wachtwoord",
         tabs: [
-          { href: "/proxmox/toegang", label: "Gebruikers en tokens", more: true },
+          {
+            href: "/proxmox/toegang",
+            label: "Gebruikers en tokens",
+            more: true,
+          },
           {
             href: "/proxmox/certificaten",
             more: true,
@@ -722,7 +942,8 @@ export const navPlatforms: NavPlatform[] = [
             more: true,
             label: "Verweesd",
             adminOnly: true,
-            keywords: "pbs verweesde back-ups opruimen gast bestaat niet meer vmid weg",
+            keywords:
+              "pbs verweesde back-ups opruimen gast bestaat niet meer vmid weg",
           },
           {
             href: "/pbs/taken",
@@ -831,37 +1052,43 @@ export const navPlatforms: NavPlatform[] = [
             href: "/opnsense/beveiliging",
             more: true,
             label: "Gebruikers en VPN",
-            keywords: "opnsense gebruikers groepen certificaten ca ipsec vpn sleutel ids ips suricata shaper",
+            keywords:
+              "opnsense gebruikers groepen certificaten ca ipsec vpn sleutel ids ips suricata shaper",
           },
           {
             href: "/opnsense/systeem",
             more: true,
             label: "Interfaces en systeem",
-            keywords: "opnsense interfaces toewijzen ip adres gateway hostnaam domein dns ntp tijdzone",
+            keywords:
+              "opnsense interfaces toewijzen ip adres gateway hostnaam domein dns ntp tijdzone",
           },
           {
             href: "/opnsense/advies",
             more: true,
             label: "Regeladvies",
-            keywords: "opnsense regels advies voorstellen dubbel overschaduwd ongebruikt geblokkeerd toelaten opruimen vlan ongebruikt verkeer arp loggen",
+            keywords:
+              "opnsense regels advies voorstellen dubbel overschaduwd ongebruikt geblokkeerd toelaten opruimen vlan ongebruikt verkeer arp loggen",
           },
           {
             href: "/opnsense/vereisten",
             more: true,
             label: "Vereisten per app",
-            keywords: "opnsense firewall vereisten network egress ingress port forward wan nat npm publiceren alias checklist uitrol turn moonlight",
+            keywords:
+              "opnsense firewall vereisten network egress ingress port forward wan nat npm publiceren alias checklist uitrol turn moonlight",
           },
           {
             href: "/opnsense/automatisch",
             more: true,
             label: "Automatisch",
-            keywords: "opnsense automatisch aliassen dns overrides unbound dhcp reservaties kea dnsmasq beheerd",
+            keywords:
+              "opnsense automatisch aliassen dns overrides unbound dhcp reservaties kea dnsmasq beheerd",
           },
           {
             href: "/opnsense/verkeer",
             more: true,
             label: "Verkeer",
-            keywords: "opnsense filterlog verkeer geblokkeerd toegelaten stromen regels treffers",
+            keywords:
+              "opnsense filterlog verkeer geblokkeerd toegelaten stromen regels treffers",
           },
           {
             href: "/opnsense/diagnose",
@@ -932,7 +1159,8 @@ export const navPlatforms: NavPlatform[] = [
             href: "/docker/subnetten",
             more: true,
             label: "Subnetten",
-            keywords: "docker subnet 192.168 daemon.json default-address-pools bridge vlan routering",
+            keywords:
+              "docker subnet 192.168 daemon.json default-address-pools bridge vlan routering",
           },
           {
             href: "/docker/los",
@@ -984,11 +1212,21 @@ function entries(): Entry[] {
   const push = (g: NavGroup, i: NavItem, platform?: NavPlatform) => {
     out.push({ href: i.href, label: i.label, item: i, group: g, platform });
     for (const t of i.tabs ?? []) {
-      if (t.href !== i.href) out.push({ href: t.href, label: t.label, item: i, group: g, tab: t, platform });
+      if (t.href !== i.href)
+        out.push({
+          href: t.href,
+          label: t.label,
+          item: i,
+          group: g,
+          tab: t,
+          platform,
+        });
     }
   };
   for (const g of navGroups) for (const i of g.items) push(g, i);
-  const infra = navGroups.find((g) => g.items.some((i) => i.href === platformsItem))!;
+  const infra = navGroups.find((g) =>
+    g.items.some((i) => i.href === platformsItem),
+  )!;
   for (const p of navPlatforms) for (const i of p.items) push(infra, i, p);
   entryCache = out;
   return out;
@@ -1016,14 +1254,28 @@ export function allNavItems(isAdmin: boolean): (NavItem & { group: string })[] {
   const out: (NavItem & { group: string })[] = [];
   const add = (i: NavItem, group: string, prefix = "") => {
     if (i.adminOnly && !isAdmin) return;
-    out.push({ href: i.href, label: prefix + i.label, keywords: i.keywords, adminOnly: i.adminOnly, group });
+    out.push({
+      href: i.href,
+      label: prefix + i.label,
+      keywords: i.keywords,
+      adminOnly: i.adminOnly,
+      group,
+    });
     for (const t of i.tabs ?? []) {
       if (t.href === i.href || (t.adminOnly && !isAdmin)) continue;
-      out.push({ href: t.href, label: `${prefix}${i.label} › ${t.label}`, keywords: t.keywords, group });
+      out.push({
+        href: t.href,
+        label: `${prefix}${i.label} › ${t.label}`,
+        keywords: t.keywords,
+        group,
+      });
     }
   };
-  for (const g of navGroups) for (const i of g.items) add(i, i === navHome ? "" : g.label);
-  for (const p of navPlatforms) for (const i of p.items) add(i, p.label, p.items.length > 1 ? `${p.label} › ` : "");
+  for (const g of navGroups)
+    for (const i of g.items) add(i, i === navHome ? "" : g.label);
+  for (const p of navPlatforms)
+    for (const i of p.items)
+      add(i, p.label, p.items.length > 1 ? `${p.label} › ` : "");
   return out;
 }
 
@@ -1038,7 +1290,9 @@ export function activeHref(pathname: string): string | null {
 
 // platformOf geeft het platform van een pagina met het onderdeel dat open
 // is; null buiten de platformen.
-export function platformOf(pathname: string): { platform: NavPlatform; item: NavItem } | null {
+export function platformOf(
+  pathname: string,
+): { platform: NavPlatform; item: NavItem } | null {
   const e = entryFor(pathname);
   return e?.platform ? { platform: e.platform, item: e.item } : null;
 }
@@ -1053,7 +1307,12 @@ export type FlatTab = { href: string; label: string; more: boolean };
 export function pageTabs(
   pathname: string,
   isAdmin: boolean,
-): { label: string; tabs: FlatTab[]; active: string; platform?: NavPlatform } | null {
+): {
+  label: string;
+  tabs: FlatTab[];
+  active: string;
+  platform?: NavPlatform;
+} | null {
   if (pathname === "/" || pathname === "") return null;
   const e = entryFor(pathname);
   if (!e) return null;
@@ -1072,7 +1331,9 @@ export function pageTabs(
     return { label: e.platform.label, tabs, active, platform: e.platform };
   }
   if (!e.item.tabs) return null;
-  const tabs = e.item.tabs.filter(ok).map((t) => ({ href: t.href, label: t.label, more: !!t.more }));
+  const tabs = e.item.tabs
+    .filter(ok)
+    .map((t) => ({ href: t.href, label: t.label, more: !!t.more }));
   if (tabs.length < 2) return null;
   return { label: e.item.label, tabs, active, platform: e.platform };
 }
@@ -1080,7 +1341,8 @@ export function pageTabs(
 // itemHrefs zijn de adressen die bij een menu-item horen (voor de tellers).
 // Platformen telt de meldingen van elk platform.
 export function itemHrefs(i: NavItem): string[] {
-  if (i.href === platformsItem) return navPlatforms.flatMap((p) => p.items.flatMap(itemHrefs));
+  if (i.href === platformsItem)
+    return navPlatforms.flatMap((p) => p.items.flatMap(itemHrefs));
   return i.tabs ? i.tabs.map((t) => t.href) : [i.href];
 }
 
@@ -1088,13 +1350,18 @@ export function titleFor(pathname: string): string {
   if (pathname === "/" || pathname === "") return "Overzicht";
   const e = entryFor(pathname);
   if (!e) return "";
-  const item = e.platform && e.platform.items.length > 1 ? `${e.item.label} · ${e.platform.label}` : e.item.label;
+  const item =
+    e.platform && e.platform.items.length > 1
+      ? `${e.item.label} · ${e.platform.label}`
+      : e.item.label;
   return e.tab ? `${e.tab.label} · ${item}` : item;
 }
 
 export function groupOf(href: string | null): string | null {
   if (!href) return null;
-  return navGroups.find((g) => g.items.some((i) => i.href === href))?.id ?? null;
+  return (
+    navGroups.find((g) => g.items.some((i) => i.href === href))?.id ?? null
+  );
 }
 
 // localizeNav vertaalt de labels van het menu in place (meertaligheid

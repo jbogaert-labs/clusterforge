@@ -38,6 +38,9 @@ type DeviceInput struct {
 	Ping    bool       `json:"ping"`
 	Web     *WebCheck  `json:"web"`
 	SNMP    *SNMPCheck `json:"snmp"`
+	// Windows: the machine gets the monitoring agent (cf-monagent) and
+	// its key.
+	Windows bool `json:"windows"`
 }
 
 // WebCheck watches a website as a visitor sees it.
@@ -65,6 +68,8 @@ type SNMPCheck struct {
 type Device struct {
 	Host      Host     `json:"host"`
 	Templates []string `json:"templates"`
+	// AgentKey is the key for the monitoring agent, shown once.
+	AgentKey *NewAgentKey `json:"agent_key,omitempty"`
 }
 
 var (
@@ -112,8 +117,19 @@ func (in DeviceInput) plan() (HostInput, []string, error) {
 		h.Macros = append(h.Macros, macros...)
 		tpls = append(tpls, TemplateSNMP)
 	}
+	if in.Windows {
+		tpls = append(tpls, TemplateWindows)
+	}
 	if len(tpls) == 0 {
-		return h, nil, invalid("kies minstens één controle: ping, website of SNMP")
+		return h, nil, invalid("kies minstens één controle: ping, website, SNMP of de Windows-agent")
+	}
+	if h.Name == "" {
+		return h, nil, invalid("geef een naam")
+	}
+	if in.Windows && h.Address == "" {
+		// The agent sends its values itself; the name is the best guess
+		// for the address of a Windows machine.
+		h.Address = h.Name
 	}
 	if h.Address != "" && net.ParseIP(h.Address) == nil && strings.ContainsAny(h.Address, " /:") {
 		return h, nil, invalid("het adres is een IP-adres of een DNS-naam, zonder schema of pad")
@@ -201,7 +217,16 @@ func (s *Service) AddDevice(ctx context.Context, actor events.Actor, in DeviceIn
 	if host.Templates = applied[host.ID]; host.Templates == nil {
 		host.Templates = []string{}
 	}
-	return Device{Host: host, Templates: tpls}, nil
+	out := Device{Host: host, Templates: tpls}
+	if in.Windows {
+		k, err := s.CreateAgentKey(ctx, actor, host.ID)
+		if err != nil {
+			_ = s.DeleteHost(ctx, actor, host.ID)
+			return Device{}, err
+		}
+		out.AgentKey = &k
+	}
+	return out, nil
 }
 
 // shippedTemplateID finds a shipped template by name, writing the shipped

@@ -68,6 +68,9 @@ type engineState struct {
 	groupsLoaded bool
 	// pp is what the change and throttling preprocessing steps remember.
 	pp map[ppKey]*ppState
+	// lldSent are the discovery values the monitoring agent sent, per host
+	// and "lld:<rule id>" (monagent.go).
+	lldSent map[itemRef]sentValue
 	// trendHour is the last hour folded into trends.
 	trendHour time.Time
 	// lastRound, roundTook and healthAt are for the self-monitoring.
@@ -107,6 +110,9 @@ type engHost struct {
 	// isCluster marks the stand-in for a cluster in cluster triggers; id
 	// is then the cluster id.
 	isCluster bool
+	// monAgent: the host has a key for the monitoring agent (monagent.go),
+	// which reads its agent items and sends them in.
+	monAgent bool
 }
 
 type engTemplate struct {
@@ -164,7 +170,8 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	cfg := &engConfig{templates: map[uuid.UUID]*engTemplate{}}
 	rows, err := s.pool.Query(ctx, `SELECT h.id, h.name, h.address, h.mode, coalesce(h.proxy, ''), h.node_id, n.cluster_id, coalesce(n.role, ''), h.macros,
 		coalesce(n.lifecycle::text, ''), coalesce(c.name, ''), coalesce(c.environment::text, ''),
-		EXISTS (SELECT 1 FROM vips v WHERE v.owner_node_id = n.id), h.tags
+		EXISTS (SELECT 1 FROM vips v WHERE v.owner_node_id = n.id), h.tags,
+		EXISTS (SELECT 1 FROM mon_agent_keys k WHERE k.host_id = h.id)
 		FROM mon_hosts h LEFT JOIN nodes n ON n.id = h.node_id LEFT JOIN clusters c ON c.id = n.cluster_id WHERE h.enabled`)
 	if err != nil {
 		return nil, err
@@ -174,7 +181,7 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		h := &engHost{}
 		var macros, tags []byte
 		if err := rows.Scan(&h.id, &h.name, &h.address, &h.mode, &h.proxy, &h.nodeID, &h.clusterID, &h.role, &macros,
-			&h.lifecycle, &h.clusterName, &h.env, &h.vipHolder, &tags); err != nil {
+			&h.lifecycle, &h.clusterName, &h.env, &h.vipHolder, &tags, &h.monAgent); err != nil {
 			rows.Close()
 			return nil, err
 		}

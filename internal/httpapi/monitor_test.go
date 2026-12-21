@@ -10,6 +10,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 // TestMonitorPlugin (plan 20/12): the monitoring plugin is off by default;
@@ -257,6 +258,56 @@ func TestMonitorPlugin(t *testing.T) {
 		t.Fatalf("viewer deletes: %d", s)
 	}
 
+	// Discovery per subnet: admins only, SNMP secrets masked, a run without
+	// a proxy records the error instead of failing.
+	var srule monitor.SubnetRule
+	if s := c.do("POST", "/api/v1/monitor/subnets", map[string]any{
+		"name": "lan", "cidr": "192.0.2.0/24", "interval_minutes": 60, "ports": []int{22, 443},
+		"snmp": map[string]any{"version": "2c", "community": "geheim"},
+	}, &srule); s != http.StatusCreated || srule.Name != "lan" {
+		t.Fatalf("subnet create: %d %+v", s, srule)
+	}
+	if s := c.do("POST", "/api/v1/monitor/subnets", map[string]any{"name": "groot", "cidr": "10.0.0.0/16"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("subnet too big: %d", s)
+	}
+	var srules []monitor.SubnetRule
+	if s := c.do("GET", "/api/v1/monitor/subnets", nil, &srules); s != http.StatusOK || len(srules) != 1 || srules[0].SNMP == nil || srules[0].SNMP.Community != monitor.SecretMask {
+		t.Fatalf("subnet list: %d %+v", s, srules)
+	}
+	if s := v.do("GET", "/api/v1/monitor/subnets", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer subnets: %d", s)
+	}
+	var srun monitor.SubnetRun
+	if s := c.do("POST", "/api/v1/monitor/subnets/"+srule.ID.String()+"/run", nil, &srun); s != http.StatusOK || srun.Error == "" {
+		t.Fatalf("subnet run without proxy: %d %+v", s, srun)
+	}
+	var sdev []monitor.SubnetDevice
+	if s := c.do("GET", "/api/v1/monitor/subnets/"+srule.ID.String()+"/devices", nil, &sdev); s != http.StatusOK || len(sdev) != 0 {
+		t.Fatalf("subnet devices: %d %+v", s, sdev)
+	}
+	if s := c.do("DELETE", "/api/v1/monitor/subnets/"+srule.ID.String(), nil, nil); s != http.StatusNoContent {
+		t.Fatalf("subnet delete: %d", s)
+	}
+
+	// Data analysis is read-only and open to viewers; bad input is a 400.
+	var pairs []monitor.ProblemPair
+	if s := v.do("GET", "/api/v1/monitor/analysis/related-problems?range=30d&window=5", nil, &pairs); s != http.StatusOK {
+		t.Fatalf("related problems: %d", s)
+	}
+	if s := v.do("GET", "/api/v1/monitor/analysis/related-problems?window=90", nil, nil); s != http.StatusBadRequest {
+		t.Fatalf("related problems bad window: %d", s)
+	}
+	if s := v.do("POST", "/api/v1/monitor/analysis", map[string]any{"range": "7d", "sensitivity": 50}, nil); s != http.StatusBadRequest {
+		t.Fatalf("analysis bad sensitivity: %d", s)
+	}
+	var m3 monitor.Map3D
+	if s := v.do("GET", "/api/v1/monitor/map3d", nil, &m3); s != http.StatusOK || m3.Nodes == nil {
+		t.Fatalf("map3d: %d %+v", s, m3)
+	}
+	if s := v.do("POST", "/api/v1/monitor/analysis/correlate", map[string]any{"host_id": uuid.NewString(), "key": "a*"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("correlate pattern: %d", s)
+	}
+
 	// Access per host group: limited to a tag no host has, the viewer sees
 	// no hosts, gets 404 on a host and may not acknowledge.
 	var all, mine []monitor.Host
@@ -337,6 +388,40 @@ func TestMonitorPlugin(t *testing.T) {
 	}
 	if s := c.do("POST", "/api/v1/monitor/devices", map[string]any{"name": "none", "address": "192.0.2.78"}, nil); s != http.StatusBadRequest {
 		t.Fatalf("device without checks: %d", s)
+	}
+	// A Windows machine with the monitoring agent: the key comes back once,
+	// signs the agent in on its own routes, and stops working when revoked.
+	var win monitor.Device
+	if s := c.do("POST", "/api/v1/monitor/devices", map[string]any{"name": "pc-01", "windows": true}, &win); s != http.StatusCreated || win.AgentKey == nil {
+		t.Fatalf("add windows: %d %+v", s, win)
+	}
+	keyPath := "/api/v1/monitor/hosts/" + win.Host.ID.String() + "/agent-key"
+	if s := v.do("GET", keyPath, nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer agent key: %d", s)
+	}
+	var info map[string]map[string]any
+	if s := c.do("GET", keyPath, nil, &info); s != http.StatusOK || info["key"]["hint"] == "" || info["key"]["key"] != nil {
+		t.Fatalf("agent key info: %d %+v", s, info)
+	}
+	var agentCfg protocol.MonAgentConfig
+	if s, _ := aiCall(t, c, "GET", "/api/v1/monitor/agent/config", win.AgentKey.Key, nil, &agentCfg); s != http.StatusOK || agentCfg.Host != "pc-01" || len(agentCfg.Items) == 0 {
+		t.Fatalf("agent config: %d %+v", s, agentCfg)
+	}
+	var agentRes protocol.MonAgentResult
+	if s, _ := aiCall(t, c, "POST", "/api/v1/monitor/agent/values", win.AgentKey.Key,
+		protocol.MonAgentValues{Version: "test", Values: []protocol.MonAgentValue{{ID: "windows.cpu.util", Value: "5"}}}, &agentRes); s != http.StatusOK || agentRes.Accepted != 1 {
+		t.Fatalf("agent values: %d %+v", s, agentRes)
+	}
+	for _, k := range []string{"", "cfm_wrong", "cfa_" + win.AgentKey.Key[4:]} {
+		if s, _ := aiCall(t, c, "GET", "/api/v1/monitor/agent/config", k, nil, nil); s != http.StatusUnauthorized {
+			t.Fatalf("agent config with %q: %d", k, s)
+		}
+	}
+	if s := c.do("DELETE", keyPath, nil, nil); s != http.StatusNoContent {
+		t.Fatalf("revoke agent key: %d", s)
+	}
+	if s, _ := aiCall(t, c, "GET", "/api/v1/monitor/agent/config", win.AgentKey.Key, nil, nil); s != http.StatusUnauthorized {
+		t.Fatalf("revoked agent key: %d", s)
 	}
 	// Scripts run on the nodes: administrators only, approval by hash.
 	if s := v.do("GET", "/api/v1/monitor/scripts", nil, nil); s != http.StatusForbidden {

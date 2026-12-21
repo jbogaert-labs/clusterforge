@@ -2680,6 +2680,152 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /monitor/subnets:
+    get:
+      operationId: listMonitorSubnetRules
+      summary: The discovery rules per subnet, SNMP secrets masked (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonSubnetRule" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorSubnetRule
+      summary: Add a discovery rule for an IPv4 subnet up to /22 (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonSubnetRuleInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSubnetRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/subnets/{ruleId}:
+    parameters:
+      - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorSubnetRule
+      summary: Change a discovery rule; a masked SNMP secret keeps the stored one (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonSubnetRuleInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSubnetRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorSubnetRule
+      summary: Remove a discovery rule and what it found; hosts it added stay (admin)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/subnets/{ruleId}/run:
+    parameters:
+      - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: runMonitorSubnetRule
+      summary: Scan the subnet of a rule now (up to two minutes) (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSubnetRun" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/subnets/{ruleId}/devices:
+    parameters:
+      - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listMonitorSubnetDevices
+      summary: The addresses a rule found (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonSubnetDevice" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/subnet-devices/{deviceId}/add:
+    parameters:
+      - { name: deviceId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: addMonitorSubnetDevice
+      summary: Add a found address as a host with the ping and SNMP templates that fit (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSubnetDevice" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/hosts/{hostId}/agent-key:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorAgentKey
+      summary: The key of the monitoring agent of a host, without the key itself; null when it has none (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key]
+                properties:
+                  key: { allOf: [{ $ref: "#/components/schemas/MonAgentKey" }], nullable: true }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorAgentKey
+      summary: Make a new key for the monitoring agent of a host without the ClusterForge agent; an older key stops working (admin)
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonNewAgentKey" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorAgentKey
+      summary: Revoke the key of the monitoring agent of a host (admin)
+      responses:
+        "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/hosts/{hostId}:
     parameters:
       - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3134,6 +3280,69 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /monitor/map3d:
+    get:
+      operationId: getMonitorMap3D
+      summary: The network as one graph for the 3D map, within the hosts the user may see (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMap3D" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/analysis:
+    post:
+      operationId: analyzeMonitor
+      summary: Anomalies and forecasts in the stored values of the hosts the user may see (plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonAnalysisInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonAnalysisResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/analysis/correlate:
+    post:
+      operationId: correlateMonitor
+      summary: Items whose changes go together with one item, with lag (plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonCorrelationInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonCorrelationResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/analysis/related-problems:
+    get:
+      operationId: listMonitorRelatedProblems
+      summary: Problems that often open together (plugin monitoring)
+      parameters:
+        - { name: range, in: query, required: false, schema: { type: string, enum: ["7d", "30d", "90d"] } }
+        - { name: window, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 60 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MonProblemPair" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
   /monitor/dashboards/query:
     post:
       operationId: queryMonitorDashboard
@@ -26590,7 +26799,7 @@ components:
       properties:
         name: { type: string, description: "Used in the item key cf.script[<name>,<args>]" }
         description: { type: string }
-        interpreter: { type: string, enum: [sh, bash, python3, node] }
+        interpreter: { type: string, enum: [sh, bash, python3, node, powershell] }
         content: { type: string }
         timeout: { type: integer, minimum: 1, maximum: 60, description: Seconds; default 10 }
         privileged: { type: boolean, description: "Run as the agent user instead of nobody" }
@@ -26601,7 +26810,7 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         description: { type: string }
-        interpreter: { type: string, enum: [sh, bash, python3, node] }
+        interpreter: { type: string, enum: [sh, bash, python3, node, powershell] }
         content: { type: string }
         sha256: { type: string }
         timeout: { type: integer }
@@ -26639,12 +26848,112 @@ components:
             authpass: { type: string }
             privproto: { type: string, enum: [DES, AES128, AES192, AES256, AES192C, AES256C] }
             privpass: { type: string }
+        windows: { type: boolean, description: "A Windows machine with the monitoring agent; the answer holds its key once" }
     MonDevice:
       type: object
       required: [host, templates]
       properties:
         host: { $ref: "#/components/schemas/MonHost" }
         templates: { type: array, items: { type: string } }
+        agent_key: { $ref: "#/components/schemas/MonNewAgentKey" }
+    MonSubnetSNMP:
+      type: object
+      properties:
+        version: { type: string, enum: ["1", "2c", "3"] }
+        community: { type: string }
+        secname: { type: string }
+        seclevel: { type: string, enum: [noAuthNoPriv, authNoPriv, authPriv] }
+        authproto: { type: string }
+        authpass: { type: string }
+        privproto: { type: string }
+        privpass: { type: string }
+    MonSubnetRuleInput:
+      type: object
+      required: [name, cidr]
+      properties:
+        name: { type: string }
+        cidr: { type: string, example: 192.0.2.0/24 }
+        exclude: { type: array, items: { type: string }, description: Addresses or networks to skip }
+        proxy: { type: string, description: "Empty: a proxy in that network, else any" }
+        interval_minutes: { type: integer, description: "5 to 10080; 0 means 60" }
+        ports: { type: array, items: { type: integer }, description: "TCP ports to try, at most 32" }
+        snmp: { allOf: [{ $ref: "#/components/schemas/MonSubnetSNMP" }], nullable: true }
+        add_hosts: { type: boolean, description: Add new addresses as hosts with the ping and SNMP templates }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        disable_after_days: { type: integer, description: "Disable hosts the rule added after this many days away; 0 never" }
+        enabled: { type: boolean }
+    MonSubnetRule:
+      type: object
+      required: [id, name, cidr, exclude, proxy, interval_minutes, ports, snmp, add_hosts, tags, disable_after_days, enabled, last_run_at, last_proxy, last_error, last_took_ms, found, up, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        cidr: { type: string }
+        exclude: { type: array, items: { type: string } }
+        proxy: { type: string }
+        interval_minutes: { type: integer }
+        ports: { type: array, items: { type: integer } }
+        snmp: { allOf: [{ $ref: "#/components/schemas/MonSubnetSNMP" }], nullable: true }
+        add_hosts: { type: boolean }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        disable_after_days: { type: integer }
+        enabled: { type: boolean }
+        last_run_at: { type: string, format: date-time, nullable: true }
+        last_proxy: { type: string }
+        last_error: { type: string }
+        last_took_ms: { type: number }
+        found: { type: integer }
+        up: { type: integer }
+        created_at: { type: string, format: date-time }
+    MonSubnetDevice:
+      type: object
+      required: [id, rule_id, ip, dns, icmp, ports, snmp_name, snmp_descr, snmp_oid, first_seen, last_seen, up, host_id, host_name]
+      properties:
+        id: { type: string, format: uuid }
+        rule_id: { type: string, format: uuid }
+        ip: { type: string }
+        dns: { type: string }
+        icmp: { type: boolean }
+        ports: { type: array, items: { type: integer } }
+        snmp_name: { type: string }
+        snmp_descr: { type: string }
+        snmp_oid: { type: string }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        up: { type: boolean }
+        host_id: { type: string, format: uuid, nullable: true }
+        host_name: { type: string }
+    MonSubnetRun:
+      type: object
+      required: [proxy, found, new, gone, added, took_ms]
+      properties:
+        proxy: { type: string }
+        found: { type: integer }
+        new: { type: integer }
+        gone: { type: integer }
+        added: { type: integer }
+        took_ms: { type: number }
+        error: { type: string }
+    MonAgentKey:
+      type: object
+      required: [host_id, hint, created_by, created_at, last_seen, last_address, agent_version, os, hostname]
+      properties:
+        host_id: { type: string, format: uuid }
+        hint: { type: string, description: The start of the key }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time, nullable: true }
+        last_address: { type: string }
+        agent_version: { type: string }
+        os: { type: string }
+        hostname: { type: string }
+    MonNewAgentKey:
+      allOf:
+        - { $ref: "#/components/schemas/MonAgentKey" }
+        - type: object
+          required: [key]
+          properties:
+            key: { type: string, description: "The key in full; shown only now" }
     MonHost:
       type: object
       required: [id, node_id, name, address, kind, mode, macros, tags, enabled, created_at, cluster_id, cluster_name, templates, proxy, proxy_fixed, proxy_network]
@@ -27098,6 +27407,140 @@ components:
         to: { type: string, format: date-time }
         points: { type: integer, minimum: 1, maximum: 1000 }
         annotations: { type: boolean }
+    MonMap3DLayer:
+      type: object
+      required: [id, cidr, label, hosts, devices, severity]
+      properties:
+        id: { type: string }
+        cidr: { type: string }
+        vlan: { type: integer }
+        label: { type: string }
+        hosts: { type: integer }
+        devices: { type: integer }
+        severity: { type: integer, description: "Worst open problem of its hosts, -1 = none" }
+    MonMap3DNode:
+      type: object
+      required: [id, kind, label, address, layer, severity, problems, enabled, detail]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [network, host, device, cluster, proxy, firewall] }
+        label: { type: string }
+        address: { type: string }
+        layer: { type: string, description: "Layer id; empty between layers" }
+        ref: { type: string, format: uuid }
+        severity: { type: integer }
+        problems: { type: integer }
+        enabled: { type: boolean }
+        detail: { type: string }
+    MonMap3DLink:
+      type: object
+      required: [from, to, kind]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        kind: { type: string, enum: [member, cluster, proxy, gateway] }
+    MonMap3D:
+      type: object
+      required: [layers, nodes, links, truncated]
+      properties:
+        layers: { type: array, items: { $ref: "#/components/schemas/MonMap3DLayer" } }
+        nodes: { type: array, items: { $ref: "#/components/schemas/MonMap3DNode" } }
+        links: { type: array, items: { $ref: "#/components/schemas/MonMap3DLink" } }
+        truncated: { type: boolean }
+    MonAnalysisInput:
+      type: object
+      properties:
+        range: { type: string, enum: ["1d", "7d", "30d", "90d"] }
+        host_ids: { type: array, items: { type: string, format: uuid } }
+        tag: { type: string }
+        value: { type: string }
+        key: { type: string, description: "Key pattern, * as wildcard; empty = all numeric items" }
+        sensitivity: { type: number, description: "Robust standard deviations for an anomaly, 2-20 (default 4)" }
+        horizon_days: { type: integer, description: "Forecast horizon in days, 1-365 (default 30)" }
+    MonAnomaly:
+      type: object
+      required: [host_id, host, key, name, units, at, value, expected, score, seasonal]
+      properties:
+        host_id: { type: string, format: uuid }
+        host: { type: string }
+        key: { type: string }
+        name: { type: string }
+        units: { type: string }
+        at: { type: string, format: date-time }
+        value: { type: number }
+        expected: { type: number }
+        score: { type: number }
+        seasonal: { type: string, enum: [none, daily, weekly] }
+    MonForecast:
+      type: object
+      required: [host_id, host, key, name, units, current, slope_per_day, r2, predicted]
+      properties:
+        host_id: { type: string, format: uuid }
+        host: { type: string }
+        key: { type: string }
+        name: { type: string }
+        units: { type: string }
+        current: { type: number }
+        slope_per_day: { type: number }
+        r2: { type: number }
+        predicted: { type: number }
+        limit: { type: number }
+        days_left: { type: number }
+    MonAnalysisResult:
+      type: object
+      required: [from, to, step, source, series, truncated, anomalies, forecasts]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        step: { type: integer, format: int64 }
+        source: { type: string }
+        series: { type: integer }
+        truncated: { type: boolean }
+        anomalies: { type: array, items: { $ref: "#/components/schemas/MonAnomaly" } }
+        forecasts: { type: array, items: { $ref: "#/components/schemas/MonForecast" } }
+    MonCorrelationInput:
+      type: object
+      required: [host_id, key]
+      properties:
+        host_id: { type: string, format: uuid }
+        key: { type: string }
+        range: { type: string, enum: ["1d", "7d", "30d", "90d"] }
+        within: { type: string, enum: [all, host] }
+        min: { type: number, description: "Smallest absolute correlation, 0.3-1 (default 0.6)" }
+    MonCorrelation:
+      type: object
+      required: [host_id, host, key, name, units, r, lag, points]
+      properties:
+        host_id: { type: string, format: uuid }
+        host: { type: string }
+        key: { type: string }
+        name: { type: string }
+        units: { type: string }
+        r: { type: number }
+        lag: { type: integer, format: int64, description: "Seconds; positive when this item follows the chosen one" }
+        points: { type: integer }
+    MonCorrelationResult:
+      type: object
+      required: [from, to, step, compared, truncated, items]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        step: { type: integer, format: int64 }
+        compared: { type: integer }
+        truncated: { type: boolean }
+        items: { type: array, items: { $ref: "#/components/schemas/MonCorrelation" } }
+    MonProblemPair:
+      type: object
+      required: [first, first_host, second, second_host, together, first_count, second_count, confidence]
+      properties:
+        first: { type: string }
+        first_host: { type: string }
+        second: { type: string }
+        second_host: { type: string }
+        together: { type: integer }
+        first_count: { type: integer }
+        second_count: { type: integer }
+        confidence: { type: number }
     MonDashSeries:
       type: object
       required: [ref, host_id, host, key, name, units, points]

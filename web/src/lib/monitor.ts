@@ -22,6 +22,22 @@ export type MonDeviceInput = components["schemas"]["MonDeviceInput"];
 export type MonDevice = components["schemas"]["MonDevice"];
 export type MonScript = components["schemas"]["MonScript"];
 export type MonScriptInput = components["schemas"]["MonScriptInput"];
+export type MonAgentKey = components["schemas"]["MonAgentKey"];
+export type MonNewAgentKey = components["schemas"]["MonNewAgentKey"];
+export type MonSubnetRule = components["schemas"]["MonSubnetRule"];
+export type MonSubnetRuleInput = components["schemas"]["MonSubnetRuleInput"];
+export type MonSubnetDevice = components["schemas"]["MonSubnetDevice"];
+export type MonSubnetRun = components["schemas"]["MonSubnetRun"];
+export type MonAnalysisInput = components["schemas"]["MonAnalysisInput"];
+export type MonAnalysisResult = components["schemas"]["MonAnalysisResult"];
+export type MonAnomaly = components["schemas"]["MonAnomaly"];
+export type MonForecast = components["schemas"]["MonForecast"];
+export type MonCorrelationInput = components["schemas"]["MonCorrelationInput"];
+export type MonCorrelationResult =
+  components["schemas"]["MonCorrelationResult"];
+export type MonProblemPair = components["schemas"]["MonProblemPair"];
+export type MonMap3D = components["schemas"]["MonMap3D"];
+export type MonMap3DNode = components["schemas"]["MonMap3DNode"];
 export type MonScriptRun = { value: string; error?: string; took_ms: number };
 export type MonHostInput = components["schemas"]["MonHostInput"];
 export type MonTag = components["schemas"]["MonTag"];
@@ -538,7 +554,95 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
   });
 }
 
+export function useMonSubnets() {
+  return useQuery({
+    queryKey: [...root, "subnets"],
+    queryFn: () => call<MonSubnetRule[]>("GET", "/monitor/subnets"),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMonSubnetDevices(ruleId: string | null) {
+  return useQuery({
+    queryKey: [...root, "subnets", ruleId, "devices"],
+    queryFn: () =>
+      call<MonSubnetDevice[]>("GET", `/monitor/subnets/${ruleId}/devices`),
+    enabled: !!ruleId,
+  });
+}
+
+export function useMonAnalysis(in_: MonAnalysisInput | null) {
+  return useQuery({
+    queryKey: [...root, "analysis", in_],
+    queryFn: () => call<MonAnalysisResult>("POST", "/monitor/analysis", in_),
+    enabled: !!in_,
+    staleTime: 60_000,
+  });
+}
+
+export function useMonCorrelation(in_: MonCorrelationInput | null) {
+  return useQuery({
+    queryKey: [...root, "correlation", in_],
+    queryFn: () =>
+      call<MonCorrelationResult>("POST", "/monitor/analysis/correlate", in_),
+    enabled: !!in_,
+    staleTime: 60_000,
+  });
+}
+
+export function useMonRelatedProblems(range: string, window: number) {
+  return useQuery({
+    queryKey: [...root, "related-problems", range, window],
+    queryFn: () =>
+      call<MonProblemPair[]>(
+        "GET",
+        `/monitor/analysis/related-problems?range=${range}&window=${window}`,
+      ),
+    staleTime: 60_000,
+  });
+}
+
+export function useMonMap3D() {
+  return useQuery({
+    queryKey: [...root, "map3d"],
+    queryFn: () => call<MonMap3D>("GET", "/monitor/map3d"),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMonAgentKey(hostId: string) {
+  return useQuery({
+    queryKey: [...root, "agent-key", hostId],
+    queryFn: () =>
+      call<{ key: MonAgentKey | null }>(
+        "GET",
+        `/monitor/hosts/${hostId}/agent-key`,
+      ),
+    refetchInterval: 15_000,
+  });
+}
+
+// monAgentCommand is the PowerShell command that installs the monitoring
+// agent on a Windows machine with the key of its host.
+export function monAgentCommand(key: string): string {
+  const origin = window.location.origin;
+  return `$env:CF_MON_SERVER='${origin}'; $env:CF_MON_KEY='${key}'; irm ${origin}/install/monagent.ps1 | iex`;
+}
+
 export const monApi = {
+  createSubnet: (b: MonSubnetRuleInput) =>
+    call<MonSubnetRule>("POST", "/monitor/subnets", b),
+  updateSubnet: (id: string, b: MonSubnetRuleInput) =>
+    call<MonSubnetRule>("PUT", `/monitor/subnets/${id}`, b),
+  deleteSubnet: (id: string) => call<void>("DELETE", `/monitor/subnets/${id}`),
+  runSubnet: (id: string) =>
+    call<MonSubnetRun>("POST", `/monitor/subnets/${id}/run`),
+  addSubnetDevice: (id: string) =>
+    call<MonSubnetDevice>("POST", `/monitor/subnet-devices/${id}/add`),
+  createAgentKey: (hostId: string) =>
+    call<MonNewAgentKey>("POST", `/monitor/hosts/${hostId}/agent-key`),
+  deleteAgentKey: (hostId: string) =>
+    call<void>("DELETE", `/monitor/hosts/${hostId}/agent-key`),
   createScript: (b: MonScriptInput) =>
     call<MonScript>("POST", "/monitor/scripts", b),
   updateScript: (id: string, b: MonScriptInput) =>
@@ -692,7 +796,10 @@ export const monApi = {
       `/monitor/proxy-keys/${encodeURIComponent(name)}/approve`,
     ),
   revokeProxyKey: (name: string) =>
-    call<void>("POST", `/monitor/proxy-keys/${encodeURIComponent(name)}/revoke`),
+    call<void>(
+      "POST",
+      `/monitor/proxy-keys/${encodeURIComponent(name)}/revoke`,
+    ),
   deleteProxyKey: (name: string) =>
     call<void>("DELETE", `/monitor/proxy-keys/${encodeURIComponent(name)}`),
   saveProxySecurity: (b: MonProxySecurity) =>

@@ -22,15 +22,18 @@ import {
   Select,
   Textarea,
 } from "@/components/ui";
+import { copyText } from "@/lib/clipboard";
 import { useIsAdmin } from "@/lib/inventory";
 import { useNavUsage } from "@/lib/navUsage";
 import {
   macrosToText,
   modeLabel,
+  monAgentCommand,
   monApi,
   tagsToText,
   textToMacros,
   textToTags,
+  useMonAgentKey,
   useMonHosts,
   useMonMutation,
   useMonProxies,
@@ -39,8 +42,9 @@ import {
   type MonDevice,
   type MonDeviceInput,
   type MonHost,
+  type MonNewAgentKey,
 } from "@/lib/monitor";
-import { tr } from "@/lib/tr";
+import { fmtLocale, tr } from "@/lib/tr";
 
 // Monitoring plugin: the hosts. Every ClusterForge node is a host by
 // itself; devices without an agent (switch, UPS, website) are added here.
@@ -54,6 +58,10 @@ export default function MonitorHostsPage() {
   const [edit, setEdit] = useState<MonHost | "new" | null>(null);
   const [check, setCheck] = useState<MonHost | null>(null);
   const [values, setValues] = useState<MonHost | null>(null);
+  const [agent, setAgent] = useState<{
+    host: MonHost;
+    fresh?: MonNewAgentKey;
+  } | null>(null);
   const del = useMonMutation((id: string) => monApi.deleteHost(id));
   const setMode = useMonMutation((b: { h: MonHost; mode: string }) =>
     monApi.updateHost(b.h.id, {
@@ -193,6 +201,14 @@ export default function MonitorHostsPage() {
                             {h.kind === "device" && (
                               <Button
                                 variant="ghost"
+                                onClick={() => setAgent({ host: h })}
+                              >
+                                {tr("p.monitor.win_agent")}
+                              </Button>
+                            )}
+                            {h.kind === "device" && (
+                              <Button
+                                variant="ghost"
                                 onClick={async () => {
                                   if (
                                     !(await askConfirm(
@@ -224,7 +240,22 @@ export default function MonitorHostsPage() {
         </QueryState>
       </Card>
       <p className="text-sm text-slate-500">{tr("p.monitor.mode_explain")}</p>
-      {edit === "new" && <DeviceForm onClose={() => setEdit(null)} />}
+      {edit === "new" && (
+        <DeviceForm
+          onClose={() => setEdit(null)}
+          onAgentKey={(host, fresh) => {
+            setEdit(null);
+            setAgent({ host, fresh });
+          }}
+        />
+      )}
+      {agent && (
+        <AgentKeyModal
+          host={agent.host}
+          fresh={agent.fresh}
+          onClose={() => setAgent(null)}
+        />
+      )}
       {edit && edit !== "new" && (
         <HostForm host={edit} onClose={() => setEdit(null)} />
       )}
@@ -393,7 +424,13 @@ type SnmpInput = NonNullable<MonDeviceInput["snmp"]>;
 // and which checks to run (ping, a website, SNMP). The server links the
 // shipped templates and sets the macros; thresholds are changed afterwards
 // on the host.
-function DeviceForm({ onClose }: { onClose: () => void }) {
+function DeviceForm({
+  onClose,
+  onAgentKey,
+}: {
+  onClose: () => void;
+  onAgentKey: (host: MonHost, key: MonNewAgentKey) => void;
+}) {
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [ping, setPing] = useState(true);
@@ -401,6 +438,7 @@ function DeviceForm({ onClose }: { onClose: () => void }) {
   const [url, setUrl] = useState("");
   const [statusOk, setStatusOk] = useState("");
   const [snmp, setSnmp] = useState(false);
+  const [windows, setWindows] = useState(false);
   const [sn, setSn] = useState<SnmpInput>({ version: "2c", community: "" });
   const [tags, setTags] = useState("");
   const [proxy, setProxy] = useState("");
@@ -415,6 +453,7 @@ function DeviceForm({ onClose }: { onClose: () => void }) {
       ping,
       web: web ? { url, status_ok: statusOk } : null,
       snmp: snmp ? sn : null,
+      windows,
     }),
   );
   const submit = (e: FormEvent) => {
@@ -429,6 +468,10 @@ function DeviceForm({ onClose }: { onClose: () => void }) {
           }),
           "success",
         );
+        if (d.agent_key) {
+          onAgentKey(d.host, d.agent_key);
+          return;
+        }
         onClose();
       },
     });
@@ -436,7 +479,9 @@ function DeviceForm({ onClose }: { onClose: () => void }) {
   const v3 = sn.version === "3";
   const level = sn.seclevel ?? "authPriv";
   // Only a website: name and address may come from the URL.
-  const webOnly = web && !ping && !snmp;
+  const webOnly = web && !ping && !snmp && !windows;
+  // A Windows machine sends its values itself: the address is optional.
+  const noAddress = webOnly || (windows && !ping && !snmp && !web);
   return (
     <Modal title={tr("p.monitor.add_device")} onClose={onClose}>
       <form className="space-y-4" onSubmit={submit}>
@@ -465,7 +510,7 @@ function DeviceForm({ onClose }: { onClose: () => void }) {
             id="d-addr"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            required={!webOnly}
+            required={!noAddress}
           />
         </Field>
         <fieldset className="space-y-3 rounded-md border border-slate-200 p-3 dark:border-slate-700">
@@ -537,6 +582,20 @@ function DeviceForm({ onClose }: { onClose: () => void }) {
               {tr("p.monitor.device_snmp")}
               <span className="block text-xs text-slate-500">
                 {tr("p.monitor.device_snmp_hint")}
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={windows}
+              onChange={(e) => setWindows(e.target.checked)}
+            />
+            <span>
+              {tr("p.monitor.device_windows")}
+              <span className="block text-xs text-slate-500">
+                {tr("p.monitor.device_windows_hint")}
               </span>
             </span>
           </label>
@@ -748,12 +807,156 @@ function DeviceForm({ onClose }: { onClose: () => void }) {
           </Button>
           <Button
             type="submit"
-            disabled={m.isPending || (!ping && !web && !snmp)}
+            disabled={m.isPending || (!ping && !web && !snmp && !windows)}
           >
             {tr("p.monitor.add_device")}
           </Button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+// AgentKeyModal shows the monitoring agent of a host without the
+// ClusterForge agent (Windows): when it last reported, and the command that
+// installs it with a new key. A key is shown only right after it is made.
+function AgentKeyModal({
+  host,
+  fresh,
+  onClose,
+}: {
+  host: MonHost;
+  fresh?: MonNewAgentKey;
+  onClose: () => void;
+}) {
+  const q = useMonAgentKey(host.id);
+  const [made, setMade] = useState<MonNewAgentKey | undefined>(fresh);
+  const create = useMonMutation(() => monApi.createAgentKey(host.id));
+  const revoke = useMonMutation(() => monApi.deleteAgentKey(host.id));
+  const k = q.data?.key ?? null;
+  const cmd = made ? monAgentCommand(made.key) : "";
+  return (
+    <Modal
+      title={tr("p.monitor.win_agent_title", { name: host.name })}
+      onClose={onClose}
+      wide
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          {tr("p.monitor.win_agent_intro")}
+        </p>
+        {made && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              {tr("p.monitor.win_agent_install")}
+            </p>
+            <pre className="whitespace-pre-wrap break-all rounded-md bg-slate-100 p-3 text-xs dark:bg-slate-800">
+              {cmd}
+            </pre>
+            <div className="flex items-center gap-2">
+              <Button type="button" onClick={() => void copyText(cmd)}>
+                {tr("p.monitor.win_agent_copy")}
+              </Button>
+              <span className="text-xs text-slate-500">
+                {tr("p.monitor.win_agent_once")}
+              </span>
+            </div>
+          </div>
+        )}
+        <QueryState q={q}>
+          {k ? (
+            <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+              <dt className="text-slate-500">
+                {tr("p.monitor.win_agent_key")}
+              </dt>
+              <dd className="font-mono">{k.hint}</dd>
+              <dt className="text-slate-500">
+                {tr("p.monitor.win_agent_seen")}
+              </dt>
+              <dd>
+                {k.last_seen ? (
+                  <>
+                    {new Date(k.last_seen).toLocaleString(fmtLocale())}
+                    {k.last_address && ` · ${k.last_address}`}
+                  </>
+                ) : (
+                  <Badge tone="amber">{tr("p.monitor.win_agent_never")}</Badge>
+                )}
+              </dd>
+              {k.hostname && (
+                <>
+                  <dt className="text-slate-500">
+                    {tr("p.monitor.win_agent_machine")}
+                  </dt>
+                  <dd>
+                    {k.hostname}
+                    {k.os && ` · ${k.os}`}
+                  </dd>
+                </>
+              )}
+              {k.agent_version && (
+                <>
+                  <dt className="text-slate-500">
+                    {tr("p.monitor.win_agent_version")}
+                  </dt>
+                  <dd>{k.agent_version}</dd>
+                </>
+              )}
+            </dl>
+          ) : (
+            <p className="text-sm text-slate-500">
+              {tr("p.monitor.win_agent_none")}
+            </p>
+          )}
+        </QueryState>
+        {(create.error || revoke.error) && (
+          <Alert>{(create.error ?? revoke.error)?.message}</Alert>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          {k && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={revoke.isPending}
+              onClick={async () => {
+                if (
+                  !(await askConfirm(tr("p.monitor.win_agent_revoke_confirm"), {
+                    danger: true,
+                  }))
+                )
+                  return;
+                revoke.mutate(undefined, {
+                  onSuccess: () => setMade(undefined),
+                });
+              }}
+            >
+              {tr("p.monitor.win_agent_revoke")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={create.isPending}
+            onClick={async () => {
+              if (
+                k &&
+                !(await askConfirm(tr("p.monitor.win_agent_new_confirm"), {
+                  danger: true,
+                }))
+              )
+                return;
+              create.mutate(undefined, {
+                onSuccess: (r) => setMade(r as MonNewAgentKey),
+              });
+            }}
+          >
+            {k ? tr("p.monitor.win_agent_new") : tr("p.monitor.win_agent_make")}
+          </Button>
+          <Button type="button" onClick={onClose}>
+            {tr("common.sluiten")}
+          </Button>
+        </div>
+      </div>
     </Modal>
   );
 }

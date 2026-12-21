@@ -14,6 +14,9 @@ import (
 //go:embed install.sh
 var installScript []byte
 
+//go:embed monagent.ps1
+var monAgentScript []byte
+
 //go:embed golden-image.sh
 var goldenImageScript []byte
 
@@ -29,6 +32,9 @@ var downloadable = map[string]bool{
 	// OPNsense (fase 34).
 	"cf-agent-freebsd-amd64":        true,
 	"cf-agent-freebsd-amd64.sha256": true,
+	// The monitoring agent for Windows (cf-monagent).
+	"cf-monagent-windows-amd64.exe":        true,
+	"cf-monagent-windows-amd64.exe.sha256": true,
 	// Ondertekening (14/12).
 	ManifestName:  true,
 	SignatureName: true,
@@ -92,6 +98,14 @@ func CTTemplateScript(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	_, _ = w.Write(ctTemplateScript)
+}
+
+// MonAgentScript serves /install/monagent.ps1, which installs the
+// monitoring agent for Windows from this server.
+func MonAgentScript(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	_, _ = w.Write(monAgentScript)
 }
 
 // Downloads serveert /downloads/<naam> uit dir.

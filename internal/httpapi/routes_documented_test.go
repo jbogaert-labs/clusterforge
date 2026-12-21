@@ -91,6 +91,8 @@ var undocumentedRoutes = []string{
 	"POST /zfs/hosts/{}/actions",
 	// Values for trapper items, behind a token with the scope monitor.send.
 	"POST /monitor/sender",
+	"GET /monitor/agent/config",
+	"POST /monitor/agent/values",
 	// The compatible JSON-RPC API; it checks the token (scope monitor.api) itself.
 	"POST /monitor/jsonrpc",
 	// The read-only OData feed for BI tools (scope monitor.bi).

@@ -129,6 +129,42 @@ export default function MonitorNetworkPage() {
             {v.scans.length === 0 && (
               <Alert kind="info">{tr("p.monitor.net_no_scan")}</Alert>
             )}
+            {v.settings.sweep.length > 0 && (
+              <Card>
+                <h2 className="mb-2 font-semibold">
+                  {tr("p.monitor.net_sweeps_title")}
+                </h2>
+                {v.sweeps.length === 0 ? (
+                  <p className="text-sm text-slate-500">
+                    {tr("p.monitor.net_sweeps_none")}
+                  </p>
+                ) : (
+                  <ul className="space-y-1 text-sm">
+                    {v.sweeps.map((sw) => (
+                      <li key={sw.cidr}>
+                        <span className="font-mono">{sw.cidr}</span>{" "}
+                        {sw.error ? (
+                          <Badge tone="red">{sw.error}</Badge>
+                        ) : (
+                          <Badge tone={sw.alive > 0 ? "green" : "amber"}>
+                            {tr("p.monitor.net_sweep_alive", { n: sw.alive })}
+                          </Badge>
+                        )}{" "}
+                        <span
+                          className="text-xs text-slate-500"
+                          title={sw.addresses.join(", ")}
+                        >
+                          {tr("p.monitor.net_sweep_when", {
+                            at: new Date(sw.at).toLocaleString(),
+                            proxy: sw.proxy || "—",
+                          })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            )}
             {v.scans.map((s) => (
               <div key={s.firewall} className="space-y-2">
                 {s.error && (

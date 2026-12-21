@@ -556,8 +556,16 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 		go func(j job) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			res, err := s.checkWith(ctx, nc, j.h.proxy, CheckRequest{Key: j.query, Address: j.h.address,
-				Timeout: checkTimeout(j.query, j.params), Params: j.params})
+			req := CheckRequest{Key: j.query, Address: j.h.address, Timeout: checkTimeout(j.query, j.params), Params: j.params}
+			res, err := s.checkWith(ctx, nc, j.h.proxy, req)
+			if err != nil {
+				// The proxy of the host did not answer (stopped, or not yet
+				// moved by the assignment): one more try on another proxy,
+				// so a host does not go without values because of the proxy.
+				if other := s.otherProxy(ctx, j.h.proxy); other != "" {
+					res, err = s.checkWith(ctx, nc, other, req)
+				}
+			}
 			if err != nil {
 				res = CheckResult{Error: err.Error()}
 			}

@@ -22,6 +22,11 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 - **Own key per monitoring proxy (review CF-06, part 1).** Monitoring proxies shared one token and one NATS user, so one proxy could take the checks of another. Each proxy now signs in with its own key (ed25519 nkey, kept in its state directory) and may only use its own subjects (`cf.mon.proxy.<name>.>`); the server picks a proxy for work any proxy may do instead of a shared queue. Existing proxies register their key once with the shared token and switch to it, without interruption. **Monitoring → Proxies → Proxy keys** shows the keys, approves a new proxy and revokes one (its connections close at once). When every proxy has a key, turn the shared token off there; the server refuses that while an alive proxy still lacks a key. Migration `00286`. The ClusterForge HA template keeps the key in `/var/lib/cf-clusterforge/monproxy`; `compose.yaml` in the new volume `monproxy`.
 
+### Fixed
+
+- **Monitoring: false "Site onbereikbaar" on websites that answer.** A monitoring proxy answered checks one at a time, so one slow website (or a ping sweep) held up the checks behind it until the server gave up on them; those items got no value and `nodata()` opened the problem on varying hosts while their last value was 200. The proxy now runs up to 64 checks at the same time, and when the proxy of a host does not answer, the server tries the check once on another proxy.
+- **Monitoring: the ping sweep of network discovery is visible.** The sweep ran only when the OPNsense plugin was on, and its result was not kept. It now runs on every scan (every 5 minutes or with *Scan now*) also without OPNsense, and the network page shows per network when it last ran, through which proxy, how many addresses answered, or why it failed.
+
 ## [0.21.0] - 2026-12-21
 
 This release fixes most findings of an independent security review (see *Still open from the security review* below) and adds monitoring dashboards with a free layout, import from Nagios, an OData feed and scheduled CSV and Parquet exports for BI tools and a cluster group for Proxmox hosts.

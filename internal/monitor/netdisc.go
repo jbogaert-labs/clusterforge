@@ -190,13 +190,18 @@ type NetView struct {
 	Devices  []NetDevice `json:"devices"`
 	Scans    []NetScan   `json:"scans"`
 	Settings NetSettings `json:"settings"`
+	// Sweeps are the last ping sweep of each network.
+	Sweeps []NetSweep `json:"sweeps"`
 }
 
 // Network reads the page.
 func (s *Service) Network(ctx context.Context) (NetView, error) {
-	v := NetView{Devices: []NetDevice{}, Scans: []NetScan{}}
+	v := NetView{Devices: []NetDevice{}, Scans: []NetScan{}, Sweeps: []NetSweep{}}
 	var err error
 	if v.Settings, err = s.NetSettingsGet(ctx); err != nil {
+		return v, err
+	}
+	if v.Sweeps, err = s.lastSweeps(ctx); err != nil {
 		return v, err
 	}
 	rows, err := s.pool.Query(ctx, `SELECT firewall, scanned_at, devices, conflicts, nets, error FROM mon_net_scans ORDER BY firewall`)
@@ -362,6 +367,8 @@ type NetScanResult struct {
 	Conflicts int      `json:"conflicts"`
 	Swept     []string `json:"swept"`
 	Errors    []string `json:"errors"`
+	// Sweeps say per network how many addresses answered.
+	Sweeps []NetSweep `json:"sweeps"`
 }
 
 var netScanMu sync.Mutex
@@ -370,20 +377,28 @@ var netScanMu sync.Mutex
 func (s *Service) ScanNetwork(ctx context.Context) (NetScanResult, error) {
 	netScanMu.Lock()
 	defer netScanMu.Unlock()
-	res := NetScanResult{Swept: []string{}, Errors: []string{}}
-	if s.neighbours == nil {
-		return res, invalid("OPNsense niet beschikbaar")
-	}
+	res := NetScanResult{Swept: []string{}, Errors: []string{}, Sweeps: []NetSweep{}}
 	st, err := s.NetSettingsGet(ctx)
 	if err != nil {
 		return res, err
 	}
+	// The sweep needs no firewall: it runs, and is shown, also without
+	// OPNsense.
 	for _, c := range st.Sweep {
-		if err := s.sweep(ctx, c); err != nil {
-			res.Errors = append(res.Errors, c+": "+err.Error())
+		sw := s.sweep(ctx, c)
+		res.Sweeps = append(res.Sweeps, sw)
+		if sw.Error != "" {
+			res.Errors = append(res.Errors, c+": "+sw.Error)
 			continue
 		}
 		res.Swept = append(res.Swept, c)
+	}
+	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+		netSweepsKey, js(res.Sweeps)); err != nil {
+		return res, err
+	}
+	if s.neighbours == nil {
+		return res, invalid("OPNsense niet beschikbaar")
 	}
 	sets, err := s.neighbours(ctx)
 	if err != nil {
@@ -419,30 +434,70 @@ func (s *Service) ScanNetwork(ctx context.Context) (NetScanResult, error) {
 	return res, nil
 }
 
+// NetSweep is the last ping sweep of one network: when, by which proxy,
+// how many addresses answered, or why it failed.
+type NetSweep struct {
+	CIDR      string    `json:"cidr"`
+	At        time.Time `json:"at"`
+	Proxy     string    `json:"proxy"`
+	Alive     int       `json:"alive"`
+	Addresses []string  `json:"addresses"`
+	Error     string    `json:"error"`
+}
+
+const netSweepsKey = "netdisc_sweeps"
+
 // sweep asks a proxy to ping every address of an IPv4 network.
-func (s *Service) sweep(ctx context.Context, cidr string) error {
+func (s *Service) sweep(ctx context.Context, cidr string) NetSweep {
+	out := NetSweep{CIDR: cidr, At: time.Now().UTC(), Addresses: []string{}}
 	nc := s.conn()
 	if nc == nil {
-		return errors.New("geen proxy bereikbaar")
+		out.Error = "geen proxy bereikbaar"
+		return out
 	}
 	data, _ := json.Marshal(CheckRequest{Key: "net.sweep[" + cidr + "]", Timeout: 30})
 	c, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
 	msg, err := nc.RequestWithContext(c, s.anyProxy(c, SubjectCheck, SubjectCheckAny), data)
 	if err != nil {
-		if errors.Is(err, nats.ErrNoResponders) {
-			return errors.New("geen proxy bereikbaar")
+		out.Error = "geen proxy bereikbaar"
+		if !errors.Is(err, nats.ErrNoResponders) {
+			out.Error += ": " + err.Error()
 		}
-		return err
+		return out
 	}
 	var r CheckResult
 	if err := json.Unmarshal(msg.Data, &r); err != nil {
-		return err
+		out.Error = err.Error()
+		return out
 	}
+	out.Proxy = r.Proxy
 	if r.Error != "" {
-		return errors.New(r.Error)
+		out.Error = r.Error
+		return out
 	}
-	return nil
+	for _, a := range strings.Split(r.Value, ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			out.Addresses = append(out.Addresses, a)
+		}
+	}
+	out.Alive = len(out.Addresses)
+	return out
+}
+
+// lastSweeps reads the last sweep of each network.
+func (s *Service) lastSweeps(ctx context.Context) ([]NetSweep, error) {
+	out := []NetSweep{}
+	var raw []byte
+	err := s.pool.QueryRow(ctx, `SELECT value FROM mon_settings WHERE key = $1`, netSweepsKey).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, nil
+	}
+	if err != nil {
+		return out, err
+	}
+	unjs(raw, &out)
+	return out, nil
 }
 
 // nodeAddresses maps the address of every ClusterForge node to its id, to

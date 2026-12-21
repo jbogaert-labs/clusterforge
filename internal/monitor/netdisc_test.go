@@ -2,10 +2,13 @@ package monitor
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/nats-io/nats-server/v2/server"
+	"github.com/nats-io/nats.go"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/store/storetest"
@@ -98,6 +101,9 @@ func TestNetDiscovery(t *testing.T) {
 	if res.Devices != 6 || res.New != 3 || res.Conflicts != 1 || len(res.Errors) != 1 {
 		t.Fatalf("second scan: %+v", res)
 	}
+	if len(res.Sweeps) != 1 || res.Sweeps[0].Error == "" {
+		t.Fatalf("failed sweep not reported: %+v", res.Sweeps)
+	}
 	v, err := s.Network(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -158,5 +164,63 @@ func TestNetDiscovery(t *testing.T) {
 	// Seen again after being forgotten: unknown.
 	if res, _ := s.ScanNetwork(ctx); res.New != 1 {
 		t.Fatalf("forgotten device not new: %+v", res)
+	}
+}
+
+// The ping sweep runs without OPNsense, and its result per network (how
+// many addresses answered, through which proxy, or why it failed) is kept
+// for the page.
+func TestNetSweepShown(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, nil, nil)
+	admin := events.Actor{Type: "user", ID: uuid.NewString()}
+	ns, err := server.NewServer(&server.Options{Host: "127.0.0.1", Port: -1, NoLog: true, NoSigs: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go ns.Start()
+	defer ns.Shutdown()
+	if !ns.ReadyForConnections(5 * time.Second) {
+		t.Fatal("nats")
+	}
+	nc, err := nats.Connect(ns.ClientURL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer nc.Close()
+	s.SetConn(nc)
+	if _, err := nc.Subscribe(SubjectCheck("p1"), func(m *nats.Msg) {
+		var req CheckRequest
+		_ = json.Unmarshal(m.Data, &req)
+		res := CheckResult{Proxy: "p1", Value: "192.0.2.1,192.0.2.7"}
+		if req.Key != "net.sweep[192.0.2.0/24]" {
+			res = CheckResult{Proxy: "p1", Error: "unexpected " + req.Key}
+		}
+		data, _ := json.Marshal(res)
+		_ = m.Respond(data)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.hello(ctx, Hello{Name: "p1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveNetSettings(ctx, admin, NetSettings{Sweep: []string{"192.0.2.0/24"}}); err != nil {
+		t.Fatal(err)
+	}
+	// No OPNsense: the scan reports that, but the sweep ran.
+	res, err := s.ScanNetwork(ctx)
+	if err == nil {
+		t.Fatal("scan without OPNsense must report it")
+	}
+	if len(res.Sweeps) != 1 || res.Sweeps[0].Alive != 2 || res.Sweeps[0].Proxy != "p1" {
+		t.Fatalf("sweep result: %+v", res.Sweeps)
+	}
+	v, err := s.Network(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Sweeps) != 1 || v.Sweeps[0].CIDR != "192.0.2.0/24" || v.Sweeps[0].Alive != 2 || v.Sweeps[0].Error != "" {
+		t.Fatalf("page sweeps: %+v", v.Sweeps)
 	}
 }

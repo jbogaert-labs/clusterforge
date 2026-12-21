@@ -328,3 +328,11 @@ func (s *Service) anyProxy(ctx context.Context, own func(string) string, queue s
 	}
 	return own(name)
 }
+
+// otherProxy is an alive proxy other than not, or "".
+func (s *Service) otherProxy(ctx context.Context, not string) string {
+	var name string
+	_ = s.pool.QueryRow(ctx, `SELECT name FROM mon_proxies WHERE last_seen > now() - $1::interval AND name <> $2 ORDER BY random() LIMIT 1`,
+		ProxyDeadAfter.String(), not).Scan(&name)
+	return name
+}

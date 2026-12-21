@@ -33,6 +33,13 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
   Applying the templates restarts SeaweedFS and the SeaweedFS mount on media clusters, because of the new keys, so plan a short maintenance window. Patroni only reloads.
 
+### Fixed
+
+- Monitoring false alarms in the shipped templates (version 3.2):
+  - *VIP op meer dan één node (split-brain)* counted all VIPs of the cluster together, so an application VIP and a database VIP on different nodes looked like a split-brain. It now counts per VIP (new item `cf.vrrp.vip.nodes.max`); the macro `{$CF.VIP.COUNT}` is gone.
+  - *ClusterForge-dienst staat stil op deze node* and *Compose-project … draait niet helemaal* fired on standby nodes, where the server does not run on purpose. The first now only counts on the node with the main VIP (`cf.vip.main`); a Compose project that is fully stopped on a node without the main VIP is a standby (`cf.docker.project.standby[]`). A partly running project still alarms.
+  - *Temperatuur hoog* fired on every LXC container, which reads the sensors of its host. `sensor.temp.max` gives no value in a container; the host itself still alarms.
+
 ## [0.20.0] - 2026-12-21
 
 Monitoring reaches the remaining agentless item types and opens up to existing tools: secret macros, SSH and Telnet, database queries, IPMI sensors, Java applications through Jolokia and VMware vSphere, a compatible JSON-RPC API for dashboards and scripts, and base templates written for ClusterForge.

@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "3.1"
+const shippedVersion = "3.2"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -109,10 +109,11 @@ func shippedTemplates() []shippedTemplate {
 				{Key: "cf.docker.discovery", Name: "Compose-projecten", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					ItemPrototypes: []ItemInput{
 						bi("cf.docker.project.up[{#PROJECT}]", "Compose-project {#PROJECT} draait", "unsigned", "", "1m"),
+						bi("cf.docker.project.standby[{#PROJECT}]", "Compose-project {#PROJECT} is een stand-by", "unsigned", "", "1m"),
 					},
 					TriggerPrototypes: []TriggerInput{
-						trig("Compose-project {#PROJECT} draait niet helemaal", "max(/"+ln+"/cf.docker.project.up[{#PROJECT}],5m)=0", 3,
-							"Een of meer containers van het project draaien niet, of een compose-bestand ontbreekt.", "Agent meldt zich niet"),
+						trig("Compose-project {#PROJECT} draait niet helemaal", "max(/"+ln+"/cf.docker.project.up[{#PROJECT}],5m)=0 and last(/"+ln+"/cf.docker.project.standby[{#PROJECT}])=0", 3,
+							"Een of meer containers van het project draaien niet, of een compose-bestand ontbreekt. Een project dat helemaal stilstaat op een node zonder de hoofd-VIP van zijn cluster is een stand-by en telt niet.", "Agent meldt zich niet"),
 					}},
 			},
 			triggers: []TriggerInput{
@@ -228,7 +229,6 @@ func shippedTemplates() []shippedTemplate {
 				Description: "ClusterForge zelf, op de nodes van zijn HA-cluster: de diensten, de API, de VIP, NATS en de database, met clustertriggers over alle nodes. Brengt ClusterForge Linux-node, ClusterForge database en de zelfbewaking van de monitoring mee. Zet {$CF.URL} op het adres van ClusterForge.",
 				Macros: []Macro{
 					m("{$CF.URL}", "", "Adres van ClusterForge, zoals https://clusterforge.example.org"),
-					m("{$CF.VIP.COUNT}", "1", "Aantal virtuele IP's van het ClusterForge-cluster"),
 					m("{$CF.API.TIME.MAX}", "3", "Seconden voor een antwoord van de API, 5 minuten lang"),
 				}},
 			items: []ItemInput{
@@ -238,14 +238,16 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.listen[8080,tcp]", "Webpoort 8080 luistert", "unsigned", "", "1m"),
 				bi("cf.listen[4222,tcp]", "NATS-poort 4222 luistert", "unsigned", "", "1m"),
 				bi("cf.vrrp.vips", "VIP's op deze node", "unsigned", "", "30s"),
+				bi("cf.vip.main", "Draagt de hoofd-VIP", "unsigned", "", "30s"),
+				bi("cf.vrrp.vip.nodes.max", "Hoogste aantal nodes met dezelfde VIP", "unsigned", "", "30s"),
 				bi("cf.certs.expiring[14]", "Certificaten die binnen 14 dagen verlopen", "unsigned", "", "1h"),
 				bi("cf.backups.stale", "Gasten met een te oude back-up", "unsigned", "", "1h"),
 				{Key: "http.status[{$CF.URL}/api/v1/health]", Name: "API-status", Type: "http", ValueType: "unsigned", Delay: "1m"},
 				{Key: "http.time[{$CF.URL}/api/v1/health]", Name: "API-antwoordtijd", Type: "http", ValueType: "float", Units: "s", Delay: "1m"},
 			},
 			triggers: []TriggerInput{
-				trig("ClusterForge-dienst staat stil op deze node", "max(/"+cfz+"/cf.service.active[cf-clusterforge],3m)=0", 3,
-					"Op een HA-node is dat normaal zolang de VIP elders staat; de clustertriggers zeggen of ClusterForge nog ergens draait.", "Agent meldt zich niet"),
+				trig("ClusterForge-dienst staat stil op deze node", "max(/"+cfz+"/cf.service.active[cf-clusterforge],3m)=0 and last(/"+cfz+"/cf.vip.main)=1", 3,
+					"Alleen op de node met de hoofd-VIP: de stand-by-nodes draaien de server bewust niet. De clustertriggers zeggen of ClusterForge nog ergens draait.", "Agent meldt zich niet"),
 				trig("VictoriaMetrics staat stil", "max(/"+cfz+"/cf.service.active[cf-clusterforge-vm],3m)=0", 3, "Grafieken en ingebouwde items vallen weg.", "Agent meldt zich niet"),
 				trig("keepalived staat stil", "max(/"+cfz+"/cf.service.active[keepalived],3m)=0", 4, "Zonder keepalived neemt deze node de VIP niet over.", "Agent meldt zich niet"),
 				trig("API antwoordt niet goed", "max(/"+cfz+"/http.status[{$CF.URL}/api/v1/health],3m)<>200", 4,
@@ -259,8 +261,8 @@ func shippedTemplates() []shippedTemplate {
 					Severity: sev(5), Scope: "cluster", Description: "Geen node van het ClusterForge-cluster luistert op 8080."},
 				{Name: "Geen node draagt de VIP van ClusterForge", Expression: "sum(last_foreach(/" + cfz + "/cf.vrrp.vips))=0",
 					Severity: sev(5), Scope: "cluster", Description: "ClusterForge is via zijn VIP onbereikbaar."},
-				{Name: "VIP op meer dan één node (split-brain)", Expression: "sum(last_foreach(/" + cfz + "/cf.vrrp.vips))>{$CF.VIP.COUNT}",
-					Severity: sev(5), Scope: "cluster", Description: "Twee nodes denken dat ze de VIP dragen; verkeer gaat afwisselend naar beide."},
+				{Name: "VIP op meer dan één node (split-brain)", Expression: "max(last_foreach(/" + cfz + "/cf.vrrp.vip.nodes.max))>1",
+					Severity: sev(5), Scope: "cluster", Description: "Twee nodes dragen dezelfde VIP; verkeer gaat afwisselend naar beide. Elke VIP telt apart: een app-VIP en een database-VIP op verschillende nodes is normaal."},
 			},
 		},
 		{

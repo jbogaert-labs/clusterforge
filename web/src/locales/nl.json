@@ -13654,5 +13654,7 @@
   "p.monitor.dash2_var_multi": "Meerdere waarden",
   "p.monitor.dash2_var_include_all": "Optie \"Alle\"",
   "p.monitor.dash2_var_add": "Variabele toevoegen",
-  "p.monitor.dash2_var_bad_name": "Ongeldige of dubbele naam: {name} (kleine letters, cijfers en _, begint met een letter)."
+  "p.monitor.dash2_var_bad_name": "Ongeldige of dubbele naam: {name} (kleine letters, cijfers en _, begint met een letter).",
+  "c.settings.apitokenscard.monitor_bi": "Monitoringgegevens voor BI (Power BI, Excel; alleen lezen)",
+  "c.settings.apitokenscard.monitor_bi_hint": "OData-feed op {origin}/api/v1/monitor/odata/ met hosts, items, problemen en trends per uur en per dag. In Power BI of Excel: Gegevens ophalen → OData-feed, kies Basis, vul een willekeurige gebruikersnaam in en het token als wachtwoord."
 }

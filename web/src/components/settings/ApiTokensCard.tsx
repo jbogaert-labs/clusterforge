@@ -413,6 +413,7 @@ type Scope =
   | "metrics"
   | "zfs"
   | "monitor.send"
+  | "monitor.bi"
   | AiPreset
   | MonPreset;
 type ScopeName = NonNullable<
@@ -450,6 +451,7 @@ function allClusters(s: Scope): boolean {
     s === "metrics" ||
     s === "zfs" ||
     s === "monitor.send" ||
+    s === "monitor.bi" ||
     isMonScope(s) ||
     isAiScope(s)
   );
@@ -475,6 +477,9 @@ function ScopeOptions({ ai }: { ai: boolean }) {
       </option>
       <option value="monitor.send">
         {tr("c.settings.apitokenscard.monitor_send")}
+      </option>
+      <option value="monitor.bi">
+        {tr("c.settings.apitokenscard.monitor_bi")}
       </option>
       <option value="monitor-api">
         {tr("c.settings.apitokenscard.monitor_api")}
@@ -815,6 +820,8 @@ function CreateToken({
               ? tr("c.settings.apitokenscard.zfs_hint")
               : scope === "monitor.send"
                 ? tr("c.settings.apitokenscard.monitor_send_hint", { origin })
+                : scope === "monitor.bi"
+                  ? tr("c.settings.apitokenscard.monitor_bi_hint", { origin })
                 : isMonScope(scope)
                   ? tr("c.settings.apitokenscard.monitor_api_hint", { origin })
                   : isAiScope(scope)

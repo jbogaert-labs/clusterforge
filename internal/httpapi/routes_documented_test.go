@@ -93,4 +93,9 @@ var undocumentedRoutes = []string{
 	"POST /monitor/sender",
 	// The compatible JSON-RPC API; it checks the token (scope monitor.api) itself.
 	"POST /monitor/jsonrpc",
+	// The read-only OData feed for BI tools (scope monitor.bi).
+	"GET /monitor/odata",
+	"GET /monitor/odata/",
+	"GET /monitor/odata/{}",
+	"GET /monitor/odata/{}/{}",
 }

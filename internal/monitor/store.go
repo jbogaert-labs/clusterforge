@@ -55,6 +55,8 @@ type Service struct {
 	zbxAPI ZabbixAPIFunc
 	// pveAPI answers the Proxmox API items of Zabbix templates (pveapi.go).
 	pveAPI ProxmoxAPIFunc
+	// bi caches the rows of the BI feed between its pages (bi.go).
+	bi biCache
 }
 
 // NewService makes the service; ev may be nil in tests.

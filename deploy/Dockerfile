@@ -9,7 +9,7 @@ COPY web/ ./
 RUN pnpm build
 
 # Go cross-compiles, so the arm64 build does not run under emulation.
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS server
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS server
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

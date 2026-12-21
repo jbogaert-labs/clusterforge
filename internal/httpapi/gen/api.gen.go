@@ -4737,6 +4737,33 @@ func (e MonMaintenancePeriodType) Valid() bool {
 	}
 }
 
+// Defines values for MonMapElementKind.
+const (
+	MonMapElementKindCluster MonMapElementKind = "cluster"
+	MonMapElementKindHost    MonMapElementKind = "host"
+	MonMapElementKindLabel   MonMapElementKind = "label"
+	MonMapElementKindMap     MonMapElementKind = "map"
+	MonMapElementKindService MonMapElementKind = "service"
+)
+
+// Valid indicates whether the value is a known member of the MonMapElementKind enum.
+func (e MonMapElementKind) Valid() bool {
+	switch e {
+	case MonMapElementKindCluster:
+		return true
+	case MonMapElementKindHost:
+		return true
+	case MonMapElementKindLabel:
+		return true
+	case MonMapElementKindMap:
+		return true
+	case MonMapElementKindService:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonMigrateHostAction.
 const (
 	MonMigrateHostActionCreated MonMigrateHostAction = "created"
@@ -17883,6 +17910,74 @@ type MonMaintenancePeriod struct {
 // MonMaintenancePeriodType defines model for MonMaintenancePeriod.Type.
 type MonMaintenancePeriodType string
 
+// MonMap defines model for MonMap.
+type MonMap struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	Elements    []MonMapElement    `json:"elements"`
+	Height      int                `json:"height"`
+	Id          openapi_types.UUID `json:"id"`
+	Links       []MonMapLink       `json:"links"`
+	Name        string             `json:"name"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+	Width       int                `json:"width"`
+}
+
+// MonMapElement defines model for MonMapElement.
+type MonMapElement struct {
+	Id    string            `json:"id"`
+	Kind  MonMapElementKind `json:"kind"`
+	Label string            `json:"label"`
+
+	// Ref The host
+	Ref   nullable.Nullable[openapi_types.UUID] `json:"ref"`
+	State *MonMapState                          `json:"state,omitempty"`
+	X     int                                   `json:"x"`
+	Y     int                                   `json:"y"`
+}
+
+// MonMapElementKind defines model for MonMapElement.Kind.
+type MonMapElementKind string
+
+// MonMapGenerateInput defines model for MonMapGenerateInput.
+type MonMapGenerateInput struct {
+	ClusterIds *[]openapi_types.UUID `json:"cluster_ids,omitempty"`
+	Name       string                `json:"name"`
+}
+
+// MonMapInput defines model for MonMapInput.
+type MonMapInput struct {
+	Description *string          `json:"description,omitempty"`
+	Elements    *[]MonMapElement `json:"elements,omitempty"`
+	Height      *int             `json:"height,omitempty"`
+	Links       *[]MonMapLink    `json:"links,omitempty"`
+	Name        string           `json:"name"`
+	Width       *int             `json:"width,omitempty"`
+}
+
+// MonMapLink defines model for MonMapLink.
+type MonMapLink struct {
+	// Follow The link shows the worst state of its two ends
+	Follow bool   `json:"follow"`
+	From   string `json:"from"`
+	Label  string `json:"label"`
+
+	// Severity Filled when the map is read; -1 is fine
+	Severity *int   `json:"severity,omitempty"`
+	To       string `json:"to"`
+}
+
+// MonMapState defines model for MonMapState.
+type MonMapState struct {
+	// Missing The element points at something that is gone or not visible to the user
+	Missing  bool   `json:"missing"`
+	Name     string `json:"name"`
+	Problems int    `json:"problems"`
+
+	// Severity Worst severity of the open problems
+	Severity int `json:"severity"`
+}
+
 // MonMigrateHost defines model for MonMigrateHost.
 type MonMigrateHost struct {
 	Action  MonMigrateHostAction `json:"action"`
@@ -25739,6 +25834,15 @@ type CreateMonitorMaintenanceJSONRequestBody = MonMaintenanceInput
 // UpdateMonitorMaintenanceJSONRequestBody defines body for UpdateMonitorMaintenance for application/json ContentType.
 type UpdateMonitorMaintenanceJSONRequestBody = MonMaintenanceInput
 
+// CreateMonitorMapJSONRequestBody defines body for CreateMonitorMap for application/json ContentType.
+type CreateMonitorMapJSONRequestBody = MonMapInput
+
+// GenerateMonitorMapJSONRequestBody defines body for GenerateMonitorMap for application/json ContentType.
+type GenerateMonitorMapJSONRequestBody = MonMapGenerateInput
+
+// UpdateMonitorMapJSONRequestBody defines body for UpdateMonitorMap for application/json ContentType.
+type UpdateMonitorMapJSONRequestBody = MonMapInput
+
 // MigrateMonitorFromZabbixJSONRequestBody defines body for MigrateMonitorFromZabbix for application/json ContentType.
 type MigrateMonitorFromZabbixJSONRequestBody = MonMigrateInput
 
@@ -27577,6 +27681,24 @@ type ServerInterface interface {
 	// UpdateMonitorMaintenance Change a maintenance window (admin, plugin monitoring)
 	// (PUT /monitor/maintenances/{maintenanceId})
 	UpdateMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID)
+	// ListMonitorMaps Network maps of the monitoring plugin, without element state
+	// (GET /monitor/maps)
+	ListMonitorMaps(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorMap Add a network map (admin, plugin monitoring)
+	// (POST /monitor/maps)
+	CreateMonitorMap(w http.ResponseWriter, r *http.Request)
+	// GenerateMonitorMap Lay out a new map from clusters and their hosts (admin, plugin monitoring)
+	// (POST /monitor/maps/generate)
+	GenerateMonitorMap(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorMap Delete a network map (admin, plugin monitoring)
+	// (DELETE /monitor/maps/{mapId})
+	DeleteMonitorMap(w http.ResponseWriter, r *http.Request, mapId openapi_types.UUID)
+	// GetMonitorMap One network map with the state of its elements and links (plugin monitoring)
+	// (GET /monitor/maps/{mapId})
+	GetMonitorMap(w http.ResponseWriter, r *http.Request, mapId openapi_types.UUID)
+	// UpdateMonitorMap Change a network map (admin, plugin monitoring)
+	// (PUT /monitor/maps/{mapId})
+	UpdateMonitorMap(w http.ResponseWriter, r *http.Request, mapId openapi_types.UUID)
 	// MigrateMonitorFromZabbix Bring the templates and hosts over from the Zabbix API (address and token of the Zabbix plugin); dry_run only reports (admin, plugin monitoring)
 	// (POST /monitor/migrate/zabbix)
 	MigrateMonitorFromZabbix(w http.ResponseWriter, r *http.Request)
@@ -31441,6 +31563,42 @@ func (_ Unimplemented) GetMonitorMaintenance(w http.ResponseWriter, r *http.Requ
 // UpdateMonitorMaintenance Change a maintenance window (admin, plugin monitoring)
 // (PUT /monitor/maintenances/{maintenanceId})
 func (_ Unimplemented) UpdateMonitorMaintenance(w http.ResponseWriter, r *http.Request, maintenanceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorMaps Network maps of the monitoring plugin, without element state
+// (GET /monitor/maps)
+func (_ Unimplemented) ListMonitorMaps(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorMap Add a network map (admin, plugin monitoring)
+// (POST /monitor/maps)
+func (_ Unimplemented) CreateMonitorMap(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GenerateMonitorMap Lay out a new map from clusters and their hosts (admin, plugin monitoring)
+// (POST /monitor/maps/generate)
+func (_ Unimplemented) GenerateMonitorMap(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorMap Delete a network map (admin, plugin monitoring)
+// (DELETE /monitor/maps/{mapId})
+func (_ Unimplemented) DeleteMonitorMap(w http.ResponseWriter, r *http.Request, mapId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorMap One network map with the state of its elements and links (plugin monitoring)
+// (GET /monitor/maps/{mapId})
+func (_ Unimplemented) GetMonitorMap(w http.ResponseWriter, r *http.Request, mapId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorMap Change a network map (admin, plugin monitoring)
+// (PUT /monitor/maps/{mapId})
+func (_ Unimplemented) UpdateMonitorMap(w http.ResponseWriter, r *http.Request, mapId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46172,6 +46330,126 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorMaintenance(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorMaps operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorMaps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorMaps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorMap operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorMap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorMap(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GenerateMonitorMap operation middleware
+func (siw *ServerInterfaceWrapper) GenerateMonitorMap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GenerateMonitorMap(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorMap operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorMap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mapId" -------------
+	var mapId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mapId", chi.URLParam(r, "mapId"), &mapId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mapId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorMap(w, r, mapId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorMap operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorMap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mapId" -------------
+	var mapId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mapId", chi.URLParam(r, "mapId"), &mapId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mapId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorMap(w, r, mapId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorMap operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorMap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mapId" -------------
+	var mapId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mapId", chi.URLParam(r, "mapId"), &mapId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mapId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorMap(w, r, mapId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MigrateMonitorFromZabbix operation middleware
 func (siw *ServerInterfaceWrapper) MigrateMonitorFromZabbix(w http.ResponseWriter, r *http.Request) {
 
@@ -54688,6 +54966,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/monitor/dashboards/{dashboardId}", wrapper.UpdateMonitorDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/maps", wrapper.ListMonitorMaps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/maps", wrapper.CreateMonitorMap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/maps/generate", wrapper.GenerateMonitorMap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/maps/{mapId}", wrapper.DeleteMonitorMap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/maps/{mapId}", wrapper.GetMonitorMap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/maps/{mapId}", wrapper.UpdateMonitorMap)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/maintenances", wrapper.ListMonitorMaintenances)

@@ -2811,6 +2811,95 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/maps:
+    get:
+      operationId: listMonitorMaps
+      summary: Network maps of the monitoring plugin, without element state
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonMap" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorMap
+      summary: Add a network map (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMapInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMap" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/maps/generate:
+    post:
+      operationId: generateMonitorMap
+      summary: Lay out a new map from clusters and their hosts (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMapGenerateInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMap" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/maps/{mapId}:
+    parameters:
+      - { name: mapId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMonitorMap
+      summary: One network map with the state of its elements and links (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMap" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateMonitorMap
+      summary: Change a network map (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonMapInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonMap" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorMap
+      summary: Delete a network map (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/maintenances:
     get:
       operationId: listMonitorMaintenances
@@ -26221,6 +26310,63 @@ components:
         w: { type: integer, minimum: 1, maximum: 12, description: Width in columns of 12 }
         h: { type: integer, minimum: 1, maximum: 8, description: Height in rows }
         config: { $ref: "#/components/schemas/MonWidgetConfig" }
+    MonMap:
+      type: object
+      required: [id, name, description, width, height, elements, links, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        elements: { type: array, items: { $ref: "#/components/schemas/MonMapElement" } }
+        links: { type: array, items: { $ref: "#/components/schemas/MonMapLink" } }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    MonMapElement:
+      type: object
+      required: [id, kind, ref, label, x, y]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [host, cluster, service, map, label] }
+        ref: { type: string, format: uuid, nullable: true, description: The host, cluster, service or map; empty for a label }
+        label: { type: string }
+        x: { type: integer }
+        y: { type: integer }
+        state: { $ref: "#/components/schemas/MonMapState" }
+    MonMapState:
+      type: object
+      required: [name, severity, problems, missing]
+      properties:
+        name: { type: string }
+        severity: { type: integer, description: Worst severity of the open problems, -1 when there are none }
+        problems: { type: integer }
+        missing: { type: boolean, description: The element points at something that is gone or not visible to the user }
+    MonMapLink:
+      type: object
+      required: [from, to, label, follow]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        label: { type: string }
+        follow: { type: boolean, description: The link shows the worst state of its two ends }
+        severity: { type: integer, description: Filled when the map is read; -1 is fine }
+    MonMapInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        elements: { type: array, items: { $ref: "#/components/schemas/MonMapElement" } }
+        links: { type: array, items: { $ref: "#/components/schemas/MonMapLink" } }
+    MonMapGenerateInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        cluster_ids: { type: array, items: { type: string, format: uuid } }
     MonDashboard:
       type: object
       required: [id, name, description, widgets, is_default, created_at, updated_at]

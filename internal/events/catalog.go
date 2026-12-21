@@ -511,6 +511,8 @@ var Known = map[string]Spec{
 	"monitor.zabbix_migrated":      {CategoryStatus, "Monitoring: templates en hosts uit Zabbix overgenomen"},
 	"monitor.hosts_switched":       {CategoryStatus, "Monitoring: stand van hosts omgezet"},
 	"monitor.service_saved":        {CategoryStatus, "Monitoring: dienst bewaard"},
+	"monitor.map_saved":            {CategoryStatus, "Monitoring: netwerkkaart bewaard"},
+	"monitor.map_deleted":          {CategoryStatus, "Monitoring: netwerkkaart verwijderd"},
 	"monitor.access_saved":         {CategoryStatus, "Monitoring: toegang van een gebruiker gewijzigd"},
 	"monitor.service_deleted":      {CategoryStatus, "Monitoring: dienst verwijderd"},
 	"monitor.dashboard_saved":      {CategoryStatus, "Monitoring: dashboard bewaard"},

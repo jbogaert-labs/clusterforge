@@ -260,6 +260,17 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := v.do("POST", "/api/v1/monitor/problems/"+dev.ID.String()+"/ack", map[string]any{"message": "x"}, nil); s != http.StatusForbidden {
 		t.Fatalf("limited ack: %d", s)
 	}
+	var gm monitor.MonMap
+	if s := c.do("POST", "/api/v1/monitor/maps/generate", map[string]any{"name": "All"}, &gm); s != http.StatusCreated || len(gm.Elements) == 0 {
+		t.Fatalf("generate map: %d %+v", s, gm)
+	}
+	var vm monitor.MonMap
+	if s := v.do("GET", "/api/v1/monitor/maps/"+gm.ID.String(), nil, &vm); s != http.StatusOK || vm.Elements[0].State == nil || (vm.Elements[0].Kind == "host" && !vm.Elements[0].State.Missing) {
+		t.Fatalf("viewer map: %d %+v", s, vm.Elements)
+	}
+	if s := v.do("DELETE", "/api/v1/monitor/maps/"+gm.ID.String(), nil, nil); s != http.StatusForbidden {
+		t.Fatalf("viewer deletes map: %d", s)
+	}
 	var my map[string]bool
 	if s := v.do("GET", "/api/v1/monitor/my-access", nil, &my); s != http.StatusOK || !my["restricted"] || my["can_ack"] {
 		t.Fatalf("my access: %d %v", s, my)

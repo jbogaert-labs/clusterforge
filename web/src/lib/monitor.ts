@@ -28,6 +28,14 @@ export type MonSubnetRule = components["schemas"]["MonSubnetRule"];
 export type MonSubnetRuleInput = components["schemas"]["MonSubnetRuleInput"];
 export type MonSubnetDevice = components["schemas"]["MonSubnetDevice"];
 export type MonSubnetRun = components["schemas"]["MonSubnetRun"];
+export type MonAnalysisInput = components["schemas"]["MonAnalysisInput"];
+export type MonAnalysisResult = components["schemas"]["MonAnalysisResult"];
+export type MonAnomaly = components["schemas"]["MonAnomaly"];
+export type MonForecast = components["schemas"]["MonForecast"];
+export type MonCorrelationInput = components["schemas"]["MonCorrelationInput"];
+export type MonCorrelationResult =
+  components["schemas"]["MonCorrelationResult"];
+export type MonProblemPair = components["schemas"]["MonProblemPair"];
 export type MonScriptRun = { value: string; error?: string; took_ms: number };
 export type MonHostInput = components["schemas"]["MonHostInput"];
 export type MonTag = components["schemas"]["MonTag"];
@@ -558,6 +566,37 @@ export function useMonSubnetDevices(ruleId: string | null) {
     queryFn: () =>
       call<MonSubnetDevice[]>("GET", `/monitor/subnets/${ruleId}/devices`),
     enabled: !!ruleId,
+  });
+}
+
+export function useMonAnalysis(in_: MonAnalysisInput | null) {
+  return useQuery({
+    queryKey: [...root, "analysis", in_],
+    queryFn: () => call<MonAnalysisResult>("POST", "/monitor/analysis", in_),
+    enabled: !!in_,
+    staleTime: 60_000,
+  });
+}
+
+export function useMonCorrelation(in_: MonCorrelationInput | null) {
+  return useQuery({
+    queryKey: [...root, "correlation", in_],
+    queryFn: () =>
+      call<MonCorrelationResult>("POST", "/monitor/analysis/correlate", in_),
+    enabled: !!in_,
+    staleTime: 60_000,
+  });
+}
+
+export function useMonRelatedProblems(range: string, window: number) {
+  return useQuery({
+    queryKey: [...root, "related-problems", range, window],
+    queryFn: () =>
+      call<MonProblemPair[]>(
+        "GET",
+        `/monitor/analysis/related-problems?range=${range}&window=${window}`,
+      ),
+    staleTime: 60_000,
   });
 }
 

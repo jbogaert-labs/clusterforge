@@ -10731,5 +10731,13 @@
 "%s uit subnetregel %s als host toegevoegd": "%s from subnet rule %s added as host",
 "Monitoring: subnetregel bewaard": "Monitoring: subnet rule saved",
 "Monitoring: subnetregel verwijderd": "Monitoring: subnet rule deleted",
-"Monitoring: host gevonden in subnet toegevoegd": "Monitoring: host found in subnet added"
+"Monitoring: host gevonden in subnet toegevoegd": "Monitoring: host found in subnet added",
+"onbekend bereik (1d, 7d, 30d, 90d)": "unknown range (1d, 7d, 30d, 90d)",
+"onbekend bereik (7d, 30d, 90d)": "unknown range (7d, 30d, 90d)",
+"horizon tussen 1 en 365 dagen": "horizon between 1 and 365 days",
+"venster tussen 1 en 60 minuten": "window between 1 and 60 minutes",
+"gevoeligheid tussen 2 en 20": "sensitivity between 2 and 20",
+"sleutelpatroon te lang": "key pattern too long",
+"binnen: host of all": "within: host or all",
+"minimum tussen 0,3 en 1": "minimum between 0.3 and 1"
 }

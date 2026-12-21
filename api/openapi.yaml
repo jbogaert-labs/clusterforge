@@ -3280,6 +3280,58 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /monitor/analysis:
+    post:
+      operationId: analyzeMonitor
+      summary: Anomalies and forecasts in the stored values of the hosts the user may see (plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonAnalysisInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonAnalysisResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/analysis/correlate:
+    post:
+      operationId: correlateMonitor
+      summary: Items whose changes go together with one item, with lag (plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonCorrelationInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonCorrelationResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/analysis/related-problems:
+    get:
+      operationId: listMonitorRelatedProblems
+      summary: Problems that often open together (plugin monitoring)
+      parameters:
+        - { name: range, in: query, required: false, schema: { type: string, enum: ["7d", "30d", "90d"] } }
+        - { name: window, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 60 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MonProblemPair" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
   /monitor/dashboards/query:
     post:
       operationId: queryMonitorDashboard
@@ -27344,6 +27396,100 @@ components:
         to: { type: string, format: date-time }
         points: { type: integer, minimum: 1, maximum: 1000 }
         annotations: { type: boolean }
+    MonAnalysisInput:
+      type: object
+      properties:
+        range: { type: string, enum: ["1d", "7d", "30d", "90d"] }
+        host_ids: { type: array, items: { type: string, format: uuid } }
+        tag: { type: string }
+        value: { type: string }
+        key: { type: string, description: "Key pattern, * as wildcard; empty = all numeric items" }
+        sensitivity: { type: number, description: "Robust standard deviations for an anomaly, 2-20 (default 4)" }
+        horizon_days: { type: integer, description: "Forecast horizon in days, 1-365 (default 30)" }
+    MonAnomaly:
+      type: object
+      required: [host_id, host, key, name, units, at, value, expected, score, seasonal]
+      properties:
+        host_id: { type: string, format: uuid }
+        host: { type: string }
+        key: { type: string }
+        name: { type: string }
+        units: { type: string }
+        at: { type: string, format: date-time }
+        value: { type: number }
+        expected: { type: number }
+        score: { type: number }
+        seasonal: { type: string, enum: [none, daily, weekly] }
+    MonForecast:
+      type: object
+      required: [host_id, host, key, name, units, current, slope_per_day, r2, predicted]
+      properties:
+        host_id: { type: string, format: uuid }
+        host: { type: string }
+        key: { type: string }
+        name: { type: string }
+        units: { type: string }
+        current: { type: number }
+        slope_per_day: { type: number }
+        r2: { type: number }
+        predicted: { type: number }
+        limit: { type: number }
+        days_left: { type: number }
+    MonAnalysisResult:
+      type: object
+      required: [from, to, step, source, series, truncated, anomalies, forecasts]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        step: { type: integer, format: int64 }
+        source: { type: string }
+        series: { type: integer }
+        truncated: { type: boolean }
+        anomalies: { type: array, items: { $ref: "#/components/schemas/MonAnomaly" } }
+        forecasts: { type: array, items: { $ref: "#/components/schemas/MonForecast" } }
+    MonCorrelationInput:
+      type: object
+      required: [host_id, key]
+      properties:
+        host_id: { type: string, format: uuid }
+        key: { type: string }
+        range: { type: string, enum: ["1d", "7d", "30d", "90d"] }
+        within: { type: string, enum: [all, host] }
+        min: { type: number, description: "Smallest absolute correlation, 0.3-1 (default 0.6)" }
+    MonCorrelation:
+      type: object
+      required: [host_id, host, key, name, units, r, lag, points]
+      properties:
+        host_id: { type: string, format: uuid }
+        host: { type: string }
+        key: { type: string }
+        name: { type: string }
+        units: { type: string }
+        r: { type: number }
+        lag: { type: integer, format: int64, description: "Seconds; positive when this item follows the chosen one" }
+        points: { type: integer }
+    MonCorrelationResult:
+      type: object
+      required: [from, to, step, compared, truncated, items]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        step: { type: integer, format: int64 }
+        compared: { type: integer }
+        truncated: { type: boolean }
+        items: { type: array, items: { $ref: "#/components/schemas/MonCorrelation" } }
+    MonProblemPair:
+      type: object
+      required: [first, first_host, second, second_host, together, first_count, second_count, confidence]
+      properties:
+        first: { type: string }
+        first_host: { type: string }
+        second: { type: string }
+        second_host: { type: string }
+        together: { type: integer }
+        first_count: { type: integer }
+        second_count: { type: integer }
+        confidence: { type: number }
     MonDashSeries:
       type: object
       required: [ref, host_id, host, key, name, units, points]

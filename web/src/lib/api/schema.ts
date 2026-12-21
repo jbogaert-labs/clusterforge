@@ -2887,6 +2887,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anomalies and forecasts in the stored values of the hosts the user may see (plugin monitoring) */
+        post: operations["analyzeMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/analysis/correlate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Items whose changes go together with one item, with lag (plugin monitoring) */
+        post: operations["correlateMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/analysis/related-problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Problems that often open together (plugin monitoring) */
+        get: operations["listMonitorRelatedProblems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/dashboards/query": {
         parameters: {
             query?: never;
@@ -25867,6 +25918,108 @@ export interface components {
             points?: number;
             annotations?: boolean;
         };
+        MonAnalysisInput: {
+            /** @enum {string} */
+            range?: "1d" | "7d" | "30d" | "90d";
+            host_ids?: string[];
+            tag?: string;
+            value?: string;
+            /** @description Key pattern, * as wildcard; empty = all numeric items */
+            key?: string;
+            /** @description Robust standard deviations for an anomaly, 2-20 (default 4) */
+            sensitivity?: number;
+            /** @description Forecast horizon in days, 1-365 (default 30) */
+            horizon_days?: number;
+        };
+        MonAnomaly: {
+            /** Format: uuid */
+            host_id: string;
+            host: string;
+            key: string;
+            name: string;
+            units: string;
+            /** Format: date-time */
+            at: string;
+            value: number;
+            expected: number;
+            score: number;
+            /** @enum {string} */
+            seasonal: "none" | "daily" | "weekly";
+        };
+        MonForecast: {
+            /** Format: uuid */
+            host_id: string;
+            host: string;
+            key: string;
+            name: string;
+            units: string;
+            current: number;
+            slope_per_day: number;
+            r2: number;
+            predicted: number;
+            limit?: number;
+            days_left?: number;
+        };
+        MonAnalysisResult: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: int64 */
+            step: number;
+            source: string;
+            series: number;
+            truncated: boolean;
+            anomalies: components["schemas"]["MonAnomaly"][];
+            forecasts: components["schemas"]["MonForecast"][];
+        };
+        MonCorrelationInput: {
+            /** Format: uuid */
+            host_id: string;
+            key: string;
+            /** @enum {string} */
+            range?: "1d" | "7d" | "30d" | "90d";
+            /** @enum {string} */
+            within?: "all" | "host";
+            /** @description Smallest absolute correlation, 0.3-1 (default 0.6) */
+            min?: number;
+        };
+        MonCorrelation: {
+            /** Format: uuid */
+            host_id: string;
+            host: string;
+            key: string;
+            name: string;
+            units: string;
+            r: number;
+            /**
+             * Format: int64
+             * @description Seconds; positive when this item follows the chosen one
+             */
+            lag: number;
+            points: number;
+        };
+        MonCorrelationResult: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: int64 */
+            step: number;
+            compared: number;
+            truncated: boolean;
+            items: components["schemas"]["MonCorrelation"][];
+        };
+        MonProblemPair: {
+            first: string;
+            first_host: string;
+            second: string;
+            second_host: string;
+            together: number;
+            first_count: number;
+            second_count: number;
+            confidence: number;
+        };
         MonDashSeries: {
             ref: string;
             /** Format: uuid */
@@ -32827,6 +32980,84 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    analyzeMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonAnalysisInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonAnalysisResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    correlateMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonCorrelationInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonCorrelationResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMonitorRelatedProblems: {
+        parameters: {
+            query?: {
+                range?: "7d" | "30d" | "90d";
+                window?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonProblemPair"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
         };
     };
     queryMonitorDashboard: {

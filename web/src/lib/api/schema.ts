@@ -24432,7 +24432,7 @@ export interface components {
             key: string;
             name?: string;
             /** @enum {string} */
-            type?: "builtin" | "agent" | "dependent" | "script" | "simple" | "http" | "snmp" | "calculated" | "ssh" | "telnet" | "odbc" | "ipmi";
+            type?: "builtin" | "agent" | "dependent" | "script" | "simple" | "http" | "snmp" | "calculated" | "ssh" | "telnet" | "odbc" | "ipmi" | "jmx";
             /** @description Interval such as 1h, 0 for dependent rules, or a macro */
             delay?: string;
             /** @description How long things that are no longer found keep their items, such as 7d; 0 removes them at once */
@@ -24522,7 +24522,7 @@ export interface components {
             key: string;
             name?: string;
             /** @enum {string} */
-            type?: "builtin" | "agent" | "dependent" | "script" | "log" | "simple" | "http" | "snmp" | "trap" | "calculated" | "cluster" | "syslog" | "ssh" | "telnet" | "odbc" | "ipmi";
+            type?: "builtin" | "agent" | "dependent" | "script" | "log" | "simple" | "http" | "snmp" | "trap" | "calculated" | "cluster" | "syslog" | "ssh" | "telnet" | "odbc" | "ipmi" | "jmx";
             /** @enum {string} */
             value_type?: "float" | "unsigned" | "char" | "text" | "log";
             /** @description Interval such as 1m, 0 for dependent items, or a macro */

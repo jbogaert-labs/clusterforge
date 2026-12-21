@@ -25941,7 +25941,7 @@ components:
       properties:
         key: { type: string, description: "Key read like an item, such as vfs.fs.discovery" }
         name: { type: string }
-        type: { type: string, enum: [builtin, agent, dependent, script, simple, http, snmp, calculated, ssh, telnet, odbc, ipmi] }
+        type: { type: string, enum: [builtin, agent, dependent, script, simple, http, snmp, calculated, ssh, telnet, odbc, ipmi, jmx] }
         delay: { type: string, description: "Interval such as 1h, 0 for dependent rules, or a macro" }
         lifetime: { type: string, description: "How long things that are no longer found keep their items, such as 7d; 0 removes them at once" }
         master_key: { type: string }
@@ -26028,7 +26028,7 @@ components:
       properties:
         key: { type: string, description: "Zabbix item key, such as vfs.fs.size[/,pfree]" }
         name: { type: string }
-        type: { type: string, enum: [builtin, agent, dependent, script, log, simple, http, snmp, trap, calculated, cluster, syslog, ssh, telnet, odbc, ipmi] }
+        type: { type: string, enum: [builtin, agent, dependent, script, log, simple, http, snmp, trap, calculated, cluster, syslog, ssh, telnet, odbc, ipmi, jmx] }
         value_type: { type: string, enum: [float, unsigned, char, text, log] }
         delay: { type: string, description: "Interval such as 1m, 0 for dependent items, or a macro" }
         history: { type: string }

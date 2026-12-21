@@ -4250,6 +4250,7 @@ const (
 	MonDiscoveryRuleTypeDependent  MonDiscoveryRuleType = "dependent"
 	MonDiscoveryRuleTypeHttp       MonDiscoveryRuleType = "http"
 	MonDiscoveryRuleTypeIpmi       MonDiscoveryRuleType = "ipmi"
+	MonDiscoveryRuleTypeJmx        MonDiscoveryRuleType = "jmx"
 	MonDiscoveryRuleTypeOdbc       MonDiscoveryRuleType = "odbc"
 	MonDiscoveryRuleTypeScript     MonDiscoveryRuleType = "script"
 	MonDiscoveryRuleTypeSimple     MonDiscoveryRuleType = "simple"
@@ -4272,6 +4273,8 @@ func (e MonDiscoveryRuleType) Valid() bool {
 	case MonDiscoveryRuleTypeHttp:
 		return true
 	case MonDiscoveryRuleTypeIpmi:
+		return true
+	case MonDiscoveryRuleTypeJmx:
 		return true
 	case MonDiscoveryRuleTypeOdbc:
 		return true
@@ -4298,6 +4301,7 @@ const (
 	MonDiscoveryRuleInputTypeDependent  MonDiscoveryRuleInputType = "dependent"
 	MonDiscoveryRuleInputTypeHttp       MonDiscoveryRuleInputType = "http"
 	MonDiscoveryRuleInputTypeIpmi       MonDiscoveryRuleInputType = "ipmi"
+	MonDiscoveryRuleInputTypeJmx        MonDiscoveryRuleInputType = "jmx"
 	MonDiscoveryRuleInputTypeOdbc       MonDiscoveryRuleInputType = "odbc"
 	MonDiscoveryRuleInputTypeScript     MonDiscoveryRuleInputType = "script"
 	MonDiscoveryRuleInputTypeSimple     MonDiscoveryRuleInputType = "simple"
@@ -4320,6 +4324,8 @@ func (e MonDiscoveryRuleInputType) Valid() bool {
 	case MonDiscoveryRuleInputTypeHttp:
 		return true
 	case MonDiscoveryRuleInputTypeIpmi:
+		return true
+	case MonDiscoveryRuleInputTypeJmx:
 		return true
 	case MonDiscoveryRuleInputTypeOdbc:
 		return true
@@ -4527,6 +4533,7 @@ const (
 	MonItemInputTypeDependent  MonItemInputType = "dependent"
 	MonItemInputTypeHttp       MonItemInputType = "http"
 	MonItemInputTypeIpmi       MonItemInputType = "ipmi"
+	MonItemInputTypeJmx        MonItemInputType = "jmx"
 	MonItemInputTypeLog        MonItemInputType = "log"
 	MonItemInputTypeOdbc       MonItemInputType = "odbc"
 	MonItemInputTypeScript     MonItemInputType = "script"
@@ -4554,6 +4561,8 @@ func (e MonItemInputType) Valid() bool {
 	case MonItemInputTypeHttp:
 		return true
 	case MonItemInputTypeIpmi:
+		return true
+	case MonItemInputTypeJmx:
 		return true
 	case MonItemInputTypeLog:
 		return true

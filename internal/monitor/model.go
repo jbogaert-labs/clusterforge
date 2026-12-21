@@ -300,7 +300,7 @@ type ProblemComment struct {
 
 // Item types, value types, scopes and host modes.
 var (
-	ItemTypes  = []string{"builtin", "agent", "dependent", "script", "log", "simple", "http", "snmp", "trap", "calculated", "cluster", "syslog", "ssh", "telnet", "odbc", "ipmi"}
+	ItemTypes  = []string{"builtin", "agent", "dependent", "script", "log", "simple", "http", "snmp", "trap", "calculated", "cluster", "syslog", "ssh", "telnet", "odbc", "ipmi", "jmx"}
 	ValueTypes = []string{"float", "unsigned", "char", "text", "log"}
 	Scopes     = []string{"host", "cluster"}
 	HostModes  = []string{"zabbix", "both", "cf"}

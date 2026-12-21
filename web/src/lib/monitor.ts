@@ -58,6 +58,9 @@ export type MonDashboardInput = components["schemas"]["MonDashboardInput"];
 export type MonWidget = components["schemas"]["MonWidget"];
 export type MonMigrateInput = components["schemas"]["MonMigrateInput"];
 export type MonMigrateReport = components["schemas"]["MonMigrateReport"];
+export type MonMigrateHost = components["schemas"]["MonMigrateHost"];
+export type MonNagiosInput = components["schemas"]["MonNagiosInput"];
+export type MonNagiosReport = components["schemas"]["MonNagiosReport"];
 export type MonHostSelection = components["schemas"]["MonHostSelection"];
 export type MonCompareHost = components["schemas"]["MonCompareHost"];
 export type MonCompareReport = components["schemas"]["MonCompareReport"];
@@ -461,6 +464,8 @@ export const monApi = {
     call<void>("DELETE", `/monitor/dashboards/${id}`),
   migrateFromZabbix: (b: MonMigrateInput) =>
     call<MonMigrateReport>("POST", "/monitor/migrate/zabbix", b),
+  importFromNagios: (b: MonNagiosInput) =>
+    call<MonNagiosReport>("POST", "/monitor/import/nagios", b),
   compareWithZabbix: (b: MonHostSelection) =>
     call<MonCompareReport>("POST", "/monitor/switchover/compare", b),
   switchHosts: (b: MonSwitchInput) =>

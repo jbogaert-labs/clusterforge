@@ -229,6 +229,17 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := c.do("POST", "/api/v1/monitor/import", map[string]any{"content": "<zabbix_export/>"}, nil); s != http.StatusBadRequest {
 		t.Fatalf("xml import: %d", s)
 	}
+	// Import from a Nagios configuration: a dry run reports the host and
+	// its checks; garbage is refused.
+	var nag monitor.NagiosReport
+	nagCfg := "define host {\n host_name nagios-web\n address 192.0.2.80\n check_command check_ping!-w 100.0,20% -c 500.0,60%\n}\n"
+	if s := c.do("POST", "/api/v1/monitor/import/nagios", map[string]any{"content": nagCfg, "dry_run": true}, &nag); s != http.StatusOK || !nag.DryRun ||
+		len(nag.Hosts) != 1 || nag.Hosts[0].Action != "created" || len(nag.Templates.Templates) != 1 || nag.Templates.Templates[0].Items != 3 {
+		t.Fatalf("nagios dry run: %d %+v", s, nag)
+	}
+	if s := c.do("POST", "/api/v1/monitor/import/nagios", map[string]any{"content": "nothing to see"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("nagios garbage: %d", s)
+	}
 	var run monitor.TestRun
 	if s := c.do("POST", "/api/v1/monitor/templates/"+rep.Templates[0].ID.String()+"/testrun", map[string]any{"host_id": dev.ID}, &run); s != http.StatusOK || run.Host != "ups" || len(run.Items) == 0 {
 		t.Fatalf("test run: %d %+v", s, run)

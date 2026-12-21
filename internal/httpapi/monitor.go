@@ -886,6 +886,19 @@ func (s *Server) MigrateMonitorFromZabbix(w http.ResponseWriter, r *http.Request
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
 
+func (s *Server) ImportMonitorFromNagios(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in monitor.NagiosInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.ImportNagios(r.Context(), actor, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
 func (s *Server) CompareMonitorWithZabbix(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.monitorAdmin(w, r); !ok {
 		return

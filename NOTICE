@@ -10,8 +10,11 @@ Zabbix templates
   Copyright (C) Zabbix SIA
   License: GNU Affero General Public License v3.0
   The files are unmodified copies, shipped as optional import packs for the
-  monitoring plugin. On import, product names in template, item and trigger
-  names are replaced with ClusterForge wording. See internal/monitor/zabbix/README.md for the exact
+  monitoring plugin, and are not imported by default. The default templates
+  of the monitoring plugin (internal/monitor/shipped*.go) are written for
+  ClusterForge; they use the same item key and macro names for compatibility,
+  but are not copied from these files. On import, product names in template,
+  item and trigger names are replaced with ClusterForge wording. See internal/monitor/zabbix/README.md for the exact
   upstream paths and how to update them.
 
 "Zabbix" is a trademark of Zabbix SIA. ClusterForge is not affiliated with or

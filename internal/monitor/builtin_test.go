@@ -208,10 +208,11 @@ func TestBuiltin(t *testing.T) {
 	if got["agent.ping"] != "1" || got["cf.reboot.required"] != "1" || got["cf.faults"] != "1" || got["cf.units.failed.list"] != "nginx.service" {
 		t.Fatalf("values: %+v", got)
 	}
-	// The Linux template brings the official Zabbix template along.
+	// The Linux template builds on the own base template; nothing is
+	// imported for it any more.
 	var zbx int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM mon_templates WHERE name = $1 AND source = 'zabbix'`, zbxLinux).Scan(&zbx); err != nil || zbx != 1 {
-		t.Fatalf("zabbix base: %d, %v", zbx, err)
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM mon_templates WHERE source = 'zabbix'`).Scan(&zbx); err != nil || zbx != 0 {
+		t.Fatalf("imported templates: %d, %v", zbx, err)
 	}
 	cfg2, err := s.loadConfig(ctx)
 	if err != nil {

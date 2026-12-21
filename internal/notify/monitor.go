@@ -13,7 +13,7 @@ import (
 // host Zabbix still watches.
 var MonitorActions = []string{"monitor.problem_opened", "monitor.problem_resolved",
 	"monitor.problem_grouped", "monitor.group_resolved", "monitor.noise_report",
-	"monitor.problem_escalated", "monitor.problem_acked"}
+	"monitor.problem_escalated", "monitor.problem_acked", "monitor.report"}
 
 // monitorSeverity are the names of the Zabbix severities 0-5.
 var monitorSeverity = []string{"niet ingedeeld", "informatie", "waarschuwing", "gemiddeld", "hoog", "ramp"}
@@ -97,6 +97,9 @@ func monitorMessage(e audit.Entry) (Message, bool) {
 		m.Title = "Ruisrapport monitoring (7 dagen)"
 		m.Body = "De triggers die het vaakst afgingen zonder dat iemand iets deed. Pas de drempel aan of demp ze.\n" + strings.Join(lines, "\n")
 		m.Level, m.Tags, m.Priority = "info", []string{"bar_chart"}, 2
+	case "monitor.report":
+		m.Title, m.Body = reportMessage(e.Payload, str)
+		m.Level, m.Tags, m.Priority = "info", []string{"bar_chart"}, 2
 	default:
 		return Message{}, false
 	}
@@ -116,4 +119,53 @@ func strList(v any) []string {
 		}
 	}
 	return out
+}
+
+// reportMessage writes a scheduled monitoring report as a short summary.
+func reportMessage(p map[string]any, str func(string) string) (string, string) {
+	num := func(r map[string]any, k string) float64 { v, _ := r[k].(float64); return v }
+	month := str("period") == "month"
+	pick := func(week, mon string) string {
+		if month {
+			return mon
+		}
+		return week
+	}
+	var lines []string
+	rows, _ := p["lines"].([]any)
+	for _, x := range rows {
+		r, _ := x.(map[string]any)
+		n, _ := r["name"].(string)
+		switch str("kind") {
+		case "availability":
+			lines = append(lines, fmt.Sprintf("%s: %.2f %% beschikbaar, %d problemen", n, num(r, "value"), int(num(r, "count"))))
+		case "top":
+			lines = append(lines, fmt.Sprintf("%s: %d keer op %d hosts, samen %d minuten", n, int(num(r, "count")), int(num(r, "hosts")), int(num(r, "value")/60)))
+		case "services":
+			ok := "gehaald"
+			if m, _ := r["met"].(bool); !m {
+				ok = "niet gehaald"
+			}
+			lines = append(lines, fmt.Sprintf("%s: %.3f %% (doel %.3f %%, %s)", n, num(r, "value"), num(r, "target"), ok))
+		}
+	}
+	var title, intro string
+	switch str("kind") {
+	case "availability":
+		title = fmt.Sprintf(pick("Rapport %s: beschikbaarheid (vorige week)", "Rapport %s: beschikbaarheid (vorige maand)"), str("name"))
+		intro = fmt.Sprintf("Gemiddeld %.2f %% beschikbaar over %d hosts.", num(p, "average"), int(num(p, "hosts")))
+		if len(lines) == 0 {
+			intro += " Geen enkele host had een probleem."
+		}
+	case "top":
+		title = fmt.Sprintf(pick("Rapport %s: meest voorkomende problemen (vorige week)", "Rapport %s: meest voorkomende problemen (vorige maand)"), str("name"))
+		intro = "De problemen die het vaakst kwamen."
+		if len(lines) == 0 {
+			intro = "Geen problemen in deze periode."
+		}
+	default:
+		title = fmt.Sprintf(pick("Rapport %s: diensten en SLA (vorige week)", "Rapport %s: diensten en SLA (vorige maand)"), str("name"))
+		intro = "Beschikbaarheid van de diensten tegen hun doel."
+	}
+	return title, strings.Join(append([]string{intro}, lines...), "\n")
 }

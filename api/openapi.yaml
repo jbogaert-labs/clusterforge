@@ -2933,6 +2933,114 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/reports/availability:
+    get:
+      operationId: getMonitorAvailabilityReport
+      summary: Availability per host over a period, worst first (plugin monitoring)
+      parameters:
+      - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 365, default: 7 } }
+      - { name: from, in: query, required: false, description: Start of the period; overrides days, schema: { type: string, format: date-time } }
+      - { name: to, in: query, required: false, description: End of the period (default now), schema: { type: string, format: date-time } }
+      - { name: min_severity, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 5, default: 2 } }
+      - { name: tag, in: query, required: false, description: "Only hosts with this tag, as name or name=value", schema: { type: string } }
+      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonAvailabilityRow" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/reports/top:
+    get:
+      operationId: getMonitorTopReport
+      summary: The problems that came most often over a period (plugin monitoring)
+      parameters:
+      - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 365, default: 7 } }
+      - { name: from, in: query, required: false, description: Start of the period; overrides days, schema: { type: string, format: date-time } }
+      - { name: to, in: query, required: false, description: End of the period (default now), schema: { type: string, format: date-time } }
+      - { name: min_severity, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 5, default: 2 } }
+      - { name: tag, in: query, required: false, description: "Only hosts with this tag, as name or name=value", schema: { type: string } }
+      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonTopRow" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /monitor/reports/scheduled:
+    get:
+      operationId: listMonitorScheduledReports
+      summary: Scheduled reports sent through the notification channels (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonReport" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorScheduledReport
+      summary: Add a scheduled report (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonReportInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/reports/scheduled/{reportId}:
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorScheduledReport
+      summary: Change a scheduled report (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonReportInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorScheduledReport
+      summary: Delete a scheduled report (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/reports/scheduled/{reportId}/send:
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: sendMonitorScheduledReport
+      summary: Send a scheduled report now, over the last full week or month (admin, plugin monitoring)
+      responses:
+        "204": { description: Sent }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/maintenances:
     get:
       operationId: listMonitorMaintenances
@@ -26365,6 +26473,55 @@ components:
       properties:
         mode: { type: string, enum: [disabled, manual, automatic] }
         fields: { type: object, additionalProperties: { type: string } }
+    MonAvailabilityRow:
+      type: object
+      required: [host_id, host, cluster_name, availability, problem_seconds, problems, worst_severity]
+      properties:
+        host_id: { type: string, format: uuid }
+        host: { type: string }
+        cluster_name: { type: string }
+        availability: { type: number, description: Percentage of the period without an open problem }
+        problem_seconds: { type: number }
+        problems: { type: integer }
+        worst_severity: { type: integer, description: -1 when there were none }
+    MonTopRow:
+      type: object
+      required: [name, count, hosts, total_seconds, worst_severity, acked]
+      properties:
+        name: { type: string }
+        count: { type: integer, description: Problems that opened in the period }
+        hosts: { type: integer }
+        total_seconds: { type: number }
+        worst_severity: { type: integer }
+        acked: { type: integer }
+    MonReport:
+      type: object
+      required: [id, name, kind, period, weekday, hour, min_severity, host_tags, channels, enabled, last_sent_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { type: string, enum: [availability, top, services] }
+        period: { type: string, enum: [week, month] }
+        weekday: { type: integer, description: 0 is Sunday; a monthly report goes on the first of the month }
+        hour: { type: integer }
+        min_severity: { type: integer }
+        host_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        channels: { type: array, items: { type: string }, description: Notification channels; empty uses the normal routing }
+        enabled: { type: boolean }
+        last_sent_at: { type: string, format: date-time, nullable: true }
+    MonReportInput:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [availability, top, services] }
+        period: { type: string, enum: [week, month] }
+        weekday: { type: integer }
+        hour: { type: integer }
+        min_severity: { type: integer }
+        host_tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        channels: { type: array, items: { type: string } }
+        enabled: { type: boolean }
     MonMap:
       type: object
       required: [id, name, description, width, height, elements, links, created_at, updated_at]

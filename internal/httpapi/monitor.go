@@ -1165,3 +1165,113 @@ func (s *Server) PutMonitorHostInventory(w http.ResponseWriter, r *http.Request,
 	v, err := s.monitor.SaveInventory(r.Context(), actor, id, in)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
+
+// reportFilter turns the query of a report into a filter.
+func reportFilter(days *int, from, to *time.Time, minSev *int, tag *string, limit *int) (monitor.ReportFilter, error) {
+	f := monitor.ReportFilter{To: time.Now(), MinSeverity: 2}
+	if to != nil {
+		f.To = *to
+	}
+	d := 7
+	if days != nil {
+		d = *days
+	}
+	if d < 1 || d > 365 {
+		return f, &monitor.ValidationError{Msg: "periode moet tussen 1 en 365 dagen liggen"}
+	}
+	f.From = f.To.AddDate(0, 0, -d)
+	if from != nil {
+		f.From = *from
+	}
+	if !f.From.Before(f.To) || f.To.Sub(f.From) > 366*24*time.Hour {
+		return f, &monitor.ValidationError{Msg: "kies een periode van hoogstens een jaar met het begin voor het einde"}
+	}
+	if minSev != nil {
+		f.MinSeverity = *minSev
+	}
+	if tag != nil && strings.TrimSpace(*tag) != "" {
+		name, value, _ := strings.Cut(strings.TrimSpace(*tag), "=")
+		f.HostTags = []monitor.Tag{{Tag: name, Value: value}}
+	}
+	if limit != nil {
+		f.Limit = *limit
+	}
+	return f, nil
+}
+
+func (s *Server) GetMonitorAvailabilityReport(w http.ResponseWriter, r *http.Request, p gen.GetMonitorAvailabilityReportParams) {
+	if !s.monitorReady(w) {
+		return
+	}
+	f, err := reportFilter(p.Days, p.From, p.To, p.MinSeverity, p.Tag, p.Limit)
+	var sc *monitor.Scope
+	if err == nil {
+		sc, err = s.monitorScope(r)
+	}
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
+	v, err := s.monitor.AvailabilityReport(r.Context(), f, sc)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) GetMonitorTopReport(w http.ResponseWriter, r *http.Request, p gen.GetMonitorTopReportParams) {
+	if !s.monitorReady(w) {
+		return
+	}
+	f, err := reportFilter(p.Days, p.From, p.To, p.MinSeverity, p.Tag, p.Limit)
+	var sc *monitor.Scope
+	if err == nil {
+		sc, err = s.monitorScope(r)
+	}
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
+	v, err := s.monitor.TopReport(r.Context(), f, sc)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) ListMonitorScheduledReports(w http.ResponseWriter, r *http.Request) {
+	if !s.monitorReady(w) {
+		return
+	}
+	v, err := s.monitor.Reports(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) CreateMonitorScheduledReport(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.MonReportInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveReport(r.Context(), actor, nil, in)
+	s.monitorWrite(w, r, http.StatusCreated, v, err)
+}
+
+func (s *Server) UpdateMonitorScheduledReport(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	var in monitor.MonReportInput
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	v, err := s.monitor.SaveReport(r.Context(), actor, &id, in)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) DeleteMonitorScheduledReport(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.DeleteReport(r.Context(), actor, id))
+}
+
+func (s *Server) SendMonitorScheduledReport(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if _, ok := s.monitorAdmin(w, r); !ok {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.SendReportNow(r.Context(), id))
+}

@@ -278,6 +278,51 @@ export function useMonServices() {
 
 export type MonMyAccess = components["schemas"]["MonMyAccess"];
 export type MonMap = components["schemas"]["MonMap"];
+export type MonAvailabilityRow = components["schemas"]["MonAvailabilityRow"];
+export type MonTopRow = components["schemas"]["MonTopRow"];
+export type MonReport = components["schemas"]["MonReport"];
+export type MonReportInput = components["schemas"]["MonReportInput"];
+
+export type MonReportQuery = {
+  days: number;
+  min_severity: number;
+  tag: string;
+};
+
+const reportQS = (q: MonReportQuery) => {
+  const p = new URLSearchParams({
+    days: String(q.days),
+    min_severity: String(q.min_severity),
+  });
+  if (q.tag.trim()) p.set("tag", q.tag.trim());
+  return p.toString();
+};
+
+export function useMonAvailabilityReport(q: MonReportQuery) {
+  return useQuery({
+    queryKey: [...root, "report", "availability", q],
+    queryFn: () =>
+      call<MonAvailabilityRow[]>(
+        "GET",
+        `/monitor/reports/availability?${reportQS(q)}`,
+      ),
+  });
+}
+
+export function useMonTopReport(q: MonReportQuery) {
+  return useQuery({
+    queryKey: [...root, "report", "top", q],
+    queryFn: () =>
+      call<MonTopRow[]>("GET", `/monitor/reports/top?${reportQS(q)}`),
+  });
+}
+
+export function useMonScheduledReports() {
+  return useQuery({
+    queryKey: [...root, "reports-scheduled"],
+    queryFn: () => call<MonReport[]>("GET", "/monitor/reports/scheduled"),
+  });
+}
 export type MonHostInventory = components["schemas"]["MonHostInventory"];
 export type MonInventoryList = components["schemas"]["MonInventoryList"];
 export type MonInventoryInput = components["schemas"]["MonInventoryInput"];
@@ -433,6 +478,14 @@ export const monApi = {
     call<void>("DELETE", `/monitor/services/${id}`),
   putInventory: (hostId: string, b: MonInventoryInput) =>
     call<MonHostInventory>("PUT", `/monitor/hosts/${hostId}/inventory`, b),
+  createReport: (b: MonReportInput) =>
+    call<MonReport>("POST", "/monitor/reports/scheduled", b),
+  updateReport: (id: string, b: MonReportInput) =>
+    call<MonReport>("PUT", `/monitor/reports/scheduled/${id}`, b),
+  deleteReport: (id: string) =>
+    call<void>("DELETE", `/monitor/reports/scheduled/${id}`),
+  sendReport: (id: string) =>
+    call<void>("POST", `/monitor/reports/scheduled/${id}/send`),
   createMap: (b: MonMapInput) => call<MonMap>("POST", "/monitor/maps", b),
   generateMap: (b: { name: string; cluster_ids?: string[] }) =>
     call<MonMap>("POST", "/monitor/maps/generate", b),

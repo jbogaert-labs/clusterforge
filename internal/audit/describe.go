@@ -556,6 +556,12 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Dienst %s bewaard", str(p, "name"))
 	case "monitor.service_deleted":
 		return fmt.Sprintf("Dienst %s verwijderd", str(p, "name"))
+	case "monitor.report":
+		return fmt.Sprintf("Rapport %s verstuurd", str(p, "name"))
+	case "monitor.report_saved":
+		return fmt.Sprintf("Gepland rapport %s bewaard", str(p, "name"))
+	case "monitor.report_deleted":
+		return fmt.Sprintf("Gepland rapport %s verwijderd", str(p, "name"))
 	case "monitor.inventory_saved":
 		return fmt.Sprintf("Inventaris bewaard: modus %s, %s velden met de hand", str(p, "mode"), num(p["fields"]))
 	case "monitor.map_saved":

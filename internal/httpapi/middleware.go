@@ -174,10 +174,11 @@ func logPath(r *http.Request) string {
 	p := r.URL.Path
 	if rest, ok := strings.CutPrefix(p, "/selfexport/"); ok {
 		if i := strings.LastIndexByte(rest, '/'); i >= 0 {
-			return "/selfexport/[redacted]" + rest[i:]
+			p = "/selfexport/[redacted]" + rest[i:]
 		}
 	}
-	return p
+	// No line breaks from the request in the log.
+	return strings.NewReplacer("\n", "", "\r", "").Replace(p)
 }
 
 // slowRequest is hoe lang een request mag lopen voor er een waarschuwing in

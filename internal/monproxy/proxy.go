@@ -2,12 +2,12 @@
 // monitoring. It runs as "clusterforge-server monproxy" in its own
 // container on every ClusterForge node, next to a VictoriaLogs.
 //
-// The proxy reads two things from the ClusterForge database: the token of
-// the proxies and the TLS certificate of NATS, which it pins. With those it
-// connects to the embedded NATS of the server, says hello every 15 seconds
-// and runs the checks the server sends it (cf.mon.proxy.<name>.check) or
-// any proxy may take (cf.mon.check, queue group cfmon). It needs no other
-// rights: NATS only lets it use cf.mon.
+// The proxy signs in to the embedded NATS of the server with its own key
+// (identity.go), pins the TLS certificate of NATS, says hello every 15
+// seconds and runs the checks the server sends it on its own subjects
+// (cf.mon.proxy.<name>.>): NATS lets it use nothing else. A proxy from
+// before has only the token all proxies share, read from the database;
+// it then registers its own key once and switches to it.
 package monproxy
 
 import (
@@ -36,8 +36,16 @@ import (
 
 // Options configure a proxy. FromEnv reads them from the environment.
 type Options struct {
-	// DatabaseURL is the ClusterForge database (CF_DATABASE_URL).
+	// DatabaseURL is the ClusterForge database (CF_DATABASE_URL). Only
+	// needed once, to move from the shared token to an own key: the proxy
+	// then reads the shared token and the NATS certificate from it.
 	DatabaseURL string
+	// StateDir keeps the key of the proxy and the NATS certificate
+	// (CF_MON_STATE_DIR, default /var/lib/cf-monproxy).
+	StateDir string
+	// NATSCertFile is the NATS certificate of the server (PEM), for a new
+	// proxy without database access (CF_MON_NATS_CERT_FILE).
+	NATSCertFile string
 	// NATSURL is the NATS of the server (CF_MON_NATS_URL), e.g.
 	// tls://server:4222 or tls://<VIP>:4222 on a ClusterForge cluster.
 	NATSURL string
@@ -74,6 +82,8 @@ func FromEnv(version string) Options {
 	host, _ := os.Hostname()
 	o := Options{
 		DatabaseURL:         os.Getenv("CF_DATABASE_URL"),
+		StateDir:            os.Getenv("CF_MON_STATE_DIR"),
+		NATSCertFile:        os.Getenv("CF_MON_NATS_CERT_FILE"),
 		NATSURL:             os.Getenv("CF_MON_NATS_URL"),
 		Name:                os.Getenv("CF_MON_PROXY_NAME"),
 		Address:             os.Getenv("CF_MON_ADDRESS"),
@@ -102,6 +112,12 @@ func FromEnv(version string) Options {
 	}
 	if o.NATSURL == "" {
 		o.NATSURL = "tls://server:4222"
+	}
+	switch o.StateDir {
+	case "":
+		o.StateDir = "/var/lib/cf-monproxy"
+	case "off":
+		o.StateDir = ""
 	}
 	if o.Name == "" {
 		o.Name = host
@@ -150,37 +166,19 @@ type Proxy struct {
 // Run connects and serves until ctx ends. It retries the database and NATS
 // until they are there.
 func Run(ctx context.Context, opt Options, log *slog.Logger) error {
-	if opt.DatabaseURL == "" {
-		return errors.New("CF_DATABASE_URL ontbreekt")
-	}
 	if opt.Name == "" {
 		return errors.New("geen naam voor de proxy (CF_MON_PROXY_NAME)")
 	}
 	p := &Proxy{opt: opt, log: log, started: time.Now().UTC(), http: &http.Client{Timeout: 3 * time.Second},
 		logsHTTP: &http.Client{Timeout: 30 * time.Second}}
-	var token string
-	var cert []byte
-	for {
-		var err error
-		token, cert, err = readSecrets(ctx, opt.DatabaseURL)
-		if err == nil {
-			break
-		}
-		log.Warn("monproxy: database nog niet bereikbaar", "err", err)
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(10 * time.Second):
-		}
-	}
-	tlsConf, err := pinned(cert)
-	if err != nil {
+	auth, keyMode, tlsConf, err := p.signIn(ctx)
+	if err != nil || auth == nil {
 		return err
 	}
 	nc, err := nats.Connect(opt.NATSURL,
-		nats.Token(token),
+		auth,
 		nats.Secure(tlsConf),
-		nats.CustomInboxPrefix(agentbus.ProxyInbox),
+		nats.CustomInboxPrefix(monitor.ProxyInbox(opt.Name)),
 		nats.Name("cf-monproxy "+opt.Name),
 		nats.MaxReconnects(-1),
 		nats.ReconnectWait(5*time.Second),
@@ -210,10 +208,13 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 		return err
 	}
 	p.subs = append(p.subs, sub)
-	if sub, err = nc.QueueSubscribe(monitor.SubjectCheckAny, monitor.QueueGroup, handle); err != nil {
-		return err
+	if !keyMode {
+		// The queue of a server from before, that does not pick a proxy.
+		if sub, err = nc.QueueSubscribe(monitor.SubjectCheckAny, monitor.QueueGroup, handle); err != nil {
+			return err
+		}
+		p.subs = append(p.subs, sub)
 	}
-	p.subs = append(p.subs, sub)
 	if _, err := nc.Subscribe(monitor.SubjectLogs(opt.Name), func(m *nats.Msg) {
 		var q monitor.LogQuery
 		if err := json.Unmarshal(m.Data, &q); err != nil {
@@ -224,7 +225,7 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 	}); err != nil {
 		return err
 	}
-	if sub, err = nc.QueueSubscribe(monitor.SubjectLogsIngest, monitor.QueueGroup, func(m *nats.Msg) {
+	ingest := func(m *nats.Msg) {
 		var in monitor.LogIngest
 		res := monitor.LogIngestResult{Proxy: opt.Name}
 		if err := json.Unmarshal(m.Data, &in); err != nil || len(in.Entries) > monitor.MaxIngestLines {
@@ -237,10 +238,17 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 		}
 		data, _ := json.Marshal(res)
 		_ = m.Respond(data)
-	}); err != nil {
+	}
+	if sub, err = nc.Subscribe(monitor.SubjectProxyIngest(opt.Name), ingest); err != nil {
 		return err
 	}
 	p.subs = append(p.subs, sub)
+	if !keyMode {
+		if sub, err = nc.QueueSubscribe(monitor.SubjectLogsIngest, monitor.QueueGroup, ingest); err != nil {
+			return err
+		}
+		p.subs = append(p.subs, sub)
+	}
 	if opt.SyslogAddr != "" {
 		r := newReceiver(p)
 		if err := r.listen(ctx, opt.SyslogAddr); err != nil {
@@ -252,7 +260,7 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 	}
 	if opt.SenderAddr != "" {
 		st := &senderStats{}
-		if _, err := listenSender(ctx, opt.SenderAddr, natsHandIn(nc), st); err != nil {
+		if _, err := listenSender(ctx, opt.SenderAddr, natsHandIn(nc, opt.Name), st); err != nil {
 			log.Warn("monproxy: sender-ontvanger niet gestart", "err", err)
 		} else {
 			p.sender = st
@@ -260,13 +268,13 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 	}
 	if opt.SNMPTrapAddr != "" {
 		st := &trapStats{}
-		if _, err := listenSNMPTraps(ctx, opt.SNMPTrapAddr, opt.SNMPTrapCommunities, natsHandIn(nc), st); err != nil {
+		if _, err := listenSNMPTraps(ctx, opt.SNMPTrapAddr, opt.SNMPTrapCommunities, natsHandIn(nc, opt.Name), st); err != nil {
 			log.Warn("monproxy: SNMP-trapontvanger niet gestart", "err", err)
 		} else {
 			p.traps = st
 		}
 	}
-	log.Info("monproxy gestart", "syslog", opt.SyslogAddr, "sender", opt.SenderAddr, "snmptrap", opt.SNMPTrapAddr, "name", opt.Name, "nats", opt.NATSURL, "logs", opt.LogsURL)
+	log.Info("monproxy gestart", "own_key", keyMode, "syslog", opt.SyslogAddr, "sender", opt.SenderAddr, "snmptrap", opt.SNMPTrapAddr, "name", opt.Name, "nats", opt.NATSURL, "logs", opt.LogsURL)
 	t := time.NewTicker(monitor.HelloEvery)
 	defer t.Stop()
 	for {
@@ -309,7 +317,7 @@ func (p *Proxy) hello(ctx context.Context, nc *nats.Conn) {
 	h.Stats.LogsDisk = p.diskStats(ctx, p.opt.LogsURL, "vl")
 	h.Stats.MetricsDisk = p.diskStats(ctx, p.opt.VMURL, "vm")
 	data, _ := json.Marshal(h)
-	if err := nc.Publish(monitor.SubjectHello, data); err != nil {
+	if err := nc.Publish(monitor.SubjectProxyHello(p.opt.Name), data); err != nil {
 		p.log.Warn("monproxy: hello mislukt", "err", err)
 	}
 }

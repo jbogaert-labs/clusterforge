@@ -2766,6 +2766,81 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /monitor/proxy-keys:
+    get:
+      operationId: listMonitorProxyKeys
+      summary: The own keys of the monitoring proxies, pending first (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonProxyKey" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/proxy-keys/{name}/approve:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: approveMonitorProxyKey
+      summary: Approve the pending key of a proxy, so it may connect with rights on its own subjects only (admin, plugin monitoring)
+      responses:
+        "204": { description: Approved }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/proxy-keys/{name}/revoke:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: revokeMonitorProxyKey
+      summary: Revoke the key of a proxy and close its connections; a pending key is dropped (admin, plugin monitoring)
+      responses:
+        "204": { description: Revoked }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/proxy-keys/{name}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteMonitorProxyKey
+      summary: Remove a revoked key, so the proxy can register a new one (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/proxy-security:
+    get:
+      operationId: getMonitorProxySecurity
+      summary: How monitoring proxies may sign in (plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonProxySecurity" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: putMonitorProxySecurity
+      summary: Allow or refuse the shared proxy token; refusing it needs an own key for every alive proxy (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonProxySecurity" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonProxySecurity" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /monitor/problems:
     get:
       operationId: listMonitorProblems
@@ -26645,6 +26720,25 @@ components:
         engine: { allOf: [{ $ref: "#/components/schemas/MonEngineHealth" }], nullable: true }
         deadman_minutes: { type: integer }
         proxies: { type: array, items: { $ref: "#/components/schemas/MonProxy" } }
+    MonProxyKey:
+      type: object
+      required: [name, nkey, status, source, remote, created_at, approved_by]
+      properties:
+        name: { type: string }
+        nkey: { type: string, description: Public key (NATS nkey) of the proxy }
+        status: { type: string, enum: [active, pending, revoked] }
+        source: { type: string, description: "shared-token: registered by an existing proxy with the shared token; connect: an unknown key asked to connect" }
+        remote: { type: string }
+        created_at: { type: string, format: date-time }
+        approved_at: { type: string, format: date-time }
+        approved_by: { type: string }
+        revoked_at: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+    MonProxySecurity:
+      type: object
+      required: [shared_token]
+      properties:
+        shared_token: { type: boolean, description: Proxies may still sign in with the token all proxies share }
     MonProxy:
       type: object
       required: [name, hostname, address, version, started_at, last_seen, alive, logs_ok, stats, hosts, networks]

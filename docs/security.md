@@ -32,6 +32,12 @@ Sign-in throttling counts failed attempts per user name and address together: 10
 - `.env` holds the database password and `CF_MASTER_KEY`, which encrypts stored secrets such as Proxmox and Git tokens. The installers make it readable only by its owner. Keep a copy outside the machine, but never in an unencrypted backup that leaves your network.
 - Agents are signed (minisign) and pinned to a version; the server refuses agents that are too old. See [Agents](agents.md).
 
+## Monitoring proxies
+
+Each monitoring proxy signs in to the server's NATS with its own key (an ed25519 nkey). The private key stays in the proxy's state directory (`CF_MON_STATE_DIR`, a volume); the server keeps the public key under **Monitoring → Proxies → Proxy keys**. With its key a proxy may only use its own subjects (`cf.mon.proxy.<name>.>`), so one proxy cannot take the checks or credentials meant for another, and you can revoke one proxy without touching the others.
+
+Proxies from before had only the token that all proxies shared. After the update each one registers its own key once, with that token, and then uses the key. When every proxy shows an active key, turn the shared token off on the same page. From then on a new proxy appears there as *waiting for approval*; compare the key with the one in the proxy's log before you approve it.
+
 ## No telemetry
 
 ClusterForge sends nothing about your installation anywhere. See [Privacy](privacy.md) for every outgoing connection it can make.

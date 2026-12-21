@@ -120,6 +120,7 @@ services:
     environment:
       CF_DATABASE_URL: postgres://clusterforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/clusterforge?sslmode=disable
       CF_MON_NATS_URL: tls://server:4222
+      CF_MON_STATE_DIR: /var/lib/cf-monproxy
       CF_MON_LOGS_URL: http://victorialogs:9428
       CF_MON_VM_URL: http://victoriametrics:8428
       CF_MON_PROXY_NAME: ${CF_MON_PROXY_NAME:-clusterforge}
@@ -136,6 +137,7 @@ services:
       CF_LOG_LEVEL: ${CF_LOG_LEVEL:-info}
       TZ: ${TZ:-Europe/Brussels}
     # Syslog from firewalls and other devices (plugin firewall-logs).
+    volumes: [monproxy:/var/lib/cf-monproxy]
     ports:
       - "${CF_SYSLOG_BIND:-0.0.0.0}:${CF_SYSLOG_PORT:-5514}:5514/udp"
       - "${CF_SYSLOG_BIND:-0.0.0.0}:${CF_SYSLOG_PORT:-5514}:5514/tcp"
@@ -182,6 +184,7 @@ services:
       - "${CF_VM_BIND:-127.0.0.1}:8428:8428"
 
 volumes:
+  monproxy:
   pgdata:
   vmdata:
   vldata:

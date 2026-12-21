@@ -45,7 +45,7 @@ RUN --mount=type=secret,id=cf_agent_signing_key,env=CF_AGENT_SIGNING_KEY \
     --mount=type=secret,id=cf_agent_signing_password,env=CF_AGENT_SIGNING_PASSWORD \
     /tmp/cf-release-sign agents -dir /out/agents -version "${VERSION}" ${SIGN_REQUIRE:+-require}
 # The folder the server shares with the scanner container (enrolment file).
-RUN mkdir -p /out/scanner
+RUN mkdir -p /out/scanner /out/monproxy
 
 # The scanner container (profile scanner in docker-compose.yml): a cf-agent
 # with nmap on Debian 13. It enrols with the file that "Link scanner
@@ -74,6 +74,9 @@ COPY --from=server /out/agents/ /usr/share/clusterforge/agents/
 COPY compose.yaml /usr/share/clusterforge/deploy/docker-compose.yml
 COPY deploy/.env.example /usr/share/clusterforge/deploy/.env.example
 COPY --from=server --chown=65532:65532 /out/scanner /var/lib/clusterforge/scanner
+# State of the monitoring proxy (own key, NATS certificate); a named volume
+# there starts with this owner.
+COPY --from=server --chown=65532:65532 /out/monproxy /var/lib/cf-monproxy
 # 8080: web interface and API (behind your reverse proxy). 4222: NATS for the agents.
 EXPOSE 8080 4222
 USER nonroot:nonroot

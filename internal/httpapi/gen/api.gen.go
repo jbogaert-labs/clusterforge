@@ -5385,6 +5385,27 @@ func (e MonPanelQueryAgg) Valid() bool {
 	}
 }
 
+// Defines values for MonProxyKeyStatus.
+const (
+	MonProxyKeyStatusActive  MonProxyKeyStatus = "active"
+	MonProxyKeyStatusPending MonProxyKeyStatus = "pending"
+	MonProxyKeyStatusRevoked MonProxyKeyStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the MonProxyKeyStatus enum.
+func (e MonProxyKeyStatus) Valid() bool {
+	switch e {
+	case MonProxyKeyStatusActive:
+		return true
+	case MonProxyKeyStatusPending:
+		return true
+	case MonProxyKeyStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonRemedyMode.
 const (
 	MonRemedyModeAuto    MonRemedyMode = "auto"
@@ -19381,6 +19402,33 @@ type MonProxy struct {
 	Version   string        `json:"version"`
 }
 
+// MonProxyKey defines model for MonProxyKey.
+type MonProxyKey struct {
+	ApprovedAt *time.Time `json:"approved_at,omitempty"`
+	ApprovedBy string     `json:"approved_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastSeen   *time.Time `json:"last_seen,omitempty"`
+	Name       string     `json:"name"`
+
+	// Nkey Public key (NATS nkey) of the proxy
+	Nkey      string     `json:"nkey"`
+	Remote    string     `json:"remote"`
+	RevokedAt *time.Time `json:"revoked_at,omitempty"`
+
+	// Source shared-token: registered by an existing proxy with the shared token; connect: an unknown key asked to connect
+	Source string            `json:"source"`
+	Status MonProxyKeyStatus `json:"status"`
+}
+
+// MonProxyKeyStatus defines model for MonProxyKey.Status.
+type MonProxyKeyStatus string
+
+// MonProxySecurity defines model for MonProxySecurity.
+type MonProxySecurity struct {
+	// SharedToken Proxies may still sign in with the token all proxies share
+	SharedToken bool `json:"shared_token"`
+}
+
 // MonProxyStats defines model for MonProxyStats.
 type MonProxyStats struct {
 	Checks      int64         `json:"checks"`
@@ -27280,6 +27328,9 @@ type AckMonitorProblemJSONRequestBody = MonAckInput
 // StartMonitorProblemRemedyJSONRequestBody defines body for StartMonitorProblemRemedy for application/json ContentType.
 type StartMonitorProblemRemedyJSONRequestBody StartMonitorProblemRemedyJSONBody
 
+// PutMonitorProxySecurityJSONRequestBody defines body for PutMonitorProxySecurity for application/json ContentType.
+type PutMonitorProxySecurityJSONRequestBody = MonProxySecurity
+
 // CreateMonitorRemedyJSONRequestBody defines body for CreateMonitorRemedy for application/json ContentType.
 type CreateMonitorRemedyJSONRequestBody = MonRemedyInput
 
@@ -29235,6 +29286,24 @@ type ServerInterface interface {
 	// DeleteMonitorProxy Forget a proxy that is no longer alive; its hosts go to the others (admin, plugin monitoring)
 	// (DELETE /monitor/proxies/{name})
 	DeleteMonitorProxy(w http.ResponseWriter, r *http.Request, name string)
+	// ListMonitorProxyKeys The own keys of the monitoring proxies, pending first (plugin monitoring)
+	// (GET /monitor/proxy-keys)
+	ListMonitorProxyKeys(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorProxyKey Remove a revoked key, so the proxy can register a new one (admin, plugin monitoring)
+	// (DELETE /monitor/proxy-keys/{name})
+	DeleteMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string)
+	// ApproveMonitorProxyKey Approve the pending key of a proxy, so it may connect with rights on its own subjects only (admin, plugin monitoring)
+	// (POST /monitor/proxy-keys/{name}/approve)
+	ApproveMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string)
+	// RevokeMonitorProxyKey Revoke the key of a proxy and close its connections; a pending key is dropped (admin, plugin monitoring)
+	// (POST /monitor/proxy-keys/{name}/revoke)
+	RevokeMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string)
+	// GetMonitorProxySecurity How monitoring proxies may sign in (plugin monitoring)
+	// (GET /monitor/proxy-security)
+	GetMonitorProxySecurity(w http.ResponseWriter, r *http.Request)
+	// PutMonitorProxySecurity Allow or refuse the shared proxy token; refusing it needs an own key for every alive proxy (admin, plugin monitoring)
+	// (PUT /monitor/proxy-security)
+	PutMonitorProxySecurity(w http.ResponseWriter, r *http.Request)
 	// ListMonitorRemedies Remedies of triggers, with their last run (plugin monitoring)
 	// (GET /monitor/remedies)
 	ListMonitorRemedies(w http.ResponseWriter, r *http.Request)
@@ -33321,6 +33390,42 @@ func (_ Unimplemented) ListMonitorProxies(w http.ResponseWriter, r *http.Request
 // DeleteMonitorProxy Forget a proxy that is no longer alive; its hosts go to the others (admin, plugin monitoring)
 // (DELETE /monitor/proxies/{name})
 func (_ Unimplemented) DeleteMonitorProxy(w http.ResponseWriter, r *http.Request, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorProxyKeys The own keys of the monitoring proxies, pending first (plugin monitoring)
+// (GET /monitor/proxy-keys)
+func (_ Unimplemented) ListMonitorProxyKeys(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorProxyKey Remove a revoked key, so the proxy can register a new one (admin, plugin monitoring)
+// (DELETE /monitor/proxy-keys/{name})
+func (_ Unimplemented) DeleteMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveMonitorProxyKey Approve the pending key of a proxy, so it may connect with rights on its own subjects only (admin, plugin monitoring)
+// (POST /monitor/proxy-keys/{name}/approve)
+func (_ Unimplemented) ApproveMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeMonitorProxyKey Revoke the key of a proxy and close its connections; a pending key is dropped (admin, plugin monitoring)
+// (POST /monitor/proxy-keys/{name}/revoke)
+func (_ Unimplemented) RevokeMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorProxySecurity How monitoring proxies may sign in (plugin monitoring)
+// (GET /monitor/proxy-security)
+func (_ Unimplemented) GetMonitorProxySecurity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutMonitorProxySecurity Allow or refuse the shared proxy token; refusing it needs an own key for every alive proxy (admin, plugin monitoring)
+// (PUT /monitor/proxy-security)
+func (_ Unimplemented) PutMonitorProxySecurity(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -48857,6 +48962,126 @@ func (siw *ServerInterfaceWrapper) DeleteMonitorProxy(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorProxyKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorProxyKeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorProxyKeys(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorProxyKey operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorProxyKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorProxyKey(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveMonitorProxyKey operation middleware
+func (siw *ServerInterfaceWrapper) ApproveMonitorProxyKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveMonitorProxyKey(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeMonitorProxyKey operation middleware
+func (siw *ServerInterfaceWrapper) RevokeMonitorProxyKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeMonitorProxyKey(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorProxySecurity operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorProxySecurity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorProxySecurity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutMonitorProxySecurity operation middleware
+func (siw *ServerInterfaceWrapper) PutMonitorProxySecurity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMonitorProxySecurity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorRemedies operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorRemedies(w http.ResponseWriter, r *http.Request) {
 
@@ -57417,6 +57642,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/proxies/{name}", wrapper.DeleteMonitorProxy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/proxy-keys", wrapper.ListMonitorProxyKeys)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/proxy-keys/{name}/approve", wrapper.ApproveMonitorProxyKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/proxy-keys/{name}/revoke", wrapper.RevokeMonitorProxyKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/proxy-keys/{name}", wrapper.DeleteMonitorProxyKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/proxy-security", wrapper.GetMonitorProxySecurity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/proxy-security", wrapper.PutMonitorProxySecurity)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/problems", wrapper.ListMonitorProblems)

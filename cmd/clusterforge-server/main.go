@@ -496,6 +496,9 @@ func serve() error {
 		log.Warn("monitoring: proxytoken lezen mislukt; proxies kunnen niet verbinden", "err", err)
 	}
 	bus.SetProxyAuth(mon.ProxyAuth)
+	bus.SetProxyKeyAuth(mon.ProxyKeyAuth)
+	mon.SetDisconnectKey(bus.Disconnect)
+	mon.SetDisconnectShared(bus.DisconnectSharedProxies)
 	// Fase 21: Docker-stacks via agentprotocol 33 en runs.
 	stk := stacks.NewService(pool, ev, runner, bus, log)
 	stk.Box = box

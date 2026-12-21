@@ -97,6 +97,7 @@ func TestProxyEndToEnd(t *testing.T) {
 		NATSURL:     fmt.Sprintf("tls://127.0.0.1:%d", bus.Port()),
 		Name:        "test-proxy",
 		Version:     "test",
+		StateDir:    "", // the shared token only, as before
 	}
 	if opt.DatabaseURL == "" {
 		t.Skip("CF_TEST_DATABASE_URL not set")

@@ -1,6 +1,7 @@
 package monitor
 
 import (
+	"strings"
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -28,6 +29,35 @@ const (
 
 // SubjectCheck is where one proxy takes the checks meant for it.
 func SubjectCheck(proxy string) string { return "cf.mon.proxy." + proxy + ".check" }
+
+// A proxy with its own key may only use cf.mon.proxy.<name>.> (and its own
+// inbox), so everything it sends goes below that: hello, values received
+// with the sender protocol or as SNMP traps, and log lines it takes in.
+
+// SubjectProxyHello is where a proxy says hello.
+func SubjectProxyHello(proxy string) string { return "cf.mon.proxy." + proxy + ".hello" }
+
+// SubjectProxyTrap is where a proxy hands in received values.
+func SubjectProxyTrap(proxy string) string { return "cf.mon.proxy." + proxy + ".trap" }
+
+// SubjectProxyIngest is where one proxy takes log lines to write.
+func SubjectProxyIngest(proxy string) string { return "cf.mon.proxy." + proxy + ".ingest" }
+
+// SubjectEnroll is where a proxy that still uses the shared token registers
+// its own key. A proxy with a key cannot publish there.
+const SubjectEnroll = "cf.mon.enroll"
+
+// ProxyInbox is the inbox prefix of a proxy: replies to its requests.
+func ProxyInbox(proxy string) string { return "_INBOX.cfmon." + proxy }
+
+// proxyFromSubject is the proxy name in cf.mon.proxy.<name>.<what>.
+func proxyFromSubject(subject string) string {
+	parts := strings.Split(subject, ".")
+	if len(parts) != 5 || parts[0] != "cf" || parts[1] != "mon" || parts[2] != "proxy" {
+		return ""
+	}
+	return parts[3]
+}
 
 // Hello is what a proxy reports about itself.
 type Hello struct {

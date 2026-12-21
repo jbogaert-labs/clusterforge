@@ -20,6 +20,7 @@ import (
 	"log/slog"
 	"net"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -75,6 +76,8 @@ type Bus struct {
 	// proxyAuth checks the token of a monitoring proxy (cf-monproxy); nil
 	// refuses every proxy.
 	proxyAuth atomic.Pointer[ProxyAuthFunc]
+	// proxyKeyAuth checks the own key of a monitoring proxy; nil refuses.
+	proxyKeyAuth atomic.Pointer[ProxyKeyAuthFunc]
 }
 
 // ProxyAuthFunc reports whether token belongs to a monitoring proxy.
@@ -82,6 +85,28 @@ type ProxyAuthFunc func(token string) bool
 
 // SetProxyAuth sets who checks the token of a monitoring proxy.
 func (b *Bus) SetProxyAuth(fn ProxyAuthFunc) { b.proxyAuth.Store(&fn) }
+
+// ProxyKeyAuthFunc gives the name of the monitoring proxy that owns nkey,
+// whose signature is already verified; connName is the name the client
+// gave, remote its address.
+type ProxyKeyAuthFunc func(nkey, connName, remote string) (string, bool)
+
+// SetProxyKeyAuth sets who checks the key of a monitoring proxy that has
+// its own key (security review CF-06).
+func (b *Bus) SetProxyKeyAuth(fn ProxyKeyAuthFunc) { b.proxyKeyAuth.Store(&fn) }
+
+// DisconnectSharedProxies closes the connections of monitoring proxies that
+// came in with the shared token.
+func (b *Bus) DisconnectSharedProxies() {
+	conns, err := b.ns.Connz(&server.ConnzOptions{User: ProxyUser, Limit: 1000})
+	if err != nil {
+		b.log.Warn("NATS-verbindingen opzoeken mislukt", "err", err)
+		return
+	}
+	for _, c := range conns.Conns {
+		_ = b.ns.DisconnectClientByID(c.Cid)
+	}
+}
 
 // Conn is the server's own NATS connection, for packages that talk to
 // something other than an agent (the monitoring proxies).
@@ -97,6 +122,18 @@ const ProxyUser = "cf-monproxy"
 // ProxyInbox is the inbox prefix of a monitoring proxy; it cannot read the
 // inboxes of agents.
 const ProxyInbox = "_INBOX.cfmon"
+
+// proxyKeyPermissions are the rights of a proxy with its own key: only its
+// own subjects and its own inbox, so it cannot read what is meant for
+// another proxy nor speak for it.
+func proxyKeyPermissions(name string) *server.Permissions {
+	own := ProxyPrefix + ".proxy." + name + ".>"
+	return &server.Permissions{
+		Publish:   &server.SubjectPermission{Allow: []string{own}},
+		Subscribe: &server.SubjectPermission{Allow: []string{own, ProxyInbox + "." + name + ".>"}},
+		Response:  &server.ResponsePermission{MaxMsgs: 1, Expires: time.Minute},
+	}
+}
 
 func proxyPermissions() *server.Permissions {
 	return &server.Permissions{
@@ -322,7 +359,19 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 	defer cancel()
 	agent, err := b.q.GetActiveAgentByNkey(ctx, o.Nkey)
 	if err != nil {
-		b.log.Warn("agent geweigerd: onbekende of ingetrokken sleutel", "nkey", o.Nkey, "remote", c.RemoteAddress().String())
+		remote := ""
+		if ra := c.RemoteAddress(); ra != nil {
+			remote = ra.String()
+		}
+		if fn := b.proxyKeyAuth.Load(); fn != nil && strings.HasPrefix(o.Name, "cf-monproxy ") {
+			if name, ok := (*fn)(o.Nkey, o.Name, remote); ok {
+				c.RegisterUser(&server.User{Username: "cfmon:" + name, Permissions: proxyKeyPermissions(name)})
+				return true
+			}
+			b.log.Warn("monitoringproxy geweigerd: onbekende, wachtende of ingetrokken sleutel", "nkey", o.Nkey, "remote", remote)
+			return false
+		}
+		b.log.Warn("agent geweigerd: onbekende of ingetrokken sleutel", "nkey", o.Nkey, "remote", remote)
 		return false
 	}
 	if b.secondDuringSandbox(ctx, agent.NodeID, o.Nkey, c.RemoteAddress()) {

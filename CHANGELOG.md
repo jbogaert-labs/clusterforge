@@ -12,9 +12,16 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [0.22.0] - 2026-12-21
 
-This release completes a large monitoring round: alarms that can be tested end to end, ping, website and SNMP devices in one step, richer OPNsense, Proxmox VE, PBS and database templates, service discovery, custom script items on Linux and on Windows (with the new Windows monitoring agent), discovery per subnet, data analysis and a 3D network map. Every monitoring proxy now signs in with its own key (security review CF-06, part 1), and false website alarms caused by queued proxy checks are fixed.
+This release completes a large monitoring round: alarms that can be tested end to end, ping, website and SNMP devices in one step, richer OPNsense, Proxmox VE, PBS and database templates, service discovery, custom script items on Linux and on Windows (with the new Windows monitoring agent), discovery per subnet, data analysis and a 3D network map. It also closes most of the remaining security review findings for monitoring: every proxy signs in with its own key and no longer has database access (CF-06), SSH host keys are kept centrally (CF-14) and the sender protocol can require a certificate per host (CF-07).
 
-Migrations 00285 to 00289 run on start. **Update the agents** after the server (Nodes → *Update agents*) to use script items (agent protocol 74); older agents keep working without them. Monitoring proxies register their own key on their first start with the shared token; once every proxy has a key, turn the shared token off under *Monitoring → Proxies → Proxy keys*. On start the shipped templates move to version 3.7. Windows machines get the new agent from *Add device → Windows machine*.
+Migrations 00285 to 00291 run on start. Upgrade in this order:
+
+1. Update the server.
+2. Apply the template *ClusterForge zelf (HA)* again, so the monitoring proxy starts without a database URL and enrolls with its one-time code.
+3. **Update the agents** (Nodes → *Update agents*): agent protocol 74 is needed for script items, unit discovery and the Patroni timeline; older agents keep working without them.
+4. Installations that already had proxies keep the shared proxy token until it is turned off under *Monitoring → Proxies*, which lists the proxies that still use it.
+
+On start the shipped templates move to version 3.7. Windows machines get the new agent from *Add device → Windows machine*.
 
 ### Added
 

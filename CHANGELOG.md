@@ -10,6 +10,12 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-21
+
+Monitoring reaches the remaining agentless item types and opens up to existing tools: secret macros, SSH and Telnet, database queries, IPMI sensors, Java applications through Jolokia and VMware vSphere, a compatible JSON-RPC API for dashboards and scripts, and base templates written for ClusterForge.
+
+There are no migrations and no agent update is needed. The new item types run in the monitoring proxy, which is part of the server binary, so updating the server is enough. On start the shipped templates move to version 3.0: *ClusterForge Linux-node* then builds on the new *ClusterForge Linux-basis*. If you added items or triggers of your own to the imported *Linux by agent* template and want to keep them, link that template to the hosts yourself.
+
 ### Added
 
 - Monitoring secret macros: a macro on a host or template can be marked secret (`!{$NAME}=value` in the editor). Its value is stored but never sent back by the API or shown in the UI; saving without a new value keeps the old one. Item parameters that hold passwords or keys are masked the same way.

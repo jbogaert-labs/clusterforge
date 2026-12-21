@@ -21,6 +21,7 @@ import (
 	"hash"
 	"io"
 	"math/big"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -37,6 +38,40 @@ type Provider struct {
 	UserinfoURL   string `json:"userinfo_endpoint"`
 	JWKSURL       string `json:"jwks_uri"`
 	EndSessionURL string `json:"end_session_endpoint"`
+	// SigningAlgs are the ID token algorithms the provider offers
+	// (id_token_signing_alg_values_supported).
+	SigningAlgs []string `json:"id_token_signing_alg_values_supported"`
+}
+
+// AllowsHS256 says whether an ID token signed with HS256 (the client
+// secret) is acceptable: only when the provider signs with nothing else.
+// When it also offers an asymmetric algorithm, anyone who knows the client
+// secret could otherwise forge an HS256 token that passes (security review
+// CF-18). A provider that lists no algorithms keeps the old behaviour.
+func (p Provider) AllowsHS256() bool {
+	if len(p.SigningAlgs) == 0 {
+		return true
+	}
+	for _, a := range p.SigningAlgs {
+		if a != "HS256" {
+			return false
+		}
+	}
+	return true
+}
+
+// AllowInsecureIssuer allows an http:// issuer on another host than
+// loopback (CF_OIDC_ALLOW_HTTP). Discovery, keys and tokens then cross the
+// network in clear text, so anyone on the path can sign in as any linked
+// user; off by default (security review CF-18).
+var AllowInsecureIssuer bool
+
+func loopbackHost(h string) bool {
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }
 
 // Claims zijn de velden uit het ID-token die ClusterForge gebruikt.
@@ -100,6 +135,9 @@ func (c *Client) Discover(ctx context.Context, issuer string) (Provider, error) 
 	u, err := url.Parse(issuer)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return Provider{}, fmt.Errorf("issuer moet een http(s)-adres zijn, zoals https://auth.voorbeeld.be/application/o/clusterforge/")
+	}
+	if u.Scheme == "http" && !loopbackHost(u.Hostname()) && !AllowInsecureIssuer {
+		return Provider{}, fmt.Errorf("issuer over http is alleen toegestaan op localhost; gebruik https:// (of zet CF_OIDC_ALLOW_HTTP=true als het netwerk vertrouwd is)")
 	}
 	wk := strings.TrimSuffix(issuer, "/") + "/.well-known/openid-configuration"
 	var p Provider
@@ -310,6 +348,9 @@ func decodePart(s string, out any) error {
 func (c *Client) verifySig(ctx context.Context, p Provider, alg, kid, secret string, signed, sig []byte) error {
 	switch alg {
 	case "HS256":
+		if !p.AllowsHS256() {
+			return errors.New("token is met HS256 ondertekend, maar de provider ondertekent met een sleutel; HS256 wordt dan geweigerd")
+		}
 		if secret == "" {
 			return errors.New("token is met HS256 ondertekend maar er is geen clientgeheim; kies in Authentik een signing key")
 		}

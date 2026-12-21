@@ -1488,7 +1488,15 @@ func (s *Service) ServeExport(w http.ResponseWriter, r *http.Request, token, wha
 		http.Error(w, "geen lopende verhuizing met deze sleutel", http.StatusForbidden)
 		return
 	}
-	if what != "meta" && what != "dump" && what != "metrics" {
+	// Constant values only, so the log lines below carry no request text.
+	switch what {
+	case "meta":
+		what = "meta"
+	case "dump":
+		what = "dump"
+	case "metrics":
+		what = "metrics"
+	default:
 		http.NotFound(w, r)
 		return
 	}

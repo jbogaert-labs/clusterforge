@@ -24,9 +24,15 @@ import (
 // zodat een herstart of de tweede server van een HA-paar ze kent. Zonder
 // database (unit tests) blijven ze in het geheugen.
 
+// Security review CF-10: failures count first per user name and address
+// together (GuardPairMax), so someone else's guessing does not lock the
+// real user out. The name alone is blocked only at a much higher count
+// (GuardUserMax), from many addresses at once.
 const (
 	GuardWindow    = 15 * time.Minute
-	GuardUserMax   = 10
+	GuardPairMax   = 10
+	GuardPairBlock = 15 * time.Minute
+	GuardUserMax   = 50
 	GuardUserBlock = 15 * time.Minute
 	GuardIPMax     = 30
 	GuardIPBlock   = time.Hour
@@ -38,12 +44,16 @@ type ErrLoginBlocked struct {
 	Until time.Time
 	// ByIP: geblokkeerd voor dit IP-adres, anders voor de gebruikersnaam.
 	ByIP bool
+	// ByPair: blocked for this user name from this address only.
+	ByPair bool
 }
 
 func (e ErrLoginBlocked) Error() string {
 	what := "dit account"
 	if e.ByIP {
 		what = "dit adres"
+	} else if e.ByPair {
+		what = "dit account vanaf dit adres"
 	}
 	mins := int(time.Until(e.Until).Minutes()) + 1
 	return fmt.Sprintf("te veel mislukte inlogpogingen voor %s; probeer het over %d minuten opnieuw of log in via Authentik", what, mins)
@@ -77,6 +87,13 @@ type Block struct {
 func userKey(name string) string { return "u:" + strings.ToLower(strings.TrimSpace(name)) }
 func ipKey(ip string) string     { return "i:" + ip }
 
+// pairKey is the counter of one user name from one address; pairLabel is
+// how it shows in the list of blocks ("name|address") and Unblock takes.
+func pairKey(name, ip string) string { return "p:" + pairLabel(name, ip) }
+func pairLabel(name, ip string) string {
+	return strings.ToLower(strings.TrimSpace(name)) + "|" + ip
+}
+
 func (g *loginGuard) entry(key string) *guardEntry {
 	if g.entries == nil {
 		g.entries = map[string]*guardEntry{}
@@ -95,6 +112,9 @@ func (g *loginGuard) blocked(_ context.Context, now time.Time, username, ip stri
 	defer g.mu.Unlock()
 	if e := g.entries[ipKey(ip)]; ip != "" && e != nil && now.Before(e.until) {
 		return ErrLoginBlocked{Until: e.until, ByIP: true}, true
+	}
+	if e := g.entries[pairKey(username, ip)]; ip != "" && e != nil && now.Before(e.until) {
+		return ErrLoginBlocked{Until: e.until, ByPair: true}, true
 	}
 	if e := g.entries[userKey(username)]; e != nil && now.Before(e.until) {
 		return ErrLoginBlocked{Until: e.until}, true
@@ -125,6 +145,9 @@ func (g *loginGuard) fail(_ context.Context, now time.Time, username, ip string)
 		}
 	}
 	if name := strings.TrimSpace(username); name != "" {
+		if ip != "" {
+			count(pairKey(name, ip), GuardPairMax, GuardPairBlock, false, pairLabel(name, ip))
+		}
 		count(userKey(name), GuardUserMax, GuardUserBlock, false, name)
 	}
 	if ip != "" {
@@ -191,8 +214,11 @@ func (s *Service) Unblock(ctx context.Context, actor events.Actor, key string, b
 		return errors.New("geen gebruikersnaam of adres")
 	}
 	k, kind := userKey(key), "user"
-	if byIP {
+	switch {
+	case byIP:
 		k, kind = ipKey(key), "ip"
+	case strings.Contains(key, "|"):
+		k, kind = "p:"+key, "pair"
 	}
 	s.guard.clear(ctx, k)
 	return s.ev.Write(ctx, nil, events.Event{

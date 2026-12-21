@@ -45,6 +45,7 @@ func TestPromSyslog(t *testing.T) {
 func TestPromLoginBlocks(t *testing.T) {
 	e := newTestEnv(t)
 	e.api.loginLimiter = newIPLimiter(time.Millisecond, 1000)
+	e.api.ssoLimiter = newIPLimiter(time.Millisecond, 1000)
 	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
 	ctx := context.Background()
 	m := &promWriter{}

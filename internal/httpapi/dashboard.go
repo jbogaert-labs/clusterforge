@@ -318,7 +318,7 @@ func (s *Server) apiTokenHandler(writes bool, next http.Handler) http.Handler {
 			return
 		}
 		deny := func() {
-			if !s.loginLimiter.allow(ip) {
+			if !s.badTokenLimiter.allow(ip) {
 				writeError(w, http.StatusTooManyRequests, "rate_limited", "te veel foute tokens; probeer het straks opnieuw")
 				return
 			}

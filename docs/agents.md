@@ -43,6 +43,10 @@ The signature is checked with `minisign` when it is installed, otherwise with `o
 
 A server built without a signing key (your own build) offers unsigned agents. The script then says so and checks only the sha256, unless you passed `--pubkey`.
 
+### Enrolling a node again
+
+A general enrolment token (Nodes → Add node) only enrols new nodes, or nodes without an active agent. To enrol a node again that still has an agent, for example after reinstalling the machine, create a token for that node: Nodes → the node → Install agent. A general token used with the host name of such a node is refused.
+
 ## Signed releases
 
 Each release ships `cf-agent.manifest` (version, protocol and the sha256 of every agent binary) and `cf-agent.manifest.minisig`, a [minisign](https://jedisct1.github.io/minisign/) signature. The public key is in the release notes and in `minisign.pub`. Check by hand:

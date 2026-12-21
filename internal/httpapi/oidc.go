@@ -2,8 +2,11 @@ package httpapi
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -59,6 +62,54 @@ type oidcState struct {
 	reachIssuer string
 	reachOK     bool
 	reachAt     time.Time
+
+	// linkTickets are the one-time tickets of POST /auth/oidc/link, by the
+	// sha256 of the ticket (security review CF-09).
+	linkTickets map[string]linkTicket
+}
+
+type linkTicket struct {
+	session []byte
+	expires time.Time
+}
+
+// linkTicketTTL is how long a ticket from POST /auth/oidc/link is valid.
+const linkTicketTTL = 2 * time.Minute
+
+func (st *oidcState) newLinkTicket(session []byte, now time.Time) (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	t := base64.RawURLEncoding.EncodeToString(b)
+	sum := sha256.Sum256([]byte(t))
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.linkTickets == nil {
+		st.linkTickets = map[string]linkTicket{}
+	}
+	for k, v := range st.linkTickets {
+		if now.After(v.expires) {
+			delete(st.linkTickets, k)
+		}
+	}
+	st.linkTickets[hex.EncodeToString(sum[:])] = linkTicket{session: session, expires: now.Add(linkTicketTTL)}
+	return t, nil
+}
+
+// takeLinkTicket uses up a ticket: true when it was issued for this session
+// and has not expired.
+func (st *oidcState) takeLinkTicket(ticket string, session []byte, now time.Time) bool {
+	if ticket == "" {
+		return false
+	}
+	sum := sha256.Sum256([]byte(ticket))
+	key := hex.EncodeToString(sum[:])
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	t, ok := st.linkTickets[key]
+	delete(st.linkTickets, key)
+	return ok && now.Before(t.expires) && subtle.ConstantTimeCompare(t.session, session) == 1
 }
 
 // oidcReachable zegt of de provider nu antwoordt. Hoogstens één controle
@@ -198,7 +249,7 @@ func (s *Server) StartOidcLogin(w http.ResponseWriter, r *http.Request, params g
 	if params.Mode != nil && *params.Mode == gen.StartOidcLoginParamsModeLink {
 		mode = "link"
 	}
-	if !s.loginLimiter.allow(clientIP(r)) {
+	if !s.ssoLimiter.allow(clientIP(r)) {
 		oidcFail(w, r, mode, "te veel pogingen, probeer het over een minuut opnieuw")
 		return
 	}
@@ -235,6 +286,16 @@ func (s *Server) StartOidcLogin(w http.ResponseWriter, r *http.Request, params g
 		}
 		if p.User.OidcSubject != nil {
 			oidcFail(w, r, mode, "je account is al aan Authentik gekoppeld")
+			return
+		}
+		// CF-09: only with the one-time ticket of POST /auth/oidc/link, so
+		// a link on another site cannot start linking for this session.
+		ticket := ""
+		if params.Ticket != nil {
+			ticket = *params.Ticket
+		}
+		if !s.oidc.takeLinkTicket(ticket, p.SessionID, time.Now()) {
+			oidcFail(w, r, mode, "koppelen moet je starten vanuit Instellingen, met je wachtwoord; probeer het daar opnieuw")
 			return
 		}
 		sessionID = p.SessionID
@@ -660,6 +721,38 @@ func (s *Server) oidcLink(w http.ResponseWriter, r *http.Request, ctx context.Co
 }
 
 // UnlinkOidc ontkoppelt je eigen account van Authentik (backlog 288).
+// StartOidcLink checks the local password and returns the address that
+// starts linking at Authentik, with a one-time ticket for this session
+// (security review CF-09).
+func (s *Server) StartOidcLink(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r.Context())
+	var in gen.StartOidcLinkJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	if p.AuthMethod != auth.MethodPassword {
+		writeError(w, http.StatusForbidden, "forbidden", "koppelen kan alleen als je lokaal aangemeld bent (gebruiker, wachtwoord en code)")
+		return
+	}
+	if p.User.BreakGlass {
+		writeError(w, http.StatusForbidden, "forbidden", "een break-glass-account wordt nooit aan Authentik gekoppeld")
+		return
+	}
+	if p.User.OidcSubject != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "je account is al aan Authentik gekoppeld")
+		return
+	}
+	if s.authError(w, r, s.auth.ConfirmPassword(r.Context(), p, in.Password, "oidc_link")) {
+		return
+	}
+	t, err := s.oidc.newLinkTicket(p.SessionID, time.Now())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"url": "/api/v1/auth/oidc/start?mode=link&ticket=" + url.QueryEscape(t)})
+}
+
 func (s *Server) UnlinkOidc(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalFrom(r.Context())
 	var in gen.UnlinkOidcJSONRequestBody

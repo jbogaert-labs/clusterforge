@@ -115,6 +115,7 @@ func TestPromMetricsText(t *testing.T) {
 	e, c := adminClient(t)
 	ctx := context.Background()
 	e.api.loginLimiter = newIPLimiter(time.Millisecond, 1000)
+	e.api.ssoLimiter = newIPLimiter(time.Millisecond, 1000)
 	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
 	for range auth.GuardUserMax {
 		e.client().login("jonas", "fout-wachtwoord", "")

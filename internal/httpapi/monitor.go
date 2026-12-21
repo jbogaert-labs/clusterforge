@@ -65,6 +65,27 @@ func (s *Server) monitorScope(r *http.Request) (*monitor.Scope, error) {
 	return s.monitor.ScopeFor(r.Context(), p.User.ID)
 }
 
+// monitorUnrestricted is monitorReady for views that cannot be filtered
+// by host group (logs, dashboards, services, network, noise, settings,
+// actions, remedies, proxies, maintenance, mutes, reports): a read-only user
+// with a host-group limit gets 403 instead of every host (security review
+// CF-13).
+func (s *Server) monitorUnrestricted(w http.ResponseWriter, r *http.Request) bool {
+	if !s.monitorReady(w) {
+		return false
+	}
+	sc, err := s.monitorScope(r)
+	if err != nil {
+		s.monitorError(w, r, err)
+		return false
+	}
+	if sc.Restricted() {
+		writeError(w, http.StatusForbidden, "forbidden", "niet beschikbaar met een beperking tot hostgroepen; vraag een beheerder")
+		return false
+	}
+	return true
+}
+
 // monitorHostVisible is monitorReady plus the host-group check for one
 // host; a host outside the limit answers 404.
 func (s *Server) monitorHostVisible(w http.ResponseWriter, r *http.Request, id uuid.UUID) bool {
@@ -323,7 +344,7 @@ func (s *Server) CheckMonitorHost(w http.ResponseWriter, r *http.Request, id uui
 }
 
 func (s *Server) ListMonitorProxies(w http.ResponseWriter, r *http.Request) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.ListProxies(r.Context())
@@ -382,7 +403,7 @@ func (s *Server) ListMonitorHostValues(w http.ResponseWriter, r *http.Request, i
 }
 
 func (s *Server) GetMonitorSettings(w http.ResponseWriter, r *http.Request) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.Settings(r.Context())
@@ -400,7 +421,7 @@ func (s *Server) PutMonitorSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ListMonitorMutes(w http.ResponseWriter, r *http.Request) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.ListMutes(r.Context())
@@ -429,7 +450,7 @@ func (s *Server) DeleteMonitorMute(w http.ResponseWriter, r *http.Request, id uu
 }
 
 func (s *Server) GetMonitorNoise(w http.ResponseWriter, r *http.Request, params gen.GetMonitorNoiseParams) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	days := 7
@@ -500,7 +521,7 @@ func (s *Server) ListMonitorBuiltinKeys(w http.ResponseWriter, r *http.Request) 
 // GetMonitorFirewallLogs searches the firewall logs on the proxies (plugin
 // firewall-logs; the middleware answers 404 when it is off).
 func (s *Server) GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request, params gen.GetMonitorFirewallLogsParams) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	str := func(p *string) string {
@@ -527,7 +548,7 @@ func (s *Server) GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request, 
 // Network discovery (plugin network-discovery).
 
 func (s *Server) GetMonitorNetwork(w http.ResponseWriter, r *http.Request) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.Network(r.Context())
@@ -594,7 +615,7 @@ func (s *Server) DeleteMonitorNetworkDevice(w http.ResponseWriter, r *http.Reque
 // Stored logs (plugin monitoring-logs).
 
 func (s *Server) SearchMonitorLogs(w http.ResponseWriter, r *http.Request, params gen.SearchMonitorLogsParams) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	q := monitor.LogSearch{NodeID: params.NodeId, ClusterID: params.ClusterId}
@@ -677,7 +698,7 @@ func (s *Server) GetMonitorHostGraph(w http.ResponseWriter, r *http.Request, id 
 }
 
 func (s *Server) ListMonitorRemedies(w http.ResponseWriter, r *http.Request) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.Remedies(r.Context())
@@ -728,7 +749,7 @@ func (s *Server) ResumeMonitorRemedy(w http.ResponseWriter, r *http.Request, id 
 }
 
 func (s *Server) ListMonitorRemedyRuns(w http.ResponseWriter, r *http.Request, p gen.ListMonitorRemedyRunsParams) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	limit := 0
@@ -824,7 +845,7 @@ func (s *Server) RunMonitorHostDiscovery(w http.ResponseWriter, r *http.Request,
 }
 
 func (s *Server) ListMonitorActions(w http.ResponseWriter, r *http.Request) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.Actions(r.Context())
@@ -866,7 +887,7 @@ func (s *Server) DeleteMonitorAction(w http.ResponseWriter, r *http.Request, id 
 }
 
 func (s *Server) TestMonitorProblemActions(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.TestActions(r.Context(), id)
@@ -925,7 +946,7 @@ func (s *Server) SwitchMonitorHosts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ListMonitorDashboards(w http.ResponseWriter, r *http.Request) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.Dashboards(r.Context())
@@ -950,7 +971,7 @@ func (s *Server) QueryMonitorDashboard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) GetMonitorDashboard(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.Dashboard(r.Context(), id)
@@ -992,7 +1013,7 @@ func (s *Server) DeleteMonitorDashboard(w http.ResponseWriter, r *http.Request, 
 }
 
 func (s *Server) ListMonitorMaintenances(w http.ResponseWriter, r *http.Request) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.Maintenances(r.Context())
@@ -1000,7 +1021,7 @@ func (s *Server) ListMonitorMaintenances(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) GetMonitorMaintenance(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.Maintenance(r.Context(), id)
@@ -1042,7 +1063,7 @@ func (s *Server) DeleteMonitorMaintenance(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) ListMonitorServices(w http.ResponseWriter, r *http.Request) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.Services(r.Context())
@@ -1050,7 +1071,7 @@ func (s *Server) ListMonitorServices(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) GetMonitorService(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.MonServiceByID(r.Context(), id)
@@ -1092,7 +1113,7 @@ func (s *Server) DeleteMonitorService(w http.ResponseWriter, r *http.Request, id
 }
 
 func (s *Server) GetMonitorServiceSLA(w http.ResponseWriter, r *http.Request, id uuid.UUID, params gen.GetMonitorServiceSLAParams) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	days := 30
@@ -1292,7 +1313,7 @@ func (s *Server) GetMonitorTopReport(w http.ResponseWriter, r *http.Request, p g
 }
 
 func (s *Server) ListMonitorScheduledReports(w http.ResponseWriter, r *http.Request) {
-	if !s.monitorReady(w) {
+	if !s.monitorUnrestricted(w, r) {
 		return
 	}
 	v, err := s.monitor.Reports(r.Context())

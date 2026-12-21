@@ -21,7 +21,7 @@ type dbGuard struct {
 func (g *dbGuard) blocked(ctx context.Context, now time.Time, username, ip string) (ErrLoginBlocked, bool) {
 	keys := []string{userKey(username)}
 	if ip != "" {
-		keys = append(keys, ipKey(ip))
+		keys = append(keys, ipKey(ip), pairKey(username, ip))
 	}
 	rows, err := g.q.LoginGuardBlocked(ctx, store.LoginGuardBlockedParams{Keys: keys, Now: now})
 	if err != nil {
@@ -35,7 +35,9 @@ func (g *dbGuard) blocked(ctx context.Context, now time.Time, username, ip strin
 		if strings.HasPrefix(r.Key, "i:") {
 			return ErrLoginBlocked{Until: r.BlockedUntil, ByIP: true}, true
 		}
-		out, found = ErrLoginBlocked{Until: r.BlockedUntil}, true
+		if strings.HasPrefix(r.Key, "p:") || !found {
+			out, found = ErrLoginBlocked{Until: r.BlockedUntil, ByPair: strings.HasPrefix(r.Key, "p:")}, true
+		}
 	}
 	return out, found
 }
@@ -60,6 +62,9 @@ func (g *dbGuard) fail(ctx context.Context, now time.Time, username, ip string) 
 		started = append(started, Block{Key: label, ByIP: byIP, Until: until, Fails: int(r.Fails)})
 	}
 	if name := strings.TrimSpace(username); name != "" {
+		if ip != "" {
+			count(pairKey(name, ip), GuardPairMax, GuardPairBlock, false, pairLabel(name, ip))
+		}
 		count(userKey(name), GuardUserMax, GuardUserBlock, false, name)
 	}
 	if ip != "" {

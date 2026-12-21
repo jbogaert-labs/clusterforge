@@ -5,6 +5,7 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -39,6 +40,10 @@ type Config struct {
 	// X-Forwarded-For halen (CF_TRUST_PROXY_HEADERS, standaard false). Alleen
 	// aanzetten als de server uitsluitend via je eigen reverse proxy bereikbaar is.
 	TrustProxyHeaders bool
+	// TrustedProxies (CF_TRUSTED_PROXIES): addresses or networks of the
+	// reverse proxies whose X-Forwarded-For counts. Setting it turns
+	// TrustProxyHeaders on (security review CF-10).
+	TrustedProxies []netip.Prefix
 	// LogLevel is debug, info, warn of error (CF_LOG_LEVEL, standaard info).
 	LogLevel string
 	// NATSListen is het adres waarop agents met NATS verbinden (CF_NATS_LISTEN,
@@ -165,6 +170,20 @@ func FromEnv() (Config, error) {
 			return c, fmt.Errorf("CF_TRUST_PROXY_HEADERS: %w", err)
 		}
 		c.TrustProxyHeaders = b
+	}
+	if v := strings.TrimSpace(os.Getenv("CF_TRUSTED_PROXIES")); v != "" {
+		for _, f := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ' ' }) {
+			p, err := netip.ParsePrefix(f)
+			if err != nil {
+				a, aerr := netip.ParseAddr(f)
+				if aerr != nil {
+					return c, fmt.Errorf("CF_TRUSTED_PROXIES: %q is no address or network", f)
+				}
+				p = netip.PrefixFrom(a, a.BitLen())
+			}
+			c.TrustedProxies = append(c.TrustedProxies, p.Masked())
+		}
+		c.TrustProxyHeaders = true
 	}
 	if v := os.Getenv("CF_JOURNAL_SSH_LOGINS"); v != "" {
 		b, err := strconv.ParseBool(v)

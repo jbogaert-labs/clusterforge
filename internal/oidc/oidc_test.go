@@ -98,6 +98,24 @@ func TestVerifyHS256(t *testing.T) {
 	if _, err := c.Verify(ctx, p, sign(""), "cf", "", "n"); err == nil {
 		t.Fatal("HS256 zonder geheim aanvaard")
 	}
+	// CF-18: a provider that signs with a key refuses HS256 tokens, which
+	// anyone with the client secret could forge.
+	p.SigningAlgs = []string{"RS256", "HS256"}
+	if _, err := c.Verify(ctx, p, sign("geheim"), "cf", "geheim", "n"); err == nil {
+		t.Fatal("HS256 accepted from a provider that signs with RS256")
+	}
+	p.SigningAlgs = []string{"HS256"}
+	if _, err := c.Verify(ctx, p, sign("geheim"), "cf", "geheim", "n"); err != nil {
+		t.Fatalf("HS256-only provider: %v", err)
+	}
+}
+
+// TestDiscoverRefusesHTTPIssuer: http:// only for loopback (CF-18).
+func TestDiscoverRefusesHTTPIssuer(t *testing.T) {
+	var c oidc.Client
+	if _, err := c.Discover(context.Background(), "http://192.0.2.1/application/o/cf/"); err == nil || !strings.Contains(err.Error(), "https") {
+		t.Fatalf("http issuer on another host: %v", err)
+	}
 }
 
 func TestAuthorizeURL(t *testing.T) {

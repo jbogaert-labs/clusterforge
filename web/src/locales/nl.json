@@ -13539,5 +13539,7 @@
   "c.pve.hostgroup.note": "Verandert alleen de inventaris van ClusterForge; op de hosts zelf gebeurt niets. De firewallplannen van de leden passen zich aan en worden toegepast zoals altijd (automatisch of met Toepassen).",
   "c.pve.hostgroup.confirm_create": "Cluster {name} maken met {hosts}? De firewallplannen van deze hosts laten corosync en rpcbind daarna alleen van de leden toe.",
   "c.pve.hostgroup.confirm_update": "{hosts} toevoegen aan {name}? De firewallplannen van de leden laten corosync en rpcbind daarna alleen van de leden toe.",
-  "l.inventory.proxmox": "Proxmox-hosts"
+  "l.inventory.proxmox": "Proxmox-hosts",
+  "nav.Gegevens": "Gegevens",
+  "nav.Grafieken": "Grafieken"
 }

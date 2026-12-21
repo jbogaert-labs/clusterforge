@@ -564,6 +564,7 @@ const (
 	ApiTokenScopesMetrics     ApiTokenScopes = "metrics"
 	ApiTokenScopesMonitorAck  ApiTokenScopes = "monitor.ack"
 	ApiTokenScopesMonitorApi  ApiTokenScopes = "monitor.api"
+	ApiTokenScopesMonitorBi   ApiTokenScopes = "monitor.bi"
 	ApiTokenScopesMonitorSend ApiTokenScopes = "monitor.send"
 	ApiTokenScopesPentest     ApiTokenScopes = "pentest"
 	ApiTokenScopesZfs         ApiTokenScopes = "zfs"
@@ -585,6 +586,8 @@ func (e ApiTokenScopes) Valid() bool {
 	case ApiTokenScopesMonitorAck:
 		return true
 	case ApiTokenScopesMonitorApi:
+		return true
+	case ApiTokenScopesMonitorBi:
 		return true
 	case ApiTokenScopesMonitorSend:
 		return true
@@ -624,6 +627,7 @@ const (
 	ApiTokenInputScopesMetrics     ApiTokenInputScopes = "metrics"
 	ApiTokenInputScopesMonitorAck  ApiTokenInputScopes = "monitor.ack"
 	ApiTokenInputScopesMonitorApi  ApiTokenInputScopes = "monitor.api"
+	ApiTokenInputScopesMonitorBi   ApiTokenInputScopes = "monitor.bi"
 	ApiTokenInputScopesMonitorSend ApiTokenInputScopes = "monitor.send"
 	ApiTokenInputScopesPentest     ApiTokenInputScopes = "pentest"
 	ApiTokenInputScopesZfs         ApiTokenInputScopes = "zfs"
@@ -645,6 +649,8 @@ func (e ApiTokenInputScopes) Valid() bool {
 	case ApiTokenInputScopesMonitorAck:
 		return true
 	case ApiTokenInputScopesMonitorApi:
+		return true
+	case ApiTokenInputScopesMonitorBi:
 		return true
 	case ApiTokenInputScopesMonitorSend:
 		return true
@@ -684,6 +690,7 @@ const (
 	ApiTokenUpdateScopesMetrics     ApiTokenUpdateScopes = "metrics"
 	ApiTokenUpdateScopesMonitorAck  ApiTokenUpdateScopes = "monitor.ack"
 	ApiTokenUpdateScopesMonitorApi  ApiTokenUpdateScopes = "monitor.api"
+	ApiTokenUpdateScopesMonitorBi   ApiTokenUpdateScopes = "monitor.bi"
 	ApiTokenUpdateScopesMonitorSend ApiTokenUpdateScopes = "monitor.send"
 	ApiTokenUpdateScopesPentest     ApiTokenUpdateScopes = "pentest"
 	ApiTokenUpdateScopesZfs         ApiTokenUpdateScopes = "zfs"
@@ -705,6 +712,8 @@ func (e ApiTokenUpdateScopes) Valid() bool {
 	case ApiTokenUpdateScopesMonitorAck:
 		return true
 	case ApiTokenUpdateScopesMonitorApi:
+		return true
+	case ApiTokenUpdateScopesMonitorBi:
 		return true
 	case ApiTokenUpdateScopesMonitorSend:
 		return true

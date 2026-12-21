@@ -13654,5 +13654,7 @@
   "p.monitor.dash2_var_multi": "Multiple values",
   "p.monitor.dash2_var_include_all": "\"All\" option",
   "p.monitor.dash2_var_add": "Add variable",
-  "p.monitor.dash2_var_bad_name": "Invalid or duplicate name: {name} (lower-case letters, digits and _, starting with a letter)."
+  "p.monitor.dash2_var_bad_name": "Invalid or duplicate name: {name} (lower-case letters, digits and _, starting with a letter).",
+  "c.settings.apitokenscard.monitor_bi": "Monitoring data for BI (Power BI, Excel; read only)",
+  "c.settings.apitokenscard.monitor_bi_hint": "OData feed at {origin}/api/v1/monitor/odata/ with hosts, items, problems and hourly and daily trends. In Power BI or Excel: Get data → OData feed, choose Basic, enter any user name and the token as the password."
 }

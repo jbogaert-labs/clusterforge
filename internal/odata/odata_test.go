@@ -1,0 +1,194 @@
+package odata
+
+import (
+	"encoding/json"
+	"errors"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+)
+
+var testSvc = Service{Namespace: "Test.NS", Container: "C", Sets: []EntitySet{{
+	Name: "Things", Type: "Thing", Key: []string{"Id"},
+	Props: []Property{
+		{Name: "Id", Kind: Guid},
+		{Name: "Name", Kind: String},
+		{Name: "Severity", Kind: Int},
+		{Name: "Value", Kind: Double, Nullable: true},
+		{Name: "Open", Kind: Bool},
+		{Name: "At", Kind: Time},
+	},
+}}}
+
+func rows() []Row {
+	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	return []Row{
+		{"11111111-1111-1111-1111-111111111111", "alpha", int64(1), 1.5, true, t0},
+		{"22222222-2222-2222-2222-222222222222", "beta", int64(3), nil, false, t0.Add(time.Hour)},
+		{"33333333-3333-3333-3333-333333333333", "O'Neil", int64(5), 9.0, true, t0.Add(48 * time.Hour)},
+	}
+}
+
+func run(t *testing.T, qs string) []Row {
+	t.Helper()
+	v, _ := url.ParseQuery(qs)
+	set, _ := testSvc.Set("Things")
+	q, err := Parse(set, v)
+	if err != nil {
+		t.Fatalf("%s: %v", qs, err)
+	}
+	return q.Apply(rows())
+}
+
+func names(rs []Row) string {
+	var out []string
+	for _, r := range rs {
+		out = append(out, r[1].(string))
+	}
+	return strings.Join(out, ",")
+}
+
+func TestFilter(t *testing.T) {
+	cases := map[string]string{
+		"$filter=Severity ge 3":                                     "beta,O'Neil",
+		"$filter=Severity gt 1 and Open eq true":                    "O'Neil",
+		"$filter=Name eq 'O''Neil' or Name eq 'alpha'":              "alpha,O'Neil",
+		"$filter=not (Open eq true)":                                "beta",
+		"$filter=Value eq null":                                     "beta",
+		"$filter=Value ne null and Value lt 5":                      "alpha",
+		"$filter=At ge 2026-12-01T01:00:00Z":                        "beta,O'Neil",
+		"$filter=At lt 2026-12-02":                                  "alpha,beta",
+		"$filter=At ge 2026-12-01T02:00:00%2B01:00":                 "beta,O'Neil",
+		"$filter=contains(tolower(Name),'ne')":                      "O'Neil",
+		"$filter=startswith(Name,'a') or endswith(Name,'ta')":       "alpha,beta",
+		"$filter=Id eq 22222222-2222-2222-2222-222222222222":        "beta",
+		"$filter=year(At) eq 2026 and day(At) eq 3":                 "O'Neil",
+		"$filter=3 le Severity":                                     "beta,O'Neil",
+		"$filter=length(Name) eq 4":                                 "beta",
+		"$orderby=Severity desc":                                    "O'Neil,beta,alpha",
+		"$orderby=Value asc,Name desc":                              "beta,alpha,O'Neil",
+		"$filter=Severity eq 1.5":                                   "",
+		"$filter=(Severity eq 1 or Severity eq 5) and Open eq true": "alpha,O'Neil",
+	}
+	for qs, want := range cases {
+		if got := names(run(t, qs)); got != want {
+			t.Errorf("%s: got %q, want %q", qs, got, want)
+		}
+	}
+}
+
+func TestParseErrors(t *testing.T) {
+	set, _ := testSvc.Set("Things")
+	for qs, status := range map[string]int{
+		"$filter=Nope eq 1":          400,
+		"$filter=Name eq 'x":         400,
+		"$filter=Severity add 1":     501,
+		"$filter=substring(Name, 1)": 501,
+		"$expand=X":                  501,
+		"$select=Name,Bad":           400,
+		"$orderby=Name sideways":     400,
+		"$top=-1":                    400,
+		"$count=maybe":               400,
+		"$filter=(Name eq 'a'":       400,
+		"$filter=contains(Name)":     400,
+	} {
+		v, _ := url.ParseQuery(qs)
+		_, err := Parse(set, v)
+		var oe *Error
+		if !errors.As(err, &oe) || oe.Status != status {
+			t.Errorf("%s: got %v, want status %d", qs, err, status)
+		}
+	}
+}
+
+func TestPushdown(t *testing.T) {
+	set, _ := testSvc.Set("Things")
+	v, _ := url.ParseQuery("$filter=At ge 2026-12-01T00:00:00Z and At lt 2026-12-05T00:00:00Z and (Id eq 11111111-1111-1111-1111-111111111111 or Id eq 22222222-2222-2222-2222-222222222222) and Severity gt 0")
+	q, err := Parse(set, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, to := q.TimeBounds("At")
+	if !from.Equal(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) || !to.Equal(time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("bounds %v %v", from, to)
+	}
+	ids := q.Equals("Id")
+	if len(ids) != 2 || ids[0] != "11111111-1111-1111-1111-111111111111" {
+		t.Errorf("ids %v", ids)
+	}
+	if q.Equals("Name") != nil {
+		t.Error("Name has no limit")
+	}
+	// An "or" at the top means no bound.
+	v, _ = url.ParseQuery("$filter=At ge 2026-12-01 or Severity eq 1")
+	q, _ = Parse(set, v)
+	if f, _ := q.TimeBounds("At"); !f.IsZero() {
+		t.Error("or must not bound")
+	}
+}
+
+func TestPaginateAndEncode(t *testing.T) {
+	set, _ := testSvc.Set("Things")
+	v, _ := url.ParseQuery("$select=Name,Value&$count=true&$orderby=Name&$skip=0")
+	q, err := Parse(set, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := q.Apply(rows())
+	p := q.Paginate(all, "https://cf.example/api/v1/monitor/odata/", 2)
+	if p.NextLink == "" || !strings.Contains(p.NextLink, "%24skiptoken=2") || !strings.Contains(p.NextLink, "%24select=Name%2CValue") {
+		t.Fatalf("next link %q", p.NextLink)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(p.Encode(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["@odata.context"] != "https://cf.example/api/v1/monitor/odata/$metadata#Things(Name,Value)" || doc["@odata.count"] != 3.0 {
+		t.Errorf("doc %v", doc)
+	}
+	vals := doc["value"].([]any)
+	if len(vals) != 2 || vals[0].(map[string]any)["Name"] != "O'Neil" {
+		t.Errorf("value %v", vals)
+	}
+	if _, ok := vals[0].(map[string]any)["Id"]; ok {
+		t.Error("Id was not selected")
+	}
+	// The second page has no next link.
+	nl, _ := url.Parse(p.NextLink)
+	q2, err := Parse(set, nl.Query())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2 := q2.Paginate(q2.Apply(rows()), "https://cf.example/api/v1/monitor/odata/", 2)
+	if len(p2.Rows) != 1 || p2.NextLink != "" || q2.Key() != q.Key() {
+		t.Errorf("page 2: %d rows, next %q", len(p2.Rows), p2.NextLink)
+	}
+	// $top limits before paging.
+	v, _ = url.ParseQuery("$top=1")
+	q3, _ := Parse(set, v)
+	if p3 := q3.Paginate(q3.Apply(rows()), "/", 2); len(p3.Rows) != 1 || p3.NextLink != "" {
+		t.Errorf("top: %d rows", len(p3.Rows))
+	}
+}
+
+func TestMetadata(t *testing.T) {
+	md := string(testSvc.Metadata())
+	for _, want := range []string{
+		`<EntityType Name="Thing"><Key><PropertyRef Name="Id"/></Key>`,
+		`<Property Name="Id" Type="Edm.Guid" Nullable="false"/>`,
+		`<Property Name="Value" Type="Edm.Double"/>`,
+		`<Property Name="At" Type="Edm.DateTimeOffset" Nullable="false"/>`,
+		`<EntitySet Name="Things" EntityType="Test.NS.Thing"/>`,
+	} {
+		if !strings.Contains(md, want) {
+			t.Errorf("metadata lacks %s", want)
+		}
+	}
+	var doc struct {
+		Value []struct{ Name, URL string }
+	}
+	if err := json.Unmarshal(testSvc.ServiceDocument("/x/"), &doc); err != nil || len(doc.Value) != 1 || doc.Value[0].Name != "Things" {
+		t.Errorf("service document %v %v", doc, err)
+	}
+}

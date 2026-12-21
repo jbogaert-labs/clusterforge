@@ -43,6 +43,7 @@ plugins:
             FAQ: Veelgestelde vragen
             Privacy: Privacy
             Cluster contract: Clustercontract
+            Monitoring data in BI tools: Monitoringgegevens in BI-tools
 nav:
   - Home: index.md
   - Installation: install.md
@@ -55,6 +56,7 @@ nav:
   - ZFS actions API: zfs-actions.md
   - Cluster contract: cluster-contract.md
   - Compatible monitoring API: monitoring-api.md
+  - Monitoring data in BI tools: monitoring-bi.md
   - FAQ: faq.md
   - Privacy: privacy.md
 # Internal working documents never go on the public site (and are kept out

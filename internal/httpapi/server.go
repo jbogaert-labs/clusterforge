@@ -629,6 +629,12 @@ func (s *Server) Handler() http.Handler {
 		// the token itself (scope monitor.api), as apiinfo.version needs
 		// none.
 		api.Post("/monitor/jsonrpc", s.monitorCompatAPI)
+		// The read-only OData feed for BI tools; it checks the token
+		// itself (scope monitor.bi), also from HTTP Basic authentication.
+		api.Get("/monitor/odata", s.monitorOData)
+		api.Get("/monitor/odata/", s.monitorOData)
+		api.Get("/monitor/odata/{set}", s.monitorOData)
+		api.Get("/monitor/odata/{set}/{op}", s.monitorOData)
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
 		// Jonas 1/12, punt 1: dezelfde scope geeft de geschiedenis als
 		// tabellen voor Power BI of Excel.

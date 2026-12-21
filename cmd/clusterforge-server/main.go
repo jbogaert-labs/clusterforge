@@ -10,6 +10,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -561,6 +562,10 @@ func serve() error {
 		return st, nil
 	})
 	opnSvc := opnsense.NewService(pool, ev, log, runner, bus)
+	// Monitoring reads the local API of the firewalls through their agent.
+	mon.SetOPNsenseAPI(func(ctx context.Context, node uuid.UUID, path string) (json.RawMessage, error) {
+		return opnSvc.Get(ctx, node, path, true)
+	})
 	tnSvc := truenas.NewService(pool, ev, log, runner, bus)
 	aivSvc := aiverslag.NewService(pool, ev, log, runner, bus)
 	aivSvc.Version = version

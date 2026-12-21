@@ -158,6 +158,14 @@ func maskMonitor(v any) any {
 	case monitor.Device:
 		x.Host = x.Host.Masked()
 		return x
+	case monitor.SubnetRule:
+		return x.Masked()
+	case []monitor.SubnetRule:
+		out := make([]monitor.SubnetRule, len(x))
+		for i, r := range x {
+			out[i] = r.Masked()
+		}
+		return out
 	}
 	return v
 }

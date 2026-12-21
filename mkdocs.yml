@@ -59,6 +59,7 @@ nav:
   - Monitoring data in BI tools: monitoring-bi.md
   - Monitoring scripts: monitoring-scripts.md
   - Windows monitoring agent: monitoring-windows.md
+  - Discovery per subnet: monitoring-subnets.md
   - FAQ: faq.md
   - Privacy: privacy.md
 # Internal working documents never go on the public site (and are kept out

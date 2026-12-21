@@ -964,6 +964,7 @@ func serve() error {
 	}
 	loop("monengine", mon.RunEngine)
 	loop("netdisc", mon.RunNetDiscovery)
+	loop("monsubnets", mon.RunSubnetRulesLoop)
 	loop("monlogs", mon.RunLogCollector)
 	loop("releasecheck", abt.Loop)
 	loop("eval", eval.Run)

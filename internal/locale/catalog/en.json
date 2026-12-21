@@ -10714,5 +10714,22 @@
 "Monitoring: sleutel monitoringagent gemaakt": "Monitoring: monitoring agent key made",
 "Monitoring: sleutel monitoringagent ingetrokken": "Monitoring: monitoring agent key revoked",
 "interpreter: sh, bash, python3, node of powershell": "interpreter: sh, bash, python3, node or powershell",
-"PowerShell-scripts draaien op de Windows-monitoringagent, niet op een Linux-node": "PowerShell scripts run on the Windows monitoring agent, not on a Linux node"
+"PowerShell-scripts draaien op de Windows-monitoringagent, niet op een Linux-node": "PowerShell scripts run on the Windows monitoring agent, not on a Linux node",
+"geef een naam (hoogstens 128 tekens)": "give a name (at most 128 characters)",
+"subnet: een IPv4-netwerk zoals 192.0.2.0/24": "subnet: an IPv4 network such as 192.0.2.0/24",
+"subnet: hoogstens /%%d (1024 adressen); maak er meer regels van": "subnet: at most /%%d (1024 addresses); split it into more rules",
+"uitsluiten: %%q is geen IPv4-adres of -netwerk": "exclude: %%q is not an IPv4 address or network",
+"interval tussen 5 minuten en 7 dagen": "interval between 5 minutes and 7 days",
+"poort %%d bestaat niet": "port %%d does not exist",
+"uitschakelen na 0 tot 365 dagen": "disable after 0 to 365 days",
+"antwoord van de proxy: %w": "answer from the proxy: %w",
+"dit adres is al een host": "this address is already a host",
+"Adressen die een subnetregel de laatste uren voor het eerst vond (zonder regel: alle regels)": "Addresses a subnet rule found for the first time in the last hours (without a rule: all rules)",
+"Adressen die bij de laatste scan van een subnetregel antwoordden": "Addresses that answered in the last scan of a subnet rule",
+"Subnetregel %s (%s) bewaard": "Subnet rule %s (%s) saved",
+"Subnetregel %s verwijderd": "Subnet rule %s deleted",
+"%s uit subnetregel %s als host toegevoegd": "%s from subnet rule %s added as host",
+"Monitoring: subnetregel bewaard": "Monitoring: subnet rule saved",
+"Monitoring: subnetregel verwijderd": "Monitoring: subnet rule deleted",
+"Monitoring: host gevonden in subnet toegevoegd": "Monitoring: host found in subnet added"
 }

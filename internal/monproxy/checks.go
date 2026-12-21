@@ -88,6 +88,8 @@ func runCheck(ctx context.Context, req monitor.CheckRequest) (string, error) {
 		return strconv.FormatFloat(time.Since(start).Seconds(), 'f', 6, 64), nil
 	case "net.sweep":
 		return sweep(ctx, param(0))
+	case monitor.SubnetKeyName:
+		return discover(ctx, param(0), req.Params)
 	case "icmpping", "icmppingloss", "icmppingsec":
 		host := orDefault(param(0), req.Address)
 		count := intParam(param(1), 3, 1, 20)

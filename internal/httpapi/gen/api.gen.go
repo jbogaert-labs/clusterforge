@@ -4610,19 +4610,19 @@ func (e MonDeviceInputSnmpPrivproto) Valid() bool {
 
 // Defines values for MonDeviceInputSnmpSeclevel.
 const (
-	AuthNoPriv   MonDeviceInputSnmpSeclevel = "authNoPriv"
-	AuthPriv     MonDeviceInputSnmpSeclevel = "authPriv"
-	NoAuthNoPriv MonDeviceInputSnmpSeclevel = "noAuthNoPriv"
+	MonDeviceInputSnmpSeclevelAuthNoPriv   MonDeviceInputSnmpSeclevel = "authNoPriv"
+	MonDeviceInputSnmpSeclevelAuthPriv     MonDeviceInputSnmpSeclevel = "authPriv"
+	MonDeviceInputSnmpSeclevelNoAuthNoPriv MonDeviceInputSnmpSeclevel = "noAuthNoPriv"
 )
 
 // Valid indicates whether the value is a known member of the MonDeviceInputSnmpSeclevel enum.
 func (e MonDeviceInputSnmpSeclevel) Valid() bool {
 	switch e {
-	case AuthNoPriv:
+	case MonDeviceInputSnmpSeclevelAuthNoPriv:
 		return true
-	case AuthPriv:
+	case MonDeviceInputSnmpSeclevelAuthPriv:
 		return true
-	case NoAuthNoPriv:
+	case MonDeviceInputSnmpSeclevelNoAuthNoPriv:
 		return true
 	default:
 		return false
@@ -5628,6 +5628,48 @@ func (e MonServiceInputAlgorithm) Valid() bool {
 	case MonServiceInputAlgorithmAll:
 		return true
 	case MonServiceInputAlgorithmWorst:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonSubnetSNMPSeclevel.
+const (
+	MonSubnetSNMPSeclevelAuthNoPriv   MonSubnetSNMPSeclevel = "authNoPriv"
+	MonSubnetSNMPSeclevelAuthPriv     MonSubnetSNMPSeclevel = "authPriv"
+	MonSubnetSNMPSeclevelNoAuthNoPriv MonSubnetSNMPSeclevel = "noAuthNoPriv"
+)
+
+// Valid indicates whether the value is a known member of the MonSubnetSNMPSeclevel enum.
+func (e MonSubnetSNMPSeclevel) Valid() bool {
+	switch e {
+	case MonSubnetSNMPSeclevelAuthNoPriv:
+		return true
+	case MonSubnetSNMPSeclevelAuthPriv:
+		return true
+	case MonSubnetSNMPSeclevelNoAuthNoPriv:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonSubnetSNMPVersion.
+const (
+	MonSubnetSNMPVersionN1  MonSubnetSNMPVersion = "1"
+	MonSubnetSNMPVersionN2c MonSubnetSNMPVersion = "2c"
+	MonSubnetSNMPVersionN3  MonSubnetSNMPVersion = "3"
+)
+
+// Valid indicates whether the value is a known member of the MonSubnetSNMPVersion enum.
+func (e MonSubnetSNMPVersion) Valid() bool {
+	switch e {
+	case MonSubnetSNMPVersionN1:
+		return true
+	case MonSubnetSNMPVersionN2c:
+		return true
+	case MonSubnetSNMPVersionN3:
 		return true
 	default:
 		return false
@@ -19768,6 +19810,104 @@ type MonStep struct {
 	Type string `json:"type"`
 }
 
+// MonSubnetDevice defines model for MonSubnetDevice.
+type MonSubnetDevice struct {
+	Dns       string                                `json:"dns"`
+	FirstSeen time.Time                             `json:"first_seen"`
+	HostId    nullable.Nullable[openapi_types.UUID] `json:"host_id"`
+	HostName  string                                `json:"host_name"`
+	Icmp      bool                                  `json:"icmp"`
+	Id        openapi_types.UUID                    `json:"id"`
+	Ip        string                                `json:"ip"`
+	LastSeen  time.Time                             `json:"last_seen"`
+	Ports     []int                                 `json:"ports"`
+	RuleId    openapi_types.UUID                    `json:"rule_id"`
+	SnmpDescr string                                `json:"snmp_descr"`
+	SnmpName  string                                `json:"snmp_name"`
+	SnmpOid   string                                `json:"snmp_oid"`
+	Up        bool                                  `json:"up"`
+}
+
+// MonSubnetRule defines model for MonSubnetRule.
+type MonSubnetRule struct {
+	AddHosts         bool                             `json:"add_hosts"`
+	Cidr             string                           `json:"cidr"`
+	CreatedAt        time.Time                        `json:"created_at"`
+	DisableAfterDays int                              `json:"disable_after_days"`
+	Enabled          bool                             `json:"enabled"`
+	Exclude          []string                         `json:"exclude"`
+	Found            int                              `json:"found"`
+	Id               openapi_types.UUID               `json:"id"`
+	IntervalMinutes  int                              `json:"interval_minutes"`
+	LastError        string                           `json:"last_error"`
+	LastProxy        string                           `json:"last_proxy"`
+	LastRunAt        nullable.Nullable[time.Time]     `json:"last_run_at"`
+	LastTookMs       float32                          `json:"last_took_ms"`
+	Name             string                           `json:"name"`
+	Ports            []int                            `json:"ports"`
+	Proxy            string                           `json:"proxy"`
+	Snmp             nullable.Nullable[MonSubnetSNMP] `json:"snmp"`
+	Tags             []MonTag                         `json:"tags"`
+	Up               int                              `json:"up"`
+}
+
+// MonSubnetRuleInput defines model for MonSubnetRuleInput.
+type MonSubnetRuleInput struct {
+	// AddHosts Add new addresses as hosts with the ping and SNMP templates
+	AddHosts *bool `json:"add_hosts,omitempty"`
+
+	// Cidr Example: 192.0.2.0/24
+	Cidr string `json:"cidr"`
+
+	// DisableAfterDays Disable hosts the rule added after this many days away; 0 never
+	DisableAfterDays *int  `json:"disable_after_days,omitempty"`
+	Enabled          *bool `json:"enabled,omitempty"`
+
+	// Exclude Addresses or networks to skip
+	Exclude *[]string `json:"exclude,omitempty"`
+
+	// IntervalMinutes 5 to 10080; 0 means 60
+	IntervalMinutes *int   `json:"interval_minutes,omitempty"`
+	Name            string `json:"name"`
+
+	// Ports TCP ports to try, at most 32
+	Ports *[]int `json:"ports,omitempty"`
+
+	// Proxy Empty: a proxy in that network, else any
+	Proxy *string                          `json:"proxy,omitempty"`
+	Snmp  nullable.Nullable[MonSubnetSNMP] `json:"snmp,omitempty"`
+	Tags  *[]MonTag                        `json:"tags,omitempty"`
+}
+
+// MonSubnetRun defines model for MonSubnetRun.
+type MonSubnetRun struct {
+	Added  int     `json:"added"`
+	Error  *string `json:"error,omitempty"`
+	Found  int     `json:"found"`
+	Gone   int     `json:"gone"`
+	New    int     `json:"new"`
+	Proxy  string  `json:"proxy"`
+	TookMs float32 `json:"took_ms"`
+}
+
+// MonSubnetSNMP defines model for MonSubnetSNMP.
+type MonSubnetSNMP struct {
+	Authpass  *string                `json:"authpass,omitempty"`
+	Authproto *string                `json:"authproto,omitempty"`
+	Community *string                `json:"community,omitempty"`
+	Privpass  *string                `json:"privpass,omitempty"`
+	Privproto *string                `json:"privproto,omitempty"`
+	Seclevel  *MonSubnetSNMPSeclevel `json:"seclevel,omitempty"`
+	Secname   *string                `json:"secname,omitempty"`
+	Version   *MonSubnetSNMPVersion  `json:"version,omitempty"`
+}
+
+// MonSubnetSNMPSeclevel defines model for MonSubnetSNMP.Seclevel.
+type MonSubnetSNMPSeclevel string
+
+// MonSubnetSNMPVersion defines model for MonSubnetSNMP.Version.
+type MonSubnetSNMPVersion string
+
 // MonSwitchHost defines model for MonSwitchHost.
 type MonSwitchHost struct {
 	From    string             `json:"from"`
@@ -27425,6 +27565,12 @@ type UpdateMonitorServiceJSONRequestBody = MonServiceInput
 // PutMonitorSettingsJSONRequestBody defines body for PutMonitorSettings for application/json ContentType.
 type PutMonitorSettingsJSONRequestBody = MonSettings
 
+// CreateMonitorSubnetRuleJSONRequestBody defines body for CreateMonitorSubnetRule for application/json ContentType.
+type CreateMonitorSubnetRuleJSONRequestBody = MonSubnetRuleInput
+
+// UpdateMonitorSubnetRuleJSONRequestBody defines body for UpdateMonitorSubnetRule for application/json ContentType.
+type UpdateMonitorSubnetRuleJSONRequestBody = MonSubnetRuleInput
+
 // SwitchMonitorHostsJSONRequestBody defines body for SwitchMonitorHosts for application/json ContentType.
 type SwitchMonitorHostsJSONRequestBody = MonSwitchInput
 
@@ -29455,6 +29601,27 @@ type ServerInterface interface {
 	// PutMonitorSettings Change the noise settings (admin, plugin monitoring)
 	// (PUT /monitor/settings)
 	PutMonitorSettings(w http.ResponseWriter, r *http.Request)
+	// AddMonitorSubnetDevice Add a found address as a host with the ping and SNMP templates that fit (admin)
+	// (POST /monitor/subnet-devices/{deviceId}/add)
+	AddMonitorSubnetDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID)
+	// ListMonitorSubnetRules The discovery rules per subnet, SNMP secrets masked (admin)
+	// (GET /monitor/subnets)
+	ListMonitorSubnetRules(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorSubnetRule Add a discovery rule for an IPv4 subnet up to /22 (admin)
+	// (POST /monitor/subnets)
+	CreateMonitorSubnetRule(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorSubnetRule Remove a discovery rule and what it found; hosts it added stay (admin)
+	// (DELETE /monitor/subnets/{ruleId})
+	DeleteMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+	// UpdateMonitorSubnetRule Change a discovery rule; a masked SNMP secret keeps the stored one (admin)
+	// (PUT /monitor/subnets/{ruleId})
+	UpdateMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+	// ListMonitorSubnetDevices The addresses a rule found (admin)
+	// (GET /monitor/subnets/{ruleId}/devices)
+	ListMonitorSubnetDevices(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+	// RunMonitorSubnetRule Scan the subnet of a rule now (up to two minutes) (admin)
+	// (POST /monitor/subnets/{ruleId}/run)
+	RunMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
 	// SwitchMonitorHosts Move the selected hosts to another mode in one go, or back to the mode they had before (undo); dry_run only reports (admin, plugin monitoring)
 	// (POST /monitor/switchover)
 	SwitchMonitorHosts(w http.ResponseWriter, r *http.Request)
@@ -33676,6 +33843,48 @@ func (_ Unimplemented) GetMonitorSettings(w http.ResponseWriter, r *http.Request
 // PutMonitorSettings Change the noise settings (admin, plugin monitoring)
 // (PUT /monitor/settings)
 func (_ Unimplemented) PutMonitorSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddMonitorSubnetDevice Add a found address as a host with the ping and SNMP templates that fit (admin)
+// (POST /monitor/subnet-devices/{deviceId}/add)
+func (_ Unimplemented) AddMonitorSubnetDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorSubnetRules The discovery rules per subnet, SNMP secrets masked (admin)
+// (GET /monitor/subnets)
+func (_ Unimplemented) ListMonitorSubnetRules(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorSubnetRule Add a discovery rule for an IPv4 subnet up to /22 (admin)
+// (POST /monitor/subnets)
+func (_ Unimplemented) CreateMonitorSubnetRule(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorSubnetRule Remove a discovery rule and what it found; hosts it added stay (admin)
+// (DELETE /monitor/subnets/{ruleId})
+func (_ Unimplemented) DeleteMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorSubnetRule Change a discovery rule; a masked SNMP secret keeps the stored one (admin)
+// (PUT /monitor/subnets/{ruleId})
+func (_ Unimplemented) UpdateMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorSubnetDevices The addresses a rule found (admin)
+// (GET /monitor/subnets/{ruleId}/devices)
+func (_ Unimplemented) ListMonitorSubnetDevices(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RunMonitorSubnetRule Scan the subnet of a rule now (up to two minutes) (admin)
+// (POST /monitor/subnets/{ruleId}/run)
+func (_ Unimplemented) RunMonitorSubnetRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -49997,6 +50206,164 @@ func (siw *ServerInterfaceWrapper) PutMonitorSettings(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// AddMonitorSubnetDevice operation middleware
+func (siw *ServerInterfaceWrapper) AddMonitorSubnetDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deviceId" -------------
+	var deviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deviceId", chi.URLParam(r, "deviceId"), &deviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deviceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddMonitorSubnetDevice(w, r, deviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorSubnetRules operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorSubnetRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorSubnetRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorSubnetRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorSubnetRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorSubnetRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorSubnetRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorSubnetRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorSubnetRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorSubnetRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorSubnetRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorSubnetRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMonitorSubnetDevices operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorSubnetDevices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorSubnetDevices(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunMonitorSubnetRule operation middleware
+func (siw *ServerInterfaceWrapper) RunMonitorSubnetRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunMonitorSubnetRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SwitchMonitorHosts operation middleware
 func (siw *ServerInterfaceWrapper) SwitchMonitorHosts(w http.ResponseWriter, r *http.Request) {
 
@@ -57790,6 +58157,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/devices", wrapper.AddMonitorDevice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/subnets", wrapper.ListMonitorSubnetRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/subnets", wrapper.CreateMonitorSubnetRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/subnets/{ruleId}", wrapper.DeleteMonitorSubnetRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/subnets/{ruleId}", wrapper.UpdateMonitorSubnetRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/subnets/{ruleId}/run", wrapper.RunMonitorSubnetRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/subnets/{ruleId}/devices", wrapper.ListMonitorSubnetDevices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/subnet-devices/{deviceId}/add", wrapper.AddMonitorSubnetDevice)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/hosts/{hostId}/agent-key", wrapper.DeleteMonitorAgentKey)

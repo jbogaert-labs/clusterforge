@@ -2680,6 +2680,112 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /monitor/subnets:
+    get:
+      operationId: listMonitorSubnetRules
+      summary: The discovery rules per subnet, SNMP secrets masked (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonSubnetRule" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorSubnetRule
+      summary: Add a discovery rule for an IPv4 subnet up to /22 (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonSubnetRuleInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSubnetRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/subnets/{ruleId}:
+    parameters:
+      - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorSubnetRule
+      summary: Change a discovery rule; a masked SNMP secret keeps the stored one (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonSubnetRuleInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSubnetRule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorSubnetRule
+      summary: Remove a discovery rule and what it found; hosts it added stay (admin)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/subnets/{ruleId}/run:
+    parameters:
+      - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: runMonitorSubnetRule
+      summary: Scan the subnet of a rule now (up to two minutes) (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSubnetRun" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/subnets/{ruleId}/devices:
+    parameters:
+      - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listMonitorSubnetDevices
+      summary: The addresses a rule found (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonSubnetDevice" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/subnet-devices/{deviceId}/add:
+    parameters:
+      - { name: deviceId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: addMonitorSubnetDevice
+      summary: Add a found address as a host with the ping and SNMP templates that fit (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonSubnetDevice" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/hosts/{hostId}/agent-key:
     parameters:
       - { name: hostId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -26687,6 +26793,84 @@ components:
         host: { $ref: "#/components/schemas/MonHost" }
         templates: { type: array, items: { type: string } }
         agent_key: { $ref: "#/components/schemas/MonNewAgentKey" }
+    MonSubnetSNMP:
+      type: object
+      properties:
+        version: { type: string, enum: ["1", "2c", "3"] }
+        community: { type: string }
+        secname: { type: string }
+        seclevel: { type: string, enum: [noAuthNoPriv, authNoPriv, authPriv] }
+        authproto: { type: string }
+        authpass: { type: string }
+        privproto: { type: string }
+        privpass: { type: string }
+    MonSubnetRuleInput:
+      type: object
+      required: [name, cidr]
+      properties:
+        name: { type: string }
+        cidr: { type: string, example: 192.0.2.0/24 }
+        exclude: { type: array, items: { type: string }, description: Addresses or networks to skip }
+        proxy: { type: string, description: "Empty: a proxy in that network, else any" }
+        interval_minutes: { type: integer, description: "5 to 10080; 0 means 60" }
+        ports: { type: array, items: { type: integer }, description: "TCP ports to try, at most 32" }
+        snmp: { allOf: [{ $ref: "#/components/schemas/MonSubnetSNMP" }], nullable: true }
+        add_hosts: { type: boolean, description: Add new addresses as hosts with the ping and SNMP templates }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        disable_after_days: { type: integer, description: "Disable hosts the rule added after this many days away; 0 never" }
+        enabled: { type: boolean }
+    MonSubnetRule:
+      type: object
+      required: [id, name, cidr, exclude, proxy, interval_minutes, ports, snmp, add_hosts, tags, disable_after_days, enabled, last_run_at, last_proxy, last_error, last_took_ms, found, up, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        cidr: { type: string }
+        exclude: { type: array, items: { type: string } }
+        proxy: { type: string }
+        interval_minutes: { type: integer }
+        ports: { type: array, items: { type: integer } }
+        snmp: { allOf: [{ $ref: "#/components/schemas/MonSubnetSNMP" }], nullable: true }
+        add_hosts: { type: boolean }
+        tags: { type: array, items: { $ref: "#/components/schemas/MonTag" } }
+        disable_after_days: { type: integer }
+        enabled: { type: boolean }
+        last_run_at: { type: string, format: date-time, nullable: true }
+        last_proxy: { type: string }
+        last_error: { type: string }
+        last_took_ms: { type: number }
+        found: { type: integer }
+        up: { type: integer }
+        created_at: { type: string, format: date-time }
+    MonSubnetDevice:
+      type: object
+      required: [id, rule_id, ip, dns, icmp, ports, snmp_name, snmp_descr, snmp_oid, first_seen, last_seen, up, host_id, host_name]
+      properties:
+        id: { type: string, format: uuid }
+        rule_id: { type: string, format: uuid }
+        ip: { type: string }
+        dns: { type: string }
+        icmp: { type: boolean }
+        ports: { type: array, items: { type: integer } }
+        snmp_name: { type: string }
+        snmp_descr: { type: string }
+        snmp_oid: { type: string }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        up: { type: boolean }
+        host_id: { type: string, format: uuid, nullable: true }
+        host_name: { type: string }
+    MonSubnetRun:
+      type: object
+      required: [proxy, found, new, gone, added, took_ms]
+      properties:
+        proxy: { type: string }
+        found: { type: integer }
+        new: { type: integer }
+        gone: { type: integer }
+        added: { type: integer }
+        took_ms: { type: number }
+        error: { type: string }
     MonAgentKey:
       type: object
       required: [host_id, hint, created_by, created_at, last_seen, last_address, agent_version, os, hostname]

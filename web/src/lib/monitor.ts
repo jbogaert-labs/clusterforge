@@ -45,6 +45,7 @@ export type MonMacro = components["schemas"]["MonMacro"];
 export type MonProxy = components["schemas"]["MonProxy"];
 export type MonProxyKey = components["schemas"]["MonProxyKey"];
 export type MonProxySecurity = components["schemas"]["MonProxySecurity"];
+export type MonSSHHostKey = components["schemas"]["MonSSHHostKey"];
 export type MonCheckResult = components["schemas"]["MonCheckResult"];
 export type MonProblem = components["schemas"]["MonProblem"];
 export type MonItemValue = components["schemas"]["MonItemValue"];
@@ -197,6 +198,15 @@ export function useMonProxyKeys(enabled: boolean) {
     queryKey: [...root, "proxy-keys"],
     queryFn: () => call<MonProxyKey[]>("GET", "/monitor/proxy-keys"),
     refetchInterval: 15_000,
+    enabled,
+  });
+}
+
+export function useMonSSHHostKeys(enabled: boolean) {
+  return useQuery({
+    queryKey: [...root, "ssh-host-keys"],
+    queryFn: () => call<MonSSHHostKey[]>("GET", "/monitor/ssh-host-keys"),
+    refetchInterval: 30_000,
     enabled,
   });
 }
@@ -804,6 +814,10 @@ export const monApi = {
     call<void>("DELETE", `/monitor/proxy-keys/${encodeURIComponent(name)}`),
   saveProxySecurity: (b: MonProxySecurity) =>
     call<MonProxySecurity>("PUT", "/monitor/proxy-security", b),
+  trustSSHHostKey: (target: string) =>
+    call<void>("POST", "/monitor/ssh-host-keys/trust", { target }),
+  forgetSSHHostKey: (target: string) =>
+    call<void>("POST", "/monitor/ssh-host-keys/forget", { target }),
 };
 
 // Severity 0-5 as in Zabbix.

@@ -1418,3 +1418,35 @@ func (s *Server) PutMonitorProxySecurity(w http.ResponseWriter, r *http.Request)
 	v, err := s.monitor.SaveProxySecurity(r.Context(), actor, in)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
+
+func (s *Server) ListMonitorSSHHostKeys(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.monitorAdmin(w, r); !ok {
+		return
+	}
+	v, err := s.monitor.ListSSHHostKeys(r.Context())
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+func (s *Server) TrustMonitorSSHHostKey(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.MonSSHHostKeyTarget
+	if !decode(w, r, &in) {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.TrustSSHHostKey(r.Context(), actor, in.Target))
+}
+
+func (s *Server) ForgetMonitorSSHHostKey(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.MonSSHHostKeyTarget
+	if !decode(w, r, &in) {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.ForgetSSHHostKey(r.Context(), actor, in.Target))
+}

@@ -19,8 +19,9 @@ func (p *Proxy) check(ctx context.Context, req monitor.CheckRequest) monitor.Che
 	start := time.Now()
 	c, cancel := context.WithTimeout(ctx, timeout(req)+time.Second)
 	defer cancel()
-	v, err := runCheck(c, req)
-	res := monitor.CheckResult{Proxy: p.opt.Name, TookMS: float64(time.Since(start).Microseconds()) / 1000}
+	seen := &hostKeySeen{}
+	v, err := runCheck(context.WithValue(c, hostKeySeenKey{}, seen), req)
+	res := monitor.CheckResult{Proxy: p.opt.Name, TookMS: float64(time.Since(start).Microseconds()) / 1000, HostKey: seen.fp}
 	p.checks.Add(1)
 	if err != nil {
 		p.fails.Add(1)

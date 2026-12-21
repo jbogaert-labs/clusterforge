@@ -19846,7 +19846,7 @@ type MonProxyKey struct {
 	Remote    string     `json:"remote"`
 	RevokedAt *time.Time `json:"revoked_at,omitempty"`
 
-	// Source shared-token: registered by an existing proxy with the shared token; connect: an unknown key asked to connect
+	// Source shared-token: registered by an existing proxy with the shared token; enroll-code: registered with a one-time enrollment code from the server; connect: an unknown key asked to connect
 	Source string            `json:"source"`
 	Status MonProxyKeyStatus `json:"status"`
 }
@@ -20020,6 +20020,31 @@ type MonSLAReport struct {
 	Target          float32            `json:"target"`
 	To              time.Time          `json:"to"`
 	Uptime          float32            `json:"uptime"`
+}
+
+// MonSSHHostKey defines model for MonSSHHostKey.
+type MonSSHHostKey struct {
+	ChangedAt *time.Time `json:"changed_at,omitempty"`
+
+	// ChangedFingerprint A different key the target presented
+	ChangedFingerprint string `json:"changed_fingerprint"`
+
+	// Fingerprint SHA256 fingerprint of the trusted key
+	Fingerprint string    `json:"fingerprint"`
+	FirstSeen   time.Time `json:"first_seen"`
+	LastSeen    time.Time `json:"last_seen"`
+
+	// SeenBy Proxy that saw it last
+	SeenBy string `json:"seen_by"`
+
+	// Target host:port
+	Target    string `json:"target"`
+	TrustedBy string `json:"trusted_by"`
+}
+
+// MonSSHHostKeyTarget defines model for MonSSHHostKeyTarget.
+type MonSSHHostKeyTarget struct {
+	Target string `json:"target"`
 }
 
 // MonScript defines model for MonScript.
@@ -27908,6 +27933,12 @@ type UpdateMonitorServiceJSONRequestBody = MonServiceInput
 // PutMonitorSettingsJSONRequestBody defines body for PutMonitorSettings for application/json ContentType.
 type PutMonitorSettingsJSONRequestBody = MonSettings
 
+// ForgetMonitorSSHHostKeyJSONRequestBody defines body for ForgetMonitorSSHHostKey for application/json ContentType.
+type ForgetMonitorSSHHostKeyJSONRequestBody = MonSSHHostKeyTarget
+
+// TrustMonitorSSHHostKeyJSONRequestBody defines body for TrustMonitorSSHHostKey for application/json ContentType.
+type TrustMonitorSSHHostKeyJSONRequestBody = MonSSHHostKeyTarget
+
 // CreateMonitorSubnetRuleJSONRequestBody defines body for CreateMonitorSubnetRule for application/json ContentType.
 type CreateMonitorSubnetRuleJSONRequestBody = MonSubnetRuleInput
 
@@ -29956,6 +29987,15 @@ type ServerInterface interface {
 	// PutMonitorSettings Change the noise settings (admin, plugin monitoring)
 	// (PUT /monitor/settings)
 	PutMonitorSettings(w http.ResponseWriter, r *http.Request)
+	// ListMonitorSSHHostKeys SSH host keys of ssh.run targets as the server trusts them; changed keys first (admin, plugin monitoring)
+	// (GET /monitor/ssh-host-keys)
+	ListMonitorSSHHostKeys(w http.ResponseWriter, r *http.Request)
+	// ForgetMonitorSSHHostKey Forget the SSH host key of a target; the next key seen is trusted (admin, plugin monitoring)
+	// (POST /monitor/ssh-host-keys/forget)
+	ForgetMonitorSSHHostKey(w http.ResponseWriter, r *http.Request)
+	// TrustMonitorSSHHostKey Trust the changed SSH host key of a target, as last seen (admin, plugin monitoring)
+	// (POST /monitor/ssh-host-keys/trust)
+	TrustMonitorSSHHostKey(w http.ResponseWriter, r *http.Request)
 	// AddMonitorSubnetDevice Add a found address as a host with the ping and SNMP templates that fit (admin)
 	// (POST /monitor/subnet-devices/{deviceId}/add)
 	AddMonitorSubnetDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID)
@@ -34222,6 +34262,24 @@ func (_ Unimplemented) GetMonitorSettings(w http.ResponseWriter, r *http.Request
 // PutMonitorSettings Change the noise settings (admin, plugin monitoring)
 // (PUT /monitor/settings)
 func (_ Unimplemented) PutMonitorSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorSSHHostKeys SSH host keys of ssh.run targets as the server trusts them; changed keys first (admin, plugin monitoring)
+// (GET /monitor/ssh-host-keys)
+func (_ Unimplemented) ListMonitorSSHHostKeys(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ForgetMonitorSSHHostKey Forget the SSH host key of a target; the next key seen is trusted (admin, plugin monitoring)
+// (POST /monitor/ssh-host-keys/forget)
+func (_ Unimplemented) ForgetMonitorSSHHostKey(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TrustMonitorSSHHostKey Trust the changed SSH host key of a target, as last seen (admin, plugin monitoring)
+// (POST /monitor/ssh-host-keys/trust)
+func (_ Unimplemented) TrustMonitorSSHHostKey(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -50673,6 +50731,48 @@ func (siw *ServerInterfaceWrapper) PutMonitorSettings(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorSSHHostKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorSSHHostKeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorSSHHostKeys(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgetMonitorSSHHostKey operation middleware
+func (siw *ServerInterfaceWrapper) ForgetMonitorSSHHostKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetMonitorSSHHostKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TrustMonitorSSHHostKey operation middleware
+func (siw *ServerInterfaceWrapper) TrustMonitorSSHHostKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TrustMonitorSSHHostKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddMonitorSubnetDevice operation middleware
 func (siw *ServerInterfaceWrapper) AddMonitorSubnetDevice(w http.ResponseWriter, r *http.Request) {
 
@@ -58684,6 +58784,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/proxy-keys/{name}", wrapper.DeleteMonitorProxyKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/ssh-host-keys", wrapper.ListMonitorSSHHostKeys)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/ssh-host-keys/trust", wrapper.TrustMonitorSSHHostKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/ssh-host-keys/forget", wrapper.ForgetMonitorSSHHostKey)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/proxy-security", wrapper.GetMonitorProxySecurity)

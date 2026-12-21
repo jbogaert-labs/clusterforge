@@ -502,6 +502,8 @@ var Known = map[string]Spec{
 	"monitor.proxy_key_approved":   {CategoryStatus, "Monitoring: proxysleutel goedgekeurd"},
 	"monitor.proxy_key_revoked":    {CategoryStatus, "Monitoring: proxysleutel ingetrokken"},
 	"monitor.proxy_security_saved": {CategoryStatus, "Monitoring: aanmelding van proxy's gewijzigd"},
+	"monitor.ssh_host_key_changed": {CategoryStatus, "Monitoring: SSH-sleutel van een doel veranderd"},
+	"monitor.ssh_host_key_trusted": {CategoryStatus, "Monitoring: SSH-sleutel van een doel vertrouwd"},
 	"monitor.proxy_back":           {CategoryStatus, "Monitoring: proxy weer actief"},
 	"monitor.problem_opened":       {CategoryStatus, "Monitoring: probleem"},
 	"monitor.problem_resolved":     {CategoryStatus, "Monitoring: probleem opgelost"},

@@ -84,7 +84,7 @@ var NodePanels = []Panel{
 		{`rate(node_network_transmit_bytes_total{$sel}[$w])`, "{device} uit"},
 	}},
 	{ID: "temperature", Title: "Temperatuur", Unit: UnitCelsius, Queries: []PanelQuery{
-		{`node_hwmon_temp_celsius{$sel}`, "{chip} {sensor}"},
+		{`(node_hwmon_temp_celsius{$sel} * on(node_id, chip) group_left(chip_name) node_hwmon_chip_names{$sel}) or on(node_id, chip, sensor) node_hwmon_temp_celsius{$sel}`, "{chip_name|chip} {label|sensor}"},
 	}},
 }
 
@@ -255,7 +255,9 @@ func (c *Client) queryRange(ctx context.Context, expr string, start, end time.Ti
 	return out.Data.Result, nil
 }
 
-var legendLabel = regexp.MustCompile(`\{([a-zA-Z_][a-zA-Z0-9_]*)\}`)
+// legendLabel is {label} in a legend, or {a|b}: the first of the labels
+// that has a value.
+var legendLabel = regexp.MustCompile(`\{([a-zA-Z_][a-zA-Z0-9_|]*)\}`)
 
 // align zet de punten op de gedeelde tijdas en sorteert de lijnen op naam.
 func align(raw []rawSeries, legend string, start time.Time, step time.Duration, n int) []Series {
@@ -263,7 +265,12 @@ func align(raw []rawSeries, legend string, start time.Time, step time.Duration, 
 	for _, r := range raw {
 		s := Series{
 			Label: strings.TrimSpace(legendLabel.ReplaceAllStringFunc(legend, func(m string) string {
-				return r.Metric[m[1:len(m)-1]]
+				for _, name := range strings.Split(m[1:len(m)-1], "|") {
+					if v := r.Metric[name]; v != "" {
+						return v
+					}
+				}
+				return ""
 			})),
 			Values: make([]*float64, n),
 		}

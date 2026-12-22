@@ -354,7 +354,7 @@ func readyReasons(c CompareHost) []string {
 // last 15 minutes.
 func (s *Service) freshItems(ctx context.Context) (map[uuid.UUID]int, error) {
 	rows, err := s.pool.Query(ctx, `SELECT host_id, count(*) FROM mon_item_values
-WHERE checked_at >= $1 AND error = '' GROUP BY host_id`, time.Now().Add(-freshWindow))
+WHERE checked_at >= $1 AND error = '' AND not_applicable = '' GROUP BY host_id`, time.Now().Add(-freshWindow))
 	if err != nil {
 		return nil, err
 	}

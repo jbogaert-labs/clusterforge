@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -104,10 +105,15 @@ func realFS(fs protocol.Filesystem) bool {
 	return fs.SizeBytes > 0
 }
 
-// realInterface leaves out loopback, the veth ends of containers and the
-// bridges Docker makes, which come and go with containers.
-func realInterface(i protocol.Interface) bool {
-	if i.Name == "lo" || i.Kind == "veth" || i.Kind == "tun" || i.Kind == "dummy" {
+// guestPort are the ports of guests on a Proxmox host and of containers; the
+// agent does not measure them (ignoredNetDevs in internal/agent).
+var guestPort = regexp.MustCompile(`^(veth.*|tap\d+i\d+|fwbr\d+i\d+|fwpr\d+p\d+|fwln\d+i\d+)$`)
+
+// realInterface leaves out loopback, the ports of guests and the bridges
+// Docker makes, which come and go with containers. Inside a container its
+// own interface is a veth too, and that one counts.
+func realInterface(i protocol.Interface, container bool) bool {
+	if i.Name == "lo" || (i.Kind == "veth" && !container) || i.Kind == "tun" || i.Kind == "dummy" || guestPort.MatchString(i.Name) {
 		return false
 	}
 	return !strings.HasPrefix(i.Name, "veth") && !strings.HasPrefix(i.Name, "docker") && !strings.HasPrefix(i.Name, "br-")
@@ -139,8 +145,32 @@ func dbProm(expr string) builtinFunc {
 			}
 			sel = m
 		}
-		return r.promValue(h, strings.ReplaceAll(expr, "$sel", sel))
+		return r.dbValue(h, strings.ReplaceAll(expr, "$sel", sel), sel)
 	}
+}
+
+// dbValue is promValue for a measurement of the database. A database that
+// answers but does not have this one (the lag of a primary, Galera on
+// PostgreSQL) has no use for the item. A replica without a lag and a
+// PostgreSQL without a timeline stay an error: those should be there.
+func (r *builtinRun) dbValue(h *engHost, expr, sel string) (string, error) {
+	is := func(q, want string) bool {
+		v, err := r.promValue(h, `max by (node_id) (`+q+`)`)
+		return err == nil && v == want
+	}
+	return r.promObject(h, expr, func() error {
+		switch {
+		case !is(`node_db_up{`+sel+`}`, "1"),
+			strings.Contains(expr, "node_db_replication_lag") && !is(`node_db_primary{`+sel+`}`, "1"),
+			strings.Contains(expr, "node_db_timeline") && is(`node_db_up{engine="postgresql"}`, "1"):
+			return nil
+		}
+		return notApplicable("deze database kent deze waarde niet")
+	})
+}
+
+func dbOnly(expr string) builtinFunc {
+	return func(r *builtinRun, h *engHost, _ []string) (string, error) { return r.dbValue(h, expr, "") }
 }
 
 func init() {
@@ -156,7 +186,7 @@ func init() {
 	addBuiltin("cf.upgrades", "cf.upgrades[<total|security>]", g, "Aantal pakketupdates dat klaarstaat; security alleen beveiligingsupdates", "", "unsigned",
 		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
 			if x.Upgrades == nil {
-				return "", errors.New("de agent meldt geen pakketupdates (geen apt)")
+				return "", notApplicable("de agent meldt geen pakketupdates (geen apt)")
 			}
 			switch param(p, 0) {
 			case "", "total":
@@ -173,7 +203,7 @@ func init() {
 	addBuiltin("cf.docker.containers", "cf.docker.containers", g, "Aantal Docker-containers op de node", "", "unsigned",
 		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
 			if x.Docker == nil {
-				return "", errors.New("geen Docker op deze node")
+				return "", notApplicable("geen Docker op deze node")
 			}
 			return itoa(x.Docker.Containers), nil
 		}))
@@ -236,7 +266,7 @@ func init() {
 	addBuiltin("cf.vrrp.state", "cf.vrrp.state[<instance>]", g, "Toestand van een keepalived-instantie: 1 MASTER, 2 BACKUP, 3 FAULT, 0 anders", "", "unsigned",
 		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
 			if x.Keepalived == nil {
-				return "", errors.New("geen keepalived op deze node")
+				return "", notApplicable("geen keepalived op deze node")
 			}
 			for _, in := range x.Keepalived.Instances {
 				if in.Name == param(p, 0) {
@@ -357,7 +387,7 @@ func init() {
 		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
 			var rows []map[string]string
 			for _, i := range x.Interfaces {
-				if !realInterface(i) {
+				if !realInterface(i, inContainer(x)) {
 					continue
 				}
 				rows = append(rows, map[string]string{"{#IFNAME}": i.Name, "{#IFKIND}": i.Kind})
@@ -448,11 +478,11 @@ func init() {
 	addBuiltin("cf.db.tps", "cf.db.tps[<engine>]", d, "Transacties per seconde", "", "float",
 		dbProm(`sum by (node_id) (rate(node_db_transactions_total{$sel}`+rateWindow+`))`))
 	addBuiltin("cf.db.galera.synced", "cf.db.galera.synced", d, "1 als deze Galera-node gesynchroniseerd is", "", "unsigned",
-		prom(`max by (node_id) (node_db_galera_synced)`))
+		dbOnly(`max by (node_id) (node_db_galera_synced)`))
 	addBuiltin("cf.db.galera.size", "cf.db.galera.size", d, "Aantal nodes in het Galera-cluster volgens deze node", "", "unsigned",
-		prom(`max by (node_id) (node_db_galera_cluster_size)`))
+		dbOnly(`max by (node_id) (node_db_galera_cluster_size)`))
 	addBuiltin("cf.db.galera.recv_queue", "cf.db.galera.recv_queue", d, "Wachtrij van ontvangen Galera-schrijfopdrachten", "", "float",
-		prom(`max by (node_id) (node_db_galera_recv_queue)`))
+		dbOnly(`max by (node_id) (node_db_galera_recv_queue)`))
 	addBuiltin("cf.db.galera.flow_control", "cf.db.galera.flow_control", d, "Aandeel van de tijd dat Galera schrijven pauzeert (flow control), in procent", "%", "float",
-		prom(`100 * max by (node_id) (rate(node_db_galera_flow_control_paused_seconds_total`+rateWindow+`))`))
+		dbOnly(`100 * max by (node_id) (rate(node_db_galera_flow_control_paused_seconds_total`+rateWindow+`))`))
 }

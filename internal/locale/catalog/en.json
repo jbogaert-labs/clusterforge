@@ -10828,5 +10828,14 @@
 "{{node}} stuurt dit bericht zelf, buiten ClusterForge om. Komt het aan, dan hoor je het ook als ClusterForge zelf plat ligt.": "{{node}} sends this message by itself, without ClusterForge. If it arrives, you will also hear it when ClusterForge itself is down.",
 "de server is niet bereikbaar": "the server cannot be reached",
 "de server geeft een fout": "the server returns an error",
-"de monitoring staat stil": "the monitoring stands still"
+"de monitoring staat stil": "the monitoring stands still",
+"dit koppelpunt is er niet op deze node": "this mount point does not exist on this node",
+"de agent meet geen poorten van gasten": "the agent does not measure the ports of guests",
+"deze interface is er niet op deze node": "this interface does not exist on this node",
+"deze node heeft geen swap": "this node has no swap",
+"de agent meldt geen inodes voor dit bestandssysteem: het type kent geen vast aantal, of de agent is ouder dan protocol 75": "the agent reports no inodes for this file system: the type has no fixed number, or the agent is older than protocol 75",
+"deze node meldt geen temperatuursensoren": "this node reports no temperature sensors",
+"deze temperatuurchip is er niet op deze node": "this temperature chip does not exist on this node",
+"deze database kent deze waarde niet": "this database does not have this value",
+"deze host is geen gast van Proxmox; geef een VMID, zoals pve.guest.status[101]": "this host is not a Proxmox guest; give a VMID, such as pve.guest.status[101]"
 }

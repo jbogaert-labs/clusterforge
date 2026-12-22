@@ -189,6 +189,25 @@ func (r *builtinRun) value(h *engHost, key string) (string, error) {
 	return b.fn(r, h, params)
 }
 
+// notApplicable is why an item has no meaning on a host: a container without
+// temperature sensors, a file system without inodes. The item gets no value
+// and does not count as an error.
+type notApplicable string
+
+func (e notApplicable) Error() string { return string(e) }
+
+// naReason gives why the item of err does not apply, or "" for a real error.
+func naReason(err error) string {
+	var na notApplicable
+	if errors.As(err, &na) {
+		return string(na)
+	}
+	return ""
+}
+
+// errNoSample: VictoriaMetrics has no recent measurement for the node.
+var errNoSample = errors.New("geen meetwaarde van de agent")
+
 var errNoAgent = errors.New("deze host heeft geen ClusterForge-agent")
 
 func param(p []string, i int) string {
@@ -229,9 +248,61 @@ func (r *builtinRun) promValue(h *engHost, expr string) (string, error) {
 	}
 	v, ok := res.v[h.nodeID.String()]
 	if !ok {
-		return "", errors.New("geen meetwaarde van de agent")
+		return "", errNoSample
 	}
 	return formatFloat(v), nil
+}
+
+// measured says whether the agent of h sends measurements now. Only then
+// does a missing measurement say something about the item.
+func (r *builtinRun) measured(h *engHost) bool {
+	_, err := r.promValue(h, `max by (node_id) (node_load1)`)
+	return err == nil
+}
+
+// promObject is promValue for a part of a node, such as a file system or an
+// interface. Without a measurement, why says whether the item does not apply;
+// it gives nil when the measurement should be there.
+func (r *builtinRun) promObject(h *engHost, expr string, why func() error) (string, error) {
+	v, err := r.promValue(h, expr)
+	if errors.Is(err, errNoSample) && r.measured(h) {
+		if na := why(); na != nil {
+			return "", na
+		}
+	}
+	return v, err
+}
+
+// fsGone says whether the agent no longer sees a file system on mount.
+func (r *builtinRun) fsGone(h *engHost, mount string) error {
+	f, err := r.facts(h)
+	if err != nil {
+		return nil
+	}
+	for _, fs := range f.Filesystems {
+		if fs.Mount == mount {
+			return nil
+		}
+	}
+	return notApplicable("dit koppelpunt is er niet op deze node")
+}
+
+// ifGone says whether an interface is gone, or is one the agent does not
+// measure (the virtual ports of guests).
+func (r *builtinRun) ifGone(h *engHost, name string) error {
+	f, err := r.facts(h)
+	if err != nil {
+		return nil
+	}
+	for _, i := range f.Interfaces {
+		if i.Name == name {
+			if guestPort.MatchString(name) {
+				return notApplicable("de agent meet geen poorten van gasten")
+			}
+			return nil
+		}
+	}
+	return notApplicable("deze interface is er niet op deze node")
 }
 
 func formatFloat(v float64) string {
@@ -305,6 +376,12 @@ func memSize(r *builtinRun, h *engHost, p []string) (string, error) {
 
 func swapSize(r *builtinRun, h *engHost, p []string) (string, error) {
 	total, free := `max by (node_id) (node_memory_SwapTotal_bytes)`, `max by (node_id) (node_memory_SwapFree_bytes)`
+	none := func() error {
+		if v, err := r.promValue(h, total); err != nil || v != "0" {
+			return nil
+		}
+		return notApplicable("deze node heeft geen swap")
+	}
 	switch param(p, 1) {
 	case "", "free":
 		return r.promValue(h, free)
@@ -313,9 +390,9 @@ func swapSize(r *builtinRun, h *engHost, p []string) (string, error) {
 	case "used":
 		return r.promValue(h, total+` - `+free)
 	case "pfree":
-		return r.promValue(h, `100 * `+free+` / (`+total+` > 0)`)
+		return r.promObject(h, `100 * `+free+` / (`+total+` > 0)`, none)
 	case "pused":
-		return r.promValue(h, `100 * (1 - `+free+` / (`+total+` > 0))`)
+		return r.promObject(h, `100 * (1 - `+free+` / (`+total+` > 0))`, none)
 	}
 	return "", fmt.Errorf("onbekende modus %q", param(p, 1))
 }
@@ -330,17 +407,18 @@ func fsSize(r *builtinRun, h *engHost, p []string) (string, error) {
 	avail := `max by (node_id) (node_filesystem_avail_bytes{` + m + `})`
 	// pused as df shows it: what root reserves does not count as free.
 	pused := `100 * (` + size + ` - ` + free + `) / (` + size + ` - ` + free + ` + ` + avail + `)`
+	gone := func() error { return r.fsGone(h, param(p, 0)) }
 	switch param(p, 1) {
 	case "", "total":
-		return r.promValue(h, size)
+		return r.promObject(h, size, gone)
 	case "free":
-		return r.promValue(h, avail)
+		return r.promObject(h, avail, gone)
 	case "used":
-		return r.promValue(h, size+` - `+free)
+		return r.promObject(h, size+` - `+free, gone)
 	case "pused":
-		return r.promValue(h, pused)
+		return r.promObject(h, pused, gone)
 	case "pfree":
-		return r.promValue(h, `100 - `+pused)
+		return r.promObject(h, `100 - `+pused, gone)
 	}
 	return "", fmt.Errorf("onbekende modus %q", param(p, 1))
 }
@@ -352,17 +430,27 @@ func fsInode(r *builtinRun, h *engHost, p []string) (string, error) {
 	}
 	total := `max by (node_id) (node_filesystem_files{` + m + `})`
 	free := `max by (node_id) (node_filesystem_files_free{` + m + `})`
+	none := func() error {
+		if gone := r.fsGone(h, param(p, 0)); gone != nil {
+			return gone
+		}
+		// The size is there, so the file system is measured.
+		if _, err := r.promValue(h, `max by (node_id) (node_filesystem_size_bytes{`+m+`})`); err != nil {
+			return nil
+		}
+		return notApplicable("de agent meldt geen inodes voor dit bestandssysteem: het type kent geen vast aantal, of de agent is ouder dan protocol 75")
+	}
 	switch param(p, 1) {
 	case "", "total":
-		return r.promValue(h, total)
+		return r.promObject(h, total, none)
 	case "free":
-		return r.promValue(h, free)
+		return r.promObject(h, free, none)
 	case "used":
-		return r.promValue(h, total+` - `+free)
+		return r.promObject(h, total+` - `+free, none)
 	case "pfree":
-		return r.promValue(h, `100 * `+free+` / (`+total+` > 0)`)
+		return r.promObject(h, `100 * `+free+` / (`+total+` > 0)`, none)
 	case "pused":
-		return r.promValue(h, `100 * (1 - `+free+` / (`+total+` > 0))`)
+		return r.promObject(h, `100 * (1 - `+free+` / (`+total+` > 0))`, none)
 	}
 	return "", fmt.Errorf("onbekende modus %q", param(p, 1))
 }
@@ -382,7 +470,8 @@ func netIf(dir string) builtinFunc {
 		if metric == "bytes" {
 			factor = "8 * "
 		}
-		return r.promValue(h, factor+`sum by (node_id) (rate(node_network_`+dir+`_`+metric+`_total{`+d+`}`+rateWindow+`))`)
+		return r.promObject(h, factor+`sum by (node_id) (rate(node_network_`+dir+`_`+metric+`_total{`+d+`}`+rateWindow+`))`,
+			func() error { return r.ifGone(h, param(p, 0)) })
 	}
 }
 
@@ -595,6 +684,9 @@ func (r *builtinRun) pveNode(h *engHost, p []string) (*pveResource, error) {
 }
 
 // pveGuest finds a guest by VMID; without one the guest this host runs in.
+// errNoGuest: without a VMID the item is about the guest of the host.
+var errNoGuest = notApplicable("deze host is geen gast van Proxmox; geef een VMID, zoals pve.guest.status[101]")
+
 func (r *builtinRun) pveGuest(h *engHost, p []string) (*pveResource, error) {
 	d, err := r.proxmox()
 	if err != nil {
@@ -611,7 +703,7 @@ func (r *builtinRun) pveGuest(h *engHost, p []string) (*pveResource, error) {
 		vmid, conn = int64(*n.vmid), n.proxmoxID
 	}
 	if vmid < 0 {
-		return nil, errors.New("geef een VMID: pve.guest.status[101]")
+		return nil, errNoGuest
 	}
 	for i := range d.resources {
 		x := &d.resources[i]

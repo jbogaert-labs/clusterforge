@@ -70,7 +70,7 @@ func (r *builtinRun) baseline(h *engHost, p []string) (cur, mean, sd float64, er
 		past = append(past, v)
 	}
 	if len(past) < baselineMinPts {
-		return 0, 0, 0, fmt.Errorf("te weinig geschiedenis: %d van de %d dagen (minstens %d)", len(past), baselineDays, baselineMinPts)
+		return 0, 0, 0, notApplicable(fmt.Sprintf("te weinig geschiedenis: %d van de %d dagen (minstens %d)", len(past), baselineDays, baselineMinPts))
 	}
 	for _, v := range past {
 		mean += v
@@ -113,7 +113,7 @@ func fsFullDays(r *builtinRun, h *engHost, p []string) (string, error) {
 	if _, ok := map[string]bool{"1d": true, "3d": true, "7d": true}[window]; !ok {
 		return "", fmt.Errorf("onbekend venster %q (1d, 3d, 7d)", window)
 	}
-	avail, err := r.promValue(h, `max by (node_id) (node_filesystem_avail_bytes{`+m+`})`)
+	avail, err := r.promObject(h, `max by (node_id) (node_filesystem_avail_bytes{`+m+`})`, func() error { return r.fsGone(h, param(p, 0)) })
 	if err != nil {
 		return "", err
 	}

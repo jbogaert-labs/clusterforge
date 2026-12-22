@@ -19168,7 +19168,10 @@ type MonItemValue struct {
 
 	// Mapped The value through the value map of the item
 	Mapped *string `json:"mapped,omitempty"`
-	Value  string  `json:"value"`
+
+	// NotApplicable Why the item has no meaning on this host, such as a container without sensors; it then has no value and no error
+	NotApplicable *string `json:"not_applicable,omitempty"`
+	Value         string  `json:"value"`
 }
 
 // MonLLDFilter defines model for MonLLDFilter.

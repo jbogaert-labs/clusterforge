@@ -14032,5 +14032,7 @@
   "p.monitor.watch_test": "Testen",
   "p.monitor.watch_test_title": "Test vanaf {node}",
   "p.monitor.watch_test_intro": "De node controleert ClusterForge nu en stuurt zelf een testbericht naar elk kanaal, zoals hij het alarm zou sturen.",
-  "p.monitor.watch_test_sees": "gezien vanaf deze node"
+  "p.monitor.watch_test_sees": "gezien vanaf deze node",
+  "p.monitor.not_applicable": "niet van toepassing: {why}",
+  "p.monitor.latest_counts": "{items} items, {errors} met een fout, {na} niet van toepassing"
 }

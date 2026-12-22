@@ -162,7 +162,7 @@ func backupAge(r *builtinRun, h *engHost, p []string) (string, error) {
 		vmid, conn = int64(*n.vmid), n.proxmoxID
 	}
 	if vmid < 0 {
-		return "", errors.New("geef een VMID: pve.backup.age[101]")
+		return "", errNoGuest
 	}
 	for _, b := range list {
 		if int64(b.vmid) == vmid && (conn == nil || b.conn == *conn) {

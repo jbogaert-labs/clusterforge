@@ -446,6 +446,12 @@ function ValueWidget({ w }: { w: MonWidget }) {
         <div className="mt-1 text-xs text-slate-500">
           {host?.name} · <span className="font-mono">{w.config.key}</span>
           {v?.error && <span className="text-red-600"> · {v.error}</span>}
+          {v?.not_applicable && (
+            <span>
+              {" · "}
+              {tr("p.monitor.not_applicable", { why: v.not_applicable })}
+            </span>
+          )}
         </div>
       </div>
     </QueryState>

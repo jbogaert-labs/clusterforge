@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -47,27 +48,35 @@ func TestConfigValidate(t *testing.T) {
 	if err != nil || got != c {
 		t.Fatalf("load: %+v %v", got, err)
 	}
-	if st, _ := os.Stat(ConfigPath(dir)); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(ConfigPath(dir)); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", st.Mode())
 	}
+}
+
+// native picks the interpreter of this system and the script for it.
+func native(sh, powershell string, args ...string) *protocol.ItemScript {
+	if runtime.GOOS == "windows" {
+		return approved("powershell", powershell, args...)
+	}
+	return approved("sh", sh, args...)
 }
 
 func TestScriptRunner(t *testing.T) {
 	r := newScriptRunner()
 	ctx := context.Background()
-	v, err := r.run(ctx, approved("sh", `echo "$1-$2"`, "a b", "c"))
+	v, err := r.run(ctx, native(`echo "$1-$2"`, `"$($args[0])-$($args[1])"`, "a b", "c"))
 	if err != nil || v != "a b-c" {
 		t.Fatalf("sh: %q %v", v, err)
 	}
-	bad := approved("sh", "echo hi")
+	bad := native("echo hi", "'hi'")
 	bad.Content = "echo evil"
 	if _, err := r.run(ctx, bad); err == nil || !strings.Contains(err.Error(), "approved hash") {
 		t.Fatalf("changed content ran: %v", err)
 	}
-	if _, err := r.run(ctx, approved("sh", "echo oops >&2; exit 3")); err == nil || !strings.Contains(err.Error(), "code 3: oops") {
+	if _, err := r.run(ctx, native("echo oops >&2; exit 3", "[Console]::Error.WriteLine('oops'); exit 3")); err == nil || !strings.Contains(err.Error(), "code 3: oops") {
 		t.Fatalf("exit code: %v", err)
 	}
-	slow := approved("sh", "sleep 30 & sleep 30")
+	slow := native("sleep 30 & sleep 30", "Start-Sleep 30")
 	slow.Timeout = 1
 	start := time.Now()
 	if _, err := r.run(ctx, slow); err == nil || !strings.Contains(err.Error(), "within 1 s") || time.Since(start) > 10*time.Second {
@@ -209,7 +218,7 @@ func TestReaderKeys(t *testing.T) {
 	if _, err := r.Read(ctx, protocol.MonAgentItem{Key: "cf.script[other]", Script: approved("sh", "echo 1")}); err == nil {
 		t.Fatal("script under another name ran")
 	}
-	if v, err := r.Read(ctx, protocol.MonAgentItem{Key: `cf.script[t,"x y"]`, Script: approved("sh", `echo "$1"`)}); err != nil || v != "x y" {
+	if v, err := r.Read(ctx, protocol.MonAgentItem{Key: `cf.script[t,"x y"]`, Script: native(`echo "$1"`, `$args[0]`)}); err != nil || v != "x y" {
 		t.Fatalf("script: %q %v", v, err)
 	}
 	if v, _ := r.Read(ctx, protocol.MonAgentItem{Key: "agent.ping"}); v != "1" {

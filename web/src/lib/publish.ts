@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { Job } from "./proxmox";
+import type { components } from "./api/schema";
 import { tr } from "@/lib/tr";
 
 // Fase 35: diensten publiceren via Nginx Proxy Manager en beschermen met
@@ -889,5 +890,15 @@ export function useTestCssthema() {
   return useMutation({
     mutationFn: async (body: { url: string; api_key: string }) =>
       unwrap(await api.POST("/publish/cssthema/test", { body: body as unknown as Body })) as unknown as CssthemaTest,
+  });
+}
+
+export type PublishReach = components["schemas"]["PublishReach"];
+
+/** Test the target of a host from every NPM node (changes nothing). */
+export function useReachPublishHost() {
+  return useMutation({
+    mutationFn: async (hostId: number) =>
+      unwrap(await api.POST("/publish/hosts/{hostId}/reach", { params: { path: { hostId } } })),
   });
 }

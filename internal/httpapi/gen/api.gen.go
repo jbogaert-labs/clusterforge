@@ -21983,6 +21983,29 @@ type ProxmoxStorage struct {
 	Type   string `json:"type"`
 }
 
+// PublishReach defines model for PublishReach.
+type PublishReach struct {
+	Domain string `json:"domain"`
+	Host   string `json:"host"`
+	Nodes  []struct {
+		// Active This node runs NPM now
+		Active  *bool   `json:"active,omitempty"`
+		Address *string `json:"address,omitempty"`
+		Error   *string `json:"error,omitempty"`
+		Node    string  `json:"node"`
+		Ok      bool    `json:"ok"`
+
+		// Skipped Why this node was not tested
+		Skipped *string `json:"skipped,omitempty"`
+		Status  *int    `json:"status,omitempty"`
+	} `json:"nodes"`
+	Port int `json:"port"`
+
+	// Proto Always TCP
+	Proto  string `json:"proto"`
+	Target string `json:"target"`
+}
+
 // PveActionInput defines model for PveActionInput.
 type PveActionInput struct {
 	// Confirm Bij verwijderen de naam of het nummer van de gast
@@ -30708,6 +30731,9 @@ type ServerInterface interface {
 	// AcceptPublishDrift Een handmatige wijziging in NPM aanvaarden als de nieuwe gewenste toestand (admin)
 	// (POST /publish/hosts/{hostId}/accept)
 	AcceptPublishDrift(w http.ResponseWriter, r *http.Request, hostId int)
+	// ReachPublishHost Test the target of a proxy host from every NPM node (admin)
+	// (POST /publish/hosts/{hostId}/reach)
+	ReachPublishHost(w http.ResponseWriter, r *http.Request, hostId int)
 	// ReleasePublishHost Een host niet langer beheren; hij blijft in NPM staan (admin)
 	// (POST /publish/hosts/{hostId}/release)
 	ReleasePublishHost(w http.ResponseWriter, r *http.Request, hostId int)
@@ -35460,6 +35486,12 @@ func (_ Unimplemented) TestPublishCssthema(w http.ResponseWriter, r *http.Reques
 // AcceptPublishDrift Een handmatige wijziging in NPM aanvaarden als de nieuwe gewenste toestand (admin)
 // (POST /publish/hosts/{hostId}/accept)
 func (_ Unimplemented) AcceptPublishDrift(w http.ResponseWriter, r *http.Request, hostId int) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReachPublishHost Test the target of a proxy host from every NPM node (admin)
+// (POST /publish/hosts/{hostId}/reach)
+func (_ Unimplemented) ReachPublishHost(w http.ResponseWriter, r *http.Request, hostId int) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -54744,6 +54776,32 @@ func (siw *ServerInterfaceWrapper) AcceptPublishDrift(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ReachPublishHost operation middleware
+func (siw *ServerInterfaceWrapper) ReachPublishHost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hostId" -------------
+	var hostId int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hostId", chi.URLParam(r, "hostId"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hostId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReachPublishHost(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReleasePublishHost operation middleware
 func (siw *ServerInterfaceWrapper) ReleasePublishHost(w http.ResponseWriter, r *http.Request) {
 
@@ -61222,6 +61280,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/publish/hosts/{hostId}/accept", wrapper.AcceptPublishDrift)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/publish/hosts/{hostId}/reach", wrapper.ReachPublishHost)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/publish/hosts/{hostId}/release", wrapper.ReleasePublishHost)

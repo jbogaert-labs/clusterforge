@@ -747,6 +747,18 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 		// Een regel van een scan: de algemene regels komen in het plan van de scan.
 		return p, nil
 	}
+	// Which connection every NPM node needs for a new or changed target.
+	if nodes, err := s.npmNodes(ctx, st); err == nil && len(nodes) > 1 {
+		for _, ph := range p.Hosts {
+			host, ok := ph.Body["forward_host"].(string)
+			if ph.Delete || !ok {
+				continue
+			}
+			if line := reachNeed(nodes, ph.Domain, host, toInt(ph.Body["forward_port"])); line != "" {
+				p.Lines = append(p.Lines, line)
+			}
+		}
+	}
 	p.Lines = append(p.Lines, "Vooraf en achteraf: HTTP-code en titel van de pagina vergelijken; toont de host daarna een andere app, dan gaat hij terug")
 	p.Lines = append([]string{fmt.Sprintf("Kopie van de NPM-database en nginx-config op %s", node.Hostname)}, p.Lines...)
 	p.Lines = append(p.Lines, "Controle: database, config, geen .err, nginx -t en het adres zelf; faalt er een, dan gaat alles terug")
@@ -1466,6 +1478,8 @@ func (s *Service) verify(ctx context.Context, step *jobs.Step, st Settings, node
 	if h != nil && h.ForwardHost != "" && h.ForwardPort > 0 {
 		if msg := s.checkTargetFrom(ctx, step, node, h.ForwardScheme, h.ForwardHost, h.ForwardPort); msg != "" {
 			failed = append(failed, msg)
+		} else {
+			s.checkReachOthers(ctx, step, st, node, h.ForwardScheme, h.ForwardHost, h.ForwardPort)
 		}
 	}
 	if len(failed) > 0 {

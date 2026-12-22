@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { ActionModal } from "@/components/publish/ActionModal";
+import { HostReach } from "@/components/publish/HostReach";
 import { Alert, Button, Field, Input, Select } from "@/components/ui";
 import { useSetHostCss, type PublishAction, type PublishHost, type PublishOverview } from "@/lib/publish";
 import { tr, fmtLocale } from "@/lib/tr";
@@ -210,6 +211,7 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
         <p className="text-xs text-slate-500">{tr("c.publish.hosteditor.de_forward_auth_van_authentik")}</p>
       )}
       {host && <HostCss host={host} />}
+      {host && <HostReach host={host} />}
       <Button onClick={() => setShown(draft)}>{shown ? tr("c.publish.hosteditor.voorbeeld_bijwerken") : tr("c.publish.hosteditor.voorbeeld")}</Button>
     </div>
   );

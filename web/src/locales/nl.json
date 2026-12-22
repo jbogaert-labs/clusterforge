@@ -14052,5 +14052,13 @@
   "p.monitor.watch_test_sees": "gezien vanaf deze node",
   "p.monitor.not_applicable": "niet van toepassing: {why}",
   "p.monitor.latest_counts": "{items} items, {errors} met een fout, {na} niet van toepassing",
-  "unit.hours": "{n} u"
+  "unit.hours": "{n} u",
+  "c.publish.hostreach.titel": "Verbinding vanaf elke NPM-node",
+  "c.publish.hostreach.uitleg": "Elke NPM-node moet {host} poort {port} (TCP) bereiken, niet alleen de node die NPM nu draait: na een failover neemt een andere het over. De test verandert niets.",
+  "c.publish.hostreach.testen": "Vanaf alle NPM-nodes testen",
+  "c.publish.hostreach.niet_getest": "Niet getest",
+  "c.publish.hostreach.bereikbaar": "Bereikbaar",
+  "c.publish.hostreach.onbereikbaar": "Onbereikbaar",
+  "c.publish.hostreach.actief": "draait NPM nu",
+  "c.publish.hostreach.open_zetten": "Sta in de firewall {from} toe naar {host} poort {port} (TCP). Anders werkt de app niet meer na een failover naar die node."
 }

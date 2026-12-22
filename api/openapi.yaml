@@ -13038,6 +13038,24 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /publish/hosts/{hostId}/reach:
+    parameters:
+      - { name: hostId, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: reachPublishHost
+      summary: Test the target of a proxy host from every NPM node (admin)
+      description: |
+        Every NPM node must reach the target, not only the node that runs NPM
+        now: after a failover another node proxies. Changes nothing.
+      responses:
+        "200":
+          description: The connection the host needs and what every NPM node saw
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublishReach" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /publish/hosts/{hostId}/release:
     parameters:
       - { name: hostId, in: path, required: true, schema: { type: integer } }
@@ -16054,6 +16072,28 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    PublishReach:
+      type: object
+      required: [domain, target, proto, host, port, nodes]
+      properties:
+        domain: { type: string }
+        target: { type: string }
+        proto: { type: string, description: Always TCP }
+        host: { type: string }
+        port: { type: integer }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [node, ok]
+            properties:
+              node: { type: string }
+              address: { type: string }
+              active: { type: boolean, description: This node runs NPM now }
+              ok: { type: boolean }
+              status: { type: integer }
+              error: { type: string }
+              skipped: { type: string, description: Why this node was not tested }
     RunbookSteps:
       type: object
       required: [cluster_id, slug, prod, steps, nodes]

@@ -14052,5 +14052,13 @@
   "p.monitor.watch_test_sees": "as seen from this node",
   "p.monitor.not_applicable": "does not apply: {why}",
   "p.monitor.latest_counts": "{items} items, {errors} with an error, {na} do not apply",
-  "unit.hours": "{n} h"
+  "unit.hours": "{n} h",
+  "c.publish.hostreach.titel": "Connection from every NPM node",
+  "c.publish.hostreach.uitleg": "Every NPM node must reach {host} port {port} (TCP), not only the node that runs NPM now: after a failover another one takes over. The test changes nothing.",
+  "c.publish.hostreach.testen": "Test from all NPM nodes",
+  "c.publish.hostreach.niet_getest": "Not tested",
+  "c.publish.hostreach.bereikbaar": "Reachable",
+  "c.publish.hostreach.onbereikbaar": "Unreachable",
+  "c.publish.hostreach.actief": "runs NPM now",
+  "c.publish.hostreach.open_zetten": "Allow {from} to {host} port {port} (TCP) in the firewall. Otherwise the app stops working after a failover to that node."
 }

@@ -10930,5 +10930,6 @@
 "%s bevestigde het probleem op %s. %s": "%s acknowledged the problem on %s. %s",
 "het bovenliggende probleem is hersteld": "the problem it depends on recovered",
 "de demping is afgelopen": "the mute ended",
-"de host wordt nu door ClusterForge bewaakt": "the host is now monitored by ClusterForge"
+"de host wordt nu door ClusterForge bewaakt": "the host is now monitored by ClusterForge",
+"meldingen: te veel gebeurtenissen in één ronde; de oudste zijn overgeslagen": "notifications: too many events in one round; the oldest were skipped"
 }

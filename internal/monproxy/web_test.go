@@ -47,6 +47,7 @@ func TestWebChecks(t *testing.T) {
 		{"http.status[ftp://x/]", "", true},
 		{"http.status[https://127.0.0.1:1/]", "", true},
 		{"tls.cert.days[" + host + "," + port + "]", "", false},
+		{"tls.cert.days[" + srv.URL + "/page]", "", false},
 	} {
 		v, err := runCheck(ctx, monitor.CheckRequest{Key: c.key, Timeout: 5})
 		if c.err != (err != nil) {

@@ -131,6 +131,7 @@ func (s *Service) collectAgent(ctx context.Context, cfg *engConfig, now time.Tim
 					switch {
 					case err != nil:
 						errText = agentItemsError(err).Error()
+						s.retrySoon(itemRef{j.h.id, j.key}, now)
 					case res.Error != "":
 						errText = res.Error
 					case i < len(res.Results):

@@ -79,7 +79,7 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Servic
 		log = slog.Default()
 	}
 	return &Service{pool: pool, ev: ev, log: log, eng: engineState{
-		history: map[uuid.UUID]map[string][]Sample{}, due: map[itemRef]time.Time{}, closed: map[problemKey]bool{},
+		history: map[uuid.UUID]map[string][]Sample{}, silent: map[itemRef]time.Time{}, due: map[itemRef]time.Time{}, closed: map[problemKey]bool{},
 		groups: map[uuid.UUID]groupState{},
 	}}
 }

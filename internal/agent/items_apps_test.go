@@ -102,7 +102,7 @@ func TestItemSeaweedRoundTrip(t *testing.T) {
 	now := time.Now()
 	runs, out, fail := make(chan string, 10), "", error(nil)
 	r := &itemReader{root: root, now: func() time.Time { return now }, seaweed: &roundTrip{},
-		exec: func(_ context.Context, name string, args ...string) ([]byte, error) {
+		execLong: func(_ context.Context, name string, args ...string) ([]byte, error) {
 			runs <- strings.Join(args, " ")
 			return []byte(out), fail
 		}}
@@ -116,7 +116,7 @@ func TestItemSeaweedRoundTrip(t *testing.T) {
 	}
 	wait := func() {
 		t.Helper()
-		if a := <-runs; a != "rondgang" {
+		if a := <-runs; a != roundTripWait+" "+filepath.Join(root, seaweedScript)+" rondgang" {
 			t.Errorf("argument %q", a)
 		}
 		for i := 0; ; i++ {
@@ -136,13 +136,13 @@ func TestItemSeaweedRoundTrip(t *testing.T) {
 	if v := readItem(r, key); v.Value != "ok" || v.Error != "" {
 		t.Errorf("after the first run: %+v", v)
 	}
-	out, fail = "node-b: 401 wrong jwt\n", errors.New("exit status 1")
+	out, fail = "a -> a: gelukt\nFOUT: node-b: 401 wrong jwt\nFOUT: node-c: uit\n", errors.New("exit status 1")
 	now = now.Add(5 * time.Minute)
 	if v := readItem(r, key); v.Value != "ok" {
 		t.Errorf("during the second run: %+v", v)
 	}
 	wait()
-	if v := readItem(r, key); v.Value != "node-b: 401 wrong jwt" {
+	if v := readItem(r, key); v.Value != "node-b: 401 wrong jwt; node-c: uit" {
 		t.Errorf("a refused write: %+v", v)
 	}
 	if len(runs) != 0 {

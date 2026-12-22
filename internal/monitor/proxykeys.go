@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -67,6 +68,12 @@ const proxySecurityKey = "proxy_security"
 // maxPendingKeys limits how many unknown keys the server keeps, so that
 // connection attempts cannot fill the table.
 const maxPendingKeys = 50
+
+// maxPendingPerAddress is how many of those may come from one address, so
+// that one machine cannot keep the others out.
+const maxPendingPerAddress = 5
+
+const keyRevoked = "de sleutel van deze proxy is ingetrokken"
 
 // EnrollRequest is what a proxy sends on SubjectEnroll to register its key.
 type EnrollRequest struct {
@@ -208,6 +215,9 @@ func (s *Service) ProxyKeyAuth(nkey, connName, remote string) (string, bool) {
 	if !ok || !validProxyName(name) {
 		return "", false
 	}
+	if revoked, err := s.proxyKeyRevoked(ctx, nkey); err != nil || revoked {
+		return "", false
+	}
 	s.notePending(ctx, name, nkey, remote)
 	return "", false
 }
@@ -216,20 +226,37 @@ func (s *Service) ProxyKeyAuth(nkey, connName, remote string) (string, bool) {
 // that already waits is never replaced: the administrator compares it with
 // the log of the proxy, and refuses it when it is the wrong one.
 func (s *Service) notePending(ctx context.Context, name, nkey, remote string) {
-	var n int
-	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM mon_proxy_keys WHERE status = 'pending'`).Scan(&n); err != nil || n >= maxPendingKeys {
-		return
-	}
+	host := addressOf(remote)
+	// One statement: the counts and the insert see the same rows, and two
+	// servers that note a key at once go over the limit by one at most.
 	tag, err := s.pool.Exec(ctx, `INSERT INTO mon_proxy_keys (name, nkey, status, source, remote, last_seen)
-		VALUES ($1, $2, 'pending', 'connect', $3, now())
-		ON CONFLICT DO NOTHING`, name, nkey, remote)
+		SELECT $1, $2, 'pending', 'connect', $3, now()
+		FROM (SELECT count(*) AS total, count(*) FILTER (WHERE remote = $3) AS here FROM mon_proxy_keys WHERE status = 'pending') p
+		WHERE p.total < $4 AND p.here < $5
+		ON CONFLICT DO NOTHING`, name, nkey, host, maxPendingKeys, maxPendingPerAddress)
 	if err != nil {
 		s.log.Warn("monitoring: proxysleutel bewaren mislukt", "proxy", name, "err", err)
 		return
 	}
 	if tag.RowsAffected() > 0 {
-		s.auditName(ctx, events.System(), "mon_proxy", name, EventProxyKeyPending, map[string]any{"nkey": nkey, "remote": remote})
+		s.auditName(ctx, events.System(), "mon_proxy", name, EventProxyKeyPending, map[string]any{"nkey": nkey, "remote": host})
 	}
+}
+
+// addressOf is the address of a connection without its port.
+func addressOf(remote string) string {
+	if host, _, err := net.SplitHostPort(remote); err == nil {
+		return host
+	}
+	return remote
+}
+
+// proxyKeyRevoked says whether a key was revoked before, also when an
+// administrator removed it from the list since.
+func (s *Service) proxyKeyRevoked(ctx context.Context, nkey string) (bool, error) {
+	var revoked bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM mon_proxy_revoked_keys WHERE nkey = $1)`, nkey).Scan(&revoked)
+	return revoked, err
 }
 
 // Enroll registers the key of a proxy that connected with the shared token.
@@ -250,6 +277,9 @@ func (s *Service) Enroll(ctx context.Context, req EnrollRequest, remote string) 
 	if !s.shared.on() {
 		return EnrollReply{Error: "het gedeelde token is uitgeschakeld"}
 	}
+	if revoked, err := s.proxyKeyRevoked(ctx, req.NKey); err != nil || revoked {
+		return EnrollReply{Error: keyRevoked}
+	}
 	var cur, status string
 	err = s.pool.QueryRow(ctx, `SELECT nkey, status FROM mon_proxy_keys WHERE name = $1`, req.Name).Scan(&cur, &status)
 	switch {
@@ -257,19 +287,25 @@ func (s *Service) Enroll(ctx context.Context, req EnrollRequest, remote string) 
 		return EnrollReply{Status: "active"}
 	case err == nil && status == "active":
 		// Another key holds the name: a reinstalled proxy, or someone with
-		// the shared token who wants its checks. The administrator revokes
-		// and removes the old key first.
+		// the shared token who wants its checks. That takes an enrollment
+		// code, or an administrator who removes the old key first.
 		return EnrollReply{Error: "deze naam heeft al een andere sleutel; trek die eerst in en verwijder hem onder Monitoring → Proxy's"}
 	case err == nil && status == "revoked":
-		return EnrollReply{Error: "de sleutel van deze proxy is ingetrokken"}
+		return EnrollReply{Error: keyRevoked}
 	case err != nil && !errors.Is(err, pgx.ErrNoRows):
 		return EnrollReply{Error: err.Error()}
 	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_proxy_keys (name, nkey, status, source, remote, approved_at, approved_by)
+	tag, err := s.pool.Exec(ctx, `INSERT INTO mon_proxy_keys (name, nkey, status, source, remote, approved_at, approved_by)
 		VALUES ($1, $2, 'active', 'shared-token', $3, now(), 'shared token')
 		ON CONFLICT (name) DO UPDATE SET nkey = EXCLUDED.nkey, status = 'active', source = 'shared-token', remote = EXCLUDED.remote,
-			approved_at = now(), approved_by = 'shared token', revoked_at = NULL`, req.Name, req.NKey, remote); err != nil {
+			approved_at = now(), approved_by = 'shared token', revoked_at = NULL
+		WHERE mon_proxy_keys.status = 'pending'`, req.Name, req.NKey, remote)
+	if err != nil {
 		return EnrollReply{Error: "sleutel bewaren mislukt"}
+	}
+	if tag.RowsAffected() == 0 {
+		// Another key came in for this name just now.
+		return EnrollReply{Error: "deze naam heeft al een andere sleutel; trek die eerst in en verwijder hem onder Monitoring → Proxy's"}
 	}
 	s.auditName(ctx, events.System(), "mon_proxy", req.Name, EventProxyKeyEnrolled, map[string]any{"nkey": req.NKey, "remote": remote})
 	return EnrollReply{Status: "active"}
@@ -324,7 +360,13 @@ func (s *Service) RevokeProxyKey(ctx context.Context, actor events.Actor, name s
 		if _, err := s.pool.Exec(ctx, `DELETE FROM mon_proxy_keys WHERE name = $1 AND status = 'pending'`, name); err != nil {
 			return err
 		}
-	} else if _, err := s.pool.Exec(ctx, `UPDATE mon_proxy_keys SET status = 'revoked', revoked_at = now() WHERE name = $1`, name); err != nil {
+	} else if err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// The key that is there now, in case it changed since.
+		if err := tx.QueryRow(ctx, `UPDATE mon_proxy_keys SET status = 'revoked', revoked_at = now() WHERE name = $1 RETURNING nkey`, name).Scan(&nkey); err != nil {
+			return dbErr(err)
+		}
+		return revokeKey(ctx, tx, name, nkey)
+	}); err != nil {
 		return err
 	}
 	if s.disconnectKey != nil {
@@ -334,7 +376,14 @@ func (s *Service) RevokeProxyKey(ctx context.Context, actor events.Actor, name s
 	return nil
 }
 
-// ForgetProxyKey removes a revoked key, so the name can enrol again.
+// revokeKey keeps a key as revoked for good.
+func revokeKey(ctx context.Context, tx pgx.Tx, name, nkey string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO mon_proxy_revoked_keys (nkey, name) VALUES ($1, $2) ON CONFLICT (nkey) DO NOTHING`, nkey, name)
+	return err
+}
+
+// ForgetProxyKey removes a revoked key from the list, so the name can enrol
+// again with a new key. The revoked key itself stays refused.
 func (s *Service) ForgetProxyKey(ctx context.Context, actor events.Actor, name string) error {
 	tag, err := s.pool.Exec(ctx, `DELETE FROM mon_proxy_keys WHERE name = $1 AND status = 'revoked'`, name)
 	if err != nil {
@@ -362,10 +411,17 @@ func (s *Service) anyProxy(ctx context.Context, own func(string) string, queue s
 	return own(name)
 }
 
-// otherProxy is an alive proxy other than not, or "".
-func (s *Service) otherProxy(ctx context.Context, not string) string {
+// otherProxy is an alive proxy that may take over a check of a host whose
+// proxy does not answer, or "". A check can carry credentials of the host,
+// so it never leaves a proxy that was chosen by hand, and a host in the
+// network of a proxy only goes to another proxy in that same network.
+func (s *Service) otherProxy(ctx context.Context, h *engHost) string {
+	if h.proxyFixed {
+		return ""
+	}
 	var name string
-	_ = s.pool.QueryRow(ctx, `SELECT name FROM mon_proxies WHERE last_seen > now() - $1::interval AND name <> $2 ORDER BY random() LIMIT 1`,
-		ProxyDeadAfter.String(), not).Scan(&name)
+	_ = s.pool.QueryRow(ctx, `SELECT name FROM mon_proxies WHERE last_seen > now() - $1::interval AND name <> $2
+		AND ($3 = '' OR $3 = ANY (networks)) ORDER BY random() LIMIT 1`,
+		ProxyDeadAfter.String(), h.proxy, h.proxyNetwork).Scan(&name)
 	return name
 }

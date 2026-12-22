@@ -30,6 +30,16 @@ type Config struct {
 	Pin string `json:"pin,omitempty"`
 }
 
+// Accounts of the Windows service.
+const (
+	// AccountService is the service's own account (NT SERVICE\cf-monagent),
+	// without administrator rights.
+	AccountService = "service"
+	// AccountSystem is LocalSystem, only needed for scripts that were
+	// approved with the rights of SYSTEM.
+	AccountSystem = "system"
+)
+
 // Validate checks the configuration.
 func (c *Config) Validate() error {
 	c.Server = strings.TrimRight(strings.TrimSpace(c.Server), "/")
@@ -87,8 +97,17 @@ func SaveConfig(dir string, c Config) error {
 	if err != nil {
 		return err
 	}
+	// Always a new file: one that is already there may belong to someone else.
 	tmp := ConfigPath(dir) + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+	if err := os.Remove(tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(raw)
+	if err := errors.Join(err, f.Close()); err != nil {
 		return err
 	}
 	return os.Rename(tmp, ConfigPath(dir))

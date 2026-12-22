@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -65,18 +64,15 @@ func (h *handler) Execute(_ []string, req <-chan svc.ChangeRequest, status chan<
 }
 
 // Install writes the configuration and installs and starts the service; an
-// existing service is updated and restarted.
-func Install(dir string, cfg Config) error {
+// existing service is updated and restarted. account is AccountService or
+// AccountSystem.
+func Install(dir string, cfg Config, account string) error {
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
-	}
-	if err := SaveConfig(dir, cfg); err != nil {
-		return err
-	}
-	// Only SYSTEM and administrators may read the key.
-	if out, err := exec.Command("icacls", dir, "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F").CombinedOutput(); err != nil {
-		return fmt.Errorf("protecting %s: %v: %s", dir, err, out)
 	}
 	m, err := mgr.Connect()
 	if err != nil {
@@ -84,14 +80,32 @@ func Install(dir string, cfg Config) error {
 	}
 	defer func() { _ = m.Disconnect() }()
 	conf := mgr.Config{DisplayName: serviceDisplay, StartType: mgr.StartAutomatic, DelayedAutoStart: true,
-		Description: "Reads the monitoring items of this machine for ClusterForge and sends them over HTTPS."}
+		Description:      "Reads the monitoring items of this machine for ClusterForge and sends them over HTTPS.",
+		ServiceStartName: serviceAccount}
+	if account == AccountSystem {
+		conf.ServiceStartName = "LocalSystem"
+	}
 	s, err := m.OpenService(ServiceName)
-	if err == nil {
+	exists := err == nil
+	if exists {
 		_, _ = s.Control(svc.Stop)
 		waitState(s, svc.Stopped)
+	}
+	// The directory first: nothing is written before it is known to be ours.
+	if err = secureDir(dir); err == nil {
+		err = SaveConfig(dir, cfg)
+	}
+	if err != nil {
+		if exists {
+			_ = s.Close()
+		}
+		return err
+	}
+	if exists {
 		old, err := s.Config()
 		if err == nil {
 			old.BinaryPathName = `"` + exe + `" service`
+			old.ServiceStartName, old.Password = conf.ServiceStartName, ""
 			old.DisplayName, old.StartType, old.DelayedAutoStart, old.Description = conf.DisplayName, conf.StartType, conf.DelayedAutoStart, conf.Description
 			err = s.UpdateConfig(old)
 		}
@@ -105,6 +119,11 @@ func Install(dir string, cfg Config) error {
 		}
 	}
 	defer func() { _ = s.Close() }()
+	if account != AccountSystem {
+		if err := joinReaders(); err != nil {
+			fmt.Fprintln(os.Stderr, "cf-monagent: event logs or performance counters may stay unreadable:", err)
+		}
+	}
 	_ = s.SetRecoveryActions([]mgr.RecoveryAction{
 		{Type: mgr.ServiceRestart, Delay: 30 * time.Second},
 		{Type: mgr.ServiceRestart, Delay: time.Minute},
@@ -124,6 +143,7 @@ func Uninstall(dir string) error {
 	if err == nil {
 		_, _ = s.Control(svc.Stop)
 		waitState(s, svc.Stopped)
+		leaveReaders()
 		err = s.Delete()
 		_ = s.Close()
 		if err != nil {

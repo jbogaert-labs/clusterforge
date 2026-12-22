@@ -28,14 +28,17 @@ const (
 
 // jobGuard runs a script in a job object: a memory limit for the script and
 // everything it starts, at most 32 processes, and all of them stop with the
-// job. Unless the script is privileged, it runs as LOCAL SERVICE when the
-// agent runs as SYSTEM.
+// job. A script runs as the agent's own account; when the agent runs as
+// SYSTEM, it runs as LOCAL SERVICE unless it is privileged.
 type jobGuard struct {
 	job   windows.Handle
 	token windows.Token
 }
 
 func newGuard(privileged bool) (procGuard, error) {
+	if privileged && !windows.GetCurrentProcessToken().IsElevated() {
+		return nil, errors.New("this script was approved with the rights of SYSTEM, but the agent runs without them; reinstall it with -account system")
+	}
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {
 		return nil, fmt.Errorf("job object: %w", err)

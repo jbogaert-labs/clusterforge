@@ -5,6 +5,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
@@ -27,9 +28,12 @@ var version = "dev"
 const usage = `cf-monagent: the ClusterForge monitoring agent
 
 Usage:
-  cf-monagent install -server https://clusterforge.example -key cfm_... [-pin <sha256>]
+  cf-monagent install -server https://clusterforge.example -key cfm_... [-pin <sha256>] [-account system]
                  saves the configuration and installs and starts the Windows
-                 service "ClusterForge Monitoring Agent" (as administrator)
+                 service "ClusterForge Monitoring Agent" (as administrator).
+                 The service has its own account without administrator rights;
+                 -account system is only for scripts approved with the rights
+                 of SYSTEM
   cf-monagent uninstall
                  stops and removes the service and its configuration
   cf-monagent run
@@ -91,13 +95,17 @@ func install(dir string, args []string) error {
 	fs.StringVar(&cfg.Server, "server", os.Getenv("CF_MON_SERVER"), "address of ClusterForge")
 	fs.StringVar(&cfg.Key, "key", os.Getenv("CF_MON_KEY"), "key of this host (cfm_...); CF_MON_KEY keeps it out of the command line")
 	fs.StringVar(&cfg.Pin, "pin", os.Getenv("CF_MON_PIN"), "SHA-256 of the public key of a self-signed server certificate")
+	account := fs.String("account", cmp.Or(os.Getenv("CF_MON_ACCOUNT"), monagent.AccountService), "account of the service: service (its own account) or system")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
-	if err := monagent.Install(dir, cfg); err != nil {
+	if *account != monagent.AccountService && *account != monagent.AccountSystem {
+		return fmt.Errorf("account: service or system, not %q", *account)
+	}
+	if err := monagent.Install(dir, cfg, *account); err != nil {
 		return err
 	}
 	fmt.Println("cf-monagent installed and started; the host shows its values in ClusterForge within a minute")

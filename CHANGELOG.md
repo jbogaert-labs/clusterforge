@@ -29,6 +29,21 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **Monitoring: a problem closed by hand stays closed after a restart.** The list of problems closed while their trigger still fired was kept only in memory, so a restart or update opened them again. It is now kept in the database (migration `mon_closed_triggers`). The key of a group alert is the same after a restart, and group alerts are read back before the first round.
+- **Monitoring: windows of `count`, `avg`, `min`, `max` and `sum` after a restart.** Right after a start the window held only the few values seen since then, so `count(...,10m)<5` could fire at once. Such a function is now unknown until its window has passed since the start.
+- **Monitoring: `nodata()` after maintenance without data collection** counts from the end of the window instead of firing at once for the values that were dropped.
+- **Monitoring: a maintenance window without a time zone uses the zone of the server** instead of UTC; the form fills in the zone of the browser.
+- **Database migrations that waited for a writable database get the time they need.** Migrations deferred until a read-only database became writable ran with a 5-second limit; they now run in the background with retries.
+- **ClusterForge cluster: an older node no longer downgrades the others.** A standby with a newer release than the node that aligns them is left alone, and a server warns when the database schema is newer than itself.
+- **Links to tasks, nodes and clusters** on the vulnerability, update, Zabbix template, Docker and Proxmox pages pointed to pages that do not exist.
+- **Log pages without log storage show an explanation** instead of the error "no proxy reachable".
+- **Migrations that build an index concurrently drop an invalid index first,** which an interrupted build leaves behind.
+- **Monitoring: the engine notices when it loses its database lock** after a database restart or failover, so two servers never evaluate at the same time.
+- **Monitoring: escalation steps count from the first alert,** so a problem that was suppressed first does not fire all its overdue steps at once.
+- **Monitoring: trigger expressions follow the operator precedence of Zabbix** (`not` before comparisons, `=` and `<>` after `<` and `>`).
+- **Agent updates: the night window (02:00-05:00) uses the time zone of the server** instead of Europe/Brussels.
+- **Monitoring: a remedy that was running when the server restarted does not run its command twice.**
+- **English server texts.** About 440 texts that were still Dutch in English (monitoring templates and errors, the proxy, the agent, the CLI) are translated; CI now fails when untranslated texts increase.
 - **Monitoring: `nodata()` also fires for an item that never reported at all.** An item that the agent or a proxy never sent anything for, not even an error, had no history, so `nodata()` stayed unknown for good. It now counts from the start of the engine, so a restart gives no false alarm.
 - **Monitoring: suppressions by a dependency, a mute or the host mode end.** A problem suppressed by one of these stayed suppressed after the dependency recovered, the mute ended or the host moved to ClusterForge; it now alerts as soon as the reason is gone.
 - **Notifications: no alerts lost in a storm.** A round read only the 100 newest events, so with grouping during a large outage some group alerts never arrived. Every event since the last round is now read.

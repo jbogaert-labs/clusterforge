@@ -13,12 +13,12 @@ import (
 
 var (
 	morganID = uuid.MustParse("00000000-0000-0000-0000-00000000000a")
-	web01ID = uuid.MustParse("00000000-0000-0000-0000-0000000000b1")
-	web02ID = uuid.MustParse("00000000-0000-0000-0000-0000000000b2")
-	web03ID = uuid.MustParse("00000000-0000-0000-0000-0000000000b3")
-	webID   = uuid.MustParse("00000000-0000-0000-0000-0000000000c1")
-	pveID   = uuid.MustParse("00000000-0000-0000-0000-0000000000d1")
-	testIDs = names{
+	web01ID  = uuid.MustParse("00000000-0000-0000-0000-0000000000b1")
+	web02ID  = uuid.MustParse("00000000-0000-0000-0000-0000000000b2")
+	web03ID  = uuid.MustParse("00000000-0000-0000-0000-0000000000b3")
+	webID    = uuid.MustParse("00000000-0000-0000-0000-0000000000c1")
+	pveID    = uuid.MustParse("00000000-0000-0000-0000-0000000000d1")
+	testIDs  = names{
 		byID: map[string]string{web01ID.String(): "web01", web02ID.String(): "web02", webID.String(): "webcluster-prod",
 			pveID.String(): "Thuislab"},
 		users:      map[string]string{morganID.String(): "Morgan"},

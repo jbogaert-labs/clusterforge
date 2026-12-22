@@ -16,9 +16,9 @@ func TestAccountName(t *testing.T) {
 	for in, want := range map[string]string{
 		"morgan":         "cf-morgan-1a2b3c",
 		"Morgan.Bogaert": "cf-morgan-bogaert-1a2b3c",
-		"__beheer__":    "cf-beheer-1a2b3c",
-		"élodie":        "cf-lodie-1a2b3c",
-		"!!!":           "cf-gebruiker-1a2b3c",
+		"__beheer__":     "cf-beheer-1a2b3c",
+		"élodie":         "cf-lodie-1a2b3c",
+		"!!!":            "cf-gebruiker-1a2b3c",
 		"een-heel-lange-naam-die-nooit-ophoudt-en-maar-doorgaat": "cf-een-heel-lange-naam-die-nooit-ophoudt-en-1a2b3c",
 	} {
 		got := AccountName(in, id)

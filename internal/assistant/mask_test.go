@@ -6,7 +6,7 @@ func TestMask(t *testing.T) {
 	for in, want := range map[string]string{
 		"verbinden met password=hunter2 naar db":                                           "verbinden met password=[geheim] naar db",
 		`DB_PASSWORD: "s3cr3t met spatie"`:                                                 `DB_PASSWORD: [geheim]`,
-		`{"apiKey":"abc123","user":"morgan"}`:                                               `{"apiKey":[geheim],"user":"morgan"}`,
+		`{"apiKey":"abc123","user":"morgan"}`:                                              `{"apiKey":[geheim],"user":"morgan"}`,
 		"client_secret = x9; next=1":                                                       "client_secret = [geheim]; next=1",
 		"Authorization: Bearer abcdefgh.ijklmnop.qrstuvw":                                  "Authorization: Bearer [geheim]",
 		"dial postgres://app:geheim@db:5432/shop failed":                                   "dial postgres://app:[geheim]@db:5432/shop failed",

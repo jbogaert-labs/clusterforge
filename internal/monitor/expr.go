@@ -383,15 +383,18 @@ func (p *parser) parseOr() (node, error) {
 }
 
 func (p *parser) parseAnd() (node, error) {
-	l, err := p.parseNot()
+	l, err := p.parseCmp()
 	for err == nil && p.word("and") {
 		p.next()
 		var r node
-		r, err = p.parseNot()
+		r, err = p.parseCmp()
 		l = &binNode{op: "and", l: l, r: r}
 	}
 	return l, p.firstErr(err)
 }
+
+// The precedence follows Zabbix, from high to low: unary minus, not,
+// * and /, + and -, < <= > >=, = and <>, and, or.
 
 func (p *parser) parseNot() (node, error) {
 	if p.word("not") {
@@ -399,27 +402,38 @@ func (p *parser) parseNot() (node, error) {
 		n, err := p.parseNot()
 		return &notNode{n}, err
 	}
-	return p.parseCmp()
+	return p.parseUnary()
 }
 
+// parseCmp reads = and <>, which bind less than the other comparisons.
 func (p *parser) parseCmp() (node, error) {
-	l, err := p.parseAdd()
-	if err != nil {
-		return nil, err
-	}
-	for p.tok.kind == tOp && cmpOps[p.tok.text] {
+	l, err := p.parseRel()
+	for err == nil && p.tok.kind == tOp && eqOps[p.tok.text] {
 		op := p.tok.text
 		p.next()
-		r, err := p.parseAdd()
-		if err != nil {
-			return nil, err
-		}
+		var r node
+		r, err = p.parseRel()
 		l = &binNode{op: op, l: l, r: r}
 	}
-	return l, p.firstErr(nil)
+	return l, p.firstErr(err)
 }
 
-var cmpOps = map[string]bool{"=": true, "<>": true, "<": true, "<=": true, ">": true, ">=": true}
+func (p *parser) parseRel() (node, error) {
+	l, err := p.parseAdd()
+	for err == nil && p.tok.kind == tOp && relOps[p.tok.text] {
+		op := p.tok.text
+		p.next()
+		var r node
+		r, err = p.parseAdd()
+		l = &binNode{op: op, l: l, r: r}
+	}
+	return l, p.firstErr(err)
+}
+
+var (
+	eqOps  = map[string]bool{"=": true, "<>": true}
+	relOps = map[string]bool{"<": true, "<=": true, ">": true, ">=": true}
+)
 
 func (p *parser) parseAdd() (node, error) {
 	l, err := p.parseMul()
@@ -434,12 +448,12 @@ func (p *parser) parseAdd() (node, error) {
 }
 
 func (p *parser) parseMul() (node, error) {
-	l, err := p.parseUnary()
+	l, err := p.parseNot()
 	for err == nil && p.tok.kind == tOp && (p.tok.text == "*" || p.tok.text == "/") {
 		op := p.tok.text
 		p.next()
 		var r node
-		r, err = p.parseUnary()
+		r, err = p.parseNot()
 		l = &binNode{op: op, l: l, r: r}
 	}
 	return l, p.firstErr(err)

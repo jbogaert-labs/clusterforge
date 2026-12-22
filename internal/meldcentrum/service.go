@@ -281,7 +281,8 @@ func (s *Service) OwnsZabbix() bool {
 
 // digests zijn meldingen zonder probleem: ze krijgen een kanaal en een
 // prioriteit, maar geen ID.
-var digests = map[string]bool{"daily": true, "weekly": true, "remind": true, "certificates": true, "bundle": true, "test": true}
+var digests = map[string]bool{"daily": true, "weekly": true, "remind": true, "certificates": true, "bundle": true, "test": true,
+	"monitor.alert_test": true, "monitor.report": true, "monitor.noise_report": true}
 
 // clusterInfo is wat de routering van een cluster weet.
 type clusterInfo struct {
@@ -489,6 +490,9 @@ func (s *Service) track(ctx context.Context, st Settings, m *notify.Message) (se
 				return true, false, err
 			}
 			m.Title = "Opgelost: " + p.Title
+			if m.Was != "" {
+				m.Was = LevelOf(p.Priority)
+			}
 			body := "Na " + since(now.Sub(p.OpenedAt)) + "."
 			if p.Count > 1 {
 				body += fmt.Sprintf(" Kwam %d keer voor.", p.Count)
@@ -506,11 +510,25 @@ func (s *Service) track(ctx context.Context, st Settings, m *notify.Message) (se
 		m.Body += footer
 		return true, mail, tx.Commit(ctx)
 	}
+	if found && m.Again && p.open(now) {
+		// An escalation, a reminder or an acknowledgement: always sent, and
+		// the problem keeps its own title.
+		if _, err := tx.Exec(ctx, `UPDATE notify_problems SET last_at = $2, sent_at = $2 WHERE key = $1`, m.Key, now); err != nil {
+			return true, false, err
+		}
+		m.Body += footer
+		return true, false, tx.Commit(ctx)
+	}
+	title := m.Title
+	if m.Again {
+		// The first message about this problem is an escalation.
+		title = strings.TrimPrefix(title, "Nog open: ")
+	}
 	mailNow := wantsMail(st, *m)
 	switch {
 	case !found:
 		_, err = tx.Exec(ctx, `INSERT INTO notify_problems (`+problemCols+`) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10,$10,1,NULL,$11)`,
-			m.Key, m.Seq, m.Topic, m.Title, m.Body, m.Event, m.Priority, m.Resolvable, cluster, now, mailedAt(mailNow, now))
+			m.Key, m.Seq, m.Topic, title, m.Body, m.Event, m.Priority, m.Resolvable, cluster, now, mailedAt(mailNow, now))
 		send, mail = true, mailNow
 	case p.open(now):
 		send = m.Priority > p.Priority || now.Sub(p.SentAt) >= Renotify
@@ -532,7 +550,7 @@ func (s *Service) track(ctx context.Context, st Settings, m *notify.Message) (se
 		// Voorbij of verlopen: opnieuw open, met dezelfde ID.
 		_, err = tx.Exec(ctx, `UPDATE notify_problems SET topic = $2, title = $3, body = $4, event = $5, priority = $6, resolvable = $7,
 			cluster_id = $8, opened_at = $9, last_at = $9, sent_at = $9, count = 1, resolved_at = NULL, mailed_at = $10 WHERE key = $1`,
-			m.Key, m.Topic, m.Title, m.Body, m.Event, m.Priority, m.Resolvable, cluster, now, mailedAt(mailNow, now))
+			m.Key, m.Topic, title, m.Body, m.Event, m.Priority, m.Resolvable, cluster, now, mailedAt(mailNow, now))
 		send, mail = true, mailNow
 	}
 	if err != nil {

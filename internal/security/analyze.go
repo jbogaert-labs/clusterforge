@@ -82,7 +82,15 @@ var (
 		513: {SevHigh, "rlogin staat open", "rlogin stuurt wachtwoorden onversleuteld. Zet de dienst uit (rsh-server verwijderen) en gebruik SSH."},
 		514: {SevMedium, "Poort 514/tcp staat open (rsh of syslog via TCP)", "Kijk met ss -tlnp wat er luistert. Is het rsh: verwijderen. Is het rsyslog: beperk de poort in Firewall tot de toestellen die logs sturen."},
 	}
-	dbPorts = map[int]string{2379: "etcd", 2380: "etcd (peers)", 3306: "MySQL/MariaDB", 3307: "MariaDB (Galera)", 5432: "PostgreSQL", 5433: "PostgreSQL (Patroni)", 8008: "REST-API van Patroni"}
+	// dbPorts are data stores and cluster internals that belong to the
+	// cluster nodes and their apps, not to the whole network (security
+	// review CF-29). The SeaweedFS volume ports 8080 and 8081 are left out:
+	// too many other services use them.
+	dbPorts = map[int]string{2379: "etcd", 2380: "etcd (peers)", 3306: "MySQL/MariaDB", 3307: "MariaDB (Galera)", 5432: "PostgreSQL", 5433: "PostgreSQL (Patroni)", 8008: "REST-API van Patroni",
+		4567: "Galera", 4568: "Galera (IST)", 4444: "Galera (SST)",
+		8428: "VictoriaMetrics", 8429: "ClusterForge trends", 9428: "VictoriaLogs",
+		9333: "SeaweedFS master", 19333: "SeaweedFS master (gRPC)", 8888: "SeaweedFS filer", 18888: "SeaweedFS filer (gRPC)",
+		18080: "SeaweedFS volume server (gRPC)", 18081: "SeaweedFS volume server (gRPC)"}
 )
 
 var (
@@ -196,6 +204,24 @@ func expectedPort(kn *knownNode, proto string, port int) RunPort {
 		return rp
 	}
 	key := proto + "/" + strconv.Itoa(port)
+	// A port the managed plan closes is never "expected", also when a
+	// service listens on it: reaching it means the firewall does not hold
+	// (security review CF-29).
+	if kn.managed {
+		for _, e := range kn.plan {
+			if !e.covers(proto, port) {
+				continue
+			}
+			if e.State == "closed" {
+				rp.Known = "dicht"
+				if pr, ok := kn.listen[key]; ok {
+					rp.Process = pr
+				}
+				return rp
+			}
+			break
+		}
+	}
 	if pr, ok := kn.listen[key]; ok {
 		rp.Known, rp.Process = "luistert", pr
 		return rp

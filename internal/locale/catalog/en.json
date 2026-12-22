@@ -10919,5 +10919,11 @@
 "de eerste controle loopt nog": "the first check is still running",
 "de controle loopt vast": "the check hangs",
 "geen SeaweedFS van een mediacluster op deze node": "no SeaweedFS of a media cluster on this node",
-"ongeldig patroon": "invalid pattern"
+"ongeldig patroon": "invalid pattern",
+"Firewallplan niet actief": "Firewall plan not active",
+"De regels die de interne clusterpoorten afschermen staan alleen op papier: %s.": "The rules that shield the internal cluster ports exist only on paper: %s.",
+"ClusterForge beheert de firewall van deze node niet": "ClusterForge does not manage the firewall of this node",
+"het laatste firewallplan is nog niet toegepast": "the latest firewall plan has not been applied yet",
+"de firewall staat niet aan": "the firewall is off",
+"Zet de firewall van de node op Beheerd en pas het plan toe (Firewall). Zie docs/cluster-contract.md.": "Set the node's firewall to Managed and apply the plan (Firewall). See docs/cluster-contract.md."
 }

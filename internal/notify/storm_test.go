@@ -41,3 +41,20 @@ func TestStormKeepsGroupAlerts(t *testing.T) {
 		t.Fatalf("got %q", s)
 	}
 }
+
+// A test alarm goes only to the channels of its action and its delivery
+// is recorded under its reference.
+func TestAlertTestFollowsAction(t *testing.T) {
+	m := newMonBench(t, DefaultRules, ChannelInput{})
+	ctx := context.Background()
+	ref := "test:" + uuid.NewString()
+	if err := m.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "mon_action", SubjectID: "a", Action: "monitor.alert_test",
+		Payload: map[string]any{"notify": true, "ref": ref, "action": "On call", "name": "Testalarm", "severity": 3, "channels": []string{m.idA}}}); err != nil {
+		t.Fatal(err)
+	}
+	m.round("test alarm", time.Minute, "Testalarm: ClusterForge Monitoring", "")
+	var n int
+	if err := m.s.pool.QueryRow(ctx, `SELECT count(*) FROM notify_deliveries WHERE ref = $1 AND ok`, ref).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("deliveries under the reference: %d %v", n, err)
+	}
+}

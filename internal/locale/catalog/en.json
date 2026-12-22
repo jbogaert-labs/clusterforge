@@ -10932,5 +10932,8 @@
 "Monitoring: subnetregel zette een host uit of aan": "Monitoring: subnet rule switched a host off or on",
 "Subnetregel %s zette host %s (%s) weer aan: het adres antwoordt opnieuw": "Subnet rule %s switched host %s (%s) back on: the address answers again",
 "Subnetregel %s zette host %s (%s) uit: %s dagen geen antwoord": "Subnet rule %s switched host %s (%s) off: no answer for %s days",
-"er lopen al te veel zware opvragingen tegelijk; probeer het zo opnieuw": "too many heavy requests are already running; try again shortly"
+"er lopen al te veel zware opvragingen tegelijk; probeer het zo opnieuw": "too many heavy requests are already running; try again shortly",
+"de configuratie is groter dan %d MiB: importeer in delen": "the configuration is larger than %d MiB: import it in parts",
+"regel %d: meer dan %d templates in use": "line %d: more than %d templates in use",
+"regel %d: %s wordt na overerving langer dan %d KiB": "line %d: %s grows longer than %d KiB through inheritance"
 }

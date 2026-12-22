@@ -61,17 +61,28 @@ func resolveCheck(raw string, commands map[string]string) nagCheck {
 		// No definition: the name is the plugin, the ! parts its options.
 		line = name + " " + strings.Join(args, " ")
 	}
-	// The arguments first: they may hold macros themselves.
+	// The arguments first: they may hold macros themselves. The line may
+	// not grow past maxNagLineBytes while they go in.
+	if len(line) > maxNagLineBytes {
+		line = line[:0]
+	}
+	grown := len(line)
 	line = nagMacroRef.ReplaceAllStringFunc(line, func(m string) string {
 		v := strings.Trim(m, "$")
 		if !strings.HasPrefix(v, "ARG") {
 			return m
 		}
 		if n, err := strconv.Atoi(v[3:]); err == nil && n >= 1 && n <= len(args) {
+			if grown += len(args[n-1]); grown > maxNagLineBytes {
+				return ""
+			}
 			return args[n-1]
 		}
 		return ""
 	})
+	if grown > maxNagLineBytes {
+		line = ""
+	}
 	line = nagMacroRef.ReplaceAllStringFunc(line, func(m string) string {
 		v := strings.Trim(m, "$")
 		switch {
@@ -84,11 +95,15 @@ func resolveCheck(raw string, commands map[string]string) nagCheck {
 		}
 		return m
 	})
-	argv := shellSplit(line)
 	c := nagCheck{}
 	if f := strings.Fields(name); len(f) > 0 {
 		c.Name = f[0]
 	}
+	if len(line) > maxNagLineBytes {
+		// $ARGn$ repeated in a command can make a huge line: not a check.
+		return c
+	}
+	argv := shellSplit(line)
 	if len(argv) == 0 {
 		return c
 	}

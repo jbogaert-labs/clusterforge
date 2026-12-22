@@ -4,7 +4,9 @@ Every node runs a small `cf-agent`. This page covers installing it, how releases
 
 ## Install on a node
 
-Create an enrollment token in ClusterForge (Nodes → Add node). The dialog shows the exact command for your server. To install with a script you got from GitHub instead of from your server (recommended when you want to check the release yourself):
+A node needs 64-bit Linux with systemd (amd64 or arm64), or FreeBSD or TrueNAS, plus `curl` and root rights. On a minimal Debian, run `apt install curl` first; as root, leave out `sudo`.
+
+Create an enrollment token in ClusterForge (Nodes → Install agent). The dialog shows the exact command for your server. To install with a script you got from GitHub instead of from your server (recommended when you want to check the release yourself):
 
 ```sh
 curl -fsSLO https://github.com/jbogaert-labs/clusterforge/releases/download/vX.Y.Z/agent.sh
@@ -45,7 +47,7 @@ A server built without a signing key (your own build) offers unsigned agents. Th
 
 ### Enrolling a node again
 
-A general enrolment token (Nodes → Add node) only enrols new nodes, or nodes without an active agent. To enrol a node again that still has an agent, for example after reinstalling the machine, create a token for that node: Nodes → the node → Install agent. A general token used with the host name of such a node is refused.
+A general enrolment token (Nodes → Install agent) only enrols new nodes, or nodes without an active agent. To enrol a node again that still has an agent, for example after reinstalling the machine, create a token for that node: Nodes → the node → Install agent. A general token used with the host name of such a node is refused.
 
 ## What the agent changes on a node
 
@@ -62,6 +64,22 @@ On a **new installation** nothing else changes on a node by itself:
 When a baseline profile is set to *Automatic*, the agents apply it within about five minutes and repair drift every hour. SSH changes come with a rollback timer and a check that the agent and port 22 still answer. `PermitRootLogin prohibit-password` is only set when root has an `authorized_keys`, so whoever logs in as root with a password is never locked out; switching off password logins altogether is a separate opt-in that needs a key for root or a user with a login shell.
 
 Installations from before this default keep what they had (automatic baseline for LXC and VM, automatic Docker subnets, the same plugins on). Turn it off in the same places.
+
+## Uninstall
+
+Remove the agent from a node with the same script, as root:
+
+```sh
+sudo sh agent.sh --uninstall
+```
+
+Get `agent.sh` from your server (`https://<server>/install/agent.sh`) or from a release. It stops and removes `cf-agent.service` and `cf-agent-fault-clear.service`, `/usr/local/bin/cf-agent` and `/etc/clusterforge/` (with the enrolment).
+
+What stays:
+
+- `/var/lib/clusterforge/`: backups of files the agent changed (SSH, firewall, Docker), so you can still put them back by hand. Delete it when you no longer need it.
+- The changes ClusterForge made: installed packages, firewall rules, hardening settings and apps keep running.
+- The node in ClusterForge: delete it under Nodes, or enroll it again later.
 
 ## Signed releases
 

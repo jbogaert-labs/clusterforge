@@ -4,7 +4,9 @@ Elke node draait een kleine `cf-agent`. Deze pagina gaat over installeren, hoe r
 
 ## Installeren op een node
 
-Maak in ClusterForge een aanmeldtoken (Nodes → Node toevoegen). Het venster toont het exacte commando voor je server. Wil je installeren met een script van GitHub in plaats van van je server (aanbevolen als je de release zelf wilt nakijken):
+Een node heeft 64-bit Linux met systemd nodig (amd64 of arm64), of FreeBSD of TrueNAS, plus `curl` en rootrechten. Op een minimale Debian voer je eerst `apt install curl` uit; als root laat je `sudo` weg.
+
+Maak in ClusterForge een aanmeldtoken (Nodes → Agent installeren). Het venster toont het exacte commando voor je server. Wil je installeren met een script van GitHub in plaats van van je server (aanbevolen als je de release zelf wilt nakijken):
 
 ```sh
 curl -fsSLO https://github.com/jbogaert-labs/clusterforge/releases/download/vX.Y.Z/agent.sh
@@ -45,7 +47,7 @@ Een server die zonder sleutel gebouwd is (eigen build), biedt niet-ondertekende 
 
 ### Een node opnieuw aanmelden
 
-Een algemeen aanmeldtoken (Nodes → Node toevoegen) meldt alleen nieuwe nodes aan, of nodes zonder actieve agent. Wil je een node die nog een agent heeft opnieuw aanmelden, bijvoorbeeld na het herinstalleren van de machine, maak dan een token voor die node: Nodes → de node → Agent installeren. Een algemeen token met de hostname van zo'n node wordt geweigerd.
+Een algemeen aanmeldtoken (Nodes → Agent installeren) meldt alleen nieuwe nodes aan, of nodes zonder actieve agent. Wil je een node die nog een agent heeft opnieuw aanmelden, bijvoorbeeld na het herinstalleren van de machine, maak dan een token voor die node: Nodes → de node → Agent installeren. Een algemeen token met de hostname van zo'n node wordt geweigerd.
 
 ## Wat de agent op een node verandert
 
@@ -62,6 +64,22 @@ Bij een **nieuwe installatie** verandert er verder niets vanzelf op een node:
 Staat een baselineprofiel op *Automatisch*, dan passen de agents het binnen ongeveer vijf minuten toe en herstellen ze elk uur afwijkingen. SSH-wijzigingen krijgen een terugdraaitimer en een controle dat de agent en poort 22 nog antwoorden. `PermitRootLogin prohibit-password` komt er alleen als root een `authorized_keys` heeft, zodat wie als root met een wachtwoord inlogt nooit buitengesloten raakt; wachtwoorden helemaal uitzetten is een aparte keuze die een sleutel voor root of voor een gebruiker met login-shell vraagt.
 
 Installaties van vóór deze standaard houden wat ze hadden (automatische baseline voor LXC en VM, automatische Docker-subnetten, dezelfde plugins aan). Uitzetten doe je op dezelfde plaatsen.
+
+## Verwijderen
+
+Verwijder de agent van een node met hetzelfde script, als root:
+
+```sh
+sudo sh agent.sh --uninstall
+```
+
+Haal `agent.sh` van je server (`https://<server>/install/agent.sh`) of uit een release. Het stopt en verwijdert `cf-agent.service` en `cf-agent-fault-clear.service`, `/usr/local/bin/cf-agent` en `/etc/clusterforge/` (met de aanmelding).
+
+Wat blijft:
+
+- `/var/lib/clusterforge/`: kopieën van bestanden die de agent wijzigde (SSH, firewall, Docker), zodat je ze nog met de hand kunt terugzetten. Verwijder de map als je ze niet meer nodig hebt.
+- Wat ClusterForge veranderde: geïnstalleerde pakketten, firewallregels, verhardingsinstellingen en apps blijven draaien.
+- De node in ClusterForge: verwijder hem onder Nodes, of meld hem later opnieuw aan.
 
 ## Ondertekende releases
 

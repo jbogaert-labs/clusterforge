@@ -28,7 +28,7 @@
   "about.settings.docsUrl": "Documentatie-URL",
   "about.settings.imageRepo": "Image (zonder tag)",
   "about.settings.imageRepoHint": "Waar de releases staan, zoals ghcr.io/<org>/clusterforge-server. Leeg: {repo}.",
-  "about.settings.prereleases": "Ook voorversies tonen (zoals v1.2.0-rc1)",
+  "about.settings.prereleases": "Ook voorversies tonen (zoals v0.23.0-rc.1)",
   "about.settings.privacy": "Privacy: ClusterForge heeft geen telemetrie. De releasecheck is een anonieme GET op de releases-API die je hier instelt; er gaat niets over deze installatie mee. Laat de release-URL leeg en ClusterForge maakt hiervoor nooit verbinding naar buiten.",
   "about.settings.releaseUrl": "Release-URL",
   "about.settings.releaseUrlHint": "https://github.com/<org>/<repo>, <org>/<repo> of de volledige API-URL die op /releases eindigt (Gitea, Forgejo).",

@@ -28,7 +28,7 @@
   "about.settings.docsUrl": "Documentation URL",
   "about.settings.imageRepo": "Image (without tag)",
   "about.settings.imageRepoHint": "Where the releases are published, such as ghcr.io/<org>/clusterforge-server. Empty: {repo}.",
-  "about.settings.prereleases": "Also show pre-releases (such as v1.2.0-rc1)",
+  "about.settings.prereleases": "Also show pre-releases (such as v0.23.0-rc.1)",
   "about.settings.privacy": "Privacy: ClusterForge has no telemetry. The release check is an anonymous GET on the releases API you set here, nothing about this installation is sent. Leave the release URL empty and ClusterForge never connects out for this.",
   "about.settings.releaseUrl": "Release URL",
   "about.settings.releaseUrlHint": "https://github.com/<org>/<repo>, <org>/<repo>, or the full API URL ending in /releases (Gitea, Forgejo).",

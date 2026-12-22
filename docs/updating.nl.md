@@ -4,7 +4,7 @@ ClusterForge volgt [semantic versioning](https://semver.org/lang/nl/): een **pat
 
 ## Vanuit de webinterface (aangeraden)
 
-Instellingen → Over & updates toont de versie die draait, kijkt naar nieuwe releases (zodra je een release-URL instelt) en toont hun notes. **Bijwerken naar vX.Y.Z** doet dan:
+Instellingen → Over & updates toont de versie die draait, kijkt naar nieuwe releases (zodra je een release-URL instelt, zoals `https://github.com/jbogaert-labs/clusterforge`) en toont hun notes. **Bijwerken naar vX.Y.Z** doet dan:
 
 1. een dump van de database en een kopie van `.env` en het compose-bestand in `/root/cf-backup`,
 2. het nieuwe image en het compose-bestand van die versie ophalen,
@@ -27,7 +27,7 @@ Dat volgt `latest`. Staat in `.env` een vaste versie in `CF_IMAGE` (de webinterf
 
 ```sh
 cd /opt/clusterforge
-IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v1.3.0
+IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v0.22.0
 sudo docker run --rm --entrypoint /usr/local/bin/clusterforge-server "$IMAGE" update-script "$IMAGE" > update.sh
 sudo sh update.sh
 ```

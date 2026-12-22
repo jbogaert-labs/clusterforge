@@ -233,7 +233,7 @@ function VolTable({
                 {h}
               </th>
             ))}
-            <th className={thClass}>
+            <th className={`${thClass} relative`}>
               <span className="sr-only">{tr("common.acties")}</span>
             </th>
           </tr>

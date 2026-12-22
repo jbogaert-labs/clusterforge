@@ -78,7 +78,7 @@ On start the shipped templates move to version 3.7. Windows machines get the new
 
 ## [0.21.0] - 2026-12-21
 
-This release fixes most findings of an independent security review (see *Still open from the security review* below) and adds monitoring dashboards with a free layout, import from Nagios, an OData feed and scheduled CSV and Parquet exports for BI tools and a cluster group for Proxmox hosts.
+This release fixes most findings of a separate AI-assisted security review (see *Still open from the security review* below) and adds monitoring dashboards with a free layout, import from Nagios, an OData feed and scheduled CSV and Parquet exports for BI tools and a cluster group for Proxmox hosts.
 
 Migrations 00280 to 00284 run on start. **Update the agents** after the server (Nodes → *Update agents*): file sync keys are confined to their target directory, the agent can trust the server by its pinned key over HTTPS, and temperatures carry the sensor driver. Agents from before keep working with the updated server, also before they are updated. Then apply the templates once: on *ClusterForge zelf (HA)* this closes the metrics and log stores to other hosts, on PostgreSQL and media clusters it sets the cluster contract (SeaweedFS restarts, so plan a short window). Local sign-in and standalone installations are unchanged; see *Security* for the few cases that need a setting (reverse proxy addresses, an SSO issuer on `http://`, automatic fixes through import keys).
 

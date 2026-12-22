@@ -52,10 +52,13 @@ jobs:
             echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "list<<EOF"
             echo "$image:$REF"
+            # The same version without the leading v (0.22.0 next to v0.22.0).
+            echo "$image:${REF#v}"
             [ "$PRERELEASE" = true ] || echo "$image:latest"
             echo "EOF"
             echo "scanner<<EOF"
             echo "$image:$REF-scanner"
+            echo "$image:${REF#v}-scanner"
             [ "$PRERELEASE" = true ] || echo "$image:latest-scanner"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"

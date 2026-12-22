@@ -160,7 +160,7 @@ function Scope({ dc, base, label }: { dc: Datacenter; base: string; label: strin
                     <th className={thClass}>{tr("common.van_2")}</th>
                     <th className={thClass}>{tr("common.naar")}</th>
                     <th className={thClass}>{tr("common.opmerking")}</th>
-                    <th className={thClass}>
+                    <th className={`${thClass} relative`}>
                       <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>

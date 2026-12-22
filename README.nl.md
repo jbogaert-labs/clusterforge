@@ -69,16 +69,30 @@ Het script controleert je systeem, biedt aan Docker te installeren, maakt een `.
 Hetzelfde commando opnieuw uitvoeren werkt bij; je `.env` wordt nooit overschreven.
 Daarna vraagt het het eerste beheerdersaccount (dat bij de eerste aanmelding tweestapsverificatie instelt) en toont het de URL.
 
+Op een minimale Debian voer je eerst `apt install curl` uit; als root laat je `sudo` weg in de commando's van deze pagina en de documentatie.
+
+### Probeer het in 10 minuten
+
+Geen cluster en geen Proxmox nodig. Eén Linux-machine volstaat: een kleine VM, een LXC-container of een reserve-pc met 2 kernen en 2 GB RAM.
+
+1. Voer de installatieregel hierboven uit (ongeveer 3 minuten, vooral images downloaden).
+2. Open het adres dat het toont, meld je aan en stel tweestapsverificatie in.
+3. Ga naar *Nodes → Agent installeren* en voer het getoonde commando uit op dezelfde machine. De agent meldt zich binnen een minuut aan.
+4. Kijk rond: inventaris, pakketupdates, firewall- en verhardingscontroles, het beveiligingsoverzicht. Er verandert niets op de machine tot je op een knop drukt.
+5. Klaar? Verwijder alles met de stappen onder [Verwijderen](https://docs.jbogaert.be/clusterforge/nl/install/#verwijderen).
+
 ## Vereisten
 
 | | Minimum | Aanbevolen |
 |---|---|---|
 | CPU | 2 kernen (amd64 of arm64) | 2-4 kernen |
-| RAM | 1 GB | 2 GB |
+| RAM | 1,5 GB | 2 GB |
 | Schijf | 10 GB | 20 GB SSD |
 | Software | Docker met Compose v2 (het script kan Docker installeren) | Proxmox VE 8+ voor de beheerde nodes |
+| Proxmox-LXC | Unprivileged, met nesting en keyctl aan | |
+| Nodes (agent) | 64-bit Linux met systemd (of FreeBSD, TrueNAS) | |
 
-Gemeten in rust op een verse installatie: ongeveer 410 MB RAM en 1,1 GB schijf plus de images. Met alle optionele onderdelen aan (netwerkscanner, alle plugins, veel nodes): minimum 2 GB RAM en 20 GB, aanbevolen 4 kernen, 4 GB en 40 GB. Windows met Docker Desktop vraagt 4 GB RAM. Details: [Installatie](https://docs.jbogaert.be/clusterforge/nl/install/#vereisten).
+Gemeten op een verse installatie: ongeveer 480 MB RAM na 10 minuten en ongeveer 670 MB zodra er data in staat, plus 1,1 GB schijf en de images. Met alle optionele onderdelen aan (netwerkscanner, alle plugins, veel nodes): minimum 2 GB RAM en 20 GB, aanbevolen 4 kernen, 4 GB en 40 GB. Windows met Docker Desktop vraagt 4 GB RAM. Details: [Installatie](https://docs.jbogaert.be/clusterforge/nl/install/#vereisten).
 
 ## Andere manieren om te installeren
 

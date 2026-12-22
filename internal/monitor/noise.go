@@ -243,7 +243,7 @@ func (ms muteSet) reason(trigger uuid.UUID, h *engHost) string {
 		if m.cluster != nil && (h.clusterID == nil || *m.cluster != *h.clusterID) {
 			continue
 		}
-		r := "gedempt tot " + m.until.Format("2006-01-02 15:04")
+		r := suppressMuted + m.until.Format("2006-01-02 15:04")
 		if m.reason != "" {
 			r += ": " + m.reason
 		}

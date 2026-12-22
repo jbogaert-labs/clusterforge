@@ -126,7 +126,7 @@ func TestEngine(t *testing.T) {
 	}
 	step(time.Minute, map[string]string{"icmpping": "0", "net.tcp.service.perf[https]": "2"})
 	p = openNames()
-	if p["web-1 unreachable"].Severity != 4 || p["HTTPS slow (> 0.5s)"].Suppressed != "afhankelijk van {HOST.NAME} unreachable" {
+	if p["web-1 unreachable"].Severity != 4 || p["HTTPS slow (> 0.5s)"].Suppressed != "afhankelijk van web-1 unreachable" {
 		t.Fatalf("down: %+v", p)
 	}
 

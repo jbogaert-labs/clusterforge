@@ -28,6 +28,10 @@ package databases
 //   - Een replica die niet streaming zegt, meer dan PGReplicaLagBytes
 //     achterloopt en na PGReplicaReinitAfter niet ingelopen is, wordt ook
 //     opnieuw opgebouwd.
+//   - Aanvulling 22/12: met maar één replica zegt geen andere "streaming",
+//     en onder PGReplicaLagBytes viel een replica waarvan de WAL weg is
+//     (lang uit geweest) niet op. De agent leest het nu uit PostgreSQL
+//     (protocol.DBReplicationStopped).
 //   - Met Reinit (de server zet het op components.AutoReinit) maakt
 //     ClusterForge eerst een back-up van elke database op de primary, en
 //     meldt het daarna hoe het afliep.
@@ -73,6 +77,13 @@ type pgReplicaTrack struct {
 	lagStart *int64
 }
 
+// reset begint de wachttijd opnieuw; een gegeven alarm blijft gegeven.
+func (t *pgReplicaTrack) reset() {
+	if t != nil {
+		t.badSince, t.lagStart = time.Time{}, nil
+	}
+}
+
 type pgReinit struct {
 	node uuid.UUID
 	at   time.Time
@@ -112,6 +123,8 @@ func replicaProblem(m, leader pgMember, knowsStreaming bool) (reason string, stu
 	switch {
 	case p.State != "running" && p.State != "streaming":
 		return fmt.Sprintf("Patroni zegt %q in plaats van running", orDash(p.State)), true
+	case p.Replication == protocol.DBReplicationStopped:
+		return fmt.Sprintf("draait, maar krijgt geen WAL van %s; stond ze lang uit, dan is de WAL die ze mist daar al opgeruimd", leader.Hostname), true
 	case p.Replication != "" && p.Replication != "streaming":
 		return fmt.Sprintf("repliceert niet (%s)", p.Replication), true
 	case knowsStreaming && !streams(p):
@@ -141,6 +154,11 @@ func (st *pgReplicaState) step(key string, members []pgMember, now time.Time) []
 	// Zonder precies één gezonde leader zegt een replica niets; dat is een
 	// ander alarm (database_down).
 	if len(leaders) != 1 {
+		// De tijd zonder leader telt niet mee: na een uitval van alles krijgt
+		// een replica eerst de kans om weer aan te sluiten.
+		for _, m := range members {
+			st.nodes[m.NodeID].reset()
+		}
 		return nil
 	}
 	leader := leaders[0]
@@ -157,6 +175,8 @@ func (st *pgReplicaState) step(key string, members []pgMember, now time.Time) []
 	}
 	for _, m := range members {
 		if m.NodeID == leader.NodeID || !m.Fresh || m.Patroni.Role == "primary" {
+			// Ook de tijd dat de node zelf uit stond, telt niet mee.
+			st.nodes[m.NodeID].reset()
 			continue
 		}
 		t := st.nodes[m.NodeID]

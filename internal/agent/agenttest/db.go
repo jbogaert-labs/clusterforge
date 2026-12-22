@@ -200,6 +200,8 @@ type Postgres struct {
 	// Timeline is what PostgreSQL itself says (dbsql.PGTimeline); 0 gives
 	// no row.
 	Timeline int
+	// Receiver is wat dbsql.PGReceiver zegt; leeg geeft geen rij.
+	Receiver string
 	// Voor een verhuizing: de adressen die pg_hba.conf niet binnenlaat, of
 	// de server TLS kan, en de extensies die te installeren zijn (nil is
 	// een gewone lijst met pgcrypto, pg_trgm en uuid-ossp).
@@ -723,6 +725,10 @@ func (h *Host) runuser(args []string) ([]byte, error) {
 	case dbsql.PGTimeline:
 		if p.Timeline > 0 {
 			rows = [][]string{{strconv.Itoa(p.Timeline)}}
+		}
+	case dbsql.PGReceiver:
+		if p.Receiver != "" {
+			rows = [][]string{{p.Receiver}}
 		}
 	case dbsql.PGClients:
 		for _, c := range p.Clients {

@@ -195,3 +195,64 @@ func TestPGOrphanStepPatroniOwnsPostmaster(t *testing.T) {
 		}
 	}
 }
+
+// 22/12: de enige replica stond te lang uit en de leader ruimde de WAL op.
+// Geen andere replica zegt "streaming" en de achterstand is klein, dus dit
+// viel niet op. Ze komt nu vanzelf terug, en de leader blijft altijd staan.
+func TestPGReplicaWALGone(t *testing.T) {
+	lag := int64(200 << 20)
+	t0 := time.Date(2026, 12, 22, 4, 0, 0, 0, time.UTC)
+	leader := pgMember{NodeID: uuid.New(), Hostname: "db-1", Mode: SelfHealAuto, Fresh: true,
+		Patroni: protocol.DBPatroni{Role: "primary", State: "running", Timeline: 2}}
+	off := pgMember{NodeID: uuid.New(), Hostname: "db-2", Mode: SelfHealAuto,
+		Patroni: protocol.DBPatroni{Role: "replica", State: "running", Timeline: 2, Replication: "streaming"}}
+	on := off
+	on.Fresh, on.Patroni.Replication, on.Patroni.LagBytes = true, protocol.DBReplicationStopped, &lag
+	noLeader := leader
+	noLeader.Fresh = false
+
+	run := func(st *pgReplicaState, from, to int, members ...pgMember) (out []string) {
+		for m := from; m <= to; m++ {
+			for _, a := range st.step("k", members, t0.Add(time.Duration(m)*time.Minute)) {
+				out = append(out, a.Kind+":"+a.Member.Hostname)
+			}
+		}
+		return out
+	}
+	var st pgReplicaState
+	if got := run(&st, 0, 60, leader, off); len(got) != 0 {
+		t.Fatalf("node uit: %v", got)
+	}
+	if got := run(&st, 61, 70, leader, on); len(got) != 1 || got[0] != "alarm:db-2" {
+		t.Fatalf("eerste tien minuten: %v", got)
+	}
+	if got := run(&st, 71, 90, leader, on); len(got) != 1 || got[0] != "reinit:db-2" {
+		t.Fatalf("daarna één keer opnieuw opbouwen: %v", got)
+	}
+	ok := on
+	ok.Patroni.Replication = "streaming"
+	if got := run(&st, 91, 100, leader, ok); len(got) != 1 || got[0] != "resolved:db-2" {
+		t.Fatalf("weer gezond: %v", got)
+	}
+
+	// Zonder gezonde leader nooit, en die tijd telt daarna niet mee.
+	var st2 pgReplicaState
+	if got := run(&st2, 0, 60, noLeader, on); len(got) != 0 {
+		t.Fatalf("zonder leader: %v", got)
+	}
+	run(&st2, 61, 64, leader, on)
+	if got := run(&st2, 65, 120, noLeader, on); len(got) != 0 {
+		t.Fatalf("leader viel weg: %v", got)
+	}
+	if got := run(&st2, 121, 125, leader, on); len(got) != 0 {
+		t.Fatalf("meteen na de terugkeer van de leader: %v", got)
+	}
+
+	// Op melden: alleen het alarm.
+	var st3 pgReplicaState
+	manual := on
+	manual.Mode = SelfHealNotify
+	if got := run(&st3, 0, 60, leader, manual); len(got) != 1 || got[0] != "alarm:db-2" {
+		t.Fatalf("melden: %v", got)
+	}
+}

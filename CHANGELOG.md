@@ -13,6 +13,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 ### Fixed
 
 - **Templates: a tag moved upstream no longer blocks Apply.** The media platform, camera, ModLab and Lokale AI scripts now fetch with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag") and the update failed on every node that still had the old tag. A test now checks every shipped template for `git fetch --tags` without `--force`.
+- **Monitoring: false split-brain and "service stopped" alarms on ClusterForge HA.** `cf.vrrp.vips`, `cf.vip.main` and `cf.vrrp.vip.nodes.max` counted the VIPs in each node's keepalived configuration, which lists every VIP of the cluster on every node. So all nodes seemed to carry all VIPs: *VIP on more than one node (split-brain)* opened, and standby nodes were expected to run the ClusterForge service. The items now count only configured VIPs that are actually on one of the node's interfaces, as the cluster page already did.
 
 ## [0.22.0] - 2026-12-21
 

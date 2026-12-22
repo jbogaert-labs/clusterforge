@@ -15,14 +15,19 @@ import (
 func TestVIPItems(t *testing.T) {
 	cluster := uuid.New()
 	n1, n2, n3 := uuid.New(), uuid.New(), uuid.New()
-	ka := func(vips ...string) *protocol.Keepalived { return &protocol.Keepalived{Active: "active", VIPs: vips} }
+	// Every node has both VIPs in its keepalived configuration; only the
+	// MASTER of a VIP has its address on an interface.
+	ka := &protocol.Keepalived{Active: "active", VIPs: []string{"192.0.2.154/24", "192.0.2.155/24"}}
+	on := func(addrs ...string) []protocol.Interface {
+		return []protocol.Interface{{Name: "eth0", Up: true, Addresses: append([]string{"192.0.2.10/24"}, addrs...)}}
+	}
 	server := func(status string) *protocol.Docker {
 		return &protocol.Docker{Projects: []protocol.ComposeProject{{Name: "cf-clusterforge", Status: status}}}
 	}
 	facts := map[uuid.UUID]*protocol.Facts{
-		n1: {Keepalived: ka("192.0.2.154/24"), Docker: server("running(1)")},
-		n2: {Keepalived: ka(), Docker: server("exited(1)")},
-		n3: {Keepalived: ka("192.0.2.155/24"), Docker: server("created(1)")},
+		n1: {Keepalived: ka, Interfaces: on("192.0.2.154/32"), Docker: server("running(1)")},
+		n2: {Keepalived: ka, Interfaces: on(), Docker: server("exited(1)")},
+		n3: {Keepalived: ka, Interfaces: on("192.0.2.155/32"), Docker: server("created(1)")},
 	}
 	r := &builtinRun{s: &Service{}, now: time.Now(), factsCache: facts,
 		vipCache: map[uuid.UUID]*clusterVIPs{cluster: {main: "192.0.2.154", nodes: []uuid.UUID{n1, n2, n3}}}}
@@ -36,6 +41,8 @@ func TestVIPItems(t *testing.T) {
 	for _, id := range []uuid.UUID{n1, n2, n3} {
 		check(id, "cf.vrrp.vip.nodes.max", "1")
 	}
+	check(n1, "cf.vrrp.vips", "1")
+	check(n2, "cf.vrrp.vips", "0")
 	check(n1, "cf.vip.main", "1")
 	check(n2, "cf.vip.main", "0")
 	check(n3, "cf.vip.main", "0") // carries the database VIP, not the main one
@@ -44,7 +51,7 @@ func TestVIPItems(t *testing.T) {
 	check(n3, "cf.docker.project.standby[cf-clusterforge]", "1")
 
 	// The same VIP on two nodes is a split-brain.
-	facts[n2].Keepalived = ka("192.0.2.154")
+	facts[n2].Interfaces = on("192.0.2.154/32")
 	r.factsCache = facts
 	check(n1, "cf.vrrp.vip.nodes.max", "2")
 

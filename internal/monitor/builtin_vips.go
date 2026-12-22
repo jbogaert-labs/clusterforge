@@ -83,15 +83,33 @@ func vipAddr(s string) string {
 	return a.Unmap().String()
 }
 
-// carried gives the VIP addresses a node carries now.
+// carried gives the VIP addresses a node carries now: the VIPs in its
+// keepalived configuration that are on one of its interfaces. Every node of
+// a cluster has all VIPs in its configuration; only the node that is MASTER
+// for a VIP has the address.
 func carried(f *protocol.Facts) []string {
 	var out []string
 	if f == nil || f.Keepalived == nil {
 		return out
 	}
+	configured := map[string]bool{}
 	for _, v := range f.Keepalived.VIPs {
-		if a := vipAddr(v); a != "" && !slices.Contains(out, a) {
-			out = append(out, a)
+		if a := vipAddr(v); a != "" {
+			configured[a] = true
+		}
+	}
+	for _, in := range f.Keepalived.Instances {
+		for _, v := range in.VIPs {
+			if a := vipAddr(v); a != "" {
+				configured[a] = true
+			}
+		}
+	}
+	for _, iface := range f.Interfaces {
+		for _, addr := range iface.Addresses {
+			if a := vipAddr(addr); a != "" && configured[a] && !slices.Contains(out, a) {
+				out = append(out, a)
+			}
 		}
 	}
 	return out

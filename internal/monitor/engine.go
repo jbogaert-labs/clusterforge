@@ -393,6 +393,16 @@ func (s *Service) RunEngine(ctx context.Context) {
 		s.eng.mu.Unlock()
 		t := time.NewTicker(Round)
 		for ctx.Err() == nil {
+			// The lock lives on one connection. When that connection is gone
+			// (a restart of PostgreSQL, a failover, a killed backend) the
+			// lock is gone too, and another node may run the engine: stop
+			// and take the lock again before the next round.
+			if !lockHeld(ctx, conn) {
+				if ctx.Err() == nil {
+					s.log.Warn("monitoring: slot van de engine kwijt; opnieuw nemen")
+				}
+				break
+			}
 			start := time.Now()
 			if err := s.Tick(ctx, start); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: ronde mislukt", "err", err)
@@ -432,6 +442,18 @@ func (s *Service) RunEngine(ctx context.Context) {
 		_, _ = conn.Exec(context.Background(), `SELECT pg_advisory_unlock(hashtext('cf-monitor-engine'))`)
 		conn.Release()
 	}
+}
+
+// lockHeld says whether conn still holds the advisory lock of the engine.
+func lockHeld(ctx context.Context, conn interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}) bool {
+	c, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var held bool
+	err := conn.QueryRow(c, `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted
+		AND pid = pg_backend_pid() AND objid = hashtext('cf-monitor-engine')::oid)`).Scan(&held)
+	return err == nil && held
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) {

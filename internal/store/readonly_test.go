@@ -81,3 +81,30 @@ func TestReadOnlyMonitor(t *testing.T) {
 		t.Fatalf("schrijven na herstel: %v", err)
 	}
 }
+
+// The work that waits for a writable database (the migrations) gets the
+// context of the caller, not the five seconds of one check.
+func TestOnWritableNoDeadline(t *testing.T) {
+	base := os.Getenv("CF_TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("CF_TEST_DATABASE_URL is niet gezet")
+	}
+	ctx := context.Background()
+	pool, err := store.Open(ctx, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	m := store.NewReadOnlyMonitor(pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	m.MarkReadOnly()
+	var ran, deadline atomic.Bool
+	m.OnWritable(func(ctx context.Context) {
+		_, has := ctx.Deadline()
+		ran.Store(true)
+		deadline.Store(has)
+	})
+	m.Check(ctx)
+	if !ran.Load() || deadline.Load() {
+		t.Fatalf("ran %v, with a deadline %v", ran.Load(), deadline.Load())
+	}
+}

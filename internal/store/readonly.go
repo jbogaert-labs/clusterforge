@@ -81,8 +81,8 @@ func (m *ReadOnlyMonitor) MarkReadOnly() {
 const readOnlyQuery = `SELECT pg_is_in_recovery() OR current_setting('transaction_read_only') = 'on'`
 
 // Check kijkt nu of de database kan schrijven en past de stand aan.
-func (m *ReadOnlyMonitor) Check(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+func (m *ReadOnlyMonitor) Check(parent context.Context) {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 	var ro bool
 	if err := m.pool.QueryRow(ctx, readOnlyQuery).Scan(&ro); err != nil {
@@ -109,8 +109,10 @@ func (m *ReadOnlyMonitor) Check(ctx context.Context) {
 		m.mu.Lock()
 		fs := append([]func(context.Context){}, m.onWritable...)
 		m.mu.Unlock()
+		// The callbacks get the context of the caller, not the 5 seconds
+		// of this check: a migration can take longer.
 		for _, f := range fs {
-			f(ctx)
+			f(parent)
 		}
 	}
 }

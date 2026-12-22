@@ -10933,5 +10933,6 @@
 "de host wordt nu door ClusterForge bewaakt": "the host is now monitored by ClusterForge",
 "meldingen: te veel gebeurtenissen in één ronde; de oudste zijn overgeslagen": "notifications: too many events in one round; the oldest were skipped",
 "monitoring: gesloten probleem bewaren mislukt": "monitoring: saving a closed problem failed",
-"monitoring: gesloten probleem vergeten mislukt": "monitoring: forgetting a closed problem failed"
+"monitoring: gesloten probleem vergeten mislukt": "monitoring: forgetting a closed problem failed",
+"migraties na alleen-lezen klaar": "migrations after read-only done"
 }

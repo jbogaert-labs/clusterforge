@@ -23,6 +23,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -324,10 +325,35 @@ func serve() error {
 	roMon.Check(ctx)
 	if roMon.ReadOnly() {
 		log.Warn("de database laat alleen lezen toe: de server start in alleen-lezen; migraties volgen zodra de primary terug is")
-		roMon.OnWritable(func(ctx context.Context) {
-			if err := store.Migrate(ctx, pool); err != nil {
-				log.Error("migraties na alleen-lezen", "err", err)
+		var migrating atomic.Bool
+		roMon.OnWritable(func(context.Context) {
+			if migrating.Swap(true) {
+				return
 			}
+			// In the background, with the context of the server and new
+			// attempts: a migration can take longer than one check, and the
+			// database can turn read-only again in between.
+			go func() {
+				defer migrating.Store(false)
+				wait := 5 * time.Second
+				for attempt := 1; ; attempt++ {
+					err := migrateRetry(ctx, log, pool)
+					if err == nil {
+						log.Info("migraties na alleen-lezen klaar")
+						return
+					}
+					log.Error("migraties na alleen-lezen", "poging", attempt, "err", err)
+					if attempt >= 10 {
+						return
+					}
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(wait):
+					}
+					wait = min(wait*2, dbRetryMax)
+				}
+			}()
 		})
 	} else if err := migrateRetry(ctx, log, pool); err != nil {
 		return err

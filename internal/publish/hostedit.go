@@ -18,7 +18,8 @@ import (
 func keepSnippet(current, own string) (string, error) {
 	own = strings.TrimSpace(strings.ReplaceAll(own, "\r\n", "\n"))
 	if strings.Contains(own, snippetBegin) || strings.Contains(own, snippetEnd) || strings.Contains(own, themeBegin) || strings.Contains(own, themeEnd) ||
-		strings.Contains(own, extrasBegin) || strings.Contains(own, extrasEnd) || strings.Contains(own, appBegin) || strings.Contains(own, appEnd) {
+		strings.Contains(own, extrasBegin) || strings.Contains(own, extrasEnd) || strings.Contains(own, appBegin) || strings.Contains(own, appEnd) ||
+		strings.Contains(own, edgeBegin) || strings.Contains(own, edgeEnd) {
 		return "", invalid("de blokken van ClusterForge horen niet in je eigen Advanced; zet Authentik aan of uit met de knop en het thema via Sjabloon")
 	}
 	var blocks []string
@@ -38,7 +39,7 @@ func keepSnippet(current, own string) (string, error) {
 	if len(blocks) > 0 && locationRoot.MatchString(own) {
 		return "", invalid("een eigen 'location /' botst met het blok van ClusterForge op deze host (forward auth of sjabloon). Zet het in het sjabloon, of zet de host in Sjabloon op \"geen thema\" en Authentik uit")
 	}
-	return joinBlocks(append([]string{appBlock(current), own}, blocks...)...), nil
+	return joinBlocks(append([]string{edgeBlock(current), appBlock(current), own}, blocks...)...), nil
 }
 
 // planDomains controleert nieuwe namen voor een host. Staat er in Authentik

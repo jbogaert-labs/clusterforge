@@ -746,6 +746,12 @@ func serve() error {
 	pub.DNS = cfl
 	csec.ExtraWhitelist = func(ctx context.Context, n crowdsec.Node) []string { return cfl.Whitelist(ctx, n.NodeID) }
 	csec.IsNPM = cfl.IsNPMNode
+	pub.Edge = func(ctx context.Context) (bool, string) {
+		if !plg.Enabled("crowdsec") {
+			return false, "plugin"
+		}
+		return csec.EdgeReady(ctx)
+	}
 	// Fase 48: een losse installatie vervangen door een cluster en de oude
 	// later opruimen.
 	rpl := replace.NewService(pool, ev, log, runner, &noderun.Runner{Bus: bus})

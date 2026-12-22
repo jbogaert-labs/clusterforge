@@ -10930,5 +10930,14 @@
 "%s bevestigde het probleem op %s. %s": "%s acknowledged the problem on %s. %s",
 "deze site gebruikt geen https": "this site does not use https",
 "Blokkeren op echt bezoekersadres aan- of uitgezet": "Blocking by real visitor address turned on or off",
-"Blokkeerbestand voor NPM niet bijgewerkt": "Block file for NPM not updated"
+"Blokkeerbestand voor NPM niet bijgewerkt": "Block file for NPM not updated",
+"blokkeren op echt bezoekersadres vraagt de plugin CrowdSec": "blocking by real visitor address needs the CrowdSec plugin",
+"blokkeren op echt bezoekersadres is nog niet klaar op alle NPM-nodes (%s); zet het eerst aan op de pagina CrowdSec": "blocking by real visitor address is not ready on every NPM node yet (%s); turn it on first on the CrowdSec page",
+"Blokkeren op echt bezoekersadres aanzetten": "Turn on blocking by real visitor address",
+"Blokkeren op echt bezoekersadres uitzetten": "Turn off blocking by real visitor address",
+"%s: bezoekers met een ban van CrowdSec krijgen 403": "%s: visitors with a CrowdSec ban get 403",
+"%s: niet meer blokkeren op echt bezoekersadres": "%s: no longer block by real visitor address",
+"geen host om aan te passen: alle gekozen hosts blokkeren al": "no host to change: every chosen host blocks already",
+"geen host om aan te passen: geen enkele gekozen host blokkeert": "no host to change: none of the chosen hosts blocks",
+"%d hosts blijven zoals ze zijn": "%d hosts stay as they are"
 }

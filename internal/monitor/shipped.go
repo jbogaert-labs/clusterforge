@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "3.8"
+const shippedVersion = "3.9"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -140,10 +140,11 @@ func shippedTemplates() []shippedTemplate {
 					}},
 					ItemPrototypes: []ItemInput{
 						{Key: "systemd.unit.info[{#UNIT.NAME},ActiveState]", Name: "{#UNIT.NAME}: toestand", Type: "agent", ValueType: "char", Delay: "5m"},
+						{Key: "systemd.unit.info[{#UNIT.NAME},Result]", Name: "{#UNIT.NAME}: resultaat", Type: "agent", ValueType: "char", Delay: "5m"},
 					},
 					TriggerPrototypes: []TriggerInput{
-						trig("{#UNIT.NAME} draait niet", "count(/"+ln+"/systemd.unit.info[{#UNIT.NAME},ActiveState],#2,\"regexp\",\"^(active|activating|reloading)$\")=0 and count(/"+ln+"/systemd.unit.info[{#UNIT.NAME},ActiveState],#2)=2", 3,
-							"De dienst staat aan bij het opstarten (enabled) maar draait al twee metingen na elkaar niet: gestopt, gecrasht of nooit gestart. Hoort hij niet te draaien? Schakel hem uit (systemctl disable) of zet hem in {$CF.UNIT.IGNORE}.", "Agent meldt zich niet"),
+						trig("{#UNIT.NAME} draait niet", "count(/"+ln+"/systemd.unit.info[{#UNIT.NAME},ActiveState],#2,\"regexp\",\"^(active|activating|reloading)$\")=0 and count(/"+ln+"/systemd.unit.info[{#UNIT.NAME},ActiveState],#2)=2 and last(/"+ln+"/systemd.unit.info[{#UNIT.NAME},Result])<>\"exec-condition\"", 3,
+							"De dienst staat aan bij het opstarten (enabled) maar draait al twee metingen na elkaar niet: gestopt, gecrasht of nooit gestart. Een dienst die zijn eigen startcontrole (ExecCondition) bewust tegenhoudt, zoals op een stand-by-node, telt niet. Hoort hij niet te draaien? Schakel hem uit (systemctl disable) of zet hem in {$CF.UNIT.IGNORE}.", "Agent meldt zich niet"),
 					}},
 				{Key: "cf.docker.discovery", Name: "Compose-projecten", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					ItemPrototypes: []ItemInput{

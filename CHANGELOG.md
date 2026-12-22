@@ -29,6 +29,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **PostgreSQL: `no pg_hba.conf entry for replication connection from host "::1"`.** The configuration of Patroni allows its own replication connection over 127.0.0.1 and ::1, and a test now keeps it that way. A cluster that was deployed before this rule existed gets it with *Apply again* on the database of the cluster; PostgreSQL does not restart for it.
 - **PostgreSQL: a replica that was off for too long comes back by itself.** When the primary has already removed the WAL a replica needs, it kept running without replicating, and with a single replica nobody noticed. ClusterForge now sees it, raises an alarm and rebuilds the replica after 10 minutes: never the leader, only with a healthy leader, and after a backup. Needs the agent update.
 - **Media platform: a paused film no longer stops behind Nginx Proxy Manager.** Every proxy host that points to a media cluster gets `send_timeout 4h;` in its own block in *Advanced*. Lines you added yourself stay, and your own `send_timeout` wins. New hosts get it at once, existing ones with the next change or through *Scan* on the Publishing page.
 - **Simultaneous rollouts no longer block each other.** Every rollout held a job slot while it waited for its own database job; with as many rollouts as slots nothing moved any more. A job that waits for its own follow-up job now runs it in its own slot. The same goes for a series of updates.

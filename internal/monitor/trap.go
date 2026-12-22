@@ -60,6 +60,9 @@ type TrapBatch struct {
 	// scope monitor.send (POST /api/v1/monitor/sender). Never set from what
 	// a proxy hands in; the binary sender protocol has no login.
 	Authenticated bool `json:"-"`
+	// Scope limits the hosts the caller may send values for; nil is every
+	// host.
+	Scope *Scope `json:"-"`
 	// CertSerial and CertHost name the client certificate the values came
 	// with over TLS (sendercert.go): the proxy checked it against the
 	// sender CA, the server checks that it is not revoked and that it
@@ -117,7 +120,9 @@ func (s *Service) IngestTrap(ctx context.Context, b TrapBatch) (TrapResult, erro
 	}
 	byName := map[string]*engHost{}
 	for _, h := range cfg.hosts {
-		byName[strings.ToLower(h.name)] = h
+		if b.Scope.allowsEngine(h) {
+			byName[strings.ToLower(h.name)] = h
+		}
 	}
 	src, _ := netip.ParseAddr(strings.TrimSpace(b.Source))
 	// A batch with a certificate counts only for the host it was issued

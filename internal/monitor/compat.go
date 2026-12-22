@@ -63,6 +63,9 @@ type CompatCaller struct {
 	Name string
 	// CanAck allows event.acknowledge.
 	CanAck bool
+	// Scope limits the hosts and problems the caller sees and may
+	// acknowledge; nil is everything.
+	Scope *Scope
 }
 
 // compatNS is the namespace for derived ids.
@@ -114,6 +117,9 @@ type compatQuery struct {
 	MinSeverity any   `json:"min_severity"`
 	Ack         *bool `json:"acknowledged"`
 	MonitoredOn bool  `json:"monitored"`
+
+	// scope is that of the caller.
+	scope *Scope
 }
 
 // strList reads a parameter that is a string, a number or a list of them.
@@ -291,7 +297,7 @@ var compatValueTypes = map[string]string{"float": "0", "char": "1", "log": "2", 
 
 // CompatCall answers one call of the compatible API.
 func (s *Service) CompatCall(ctx context.Context, caller CompatCaller, method string, params json.RawMessage) (any, error) {
-	var q compatQuery
+	q := compatQuery{scope: caller.Scope}
 	if m := strings.TrimSpace(string(params)); m != "" && m != "null" && m != "[]" {
 		if err := json.Unmarshal(params, &q); err != nil && method != "event.acknowledge" {
 			return nil, compatParams("params must be an object: " + err.Error())
@@ -343,7 +349,7 @@ func hostGroup(h Host) (string, string) {
 }
 
 func (s *Service) compatGroups(ctx context.Context, q *compatQuery) (any, error) {
-	hosts, err := s.ListHosts(ctx)
+	hosts, err := s.HostsIn(ctx, q.scope)
 	if err != nil {
 		return nil, err
 	}
@@ -389,7 +395,7 @@ func filterIDs(raw json.RawMessage) (map[string]bool, bool) {
 }
 
 func (s *Service) compatHosts(ctx context.Context, q *compatQuery) (any, error) {
-	hosts, err := s.ListHosts(ctx)
+	hosts, err := s.HostsIn(ctx, q.scope)
 	if err != nil {
 		return nil, err
 	}
@@ -535,14 +541,14 @@ func (s *Service) compatTemplates(ctx context.Context, q *compatQuery) (any, err
 	}
 	ids, byID := filterIDs(q.TemplateIDs)
 	var onHosts map[string]bool
-	if hostIDs, byHost := filterIDs(q.HostIDs); byHost {
-		hosts, err := s.ListHosts(ctx)
+	if hostIDs, byHost := filterIDs(q.HostIDs); byHost || q.scope.Restricted() {
+		hosts, err := s.HostsIn(ctx, q.scope)
 		if err != nil {
 			return nil, err
 		}
 		onHosts = map[string]bool{}
 		for _, h := range hosts {
-			if hostIDs[h.ID.String()] {
+			if !byHost || hostIDs[h.ID.String()] {
 				for _, n := range h.Templates {
 					onHosts[n] = true
 				}
@@ -583,14 +589,14 @@ type compatItem struct {
 
 // compatItemList gives the items of the hosts in the query, sorted by host
 // and key.
-func (s *Service) compatItemList(ctx context.Context, hostFilter map[string]bool) (*engConfig, []compatItem, error) {
+func (s *Service) compatItemList(ctx context.Context, sc *Scope, hostFilter map[string]bool) (*engConfig, []compatItem, error) {
 	cfg, err := s.loadConfig(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	var out []compatItem
 	for _, h := range cfg.hosts {
-		if h.isCluster || (hostFilter != nil && !hostFilter[h.id.String()]) {
+		if h.isCluster || !sc.allowsEngine(h) || (hostFilter != nil && !hostFilter[h.id.String()]) {
 			continue
 		}
 		hi := cfg.hostItems(h)
@@ -611,7 +617,7 @@ func (s *Service) compatItems(ctx context.Context, q *compatQuery) (any, error) 
 	if !byHost {
 		hostIDs = nil
 	}
-	_, items, err := s.compatItemList(ctx, hostIDs)
+	_, items, err := s.compatItemList(ctx, q.scope, hostIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -697,7 +703,7 @@ func (s *Service) compatHistory(ctx context.Context, q *compatQuery) (any, error
 	if !byHost {
 		hostIDs = nil
 	}
-	_, items, err := s.compatItemList(ctx, hostIDs)
+	_, items, err := s.compatItemList(ctx, q.scope, hostIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -812,7 +818,7 @@ func (s *Service) compatTriggers(ctx context.Context, q *compatQuery) (any, erro
 	minSev, hasMin := anyInt(q.MinSeverity)
 	out := []map[string]any{}
 	for _, h := range cfg.hosts {
-		if h.isCluster || (byHost && !hostIDs[h.id.String()]) {
+		if h.isCluster || !q.scope.allowsEngine(h) || (byHost && !hostIDs[h.id.String()]) {
 			continue
 		}
 		for _, t := range cfg.triggers {
@@ -852,6 +858,32 @@ func (s *Service) compatTriggers(ctx context.Context, q *compatQuery) (any, erro
 	return q.finish(out, "hosts"), nil
 }
 
+// problemsOfClusters is the condition that limits problems p to the clusters
+// in parameter n: those of their nodes and of the clusters themselves.
+func problemsOfClusters(n int) string {
+	ids := "ANY($" + strconv.Itoa(n) + "::uuid[])"
+	return ` AND (p.host_id IN (SELECT sh.id FROM mon_hosts sh JOIN nodes sn ON sn.id = sh.node_id WHERE sn.cluster_id = ` + ids + `)
+		OR (p.host_id IS NULL AND p.cluster_id = ` + ids + `))`
+}
+
+// within says whether a maintenance window covers one of the hosts, and
+// gives it with only those of its hosts.
+func (m Maintenance) within(hosts []Host) (Maintenance, bool) {
+	covered := false
+	ids := []uuid.UUID{}
+	for _, h := range hosts {
+		switch {
+		case slices.Contains(m.HostIDs, h.ID):
+			ids = append(ids, h.ID)
+			covered = true
+		case (&Scope{HostTags: m.HostTags, ClusterIDs: m.ClusterIDs, restricted: true}).AllowsHost(h):
+			covered = true
+		}
+	}
+	m.HostIDs = ids
+	return m, covered
+}
+
 func boolString(b bool) string {
 	if b {
 		return "1"
@@ -875,6 +907,10 @@ func (s *Service) compatProblems(ctx context.Context, q *compatQuery, events boo
 	if n, ok := anyInt(q.TimeTill); ok {
 		args = append(args, time.Unix(n, 0))
 		where += ` AND p.opened_at <= $` + strconv.Itoa(len(args))
+	}
+	if q.scope.Restricted() {
+		args = append(args, q.scope.ClusterIDs)
+		where += problemsOfClusters(len(args))
 	}
 	args = append(args, 1000)
 	list, err := s.listProblems(ctx, where+` ORDER BY p.opened_at DESC LIMIT $`+strconv.Itoa(len(args)), args...)
@@ -973,9 +1009,21 @@ func (s *Service) compatMaintenances(ctx context.Context, q *compatQuery) (any, 
 	if err != nil {
 		return nil, err
 	}
+	var hosts []Host
+	if q.scope.Restricted() {
+		if hosts, err = s.HostsIn(ctx, q.scope); err != nil {
+			return nil, err
+		}
+	}
 	ids, byID := filterIDs(q.MaintIDs)
 	out := []map[string]any{}
 	for _, m := range list {
+		if q.scope.Restricted() {
+			var covered bool
+			if m, covered = m.within(hosts); !covered {
+				continue
+			}
+		}
 		if byID && !ids[m.ID.String()] {
 			continue
 		}
@@ -1044,6 +1092,15 @@ func (s *Service) compatAcknowledge(ctx context.Context, caller CompatCaller, pa
 		id, err := uuid.Parse(raw)
 		if err != nil {
 			return nil, compatParams("unknown event " + raw)
+		}
+		if caller.Scope.Restricted() {
+			own, err := s.listProblems(ctx, `p.id = $1`+problemsOfClusters(2)+` LIMIT 1`, id, caller.Scope.ClusterIDs)
+			if err != nil {
+				return nil, err
+			}
+			if len(own) == 0 {
+				return nil, compatParams("unknown event " + raw)
+			}
 		}
 		if _, err := s.AckProblem(ctx, caller.Actor, nil, caller.Name, id, message, action&compatActClose != 0); err != nil {
 			var ve *ValidationError

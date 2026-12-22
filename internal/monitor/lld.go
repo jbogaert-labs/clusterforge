@@ -231,11 +231,11 @@ func scanRule(row pgx.Row) (DiscoveryRule, error) {
 	r.Filter.Conditions = []LLDCondition{}
 	r.Overrides = []LLDOverride{}
 	unjs(overrides, &r.Overrides)
-	unjs(params, &r.Params)
+	unjsParams(params, &r.Params)
 	unjs(pre, &r.Preprocessing)
 	unjs(paths, &r.MacroPaths)
 	unjs(filter, &r.Filter)
-	unjs(items, &r.ItemPrototypes)
+	unjsPrototypes(items, &r.ItemPrototypes)
 	unjs(triggers, &r.TriggerPrototypes)
 	return r, nil
 }
@@ -271,8 +271,8 @@ func (s *Service) CreateDiscoveryRule(ctx context.Context, actor events.Actor, t
 	r, err := scanRule(s.pool.QueryRow(ctx, `INSERT INTO mon_discovery_rules (template_id, key, name, type, delay, lifetime, master_key, params,
 		preprocessing, macro_paths, filter, item_prototypes, trigger_prototypes, description, enabled, overrides)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING `+ruleCols,
-		templateID, in.Key, in.Name, in.Type, in.Delay, in.Lifetime, in.MasterKey, js(in.Params), js(in.Preprocessing),
-		js(in.MacroPaths), js(in.Filter), js(in.ItemPrototypes), js(in.TriggerPrototypes), in.Description, enabled, js(in.Overrides)))
+		templateID, in.Key, in.Name, in.Type, in.Delay, in.Lifetime, in.MasterKey, jsParams(in.Params), js(in.Preprocessing),
+		js(in.MacroPaths), js(in.Filter), jsPrototypes(in.ItemPrototypes), js(in.TriggerPrototypes), in.Description, enabled, js(in.Overrides)))
 	if err != nil {
 		return r, dbErr(err)
 	}
@@ -291,8 +291,8 @@ func (s *Service) UpdateDiscoveryRule(ctx context.Context, actor events.Actor, i
 	r, err := scanRule(s.pool.QueryRow(ctx, `UPDATE mon_discovery_rules SET key = $2, name = $3, type = $4, delay = $5, lifetime = $6,
 		master_key = $7, params = $8, preprocessing = $9, macro_paths = $10, filter = $11, item_prototypes = $12,
 		trigger_prototypes = $13, description = $14, enabled = $15, overrides = $16 WHERE id = $1 RETURNING `+ruleCols,
-		id, in.Key, in.Name, in.Type, in.Delay, in.Lifetime, in.MasterKey, js(in.Params), js(in.Preprocessing),
-		js(in.MacroPaths), js(in.Filter), js(in.ItemPrototypes), js(in.TriggerPrototypes), in.Description, enabled, js(in.Overrides)))
+		id, in.Key, in.Name, in.Type, in.Delay, in.Lifetime, in.MasterKey, jsParams(in.Params), js(in.Preprocessing),
+		js(in.MacroPaths), js(in.Filter), jsPrototypes(in.ItemPrototypes), js(in.TriggerPrototypes), in.Description, enabled, js(in.Overrides)))
 	if err != nil {
 		return r, dbErr(err)
 	}
@@ -1045,7 +1045,7 @@ func (s *Service) writeDiscovered(ctx context.Context, cfg *engConfig, h *engHos
 				description = $15, enabled = $16, lost_at = NULL
 				WHERE mon_items.discovered_by = $17`,
 			h.id, it.Key, it.Name, it.Type, it.ValueType, it.Delay, it.History, it.Trends, it.Units, it.MasterKey,
-			js(it.Params), js(it.Preprocessing), it.ValueMap, js(it.Tags), it.Description, enabled, r.ID); err != nil {
+			jsParams(it.Params), js(it.Preprocessing), it.ValueMap, js(it.Tags), it.Description, enabled, r.ID); err != nil {
 			return fmt.Errorf("item %s: %w", it.Key, dbErr(err))
 		}
 	}

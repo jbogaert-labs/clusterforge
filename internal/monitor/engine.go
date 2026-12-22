@@ -187,7 +187,7 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 			rows.Close()
 			return nil, err
 		}
-		unjs(macros, &h.macros)
+		unjsMacros(macros, &h.macros)
 		unjs(tags, &h.tags)
 		// A node that is decommissioned drops out everywhere.
 		if h.lifecycle == "decommissioned" {
@@ -212,7 +212,7 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 			rows.Close()
 			return nil, err
 		}
-		unjs(macros, &t.macros)
+		unjsMacros(macros, &t.macros)
 		unjs(vms, &t.valueMaps)
 		cfg.templates[t.id] = t
 	}
@@ -258,7 +258,7 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 			rows.Close()
 			return nil, err
 		}
-		unjs(params, &it.params)
+		unjsParams(params, &it.params)
 		unjs(pre, &it.pre)
 		cfg.items = append(cfg.items, it)
 	}

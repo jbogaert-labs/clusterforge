@@ -29,7 +29,7 @@ Sign-in throttling counts failed attempts per user name and address together: 10
 ## Accounts and secrets
 
 - Every account signs in with a password and can (admins: should) use two-factor authentication. Single sign-on through OIDC is an addition; the local login keeps working.
-- `.env` holds the database password and `CF_MASTER_KEY`, which encrypts stored secrets such as Proxmox and Git tokens. The installers make it readable only by its owner. Keep a copy outside the machine, but never in an unencrypted backup that leaves your network.
+- `.env` holds the database password and `CF_MASTER_KEY`, which encrypts stored secrets such as Proxmox and Git tokens, the key of the agent connection (NATS), the CA of the sender protocol and the passwords and SNMP secrets of the monitoring. Without it ClusterForge does not start on that database. The installers make it readable only by its owner. Keep a copy outside the machine, but never in an unencrypted backup that leaves your network.
 - Agents are signed (minisign) and pinned to a version; the server refuses agents that are too old. See [Agents](agents.md).
 
 ## Monitoring proxies

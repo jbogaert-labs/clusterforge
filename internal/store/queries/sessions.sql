@@ -42,3 +42,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 -- Na opnieuw bevestigen via Authentik; mfa wordt alleen hoger, nooit lager.
 UPDATE sessions SET reauth_at = now(), mfa = mfa OR $3
 WHERE id = $1 AND user_id = $2 AND expires_at > now();
+
+-- name: HashCSRFTokens :execrows
+UPDATE sessions SET csrf_token = 'sha256:' || encode(sha256(convert_to(csrf_token, 'UTF8')), 'hex')
+WHERE csrf_token NOT LIKE 'sha256:%';

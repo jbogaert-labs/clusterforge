@@ -716,8 +716,14 @@ function CreateToken({
   const [error, setError] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(pending?.token ?? null);
 
+  // One request at a time: a double click comes before the button is
+  // disabled by the next render.
+  const busy = useRef(false);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy.current) return;
+    busy.current = true;
     setError(null);
     try {
       const res = await create.mutateAsync({

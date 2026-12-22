@@ -44,6 +44,7 @@ plugins:
             Privacy: Privacy
             Cluster contract: Clustercontract
             Monitoring data in BI tools: Monitoringgegevens in BI-tools
+            LookForge fetch API: LookForge-ophaal-API
 nav:
   - Home: index.md
   - Installation: install.md
@@ -55,6 +56,7 @@ nav:
   - Agents: agents.md
   - ZFS actions API: zfs-actions.md
   - Cluster contract: cluster-contract.md
+  - LookForge fetch API: lookforge-fetch.md
   - Compatible monitoring API: monitoring-api.md
   - Monitoring data in BI tools: monitoring-bi.md
   - Monitoring scripts: monitoring-scripts.md

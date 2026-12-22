@@ -1294,6 +1294,14 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "IP-reeksen van Cloudflare gewijzigd"
 	case "cloudflare.realip_applied":
 		return "Echt bezoekers-IP achter Cloudflare toegepast op " + or(str(p, "node"), "?")
+	case "lookforge.source_approved":
+		return "Webmap " + or(str(p, "path"), "?") + " op " + or(str(p, "node"), "?") + " goedgekeurd voor LookForge (" + or(str(p, "name"), "?") + ")"
+	case "lookforge.source_removed":
+		return "Goedkeuring van webmap " + or(str(p, "path"), "?") + " op " + or(str(p, "node"), "?") + " voor LookForge ingetrokken"
+	case "lookforge.fetched":
+		return "LookForge haalde " + or(str(p, "app"), "?") + " op met sleutel " + or(str(p, "token"), "?") + ": " + num(p["files"]) + " bestanden, " + num(p["skipped"]) + " overgeslagen"
+	case "lookforge.fetch_failed":
+		return "LookForge kon " + or(str(p, "app"), "?") + " niet ophalen: " + or(str(p, "error"), "?")
 	case "about.release_available":
 		return "Nieuwe release van ClusterForge beschikbaar: " + or(str(p, "tag"), "?") + " (nu " + or(str(p, "from_version"), "?") + ")"
 	case "about.settings_changed":

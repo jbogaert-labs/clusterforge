@@ -4248,6 +4248,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lookforge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** LookForge fetch API - the approved directories and the recent fetches (plugin lookforge) */
+        get: operations["getLookForge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lookforge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** List what a directory would give LookForge, without approving it (admin, plugin lookforge) */
+        post: operations["previewLookForgeSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lookforge/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a directory on the host or in a container volume for LookForge (admin, plugin lookforge) */
+        post: operations["addLookForgeSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lookforge/sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw the approval of a directory; its fetches are removed (admin, plugin lookforge) */
+        delete: operations["removeLookForgeSource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lookforge/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the agent of a node for likely web roots (nginx, Apache, /var/www, container volumes); nothing is approved (admin, plugin lookforge) */
+        post: operations["suggestLookForgeRoots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/zfs": {
         parameters: {
             query?: never;
@@ -15494,7 +15579,7 @@ export interface components {
             cluster_ids: string[];
             cluster_names: string[];
             /** @description Leeg = alle lees-routes; anders alleen de genoemde capabilities */
-            scopes: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send" | "monitor.api" | "monitor.ack" | "monitor.bi")[];
+            scopes: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send" | "monitor.api" | "monitor.ack" | "monitor.bi" | "lookforge.fetch")[];
             /** Format: date-time */
             expires_at: string | null;
             /** Format: date-time */
@@ -15596,7 +15681,7 @@ export interface components {
             /** @description Leeg = alle clusters */
             cluster_ids?: string[];
             /** @description Leeg = alle lees-routes */
-            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send" | "monitor.api" | "monitor.ack" | "monitor.bi")[];
+            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send" | "monitor.api" | "monitor.ack" | "monitor.bi" | "lookforge.fetch")[];
             /** @enum {string} */
             rate?: "normal" | "high";
         };
@@ -15605,7 +15690,7 @@ export interface components {
             /** @description Leeg of weg = alle clusters */
             cluster_ids?: string[];
             /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (GET /api/v1/pentest/nodes) en de bevindingen sturen (POST /api/v1/pentest/findings), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen (tools, toestand, elke GET zonder geheimen), 'ai.logs' = ook de logs van de nodes, 'ai.propose' = acties voorstellen die een beheerder in ClusterForge bevestigt. */
-            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send" | "monitor.api" | "monitor.ack" | "monitor.bi")[];
+            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose" | "zfs" | "monitor.send" | "monitor.api" | "monitor.ack" | "monitor.bi" | "lookforge.fetch")[];
             /** @description 0 of weg = verloopt nooit */
             ttl_days?: number;
             /**
@@ -36098,6 +36183,137 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             502: components["responses"]["Error"];
+        };
+    };
+    getLookForge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    previewLookForgeSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PveObject"];
+            };
+        };
+        responses: {
+            /** @description The files that would be sent and the skipped ones */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    addLookForgeSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PveObject"];
+            };
+        };
+        responses: {
+            /** @description Approved; the view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    removeLookForgeSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed; the view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    suggestLookForgeRoots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    node_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     getZfsTuning: {

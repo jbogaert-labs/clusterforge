@@ -301,6 +301,9 @@ func (a *Agent) Connect() error {
 	if _, err = a.nc.Subscribe(protocol.Subject(a.Config.NodeID, protocol.SubjectConfigBackup), a.onConfigBackup); err != nil {
 		return err
 	}
+	if _, err = a.nc.Subscribe(protocol.Subject(a.Config.NodeID, protocol.SubjectWebFiles), a.onWebFiles); err != nil {
+		return err
+	}
 	_, err = a.nc.Subscribe(protocol.Subject(a.Config.NodeID, protocol.SubjectConsole), a.onConsole)
 	return err
 }

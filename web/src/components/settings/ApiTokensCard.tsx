@@ -414,6 +414,7 @@ type Scope =
   | "zfs"
   | "monitor.send"
   | "monitor.bi"
+  | "lookforge.fetch"
   | AiPreset
   | MonPreset;
 type ScopeName = NonNullable<
@@ -452,12 +453,13 @@ function allClusters(s: Scope): boolean {
     s === "zfs" ||
     s === "monitor.send" ||
     s === "monitor.bi" ||
+    s === "lookforge.fetch" ||
     isMonScope(s) ||
     isAiScope(s)
   );
 }
 
-function ScopeOptions({ ai }: { ai: boolean }) {
+function ScopeOptions({ ai, lookforge }: { ai: boolean; lookforge: boolean }) {
   return (
     <>
       <option value="">
@@ -481,6 +483,11 @@ function ScopeOptions({ ai }: { ai: boolean }) {
       <option value="monitor.bi">
         {tr("c.settings.apitokenscard.monitor_bi")}
       </option>
+      {lookforge && (
+        <option value="lookforge.fetch">
+          {tr("c.settings.apitokenscard.lookforge_fetch")}
+        </option>
+      )}
       <option value="monitor-api">
         {tr("c.settings.apitokenscard.monitor_api")}
       </option>
@@ -534,6 +541,7 @@ function EditToken({
   const [name, setName] = useState(token.name);
   const [scope, setScope] = useState<Scope>(scopeOf(token.scopes));
   const aiOn = usePluginOn("ai");
+  const lookforgeOn = usePluginOn("lookforge");
   const [picked, setPicked] = useState<string[]>(token.cluster_ids);
   const [rate, setRate] = useState<"normal" | "high">(token.rate ?? "normal");
   const [error, setError] = useState<string | null>(null);
@@ -590,7 +598,10 @@ function EditToken({
             value={scope}
             onChange={(e) => setScope(e.target.value as Scope)}
           >
-            <ScopeOptions ai={aiOn || isAiScope(scope)} />
+            <ScopeOptions
+              ai={aiOn || isAiScope(scope)}
+              lookforge={lookforgeOn || scope === "lookforge.fetch"}
+            />
           </Select>
         </Field>
         {!allClusters(scope) && (
@@ -707,6 +718,7 @@ function CreateToken({
     pending?.metrics ? "metrics" : pending?.ai ? "ai-read" : "",
   );
   const aiOn = usePluginOn("ai");
+  const lookforgeOn = usePluginOn("lookforge");
   const [error, setError] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(pending?.token ?? null);
 
@@ -822,13 +834,19 @@ function CreateToken({
                 ? tr("c.settings.apitokenscard.monitor_send_hint", { origin })
                 : scope === "monitor.bi"
                   ? tr("c.settings.apitokenscard.monitor_bi_hint", { origin })
-                : isMonScope(scope)
-                  ? tr("c.settings.apitokenscard.monitor_api_hint", { origin })
-                  : isAiScope(scope)
-                    ? aiHint
-                    : tr(
-                        "c.settings.apitokenscard.least_privilege_een_token_voor",
-                      )
+                  : scope === "lookforge.fetch"
+                    ? tr("c.settings.apitokenscard.lookforge_fetch_hint", {
+                        origin,
+                      })
+                    : isMonScope(scope)
+                      ? tr("c.settings.apitokenscard.monitor_api_hint", {
+                          origin,
+                        })
+                      : isAiScope(scope)
+                        ? aiHint
+                        : tr(
+                            "c.settings.apitokenscard.least_privilege_een_token_voor",
+                          )
         }
       >
         <Select
@@ -836,7 +854,7 @@ function CreateToken({
           value={scope}
           onChange={(e) => setScope(e.target.value as Scope)}
         >
-          <ScopeOptions ai={aiOn} />
+          <ScopeOptions ai={aiOn} lookforge={lookforgeOn} />
         </Select>
       </Field>
       {!allClusters(scope) && (

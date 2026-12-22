@@ -300,7 +300,7 @@ var aiReadAllow = []string{
 	"component-templates", "cron-jobs", "cron-runs", "cronjobs", "crowdsec", "databases", "dependencies",
 	"dependency-graph", "deploy", "deployments", "disaster-scenarios", "disk", "disk-wear", "docker", "docker-subnets",
 	"docs", "drift-ignores", "failover-tests", "firewall", "firewall-requirements", "game-mode", "game-modes", "gitops",
-	"heal", "health", "home-apps", "impact", "incidents", "info", "jobs", "kubernetes", "locale", "logs", "map",
+	"heal", "health", "home-apps", "impact", "incidents", "info", "jobs", "kubernetes", "locale", "logs", "lookforge", "map",
 	"monitor", "nav", "node-links", "nodes", "notify", "notify-central", "ntfy", "ollama-access", "openapi.yaml",
 	"opnsense", "pbs", "pbs-orphans", "plugins", "precopies", "proxmox", "publish", "pve", "pve-hosts", "recipes",
 	"replacements", "reports", "resources", "risk", "runbook-steps", "seaweed-check", "security", "self-location",

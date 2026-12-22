@@ -157,8 +157,10 @@ type Agent struct {
 	faults  *Faults
 	// watch is the outside watch on ClusterForge (watch.go).
 	watch watcher
-	kube  *kubeBridge
-	db    *dbState
+	// seaweedTrip is the last round trip through SeaweedFS (items_apps.go).
+	seaweedTrip roundTrip
+	kube        *kubeBridge
+	db          *dbState
 	// cronMu bewaakt cron, wat de agent uit de journal over cron las.
 	cronMu sync.Mutex
 	// fw telt het verkeer dat ufw weggooit; fwMu laat één

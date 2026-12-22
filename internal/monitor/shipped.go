@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "3.9"
+const shippedVersion = "4.0"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -53,7 +53,7 @@ func shippedTemplates() []shippedTemplate {
 	const sm = "ClusterForge zelfbewaking"
 	const ct, vm, db, cfz = "ClusterForge LXC-container", "ClusterForge VM", "ClusterForge database", "ClusterForge zelf (HA)"
 	const base, icmp, snmp = linuxBase, TemplatePing, TemplateSNMP
-	return []shippedTemplate{
+	return append([]shippedTemplate{
 		linuxBaseTemplate(base),
 		icmpTemplate(icmp),
 		snmpTemplate(snmp),
@@ -96,6 +96,7 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.certs.local.days", "Dagen tot het eerste certificaat op de node verloopt", "float", "d", "1h"),
 				bi("cf.fs.pused.max", "Bezetting volste bestandssysteem", "float", "%", "5m"),
 				bi("cf.fs.pused.max.name", "Volste bestandssysteem", "char", "", "5m"),
+				{Key: "cf.seaweed.roundtrip", Name: "Bestand schrijven en teruglezen in SeaweedFS", Type: "agent", ValueType: "text", Delay: "5m"},
 				bi("cf.app.checks.failed", "Mislukte controles van apps", "unsigned", "", "1m"),
 				bi("cf.docker.containers", "Docker-containers", "unsigned", "", "5m"),
 				bi("cf.docker.projects.down.list", "Compose-projecten die niet draaien", "text", "", "1m"),
@@ -146,6 +147,14 @@ func shippedTemplates() []shippedTemplate {
 						trig("{#UNIT.NAME} draait niet", "count(/"+ln+"/systemd.unit.info[{#UNIT.NAME},ActiveState],#2,\"regexp\",\"^(active|activating|reloading)$\")=0 and count(/"+ln+"/systemd.unit.info[{#UNIT.NAME},ActiveState],#2)=2 and last(/"+ln+"/systemd.unit.info[{#UNIT.NAME},Result])<>\"exec-condition\"", 3,
 							"De dienst staat aan bij het opstarten (enabled) maar draait al twee metingen na elkaar niet: gestopt, gecrasht of nooit gestart. Een dienst die zijn eigen startcontrole (ExecCondition) bewust tegenhoudt, zoals op een stand-by-node, telt niet. Hoort hij niet te draaien? Schakel hem uit (systemctl disable) of zet hem in {$CF.UNIT.IGNORE}.", "Agent meldt zich niet"),
 					}},
+				{Key: "cf.vrrp.discovery", Name: "Keepalived-instanties", Type: "builtin", Delay: "10m", Lifetime: "1d",
+					ItemPrototypes: []ItemInput{
+						{Key: "cf.keepalived.state[{#INSTANCE}]", Name: "Keepalived {#INSTANCE}: toestand", Type: "agent", ValueType: "char", Delay: "1m"},
+					},
+					TriggerPrototypes: []TriggerInput{
+						trig("Keepalived {#INSTANCE} staat in FAULT", "count(/"+ln+"/cf.keepalived.state[{#INSTANCE}],#3,\"eq\",\"FAULT\")=3", 4,
+							"Een controle van keepalived mislukt of de interface is weg: deze node kan de VIP niet dragen of overnemen. Het logboek van keepalived zegt welke controle het is.", "Agent meldt zich niet"),
+					}},
 				{Key: "cf.docker.discovery", Name: "Compose-projecten", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					ItemPrototypes: []ItemInput{
 						bi("cf.docker.project.up[{#PROJECT}]", "Compose-project {#PROJECT} draait", "unsigned", "", "1m"),
@@ -157,6 +166,8 @@ func shippedTemplates() []shippedTemplate {
 					}},
 			},
 			triggers: []TriggerInput{
+				{Name: "Nodes kunnen niet in SeaweedFS schrijven en teruglezen", Expression: "max(count_foreach(/" + ln + "/cf.seaweed.roundtrip,#2,\"ne\",\"ok\"))=2",
+					Severity: sev(4), Scope: "cluster", Description: "Minstens één node van het mediacluster kan twee keer na elkaar geen klein bestand schrijven, teruglezen en opruimen bij alle volume servers. Diensten kunnen gewoon draaien terwijl dit misgaat, bijvoorbeeld als een node na een nieuwe sleutel niet herstartte. Het item \"Bestand schrijven en teruglezen in SeaweedFS\" zegt per node wat er misging."},
 				trig("Agent meldt zich niet", "max(/"+ln+"/agent.ping,2m)=0", 1,
 					"ClusterForge meldt een node die niet antwoordt al zelf; deze trigger is informatief en dient als afhankelijkheid."),
 				trig("Gefaalde systemd-unit", "last(/"+ln+"/cf.units.failed)>0", 1,
@@ -250,6 +261,11 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.db.cache.hit", "Leesopdrachten uit de cache", "float", "%", "5m"),
 				bi("cf.db.tps", "Transacties per seconde", "float", "", "1m"),
 				bi("cf.db.size", "Grootte van de databases", "float", "B", "15m"),
+				bi("cf.db.vip.misplaced", "VIP van de database niet bij de leider", "unsigned", "", "1m"),
+				bi("cf.db.dump.bad", "Databases met een mislukte of te oude dump", "unsigned", "", "5m"),
+				bi("cf.db.dump.missing", "Databases zonder dump", "unsigned", "", "15m"),
+				bi("cf.db.dump.age", "Uren sinds de laatste goede dump", "float", "h", "15m"),
+				bi("cf.db.dump.list", "Databases met een probleem met de dump", "text", "", "5m"),
 				bi("cf.db.galera.synced", "Galera gesynchroniseerd", "unsigned", "", "1m"),
 				bi("cf.db.galera.size", "Galera-clustergrootte", "unsigned", "", "1m"),
 				bi("cf.db.galera.recv_queue", "Galera-ontvangstwachtrij", "float", "", "1m"),
@@ -267,6 +283,12 @@ func shippedTemplates() []shippedTemplate {
 					"Een Galera-node viel weg; met minder dan de helft verliest het cluster quorum.", "Database antwoordt niet"),
 				trig("Galera pauzeert schrijven", "min(/"+db+"/cf.db.galera.flow_control,10m)>{$GALERA.FLOW.MAX}", 2,
 					"Een trage node remt het hele cluster (flow control).", "Database antwoordt niet"),
+				{Name: "VIP van de database staat niet bij de Patroni-leider", Expression: "max(min_foreach(/" + db + "/cf.db.vip.misplaced,5m))=1",
+					Severity: sev(4), Scope: "cluster", Description: "De apps verbinden via het VIP en komen al 5 minuten uit bij een node die niet mag schrijven, of het VIP is nergens. Kijk naar keepalived op de leider."},
+				{Name: "Databasedump mislukt of te oud", Expression: "max(last_foreach(/" + db + "/cf.db.dump.bad))>0",
+					Severity: sev(3), Scope: "cluster", Description: "De nachtelijke dump van minstens één database mislukte, of de laatste goede is ouder dan 26 uur. Het item \"Databases met een probleem met de dump\" noemt ze."},
+				{Name: "Database zonder dump", Expression: "max(last_foreach(/" + db + "/cf.db.dump.missing))>0",
+					Severity: sev(2), Scope: "cluster", Description: "Minstens één database heeft nog geen goede dump. Bij een nieuwe database lost dit na de eerste nacht vanzelf op."},
 				{Name: "Geen primaire database in het cluster", Expression: "sum(last_foreach(/" + db + "/cf.db.primary))=0 and sum(last_foreach(/" + db + "/cf.db.up))>0",
 					Severity: sev(4), Scope: "cluster", Description: "Patroni koos geen leider: schrijven lukt nergens."},
 				{Name: "Replica op een andere timeline dan de leider", Expression: "max(min_foreach(/" + db + "/cf.db.timeline,5m))>min(max_foreach(/" + db + "/cf.db.timeline,5m))",
@@ -562,7 +584,7 @@ func shippedTemplates() []shippedTemplate {
 					"Rondes duren langer dan de pauze ertussen; alarmen komen later."),
 			},
 		},
-	}
+	}, appTemplates(ln, db)...)
 }
 
 // EnsureShipped writes the shipped templates when they are missing or of

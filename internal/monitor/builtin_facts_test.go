@@ -20,7 +20,7 @@ func TestFactItems(t *testing.T) {
 		Docker: &protocol.Docker{Containers: 7, Projects: []protocol.ComposeProject{
 			{Name: "web", Status: "running(3)"}, {Name: "db", Status: "running(1), exited(1)"}, {Name: "old", Status: "running(1)", Missing: []string{"x.yml"}},
 		}},
-		Keepalived:   &protocol.Keepalived{Active: "active", VIPs: []string{"192.0.2.10"}, Instances: []protocol.VRRPInstance{{Name: "VI_1", Interface: "eth0", VRID: 51, State: "MASTER"}}},
+		Keepalived:   &protocol.Keepalived{Active: "active", VIPs: []string{"192.0.2.10"}, Instances: []protocol.VRRPInstance{{Name: "VI_1", VIPs: []string{"192.0.2.10/24"}, Interface: "eth0", VRID: 51, State: "MASTER"}}},
 		Services:     []protocol.Service{{Name: "nginx.service", Active: "active"}},
 		Listeners:    []protocol.Listener{{Proto: "tcp", Port: 443}},
 		Faults:       []string{"a", "b"},

@@ -98,7 +98,7 @@ func (a *Agent) handleItems(data []byte) protocol.ItemsResponse {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	r := &itemReader{root: a.Root, version: a.Version, run: runArgvEnv, exec: a.exec, now: time.Now}
+	r := &itemReader{root: a.Root, version: a.Version, run: runArgvEnv, exec: a.exec, now: time.Now, seaweed: &a.seaweedTrip}
 	return protocol.ItemsResponse{Results: r.readAll(ctx, req.Items)}
 }
 
@@ -118,6 +118,10 @@ type itemReader struct {
 	// runArgvEnvIn. lookPath finds an interpreter; nil is exec.LookPath.
 	runIn    func(ctx context.Context, user string, argv, env []string, stdin io.Reader, out io.Writer) (int, error)
 	lookPath func(string) (string, error)
+
+	// seaweed keeps the last round trip through the storage between
+	// requests.
+	seaweed *roundTrip
 
 	once   sync.Once
 	params []userParam
@@ -153,6 +157,8 @@ func (r *itemReader) readAll(ctx context.Context, items []protocol.ItemQuery) []
 			out[i] = protocol.ItemValue{Key: q.Key, Value: v}
 			if err != nil {
 				out[i].Error = err.Error()
+				var na itemNotApplicable
+				out[i].NotApplicable = errors.As(err, &na)
 			}
 		}(i, q)
 	}

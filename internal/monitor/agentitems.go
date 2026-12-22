@@ -3,6 +3,7 @@ package monitor
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -120,6 +121,12 @@ func (s *Service) collectAgent(ctx context.Context, cfg *engConfig, now time.Tim
 				res, err := s.agentItems(c, node, req)
 				cancel()
 				for i, j := range batch {
+					if err == nil && res.Error == "" && i < len(res.Results) {
+						if why := agentNA(j.query, res.Results[i]); why != "" {
+							s.ingestNA(ctx, cfg, j.h, j.key, why, now, 0)
+							continue
+						}
+					}
 					v, errText := "", ""
 					switch {
 					case err != nil:
@@ -137,6 +144,19 @@ func (s *Service) collectAgent(ctx context.Context, cfg *engConfig, now time.Tim
 		}
 	}
 	wg.Wait()
+}
+
+// agentNA gives why an item of an agent does not apply to its node, or "".
+// A key of ClusterForge itself that an older agent does not know yet counts
+// too: the agent gets it with its next update.
+func agentNA(key string, v protocol.ItemValue) string {
+	switch {
+	case v.NotApplicable:
+		return v.Error
+	case strings.HasPrefix(key, "cf.") && strings.Contains(v.Error, "niet ondersteund"):
+		return "vraagt een nieuwere agent; werk de agent bij"
+	}
+	return ""
 }
 
 // agentItemsError explains a failed request; an agent that does not know

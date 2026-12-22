@@ -133,6 +133,9 @@ type builtinRun struct {
 	tempsDone bool
 
 	certsDone, backupsDone bool
+	dumps                  []DBDump
+	dumpsDone              bool
+	dbVIPs                 map[uuid.UUID]string // per cluster, "" without one
 	certsList              []CertInfo
 	backupList             []backupRow
 }

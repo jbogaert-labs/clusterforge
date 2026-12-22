@@ -278,6 +278,7 @@ func (s *Service) databaseBeforeCheck(ctx context.Context, j store.Job, logf fun
 // waitJob wacht tot taak id klaar is; een fout als ze niet lukte.
 func (s *Service) waitJob(ctx context.Context, id uuid.UUID) error {
 	for {
+		s.jobs.RunChild(id)
 		r, err := s.q.GetJob(ctx, id)
 		if err != nil {
 			return err

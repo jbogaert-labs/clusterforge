@@ -28,6 +28,15 @@ WHERE id = (
 )
 RETURNING *;
 
+-- name: ClaimJobByID :one
+-- Neemt precies deze taak als ze nog wacht, voor de taak die op haar wacht.
+UPDATE jobs
+SET status = 'running', attempts = attempts + 1, started_at = coalesce(started_at, now()), heartbeat_at = now()
+WHERE id = (
+    SELECT j.id FROM jobs j WHERE j.id = @id AND j.status = 'queued' FOR UPDATE SKIP LOCKED
+)
+RETURNING *;
+
 -- name: JobHeartbeat :one
 -- attempts is het slot: een poging die is overgenomen, ziet geen rij meer.
 UPDATE jobs SET heartbeat_at = now() WHERE id = @id AND attempts = @attempts AND status = 'running' RETURNING cancel_requested;

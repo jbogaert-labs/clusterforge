@@ -12384,6 +12384,41 @@ type CrowdSecDropped struct {
 	Why   string `json:"why"`
 }
 
+// CrowdSecEdge defines model for CrowdSecEdge.
+type CrowdSecEdge struct {
+	Enabled bool               `json:"enabled"`
+	Nodes   []CrowdSecEdgeNode `json:"nodes"`
+
+	// Ready Every running NPM node defines the variable; proxy hosts may block.
+	Ready bool `json:"ready"`
+
+	// Reason Why not ready: off, no_npm, agent_update or not_ready.
+	Reason *string `json:"reason,omitempty"`
+}
+
+// CrowdSecEdgeInput defines model for CrowdSecEdgeInput.
+type CrowdSecEdgeInput struct {
+	Enabled bool `json:"enabled"`
+}
+
+// CrowdSecEdgeNode defines model for CrowdSecEdgeNode.
+type CrowdSecEdgeNode struct {
+	CheckedAt nullable.Nullable[time.Time] `json:"checked_at,omitempty"`
+	Detail    string                       `json:"detail"`
+	Dropped   int                          `json:"dropped"`
+	Hostname  string                       `json:"hostname"`
+	Lists     int                          `json:"lists"`
+	NodeId    openapi_types.UUID           `json:"node_id"`
+	Online    bool                         `json:"online"`
+	Own       int                          `json:"own"`
+	Ready     bool                         `json:"ready"`
+
+	// State ok, waiting, skip (NPM does not run here), off, offline, agent_update, error or empty.
+	State     string                       `json:"state"`
+	Supported bool                         `json:"supported"`
+	WrittenAt nullable.Nullable[time.Time] `json:"written_at,omitempty"`
+}
+
 // CrowdSecEnrollInput defines model for CrowdSecEnrollInput.
 type CrowdSecEnrollInput struct {
 	NodeId *openapi_types.UUID `json:"node_id,omitempty"`
@@ -27822,6 +27857,9 @@ type SetCrowdSecConsoleOffJSONRequestBody = CrowdSecConsoleOffInput
 // DecideCrowdSecJSONRequestBody defines body for DecideCrowdSec for application/json ContentType.
 type DecideCrowdSecJSONRequestBody = CrowdSecDecisionInput
 
+// SetCrowdSecEdgeJSONRequestBody defines body for SetCrowdSecEdge for application/json ContentType.
+type SetCrowdSecEdgeJSONRequestBody = CrowdSecEdgeInput
+
 // AddCrowdSecListJSONRequestBody defines body for AddCrowdSecList for application/json ContentType.
 type AddCrowdSecListJSONRequestBody = CrowdSecListInput
 
@@ -29330,6 +29368,12 @@ type ServerInterface interface {
 	// DecideCrowdSec IP of range blokkeren of deblokkeren (admin)
 	// (POST /crowdsec/decisions)
 	DecideCrowdSec(w http.ResponseWriter, r *http.Request)
+	// GetCrowdSecEdge Blocking by real visitor address behind a CDN
+	// (GET /crowdsec/edge)
+	GetCrowdSecEdge(w http.ResponseWriter, r *http.Request)
+	// SetCrowdSecEdge Turn blocking by real visitor address on or off (admin)
+	// (PUT /crowdsec/edge)
+	SetCrowdSecEdge(w http.ResponseWriter, r *http.Request)
 	// ListCrowdSecLists Centrale blocklists (fase 47) met hun stand op de nodes, en de catalogus met publieke lijsten
 	// (GET /crowdsec/lists)
 	ListCrowdSecLists(w http.ResponseWriter, r *http.Request)
@@ -32753,6 +32797,18 @@ func (_ Unimplemented) ListCrowdSecDecisions(w http.ResponseWriter, r *http.Requ
 // DecideCrowdSec IP of range blokkeren of deblokkeren (admin)
 // (POST /crowdsec/decisions)
 func (_ Unimplemented) DecideCrowdSec(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCrowdSecEdge Blocking by real visitor address behind a CDN
+// (GET /crowdsec/edge)
+func (_ Unimplemented) GetCrowdSecEdge(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetCrowdSecEdge Turn blocking by real visitor address on or off (admin)
+// (PUT /crowdsec/edge)
+func (_ Unimplemented) SetCrowdSecEdge(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42997,6 +43053,34 @@ func (siw *ServerInterfaceWrapper) DecideCrowdSec(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DecideCrowdSec(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCrowdSecEdge operation middleware
+func (siw *ServerInterfaceWrapper) GetCrowdSecEdge(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCrowdSecEdge(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetCrowdSecEdge operation middleware
+func (siw *ServerInterfaceWrapper) SetCrowdSecEdge(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetCrowdSecEdge(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -60917,6 +61001,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/crowdsec/console/off", wrapper.SetCrowdSecConsoleOff)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/crowdsec/edge", wrapper.GetCrowdSecEdge)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/crowdsec/edge", wrapper.SetCrowdSecEdge)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/pve-hosts", wrapper.ListPveHosts)

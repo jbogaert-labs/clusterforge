@@ -745,6 +745,7 @@ func serve() error {
 	cfl.Enabled = func() bool { return plg.Enabled(cloudflare.Plugin) }
 	pub.DNS = cfl
 	csec.ExtraWhitelist = func(ctx context.Context, n crowdsec.Node) []string { return cfl.Whitelist(ctx, n.NodeID) }
+	csec.IsNPM = cfl.IsNPMNode
 	// Fase 48: een losse installatie vervangen door een cluster en de oude
 	// later opruimen.
 	rpl := replace.NewService(pool, ev, log, runner, &noderun.Runner{Bus: bus})

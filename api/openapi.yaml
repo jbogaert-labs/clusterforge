@@ -11936,6 +11936,39 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /crowdsec/edge:
+    get:
+      operationId: getCrowdSecEdge
+      summary: Blocking by real visitor address behind a CDN
+      description: |
+        Whether the active bans of CrowdSec go to a block file that Nginx Proxy Manager reads on each of its nodes, and
+        the outcome per node. A proxy host can block with it once every running NPM node is ready (agent protocol 76).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CrowdSecEdge" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setCrowdSecEdge
+      summary: Turn blocking by real visitor address on or off (admin)
+      description: |
+        Off is the emergency switch: every NPM node empties its block file at once, so no proxy host blocks anything.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CrowdSecEdgeInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CrowdSecEdge" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /pve-hosts:
     get:
       operationId: listPveHosts
@@ -25961,6 +25994,37 @@ components:
       required: [results]
       properties:
         results: { type: object, additionalProperties: { type: string }, description: Kanaal → fout (leeg is gelukt) }
+    CrowdSecEdgeInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    CrowdSecEdge:
+      type: object
+      required: [enabled, ready, nodes]
+      properties:
+        enabled: { type: boolean }
+        ready: { type: boolean, description: Every running NPM node defines the variable; proxy hosts may block. }
+        reason: { type: string, description: "Why not ready: off, no_npm, agent_update or not_ready." }
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/CrowdSecEdgeNode" }
+    CrowdSecEdgeNode:
+      type: object
+      required: [node_id, hostname, online, supported, state, detail, ready, own, lists, dropped]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        online: { type: boolean }
+        supported: { type: boolean }
+        state: { type: string, description: "ok, waiting, skip (NPM does not run here), off, offline, agent_update, error or empty." }
+        detail: { type: string }
+        ready: { type: boolean }
+        own: { type: integer }
+        lists: { type: integer }
+        dropped: { type: integer }
+        written_at: { type: string, format: date-time, nullable: true }
+        checked_at: { type: string, format: date-time, nullable: true }
     CrowdSecConsoleOffInput:
       type: object
       required: ["on"]

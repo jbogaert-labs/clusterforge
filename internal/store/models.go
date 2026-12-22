@@ -1021,6 +1021,18 @@ type CrowdsecDecision struct {
 	FirstSeen  time.Time
 }
 
+type CrowdsecEdgeNode struct {
+	NodeID    uuid.UUID
+	State     string
+	Detail    string
+	Ready     bool
+	Own       int32
+	Lists     int32
+	Dropped   int32
+	WrittenAt *time.Time
+	CheckedAt time.Time
+}
+
 type CrowdsecList struct {
 	ID             uuid.UUID
 	Slug           string
@@ -1127,6 +1139,7 @@ type CrowdsecSetting struct {
 	NotifyEnc      []byte
 	NotifyKeyID    string
 	ConsoleOff     bool
+	EdgeEnabled    bool
 }
 
 type CrowdsecShared struct {
@@ -2640,6 +2653,17 @@ type NotifyProblem struct {
 	Count      int32
 	ResolvedAt *time.Time
 	MailedAt   *time.Time
+}
+
+type NotifyRetry struct {
+	ID        int64
+	ChannelID string
+	Ref       string
+	Event     string
+	Message   []byte
+	Attempts  int32
+	FirstAt   time.Time
+	NextAt    time.Time
 }
 
 type NotifySetting struct {

@@ -667,6 +667,9 @@ func (s *Service) Tick(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := s.retry(ctx, st); err != nil {
+		s.log.Warn("meldingen: opnieuw sturen mislukt", "err", err)
+	}
 	msgs, err := s.fromEvents(ctx, st)
 	if err != nil {
 		return err
@@ -914,7 +917,7 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 		}
 		return m, true
 	}
-	if strings.HasPrefix(e.Action, "monitor.problem_") || strings.HasPrefix(e.Action, "monitor.group_") {
+	if slices.Contains(MonitorActions, e.Action) {
 		mm, ok := monitorMessage(e)
 		if !ok {
 			return m, false

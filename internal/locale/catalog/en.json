@@ -10934,5 +10934,12 @@
 "Agents gaan naar %s met de vastgezette sleutel.": "Agents go to %s with the pinned key.",
 "geen digest voor %s; er is niets veranderd": "no digest for %s; nothing was changed",
 "Verplaatste release-tag bevestigd": "Moved release tag confirmed",
-"Een release-tag wijst nu naar een andere commit dan bij de vorige uitrol: %s. Iemand heeft de tag verplaatst of opnieuw gemaakt. Bekijk de wijziging en bevestig ze, of kies een andere versie.": "A release tag now points to another commit than at the previous apply: %s. Someone moved or re-created the tag. Review the change and confirm it, or choose another version."
+"Een release-tag wijst nu naar een andere commit dan bij de vorige uitrol: %s. Iemand heeft de tag verplaatst of opnieuw gemaakt. Bekijk de wijziging en bevestig ze, of kies een andere versie.": "A release tag now points to another commit than at the previous apply: %s. Someone moved or re-created the tag. Review the change and confirm it, or choose another version.",
+"Aantal Compose-projecten dat niet helemaal draait; een stand-by telt niet": "Number of Compose projects that are not fully running; a standby does not count",
+"Compose-projecten die niet helemaal draaien, met hun status; een stand-by telt niet": "Compose projects that are not fully running, with their status; a standby does not count",
+"Vertraagd: dit bericht is van %s; het kanaal nam het toen niet aan.": "Delayed: this message is from %s; the channel did not accept it then.",
+"geen monitoringproxy bereikbaar om dit te controleren": "no monitoring proxy reachable to check this",
+"Herinnering: het probleem (%s) op %s is na %d minuten nog niet bevestigd. Laatste waarde: %s.": "Reminder: the problem (%s) on %s is still not acknowledged after %d minutes. Last value: %s.",
+"Escalatie, stap %d: het probleem (%s) op %s is na %d minuten nog niet bevestigd. Laatste waarde: %s.": "Escalation, step %d: the problem (%s) on %s is still not acknowledged after %d minutes. Last value: %s.",
+"%s bevestigde het probleem op %s. %s": "%s acknowledged the problem on %s. %s"
 }

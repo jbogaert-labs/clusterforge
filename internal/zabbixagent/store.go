@@ -73,8 +73,9 @@ type Node struct {
 	// instellingen (ApplyFailedHash).
 	ApplyFailures   int    `json:"apply_failures"`
 	ApplyFailedHash string `json:"-"`
-	// AutoPaused: automatisch toepassen probeert het niet meer tot de
-	// instellingen, de sleutel of het script veranderen (test 19/12).
+	// AutoPaused: iemand annuleerde de taak; automatisch toepassen laat de
+	// node met rust tot de instellingen, de sleutel of het script veranderen
+	// of iemand zelf toepast.
 	AutoPaused   bool   `json:"auto_paused"`
 	ZabbixHostID string `json:"zabbix_host_id"`
 	// Pending: wat er moet staan, is nog niet toegepast.
@@ -209,7 +210,7 @@ func (s *Service) nodes(ctx context.Context, set Settings, sql string, args ...a
 		if n.Enabled {
 			h := n.Config(set).Hash()
 			n.Pending = h != n.AppliedHash
-			n.AutoPaused = n.Pending && n.ApplyFailures >= MaxAutoFailures && n.ApplyFailedHash == h
+			n.AutoPaused = n.Pending && n.ApplyFailures == 0 && n.ApplyFailedHash == h
 		}
 		out = append(out, n)
 	}

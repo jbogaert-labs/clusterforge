@@ -23584,7 +23584,7 @@ export interface components {
             apply_failed_at: string | null;
             /** @description Hoe vaak toepassen na elkaar mislukte met dezelfde instellingen */
             apply_failures: number;
-            /** @description Automatisch toepassen probeert het niet meer tot de instellingen, de sleutel of het script veranderen; met de hand toepassen kan altijd */
+            /** @description De taak is geannuleerd; automatisch toepassen laat de node met rust tot de instellingen, de sleutel of het script veranderen. Met de hand toepassen kan altijd */
             auto_paused: boolean;
             zabbix_host_id: string;
             pending: boolean;

@@ -544,17 +544,21 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 		params map[string]any
 	}
 	var jobs []job
+	var idle []job // no proxy to run them: say so instead of staying silent
 	s.eng.mu.Lock()
 	for _, h := range cfg.hosts {
-		if h.proxy == "" {
-			continue
-		}
 		for _, it := range cfg.items {
 			if !proxyTypes[it.typ] || s.pveAPIItem(it.typ, it.key) || !applies(h, it.templateID, it.hostID) {
 				continue
 			}
 			ref := itemRef{h.id, it.key}
 			if d, ok := s.eng.due[ref]; ok && now.Before(d) {
+				continue
+			}
+			if h.proxy == "" {
+				// Again in a minute: a proxy may be back before the delay is over.
+				s.eng.due[ref] = now.Add(min(time.Minute, cfg.delay(h, it.delay)))
+				idle = append(idle, job{h: h, key: it.key})
 				continue
 			}
 			s.eng.due[ref] = now.Add(cfg.delay(h, it.delay))
@@ -578,6 +582,9 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 		}
 	}
 	s.eng.mu.Unlock()
+	for _, j := range idle {
+		s.ingestValue(ctx, cfg, j.h, j.key, "", "geen monitoringproxy bereikbaar om dit te controleren", now)
+	}
 	if len(jobs) == 0 {
 		return
 	}

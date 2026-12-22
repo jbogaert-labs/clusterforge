@@ -208,31 +208,6 @@ func init() {
 			}
 			return itoa(x.Docker.Containers), nil
 		}))
-	addBuiltin("cf.docker.projects.down", "cf.docker.projects.down", g, "Aantal Compose-projecten dat niet helemaal draait", "", "unsigned",
-		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
-			if x.Docker == nil {
-				return "0", nil
-			}
-			n := 0
-			for _, p := range x.Docker.Projects {
-				if composeDown(p) {
-					n++
-				}
-			}
-			return itoa(n), nil
-		}))
-	addBuiltin("cf.docker.projects.down.list", "cf.docker.projects.down.list", g, "Compose-projecten die niet helemaal draaien, met hun status", "", "text",
-		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
-			var out []string
-			if x.Docker != nil {
-				for _, p := range x.Docker.Projects {
-					if composeDown(p) {
-						out = append(out, p.Name+" ("+p.Status+")")
-					}
-				}
-			}
-			return strings.Join(out, ", "), nil
-		}))
 	addBuiltin("cf.docker.discovery", "cf.docker.discovery", g, "Ontdekking van de Compose-projecten: {#PROJECT}", "", "text",
 		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
 			var rows []map[string]string

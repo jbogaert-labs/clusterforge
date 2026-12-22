@@ -234,7 +234,7 @@ const maxLines = 2000
 
 func (c *catalog) translate(s string, depth int) string {
 	t := c.translateOne(s, depth)
-	if t != s || depth > 0 || !strings.Contains(s, "\n") {
+	if t != s || !strings.Contains(s, "\n") {
 		return t
 	}
 	// Een uitvoer van meerdere regels (een joblog): elke regel apart.
@@ -274,7 +274,8 @@ func (c *catalog) translateOne(s string, depth int) string {
 		return t
 	}
 	// Een foutketen "a: b: c" (fmt.Errorf met %w): elk deel apart.
-	if i := strings.Index(s, ": "); i > 0 {
+	// Meer regels: translate doet elke regel apart.
+	if i := strings.Index(s, ": "); i > 0 && !strings.Contains(s, "\n") {
 		a, b := s[:i], s[i+2:]
 		ta, tb := c.translate(a, depth+1), c.translate(b, depth+1)
 		if ta != a || tb != b {

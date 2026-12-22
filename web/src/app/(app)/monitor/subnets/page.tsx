@@ -45,6 +45,30 @@ function when(t: string | null | undefined): string {
   return t ? new Date(t).toLocaleString(fmtLocale()) : "—";
 }
 
+type SubnetSnmp = NonNullable<MonSubnetRule["snmp"]>;
+
+const authProtos = ["MD5", "SHA1", "SHA224", "SHA256", "SHA384", "SHA512"];
+const privProtos = ["DES", "AES128", "AES192", "AES256", "AES192C", "AES256C"];
+
+// snmpBody sends only the fields of the chosen version.
+function snmpBody(sn: SubnetSnmp): SubnetSnmp {
+  if (sn.version !== "3") {
+    return { version: sn.version ?? "2c", community: sn.community || "public" };
+  }
+  const level = sn.seclevel ?? "authPriv";
+  return {
+    version: "3",
+    secname: sn.secname,
+    seclevel: level,
+    ...(level !== "noAuthNoPriv"
+      ? { authproto: sn.authproto, authpass: sn.authpass }
+      : {}),
+    ...(level === "authPriv"
+      ? { privproto: sn.privproto, privpass: sn.privpass }
+      : {}),
+  };
+}
+
 export default function MonitorSubnetsPage() {
   const admin = useIsAdmin();
   const q = useMonSubnets();
@@ -236,8 +260,12 @@ function RuleForm({
   );
   const [ports, setPorts] = useState(rule ? rule.ports.join(",") : commonPorts);
   const [snmp, setSnmp] = useState(!!rule?.snmp);
-  const [version, setVersion] = useState(rule?.snmp?.version ?? "2c");
-  const [community, setCommunity] = useState(rule?.snmp?.community ?? "");
+  const [sn, setSn] = useState<SubnetSnmp>(
+    rule?.snmp ?? { version: "2c", community: "" },
+  );
+  const setS = (p: Partial<SubnetSnmp>) => setSn((o) => ({ ...o, ...p }));
+  const v3 = sn.version === "3";
+  const level = sn.seclevel ?? "authPriv";
   const [addHosts, setAddHosts] = useState(rule?.add_hosts ?? false);
   const [tags, setTags] = useState(tagsToText(rule?.tags ?? []));
   const [disable, setDisable] = useState(String(rule?.disable_after_days ?? 0));
@@ -256,9 +284,7 @@ function RuleForm({
         .split(/[\s,]+/)
         .map((x) => Number(x))
         .filter((x) => Number.isInteger(x) && x > 0),
-      snmp: snmp
-        ? { version: version as "1" | "2c", community: community || "public" }
-        : null,
+      snmp: snmp ? snmpBody(sn) : null,
       add_hosts: addHosts,
       tags: textToTags(tags),
       disable_after_days: Number(disable) || 0,
@@ -342,27 +368,137 @@ function RuleForm({
           </span>
         </label>
         {snmp && (
-          <div className="grid grid-cols-2 gap-3 pl-6">
-            <Field label={tr("p.monitor.snmp_version")} htmlFor="sn-v">
-              <Select
-                id="sn-v"
-                value={version}
-                onChange={(e) => setVersion(e.target.value as "1" | "2c")}
-              >
-                <option value="2c">2c</option>
-                <option value="1">1</option>
-              </Select>
-            </Field>
-            <Field label={tr("p.monitor.snmp_community")} htmlFor="sn-c">
-              <Input
-                id="sn-c"
-                type="password"
-                autoComplete="off"
-                placeholder="public"
-                value={community}
-                onChange={(e) => setCommunity(e.target.value)}
-              />
-            </Field>
+          <div className="space-y-3 pl-6">
+            {!v3 && (
+              <Alert kind="info">
+                {tr("p.monitor.subnet_snmp_v2_warning")}
+              </Alert>
+            )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label={tr("p.monitor.snmp_version")} htmlFor="sn-v">
+                <Select
+                  id="sn-v"
+                  value={sn.version ?? "2c"}
+                  onChange={(e) =>
+                    setS({ version: e.target.value as SubnetSnmp["version"] })
+                  }
+                >
+                  <option value="3">{tr("p.monitor.subnet_snmp_v3")}</option>
+                  <option value="2c">2c</option>
+                  <option value="1">1</option>
+                </Select>
+              </Field>
+              {!v3 && (
+                <Field label={tr("p.monitor.snmp_community")} htmlFor="sn-c">
+                  <Input
+                    id="sn-c"
+                    type="password"
+                    autoComplete="off"
+                    placeholder="public"
+                    value={sn.community ?? ""}
+                    onChange={(e) => setS({ community: e.target.value })}
+                  />
+                </Field>
+              )}
+              {v3 && (
+                <>
+                  <Field label={tr("p.monitor.snmp_secname")} htmlFor="sn-su">
+                    <Input
+                      id="sn-su"
+                      autoComplete="off"
+                      value={sn.secname ?? ""}
+                      onChange={(e) => setS({ secname: e.target.value })}
+                      required
+                    />
+                  </Field>
+                  <Field label={tr("p.monitor.snmp_seclevel")} htmlFor="sn-sl">
+                    <Select
+                      id="sn-sl"
+                      value={level}
+                      onChange={(e) =>
+                        setS({
+                          seclevel: e.target.value as SubnetSnmp["seclevel"],
+                        })
+                      }
+                    >
+                      <option value="noAuthNoPriv">noAuthNoPriv</option>
+                      <option value="authNoPriv">authNoPriv</option>
+                      <option value="authPriv">authPriv</option>
+                    </Select>
+                  </Field>
+                  {level !== "noAuthNoPriv" && (
+                    <>
+                      <Field
+                        label={tr("p.monitor.snmp_authproto")}
+                        htmlFor="sn-sa"
+                      >
+                        <Select
+                          id="sn-sa"
+                          value={sn.authproto ?? ""}
+                          onChange={(e) => setS({ authproto: e.target.value })}
+                          required
+                        >
+                          <option value="" />
+                          {authProtos.map((x) => (
+                            <option key={x} value={x}>
+                              {x}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <Field
+                        label={tr("p.monitor.snmp_authpass")}
+                        htmlFor="sn-sap"
+                      >
+                        <Input
+                          id="sn-sap"
+                          type="password"
+                          autoComplete="off"
+                          value={sn.authpass ?? ""}
+                          onChange={(e) => setS({ authpass: e.target.value })}
+                          required
+                        />
+                      </Field>
+                    </>
+                  )}
+                  {level === "authPriv" && (
+                    <>
+                      <Field
+                        label={tr("p.monitor.snmp_privproto")}
+                        htmlFor="sn-spp"
+                      >
+                        <Select
+                          id="sn-spp"
+                          value={sn.privproto ?? ""}
+                          onChange={(e) => setS({ privproto: e.target.value })}
+                          required
+                        >
+                          <option value="" />
+                          {privProtos.map((x) => (
+                            <option key={x} value={x}>
+                              {x}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <Field
+                        label={tr("p.monitor.snmp_privpass")}
+                        htmlFor="sn-spw"
+                      >
+                        <Input
+                          id="sn-spw"
+                          type="password"
+                          autoComplete="off"
+                          value={sn.privpass ?? ""}
+                          onChange={(e) => setS({ privpass: e.target.value })}
+                          required
+                        />
+                      </Field>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         )}
         <div className="grid grid-cols-2 gap-3">

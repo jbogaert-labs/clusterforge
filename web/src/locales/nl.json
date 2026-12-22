@@ -13874,7 +13874,7 @@
   "p.monitor.subnet_add_hosts": "Automatisch als host toevoegen",
   "p.monitor.subnet_add_hosts_hint": "Nieuwe apparaten worden hosts met ping (en SNMP als dat antwoordt)",
   "p.monitor.subnet_disable_after": "Uitschakelen na (dagen weg)",
-  "p.monitor.subnet_disable_after_hint": "Toegevoegde hosts die zo lang niet antwoorden worden uitgeschakeld; 0 = nooit",
+  "p.monitor.subnet_disable_after_hint": "Hosts die deze regel zelf toevoegde en die zo lang niet antwoorden, gaan uit; antwoorden ze weer, dan gaan ze weer aan. Gekoppelde bestaande hosts en hosts die je zelf aan- of uitzette, blijven zoals ze zijn. 0 = nooit",
   "p.monitor.subnet_enabled": "Actief",
   "p.monitor.subnet_checks": "Controles",
   "p.monitor.subnet_found": "Gevonden",
@@ -14034,5 +14034,7 @@
   "p.monitor.watch_test_intro": "De node controleert ClusterForge nu en stuurt zelf een testbericht naar elk kanaal, zoals hij het alarm zou sturen.",
   "p.monitor.watch_test_sees": "gezien vanaf deze node",
   "p.monitor.not_applicable": "niet van toepassing: {why}",
-  "p.monitor.latest_counts": "{items} items, {errors} met een fout, {na} niet van toepassing"
+  "p.monitor.latest_counts": "{items} items, {errors} met een fout, {na} niet van toepassing",
+  "p.monitor.subnet_snmp_v2_warning": "SNMP v1 en v2c sturen de community onversleuteld naar elk adres in het bereik, ook naar apparaten die je niet kent. Kies SNMP v3 als je apparaten het ondersteunen.",
+  "p.monitor.subnet_snmp_v3": "3 (aanbevolen)"
 }

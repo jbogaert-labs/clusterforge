@@ -36,10 +36,12 @@ const timeFmt = new Intl.DateTimeFormat(fmtLocale(), {
 function NodeRow({
   n,
   isAdmin,
+  proposalMode,
   onMsg,
 }: {
   n: Node;
   isAdmin: boolean;
+  proposalMode: boolean;
   onMsg: (m: string) => void;
 }) {
   const qc = useQueryClient();
@@ -57,6 +59,15 @@ function NodeRow({
       onMsg(
         tr("p.docker.subnetten.docker_herstart_nu_de_containers", { hostname: n.hostname }),
       );
+      later();
+    },
+    onError: (e) => onMsg(String(e)),
+  });
+  const apply = useMutation({
+    mutationFn: () =>
+      call<void>("POST", `/docker-subnets/nodes/${n.node_id}/apply`),
+    onSuccess: () => {
+      onMsg(tr("p.docker.subnetten.wordt_toegepast", { hostname: n.hostname }));
       later();
     },
     onError: (e) => onMsg(String(e)),
@@ -100,6 +111,8 @@ function NodeRow({
               {n.pools.join(", ")}
             </span>
           </>
+        ) : proposalMode ? (
+          <Badge tone="amber">{tr("p.docker.subnetten.voorstel")}</Badge>
         ) : (
           <Badge tone="amber">{tr("p.docker.subnetten.wordt_gezet")}</Badge>
         )}
@@ -152,6 +165,13 @@ function NodeRow({
         )}
       </td>
       <td className={tdClass + " text-xs text-slate-600 dark:text-slate-300"}>
+        {proposalMode && n.proposals.length > 0 && (
+          <ul className="mb-1 list-disc space-y-0.5 pl-4 text-amber-800 dark:text-amber-300">
+            {n.proposals.map((a, i) => (
+              <li key={i}>{a}</li>
+            ))}
+          </ul>
+        )}
         {n.actions.slice(0, 3).map((a, i) => (
           <span key={i} className="block">
             {a}
@@ -167,6 +187,17 @@ function NodeRow({
               onClick={() => check.mutate()}
             >
               {tr("p.docker.subnetten.nakijken")}</Button>
+            {proposalMode && n.proposals.length > 0 && (
+              <Button
+                variant="secondary"
+                disabled={apply.isPending || !n.online}
+                onClick={() => {
+                  if (window.confirm(tr("p.docker.subnetten.voorstel_toepassen_op", { hostname: n.hostname })))
+                    apply.mutate();
+                }}
+              >
+                {tr("p.docker.subnetten.toepassen")}</Button>
+            )}
             {n.restart_needed && (
               <Button
                 variant="secondary"
@@ -209,7 +240,14 @@ export default function DockerSubnetsPage() {
     },
     onError: (e) => setMsg(String(e)),
   });
+  const mode = useMutation({
+    mutationFn: (m: "auto" | "voorstel") =>
+      call<void>("PUT", "/docker-subnets/settings", { mode: m }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["docker-subnets"] }),
+    onError: (e) => setMsg(String(e)),
+  });
   const v = q.data;
+  const proposalMode = v?.mode !== "auto";
   return (
     <div className="space-y-6">
       <PageHeader
@@ -227,6 +265,32 @@ export default function DockerSubnetsPage() {
         }
       />
       {msg && <Alert kind="info">{msg}</Alert>}
+      {v && (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 text-sm">
+              <p className="font-medium">
+                {proposalMode ? tr("p.docker.subnetten.stand_voorstel") : tr("p.docker.subnetten.stand_automatisch")}
+              </p>
+              <p className="text-slate-600 dark:text-slate-400">
+                {proposalMode ? tr("p.docker.subnetten.uitleg_voorstel") : tr("p.docker.subnetten.uitleg_automatisch")}
+              </p>
+            </div>
+            {isAdmin && (
+              <Button
+                variant="secondary"
+                disabled={mode.isPending}
+                onClick={() => {
+                  if (!proposalMode || window.confirm(tr("p.docker.subnetten.automatisch_bevestigen")))
+                    mode.mutate(proposalMode ? "auto" : "voorstel");
+                }}
+              >
+                {proposalMode ? tr("p.docker.subnetten.zet_op_automatisch") : tr("p.docker.subnetten.zet_op_voorstel")}
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
       <Card>
         <QueryState q={q}>
           {!v || v.nodes.length === 0 ? (
@@ -250,6 +314,7 @@ export default function DockerSubnetsPage() {
                       key={n.node_id}
                       n={n}
                       isAdmin={isAdmin}
+                      proposalMode={proposalMode}
                       onMsg={setMsg}
                     />
                   ))}

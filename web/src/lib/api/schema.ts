@@ -2034,6 +2034,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/docker-subnets/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose whether ClusterForge applies the subnet changes by itself (auto) or only proposes them (voorstel) (admin, plugin docker-subnetten) */
+        put: operations["setDockerSubnetsMode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/docker-subnets/nodes/{nodeId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply the proposed subnet changes on one node now (admin, plugin docker-subnetten) */
+        post: operations["applyDockerSubnets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/docker-subnets/nodes/{nodeId}/restart": {
         parameters: {
             query?: never;
@@ -27287,7 +27321,16 @@ export interface components {
             all_copies: boolean;
             volume_gone?: boolean;
         };
+        DockerSubnetsSettings: {
+            /**
+             * @description auto applies the changes by itself; voorstel only shows them
+             * @enum {string}
+             */
+            mode: "auto" | "voorstel";
+        };
         DockerSubnetsView: {
+            /** @enum {string} */
+            mode: "auto" | "voorstel";
             nodes: components["schemas"]["DockerSubnetsNode"][];
             /** @description Wat Docker nooit mag gebruiken (192.168.0.0/16) */
             lan: string;
@@ -27334,6 +27377,8 @@ export interface components {
             alarm?: string;
             /** @description Laatste herstellingen */
             actions: string[];
+            /** @description What ClusterForge would change (proposal mode) */
+            proposals: string[];
             /** Format: date-time */
             measured_at?: string;
             error?: string;
@@ -31689,6 +31734,54 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Loopt op de achtergrond */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    setDockerSubnetsMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DockerSubnetsSettings"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    applyDockerSubnets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runs in the background */
             202: {
                 headers: {
                     [name: string]: unknown;

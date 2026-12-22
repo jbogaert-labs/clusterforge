@@ -193,7 +193,7 @@ func TestCheckRepairs(t *testing.T) {
 	s := NewService(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), run, fakeHosts{{NodeID: node, Hostname: "jbogaertmedia", Online: true}},
 		func(context.Context, dockerhost.Host) planner.Window { return planner.DefaultWindow.In(time.UTC) })
 	s.Now = func() time.Time { return now }
-	s.check(context.Background(), dockerhost.Host{NodeID: node, Hostname: "jbogaertmedia", Online: true}, false)
+	s.check(context.Background(), dockerhost.Host{NodeID: node, Hostname: "jbogaertmedia", Online: true}, false, true)
 
 	got := strings.Join(run.titles, "\n")
 	for _, want := range []string{"daemon.json: default-address-pools", "ongebruikt netwerk oud_default opruimen", "netwerk app_default lezen",
@@ -236,7 +236,7 @@ func TestCheckRepairs(t *testing.T) {
 	// In het venster (zondag 03:30) herstart ClusterForge wel.
 	run.titles = nil
 	s.Now = func() time.Time { return time.Date(2026, 12, 13, 3, 30, 0, 0, time.UTC) }
-	s.check(context.Background(), dockerhost.Host{NodeID: node, Hostname: "jbogaertmedia", Online: true}, false)
+	s.check(context.Background(), dockerhost.Host{NodeID: node, Hostname: "jbogaertmedia", Online: true}, false, true)
 	if !strings.Contains(strings.Join(run.titles, "\n"), "Docker herstarten") {
 		t.Fatalf("in het venster herstarten:\n%s", strings.Join(run.titles, "\n"))
 	}
@@ -252,7 +252,7 @@ func TestStuckNetworkAlarm(t *testing.T) {
 	s := NewService(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), run, nil, nil)
 	h := dockerhost.Host{NodeID: node, Hostname: "n1", Online: true}
 	for range 4 {
-		s.check(context.Background(), h, false)
+		s.check(context.Background(), h, false, true)
 	}
 	n := 0
 	for _, tl := range run.titles {
@@ -286,7 +286,7 @@ func TestCheckMirror(t *testing.T) {
 				"CFDNJSON " + base64.StdEncoding.EncodeToString([]byte(tc.json))}
 		}}
 		s := NewService(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), run, nil, nil)
-		s.check(context.Background(), h, false)
+		s.check(context.Background(), h, false, true)
 		got := strings.Join(run.titles, "\n")
 		if strings.Contains(got, templates.DockerMirrorTitle) != tc.want {
 			t.Fatalf("%s: mirror %v?\n%s", tc.json, tc.want, got)
@@ -323,5 +323,41 @@ func TestTrueNASSkipped(t *testing.T) {
 	}
 	if ns := s.Notices(context.Background()); len(ns) != 0 {
 		t.Fatalf("aandacht: %+v", ns)
+	}
+}
+
+// TestCheckProposalOnly: in proposal mode (the default for a new
+// installation) ClusterForge only measures and lists what it would change.
+func TestCheckProposalOnly(t *testing.T) {
+	node := uuid.New()
+	run := &fakeRun{status: func(int) []string {
+		return []string{"CFDN docker=1 active=1 live_restore=false running=0 started=100 modified=50 gpufix=0",
+			"CFDNJSON " + base64.StdEncoding.EncodeToString([]byte(`{"log-driver":"json-file"}`)),
+			"CFDNNET oud_default|n1|192.168.48.0/20 |0|oud|0",
+		}
+	}}
+	h := dockerhost.Host{NodeID: node, Hostname: "node-a", Online: true}
+	s := NewService(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), run, fakeHosts{h},
+		func(context.Context, dockerhost.Host) planner.Window { return planner.DefaultWindow.In(time.UTC) })
+	if m := s.Mode(context.Background()); m != ModeSuggest {
+		t.Fatalf("mode without database: %s", m)
+	}
+	if err := s.Refresh(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range run.titles {
+		if title != "docker-subnetten" {
+			t.Fatalf("proposal mode changed something: %v", run.titles)
+		}
+	}
+	v, err := s.View(context.Background())
+	if err != nil || len(v.Nodes) != 1 || v.Mode != ModeSuggest {
+		t.Fatalf("%+v %v", v, err)
+	}
+	got := strings.Join(v.Nodes[0].Proposals, "\n")
+	for _, want := range []string{"default-address-pools", "registry-mirrors", "Docker herstarten", "ongebruikt netwerk oud_default"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("proposal missing %q:\n%s", want, got)
+		}
 	}
 }

@@ -10919,5 +10919,14 @@
 "de eerste controle loopt nog": "the first check is still running",
 "de controle loopt vast": "the check hangs",
 "geen SeaweedFS van een mediacluster op deze node": "no SeaweedFS of a media cluster on this node",
-"ongeldig patroon": "invalid pattern"
+"ongeldig patroon": "invalid pattern",
+"root heeft geen authorized_keys; zet eerst een sleutel voor root, anders kan wie als root met een wachtwoord inlogt niet meer binnen": "root has no authorized_keys; add a key for root first, or whoever logs in as root with a password is locked out",
+"Met deze plugin gaat een app alleen online via een proxied naam in Cloudflare (oranje wolk), en haalt NPM het echte client-IP uit CF-Connecting-IP. Laat de firewall WAN 80/443 naar NPM dan alleen toe vanaf de reeksen van Cloudflare.": "With this plugin an app only goes online through a proxied name in Cloudflare (orange cloud), and NPM takes the real client IP from CF-Connecting-IP. Have the firewall then allow WAN 80/443 to NPM only from the Cloudflare ranges.",
+"daemon.json is niet te lezen: %s": "daemon.json cannot be read: %s",
+"daemon.json: default-address-pools %s erbij (de rest blijft)": "daemon.json: add default-address-pools %s (the rest stays)",
+"daemon.json: registry-mirrors %s erbij (reload, geen herstart)": "daemon.json: add registry-mirrors %s (reload, no restart)",
+"Docker herstarten zodra dat veilig is (geen containers, live-restore of het updatevenster)": "Restart Docker as soon as that is safe (no containers, live-restore or the update window)",
+"ongebruikt netwerk %s (%s) verwijderen": "remove unused network %s (%s)",
+"netwerk %s (%s) opnieuw maken in een vrij subnet uit %s": "recreate network %s (%s) in a free subnet from %s",
+"stand is auto of voorstel": "mode is auto or voorstel"
 }

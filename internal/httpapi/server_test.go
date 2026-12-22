@@ -353,6 +353,15 @@ func newTestEnv(t *testing.T) *testEnv {
 		SecureCookies: false, SessionTTL: time.Hour, AgentDir: agentDir, VictoriaMetricsURL: vm.srv.URL,
 		GrafanaNodeURL: "https://grafana.example/d/node?var-node={hostname}",
 	}
+	// The tests were written for an existing installation: the plugins that
+	// a new installation starts with off are on, and the hardening baseline
+	// is automatic for LXC and VM (as the migration does for an upgrade).
+	if _, err := pool.Exec(ctx, `INSERT INTO plugins (key, enabled) SELECT unnest($1::text[]), true ON CONFLICT (key) DO NOTHING`, plugins.LegacyOn); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO hardening_baseline (scope, mode) VALUES ('lxc', 'auto'), ('vm', 'auto') ON CONFLICT (scope) DO NOTHING`); err != nil {
+		t.Fatal(err)
+	}
 	// Plugin veiligheidskopie zoals in main.
 	pcs := precopy.NewService(pool, log)
 	pcs.DeleteSnapshot = pvh.DeleteUpdateSnapshot

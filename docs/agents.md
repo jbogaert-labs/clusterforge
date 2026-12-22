@@ -47,6 +47,22 @@ A server built without a signing key (your own build) offers unsigned agents. Th
 
 A general enrolment token (Nodes → Add node) only enrols new nodes, or nodes without an active agent. To enrol a node again that still has an agent, for example after reinstalling the machine, create a token for that node: Nodes → the node → Install agent. A general token used with the host name of such a node is refused.
 
+## What the agent changes on a node
+
+Installing the agent adds `/usr/local/bin/cf-agent`, its configuration in `/etc/clusterforge/`, its state in `/var/lib/clusterforge/` and the systemd unit `cf-agent.service`. After that the agent enrolls, reports measurements and runs what you start in the web interface.
+
+On a **new installation** nothing else changes on a node by itself:
+
+| What | Default | Where you change it |
+| --- | --- | --- |
+| Hardening baseline: sysctl, file permissions, SSH settings (root only with a key, MaxAuthTries, X11 off, modern ciphers) | Proposal: shown under Vulnerabilities → Baseline and Hardening; nothing is applied until you fix a finding yourself or switch the profile to automatic | Vulnerabilities → Baseline: set a profile (LXC, VM, Proxmox host or one cluster) to *Automatic*, *Proposal* or *Off* |
+| Docker subnets: `default-address-pools` and a registry mirror in `/etc/docker/daemon.json`, bridges moved out of 192.168.0.0/16 | Plugin off; when on, proposal only | Settings → Plugins, then Docker → Subnets: *Switch to automatic* or *Back to proposals* |
+| Security updates: rolling `apt` rounds for packages with a fixable CVE | Plugin off | Settings → Plugins |
+
+When a baseline profile is set to *Automatic*, the agents apply it within about five minutes and repair drift every hour. SSH changes come with a rollback timer and a check that the agent and port 22 still answer. `PermitRootLogin prohibit-password` is only set when root has an `authorized_keys`, so whoever logs in as root with a password is never locked out; switching off password logins altogether is a separate opt-in that needs a key for root or a user with a login shell.
+
+Installations from before this default keep what they had (automatic baseline for LXC and VM, automatic Docker subnets, the same plugins on). Turn it off in the same places.
+
 ## Signed releases
 
 Each release ships `cf-agent.manifest` (version, protocol and the sha256 of every agent binary) and `cf-agent.manifest.minisig`, a [minisign](https://jedisct1.github.io/minisign/) signature. The public key is in the release notes and in `minisign.pub`. Check by hand:

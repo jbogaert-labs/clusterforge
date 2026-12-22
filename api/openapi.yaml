@@ -2270,6 +2270,31 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /docker-subnets/settings:
+    put:
+      operationId: setDockerSubnetsMode
+      summary: Choose whether ClusterForge applies the subnet changes by itself (auto) or only proposes them (voorstel) (admin, plugin docker-subnetten)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DockerSubnetsSettings" }
+      responses:
+        "204": { description: Stored }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /docker-subnets/nodes/{nodeId}/apply:
+    post:
+      operationId: applyDockerSubnets
+      summary: Apply the proposed subnet changes on one node now (admin, plugin docker-subnetten)
+      parameters:
+        - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "202": { description: Runs in the background }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /docker-subnets/nodes/{nodeId}/restart:
     post:
       operationId: restartDockerForSubnets
@@ -28669,10 +28694,16 @@ components:
         nodes: { type: array, items: { type: string } }
         all_copies: { type: boolean }
         volume_gone: { type: boolean }
+    DockerSubnetsSettings:
+      type: object
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [auto, voorstel], description: auto applies the changes by itself; voorstel only shows them }
     DockerSubnetsView:
       type: object
-      required: [nodes, lan, pool, pool_size, reserved, every_minutes]
+      required: [mode, nodes, lan, pool, pool_size, reserved, every_minutes]
       properties:
+        mode: { type: string, enum: [auto, voorstel] }
         nodes: { type: array, items: { $ref: "#/components/schemas/DockerSubnetsNode" } }
         lan: { type: string, description: Wat Docker nooit mag gebruiken (192.168.0.0/16) }
         pool: { type: string, description: De default-address-pool die ClusterForge zet }
@@ -28691,7 +28722,7 @@ components:
         project: { type: string }
     DockerSubnetsNode:
       type: object
-      required: [node_id, hostname, online, docker, active, live_restore, running, pools_ok, pools, restart_needed, conflicts, networks, actions]
+      required: [node_id, hostname, online, docker, active, live_restore, running, pools_ok, pools, restart_needed, conflicts, networks, actions, proposals]
       properties:
         node_id: { type: string, format: uuid }
         hostname: { type: string }
@@ -28710,6 +28741,7 @@ components:
         networks: { type: integer }
         alarm: { type: string }
         actions: { type: array, items: { type: string }, description: Laatste herstellingen }
+        proposals: { type: array, items: { type: string }, description: What ClusterForge would change (proposal mode) }
         measured_at: { type: string, format: date-time }
         error: { type: string }
         skipped: { type: string, description: "De plugin slaat deze node over, en waarom (TrueNAS)" }

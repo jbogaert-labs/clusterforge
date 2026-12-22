@@ -44,6 +44,42 @@ func (s *Server) CheckDockerSubnets(w http.ResponseWriter, r *http.Request, para
 	s.dockerNetResult(w, r, s.dockerNet.Check(r.Context(), node))
 }
 
+func (s *Server) SetDockerSubnetsMode(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	if s.dockerNet == nil {
+		writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
+		return
+	}
+	var in gen.DockerSubnetsSettings
+	if !decode(w, r, &in) {
+		return
+	}
+	err := s.dockerNet.SetMode(r.Context(), events.User(p.User.ID), string(in.Mode))
+	switch {
+	case errors.Is(err, dockernet.ErrInvalidMode):
+		writeError(w, http.StatusBadRequest, "invalid", err.Error())
+	case err != nil:
+		s.internalError(w, r, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Server) ApplyDockerSubnets(w http.ResponseWriter, r *http.Request, nodeID uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	if s.dockerNet == nil {
+		writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
+		return
+	}
+	s.dockerNetResult(w, r, s.dockerNet.Apply(r.Context(), events.User(p.User.ID), nodeID))
+}
+
 func (s *Server) RestartDockerForSubnets(w http.ResponseWriter, r *http.Request, nodeID uuid.UUID) {
 	p, ok := requireAdmin(w, r)
 	if !ok {

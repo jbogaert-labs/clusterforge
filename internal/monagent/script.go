@@ -30,11 +30,12 @@ import (
 // psWrapper reads the script from standard input as UTF-8, runs it as a
 // script block with the arguments and writes the output as UTF-8, so the
 // code page of the machine does not matter and no script file is needed
-// (the execution policy only applies to files).
+// (the execution policy only applies to files). ConvertFrom-Json of Windows
+// PowerShell gives a list as one object, so it goes through a variable first.
 const psWrapper = `$ProgressPreference='SilentlyContinue';` +
 	`$ms=New-Object IO.MemoryStream;[Console]::OpenStandardInput().CopyTo($ms);` +
 	`$s=[Text.Encoding]::UTF8.GetString($ms.ToArray());` +
-	`$a=@();if($env:CF_SCRIPT_ARGS){$a=@(ConvertFrom-Json $env:CF_SCRIPT_ARGS)};` +
+	`$a=@();if($env:CF_SCRIPT_ARGS){$j=ConvertFrom-Json $env:CF_SCRIPT_ARGS;$a=@($j|Where-Object{$null -ne $_})};` +
 	`try{$o=(& ([ScriptBlock]::Create($s)) @a | Out-String)}catch{[Console]::Error.WriteLine($_.ToString());exit 1};` +
 	`$b=[Text.Encoding]::UTF8.GetBytes($o);$so=[Console]::OpenStandardOutput();$so.Write($b,0,$b.Length);$so.Flush()`
 

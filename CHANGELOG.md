@@ -25,6 +25,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **Windows monitoring agent: scripts with several arguments.** Windows PowerShell passed all arguments of a script item as one; each now arrives on its own. Needs the new `cf-monagent` (run the install command again).
 - **Monitoring: `cf.vrrp.state` follows the VIP.** It repeated the start state from the keepalived configuration; it now says whether the node carries the VIP of the instance.
 - **Monitoring: items that do not apply no longer count as errors.** A container without temperature sensors, a node without swap or Docker, a file system or interface that is gone, or Galera values on PostgreSQL now show *does not apply* with the reason, instead of an error. *Latest data* counts items, errors and items that do not apply. A measurement that should be there still shows an error. Migration 00294.
 - **Monitoring: an item without a first measurement is read again after a minute.** Items read once an hour, such as the size of a file system, kept an error for an hour when the server or the agent had just started.

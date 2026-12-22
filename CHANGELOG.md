@@ -20,6 +20,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 ### Changed
 
 - **Monitoring: approvals name what they approve.** Approving a proxy key, trusting a changed SSH host key and approving a script now send the key, the fingerprint, or the content, interpreter and privilege that were on screen. If that changed in the meantime the server answers 409 and the page refreshes. A proxy key that waits for approval stays until it is approved or refused. API clients must send the new fields `nkey`, `fingerprint`, `interpreter` and `privileged`.
+- **Windows monitoring agent: own service account.** The service now runs as `NT SERVICE\cf-monagent` instead of LocalSystem, with only the rights to read event logs and performance counters, and its configuration directory gets a fixed owner and fixed rights. Existing Windows machines change when you run the install command again (*Windows agent* on the host makes a new one). Scripts approved with the rights of SYSTEM need `-account system`. See `docs/monitoring-windows.md`.
 
 ### Fixed
 

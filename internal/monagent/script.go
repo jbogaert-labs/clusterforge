@@ -22,9 +22,10 @@ import (
 // the approved one. The content goes in on standard input and is never
 // written to disk; arguments go in as arguments (Python, Node.js) or as the
 // JSON list CF_SCRIPT_ARGS (PowerShell). A script stops at its time-out,
-// with everything it started. On Windows a script runs as LOCAL SERVICE,
-// in a job with a memory limit, unless the administrator approved it with
-// the rights of the agent (SYSTEM).
+// with everything it started. On Windows a script runs in a job with a memory
+// limit, as the account of the service. When the agent was installed as
+// SYSTEM, it runs as LOCAL SERVICE instead, unless the administrator approved
+// it with the rights of SYSTEM.
 
 // psWrapper reads the script from standard input as UTF-8, runs it as a
 // script block with the arguments and writes the output as UTF-8, so the

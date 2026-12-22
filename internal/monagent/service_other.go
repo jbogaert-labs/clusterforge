@@ -19,7 +19,7 @@ func IsService() bool { return false }
 func RunService(func(ctx context.Context) error) error { return errNoService }
 
 // Install is not supported outside Windows.
-func Install(string, Config) error { return errNoService }
+func Install(string, Config, string) error { return errNoService }
 
 // Uninstall is not supported outside Windows.
 func Uninstall(string) error { return errNoService }

@@ -12968,6 +12968,7 @@
   "p.monitor.fw_host": "Firewall",
   "p.monitor.fw_search": "Search",
   "p.monitor.fw_reset": "Clear",
+  "p.monitor.logs_no_store": "No logs are stored yet: no monitoring proxy with log storage can be reached. Turn on the plugin Stored logs and check under Monitoring → Proxies that a proxy is running; the lines then show up here.",
   "p.monitor.fw_proxy_errors": "Not every proxy answered:",
   "p.monitor.fw_approx": "Several proxies receive syslog: the top lists add up the top 25 of each proxy.",
   "p.monitor.fw_top_src": "Top sources",

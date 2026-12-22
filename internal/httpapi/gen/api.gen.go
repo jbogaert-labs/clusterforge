@@ -18875,7 +18875,10 @@ type MonFirewallView struct {
 	Hosts  []MonLogCount `json:"hosts"`
 
 	// Lines The latest lines, newest first: _time, _msg, host, sender, action, interface, direction, proto, src, dst, src_port, dst_port, rule
-	Lines     []map[string]string `json:"lines"`
+	Lines []map[string]string `json:"lines"`
+
+	// NoStore True when no monitoring proxy with log storage is reachable: the list is empty, not an error
+	NoStore   *bool               `json:"no_store,omitempty"`
 	Ports     []MonLogCount       `json:"ports"`
 	Receivers []MonSyslogReceiver `json:"receivers"`
 	Sources   []MonLogCount       `json:"sources"`
@@ -19259,6 +19262,9 @@ type MonLogLines struct {
 
 	// Lines Newest first: _time, _msg, host, app, level, node_id, cluster, role, source, rule
 	Lines []map[string]string `json:"lines"`
+
+	// NoStore True when no monitoring proxy with log storage is reachable: the list is empty, not an error
+	NoStore *bool `json:"no_store,omitempty"`
 
 	// Query The full LogsQL filter that ran
 	Query string    `json:"query"`

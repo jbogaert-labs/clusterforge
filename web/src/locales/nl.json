@@ -12968,6 +12968,7 @@
   "p.monitor.fw_host": "Firewall",
   "p.monitor.fw_search": "Zoeken",
   "p.monitor.fw_reset": "Wissen",
+  "p.monitor.logs_no_store": "Er worden nog geen logs bewaard: geen enkele monitoringproxy met logopslag is bereikbaar. Zet de plugin Bewaarde logs aan en controleer onder Monitoring → Proxies dat er een proxy draait; daarna verschijnen de regels hier.",
   "p.monitor.fw_proxy_errors": "Niet elke proxy antwoordde:",
   "p.monitor.fw_approx": "Meerdere proxy's ontvangen syslog: de toplijsten tellen de top 25 van elke proxy op.",
   "p.monitor.fw_top_src": "Meeste bronnen",

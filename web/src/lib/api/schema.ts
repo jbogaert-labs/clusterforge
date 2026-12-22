@@ -26968,6 +26968,8 @@ export interface components {
             /** @description More than one proxy receives syslog: the top lists add up each proxy's top 25 */
             approx: boolean;
             receivers: components["schemas"]["MonSyslogReceiver"][];
+            /** @description True when no monitoring proxy with log storage is reachable: the list is empty, not an error */
+            no_store?: boolean;
         };
         MonLogCount: {
             value: string;
@@ -27089,6 +27091,8 @@ export interface components {
                 [key: string]: string;
             }[];
             errors: string[];
+            /** @description True when no monitoring proxy with log storage is reachable: the list is empty, not an error */
+            no_store?: boolean;
         };
         MonLogRule: {
             /** Format: uuid */

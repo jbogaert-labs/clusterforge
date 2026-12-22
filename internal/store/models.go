@@ -2011,6 +2011,12 @@ type MonBiExportFile struct {
 	Content    []byte
 }
 
+type MonClosedTrigger struct {
+	TriggerID uuid.UUID
+	SubjectID uuid.UUID
+	ClosedAt  time.Time
+}
+
 type MonDashboard struct {
 	ID          uuid.UUID
 	Name        string
@@ -2640,6 +2646,17 @@ type NotifyProblem struct {
 	Count      int32
 	ResolvedAt *time.Time
 	MailedAt   *time.Time
+}
+
+type NotifyRetry struct {
+	ID        int64
+	ChannelID string
+	Ref       string
+	Event     string
+	Message   []byte
+	Attempts  int32
+	FirstAt   time.Time
+	NextAt    time.Time
 }
 
 type NotifySetting struct {

@@ -446,12 +446,17 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	}
 	s.eng.mu.Lock()
 	loaded := s.eng.groupsLoaded
-	s.eng.groupsLoaded = true
 	s.eng.mu.Unlock()
 	if !loaded {
 		if err := s.loadGroups(ctx); err != nil {
 			return err
 		}
+		if err := s.loadClosed(ctx); err != nil {
+			return err
+		}
+		s.eng.mu.Lock()
+		s.eng.groupsLoaded = true
+		s.eng.mu.Unlock()
 	}
 	s.collectBuiltin(ctx, cfg, now)
 	s.collectAgent(ctx, cfg, now)
@@ -758,6 +763,44 @@ func (cfg *engConfig) itemHistory(h *engHost, base History) History {
 	}
 }
 
+// markClosed remembers that the problem of k was closed while its trigger
+// still fired, also in the database for a restart or another node.
+func (s *Service) markClosed(ctx context.Context, k problemKey) {
+	s.eng.mu.Lock()
+	s.eng.closed[k] = true
+	s.eng.mu.Unlock()
+	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_closed_triggers (trigger_id, subject_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+		k.trigger, k.host); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: gesloten probleem bewaren mislukt", "err", err)
+	}
+}
+
+// clearClosed forgets k once its trigger was OK.
+func (s *Service) clearClosed(ctx context.Context, k problemKey) {
+	if _, err := s.pool.Exec(ctx, `DELETE FROM mon_closed_triggers WHERE trigger_id = $1 AND subject_id = $2`, k.trigger, k.host); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: gesloten probleem vergeten mislukt", "err", err)
+	}
+}
+
+// loadClosed reads the closed problems back after a start.
+func (s *Service) loadClosed(ctx context.Context) error {
+	rows, err := s.pool.Query(ctx, `SELECT trigger_id, subject_id FROM mon_closed_triggers`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	for rows.Next() {
+		var k problemKey
+		if err := rows.Scan(&k.trigger, &k.host); err != nil {
+			return err
+		}
+		s.eng.closed[k] = true
+	}
+	return rows.Err()
+}
+
 // --- evaluating ----------------------------------------------------------------------
 
 type openProblem struct {
@@ -1022,9 +1065,7 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 		return Problem{}, err
 	}
 	if close && trig != nil && host != nil {
-		s.eng.mu.Lock()
-		s.eng.closed[problemKey{*trig, *host}] = true
-		s.eng.mu.Unlock()
+		s.markClosed(ctx, problemKey{*trig, *host})
 	}
 	p, err := s.problem(ctx, id)
 	if err != nil {

@@ -298,6 +298,9 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 				delete(s.eng.closed, k)
 			}
 			s.eng.mu.Unlock()
+			if wasClosed && !fired {
+				s.clearClosed(ctx, k)
+			}
 			state[t.name] = false
 			if !fired || wasClosed {
 				continue
@@ -332,9 +335,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 			if err := s.closeProblem(ctx, p, h, fmt.Sprintf("vanzelf gesloten na %d dagen zonder verandering", r.set.AutocloseDays)); err != nil {
 				return err
 			}
-			s.eng.mu.Lock()
-			s.eng.closed[k] = true
-			s.eng.mu.Unlock()
+			s.markClosed(ctx, k)
 			continue
 		}
 		// Suppressed by a job, maintenance or a quiet window that is over,

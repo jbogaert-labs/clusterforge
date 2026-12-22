@@ -374,8 +374,8 @@ func (s *Service) routeOpened(ctx context.Context, id uuid.UUID, sub alertSubjec
 			now := time.Now().UTC()
 			sent = &now
 		}
-		if _, err := s.pool.Exec(ctx, `INSERT INTO mon_action_runs (problem_id, action_id, step, last_sent, sent_channels, sent_all)
-			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`, id, a.ID, step, sent, chans, all); err != nil {
+		if _, err := s.pool.Exec(ctx, `INSERT INTO mon_action_runs (problem_id, action_id, step, last_sent, sent_channels, sent_all, started_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`, id, a.ID, step, sent, chans, all, s.roundTime()); err != nil {
 			s.log.Warn("monitoring: actie bijhouden mislukt", "err", err)
 		}
 	}
@@ -446,8 +446,8 @@ func (s *Service) routeGroup(ctx context.Context, g groupState, subjects []alert
 		if g.lead == uuid.Nil {
 			continue
 		}
-		if _, err := s.pool.Exec(ctx, `INSERT INTO mon_action_runs (problem_id, action_id, step, last_sent, sent_channels, sent_all)
-			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`, g.lead, a.ID, step, sent, chans, all); err != nil {
+		if _, err := s.pool.Exec(ctx, `INSERT INTO mon_action_runs (problem_id, action_id, step, last_sent, sent_channels, sent_all, started_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`, g.lead, a.ID, step, sent, chans, all, s.roundTime()); err != nil {
 			s.log.Warn("monitoring: actie bijhouden mislukt", "err", err)
 		}
 	}
@@ -467,7 +467,7 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 	for _, a := range acts {
 		byID[a.ID] = a
 	}
-	rows, err := s.pool.Query(ctx, `SELECT r.problem_id, r.action_id, r.step, r.last_sent, p.opened_at, p.name, p.severity, p.last_value,
+	rows, err := s.pool.Query(ctx, `SELECT r.problem_id, r.action_id, r.step, r.last_sent, coalesce(r.started_at, p.opened_at), p.opened_at, p.name, p.severity, p.last_value,
 		p.host_id, coalesce(h.name, c.name, ''), p.cluster_id, p.suppressed
 		FROM mon_action_runs r JOIN mon_problems p ON p.id = r.problem_id
 		LEFT JOIN mon_hosts h ON h.id = p.host_id LEFT JOIN clusters c ON c.id = p.cluster_id
@@ -479,7 +479,7 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		problem, action uuid.UUID
 		step            int
 		reminder        bool
-		opened          time.Time
+		opened, alerted time.Time
 		name, host, val string
 		severity        int
 		hostID, cluster *uuid.UUID
@@ -490,7 +490,7 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		var step int
 		var last *time.Time
 		var supp string
-		if err := rows.Scan(&d.problem, &d.action, &step, &last, &d.opened, &d.name, &d.severity, &d.val, &d.hostID, &d.host, &d.cluster, &supp); err != nil {
+		if err := rows.Scan(&d.problem, &d.action, &step, &last, &d.alerted, &d.opened, &d.name, &d.severity, &d.val, &d.hostID, &d.host, &d.cluster, &supp); err != nil {
 			rows.Close()
 			return err
 		}
@@ -504,7 +504,9 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		if !ok {
 			continue
 		}
-		age := now.Sub(d.opened)
+		// The steps count from the first alert, which for a problem that
+		// was suppressed first is later than its opening.
+		age := now.Sub(d.alerted)
 		switch {
 		case step+1 < len(a.Steps) && age >= time.Duration(a.Steps[step+1].AfterMinutes)*time.Minute:
 			d.step = step + 1

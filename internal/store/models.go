@@ -1969,6 +1969,7 @@ type MonActionRun struct {
 	LastSent     *time.Time
 	SentChannels []string
 	SentAll      bool
+	StartedAt    *time.Time
 }
 
 type MonAgentKey struct {

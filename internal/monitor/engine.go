@@ -48,6 +48,8 @@ const (
 type engineState struct {
 	mu      sync.Mutex
 	started time.Time
+	// round is the time of the current round: when an alert went out.
+	round time.Time
 	// history per host and key, newest first.
 	history map[uuid.UUID]map[string][]Sample
 	// trapCfg is the configuration sent values are checked against, and
@@ -456,6 +458,16 @@ func lockHeld(ctx context.Context, conn interface {
 	return err == nil && held
 }
 
+// roundTime is the time of the current round, or now outside a round.
+func (s *Service) roundTime() time.Time {
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	if s.eng.round.IsZero() {
+		return time.Now()
+	}
+	return s.eng.round
+}
+
 func sleepCtx(ctx context.Context, d time.Duration) {
 	select {
 	case <-ctx.Done():
@@ -471,6 +483,7 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	}
 	s.eng.mu.Lock()
 	loaded := s.eng.groupsLoaded
+	s.eng.round = now
 	s.eng.mu.Unlock()
 	if !loaded {
 		if err := s.loadGroups(ctx); err != nil {

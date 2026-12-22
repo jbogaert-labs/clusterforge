@@ -197,6 +197,9 @@ type Postgres struct {
 	// Transactions, CacheHits en CacheReads zijn voor de metingen, net als
 	// SharedBuffers in bytes.
 	Transactions, CacheHits, CacheReads, SharedBuffers int64
+	// Timeline is what PostgreSQL itself says (dbsql.PGTimeline); 0 gives
+	// no row.
+	Timeline int
 	// Voor een verhuizing: de adressen die pg_hba.conf niet binnenlaat, of
 	// de server TLS kan, en de extensies die te installeren zijn (nil is
 	// een gewone lijst met pgcrypto, pg_trgm en uuid-ossp).
@@ -717,6 +720,10 @@ func (h *Host) runuser(args []string) ([]byte, error) {
 		rows = [][]string{{strconv.Itoa(p.Connections), strconv.Itoa(p.MaxConnections), strconv.FormatInt(p.Transactions, 10),
 			strconv.FormatInt(p.CacheHits, 10), strconv.FormatInt(p.CacheReads, 10), strconv.FormatInt(p.SharedBuffers, 10), t[p.Recovery],
 			strconv.FormatInt(lag, 10)}}
+	case dbsql.PGTimeline:
+		if p.Timeline > 0 {
+			rows = [][]string{{strconv.Itoa(p.Timeline)}}
+		}
 	case dbsql.PGClients:
 		for _, c := range p.Clients {
 			rows = append(rows, []string{c.User, c.Host, c.Database, strconv.Itoa(c.Count)})

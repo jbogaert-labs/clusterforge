@@ -125,6 +125,17 @@ func TestDBMetricsPatroniTimeline(t *testing.T) {
 	if got := sampleMap(a.dbMetrics(context.Background(), false)); got["node_db_timeline"] != 7 {
 		t.Errorf("timeline: %v", got)
 	}
+	// Patroni without a timeline (a replica that may not open a local
+	// replication connection): the agent asks PostgreSQL.
+	h.Patroni.Timeline = 0
+	h.Postgres.Timeline = 9
+	if got := sampleMap(a.dbMetrics(context.Background(), false)); got["node_db_timeline"] != 9 {
+		t.Errorf("timeline from PostgreSQL: %v", got)
+	}
+	if st := a.patroni(context.Background()); st.Timeline != 9 {
+		t.Errorf("status timeline from PostgreSQL: %+v", st)
+	}
+	h.Postgres.Timeline = 0
 	// Patroni not answering: the other metrics still come, without a timeline.
 	h.Patroni = nil
 	got := sampleMap(a.dbMetrics(context.Background(), false))

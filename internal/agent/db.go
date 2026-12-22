@@ -732,6 +732,11 @@ func (a *Agent) patroni(ctx context.Context) *protocol.DBPatroni {
 		Scope: v.Patroni.Scope, Role: v.role(), State: v.State, Timeline: v.Timeline, Replication: v.ReplicationState, Sync: v.SyncStandby,
 		PendingRestart: v.PendingRestart,
 	}
+	// Patroni leaves the timeline out on a replica without a local
+	// replication connection; read it from PostgreSQL then.
+	if out.Timeline <= 0 {
+		out.Timeline = a.pgTimeline(ctx)
+	}
 	// Een oudere Patroni zegt zijn naam niet in /patroni; dan geen lag.
 	if out.Role != "primary" && v.Patroni.Name != "" {
 		out.LagBytes = a.patroniLag(ctx, v.Patroni.Name)

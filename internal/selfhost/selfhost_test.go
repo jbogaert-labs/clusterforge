@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -180,21 +181,25 @@ func TestMoveExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := uuid.New()
-	if _, err := s.StartMove(ctx, events.System(), uuid.New(), host, "http://192.0.2.153:8080", false, true); err == nil {
+	if _, err := s.StartMove(ctx, events.System(), uuid.New(), host, "https://192.0.2.153:8443", false, true); err == nil {
 		t.Fatal("verhuizen naar een cluster zonder de template")
 	}
-	j, err := s.StartMove(ctx, events.System(), cluster, host, "http://192.0.2.153:8080/", false, true)
+	// Security review CF-08: the export only goes over HTTPS.
+	if _, err := s.StartMove(ctx, events.System(), cluster, host, "http://192.0.2.153:8080", false, true); err == nil || !strings.Contains(err.Error(), "HTTPS") {
+		t.Fatalf("move over http: %v", err)
+	}
+	j, err := s.StartMove(ctx, events.System(), cluster, host, "https://192.0.2.153:8443/", false, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.StartMove(ctx, events.System(), cluster, host, "http://192.0.2.153:8080", false, true); err == nil {
+	if _, err := s.StartMove(ctx, events.System(), cluster, host, "https://192.0.2.153:8443", false, true); err == nil {
 		t.Fatal("twee verhuizingen tegelijk")
 	}
 	var p moveParams
 	if err := json.Unmarshal(j.Params, &p); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(j.Params), "master_key") || p.ServerURL != "http://192.0.2.153:8080" {
+	if strings.Contains(string(j.Params), "master_key") || p.ServerURL != "https://192.0.2.153:8443" {
 		t.Fatalf("params: %s", j.Params)
 	}
 	token, err := s.token(p)
@@ -252,5 +257,79 @@ func TestMoveExport(t *testing.T) {
 	}
 	if w := get(token, "dump"); w.Code != http.StatusForbidden {
 		t.Fatalf("na de taak: %d", w.Code)
+	}
+}
+
+// Security review CF-08: the key goes to the node script on stdin, and the
+// settings with the master key go out once per node of the new cluster.
+func TestMoveKeyAndParts(t *testing.T) {
+	key := strings.Repeat("ab", 32)
+	script := ctlKey(key, "ontvang", "https://192.0.2.1:8443", "-", "--pin", "sha256//x")
+	if strings.Contains(strings.SplitN(script, "<<", 2)[0], key) || !strings.Contains(script, "\n"+key+"\nCF_MOVE_KEY\n") {
+		t.Fatalf("key on the command line:\n%s", script)
+	}
+	p := filepath.Join(t.TempDir(), "k.sh")
+	if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("sh", "-n", p).CombinedOutput(); err != nil {
+		t.Fatalf("sh -n: %s", out)
+	}
+
+	s := &Service{}
+	job := uuid.New()
+	s.allowMeta(job, 3)
+	for i := 0; i < 3; i++ {
+		ok, done := s.claimPart(job, "meta")
+		if !ok {
+			t.Fatalf("meta %d refused", i+1)
+		}
+		if i == 0 {
+			// A download in progress blocks a parallel one.
+			if ok2, _ := s.claimPart(job, "meta"); ok2 {
+				t.Fatal("parallel meta allowed")
+			}
+		}
+		done(true)
+	}
+	if ok, _ := s.claimPart(job, "meta"); ok {
+		t.Fatal("fourth meta allowed")
+	}
+	ok, done := s.claimPart(job, "dump")
+	if !ok {
+		t.Fatal("dump refused")
+	}
+	done(false) // interrupted: may be fetched again
+	ok, done = s.claimPart(job, "dump")
+	if !ok {
+		t.Fatal("dump retry refused")
+	}
+	done(true)
+	if ok, _ := s.claimPart(job, "dump"); ok {
+		t.Fatal("second dump allowed")
+	}
+}
+
+// Security review CF-03: after a move agents go to the HTTPS listener with
+// the pinned key only when it answers with that key; otherwise to HTTP.
+func TestMoveTarget(t *testing.T) {
+	st := &jobs.Step{}
+	s := &Service{PinFor: func(u string) string {
+		if strings.HasPrefix(u, "https://") && strings.HasSuffix(u, ":8443") {
+			return "PIN"
+		}
+		return ""
+	}}
+	s.ProbeTLS = func(context.Context, string, string) error { return nil }
+	if srv, pin := s.moveTarget(context.Background(), st, "192.0.2.5"); srv != "https://192.0.2.5:8443" || pin != "PIN" {
+		t.Fatalf("reachable: %s %s", srv, pin)
+	}
+	s.ProbeTLS = func(context.Context, string, string) error { return errors.New("connection refused") }
+	if srv, pin := s.moveTarget(context.Background(), st, "192.0.2.5"); srv != "http://192.0.2.5:8080" || pin != "" {
+		t.Fatalf("unreachable: %s %s", srv, pin)
+	}
+	s.PinFor = nil
+	if srv, _ := s.moveTarget(context.Background(), st, "192.0.2.5"); srv != "http://192.0.2.5:8080" {
+		t.Fatalf("no listener: %s", srv)
 	}
 }

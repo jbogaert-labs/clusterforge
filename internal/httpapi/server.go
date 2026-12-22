@@ -701,7 +701,6 @@ func (s *Server) Handler() http.Handler {
 	// The key goes in an Authorization header (security review CF-08);
 	// the path form is kept for nodes that still have an older script.
 	r.Get("/selfexport/{what}", s.selfExport)
-	r.Get("/selfexport/{token}/{what}", s.selfExport)
 	r.Get("/install/agent.sh", agentdist.InstallScript(s.cfg.AgentDir, s.cfg.AgentPubKey))
 	r.Get("/install/monagent.ps1", agentdist.MonAgentScript)
 	r.Get("/install/golden-image.sh", agentdist.GoldenImageScript)

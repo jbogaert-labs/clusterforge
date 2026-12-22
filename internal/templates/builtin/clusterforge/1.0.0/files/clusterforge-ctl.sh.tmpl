@@ -13,10 +13,10 @@
 #   clusterforge-ctl.sh master | backup  keepalived: deze node kreeg of verloor het VIP
 #   clusterforge-ctl.sh snapshot         de kopie voor de sync maken (alleen op de VIP-node)
 #   clusterforge-ctl.sh status | rol     wat er op deze node staat
-#   clusterforge-ctl.sh overnemen <url> <sleutel> [--zonder-metrics]
+#   clusterforge-ctl.sh overnemen <url> -|<sleutelbestand> [--zonder-metrics] [--pin sha256//...]
 #                                        de oude server overnemen (de taak
 #                                        Verhuizen doet dit op de VIP-node)
-#   clusterforge-ctl.sh ontvang <url> <sleutel>
+#   clusterforge-ctl.sh ontvang <url> -|<sleutelbestand> [--pin sha256//...]  (sleutel op stdin)
 #                                        hoofdsleutel en instellingen ophalen
 #                                        (de taak Verhuizen, op de andere nodes)
 #   clusterforge-ctl.sh pull <image>     image vooraf halen
@@ -246,6 +246,11 @@ wait_healthy() {
 # With EXPORT_PIN (overnemen --pin) the old server is ClusterForge's own
 # HTTPS listener with a self-signed certificate: only that key is trusted.
 export_get() {
+  # The export holds the master key and the database: only over HTTPS.
+  case "$1" in
+  https://*) ;;
+  *) echo "FOUT: de export gaat alleen over HTTPS ($1)" >&2; return 1 ;;
+  esac
   if [ -n "${EXPORT_PIN:-}" ]; then
     printf 'Authorization: Bearer %s\n' "$2" |
       curl -fsS -m "$5" -k --pinnedpubkey "$EXPORT_PIN" -H @- -o "$4" "${1%/}/selfexport/$3"
@@ -278,6 +283,27 @@ install_meta() {
   make_env
 }
 
+# read_key KEY gives the one-time key of the move: "-" reads it from stdin,
+# a path reads it from a file that only root can read (0600). A key on the
+# command line is refused: it would be visible in the process list.
+read_key() {
+  case "$1" in
+  -)
+    IFS= read -r k || true
+    ;;
+  /*)
+    [ -f "$1" ] || fail "sleutelbestand $1 ontbreekt"
+    [ "$(stat -c '%a %u' "$1")" = "600 0" ] || fail "sleutelbestand $1 moet van root zijn met rechten 0600"
+    IFS= read -r k <"$1" || true
+    ;;
+  *) fail "geef de sleutel via stdin (-) of een bestand met rechten 0600, niet op de opdrachtregel" ;;
+  esac
+  case "$k" in
+  "" | *[!0-9a-f]*) fail "ongeldige sleutel" ;;
+  esac
+  printf '%s' "$k"
+}
+
 # Iets ging mis tijdens de overname: database van het cluster weer leeg,
 # overgenomen gegevens weg. Aan de oude server is niets veranderd.
 back() {
@@ -294,6 +320,8 @@ back() {
 overnemen() {
   url=${1:-}
   tok=${2:-}
+  [ -n "$url" ] && [ -n "$tok" ] || fail "gebruik: $0 overnemen <url van de oude server> -|<sleutelbestand> [--zonder-metrics] [--pin sha256//...]"
+  tok=$(read_key "$tok") || exit 1
   metrics=1
   EXPORT_PIN=
   shift 2 2>/dev/null || shift $#
@@ -308,7 +336,6 @@ overnemen() {
     esac
     shift
   done
-  [ -n "$url" ] && [ -n "$tok" ] || fail "gebruik: $0 overnemen <url van de oude server> <sleutel> [--zonder-metrics] [--pin sha256//...]"
   has_vip || fail "doe dit op de node met het VIP ($VIP)"
   if [ -s "$KEY" ] && [ -n "$(schema)" ] && [ "$(schema)" != 0 ]; then
     fail "hier is al een ClusterForge overgenomen (databaseversie $(schema)); er is niets veranderd"
@@ -387,7 +414,13 @@ EOF
 ontvang() {
   url=${1:-}
   tok=${2:-}
-  [ -n "$url" ] && [ -n "$tok" ] || fail "gebruik: $0 ontvang <url van de oude server> <sleutel>"
+  [ -n "$url" ] && [ -n "$tok" ] || fail "gebruik: $0 ontvang <url van de oude server> -|<sleutelbestand> [--pin sha256//...]"
+  tok=$(read_key "$tok") || exit 1
+  EXPORT_PIN=
+  if [ "${3:-}" = --pin ]; then
+    EXPORT_PIN=${4:-}
+    case "$EXPORT_PIN" in sha256//?*) ;; *) fail "--pin needs a key pin (sha256//...)" ;; esac
+  fi
   has_vip && fail "dit is de VIP-node; gebruik overnemen"
   dir=$STATE/verhuizing
   rm -rf "$dir" && mkdir -p "$dir" && chmod 0700 "$dir" || fail "map $dir"

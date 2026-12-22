@@ -219,6 +219,21 @@ fetch_compose() {
   ok "$DIR/compose.yaml"
 }
 
+# advertise_address is the address agents use: the bind address, or this
+# machine's own address when it listens on all interfaces. Empty for a
+# loopback bind (reverse proxy on this machine).
+advertise_address() {
+  case "$1" in
+  127.* | localhost | ::1) ;;
+  "" | 0.0.0.0)
+    local a
+    a=$(host_address)
+    [ "$a" = localhost ] || printf '%s' "$a"
+    ;;
+  *) printf '%s' "$1" ;;
+  esac
+}
+
 write_env() {
   local bind=${CF_BIND:-0.0.0.0} lang=${CF_LANGUAGE:-en} tag=${CF_VERSION:-latest} tmp
   case "$lang" in en | nl) ;; *) die "CF_LANGUAGE must be en or nl" ;; esac
@@ -232,6 +247,9 @@ CF_MASTER_KEY=$(secret)
 CF_IMAGE=$IMAGE_REPO:$tag
 # Address of the web interface on this machine. 127.0.0.1 = only through a reverse proxy here.
 CF_BIND=$bind
+# Address on which the nodes reach this machine. Agents enroll over HTTPS on
+# port 8443 with ClusterForge's own certificate key pinned.
+CF_NATS_ADVERTISE=$(advertise_address "$bind")
 # Set to true once ClusterForge is only used over https (port 8443 or a reverse proxy).
 # Sign-ins over the HTTPS port get the Secure flag anyway.
 CF_SECURE_COOKIES=false

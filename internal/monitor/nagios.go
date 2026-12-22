@@ -171,13 +171,17 @@ func planNagios(cfg *nagConfig) nagPlan {
 		cgs := h.list("contact_groups")
 		for k, v := range h.Fields {
 			if strings.HasPrefix(k, "_") && len(k) > 1 {
-				hp.macros = append(hp.macros, Macro{Macro: "{$" + macroSafe(k[1:]) + "}", Value: v, Description: "Nagios-variabele " + k})
+				hp.macros = append(hp.macros, Macro{Macro: "{$" + macroSafe(k[1:]) + "}", Value: v, Description: "Nagios-variabele " + k,
+					Secret: nagSecretName.MatchString(k) || nagSecretValue.MatchString(v)})
 			}
 		}
 		sort.Slice(hp.macros, func(i, j int) bool { return hp.macros[i].Macro < hp.macros[j].Macro })
 		own := tplFor(nagTemplateName(name), "Checks van de Nagios-host "+name+".")
+		var refs []string
 		if hc := h.get("check_command"); hc != "" {
-			hp.macros = mergeMacros(hp.macros, add(own, resolveCheck(hc, cfg.Commands),
+			check := resolveCheck(hc, cfg.Commands)
+			refs = check.secretRefs()
+			hp.macros = mergeMacros(hp.macros, add(own, check,
 				nagSvc{Name: "Host", Delay: nagDelay(h), Attempts: nagAttempts(h), Template: own.input.Name}))
 		}
 		for _, s := range cfg.servicesOf(h, hp.groups) {
@@ -187,16 +191,21 @@ func planNagios(cfg *nagConfig) nagPlan {
 			if s.get("active_checks_enabled") == "0" {
 				continue // passive only: nothing to measure
 			}
+			refs = append(refs, check.secretRefs()...)
 			if g := groupOf(s); g != "" {
 				tpl := tplFor(nagTemplateName("groep "+g), "Checks die in Nagios voor de hostgroep "+g+" gelden.")
 				if !slices.Contains(hp.templates, tpl.input.Name) {
 					hp.templates = append(hp.templates, tpl.input.Name)
 				}
+				svc.Template = tpl.input.Name
 				if groupDone[g+"\x00"+svc.Name] {
+					// The template has the check; this host still needs its macros.
+					if mapped, err := translateCheck(check, svc); err == nil {
+						hp.macros = mergeMacros(hp.macros, mapped.Macros)
+					}
 					continue
 				}
 				groupDone[g+"\x00"+svc.Name] = true
-				svc.Template = tpl.input.Name
 				hp.macros = mergeMacros(hp.macros, add(tpl, check, svc))
 				continue
 			}
@@ -205,12 +214,30 @@ func planNagios(cfg *nagConfig) nagPlan {
 		}
 		hp.contacts = uniq(cgs)
 		// A macro a check brings that points at a custom variable of the
-		// host ({$SNMP_COMMUNITY} = {$COMMUNITY}) takes its value.
+		// host ({$SNMP_COMMUNITY} = {$COMMUNITY}) takes its value. A variable
+		// that is used as a credential is a secret itself.
+		byMacro := map[string]int{}
 		for i, m := range hp.macros {
-			if macroName.MatchString(m.Value) {
-				if j := slices.IndexFunc(hp.macros, func(x Macro) bool { return x.Macro == m.Value }); j >= 0 {
-					hp.macros[i].Value = hp.macros[j].Value
+			byMacro[m.Macro] = i
+		}
+		for i, m := range hp.macros {
+			if !m.Secret && !macroName.MatchString(m.Value) {
+				continue
+			}
+			hp.macros[i].Value = userMacro.ReplaceAllStringFunc(m.Value, func(name string) string {
+				j, ok := byMacro[name]
+				if !ok || j == i {
+					return name
 				}
+				if m.Secret {
+					refs = append(refs, name)
+				}
+				return hp.macros[j].Value
+			})
+		}
+		for _, name := range refs {
+			if j, ok := byMacro[name]; ok {
+				hp.macros[j].Secret = true
 			}
 		}
 		if len(own.items) > 0 {
@@ -416,7 +443,7 @@ func (s *Service) nagiosHost(ctx context.Context, actor events.Actor, in NagiosI
 		if err != nil {
 			return mh, err
 		}
-		up := HostInput{Name: old.Name, Address: old.Address, Macros: mergeMacros(old.Macros, hp.macros),
+		up := HostInput{Name: old.Name, Address: old.Address, Macros: mergeMacros(old.Macros, keepSecretFlag(old.Macros, hp.macros)),
 			Tags: dedupTags(append(old.Tags, tags...)), Enabled: &old.Enabled}
 		if _, err := s.UpdateHost(ctx, actor, id, up); err != nil {
 			mh.Action, mh.Reason = "skipped", err.Error()
@@ -441,4 +468,15 @@ func (s *Service) nagiosHost(ctx context.Context, actor events.Actor, in NagiosI
 		}
 	}
 	return mh, nil
+}
+
+// keepSecretFlag keeps a macro secret that is secret on the host already.
+func keepSecretFlag(old, in []Macro) []Macro {
+	out := slices.Clone(in)
+	for i, m := range out {
+		if slices.ContainsFunc(old, func(o Macro) bool { return o.Macro == m.Macro && o.Secret }) {
+			out[i].Secret = true
+		}
+	}
+	return out
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -263,23 +264,26 @@ func init() {
 			}
 			return lld(rows)
 		}))
-	addBuiltin("cf.vrrp.state", "cf.vrrp.state[<instance>]", g, "Toestand van een keepalived-instantie: 1 MASTER, 2 BACKUP, 3 FAULT, 0 anders", "", "unsigned",
+	addBuiltin("cf.vrrp.state", "cf.vrrp.state[<instance>]", g, "Toestand van een keepalived-instantie: 1 deze node draagt haar VIP (MASTER), 2 hij draagt hem niet, 0 keepalived draait niet. FAULT staat in cf.keepalived.state", "", "unsigned",
 		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
 			if x.Keepalived == nil {
 				return "", notApplicable("geen keepalived op deze node")
 			}
+			// The state in the configuration is only the one it starts in.
 			for _, in := range x.Keepalived.Instances {
-				if in.Name == param(p, 0) {
-					switch strings.ToUpper(in.State) {
-					case "MASTER":
-						return "1", nil
-					case "BACKUP":
-						return "2", nil
-					case "FAULT":
-						return "3", nil
-					}
+				if in.Name != param(p, 0) {
+					continue
+				}
+				if x.Keepalived.Active != "active" {
 					return "0", nil
 				}
+				have := carried(x)
+				for _, v := range in.VIPs {
+					if slices.Contains(have, vipAddr(v)) {
+						return "1", nil
+					}
+				}
+				return "2", nil
 			}
 			return "", fmt.Errorf("keepalived-instantie %s niet gevonden", param(p, 0))
 		}))

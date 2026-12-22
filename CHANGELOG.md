@@ -13,6 +13,9 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 ### Added
 
 - **Monitoring: an alarm when ClusterForge itself is down.** Under *Monitoring → Proxies → Watch from outside ClusterForge* you choose nodes that are not part of ClusterForge. Their agent checks every half minute whether the server, its database and the monitoring work, and after 5 minutes without a good answer sends the alarm itself, straight to the notification channels, and again when ClusterForge works. A *Test* button per node sends a test message the same way. The dead man's switch on ntfy stays. New `GET /api/v1/health/monitoring` and item `cf.watch.paths`; the template *ClusterForge zelf (HA)* warns when nobody would report it (shipped templates 3.8). Needs the agent update (protocol 75); migration 00293. See `docs/monitoring-outside-watch.md`.
+- **Monitoring: templates for your applications.** *ClusterForge homepage*, *Vault-X*, *cssthema*, *media* and *AI-verslag* check whether the application runs, answers healthy and has a recent backup. A standby node that stands still or skips its backup raises no alarm. New items `cf.http.local` and `cf.file.age` (shipped templates 4.0). Needs the agent update (protocol 75). See `docs/monitoring-apps.md`.
+- **Monitoring: write and read test for SeaweedFS.** Every node of a media cluster writes a small file to every volume server, reads it back and removes it, and an alarm opens when that fails twice in a row; the item gives the node and the reason. The services can look healthy while this fails. It starts once the media template installs the check.
+- **Monitoring: keepalived in FAULT, the database VIP away from the Patroni leader, and nightly database dumps** that failed, are too old or are missing now raise an alarm.
 
 ### Changed
 
@@ -20,6 +23,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **Monitoring: `cf.vrrp.state` follows the VIP.** It repeated the start state from the keepalived configuration; it now says whether the node carries the VIP of the instance.
 - **Monitoring: items that do not apply no longer count as errors.** A container without temperature sensors, a node without swap or Docker, a file system or interface that is gone, or Galera values on PostgreSQL now show *does not apply* with the reason, instead of an error. *Latest data* counts items, errors and items that do not apply. A measurement that should be there still shows an error. Migration 00294.
 - **Monitoring: an item without a first measurement is read again after a minute.** Items read once an hour, such as the size of a file system, kept an error for an hour when the server or the agent had just started.
 - **Monitoring: free inodes are measured.** The agent did not send the inodes of a file system, so the inode items and alarms never worked. Needs an agent update (protocol 75).

@@ -91,6 +91,9 @@ type ItemValue struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
 	Error string `json:"error,omitempty"`
+	// NotApplicable: the item has no meaning on this node; Error says why
+	// (protocol 75).
+	NotApplicable bool `json:"not_applicable,omitempty"`
 }
 
 // ParseItemKey splits a Zabbix item key into its name and parameters:

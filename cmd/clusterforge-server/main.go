@@ -779,6 +779,21 @@ func serve() error {
 	// het plan.
 	cmps := components.NewService(pool, ev, log, runner, bus, dep)
 	cmps.Changed = eval.Kick
+	mon.SetDBDumps(func(ctx context.Context) ([]monitor.DBDump, error) {
+		list, err := cmps.DatabaseBackups(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]monitor.DBDump, 0, len(list))
+		for _, b := range list {
+			d := monitor.DBDump{ClusterID: b.ClusterID, Database: b.Database, Off: b.Freshness == components.DumpOff, Stale: b.Freshness == components.DumpStale, Failed: b.Failed != nil}
+			if b.Latest != nil {
+				d.Latest = &b.Latest.StartedAt
+			}
+			out = append(out, d)
+		}
+		return out, nil
+	})
 	cmps.DBChanged = dbs.Kick
 	// Een replica van Patroni die niet repliceert: eerst een back-up op de
 	// primary, dan opnieuw opbouwen, dan een melding (opdracht 7/12).

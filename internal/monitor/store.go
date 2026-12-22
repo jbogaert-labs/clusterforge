@@ -40,6 +40,7 @@ type Service struct {
 	metrics    *metrics.Client
 	pbs        func(ctx context.Context, node uuid.UUID) (PBSStatus, error)
 	certs      func(ctx context.Context) ([]CertInfo, error)
+	dbDumps    func(ctx context.Context) ([]DBDump, error)
 	neighbours func(ctx context.Context) ([]NetSet, error)
 	logReader  LogReader
 	// values, trendWrite and trends keep item values for graphs (trends.go).

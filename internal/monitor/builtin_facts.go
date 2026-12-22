@@ -255,10 +255,7 @@ func init() {
 		}))
 	addBuiltin("cf.vrrp.vips", "cf.vrrp.vips", g, "Aantal virtuele IP's dat deze node nu draagt", "", "unsigned",
 		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
-			if x.Keepalived == nil {
-				return "0", nil
-			}
-			return itoa(len(x.Keepalived.VIPs)), nil
+			return itoa(len(carried(x))), nil
 		}))
 	addBuiltin("cf.vrrp.active", "cf.vrrp.active", g, "1 als keepalived draait", "", "unsigned",
 		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {

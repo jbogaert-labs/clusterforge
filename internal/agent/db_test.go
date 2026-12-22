@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -453,5 +454,39 @@ func realStatus(t *testing.T, a *Agent, user, db string) protocol.DBResponse {
 			t.Fatalf("de verbinding van de app staat niet in de clients: %+v", res.Servers[0].Clients)
 		}
 		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// Patroni laat replication_state weg bij een replica die niets ontvangt;
+// de agent vraagt het dan aan PostgreSQL.
+func TestPatroniReplicaReceiver(t *testing.T) {
+	for _, c := range []struct{ role, patroni, receiver, want string }{
+		{"replica", "", "none", protocol.DBReplicationStopped},
+		{"replica", "", "starting", protocol.DBReplicationStopped},
+		{"replica", "", "streaming", "streaming"},
+		{"replica", "", "", ""},
+		{"replica", "streaming", "none", "streaming"},
+		{"primary", "", "none", ""},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			body := map[string]any{"state": "running", "role": c.role, "timeline": 1, "patroni": map[string]any{"scope": "pg"}}
+			if c.patroni != "" {
+				body["replication_state"] = c.patroni
+			}
+			_ = json.NewEncoder(w).Encode(body)
+		}))
+		a := &Agent{PatroniURL: srv.URL, Exec: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+			if args[len(args)-1] != dbsql.PGReceiver {
+				t.Errorf("onverwacht: %v", args)
+			}
+			if c.receiver == "" {
+				return nil, errors.New("the database system is starting up")
+			}
+			return []byte(c.receiver + "\n"), nil
+		}}
+		if got := a.patroni(context.Background()); got.Replication != c.want {
+			t.Errorf("%+v: %q", c, got.Replication)
+		}
+		srv.Close()
 	}
 }

@@ -29,6 +29,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **PostgreSQL: a replica that was off for too long comes back by itself.** When the primary has already removed the WAL a replica needs, it kept running without replicating, and with a single replica nobody noticed. ClusterForge now sees it, raises an alarm and rebuilds the replica after 10 minutes: never the leader, only with a healthy leader, and after a backup. Needs the agent update.
 - **Media platform: a paused film no longer stops behind Nginx Proxy Manager.** Every proxy host that points to a media cluster gets `send_timeout 4h;` in its own block in *Advanced*. Lines you added yourself stay, and your own `send_timeout` wins. New hosts get it at once, existing ones with the next change or through *Scan* on the Publishing page.
 - **Simultaneous rollouts no longer block each other.** Every rollout held a job slot while it waited for its own database job; with as many rollouts as slots nothing moved any more. A job that waits for its own follow-up job now runs it in its own slot. The same goes for a series of updates.
 - **Canceling *Apply Zabbix agent* sticks.** The job came back every minute after it was canceled. Automatic apply now leaves the node alone until the settings, the key or the script change; applying by hand always works. After a failure it waits longer each time, from 15 minutes up to a day, and at most two of these jobs run at once, so a slow package repository no longer fills the queue.

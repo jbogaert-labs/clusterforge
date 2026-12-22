@@ -9,9 +9,10 @@ description: >-
   met Patroni en etcd op dezelfde nodes, met een eigen VIP dat de primary
   volgt, en maakt de databases platform en seaweedfs. Keepalived geeft het VIP aan
   één node, en alleen daar draait het platform (app, office en media); valt
-  die weg, dan start het op de node die het VIP krijgt. Het platform start
-  pas nadat de overstap van één node klaar is (platform-ctl.sh overstap echt;
-  een nieuw cluster zonder single: platform-ctl.sh overstap nieuw).
+  die weg, dan start het op de node die het VIP krijgt. Een nieuw platform
+  start vanzelf, en de uitrol is pas klaar als het antwoordt. Staat er op een
+  van de nodes al een platform op één machine, dan start er niets tot je dat
+  overneemt (platform-ctl.sh overstap proef, dan overstap echt).
 cluster_type: generic
 
 # PostgreSQL (Patroni) op de nodes zelf, na de uitrol, met een eigen VIP op
@@ -30,6 +31,15 @@ database:
   steps:
     - { kind: db_user, user: "{{ .params.db_user }}", password: "{{ .params.db_password }}", grant_on: "{{ .params.db_name }}" }
     - { kind: db_user, user: "{{ .params.db_user }}", password: "{{ .params.db_password }}", grant_on: "{{ .params.files_db_name }}" }
+# Een nieuw cluster: het platform starten zodra de database er is, en pas
+# geslaagd melden als het antwoordt. De eerste keer haalt Docker het image van
+# office nog op.
+first_start:
+  role: node
+  hold: /usr/local/lib/clusterforge/platform-ctl.sh eerste-start mag
+  run: /usr/local/lib/clusterforge/platform-ctl.sh eerste-start
+  ready: /usr/local/lib/clusterforge/platform-ctl.sh eerste-start klaar
+  within_minutes: 40
 # Terugspringen zou het platform zonder reden stoppen en elders starten.
 failback: false
 # Elke node start mee met zijn Proxmox-host (onboot), ook een bestaande CT

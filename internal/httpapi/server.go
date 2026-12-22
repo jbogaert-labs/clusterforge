@@ -600,6 +600,9 @@ func (s *Server) Handler() http.Handler {
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Use(middleware.NoCache)
+		// gzip JSON and text answers; outside localize, so that translation
+		// sees the plain JSON. Streams (text/event-stream) stay uncompressed.
+		api.Use(middleware.Compress(5, "application/json", "text/plain", "text/csv", "application/yaml"))
 		api.Use(localize)
 		if s.plugins != nil {
 			api.Use(s.plugins.Middleware("/api/v1"))

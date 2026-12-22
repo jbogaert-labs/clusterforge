@@ -222,6 +222,24 @@ func (s *Service) ProxyKeyAuth(nkey, connName, remote string) (string, bool) {
 	return "", false
 }
 
+// KeyedProxies lists the proxies with an active own key. The NATS check
+// closes their subjects to the shared token.
+func (s *Service) KeyedProxies() []string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	rows, err := s.pool.Query(ctx, `SELECT name FROM mon_proxy_keys WHERE status = 'active' ORDER BY name`)
+	if err != nil {
+		s.log.Warn("monitoring: listing proxy keys failed", "err", err)
+		return nil
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		s.log.Warn("monitoring: listing proxy keys failed", "err", err)
+		return nil
+	}
+	return names
+}
+
 // notePending keeps an unknown key under a name that has no key yet. A key
 // that already waits is never replaced: the administrator compares it with
 // the log of the proxy, and refuses it when it is the wrong one.

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/nats-io/nats.go"
 )
 
 // Logs (step 10, plugin firewall-logs): every proxy keeps the syslog it
@@ -59,6 +61,8 @@ func (s *Service) QueryLogs(ctx context.Context, q LogQuery) ([]map[string]strin
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
+			case errors.Is(err, nats.ErrNoResponders):
+				errs = append(errs, proxySilent(p.Name).Error())
 			case err != nil:
 				errs = append(errs, p.Name+": "+err.Error())
 			case res.Error != "":
@@ -75,6 +79,11 @@ func (s *Service) QueryLogs(ctx context.Context, q LogQuery) ([]map[string]strin
 	sort.Strings(errs)
 	return rows, errs, nil
 }
+
+// logsDown is the error of a log item when no proxy could answer.
+type logsDown string
+
+func (e logsDown) Error() string { return string(e) }
 
 // FirewallQuery filters the firewall log lines.
 type FirewallQuery struct {
@@ -319,7 +328,7 @@ func (r *builtinRun) logRows(query string, d time.Duration) ([]map[string]string
 	rows, errs, err := r.s.QueryLogs(r.ctx, LogQuery{Query: query, Start: r.now.Add(-d), End: r.now, Limit: 1000})
 	if err == nil && len(rows) == 0 && len(errs) > 0 {
 		// Every proxy failed: no value rather than a false 0.
-		err = errors.New(errs[0])
+		err = logsDown(errs[0])
 	}
 	r.mu.Lock()
 	if r.logs == nil {

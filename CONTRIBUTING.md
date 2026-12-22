@@ -14,6 +14,7 @@ Thanks for helping! A few rules keep ClusterForge maintainable.
 ```sh
 make dev-up          # PostgreSQL and VictoriaMetrics in Docker
 make test            # Go tests (needs CF_TEST_DATABASE_URL)
+scripts/test-db.sh   # only the tests with a database, each package with its own
 cd web && pnpm install && pnpm dev
 ```
 

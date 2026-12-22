@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -50,6 +51,8 @@ type engineState struct {
 	started time.Time
 	// history per host and key, newest first.
 	history map[uuid.UUID]map[string][]Sample
+	// silent is since when an item without any value gives errors.
+	silent map[itemRef]time.Time
 	// trapCfg is the configuration sent values are checked against, and
 	// when it was loaded (trap.go).
 	trapCfg   *engConfig
@@ -64,7 +67,9 @@ type engineState struct {
 	closed map[problemKey]bool
 	// groups are the open group alerts per trigger; groupsLoaded says they
 	// were read back after a start.
-	groups       map[uuid.UUID]groupState
+	groups map[uuid.UUID]groupState
+	// prunedAt is when pruneValues last ran.
+	prunedAt     time.Time
 	groupsLoaded bool
 	// pp is what the change and throttling preprocessing steps remember.
 	pp map[ppKey]*ppState
@@ -465,6 +470,43 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	if err := s.escalate(ctx, now); err != nil && ctx.Err() == nil {
 		s.log.Warn("monitoring: escalatie mislukt", "err", err)
 	}
+	if err := s.pruneValues(ctx, cfg, now); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: oude waarden opruimen mislukt", "err", err)
+	}
+	return nil
+}
+
+// valuesKeep is how long the last value of an item that is gone stays.
+const valuesKeep = 24 * time.Hour
+
+// pruneValues removes, once an hour, the last values of items a host no
+// longer has: its template was unlinked or changed, or a disk is gone.
+// They would stay in the latest data for good, often with an error.
+func (s *Service) pruneValues(ctx context.Context, cfg *engConfig, now time.Time) error {
+	s.eng.mu.Lock()
+	due := now.Sub(s.eng.prunedAt) >= time.Hour
+	if due {
+		s.eng.prunedAt = now
+	}
+	s.eng.mu.Unlock()
+	if !due {
+		return nil
+	}
+	for _, h := range cfg.hosts {
+		if h.isCluster {
+			continue
+		}
+		keys := []string{}
+		for _, it := range cfg.items {
+			if applies(h, it.templateID, it.hostID) {
+				keys = append(keys, it.key)
+			}
+		}
+		if _, err := s.pool.Exec(ctx, `DELETE FROM mon_item_values WHERE host_id = $1 AND checked_at < $2 AND NOT key = ANY($3)`,
+			h.id, now.Add(-valuesKeep), keys); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -513,7 +555,8 @@ func (s *Service) collectBuiltin(ctx context.Context, cfg *engConfig, now time.T
 		if err != nil {
 			errText = err.Error()
 		}
-		if errors.Is(err, errNoSample) {
+		var down logsDown
+		if errors.Is(err, errNoSample) || errors.As(err, &down) {
 			s.retrySoon(itemRef{j.h.id, j.key}, now)
 		}
 		s.ingestValue(ctx, cfg, j.h, j.key, v, errText, now)
@@ -522,11 +565,14 @@ func (s *Service) collectBuiltin(ctx context.Context, cfg *engConfig, now time.T
 
 // retrySoon reads an item again after a minute instead of after its own
 // delay. An item read once an hour would otherwise keep its error for an
-// hour when the agent had not sent its first measurements yet.
-func (s *Service) retrySoon(ref itemRef, now time.Time) {
+// hour when the agent had not sent its first measurements yet, or when
+// nothing answered while ClusterForge itself was updated.
+func (s *Service) retrySoon(ref itemRef, now time.Time) { s.retryWithin(ref, now, time.Minute) }
+
+func (s *Service) retryWithin(ref itemRef, now time.Time, wait time.Duration) {
 	s.eng.mu.Lock()
 	defer s.eng.mu.Unlock()
-	if t := now.Add(time.Minute); s.eng.due[ref].After(t) {
+	if t := now.Add(wait); s.eng.due[ref].After(t) {
 		s.eng.due[ref] = t
 	}
 }
@@ -582,6 +628,14 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 		}
 	}
 	s.eng.mu.Unlock()
+	jobs = slices.DeleteFunc(jobs, func(j job) bool {
+		name, params := ParseKey(j.query)
+		if name != "tls.cert.days" || !strings.HasPrefix(param(params, 0), "http://") {
+			return false
+		}
+		s.ingestNA(ctx, cfg, j.h, j.key, "deze site gebruikt geen https", now, 0)
+		return true
+	})
 	for _, j := range idle {
 		s.ingestValue(ctx, cfg, j.h, j.key, "", "geen monitoringproxy bereikbaar om dit te controleren", now)
 	}
@@ -608,6 +662,9 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 			}
 			if err != nil {
 				res = CheckResult{Error: err.Error()}
+				// No proxy answered, for instance while ClusterForge updates:
+				// an item read once an hour would keep this error for an hour.
+				s.retrySoon(itemRef{j.h.id, j.key}, now)
 			}
 			if name, _ := ParseKey(j.key); name == ScenarioKeyName {
 				s.recordScenario(ctx, j.h, j.query, res.Value, res.Error, now)
@@ -676,7 +733,7 @@ func (s *Service) checkWith(ctx context.Context, nc *nats.Conn, proxy string, re
 	defer cancel()
 	msg, err := nc.RequestWithContext(c, SubjectCheck(proxy), data)
 	if err != nil {
-		return CheckResult{}, errors.New("proxy " + proxy + " antwoordt niet")
+		return CheckResult{}, proxySilent(proxy)
 	}
 	var res CheckResult
 	err = json.Unmarshal(msg.Data, &res)
@@ -708,8 +765,15 @@ func (s *Service) Record(ctx context.Context, host uuid.UUID, key string, at tim
 			cut--
 		}
 		m[key] = h[:cut]
+		delete(s.eng.silent, itemRef{host, key})
 		s.eng.mu.Unlock()
 		s.writeValue(host, key, at, value)
+	} else {
+		s.eng.mu.Lock()
+		if _, ok := s.eng.silent[itemRef{host, key}]; !ok && len(s.eng.history[host][key]) == 0 {
+			s.eng.silent[itemRef{host, key}] = at
+		}
+		s.eng.mu.Unlock()
 	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_item_values (host_id, key, value, clock, error) VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (host_id, key) DO UPDATE SET
@@ -723,6 +787,9 @@ func (s *Service) Record(ctx context.Context, host uuid.UUID, key string, at tim
 
 // recordNA keeps that an item does not apply to a host: no value, no error.
 func (s *Service) recordNA(ctx context.Context, host uuid.UUID, key string, at time.Time, why string) {
+	s.eng.mu.Lock()
+	delete(s.eng.silent, itemRef{host, key})
+	s.eng.mu.Unlock()
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_item_values (host_id, key, value, clock, error, not_applicable) VALUES ($1, $2, '', $3, '', $4)
 		ON CONFLICT (host_id, key) DO UPDATE SET value = '', error = '', not_applicable = EXCLUDED.not_applicable, checked_at = now()`,
 		host, key, at, why); err != nil && ctx.Err() == nil {
@@ -738,6 +805,11 @@ func (s *Service) historyOf(host uuid.UUID) History {
 		s.eng.mu.Lock()
 		defer s.eng.mu.Unlock()
 		v, ok := m[key]
+		if len(v) == 0 {
+			if at, failed := s.eng.silent[itemRef{host, key}]; failed {
+				return []Sample{{At: at, Value: silentValue}}, true
+			}
+		}
 		return v, ok
 	}
 }

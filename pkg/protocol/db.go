@@ -944,6 +944,11 @@ type DBGalera struct {
 	Members []string `json:"members,omitempty"`
 }
 
+// DBReplicationStopped is Replication van een replica die draait maar geen
+// WAL van de leader krijgt. Patroni laat replication_state dan weg; de
+// agent leest het uit PostgreSQL.
+const DBReplicationStopped = "stopped"
+
 // DBPatroni is wat Patroni op deze node over zichzelf zegt, uit zijn
 // REST-API op 127.0.0.1.
 type DBPatroni struct {

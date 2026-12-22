@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.0"
+const shippedVersion = "4.1"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -490,14 +490,14 @@ func shippedTemplates() []shippedTemplate {
 			items: []ItemInput{
 				{Key: "http.status[{$WEB.URL}]", Name: "HTTP-status", Type: "http", ValueType: "unsigned", Delay: "1m"},
 				{Key: "http.time[{$WEB.URL}]", Name: "Antwoordtijd", Type: "http", ValueType: "float", Units: "s", Delay: "1m"},
-				{Key: "tls.cert.days[{HOST.CONN},443]", Name: "Certificaat geldig (dagen)", Type: "simple", ValueType: "float", Units: "d", Delay: "1h"},
+				{Key: "tls.cert.days[{$WEB.URL}]", Name: "Certificaat geldig (dagen)", Type: "simple", ValueType: "float", Units: "d", Delay: "1h"},
 			},
 			triggers: []TriggerInput{
 				trig("Site onbereikbaar", "nodata(/"+web+"/http.status[{$WEB.URL}],5m)=1", 4, "De proxy krijgt geen antwoord."),
 				trig("Site geeft een fout", "count(/"+web+"/http.status[{$WEB.URL}],#3,\"in\",{$WEB.STATUS.OK})=0", 3,
 					"De laatste drie antwoorden hadden een HTTP-code buiten {$WEB.STATUS.OK}.", "Site onbereikbaar"),
 				trig("Site traag", "min(/"+web+"/http.time[{$WEB.URL}],5m)>{$WEB.TIME.MAX}", 2, "", "Site onbereikbaar"),
-				trig("Certificaat van de site verloopt", "last(/"+web+"/tls.cert.days[{HOST.CONN},443])<{$WEB.CERT.DAYS.MIN}", 3, ""),
+				trig("Certificaat van de site verloopt", "last(/"+web+"/tls.cert.days[{$WEB.URL}])<{$WEB.CERT.DAYS.MIN}", 3, ""),
 			},
 		},
 		{

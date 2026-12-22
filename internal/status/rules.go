@@ -43,6 +43,10 @@ const (
 // (één bron), niet van de unit.
 var ignoredInactive = []string{"ssh", "ufw"}
 
+// internFirewall is het begin van de units die poorten van een cluster
+// afschermen voor containers (cf-intern-fw-db, cf-intern-fw-seaweedfs).
+const internFirewall = "cf-intern-fw-"
+
 // serviceProblems zijn controles die als unit draaien: faalt de unit, dan
 // is dit de reden.
 var serviceProblems = map[string]string{
@@ -94,6 +98,8 @@ type NodeInput struct {
 //   - een beheerde cronjob (cf-cron-*): een mislukte run is de uitkomst
 //     van de job, met eigen melding (Melden bij mislukken) op de pagina
 //     Cronjobs, geen storing van de node.
+//   - een unit cf-intern-fw-* die klaar is: ze zet na elke start van Docker
+//     de firewallregels voor containers (oneshot) en stopt dan.
 func notAProblem(in NodeInput, name, state string) bool {
 	if state == "active" {
 		return false
@@ -103,7 +109,7 @@ func notAProblem(in NodeInput, name, state string) bool {
 		return in.TrueNAS || len(in.KeepalivedVIPs) == 0
 	case strings.HasPrefix(name, "cf-cron-"):
 		return true
-	case state == "inactive" && OptionalOPNService(name):
+	case state == "inactive" && (OptionalOPNService(name) || strings.HasPrefix(name, internFirewall)):
 		return true
 	}
 	return false

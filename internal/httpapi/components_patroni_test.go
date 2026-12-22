@@ -447,7 +447,8 @@ func TestClusterComponentPatroni(t *testing.T) {
 			"bestand /usr/local/lib/clusterforge/install-etcd.sh", "etcd v3.5.34 installeren", "map /etc/etcd", "bestand /etc/etcd/clusterforge.yml",
 			"bestand /etc/systemd/system/etcd.service", "etcd starten", "service etcd", "map /etc/patroni", "bestand /etc/patroni/clusterforge.env",
 			"bestand /etc/patroni/clusterforge.yml", "bestand /usr/local/sbin/patronictl", "bestand /usr/local/lib/clusterforge/patroni-stop-post.sh",
-			"bestand /etc/systemd/system/patroni.service", "service patroni", "pakket keepalived", "map /etc/keepalived/conf.d",
+			"bestand /etc/systemd/system/patroni.service", "service patroni", "bestand /usr/local/lib/clusterforge/intern-fw-db.sh",
+			"bestand /etc/systemd/system/cf-intern-fw-db.service", "service cf-intern-fw-db", "etcd en Patroni afschermen voor containers", "pakket keepalived", "map /etc/keepalived/conf.d",
 			"bestand /etc/keepalived/conf.d/clusterforge-postgresql.conf"}, append(include, "keepalived starten of herladen")...)
 		if n.Role != "data" || n.Index != i+1 || n.NeedBytes != 912<<20 || n.VIPInstance != "cf-nextcloud-postgresql" || !slices.Equal(n.Steps, want) {
 			t.Errorf("plan voor %s: %+v\n%q", n.Hostname, n, n.Steps)

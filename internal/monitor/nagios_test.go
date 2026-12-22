@@ -385,3 +385,96 @@ func TestImportNagios(t *testing.T) {
 		t.Fatal("unknown mode accepted")
 	}
 }
+
+// Credentials in the configuration end up in secret macros only.
+func TestNagiosSecrets(t *testing.T) {
+	const conf = `
+define command {
+    command_name    check_snmp
+    command_line    $USER1$/check_snmp -H $HOSTADDRESS$ -C $ARG1$ -o $ARG2$
+}
+define command {
+    command_name    check_http
+    command_line    $USER1$/check_http -I $HOSTADDRESS$ -a $_HOSTWEB$ $ARG1$
+}
+define host {
+    host_name       nagsec1
+    address         192.0.2.61
+    _ROLE           frontend
+    _WEB            hunter-web
+    _DBPASSWORD     hunter-db
+    _RO             hunter-one
+}
+define host {
+    host_name       nagsec2
+    address         192.0.2.62
+    _RO             hunter-two
+}
+define hostgroup {
+    hostgroup_name  nagsec
+    members         nagsec1,nagsec2
+}
+define service {
+    hostgroup_name          nagsec
+    service_description     Uptime
+    check_command           check_snmp!$_HOSTRO$!1.3.6.1.2.1.1.3.0
+}
+define service {
+    host_name               nagsec1
+    service_description     Site
+    check_command           check_http!-u /health?api_token=hunter-token&x=1
+}
+define service {
+    host_name               nagsec1
+    service_description     Login
+    check_command           check_http!-u https://bob:hunter-url@example.org/
+}
+define service {
+    host_name               nagsec1
+    service_description     Odd
+    check_command           check_odd!--password hunter-odd
+}
+`
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, nil, nil)
+	rep, err := s.ImportNagios(ctx, events.Actor{Type: "user", ID: uuid.NewString()}, NagiosInput{Content: conf})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := string(js(rep)); strings.Contains(out, "hunter") {
+		t.Errorf("report holds a credential: %s", out)
+	}
+	var stored string
+	if err := pool.QueryRow(ctx, `SELECT coalesce((SELECT string_agg(i::text, ' ') FROM mon_items i), '')
+		|| coalesce((SELECT string_agg(g::text, ' ') FROM mon_triggers g), '') || coalesce((SELECT string_agg(t::text, ' ') FROM mon_templates t), '')`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if i := strings.Index(stored, "hunter"); i >= 0 {
+		t.Errorf("credential outside the macros: %s", stored[max(0, i-200):i+20])
+	}
+	if !strings.Contains(stored, "Uit Nagios: check_snmp") {
+		t.Error("the name of the command is gone")
+	}
+	hosts, err := s.ListHosts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]map[string]string{
+		"nagsec1": {"{$SNMP_COMMUNITY}": "hunter-one", "{$RO}": "hunter-one", "{$WEB}": "hunter-web", "{$DBPASSWORD}": "hunter-db",
+			"{$NAGIOS.SITE.SECRET}": "hunter-token", "{$NAGIOS.LOGIN.SECRET}": "bob:hunter-url"},
+		"nagsec2": {"{$SNMP_COMMUNITY}": "hunter-two", "{$RO}": "hunter-two"},
+	}
+	for _, h := range hosts {
+		for name, v := range want[h.Name] {
+			if !slices.ContainsFunc(h.Macros, func(m Macro) bool { return m.Macro == name && m.Value == v && m.Secret }) {
+				t.Errorf("%s: %s is not the secret %q: %+v", h.Name, name, v, h.Macros)
+			}
+		}
+		for _, m := range h.Macros {
+			if m.Macro == "{$ROLE}" && m.Secret {
+				t.Error("{$ROLE} became secret")
+			}
+		}
+	}
+}

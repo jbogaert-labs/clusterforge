@@ -311,6 +311,9 @@ func snmpMacros(f *zbxAPIIface) []Macro {
 			out = append(out, Macro{Macro: name, Value: v, Description: "Zabbix SNMP-interface"})
 		}
 	}
+	secret := func(name, v string) {
+		out = append(out, Macro{Macro: name, Value: v, Secret: true, Description: "Zabbix SNMP-interface"})
+	}
 	add("{$CF.SNMP.PORT}", f.Port)
 	str := func(k string) string {
 		v, _ := f.Details[k].(string)
@@ -318,7 +321,7 @@ func snmpMacros(f *zbxAPIIface) []Macro {
 	}
 	add("{$CF.SNMP.VERSION}", map[string]string{"1": "1", "2": "2c", "3": "3"}[str("version")])
 	if c := str("community"); c != "" && !strings.HasPrefix(c, "{$") {
-		add("{$SNMP_COMMUNITY}", c)
+		secret("{$SNMP_COMMUNITY}", c)
 	}
 	add("{$CF.SNMP.SECNAME}", str("securityname"))
 	add("{$CF.SNMP.SECLEVEL}", map[string]string{"0": "noAuthNoPriv", "1": "authNoPriv", "2": "authPriv"}[str("securitylevel")])
@@ -327,7 +330,7 @@ func snmpMacros(f *zbxAPIIface) []Macro {
 	add("{$CF.SNMP.CONTEXT}", str("contextname"))
 	for _, k := range []string{"authpassphrase", "privpassphrase"} {
 		if v := str(k); v != "" && !strings.HasPrefix(v, "{$") {
-			add("{$CF.SNMP."+strings.ToUpper(k)+"}", v)
+			secret("{$CF.SNMP."+strings.ToUpper(k)+"}", v)
 		}
 	}
 	return out

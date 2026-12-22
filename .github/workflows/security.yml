@@ -11,6 +11,7 @@ name: Security
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, closed]
   push:
     branches: [main]
   schedule:
@@ -22,8 +23,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: security-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0
@@ -33,7 +34,9 @@ env:
 jobs:
   govulncheck:
     name: govulncheck
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,7 +51,9 @@ jobs:
 
   semgrep:
     name: Semgrep
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       security-events: write
@@ -73,7 +78,9 @@ jobs:
 
   trivy-fs:
     name: Trivy (dependencies and config)
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       security-events: write
@@ -104,6 +111,7 @@ jobs:
     # Builds the full server image, so only on main, weekly and on demand.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
       security-events: write

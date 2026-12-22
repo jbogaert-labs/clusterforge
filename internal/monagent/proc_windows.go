@@ -6,16 +6,48 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"sync"
 	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
+// Interpreters come from fixed places only an administrator can write to,
+// never from PATH: a directory early in PATH could hold another python.exe.
 var (
-	powershellNames = []string{"powershell.exe", "pwsh.exe"}
-	pythonNames     = []string{"python.exe", "python3.exe"}
+	powershellNames = []string{`%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`, `%ProgramFiles%\PowerShell\7\pwsh.exe`}
+	pythonNames     = []string{`%ProgramFiles%\Python3*\python.exe`}
+	nodeNames       = []string{`%ProgramFiles%\nodejs\node.exe`}
 )
+
+// lookInterpreter finds an interpreter at a fixed path; a * picks the
+// newest of the matching versions.
+func lookInterpreter(pattern string) (string, error) {
+	return lookFixed(os.ExpandEnv(strings.NewReplacer("%SystemRoot%", "${SystemRoot}", "%ProgramFiles%", "${ProgramFiles}").Replace(pattern)))
+}
+
+// scriptDirSDDL: SYSTEM and administrators in full, the service and LOCAL
+// SERVICE (as which scripts run) may read and write; nothing is inherited
+// from the parent, so other users cannot look in or plant files.
+func scriptDirSDDL() string {
+	return "O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;LS)(A;OICI;0x1301bf;;;" + serviceSID(ServiceName) + ")"
+}
+
+// scriptWorkDir is the working and temporary directory of scripts:
+// %ProgramData%\ClusterForge\monagent-scripts with fixed rights, instead of
+// the shared C:\Windows\Temp.
+var scriptWorkDir = sync.OnceValues(func() (string, error) {
+	dir := filepath.Join(filepath.Dir(defaultDir()), "monagent-scripts")
+	if err := secureOne(filepath.Dir(dir), parentSDDL); err != nil {
+		return "", err
+	}
+	if err := secureOne(dir, scriptDirSDDL()); err != nil {
+		return "", err
+	}
+	return dir, nil
+})
 
 const shellScripts = false
 

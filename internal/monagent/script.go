@@ -23,7 +23,8 @@ import (
 // written to disk; arguments go in as arguments (Python, Node.js) or as the
 // JSON list CF_SCRIPT_ARGS (PowerShell). A script stops at its time-out,
 // with everything it started. On Windows a script runs in a job with a memory
-// limit, as the account of the service. When the agent was installed as
+// limit, as the account of the service, in its own protected directory, and
+// with interpreters from fixed paths only. When the agent was installed as
 // SYSTEM, it runs as LOCAL SERVICE instead, unless the administrator approved
 // it with the rights of SYSTEM.
 
@@ -46,6 +47,8 @@ type scriptRunner struct {
 	look func(string) (string, error)
 	// guard limits and stops the process (proc_*.go).
 	guard func(privileged bool) (procGuard, error)
+	// workDir is the working and temporary directory of a script.
+	workDir func() (string, error)
 }
 
 // procGuard runs a script process with the limits of the system.
@@ -57,7 +60,7 @@ type procGuard interface {
 }
 
 func newScriptRunner() *scriptRunner {
-	return &scriptRunner{look: exec.LookPath, guard: newGuard}
+	return &scriptRunner{look: lookInterpreter, guard: newGuard, workDir: scriptWorkDir}
 }
 
 // interpreter gives the command line that reads a script of interp from
@@ -85,7 +88,7 @@ func (r *scriptRunner) interpreter(interp string) ([]string, error) {
 		}
 		return []string{p, "-I", "-"}, nil
 	case "node":
-		p, err := try("node")
+		p, err := try(nodeNames...)
 		if err != nil {
 			return nil, err
 		}
@@ -144,8 +147,14 @@ func (r *scriptRunner) run(ctx context.Context, sc *protocol.ItemScript) (string
 	}
 	defer g.close()
 	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // approved script, hash checked above
-	cmd.Env = env
-	cmd.Dir = os.TempDir()
+	dir := os.TempDir()
+	if r.workDir != nil {
+		if dir, err = r.workDir(); err != nil {
+			return "", fmt.Errorf("script directory: %w", err)
+		}
+	}
+	cmd.Env = append(env, "TEMP="+dir, "TMP="+dir, "TMPDIR="+dir)
+	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(sc.Content)
 	var out, errOut limited
 	out.max, errOut.max = outputMax, 4<<10

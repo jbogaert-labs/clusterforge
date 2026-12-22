@@ -760,3 +760,147 @@ func testHomepageNieuw(t *testing.T, npm string) {
 		t.Fatalf("overnemen in een nieuw cluster: %v\n%s", err, out)
 	}
 }
+
+// TestHomepageNPMAdres: wat nginx het LAN toelaat volgens HOMEPAGE_NPM_IP.
+// Alleen leeg is open. Een lijst adressen werkt, en een waarde die geen
+// adres is houdt het LAN dicht en laat de stap mislukken (vroeger ging het
+// LAN dan zonder melding open).
+func TestHomepageNPMAdres(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 staat niet op deze machine")
+	}
+	for _, tc := range []struct {
+		naam, waarde, open string
+		dicht              string
+		realip, re, staat  string
+		fout               string
+	}{
+		{naam: "leeg", dicht: "0", realip: "set_real_ip_from 127.0.0.1;", re: `^127\.0\.0\.1$`, staat: "lan=open\nreden=npm-onbekend\n"},
+		{naam: "een", waarde: "192.0.2.10", dicht: "1", realip: "set_real_ip_from 192.0.2.10;", re: `^192\.0\.2\.10$`, staat: "lan=dicht\nreden=\nnpm=192.0.2.10\n"},
+		{naam: "drie", waarde: "192.0.2.10, 192.0.2.11,192.0.2.12", dicht: "1",
+			realip: "set_real_ip_from 192.0.2.10; set_real_ip_from 192.0.2.11; set_real_ip_from 192.0.2.12;",
+			re:     `^(?:192\.0\.2\.10|192\.0\.2\.11|192\.0\.2\.12)$`, staat: "lan=dicht\nreden=\nnpm=192.0.2.10,192.0.2.11,192.0.2.12\n"},
+		{naam: "netwerk erbij", waarde: "192.0.2.8/29,192.0.2.10", dicht: "1", realip: "set_real_ip_from 192.0.2.8/29; set_real_ip_from 192.0.2.10;", re: `^192\.0\.2\.10$`, staat: "lan=dicht\n"},
+		{naam: "ongeldig", waarde: "npm.example.com", dicht: "1", realip: "set_real_ip_from 192.0.2.1;", re: `^192\.0\.2\.1$`, staat: "lan=dicht\nreden=npm-ongeldig\n", fout: "npm.example.com"},
+		{naam: "te groot", waarde: "192.0.2.300", dicht: "1", realip: "set_real_ip_from 192.0.2.1;", re: `^192\.0\.2\.1$`, staat: "lan=dicht\n", fout: "192.0.2.300"},
+		{naam: "half ongeldig", waarde: "192.0.2.10,$(id)", dicht: "1", realip: "set_real_ip_from 192.0.2.10;", re: `^192\.0\.2\.10$`, staat: "lan=dicht\nreden=npm-ongeldig\n", fout: "$(id)"},
+		{naam: "alleen netwerk", waarde: "192.0.2.8/29", dicht: "1", realip: "set_real_ip_from 192.0.2.8/29; set_real_ip_from 192.0.2.1;", re: `^192\.0\.2\.1$`, staat: "lan=dicht\n", fout: "geen adres van Nginx Proxy Manager"},
+		{naam: "bewust open", waarde: "192.0.2.10", open: "1", dicht: "0", realip: "set_real_ip_from 192.0.2.10;", re: `^192\.0\.2\.10$`, staat: "lan=open\nreden=lan-open\n"},
+	} {
+		t.Run(tc.naam, func(t *testing.T) {
+			n := hpNginxNode(t, "", "HOMEPAGE_LAN_OPEN="+tc.open+"\nHOMEPAGE_NPM_IP="+tc.waarde+"\n")
+			out, err := n.run("nginx")
+			if (err != nil) != (tc.fout != "") {
+				t.Fatalf("nginx: %v\n%s", err, out)
+			}
+			if tc.fout != "" && (!strings.Contains(out, "FOUT:") || !strings.Contains(out, strings.NewReplacer("$", "?", "(", "?", ")", "?").Replace(tc.fout)) || !strings.Contains(out, "Het LAN blijft dicht")) {
+				t.Errorf("melding: %s", out)
+			}
+			if _, err := n.run("nginx-ok"); (err != nil) != (tc.fout != "") {
+				t.Errorf("nginx-ok: %v", err)
+			}
+			site, m := n.read("nginx/sites-available/homepage"), n.read("nginx/conf.d/homepage-map.conf")
+			if !strings.Contains(site, "    "+tc.realip+"\n") || !strings.Contains(m, `"~`+tc.re+`" 1;`) || !strings.Contains(m, `"~^..\|lan\|" `+tc.dicht+";") {
+				t.Errorf("nginx:\n%s\n%s", site, m)
+			}
+			if s := n.read("etc/nginx"); !strings.HasPrefix(s, tc.staat) {
+				t.Errorf("staat: %s", s)
+			}
+		})
+	}
+}
+
+// TestHomepageNPMWijzigen: een andere npm_ip in ClusterForge gaat door in een
+// bestaand cluster; wat iemand op de node zelf zette, blijft.
+func TestHomepageNPMWijzigen(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 staat niet op deze machine")
+	}
+	const env = "opt/files/.cf/homepage.env"
+	zet := func(n *hpNode, npm string) {
+		write(t, map[string]string{filepath.Join(n.dir, "homepage-ctl.sh"): hpCtlMet(t, npm)})
+	}
+	regel := func(n *hpNode, want string) {
+		t.Helper()
+		if got := n.read(env); strings.Count(got, "HOMEPAGE_NPM_IP=") != 1 || !strings.Contains(got, "HOMEPAGE_NPM_IP="+want+"\n") || !strings.Contains(got, "HOMEPAGE_SITE_NAME=thuis\n") {
+			t.Fatalf("homepage.env, verwacht %s:\n%s", want, got)
+		}
+	}
+	draai := func(n *hpNode) string {
+		t.Helper()
+		out, err := n.run("nginx")
+		if err != nil {
+			t.Fatalf("nginx: %v\n%s", err, out)
+		}
+		if out, err := n.run("nginx-ok"); err != nil {
+			t.Fatalf("nginx-ok: %v\n%s", err, out)
+		}
+		return out
+	}
+	const begin = "HOMEPAGE_SITE_NAME=thuis\nHOMEPAGE_NPM_IP=192.0.2.10\n"
+
+	// Zonder waarde in ClusterForge (een overgenomen cluster) verandert niets.
+	n := hpNginxNode(t, "", begin)
+	draai(n)
+	regel(n, "192.0.2.10")
+	// Daarna wel een waarde, en een andere.
+	zet(n, "192.0.2.20,192.0.2.21")
+	if _, err := n.run("nginx-ok"); err == nil {
+		t.Error("nginx-ok met een nieuwe waarde die nog niet verwerkt is")
+	}
+	draai(n)
+	regel(n, "192.0.2.20,192.0.2.21")
+	if s := n.read("nginx/sites-available/homepage"); !strings.Contains(s, "set_real_ip_from 192.0.2.21;") {
+		t.Errorf("nginx: %s", s)
+	}
+	// Een eigen wijziging op de node blijft bij de volgende Toepassen staan,
+	// tot er in ClusterForge weer iets verandert.
+	write(t, map[string]string{filepath.Join(n.dir, env): strings.Replace(n.read(env), "192.0.2.20,192.0.2.21", "192.0.2.30", 1)})
+	draai(n)
+	regel(n, "192.0.2.30")
+	zet(n, "")
+	draai(n)
+	regel(n, "192.0.2.30")
+	zet(n, "192.0.2.40")
+	draai(n)
+	regel(n, "192.0.2.40")
+
+	// Een cluster van vóór deze regel, met een waarde die op de node zelf
+	// gewijzigd is: die blijft, met een melding.
+	n = hpNginxNode(t, "192.0.2.10", strings.Replace(begin, "192.0.2.10", "192.0.2.50", 1))
+	oud := time.Now().Add(-48 * time.Hour)
+	if err := os.Chtimes(filepath.Join(n.dir, "opt/files/.cf/secret.key"), oud, oud); err != nil {
+		t.Fatal(err)
+	}
+	if out := draai(n); !strings.Contains(out, "op de node zelf gewijzigd") {
+		t.Errorf("melding: %s", out)
+	}
+	regel(n, "192.0.2.50")
+	// Een onleesbare waarde maakt plaats voor die van ClusterForge.
+	n = hpNginxNode(t, "192.0.2.10", strings.Replace(begin, "192.0.2.10", "onzin", 1))
+	if err := os.Chtimes(filepath.Join(n.dir, "opt/files/.cf/secret.key"), oud, oud); err != nil {
+		t.Fatal(err)
+	}
+	draai(n)
+	regel(n, "192.0.2.10")
+}
+
+func hpCtlMet(t *testing.T, npm string) string {
+	t.Helper()
+	tpl, c := hpContext(t, map[string]any{"nieuw": true, "npm_ip": npm})
+	files, _ := npmFiles(t, tpl, c)
+	return files[hpCtl]
+}
+
+// hpNginxNode is een node van een draaiend cluster, zonder oude homepage.
+func hpNginxNode(t *testing.T, npm, env string) *hpNode {
+	t.Helper()
+	n := newHPNode(t, hpCtlMet(t, npm), "", "", "0123456789abcdef0123456789abcdef01234567", "", 5432)
+	for _, f := range []string{"oud/homepage-api.service", "oud-actief"} {
+		if err := os.Remove(filepath.Join(n.dir, f)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, map[string]string{filepath.Join(n.dir, "opt/files/.cf/homepage.env"): env, filepath.Join(n.dir, "opt/files/.cf/secret.key"): "sleutel\n"})
+	return n
+}

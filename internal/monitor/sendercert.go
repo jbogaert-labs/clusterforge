@@ -12,6 +12,10 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"net"
+	"net/netip"
+	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -279,8 +283,9 @@ func (s *Service) senderCertHost(ctx context.Context, serial string) (uuid.UUID,
 }
 
 // SignProxySenderCert signs the server certificate of a proxy for the
-// sender protocol. The names in the request are kept; the proxy is already
-// known by its own key.
+// sender protocol. The proxy is known by its own key; of the names and
+// addresses in the request only those the server knows for that proxy are
+// kept (see proxyCertNames).
 func (s *Service) SignProxySenderCert(ctx context.Context, proxy string, csrPEM string) ProxyCertReply {
 	b, _ := pem.Decode([]byte(csrPEM))
 	if b == nil || b.Type != "CERTIFICATE REQUEST" {
@@ -297,12 +302,13 @@ func (s *Service) SignProxySenderCert(ctx context.Context, proxy string, csrPEM 
 	if err != nil {
 		return ProxyCertReply{Error: "CA niet beschikbaar"}
 	}
+	dnsNames, ips := s.proxyCertNames(ctx, proxy, csr.DNSNames, csr.IPAddresses)
 	now := time.Now()
 	tpl := &x509.Certificate{
 		SerialNumber: newSerial(),
 		Subject:      pkix.Name{CommonName: proxy, OrganizationalUnit: []string{"clusterforge-monproxy"}},
-		DNSNames:     csr.DNSNames,
-		IPAddresses:  csr.IPAddresses,
+		DNSNames:     dnsNames,
+		IPAddresses:  ips,
 		NotBefore:    now.Add(-time.Hour),
 		NotAfter:     now.Add(ProxySenderCertValidity),
 		KeyUsage:     x509.KeyUsageDigitalSignature,
@@ -328,4 +334,88 @@ func (s *Service) listenProxyCerts(ctx context.Context, nc *nats.Conn) (*nats.Su
 		data, _ := json.Marshal(res)
 		_ = m.Respond(data)
 	})
+}
+
+// proxyCertNames keeps the names and addresses of a certificate request
+// that the server knows for this proxy: its own name, localhost, the host
+// name it reports and the name of the ClusterForge node it runs on; as
+// addresses loopback, the node's address, the address the proxy reports,
+// and addresses inside the networks the proxy reports it sits in. The
+// rest is dropped, so a proxy cannot get a certificate for another server.
+func (s *Service) proxyCertNames(ctx context.Context, proxy string, dnsNames []string, ips []net.IP) ([]string, []net.IP) {
+	names := map[string]bool{strings.ToLower(proxy): true, "localhost": true}
+	var known []netip.Addr
+	var nets []netip.Prefix
+	var hostname, address string
+	var networks []string
+	var nodeName *string
+	var nodeIP *netip.Addr
+	err := s.pool.QueryRow(ctx, `SELECT p.hostname, p.address, p.networks, n.hostname, n.primary_ip
+		FROM mon_proxies p LEFT JOIN nodes n ON lower(n.hostname) IN (lower(p.name), lower(nullif(p.hostname, '')))
+		WHERE p.name = $1 LIMIT 1`, proxy).Scan(&hostname, &address, &networks, &nodeName, &nodeIP)
+	if err == nil {
+		if hostname != "" {
+			names[strings.ToLower(hostname)] = true
+		}
+		if nodeName != nil {
+			names[strings.ToLower(*nodeName)] = true
+		}
+		if nodeIP != nil {
+			known = append(known, nodeIP.Unmap())
+		}
+		if a := addressHost(address); a != "" {
+			if ip, err := netip.ParseAddr(a); err == nil {
+				known = append(known, ip.Unmap())
+			} else {
+				names[strings.ToLower(a)] = true
+			}
+		}
+		for _, n := range networks {
+			if pfx, err := netip.ParsePrefix(n); err == nil {
+				nets = append(nets, pfx.Masked())
+			}
+		}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		s.log.Warn("monitor: proxy certificate names", "proxy", proxy, "err", err)
+	}
+	var outNames []string
+	for _, n := range dnsNames {
+		if names[strings.ToLower(n)] && !slices.Contains(outNames, n) {
+			outNames = append(outNames, n)
+		}
+	}
+	var outIPs []net.IP
+	for _, raw := range ips {
+		ip, ok := netip.AddrFromSlice(raw)
+		if !ok {
+			continue
+		}
+		ip = ip.Unmap()
+		keep := ip.IsLoopback() || slices.Contains(known, ip)
+		for _, n := range nets {
+			if n.Contains(ip) {
+				keep = true
+			}
+		}
+		if keep {
+			outIPs = append(outIPs, raw)
+		}
+	}
+	return outNames, outIPs
+}
+
+// addressHost takes the host out of an address such as host, host:port or
+// a URL.
+func addressHost(a string) string {
+	a = strings.TrimSpace(a)
+	if a == "" {
+		return ""
+	}
+	if u, err := url.Parse(a); err == nil && u.Host != "" {
+		return u.Hostname()
+	}
+	if h, _, err := net.SplitHostPort(a); err == nil {
+		return h
+	}
+	return strings.Trim(a, "[]")
 }

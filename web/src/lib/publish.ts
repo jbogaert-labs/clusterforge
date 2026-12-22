@@ -103,6 +103,9 @@ export type PublishHost = {
   typo_domains?: string[];
   advanced_fix?: { old: string; new: string; why: string }[];
   themed?: boolean;
+  // NPM options of ClusterForge, and those the own Advanced sets by hand.
+  options?: PublishHostOptions;
+  manual_options?: Record<string, string>;
   css?: string;
   css_set?: string;
   // Testlijst 3: wat het doel zelf antwoordde, en "opruimen?" als het dood is.
@@ -242,6 +245,7 @@ export type PublishActionKind =
   | "restore"
   | "rename"
   | "theme_many"
+  | "options"
   | "ak_repair"
   | "move_address"
   | "delete_dead"
@@ -289,6 +293,20 @@ export type PublishAction = {
   ak_slug?: string;
   ak_provider?: number;
   disabled_id?: string;
+  options?: PublishHostOptions;
+};
+
+// NPM options per publication (server-level nginx in a block of ClusterForge).
+export type PublishHostOptions = {
+  gzip?: boolean;
+  max_body?: string;
+  connect_timeout?: number;
+  read_timeout?: number;
+  send_timeout?: number;
+  allow_only?: string[];
+  security_headers?: boolean;
+  frame_ancestors?: string;
+  permissions?: string;
 };
 
 // Een wijziging die ClusterForge aan een proxy host deed (testlijst 2, 1.1).

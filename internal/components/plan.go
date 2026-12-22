@@ -431,7 +431,7 @@ func (s *Service) memory(ctx context.Context) map[uuid.UUID]float64 {
 	}
 	m, err := s.Memory(ctx)
 	if err != nil {
-		s.log.Debug("geheugengebruik voor het plan niet te lezen", "err", err)
+		s.log.Debug("memory use for the plan cannot be read", "err", err)
 		return nil
 	}
 	return m

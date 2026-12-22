@@ -498,7 +498,7 @@ FROM security_tool_nodes t`)
 			continue
 		}
 		if err := s.toolRequest(ctx, n, &protocol.ToolsSpec{Action: protocol.ToolStatus}); err != nil {
-			s.log.Debug("stand van de tools ophalen mislukt", "node", n.Hostname, "err", err)
+			s.log.Debug("fetching the tools state failed", "node", n.Hostname, "err", err)
 		}
 	}
 	// Geplande runs.
@@ -535,7 +535,7 @@ WHERE schedule <> 'uit' AND next_run_at IS NOT NULL AND next_run_at <= $1`, now)
 			continue
 		}
 		if err := s.ToolAction(ctx, events.System(), d.node, d.tool, protocol.ToolRun); err != nil {
-			s.log.Info("geplande run van een tool niet gestart", "tool", d.tool, "node", d.node, "err", err)
+			s.log.Info("scheduled tool run not started", "tool", d.tool, "node", d.node, "err", err)
 		}
 	}
 	return s.dispatchTools(ctx)

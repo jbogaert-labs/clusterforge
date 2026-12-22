@@ -84,7 +84,7 @@ func (a *Analyzer) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := a.RunOnce(ctx); err != nil && ctx.Err() == nil {
-			a.log.Warn("incidenten analyseren mislukt", "err", err)
+			a.log.Warn("analysing incidents failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -232,7 +232,7 @@ func (a *Analyzer) anomaliesOf(ctx context.Context, node uuid.UUID, at, now time
 	defer cancel()
 	found, err := a.metrics.Anomalies(qctx, metrics.NodeSelector(node), key.at)
 	if err != nil {
-		a.log.Debug("afwijkingen in de metrics lezen mislukt", "node", node, "err", err)
+		a.log.Debug("reading metric anomalies failed", "node", node, "err", err)
 	}
 	res = anomalyResult{found: found, err: err, fetched: now}
 	a.mu.Lock()

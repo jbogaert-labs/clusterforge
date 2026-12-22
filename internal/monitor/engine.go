@@ -294,12 +294,12 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		t.exprSrc, t.recoverySrc = expr, rec
 		unjs(deps, &t.dependsOn)
 		if t.expr, err = ParseExpression(expr); err != nil {
-			s.log.Warn("monitoring: trigger overgeslagen", "trigger", t.name, "err", err)
+			s.log.Warn("monitoring: trigger skipped", "trigger", t.name, "err", err)
 			continue
 		}
 		if strings.TrimSpace(rec) != "" {
 			if t.recovery, err = ParseExpression(rec); err != nil {
-				s.log.Warn("monitoring: herstelexpressie overgeslagen", "trigger", t.name, "err", err)
+				s.log.Warn("monitoring: recovery expression skipped", "trigger", t.name, "err", err)
 			}
 		}
 		cfg.triggers = append(cfg.triggers, t)
@@ -386,7 +386,7 @@ func (s *Service) RunEngine(ctx context.Context) {
 			sleepCtx(ctx, 30*time.Second)
 			continue
 		}
-		s.log.Info("monitoring: engine gestart")
+		s.log.Info("monitoring: engine started")
 		if err := s.EnsureShipped(ctx); err != nil {
 			s.log.Warn("monitoring: meegeleverde templates", "err", err)
 		}
@@ -397,26 +397,26 @@ func (s *Service) RunEngine(ctx context.Context) {
 		for ctx.Err() == nil {
 			start := time.Now()
 			if err := s.Tick(ctx, start); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: ronde mislukt", "err", err)
+				s.log.Warn("monitoring: round failed", "err", err)
 			} else if err == nil {
 				// Only a round that worked keeps the dead man's switch quiet.
 				s.roundDone(ctx, start, time.Now())
 			}
 			s.maybeSyncWatch(ctx, time.Now())
 			if err := s.maybeNoiseReport(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: ruisrapport mislukt", "err", err)
+				s.log.Warn("monitoring: noise report failed", "err", err)
 			}
 			if err := s.maybeReports(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: rapport versturen mislukt", "err", err)
+				s.log.Warn("monitoring: sending the report failed", "err", err)
 			}
 			if err := s.AutoRemedies(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: automatisch herstel mislukt", "err", err)
+				s.log.Warn("monitoring: automatic remedy failed", "err", err)
 			}
 			if err := s.maybeTrends(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: trends bijwerken mislukt", "err", err)
+				s.log.Warn("monitoring: updating trends failed", "err", err)
 			}
 			if err := s.maybeBIExports(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: BI-exports plannen mislukt", "err", err)
+				s.log.Warn("monitoring: scheduling BI exports failed", "err", err)
 			}
 			select {
 			case <-ctx.Done():
@@ -468,10 +468,10 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 		return err
 	}
 	if err := s.escalate(ctx, now); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: escalatie mislukt", "err", err)
+		s.log.Warn("monitoring: escalation failed", "err", err)
 	}
 	if err := s.pruneValues(ctx, cfg, now); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: oude waarden opruimen mislukt", "err", err)
+		s.log.Warn("monitoring: cleaning up old values failed", "err", err)
 	}
 	return nil
 }
@@ -781,7 +781,7 @@ func (s *Service) Record(ctx context.Context, host uuid.UUID, key string, at tim
 			clock = CASE WHEN EXCLUDED.error = '' THEN EXCLUDED.clock ELSE mon_item_values.clock END,
 			error = EXCLUDED.error, not_applicable = '', checked_at = now()`,
 		host, key, value, at, errText); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: waarde bewaren mislukt", "key", key, "err", err)
+		s.log.Warn("monitoring: saving a value failed", "key", key, "err", err)
 	}
 }
 
@@ -793,7 +793,7 @@ func (s *Service) recordNA(ctx context.Context, host uuid.UUID, key string, at t
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_item_values (host_id, key, value, clock, error, not_applicable) VALUES ($1, $2, '', $3, '', $4)
 		ON CONFLICT (host_id, key) DO UPDATE SET value = '', error = '', not_applicable = EXCLUDED.not_applicable, checked_at = now()`,
 		host, key, at, why); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: waarde bewaren mislukt", "key", key, "err", err)
+		s.log.Warn("monitoring: saving a value failed", "key", key, "err", err)
 	}
 }
 
@@ -1043,7 +1043,7 @@ func (s *Service) problemEvent(ctx context.Context, action string, id uuid.UUID,
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "mon_problem", SubjectID: id.String(),
 		ClusterID: h.clusterID, Action: action, Payload: payload}); err != nil {
-		s.log.Warn("monitoring: event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("monitoring: writing an event failed", "action", action, "err", err)
 	}
 }
 

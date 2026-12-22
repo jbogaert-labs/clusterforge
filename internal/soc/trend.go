@@ -76,7 +76,7 @@ func (s *Service) Run(ctx context.Context) {
 			_, err = s.pool.Exec(ctx, `DELETE FROM soc_snapshots WHERE hour < $1`, s.Now().Add(-SnapshotKeep))
 		}
 		if err != nil && ctx.Err() == nil {
-			s.log.Warn("soc: momentopname mislukt", "err", err)
+			s.log.Warn("soc: snapshot failed", "err", err)
 		}
 	}
 	tick()

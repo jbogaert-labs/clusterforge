@@ -689,7 +689,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, action string, 
 	if err := s.ev.Write(context.WithoutCancel(ctx), nil, events.Event{
 		Actor: actor, SubjectType: "server", SubjectID: "clusterforge", Action: action, Payload: payload,
 	}); err != nil {
-		s.log.Warn("logboek schrijven mislukt", "err", err)
+		s.log.Warn("writing the audit log failed", "err", err)
 	}
 }
 
@@ -1502,7 +1502,7 @@ func (s *Service) ServeExport(w http.ResponseWriter, r *http.Request, token, wha
 	}
 	ok, done := s.claimPart(job, what)
 	if !ok {
-		s.log.Warn("verhuizing: export al opgehaald; tweede poging geweigerd", "what", what, "from", r.RemoteAddr, "job", job)
+		s.log.Warn("move: export already fetched; second attempt refused", "what", what, "from", r.RemoteAddr, "job", job)
 		http.Error(w, "dit deel van de verhuizing is al opgehaald; start de verhuizing opnieuw", http.StatusGone)
 		return
 	}

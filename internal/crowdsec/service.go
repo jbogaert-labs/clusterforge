@@ -121,7 +121,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, n *Node, action
 		e.Payload["hostname"] = n.Hostname
 	}
 	if err := s.ev.Write(ctx, nil, e); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 
@@ -436,7 +436,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("CrowdSec-ronde mislukt", "err", err)
+			s.log.Warn("CrowdSec round failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -468,7 +468,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		return err
 	}
 	if err := s.enrollTemplates(ctx, set.BouncerDefault); err != nil {
-		s.log.Warn("CrowdSec standaard aanzetten op template-nodes mislukt", "err", err)
+		s.log.Warn("turning on CrowdSec by default on template nodes failed", "err", err)
 	}
 	nodes, err := s.Nodes(ctx)
 	if err != nil {
@@ -486,7 +486,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		}
 		if n.StatusAt == nil || now.Sub(*n.StatusAt) >= s.StatusEvery {
 			if err := s.status(ctx, n); err != nil {
-				s.log.Debug("CrowdSec-stand ophalen mislukt", "node", n.Hostname, "err", err)
+				s.log.Debug("fetching the CrowdSec state failed", "node", n.Hostname, "err", err)
 				continue
 			}
 			if n, err = s.Node(ctx, n.NodeID); err != nil {
@@ -509,14 +509,14 @@ func (s *Service) Tick(ctx context.Context) error {
 			if ((set.AutoApply && n.Pending()) || repair) && !n.ApplyRunning && (n.ApplyFailedAt == nil || now.Sub(*n.ApplyFailedAt) >= RetryFailed) {
 				if repair {
 					s.markRepaired(n.NodeID, now)
-					s.log.Info("CrowdSec-bouncer draait niet; ClusterForge past opnieuw toe", "node", n.Hostname, "bouncer", n.Status.Bouncer)
+					s.log.Info("CrowdSec bouncer is not running; ClusterForge applies again", "node", n.Hostname, "bouncer", n.Status.Bouncer)
 				}
 				if stop, err := s.Brake.Check(ctx, Kind, n.NodeID, n.Hostname); err != nil || stop {
 					if err != nil {
-						s.log.Warn("rem op automatisch toepassen", "node", n.Hostname, "err", err)
+						s.log.Warn("brake on automatic apply", "node", n.Hostname, "err", err)
 					}
 				} else if _, err := s.Apply(ctx, events.System(), n.NodeID, false); err != nil {
-					s.log.Warn("CrowdSec automatisch toepassen mislukt", "node", n.Hostname, "err", err)
+					s.log.Warn("applying CrowdSec automatically failed", "node", n.Hostname, "err", err)
 				}
 			}
 		}
@@ -528,13 +528,13 @@ func (s *Service) Tick(ctx context.Context) error {
 			if consoleErr != nil {
 				_, _ = s.pool.Exec(ctx, `UPDATE crowdsec_nodes SET console_error = $2, console_failed_at = now() WHERE node_id = $1`, n.NodeID, consoleErr.Error())
 			} else if err := s.enroll(ctx, n, consoleKey, set.consoleKeyHash); err != nil {
-				s.log.Warn("CrowdSec Console aanmelden mislukt", "node", n.Hostname, "err", err)
+				s.log.Warn("enrolling in the CrowdSec Console failed", "node", n.Hostname, "err", err)
 			}
 		}
 		if n.Status != nil && n.Status.Installed {
 			bans, err := s.poll(ctx, n)
 			if err != nil {
-				s.log.Debug("CrowdSec-alerts ophalen mislukt", "node", n.Hostname, "err", err)
+				s.log.Debug("fetching CrowdSec alerts failed", "node", n.Hostname, "err", err)
 				continue
 			}
 			fresh = append(fresh, bans...)
@@ -693,7 +693,7 @@ func (s *Service) share(ctx context.Context, mode string, nodes []Node, bans []s
 			ON CONFLICT (scope, value) DO UPDATE SET source_node = $3, scenario = $4, until = $5, shared_at = now()
 			WHERE crowdsec_shared.until < now()`, b.scope, b.value, b.node.NodeID, b.scenario, b.until)
 		if err != nil {
-			s.log.Warn("ban delen mislukt", "err", err)
+			s.log.Warn("sharing a ban failed", "err", err)
 			continue
 		}
 		if tag.RowsAffected() == 0 {
@@ -713,7 +713,7 @@ func (s *Service) share(ctx context.Context, mode string, nodes []Node, bans []s
 				continue
 			}
 			if _, err := s.request(ctx, n, protocol.CrowdSecRequest{Op: protocol.CrowdSecOpDecide, Decide: &d}); err != nil {
-				s.log.Warn("ban delen mislukt", "node", n.Hostname, "value", b.value, "err", err)
+				s.log.Warn("sharing a ban failed", "node", n.Hostname, "value", b.value, "err", err)
 				continue
 			}
 			to = append(to, n.Hostname)

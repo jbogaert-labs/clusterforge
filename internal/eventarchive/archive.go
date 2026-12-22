@@ -145,7 +145,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if _, err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("logboekarchief: ronde mislukt", "err", err)
+			s.log.Warn("audit log archive: round failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -288,6 +288,6 @@ func (s *Service) archiveOldest(ctx context.Context, cutoff time.Time) (bool, er
 	if err := tx.Commit(ctx); err != nil {
 		return false, err
 	}
-	s.log.Info("logboek: maand gearchiveerd", "maand", from.Format("2006-01"), "regels", n, "bytes", buf.Len())
+	s.log.Info("logboek: maand gearchiveerd", "month", from.Format("2006-01"), "rules", n, "bytes", buf.Len())
 	return true, nil
 }

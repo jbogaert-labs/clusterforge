@@ -321,7 +321,7 @@ func (i *Ingester) Flush(ctx context.Context) {
 	}
 	i.flushMirrors(data)
 	if err := i.send(ctx, data); err != nil {
-		i.log.Warn("metrics naar VictoriaMetrics schrijven mislukt", "err", err, "bytes", len(data))
+		i.log.Warn("writing metrics to VictoriaMetrics failed", "err", err, "bytes", len(data))
 		i.mu.Lock()
 		if len(data)+len(i.pending) <= maxPending {
 			i.pending = append(data, i.pending...)
@@ -373,7 +373,7 @@ func (i *Ingester) sendMirror(m *mirror) {
 	m.busy = false
 	if err != nil {
 		if !m.failing {
-			i.log.Warn("metrics naar een andere VictoriaMetrics schrijven mislukt; nieuwe poging over 30 s", "url", redactURL(m.url), "err", err)
+			i.log.Warn("writing metrics to another VictoriaMetrics failed; retrying in 30 s", "url", redactURL(m.url), "err", err)
 		}
 		m.failing = true
 		m.retryAt = time.Now().Add(mirrorRetry)

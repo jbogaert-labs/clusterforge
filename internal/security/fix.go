@@ -144,7 +144,7 @@ WHERE node_id = $1 AND id <> $2 AND ssh_pending AND confirmed_at IS NULL AND rol
 	// verandert niets aan wat er gebeurde.
 	if errText == "" {
 		if err := s.harden(ctx, n); err != nil {
-			s.log.Warn("verharding na oplossen nalezen mislukt", "node", n.Hostname, "err", err)
+			s.log.Warn("checking hardening after a fix failed", "node", n.Hostname, "err", err)
 		}
 	}
 	return s.FixRun(ctx, id)
@@ -258,7 +258,7 @@ WHERE id = $1 OR (node_id = $2 AND ssh_pending AND confirmed_at IS NULL AND roll
 	s.event(ctx, actor, "node", n.NodeID.String(), n.ClusterID, action, map[string]any{"hostname": n.Hostname, "rules": f.Rules})
 	if !keep {
 		if err := s.harden(ctx, n); err != nil {
-			s.log.Warn("verharding na terugdraaien nalezen mislukt", "node", n.Hostname, "err", err)
+			s.log.Warn("checking hardening after a revert failed", "node", n.Hostname, "err", err)
 		}
 	}
 	return s.FixRun(ctx, id)

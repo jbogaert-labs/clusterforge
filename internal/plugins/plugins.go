@@ -372,7 +372,7 @@ func (s *Service) Run(ctx context.Context) {
 			return
 		case <-t.C:
 			if err := s.Load(ctx); err != nil && ctx.Err() == nil {
-				s.log.Debug("plugins lezen mislukt", "err", err)
+				s.log.Debug("reading plugins failed", "err", err)
 			}
 		}
 	}
@@ -579,7 +579,7 @@ func (s *Service) Go(ctx context.Context, key, loop string, start func(ctx conte
 			select {
 			case <-done:
 			case <-time.After(30 * time.Second):
-				s.log.Warn("lus van plugin stopt niet binnen 30 s", "plugin", key, "loop", loop)
+				s.log.Warn("plugin loop does not stop within 30 s", "plugin", key, "loop", loop)
 			}
 		}
 	}()

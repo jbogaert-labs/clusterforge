@@ -414,7 +414,7 @@ func (s *Service) groupEvent(ctx context.Context, action string, g groupState, c
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "mon_group", SubjectID: g.key,
 		ClusterID: g.cluster, Action: action, Payload: payload}); err != nil {
-		s.log.Warn("monitoring: event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("monitoring: writing an event failed", "action", action, "err", err)
 	}
 }
 

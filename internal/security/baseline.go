@@ -439,7 +439,7 @@ func (s *Service) BaselineLoop(ctx context.Context) {
 		if now || time.Since(last) >= s.BaselineEvery {
 			last = time.Now()
 			if err := s.BaselineTick(ctx); err != nil && ctx.Err() == nil {
-				s.log.Warn("baseline-ronde mislukt", "err", err)
+				s.log.Warn("baseline round failed", "err", err)
 			}
 		}
 		select {
@@ -482,7 +482,7 @@ func (s *Service) BaselineTick(ctx context.Context) error {
 			}
 			audits++
 			if err := s.harden(ctx, n); err != nil {
-				s.log.Debug("baseline: verharding uitlezen mislukt", "node", n.Hostname, "err", err)
+				s.log.Debug("baseline: reading hardening failed", "node", n.Hostname, "err", err)
 				continue
 			}
 		}
@@ -501,7 +501,7 @@ func (s *Service) BaselineTick(ctx context.Context) error {
 		}
 		changes++
 		if err := s.baselineApply(ctx, n, bn.Pending); err != nil {
-			s.log.Warn("baseline toepassen mislukt", "node", n.Hostname, "err", err)
+			s.log.Warn("applying the baseline failed", "node", n.Hostname, "err", err)
 		}
 	}
 	return nil
@@ -573,7 +573,7 @@ func (s *Service) baselineApply(ctx context.Context, n Node, rules []string) err
 		s.event(ctx, events.System(), "node", n.NodeID.String(), n.ClusterID, "security.baseline_ssh_kept", map[string]any{"hostname": n.Hostname,
 			"check": note})
 		if err := s.harden(ctx, n); err != nil {
-			s.log.Debug("baseline: verharding na SSH nalezen mislukt", "node", n.Hostname, "err", err)
+			s.log.Debug("baseline: checking hardening after SSH failed", "node", n.Hostname, "err", err)
 		}
 	} else {
 		s.event(ctx, events.System(), "node", n.NodeID.String(), n.ClusterID, "security.baseline_ssh_rolled_back", map[string]any{"hostname": n.Hostname,

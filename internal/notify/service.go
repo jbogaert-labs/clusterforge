@@ -275,12 +275,12 @@ func (s *Service) send(ctx context.Context, c Channel, sec Secret, m Message, te
 		$2::jsonb || jsonb_build_object('fails', CASE WHEN ($2::jsonb->>'ok')::bool THEN 0
 			ELSE coalesce((channel_status->$1::text->>'fails')::int, 0) + 1 END)) WHERE id = 1`,
 		c.ID, b); uerr != nil {
-		s.log.Warn("meldingen: kanaalstatus bewaren", "err", uerr)
+		s.log.Warn("notifications: saving the channel state", "err", uerr)
 	}
 	// Backlog 233: elke aflevering, voor de tabel notify_channels.
 	if _, uerr := s.pool.Exec(ctx, `INSERT INTO notify_deliveries (ts, channel_id, channel, kind, event, ok, test, ref) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 		st.At, c.ID, c.Name, c.Kind, m.Event, err == nil, test, m.Ref); uerr != nil {
-		s.log.Warn("meldingen: aflevering bewaren", "err", uerr)
+		s.log.Warn("notifications: saving a delivery", "err", uerr)
 	}
 	return err
 }
@@ -631,7 +631,7 @@ func (s *Service) SendNow(ctx context.Context, actor events.Actor, kind string) 
 // certificaten.
 func (s *Service) Loop(ctx context.Context) {
 	if err := s.start(ctx); err != nil && ctx.Err() == nil {
-		s.log.Warn("meldingen: starten mislukt", "err", err)
+		s.log.Warn("notifications: starting failed", "err", err)
 	}
 	t := time.NewTicker(s.Every)
 	defer t.Stop()
@@ -642,7 +642,7 @@ func (s *Service) Loop(ctx context.Context) {
 		case <-t.C:
 		}
 		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("meldingen: ronde mislukt", "err", err)
+			s.log.Warn("notifications: round failed", "err", err)
 		}
 	}
 }
@@ -660,7 +660,7 @@ func (s *Service) Tick(ctx context.Context) error {
 	defer s.tick.Unlock()
 	if s.Due != nil {
 		if err := s.Due(ctx); err != nil {
-			s.log.Warn("herinneringen lezen mislukt", "err", err)
+			s.log.Warn("reading reminders failed", "err", err)
 		}
 	}
 	st, err := s.Settings(ctx)
@@ -668,7 +668,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		return err
 	}
 	if err := s.retry(ctx, st); err != nil {
-		s.log.Warn("meldingen: opnieuw sturen mislukt", "err", err)
+		s.log.Warn("notifications: resending failed", "err", err)
 	}
 	msgs, err := s.fromEvents(ctx, st)
 	if err != nil {
@@ -685,17 +685,17 @@ func (s *Service) Tick(ctx context.Context) error {
 			msgs = append(msgs, m)
 		}
 		if m, ok, err := s.dailyMessage(ctx, st); err != nil {
-			s.log.Warn("dagoverzicht maken mislukt", "err", err)
+			s.log.Warn("making the daily overview failed", "err", err)
 		} else if ok {
 			msgs = append(msgs, m)
 		}
 		if m, ok, err := s.weeklyMessage(ctx, st); err != nil {
-			s.log.Warn("weekrapport-melding maken mislukt", "err", err)
+			s.log.Warn("creating the weekly report notification failed", "err", err)
 		} else if ok {
 			msgs = append(msgs, m)
 		}
 		if m, ok, err := s.remindMessage(ctx, st); err != nil {
-			s.log.Warn("herinnering maken mislukt", "err", err)
+			s.log.Warn("creating a reminder failed", "err", err)
 		} else if ok {
 			msgs = append(msgs, m)
 		}

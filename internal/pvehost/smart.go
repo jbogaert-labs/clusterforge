@@ -79,7 +79,7 @@ func (s *Service) CollectNodeSmart(ctx context.Context) error {
 	for _, n := range nodes {
 		disks, ok, err := s.readSmart(ctx, n.ID)
 		if err != nil {
-			s.log.Warn("SMART lezen mislukt", "node", n.Hostname, "err", err)
+			s.log.Warn("reading SMART failed", "node", n.Hostname, "err", err)
 			continue
 		}
 		if !ok {

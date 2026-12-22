@@ -146,7 +146,7 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	for {
 		if err := s.Sync(ctx); err != nil && ctx.Err() == nil {
-			s.log.Debug("gitops: synchroniseren mislukt", "err", err)
+			s.log.Debug("gitops: sync failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():

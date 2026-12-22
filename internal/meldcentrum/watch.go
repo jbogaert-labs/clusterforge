@@ -32,7 +32,7 @@ func (s *Service) Loop(ctx context.Context) {
 		case <-t.C:
 		}
 		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("centrale meldingen: ronde mislukt", "err", err)
+			s.log.Warn("central notifications: round failed", "err", err)
 		}
 		t.Reset(s.Every)
 	}

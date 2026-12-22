@@ -183,7 +183,7 @@ func requestSenderCert(ctx context.Context, nc *nats.Conn, name string, key *ecd
 func maintainSenderTLS(ctx context.Context, nc *nats.Conn, name, dir string, t *senderTLS, log *slog.Logger) {
 	key, keyPEM, err := senderKey(dir)
 	if err != nil {
-		log.Warn("monproxy: geen sleutel voor sender-TLS", "err", err)
+		log.Warn("monproxy: no key for sender TLS", "err", err)
 		return
 	}
 	loadSenderTLS(dir, t, keyPEM)
@@ -199,10 +199,10 @@ func maintainSenderTLS(ctx context.Context, nc *nats.Conn, name, dir string, t *
 					writePrivate(filepath.Join(dir, senderCAFile), []byte(rep.CA)))
 			}
 			if err != nil {
-				log.Warn("monproxy: certificaat voor sender-TLS niet gekregen", "err", err)
+				log.Warn("monproxy: no certificate received for sender TLS", "err", err)
 				wait = 10 * time.Minute
 			} else {
-				log.Info("monproxy: certificaat voor sender-TLS vernieuwd", "until", t.expiresAt())
+				log.Info("monproxy: sender TLS certificate renewed", "until", t.expiresAt())
 			}
 		}
 		select {

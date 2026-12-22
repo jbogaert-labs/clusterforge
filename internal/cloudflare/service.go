@@ -171,7 +171,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, action string, 
 		return
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, Action: action, SubjectType: "plugin", SubjectID: Plugin, Payload: payload}); err != nil {
-		s.log.Warn("cloudflare: logboek schrijven mislukt", "err", err)
+		s.log.Warn("cloudflare: writing the audit log failed", "err", err)
 	}
 }
 
@@ -450,7 +450,7 @@ func (s *Service) refreshRanges(ctx context.Context, force bool) {
 	r, err := FetchRanges(ctx, s.HTTP, s.API)
 	if err != nil {
 		_, _ = s.pool.Exec(ctx, `UPDATE cloudflare_settings SET ranges_error = $1`, "ophalen mislukt: "+err.Error())
-		s.log.Warn("cloudflare: reeksen ophalen mislukt; de vorige lijst blijft", "err", err)
+		s.log.Warn("cloudflare: fetching ranges failed; the previous list stays", "err", err)
 		return
 	}
 	_, _ = s.pool.Exec(ctx, `UPDATE cloudflare_settings SET ranges_v4 = $1, ranges_v6 = $2, ranges_at = now(), ranges_error = ''`, r.V4, r.V6)
@@ -540,7 +540,7 @@ func (s *Service) syncRealIP(ctx context.Context, conf string, force bool) {
 	}
 	nodes, err := s.npmNodes(ctx)
 	if err != nil {
-		s.log.Warn("cloudflare: NPM-nodes lezen mislukt", "err", err)
+		s.log.Warn("cloudflare: reading NPM nodes failed", "err", err)
 		return
 	}
 	want := Hash(conf)
@@ -643,7 +643,7 @@ func (s *Service) Tick(ctx context.Context, force bool) {
 	s.refreshRanges(ctx, force)
 	st, err := s.Settings(ctx)
 	if err != nil {
-		s.log.Warn("cloudflare: instellingen lezen mislukt", "err", err)
+		s.log.Warn("cloudflare: reading settings failed", "err", err)
 		return
 	}
 	conf := ""
@@ -657,7 +657,7 @@ func (s *Service) Tick(ctx context.Context, force bool) {
 		if force || at == nil || s.Now().Sub(*at) >= RecordsEvery {
 			if _, err := s.CheckRecords(ctx, events.System(), false); err != nil {
 				_, _ = s.pool.Exec(ctx, `UPDATE cloudflare_settings SET records_at = now()`)
-				s.log.Warn("cloudflare: records nakijken mislukt", "err", err)
+				s.log.Warn("cloudflare: checking records failed", "err", err)
 				s.saveRecord(ctx, "*", "error", err.Error(), nil)
 			} else {
 				_, _ = s.pool.Exec(ctx, `DELETE FROM cloudflare_records WHERE name = '*'`)

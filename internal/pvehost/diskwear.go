@@ -94,7 +94,7 @@ func (s *Service) DiskWearLoop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.CollectDiskWear(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("schijfslijtage lezen mislukt", "err", err)
+			s.log.Warn("reading disk wear failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -116,7 +116,7 @@ func (s *Service) CollectDiskWear(ctx context.Context) error {
 		}
 		var disks []pveDisk
 		if err := s.GetInto(ctx, dcID(h), "/nodes/"+h.PVENode+"/disks/list", nil, &disks); err != nil {
-			s.log.Warn("schijven lezen mislukt", "host", h.Hostname, "err", err)
+			s.log.Warn("reading disks failed", "host", h.Hostname, "err", err)
 			continue
 		}
 		wd := make([]wearDisk, 0, len(disks))
@@ -177,7 +177,7 @@ func (s *Service) storeDiskWear(ctx context.Context, nodeID uuid.UUID, hostname 
 
 func (s *Service) diskEvent(ctx context.Context, h Host, action string, payload map[string]any) {
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "node", SubjectID: h.NodeID.String(), Action: action, Payload: payload}); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 

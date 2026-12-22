@@ -16,13 +16,13 @@ func TestPhaseSteps(t *testing.T) {
 		}
 		return out
 	}
-	if got := titles(phaseSteps(steps, false)); len(got) != 2 || got[0] != "a" || got[1] != "b" {
+	if got := titles(PhaseSteps(steps, false)); len(got) != 2 || got[0] != "a" || got[1] != "b" {
 		t.Fatalf("eerste ronde: %v", got)
 	}
-	if got := titles(phaseSteps(steps, true)); len(got) != 1 || got[0] != "wacht" {
+	if got := titles(PhaseSteps(steps, true)); len(got) != 1 || got[0] != "wacht" {
 		t.Fatalf("tweede ronde: %v", got)
 	}
-	if got := phaseSteps(steps[:1], true); len(got) != 0 {
+	if got := PhaseSteps(steps[:1], true); len(got) != 0 {
 		t.Fatalf("zonder after_all: %v", got)
 	}
 }

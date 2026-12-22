@@ -11276,7 +11276,7 @@
   "p.publicatie.cloudflare.gezet": "gezet",
   "p.publicatie.cloudflare.herstellen": "{bad} herstellen",
   "p.publicatie.cloudflare.in_data_nginx_custom_server": "In /data/nginx/custom/server_proxy.conf op elke node van NPM, tussen markeringen (de rest van het bestand blijft). Na het schrijven nginx -t in de container; faalt dat, dan staat de vorige inhoud terug. Een CF-Connecting-IP van een ander adres dan Cloudflare telt niet.",
-  "p.publicatie.cloudflare.ingebouwde_lijst": "ingebouwde lijst",
+  "p.publicatie.cloudflare.ingebouwde_lijst": "ingebouwde lijst; ophalen bij Cloudflare alleen met een API-token",
   "p.publicatie.cloudflare.ingevuld_leeg_laten_ongewijzigd": "ingevuld; leeg laten = ongewijzigd",
   "p.publicatie.cloudflare.ipv6": "{count} IPv6 (",
   "p.publicatie.cloudflare.laatst_nagekeken_elke_6_uur": "Laatst nagekeken: {when} (elke 6 uur, alleen lezen).",

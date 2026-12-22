@@ -18,5 +18,8 @@ Ja, Instellingen → Plugins. Van een uitgezette plugin draait niets.
 **Welke talen zijn er?**
 Engels en Nederlands. Een taal toevoegen is een vertaalbestand toevoegen (`web/src/locales/<code>.json`); bijdragen zijn welkom.
 
+**Met welke externe hosts praat het?**
+Alleen met die van functies die je gebruikt, zoals de dagelijkse kwetsbaarheidsfeeds of Cloudflare met een API-token. [Privacy](privacy.nl.md) geeft elke host, wanneer ClusterForge hem contacteert en hoe je dat stopt.
+
 **Belt het naar huis?**
 Nee. Zie [Privacy](privacy.nl.md).

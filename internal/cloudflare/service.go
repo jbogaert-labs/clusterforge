@@ -640,11 +640,15 @@ func (s *Service) Tick(ctx context.Context, force bool) {
 		return
 	}
 	defer s.mu.Unlock()
-	s.refreshRanges(ctx, force)
 	st, err := s.Settings(ctx)
 	if err != nil {
 		s.log.Warn("cloudflare: instellingen lezen mislukt", "err", err)
 		return
+	}
+	// Without an API token ClusterForge does not contact Cloudflare at all:
+	// real_ip then uses the built-in list of ranges (Fallback).
+	if st.HasToken {
+		s.refreshRanges(ctx, force)
 	}
 	conf := ""
 	if st.RealIP {

@@ -1,47 +1,50 @@
 #!/bin/sh
-# Installeert cf-agent als systemd-service (op OPNsense/FreeBSD als
-# rc.d-service) en meldt hem aan bij ClusterForge.
+# Installs cf-agent as a systemd service (on OPNsense/FreeBSD as an rc.d
+# service) and enrolls it with ClusterForge.
 #
 #   curl -fsSL https://clusterforge.example/install/agent.sh \
 #     | sudo sh -s -- --server https://clusterforge.example --token cfe_...
 #
-# Opnieuw draaien met een nieuw token werkt de agent bij en meldt hem opnieuw aan.
+# Running it again with a new token updates the agent and enrolls it again.
 #
-# Met --no-enroll in plaats van --token wordt de agent alleen geïnstalleerd,
-# voor een eigen golden image: de agent meldt zich dan aan zodra ClusterForge
-# /etc/clusterforge/enroll.json in de nieuwe VM zet.
+# With --no-enroll instead of --token the agent is only installed, for your
+# own golden image: the agent enrolls as soon as ClusterForge puts
+# /etc/clusterforge/enroll.json in the new VM.
 #
-# Met --upgrade in plaats van --token wordt een aangemelde agent bijgewerkt
-# naar de versie van de server: nieuwe binary na een checksumcontrole, de
-# aanmelding in /etc/clusterforge/agent.json blijft, en de service herstart.
+# With --upgrade instead of --token an enrolled agent is updated to the
+# server's version: a new binary after a checksum check, the enrollment in
+# /etc/clusterforge/agent.json stays, and the service restarts.
 #
-# De server moet https zijn. Met --allow-http mag http, alleen in een
-# vertrouwd netwerk: wie het verkeer kan onderscheppen, kan anders root-
-# commando's naar deze machine sturen.
+# With --uninstall (no --server needed) the agent is stopped and removed:
+# its binary, its services and /etc/clusterforge (enrollment and keys).
+# What the agent changed on the machine stays; the script lists it.
 #
-# Ondertekend (14/12): de server biedt naast de binaries cf-agent.manifest
-# aan, met versie, protocol en sha256 per binary, en een minisign-
-# handtekening daarover. Het script controleert die handtekening met de
-# publieke sleutel (minisign als dat er is, anders openssl 3), en of de
-# binary klopt met het manifest én met zijn .sha256. Opties:
-#   --version V      installeer exact versie V, anders stoppen (standaard de
-#                    versie die deze server aanbiedt)
-#   --pubkey RW...   eis een handtekening met deze sleutel (standaard de
-#                    sleutel van deze server; zet hem zelf vast vanuit de
-#                    release-notes als je de server niet vertrouwt)
-#   --skip-signature alleen de sha256 controleren (niet aangeraden)
-# Biedt de server geen ondertekende agents aan (eigen build zonder sleutel),
-# dan meldt het script dat en controleert het alleen de sha256, tenzij
-# --pubkey gegeven is: dan stopt het.
+# The server must use https. --allow-http allows http, only in a trusted
+# network: otherwise whoever can intercept the traffic can send root
+# commands to this machine.
+#
+# Signed: next to the binaries the server offers cf-agent.manifest, with the
+# version, protocol and sha256 of each binary, and a minisign signature over
+# it. The script checks that signature with the public key (minisign if
+# present, otherwise openssl 3), and that the binary matches both the
+# manifest and its .sha256. Options:
+#   --version V      install exactly version V, otherwise stop (default: the
+#                    version this server offers)
+#   --pubkey RW...   require a signature with this key (default: this
+#                    server's key; pin it yourself from the release notes if
+#                    you do not trust the server)
+#   --skip-signature check only the sha256 (not recommended)
+# If the server offers no signed agents (own build without a key), the script
+# says so and checks only the sha256, unless --pubkey is given: then it stops.
 #
 # --fingerprint sha256//PIN: the server is ClusterForge's own HTTPS listener
 # with a self-signed certificate. The script and the agent then trust only
 # the server key with this pin (the server shows it in its log and under
 # Settings -> Agent address). Needs curl.
 #
-# Beide plaatsen cf-agent-fault-clear.service: die draait bij het opstarten
-# de storingen van een rampoefening terug die nog in de state staan, ook als
-# de agent zelf niet start.
+# Both install cf-agent-fault-clear.service: at boot it reverts the faults of
+# a disaster drill that are still in the state, even if the agent itself
+# does not start.
 set -eu
 
 SERVER=""
@@ -53,13 +56,52 @@ PIN=""
 PUBKEY=""
 SKIP_SIG=0
 FPR=""
-# Deze twee regels vult de server in bij het serveren (agentdist.InstallScript).
+UNINSTALL=0
+# The server fills in these two lines when it serves the script (agentdist.InstallScript).
 CF_PUBKEY_DEFAULT=""
 CF_PIN_DEFAULT=""
-# CF_INSTALL_ROOT zet alles onder een andere map; alleen voor de tests.
+# CF_INSTALL_ROOT puts everything under another directory; for the tests only.
 ROOT="${CF_INSTALL_ROOT:-}"
 BIN="$ROOT/usr/local/bin/cf-agent"
 ETC="$ROOT/etc/clusterforge"
+# uninstall_agent stops and removes the agent: its binary, its services and
+# /etc/clusterforge (the enrollment and its keys). It does not undo what the
+# agent or ClusterForge changed on the machine, and lists what stays.
+uninstall_agent() {
+	if [ "$(id -u)" != 0 ] && [ -z "$ROOT" ]; then
+		echo "run this script as root, for example with sudo" >&2
+		exit 1
+	fi
+	OS="${CF_INSTALL_OS:-$(uname -s)}"
+	if [ "$OS" = FreeBSD ]; then
+		[ -z "$ROOT" ] && service cf_agent stop >/dev/null 2>&1 || true
+		rm -f "$ROOT/usr/local/etc/rc.d/cf_agent" "$ROOT/etc/rc.conf.d/cf_agent"
+	else
+		if [ -z "$ROOT" ] && command -v systemctl >/dev/null 2>&1; then
+			systemctl disable --now cf-agent cf-agent-fault-clear >/dev/null 2>&1 || true
+		fi
+		rm -f "$ROOT/etc/systemd/system/cf-agent.service" "$ROOT/etc/systemd/system/cf-agent-fault-clear.service"
+		if [ -d "$ROOT/data/clusterforge" ]; then
+			# TrueNAS: the boot script, the copy in /data and the run directory.
+			if [ -z "$ROOT" ] && command -v midclt >/dev/null 2>&1; then
+				for old in $(midclt call initshutdownscript.query '[["command","=","sh /data/clusterforge/boot.sh"]]' | grep -o '"id": *[0-9]*' | grep -o '[0-9]*$'); do
+					midclt call initshutdownscript.delete "$old" >/dev/null || true
+				done
+			fi
+			rm -rf "$ROOT/data/clusterforge" "$ROOT/var/lib/clusterforge/bin"
+		fi
+		if [ -z "$ROOT" ] && command -v systemctl >/dev/null 2>&1; then
+			systemctl daemon-reload || true
+		fi
+	fi
+	rm -f "$BIN"
+	rm -rf "$ETC"
+	echo "done: cf-agent is stopped and removed (binary, services and /etc/clusterforge)."
+	echo "What stays on this machine:"
+	echo "  - /var/lib/clusterforge: copies of files the agent changed, and its state; remove it when you no longer need them"
+	echo "  - changes ClusterForge made: packages, apps and their data, firewall rules, SSH and system settings of the hardening baseline"
+	echo "  - the node in ClusterForge: delete it there under Nodes"
+}
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--server) SERVER="${2:-}"; shift 2 ;;
@@ -71,34 +113,44 @@ while [ $# -gt 0 ]; do
 	--pubkey) PUBKEY="${2:-}"; shift 2 ;;
 	--skip-signature) SKIP_SIG=1; shift ;;
 	--fingerprint) FPR="${2:-}"; shift 2 ;;
-	*) echo "onbekende optie: $1" >&2; exit 2 ;;
+	--uninstall) UNINSTALL=1; shift ;;
+	*) echo "unknown option: $1" >&2; exit 2 ;;
 	esac
 done
+if [ "$UNINSTALL" = 1 ]; then
+	if [ -n "$TOKEN" ] || [ $((NO_ENROLL + UPGRADE)) -gt 0 ]; then
+		echo "--uninstall cannot be combined with --token, --no-enroll or --upgrade" >&2
+		exit 2
+	fi
+	uninstall_agent
+	exit 0
+fi
 if [ -z "$SERVER" ] || { [ -z "$TOKEN" ] && [ "$NO_ENROLL" = 0 ] && [ "$UPGRADE" = 0 ]; } ||
 	[ $((NO_ENROLL + UPGRADE)) -gt 1 ] || { [ -n "$TOKEN" ] && [ $((NO_ENROLL + UPGRADE)) -gt 0 ]; }; then
-	echo "gebruik: agent.sh --server https://clusterforge.example --token cfe_..." >&2
-	echo "     of: agent.sh --server https://clusterforge.example --no-enroll" >&2
-	echo "     of: agent.sh --server https://clusterforge.example --upgrade" >&2
+	echo "usage: agent.sh --server https://clusterforge.example --token cfe_..." >&2
+	echo "   or: agent.sh --server https://clusterforge.example --no-enroll" >&2
+	echo "   or: agent.sh --server https://clusterforge.example --upgrade" >&2
+	echo "   or: agent.sh --uninstall" >&2
 	exit 2
 fi
-# Over http kan wie het verkeer onderschept een eigen agent of server
-# aanbieden, en die draait als root; daarom alleen op uitdrukkelijke vraag.
+# Over http whoever intercepts the traffic can offer their own agent or
+# server, and it runs as root; so only when asked for explicitly.
 case "$SERVER" in
 https://*) ;;
 http://*)
 	if [ "$ALLOW_HTTP" = 0 ]; then
-		echo "--server gebruikt http: dat is onveilig; gebruik https://, of voeg --allow-http toe in een vertrouwd netwerk" >&2
+		echo "--server uses http, which is unsafe; use https://, or add --allow-http in a trusted network" >&2
 		exit 2
 	fi
 	;;
-*) echo "--server moet beginnen met https://" >&2; exit 2 ;;
+*) echo "--server must start with https://" >&2; exit 2 ;;
 esac
 PUBKEY_GIVEN=0
 [ -n "$PUBKEY" ] && PUBKEY_GIVEN=1
 PUBKEY="${PUBKEY:-$CF_PUBKEY_DEFAULT}"
 PIN="${PIN:-$CF_PIN_DEFAULT}"
 case "$PIN" in
-*[!0-9A-Za-z._+-]*) echo "--version bevat ongeldige tekens" >&2; exit 2 ;;
+*[!0-9A-Za-z._+-]*) echo "--version contains invalid characters" >&2; exit 2 ;;
 esac
 FPR="${FPR#sha256//}"
 case "$FPR" in
@@ -135,12 +187,11 @@ sha_of() {
 	fi
 }
 
-# sig_verify BESTAND HANDTEKENING SLEUTEL controleert een minisign-
-# handtekening: met minisign als dat er is, anders met openssl (3.0 of
-# nieuwer: Ed25519 en BLAKE2b-512). 0 = geldig, 1 = ongeldig, 3 = geen
-# gereedschap om te controleren.
+# sig_verify FILE SIGNATURE KEY checks a minisign signature: with minisign if
+# present, otherwise with openssl (3.0 or newer: Ed25519 and BLAKE2b-512).
+# 0 = valid, 1 = invalid, 3 = no tool to check with.
 sig_verify() {
-	# CF_INSTALL_NO_MINISIGN doet alsof minisign ontbreekt; alleen voor de tests.
+	# CF_INSTALL_NO_MINISIGN pretends minisign is missing; for the tests only.
 	if [ -z "${CF_INSTALL_NO_MINISIGN:-}" ] && command -v minisign >/dev/null 2>&1; then
 		minisign -Vq -m "$1" -x "$2" -P "$3" >/dev/null 2>&1 && return 0
 		return 1
@@ -152,12 +203,12 @@ sig_verify() {
 	[ "$(wc -c <"$d/pk" | tr -d ' ')" = 42 ] && [ "$(head -c 2 "$d/pk")" = Ed ] || return 1
 	sed -n 2p "$2" | base64 -d >"$d/sig" 2>/dev/null || return 1
 	[ "$(wc -c <"$d/sig" | tr -d ' ')" = 74 ] || return 1
-	# Dezelfde sleutel-ID in sleutel en handtekening.
+	# The same key ID in key and signature.
 	tail -c +3 "$d/pk" | head -c 8 >"$d/id.pk"
 	tail -c +3 "$d/sig" | head -c 8 >"$d/id.sig"
 	cmp -s "$d/id.pk" "$d/id.sig" || return 1
 	tail -c 64 "$d/sig" >"$d/sig.raw"
-	# Ed25519-sleutel als DER (SubjectPublicKeyInfo) voor openssl.
+	# The Ed25519 key as DER (SubjectPublicKeyInfo) for openssl.
 	{ printf '\060\052\060\005\006\003\053\145\160\003\041\000'; tail -c 32 "$d/pk"; } >"$d/pk.der"
 	openssl pkey -pubin -inform DER -in "$d/pk.der" -out "$d/pk.pem" >/dev/null 2>&1 || return 3
 	case "$(head -c 2 "$d/sig")" in
@@ -168,49 +219,49 @@ sig_verify() {
 	if openssl pkeyutl -verify -pubin -inkey "$d/pk.pem" -rawin -in "$d/msg" -sigfile "$d/sig.raw" >"$d/out" 2>&1; then
 		return 0
 	fi
-	# openssl ouder dan 3.0 kent -rawin niet: dat is geen ongeldige handtekening.
+	# openssl older than 3.0 does not know -rawin: that is not an invalid signature.
 	grep -Eqi 'rawin|unknown option|not supported' "$d/out" && return 3
 	return 1
 }
 
-# download_agent NAAM haalt de binary NAAM naar $TMP/cf-agent en
-# controleert de sha256 en, als de server ondertekent, de handtekening en
-# de versie. Zet VERSION_GOT.
+# download_agent NAME fetches the binary NAME to $TMP/cf-agent and checks
+# the sha256 and, if the server signs, the signature and the version. Sets
+# VERSION_GOT.
 download_agent() {
 	name="$1"
-	echo "cf-agent downloaden (${name#cf-agent-})"
+	echo "downloading cf-agent (${name#cf-agent-})"
 	fetch "$SERVER/downloads/$name" "$TMP/cf-agent"
 	fetch "$SERVER/downloads/$name.sha256" "$TMP/cf-agent.sha256"
 	EXPECTED="$(cut -d' ' -f1 "$TMP/cf-agent.sha256")"
 	ACTUAL="$(sha_of "$TMP/cf-agent")"
 	if [ "$EXPECTED" != "$ACTUAL" ]; then
-		echo "checksum klopt niet; download afgebroken" >&2
+		echo "checksum does not match; download aborted" >&2
 		exit 1
 	fi
 	VERSION_GOT=""
 	if [ "$SKIP_SIG" = 1 ]; then
-		echo "let op: handtekening NIET gecontroleerd (--skip-signature); alleen de sha256" >&2
+		echo "warning: signature NOT checked (--skip-signature); only the sha256" >&2
 		return 0
 	fi
 	if ! fetch "$SERVER/downloads/cf-agent.manifest" "$TMP/manifest" 2>/dev/null ||
 		! fetch "$SERVER/downloads/cf-agent.manifest.minisig" "$TMP/manifest.minisig" 2>/dev/null; then
 		if [ "$PUBKEY_GIVEN" = 1 ]; then
-			echo "deze server biedt geen ondertekende agent aan, en --pubkey eist er een; afgebroken" >&2
+			echo "this server offers no signed agent, and --pubkey requires one; aborted" >&2
 			exit 1
 		fi
-		echo "let op: deze server biedt geen ondertekende agent aan (eigen build zonder sleutel); alleen de sha256 is gecontroleerd" >&2
+		echo "warning: this server offers no signed agent (own build without a key); only the sha256 was checked" >&2
 		if [ -n "$PIN" ]; then
 			chmod 0755 "$TMP/cf-agent"
 			VERSION_GOT="$("$TMP/cf-agent" version 2>/dev/null || true)"
 			if [ "$PIN" != "$VERSION_GOT" ]; then
-				echo "de server biedt versie ${VERSION_GOT:-onbekend} aan, niet de vastgezette $PIN; afgebroken" >&2
+				echo "the server offers version ${VERSION_GOT:-unknown}, not the pinned $PIN; aborted" >&2
 				exit 1
 			fi
 		fi
 		return 0
 	fi
 	if [ -z "$PUBKEY" ]; then
-		echo "de server ondertekent zijn agents, maar dit script kent geen publieke sleutel; geef --pubkey" >&2
+		echo "the server signs its agents, but this script knows no public key; pass --pubkey" >&2
 		exit 1
 	fi
 	rc=0
@@ -218,53 +269,53 @@ download_agent() {
 	case "$rc" in
 	0) ;;
 	3)
-		echo "kan de handtekening niet controleren: installeer minisign of openssl 3 (apt install minisign), of draai met --skip-signature" >&2
+		echo "cannot check the signature: install minisign or openssl 3 (apt install minisign), or run with --skip-signature" >&2
 		exit 1
 		;;
 	*)
-		echo "handtekening van de agent klopt NIET met sleutel $PUBKEY; afgebroken" >&2
+		echo "the agent signature does NOT match key $PUBKEY; aborted" >&2
 		exit 1
 		;;
 	esac
 	SIGNED="$(awk -v n="$name" '$1 == "sha256" && $3 == n { print $2 }' "$TMP/manifest")"
 	VERSION_GOT="$(awk '$1 == "version" { print $2 }' "$TMP/manifest")"
 	if [ -z "$SIGNED" ] || [ "$SIGNED" != "$ACTUAL" ]; then
-		echo "binary $name staat niet (zo) in het ondertekende manifest; afgebroken" >&2
+		echo "binary $name is not (like this) in the signed manifest; aborted" >&2
 		exit 1
 	fi
 	if [ -n "$PIN" ] && [ "$PIN" != "$VERSION_GOT" ]; then
-		echo "de server biedt versie $VERSION_GOT aan, niet de vastgezette $PIN; afgebroken" >&2
+		echo "the server offers version $VERSION_GOT, not the pinned $PIN; aborted" >&2
 		exit 1
 	fi
-	echo "handtekening klopt: cf-agent $VERSION_GOT"
+	echo "signature valid: cf-agent $VERSION_GOT"
 }
 
-# install_freebsd installeert cf-agent op FreeBSD, in de praktijk OPNsense
-# (fase 34): een rc.d-script onder daemon(8), aangezet in /etc/rc.conf.d.
-# OPNsense start bij het opstarten (en na "reload all") elk rc.d-script dat
-# daar aan staat. De agent maakt daarna zelf een API-gebruiker in OPNsense.
+# install_freebsd installs cf-agent on FreeBSD, in practice OPNsense: an rc.d
+# script under daemon(8), enabled in /etc/rc.conf.d. OPNsense starts every
+# rc.d script enabled there at boot (and after "reload all"). The agent then
+# creates its own API user in OPNsense.
 install_freebsd() {
 	if [ "$NO_ENROLL" = 1 ]; then
-		echo "--no-enroll is er niet op FreeBSD; gebruik --token" >&2
+		echo "--no-enroll is not available on FreeBSD; use --token" >&2
 		exit 2
 	fi
 	case "${CF_INSTALL_ARCH:-$(uname -m)}" in
 	amd64 | x86_64) ;;
-	*) echo "op FreeBSD wordt alleen amd64 ondersteund, niet $(uname -m)" >&2; exit 1 ;;
+	*) echo "on FreeBSD only amd64 is supported, not $(uname -m)" >&2; exit 1 ;;
 	esac
 	if [ "$UPGRADE" = 1 ] && { [ ! -f "$ETC/agent.json" ] || [ ! -x "$BIN" ]; }; then
-		echo "deze machine heeft nog geen aangemelde cf-agent; installeer hem met --token" >&2
+		echo "this machine has no enrolled cf-agent yet; install it with --token" >&2
 		exit 1
 	fi
 	if [ ! -f "$ROOT/usr/local/opnsense/version/core" ]; then
-		echo "let op: dit is geen OPNsense; cf-agent draait, maar zonder firewallbeheer" >&2
+		echo "warning: this is not OPNsense; cf-agent runs, but without firewall management" >&2
 	fi
 	SERVER="${SERVER%/}"
 	TMP="$(mktemp -d)"
 	trap 'rm -rf "$TMP"' EXIT
 	download_agent cf-agent-freebsd-amd64
 	mkdir -p "$ROOT/usr/local/bin" "$ROOT/usr/local/etc/rc.d" "$ROOT/etc/rc.conf.d"
-	OLD="$("$BIN" version 2>/dev/null || echo geen)"
+	OLD="$("$BIN" version 2>/dev/null || echo none)"
 	install -m 0755 "$TMP/cf-agent" "$BIN.new"
 	mv -f "$BIN.new" "$BIN"
 	install -d -m 0700 "$ETC"
@@ -275,8 +326,8 @@ install_freebsd() {
 # REQUIRE: LOGIN NETWORKING
 # KEYWORD: shutdown
 #
-# ClusterForge-agent. daemon(8) start hem opnieuw als hij stopt (-r) en
-# stuurt zijn uitvoer naar syslog met de tag cf-agent.
+# ClusterForge agent. daemon(8) restarts it when it stops (-r) and sends its
+# output to syslog with the tag cf-agent.
 
 . /etc/rc.subr
 
@@ -297,46 +348,46 @@ RC
 	echo 'cf_agent_enable="YES"' >"$ROOT/etc/rc.conf.d/cf_agent"
 	if [ "$UPGRADE" = 1 ]; then
 		service cf_agent restart
-		echo "klaar: cf-agent bijgewerkt van $OLD naar $("$BIN" version); de aanmelding is gebleven"
+		echo "done: cf-agent updated from $OLD to $("$BIN" version); the enrollment stays"
 		exit 0
 	fi
-	echo "aanmelden bij $SERVER"
+	echo "enrolling with $SERVER"
 	if [ "$ALLOW_HTTP" = 1 ]; then
 		CF_ENROLL_TOKEN="$TOKEN" "$BIN" enroll -server "$SERVER" -allow-http
 	else
 		CF_ENROLL_TOKEN="$TOKEN" "$BIN" enroll -server "$SERVER" ${FPR:+-fingerprint "$FPR"}
 	fi
 	service cf_agent restart
-	echo "klaar: cf-agent draait en is aangemeld bij $SERVER"
+	echo "done: cf-agent is running and enrolled with $SERVER"
 }
 
 if [ "$(id -u)" != 0 ]; then
-	echo "draai dit script als root, bijvoorbeeld met sudo" >&2
+	echo "run this script as root, for example with sudo" >&2
 	exit 1
 fi
-# CF_INSTALL_OS doet alsof het script op een ander systeem draait; alleen
-# voor de tests.
+# CF_INSTALL_OS pretends the script runs on another system; for the tests
+# only.
 OS="${CF_INSTALL_OS:-$(uname -s)}"
 if [ "$OS" = FreeBSD ]; then
 	install_freebsd
 	exit 0
 fi
 if ! command -v systemctl >/dev/null 2>&1; then
-	echo "systemd is nodig voor cf-agent" >&2
+	echo "cf-agent needs systemd" >&2
 	exit 1
 fi
 if [ "$NO_ENROLL" = 1 ] && [ -f "$ETC/agent.json" ]; then
-	echo "deze machine is al aangemeld (/etc/clusterforge/agent.json); --no-enroll is voor een golden image" >&2
+	echo "this machine is already enrolled (/etc/clusterforge/agent.json); --no-enroll is for a golden image" >&2
 	exit 1
 fi
 if [ "$UPGRADE" = 1 ] && [ ! -f "$ROOT/data/clusterforge/bin/cf-agent" ] && { [ ! -f "$ETC/agent.json" ] || [ ! -x "$BIN" ]; }; then
-	echo "deze machine heeft nog geen aangemelde cf-agent; installeer hem met --token" >&2
+	echo "this machine has no enrolled cf-agent yet; install it with --token" >&2
 	exit 1
 fi
 case "$(uname -m)" in
 x86_64 | amd64) ARCH=amd64 ;;
 aarch64 | arm64) ARCH=arm64 ;;
-*) echo "architectuur $(uname -m) wordt niet ondersteund" >&2; exit 1 ;;
+*) echo "architecture $(uname -m) is not supported" >&2; exit 1 ;;
 esac
 SERVER="${SERVER%/}"
 
@@ -344,13 +395,13 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 download_agent "cf-agent-linux-$ARCH"
 
-# fault_clear_unit plaatst de oneshot-unit die bij elke start achtergebleven
-# storingen terugdraait, voor het netwerk en de agent.
+# fault_clear_unit installs the oneshot unit that reverts leftover faults at
+# every boot, before the network and the agent.
 fault_clear_unit() {
 	install -d "$ROOT/etc/systemd/system"
 	cat >"$ROOT/etc/systemd/system/cf-agent-fault-clear.service" <<'UNIT'
 [Unit]
-Description=ClusterForge: achtergebleven storingen van een rampoefening terugdraaien
+Description=ClusterForge: revert leftover faults of a disaster drill
 Documentation=https://github.com/jbogaert-labs/clusterforge
 DefaultDependencies=no
 After=local-fs.target
@@ -366,25 +417,26 @@ WantedBy=multi-user.target
 UNIT
 }
 
-# install_truenas installeert cf-agent op TrueNAS SCALE (fase 37). /usr is
-# daar alleen-lezen, /data is noexec en een update van TrueNAS begint met
-# een nieuwe boot-omgeving zonder onze units. Daarom:
-# - /data/clusterforge bewaart de agent en zijn aanmelding (blijft bij een
-#   update, maar mag niets uitvoeren);
-# - boot.sh (gestart met sh, als Init/Shutdown-script POSTINIT) zet bij elke
-#   start de agent in een map waar hij wel mag draaien (/var/lib/clusterforge,
-#   anders een pool), de koppeling /etc/clusterforge en de units terug.
-#   Werkte de agent zichzelf bij, dan gaat de nieuwere terug naar /data.
+# install_truenas installs cf-agent on TrueNAS SCALE. There /usr is
+# read-only, /data is noexec and a TrueNAS update starts with a new boot
+# environment without our units. Therefore:
+# - /data/clusterforge keeps the agent and its enrollment (survives an
+#   update, but may not execute anything);
+# - boot.sh (started with sh, as a POSTINIT Init/Shutdown script) puts the
+#   agent back at every boot in a directory where it may run
+#   (/var/lib/clusterforge, otherwise a pool), with the /etc/clusterforge
+#   link and the units. If the agent updated itself, the newer one goes back
+#   to /data.
 install_truenas() {
 	HOME_CF="$ROOT/data/clusterforge"
 	BIN="$HOME_CF/bin/cf-agent"
 	if [ "$UPGRADE" = 1 ] && [ ! -f "$BIN" ]; then
-		echo "deze TrueNAS heeft nog geen aangemelde cf-agent; installeer hem met --token" >&2
+		echo "this TrueNAS has no enrolled cf-agent yet; install it with --token" >&2
 		exit 1
 	fi
 	install -d -m 0755 "$HOME_CF/bin"
 	install -d -m 0700 "$HOME_CF/etc"
-	# Een eerdere gewone installatie: de aanmelding meenemen.
+	# An earlier regular installation: keep its enrollment.
 	if [ -f "$ROOT/etc/clusterforge/agent.json" ] && [ ! -L "$ROOT/etc/clusterforge" ] && [ ! -f "$HOME_CF/etc/agent.json" ]; then
 		cp -a "$ROOT/etc/clusterforge/." "$HOME_CF/etc/"
 	fi
@@ -392,8 +444,8 @@ install_truenas() {
 	mv -f "$BIN.new" "$BIN"
 	cat >"$HOME_CF/boot.sh" <<'BOOT'
 #!/bin/sh
-# ClusterForge: na elke start of update van TrueNAS de agent terugzetten.
-# Start met: sh /data/clusterforge/boot.sh (/data is noexec).
+# ClusterForge: put the agent back after every TrueNAS boot or update.
+# Start with: sh /data/clusterforge/boot.sh (/data is noexec).
 set -eu
 R="${CF_INSTALL_ROOT:-}"
 H="$R/data/clusterforge"
@@ -402,11 +454,11 @@ if [ -d "$R/etc/clusterforge" ] && [ ! -L "$R/etc/clusterforge" ]; then
 	rm -rf "$R/etc/clusterforge"
 fi
 ln -sfn /data/clusterforge/etc "$R/etc/clusterforge"
-# Een map waar de agent mag draaien: /var/lib/clusterforge, anders een pool.
+# A directory where the agent may run: /var/lib/clusterforge, otherwise a pool.
 RUNDIR=""
 for d in "$R/var/lib/clusterforge/bin" $(ls -d "$R"/mnt/*/ 2>/dev/null | sed 's|/$|/.clusterforge/bin|'); do
 	mkdir -p "$d" 2>/dev/null || continue
-	# De agent werkte zichzelf bij: die versie bewaren.
+	# The agent updated itself: keep that version.
 	if [ -f "$d/cf-agent" ] && [ "$d/cf-agent" -nt "$H/bin/cf-agent" ]; then
 		cp -f "$d/cf-agent" "$H/bin/cf-agent.new" && mv -f "$H/bin/cf-agent.new" "$H/bin/cf-agent"
 	fi
@@ -418,7 +470,7 @@ for d in "$R/var/lib/clusterforge/bin" $(ls -d "$R"/mnt/*/ 2>/dev/null | sed 's|
 	fi
 done
 if [ -z "$RUNDIR" ]; then
-	echo "geen map gevonden waar cf-agent mag draaien (/var/lib en de pools zijn noexec)" >&2
+	echo "no directory found where cf-agent may run (/var/lib and the pools are noexec)" >&2
 	exit 1
 fi
 install -d "$R/etc/systemd/system"
@@ -440,7 +492,7 @@ WantedBy=multi-user.target
 UNIT
 cat >"$R/etc/systemd/system/cf-agent-fault-clear.service" <<UNIT
 [Unit]
-Description=ClusterForge: achtergebleven storingen van een rampoefening terugdraaien
+Description=ClusterForge: revert leftover faults of a disaster drill
 DefaultDependencies=no
 After=local-fs.target
 Before=network-pre.target cf-agent.service
@@ -461,8 +513,8 @@ BOOT
 	chmod 0755 "$HOME_CF/boot.sh"
 	CF_INSTALL_ROOT="$ROOT" sh "$HOME_CF/boot.sh"
 	RUN="$ROOT$(cat "$HOME_CF/run-path")"
-	# Het opstartscript eenmalig in TrueNAS zetten (blijft in de config-db).
-	# Een oudere installatie riep boot.sh rechtstreeks aan: die wordt sh.
+	# Register the boot script in TrueNAS once (it stays in the config db).
+	# An older installation called boot.sh directly: that becomes sh.
 	if [ -z "$ROOT" ] && command -v midclt >/dev/null 2>&1; then
 		for old in $(midclt call initshutdownscript.query '[["command","=","/data/clusterforge/boot.sh"]]' | grep -o '"id": *[0-9]*' | grep -o '[0-9]*$'); do
 			midclt call initshutdownscript.delete "$old" >/dev/null || true
@@ -473,10 +525,10 @@ BOOT
 	fi
 	if [ "$UPGRADE" = 1 ] || [ -z "$TOKEN" ]; then
 		[ -z "$ROOT" ] && systemctl restart cf-agent
-		echo "klaar: cf-agent bijgewerkt naar $("$RUN" version); de aanmelding is gebleven"
+		echo "done: cf-agent updated to $("$RUN" version); the enrollment stays"
 		return 0
 	fi
-	echo "aanmelden bij $SERVER"
+	echo "enrolling with $SERVER"
 	if [ "$ALLOW_HTTP" = 1 ]; then
 		CF_ENROLL_TOKEN="$TOKEN" "$RUN" enroll -server "$SERVER" -allow-http
 	else
@@ -486,14 +538,14 @@ BOOT
 		systemctl enable cf-agent >/dev/null 2>&1 || true
 		systemctl restart cf-agent
 	fi
-	echo "klaar: cf-agent draait op TrueNAS en start vanzelf na een herstart of update"
+	echo "done: cf-agent runs on TrueNAS and starts by itself after a reboot or update"
 }
 
-# TrueNAS SCALE herken je aan midclt en de config-db (CF_INSTALL_TRUENAS
-# alleen voor de tests).
+# TrueNAS SCALE is recognised by midclt and the config db
+# (CF_INSTALL_TRUENAS for the tests only).
 if [ "${CF_INSTALL_TRUENAS:-}" = 1 ] || { [ -z "$ROOT" ] && [ -x /usr/bin/midclt ] && [ -f /data/freenas-v1.db ]; }; then
 	if [ "$NO_ENROLL" = 1 ]; then
-		echo "--no-enroll is er niet op TrueNAS; gebruik --token" >&2
+		echo "--no-enroll is not available on TrueNAS; use --token" >&2
 		exit 2
 	fi
 	install_truenas
@@ -501,16 +553,16 @@ if [ "${CF_INSTALL_TRUENAS:-}" = 1 ] || { [ -z "$ROOT" ] && [ -x /usr/bin/midclt
 fi
 
 if [ "$UPGRADE" = 1 ]; then
-	OLD="$("$BIN" version 2>/dev/null || echo onbekend)"
-	# Eerst naast de oude zetten en dan in één keer vervangen, zodat er nooit
-	# een halve binary staat.
+	OLD="$("$BIN" version 2>/dev/null || echo unknown)"
+	# Put it next to the old one first and then replace it at once, so there
+	# is never a half-written binary.
 	install -m 0755 "$TMP/cf-agent" "$BIN.new"
 	mv -f "$BIN.new" "$BIN"
 	fault_clear_unit
 	systemctl daemon-reload
 	systemctl enable cf-agent-fault-clear >/dev/null 2>&1
 	systemctl restart cf-agent
-	echo "klaar: cf-agent bijgewerkt van $OLD naar $("$BIN" version); de aanmelding is gebleven"
+	echo "done: cf-agent updated from $OLD to $("$BIN" version); the enrollment stays"
 	exit 0
 fi
 
@@ -529,7 +581,7 @@ Wants=network-online.target
 ExecStart=/usr/local/bin/cf-agent run
 Restart=always
 RestartSec=5
-# De agent voert later beheeracties uit (herstarten, services), dus root.
+# The agent later runs management actions (restarts, services), so root.
 User=root
 
 [Install]
@@ -541,12 +593,12 @@ systemctl daemon-reload
 systemctl enable cf-agent-fault-clear >/dev/null 2>&1
 if [ "$NO_ENROLL" = 1 ]; then
 	systemctl enable cf-agent >/dev/null 2>&1
-	echo "klaar: cf-agent is geïnstalleerd maar niet aangemeld; hij wacht op /etc/clusterforge/enroll.json"
+	echo "done: cf-agent is installed but not enrolled; it waits for /etc/clusterforge/enroll.json"
 	exit 0
 fi
 
-echo "aanmelden bij $SERVER"
-# Het token via de omgeving, niet als argument: dat staat in ps.
+echo "enrolling with $SERVER"
+# The token goes through the environment, not as an argument: that shows in ps.
 if [ "$ALLOW_HTTP" = 1 ]; then
 	CF_ENROLL_TOKEN="$TOKEN" "$BIN" enroll -server "$SERVER" -allow-http
 else
@@ -555,4 +607,4 @@ fi
 
 systemctl enable cf-agent >/dev/null 2>&1
 systemctl restart cf-agent
-echo "klaar: cf-agent draait en is aangemeld bij $SERVER"
+echo "done: cf-agent is running and enrolled with $SERVER"

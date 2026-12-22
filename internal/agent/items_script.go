@@ -147,15 +147,10 @@ var scriptUserOnce = sync.OnceValue(func() bool {
 	if os.Getuid() != 0 {
 		return false
 	}
-	for _, argv := range [][]string{
-		{"useradd", "--system", "--user-group", "--no-create-home", "--home-dir", "/nonexistent", "--shell", "/usr/sbin/nologin", scriptUser},
-		{"adduser", "-S", "-D", "-H", "-h", "/nonexistent", "-s", "/sbin/nologin", scriptUser},
-	} {
-		if p, err := exec.LookPath(argv[0]); err == nil {
-			if exec.Command(p, argv[1:]...).Run() == nil {
-				break
-			}
-		}
+	// useradd on Debian and RHEL, adduser on Alpine (BusyBox).
+	if exec.Command("useradd", "--system", "--user-group", "--no-create-home", "--home-dir", "/nonexistent",
+		"--shell", "/usr/sbin/nologin", scriptUser).Run() != nil {
+		_ = exec.Command("adduser", "-S", "-D", "-H", "-h", "/nonexistent", "-s", "/sbin/nologin", scriptUser).Run()
 	}
 	_, err := osuser.Lookup(scriptUser)
 	return err == nil

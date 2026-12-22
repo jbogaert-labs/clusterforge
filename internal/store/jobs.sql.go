@@ -85,6 +85,45 @@ func (q *Queries) ClaimJob(ctx context.Context) (Job, error) {
 	return i, err
 }
 
+const claimJobByID = `-- name: ClaimJobByID :one
+UPDATE jobs
+SET status = 'running', attempts = attempts + 1, started_at = coalesce(started_at, now()), heartbeat_at = now()
+WHERE id = (
+    SELECT j.id FROM jobs j WHERE j.id = $1 AND j.status = 'queued' FOR UPDATE SKIP LOCKED
+)
+RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters, resumes, gates_skipped_by, gates_skipped_at
+`
+
+// Neemt precies deze taak als ze nog wacht, voor de taak die op haar wacht.
+func (q *Queries) ClaimJobByID(ctx context.Context, id uuid.UUID) (Job, error) {
+	row := q.db.QueryRow(ctx, claimJobByID, id)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Title,
+		&i.Status,
+		&i.Params,
+		&i.ClusterID,
+		&i.NodeID,
+		&i.ProxmoxID,
+		&i.RequestedBy,
+		&i.Error,
+		&i.CancelRequested,
+		&i.Attempts,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.HeartbeatAt,
+		&i.ClusterSlot,
+		&i.SlotClusters,
+		&i.Resumes,
+		&i.GatesSkippedBy,
+		&i.GatesSkippedAt,
+	)
+	return i, err
+}
+
 const createJob = `-- name: CreateJob :one
 INSERT INTO jobs (kind, title, params, cluster_id, node_id, proxmox_id, requested_by, cluster_slot, slot_clusters)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, coalesce($9::uuid[], '{}'))

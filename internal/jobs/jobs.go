@@ -110,6 +110,9 @@ type Runner struct {
 	kick    chan struct{}
 	mu      sync.Mutex
 	running map[uuid.UUID]context.CancelCauseFunc
+	// runCtx is de context van Run; children telt de kindtaken van RunChild.
+	runCtx   context.Context
+	children sync.WaitGroup
 }
 
 func NewRunner(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Runner {
@@ -441,6 +444,9 @@ func (r *Runner) Cancel(ctx context.Context, id uuid.UUID, actor events.Actor) (
 // Run voert taken uit tot ctx stopt. Lopende taken krijgen dan het seintje
 // en worden bij de volgende start hervat.
 func (r *Runner) Run(ctx context.Context) {
+	r.mu.Lock()
+	r.runCtx = ctx
+	r.mu.Unlock()
 	r.requeueStale(ctx)
 	var wg sync.WaitGroup
 	for range r.Workers {
@@ -456,6 +462,7 @@ func (r *Runner) Run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			wg.Wait()
+			r.children.Wait()
 			return
 		case <-t.C:
 			r.requeueStale(ctx)
@@ -521,6 +528,38 @@ func (r *Runner) runOne(ctx context.Context) bool {
 	r.Kick()
 	r.execute(ctx, j)
 	return true
+}
+
+// RunChild start een wachtende taak meteen, op de plaats van de taak die op
+// haar wacht. Zonder dit blokkeren uitrollen elkaar (storing 22/12): vier
+// tegelijk bezetten alle plaatsen, en hun databasetaken, waar ze op wachten,
+// komen nooit aan de beurt. Roep het aan bij elke ronde van het wachten: een
+// taak die al loopt of klaar is, blijft ongemoeid, en een onderbroken taak
+// die weer in de wachtrij staat, gaat zo ook verder. Alleen vanuit een
+// lopende taak; die doet intussen zelf niets, dus er loopt niet meer werk
+// tegelijk dan Workers.
+func (r *Runner) RunChild(id uuid.UUID) {
+	r.mu.Lock()
+	ctx := r.runCtx
+	if ctx == nil || ctx.Err() != nil || (r.Paused != nil && r.Paused()) {
+		r.mu.Unlock()
+		return
+	}
+	// Onder het slot, zodat Run niet al klaar is met wachten.
+	r.children.Add(1)
+	r.mu.Unlock()
+	j, err := r.q.ClaimJobByID(ctx, id)
+	if err != nil {
+		r.children.Done()
+		if !errors.Is(err, pgx.ErrNoRows) && !store.IsReadOnly(err) && ctx.Err() == nil {
+			r.log.Error("kindtaak ophalen", "job", id, "err", err)
+		}
+		return
+	}
+	go func() {
+		defer r.children.Done()
+		r.execute(ctx, j)
+	}()
 }
 
 func (r *Runner) execute(ctx context.Context, j store.Job) {

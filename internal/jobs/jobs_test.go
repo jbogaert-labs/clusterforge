@@ -705,3 +705,98 @@ func containsAction(list []string, a string) bool {
 	}
 	return false
 }
+
+// TestParentsDoNotBlockChildren (storing 22/12): vier uitrollen tegelijk
+// bezetten alle plaatsen en wachtten elk op hun eigen databasetaak, die
+// daardoor nooit aan de beurt kwam.
+func TestParentsDoNotBlockChildren(t *testing.T) {
+	ctx := context.Background()
+	pool := storetest.DB(t)
+	q := store.New(pool)
+	r := newRunner(pool)
+	r.Workers = 4
+	var ready sync.WaitGroup
+	ready.Add(r.Workers)
+	var children, active, most atomic.Int32
+	r.Register("test.child", func(context.Context, *Job) error {
+		n := active.Add(1)
+		for {
+			m := most.Load()
+			if n <= m || most.CompareAndSwap(m, n) {
+				break
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+		active.Add(-1)
+		children.Add(1)
+		return nil
+	})
+	r.Register("test.parent", func(ctx context.Context, _ *Job) error {
+		child, err := r.Enqueue(ctx, Spec{Kind: "test.child", Title: "Database toevoegen", Actor: events.System()})
+		if err != nil {
+			return err
+		}
+		// Alle plaatsen bezet voor er een kindtaak mag lopen.
+		ready.Done()
+		ready.Wait()
+		for {
+			r.RunChild(child.ID)
+			row, err := q.GetJob(ctx, child.ID)
+			if err != nil {
+				return err
+			}
+			if row.Job.Status == store.JobStatusSucceeded {
+				return nil
+			}
+			select {
+			case <-ctx.Done():
+				return context.Cause(ctx)
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	})
+	var ids []uuid.UUID
+	for range r.Workers {
+		j, err := r.Enqueue(ctx, Spec{Kind: "test.parent", Title: "Uitrol", Actor: events.System()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, j.ID)
+	}
+	defer start(r)()
+	for _, id := range ids {
+		waitStatus(t, q, id, store.JobStatusSucceeded)
+	}
+	if n := children.Load(); n != 4 {
+		t.Fatalf("%d kindtaken liepen, elk hoort precies één keer", n)
+	}
+	if m := most.Load(); m > 4 {
+		t.Fatalf("%d taken tegelijk op 4 plaatsen", m)
+	}
+}
+
+// TestRunChildLeavesOthers: een taak die al klaar of geannuleerd is, start
+// niet opnieuw.
+func TestRunChildLeavesOthers(t *testing.T) {
+	ctx := context.Background()
+	pool := storetest.DB(t)
+	r := newRunner(pool)
+	var runs atomic.Int32
+	r.Register("test.child", func(context.Context, *Job) error { runs.Add(1); return nil })
+	j, err := r.Enqueue(ctx, Spec{Kind: "test.child", Title: "Kind", Actor: events.System()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Voor Run gebeurt er niets.
+	r.RunChild(j.ID)
+	if _, err := r.Cancel(ctx, j.ID, events.System()); err != nil {
+		t.Fatal(err)
+	}
+	stop := start(r)
+	time.Sleep(50 * time.Millisecond)
+	r.RunChild(j.ID)
+	stop()
+	if n := runs.Load(); n != 0 {
+		t.Fatalf("geannuleerde kindtaak liep %d keer", n)
+	}
+}

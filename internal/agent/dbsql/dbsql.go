@@ -72,6 +72,12 @@ const (
 	// shared buffers in bytes, of het een replica is, en hoeveel seconden
 	// een replica achterloopt (-1 op de primary of als het niet te zeggen
 	// is).
+	// PGTimeline is the timeline of the node from PostgreSQL itself, for when
+	// Patroni does not report it: a replica reports it only when it may open
+	// a local replication connection. A streaming replica takes the timeline
+	// it receives; otherwise the one of the last checkpoint or restartpoint.
+	PGTimeline = "SELECT CASE WHEN pg_is_in_recovery() THEN coalesce((SELECT received_tli FROM pg_stat_wal_receiver WHERE received_tli > 0 LIMIT 1), " +
+		"(SELECT timeline_id FROM pg_control_checkpoint())) ELSE (SELECT timeline_id FROM pg_control_checkpoint()) END"
 	PGMetrics = "SELECT (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'), current_setting('max_connections'), " +
 		"coalesce(sum(xact_commit + xact_rollback), 0), coalesce(sum(blks_hit), 0), coalesce(sum(blks_read), 0), " +
 		"(SELECT setting::bigint * pg_size_bytes(unit) FROM pg_settings WHERE name = 'shared_buffers'), pg_is_in_recovery(), " +
@@ -84,7 +90,7 @@ const (
 var All = []string{
 	MariaVariables, MariaStatus, MariaPosition, MariaSource, MariaReplicas, MariaDatabases, MariaClients, MariaMetrics,
 	MariaUsers, MariaUserGrants, MariaSchemaGrants,
-	PGInfo, PGDatabases, PGTables, PGReplicas, PGSource, PGClients, PGMetrics,
+	PGInfo, PGDatabases, PGTables, PGReplicas, PGSource, PGClients, PGMetrics, PGTimeline,
 	PGRoles, PGDatabaseGrants, PGDumpTables,
 }
 

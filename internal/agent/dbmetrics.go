@@ -129,15 +129,35 @@ func (a *Agent) pgMetrics(ctx context.Context, m *metricSet) bool {
 // that stays on an older timeline than the leader after a failover no
 // longer follows it; the monitoring compares the timelines of the cluster.
 func (a *Agent) patroniMetrics(ctx context.Context, m *metricSet) {
-	_, body, err := a.patroniGet(ctx, "/patroni", 2*time.Second)
-	if err != nil {
-		return
+	tl := 0
+	if _, body, err := a.patroniGet(ctx, "/patroni", 2*time.Second); err == nil {
+		var v patroniState
+		if json.Unmarshal(body, &v) == nil {
+			tl = v.Timeline
+		}
 	}
-	var v patroniState
-	if json.Unmarshal(body, &v) != nil || v.Timeline <= 0 {
-		return
+	// Patroni leaves the timeline out on a replica that may not open a local
+	// replication connection; PostgreSQL itself knows it too.
+	if tl <= 0 {
+		tl = a.pgTimeline(ctx)
 	}
-	m.add("node_db_timeline", float64(v.Timeline), "engine", protocol.DBPostgreSQL)
+	if tl > 0 {
+		m.add("node_db_timeline", float64(tl), "engine", protocol.DBPostgreSQL)
+	}
+}
+
+// pgTimeline reads the timeline of the node from PostgreSQL; 0 when it
+// cannot be read.
+func (a *Agent) pgTimeline(ctx context.Context) int {
+	rows, err := a.psql(ctx, "", dbsql.PGTimeline)
+	if err != nil || len(rows) != 1 || len(rows[0]) < 1 {
+		return 0
+	}
+	tl, err := strconv.Atoi(rows[0][0])
+	if err != nil || tl < 0 {
+		return 0
+	}
+	return tl
 }
 
 // dbSizes voegt de grootte per database toe, met dezelfde query als de

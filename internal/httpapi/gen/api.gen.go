@@ -6174,6 +6174,30 @@ func (e MonWidgetConfigReduce) Valid() bool {
 	}
 }
 
+// Defines values for MonitoringHealthMonitoring.
+const (
+	MonitoringHealthMonitoringError   MonitoringHealthMonitoring = "error"
+	MonitoringHealthMonitoringOff     MonitoringHealthMonitoring = "off"
+	MonitoringHealthMonitoringOk      MonitoringHealthMonitoring = "ok"
+	MonitoringHealthMonitoringStalled MonitoringHealthMonitoring = "stalled"
+)
+
+// Valid indicates whether the value is a known member of the MonitoringHealthMonitoring enum.
+func (e MonitoringHealthMonitoring) Valid() bool {
+	switch e {
+	case MonitoringHealthMonitoringError:
+		return true
+	case MonitoringHealthMonitoringOff:
+		return true
+	case MonitoringHealthMonitoringOk:
+		return true
+	case MonitoringHealthMonitoringStalled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NodeDriftStatus.
 const (
 	NodeDriftStatusDrift  NodeDriftStatus = "drift"
@@ -20582,6 +20606,96 @@ type MonVariable struct {
 // MonVariableType defines model for MonVariable.Type.
 type MonVariableType string
 
+// MonWatch defines model for MonWatch.
+type MonWatch struct {
+	Candidates []MonWatchCandidate `json:"candidates"`
+
+	// Error Why the nodes cannot get a configuration
+	Error    string           `json:"error"`
+	Nodes    []MonWatchNode   `json:"nodes"`
+	Settings MonWatchSettings `json:"settings"`
+
+	// Skipped Chosen channels that need ClusterForge itself to send (mail)
+	Skipped []string `json:"skipped"`
+}
+
+// MonWatchCandidate defines model for MonWatchCandidate.
+type MonWatchCandidate struct {
+	Hostname string             `json:"hostname"`
+	NodeId   openapi_types.UUID `json:"node_id"`
+	PveHost  string             `json:"pve_host"`
+	SameHost bool               `json:"same_host"`
+
+	// TooOld The agent must be updated first
+	TooOld bool `json:"too_old"`
+}
+
+// MonWatchDelivery defines model for MonWatchDelivery.
+type MonWatchDelivery struct {
+	Channel string  `json:"channel"`
+	Error   *string `json:"error,omitempty"`
+	Ok      bool    `json:"ok"`
+}
+
+// MonWatchInput defines model for MonWatchInput.
+type MonWatchInput struct {
+	AfterMinutes  int                  `json:"after_minutes"`
+	Channels      []string             `json:"channels"`
+	Nodes         []openapi_types.UUID `json:"nodes"`
+	RepeatMinutes int                  `json:"repeat_minutes"`
+}
+
+// MonWatchNode defines model for MonWatchNode.
+type MonWatchNode struct {
+	AnswerAt nullable.Nullable[time.Time] `json:"answer_at"`
+
+	// Current The node has the current settings and channels
+	Current  bool               `json:"current"`
+	Error    string             `json:"error"`
+	Hostname string             `json:"hostname"`
+	NodeId   openapi_types.UUID `json:"node_id"`
+
+	// PveHost Proxmox host the node runs on; empty when unknown
+	PveHost string `json:"pve_host"`
+
+	// SameHost That host also carries ClusterForge itself
+	SameHost bool                              `json:"same_host"`
+	Status   nullable.Nullable[MonWatchStatus] `json:"status"`
+}
+
+// MonWatchSettings defines model for MonWatchSettings.
+type MonWatchSettings struct {
+	// AfterMinutes Minutes without a good answer before the alarm (2-60)
+	AfterMinutes int `json:"after_minutes"`
+
+	// Channels Notification channel ids; empty is every channel
+	Channels []string `json:"channels"`
+
+	// RepeatMinutes Send the alarm again every so many minutes while it lasts; 0 is once
+	RepeatMinutes int `json:"repeat_minutes"`
+}
+
+// MonWatchStatus defines model for MonWatchStatus.
+type MonWatchStatus struct {
+	Active    bool       `json:"active"`
+	AlertedAt *time.Time `json:"alerted_at,omitempty"`
+	CheckedAt *time.Time `json:"checked_at,omitempty"`
+	DownSince *time.Time `json:"down_since,omitempty"`
+	Hash      *string    `json:"hash,omitempty"`
+
+	// Ok The last check was good
+	Ok bool `json:"ok"`
+
+	// Reason unreachable, http or stalled when the last check failed
+	Reason *string `json:"reason,omitempty"`
+}
+
+// MonWatchTest defines model for MonWatchTest.
+type MonWatchTest struct {
+	Deliveries []MonWatchDelivery `json:"deliveries"`
+	Status     MonWatchStatus     `json:"status"`
+}
+
 // MonWidget defines model for MonWidget.
 type MonWidget struct {
 	Config MonWidgetConfig `json:"config"`
@@ -20647,6 +20761,15 @@ type MonWidgetConfigRange string
 
 // MonWidgetConfigReduce How stat
 type MonWidgetConfigReduce string
+
+// MonitoringHealth defines model for MonitoringHealth.
+type MonitoringHealth struct {
+	// Monitoring ok; stalled: no round for some minutes; off: the plugin is off; error: the database does not answer
+	Monitoring MonitoringHealthMonitoring `json:"monitoring"`
+}
+
+// MonitoringHealthMonitoring ok; stalled: no round for some minutes; off: the plugin is off; error: the database does not answer
+type MonitoringHealthMonitoring string
 
 // NavUsage defines model for NavUsage.
 type NavUsage struct {
@@ -28059,6 +28182,9 @@ type CreateMonitorTriggerJSONRequestBody = MonTriggerInput
 // UpdateMonitorTriggerJSONRequestBody defines body for UpdateMonitorTrigger for application/json ContentType.
 type UpdateMonitorTriggerJSONRequestBody = MonTriggerInput
 
+// PutMonitorWatchJSONRequestBody defines body for PutMonitorWatch for application/json ContentType.
+type PutMonitorWatchJSONRequestBody = MonWatchInput
+
 // CreateNodeJSONRequestBody defines body for CreateNode for application/json ContentType.
 type CreateNodeJSONRequestBody = NodeInput
 
@@ -29525,6 +29651,9 @@ type ServerInterface interface {
 	// GetHealth Gezondheid van de server en de database
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request, params GetHealthParams)
+	// GetMonitoringHealth Whether the server, its database and the monitoring work; what the outside watch reads
+	// (GET /health/monitoring)
+	GetMonitoringHealth(w http.ResponseWriter, r *http.Request)
 	// ListHomeApps De apps van de homepage-API zoals de beheerder ze ziet, met de twijfelgevallen en de velden per tegel
 	// (GET /home-apps)
 	ListHomeApps(w http.ResponseWriter, r *http.Request)
@@ -30170,6 +30299,15 @@ type ServerInterface interface {
 	// UpdateMonitorTrigger Change a trigger (admin, plugin monitoring)
 	// (PUT /monitor/triggers/{triggerId})
 	UpdateMonitorTrigger(w http.ResponseWriter, r *http.Request, triggerId openapi_types.UUID)
+	// GetMonitorWatch The outside watch - nodes that raise the alarm themselves when ClusterForge is down (admin, plugin monitoring)
+	// (GET /monitor/watch)
+	GetMonitorWatch(w http.ResponseWriter, r *http.Request)
+	// PutMonitorWatch Choose the nodes that keep watch, the channels and when the alarm goes out (admin, plugin monitoring)
+	// (PUT /monitor/watch)
+	PutMonitorWatch(w http.ResponseWriter, r *http.Request)
+	// TestMonitorWatch Let a watching node check ClusterForge and send a test message to every channel by itself (admin, plugin monitoring)
+	// (POST /monitor/watch/{nodeId}/test)
+	TestMonitorWatch(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
 	// GetNavUsage Welke onderdelen in gebruik zijn, zodat het menu de rest kan verbergen (fase 47)
 	// (GET /nav/usage)
 	GetNavUsage(w http.ResponseWriter, r *http.Request)
@@ -33281,6 +33419,12 @@ func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request, params 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetMonitoringHealth Whether the server, its database and the monitoring work; what the outside watch reads
+// (GET /health/monitoring)
+func (_ Unimplemented) GetMonitoringHealth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListHomeApps De apps van de homepage-API zoals de beheerder ze ziet, met de twijfelgevallen en de velden per tegel
 // (GET /home-apps)
 func (_ Unimplemented) ListHomeApps(w http.ResponseWriter, r *http.Request) {
@@ -34568,6 +34712,24 @@ func (_ Unimplemented) DeleteMonitorTrigger(w http.ResponseWriter, r *http.Reque
 // UpdateMonitorTrigger Change a trigger (admin, plugin monitoring)
 // (PUT /monitor/triggers/{triggerId})
 func (_ Unimplemented) UpdateMonitorTrigger(w http.ResponseWriter, r *http.Request, triggerId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorWatch The outside watch - nodes that raise the alarm themselves when ClusterForge is down (admin, plugin monitoring)
+// (GET /monitor/watch)
+func (_ Unimplemented) GetMonitorWatch(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutMonitorWatch Choose the nodes that keep watch, the channels and when the alarm goes out (admin, plugin monitoring)
+// (PUT /monitor/watch)
+func (_ Unimplemented) PutMonitorWatch(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestMonitorWatch Let a watching node check ClusterForge and send a test message to every channel by itself (admin, plugin monitoring)
+// (POST /monitor/watch/{nodeId}/test)
+func (_ Unimplemented) TestMonitorWatch(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -45686,6 +45848,20 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetMonitoringHealth operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitoringHealth(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitoringHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListHomeApps operation middleware
 func (siw *ServerInterfaceWrapper) ListHomeApps(w http.ResponseWriter, r *http.Request) {
 
@@ -51613,6 +51789,60 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorTrigger(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMonitorTrigger(w, r, triggerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitorWatch operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorWatch(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorWatch(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutMonitorWatch operation middleware
+func (siw *ServerInterfaceWrapper) PutMonitorWatch(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMonitorWatch(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestMonitorWatch operation middleware
+func (siw *ServerInterfaceWrapper) TestMonitorWatch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestMonitorWatch(w, r, nodeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -58643,6 +58873,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/health", wrapper.GetHealth)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/health/monitoring", wrapper.GetMonitoringHealth)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/openapi.yaml", wrapper.GetOpenApiSpec)
 	})
 	r.Group(func(r chi.Router) {
@@ -59133,6 +59366,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/proxy-keys/{name}", wrapper.DeleteMonitorProxyKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/watch", wrapper.GetMonitorWatch)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/watch", wrapper.PutMonitorWatch)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/watch/{nodeId}/test", wrapper.TestMonitorWatch)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/ssh-host-keys", wrapper.ListMonitorSSHHostKeys)

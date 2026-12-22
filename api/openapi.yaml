@@ -39,6 +39,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
+  /health/monitoring:
+    get:
+      operationId: getMonitoringHealth
+      summary: Whether the server, its database and the monitoring work; what the outside watch reads
+      security: []
+      responses:
+        "200":
+          description: OK, or the monitoring plugin is off
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonitoringHealth" }
+        "503":
+          description: The database does not answer, or no monitoring round ran for some minutes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonitoringHealth" }
   /openapi.yaml:
     get:
       operationId: getOpenApiSpec
@@ -2958,6 +2974,52 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /monitor/watch:
+    get:
+      operationId: getMonitorWatch
+      summary: The outside watch - nodes that raise the alarm themselves when ClusterForge is down (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonWatch" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: putMonitorWatch
+      summary: Choose the nodes that keep watch, the channels and when the alarm goes out (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonWatchInput" }
+      responses:
+        "200":
+          description: Saved, and sent to the nodes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonWatch" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /monitor/watch/{nodeId}/test:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: testMonitorWatch
+      summary: Let a watching node check ClusterForge and send a test message to every channel by itself (admin, plugin monitoring)
+      responses:
+        "200":
+          description: The outcome per channel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonWatchTest" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/ssh-host-keys:
     get:
       operationId: listMonitorSSHHostKeys
@@ -27426,6 +27488,80 @@ components:
         map_id: { type: string, format: uuid, description: The mapping rule that matched or ignored this problem }
         ignored: { type: boolean, description: A Zabbix problem that does not hold the host back (ignored by a rule, or severity information or not classified) }
         suggest: { type: string, description: A Zabbix name pattern to map this Zabbix-only problem with }
+    MonitoringHealth:
+      type: object
+      required: [monitoring]
+      properties:
+        monitoring: { type: string, enum: [ok, stalled, "off", error], description: "ok; stalled: no round for some minutes; off: the plugin is off; error: the database does not answer" }
+    MonWatchSettings:
+      type: object
+      required: [after_minutes, repeat_minutes, channels]
+      properties:
+        after_minutes: { type: integer, description: Minutes without a good answer before the alarm (2-60) }
+        repeat_minutes: { type: integer, description: Send the alarm again every so many minutes while it lasts; 0 is once }
+        channels: { type: array, items: { type: string }, description: Notification channel ids; empty is every channel }
+    MonWatchInput:
+      type: object
+      required: [after_minutes, repeat_minutes, channels, nodes]
+      properties:
+        after_minutes: { type: integer }
+        repeat_minutes: { type: integer }
+        channels: { type: array, items: { type: string } }
+        nodes: { type: array, items: { type: string, format: uuid } }
+    MonWatchStatus:
+      type: object
+      required: [active, ok]
+      properties:
+        active: { type: boolean }
+        hash: { type: string }
+        checked_at: { type: string, format: date-time }
+        ok: { type: boolean, description: The last check was good }
+        reason: { type: string, description: "unreachable, http or stalled when the last check failed" }
+        down_since: { type: string, format: date-time }
+        alerted_at: { type: string, format: date-time }
+    MonWatchNode:
+      type: object
+      required: [node_id, hostname, current, status, answer_at, error, pve_host, same_host]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        current: { type: boolean, description: The node has the current settings and channels }
+        status: { allOf: [{ $ref: "#/components/schemas/MonWatchStatus" }], nullable: true }
+        answer_at: { type: string, format: date-time, nullable: true }
+        error: { type: string }
+        pve_host: { type: string, description: Proxmox host the node runs on; empty when unknown }
+        same_host: { type: boolean, description: That host also carries ClusterForge itself }
+    MonWatchCandidate:
+      type: object
+      required: [node_id, hostname, pve_host, same_host, too_old]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        pve_host: { type: string }
+        same_host: { type: boolean }
+        too_old: { type: boolean, description: The agent must be updated first }
+    MonWatch:
+      type: object
+      required: [settings, nodes, candidates, skipped, error]
+      properties:
+        settings: { $ref: "#/components/schemas/MonWatchSettings" }
+        nodes: { type: array, items: { $ref: "#/components/schemas/MonWatchNode" } }
+        candidates: { type: array, items: { $ref: "#/components/schemas/MonWatchCandidate" } }
+        skipped: { type: array, items: { type: string }, description: Chosen channels that need ClusterForge itself to send (mail) }
+        error: { type: string, description: Why the nodes cannot get a configuration }
+    MonWatchDelivery:
+      type: object
+      required: [channel, ok]
+      properties:
+        channel: { type: string }
+        ok: { type: boolean }
+        error: { type: string }
+    MonWatchTest:
+      type: object
+      required: [status, deliveries]
+      properties:
+        status: { $ref: "#/components/schemas/MonWatchStatus" }
+        deliveries: { type: array, items: { $ref: "#/components/schemas/MonWatchDelivery" } }
     MonProblemMap:
       type: object
       required: [id, zabbix, cf, ignore, note, created_at]

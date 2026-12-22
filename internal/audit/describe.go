@@ -593,6 +593,13 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Subnetregel %s (%s) bewaard", str(p, "name"), str(p, "cidr"))
 	case "monitor.subnet_rule_deleted":
 		return fmt.Sprintf("Subnetregel %s verwijderd", str(p, "name"))
+	case "monitor.watch_saved":
+		if n := list(p["nodes"]); n != "" {
+			return fmt.Sprintf("Wacht buiten ClusterForge: %s, alarm na %s minuten", n, num(p["after_minutes"]))
+		}
+		return "Wacht buiten ClusterForge uitgezet: geen nodes"
+	case "monitor.watch_tested":
+		return fmt.Sprintf("Wacht buiten ClusterForge getest vanaf %s: %s kanalen, %s mislukt", str(p, "hostname"), num(p["channels"]), num(p["failed"]))
 	case "monitor.problem_map_saved":
 		if b, _ := p["ignore"].(bool); b {
 			return fmt.Sprintf("Zabbix-probleem %s blokkeert de overstap niet meer", str(p, "zabbix"))

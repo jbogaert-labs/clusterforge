@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "3.7"
+const shippedVersion = "3.8"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -292,6 +292,7 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.vrrp.vip.nodes.max", "Hoogste aantal nodes met dezelfde VIP", "unsigned", "", "30s"),
 				bi("cf.certs.expiring[14]", "Certificaten die binnen 14 dagen verlopen", "unsigned", "", "1h"),
 				bi("cf.backups.stale", "Gasten met een te oude back-up", "unsigned", "", "1h"),
+				bi("cf.watch.paths", "Wegen om te melden dat ClusterForge zelf plat ligt", "unsigned", "", "5m"),
 				{Key: "http.status[{$CF.URL}/api/v1/health]", Name: "API-status", Type: "http", ValueType: "unsigned", Delay: "1m"},
 				{Key: "http.time[{$CF.URL}/api/v1/health]", Name: "API-antwoordtijd", Type: "http", ValueType: "float", Units: "s", Delay: "1m"},
 			},
@@ -307,6 +308,8 @@ func shippedTemplates() []shippedTemplate {
 					Severity: sev(2), Scope: "cluster", Description: "Zie Certificaten."},
 				{Name: "Back-ups te oud", Expression: "max(last_foreach(/" + cfz + "/cf.backups.stale))>0",
 					Severity: sev(2), Scope: "cluster", Description: "Zie Back-ups."},
+				{Name: "Niemand meldt het als ClusterForge zelf plat ligt", Expression: "max(max_foreach(/" + cfz + "/cf.watch.paths,30m))=0",
+					Severity: sev(2), Scope: "cluster", Description: "Er is geen node die de wacht houdt en geen ntfy-kanaal met de dead man's switch. Kies nodes onder Monitoring → Proxies → Wacht buiten ClusterForge."},
 				{Name: "ClusterForge draait op geen enkele node", Expression: "sum(last_foreach(/" + cfz + "/cf.listen[8080,tcp]))=0",
 					Severity: sev(5), Scope: "cluster", Description: "Geen node van het ClusterForge-cluster luistert op 8080."},
 				{Name: "Geen node draagt de VIP van ClusterForge", Expression: "sum(last_foreach(/" + cfz + "/cf.vrrp.vips))=0",
@@ -532,7 +535,7 @@ func shippedTemplates() []shippedTemplate {
 			},
 		},
 		{
-			input: TemplateInput{Name: sm, Description: "De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, en hoe lang een ronde duurt. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan meldt de dead man's switch dat via ntfy.",
+			input: TemplateInput{Name: sm, Description: "De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, en hoe lang een ronde duurt. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan melden de nodes die de wacht houden en de dead man's switch op ntfy dat.",
 				Macros: []Macro{
 					m("{$CF.MON.DISK.FREE.MIN}", "5368709120", "Minimaal vrije schijf voor VictoriaMetrics en VictoriaLogs, in bytes (5 GiB)"),
 					m("{$CF.MON.NATS.PENDING.MAX}", "1000", "Wachtende NATS-berichten bij een proxy, 5 minuten lang"),

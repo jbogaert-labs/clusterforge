@@ -38,6 +38,7 @@ func principalFrom(ctx context.Context) (auth.Principal, bool) {
 // publicRoutes hebben geen sessie nodig.
 var publicRoutes = map[string]bool{
 	"GET /api/v1/health":             true,
+	"GET /api/v1/health/monitoring":  true,
 	"GET /api/v1/auth/oidc":          true,
 	"GET /api/v1/locale":             true,
 	"GET /api/v1/auth/oidc/start":    true,

@@ -393,6 +393,7 @@ func (s *Service) RunEngine(ctx context.Context) {
 				// Only a round that worked keeps the dead man's switch quiet.
 				s.roundDone(ctx, start, time.Now())
 			}
+			s.maybeSyncWatch(ctx, time.Now())
 			if err := s.maybeNoiseReport(ctx, time.Now()); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: ruisrapport mislukt", "err", err)
 			}
@@ -418,6 +419,7 @@ func (s *Service) RunEngine(ctx context.Context) {
 			// The plugin was turned off: no alarm for a stop on purpose.
 			bg, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			s.stopHeartbeat(bg)
+			s.stopWatch(bg)
 			cancel()
 		}
 		_, _ = conn.Exec(context.Background(), `SELECT pg_advisory_unlock(hashtext('cf-monitor-engine'))`)

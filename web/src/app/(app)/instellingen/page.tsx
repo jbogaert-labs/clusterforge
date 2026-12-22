@@ -21,6 +21,7 @@ import { PublishSettingsCard } from "@/components/settings/PublishSettingsCard";
 import { DiskWatchSettingsCard } from "@/components/settings/DiskWatchSettingsCard";
 import { NotifyCard } from "@/components/settings/NotifyCard";
 import { SyslogCard } from "@/components/settings/SyslogCard";
+import { StorageCard } from "@/components/settings/StorageCard";
 import { LoginBlocksCard } from "@/components/settings/LoginBlocksCard";
 import { SelfHostCard } from "@/components/settings/SelfHostCard";
 import { SlowRoutesCard } from "@/components/settings/SlowRoutesCard";
@@ -171,6 +172,13 @@ export default function SettingsPage() {
           <Tile>
             <div id="syslog" className="scroll-mt-20">
               <SyslogCard isAdmin={isAdmin} />
+            </div>
+          </Tile>
+        )}
+        {isAdmin && (
+          <Tile>
+            <div id="opslag" className="scroll-mt-20">
+              <StorageCard />
             </div>
           </Tile>
         )}

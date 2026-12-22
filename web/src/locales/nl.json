@@ -14039,5 +14039,17 @@
   "c.auth.accountrecovery.nieuw_titel": "Tweestapsverificatie instellen",
   "c.auth.accountrecovery.nieuw_uitleg": "Elke beheerder logt in met een wachtwoord én een code uit een authenticator-app (zoals Aegis, 2FAS, Google Authenticator of 1Password). Scan de code met die app, of open hem op dit toestel, en vul daarna de code van 6 cijfers in.",
   "p.aan_de_slag.nagekeken_klaar": "Nagekeken stappen gedaan",
-  "p.aan_de_slag.van_nagekeken": "{done} van {count} nagekeken stappen gedaan"
+  "p.aan_de_slag.van_nagekeken": "{done} van {count} nagekeken stappen gedaan",
+  "c.settings.storagecard.titel": "Opslag",
+  "c.settings.storagecard.uitleg": "Hoe groot de database van ClusterForge is, en hoe lang afgeronde taken bewaard blijven. Taken die wachten of lopen worden nooit opgeruimd; het logboek heeft een eigen archief onder Logboek.",
+  "c.settings.storagecard.database": "Database:",
+  "c.settings.storagecard.rijen": "ongeveer {n} rijen",
+  "c.settings.storagecard.aangekondigd": "Vanaf {date} worden afgeronde taken ouder dan {days} dagen opgeruimd; nu zijn dat er {n}. Wil je ze houden, kies dan hieronder Altijd.",
+  "c.settings.storagecard.taken_bewaren": "Afgeronde taken bewaren",
+  "c.settings.storagecard.taken_hint": "Gelukte, mislukte en geannuleerde taken met hun stappen en uitvoer.",
+  "c.settings.storagecard.altijd": "Altijd",
+  "c.settings.storagecard.dagen": "{n} dagen",
+  "c.settings.storagecard.laatste_ronde": "Laatst opgeruimd op {date}: {n} taken.",
+  "c.settings.storagecard.nog_geen_ronde": "Nog niet opgeruimd; dat gebeurt om de 6 uur.",
+  "c.settings.storagecard.opgeslagen": "Opgeslagen."
 }

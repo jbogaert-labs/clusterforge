@@ -918,6 +918,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Database size, largest tables and how long finished tasks are kept (admin) */
+        get: operations["getStorage"];
+        /** Set how long finished tasks are kept (admin) */
+        put: operations["setStorage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/syslog": {
         parameters: {
             query?: never;
@@ -24967,6 +24985,41 @@ export interface components {
             ca_pem?: string;
             facility?: number;
         };
+        StorageInput: {
+            /** @description Days a finished task is kept; 0 keeps every task, otherwise 7 to 3650. */
+            keep_days: number;
+        };
+        Storage: {
+            /** Format: int64 */
+            database_bytes: number;
+            tables: {
+                name: string;
+                /** Format: int64 */
+                bytes: number;
+                /**
+                 * Format: int64
+                 * @description Estimate from the statistics
+                 */
+                rows: number;
+            }[];
+            jobs: {
+                keep_days: number;
+                /**
+                 * Format: date-time
+                 * @description No cleanup before this time (on an updated installation, 14 days after the update).
+                 */
+                start_after: string;
+                /** Format: date-time */
+                last_run_at?: string | null;
+                /** Format: int64 */
+                last_removed: number;
+                /**
+                 * Format: int64
+                 * @description Finished tasks the next round would remove.
+                 */
+                due: number;
+            };
+        };
         SyslogState: components["schemas"]["SyslogSettings"] & {
             /** Format: int64 */
             cursor?: number;
@@ -29846,6 +29899,55 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Storage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    setStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Storage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     getSyslog: {

@@ -10930,5 +10930,8 @@
 "%s bevestigde het probleem op %s. %s": "%s acknowledged the problem on %s. %s",
 "deze site gebruikt geen https": "this site does not use https",
 "er is net al een token met deze naam gemaakt; vernieuw de lijst": "a token with this name was just created; refresh the list",
-"ongeldige JSON: een tekst bevat een NUL-teken": "invalid JSON: a text contains a NUL character"
+"ongeldige JSON: een tekst bevat een NUL-teken": "invalid JSON: a text contains a NUL character",
+"Oude afgeronde taken opgeruimd": "Old finished tasks removed",
+"Bewaartermijn van taken gewijzigd": "Task retention changed",
+"bewaar taken 0 (altijd) of tussen 7 en 3650 dagen": "keep tasks 0 (always) or between 7 and 3650 days"
 }

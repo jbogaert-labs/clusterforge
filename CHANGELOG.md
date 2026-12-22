@@ -12,6 +12,9 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Added
 
+- **Storage in Settings.** *Settings → Storage* shows the size of the database and its largest tables, and how long finished tasks are kept.
+- **Finished tasks are cleaned up after 90 days.** Succeeded, failed and canceled tasks older than the setting are removed every 6 hours, in small batches; queued and running tasks are never removed. On an **existing installation the first cleanup waits 14 days after the update**, and *Settings → Storage* announces the date and how many tasks it concerns; choose *Always* there to keep every task. Migration 00305.
+- **Locked out?** The install docs and README now explain `clusterforge-server user reset`, with a recovery code from the sign-in page or by user name when the sign-in page is not reachable.
 - **Monitoring: an alarm when ClusterForge itself is down.** Under *Monitoring → Proxies → Watch from outside ClusterForge* you choose nodes that are not part of ClusterForge. Their agent checks every half minute whether the server, its database and the monitoring work, and after 5 minutes without a good answer sends the alarm itself, straight to the notification channels, and again when ClusterForge works. A *Test* button per node sends a test message the same way. The dead man's switch on ntfy stays. New `GET /api/v1/health/monitoring` and item `cf.watch.paths`; the template *ClusterForge zelf (HA)* warns when nobody would report it (shipped templates 3.8). Needs the agent update (protocol 75); migration 00293. See `docs/monitoring-outside-watch.md`.
 - **Monitoring: templates for your applications.** *ClusterForge homepage*, *Vault-X*, *cssthema*, *media* and *AI-verslag* check whether the application runs, answers healthy and has a recent backup. A standby node that stands still or skips its backup raises no alarm. New items `cf.http.local` and `cf.file.age` (shipped templates 4.0). Needs the agent update (protocol 75). See `docs/monitoring-apps.md`.
 - **Monitoring: write and read test for SeaweedFS.** Every node of a media cluster writes a small file to every volume server, reads it back and removes it, and an alarm opens when that fails twice in a row; the item gives the node and the reason. The services can look healthy while this fails. It starts once the media template installs the check.
@@ -19,6 +22,9 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Changed
 
+- **First sign-in of a new admin.** Setting up two-factor authentication gets its own title and text; "step 2 of 2" is only shown after a reset. The key of a new authenticator entry has a copy button and a link that opens the authenticator app on the same device.
+- **New installations archive the audit log after 12 months.** Existing installations keep their choice.
+- **Getting started** says "checked steps" when a task also has steps ClusterForge cannot check, so a count like "3 of 3" no longer reads as all steps done.
 - **API tokens for some clusters also limit monitoring.** With the scopes `monitor.api`, `monitor.ack`, `monitor.bi` and `monitor.send` such a token reaches the hosts, problems and maintenance windows of its clusters only. Devices without a cluster and the scheduled BI files need a token for all clusters.
 - **Monitoring proxies: sign-in and failover.** A reinstalled proxy takes its name back with an enrollment code, a revoked key stays refused after it is removed from the list, and one address can have at most five keys waiting. A check only moves to another proxy in the same network, and never away from a proxy chosen by hand.
 - **Automatic remedies look at the source of a value.** Problems on dependent and calculated items that come from trapper, SNMP trap or syslog items now ask for a click, like problems on those items themselves.
@@ -29,6 +35,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **A double click on "Create" made several API tokens.** The form sends one request at a time, and the server answers 409 when the same user made the same token in the last 10 seconds.
+- **A NUL character in a request gave an internal error** (for example in the user name at sign-in). It is now a 400 on every endpoint.
 - **PostgreSQL: `no pg_hba.conf entry for replication connection from host "::1"`.** The configuration of Patroni allows its own replication connection over 127.0.0.1 and ::1, and a test now keeps it that way. A cluster that was deployed before this rule existed gets it with *Apply again* on the database of the cluster; PostgreSQL does not restart for it.
 - **PostgreSQL: a replica that was off for too long comes back by itself.** When the primary has already removed the WAL a replica needs, it kept running without replicating, and with a single replica nobody noticed. ClusterForge now sees it, raises an alarm and rebuilds the replica after 10 minutes: never the leader, only with a healthy leader, and after a backup. Needs the agent update.
 - **Media platform: a paused film no longer stops behind Nginx Proxy Manager.** Every proxy host that points to a media cluster gets `send_timeout 4h;` in its own block in *Advanced*. Lines you added yourself stay, and your own `send_timeout` wins. New hosts get it at once, existing ones with the next change or through *Scan* on the Publishing page.

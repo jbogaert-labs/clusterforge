@@ -14039,5 +14039,17 @@
   "c.auth.accountrecovery.nieuw_titel": "Set up two-factor authentication",
   "c.auth.accountrecovery.nieuw_uitleg": "Every administrator signs in with a password and a code from an authenticator app (such as Aegis, 2FAS, Google Authenticator or 1Password). Scan the code with that app, or open it on this device, then enter the 6-digit code.",
   "p.aan_de_slag.nagekeken_klaar": "Checked steps done",
-  "p.aan_de_slag.van_nagekeken": "{done} of {count} checked steps done"
+  "p.aan_de_slag.van_nagekeken": "{done} of {count} checked steps done",
+  "c.settings.storagecard.titel": "Storage",
+  "c.settings.storagecard.uitleg": "How large the database of ClusterForge is, and how long finished tasks are kept. Tasks that wait or run are never removed; the audit log has its own archive under Audit log.",
+  "c.settings.storagecard.database": "Database:",
+  "c.settings.storagecard.rijen": "about {n} rows",
+  "c.settings.storagecard.aangekondigd": "From {date}, finished tasks older than {days} days are removed; right now that is {n}. To keep them, choose Always below.",
+  "c.settings.storagecard.taken_bewaren": "Keep finished tasks",
+  "c.settings.storagecard.taken_hint": "Succeeded, failed and canceled tasks with their steps and output.",
+  "c.settings.storagecard.altijd": "Always",
+  "c.settings.storagecard.dagen": "{n} days",
+  "c.settings.storagecard.laatste_ronde": "Last cleanup on {date}: {n} tasks.",
+  "c.settings.storagecard.nog_geen_ronde": "Not cleaned up yet; this happens every 6 hours.",
+  "c.settings.storagecard.opgeslagen": "Saved."
 }

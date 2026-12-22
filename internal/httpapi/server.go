@@ -168,6 +168,7 @@ type Server struct {
 	crowdsec     *crowdsec.Service
 	notify       *notify.Service
 	archive      *eventarchive.Service
+	retention    *jobs.Retention
 	seal         *eventseal.Service
 	disk         *diskwatch.Service
 	upkeep       *upkeep.Service
@@ -362,6 +363,8 @@ type Deps struct {
 	Notify *notify.Service
 	// Archive archiveert oude maanden van het logboek; nil zet het uit.
 	Archive *eventarchive.Service
+	// Retention removes old finished tasks; nil makes one (tests).
+	Retention *jobs.Retention
 	// Seal legt de hashketen over het logboek (backlog 75); nil zet het uit.
 	Seal *eventseal.Service
 	// Disk bewaakt de schijfruimte en ruimt veilig op (fase 41).
@@ -547,6 +550,10 @@ func New(d Deps) *Server {
 		ollamaAccess:    d.OllamaAccess,
 	}
 	s.resources = resources.NewService(d.Pool, ev)
+	s.retention = d.Retention
+	if s.retention == nil {
+		s.retention = jobs.NewRetention(d.Pool, ev, d.Log)
+	}
 	s.resources.Metrics = s.metrics
 	if d.PVEHosts != nil {
 		s.resources.PVE = d.PVEHosts

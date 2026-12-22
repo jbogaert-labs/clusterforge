@@ -1758,6 +1758,16 @@ type Job struct {
 	GatesSkippedAt  *time.Time
 }
 
+type JobRetentionSetting struct {
+	ID          int32
+	KeepDays    int32
+	StartAfter  time.Time
+	LastRunAt   *time.Time
+	LastRemoved int64
+	UpdatedAt   time.Time
+	UpdatedBy   *uuid.UUID
+}
+
 type JobStep struct {
 	JobID      uuid.UUID
 	Seq        int32

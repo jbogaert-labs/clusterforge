@@ -10987,5 +10987,8 @@
 "Een OPNsense-firewall met de ClusterForge-agent: CARP en pfsync, en via de lokale API de gateways, de diensten, het geheugen en de firmware-updates. ClusterForge leest de API via de agent; er is geen API-sleutel in een macro nodig.": "An OPNsense firewall with the ClusterForge agent: CARP and pfsync, and through the local API the gateways, the services, the memory and the firmware updates. ClusterForge reads the API through the agent; no API key in a macro is needed.",
 "Proxmox Backup Server met de ClusterForge-agent: bereikbaarheid, mislukte taken en per datastore de bezetting en wanneer hij vol is.": "Proxmox Backup Server with the ClusterForge agent: reachability, failed tasks and per datastore the usage and when it will be full.",
 "%s: API draait": "%s: API is running",
-"%s: worker draait": "%s: worker is running"
+"%s: worker draait": "%s: worker is running",
+"Bezoekersheaders (X-Real-IP, X-Forwarded-For) aan een proxy host toegevoegd": "Visitor headers (X-Real-IP, X-Forwarded-For) added to a proxy host",
+"Docker-subnetten: automatisch of voorstel gewijzigd": "Docker subnets: automatic or proposal changed",
+"Docker-subnetten op een node laten toepassen": "Docker subnets applied on a node on request"
 }

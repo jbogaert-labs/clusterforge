@@ -111,6 +111,12 @@ func TestBaseline(t *testing.T) {
 	setFacts(t, s, pve, protocol.Facts{Hostname: "pve01", OS: protocol.OSInfo{ID: "debian", Codename: "trixie"}, Proxmox: &protocol.PVEFacts{Node: "pve01"}})
 	setFacts(t, s, opn, protocol.Facts{Hostname: "opnsense", OS: protocol.OSInfo{ID: "freebsd"}})
 
+	// A new installation only proposes; the administrator switches LXC to
+	// automatic.
+	if _, err := s.SetBaseline(ctx, events.System(), nil, BaselineProfile{Scope: KindLXC, Mode: BaselineAuto, SSH: true, Sysctl: true,
+		Files: true, Services: true}, false); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.BaselineTick(ctx); err != nil {
 		t.Fatal(err)
 	}

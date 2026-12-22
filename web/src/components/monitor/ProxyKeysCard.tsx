@@ -12,6 +12,7 @@ import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import {
   monApi,
+  type MonProxyKey,
   useMonMutation,
   useMonProxyKeys,
   useMonProxySecurity,
@@ -29,7 +30,9 @@ const tone = { active: "green", pending: "amber", revoked: "red" } as const;
 export function ProxyKeysCard() {
   const keys = useMonProxyKeys(true);
   const sec = useMonProxySecurity(true);
-  const approve = useMonMutation((n: string) => monApi.approveProxyKey(n));
+  const approve = useMonMutation((k: MonProxyKey) =>
+    monApi.approveProxyKey(k.name, k.nkey),
+  );
   const revoke = useMonMutation((n: string) => monApi.revokeProxyKey(n));
   const forget = useMonMutation((n: string) => monApi.deleteProxyKey(n));
   const save = useMonMutation((on: boolean) =>
@@ -149,7 +152,7 @@ export function ProxyKeysCard() {
                               ))
                             )
                               return;
-                            approve.mutate(k.name, { onError });
+                            approve.mutate(k, { onError });
                           }}
                         >
                           {tr("p.monitor.proxy_key_approve")}

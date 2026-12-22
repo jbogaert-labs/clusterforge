@@ -204,7 +204,7 @@ func TestProxyKeyApprovalAndRights(t *testing.T) {
 	if k.NKey != pub {
 		t.Fatalf("pending key %s, want %s", k.NKey, pub)
 	}
-	if err := e.mon.ApproveProxyKey(e.ctx, e.admin, "px-b"); err != nil {
+	if err := e.mon.ApproveProxyKey(e.ctx, e.admin, "px-b", pub); err != nil {
 		t.Fatal(err)
 	}
 

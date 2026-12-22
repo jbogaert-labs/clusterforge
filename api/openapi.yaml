@@ -2625,16 +2625,18 @@ paths:
       - { name: scriptId, in: path, required: true, schema: { type: string, format: uuid } }
     post:
       operationId: approveMonitorScript
-      summary: Approve the current content of a script, given by its SHA-256 (admin)
+      summary: Approve a script as it was shown - content (SHA-256), interpreter and privilege; 409 when it changed (admin)
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [sha256]
+              required: [sha256, interpreter, privileged]
               properties:
                 sha256: { type: string }
+                interpreter: { type: string }
+                privileged: { type: boolean }
       responses:
         "200":
           description: OK
@@ -2645,6 +2647,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /monitor/scripts/{scriptId}/test:
     parameters:
       - { name: scriptId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2945,12 +2948,18 @@ paths:
       - { name: name, in: path, required: true, schema: { type: string } }
     post:
       operationId: approveMonitorProxyKey
-      summary: Approve the pending key of a proxy, so it may connect with rights on its own subjects only (admin, plugin monitoring)
+      summary: Approve the shown pending key of a proxy, so it may connect with rights on its own subjects only; 409 when that key no longer waits (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonProxyKeyApproval" }
       responses:
         "204": { description: Approved }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /monitor/proxy-keys/{name}/revoke:
     parameters:
       - { name: name, in: path, required: true, schema: { type: string } }
@@ -3035,18 +3044,19 @@ paths:
   /monitor/ssh-host-keys/trust:
     post:
       operationId: trustMonitorSSHHostKey
-      summary: Trust the changed SSH host key of a target, as last seen (admin, plugin monitoring)
+      summary: Trust the changed SSH host key of a target, as shown; 409 when the target shows another key by now (admin, plugin monitoring)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/MonSSHHostKeyTarget" }
+            schema: { $ref: "#/components/schemas/MonSSHHostKeyTrust" }
       responses:
         "204": { description: Trusted }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /monitor/ssh-host-keys/forget:
     post:
       operationId: forgetMonitorSSHHostKey
@@ -27307,6 +27317,17 @@ components:
         cert: { type: string, description: Client certificate (PEM) }
         key: { type: string, description: Private key (PEM); shown once, not kept }
         ca: { type: string, description: CA that signs the proxies' certificates (PEM) }
+    MonProxyKeyApproval:
+      type: object
+      required: [nkey]
+      properties:
+        nkey: { type: string, description: The public key that is approved }
+    MonSSHHostKeyTrust:
+      type: object
+      required: [target, fingerprint]
+      properties:
+        target: { type: string }
+        fingerprint: { type: string, description: The changed fingerprint that is trusted }
     MonSSHHostKeyTarget:
       type: object
       required: [target]

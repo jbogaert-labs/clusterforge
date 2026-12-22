@@ -14,6 +14,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 - **Monitoring: an alarm when ClusterForge itself is down.** Under *Monitoring → Proxies → Watch from outside ClusterForge* you choose nodes that are not part of ClusterForge. Their agent checks every half minute whether the server, its database and the monitoring work, and after 5 minutes without a good answer sends the alarm itself, straight to the notification channels, and again when ClusterForge works. A *Test* button per node sends a test message the same way. The dead man's switch on ntfy stays. New `GET /api/v1/health/monitoring` and item `cf.watch.paths`; the template *ClusterForge zelf (HA)* warns when nobody would report it (shipped templates 3.8). Needs the agent update (protocol 75); migration 00293. See `docs/monitoring-outside-watch.md`.
 
+### Changed
+
+- **Monitoring: approvals name what they approve.** Approving a proxy key, trusting a changed SSH host key and approving a script now send the key, the fingerprint, or the content, interpreter and privilege that were on screen. If that changed in the meantime the server answers 409 and the page refreshes. A proxy key that waits for approval stays until it is approved or refused. API clients must send the new fields `nkey`, `fingerprint`, `interpreter` and `privileged`.
+
 ### Fixed
 
 - **Monitoring: items that do not apply no longer count as errors.** A container without temperature sensors, a node without swap or Docker, a file system or interface that is gone, or Galera values on PostgreSQL now show *does not apply* with the reason, instead of an error. *Latest data* counts items, errors and items that do not apply. A measurement that should be there still shows an error. Migration 00294.

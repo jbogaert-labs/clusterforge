@@ -54,7 +54,7 @@ func TestMonAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ApproveScript(ctx, admin, sc.ID, sc.SHA256); err != nil {
+	if _, err := s.ApproveScript(ctx, admin, sc.ID, seenScript(sc)); err != nil {
 		t.Fatal(err)
 	}
 	tpl, err := s.CreateTemplate(ctx, admin, TemplateInput{Name: "Back-up pc"})

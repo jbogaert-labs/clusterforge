@@ -10,7 +10,12 @@ import {
 } from "@/components/inventory/bits";
 import { toast } from "@/components/Toast";
 import { Badge, Button, Card } from "@/components/ui";
-import { monApi, useMonMutation, useMonSSHHostKeys } from "@/lib/monitor";
+import {
+  monApi,
+  type MonSSHHostKey,
+  useMonMutation,
+  useMonSSHHostKeys,
+} from "@/lib/monitor";
 import { tr } from "@/lib/tr";
 
 // SSH host keys of ssh.run targets, kept by the server for every proxy
@@ -19,7 +24,9 @@ import { tr } from "@/lib/tr";
 
 export function SSHHostKeysCard() {
   const keys = useMonSSHHostKeys(true);
-  const trust = useMonMutation((t: string) => monApi.trustSSHHostKey(t));
+  const trust = useMonMutation((k: MonSSHHostKey) =>
+    monApi.trustSSHHostKey(k.target, k.changed_fingerprint),
+  );
   const forget = useMonMutation((t: string) => monApi.forgetSSHHostKey(t));
   const onError = (err: Error) => toast(err.message, "error");
   return (
@@ -83,7 +90,7 @@ export function SSHHostKeysCard() {
                               ))
                             )
                               return;
-                            trust.mutate(k.target, {
+                            trust.mutate(k, {
                               onSuccess: () =>
                                 toast(tr("p.monitor.ssh_key_trusted_done")),
                               onError,

@@ -2316,7 +2316,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve the current content of a script, given by its SHA-256 (admin) */
+        /** Approve a script as it was shown - content (SHA-256), interpreter and privilege; 409 when it changed (admin) */
         post: operations["approveMonitorScript"];
         delete?: never;
         options?: never;
@@ -2596,7 +2596,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve the pending key of a proxy, so it may connect with rights on its own subjects only (admin, plugin monitoring) */
+        /** Approve the shown pending key of a proxy, so it may connect with rights on its own subjects only; 409 when that key no longer waits (admin, plugin monitoring) */
         post: operations["approveMonitorProxyKey"];
         delete?: never;
         options?: never;
@@ -2705,7 +2705,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Trust the changed SSH host key of a target, as last seen (admin, plugin monitoring) */
+        /** Trust the changed SSH host key of a target, as shown; 409 when the target shows another key by now (admin, plugin monitoring) */
         post: operations["trustMonitorSSHHostKey"];
         delete?: never;
         options?: never;
@@ -25794,6 +25794,15 @@ export interface components {
             /** @description CA that signs the proxies' certificates (PEM) */
             ca: string;
         };
+        MonProxyKeyApproval: {
+            /** @description The public key that is approved */
+            nkey: string;
+        };
+        MonSSHHostKeyTrust: {
+            target: string;
+            /** @description The changed fingerprint that is trusted */
+            fingerprint: string;
+        };
         MonSSHHostKeyTarget: {
             target: string;
         };
@@ -32304,6 +32313,8 @@ export interface operations {
             content: {
                 "application/json": {
                     sha256: string;
+                    interpreter: string;
+                    privileged: boolean;
                 };
             };
         };
@@ -32321,6 +32332,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     testMonitorScript: {
@@ -32827,7 +32839,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonProxyKeyApproval"];
+            };
+        };
         responses: {
             /** @description Approved */
             204: {
@@ -32839,6 +32855,7 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     revokeMonitorProxyKey: {
@@ -32995,7 +33012,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MonSSHHostKeyTarget"];
+                "application/json": components["schemas"]["MonSSHHostKeyTrust"];
             };
         };
         responses: {
@@ -33010,6 +33027,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     forgetMonitorSSHHostKey: {

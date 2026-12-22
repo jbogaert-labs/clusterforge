@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"strings"
@@ -14,6 +15,10 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store/storetest"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
+
+func seenScript(x Script) ScriptApproval {
+	return ScriptApproval{SHA256: x.SHA256, Interpreter: x.Interpreter, Privileged: &x.Privileged}
+}
 
 // TestScripts: a script runs only once approved, a change takes the
 // approval away, and the agent gets the approved content with its hash.
@@ -44,10 +49,24 @@ func TestScripts(t *testing.T) {
 	if _, err := s.scriptQuery(ctx, `cf.script[disk,/]`); err == nil || !strings.Contains(err.Error(), "niet goedgekeurd") {
 		t.Fatalf("unapproved: %v", err)
 	}
-	if _, err := s.ApproveScript(ctx, admin, sc.ID, "0000"); err == nil {
-		t.Fatal("approved with the wrong hash")
+	if _, err := s.ApproveScript(ctx, admin, sc.ID, ScriptApproval{SHA256: sc.SHA256}); err == nil {
+		t.Fatal("approved without interpreter and privilege")
 	}
-	if sc, err = s.ApproveScript(ctx, admin, sc.ID, sc.SHA256); err != nil || !sc.Approved || sc.ApprovedBy != admin.ID {
+	yes := true
+	for what, seen := range map[string]ScriptApproval{
+		"hash":        {SHA256: "0000", Interpreter: "sh", Privileged: &sc.Privileged},
+		"interpreter": {SHA256: sc.SHA256, Interpreter: "bash", Privileged: &sc.Privileged},
+		"privilege":   {SHA256: sc.SHA256, Interpreter: "sh", Privileged: &yes},
+	} {
+		x, err := s.ApproveScript(ctx, admin, sc.ID, seen)
+		if !errors.As(err, new(*StaleError)) || x.Approved {
+			t.Fatalf("approved with another %s: %v", what, err)
+		}
+	}
+	if x, _ := s.script(ctx, sc.ID); x.Approved {
+		t.Fatal("approved after all")
+	}
+	if sc, err = s.ApproveScript(ctx, admin, sc.ID, seenScript(sc)); err != nil || !sc.Approved || sc.ApprovedBy != admin.ID {
 		t.Fatalf("approve: %+v %v", sc, err)
 	}
 	q, err := s.scriptQuery(ctx, `cf.script[disk,"/var lib",x]`)
@@ -71,7 +90,7 @@ func TestScripts(t *testing.T) {
 	}
 
 	// The engine sends the script to the agent, one request per script.
-	sc, _ = s.ApproveScript(ctx, admin, sc.ID, sc.SHA256)
+	sc, _ = s.ApproveScript(ctx, admin, sc.ID, seenScript(sc))
 	var got []protocol.ItemsRequest
 	s.SetAgentItems(func(_ context.Context, _ uuid.UUID, req protocol.ItemsRequest) (protocol.ItemsResponse, error) {
 		got = append(got, req)

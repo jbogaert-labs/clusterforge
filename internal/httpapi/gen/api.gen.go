@@ -19916,6 +19916,12 @@ type MonProxyKey struct {
 // MonProxyKeyStatus defines model for MonProxyKey.Status.
 type MonProxyKeyStatus string
 
+// MonProxyKeyApproval defines model for MonProxyKeyApproval.
+type MonProxyKeyApproval struct {
+	// Nkey The public key that is approved
+	Nkey string `json:"nkey"`
+}
+
 // MonProxySecurity defines model for MonProxySecurity.
 type MonProxySecurity struct {
 	// SharedToken Proxies may still sign in with the token all proxies share. Off on a new installation; turning it off deletes the token
@@ -20110,6 +20116,13 @@ type MonSSHHostKey struct {
 // MonSSHHostKeyTarget defines model for MonSSHHostKeyTarget.
 type MonSSHHostKeyTarget struct {
 	Target string `json:"target"`
+}
+
+// MonSSHHostKeyTrust defines model for MonSSHHostKeyTrust.
+type MonSSHHostKeyTrust struct {
+	// Fingerprint The changed fingerprint that is trusted
+	Fingerprint string `json:"fingerprint"`
+	Target      string `json:"target"`
 }
 
 // MonScript defines model for MonScript.
@@ -26904,7 +26917,9 @@ type GetMonitorTopReportParams struct {
 
 // ApproveMonitorScriptJSONBody defines parameters for ApproveMonitorScript.
 type ApproveMonitorScriptJSONBody struct {
-	Sha256 string `json:"sha256"`
+	Interpreter string `json:"interpreter"`
+	Privileged  bool   `json:"privileged"`
+	Sha256      string `json:"sha256"`
 }
 
 // TestMonitorScriptJSONBody defines parameters for TestMonitorScript.
@@ -28101,6 +28116,9 @@ type AckMonitorProblemJSONRequestBody = MonAckInput
 // StartMonitorProblemRemedyJSONRequestBody defines body for StartMonitorProblemRemedy for application/json ContentType.
 type StartMonitorProblemRemedyJSONRequestBody StartMonitorProblemRemedyJSONBody
 
+// ApproveMonitorProxyKeyJSONRequestBody defines body for ApproveMonitorProxyKey for application/json ContentType.
+type ApproveMonitorProxyKeyJSONRequestBody = MonProxyKeyApproval
+
 // PutMonitorProxySecurityJSONRequestBody defines body for PutMonitorProxySecurity for application/json ContentType.
 type PutMonitorProxySecurityJSONRequestBody = MonProxySecurity
 
@@ -28141,7 +28159,7 @@ type PutMonitorSettingsJSONRequestBody = MonSettings
 type ForgetMonitorSSHHostKeyJSONRequestBody = MonSSHHostKeyTarget
 
 // TrustMonitorSSHHostKeyJSONRequestBody defines body for TrustMonitorSSHHostKey for application/json ContentType.
-type TrustMonitorSSHHostKeyJSONRequestBody = MonSSHHostKeyTarget
+type TrustMonitorSSHHostKeyJSONRequestBody = MonSSHHostKeyTrust
 
 // CreateMonitorSubnetRuleJSONRequestBody defines body for CreateMonitorSubnetRule for application/json ContentType.
 type CreateMonitorSubnetRuleJSONRequestBody = MonSubnetRuleInput
@@ -30122,7 +30140,7 @@ type ServerInterface interface {
 	// DeleteMonitorProxyKey Remove a revoked key, so the proxy can register a new one (admin, plugin monitoring)
 	// (DELETE /monitor/proxy-keys/{name})
 	DeleteMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string)
-	// ApproveMonitorProxyKey Approve the pending key of a proxy, so it may connect with rights on its own subjects only (admin, plugin monitoring)
+	// ApproveMonitorProxyKey Approve the shown pending key of a proxy, so it may connect with rights on its own subjects only; 409 when that key no longer waits (admin, plugin monitoring)
 	// (POST /monitor/proxy-keys/{name}/approve)
 	ApproveMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string)
 	// RevokeMonitorProxyKey Revoke the key of a proxy and close its connections; a pending key is dropped (admin, plugin monitoring)
@@ -30185,7 +30203,7 @@ type ServerInterface interface {
 	// UpdateMonitorScript Change a monitoring script; a change of content, interpreter or privilege takes the approval away (admin)
 	// (PUT /monitor/scripts/{scriptId})
 	UpdateMonitorScript(w http.ResponseWriter, r *http.Request, scriptId openapi_types.UUID)
-	// ApproveMonitorScript Approve the current content of a script, given by its SHA-256 (admin)
+	// ApproveMonitorScript Approve a script as it was shown - content (SHA-256), interpreter and privilege; 409 when it changed (admin)
 	// (POST /monitor/scripts/{scriptId}/approve)
 	ApproveMonitorScript(w http.ResponseWriter, r *http.Request, scriptId openapi_types.UUID)
 	// TestMonitorScript Run an approved script once on the agent of a host (admin)
@@ -30221,7 +30239,7 @@ type ServerInterface interface {
 	// ForgetMonitorSSHHostKey Forget the SSH host key of a target; the next key seen is trusted (admin, plugin monitoring)
 	// (POST /monitor/ssh-host-keys/forget)
 	ForgetMonitorSSHHostKey(w http.ResponseWriter, r *http.Request)
-	// TrustMonitorSSHHostKey Trust the changed SSH host key of a target, as last seen (admin, plugin monitoring)
+	// TrustMonitorSSHHostKey Trust the changed SSH host key of a target, as shown; 409 when the target shows another key by now (admin, plugin monitoring)
 	// (POST /monitor/ssh-host-keys/trust)
 	TrustMonitorSSHHostKey(w http.ResponseWriter, r *http.Request)
 	// AddMonitorSubnetDevice Add a found address as a host with the ping and SNMP templates that fit (admin)
@@ -34358,7 +34376,7 @@ func (_ Unimplemented) DeleteMonitorProxyKey(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ApproveMonitorProxyKey Approve the pending key of a proxy, so it may connect with rights on its own subjects only (admin, plugin monitoring)
+// ApproveMonitorProxyKey Approve the shown pending key of a proxy, so it may connect with rights on its own subjects only; 409 when that key no longer waits (admin, plugin monitoring)
 // (POST /monitor/proxy-keys/{name}/approve)
 func (_ Unimplemented) ApproveMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -34484,7 +34502,7 @@ func (_ Unimplemented) UpdateMonitorScript(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ApproveMonitorScript Approve the current content of a script, given by its SHA-256 (admin)
+// ApproveMonitorScript Approve a script as it was shown - content (SHA-256), interpreter and privilege; 409 when it changed (admin)
 // (POST /monitor/scripts/{scriptId}/approve)
 func (_ Unimplemented) ApproveMonitorScript(w http.ResponseWriter, r *http.Request, scriptId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -34556,7 +34574,7 @@ func (_ Unimplemented) ForgetMonitorSSHHostKey(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// TrustMonitorSSHHostKey Trust the changed SSH host key of a target, as last seen (admin, plugin monitoring)
+// TrustMonitorSSHHostKey Trust the changed SSH host key of a target, as shown; 409 when the target shows another key by now (admin, plugin monitoring)
 // (POST /monitor/ssh-host-keys/trust)
 func (_ Unimplemented) TrustMonitorSSHHostKey(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)

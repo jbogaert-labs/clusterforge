@@ -902,7 +902,9 @@ var userMacro = regexp.MustCompile(`\{\$[A-Z0-9_.]+(?::[^}]*)?\}`)
 // and not when suppressed.
 func notifies(severity int, suppressed string) bool { return severity >= 2 && suppressed == "" }
 
-func (s *Service) openProblem(ctx context.Context, cfg *engConfig, h *engHost, t *engTrigger, severity int, last, suppressed string, now time.Time) error {
+// openProblem opens a problem and gives its id (uuid.Nil when it was
+// already open).
+func (s *Service) openProblem(ctx context.Context, cfg *engConfig, h *engHost, t *engTrigger, severity int, last, suppressed string, now time.Time) (uuid.UUID, error) {
 	name := problemName(cfg, h, t)
 	var id uuid.UUID
 	var host *uuid.UUID
@@ -913,13 +915,13 @@ func (s *Service) openProblem(ctx context.Context, cfg *engConfig, h *engHost, t
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT DO NOTHING RETURNING id`, t.id, host, h.clusterID, name, severity, suppressed, last, now).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+		return uuid.Nil, nil
 	}
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	s.problemEvent(ctx, EventProblemOpened, id, h, name, severity, last, suppressed, "")
-	return nil
+	return id, nil
 }
 
 func (s *Service) resolveProblem(ctx context.Context, p openProblem, h *engHost, why string) error {

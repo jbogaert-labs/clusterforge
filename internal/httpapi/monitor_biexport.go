@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
@@ -93,7 +94,14 @@ func (s *Server) monitorBIFile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "onbekende export")
 		return
 	}
-	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.sendBIFile(w, r, id, nil) })
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A file is written once for every host.
+		if t, _ := r.Context().Value(dashboardTokenKey{}).(store.ApiToken); len(t.ClusterIds) > 0 {
+			writeError(w, http.StatusForbidden, "forbidden", "een export bevat alle hosts; maak er een token voor alle clusters voor")
+			return
+		}
+		s.sendBIFile(w, r, id, nil)
+	})
 	odataAuth(s.apiToken(false)(s.requireScope("monitor.bi", false)(next))).ServeHTTP(w, r)
 }
 

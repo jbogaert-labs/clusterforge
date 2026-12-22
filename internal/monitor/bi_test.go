@@ -83,7 +83,7 @@ func TestBIRows(t *testing.T) {
 	}
 	now := time.Now()
 
-	items, err := s.BIRows(ctx, "Items", parse("Items", ""), now)
+	items, err := s.BIRows(ctx, "Items", parse("Items", ""), nil, now)
 	if err != nil || len(items) != 2 {
 		t.Fatalf("items: %v %v", items, err)
 	}
@@ -96,20 +96,20 @@ func TestBIRows(t *testing.T) {
 		}
 	}
 
-	probs, err := s.BIRows(ctx, "Problems", nil, now)
+	probs, err := s.BIRows(ctx, "Problems", nil, nil, now)
 	if err != nil || len(probs) != 1 || probs[0][7] != "High" || probs[0][11] != false {
 		t.Fatalf("problems (last 90 days): %v %v", probs, err)
 	}
 	if d := probs[0][10].(float64); d < 3500 || d > 3700 {
 		t.Errorf("duration %v", d)
 	}
-	old, err := s.BIRows(ctx, "Problems", parse("Problems", "$filter=OpenedAt ge "+now.AddDate(-1, 0, 0).UTC().Format(time.RFC3339)), now)
+	old, err := s.BIRows(ctx, "Problems", parse("Problems", "$filter=OpenedAt ge "+now.AddDate(-1, 0, 0).UTC().Format(time.RFC3339)), nil, now)
 	if err != nil || len(old) != 2 {
 		t.Fatalf("problems (one year): %d %v", len(old), err)
 	}
 
 	q := parse("HourlyTrends", fmt.Sprintf("$filter=HostId eq %s and Time ge 2026-12-20T00:00:00Z and Time lt 2026-12-21T00:00:00Z", hosts[0].ID))
-	trends, err := s.BIRows(ctx, "HourlyTrends", q, now)
+	trends, err := s.BIRows(ctx, "HourlyTrends", q, nil, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestBIRows(t *testing.T) {
 	}
 
 	// Too long a range is refused.
-	_, err = s.BIRows(ctx, "HourlyTrends", parse("HourlyTrends", "$filter=Time ge 2026-01-01"), now)
+	_, err = s.BIRows(ctx, "HourlyTrends", parse("HourlyTrends", "$filter=Time ge 2026-01-01"), nil, now)
 	var be *BIError
 	if !errors.As(err, &be) {
 		t.Fatalf("long range: %v", err)
@@ -133,7 +133,7 @@ func TestBIRows(t *testing.T) {
 	// The cache answers the next page without reading again.
 	n := len(queries)
 	for range 2 {
-		if _, err := s.BIQuery(ctx, "HourlyTrends", q, "token"); err != nil {
+		if _, err := s.BIQuery(ctx, "HourlyTrends", q, nil, "token"); err != nil {
 			t.Fatal(err)
 		}
 	}

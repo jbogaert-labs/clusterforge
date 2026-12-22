@@ -25256,7 +25256,7 @@ components:
         apply_failures: { type: integer, description: Hoe vaak toepassen na elkaar mislukte met dezelfde instellingen }
         auto_paused:
           type: boolean
-          description: Automatisch toepassen probeert het niet meer tot de instellingen, de sleutel of het script veranderen; met de hand toepassen kan altijd
+          description: De taak is geannuleerd; automatisch toepassen laat de node met rust tot de instellingen, de sleutel of het script veranderen. Met de hand toepassen kan altijd
         zabbix_host_id: { type: string }
         pending: { type: boolean }
     ZabbixAgentsOverview:

@@ -141,6 +141,8 @@ func saveEnrollCodes(ctx context.Context, tx pgx.Tx, codes []enrollCode) error {
 	return err
 }
 
+var errKeyRevoked = errors.New(keyRevoked)
+
 // EnrollWithCode registers the key of a new proxy that hands in a one-time
 // enrollment code. It does not need the shared token: the code is the proof
 // that the proxy runs where the server put the code.
@@ -156,15 +158,16 @@ func (s *Service) EnrollWithCode(ctx context.Context, req EnrollRequest, remote 
 	if err != nil || pub.Verify(EnrollMessage(req.Name, req.NKey), sig) != nil {
 		return EnrollReply{Error: "handtekening klopt niet"}
 	}
+	if revoked, err := s.proxyKeyRevoked(ctx, req.NKey); err != nil || revoked {
+		return EnrollReply{Error: keyRevoked}
+	}
 	var cur, status string
 	err = s.pool.QueryRow(ctx, `SELECT nkey, status FROM mon_proxy_keys WHERE name = $1`, req.Name).Scan(&cur, &status)
 	switch {
 	case err == nil && cur == req.NKey && status == "active":
 		return EnrollReply{Status: "active"}
-	case err == nil && status == "active":
-		return EnrollReply{Error: "deze naam heeft al een andere sleutel; trek die eerst in en verwijder hem onder Monitoring → Proxy's"}
 	case err == nil && status == "revoked":
-		return EnrollReply{Error: "de sleutel van deze proxy is ingetrokken"}
+		return EnrollReply{Error: keyRevoked}
 	case err != nil && !errors.Is(err, pgx.ErrNoRows):
 		return EnrollReply{Error: err.Error()}
 	}
@@ -175,13 +178,47 @@ func (s *Service) EnrollWithCode(ctx context.Context, req EnrollRequest, remote 
 	if !ok {
 		return EnrollReply{Error: "inschrijfcode onbekend, verlopen of al gebruikt"}
 	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_proxy_keys (name, nkey, status, source, remote, approved_at, approved_by)
-		VALUES ($1, $2, 'active', 'enroll-code', $3, now(), 'enroll code')
-		ON CONFLICT (name) DO UPDATE SET nkey = EXCLUDED.nkey, status = 'active', source = 'enroll-code', remote = EXCLUDED.remote,
-			approved_at = now(), approved_by = 'enroll code', revoked_at = NULL`, req.Name, req.NKey, remote); err != nil {
+	// The code proves that this is the reinstalled proxy of that name, so its
+	// new key takes the place of the old one, which stays refused.
+	old := ""
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var nkey, status string
+		err := tx.QueryRow(ctx, `SELECT nkey, status FROM mon_proxy_keys WHERE name = $1 FOR UPDATE`, req.Name).Scan(&nkey, &status)
+		switch {
+		case err == nil && status == "revoked":
+			return errKeyRevoked
+		case err == nil && status == "active" && nkey != req.NKey:
+			old = nkey
+			if err := revokeKey(ctx, tx, req.Name, nkey); err != nil {
+				return err
+			}
+		case err != nil && !errors.Is(err, pgx.ErrNoRows):
+			return err
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO mon_proxy_keys (name, nkey, status, source, remote, approved_at, approved_by)
+			VALUES ($1, $2, 'active', 'enroll-code', $3, now(), 'enroll code')
+			ON CONFLICT (name) DO UPDATE SET nkey = EXCLUDED.nkey, status = 'active', source = 'enroll-code', remote = EXCLUDED.remote,
+				approved_at = now(), approved_by = 'enroll code', revoked_at = NULL
+			WHERE mon_proxy_keys.status <> 'revoked'`, req.Name, req.NKey, remote)
+		if err == nil && tag.RowsAffected() == 0 {
+			err = errKeyRevoked
+		}
+		return err
+	})
+	if errors.Is(err, errKeyRevoked) {
+		return EnrollReply{Error: keyRevoked}
+	}
+	if err != nil {
 		return EnrollReply{Error: "sleutel bewaren mislukt"}
 	}
-	s.auditName(ctx, events.System(), "mon_proxy", req.Name, EventProxyKeyEnrolled, map[string]any{"nkey": req.NKey, "remote": remote, "via": "enroll code"})
+	payload := map[string]any{"nkey": req.NKey, "remote": remote, "via": "enroll code"}
+	if old != "" {
+		payload["replaced"] = old
+		if s.disconnectKey != nil {
+			s.disconnectKey(old)
+		}
+	}
+	s.auditName(ctx, events.System(), "mon_proxy", req.Name, EventProxyKeyEnrolled, payload)
 	return EnrollReply{Status: "active"}
 }
 
@@ -203,7 +240,8 @@ func (s *Service) ProxyEnrollAuth(nkey, connName string) (string, bool) {
 	err := s.pool.QueryRow(ctx, `SELECT status FROM mon_proxy_keys WHERE nkey = $1`, nkey).Scan(&status)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows), err == nil && status == "pending":
-		return name, true
+		revoked, err := s.proxyKeyRevoked(ctx, nkey)
+		return name, err == nil && !revoked
 	}
 	return "", false
 }

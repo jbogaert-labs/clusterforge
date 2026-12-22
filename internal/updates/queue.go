@@ -256,6 +256,9 @@ func (s *Service) startChild(ctx context.Context, st *jobs.Step, actor events.Ac
 // ook de taak van het cluster dat bezig is.
 func (s *Service) waitChild(ctx context.Context, st *jobs.Step, id uuid.UUID) error {
 	for {
+		if ctx.Err() == nil {
+			s.runner.RunChild(id)
+		}
 		row, err := s.q.GetJob(context.WithoutCancel(ctx), id)
 		if err != nil {
 			return err

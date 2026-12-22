@@ -25065,7 +25065,7 @@ type ZabbixAgentNode struct {
 	ApplyJobId    nullable.Nullable[openapi_types.UUID] `json:"apply_job_id"`
 	ApplyRunning  bool                                  `json:"apply_running"`
 
-	// AutoPaused Automatisch toepassen probeert het niet meer tot de instellingen, de sleutel of het script veranderen; met de hand toepassen kan altijd
+	// AutoPaused De taak is geannuleerd; automatisch toepassen laat de node met rust tot de instellingen, de sleutel of het script veranderen. Met de hand toepassen kan altijd
 	AutoPaused         bool                                  `json:"auto_paused"`
 	ClusterEnvironment string                                `json:"cluster_environment"`
 	ClusterId          nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`

@@ -22,6 +22,12 @@ import (
 // duren; de server stuurt meestal één stap per commando.
 const applyTimeout = 14 * time.Minute
 
+// serviceTimeout is hoe lang starten, stoppen of herstarten van een service
+// mag duren. Een service mag bij het stoppen eerst wegschrijven wat ze nog
+// heeft (TimeoutStopSec); met een minuut brak de herstart daar af (storing
+// 22/12). Korter dan applyTimeout.
+const serviceTimeout = 13 * time.Minute
+
 var (
 	packageName = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]*$`)
 	unitName    = regexp.MustCompile(`^[a-zA-Z0-9@._:-]+$`)
@@ -468,7 +474,7 @@ func (a *Agent) applyService(ctx context.Context, s *protocol.ServiceStep) (bool
 	}
 	var lines []string
 	for _, v := range verbs {
-		out, err := a.exec(ctx, "systemctl", v, s.Name)
+		out, err := a.execTimeout(ctx, serviceTimeout, "systemctl", v, s.Name)
 		lines = append(lines, outputLines(out)...)
 		if err != nil {
 			// De laatste regels van het journal zeggen meestal waarom.

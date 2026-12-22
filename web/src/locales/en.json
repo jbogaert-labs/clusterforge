@@ -12226,7 +12226,7 @@
   "p.updates.zoals_de_omgeving_2": "Like the environment ({environment})",
   "p.zabbix.adres_van_de_webinterface_api": "Address of the web interface; /api_jsonrpc.php is added automatically.",
   "p.zabbix.api_token": "API token",
-  "p.zabbix.automatisch_opnieuw_proberen_staat_stil": "Automatic retries are paused after the same error twice; you can always apply by hand, and changed settings or a new key try again.",
+  "p.zabbix.automatisch_opnieuw_proberen_staat_stil": "Canceled: ClusterForge leaves this node alone until you apply by hand, or until the settings or the key change.",
   "p.zabbix.automatisch_op_elke_node_met": "Automatically on every node with a ClusterForge agent",
   "p.zabbix.beheren": "Manage",
   "p.zabbix.bestaat_de_host_nog_niet": "If the host does not exist in Zabbix yet, ClusterForge creates it in this group.",

@@ -145,6 +145,32 @@ func fullyStopped(p protocol.ComposeProject) bool {
 	return true
 }
 
+// projectsDown names the Compose projects of a node that do not fully run
+// and should.
+func (r *builtinRun) projectsDown(h *engHost) ([]string, error) {
+	f, err := r.facts(h)
+	if err != nil || f.Docker == nil {
+		return nil, err
+	}
+	var out []string
+	for _, p := range f.Docker.Projects {
+		if !composeDown(p) {
+			continue
+		}
+		if fullyStopped(p) && len(p.Missing) == 0 {
+			main, err := r.holdsMain(h)
+			if err != nil {
+				return nil, err
+			}
+			if !main {
+				continue
+			}
+		}
+		out = append(out, p.Name+" ("+p.Status+")")
+	}
+	return out, nil
+}
+
 func init() {
 	const g = "Agentgegevens"
 	addBuiltin("cf.vip.main", "cf.vip.main", g, "1 als deze node de hoofd-VIP van zijn cluster draagt (of in geen cluster met een VIP zit)", "", "unsigned",
@@ -184,6 +210,16 @@ func init() {
 			}
 			return itoa(best), nil
 		})
+	addBuiltin("cf.docker.projects.down", "cf.docker.projects.down", g, "Aantal Compose-projecten dat niet helemaal draait; een stand-by telt niet", "", "unsigned",
+		func(r *builtinRun, h *engHost, _ []string) (string, error) {
+			down, err := r.projectsDown(h)
+			return itoa(len(down)), err
+		})
+	addBuiltin("cf.docker.projects.down.list", "cf.docker.projects.down.list", g, "Compose-projecten die niet helemaal draaien, met hun status; een stand-by telt niet", "", "text",
+		func(r *builtinRun, h *engHost, _ []string) (string, error) {
+			down, err := r.projectsDown(h)
+			return strings.Join(down, ", "), err
+		})
 	addBuiltin("cf.docker.project.standby", "cf.docker.project.standby[<project>]", g, "1 als dit Compose-project helemaal stilstaat op een node zonder de hoofd-VIP: een stand-by die bewust niet draait", "", "unsigned",
 		func(r *builtinRun, h *engHost, p []string) (string, error) {
 			f, err := r.facts(h)
@@ -194,19 +230,16 @@ func init() {
 				return "0", nil
 			}
 			for _, pr := range f.Docker.Projects {
-				if pr.Name != param(p, 0) {
-					continue
-				}
-				if !fullyStopped(pr) || len(pr.Missing) > 0 {
+				if pr.Name == param(p, 0) && (!fullyStopped(pr) || len(pr.Missing) > 0) {
 					return "0", nil
 				}
-				main, err := r.holdsMain(h)
-				if err != nil {
-					return "", err
-				}
-				return boolStr(!main), nil
 			}
-			return "0", nil
+			// Stopped, or removed with "docker compose down".
+			main, err := r.holdsMain(h)
+			if err != nil {
+				return "", err
+			}
+			return boolStr(!main), nil
 		})
 }
 

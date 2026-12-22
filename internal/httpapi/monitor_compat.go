@@ -40,7 +40,8 @@ type compatResponse struct {
 // (see monitor.CompatCall). It needs an API token with the scope
 // monitor.api, sent as "Authorization: Bearer" or, for older clients, in
 // the "auth" member of the request; acknowledging problems also needs the
-// scope monitor.ack. apiinfo.version answers without a token, as clients
+// scope monitor.ack. A token for some clusters only sees the hosts of those
+// clusters. apiinfo.version answers without a token, as clients
 // call it before they sign in.
 //
 // POST /api/v1/monitor/jsonrpc (also POST /api_jsonrpc.php)
@@ -78,6 +79,7 @@ func (s *Server) monitorCompatAPI(w http.ResponseWriter, r *http.Request) {
 			Actor:  events.Actor{Type: store.ActorTypeSystem, ID: "api_token:" + t.ID.String()},
 			Name:   "API token " + t.Name,
 			CanAck: slices.Contains(t.Scopes, "monitor.ack"),
+			Scope:  monitor.ClusterScope(t.ClusterIds),
 		}
 		s.answerCompat(w, r, reqs, batch, caller)
 	})

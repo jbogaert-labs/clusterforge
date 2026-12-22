@@ -2258,6 +2258,12 @@ type MonProxyKey struct {
 	LastSeen   *time.Time
 }
 
+type MonProxyRevokedKey struct {
+	Nkey      string
+	Name      string
+	RevokedAt time.Time
+}
+
 type MonRemedy struct {
 	ID           uuid.UUID
 	TemplateID   *uuid.UUID
@@ -2641,6 +2647,17 @@ type NotifyProblem struct {
 	Count      int32
 	ResolvedAt *time.Time
 	MailedAt   *time.Time
+}
+
+type NotifyRetry struct {
+	ID        int64
+	ChannelID string
+	Ref       string
+	Event     string
+	Message   []byte
+	Attempts  int32
+	FirstAt   time.Time
+	NextAt    time.Time
 }
 
 type NotifySetting struct {

@@ -52,6 +52,11 @@ var standalone = map[string]bool{"daily": true, "weekly": true, "remind": true, 
 	// A test alarm goes out every time it is asked for.
 	"monitor.alert_test": true}
 
+// ownLifecycle are alarms about one problem with its own id. A second one
+// with the same name within the hour is a new problem, and the message
+// that the first was over already went out.
+var ownLifecycle = map[string]bool{"monitor.problem_opened": true, "monitor.problem_grouped": true}
+
 // eventLabels zijn de namen van meldingen die niet uit het logboek komen.
 var eventLabels = map[string]string{
 	"service.down": "Dienst plat", "service.up": "Dienst werkt weer", "daily": "Dagoverzicht", "weekly": "Weekrapport",
@@ -84,6 +89,9 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 	// Alert actions name channels; if none of them exists any more, the
 	// message goes to every channel rather than nowhere.
 	for i := range msgs {
+		if ref := retryRef(msgs[i]); msgs[i].Resolve && ref != "" {
+			s.dropRetries(ctx, ref)
+		}
 		if msgs[i].Channels != nil && !anyChannel(st.Channels, msgs[i].Channels) {
 			msgs[i].Channels = nil
 		}
@@ -96,7 +104,7 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 		st.Channels = slices.DeleteFunc(slices.Clone(st.Channels), func(c Channel) bool { return c.Quiet != "off" })
 		quiet = len(st.Channels) == 0
 	}
-	var crit, rest []Message
+	var crit, rest, follow []Message
 	seen := map[string]bool{}
 	for _, m := range msgs {
 		if m.Level == "critical" {
@@ -105,17 +113,25 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 		}
 		k := msgKey(m)
 		switch {
-		case quiet:
+		case quiet && !followUps[m.Event]:
 			s.logOutcome(ctx, m, OutcomeQuiet, 0)
 		case st.Rules.MutedAt(m.Event, s.Now()) || st.Rules.MutedAt(k, s.Now()) || m.Cluster != "" && st.Rules.MutedAt(ClusterMuteKey(m.Cluster), s.Now()):
 			s.logOutcome(ctx, m, OutcomeMuted, 0)
-		case m.Seq == "" && !standalone[m.Event] && (seen[k] || s.sentRecently(ctx, k)):
+		case followUps[m.Event] && m.Ref != "":
+			follow = append(follow, m)
+		case m.Seq == "" && !standalone[m.Event] && !ownLifecycle[m.Event] && (seen[k] || s.sentRecently(ctx, k)):
 			s.logOutcome(ctx, m, OutcomeRepeat, 0)
 		default:
 			seen[k] = true
 			rest = append(rest, m)
 		}
 	}
+	// After the alarms of this round, so an end never comes before its start.
+	defer func() {
+		for _, m := range follow {
+			s.followUp(ctx, all, sec, m)
+		}
+	}()
 	// Kritiek eerst, zonder grens.
 	for _, m := range crit {
 		s.logOutcome(ctx, m, OutcomeSent, s.sendAll(ctx, all, sec, m))
@@ -204,6 +220,7 @@ func (s *Service) sendTo(ctx context.Context, c Channel, sec map[string]Secret, 
 	err := s.send(ctx, c, sec[c.ID], m, false)
 	if err != nil {
 		s.log.Warn("melding sturen mislukt", "channel", c.Name, "err", err)
+		s.keepForRetry(ctx, c, m)
 	}
 	if h := s.centralHook(); h != nil && m.Seq != "" {
 		h.Sent(ctx, c, m, err)

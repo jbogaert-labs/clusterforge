@@ -73,6 +73,11 @@ type Message struct {
 	// problem or of a test alarm), so its outcome and deliveries can be
 	// looked up. Does not go out.
 	Ref string
+	// Was is the level of the problem that this message ends or follows up.
+	Was string
+	// Again: this message repeats an open problem on purpose (an escalation
+	// or a reminder), so it goes even when the problem is known.
+	Again bool
 }
 
 // KindEmail is a channel that mails through the Postfix relay that

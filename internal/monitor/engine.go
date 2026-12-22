@@ -91,16 +91,20 @@ type problemKey struct {
 // --- configuration ---------------------------------------------------------------
 
 type engHost struct {
-	id        uuid.UUID
-	name      string
-	address   string
-	mode      string
-	proxy     string
-	nodeID    *uuid.UUID
-	clusterID *uuid.UUID
-	role      string
-	macros    []Macro
-	templates []uuid.UUID
+	id      uuid.UUID
+	name    string
+	address string
+	mode    string
+	proxy   string
+	// proxyFixed is a proxy chosen by hand, proxyNetwork the network that
+	// decided the proxy ("" when none did).
+	proxyFixed   bool
+	proxyNetwork string
+	nodeID       *uuid.UUID
+	clusterID    *uuid.UUID
+	role         string
+	macros       []Macro
+	templates    []uuid.UUID
 	// Context for suppression and weight (step 8).
 	lifecycle   string
 	clusterName string
@@ -170,7 +174,7 @@ type engConfig struct {
 
 func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	cfg := &engConfig{templates: map[uuid.UUID]*engTemplate{}}
-	rows, err := s.pool.Query(ctx, `SELECT h.id, h.name, h.address, h.mode, coalesce(h.proxy, ''), h.node_id, n.cluster_id, coalesce(n.role, ''), h.macros,
+	rows, err := s.pool.Query(ctx, `SELECT h.id, h.name, h.address, h.mode, coalesce(h.proxy, ''), h.proxy_fixed, h.proxy_network, h.node_id, n.cluster_id, coalesce(n.role, ''), h.macros,
 		coalesce(n.lifecycle::text, ''), coalesce(c.name, ''), coalesce(c.environment::text, ''),
 		EXISTS (SELECT 1 FROM vips v WHERE v.owner_node_id = n.id), h.tags,
 		EXISTS (SELECT 1 FROM mon_agent_keys k WHERE k.host_id = h.id), h.sender_tls_only
@@ -182,7 +186,7 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	for rows.Next() {
 		h := &engHost{}
 		var macros, tags []byte
-		if err := rows.Scan(&h.id, &h.name, &h.address, &h.mode, &h.proxy, &h.nodeID, &h.clusterID, &h.role, &macros,
+		if err := rows.Scan(&h.id, &h.name, &h.address, &h.mode, &h.proxy, &h.proxyFixed, &h.proxyNetwork, &h.nodeID, &h.clusterID, &h.role, &macros,
 			&h.lifecycle, &h.clusterName, &h.env, &h.vipHolder, &tags, &h.monAgent, &h.senderTLSOnly); err != nil {
 			rows.Close()
 			return nil, err
@@ -540,17 +544,21 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 		params map[string]any
 	}
 	var jobs []job
+	var idle []job // no proxy to run them: say so instead of staying silent
 	s.eng.mu.Lock()
 	for _, h := range cfg.hosts {
-		if h.proxy == "" {
-			continue
-		}
 		for _, it := range cfg.items {
 			if !proxyTypes[it.typ] || s.pveAPIItem(it.typ, it.key) || !applies(h, it.templateID, it.hostID) {
 				continue
 			}
 			ref := itemRef{h.id, it.key}
 			if d, ok := s.eng.due[ref]; ok && now.Before(d) {
+				continue
+			}
+			if h.proxy == "" {
+				// Again in a minute: a proxy may be back before the delay is over.
+				s.eng.due[ref] = now.Add(min(time.Minute, cfg.delay(h, it.delay)))
+				idle = append(idle, job{h: h, key: it.key})
 				continue
 			}
 			s.eng.due[ref] = now.Add(cfg.delay(h, it.delay))
@@ -574,6 +582,9 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 		}
 	}
 	s.eng.mu.Unlock()
+	for _, j := range idle {
+		s.ingestValue(ctx, cfg, j.h, j.key, "", "geen monitoringproxy bereikbaar om dit te controleren", now)
+	}
 	if len(jobs) == 0 {
 		return
 	}
@@ -589,9 +600,9 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 			res, err := s.checkWith(ctx, nc, j.h.proxy, req)
 			if err != nil {
 				// The proxy of the host did not answer (stopped, or not yet
-				// moved by the assignment): one more try on another proxy,
-				// so a host does not go without values because of the proxy.
-				if other := s.otherProxy(ctx, j.h.proxy); other != "" {
+				// moved by the assignment): one more try on another proxy
+				// that may do it, so a host does not go without values because of the proxy.
+				if other := s.otherProxy(ctx, j.h); other != "" {
 					res, err = s.checkWith(ctx, nc, other, req)
 				}
 			}

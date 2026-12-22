@@ -780,6 +780,10 @@ roles:
           path: /etc/systemd/system/cf-seaweedfs.service
           template: cf-seaweedfs.service.tmpl
           notify: [service:cf-seaweedfs:restart]
+      - file:
+          path: /usr/local/lib/clusterforge/platform-seaweed.sh
+          template: platform-seaweed.sh.tmpl
+          mode: "0755"
       - service: { name: cf-seaweedfs, enabled: true, state: started }
       # Security MP-03 (21/12): app-containers bereiken SeaweedFS op de
       # andere nodes niet (DOCKER-USER; docs/cluster-contract.md).
@@ -1016,6 +1020,15 @@ roles:
           mode: "0640"
           notify: [service:keepalived:reload]
       - service: { name: keepalived, enabled: true, state: started }
+      # Storing 22/12: een node bleef na een nieuwe security.toml zonder
+      # sleutel draaien. Deze controle komt na alle andere stappen, bij elk
+      # toepassen, en herstart zelf wat nog op een oude configuratie draait
+      # (verifies: de notify's hierboven voor deze units lopen via haar).
+      - command:
+          title: SeaweedFS en de mount draaien met de huidige configuratie
+          run: /usr/local/lib/clusterforge/platform-seaweed.sh actueel
+          unless: /usr/local/lib/clusterforge/platform-seaweed.sh actueel --check
+        verifies: [cf-seaweedfs, cf-platform-mount]
       # De masters van SeaweedFS hebben een leider (hoogstens 3 minuten). Ze
       # kiezen er pas een als een meerderheid draait: een nieuwe uitrol zet
       # deze stap daarom pas als alle nodes hun software hebben (after_all).
@@ -1026,6 +1039,15 @@ roles:
             curl -fsS --max-time 3 -o /dev/null http://127.0.0.1:9333/cluster/status && exit 0;
             sleep 2; done; echo "de master van SeaweedFS antwoordt niet na 3 minuten; kijk of cf-seaweedfs op de meeste nodes draait en of ze elkaar op 9333 en 19333 bereiken (journalctl -u cf-seaweedfs)" >&2; exit 1
           unless: curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:9333/cluster/status
+        after_all: true
+      # Elke node schrijft een klein bestand naar elke node, leest het terug en
+      # ruimt het op (storing 22/12: alles stond op healthy terwijl de nodes
+      # elkaar weigerden). De eerste keer zonder wachten, daarna hoogstens
+      # 2 minuten.
+      - command:
+          title: nodes schrijven en lezen bij elkaar (SeaweedFS)
+          run: /usr/local/lib/clusterforge/platform-seaweed.sh rondgang
+          unless: CF_WACHT=0 /usr/local/lib/clusterforge/platform-seaweed.sh rondgang
         after_all: true
 
   # De camera-node (7/12): alleen de opnemer van de camera-plugin van het

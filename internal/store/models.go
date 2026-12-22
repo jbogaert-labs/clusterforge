@@ -2251,6 +2251,12 @@ type MonProxyKey struct {
 	LastSeen   *time.Time
 }
 
+type MonProxyRevokedKey struct {
+	Nkey      string
+	Name      string
+	RevokedAt time.Time
+}
+
 type MonRemedy struct {
 	ID           uuid.UUID
 	TemplateID   *uuid.UUID

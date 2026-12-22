@@ -64,6 +64,13 @@ type ValidationError struct{ Msg string }
 
 func (e *ValidationError) Error() string { return e.Msg }
 
+// StaleError is an approval of something that changed after it was shown.
+type StaleError struct{ Msg string }
+
+func (e *StaleError) Error() string { return e.Msg }
+
+func stale(format string, a ...any) error { return &StaleError{Msg: fmt.Sprintf(format, a...)} }
+
 func invalid(format string, a ...any) error { return &ValidationError{Msg: fmt.Sprintf(format, a...)} }
 
 // Tag is a Zabbix-style tag.

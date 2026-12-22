@@ -24,6 +24,8 @@ func (s *Server) monitorError(w http.ResponseWriter, r *http.Request, err error)
 	switch {
 	case errors.As(err, &ve):
 		writeError(w, http.StatusBadRequest, "invalid", ve.Msg)
+	case errors.As(err, new(*monitor.StaleError)):
+		writeError(w, http.StatusConflict, "changed", err.Error())
 	case errors.Is(err, monitor.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "niet gevonden")
 	case errors.Is(err, monitor.ErrConflict):
@@ -1379,7 +1381,11 @@ func (s *Server) ApproveMonitorProxyKey(w http.ResponseWriter, r *http.Request, 
 	if !ok {
 		return
 	}
-	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.ApproveProxyKey(r.Context(), actor, name))
+	var in gen.MonProxyKeyApproval
+	if !decode(w, r, &in) {
+		return
+	}
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.ApproveProxyKey(r.Context(), actor, name, in.Nkey))
 }
 
 func (s *Server) RevokeMonitorProxyKey(w http.ResponseWriter, r *http.Request, name string) {
@@ -1432,11 +1438,11 @@ func (s *Server) TrustMonitorSSHHostKey(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	var in gen.MonSSHHostKeyTarget
+	var in gen.MonSSHHostKeyTrust
 	if !decode(w, r, &in) {
 		return
 	}
-	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.TrustSSHHostKey(r.Context(), actor, in.Target))
+	s.monitorWrite(w, r, http.StatusNoContent, nil, s.monitor.TrustSSHHostKey(r.Context(), actor, in.Target, in.Fingerprint))
 }
 
 func (s *Server) ForgetMonitorSSHHostKey(w http.ResponseWriter, r *http.Request) {

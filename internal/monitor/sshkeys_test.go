@@ -3,6 +3,7 @@ package monitor
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"strings"
@@ -114,13 +115,23 @@ func TestSSHHostKeysCentral(t *testing.T) {
 	}
 
 	// The administrator trusts the new key; checks work again.
-	if err := s.TrustSSHHostKey(ctx, admin, "192.0.2.9:2222"); err != nil {
+	// Only the key that was shown: the target may show another one by now.
+	if err := s.TrustSSHHostKey(ctx, admin, "192.0.2.9:2222", "SHA256:ccc"); !errors.As(err, new(*StaleError)) {
+		t.Fatalf("trusted another key than the one shown: %v", err)
+	}
+	if err := s.TrustSSHHostKey(ctx, admin, "192.0.2.9:2222", ""); err == nil {
+		t.Fatal("trusted without a fingerprint")
+	}
+	if keys, _ = s.ListSSHHostKeys(ctx); keys[0].Fingerprint != "SHA256:aaa" {
+		t.Fatalf("trusted after all: %+v", keys[0])
+	}
+	if err := s.TrustSSHHostKey(ctx, admin, "192.0.2.9:2222", "SHA256:bbb"); err != nil {
 		t.Fatal(err)
 	}
 	if res := check(params); res.Value != "ok" || known() != "SHA256:bbb" {
 		t.Fatalf("after trust: %+v known %q", res, known())
 	}
-	if err := s.TrustSSHHostKey(ctx, admin, "192.0.2.9:2222"); err == nil || !strings.Contains(err.Error(), "niet veranderd") {
+	if err := s.TrustSSHHostKey(ctx, admin, "192.0.2.9:2222", "SHA256:bbb"); err == nil || !strings.Contains(err.Error(), "niet veranderd") {
 		t.Fatalf("trust without a change: %v", err)
 	}
 	if err := s.ForgetSSHHostKey(ctx, admin, "192.0.2.9:2222"); err != nil {

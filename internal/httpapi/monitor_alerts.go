@@ -81,13 +81,11 @@ func (s *Server) DeleteMonitorScript(w http.ResponseWriter, r *http.Request, id 
 
 func (s *Server) ApproveMonitorScript(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	actor, ok := s.monitorAdmin(w, r)
-	var in struct {
-		SHA256 string `json:"sha256"`
-	}
+	var in monitor.ScriptApproval
 	if !ok || !decode(w, r, &in) {
 		return
 	}
-	v, err := s.monitor.ApproveScript(r.Context(), actor, id, in.SHA256)
+	v, err := s.monitor.ApproveScript(r.Context(), actor, id, in)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
 

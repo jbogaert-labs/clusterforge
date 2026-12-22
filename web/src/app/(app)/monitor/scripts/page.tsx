@@ -57,7 +57,11 @@ export default function MonitorScriptsPage() {
   const [test, setTest] = useState<MonScript | null>(null);
   const del = useMonMutation((id: string) => monApi.deleteScript(id));
   const approve = useMonMutation((s: MonScript) =>
-    monApi.approveScript(s.id, s.sha256),
+    monApi.approveScript(s.id, {
+      sha256: s.sha256,
+      interpreter: s.interpreter,
+      privileged: s.privileged,
+    }),
   );
   return (
     <div className="space-y-6">

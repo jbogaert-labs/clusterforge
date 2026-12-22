@@ -582,12 +582,13 @@ export function useMonImportPacks() {
   });
 }
 
-// useMonMutation runs a write and refreshes everything of the plugin.
+// useMonMutation runs a write and refreshes everything of the plugin, also
+// after a refusal: what is on screen may be out of date then.
 export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => void qc.invalidateQueries({ queryKey: root }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: root }),
   });
 }
 
@@ -693,8 +694,10 @@ export const monApi = {
   updateScript: (id: string, b: MonScriptInput) =>
     call<MonScript>("PUT", `/monitor/scripts/${id}`, b),
   deleteScript: (id: string) => call<void>("DELETE", `/monitor/scripts/${id}`),
-  approveScript: (id: string, sha256: string) =>
-    call<MonScript>("POST", `/monitor/scripts/${id}/approve`, { sha256 }),
+  approveScript: (
+    id: string,
+    seen: Pick<MonScript, "sha256" | "interpreter" | "privileged">,
+  ) => call<MonScript>("POST", `/monitor/scripts/${id}/approve`, seen),
   testScript: (id: string, hostId: string, args: string[]) =>
     call<MonScriptRun>("POST", `/monitor/scripts/${id}/test`, {
       host_id: hostId,
@@ -839,10 +842,12 @@ export const monApi = {
     }),
   deleteProxy: (name: string) =>
     call<void>("DELETE", `/monitor/proxies/${encodeURIComponent(name)}`),
-  approveProxyKey: (name: string) =>
+  // Approvals send what was shown, so a change in between is refused (409).
+  approveProxyKey: (name: string, nkey: string) =>
     call<void>(
       "POST",
       `/monitor/proxy-keys/${encodeURIComponent(name)}/approve`,
+      { nkey },
     ),
   revokeProxyKey: (name: string) =>
     call<void>(
@@ -856,8 +861,8 @@ export const monApi = {
   saveWatch: (b: MonWatchInput) => call<MonWatch>("PUT", "/monitor/watch", b),
   testWatch: (nodeId: string) =>
     call<MonWatchTest>("POST", `/monitor/watch/${nodeId}/test`),
-  trustSSHHostKey: (target: string) =>
-    call<void>("POST", "/monitor/ssh-host-keys/trust", { target }),
+  trustSSHHostKey: (target: string, fingerprint: string) =>
+    call<void>("POST", "/monitor/ssh-host-keys/trust", { target, fingerprint }),
   forgetSSHHostKey: (target: string) =>
     call<void>("POST", "/monitor/ssh-host-keys/forget", { target }),
   saveSenderTLS: (hostId: string, tlsOnly: boolean) =>

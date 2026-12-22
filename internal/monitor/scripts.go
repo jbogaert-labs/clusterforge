@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -135,6 +136,11 @@ func (s *Service) scriptByName(ctx context.Context, name string) (Script, error)
 	return x, dbErr(err)
 }
 
+// scriptSame is true in the UPDATE of SaveScript when what an approval
+// covers stays the same. The row itself is compared, so an approval that
+// comes in at the same moment never carries over to other content.
+const scriptSame = `(sha256 = $6 AND interpreter = $4 AND privileged = $8)`
+
 // SaveScript adds a script (id nil) or changes one. A change of content,
 // interpreter or privilege takes the approval away.
 func (s *Service) SaveScript(ctx context.Context, actor events.Actor, id *uuid.UUID, in ScriptInput) (Script, error) {
@@ -150,18 +156,13 @@ func (s *Service) SaveScript(ctx context.Context, actor events.Actor, id *uuid.U
 			in.Name, in.Description, in.Interpreter, in.Content, sum, in.Timeout, in.Privileged).Scan(&newID)
 	} else {
 		newID = *id
-		var old Script
-		if old, err = s.script(ctx, newID); err != nil {
-			return Script{}, err
-		}
-		keep := old.Approved && old.SHA256 == sum && old.Interpreter == in.Interpreter && old.Privileged == in.Privileged
 		var tag interface{ RowsAffected() int64 }
 		tag, err = s.pool.Exec(ctx, `UPDATE mon_scripts SET name = $2, description = $3, interpreter = $4, content = $5, sha256 = $6,
 			timeout_seconds = $7, privileged = $8, updated_at = now(),
-			approved_sha256 = CASE WHEN $9 THEN approved_sha256 ELSE '' END,
-			approved_by = CASE WHEN $9 THEN approved_by ELSE '' END,
-			approved_at = CASE WHEN $9 THEN approved_at ELSE NULL END
-			WHERE id = $1`, newID, in.Name, in.Description, in.Interpreter, in.Content, sum, in.Timeout, in.Privileged, keep)
+			approved_sha256 = CASE WHEN `+scriptSame+` THEN approved_sha256 ELSE '' END,
+			approved_by = CASE WHEN `+scriptSame+` THEN approved_by ELSE '' END,
+			approved_at = CASE WHEN `+scriptSame+` THEN approved_at ELSE NULL END
+			WHERE id = $1`, newID, in.Name, in.Description, in.Interpreter, in.Content, sum, in.Timeout, in.Privileged)
 		if err == nil && tag.RowsAffected() == 0 {
 			err = ErrNotFound
 		}
@@ -173,23 +174,34 @@ func (s *Service) SaveScript(ctx context.Context, actor events.Actor, id *uuid.U
 	return s.script(ctx, newID)
 }
 
-// ApproveScript approves the current content of a script. sha256 must be
-// the hash the administrator saw, so a change in between is not approved
-// by accident.
-func (s *Service) ApproveScript(ctx context.Context, actor events.Actor, id uuid.UUID, sha256 string) (Script, error) {
-	x, err := s.script(ctx, id)
+// ScriptApproval is what the administrator saw when approving a script.
+type ScriptApproval struct {
+	SHA256      string `json:"sha256"`
+	Interpreter string `json:"interpreter"`
+	Privileged  *bool  `json:"privileged"`
+}
+
+// ApproveScript approves a script as the administrator saw it: a change of
+// content, interpreter or privilege in between is not approved.
+func (s *Service) ApproveScript(ctx context.Context, actor events.Actor, id uuid.UUID, seen ScriptApproval) (Script, error) {
+	if seen.SHA256 == "" || seen.Interpreter == "" || seen.Privileged == nil {
+		return Script{}, invalid("geef de SHA-256, de interpreter en de rechten van het script dat je goedkeurt")
+	}
+	x, err := scanScript(s.pool.QueryRow(ctx, `UPDATE mon_scripts SET approved_sha256 = sha256, approved_by = $2, approved_at = now()
+		WHERE id = $1 AND sha256 = lower($3) AND interpreter = $4 AND privileged = $5 RETURNING `+scriptCols,
+		id, actor.ID, seen.SHA256, seen.Interpreter, *seen.Privileged))
+	if errors.Is(err, pgx.ErrNoRows) {
+		if x, err = s.script(ctx, id); err != nil {
+			return x, err
+		}
+		return x, stale("het script is intussen gewijzigd; bekijk het opnieuw voor je het goedkeurt")
+	}
 	if err != nil {
 		return x, err
 	}
-	if !strings.EqualFold(sha256, x.SHA256) {
-		return x, invalid("het script is intussen gewijzigd; bekijk het opnieuw voor je het goedkeurt")
-	}
-	if _, err := s.pool.Exec(ctx, `UPDATE mon_scripts SET approved_sha256 = sha256, approved_by = $2, approved_at = now() WHERE id = $1 AND sha256 = $3`,
-		id, actor.ID, x.SHA256); err != nil {
-		return x, err
-	}
-	s.audit(ctx, actor, "mon_script", id, EventScriptApproved, map[string]any{"name": x.Name, "sha256": x.SHA256, "privileged": x.Privileged})
-	return s.script(ctx, id)
+	s.audit(ctx, actor, "mon_script", id, EventScriptApproved, map[string]any{"name": x.Name, "sha256": x.SHA256,
+		"interpreter": x.Interpreter, "privileged": x.Privileged})
+	return x, nil
 }
 
 // DeleteScript removes a script; items that use it get an error value.

@@ -452,10 +452,16 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := c.do("POST", "/api/v1/monitor/scripts", map[string]any{"name": "hello", "interpreter": "sh", "content": "echo hi"}, &sc); s != http.StatusCreated || sc.Approved {
 		t.Fatalf("create script: %d %+v", s, sc)
 	}
-	if s := c.do("POST", "/api/v1/monitor/scripts/"+sc.ID.String()+"/approve", map[string]any{"sha256": "x"}, nil); s != http.StatusBadRequest {
+	if s := c.do("POST", "/api/v1/monitor/scripts/"+sc.ID.String()+"/approve", map[string]any{"sha256": sc.SHA256}, nil); s != http.StatusBadRequest {
+		t.Fatalf("approve without interpreter and privilege: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/scripts/"+sc.ID.String()+"/approve", map[string]any{"sha256": "x", "interpreter": "sh", "privileged": false}, nil); s != http.StatusConflict {
 		t.Fatalf("approve wrong hash: %d", s)
 	}
-	if s := c.do("POST", "/api/v1/monitor/scripts/"+sc.ID.String()+"/approve", map[string]any{"sha256": sc.SHA256}, &sc); s != http.StatusOK || !sc.Approved {
+	if s := c.do("POST", "/api/v1/monitor/proxy-keys/none/approve", map[string]any{"nkey": "x"}, nil); s != http.StatusConflict {
+		t.Fatalf("approve a key that does not wait: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/scripts/"+sc.ID.String()+"/approve", map[string]any{"sha256": sc.SHA256, "interpreter": "sh", "privileged": false}, &sc); s != http.StatusOK || !sc.Approved {
 		t.Fatalf("approve: %d %+v", s, sc)
 	}
 	if s := c.do("POST", "/api/v1/monitor/scripts/"+sc.ID.String()+"/test", map[string]any{"host_id": dev.ID}, nil); s != http.StatusBadRequest {

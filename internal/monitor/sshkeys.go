@@ -119,8 +119,13 @@ func (s *Service) ListSSHHostKeys(ctx context.Context) ([]SSHHostKey, error) {
 	return out, rows.Err()
 }
 
-// TrustSSHHostKey trusts the changed key of a target, as seen last.
-func (s *Service) TrustSSHHostKey(ctx context.Context, actor events.Actor, target string) error {
+// TrustSSHHostKey trusts the changed key of a target. fingerprint is the
+// one the administrator saw: when the target showed another key since then,
+// nothing is trusted.
+func (s *Service) TrustSSHHostKey(ctx context.Context, actor events.Actor, target, fingerprint string) error {
+	if fingerprint == "" {
+		return invalid("geef de vingerafdruk die je vertrouwt")
+	}
 	var old, fp string
 	err := s.pool.QueryRow(ctx, `SELECT fingerprint, changed_fingerprint FROM mon_ssh_host_keys WHERE target = $1`, target).Scan(&old, &fp)
 	if err != nil {
@@ -129,11 +134,15 @@ func (s *Service) TrustSSHHostKey(ctx context.Context, actor events.Actor, targe
 	if fp == "" {
 		return invalid("de SSH-sleutel van %s is niet veranderd", target)
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE mon_ssh_host_keys SET fingerprint = changed_fingerprint, changed_fingerprint = '', changed_at = NULL,
-		trusted_by = $2, first_seen = now() WHERE target = $1 AND changed_fingerprint = $3`, target, actor.ID, fp); err != nil {
+	tag, err := s.pool.Exec(ctx, `UPDATE mon_ssh_host_keys SET fingerprint = changed_fingerprint, changed_fingerprint = '', changed_at = NULL,
+		trusted_by = $2, first_seen = now() WHERE target = $1 AND changed_fingerprint = $3`, target, actor.ID, fingerprint)
+	if err != nil {
 		return err
 	}
-	s.auditName(ctx, actor, "mon_ssh_host_key", target, EventSSHHostKeyTrusted, map[string]any{"old": old, "new": fp})
+	if tag.RowsAffected() == 0 {
+		return stale("%s toont intussen een andere SSH-sleutel; bekijk de lijst opnieuw", target)
+	}
+	s.auditName(ctx, actor, "mon_ssh_host_key", target, EventSSHHostKeyTrusted, map[string]any{"old": old, "new": fingerprint})
 	return nil
 }
 

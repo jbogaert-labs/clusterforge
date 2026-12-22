@@ -212,7 +212,9 @@ func (s *Service) ProxyKeyAuth(nkey, connName, remote string) (string, bool) {
 	return "", false
 }
 
-// notePending keeps an unknown key under a name that has no active key.
+// notePending keeps an unknown key under a name that has no key yet. A key
+// that already waits is never replaced: the administrator compares it with
+// the log of the proxy, and refuses it when it is the wrong one.
 func (s *Service) notePending(ctx context.Context, name, nkey, remote string) {
 	var n int
 	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM mon_proxy_keys WHERE status = 'pending'`).Scan(&n); err != nil || n >= maxPendingKeys {
@@ -220,11 +222,9 @@ func (s *Service) notePending(ctx context.Context, name, nkey, remote string) {
 	}
 	tag, err := s.pool.Exec(ctx, `INSERT INTO mon_proxy_keys (name, nkey, status, source, remote, last_seen)
 		VALUES ($1, $2, 'pending', 'connect', $3, now())
-		ON CONFLICT (name) DO UPDATE SET nkey = EXCLUDED.nkey, remote = EXCLUDED.remote, last_seen = now(), created_at = now()
-			WHERE mon_proxy_keys.status = 'pending' AND mon_proxy_keys.nkey <> EXCLUDED.nkey`, name, nkey, remote)
+		ON CONFLICT DO NOTHING`, name, nkey, remote)
 	if err != nil {
-		// The same key under another name, or the name has an active or
-		// revoked key: nothing to keep.
+		s.log.Warn("monitoring: proxysleutel bewaren mislukt", "proxy", name, "err", err)
 		return
 	}
 	if tag.RowsAffected() > 0 {
@@ -294,17 +294,21 @@ func (s *Service) ListProxyKeys(ctx context.Context) ([]ProxyKey, error) {
 	return out, rows.Err()
 }
 
-// ApproveProxyKey makes the pending key of a proxy active.
-func (s *Service) ApproveProxyKey(ctx context.Context, actor events.Actor, name string) error {
+// ApproveProxyKey makes the pending key of a proxy active. nkey is the key
+// the administrator saw: when another key waits by now, nothing is approved.
+func (s *Service) ApproveProxyKey(ctx context.Context, actor events.Actor, name, nkey string) error {
+	if nkey == "" {
+		return invalid("geef de sleutel die je goedkeurt")
+	}
 	tag, err := s.pool.Exec(ctx, `UPDATE mon_proxy_keys SET status = 'active', approved_at = now(), approved_by = $2, revoked_at = NULL
-		WHERE name = $1 AND status = 'pending'`, name, actor.ID)
+		WHERE name = $1 AND status = 'pending' AND nkey = $3`, name, actor.ID, nkey)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return invalid("geen sleutel die op goedkeuring wacht voor %s", name)
+		return stale("de sleutel van %s die je zag wacht niet meer op goedkeuring; bekijk de lijst opnieuw", name)
 	}
-	s.auditName(ctx, actor, "mon_proxy", name, EventProxyKeyApproved, nil)
+	s.auditName(ctx, actor, "mon_proxy", name, EventProxyKeyApproved, map[string]any{"nkey": nkey})
 	return nil
 }
 

@@ -10,7 +10,7 @@ import (
 
 // Version is de protocolversie. Een agent meldt die bij elke heartbeat, zodat
 // de server geen berichten stuurt die de agent niet kent.
-const Version = 75
+const Version = 76
 
 // UnitStateSince: from this version systemd.unit.discovery gives the unit
 // file state, service type, trigger and start condition of every unit, and

@@ -57,6 +57,9 @@ type engineState struct {
 	// noData are the hosts in a maintenance window without data collection:
 	// their values are dropped.
 	noData map[uuid.UUID]bool
+	// collectFrom is, per host, the last round in such a window: for the
+	// host, windows and nodata() count from then on, as after a start.
+	collectFrom map[uuid.UUID]time.Time
 	// due is when an item should be read next.
 	due map[itemRef]time.Time
 	// closed are problems closed by hand while the trigger was still in
@@ -870,6 +873,12 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 	noData := noDataHosts(maint, cfg.hosts)
 	s.eng.mu.Lock()
 	s.eng.noData = noData
+	if s.eng.collectFrom == nil {
+		s.eng.collectFrom = map[uuid.UUID]time.Time{}
+	}
+	for id := range noData {
+		s.eng.collectFrom[id] = now
+	}
 	s.eng.mu.Unlock()
 	r := &evalRound{s: s, ctx: ctx, cfg: cfg, now: now, started: started, set: set, mutes: mutes, open: open,
 		seen: map[problemKey]bool{}, jobs: jobs, maint: maint, clusterOpen: map[uuid.UUID]map[uuid.UUID]string{}, quiet: map[string]*Expr{}}

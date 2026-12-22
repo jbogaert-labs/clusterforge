@@ -68,7 +68,7 @@ func TestArgonSlotsRespectContext(t *testing.T) {
 }
 
 func TestValidTOTP(t *testing.T) {
-	key, err := newTOTPKey("jonas")
+	key, err := newTOTPKey("morgan")
 	if err != nil {
 		t.Fatal(err)
 	}

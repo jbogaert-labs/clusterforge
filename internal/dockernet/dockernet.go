@@ -4,7 +4,7 @@
 // Op jbogaertmedia waren 172.17-31 op en gaf Docker het compose-netwerk
 // cf-ondertitelaar_default het subnet 192.168.16.0/20. De node routeerde
 // daarna 192.168.16.0-192.168.31.255 (VLAN 25, 30: domotica, HA, camera)
-// via die bridge in plaats van via de gateway. Jonas maakte het netwerk met
+// via die bridge in plaats van via de gateway. De beheerder maakte het netwerk met
 // de hand opnieuw als 10.203.16.0/24 en herstartte de GPU-helper.
 // ClusterForge doet dat nu zelf, op elke node met Docker:
 //   - /etc/docker/daemon.json krijgt default-address-pools buiten

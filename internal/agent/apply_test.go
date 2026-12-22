@@ -179,7 +179,7 @@ func TestApplyUnitFileReloads(t *testing.T) {
 	}
 }
 
-// Uitvoer van apt-get update op een node van Jonas, met een kapotte bron van
+// Uitvoer van apt-get update op een node van Morgan, met een kapotte bron van
 // Zabbix naast werkende bronnen.
 const aptZabbix404 = `Hit:1 http://security.debian.org trixie-security InRelease
 Hit:2 http://deb.debian.org/debian trixie InRelease

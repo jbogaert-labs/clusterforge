@@ -14,7 +14,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/locale"
 )
 
-// Instellingen → Over & updates (plugin over-updates, Jonas 13/12) en de
+// Instellingen → Over & updates (plugin over-updates) en de
 // taal (meertaligheid, 13/12).
 
 func (s *Server) aboutReady(w http.ResponseWriter) bool {

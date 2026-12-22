@@ -320,7 +320,7 @@ type recoverParams struct {
 	ComponentID uuid.UUID `json:"component_id"`
 	// Auto: ClusterForge begon zelf, na een volledige uitval.
 	Auto bool `json:"auto"`
-	// Skip zijn de datanodes die niet antwoordden toen Jonas bevestigde; ze
+	// Skip zijn de datanodes die niet antwoordden toen de beheerder bevestigde; ze
 	// doen niet mee.
 	Skip []uuid.UUID `json:"skip,omitempty"`
 }

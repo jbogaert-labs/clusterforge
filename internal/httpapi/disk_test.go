@@ -9,9 +9,9 @@ import (
 
 func TestDiskWatch(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	c := e.client()
-	c.login("jonas", "een-lang-wachtwoord", "")
+	c.login("morgan", "een-lang-wachtwoord", "")
 
 	var st struct {
 		Warn   int      `json:"warn_pct"`

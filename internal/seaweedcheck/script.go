@@ -10,8 +10,8 @@ import (
 )
 
 // forbidden zijn de vlaggen van volume.fsck (en andere weed-commando's) die
-// iets wissen. Ze komen nooit in een script van deze plugin (opdracht Jonas
-// 8/12: nooit automatisch purge of reallyDelete); FsckScript weigert ze.
+// iets wissen. Ze komen nooit in een script van deze plugin (nooit automatisch
+// purge of reallyDelete); FsckScript weigert ze.
 var forbidden = regexp.MustCompile(`(?i)reallyDelete|forcePurg|applyPurg|purge|fs\.rm|volume\.delete|collection\.delete|fix\.replication|-doDelete`)
 
 // FsckTempDir is de map op de node voor de .idx-kopieën van volume.fsck.

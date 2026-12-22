@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	jonasID = uuid.MustParse("00000000-0000-0000-0000-00000000000a")
+	morganID = uuid.MustParse("00000000-0000-0000-0000-00000000000a")
 	web01ID = uuid.MustParse("00000000-0000-0000-0000-0000000000b1")
 	web02ID = uuid.MustParse("00000000-0000-0000-0000-0000000000b2")
 	web03ID = uuid.MustParse("00000000-0000-0000-0000-0000000000b3")
@@ -21,8 +21,8 @@ var (
 	testIDs = names{
 		byID: map[string]string{web01ID.String(): "web01", web02ID.String(): "web02", webID.String(): "webcluster-prod",
 			pveID.String(): "Thuislab"},
-		users:      map[string]string{jonasID.String(): "Jonas"},
-		byUsername: map[string]uuid.UUID{"jonas": jonasID},
+		users:      map[string]string{morganID.String(): "Morgan"},
+		byUsername: map[string]uuid.UUID{"morgan": morganID},
 	}
 )
 
@@ -31,7 +31,7 @@ func row(action, subjectType, subjectID string, payload map[string]any) store.Li
 	b, _ := json.Marshal(payload)
 	r := store.ListAuditRow{
 		ID: 1, Action: action, SubjectType: subjectType, SubjectID: subjectID, Payload: b,
-		ActorType: store.ActorTypeUser, ActorID: jonasID.String(), ActorUsername: ptr("Jonas"),
+		ActorType: store.ActorTypeUser, ActorID: morganID.String(), ActorUsername: ptr("Morgan"),
 	}
 	switch subjectType {
 	case "cluster":
@@ -54,16 +54,16 @@ func TestSummaries(t *testing.T) {
 		r    store.ListAuditRow
 		want string
 	}{
-		{row("auth.login", "user", jonasID.String(), ip), "Ingelogd vanaf 192.0.2.10"},
+		{row("auth.login", "user", morganID.String(), ip), "Ingelogd vanaf 192.0.2.10"},
 		// Backlog 64: wat Authentik aan een account veranderde.
-		{row("user.role_changed", "user", jonasID.String(), map[string]any{"from": "admin", "to": "viewer", "via": "authentik"}),
-			"Rol van Jonas: beheerder → kijker (via Authentik)"},
-		{row("user.sessions_revoked", "user", jonasID.String(), map[string]any{"username": "jonas", "count": 2, "via": "authentik", "reason": "niet meer in de groepen"}),
-			"2 sessies van Jonas beëindigd (via Authentik): niet meer in de groepen"},
+		{row("user.role_changed", "user", morganID.String(), map[string]any{"from": "admin", "to": "viewer", "via": "authentik"}),
+			"Rol van Morgan: beheerder → kijker (via Authentik)"},
+		{row("user.sessions_revoked", "user", morganID.String(), map[string]any{"username": "morgan", "count": 2, "via": "authentik", "reason": "niet meer in de groepen"}),
+			"2 sessies van Morgan beëindigd (via Authentik): niet meer in de groepen"},
 		// Het IP uit de herkomst telt ook.
-		{row("auth.totp_setup_started", "user", jonasID.String(), map[string]any{"origin": map[string]any{"ip": "192.0.2.11", "session": "deadbeef"}}),
+		{row("auth.totp_setup_started", "user", morganID.String(), map[string]any{"origin": map[string]any{"ip": "192.0.2.11", "session": "deadbeef"}}),
 			"Instellen van tweestapsverificatie gestart vanaf 192.0.2.11"},
-		{row("auth.reauth_failed", "user", jonasID.String(), map[string]any{"what": "totp_disable", "reason": "bad_password"}),
+		{row("auth.reauth_failed", "user", morganID.String(), map[string]any{"what": "totp_disable", "reason": "bad_password"}),
 			"Bevestiging mislukt bij tweestapsverificatie uitzetten: fout wachtwoord"},
 		{row("auth.rate_limited", "auth", "login", ip), "Loginlimiet bereikt vanaf 192.0.2.10"},
 		{row("audit.throttled", "audit", "agent.enroll_failed", map[string]any{"action": "agent.enroll_failed", "omitted": 12, "seconds": 60}),
@@ -96,18 +96,18 @@ func TestSummaries(t *testing.T) {
 			"Geheim auth_pass van cluster webcluster-prod opgeslagen"},
 		{row("proxmox.sync_requested", "proxmox", pveID.String(), map[string]any{"name": "Thuislab"}),
 			"Proxmox-koppeling Thuislab nu ververst"},
-		{row("auth.login_failed", "user", jonasID.String(), map[string]any{"ip": "203.0.113.5", "reason": "bad_totp"}),
-			"Mislukte inlogpoging voor Jonas (foute code voor tweestapsverificatie) vanaf 203.0.113.5"},
+		{row("auth.login_failed", "user", morganID.String(), map[string]any{"ip": "203.0.113.5", "reason": "bad_totp"}),
+			"Mislukte inlogpoging voor Morgan (foute code voor tweestapsverificatie) vanaf 203.0.113.5"},
 		{row("auth.login_failed", "user", "onbekend", map[string]any{"ip": "203.0.113.5", "reason": "unknown_user"}),
 			"Mislukte inlogpoging met een onbekende gebruikersnaam vanaf 203.0.113.5"},
 		// Een oude regel met de getypte naam van een bestaande gebruiker.
-		{row("auth.login_failed", "user", "JONAS", map[string]any{"reason": "bad_password"}), "Mislukte inlogpoging voor Jonas (fout wachtwoord)"},
-		{row("user.created", "user", jonasID.String(), map[string]any{"username": "Jonas", "role": "admin"}), "Gebruiker Jonas aangemaakt als beheerder"},
+		{row("auth.login_failed", "user", "MORGAN", map[string]any{"reason": "bad_password"}), "Mislukte inlogpoging voor Morgan (fout wachtwoord)"},
+		{row("user.created", "user", morganID.String(), map[string]any{"username": "Morgan", "role": "admin"}), "Gebruiker Morgan aangemaakt als beheerder"},
 		{row("node.created", "node", web03ID.String(), map[string]any{"hostname": "web03"}), "Node web03 toegevoegd"},
 		{row("node.created", "node", web03ID.String(), map[string]any{"hostname": "web03", "via": "enrollment"}),
 			"Node web03 toegevoegd door aanmelding van de agent"},
 		{row("cluster.updated", "cluster", webID.String(), map[string]any{"tags": map[string]any{"from": []any{}, "to": []any{"web"}},
-			"owner_ids": map[string]any{"from": []any{}, "to": []any{jonasID.String()}}}), "Cluster webcluster-prod gewijzigd: tags, owners"},
+			"owner_ids": map[string]any{"from": []any{}, "to": []any{morganID.String()}}}), "Cluster webcluster-prod gewijzigd: tags, owners"},
 		{row("node.updated", "node", web01ID.String(), map[string]any{"cluster_id": map[string]any{"from": nil, "to": webID.String()}}),
 			"Node web01 gewijzigd: cluster webcluster-prod"},
 		{row("node.updated", "node", web01ID.String(), map[string]any{"cluster_id": map[string]any{"from": webID.String(), "to": nil}}),
@@ -299,13 +299,13 @@ func TestChanges(t *testing.T) {
 	e := describe(row("cluster.updated", "cluster", webID.String(), map[string]any{
 		"environment": map[string]any{"from": "test", "to": "prod"},
 		"name":        map[string]any{"from": "Web", "to": "webcluster-prod"},
-		"owner_ids":   map[string]any{"from": []any{}, "to": []any{jonasID.String(), uuid.NewString()}},
+		"owner_ids":   map[string]any{"from": []any{}, "to": []any{morganID.String(), uuid.NewString()}},
 	}), testIDs)
 	got := []string{}
 	for _, c := range e.Changes {
 		got = append(got, c.Label+": "+c.From+" → "+c.To)
 	}
-	want := "Naam: Web → webcluster-prod | Omgeving: Test → Productie | Owners:  → Jonas, onbekende gebruiker"
+	want := "Naam: Web → webcluster-prod | Omgeving: Test → Productie | Owners:  → Morgan, onbekende gebruiker"
 	if strings.Join(got, " | ") != want {
 		t.Fatalf("wijzigingen:\n %s\n %s", strings.Join(got, " | "), want)
 	}
@@ -324,9 +324,9 @@ func TestEveryKnownActionHasASentence(t *testing.T) {
 func TestWho(t *testing.T) {
 	r := row("job.succeeded", "job", "j1", map[string]any{"title": "Herstarten: web01"})
 	r.ActorType, r.ActorID, r.ActorUsername = store.ActorTypeSystem, "", nil
-	r.JobRequestedBy, r.JobRequestedByUsername = &jonasID, ptr("Jonas")
+	r.JobRequestedBy, r.JobRequestedByUsername = &morganID, ptr("Morgan")
 	e := describe(r, testIDs)
-	if e.Actor.Name != "systeem" || e.OnBehalfOf == nil || e.OnBehalfOf.Name != "Jonas" {
+	if e.Actor.Name != "systeem" || e.OnBehalfOf == nil || e.OnBehalfOf.Name != "Morgan" {
 		t.Fatalf("namens: %+v", e)
 	}
 	r = row("node.facts_changed", "node", web01ID.String(), map[string]any{"hostname": "web01", "changed": []any{"kernel", "packages"}})

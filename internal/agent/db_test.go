@@ -318,7 +318,7 @@ func TestDBStatusRealPostgres(t *testing.T) {
 	}
 	// WITH (FORCE): de verbinding van de app kan nog open staan.
 	t.Cleanup(func() { _, _ = psql("-c", "DROP DATABASE IF EXISTS "+db+" WITH (FORCE)") })
-	if out, err := psql("-d", db, "-c", "CREATE TABLE gebruikers (naam text, wachtwoord text); INSERT INTO gebruikers VALUES ('jonas', '"+secret+"')"); err != nil {
+	if out, err := psql("-d", db, "-c", "CREATE TABLE gebruikers (naam text, wachtwoord text); INSERT INTO gebruikers VALUES ('morgan', '"+secret+"')"); err != nil {
 		t.Fatalf("tabel: %v %s", err, out)
 	}
 
@@ -367,7 +367,7 @@ func TestDBStatusRealPostgres(t *testing.T) {
 	if i < 0 || s.Databases[i].Tables != 1 || s.Databases[i].SizeBytes <= 0 {
 		t.Errorf("databases: %+v", s.Databases)
 	}
-	if b, _ := json.Marshal(res); strings.Contains(string(b), secret) || strings.Contains(string(b), "jonas") {
+	if b, _ := json.Marshal(res); strings.Contains(string(b), secret) || strings.Contains(string(b), "morgan") {
 		t.Errorf("rijen in het antwoord: %s", b)
 	}
 }
@@ -388,7 +388,7 @@ func TestDBStatusRealMariaDB(t *testing.T) {
 	}
 	const db, secret = "cf_agent_dbtest", "Sup3rGeheim-rij"
 	if out, err := maria("-e", "DROP DATABASE IF EXISTS "+db+"; CREATE DATABASE "+db+
-		"; CREATE TABLE "+db+".gebruikers (id int PRIMARY KEY, naam text, wachtwoord text); INSERT INTO "+db+".gebruikers VALUES (1, 'jonas', '"+secret+"')"); err != nil {
+		"; CREATE TABLE "+db+".gebruikers (id int PRIMARY KEY, naam text, wachtwoord text); INSERT INTO "+db+".gebruikers VALUES (1, 'morgan', '"+secret+"')"); err != nil {
 		t.Fatalf("database: %v %s", err, out)
 	}
 	t.Cleanup(func() { _, _ = maria("-e", "DROP DATABASE IF EXISTS "+db) })
@@ -430,7 +430,7 @@ func TestDBStatusRealMariaDB(t *testing.T) {
 	if i < 0 || s.Databases[i].Tables != 1 || s.Databases[i].SizeBytes <= 0 {
 		t.Errorf("databases: %+v", s.Databases)
 	}
-	if b, _ := json.Marshal(res); strings.Contains(string(b), secret) || strings.Contains(string(b), "jonas") {
+	if b, _ := json.Marshal(res); strings.Contains(string(b), secret) || strings.Contains(string(b), "morgan") {
 		t.Errorf("rijen in het antwoord: %s", b)
 	}
 }

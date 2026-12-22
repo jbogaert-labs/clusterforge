@@ -59,7 +59,7 @@ func TestRestartLoopIncident(t *testing.T) {
 	}
 }
 
-// Opdracht Jonas 1/12: een alarm voor een vastgelopen MariaDB is een
+// een alarm voor een vastgelopen MariaDB is een
 // incident tot de node weer gezond is.
 func TestDBStuckIncident(t *testing.T) {
 	pool := storetest.DB(t)

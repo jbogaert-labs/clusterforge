@@ -117,7 +117,7 @@ _ = json.NewDecoder(res.Body).Decode(&out)`,
   return { importNmap, importRun, dashboard, aiApi };
 }
 
-// dataSetGuide zijn de tabellen van /api/v1/data (Jonas 1/12, punt 1). Een
+// dataSetGuide zijn de tabellen van /api/v1/data. Een
 // Go-test kijkt na dat elke tabel hier staat.
 const dataSetGuide: [string, string][] = [
   ["clusters", tr("p.instellingen.api.elk_cluster_met_zijn_toestand")],

@@ -1,5 +1,5 @@
 -- +goose Up
--- Crashreporter (Jonas 19/12, Instellingen → Crashreporter): fouten en
+-- Crashreporter: fouten en
 -- panics van de server, gegroepeerd per vingerafdruk (zelfde bron en
 -- melding), zodat een beheerder ze kan exporteren en als bug melden op
 -- GitHub. Alle servers van een ClusterForge-cluster schrijven hier; host

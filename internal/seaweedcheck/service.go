@@ -1,4 +1,4 @@
-// Package seaweedcheck is de plugin seaweed-controle (opdracht Jonas 8/12,
+// Package seaweedcheck is de plugin seaweed-controle (
 // na 32 kapotte bestanden in het media-SeaweedFS): bestanden in de filer
 // waarvan chunks in de volumes ontbreken, op tijd zien in plaats van pas als
 // een app EIO krijgt.

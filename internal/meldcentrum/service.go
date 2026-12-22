@@ -1,5 +1,5 @@
-// Package meldcentrum is de plugin centrale-meldingen (plan Jonas 8/12):
-// één centraal meldingsysteem waarop Jonas meteen ziet of er ergens een
+// Package meldcentrum is de plugin centrale-meldingen :
+// één centraal meldingsysteem waarop de beheerder meteen ziet of er ergens een
 // brandje is.
 //
 //   - ClusterForge meldt alle infra (dienst plat, schijf, back-ups,
@@ -390,7 +390,7 @@ func (s *Service) Prepare(ctx context.Context, msgs []notify.Message) (keep, rep
 		}
 		if relayOK {
 			m.Topic, m.TopicHost = r.topic(cluster), relay.Host
-			// Beveiliging (Jonas 13/12): een eigen kanaal, welke app het
+			// Beveiliging: een eigen kanaal, welke app het
 			// ook raakt.
 			if SecurityEvent(m.Event) {
 				m.Topic = r.securityTopic()

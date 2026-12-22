@@ -17,7 +17,7 @@ func TestMediaPlatformBrowser(t *testing.T) {
 	if env := files["/etc/clusterforge/browser.env"]; !strings.Contains(env, "\nBROWSER=uit\n") {
 		t.Fatalf("standaard uit:\n%s", env)
 	}
-	if _, err := tpl.Normalize("browser_nas", "smb://jonas:geheim@192.168.10.203/media"); err == nil {
+	if _, err := tpl.Normalize("browser_nas", "smb://morgan:geheim@192.168.10.203/media"); err == nil {
 		t.Fatal("NAS-adres met wachtwoord aanvaard")
 	}
 	if _, err := tpl.Normalize("browser_nas", "smb://192.168.10.203/media sftp://nas.lan/data"); err != nil {

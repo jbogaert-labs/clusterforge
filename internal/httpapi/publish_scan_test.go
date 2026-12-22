@@ -26,7 +26,7 @@ func TestPublishScanAPI(t *testing.T) {
 		seen[p.Name] = p.Mode
 	}
 	if seen["authentik"] != "never" || seen["vaultx"] != "own_login" || seen["epgiptv"] != "except_paths" {
-		t.Errorf("uitzonderingen van Jonas: %v", seen)
+		t.Errorf("uitzonderingen van Morgan: %v", seen)
 	}
 	if s := c.do("POST", "/api/v1/publish/scan", nil, nil); s != http.StatusBadRequest {
 		t.Errorf("scannen zonder NPM: %d", s)

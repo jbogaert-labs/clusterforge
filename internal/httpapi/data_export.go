@@ -19,7 +19,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
-// Jonas 1/12, punt 1: dieper inzicht in data en flows. Naast /metrics (de
+// dieper inzicht in data en flows. Naast /metrics (de
 // stand nu, voor Prometheus) geeft /data de geschiedenis als tabellen, voor
 // Power BI, Excel of een eigen script: één rij per cluster, incident, dag,
 // taak of stroom door de firewall. Alleen lezen, met een API-token met
@@ -223,7 +223,7 @@ var dataSets = []dataSet{
 			ORDER BY d.ts, d.id`,
 	},
 	{
-		// Backlog 202: de ruis van de meldingen (Jonas 1/12, punt 3).
+		// Backlog 202: de ruis van de meldingen.
 		Name: "notify_daily", Description: "Meldingen per dag, soort en uitkomst: los gestuurd, gebundeld of tegengehouden (herhaling, gedempt, grens, stille uren).", Timed: true,
 		Columns: []string{"day", "event", "level", "outcome", "count"},
 		sql: `SELECT (date_trunc('day', ts AT TIME ZONE $3))::date::text, event, level, outcome, count(*)::bigint

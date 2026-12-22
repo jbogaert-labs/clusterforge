@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// De AI-diagnose (plugin ai-diagnose, Jonas 13/12): "enkel diagnose van het
+// De AI-diagnose (plugin ai-diagnose): "enkel diagnose van het
 // hele systeem en fixen voorstellen in 5 categorieën licht zwaar en daar fix
 // voor voorstellen met ja/nee antwoord". Ze gebruikt de toestand en de
 // wachtrij van de AI-scan (runScan met kind diagnose), maar met vijf

@@ -1,4 +1,4 @@
-// Package about is de plugin over-updates (Jonas 13/12): de pagina
+// Package about is de plugin over-updates: de pagina
 // Instellingen → Over & updates. Ze toont de versie (versie, commit,
 // builddatum), kijkt bij GitHub Releases (of Gitea/Forgejo) of er een
 // nieuwere release is en toont de release-notes, met een link naar de
@@ -382,7 +382,7 @@ func (s *Service) canUpdate(ctx context.Context, out Status) (bool, string) {
 		return false, BlockedLatest
 	case out.Managed:
 		// Beheerd door ClusterForge: niet via hier; de pagina toont de
-		// stappen in ClusterForge (Jonas 13/12).
+		// stappen in ClusterForge.
 		return false, BlockedManaged
 	case s.Self == nil:
 		return false, BlockedUnavailable

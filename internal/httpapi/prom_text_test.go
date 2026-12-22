@@ -116,9 +116,9 @@ func TestPromMetricsText(t *testing.T) {
 	ctx := context.Background()
 	e.api.loginLimiter = newIPLimiter(time.Millisecond, 1000)
 	e.api.ssoLimiter = newIPLimiter(time.Millisecond, 1000)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	for range auth.GuardUserMax {
-		e.client().login("jonas", "fout-wachtwoord", "")
+		e.client().login("morgan", "fout-wachtwoord", "")
 	}
 	var cid string
 	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment, status) VALUES ('media', 'Media "thuis"', 'generic', 'prod', 'down') RETURNING id`).Scan(&cid); err != nil {

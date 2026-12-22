@@ -392,7 +392,7 @@ function TokenList({ items }: { items: ApiToken[] }) {
   );
 }
 
-// AI-API (plugin ai, Jonas 7/12): drie niveaus, elk een vaste set scopes.
+// AI-API (plugin ai): drie niveaus, elk een vaste set scopes.
 // Een AI-token geldt altijd voor alle clusters (de AI leest het geheel).
 const aiPresets = {
   "ai-read": ["ai.read"],

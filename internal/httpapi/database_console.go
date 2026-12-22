@@ -13,7 +13,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
-// Databasebeheer (plugin databasebeheer, Jonas 19/12): een eigen query in
+// Databasebeheer (plugin databasebeheer): een eigen query in
 // de database van een cluster, met de agents van de datanodes erbij (zie
 // internal/components/dbquery.go). Alles behalve de lijst met databases is
 // alleen voor admins: een query leest de gegevens van een app.

@@ -266,7 +266,7 @@ func request(kind string, sec Secret, m Message) (string, map[string]string, []b
 		u, payload = sec.URL, teamsCard(m, body)
 	case "telegram":
 		u = "https://api.telegram.org/bot" + sec.Token + "/sendMessage"
-		// Jonas 1/12, punt 3: info komt stil binnen (geen geluid op de
+		// info komt stil binnen (geen geluid op de
 		// gsm); waarschuwingen en kritiek met geluid.
 		payload = map[string]any{"chat_id": sec.URL, "text": mark(m) + m.Title + "\n" + body + linkLine(m.Link), "disable_notification": m.Level == "info"}
 	default:
@@ -348,7 +348,7 @@ func Localize(m Message) Message {
 }
 
 // mark zet een rode cirkel voor een kritieke melding in Discord, Slack en
-// Telegram, zodat ze tussen de rest opvalt (Jonas 1/12, punt 3).
+// Telegram, zodat ze tussen de rest opvalt.
 func mark(m Message) string {
 	if m.Level == "critical" {
 		return "🔴 "

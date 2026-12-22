@@ -135,11 +135,11 @@ func TestEngine(t *testing.T) {
 	if _, ok := p["Answered"]; ok {
 		t.Fatal("Answered did not resolve")
 	}
-	if _, err := s.AckProblem(ctx, admin, nil, "jonas", p["HTTPS slow (> 0.5s)"].ID, "kijk ik na", true); err == nil {
+	if _, err := s.AckProblem(ctx, admin, nil, "morgan", p["HTTPS slow (> 0.5s)"].ID, "kijk ik na", true); err == nil {
 		t.Fatal("closed a problem whose trigger does not allow it")
 	}
-	acked, err := s.AckProblem(ctx, admin, nil, "jonas", p["HTTPS slow (> 0.5s)"].ID, "kijk ik na", false)
-	if err != nil || acked.AcknowledgedAt == nil || len(acked.Comments) != 1 || acked.Comments[0].User != "jonas" {
+	acked, err := s.AckProblem(ctx, admin, nil, "morgan", p["HTTPS slow (> 0.5s)"].ID, "kijk ik na", false)
+	if err != nil || acked.AcknowledgedAt == nil || len(acked.Comments) != 1 || acked.Comments[0].User != "morgan" {
 		t.Fatalf("ack: %+v %v", acked, err)
 	}
 
@@ -152,7 +152,7 @@ func TestEngine(t *testing.T) {
 	if _, ok := p["web-1 unreachable"]; ok {
 		t.Fatalf("still unreachable: %+v", p)
 	}
-	if _, err := s.AckProblem(ctx, admin, nil, "jonas", p["Answered"].ID, "", true); err != nil {
+	if _, err := s.AckProblem(ctx, admin, nil, "morgan", p["Answered"].ID, "", true); err != nil {
 		t.Fatal(err)
 	}
 	step(time.Minute, map[string]string{"icmpping": "1"})

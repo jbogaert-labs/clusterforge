@@ -295,7 +295,7 @@ func serve() error {
 		oidc.AllowInsecureIssuer = true
 		log.Warn("CF_OIDC_ALLOW_HTTP: an http:// SSO issuer is allowed; keys and tokens cross the network in clear text")
 	}
-	// Crashreporter (Jonas 19/12): fouten en panics uit het log, en een
+	// Crashreporter: fouten en panics uit het log, en een
 	// harde crash van de vorige keer, komen in Instellingen → Crashreporter.
 	// Ook slog.Default (taken loggen hun panics daarmee) gaat erlangs.
 	hostname, _ := os.Hostname()
@@ -468,7 +468,7 @@ func serve() error {
 	self.Version, self.Image, self.Cluster, self.Advertise = version, os.Getenv("CF_IMAGE"), os.Getenv("CF_SELF_CLUSTER"), cfg.NATSAdvertise
 	self.MasterKey, self.VMURL = cfg.MasterKey, cfg.VictoriaMetricsURL
 	self.LoadSettings()
-	// Jonas 13/12: Instellingen → Over & updates (plugin over-updates).
+	// Instellingen → Over & updates (plugin over-updates).
 	abt := about.NewService(pool, ev, log, buildInfo())
 	abt.Build.Image = self.CurrentImage()
 	abt.Self = self
@@ -595,7 +595,7 @@ func serve() error {
 	tnSvc := truenas.NewService(pool, ev, log, runner, bus)
 	aivSvc := aiverslag.NewService(pool, ev, log, runner, bus)
 	aivSvc.Version = version
-	// Plugin ai (Jonas 7/12): de AI-assistent en de AI-scan met het lokale
+	// Plugin ai: de AI-assistent en de AI-scan met het lokale
 	// model op de AI-machine, standaard uit. ClusterForge hangt er nooit
 	// van af: zonder de plugin draait er niets van.
 	aiSvc := aiops.NewService(pool, ev, log)
@@ -769,13 +769,13 @@ func serve() error {
 	dnet := dockernet.NewService(ev, log, &noderun.Runner{Bus: bus}, dkr, func(ctx context.Context, h dockerhost.Host) planner.Window {
 		return upd.WindowFor(ctx, h.ClusterID, h.Environment)
 	})
-	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, Jonas 8/12):
+	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle):
 	// wekelijks een read-only volume.fsck en het journal van weed mount.
 	swc := seaweedcheck.NewService(pool, ev, log, &noderun.Runner{Bus: bus})
-	// ModLab op één host (plugin modlab, Jonas 13/12): de geheimen van de
+	// ModLab op één host (plugin modlab): de geheimen van de
 	// .env versleuteld, als secrets.env op de host.
 	mlab := modlab.NewService(pool, ev, log, box, bus)
-	// Lokale AI op één host (plugin lokale-ai, Jonas 13/12): de geheimen,
+	// Lokale AI op één host (plugin lokale-ai): de geheimen,
 	// in /etc/lokale-ai.env via lokale-ai-ctl.sh.
 	lai := lokaleai.NewService(pool, ev, log, box, bus)
 	// VIP van buiten bereikbaar (plugin vip-bereik, incident 13/12): GARP
@@ -913,7 +913,7 @@ func serve() error {
 	ro.Changed = eval.Kick
 	ro.PVE = pvh
 	ro.Snaps = pvehost.UpdateSnapshots{S: pvh}
-	// Plugin veiligheidskopie (Jonas 7/12): Dump vooraf maakt de dumps van
+	// Plugin veiligheidskopie: Dump vooraf maakt de dumps van
 	// de databases van het cluster.
 	ro.Dumps = cmps
 	pcs := precopy.NewService(pool, log)
@@ -995,7 +995,7 @@ func serve() error {
 	dcs.Deploy, dcs.GitOps, dcs.Backups, dcs.Risk, dcs.Box, dcs.Events = dep, git, bk, rsk, box, ev
 	dcs.Components = cmps
 	dcs.Opts = docs.Opts{Usernames: cfg.DocsUsernames}
-	// Plugins (regel Jonas 6/12): de lus van een plugin die uit staat,
+	// Plugins: de lus van een plugin die uit staat,
 	// draait niet; aan- en uitzetten start of stopt hem meteen.
 	if err := plg.Load(ctx); err != nil {
 		log.Warn("plugins lezen mislukt; de standaard geldt", "err", err)

@@ -2,7 +2,7 @@
 // al is, naast wat er draait: in fase 5 de database. Een onderdeel heeft het
 // formaat van een template, maar zonder VM's; zijn spec met revisies staat
 // in cluster_components, los van de template of de baseline van het
-// cluster. Zo krijgen ook de CT's die Jonas zelf bouwde een database.
+// cluster. Zo krijgen ook de CT's die de beheerder zelf bouwde een database.
 //
 // Toepassen is een taak die de nodes een voor een doet en na elke node
 // wacht tot de database daar gezond is: bij Galera Synced, in een Primary

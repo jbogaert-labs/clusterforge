@@ -102,7 +102,7 @@ metafield() { echo "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -n 1; }
 NOT_TAKEN='^(POSTGRES_[A-Z_]*|DATABASE_URL|REDIS_URL|BACKUP_[A-Z_]*|HTTP_ALLOW_FROM)='
 # ntfy (parameter Meldingen via ntfy, 8/12): staat het in base.env, dan wint het recept.
 NTFY_KEYS='^NTFY_[A-Z_]*='
-# Met AUTH_MODE in base.env (parameter Aanmelden, Jonas 1/12) winnen het
+# Met AUTH_MODE in base.env (parameter Aanmelden) winnen het
 # aanmelden en OIDC van het recept van de overgenomen instellingen.
 AUTH_KEYS='^(AUTH_MODE|OIDC_[A-Z_]*)='
 # De taal (parameter Taal, 18/12): staat DEFAULT_LANGUAGE in base.env, dan
@@ -386,8 +386,8 @@ worker_mag() {
   if has_oud && oud_enabled; then return 1; fi
   [ -n "$(metafield "$(db_meta 2>/dev/null)" ready)" ]
 }
-# worker_start start de worker als hij hier mag en nog niet draait (Jonas
-# 1/12: na een herstart van de api bleef hij op alle nodes uit).
+# worker_start start de worker als hij hier mag en nog niet draait
+# (na een herstart van de api bleef hij op alle nodes uit).
 worker_start() {
   worker_mag || return 0
   sysctl_ is-active --quiet "$WORKER" && return 0
@@ -666,7 +666,7 @@ backup() {
 }
 # dump maakt een back-up van de database (via het db-VIP, dus vanaf elke
 # node), de eigen bestanden, de instellingen en de commit. $1 komt achter de
-# naam: -voor-update voor een nieuwe versie (Jonas 1/12).
+# naam: -voor-update voor een nieuwe versie.
 dump() {
   mkdir -p "$BACKUPS" && chmod 0700 "$BACKUPS" || fail "map $BACKUPS"
   t=$(date +%Y%m%d-%H%M%S)
@@ -688,7 +688,7 @@ dump() {
   echo "back-up klaar: $d"
 }
 
-# voor_update: de back-up vóór een nieuwe versie (Jonas 1/12). Elke node
+# voor_update: de back-up vóór een nieuwe versie. Elke node
 # maakt er een voor hij bouwt; de eerste node dumpt de database dus nog
 # vóór de nieuwe code haar migraties draait. Lukt ze niet, dan bouwt de
 # node niet en blijft de oude versie draaien.
@@ -802,7 +802,7 @@ bouwen() {
     fail "de oude cssthema draait hier op $prev; zet Versie van cssthema op die commit (andere code komt na de overname)"
   fi
   say "Versie $VERSION = $commit"
-  # Jonas 1/12: een nieuwe versie pas na een geslaagde back-up.
+  # een nieuwe versie pas na een geslaagde back-up.
   if [ -n "$prev" ] && [ "$prev" != "$commit" ]; then
     voor_update
   fi

@@ -11,9 +11,9 @@ import (
 
 func TestClusterApps(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleViewer)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleViewer)
 	c := e.client()
-	c.login("jonas", "een-lang-wachtwoord", "")
+	c.login("morgan", "een-lang-wachtwoord", "")
 	ctx := context.Background()
 	var clusterID string
 	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('media', 'Media', 'generic', 'prod') RETURNING id`).Scan(&clusterID); err != nil {

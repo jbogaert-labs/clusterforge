@@ -1,5 +1,5 @@
 // Package ollamaaccess regelt de verbinding naar Ollama op de AI-machine
-// (plugin ollama-toegang, Jonas 7/12): de nodes van een mediacluster met de
+// (plugin ollama-toegang): de nodes van een mediacluster met de
 // AI-assistent (parameter ai_assistent van de template media-platform) en,
 // met de plugin ai, ClusterForge zelf mogen naar de Ollama-poort; de rest
 // niet.

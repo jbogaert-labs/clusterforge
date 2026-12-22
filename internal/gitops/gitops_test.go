@@ -94,7 +94,7 @@ func TestParseAndCheck(t *testing.T) {
 		want           string
 	}{
 		{"yaml", "  slug: web\n", "  slug: web: www\n", web(), "regel 4, bestand: geen geldige YAML: hier mag geen tweede dubbele punt staan"},
-		{"onbekend veld", "  tags: [web]\n", "  tags: [web]\n  owner: jonas\n", web(), "regel 7, cluster.owner: onbekend veld"},
+		{"onbekend veld", "  tags: [web]\n", "  tags: [web]\n  owner: morgan\n", web(), "regel 7, cluster.owner: onbekend veld"},
 		{"dubbel", "  slug: web\n", "  slug: web\n  slug: www\n", web(), "regel 5, cluster.slug: staat twee keer in het bestand (ook op regel 4)"},
 		{"geen getal", "  node_count: 2\n", "  node_count: twee\n", web(), "regel 13, params.node_count: Aantal nodes: moet een geheel getal zijn"},
 		{"lijst als parameter", "  node_count: 2\n", "  node_count: [2]\n", web(), "regel 13, params.node_count: een parameter is één waarde"},
@@ -219,14 +219,14 @@ func TestCompareCommand(t *testing.T) {
 func TestExportRoundTrip(t *testing.T) {
 	c := web()
 	c.Description = "De website: met dubbele punt"
-	c.Spec.Target.SSHKeys = "ssh-ed25519 AAAAC3Nza jonas@laptop"
+	c.Spec.Target.SSHKeys = "ssh-ed25519 AAAAC3Nza morgan@laptop"
 	tpl, _ := templates.Get("keepalived-nginx", "1.0.0")
 	data, err := exportYAML(c, tpl, "pve-thuis")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"# Beheerd door ClusterForge GitOps", "  vip: 10.0.20.100 # ligt vast\n", "  tags: [web]\n",
-		"  description: 'De website: met dubbele punt'\n", "  proxmox: pve-thuis\n", "    - ssh-ed25519 AAAAC3Nza jonas@laptop\n"} {
+		"  description: 'De website: met dubbele punt'\n", "  proxmox: pve-thuis\n", "    - ssh-ed25519 AAAAC3Nza morgan@laptop\n"} {
 		if !strings.Contains(string(data), want) {
 			t.Fatalf("export mist %q:\n%s", want, data)
 		}
@@ -257,15 +257,15 @@ func TestExportRoundTrip(t *testing.T) {
 }
 
 func TestGitHubClient(t *testing.T) {
-	gh := ghfake.New("jonas", "infra", "tok-123")
+	gh := ghfake.New("morgan", "infra", "tok-123")
 	srv := httptest.NewServer(gh)
 	defer srv.Close()
 	ctx := context.Background()
 
-	if _, err := NewGitHub(Config{APIURL: "http://192.0.2.1", Owner: "jonas", Name: "infra", Branch: "main", Token: "x"}); err == nil {
+	if _, err := NewGitHub(Config{APIURL: "http://192.0.2.1", Owner: "morgan", Name: "infra", Branch: "main", Token: "x"}); err == nil {
 		t.Fatal("http naar een ander toestel toegestaan")
 	}
-	bad, err := NewGitHub(Config{APIURL: srv.URL, Owner: "jonas", Name: "infra", Branch: "main", Token: "fout"})
+	bad, err := NewGitHub(Config{APIURL: srv.URL, Owner: "morgan", Name: "infra", Branch: "main", Token: "fout"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,8 +273,8 @@ func TestGitHubClient(t *testing.T) {
 		t.Fatalf("fout token: %v", err)
 	}
 
-	sha := gh.Commit("Eerste versie", "Jonas", map[string]string{"clusters/web/cluster.yaml": webYAML, "README.md": "hoi\n"})
-	g, err := NewGitHub(Config{APIURL: srv.URL, Owner: "jonas", Name: "infra", Branch: "main", Token: "tok-123"})
+	sha := gh.Commit("Eerste versie", "Morgan", map[string]string{"clusters/web/cluster.yaml": webYAML, "README.md": "hoi\n"})
+	g, err := NewGitHub(Config{APIURL: srv.URL, Owner: "morgan", Name: "infra", Branch: "main", Token: "tok-123"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestGitHubClient(t *testing.T) {
 		t.Fatalf("zelfde ETag: %v", err)
 	}
 	c, err := g.Commit(ctx, sha)
-	if err != nil || c.Title() != "Eerste versie" || c.Author != "Jonas" || c.Tree == "" {
+	if err != nil || c.Title() != "Eerste versie" || c.Author != "Morgan" || c.Tree == "" {
 		t.Fatalf("commit: %+v %v", c, err)
 	}
 	tree, err := g.Tree(ctx, c.Tree)
@@ -301,7 +301,7 @@ func TestGitHubClient(t *testing.T) {
 	if err != nil || string(b) != webYAML {
 		t.Fatalf("blob: %v", err)
 	}
-	next := gh.Commit("Naam", "Jonas", map[string]string{"clusters/web/cluster.yaml": strings.Replace(webYAML, "Webcluster", "Website", 1)})
+	next := gh.Commit("Naam", "Morgan", map[string]string{"clusters/web/cluster.yaml": strings.Replace(webYAML, "Webcluster", "Website", 1)})
 	if head, _, err := g.Head(ctx, etag); err != nil || head != next {
 		t.Fatalf("nieuwe kop: %s %v", head, err)
 	}
@@ -326,12 +326,12 @@ func TestNormalizeAPIURL(t *testing.T) {
 			t.Errorf("%q: %q %v", in, got, err)
 		}
 	}
-	for _, in := range []string{"http://api.github.com", "ftp://x", "https://jonas:tok@api.github.com"} {
+	for _, in := range []string{"http://api.github.com", "ftp://x", "https://morgan:tok@api.github.com"} {
 		if _, err := NormalizeAPIURL(in); err == nil {
 			t.Errorf("%q toegestaan", in)
 		}
 	}
-	if got := FileURL("https://api.github.com", "jonas", "infra", "main", "clusters/web/cluster.yaml"); got != "https://github.com/jonas/infra/blob/main/clusters/web/cluster.yaml" {
+	if got := FileURL("https://api.github.com", "morgan", "infra", "main", "clusters/web/cluster.yaml"); got != "https://github.com/morgan/infra/blob/main/clusters/web/cluster.yaml" {
 		t.Fatal(got)
 	}
 }

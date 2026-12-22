@@ -289,7 +289,7 @@ func TestDeployNewCT(t *testing.T) {
 		target := map[string]any{
 			"proxmox_id": conn.ID, "create": "ct", "network": "static", "vlan": 199,
 			"first_ip": "10.0.20.11/24", "dns": []string{"10.0.20.1"},
-			"ssh_keys": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGJvbmFzIGtleQ jonas@laptop",
+			"ssh_keys": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGJvbmFzIGtleQ morgan@laptop",
 			"placement": []map[string]any{
 				{"role": "web", "index": 1, "vmid": 150, "cpu": 3},
 				{"role": "web", "index": 2, "address": "10.0.20.15", "memory_mib": 3072, "disk_gib": 12},
@@ -391,7 +391,7 @@ func TestDeployNewCT(t *testing.T) {
 		g, ok := pve.Guest(want.vmid)
 		if !ok || g.Name != name || g.Status != "running" || g.Config["net0"] != want.net0 || g.Config["onboot"] != "1" ||
 			g.Config["unprivileged"] != "1" || g.Config["features"] != "nesting=1" || g.Config["tags"] != "clusterforge;web" ||
-			!strings.Contains(g.Config["ssh-keys"], "root@pve1") || !strings.Contains(g.Config["ssh-keys"], "jonas@laptop") ||
+			!strings.Contains(g.Config["ssh-keys"], "root@pve1") || !strings.Contains(g.Config["ssh-keys"], "morgan@laptop") ||
 			(want.cores > 0 && g.MaxCPU != want.cores) || (want.mem > 0 && g.MaxMem != want.mem) ||
 			(want.disk != "" && !strings.Contains(g.Config["rootfs"], want.disk)) {
 			t.Fatalf("%s: %+v", name, g)

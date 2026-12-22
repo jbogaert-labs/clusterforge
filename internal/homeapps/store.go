@@ -55,7 +55,7 @@ func (s *Store) Decisions(ctx context.Context) (map[string]Decision, error) {
 }
 
 // Save werkt last_seen bij van wat nu gevonden is en ruimt op wat langer
-// dan GoneAfter weg is (behalve als Jonas er iets aan bijstuurde).
+// dan GoneAfter weg is (behalve als de beheerder er iets aan bijstuurde).
 func (s *Store) Save(ctx context.Context, now time.Time, r Result) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

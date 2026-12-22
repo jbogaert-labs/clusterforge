@@ -627,7 +627,7 @@ func (s *Server) Handler() http.Handler {
 		// 'pentest' is verplicht (allowUnscoped=false): zo kan geen enkel
 		// ongescoped of dashboard-token de inventaris lezen.
 		api.With(s.requireAPIToken, s.requireScope("pentest", false)).Get("/pentest/nodes", s.pentestNodesAPI)
-		// Jonas 13/12: de pentest-interface stuurt zijn bevindingen met
+		// de pentest-interface stuurt zijn bevindingen met
 		// hetzelfde soort token (scope pentest, nu ook schrijven, alleen
 		// dit endpoint); de AI-CVE-check weegt ze mee.
 		api.With(s.apiToken(true), s.requireScope("pentest", false)).Post("/pentest/findings", s.pentestFindingsAPI)
@@ -657,7 +657,7 @@ func (s *Server) Handler() http.Handler {
 		api.Get("/monitor/odata/{set}/{op}", s.monitorOData)
 		api.Get("/monitor/bi-files/{exportId}", s.monitorBIFile)
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
-		// Jonas 1/12, punt 1: dezelfde scope geeft de geschiedenis als
+		// dezelfde scope geeft de geschiedenis als
 		// tabellen voor Power BI of Excel.
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/data", s.dataIndex)
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/data/{set}", s.dataSetHandler)

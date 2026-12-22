@@ -46,7 +46,7 @@ const trackDir = "/etc/keepalived/conf.d"
 
 // vipSteps zijn de bestanden die keepalived nodig heeft voor de controle:
 // de vrrp_script cf_db in conf.d. keepalived.conf zelf past de agent aan
-// met DBTrack, omdat Jonas die met de hand schreef.
+// met DBTrack, omdat de beheerder die met de hand schreef.
 func vipSteps(slug, address string) []templates.Step {
 	conf := fmt.Sprintf(`# Beheerd door ClusterForge (cluster %s). Het VIP %s staat alleen op een
 # node waarvan MariaDB mag schrijven: Synced in een Primary component van

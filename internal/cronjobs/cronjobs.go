@@ -347,7 +347,7 @@ var (
 )
 
 // AgentError is een fout van de agent of de verbinding, met een zin voor
-// Jonas.
+// de beheerder.
 type AgentError struct{ Msg string }
 
 func (e *AgentError) Error() string { return e.Msg }

@@ -12,7 +12,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
-// TestRetireSources: Jonas' oude cluster db1 tot db3 met MariaDB en
+// TestRetireSources: Morgans oude cluster db1 tot db3 met MariaDB en
 // PostgreSQL is één oude server. Nextcloud verhuisde en is afgebouwd,
 // gitea verhuisde en wacht, zabbix staat er nog. De regel van Nextcloud kan
 // weg, die van Gitea nog niet.

@@ -142,7 +142,7 @@ func TestActions(t *testing.T) {
 		t.Fatal("no reminder")
 	}
 	// The acknowledgement stops it and tells both channels.
-	if _, err := s.AckProblem(ctx, admin, nil, "jonas", probID, "looking", false); err != nil {
+	if _, err := s.AckProblem(ctx, admin, nil, "morgan", probID, "looking", false); err != nil {
 		t.Fatal(err)
 	}
 	if e, n := last(EventProblemAcked); n != 1 || !e.notify || !sameSet(e.channels, []string{"phone", "mail"}) {

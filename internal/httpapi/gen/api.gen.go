@@ -12101,7 +12101,7 @@ type CronJob struct {
 	NextRun nullable.Nullable[time.Time] `json:"next_run"`
 	Nodes   []CronJobNode                `json:"nodes"`
 
-	// Package Het Debian-pakket van het bestand; leeg voor wat Jonas zelf maakte
+	// Package Het Debian-pakket van het bestand; leeg voor wat de beheerder zelf maakte
 	Package string `json:"package"`
 
 	// Schedule Vijf velden, een @-woord, hourly/daily/weekly/monthly, of de OnCalendar van een timer
@@ -21304,7 +21304,7 @@ type NotifyNoiseTitle struct {
 
 // NotifyRules defines model for NotifyRules.
 type NotifyRules struct {
-	// Bundle Jonas 1/12: meer dan 3 meldingen in één ronde die niet kritiek zijn, gaan samen in één bericht (on, standaard); off stuurt ze los
+	// Bundle meer dan 3 meldingen in één ronde die niet kritiek zijn, gaan samen in één bericht (on, standaard); off stuurt ze los
 	Bundle *NotifyRulesBundle `json:"bundle,omitempty"`
 
 	// Certificates Elke ochtend om 9 uur: certificaten die binnen een week verlopen
@@ -21351,7 +21351,7 @@ type NotifyRules struct {
 	ZabbixFrom *int `json:"zabbix_from,omitempty"`
 }
 
-// NotifyRulesBundle Jonas 1/12: meer dan 3 meldingen in één ronde die niet kritiek zijn, gaan samen in één bericht (on, standaard); off stuurt ze los
+// NotifyRulesBundle meer dan 3 meldingen in één ronde die niet kritiek zijn, gaan samen in één bericht (on, standaard); off stuurt ze los
 type NotifyRulesBundle string
 
 // NotifyRulesIncidents Laagste ernst van een incident dat een melding geeft
@@ -25151,7 +25151,7 @@ type ZabbixBoardItem struct {
 	// Itemid Leeg als key gezet is
 	Itemid string `json:"itemid"`
 
-	// Key Jonas 1/12: een item-key in plaats van een item; het item komt dan van de host die bovenaan het dashboard gekozen is, of bij een tabel van elke host
+	// Key een item-key in plaats van een item; het item komt dan van de host die bovenaan het dashboard gekozen is, of bij een tabel van elke host
 	Key *string `json:"key,omitempty"`
 
 	// Label Eigen naam in de legende; leeg is de naam uit Zabbix

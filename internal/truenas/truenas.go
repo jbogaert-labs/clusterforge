@@ -270,7 +270,7 @@ func scrubSecrets(raw json.RawMessage) json.RawMessage {
 type Call struct {
 	Method string          `json:"method"`
 	Args   json.RawMessage `json:"args"`
-	// Confirm is wat Jonas overtikte bij een gevaarlijke aanroep.
+	// Confirm is wat de beheerder overtikte bij een gevaarlijke aanroep.
 	Confirm string `json:"confirm"`
 }
 

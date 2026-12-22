@@ -17,7 +17,7 @@ const modeLabel: Record<string, { label: string; tone: "green" | "amber" | "slat
   off: { label: tr("p.firewall.ollama.firewall_niet_beheerd"), tone: "slate" },
 };
 
-// Toegang tot Ollama (plugin ollama-toegang, Jonas 7/12): de nodes van een
+// Toegang tot Ollama (plugin ollama-toegang): de nodes van een
 // mediacluster met de AI-assistent, en ClusterForge zelf met de plugin AI,
 // mogen naar de Ollama-poort op de AI-machine; de rest niet. ClusterForge
 // zet daarvoor alleen eigen firewallregels op de AI-machine en raakt Ollama

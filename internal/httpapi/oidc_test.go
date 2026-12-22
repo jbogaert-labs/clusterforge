@@ -92,10 +92,10 @@ func TestOIDCLogin(t *testing.T) {
 	// Meer aanmeldingen dan de grens per IP (koppelen telt mee).
 	e.api.loginLimiter = newIPLimiter(time.Millisecond, 1000)
 	e.api.ssoLimiter = newIPLimiter(time.Millisecond, 1000)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	e.createUser("tweede", "een-lang-wachtwoord", store.UserRoleAdmin)
 	admin := e.client()
-	if s, _, _ := admin.login("jonas", "een-lang-wachtwoord", ""); s != 200 {
+	if s, _, _ := admin.login("morgan", "een-lang-wachtwoord", ""); s != 200 {
 		t.Fatalf("login: %d", s)
 	}
 
@@ -143,10 +143,10 @@ func TestOIDCLogin(t *testing.T) {
 		t.Fatalf("oidc aan: %d %+v", s, pub2)
 	}
 
-	// Backlog 288: Jonas' Authentik-gebruiker heeft dezelfde naam als zijn
+	// Backlog 288: Morgans Authentik-gebruiker heeft dezelfde naam als zijn
 	// account, maar wordt nooit vanzelf gekoppeld.
-	jonasClaims := map[string]any{"sub": "s-jonas", "preferred_username": "Jonas", "groups": []string{"cf-admins"}, "amr": []string{"pwd", "mfa"}}
-	if loc := oidcLogin(t, e.browser(), f, "/api/v1/auth/oidc/start", jonasClaims); !strings.HasPrefix(loc, "/login?oidc_fout=") || !strings.Contains(loc, "koppel") {
+	morganClaims := map[string]any{"sub": "s-morgan", "preferred_username": "Morgan", "groups": []string{"cf-admins"}, "amr": []string{"pwd", "mfa"}}
+	if loc := oidcLogin(t, e.browser(), f, "/api/v1/auth/oidc/start", morganClaims); !strings.HasPrefix(loc, "/login?oidc_fout=") || !strings.Contains(loc, "koppel") {
 		t.Fatalf("niet gekoppeld: %q", loc)
 	}
 	// Koppelen zonder lokale sessie kan niet.
@@ -154,7 +154,7 @@ func TestOIDCLogin(t *testing.T) {
 		t.Fatalf("koppelen zonder sessie: %q", loc)
 	}
 	// Lokaal aangemeld en zelf koppelen.
-	local := oidcLinkLocal(t, e, f, "jonas", "een-lang-wachtwoord", jonasClaims)
+	local := oidcLinkLocal(t, e, f, "morgan", "een-lang-wachtwoord", morganClaims)
 	var lm struct {
 		AuthentikLinked bool `json:"authentik_linked"`
 	}
@@ -170,19 +170,19 @@ func TestOIDCLogin(t *testing.T) {
 	if s := tw.do("POST", "/api/v1/auth/oidc/link", map[string]any{"password": "een-lang-wachtwoord"}, &twStart); s != 200 {
 		t.Fatalf("tweede koppeling starten: %d", s)
 	}
-	if loc := oidcLogin(t, tw, f, twStart.URL, jonasClaims); !strings.HasPrefix(loc, "/instellingen?authentik_fout=") {
+	if loc := oidcLogin(t, tw, f, twStart.URL, morganClaims); !strings.HasPrefix(loc, "/instellingen?authentik_fout=") {
 		t.Fatalf("tweede koppeling: %q", loc)
 	}
 
-	// Jonas meldt aan via Authentik met MFA: zijn gekoppelde account.
+	// Morgan meldt aan via Authentik met MFA: zijn gekoppelde account.
 	b := e.browser()
 	if loc := oidcLogin(t, b, f, "/api/v1/auth/oidc/start?terug=/nodes", map[string]any{
-		"sub": "s-jonas", "preferred_username": "Jonas", "groups": []string{"cf-admins"}, "amr": []string{"pwd", "mfa"},
+		"sub": "s-morgan", "preferred_username": "Morgan", "groups": []string{"cf-admins"}, "amr": []string{"pwd", "mfa"},
 	}); loc != "/nodes" {
 		t.Fatalf("na login naar %q", loc)
 	}
 	var m oidcMe
-	if s := b.do("GET", "/api/v1/auth/me", nil, &m); s != 200 || m.User.Username != "jonas" || m.AuthMethod != "oidc" || !m.Mfa || m.User.Role != "admin" {
+	if s := b.do("GET", "/api/v1/auth/me", nil, &m); s != 200 || m.User.Username != "morgan" || m.AuthMethod != "oidc" || !m.Mfa || m.User.Role != "admin" {
 		t.Fatalf("me: %d %+v", s, m)
 	}
 	b.csrf = m.CsrfToken
@@ -206,7 +206,7 @@ func TestOIDCLogin(t *testing.T) {
 		t.Fatalf("reauth andere gebruiker: %q", loc)
 	}
 	if loc := oidcLogin(t, b, f, "/api/v1/auth/oidc/start?mode=reauth", map[string]any{
-		"sub": "s-jonas", "preferred_username": "jonas", "groups": []string{"cf-admins"}, "amr": []string{"pwd", "mfa"},
+		"sub": "s-morgan", "preferred_username": "morgan", "groups": []string{"cf-admins"}, "amr": []string{"pwd", "mfa"},
 	}); loc != "/login/bevestigd?ok=1" {
 		t.Fatalf("reauth: %q", loc)
 	}
@@ -273,7 +273,7 @@ func TestOIDCLogin(t *testing.T) {
 
 	// Een callback is één keer bruikbaar, en alleen in dezelfde browser.
 	x := e.browser()
-	cb := f.Authorize(t, x.location("/api/v1/auth/oidc/start"), map[string]any{"sub": "s-jonas", "preferred_username": "jonas", "groups": []string{"cf-admins"}})
+	cb := f.Authorize(t, x.location("/api/v1/auth/oidc/start"), map[string]any{"sub": "s-morgan", "preferred_username": "morgan", "groups": []string{"cf-admins"}})
 	if loc := e.browser().location(cb); !strings.HasPrefix(loc, "/login?oidc_fout=") {
 		t.Fatalf("andere browser: %q", loc)
 	}
@@ -282,7 +282,7 @@ func TestOIDCLogin(t *testing.T) {
 	}
 
 	// De lokale login blijft werken als noodweg.
-	if s, _, _ := e.client().login("jonas", "een-lang-wachtwoord", ""); s != 200 {
+	if s, _, _ := e.client().login("morgan", "een-lang-wachtwoord", ""); s != 200 {
 		t.Fatalf("lokale login: %d", s)
 	}
 
@@ -347,7 +347,7 @@ func TestOIDCLogin(t *testing.T) {
 	if s := b.do("GET", "/api/v1/auth/me", nil, nil); s != http.StatusUnauthorized {
 		t.Fatalf("Authentik-sessie na ontkoppelen: %d", s)
 	}
-	if loc := oidcLogin(t, e.browser(), f, "/api/v1/auth/oidc/start", jonasClaims); !strings.HasPrefix(loc, "/login?oidc_fout=") {
+	if loc := oidcLogin(t, e.browser(), f, "/api/v1/auth/oidc/start", morganClaims); !strings.HasPrefix(loc, "/login?oidc_fout=") {
 		t.Fatalf("na ontkoppelen weer vanzelf gekoppeld: %q", loc)
 	}
 }

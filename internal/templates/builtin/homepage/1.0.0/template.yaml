@@ -126,7 +126,7 @@ params:
 roles:
   - name: node
     network:
-      # Weer en zoeken (OPNsense-alias Homepage_weer bij Jonas).
+      # Weer en zoeken (OPNsense-alias Homepage_weer bij de beheerder).
       # Weer, zoeken en de 7 beveiligingsplugins (homepage 255bacc).
       egress_fqdn:
         - api.open-meteo.com

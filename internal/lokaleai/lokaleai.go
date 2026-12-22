@@ -1,4 +1,4 @@
-// Package lokaleai is de plugin Lokale AI (Jonas 13/12): Lokale AI (repo
+// Package lokaleai is de plugin Lokale AI: Lokale AI (repo
 // lokale-ai, de webinterface van de lokale AI-machine) op één standalone
 // host, met de template lokale-ai, of naast ModLab op dezelfde host (template
 // modlab 1.1.0+ met de parameter lokale_ai). Dit pakket beheert de geheimen

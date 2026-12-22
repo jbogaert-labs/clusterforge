@@ -123,7 +123,7 @@ func TestPGMigrateSQL(t *testing.T) {
 	}
 }
 
-// pgMigrateHosts zijn db1 met de gedeelde PostgreSQL van Jonas (bereikbaar
+// pgMigrateHosts zijn db1 met de gedeelde PostgreSQL van Morgan (bereikbaar
 // op zijn VIP .180) en nc1, de primary van het nieuwe cluster van
 // Nextcloud.
 func pgMigrateHosts(t *testing.T) (db1, nc1 *agenttest.Host, a, b *Agent) {

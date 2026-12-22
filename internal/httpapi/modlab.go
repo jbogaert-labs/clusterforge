@@ -11,7 +11,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/modlab"
 )
 
-// ModLab op één host (plugin modlab, Jonas 13/12): de geheimen van de .env.
+// ModLab op één host (plugin modlab): de geheimen van de .env.
 // De waarde gaat er alleen in; terug komen de naam en de laatste 4 tekens.
 // De pagina is web/src/app/(app)/apps/modlab.
 

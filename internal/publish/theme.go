@@ -347,7 +347,7 @@ func (t Theme) themedAdvanced(cur string, hostID int, name string, protect bool,
 	return joinBlocks(appBlock(cur), own, allowEmbed(t.render(protect, name, css, outpost), embedOrigins(cur))), replaced, true
 }
 
-// Inbedden (8/12, NPM host 42 homeassistant.jbogaert.be): Jonas haalde
+// Inbedden (8/12, NPM host 42 homeassistant.jbogaert.be): De beheerder haalde
 // X-Frame-Options weg en zette frame-ancestors 'self' https://media.jbogaert.be,
 // zodat het mediaplatform Home Assistant in een iframe kan tonen. Het
 // sjabloon draaide dat terug. Staat er op een host een frame-ancestors met

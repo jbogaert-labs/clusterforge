@@ -18,7 +18,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/updates"
 )
 
-// Plugin ai-diagnose (Jonas 13/12): de diagnose van het hele systeem met
+// Plugin ai-diagnose: de diagnose van het hele systeem met
 // vijf ernstniveaus en een Ja/Nee per fix, de kill-switch en de snapshot
 // vóór een fix. Het werk zit in internal/aiops (diagnose.go, guard.go).
 

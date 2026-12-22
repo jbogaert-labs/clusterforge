@@ -51,7 +51,7 @@ type Request struct {
 const (
 	// Blocked: zo kan het niet; de knop om uit te rollen blijft uit.
 	Blocked = "blocked"
-	// Warning: het kan, maar Jonas moet het weten.
+	// Warning: het kan, maar de beheerder moet het weten.
 	Warning = "warning"
 	// Info: goed om te weten, zonder dat er iets moet.
 	Info = "info"

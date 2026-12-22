@@ -131,7 +131,7 @@ func TestTemplatesFleet(t *testing.T) {
 		{
 			template: "generic", name: "App", slug: "app", first: "10.0.40.31/24",
 			params: map[string]any{
-				"vip": "10.0.40.101", "image": "ghcr.io/jonas/app:1.4.2", "port": 8080, "container_port": 3000, "health_path": "/health",
+				"vip": "10.0.40.101", "image": "ghcr.io/morgan/app:1.4.2", "port": 8080, "container_port": 3000, "health_path": "/health",
 			},
 			vip: "10.0.40.101",
 			// De registry-mirror (8/12) is een script met unless.
@@ -154,7 +154,7 @@ func TestTemplatesFleet(t *testing.T) {
 				"target": map[string]any{
 					"proxmox_id": conn.ID, "image_vmid": 9001, "network": "static",
 					"first_ip": tc.first, "gateway": "10.0.40.1", "dns": []string{"10.0.40.1"},
-					"ssh_keys": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGJvbmFzIGtleQ jonas@laptop",
+					"ssh_keys": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGJvbmFzIGtleQ morgan@laptop",
 				},
 				"server_url": e.srv.URL,
 			}, &res); s != http.StatusAccepted {

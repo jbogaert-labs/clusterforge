@@ -1,4 +1,4 @@
-// Package configbackup is de plugin config-back-up (Jonas 8/12): de
+// Package configbackup is de plugin config-back-up: de
 // configuratie van de nodes via de agent (op een Proxmox-host /etc/pve,
 // /etc/network/interfaces en zo verder) en van OPNsense-firewalls via de
 // API, met versies, verschil, vastzetten en terugzetten. De inhoud staat

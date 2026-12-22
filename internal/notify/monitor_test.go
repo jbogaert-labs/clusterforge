@@ -59,7 +59,7 @@ func TestMonitorActionMessages(t *testing.T) {
 		t.Fatalf("an escalation belongs to its problem: %q %v", k, m.Again)
 	}
 	e = audit.Entry{Action: "monitor.problem_acked", Payload: map[string]any{
-		"name": "db down", "host": "db-1", "severity": float64(4), "notify": true, "by": "jonas",
+		"name": "db down", "host": "db-1", "severity": float64(4), "notify": true, "by": "morgan",
 	}}
 	if m, ok := monitorMessage(e); !ok || m.Level != "info" || m.Channels != nil {
 		t.Fatalf("acked: %+v %v", m, ok)

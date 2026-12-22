@@ -689,7 +689,7 @@ func (a *Agent) sqliteBackup(ctx context.Context, db, dst string) error {
 	return a.sqliteIntegrity(ctx, dst)
 }
 
-// ensureSQLite installeert sqlite3 als het ontbreekt, zodat Jonas niets
+// ensureSQLite installeert sqlite3 als het ontbreekt, zodat de beheerder niets
 // met de hand op de NPM-nodes hoeft te zetten.
 func (a *Agent) ensureSQLite(ctx context.Context) error {
 	if _, err := a.exec(ctx, "sqlite3", "-version"); err == nil {

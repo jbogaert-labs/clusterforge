@@ -12,7 +12,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 )
 
-// Jonas 1/12, punt 3: belangrijke meldingen mogen niet meer verzuipen onder
+// belangrijke meldingen mogen niet meer verzuipen onder
 // de ruis. Daarom:
 //
 //   - Kritiek gaat altijd eerst en altijd door: niet gebundeld, niet

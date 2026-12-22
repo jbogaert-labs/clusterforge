@@ -625,7 +625,7 @@ func TestSkipGates(t *testing.T) {
 	pool := storetest.DB(t)
 	q := store.New(pool)
 	var user uuid.UUID
-	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash) VALUES ('jonas', 'x') RETURNING id`).Scan(&user); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash) VALUES ('morgan', 'x') RETURNING id`).Scan(&user); err != nil {
 		t.Fatal(err)
 	}
 	gate := make(chan struct{})

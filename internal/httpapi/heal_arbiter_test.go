@@ -19,7 +19,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/galera"
 )
 
-// zabbixHeal is het zabbix-cluster van Jonas op 20 oktober: MariaDB op
+// zabbixHeal is het zabbix-cluster van Morgan op 20 oktober: MariaDB op
 // ZabbixHa1 staat stil, ZabbixHa2 heeft nog geen MariaDB, en Zabbixproxy is
 // de scheidsrechter (garb) met zijn eigen MariaDB zonder Galera, voor de
 // Zabbix-proxy. Zelfherstel zag die toen als Galera-node: het zette

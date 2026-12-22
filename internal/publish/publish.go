@@ -136,7 +136,7 @@ type Defaults struct {
 	ManualOnly bool `json:"manual_only"`
 }
 
-// DefaultDefaults zijn de standaarden die Jonas koos (17/11): SSL,
+// DefaultDefaults zijn de standaarden die de beheerder koos (17/11): SSL,
 // websockets, exploits blokkeren, Authentik aan behalve voor apps met een
 // eigen login.
 func DefaultDefaults() Defaults {
@@ -205,7 +205,7 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if len(defaults) > 2 {
 		_ = json.Unmarshal(defaults, &st.Defaults)
 	}
-	// 8/12 Jonas: HTTP/2 is altijd de standaard (HTTP/1.1 laat in Chrome
+	// HTTP/2 is altijd de standaard (HTTP/1.1 laat in Chrome
 	// maar 6 verbindingen per site toe); een oude opgeslagen "uit" telt niet.
 	st.Defaults.HTTP2 = true
 	st.NPMHasSecret = len(st.npmSecretEnc) > 0
@@ -455,7 +455,7 @@ func (s *Service) refresh(ctx context.Context) (failed bool) {
 			}
 		}()
 	}
-	// Fase 49: alleen scannen als Jonas op Scannen klikt; niets vanzelf.
+	// Fase 49: alleen scannen als de beheerder op Scannen klikt; niets vanzelf.
 	if !st.Defaults.ManualOnly {
 		s.autoRepairAK(ctx, st)
 		s.autoPublish(ctx, st)

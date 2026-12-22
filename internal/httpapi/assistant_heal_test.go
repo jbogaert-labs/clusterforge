@@ -42,7 +42,7 @@ func runHeal(t *testing.T, e *testEnv, username, in string) (string, error) {
 	return "", nil
 }
 
-// TestAssistantHeal: bij Jonas' storing ziet de assistent met de tool heal
+// TestAssistantHeal: bij Morgans storing ziet de assistent met de tool heal
 // wat Zelfherstel vaststelde en het plan, als beheerder en als kijker, maar
 // niet de hash van het plan. Na Nu herstellen ziet hij de gelukte poging en
 // de geschiedenis van het cluster.

@@ -29,7 +29,7 @@ const (
 	PanelGauge    = "gauge"    // de laatste waarde van één item als meter
 	PanelProblems = "problems" // open problemen vanaf een ernst, eventueel van één host
 	PanelText     = "text"     // een stukje uitleg
-	// PanelTable (Jonas 1/12, punt 2): één item-key over alle hosts, de
+	// PanelTable: één item-key over alle hosts, de
 	// hoogste (of laagste) eerst, met een balk per host.
 	PanelTable = "table"
 )
@@ -52,7 +52,7 @@ const (
 
 // BoardItem is een item in een paneel, met een eigen naam voor de legende.
 //
-// Key (Jonas 1/12, punt 2) staat in plaats van ItemID: dan hangt het item af
+// Key staat in plaats van ItemID: dan hangt het item af
 // van de host die bovenaan het dashboard gekozen is (zoals een variabele in
 // Grafana), of bij een tabel van elke host.
 type BoardItem struct {

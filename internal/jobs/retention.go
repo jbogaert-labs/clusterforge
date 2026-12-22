@@ -149,7 +149,9 @@ func (r *Retention) Tick(ctx context.Context) (int64, error) {
 	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtext('cf.job_retention'))`).Scan(&got); err != nil || !got {
 		return 0, err
 	}
-	defer func() { _, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtext('cf.job_retention'))`) }()
+	defer func() {
+		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtext('cf.job_retention'))`)
+	}()
 	var keep int
 	var start time.Time
 	if err := conn.QueryRow(ctx, `SELECT keep_days, start_after FROM job_retention_settings WHERE id = 1`).Scan(&keep, &start); err != nil {

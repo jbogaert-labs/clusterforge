@@ -8,7 +8,7 @@ import (
 
 func TestSecRules(t *testing.T) {
 	p, err := check([]protocol.OPNCall{
-		{Path: "system/user/add", Body: map[string]any{"user": map[string]any{"name": "jonas", "password": "x"}}},
+		{Path: "system/user/add", Body: map[string]any{"user": map[string]any{"name": "morgan", "password": "x"}}},
 		{Path: "ipsec/pre_shared_keys/addItem", Body: map[string]any{"preSharedKey": map[string]any{"ident": "a", "Key": "geheim"}}},
 		{Path: "trust/cert/add", Body: map[string]any{"cert": map[string]any{"descr": "web", "prv_payload": "-----BEGIN"}}},
 	})
@@ -22,7 +22,7 @@ func TestSecRules(t *testing.T) {
 	if len(want) > 0 {
 		t.Fatalf("niet geheim: %v (wel: %v)", want, p.Secret)
 	}
-	if !isProtected("user", " ClusterForge") || !isProtected("group", "admins") || isProtected("user", "jonas") {
+	if !isProtected("user", " ClusterForge") || !isProtected("group", "admins") || isProtected("user", "morgan") {
 		t.Fatal("beschermd")
 	}
 }

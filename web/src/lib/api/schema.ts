@@ -1208,7 +1208,7 @@ export interface paths {
         };
         /**
          * De plugins van ClusterForge en of ze aan staan
-         * @description Regel Jonas 6/12: elke functie buiten de kern is een plugin. Staat een plugin uit, dan draaien zijn
+         * @description elke functie buiten de kern is een plugin. Staat een plugin uit, dan draaien zijn
          *     achtergrondlussen niet, geeft zijn API 404 plugin_off en staat hij niet in het menu. Zijn gegevens blijven.
          */
         get: operations["listPlugins"];
@@ -8969,7 +8969,7 @@ export interface paths {
         get: operations["getDbSelfHeal"];
         /**
          * Vastgelopen MariaDB herstellen instellen op een cluster (admin)
-         * @description Opdracht Jonas 1/12. auto (standaard): een query die op een metadata lock blijft wachten afbreken, daarna MariaDB
+         * @description auto (standaard): een query die op een metadata lock blijft wachten afbreken, daarna MariaDB
          *     op die node herstarten als de rest van het Galera-cluster zonder hem een meerderheid heeft, daarna alarm. notify:
          *     alleen het alarm. off: niets. auto zet ook de automatische mariadb-upgrade bij het starten uit en draait
          *     mariadb-upgrade zelf als de node Synced is.
@@ -9904,7 +9904,7 @@ export interface paths {
         };
         /**
          * Eén item-key over alle hosts
-         * @description Jonas 1/12, punt 2: voor het tabelpaneel van een eigen dashboard. Per host die ClusterForge kent de laatste
+         * @description voor het tabelpaneel van een eigen dashboard. Per host die ClusterForge kent de laatste
          *     waarde van deze key (alleen getallen), de hoogste eerst (of met order=asc de laagste). 30 s gecachet.
          */
         get: operations["getZabbixByKey"];
@@ -10511,7 +10511,7 @@ export interface paths {
         };
         /**
          * Wat de meldingen de laatste dagen deden, per soort
-         * @description Jonas 1/12, punt 3: hoeveel meldingen er kwamen, hoeveel los vertrokken, gebundeld werden of tegengehouden
+         * @description hoeveel meldingen er kwamen, hoeveel los vertrokken, gebundeld werden of tegengehouden
          *     (dezelfde binnen het uur, gedempt, boven de grens van 30 per uur, stille uren), en de luidste soorten.
          */
         get: operations["getNotifyNoise"];
@@ -17314,7 +17314,7 @@ export interface components {
             /** @description De service van een timer */
             unit: string;
             description: string;
-            /** @description Het Debian-pakket van het bestand; leeg voor wat Jonas zelf maakte */
+            /** @description Het Debian-pakket van het bestand; leeg voor wat de beheerder zelf maakte */
             package: string;
             /** @description Een job die ClusterForge zelf beheert */
             clusterforge: boolean;
@@ -23631,7 +23631,7 @@ export interface components {
         ZabbixBoardItem: {
             /** @description Leeg als key gezet is */
             itemid: string;
-            /** @description Jonas 1/12: een item-key in plaats van een item; het item komt dan van de host die bovenaan het dashboard gekozen is, of bij een tabel van elke host */
+            /** @description een item-key in plaats van een item; het item komt dan van de host die bovenaan het dashboard gekozen is, of bij een tabel van elke host */
             key?: string;
             /** @description Eigen naam in de legende; leeg is de naam uit Zabbix */
             label: string;
@@ -24221,7 +24221,7 @@ export interface components {
             /** @description Het adres van ClusterForge voor de link in een melding; leeg zonder link */
             link: string;
             /**
-             * @description Jonas 1/12: meer dan 3 meldingen in één ronde die niet kritiek zijn, gaan samen in één bericht (on, standaard); off stuurt ze los
+             * @description meer dan 3 meldingen in één ronde die niet kritiek zijn, gaan samen in één bericht (on, standaard); off stuurt ze los
              * @enum {string}
              */
             bundle?: "on" | "off";

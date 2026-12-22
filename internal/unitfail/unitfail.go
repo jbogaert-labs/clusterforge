@@ -1,5 +1,5 @@
 // Package unitfail meldt een dienst die langer dan een uur gefaald is
-// (opdracht Jonas 6/12). HomeAssistant3 stond van 2/12 tot 6/12 met een
+// . HomeAssistant3 stond van 2/12 tot 6/12 met een
 // gefaalde mariadb.service zonder dat er een melding kwam. Nu: elke
 // gevolgde unit die in de heartbeat failed is, krijgt een begintijd; na
 // After komt één event node.service_failed_long, dat de meldingen altijd

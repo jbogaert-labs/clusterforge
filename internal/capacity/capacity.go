@@ -1,4 +1,4 @@
-// Package capacity is de capaciteitsplanning (backlog 4, idee van Jonas):
+// Package capacity is de capaciteitsplanning (backlog 4):
 // elke dag de bezetting van de bestandssystemen van de nodes en van de
 // Proxmox-opslag, en per schijf de trend: hoeveel groeit hij per week en
 // wanneer zit hij vol. Wat binnen het gekozen aantal weken vol zit, komt

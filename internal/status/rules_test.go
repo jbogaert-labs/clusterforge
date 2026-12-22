@@ -52,6 +52,14 @@ func TestNode(t *testing.T) {
 			in.Services = map[string]string{"senpai": "inactive", "unbound": "inactive"}
 			in.EnabledServices = []string{"senpai", "unbound"}
 		}), Result{Degraded, "service unbound draait niet"}},
+		{"firewall voor containers is klaar", with(func(in *NodeInput) {
+			in.Services = map[string]string{"cf-intern-fw-db": "inactive", "cf-intern-fw-seaweedfs": "inactive"}
+			in.EnabledServices = []string{"cf-intern-fw-db", "cf-intern-fw-seaweedfs"}
+		}), Result{Healthy, ""}},
+		{"firewall voor containers mislukt", with(func(in *NodeInput) {
+			in.Services = map[string]string{"cf-intern-fw-db": "failed"}
+			in.EnabledServices = []string{"cf-intern-fw-db"}
+		}), Result{Degraded, "service cf-intern-fw-db is gefaald"}},
 		{"mislukte cronjob", with(func(in *NodeInput) {
 			in.Services = map[string]string{"cf-cron-469a87dc": "failed"}
 		}), Result{Healthy, ""}},

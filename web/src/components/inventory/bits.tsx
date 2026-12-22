@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Alert, Badge } from "@/components/ui";
 import { connections, envInfo, lifecycleInfo, statuses, type AgentSummary, type Status } from "@/lib/inventory";
-import { tr, fmtLocale } from "@/lib/tr";
+import { tr, fmtLocale, hours } from "@/lib/tr";
 
 export function EnvBadge({ env }: { env: string }) {
   const e = envInfo(env);
@@ -75,8 +75,8 @@ export function formatDuration(seconds: number) {
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
-  if (d > 0) return `${d} d ${h} u`;
-  if (h > 0) return `${h} u ${m} min`;
+  if (d > 0) return `${d} d ${hours(h)}`;
+  if (h > 0) return `${hours(h)} ${m} min`;
   return `${m} min`;
 }
 

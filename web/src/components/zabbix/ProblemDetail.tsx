@@ -10,7 +10,7 @@ import { Alert, Badge, Button, Textarea } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
 import { severityLabel, type ZabbixProblem } from "@/lib/zabbixMonitoring";
-import { tr, fmtLocale } from "@/lib/tr";
+import { tr, fmtLocale, hours } from "@/lib/tr";
 
 // Probleemdetail (backlog 5): wat er met een Zabbix-probleem al gebeurde
 // (bevestigd, berichten, ernst, gesloten, door wie en wanneer) en wat
@@ -43,7 +43,7 @@ function minutes(a: string, b: string) {
   const m = Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000);
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
-  return m % 60 ? `${h} u ${m % 60} min` : `${h} u`;
+  return m % 60 ? `${hours(h)} ${m % 60} min` : `${hours(h)}`;
 }
 
 export function ProblemDetailButton({ p }: { p: Pick<ZabbixProblem, "eventid" | "name"> }) {

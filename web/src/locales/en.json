@@ -12829,7 +12829,7 @@
   "p.monitor.proxy_shared_confirm_off": "Proxies without their own key can no longer connect afterwards, and a new proxy has to be approved here. Continue?",
   "p.monitor.proxy_shared_saved": "Proxy sign-in saved",
   "p.monitor.proxy_shared_ready": "Every active proxy has its own key. Turn the shared token off: it is then deleted.",
-  "p.monitor.proxy_shared_waiting": "Still on the shared token: {proxies}. Update them or apply the ClusterForge zelf (HA) template again; then the token can be turned off.",
+  "p.monitor.proxy_shared_waiting": "Still on the shared token: {proxies}. Update them or apply the ClusterForge itself (HA) template again; then the token can be turned off.",
   "p.monitor.proxy_key": "Key",
   "p.monitor.proxy_key_source": "Origin",
   "p.monitor.proxy_key_active": "active",
@@ -14051,5 +14051,6 @@
   "p.monitor.watch_test_intro": "The node checks ClusterForge now and sends a test message by itself to every channel, the way it would send the alarm.",
   "p.monitor.watch_test_sees": "as seen from this node",
   "p.monitor.not_applicable": "does not apply: {why}",
-  "p.monitor.latest_counts": "{items} items, {errors} with an error, {na} do not apply"
+  "p.monitor.latest_counts": "{items} items, {errors} with an error, {na} do not apply",
+  "unit.hours": "{n} h"
 }

@@ -108,3 +108,31 @@ func TestOnWritableNoDeadline(t *testing.T) {
 		t.Fatalf("ran %v, with a deadline %v", ran.Load(), deadline.Load())
 	}
 }
+
+// A database migrated by a newer server is reported as ahead.
+func TestSchemaAhead(t *testing.T) {
+	base := os.Getenv("CF_TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("CF_TEST_DATABASE_URL is niet gezet")
+	}
+	ctx := context.Background()
+	pool, err := store.Open(ctx, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := store.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	inDB, known, err := store.SchemaAhead(ctx, pool)
+	if err != nil || inDB != known {
+		t.Fatalf("up to date: %d %d %v", inDB, known, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, true)`, known+1000); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = pool.Exec(ctx, `DELETE FROM goose_db_version WHERE version_id = $1`, known+1000) }()
+	if inDB, _, err := store.SchemaAhead(ctx, pool); err != nil || inDB != known+1000 {
+		t.Fatalf("ahead: %d %v", inDB, err)
+	}
+}

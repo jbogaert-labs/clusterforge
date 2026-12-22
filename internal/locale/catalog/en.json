@@ -10934,5 +10934,7 @@
 "meldingen: te veel gebeurtenissen in één ronde; de oudste zijn overgeslagen": "notifications: too many events in one round; the oldest were skipped",
 "monitoring: gesloten probleem bewaren mislukt": "monitoring: saving a closed problem failed",
 "monitoring: gesloten probleem vergeten mislukt": "monitoring: forgetting a closed problem failed",
-"migraties na alleen-lezen klaar": "migrations after read-only done"
+"migraties na alleen-lezen klaar": "migrations after read-only done",
+"standby-image is nieuwer dan dat van de VIP-node; niet teruggezet": "standby image is newer than the one of the VIP node; not set back",
+"deze server is ouder dan het databaseschema: werk hem bij naar de versie van de andere nodes": "this server is older than the database schema: update it to the version of the other nodes"
 }

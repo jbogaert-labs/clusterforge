@@ -3,6 +3,8 @@ package selfhost
 import (
 	"context"
 	"fmt"
+	"golang.org/x/mod/semver"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -158,7 +160,15 @@ func (s *Service) CheckStandbys(ctx context.Context) error {
 		return nil
 	}
 	want := vip[0].r.Image
-	behind := lagging(want, all)
+	// Never back: a node that was off during an update and then got the
+	// VIP first runs the older version; the others keep the newer one.
+	behind := slices.DeleteFunc(lagging(want, all), func(x standbyImage) bool {
+		if olderImage(want, x.Image) {
+			s.log.Warn("standby-image is nieuwer dan dat van de VIP-node; niet teruggezet", "node", x.Hostname, "standby", x.Image, "vip", want)
+			return true
+		}
+		return false
+	})
 	if len(behind) == 0 {
 		return nil
 	}
@@ -173,6 +183,27 @@ func (s *Service) CheckStandbys(ctx context.Context) error {
 		s.alignImage(ctx, cluster, x.NodeID, x.Hostname, x.Image, want)
 	}
 	return nil
+}
+
+// olderImage says whether image a is an older release than b (both with a
+// version tag such as v0.22.0); false when either has no version.
+func olderImage(a, b string) bool {
+	va, vb := imageVersion(a), imageVersion(b)
+	return va != "" && vb != "" && semver.Compare(va, vb) < 0
+}
+
+// imageVersion gives the tag of an image as a semantic version ("v1.2.3"),
+// or "" when the tag is not one, such as a commit.
+func imageVersion(image string) string {
+	tag := image[strings.LastIndex(image, ":")+1:]
+	tag = strings.TrimSuffix(tag, "-scanner")
+	if !strings.HasPrefix(tag, "v") {
+		tag = "v" + tag
+	}
+	if !semver.IsValid(tag) {
+		return ""
+	}
+	return tag
 }
 
 // seenNode is een node met wat clusterforge-ctl.sh klaar erover zei.

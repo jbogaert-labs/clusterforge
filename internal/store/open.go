@@ -69,6 +69,20 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	return migrate(ctx, db)
 }
 
+// SchemaAhead gives the newest migration in the database and the newest
+// this server knows. A database that is ahead was migrated by a newer
+// server: this one is older than its schema (a node that missed an update,
+// or a downgrade).
+func SchemaAhead(ctx context.Context, pool *pgxpool.Pool) (inDB, known int64, err error) {
+	db := stdlib.OpenDBFromPool(pool)
+	defer func() { _ = db.Close() }()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS, goose.WithAllowOutofOrder(true))
+	if err != nil {
+		return 0, 0, err
+	}
+	return provider.GetVersions(ctx)
+}
+
 func migrate(ctx context.Context, db *sql.DB) error {
 	// Fases worden naast elkaar gebouwd en elk krijgt een eigen reeks
 	// nummers (bv. fase 32 00096-00099, fase 33 00100+). Wie eerst het image

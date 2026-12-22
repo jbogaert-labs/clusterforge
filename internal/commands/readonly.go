@@ -98,7 +98,7 @@ var readCmds = map[string]*rule{
 	// smartctl -t starts a self-test, -s/-S/-o change settings, -l scterc,N,N
 	// and -l scttempint,N set values.
 	"smartctl": {short: "aHixAcjV", shortVal: "dlnqf", long: []string{"--all", "--health", "--info", "--xall", "--attributes", "--capabilities", "--json", "--scan", "--scan-open"}, longVal: []string{"--device", "--log", "--nocheck", "--format", "--quietmode"}, operands: 1,
-		value: func(opt, val string) bool { return !((opt == "-l" || opt == "--log") && strings.Contains(val, ",")) }},
+		value: func(opt, val string) bool { return (opt != "-l" && opt != "--log") || !strings.Contains(val, ",") }},
 	// sensors -s writes limits to the chips.
 	"sensors": {short: "uAjfv", shortVal: "c", long: []string{"--no-adapter", "--fahrenheit", "--bus-list", "--version"}, longVal: []string{"--config-file"}, operands: -1},
 	// curl only fetches over http(s); every option that sends, uploads or
@@ -112,7 +112,7 @@ var readCmds = map[string]*rule{
 		},
 		value: func(opt, val string) bool {
 			// -w %output{file} writes the result to a file (curl 8.3+).
-			return !((opt == "-w" || opt == "--write-out") && strings.Contains(val, "%output{"))
+			return (opt != "-w" && opt != "--write-out") || !strings.Contains(val, "%output{")
 		}},
 	"ip": {custom: ipReadOnly},
 
@@ -243,7 +243,7 @@ func (r *rule) allows(args []string) bool {
 			if r.value != nil && !r.value(name, val) {
 				return false
 			}
-		case len(a) > 1 && a[0] == '-' && !(r.numeric && isNumber(a[1:])):
+		case len(a) > 1 && a[0] == '-' && (!r.numeric || !isNumber(a[1:])):
 			for k := 1; k < len(a); k++ {
 				c := a[k]
 				if strings.IndexByte(r.short, c) >= 0 {

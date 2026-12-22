@@ -957,7 +957,11 @@ type Step struct {
 	Notify []protocol.ServiceStep
 	// AfterAll zegt dat een nieuwe uitrol deze stap pas zet als de software
 	// op alle nodes staat (after_all), zoals wachten op een quorum.
+	// Toepassen en Drift herstellen zetten hem op het einde op elke node.
 	AfterAll bool
+	// Verifies zijn de services waarvan deze stap nakijkt of ze met de huidige
+	// configuratie draaien, en die hij zo nodig zelf herstart (verifies).
+	Verifies []string
 }
 
 type stepSpec struct {
@@ -979,8 +983,15 @@ type stepSpec struct {
 	// Een stap die op de andere nodes wacht (de SeaweedFS-masters kiezen pas
 	// een leider als een meerderheid draait), kan op node 1 dus nooit slagen.
 	// Met after_all zet de uitrol zo'n stap pas als alle nodes hun software
-	// hebben. Toepassen en Drift herstellen zetten hem gewoon op zijn plaats.
+	// hebben. Toepassen en Drift herstellen zetten hem na de laatste node, op
+	// elke node van het cluster: nodes die elkaar pas weer vertrouwen als ze
+	// allemaal de nieuwe sleutel hebben, kunnen er onderweg niet op slagen.
 	AfterAll bool `json:"after_all"`
+	// Verifies (storing 22/12) maakt van een commando een controle: ze loopt
+	// bij elk toepassen, na alle andere stappen, en faalt als een van deze
+	// services niet met de huidige configuratie draait. Ze herstart ze zelf;
+	// een notify voor deze services vervalt dan.
+	Verifies []string `json:"verifies"`
 }
 
 // iniSetSpec is een ini_set met, zoals bij een bestand, de services die
@@ -1064,6 +1075,10 @@ func (t *Template) Steps(role string, c Context) ([]Step, error) {
 		}
 		s.Title = title(s.Step)
 		s.AfterAll = spec.AfterAll
+		if len(spec.Verifies) > 0 && spec.Command == nil {
+			return nil, fmt.Errorf("stap %d: verifies kan alleen bij een command", i+1)
+		}
+		s.Verifies = spec.Verifies
 		if c := spec.Command; c != nil && c.Title != "" {
 			s.Title = c.Title
 		}

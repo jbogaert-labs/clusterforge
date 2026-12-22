@@ -713,12 +713,18 @@ func (r *runCtx) apply(ctx context.Context, st *jobs.Step, n *plannedNode, late 
 	if err != nil {
 		return err
 	}
-	steps = phaseSteps(steps, late)
+	steps = PhaseSteps(steps, late)
 	id := r.j.ID.String() + "-" + n.ID.String()
 	if late {
 		id += "-laat"
 	}
+	var as applyState
+	st.State(&as)
 	_, err = ApplySteps(ctx, r.s.bus, ApplyOptions{
+		Pending: as.Pending, SavePending: func(list []protocol.ServiceStep) error {
+			as.Pending = list
+			return st.SetState(ctx, as)
+		},
 		NodeID: n.ID, Hostname: n.Hostname, CommandID: id, Retry: 5 * r.s.Poll,
 		Logf: st.Logf, Flush: func() { _ = st.Flush(ctx) },
 	}, steps)
@@ -740,12 +746,18 @@ func (r *runCtx) lateSteps(ctx context.Context, n *plannedNode) ([]templates.Ste
 	if err != nil {
 		return nil, err
 	}
-	return phaseSteps(steps, true), nil
+	return PhaseSteps(steps, true), nil
 }
 
-// phaseSteps geeft de stappen zonder after_all (late false) of alleen die
+// applyState is de state van een stap die software zet: de herstarts die nog
+// moeten, zodat een volgende poging ze niet vergeet.
+type applyState struct {
+	Pending []protocol.ServiceStep `json:"pending,omitempty"`
+}
+
+// PhaseSteps geeft de stappen zonder after_all (late false) of alleen die
 // met after_all (late true), in hun volgorde.
-func phaseSteps(steps []templates.Step, late bool) []templates.Step {
+func PhaseSteps(steps []templates.Step, late bool) []templates.Step {
 	var out []templates.Step
 	for _, s := range steps {
 		if s.AfterAll == late {

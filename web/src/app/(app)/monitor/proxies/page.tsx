@@ -9,6 +9,7 @@ import {
   tdClass,
   thClass,
 } from "@/components/inventory/bits";
+import { OutsideWatchCard } from "@/components/monitor/OutsideWatchCard";
 import { ProxyKeysCard } from "@/components/monitor/ProxyKeysCard";
 import { SSHHostKeysCard } from "@/components/monitor/SSHHostKeysCard";
 import { toast } from "@/components/Toast";
@@ -92,6 +93,7 @@ export default function MonitorProxiesPage() {
           )}
         </QueryState>
       </Card>
+      {admin && <OutsideWatchCard />}
       <Card>
         <QueryState q={q}>
           {q.data && q.data.length === 0 ? (

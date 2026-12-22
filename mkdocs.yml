@@ -63,6 +63,7 @@ nav:
   - Monitoring data analysis: monitoring-analysis.md
   - 3D network map: monitoring-map3d.md
   - Switching over from Zabbix: monitoring-switchover.md
+  - Watch from outside ClusterForge: monitoring-outside-watch.md
   - FAQ: faq.md
   - Privacy: privacy.md
 # Internal working documents never go on the public site (and are kept out

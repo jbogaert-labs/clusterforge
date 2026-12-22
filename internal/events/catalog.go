@@ -549,6 +549,8 @@ var Known = map[string]Spec{
 	"monitor.action_saved":         {CategoryStatus, "Monitoring: alarmactie bewaard"},
 	"monitor.action_deleted":       {CategoryStatus, "Monitoring: alarmactie verwijderd"},
 	"monitor.problem_escalated":    {CategoryStatus, "Monitoring: probleem geëscaleerd"},
+	"monitor.watch_saved":          {CategoryStatus, "Monitoring: wacht buiten ClusterForge bewaard"},
+	"monitor.watch_tested":         {CategoryStatus, "Monitoring: wacht buiten ClusterForge getest"},
 	"monitor.remedy_saved":         {CategoryStatus, "Monitoring: herstel bij trigger bewaard"},
 	"monitor.remedy_deleted":       {CategoryStatus, "Monitoring: herstel bij trigger verwijderd"},
 	"monitor.remedy_resumed":       {CategoryStatus, "Monitoring: automatisch herstel hervat"},

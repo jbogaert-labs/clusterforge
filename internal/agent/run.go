@@ -155,8 +155,10 @@ type Agent struct {
 	// stateMu bewaakt StatePath; zie updateState.
 	stateMu sync.Mutex
 	faults  *Faults
-	kube    *kubeBridge
-	db      *dbState
+	// watch is the outside watch on ClusterForge (watch.go).
+	watch watcher
+	kube  *kubeBridge
+	db    *dbState
 	// cronMu bewaakt cron, wat de agent uit de journal over cron las.
 	cronMu sync.Mutex
 	// fw telt het verkeer dat ufw weggooit; fwMu laat één
@@ -288,6 +290,9 @@ func (a *Agent) Connect() error {
 	if _, err = a.nc.Subscribe(protocol.Subject(a.Config.NodeID, protocol.SubjectItems), a.onItems); err != nil {
 		return err
 	}
+	if _, err = a.nc.Subscribe(protocol.Subject(a.Config.NodeID, protocol.SubjectWatch), a.onWatch); err != nil {
+		return err
+	}
 	if _, err = a.nc.Subscribe(protocol.Subject(a.Config.NodeID, protocol.SubjectSecurity), a.onSecurity); err != nil {
 		return err
 	}
@@ -356,6 +361,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	if linux {
 		a.stuck = newStuckWatch(a.Root)
 	}
+	go a.watchLoop(ctx)
 	go a.factsLoop(ctx, factsEvery)
 	go a.metricsLoop(ctx, metricsEvery)
 	if linux {

@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/monitoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the server, its database and the monitoring work; what the outside watch reads */
+        get: operations["getMonitoringHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/openapi.yaml": {
         parameters: {
             query?: never;
@@ -2620,6 +2637,43 @@ export interface paths {
         post?: never;
         /** Remove a revoked key, so the proxy can register a new one (admin, plugin monitoring) */
         delete: operations["deleteMonitorProxyKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The outside watch - nodes that raise the alarm themselves when ClusterForge is down (admin, plugin monitoring) */
+        get: operations["getMonitorWatch"];
+        /** Choose the nodes that keep watch, the channels and when the alarm goes out (admin, plugin monitoring) */
+        put: operations["putMonitorWatch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/watch/{nodeId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let a watching node check ClusterForge and send a test message to every channel by itself (admin, plugin monitoring) */
+        post: operations["testMonitorWatch"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -25933,6 +25987,83 @@ export interface components {
             /** @description A Zabbix name pattern to map this Zabbix-only problem with */
             suggest?: string;
         };
+        MonitoringHealth: {
+            /**
+             * @description ok; stalled: no round for some minutes; off: the plugin is off; error: the database does not answer
+             * @enum {string}
+             */
+            monitoring: "ok" | "stalled" | "off" | "error";
+        };
+        MonWatchSettings: {
+            /** @description Minutes without a good answer before the alarm (2-60) */
+            after_minutes: number;
+            /** @description Send the alarm again every so many minutes while it lasts; 0 is once */
+            repeat_minutes: number;
+            /** @description Notification channel ids; empty is every channel */
+            channels: string[];
+        };
+        MonWatchInput: {
+            after_minutes: number;
+            repeat_minutes: number;
+            channels: string[];
+            nodes: string[];
+        };
+        MonWatchStatus: {
+            active: boolean;
+            hash?: string;
+            /** Format: date-time */
+            checked_at?: string;
+            /** @description The last check was good */
+            ok: boolean;
+            /** @description unreachable, http or stalled when the last check failed */
+            reason?: string;
+            /** Format: date-time */
+            down_since?: string;
+            /** Format: date-time */
+            alerted_at?: string;
+        };
+        MonWatchNode: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            /** @description The node has the current settings and channels */
+            current: boolean;
+            status: components["schemas"]["MonWatchStatus"] | null;
+            /** Format: date-time */
+            answer_at: string | null;
+            error: string;
+            /** @description Proxmox host the node runs on; empty when unknown */
+            pve_host: string;
+            /** @description That host also carries ClusterForge itself */
+            same_host: boolean;
+        };
+        MonWatchCandidate: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            pve_host: string;
+            same_host: boolean;
+            /** @description The agent must be updated first */
+            too_old: boolean;
+        };
+        MonWatch: {
+            settings: components["schemas"]["MonWatchSettings"];
+            nodes: components["schemas"]["MonWatchNode"][];
+            candidates: components["schemas"]["MonWatchCandidate"][];
+            /** @description Chosen channels that need ClusterForge itself to send (mail) */
+            skipped: string[];
+            /** @description Why the nodes cannot get a configuration */
+            error: string;
+        };
+        MonWatchDelivery: {
+            channel: string;
+            ok: boolean;
+            error?: string;
+        };
+        MonWatchTest: {
+            status: components["schemas"]["MonWatchStatus"];
+            deliveries: components["schemas"]["MonWatchDelivery"][];
+        };
         MonProblemMap: {
             /** Format: uuid */
             id: string;
@@ -28254,6 +28385,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    getMonitoringHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK, or the monitoring plugin is off */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringHealth"];
+                };
+            };
+            /** @description The database does not answer, or no monitoring round ran for some minutes */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringHealth"];
                 };
             };
         };
@@ -32724,6 +32884,82 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    getMonitorWatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonWatch"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    putMonitorWatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonWatchInput"];
+            };
+        };
+        responses: {
+            /** @description Saved, and sent to the nodes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonWatch"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    testMonitorWatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The outcome per channel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonWatchTest"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listMonitorSSHHostKeys: {

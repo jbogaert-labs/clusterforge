@@ -25,7 +25,8 @@ const (
 	// HeartbeatSeq is the ntfy sequence ID of the dead man's switch.
 	HeartbeatSeq   = "cf-monitor-deadman"
 	heartbeatEvery = time.Minute
-	engineHealth   = "engine"
+	// engineHealthKey is the key of EngineHealth in mon_settings.
+	engineHealthKey = "engine"
 )
 
 // HeartbeatFunc schedules a message on the ntfy channels after "in",
@@ -100,7 +101,7 @@ func (s *Service) roundDone(ctx context.Context, start, end time.Time) {
 		}
 	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ($1, $2)
-		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, engineHealth, js(h)); err != nil && ctx.Err() == nil {
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, engineHealthKey, js(h)); err != nil && ctx.Err() == nil {
 		s.log.Warn("monitoring: enginestatus bewaren mislukt", "err", err)
 	}
 }
@@ -110,19 +111,27 @@ func hostname() string {
 	return h
 }
 
+// engineHealth reads what the engine last wrote; nil when it never ran.
+func (s *Service) engineHealth(ctx context.Context) (*EngineHealth, error) {
+	var raw []byte
+	err := s.pool.QueryRow(ctx, `SELECT value FROM mon_settings WHERE key = $1`, engineHealthKey).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var h EngineHealth
+	unjs(raw, &h)
+	return &h, nil
+}
+
 // Health gives the self-monitoring view.
 func (s *Service) Health(ctx context.Context) (Health, error) {
 	var out Health
-	var raw []byte
-	err := s.pool.QueryRow(ctx, `SELECT value FROM mon_settings WHERE key = $1`, engineHealth).Scan(&raw)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-	case err != nil:
+	var err error
+	if out.Engine, err = s.engineHealth(ctx); err != nil {
 		return out, err
-	default:
-		var h EngineHealth
-		unjs(raw, &h)
-		out.Engine = &h
 	}
 	st, err := s.Settings(ctx)
 	if err != nil {

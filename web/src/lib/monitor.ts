@@ -216,6 +216,20 @@ export function useMonSSHHostKeys(enabled: boolean) {
   });
 }
 
+export type MonWatch = components["schemas"]["MonWatch"];
+export type MonWatchNode = components["schemas"]["MonWatchNode"];
+export type MonWatchInput = components["schemas"]["MonWatchInput"];
+export type MonWatchTest = components["schemas"]["MonWatchTest"];
+
+export function useMonWatch(enabled: boolean) {
+  return useQuery({
+    queryKey: [...root, "watch"],
+    queryFn: () => call<MonWatch>("GET", "/monitor/watch"),
+    refetchInterval: 30_000,
+    enabled,
+  });
+}
+
 export function useMonSenderTLS(hostId: string) {
   return useQuery({
     queryKey: [...root, "sender-tls", hostId],
@@ -839,6 +853,9 @@ export const monApi = {
     call<void>("DELETE", `/monitor/proxy-keys/${encodeURIComponent(name)}`),
   saveProxySecurity: (b: MonProxySecurity) =>
     call<MonProxySecurity>("PUT", "/monitor/proxy-security", b),
+  saveWatch: (b: MonWatchInput) => call<MonWatch>("PUT", "/monitor/watch", b),
+  testWatch: (nodeId: string) =>
+    call<MonWatchTest>("POST", `/monitor/watch/${nodeId}/test`),
   trustSSHHostKey: (target: string) =>
     call<void>("POST", "/monitor/ssh-host-keys/trust", { target }),
   forgetSSHHostKey: (target: string) =>

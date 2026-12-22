@@ -653,6 +653,15 @@ func serve() error {
 		}
 		return r, err
 	})
+	// Outside watch: nodes outside ClusterForge that raise the alarm
+	// themselves when ClusterForge is down.
+	mon.SetWatch(func(ctx context.Context, node uuid.UUID, req protocol.WatchRequest) (protocol.WatchResponse, error) {
+		r, err := bus.Watch(ctx, node, req)
+		if errors.Is(err, agentbus.ErrAgentOffline) {
+			return r, monitor.ErrAgentUnreachable
+		}
+		return r, err
+	}, ntf.WatchMessages, os.Getenv("CF_SELF_CLUSTER"))
 	// Stored logs (plugin monitoring-logs): the agents read the lines.
 	mon.SetLogReader(func(ctx context.Context, node uuid.UUID, src protocol.LogSource, f protocol.LogFilter) ([]protocol.LogEntry, error) {
 		r, err := bus.Logs(ctx, node, protocol.LogsRequest{Op: protocol.LogsOpRead, Source: src, Filter: f})

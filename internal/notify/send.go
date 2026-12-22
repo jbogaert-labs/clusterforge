@@ -160,6 +160,43 @@ func Target(kind, raw string) string {
 // Send stuurt één melding naar één kanaal. Een token komt nooit in de
 // foutmelding.
 func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m Message) error {
+	u, headers, b, err := request(kind, sec, m)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(b))
+	if err != nil {
+		return errors.New("ongeldig adres")
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "ClusterForge")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	if client == nil {
+		client = &http.Client{Timeout: 30 * time.Second}
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		msg := err.Error()
+		if sec.Token != "" {
+			msg = strings.ReplaceAll(msg, sec.Token, "…")
+		}
+		return errors.New(msg)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+// request builds the POST for one message to one channel: the address, the
+// extra headers and the JSON body.
+func request(kind string, sec Secret, m Message) (string, map[string]string, []byte, error) {
 	m = Localize(m)
 	body := m.Body
 	if len(body) > 1800 {
@@ -175,7 +212,7 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 	case "ntfy":
 		pu, err := url.Parse(sec.URL)
 		if err != nil {
-			return err
+			return "", nil, nil, err
 		}
 		topic := strings.Trim(pu.Path, "/")
 		if m.Topic != "" && m.TopicHost != "" && strings.EqualFold(pu.Host, m.TopicHost) {
@@ -208,7 +245,7 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 		// POST /message with the app token; priority 0-10.
 		gu, err := url.Parse(sec.URL)
 		if err != nil {
-			return err
+			return "", nil, nil, err
 		}
 		gu.Path = strings.TrimRight(gu.Path, "/") + "/message"
 		u = gu.String()
@@ -247,37 +284,7 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 		}
 	}
 	b, err := json.Marshal(payload)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(b))
-	if err != nil {
-		return errors.New("ongeldig adres")
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "ClusterForge")
-	for k, v := range headers {
-		req.Header.Set(k, v)
-	}
-	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		msg := err.Error()
-		if sec.Token != "" {
-			msg = strings.ReplaceAll(msg, sec.Token, "…")
-		}
-		return errors.New(msg)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	return nil
+	return u, headers, b, err
 }
 
 // ntfyPriority is the priority 1-5 of a message: its own, or from its level.

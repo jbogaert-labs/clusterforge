@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"sort"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,6 +53,12 @@ type Service struct {
 	// heartbeat is the dead man's switch (selfmon.go).
 	heartbeat       HeartbeatFunc
 	cancelHeartbeat func(ctx context.Context, seq string) error
+	// The outside watch (watch.go).
+	watchAsk      WatchAgentFunc
+	watchMessages WatchMessagesFunc
+	selfCluster   string
+	watchAt       time.Time
+	watchBusy     atomic.Bool
 	// agentItems reads agent items on the nodes (agentitems.go).
 	agentItems AgentItemsFunc
 	// acts caches the alert actions (actions.go).

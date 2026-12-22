@@ -10,6 +10,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Added
+
+- **Monitoring: an alarm when ClusterForge itself is down.** Under *Monitoring → Proxies → Watch from outside ClusterForge* you choose nodes that are not part of ClusterForge. Their agent checks every half minute whether the server, its database and the monitoring work, and after 5 minutes without a good answer sends the alarm itself, straight to the notification channels, and again when ClusterForge works. A *Test* button per node sends a test message the same way. The dead man's switch on ntfy stays. New `GET /api/v1/health/monitoring` and item `cf.watch.paths`; the template *ClusterForge zelf (HA)* warns when nobody would report it (shipped templates 3.8). Needs the agent update (protocol 75); migration 00293. See `docs/monitoring-outside-watch.md`.
+
 ### Fixed
 
 - **Templates: a tag moved upstream no longer blocks Apply.** The media platform, camera, ModLab and Lokale AI scripts now fetch with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag") and the update failed on every node that still had the old tag. A test now checks every shipped template for `git fetch --tags` without `--force`.

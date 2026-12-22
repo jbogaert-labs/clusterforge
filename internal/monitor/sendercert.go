@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"math/big"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/nats-io/nats.go"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/sealing"
 )
 
 // TLS for the sender protocol (security review CF-07). The binary sender
@@ -102,8 +104,12 @@ func (s *Service) senderCA(ctx context.Context) (*senderCA, error) {
 		if err := s.pool.QueryRow(ctx, `SELECT value FROM server_secrets WHERE name = $1`, senderCAKeySecret).Scan(&keyPEM); err != nil {
 			return nil, err
 		}
+		plain, err := sealer.Load().Open(string(keyPEM), sealing.ServerSecretAAD(senderCAKeySecret))
+		if err != nil {
+			return nil, fmt.Errorf("CA voor het sender-protocol: %w", err)
+		}
 		cb, _ := pem.Decode(certPEM)
-		kb, _ := pem.Decode(keyPEM)
+		kb, _ := pem.Decode([]byte(plain))
 		if cb == nil || kb == nil {
 			return nil, errors.New("CA voor het sender-protocol onleesbaar")
 		}
@@ -151,7 +157,7 @@ func (s *Service) senderCA(ctx context.Context) (*senderCA, error) {
 			return err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO server_secrets (name, value) VALUES ($1, $2) ON CONFLICT (name) DO NOTHING`,
-			senderCAKeySecret, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kder}))
+			senderCAKeySecret, []byte(sealValue(string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kder})), sealing.ServerSecretAAD(senderCAKeySecret))))
 		return err
 	})
 	if err != nil {

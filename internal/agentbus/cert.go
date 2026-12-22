@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Jonasz1996/clusterforge/internal/sealing"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
@@ -27,7 +28,7 @@ const (
 // loadOrCreateCert haalt het TLS-certificaat van NATS uit de database, en maakt
 // het bij de eerste start aan. Agents pinnen de sha256 van dit certificaat, dus
 // het blijft hetzelfde zolang de database blijft bestaan.
-func loadOrCreateCert(ctx context.Context, q *store.Queries) (tls.Certificate, string, error) {
+func loadOrCreateCert(ctx context.Context, q *store.Queries, seal *sealing.Sealer) (tls.Certificate, string, error) {
 	_, err := q.GetServerSecret(ctx, secretCert)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return tls.Certificate{}, "", err
@@ -39,7 +40,7 @@ func loadOrCreateCert(ctx context.Context, q *store.Queries) (tls.Certificate, s
 		}
 		// Bij twee servers die tegelijk starten wint de eerste; daarom
 		// hieronder opnieuw lezen.
-		if err := q.InsertServerSecret(ctx, store.InsertServerSecretParams{Name: secretKey, Value: keyPEM}); err != nil {
+		if err := q.InsertServerSecret(ctx, store.InsertServerSecretParams{Name: secretKey, Value: []byte(seal.Seal(string(keyPEM), sealing.ServerSecretAAD(secretKey)))}); err != nil {
 			return tls.Certificate{}, "", err
 		}
 		if err := q.InsertServerSecret(ctx, store.InsertServerSecretParams{Name: secretCert, Value: certPEM}); err != nil {
@@ -54,7 +55,11 @@ func loadOrCreateCert(ctx context.Context, q *store.Queries) (tls.Certificate, s
 	if err != nil {
 		return tls.Certificate{}, "", err
 	}
-	cert, err := tls.X509KeyPair(certPEM, keyPEM)
+	plain, err := seal.Open(string(keyPEM), sealing.ServerSecretAAD(secretKey))
+	if err != nil {
+		return tls.Certificate{}, "", err
+	}
+	cert, err := tls.X509KeyPair(certPEM, []byte(plain))
 	if err != nil {
 		return tls.Certificate{}, "", err
 	}

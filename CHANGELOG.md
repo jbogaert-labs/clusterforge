@@ -63,6 +63,14 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - **Monitoring: the certificate check of the website template reads the address of the site,** also with another port, and does not apply to a site without https. Values of items a host no longer has disappear after a day.
 - **Monitoring: the SeaweedFS write and read test gets enough time,** so a slow node gives its own reason instead of a timeout.
 
+### Security
+
+- **Subnet rules only switch the hosts they created.** A rule with "switch off after N days" no longer switches off hosts it only linked to, and never switches a host back on that an administrator switched off. Every switch is now an event. Existing installations recognise the hosts a rule added by their `discovered` tag; migration 00306. The subnet form now offers SNMP v3 and warns that a v1/v2c community goes to every address in the range.
+- **Limits on concurrent heavy reads.** The BI feed and the data analysis allow two requests at once per user or API token and four on the server; more get `429` with `Retry-After`.
+- **Monitoring proxies.** A proxy's server certificate only carries the names and addresses the server knows for that proxy. While the shared proxy token is allowed, it can no longer publish or subscribe on the subjects of proxies that have their own key, and the proxy keys card warns while it is on.
+- **Script items.** On Linux nodes script items run as their own system user `cf-script` with a process limit, and their arguments no longer show in the process list (agent update). On Windows, scripts run in their own protected directory and only use interpreters from fixed paths.
+- **Nagios import.** Template and command resolution is bounded in depth, size and work.
+
 ## [0.22.0] - 2026-12-21
 
 This release completes a large monitoring round: alarms that can be tested end to end, ping, website and SNMP devices in one step, richer OPNsense, Proxmox VE, PBS and database templates, service discovery, custom script items on Linux and on Windows (with the new Windows monitoring agent), discovery per subnet, data analysis and a 3D network map. It also closes most of the remaining security review findings for monitoring: every proxy signs in with its own key and no longer has database access (CF-06), SSH host keys are kept centrally (CF-14) and the sender protocol can require a certificate per host (CF-07).

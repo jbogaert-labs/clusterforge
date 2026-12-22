@@ -101,6 +101,9 @@ export type MonCompareHost = components["schemas"]["MonCompareHost"];
 export type MonCompareReport = components["schemas"]["MonCompareReport"];
 export type MonSwitchInput = components["schemas"]["MonSwitchInput"];
 export type MonSwitchReport = components["schemas"]["MonSwitchReport"];
+export type MonCompareProblem = components["schemas"]["MonCompareProblem"];
+export type MonProblemMap = components["schemas"]["MonProblemMap"];
+export type MonProblemMapInput = components["schemas"]["MonProblemMapInput"];
 export type MonActionInput = components["schemas"]["MonActionInput"];
 export type MonActionStep = components["schemas"]["MonActionStep"];
 export type MonActionTest = components["schemas"]["MonActionTest"];
@@ -574,6 +577,14 @@ export function useMonMutation<A>(fn: (a: A) => Promise<unknown>) {
   });
 }
 
+export function useMonProblemMaps(enabled: boolean) {
+  return useQuery({
+    queryKey: [...root, "problem-maps"],
+    queryFn: () => call<MonProblemMap[]>("GET", "/monitor/switchover/maps"),
+    enabled,
+  });
+}
+
 export function useMonSubnets() {
   return useQuery({
     queryKey: [...root, "subnets"],
@@ -701,6 +712,10 @@ export const monApi = {
     call<MonCompareReport>("POST", "/monitor/switchover/compare", b),
   switchHosts: (b: MonSwitchInput) =>
     call<MonSwitchReport>("POST", "/monitor/switchover", b),
+  createProblemMap: (b: MonProblemMapInput) =>
+    call<MonProblemMap>("POST", "/monitor/switchover/maps", b),
+  deleteProblemMap: (id: string) =>
+    call<void>("DELETE", `/monitor/switchover/maps/${id}`),
   createAction: (b: MonActionInput) =>
     call<MonAction>("POST", "/monitor/actions", b),
   updateAction: (id: string, b: MonActionInput) =>

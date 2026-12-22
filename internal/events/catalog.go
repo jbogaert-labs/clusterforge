@@ -491,6 +491,8 @@ var Known = map[string]Spec{
 	"monitor.script_deleted":       {CategoryStatus, "Monitoring: script verwijderd"},
 	"monitor.subnet_rule_saved":    {CategoryStatus, "Monitoring: subnetregel bewaard"},
 	"monitor.subnet_rule_deleted":  {CategoryStatus, "Monitoring: subnetregel verwijderd"},
+	"monitor.problem_map_saved":    {CategoryStatus, "Monitoring: probleemkoppeling bewaard"},
+	"monitor.problem_map_deleted":  {CategoryStatus, "Monitoring: probleemkoppeling verwijderd"},
 	"monitor.subnet_host_added":    {CategoryStatus, "Monitoring: host gevonden in subnet toegevoegd"},
 	"monitor.agent_key_created":    {CategoryStatus, "Monitoring: sleutel monitoringagent gemaakt"},
 	"monitor.agent_key_deleted":    {CategoryStatus, "Monitoring: sleutel monitoringagent ingetrokken"},

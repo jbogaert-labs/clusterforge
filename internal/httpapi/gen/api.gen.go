@@ -18526,11 +18526,23 @@ type MonCompareHost struct {
 
 // MonCompareProblem defines model for MonCompareProblem.
 type MonCompareProblem struct {
-	Cf       bool                         `json:"cf"`
+	Cf bool `json:"cf"`
+
+	// CfName The ClusterForge problem a mapping rule matched to this Zabbix problem
+	CfName *string `json:"cf_name,omitempty"`
+
+	// Ignored A Zabbix problem that does not hold the host back (ignored by a rule
+	Ignored *bool `json:"ignored,omitempty"`
+
+	// MapId The mapping rule that matched or ignored this problem
+	MapId    *openapi_types.UUID          `json:"map_id,omitempty"`
 	Name     string                       `json:"name"`
 	Severity int                          `json:"severity"`
 	Since    nullable.Nullable[time.Time] `json:"since"`
-	Zabbix   bool                         `json:"zabbix"`
+
+	// Suggest A Zabbix name pattern to map this Zabbix-only problem with
+	Suggest *string `json:"suggest,omitempty"`
+	Zabbix  bool    `json:"zabbix"`
 }
 
 // MonCompareReport defines model for MonCompareReport.
@@ -19800,6 +19812,29 @@ type MonProblemComment struct {
 	Closed  bool      `json:"closed"`
 	Message string    `json:"message"`
 	User    string    `json:"user"`
+}
+
+// MonProblemMap defines model for MonProblemMap.
+type MonProblemMap struct {
+	// Cf ClusterForge problem name pattern; empty when ignore is set
+	Cf        string             `json:"cf"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Ignore The Zabbix problem does not need a ClusterForge counterpart
+	Ignore bool   `json:"ignore"`
+	Note   string `json:"note"`
+
+	// Zabbix Zabbix problem name pattern; * stands for any text
+	Zabbix string `json:"zabbix"`
+}
+
+// MonProblemMapInput defines model for MonProblemMapInput.
+type MonProblemMapInput struct {
+	Cf     *string `json:"cf,omitempty"`
+	Ignore *bool   `json:"ignore,omitempty"`
+	Note   *string `json:"note,omitempty"`
+	Zabbix string  `json:"zabbix"`
 }
 
 // MonProblemPair defines model for MonProblemPair.
@@ -27994,6 +28029,12 @@ type SwitchMonitorHostsJSONRequestBody = MonSwitchInput
 // CompareMonitorWithZabbixJSONRequestBody defines body for CompareMonitorWithZabbix for application/json ContentType.
 type CompareMonitorWithZabbixJSONRequestBody = MonHostSelection
 
+// CreateMonitorProblemMapJSONRequestBody defines body for CreateMonitorProblemMap for application/json ContentType.
+type CreateMonitorProblemMapJSONRequestBody = MonProblemMapInput
+
+// UpdateMonitorProblemMapJSONRequestBody defines body for UpdateMonitorProblemMap for application/json ContentType.
+type UpdateMonitorProblemMapJSONRequestBody = MonProblemMapInput
+
 // CreateMonitorTemplateJSONRequestBody defines body for CreateMonitorTemplate for application/json ContentType.
 type CreateMonitorTemplateJSONRequestBody = MonTemplateInput
 
@@ -30078,6 +30119,18 @@ type ServerInterface interface {
 	// CompareMonitorWithZabbix Compare the open problems and fresh values of Zabbix and ClusterForge per host, for a selection of hosts; writes nothing (admin, plugin monitoring)
 	// (POST /monitor/switchover/compare)
 	CompareMonitorWithZabbix(w http.ResponseWriter, r *http.Request)
+	// ListMonitorProblemMaps The rules that map Zabbix problems to ClusterForge problems for the switchover comparison (admin, plugin monitoring)
+	// (GET /monitor/switchover/maps)
+	ListMonitorProblemMaps(w http.ResponseWriter, r *http.Request)
+	// CreateMonitorProblemMap Map a Zabbix problem (name pattern, * for any text) to ClusterForge problems, or mark it as not needed for the switchover (admin, plugin monitoring)
+	// (POST /monitor/switchover/maps)
+	CreateMonitorProblemMap(w http.ResponseWriter, r *http.Request)
+	// DeleteMonitorProblemMap Remove a problem mapping rule (admin, plugin monitoring)
+	// (DELETE /monitor/switchover/maps/{mapId})
+	DeleteMonitorProblemMap(w http.ResponseWriter, r *http.Request, mapId openapi_types.UUID)
+	// UpdateMonitorProblemMap Change a problem mapping rule (admin, plugin monitoring)
+	// (PUT /monitor/switchover/maps/{mapId})
+	UpdateMonitorProblemMap(w http.ResponseWriter, r *http.Request, mapId openapi_types.UUID)
 	// ListMonitorTemplates Monitoring templates with their counts (plugin monitoring)
 	// (GET /monitor/templates)
 	ListMonitorTemplates(w http.ResponseWriter, r *http.Request)
@@ -34413,6 +34466,30 @@ func (_ Unimplemented) SwitchMonitorHosts(w http.ResponseWriter, r *http.Request
 // CompareMonitorWithZabbix Compare the open problems and fresh values of Zabbix and ClusterForge per host, for a selection of hosts; writes nothing (admin, plugin monitoring)
 // (POST /monitor/switchover/compare)
 func (_ Unimplemented) CompareMonitorWithZabbix(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMonitorProblemMaps The rules that map Zabbix problems to ClusterForge problems for the switchover comparison (admin, plugin monitoring)
+// (GET /monitor/switchover/maps)
+func (_ Unimplemented) ListMonitorProblemMaps(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMonitorProblemMap Map a Zabbix problem (name pattern, * for any text) to ClusterForge problems, or mark it as not needed for the switchover (admin, plugin monitoring)
+// (POST /monitor/switchover/maps)
+func (_ Unimplemented) CreateMonitorProblemMap(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMonitorProblemMap Remove a problem mapping rule (admin, plugin monitoring)
+// (DELETE /monitor/switchover/maps/{mapId})
+func (_ Unimplemented) DeleteMonitorProblemMap(w http.ResponseWriter, r *http.Request, mapId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMonitorProblemMap Change a problem mapping rule (admin, plugin monitoring)
+// (PUT /monitor/switchover/maps/{mapId})
+func (_ Unimplemented) UpdateMonitorProblemMap(w http.ResponseWriter, r *http.Request, mapId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -51151,6 +51228,86 @@ func (siw *ServerInterfaceWrapper) CompareMonitorWithZabbix(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// ListMonitorProblemMaps operation middleware
+func (siw *ServerInterfaceWrapper) ListMonitorProblemMaps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMonitorProblemMaps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMonitorProblemMap operation middleware
+func (siw *ServerInterfaceWrapper) CreateMonitorProblemMap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMonitorProblemMap(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMonitorProblemMap operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMonitorProblemMap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mapId" -------------
+	var mapId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mapId", chi.URLParam(r, "mapId"), &mapId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mapId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMonitorProblemMap(w, r, mapId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMonitorProblemMap operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMonitorProblemMap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mapId" -------------
+	var mapId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mapId", chi.URLParam(r, "mapId"), &mapId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mapId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMonitorProblemMap(w, r, mapId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMonitorTemplates operation middleware
 func (siw *ServerInterfaceWrapper) ListMonitorTemplates(w http.ResponseWriter, r *http.Request) {
 
@@ -59195,6 +59352,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/switchover/compare", wrapper.CompareMonitorWithZabbix)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/switchover/maps", wrapper.ListMonitorProblemMaps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/switchover/maps", wrapper.CreateMonitorProblemMap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/monitor/switchover/maps/{mapId}", wrapper.DeleteMonitorProblemMap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/switchover/maps/{mapId}", wrapper.UpdateMonitorProblemMap)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/monitor/switchover", wrapper.SwitchMonitorHosts)

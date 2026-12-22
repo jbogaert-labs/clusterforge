@@ -73,6 +73,16 @@ type CompareProblem struct {
 	Since    *time.Time `json:"since"`
 	Zabbix   bool       `json:"zabbix"`
 	CF       bool       `json:"cf"`
+	// CFName is the ClusterForge problem a rule matched to this Zabbix
+	// problem, when its name differs.
+	CFName string `json:"cf_name,omitempty"`
+	// MapID is the rule that matched or ignored it.
+	MapID *uuid.UUID `json:"map_id,omitempty"`
+	// Ignored: a Zabbix problem that does not hold the host back, because
+	// a rule says so or it is only information.
+	Ignored bool `json:"ignored"`
+	// Suggest is a rule pattern for a Zabbix-only problem, to map it.
+	Suggest string `json:"suggest,omitempty"`
 }
 
 type zbxAPIOpenTrigger struct {
@@ -221,6 +231,11 @@ func (s *Service) CompareWithZabbix(ctx context.Context, sel HostSelection) (Com
 		}
 		return rep, err
 	}
+	rules, err := s.ProblemMaps(ctx)
+	if err != nil {
+		return rep, err
+	}
+	mapper := newProblemMapper(rules)
 	cfItems, err := s.freshItems(ctx)
 	if err != nil {
 		return rep, err
@@ -242,25 +257,7 @@ func (s *Service) CompareWithZabbix(ctx context.Context, sel HostSelection) (Com
 			c.ZabbixItems = zItems[zid]
 			c.Problems = append(c.Problems, zProblems[zid]...)
 		}
-		for _, p := range cfProblems[h.ID] {
-			i := slices.IndexFunc(c.Problems, func(z CompareProblem) bool {
-				return z.Zabbix && !z.CF && comparableName(z.Name) == comparableName(p.Name)
-			})
-			if i >= 0 {
-				c.Problems[i].CF = true
-				continue
-			}
-			at := p.OpenedAt
-			c.Problems = append(c.Problems, CompareProblem{Name: p.Name, Severity: p.Severity, Since: &at, CF: true})
-		}
-		for _, p := range c.Problems {
-			switch {
-			case p.Zabbix && !p.CF:
-				c.OnlyZabbix++
-			case p.CF && !p.Zabbix:
-				c.OnlyCF++
-			}
-		}
+		matchProblems(&c, cfProblems[h.ID], mapper, h.Name)
 		slices.SortFunc(c.Problems, func(a, b CompareProblem) int {
 			if a.Severity != b.Severity {
 				return b.Severity - a.Severity
@@ -275,6 +272,66 @@ func (s *Service) CompareWithZabbix(ctx context.Context, sel HostSelection) (Com
 		rep.Hosts = append(rep.Hosts, c)
 	}
 	return rep, nil
+}
+
+// matchProblems puts the open ClusterForge problems of a host next to its
+// Zabbix problems: first by name, then by the mapping rules. A Zabbix
+// problem that a rule ignores, or of severity information or lower, does
+// not count as only seen by Zabbix.
+func matchProblems(c *CompareHost, cf []Problem, mapper *problemMapper, host string) {
+	used := make([]bool, len(cf))
+	for i := range c.Problems {
+		z := &c.Problems[i]
+		if !z.Zabbix {
+			continue
+		}
+		for j, p := range cf {
+			if !used[j] && comparableName(z.Name) == comparableName(p.Name) {
+				used[j], z.CF = true, true
+				break
+			}
+		}
+		if z.CF {
+			continue
+		}
+		for _, r := range mapper.forZabbix(z.Name) {
+			id := r.ID
+			if r.Ignore {
+				z.Ignored, z.MapID = true, &id
+				break
+			}
+			for j, p := range cf {
+				if !used[j] && r.cf.MatchString(comparableName(p.Name)) {
+					used[j], z.CF, z.CFName, z.MapID = true, true, p.Name, &id
+					break
+				}
+			}
+			if z.CF {
+				break
+			}
+		}
+		if !z.CF && !z.Ignored && z.Severity <= infoSeverity {
+			z.Ignored = true
+		}
+		if !z.CF && !z.Ignored {
+			z.Suggest = SuggestZabbixPattern(z.Name, host)
+		}
+	}
+	for j, p := range cf {
+		if used[j] {
+			continue
+		}
+		at := p.OpenedAt
+		c.Problems = append(c.Problems, CompareProblem{Name: p.Name, Severity: p.Severity, Since: &at, CF: true})
+	}
+	for _, p := range c.Problems {
+		switch {
+		case p.Zabbix && !p.CF && !p.Ignored:
+			c.OnlyZabbix++
+		case p.CF && !p.Zabbix:
+			c.OnlyCF++
+		}
+	}
 }
 
 // readyReasons says what keeps a host from moving to mode cf, as codes

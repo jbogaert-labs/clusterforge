@@ -10787,5 +10787,14 @@
 "CA niet beschikbaar": "CA not available",
 "ondertekenen mislukt": "signing failed",
 "ongeldige aanvraag": "invalid request",
-"CA voor het sender-protocol onleesbaar": "CA of the sender protocol unreadable"
+"CA voor het sender-protocol onleesbaar": "CA of the sender protocol unreadable",
+"Zabbix-probleem %s blokkeert de overstap niet meer": "Zabbix problem %s no longer blocks the switchover",
+"Zabbix-probleem %s gekoppeld aan %s": "Zabbix problem %s mapped to %s",
+"Probleemkoppeling voor %s verwijderd": "Problem mapping for %s removed",
+"Monitoring: probleemkoppeling bewaard": "Monitoring: problem mapping saved",
+"Monitoring: probleemkoppeling verwijderd": "Monitoring: problem mapping removed",
+"geef het Zabbix-probleem (hoogstens 255 tekens)": "give the Zabbix problem (at most 255 characters)",
+"een regel voor alle Zabbix-problemen kan niet": "a rule for every Zabbix problem is not possible",
+"geef het ClusterForge-probleem (hoogstens 255 tekens) of kies negeren": "give the ClusterForge problem (at most 255 characters) or choose ignore",
+"notitie te lang": "note too long"
 }

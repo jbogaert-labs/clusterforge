@@ -216,11 +216,12 @@ func (s *Service) EdgeTick(ctx context.Context) {
 		}
 		if !n.Online || n.Protocol < protocol.CrowdSecEdgeSince {
 			if on {
-				state, detail := "offline", "the agent is offline"
+				// The page shows what to do from the state alone.
+				state := "offline"
 				if n.Online {
-					state, detail = "agent_update", "update the agent of this node"
+					state = "agent_update"
 				}
-				s.saveEdge(ctx, n.NodeID, protocol.CrowdSecEdgeResult{State: state, Detail: detail})
+				s.saveEdge(ctx, n.NodeID, protocol.CrowdSecEdgeResult{State: state})
 			}
 			continue
 		}

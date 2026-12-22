@@ -10939,5 +10939,8 @@
 "%s: niet meer blokkeren op echt bezoekersadres": "%s: no longer block by real visitor address",
 "geen host om aan te passen: alle gekozen hosts blokkeren al": "no host to change: every chosen host blocks already",
 "geen host om aan te passen: geen enkele gekozen host blokkeert": "no host to change: none of the chosen hosts blocks",
-"%d hosts blijven zoals ze zijn": "%d hosts stay as they are"
+"%d hosts blijven zoals ze zijn": "%d hosts stay as they are",
+"%d entries is more than %d; the previous file stays": "%d entries is more than %d; the previous file stays",
+"nginx -t fails with the block for $cf_blocked; the previous http_top.conf is back: %s": "nginx -t fails with the block for $cf_blocked; the previous http_top.conf is back: %s",
+"nginx -t fails with the new block file; the previous one is back: %s": "nginx -t fails with the new block file; the previous one is back: %s"
 }

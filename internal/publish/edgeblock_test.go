@@ -1,6 +1,7 @@
 package publish
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -51,5 +52,38 @@ func TestKeepEdge(t *testing.T) {
 	}
 	if HasEdgeBlock(p.Hosts[1].Body["advanced_config"].(string)) {
 		t.Error("host without blocking got it")
+	}
+}
+
+// Turning blocking on is refused until every NPM node is ready; turning
+// it off always works.
+func TestPlanEdgeBlockGate(t *testing.T) {
+	ctx := t.Context()
+	npm := &NPMRead{Hosts: []NPMHost{
+		{ID: 1, DomainNames: []string{"a.example.com"}},
+		{ID: 2, DomainNames: []string{"b.example.com"}, AdvancedConfig: withEdge("", true)},
+	}}
+	on, off := true, false
+	s := &Service{}
+	var p Plan
+	if err := s.planEdgeBlock(ctx, npm, nil, Action{On: &on}, &p); err == nil {
+		t.Fatal("on without the CrowdSec plugin")
+	}
+	s.Edge = func(context.Context) (bool, string) { return false, "not_ready" }
+	if err := s.planEdgeBlock(ctx, npm, nil, Action{On: &on}, &p); err == nil {
+		t.Fatal("on while not ready")
+	}
+	p = Plan{}
+	if err := s.planEdgeBlock(ctx, npm, nil, Action{On: &off}, &p); err != nil || len(p.Hosts) != 1 || p.Hosts[0].HostID != 2 {
+		t.Fatalf("off: %v %+v", err, p.Hosts)
+	}
+	s.Edge = func(context.Context) (bool, string) { return true, "" }
+	p = Plan{}
+	if err := s.planEdgeBlock(ctx, npm, nil, Action{On: &on}, &p); err != nil || len(p.Hosts) != 1 || p.Hosts[0].HostID != 1 {
+		t.Fatalf("on: %v %+v", err, p.Hosts)
+	}
+	p = Plan{}
+	if err := s.planEdgeBlock(ctx, npm, nil, Action{On: &on, HostID: 2}, &p); err == nil {
+		t.Error("host that already blocks gave a plan")
 	}
 }

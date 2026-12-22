@@ -210,6 +210,7 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
         <p className="text-xs text-slate-500">{tr("c.publish.hosteditor.de_forward_auth_van_authentik")}</p>
       )}
       {host && <HostCss host={host} />}
+      {host && <HostEdge host={host} />}
       <Button onClick={() => setShown(draft)}>{shown ? tr("c.publish.hosteditor.voorbeeld_bijwerken") : tr("c.publish.hosteditor.voorbeeld")}</Button>
     </div>
   );
@@ -263,5 +264,30 @@ function HostCss({ host }: { host: PublishHost }) {
           {tr("c.publish.hosteditor.sjabloon_op_deze_host_zetten")}</Button>
       </div>
     </div>
+  );
+}
+
+// HostEdge: refuse visitors with a CrowdSec ban on this host, by their real
+// address. Its own plan, apart from the form above.
+function HostEdge({ host }: { host: PublishHost }) {
+  const [open, setOpen] = useState(false);
+  const on = !!host.edge_block;
+  if (open) {
+    return (
+      <ActionModal
+        title={tr(on ? "c.publish.hosteditor.edge_block_uit" : "c.publish.hosteditor.edge_block_aan", { v: host.domains[0] })}
+        action={{ action: "edge_block", host_id: host.id, on: !on }}
+        onClose={() => setOpen(false)}
+      />
+    );
+  }
+  return (
+    <label className="flex items-start gap-2 rounded border border-slate-200 p-3 dark:border-slate-800">
+      <input type="checkbox" className="mt-1" checked={on} onChange={() => setOpen(true)} />
+      <span>
+        <span className="font-medium">{tr("c.publish.hosteditor.edge_block")}</span>
+        <span className="block text-xs text-slate-500">{tr("c.publish.hosteditor.edge_block_hint")}</span>
+      </span>
+    </label>
   );
 }

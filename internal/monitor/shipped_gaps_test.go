@@ -126,19 +126,26 @@ func TestShippedUnitNotRunning(t *testing.T) {
 	tr := shippedTrigger(t, ln, "{#UNIT.NAME} draait niet")
 	now := time.Now()
 	key := "systemd.unit.info[clamav-freshclam.service,ActiveState]"
+	result := "systemd.unit.info[clamav-freshclam.service,Result]"
 	for _, c := range []struct {
 		values []string
+		result string
 		want   bool
 	}{
-		{[]string{"active", "active"}, false},
-		{[]string{"inactive", "active"}, false}, // one measurement: wait for the next
-		{[]string{"inactive", "inactive"}, true},
-		{[]string{"failed", "inactive"}, true},
-		{[]string{"activating", "failed"}, false}, // restarting
+		{[]string{"active", "active"}, "success", false},
+		{[]string{"inactive", "active"}, "success", false}, // one measurement: wait for the next
+		{[]string{"inactive", "inactive"}, "success", true},
+		{[]string{"failed", "inactive"}, "exit-code", true},
+		{[]string{"activating", "failed"}, "exit-code", false}, // restarting
+		// ExecCondition= said no, as on a standby node.
+		{[]string{"inactive", "inactive"}, "exec-condition", false},
 	} {
-		got, ok := evalTrigger(t, ln, tr, now, map[string][]Sample{key: series(now, 5*time.Minute, c.values...)}, nil)
+		got, ok := evalTrigger(t, ln, tr, now, map[string][]Sample{
+			key:    series(now, 5*time.Minute, c.values...),
+			result: series(now, 5*time.Minute, c.result),
+		}, nil)
 		if !ok || got != c.want {
-			t.Errorf("%v: got %v (known %v), want %v", c.values, got, ok, c.want)
+			t.Errorf("%v %s: got %v (known %v), want %v", c.values, c.result, got, ok, c.want)
 		}
 	}
 

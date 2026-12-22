@@ -102,6 +102,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/zabbixpacks"
 	"github.com/Jonasz1996/clusterforge/internal/zfsops"
 	"github.com/Jonasz1996/clusterforge/internal/zfstune"
+	"github.com/Jonasz1996/clusterforge/internal/zoneopt"
 )
 
 type Server struct {
@@ -162,6 +163,7 @@ type Server struct {
 	modlab       *modlab.Service
 	lokaleai     *lokaleai.Service
 	cloudflare   *cloudflare.Service
+	zoneopt      *zoneopt.Service
 	netreqs      *netreqs.Service
 	configBackup *configbackup.Service
 	updates      *updates.Service
@@ -348,6 +350,8 @@ type Deps struct {
 	LokaleAI *lokaleai.Service
 	// Cloudflare: extern publiceren via Cloudflare (plugin cloudflare, 13/12).
 	Cloudflare *cloudflare.Service
+	// ZoneOpt: zone optimisation at the DNS provider (plugin zone-optimalisatie).
+	ZoneOpt *zoneopt.Service
 	// NetReqs: de firewall-vereisten per rol (plugin firewallvereisten, 7/12).
 	NetReqs *netreqs.Service
 	// ConfigBackup: config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
@@ -479,6 +483,7 @@ func New(d Deps) *Server {
 		modlab:       d.ModLab,
 		lokaleai:     d.LokaleAI,
 		cloudflare:   d.Cloudflare,
+		zoneopt:      d.ZoneOpt,
 		netreqs:      d.NetReqs,
 		configBackup: d.ConfigBackup,
 		updates:      d.Updates,

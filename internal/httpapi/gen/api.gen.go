@@ -27477,6 +27477,12 @@ type SetZfsHostTuningJSONBody struct {
 	Mode ZfsMode `json:"mode"`
 }
 
+// ApplyZoneOptItemJSONBody defines parameters for ApplyZoneOptItem.
+type ApplyZoneOptItemJSONBody struct {
+	// Proposed The proposed value as shown on the page
+	Proposed string `json:"proposed"`
+}
+
 // PutAboutSettingsJSONRequestBody defines body for PutAboutSettings for application/json ContentType.
 type PutAboutSettingsJSONRequestBody = AboutSettings
 
@@ -28559,6 +28565,12 @@ type AcknowledgeZabbixProblemJSONRequestBody = ZabbixAckInput
 
 // SetZfsHostTuningJSONRequestBody defines body for SetZfsHostTuning for application/json ContentType.
 type SetZfsHostTuningJSONRequestBody SetZfsHostTuningJSONBody
+
+// ApplyZoneOptItemJSONRequestBody defines body for ApplyZoneOptItem for application/json ContentType.
+type ApplyZoneOptItemJSONRequestBody ApplyZoneOptItemJSONBody
+
+// SetZoneOptSettingsJSONRequestBody defines body for SetZoneOptSettings for application/json ContentType.
+type SetZoneOptSettingsJSONRequestBody = PveObject
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -31214,6 +31226,24 @@ type ServerInterface interface {
 	// SetZfsHostTuning De dnode-limiet van een Proxmox-host automatisch, met een eigen waarde of alleen meten (admin, plugin zfs)
 	// (PUT /zfs/hosts/{nodeId})
 	SetZfsHostTuning(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// GetZoneOpt Zone optimisation - settings, the last read of the zone per item and the applied changes (plugin zone-optimalisatie)
+	// (GET /zoneopt)
+	GetZoneOpt(w http.ResponseWriter, r *http.Request)
+	// RevertZoneOptChange Revert an applied change (admin, plugin zone-optimalisatie)
+	// (POST /zoneopt/changes/{id}/revert)
+	RevertZoneOptChange(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// VerifyZoneOptChange Check an applied change again through public DNS and TLS (admin, plugin zone-optimalisatie)
+	// (POST /zoneopt/changes/{id}/verify)
+	VerifyZoneOptChange(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ApplyZoneOptItem Apply one item after approval; the zone is read again and only the proposal that was shown is applied (admin, plugin zone-optimalisatie)
+	// (POST /zoneopt/items/{key}/apply)
+	ApplyZoneOptItem(w http.ResponseWriter, r *http.Request, key string)
+	// ScanZoneOpt Read every item of the zone at the provider now; changes nothing (admin, plugin zone-optimalisatie)
+	// (POST /zoneopt/scan)
+	ScanZoneOpt(w http.ResponseWriter, r *http.Request)
+	// SetZoneOptSettings Save the zone, the allowed certificate authorities, the DMARC report address and the API token (admin, plugin zone-optimalisatie)
+	// (PUT /zoneopt/settings)
+	SetZoneOptSettings(w http.ResponseWriter, r *http.Request)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -36521,6 +36551,42 @@ func (_ Unimplemented) GetZfsTuning(w http.ResponseWriter, r *http.Request) {
 // SetZfsHostTuning De dnode-limiet van een Proxmox-host automatisch, met een eigen waarde of alleen meten (admin, plugin zfs)
 // (PUT /zfs/hosts/{nodeId})
 func (_ Unimplemented) SetZfsHostTuning(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetZoneOpt Zone optimisation - settings, the last read of the zone per item and the applied changes (plugin zone-optimalisatie)
+// (GET /zoneopt)
+func (_ Unimplemented) GetZoneOpt(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevertZoneOptChange Revert an applied change (admin, plugin zone-optimalisatie)
+// (POST /zoneopt/changes/{id}/revert)
+func (_ Unimplemented) RevertZoneOptChange(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VerifyZoneOptChange Check an applied change again through public DNS and TLS (admin, plugin zone-optimalisatie)
+// (POST /zoneopt/changes/{id}/verify)
+func (_ Unimplemented) VerifyZoneOptChange(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplyZoneOptItem Apply one item after approval; the zone is read again and only the proposal that was shown is applied (admin, plugin zone-optimalisatie)
+// (POST /zoneopt/items/{key}/apply)
+func (_ Unimplemented) ApplyZoneOptItem(w http.ResponseWriter, r *http.Request, key string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ScanZoneOpt Read every item of the zone at the provider now; changes nothing (admin, plugin zone-optimalisatie)
+// (POST /zoneopt/scan)
+func (_ Unimplemented) ScanZoneOpt(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetZoneOptSettings Save the zone, the allowed certificate authorities, the DMARC report address and the API token (admin, plugin zone-optimalisatie)
+// (PUT /zoneopt/settings)
+func (_ Unimplemented) SetZoneOptSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -58777,6 +58843,126 @@ func (siw *ServerInterfaceWrapper) SetZfsHostTuning(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetZoneOpt operation middleware
+func (siw *ServerInterfaceWrapper) GetZoneOpt(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetZoneOpt(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevertZoneOptChange operation middleware
+func (siw *ServerInterfaceWrapper) RevertZoneOptChange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevertZoneOptChange(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyZoneOptChange operation middleware
+func (siw *ServerInterfaceWrapper) VerifyZoneOptChange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyZoneOptChange(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyZoneOptItem operation middleware
+func (siw *ServerInterfaceWrapper) ApplyZoneOptItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyZoneOptItem(w, r, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ScanZoneOpt operation middleware
+func (siw *ServerInterfaceWrapper) ScanZoneOpt(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScanZoneOpt(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetZoneOptSettings operation middleware
+func (siw *ServerInterfaceWrapper) SetZoneOptSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetZoneOptSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -59762,6 +59948,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/cloudflare/records/fix", wrapper.FixCloudflareRecords)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/zoneopt", wrapper.GetZoneOpt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/zoneopt/settings", wrapper.SetZoneOptSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/zoneopt/scan", wrapper.ScanZoneOpt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/zoneopt/items/{key}/apply", wrapper.ApplyZoneOptItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/zoneopt/changes/{id}/revert", wrapper.RevertZoneOptChange)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/zoneopt/changes/{id}/verify", wrapper.VerifyZoneOptChange)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/zfs", wrapper.GetZfsTuning)

@@ -4843,6 +4843,108 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
+  /zoneopt:
+    get:
+      operationId: getZoneOpt
+      summary: Zone optimisation - settings, the last read of the zone per item and the applied changes (plugin zone-optimalisatie)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /zoneopt/settings:
+    put:
+      operationId: setZoneOptSettings
+      summary: Save the zone, the allowed certificate authorities, the DMARC report address and the API token (admin, plugin zone-optimalisatie)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /zoneopt/scan:
+    post:
+      operationId: scanZoneOpt
+      summary: Read every item of the zone at the provider now; changes nothing (admin, plugin zone-optimalisatie)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /zoneopt/items/{key}/apply:
+    post:
+      operationId: applyZoneOptItem
+      summary: Apply one item after approval; the zone is read again and only the proposal that was shown is applied (admin, plugin zone-optimalisatie)
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [proposed]
+              properties:
+                proposed: { type: string, description: The proposed value as shown on the page }
+      responses:
+        "200":
+          description: Applied; the view with the new change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /zoneopt/changes/{id}/revert:
+    post:
+      operationId: revertZoneOptChange
+      summary: Revert an applied change (admin, plugin zone-optimalisatie)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Reverted; the view
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /zoneopt/changes/{id}/verify:
+    post:
+      operationId: verifyZoneOptChange
+      summary: Check an applied change again through public DNS and TLS (admin, plugin zone-optimalisatie)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Checked; the view
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /zfs:
     get:
       operationId: getZfsTuning

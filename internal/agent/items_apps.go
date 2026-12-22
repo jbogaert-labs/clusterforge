@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -139,10 +138,13 @@ const (
 	// back and removes it; it ends with 0 when all of that works and gives
 	// the reason per node on stderr otherwise.
 	seaweedScript = "/usr/local/lib/clusterforge/platform-seaweed.sh"
+	// It keeps trying for roundTripWait seconds: a node that just restarted
+	// is no fault. Its own limit per request comes on top.
+	roundTripWait = "CF_WACHT=20"
 	// roundTripEvery is how often it runs, roundTripMax how long it may
 	// take, and roundTripStale how old an outcome may be.
 	roundTripEvery = 4 * time.Minute
-	roundTripMax   = 55 * time.Second
+	roundTripMax   = 150 * time.Second
 	roundTripStale = 10 * time.Minute
 )
 
@@ -190,17 +192,32 @@ func itemSeaweedRoundTrip(_ context.Context, r *itemReader, _ []string) (string,
 	return r.seaweed.read(r.now(), func() string {
 		ctx, cancel := context.WithTimeout(context.Background(), roundTripMax)
 		defer cancel()
-		out, err := r.exec(ctx, script, "rondgang")
+		out, err := r.execLong(ctx, "env", roundTripWait, script, "rondgang")
 		if err == nil {
 			return "ok"
 		}
 		if ctx.Err() != nil {
 			return "geen antwoord binnen " + strconv.Itoa(int(roundTripMax.Seconds())) + " s"
 		}
-		msg := string(bytes.TrimSpace(out))
+		msg := roundTripFaults(string(out))
 		if msg == "" {
 			msg = err.Error()
 		}
 		return appClip(msg, 1000)
 	})
+}
+
+// roundTripFaults keeps the lines about what failed; the script also names
+// the nodes that work.
+func roundTripFaults(out string) string {
+	var bad []string
+	for _, l := range strings.Split(out, "\n") {
+		if f, ok := strings.CutPrefix(strings.TrimSpace(l), "FOUT: "); ok {
+			bad = append(bad, f)
+		}
+	}
+	if len(bad) == 0 {
+		return strings.TrimSpace(out)
+	}
+	return strings.Join(bad, "; ")
 }

@@ -205,7 +205,7 @@ func withoutTheme(adv string) string {
 
 // ownAdvanced is de Advanced zonder de blokken van ClusterForge.
 func ownAdvanced(adv string) string {
-	return strings.TrimSpace(withoutExtras(withoutTheme(withoutSnippet(adv))))
+	return strings.TrimSpace(withoutExtras(withoutTheme(withoutSnippet(withoutAppBlock(adv)))))
 }
 
 func joinBlocks(parts ...string) string {
@@ -344,7 +344,7 @@ func (t Theme) themedAdvanced(cur string, hostID int, name string, protect bool,
 		// sjabloon: het sjabloon neemt die plaats in.
 		replaced, own = own, ""
 	}
-	return joinBlocks(own, allowEmbed(t.render(protect, name, css, outpost), embedOrigins(cur))), replaced, true
+	return joinBlocks(appBlock(cur), own, allowEmbed(t.render(protect, name, css, outpost), embedOrigins(cur))), replaced, true
 }
 
 // Inbedden (8/12, NPM host 42 homeassistant.jbogaert.be): Jonas haalde

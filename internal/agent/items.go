@@ -98,7 +98,10 @@ func (a *Agent) handleItems(data []byte) protocol.ItemsResponse {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	r := &itemReader{root: a.Root, version: a.Version, run: runArgvEnv, exec: a.exec, now: time.Now, seaweed: &a.seaweedTrip}
+	r := &itemReader{root: a.Root, version: a.Version, run: runArgvEnv, exec: a.exec, now: time.Now, seaweed: &a.seaweedTrip,
+		execLong: func(ctx context.Context, name string, args ...string) ([]byte, error) {
+			return a.execTimeout(ctx, roundTripMax, name, args...)
+		}}
 	return protocol.ItemsResponse{Results: r.readAll(ctx, req.Items)}
 }
 
@@ -109,6 +112,8 @@ type itemReader struct {
 	version string
 	// run runs a UserParameter as a user (runArgvEnv).
 	run func(ctx context.Context, user string, argv, env []string, out io.Writer) (int, error)
+	// execLong is exec for the round trip, which may take minutes.
+	execLong func(ctx context.Context, name string, args ...string) ([]byte, error)
 	// exec runs a system command (systemctl show).
 	exec func(ctx context.Context, name string, args ...string) ([]byte, error)
 	now  func() time.Time

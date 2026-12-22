@@ -140,6 +140,8 @@ type Overview struct {
 	AKHealth *AKHealthView `json:"ak_health,omitempty"`
 	// rawAK is wat ClusterForge laatst in Authentik las (fase 49).
 	rawAK AKRead
+	// appLines zijn de vaste regels van de app per proxy host.
+	appLines map[int][]string
 }
 
 // ClusterRef is een cluster om in de instellingen te kiezen.
@@ -331,6 +333,12 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 		ov.DeadNets = []DeadNet{}
 	}
 	ov.rawHosts = npm.Hosts
+	ov.appLines = map[int][]string{}
+	for _, h := range npm.Hosts {
+		if l := appLines(clusters, nodes, h.ForwardHost, h.ForwardPort); len(l) > 0 {
+			ov.appLines[h.ID] = l
+		}
+	}
 	if akRead {
 		ov.rawAK = ak
 		ov.AKHealth = akHealthView(ak, s.Now())

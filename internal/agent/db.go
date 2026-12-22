@@ -737,11 +737,31 @@ func (a *Agent) patroni(ctx context.Context) *protocol.DBPatroni {
 	if out.Timeline <= 0 {
 		out.Timeline = a.pgTimeline(ctx)
 	}
+	// Patroni laat replication_state weg bij een replica die niets
+	// ontvangt, en een oudere Patroni kent hem niet. Alleen PostgreSQL weet
+	// het verschil.
+	if out.Role == "replica" && out.State == "running" && out.Replication == "" {
+		out.Replication = a.pgReceiver(ctx)
+	}
 	// Een oudere Patroni zegt zijn naam niet in /patroni; dan geen lag.
 	if out.Role != "primary" && v.Patroni.Name != "" {
 		out.LagBytes = a.patroniLag(ctx, v.Patroni.Name)
 	}
 	return out
+}
+
+// pgReceiver zegt of deze replica WAL van de leader krijgt: streaming,
+// DBReplicationStopped, of leeg als PostgreSQL het niet zegt.
+func (a *Agent) pgReceiver(ctx context.Context) string {
+	rows, err := a.psql(ctx, "", dbsql.PGReceiver)
+	if err != nil || len(rows) != 1 || len(rows[0]) < 1 {
+		return ""
+	}
+	switch rows[0][0] {
+	case "", "streaming":
+		return rows[0][0]
+	}
+	return protocol.DBReplicationStopped
 }
 
 // PatroniStatus is wat Patroni nu over deze node zegt, zoals het in de

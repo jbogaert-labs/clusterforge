@@ -23,7 +23,8 @@ import (
 //	http.time[<url>]            seconds until the answer
 //	http.find[<url>,<regexp>]   1 when the body (first MB) matches
 //	tls.cert.days[<host>,<port>,<sni>]  whole days until the certificate
-//	                            expires; negative when expired
+//	                            expires; negative when expired. An https
+//	                            address as <host> gives host and port
 
 const maxBody = 1 << 20
 
@@ -98,7 +99,15 @@ func webCheck(ctx context.Context, name string, param func(int) string, address 
 		return boolValue(re.Match(body)), nil
 	case "tls.cert.days":
 		host := orDefault(param(0), address)
-		port, err := portParam(param(1), "443")
+		defPort := "443"
+		if strings.Contains(host, "://") {
+			u, err := url.Parse(host)
+			if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+				return "", fmt.Errorf("ongeldige URL %q", host)
+			}
+			host, defPort = u.Hostname(), orDefault(u.Port(), "443")
+		}
+		port, err := portParam(param(1), defPort)
 		if err != nil {
 			return "", err
 		}

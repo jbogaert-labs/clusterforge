@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -804,6 +805,7 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 	in := p.input
 	id := existing
 	var stored []Macro
+	current := map[string]uuid.UUID{}
 	if id != uuid.Nil {
 		var raw []byte
 		if err := tx.QueryRow(ctx, `SELECT macros FROM mon_templates WHERE id = $1`, id).Scan(&raw); err != nil {
@@ -820,7 +822,9 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 		_, err = tx.Exec(ctx, `UPDATE mon_templates SET description = $2, version = $3, macros = $4, valuemaps = $5, tags = $6, linked = $7, updated_at = now() WHERE id = $1`,
 			id, in.Description, p.version, jsMacros(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked)
 		if err == nil {
-			_, err = tx.Exec(ctx, `DELETE FROM mon_triggers WHERE template_id = $1`, id)
+			// Triggers are updated in place, by name: open problems and
+			// mutes point at them and must survive a new version.
+			current, err = templateTriggers(ctx, tx, id)
 		}
 		if err == nil {
 			_, err = tx.Exec(ctx, `DELETE FROM mon_items WHERE template_id = $1`, id)
@@ -843,11 +847,24 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 	}
 	for _, t := range p.triggers {
 		enabled := t.Enabled == nil || *t.Enabled
+		if tid, ok := current[t.Name]; ok {
+			delete(current, t.Name)
+			if _, err := tx.Exec(ctx, `UPDATE mon_triggers SET expression = $2, recovery_expression = $3, severity = $4, scope = $5,
+				depends_on = $6, manual_close = $7, tags = $8, description = $9, enabled = $10 WHERE id = $1`,
+				tid, t.Expression, t.RecoveryExpression, *t.Severity, t.Scope, js(t.DependsOn), t.ManualClose, js(t.Tags), t.Description, enabled); err != nil {
+				return uuid.Nil, fmt.Errorf("trigger %s: %w", t.Name, dbErr(err))
+			}
+			continue
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO mon_triggers (template_id, name, expression, recovery_expression, severity, scope, depends_on, manual_close, tags, description, enabled)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 			id, t.Name, t.Expression, t.RecoveryExpression, *t.Severity, t.Scope, js(t.DependsOn), t.ManualClose, js(t.Tags), t.Description, enabled); err != nil {
 			return uuid.Nil, fmt.Errorf("trigger %s: %w", t.Name, dbErr(err))
 		}
+	}
+	gone := slices.Collect(maps.Values(current))
+	if _, err := tx.Exec(ctx, `DELETE FROM mon_triggers WHERE id = ANY($1)`, gone); err != nil {
+		return uuid.Nil, dbErr(err)
 	}
 	// Rules are updated in place, so what they discovered on the hosts
 	// stays and is brought in line at their next run.
@@ -865,6 +882,25 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 		}
 	}
 	return id, tx.Commit(ctx)
+}
+
+// templateTriggers lists the triggers of a template by name.
+func templateTriggers(ctx context.Context, tx pgx.Tx, id uuid.UUID) (map[string]uuid.UUID, error) {
+	rows, err := tx.Query(ctx, `SELECT name, id FROM mon_triggers WHERE template_id = $1`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]uuid.UUID{}
+	for rows.Next() {
+		var name string
+		var tid uuid.UUID
+		if err := rows.Scan(&name, &tid); err != nil {
+			return nil, err
+		}
+		out[name] = tid
+	}
+	return out, rows.Err()
 }
 
 func ruleKeys(rs []DiscoveryRuleInput) []string {

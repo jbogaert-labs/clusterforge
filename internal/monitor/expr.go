@@ -88,6 +88,12 @@ type Sample struct {
 	Value string
 }
 
+// silentValue marks an item that gave only errors and never a value; the
+// time is that of the first error. Only nodata() looks at it.
+const silentValue = "\x00silent"
+
+func (s Sample) silent() bool { return s.Value == silentValue }
+
 // History gives the values of an item of the host being evaluated, newest
 // first. ok is false when the item does not exist on the host.
 type History func(key string) (samples []Sample, ok bool)
@@ -137,7 +143,7 @@ func (e *Expr) EvalEach(now time.Time, started time.Time, hist History, each Eac
 	}
 	// The last value of the first item, shown with the problem.
 	if len(e.Refs) > 0 {
-		if s, ok := hist(e.Refs[0]); ok && len(s) > 0 {
+		if s, ok := hist(e.Refs[0]); ok && len(s) > 0 && !s[0].silent() {
 			last = s[0].Value
 		}
 	}
@@ -825,6 +831,14 @@ func (n *funcNode) eval(c *evalCtx) value {
 	hist, ok := c.hist(n.ref)
 	if !ok {
 		return unknownValue()
+	}
+	if len(hist) == 1 && hist[0].silent() {
+		// Never a value, only errors: a device that never answered, or
+		// went down around a restart of the server. After the period that
+		// is no data; before it, nothing is known.
+		if d, _, ok := window(c, n.args, 0); n.name != "nodata" || !ok || hist[0].At.After(c.now.Add(-d)) {
+			return unknownValue()
+		}
 	}
 	sampleValue := func(s Sample) value {
 		if f, err := strconv.ParseFloat(s.Value, 64); err == nil {

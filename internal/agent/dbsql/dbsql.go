@@ -78,7 +78,12 @@ const (
 	// it receives; otherwise the one of the last checkpoint or restartpoint.
 	PGTimeline = "SELECT CASE WHEN pg_is_in_recovery() THEN coalesce((SELECT received_tli FROM pg_stat_wal_receiver WHERE received_tli > 0 LIMIT 1), " +
 		"(SELECT timeline_id FROM pg_control_checkpoint())) ELSE (SELECT timeline_id FROM pg_control_checkpoint()) END"
-	PGMetrics = "SELECT (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'), current_setting('max_connections'), " +
+	// PGReceiver zegt of een replica WAL ontvangt: de status van de
+	// ontvanger, none als er geen is, leeg op de primary. Wat de primary al
+	// opruimde, krijgt een replica niet meer: de ontvanger begint dan
+	// telkens opnieuw en komt niet verder.
+	PGReceiver = "SELECT CASE WHEN NOT pg_is_in_recovery() THEN '' ELSE coalesce((SELECT status FROM pg_stat_wal_receiver LIMIT 1), 'none') END"
+	PGMetrics  = "SELECT (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'), current_setting('max_connections'), " +
 		"coalesce(sum(xact_commit + xact_rollback), 0), coalesce(sum(blks_hit), 0), coalesce(sum(blks_read), 0), " +
 		"(SELECT setting::bigint * pg_size_bytes(unit) FROM pg_settings WHERE name = 'shared_buffers'), pg_is_in_recovery(), " +
 		"CASE WHEN NOT pg_is_in_recovery() THEN -1 WHEN pg_last_wal_receive_lsn() = pg_last_wal_replay_lsn() THEN 0 " +
@@ -90,7 +95,7 @@ const (
 var All = []string{
 	MariaVariables, MariaStatus, MariaPosition, MariaSource, MariaReplicas, MariaDatabases, MariaClients, MariaMetrics,
 	MariaUsers, MariaUserGrants, MariaSchemaGrants,
-	PGInfo, PGDatabases, PGTables, PGReplicas, PGSource, PGClients, PGMetrics, PGTimeline,
+	PGInfo, PGDatabases, PGTables, PGReplicas, PGSource, PGClients, PGMetrics, PGTimeline, PGReceiver,
 	PGRoles, PGDatabaseGrants, PGDumpTables,
 }
 

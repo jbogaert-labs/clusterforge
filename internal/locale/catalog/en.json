@@ -11380,5 +11380,6 @@
 "%s is now the break-glass account: always admin, never linked to Authentik; every sign-in raises a critical notification.\n": "%s is now the break-glass account: always admin, never linked to Authentik; every sign-in raises a critical notification.\n",
 "%s is no longer the break-glass account.\n": "%s is no longer the break-glass account.\n",
 "-role is admin or viewer": "-role is admin or viewer",
-"At the first sign-in, the user sets their own password and two-factor authentication. This password is not stored anywhere.": "At the first sign-in, the user sets their own password and two-factor authentication. This password is not stored anywhere."
+"At the first sign-in, the user sets their own password and two-factor authentication. This password is not stored anywhere.": "At the first sign-in, the user sets their own password and two-factor authentication. This password is not stored anywhere.",
+"deze site gebruikt geen https": "this site does not use https"
 }

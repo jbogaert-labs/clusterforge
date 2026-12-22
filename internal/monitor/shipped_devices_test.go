@@ -61,8 +61,8 @@ func TestShippedDeviceTriggers(t *testing.T) {
 		{"site fails", TemplateWebsite, "Site geeft een fout", map[string][]Sample{status: s("502", "502", "502")}, true},
 		{"site fails once", TemplateWebsite, "Site geeft een fout", map[string][]Sample{status: s("502", "200", "200")}, false},
 		{"no answer", TemplateWebsite, "Site onbereikbaar", map[string][]Sample{status: late("200")}, true},
-		{"certificate ends", TemplateWebsite, "Certificaat van de site verloopt", map[string][]Sample{"tls.cert.days[{HOST.CONN},443]": s("9.5")}, true},
-		{"certificate good", TemplateWebsite, "Certificaat van de site verloopt", map[string][]Sample{"tls.cert.days[{HOST.CONN},443]": s("60")}, false},
+		{"certificate ends", TemplateWebsite, "Certificaat van de site verloopt", map[string][]Sample{"tls.cert.days[{$WEB.URL}]": s("9.5")}, true},
+		{"certificate good", TemplateWebsite, "Certificaat van de site verloopt", map[string][]Sample{"tls.cert.days[{$WEB.URL}]": s("60")}, false},
 
 		{"certificate in ClusterForge", certs, "Certificaat verloopt binnenkort", map[string][]Sample{"cf.certs.expiring[{$CERT.DAYS.WARN}]": s("1")}, true},
 		{"none", certs, "Certificaat verloopt binnenkort", map[string][]Sample{"cf.certs.expiring[{$CERT.DAYS.WARN}]": s("0")}, false},

@@ -34,6 +34,10 @@ import (
 type nodeState struct {
 	AppliedAt *time.Time `json:"applied_at,omitempty"`
 	Steps     []string   `json:"steps,omitempty"`
+	// Pending zijn de herstarts die nog moeten na een gewijzigd bestand. Een
+	// volgende poging ziet dat bestand ongewijzigd en zou ze anders vergeten
+	// (storing 22/12).
+	Pending []protocol.ServiceStep `json:"pending,omitempty"`
 }
 
 // run voert cluster.apply uit. Stappen worden aan hun volgorde herkend en
@@ -112,6 +116,9 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 			return err
 		}
 	}
+	if err := s.checkBetween(ctx, j, p); err != nil {
+		return err
+	}
 	if s.PVE != nil && d.Template != nil && d.Template.Autostart && len(p.Nodes) > 0 {
 		return j.Step(ctx, "Meestarten met de host", func(ctx context.Context, st *jobs.Step) error {
 			s.autostart(ctx, st, p.Nodes)
@@ -119,6 +126,68 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 		})
 	}
 	return nil
+}
+
+// checkBetween zet na de laatste node de stappen met after_all op elke node
+// van het cluster, ook op een node waar niets veranderde: die moet de andere
+// nog vertrouwen. Zonder zulke stappen gebeurt er niets.
+func (s *Service) checkBetween(ctx context.Context, j *jobs.Job, p Plan) error {
+	d, err := s.current(ctx, p)
+	if err != nil {
+		return err
+	}
+	late := map[uuid.UUID][]templates.Step{}
+	for _, n := range d.Spec.Nodes {
+		rendered, err := d.Render(n.NodeID)
+		if err != nil {
+			return fmt.Errorf("de stappen van %s zijn niet te renderen: %w", n.Hostname, err)
+		}
+		if steps := deploy.PhaseSteps(rendered, true); len(steps) > 0 {
+			late[n.NodeID] = steps
+		}
+	}
+	if len(late) == 0 {
+		return nil
+	}
+	return j.Step(ctx, "Controle tussen de nodes", func(ctx context.Context, st *jobs.Step) error {
+		var errs []error
+		for _, n := range d.Spec.Nodes {
+			steps := late[n.NodeID]
+			if len(steps) == 0 {
+				continue
+			}
+			rows, err := s.q.ListDriftNodes(ctx, store.ListDriftNodesParams{NodeID: &n.NodeID})
+			if err != nil {
+				return err
+			}
+			if len(rows) == 0 {
+				continue
+			}
+			if err := nodeUsable(rows[0], ModeChange); err != nil {
+				// Een node buiten de taak die uit staat, houdt haar niet tegen.
+				if slices.ContainsFunc(p.Nodes, func(pn PlanNode) bool { return pn.NodeID == n.NodeID }) {
+					errs = append(errs, fmt.Errorf("%s is niet gecontroleerd: %w", n.Hostname, err))
+				}
+				st.Logf("%s overgeslagen: %v", n.Hostname, err)
+				continue
+			}
+			st.Logf("controle op %s", n.Hostname)
+			_ = st.Flush(ctx)
+			if _, err := deploy.ApplySteps(ctx, s.bus, deploy.ApplyOptions{
+				NodeID: n.NodeID, Hostname: n.Hostname, CommandID: j.ID.String() + "-" + n.NodeID.String() + "-controle", Retry: s.Retry,
+				Logf: st.Logf, Flush: func() { _ = st.Flush(ctx) },
+			}, steps); err != nil {
+				if ctx.Err() != nil {
+					return err
+				}
+				// Verder kijken: welke nodes elkaar niet meer vertrouwen, zie je
+				// pas als elke node geprobeerd is.
+				st.Logf("%s: %v", n.Hostname, err)
+				errs = append(errs, fmt.Errorf("%s: %w", n.Hostname, err))
+			}
+		}
+		return errors.Join(errs...)
+	})
 }
 
 // memState is de state van één PVE-actie binnen een stap die zijn eigen
@@ -261,7 +330,8 @@ func (s *Service) remediate(ctx context.Context, j *jobs.Job, st *jobs.Step, p P
 	if err != nil {
 		return fmt.Errorf("de stappen van %s zijn niet te renderen: %w", n.Hostname, err)
 	}
-	steps := Select(rendered, ids)
+	ids = withVerifies(rendered, ids)
+	steps := deploy.PhaseSteps(Select(rendered, ids), false)
 
 	if ns.AppliedAt == nil {
 		st.Logf("%s opnieuw bekijken", n.Hostname)
@@ -331,6 +401,10 @@ func (s *Service) apply(ctx context.Context, j *jobs.Job, st *jobs.Step, p Plan,
 	_, err := deploy.ApplySteps(ctx, s.bus, deploy.ApplyOptions{
 		NodeID: n.NodeID, Hostname: n.Hostname, CommandID: j.ID.String() + "-" + n.NodeID.String(), Retry: s.Retry,
 		Logf: st.Logf, Flush: func() { _ = st.Flush(ctx) },
+		Pending: ns.Pending, SavePending: func(list []protocol.ServiceStep) error {
+			ns.Pending = list
+			return st.SetState(ctx, *ns)
+		},
 	}, steps)
 	return err
 }
@@ -440,7 +514,8 @@ func (s *Service) change(ctx context.Context, j *jobs.Job, st *jobs.Step, p Plan
 		ids = s.withNodeDrift(ctx, st, p, n, rendered, ids)
 		ids = withFollowingCommands(rendered, ids)
 	}
-	steps := Select(rendered, ids)
+	ids = withVerifies(rendered, ids)
+	steps := deploy.PhaseSteps(Select(rendered, ids), false)
 	if len(steps) == 0 {
 		st.Logf("niets toe te passen op %s", n.Hostname)
 		return nil
@@ -541,7 +616,7 @@ func (s *Service) join(ctx context.Context, j *jobs.Job, st *jobs.Step, p Plan, 
 		st.Logf("hervat na een onderbreking; het toepassen was al begonnen, dus %s opnieuw toepassen", n.Hostname)
 	}
 	pn := &PlanNode{NodeID: n.NodeID, Hostname: n.Hostname}
-	if err := s.apply(ctx, j, st, p, pn, &ns, ids, Select(rendered, ids), nil); err != nil {
+	if err := s.apply(ctx, j, st, p, pn, &ns, ids, deploy.PhaseSteps(Select(rendered, ids), false), nil); err != nil {
 		return err
 	}
 	if err := s.settle(ctx, st, p, pn, d, rendered, "het toepassen op "+n.Hostname, n.Hostname+" is gezond"); err != nil {
@@ -690,6 +765,27 @@ func withFollowingCommands(rendered []templates.Step, ids []string) []string {
 			seenFile = true
 		case ts.Command != nil && seenFile && !selected:
 			ids = append(ids, sids...)
+		}
+	}
+	return ids
+}
+
+// withVerifies zet de stappen met verifies erbij zodra er iets toegepast
+// wordt: een node waarvan een eerdere poging het bestand al schreef maar de
+// service niet herstartte, heeft geen gewijzigd bestand meer en valt alleen
+// zo nog op.
+func withVerifies(rendered []templates.Step, ids []string) []string {
+	if len(ids) == 0 {
+		return ids
+	}
+	for _, ts := range rendered {
+		if len(ts.Verifies) == 0 {
+			continue
+		}
+		for _, id := range drift.StepIDs(ts) {
+			if !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
 		}
 	}
 	return ids

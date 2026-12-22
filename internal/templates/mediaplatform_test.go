@@ -68,7 +68,7 @@ func TestRenderMediaPlatform(t *testing.T) {
 			late = append(late, s.Title)
 		}
 	}
-	if len(late) != 1 || late[0] != "SeaweedFS-master antwoordt" {
+	if len(late) != 2 || late[0] != "SeaweedFS-master antwoordt" || late[1] != "nodes schrijven en lezen bij elkaar (SeaweedFS)" {
 		t.Fatalf("stappen na alle nodes: %v", late)
 	}
 	params := c.Params

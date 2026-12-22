@@ -116,7 +116,9 @@ type Principal struct {
 	User      store.User
 	SessionID []byte
 	CSRFToken string
-	ExpiresAt time.Time
+	// csrfStored is what the database keeps of the CSRF token.
+	csrfStored string
+	ExpiresAt  time.Time
 	// Refreshed is true als de sessie bij deze request verlengd is; de
 	// cookie moet dan ook een nieuwe vervaldatum krijgen.
 	Refreshed bool
@@ -225,16 +227,13 @@ func (s *Service) newSession(ctx context.Context, user store.User, ip, userAgent
 	if err != nil {
 		return Session{}, err
 	}
-	csrf, err := newToken()
-	if err != nil {
-		return Session{}, err
-	}
+	csrf := csrfToken(token)
 	now := s.now()
 	expires := s.capExpiry(now, now.Add(s.ttl))
 	err = s.q.CreateSessionWithMethod(ctx, store.CreateSessionWithMethodParams{
 		ID:         hashToken(token),
 		UserID:     user.ID,
-		CsrfToken:  csrf,
+		CsrfToken:  csrfStored(csrf),
 		Ip:         ip,
 		UserAgent:  truncate(userAgent, 512),
 		ExpiresAt:  expires,
@@ -243,7 +242,7 @@ func (s *Service) newSession(ctx context.Context, user store.User, ip, userAgent
 	})
 	if store.IsReadOnly(err) {
 		// Alleen lezen: de sessie blijft in het geheugen van deze server.
-		s.mem.put(hashToken(token), memSession{user: user, csrf: csrf, created: now, expires: expires, method: method, mfa: mfa})
+		s.mem.put(hashToken(token), memSession{user: user, created: now, expires: expires, method: method, mfa: mfa})
 		return Session{Token: token, CSRFToken: csrf, ExpiresAt: expires, User: user, AuthMethod: method, MFA: mfa}, nil
 	}
 	if err != nil {
@@ -317,7 +316,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 	row, err := s.q.GetSessionWithUser(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if m, ok := s.mem.get(id); ok && s.now().Before(m.expires) {
-			return Principal{User: m.user, SessionID: id, CSRFToken: m.csrf, ExpiresAt: m.expires, AuthMethod: m.method, MFA: m.mfa, CreatedAt: m.created}, nil
+			return Principal{User: m.user, SessionID: id, CSRFToken: csrfToken(token), ExpiresAt: m.expires, AuthMethod: m.method, MFA: m.mfa, CreatedAt: m.created}, nil
 		}
 		return Principal{}, ErrNoSession
 	}
@@ -325,7 +324,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 		return Principal{}, err
 	}
 	p := Principal{
-		User: row.User, SessionID: id, CSRFToken: row.Session.CsrfToken, ExpiresAt: row.Session.ExpiresAt,
+		User: row.User, SessionID: id, CSRFToken: csrfToken(token), csrfStored: row.Session.CsrfToken, ExpiresAt: row.Session.ExpiresAt,
 		AuthMethod: row.Session.AuthMethod, MFA: row.Session.Mfa, CreatedAt: row.Session.CreatedAt, ReauthAt: row.Session.ReauthAt,
 	}
 	now := s.now()

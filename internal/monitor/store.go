@@ -142,7 +142,7 @@ func scanTemplate(row pgx.Row, extra ...any) (Template, error) {
 	if t.Linked == nil {
 		t.Linked = []string{}
 	}
-	unjs(macros, &t.Macros)
+	unjsMacros(macros, &t.Macros)
 	unjs(vms, &t.ValueMaps)
 	unjs(tags, &t.Tags)
 	return t, nil
@@ -203,7 +203,7 @@ func (s *Service) createTemplate(ctx context.Context, actor events.Actor, in Tem
 	}
 	t, err := scanTemplate(s.pool.QueryRow(ctx, `INSERT INTO mon_templates AS t (name, description, source, version, macros, valuemaps, tags, linked)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING `+templateCols,
-		in.Name, in.Description, source, version, js(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked))
+		in.Name, in.Description, source, version, jsMacros(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked))
 	if err != nil {
 		return t, dbErr(err)
 	}
@@ -221,11 +221,11 @@ func (s *Service) UpdateTemplate(ctx context.Context, actor events.Actor, id uui
 		return Template{}, dbErr(err)
 	}
 	var stored []Macro
-	unjs(oldMacros, &stored)
+	unjsMacros(oldMacros, &stored)
 	in.Macros = keepSecretMacros(stored, in.Macros)
 	t, err := scanTemplate(s.pool.QueryRow(ctx, `UPDATE mon_templates t SET name = $2, description = $3, macros = $4, valuemaps = $5, tags = $6, linked = $7, updated_at = now()
 		WHERE id = $1 RETURNING `+templateCols,
-		id, in.Name, in.Description, js(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked))
+		id, in.Name, in.Description, jsMacros(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked))
 	if err != nil {
 		return t, dbErr(err)
 	}
@@ -268,7 +268,7 @@ func scanItem(row pgx.Row) (Item, error) {
 		return it, err
 	}
 	it.Params, it.Preprocessing, it.Tags = map[string]any{}, []Step{}, []Tag{}
-	unjs(params, &it.Params)
+	unjsParams(params, &it.Params)
 	unjs(pre, &it.Preprocessing)
 	unjs(tags, &it.Tags)
 	return it, nil
@@ -319,7 +319,7 @@ func (s *Service) CreateItem(ctx context.Context, actor events.Actor, templateID
 	it, err := scanItem(s.pool.QueryRow(ctx, `INSERT INTO mon_items (template_id, key, name, type, value_type, delay, history, trends, units, master_key, params, preprocessing, valuemap, tags, description, enabled)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING `+itemCols,
 		templateID, in.Key, in.Name, in.Type, in.ValueType, in.Delay, in.History, in.Trends, in.Units, in.MasterKey,
-		js(in.Params), js(in.Preprocessing), in.ValueMap, js(in.Tags), in.Description, enabled))
+		jsParams(in.Params), js(in.Preprocessing), in.ValueMap, js(in.Tags), in.Description, enabled))
 	if err != nil {
 		return it, dbErr(err)
 	}
@@ -356,7 +356,7 @@ func (s *Service) UpdateItem(ctx context.Context, actor events.Actor, id uuid.UU
 		master_key = $10, params = $11, preprocessing = $12, valuemap = $13, tags = $14, description = $15, enabled = $16
 		WHERE id = $1 RETURNING `+itemCols,
 		id, in.Key, in.Name, in.Type, in.ValueType, in.Delay, in.History, in.Trends, in.Units, in.MasterKey,
-		js(in.Params), js(in.Preprocessing), in.ValueMap, js(in.Tags), in.Description, enabled))
+		jsParams(in.Params), js(in.Preprocessing), in.ValueMap, js(in.Tags), in.Description, enabled))
 	if err != nil {
 		return it, dbErr(err)
 	}
@@ -599,7 +599,7 @@ func scanHost(row pgx.Row) (Host, error) {
 		return h, err
 	}
 	h.Macros, h.Tags, h.Templates = []Macro{}, []Tag{}, []string{}
-	unjs(macros, &h.Macros)
+	unjsMacros(macros, &h.Macros)
 	unjs(tags, &h.Tags)
 	return h, nil
 }
@@ -687,7 +687,7 @@ func (s *Service) CreateHost(ctx context.Context, actor events.Actor, in HostInp
 	enabled := in.Enabled == nil || *in.Enabled
 	var id uuid.UUID
 	err := s.pool.QueryRow(ctx, `INSERT INTO mon_hosts (name, address, kind, mode, macros, tags, enabled) VALUES ($1, $2, 'device', $3, $4, $5, $6) RETURNING id`,
-		in.Name, in.Address, in.Mode, js(in.Macros), js(in.Tags), enabled).Scan(&id)
+		in.Name, in.Address, in.Mode, jsMacros(in.Macros), js(in.Tags), enabled).Scan(&id)
 	if err != nil {
 		return Host{}, dbErr(err)
 	}
@@ -720,7 +720,7 @@ func (s *Service) UpdateHost(ctx context.Context, actor events.Actor, id uuid.UU
 	in.Macros = keepSecretMacros(old.Macros, in.Macros)
 	enabled := in.Enabled == nil || *in.Enabled
 	if _, err := s.pool.Exec(ctx, `UPDATE mon_hosts SET name = $2, address = $3, mode = $4, macros = $5, tags = $6, enabled = $7 WHERE id = $1`,
-		id, in.Name, in.Address, in.Mode, js(in.Macros), js(in.Tags), enabled); err != nil {
+		id, in.Name, in.Address, in.Mode, jsMacros(in.Macros), js(in.Tags), enabled); err != nil {
 		return old, dbErr(err)
 	}
 	payload := map[string]any{"name": in.Name}

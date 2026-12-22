@@ -88,6 +88,21 @@ func (sc *Scope) allowsProblem(p Problem, hosts map[uuid.UUID]Host) bool {
 	return p.ClusterID != nil && slices.Contains(sc.ClusterIDs, *p.ClusterID)
 }
 
+// ClusterScope is the scope of an API token that is limited to clusters: the
+// hosts and problems of those clusters. Without clusters it is nil, which is
+// everything.
+func ClusterScope(ids []uuid.UUID) *Scope {
+	if len(ids) == 0 {
+		return nil
+	}
+	return &Scope{ClusterIDs: ids, restricted: true}
+}
+
+// allowsEngine is AllowsHost for a host of the engine.
+func (sc *Scope) allowsEngine(h *engHost) bool {
+	return sc.AllowsHost(Host{ClusterID: h.clusterID, Tags: h.tags})
+}
+
 // ScopeFor gives the scope of a user; nil for everything.
 func (s *Service) ScopeFor(ctx context.Context, userID uuid.UUID) (*Scope, error) {
 	var tags []byte

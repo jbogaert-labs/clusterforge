@@ -24,7 +24,6 @@ type memSessions struct {
 
 type memSession struct {
 	user    store.User
-	csrf    string
 	created time.Time
 	expires time.Time
 	method  string

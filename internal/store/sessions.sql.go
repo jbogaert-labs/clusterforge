@@ -190,6 +190,19 @@ func (q *Queries) GetSessionWithUser(ctx context.Context, id []byte) (GetSession
 	return i, err
 }
 
+const hashCSRFTokens = `-- name: HashCSRFTokens :execrows
+UPDATE sessions SET csrf_token = 'sha256:' || encode(sha256(convert_to(csrf_token, 'UTF8')), 'hex')
+WHERE csrf_token NOT LIKE 'sha256:%'
+`
+
+func (q *Queries) HashCSRFTokens(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, hashCSRFTokens)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const listUserSessions = `-- name: ListUserSessions :many
 SELECT id, ip, user_agent, created_at, last_seen_at, expires_at
 FROM sessions

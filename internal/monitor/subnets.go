@@ -223,6 +223,7 @@ func scanSubnetRule(row pgx.Row) (SubnetRule, error) {
 	if len(snmp) > 0 && string(snmp) != "null" {
 		r.SNMP = &SubnetSNMP{}
 		unjs(snmp, r.SNMP)
+		openSubnetSNMP(r.ID, r.SNMP)
 	}
 	unjs(tags, &r.Tags)
 	if r.Tags == nil {
@@ -290,18 +291,17 @@ func (s *Service) SaveSubnetRule(ctx context.Context, actor events.Actor, id *uu
 			}
 		}
 	}
-	var snmp any
-	if in.SNMP != nil {
-		snmp = js(in.SNMP)
+	newID := uuid.New()
+	if id != nil {
+		newID = *id
 	}
-	var newID uuid.UUID
+	snmp := jsSubnetSNMP(newID, in.SNMP)
 	var err error
 	if id == nil {
-		err = s.pool.QueryRow(ctx, `INSERT INTO mon_subnet_rules (name, cidr, exclude, proxy, interval_minutes, ports, snmp, add_hosts, tags, disable_after_days, enabled)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-			in.Name, in.CIDR, in.Exclude, strings.TrimSpace(in.Proxy), in.IntervalMinutes, in.Ports, snmp, in.AddHosts, js(in.Tags), in.DisableAfterDays, enabled).Scan(&newID)
+		_, err = s.pool.Exec(ctx, `INSERT INTO mon_subnet_rules (id, name, cidr, exclude, proxy, interval_minutes, ports, snmp, add_hosts, tags, disable_after_days, enabled)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+			newID, in.Name, in.CIDR, in.Exclude, strings.TrimSpace(in.Proxy), in.IntervalMinutes, in.Ports, snmp, in.AddHosts, js(in.Tags), in.DisableAfterDays, enabled)
 	} else {
-		newID = *id
 		var tag interface{ RowsAffected() int64 }
 		tag, err = s.pool.Exec(ctx, `UPDATE mon_subnet_rules SET name = $2, cidr = $3, exclude = $4, proxy = $5, interval_minutes = $6, ports = $7,
 			snmp = $8, add_hosts = $9, tags = $10, disable_after_days = $11, enabled = $12, updated_at = now() WHERE id = $1`,

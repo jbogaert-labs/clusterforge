@@ -1,0 +1,295 @@
+#!/bin/sh
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# Controles op SeaweedFS (storing 22/12: een node bleef na een nieuwe
+# security.toml zonder sleutel draaien, de andere nodes weigerden hem met 401
+# "wrong jwt" en alles stond toch op healthy).
+#
+#   actueel            herstart wat nog op een oude configuratie draait en
+#                      wacht tot het klopt; fout als dat niet lukt
+#   actueel --check    alleen kijken
+#   rondgang           schrijft vanaf deze node een klein bestand naar elke
+#                      node, leest het daar terug en ruimt het op; fout als
+#                      dat op een node niet lukt. CF_WACHT is hoeveel seconden
+#                      hij het blijft proberen (standaard 120).
+set -u
+SEC=${CF_SECURITY:-/etc/seaweedfs/security.toml}
+CONFIG=${CF_CONFIG:-"$SEC /etc/seaweedfs/filer.toml /etc/clusterforge/seaweedfs.yaml /etc/systemd/system/cf-seaweedfs.service"}
+MOUNT_CONFIG=${CF_MOUNT_CONFIG:-"$SEC /etc/systemd/system/cf-platform-mount.service"}
+WEED=${CF_WEED:-/usr/local/bin/weed}
+ACTIEF=${CF_ACTIEF:-/var/lib/cf-platform/actief}
+MASTER=${CF_MASTER:-127.0.0.1:9333}
+FILER=${CF_FILER:-127.0.0.1:8888}
+IK='{{ .node.address }}'
+NODES=${CF_NODES:-"{{ $f := true }}{{ range .nodes }}{{ if eq .role "node" }}{{ if not $f }} {{ end }}{{ .address }}{{ $f = false }}{{ end }}{{ end }}"}
+VOLUME_POORT=${CF_VOLUME_POORT:-8081}
+FILER_POORT=${CF_FILER_POORT:-8888}
+MASTER_POORT=${CF_MASTER_POORT:-9333}
+
+http() { curl -sS --noproxy '*' --connect-timeout 3 --max-time 10 "$@"; }
+
+# --- actueel ----------------------------------------------------------------
+# De nieuwste wijziging van de bestanden $@, in seconden sinds 1970.
+nieuwste() {
+  t=0
+  for f in "$@"; do
+    m=$(stat -c %Y "$f" 2>/dev/null) || continue
+    [ "$m" -gt "$t" ] && t=$m
+  done
+  echo "$t"
+}
+# Sinds wanneer draait het hoofdproces van unit $1 (0: draait niet).
+unit_sinds() {
+  systemctl is-active --quiet "$1" || { echo 0; return; }
+  s=$(TZ=UTC0 LC_ALL=C systemctl show -p ExecMainStartTimestamp --value "$1" 2>/dev/null)
+  [ -n "$s" ] && date -d "$s" +%s 2>/dev/null || echo 0
+}
+# Sinds wanneer draait de container van service $1 (leeg: draait niet).
+container_sinds() {
+  id=$(docker ps -q --filter label=com.docker.compose.project=cf-seaweedfs --filter "label=com.docker.compose.service=$1" 2>/dev/null | head -n 1)
+  [ -n "$id" ] || return 0
+  s=$(docker inspect -f '{{ "{{.State.StartedAt}}" }}' "$id" 2>/dev/null) || return 0
+  date -d "$s" +%s 2>/dev/null
+}
+# Welke containers draaien nog van voor de laatste wijziging, en welke niet.
+# De filer telt pas als hij draait: zonder database (eerste uitrol) stopt en
+# start hij steeds.
+oud=
+weg=
+containers() {
+  oud='' weg=''
+  t=$(nieuwste $CONFIG)
+  for s in master volume filer; do
+    c=$(container_sinds "$s")
+    if [ -z "$c" ]; then
+      [ "$s" = filer ] && [ ! -e "$ACTIEF" ] || weg="$weg $s"
+    elif [ "$c" -lt "$t" ]; then
+      oud="$oud $s"
+    fi
+  done
+  [ -z "$oud$weg" ]
+}
+unit_actueel() { [ "$(unit_sinds cf-seaweedfs)" -ge "$(nieuwste $CONFIG)" ]; }
+# De mount leest security.toml, zijn unit en weed zelf alleen bij zijn start.
+# Draait hij niet, dan leest hij ze straks vanzelf. Van weed telt de ctime:
+# docker cp behoudt de mtime uit het image.
+mount_actueel() {
+  m=$(unit_sinds cf-platform-mount)
+  [ "$m" = 0 ] && return 0
+  [ "$m" -ge "$(nieuwste $MOUNT_CONFIG)" ] && [ "$m" -ge "$(stat -c %Z "$WEED" 2>/dev/null || echo 0)" ]
+}
+wacht_op_stop() { case "$(systemctl show -p Job --value cf-platform-mount 2>/dev/null)" in '' | 0) return 1 ;; esac; }
+actueel_check() { unit_actueel && containers && mount_actueel; }
+
+# Met een meerderheid van de masters hoort er een leider te zijn. Bij een
+# eerste uitrol zijn de andere nodes er nog niet: dan niets te wachten.
+wacht_leider() {
+  n=0 er=0
+  for a in $NODES; do
+    n=$((n + 1))
+    [ "$(http -o /dev/null -w '%{http_code}' "http://$a:$MASTER_POORT/" 2>/dev/null)" != 000 ] && er=$((er + 1))
+  done
+  [ $((er * 2)) -gt "$n" ] || { echo "Nog geen meerderheid van de masters ($er van $n); niet op een leider gewacht"; return 0; }
+  tot=$(($(date +%s) + 180))
+  until http -f "http://$MASTER/cluster/status" 2>/dev/null | grep -q '"Leader": *"[^"]'; do
+    [ "$(date +%s)" -lt "$tot" ] || { echo "FOUT: de masters van SeaweedFS hebben na 3 minuten geen leider (journalctl -u cf-seaweedfs)" >&2; return 1; }
+    sleep 2
+  done
+}
+
+actueel() {
+  if [ "${1:-}" = --check ]; then actueel_check; return; fi
+  # --no-block: het stoppen van de mount wacht tot alles weggeschreven is, en
+  # dat mag langer duren dan een commando.
+  containers || true
+  if ! unit_actueel || [ -n "$oud" ]; then
+    echo "SeaweedFS draait nog op een oude configuratie: herstarten"
+    systemctl restart --no-block cf-seaweedfs || return 1
+  elif ! mount_actueel; then
+    echo "De mount draait nog op een oude configuratie: herstarten"
+    systemctl restart --no-block cf-platform-mount || return 1
+  fi
+  tot=$(($(date +%s) + ${CF_WACHT:-400}))
+  until actueel_check; do
+    if [ "$(date +%s)" -ge "$tot" ]; then
+      unit_actueel || echo "FOUT: cf-seaweedfs is niet herstart na de laatste wijziging van de configuratie" >&2
+      [ -z "$oud" ] || echo "FOUT: draait nog op de oude configuratie:$oud" >&2
+      [ -z "$weg" ] || echo "FOUT: draait niet:$weg" >&2
+      mount_actueel || echo "FOUT: cf-platform-mount is niet herstart na de laatste wijziging van de configuratie" >&2
+      wacht_op_stop && echo "De herstart wacht nog tot de mount alles weggeschreven heeft; pas daarna opnieuw toe" >&2
+      echo "Kijk met: journalctl -u cf-seaweedfs -u cf-platform-mount" >&2
+      return 1
+    fi
+    # Pas als SeaweedFS zelf klopt: herstart hij, dan herstart de mount mee.
+    if unit_actueel && containers && ! mount_actueel && ! wacht_op_stop; then
+      systemctl restart --no-block cf-platform-mount
+    fi
+    sleep 3
+  done
+  echo "SeaweedFS draait met de huidige configuratie"
+  wacht_leider
+}
+
+# --- rondgang ---------------------------------------------------------------
+# De sleutel uit sectie $1 van security.toml.
+sleutel() {
+  awk -v s="[$1]" '/^\[/ { in_s = ($1 == s) } in_s && $1 == "key" { gsub(/^[^"]*"|"[^"]*$/, ""); print; exit }' "$SEC"
+}
+# Een token (JWT, HS256) met alleen sh en sha256sum: zo komt de sleutel nooit
+# in de argumenten van een proces. Sleutels tot 64 tekens (één blok).
+pad() { # pad <sleutel> <byte>
+  k=$1 uit='' i=0
+  while [ "$i" -lt 64 ]; do
+    c=0
+    if [ -n "$k" ]; then r=${k#?}; c=$(printf '%d' "'${k%"$r"}"); k=$r; fi
+    uit="$uit$(printf '\\%03o' $((c ^ $2)))"
+    i=$((i + 1))
+  done
+  printf '%s' "$uit"
+}
+bytes() { # hex naar bytes
+  h=$1 uit=''
+  while [ -n "$h" ]; do r=${h#??}; uit="$uit$(printf '\\%03o' "0x${h%"$r"}")"; h=$r; done
+  # shellcheck disable=SC2059
+  printf "$uit"
+}
+b64() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
+# shellcheck disable=SC2059
+token() { # token <pad binnen> <pad buiten> <fid of leeg>
+  p='{'
+  [ -z "$3" ] || p="{\"fid\":\"$3\","
+  m="$(printf '{"alg":"HS256","typ":"JWT"}' | b64).$(printf '%s"exp":%s}' "$p" "$(($(date +%s) + 60))" | b64)"
+  d=$({ printf "$1"; printf '%s' "$m"; } | sha256sum | cut -d' ' -f1)
+  d=$({ printf "$2"; bytes "$d"; } | sha256sum | cut -d' ' -f1)
+  printf '%s.%s' "$m" "$(bytes "$d" | b64)"
+}
+code() { http -o "$TMP/antwoord" -w '%{http_code}' "$@" 2>"$TMP/fout" || true; }
+waarom() { echo "status $1 $(head -c 200 "$TMP/antwoord" 2>/dev/null | tr '\n' ' ')$(head -c 200 "$TMP/fout" 2>/dev/null | tr '\n' ' ')"; }
+
+# Eén node: schrijven, teruglezen, wissen. De reden van een fout in $reden.
+node_proef() {
+  a=$1 url=http://$1:$VOLUME_POORT
+  : >"$TMP/antwoord"; : >"$TMP/kop"
+  if ! http "http://$MASTER/dir/status" >"$TMP/stand" 2>"$TMP/fout"; then
+    reden="de master op deze node antwoordt niet: $(cat "$TMP/fout")"; return 1
+  fi
+  if ! grep -q "\"$a:$VOLUME_POORT\"" "$TMP/stand"; then
+    # Niet aangemeld en geen antwoord (ook geen weigering): die node staat uit.
+    c=$(code "$url/status")
+    if [ "$c" = 000 ] && ! grep -qi refused "$TMP/fout"; then reden=uit; return 2; fi
+    reden="de volume server van $a is niet aangemeld bij de master"; return 1
+  fi
+  # Een nieuw volume maken kan even duren: hier een ruimere tijd.
+  if ! http --max-time 40 -o "$TMP/antwoord" -D "$TMP/kop" "http://$MASTER/dir/assign?dataNode=$a:$VOLUME_POORT" 2>"$TMP/fout"; then
+    reden="de master wijst geen plaats toe op $a: $(cat "$TMP/fout")"; return 1
+  fi
+  fid=$(sed -n 's/.*"fid": *"\([^"]*\)".*/\1/p' "$TMP/antwoord")
+  if [ -z "$fid" ]; then
+    fout=$(sed -n 's/.*"error": *"\([^"]*\)".*/\1/p' "$TMP/antwoord")
+    # Geen plaats voor een nieuw stuk is geen storing tussen de nodes: dan
+    # alleen de sleutels vergelijken (404 mag, 401 niet).
+    case "$fout" in
+      *ritable* | *"free volume"* | *"nough"*)
+        c=$(code -H "Authorization: BEARER $(token "$LEES_I" "$LEES_O" 1,0100000001)" "$url/1,0100000001")
+        case "$c" in 000 | 401 | 5??) reden="lezen op $a mislukt: $(waarom "$c")"; return 1 ;; esac
+        echo "LET OP: op $a is geen plaats voor een nieuw bestand ($fout); alleen de toegang is gecontroleerd"
+        return 0 ;;
+    esac
+    reden="de master wijst geen plaats toe op $a: ${fout:-$(waarom "$c")}"; return 1
+  fi
+  auth=$(tr -d '\r' <"$TMP/kop" | sed -n 's/^[Aa]uthorization: *//p')
+  [ -n "$auth" ] || { reden="de leider van de masters geeft geen token: hij draait zonder de sleutel uit security.toml"; return 1; }
+  # Zonder token hoort de node te weigeren; anders draait hij zonder sleutel.
+  c=$(code "$url/$fid")
+  [ "$c" = 401 ] || { reden="$a weigert een verzoek zonder token niet ($(waarom "$c")): SeaweedFS draait daar zonder de sleutel uit security.toml"; return 1; }
+  # Schrijven met het token van de leider; de node maakt zelf zijn kopie op
+  # een andere node.
+  c=$(code -F "file=@$TMP/proef;filename=cf-rondgang" -H "Authorization: $auth" "$url/$fid")
+  [ "$c" = 201 ] || { reden="schrijven op $a mislukt: $(waarom "$c")"; return 1; }
+  rc=0
+  c=$(code -H "Authorization: BEARER $(token "$LEES_I" "$LEES_O" "$fid")" "$url/$fid")
+  if [ "$c" != 200 ]; then
+    reden="lezen op $a mislukt: $(waarom "$c")"; rc=1
+  elif ! cmp -s "$TMP/proef" "$TMP/antwoord"; then
+    reden="$a gaf andere inhoud terug dan geschreven"; rc=1
+  fi
+  c=$(code -X DELETE -H "Authorization: BEARER $(token "$SCHRIJF_I" "$SCHRIJF_O" "$fid")" "$url/$fid")
+  case "$c" in
+    20?) ;;
+    *) [ "$rc" != 0 ] || reden="opruimen op $a mislukt: $(waarom "$c")"; rc=1 ;;
+  esac
+  return "$rc"
+}
+
+# De filer: schrijven op deze node, teruglezen via de filer van elke node.
+filer_proef() {
+  pad=/.cf-rondgang-$IK/proef
+  c=$(code -X PUT -T "$TMP/proef" -H "Authorization: BEARER $(token "$FSCHRIJF_I" "$FSCHRIJF_O" '')" "http://$FILER$pad")
+  case "$c" in 20?) ;; *) reden="schrijven via de filer van deze node mislukt: $(waarom "$c")"; return 1 ;; esac
+  rc=0
+  for a in $AAN; do
+    c=$(code -H "Authorization: BEARER $(token "$FLEES_I" "$FLEES_O" '')" "http://$a:$FILER_POORT$pad")
+    if [ "$c" != 200 ] || ! cmp -s "$TMP/proef" "$TMP/antwoord"; then
+      reden="lezen via de filer van $a mislukt: $(waarom "$c")"; rc=1; break
+    fi
+  done
+  c=$(code -X DELETE -H "Authorization: BEARER $(token "$FSCHRIJF_I" "$FSCHRIJF_O" '')" "http://$FILER${pad%/*}?recursive=true")
+  case "$c" in
+    20?) ;;
+    *) [ "$rc" != 0 ] || reden="opruimen via de filer mislukt: $(waarom "$c")"; rc=1 ;;
+  esac
+  return "$rc"
+}
+
+# Blijft proberen tot $TOT: net na een herstart kiezen de masters nog een
+# leider en melden de nodes zich weer aan.
+herhaal() {
+  while :; do
+    reden=
+    "$@"; rc=$?
+    [ "$rc" = 1 ] && [ "$(date +%s)" -lt "$TOT" ] || return "$rc"
+    sleep 3
+  done
+}
+
+rondgang() {
+  TMP=$(mktemp -d) || return 1
+  trap 'rm -rf "$TMP"' EXIT
+  TOT=$(($(date +%s) + ${CF_WACHT:-120}))
+  echo "ClusterForge rondgang $IK $(date +%s) $$" >"$TMP/proef"
+  for s in 'SCHRIJF jwt.signing' 'LEES jwt.signing.read' 'FSCHRIJF jwt.filer_signing' 'FLEES jwt.filer_signing.read'; do
+    k=$(sleutel "${s#* }")
+    { [ -n "$k" ] && [ "${#k}" -le 64 ]; } || { echo "FOUT: geen bruikbare sleutel [${s#* }] in $SEC" >&2; return 1; }
+    i=$(pad "$k" 54); o=$(pad "$k" 92)
+    case "${s%% *}" in
+      SCHRIJF) SCHRIJF_I=$i SCHRIJF_O=$o ;;
+      LEES) LEES_I=$i LEES_O=$o ;;
+      FSCHRIJF) FSCHRIJF_I=$i FSCHRIJF_O=$o ;;
+      FLEES) FLEES_I=$i FLEES_O=$o ;;
+    esac
+  done
+  mis=0 AAN=
+  for a in $NODES; do
+    herhaal node_proef "$a"
+    case $? in
+      0) echo "$IK -> $a: schrijven, lezen en opruimen gelukt"; AAN="$AAN $a" ;;
+      2) echo "LET OP: $a staat uit; niet gecontroleerd" ;;
+      *) echo "FOUT: $IK -> $a: $reden" >&2; mis=$((mis + 1)) ;;
+    esac
+  done
+  if [ "$(code "http://$FILER/")" = 000 ] && [ ! -e "$ACTIEF" ]; then
+    echo "De filer draait nog niet (de database komt later in de uitrol); niet gecontroleerd"
+  elif [ "$mis" = 0 ]; then
+    if herhaal filer_proef; then
+      echo "$IK: schrijven via de filer en teruglezen via$AAN gelukt"
+    else
+      echo "FOUT: $IK: $reden" >&2; mis=$((mis + 1))
+    fi
+  fi
+  [ "$mis" = 0 ]
+}
+
+case "${1:-}" in
+  actueel) shift; actueel "$@" ;;
+  rondgang) rondgang ;;
+  *) echo "gebruik: $0 actueel [--check] | rondgang" >&2; exit 2 ;;
+esac

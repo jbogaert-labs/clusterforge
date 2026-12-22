@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,7 +32,8 @@ import (
 //     maintenance), only after the problem is open RemedyWait, once per
 //     problem and at most RemedyPerDay per host;
 //   - automatic runs never for a trigger that reads a trapper or syslog
-//     item: those values arrive without a login (security review CF-07);
+//     item, or an item that is made from one: those values arrive without
+//     a login;
 //   - after RemedyMaxFailures failures in a row the automatic runs stop
 //     until an admin resumes them.
 
@@ -284,18 +286,13 @@ type remedyTarget struct {
 	suppressed string
 	openedAt   time.Time
 	resolved   bool
-	// untrusted: the trigger reads an item that is fed by unauthenticated
-	// network input (trapper items, SNMP traps, syslog). A device on the
-	// LAN could open such a problem, so it never starts a remedy by itself
-	// (security review CF-07).
-	untrusted bool
+	// expression is that of the trigger; see untrustedKeys.
+	expression string
 }
 
 const targetSelect = `SELECT r.id, p.id, p.name, h.id, h.name, h.node_id, n.cluster_id, coalesce(c.environment::text = 'prod', false),
 	p.suppressed, p.opened_at, p.resolved_at IS NOT NULL,
-	EXISTS (SELECT 1 FROM mon_items i WHERE i.type IN ('trap', 'syslog')
-		AND (i.template_id = tr.template_id OR i.host_id = h.id OR i.host_id = tr.host_id)
-		AND (position('/' || i.key || ')' IN tr.expression) > 0 OR position('/' || i.key || ',' IN tr.expression) > 0))
+	tr.expression
 	FROM mon_problems p
 	JOIN mon_triggers tr ON tr.id = p.trigger_id
 	JOIN mon_hosts h ON h.id = p.host_id
@@ -314,7 +311,7 @@ func (s *Service) scanTargets(ctx context.Context, where string, args ...any) ([
 		var t remedyTarget
 		var rid uuid.UUID
 		if err := rows.Scan(&rid, &t.problem, &t.name, &t.host, &t.hostName, &t.node, &t.cluster, &t.prod,
-			&t.suppressed, &t.openedAt, &t.resolved, &t.untrusted); err != nil {
+			&t.suppressed, &t.openedAt, &t.resolved, &t.expression); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -331,6 +328,85 @@ func (s *Service) scanTargets(ctx context.Context, where string, args ...any) ([
 		}
 	}
 	return out, nil
+}
+
+// untrustedKeys gives, per host, the keys of the items whose value comes from
+// unauthenticated network input: trapper items, SNMP traps and syslog, and
+// everything that is made from them (dependent items of dependent items,
+// calculated items). A device on the LAN could open a problem on such an
+// item, so it never starts a remedy by itself.
+func (s *Service) untrustedKeys(ctx context.Context) (map[uuid.UUID]map[string]bool, error) {
+	cfg, err := s.loadConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
+	type source struct {
+		template, host *uuid.UUID
+		key            string
+		untrusted      bool
+		from           []string
+	}
+	// Items that are switched off count too: their last values stay.
+	rows, err := s.pool.Query(ctx, `SELECT template_id, host_id, key, type, master_key, coalesce(params->>'params', '')
+		FROM mon_items WHERE type IN ('trap', 'syslog', 'dependent', 'calculated')`)
+	if err != nil {
+		return nil, err
+	}
+	var items []source
+	for rows.Next() {
+		var it source
+		var typ, master, formula string
+		if err := rows.Scan(&it.template, &it.host, &it.key, &typ, &master, &formula); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		switch typ {
+		case "dependent":
+			it.from = []string{master}
+		case "calculated":
+			if e, err := ParseExpression(formula); err == nil {
+				it.from = e.Refs
+			}
+		default:
+			it.untrusted = true
+		}
+		items = append(items, it)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := map[uuid.UUID]map[string]bool{}
+	for _, h := range cfg.hosts {
+		keys := map[string]bool{}
+		for again := true; again; {
+			again = false
+			for _, it := range items {
+				if keys[it.key] || !applies(h, it.template, it.host) {
+					continue
+				}
+				if it.untrusted || slices.ContainsFunc(it.from, func(k string) bool { return keys[k] }) {
+					keys[it.key], again = true, true
+				}
+			}
+		}
+		out[h.id] = keys
+	}
+	return out, nil
+}
+
+// readsUntrusted says whether the trigger of t reads one of the keys. What
+// cannot be told counts as untrusted.
+func (t remedyTarget) readsUntrusted(keys map[uuid.UUID]map[string]bool) bool {
+	host, ok := keys[t.host]
+	if !ok {
+		return true
+	}
+	e, err := ParseExpression(t.expression)
+	if err != nil {
+		return true
+	}
+	return slices.ContainsFunc(e.Refs, func(k string) bool { return host[k] })
 }
 
 // ProblemRemedy gives the remedy of a problem, or ErrNotFound.
@@ -489,6 +565,13 @@ func (s *Service) AutoRemedies(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	if len(ts) == 0 {
+		return nil
+	}
+	untrusted, err := s.untrustedKeys(ctx)
+	if err != nil {
+		return err
+	}
 	started := map[uuid.UUID]bool{}
 	for _, t := range ts {
 		// Waiting conditions: try again next round.
@@ -511,7 +594,7 @@ func (s *Service) AutoRemedies(ctx context.Context, now time.Time) error {
 		case t.remedy.PausedAt != nil:
 			s.skipRemedy(ctx, t, "automatisch herstel gepauzeerd: "+t.remedy.PausedReason)
 			continue
-		case t.untrusted:
+		case t.readsUntrusted(untrusted):
 			s.skipRemedy(ctx, t, "het probleem komt van een waarde die zonder login binnenkwam (trapper, SNMP-trap of syslog): herstel vraagt een klik")
 			continue
 		case perDay >= RemedyPerDay:

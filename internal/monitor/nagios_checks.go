@@ -17,8 +17,9 @@ import (
 
 // nagCheck is one check command, resolved: the plugin and its arguments.
 type nagCheck struct {
-	// Raw is the check_command as written in the service or host.
-	Raw    string
+	// Name is the name of the check command. Its arguments are not kept:
+	// they may hold a community or password.
+	Name   string
 	Plugin string
 	Args   []string
 	// Remote is set when the plugin runs on the host itself through NRPE
@@ -40,7 +41,8 @@ type nagMapped struct {
 	Triggers []TriggerInput
 	// Agent marks checks that need the ClusterForge agent on the host.
 	Agent bool
-	// Macros the check brings along for the host (SNMP community).
+	// Macros the check brings along for the host (the SNMP community and
+	// credentials in a URL, both secret).
 	Macros []Macro
 }
 
@@ -59,15 +61,20 @@ func resolveCheck(raw string, commands map[string]string) nagCheck {
 		// No definition: the name is the plugin, the ! parts its options.
 		line = name + " " + strings.Join(args, " ")
 	}
+	// The arguments first: they may hold macros themselves.
+	line = nagMacroRef.ReplaceAllStringFunc(line, func(m string) string {
+		v := strings.Trim(m, "$")
+		if !strings.HasPrefix(v, "ARG") {
+			return m
+		}
+		if n, err := strconv.Atoi(v[3:]); err == nil && n >= 1 && n <= len(args) {
+			return args[n-1]
+		}
+		return ""
+	})
 	line = nagMacroRef.ReplaceAllStringFunc(line, func(m string) string {
 		v := strings.Trim(m, "$")
 		switch {
-		case strings.HasPrefix(v, "ARG"):
-			n, err := strconv.Atoi(v[3:])
-			if err == nil && n >= 1 && n <= len(args) {
-				return args[n-1]
-			}
-			return ""
 		case v == "HOSTADDRESS" || v == "HOSTNAME":
 			return "{HOST.CONN}"
 		case strings.HasPrefix(v, "_HOST"):
@@ -78,7 +85,10 @@ func resolveCheck(raw string, commands map[string]string) nagCheck {
 		return m
 	})
 	argv := shellSplit(line)
-	c := nagCheck{Raw: raw}
+	c := nagCheck{}
+	if f := strings.Fields(name); len(f) > 0 {
+		c.Name = f[0]
+	}
 	if len(argv) == 0 {
 		return c
 	}
@@ -104,6 +114,58 @@ func resolveCheck(raw string, commands map[string]string) nagCheck {
 		c.Plugin, c.Args, c.Remote = path.Base(inner[0]), inner[1:], true
 	}
 	return c
+}
+
+// nagSecretWord matches names that stand for a credential.
+const nagSecretWord = `(?:pass|pwd|secret|token|community|cred|auth|login|key)`
+
+var (
+	nagSecretName = regexp.MustCompile(`(?i)` + nagSecretWord)
+	// nagSecretValue matches text that holds a credential: name=value, a
+	// login in a URL or an option that takes one.
+	nagSecretValue = regexp.MustCompile(`(?i)` + nagSecretWord + `[a-z0-9_-]*[=:]|://[^/\s@]+@|(?:^|\s)-[aAXC]\s*\S`)
+	nagURLUser     = regexp.MustCompile(`^(https?://)([^/?#]+)@`)
+	nagURLQuery    = regexp.MustCompile(`(?i)([?&][^=&#]*` + nagSecretWord + `[^=&#]*=)([^&#]+)`)
+)
+
+// nagSecretFlags are the options of plugins that take a credential.
+var nagSecretFlags = []string{"-a", "--authorization", "-A", "--authpassword", "--authpasswd", "-X", "--privpasswd",
+	"-C", "--community", "--password", "--passwd", "--pass"}
+
+// secretRefs names the host macros a check uses as a credential.
+func (c nagCheck) secretRefs() []string {
+	var out []string
+	f := nagFlags(c.Args, nil)
+	for _, n := range nagSecretFlags {
+		for _, v := range f[n] {
+			out = append(out, userMacro.FindAllString(v, -1)...)
+		}
+	}
+	return out
+}
+
+// nagSecretURL moves the credentials in a URL (a login, a token in the
+// query) to secret macros of the host: the URL is part of the item key,
+// which everybody who may see the host can read.
+func nagSecretURL(url, service string) (string, []Macro) {
+	var out []Macro
+	hide := func(v string) string {
+		name := "{$NAGIOS." + macroSafe(service) + ".SECRET"
+		if len(out) > 0 {
+			name += strconv.Itoa(len(out) + 1)
+		}
+		name += "}"
+		out = append(out, Macro{Macro: name, Value: v, Secret: true, Description: "Uit Nagios (URL van " + service + ")"})
+		return name
+	}
+	if p := nagURLUser.FindStringSubmatch(url); p != nil {
+		url = p[1] + hide(p[2]) + "@" + url[len(p[0]):]
+	}
+	url = nagURLQuery.ReplaceAllStringFunc(url, func(q string) string {
+		p := nagURLQuery.FindStringSubmatch(q)
+		return p[1] + hide(p[2])
+	})
+	return url, out
 }
 
 func macroSafe(s string) string {
@@ -309,7 +371,7 @@ func translateCheck(c nagCheck, s nagSvc) (nagMapped, error) {
 			}
 		}
 		m.Items = append(m.Items, ItemInput{Key: key, Name: s.Name + ": " + name, Type: typ, ValueType: vt, Units: units,
-			Delay: s.Delay, Description: "Uit Nagios: " + c.Raw})
+			Delay: s.Delay, Description: "Uit Nagios: " + c.Name})
 	}
 	trigger := func(what, expr string, severity int, depends ...string) {
 		deps := make([]string, 0, len(depends))
@@ -317,7 +379,7 @@ func translateCheck(c nagCheck, s nagSvc) (nagMapped, error) {
 			deps = append(deps, s.Name+": "+d)
 		}
 		m.Triggers = append(m.Triggers, TriggerInput{Name: s.Name + ": " + what, Expression: expr, Severity: sev(severity),
-			Scope: "host", Description: "Uit Nagios: " + c.Raw, DependsOn: deps})
+			Scope: "host", Description: "Uit Nagios: " + c.Name, DependsOn: deps})
 	}
 	// thresholds adds a warning and a critical trigger for a range pair.
 	thresholds := func(what, fn string, warn, crit string, depends ...string) {
@@ -418,6 +480,7 @@ func translateCheck(c nagCheck, s nagSvc) (nagMapped, error) {
 		if scheme != "" {
 			url = scheme + "://" + hostport + u
 		}
+		url, m.Macros = nagSecretURL(url, s.Name)
 		status := itemKey("http.status", url)
 		item(status, "HTTP-status", "http", "unsigned", "")
 		item(itemKey("http.time", url), "antwoordtijd", "http", "float", "s")
@@ -529,11 +592,11 @@ func translateCheck(c nagCheck, s nagSvc) (nagMapped, error) {
 			vt = "float"
 		}
 		it := snmpItem(key, s.Name+": "+label, oid, vt, f.get("-u", "--units"), s.Delay)
-		it.Description = "Uit Nagios: " + c.Raw
+		it.Description = "Uit Nagios: " + c.Name
 		m.Items = append(m.Items, it)
 		thresholds(label, "last("+ref(key)+")", warn, crit)
 		if com := f.get("-C", "--community"); com != "" {
-			m.Macros = append(m.Macros, Macro{Macro: "{$SNMP_COMMUNITY}", Value: com, Description: "Uit Nagios (check_snmp -C)"})
+			m.Macros = append(m.Macros, Macro{Macro: "{$SNMP_COMMUNITY}", Value: com, Secret: true, Description: "Uit Nagios (check_snmp -C)"})
 		}
 		if v := f.get("-P", "--protocol"); v != "" {
 			m.Macros = append(m.Macros, Macro{Macro: "{$CF.SNMP.VERSION}", Value: v, Description: "Uit Nagios (check_snmp -P)"})
@@ -563,7 +626,7 @@ func translateCheck(c nagCheck, s nagSvc) (nagMapped, error) {
 		for i, avg := range []string{"avg1", "avg5", "avg15"} {
 			key := "system.cpu.load[all," + avg + "]"
 			m.Items = append(m.Items, ItemInput{Key: key, Name: s.Name + ": load " + avg, Type: "builtin", ValueType: "float",
-				Delay: s.Delay, Description: "Uit Nagios: " + c.Raw})
+				Delay: s.Delay, Description: "Uit Nagios: " + c.Name})
 			fn := "min(" + ref(key) + ",#" + n + ")"
 			if i < len(crit) {
 				if v, ok := percent(crit[i]); ok {
@@ -581,7 +644,7 @@ func translateCheck(c nagCheck, s nagSvc) (nagMapped, error) {
 		mount := orDef(f.get("-p", "--path", "-x"), "/")
 		key := itemKey("vfs.fs.size", mount, "pfree")
 		m.Items = append(m.Items, ItemInput{Key: key, Name: s.Name + ": vrij op " + mount, Type: "builtin", ValueType: "float",
-			Units: "%", Delay: s.Delay, Description: "Uit Nagios: " + c.Raw})
+			Units: "%", Delay: s.Delay, Description: "Uit Nagios: " + c.Name})
 		fn := "last(" + ref(key) + ")"
 		w, c2 := orDef(f.get("-w", "--warning"), "20%"), orDef(f.get("-c", "--critical"), "10%")
 		if !strings.HasSuffix(w, "%") || !strings.HasSuffix(c2, "%") {
@@ -597,7 +660,7 @@ func translateCheck(c nagCheck, s nagSvc) (nagMapped, error) {
 	case strings.HasPrefix(agentPlugin, "swap"):
 		key := "system.swap.size[,pfree]"
 		m.Items = append(m.Items, ItemInput{Key: key, Name: s.Name + ": swap vrij", Type: "builtin", ValueType: "float",
-			Units: "%", Delay: s.Delay, Description: "Uit Nagios: " + c.Raw})
+			Units: "%", Delay: s.Delay, Description: "Uit Nagios: " + c.Name})
 		fn := "last(" + ref(key) + ")"
 		if v, ok := percent(orDef(f.get("-c", "--critical"), "10%")); ok {
 			trigger("weinig swap vrij (kritiek)", fn+"<"+fnum(v), nagCritical)
@@ -614,7 +677,7 @@ func translateCheck(c nagCheck, s nagSvc) (nagMapped, error) {
 			key, state = itemKey("proc.num", name, "", "zomb"), " (zombie)"
 		}
 		m.Items = append(m.Items, ItemInput{Key: key, Name: s.Name + ": processen" + state, Type: "agent", ValueType: "unsigned",
-			Delay: s.Delay, Description: "Uit Nagios: " + c.Raw})
+			Delay: s.Delay, Description: "Uit Nagios: " + c.Name})
 		thresholds("aantal processen"+state, "last("+ref(key)+")", f.get("-w", "--warning"), f.get("-c", "--critical"))
 		return m, nil
 	}

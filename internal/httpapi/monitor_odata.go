@@ -16,7 +16,8 @@ import (
 // and other BI tools (see monitor.BIFeed). It needs an API token with the
 // scope monitor.bi, sent as "Authorization: Bearer" or as the password of
 // HTTP Basic authentication (the user name is ignored), which is what
-// Power BI and Excel offer for an OData feed.
+// Power BI and Excel offer for an OData feed. A token for some clusters
+// gives the rows of those clusters.
 //
 // GET /api/v1/monitor/odata/                 service document
 // GET /api/v1/monitor/odata/$metadata        CSDL
@@ -78,7 +79,7 @@ func (s *Server) serveOData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t, _ := r.Context().Value(dashboardTokenKey{}).(store.ApiToken)
-	rows, err := s.monitor.BIQuery(r.Context(), set, q, t.ID.String())
+	rows, err := s.monitor.BIQuery(r.Context(), set, q, monitor.ClusterScope(t.ClusterIds), t.ID.String())
 	if err != nil {
 		s.odataFail(w, r, err)
 		return

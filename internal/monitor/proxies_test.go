@@ -202,3 +202,44 @@ func TestChooseProxy(t *testing.T) {
 		t.Fatalf("clean: %v", got)
 	}
 }
+
+// A check only moves to another proxy where that is allowed.
+func TestOtherProxy(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, nil, nil)
+	for name, nets := range map[string][]string{"a1": {"192.0.2.0/24"}, "a2": {"192.0.2.0/24", "10.0.0.0/8"}, "b1": {"198.51.100.0/24"}} {
+		if _, err := s.hello(ctx, Hello{Name: name, Networks: nets}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 10; i++ {
+		if p := s.otherProxy(ctx, &engHost{proxy: "a1", proxyNetwork: "192.0.2.0/24"}); p != "a2" {
+			t.Fatalf("same network: %q", p)
+		}
+		if p := s.otherProxy(ctx, &engHost{proxy: "a1", proxyNetwork: "192.0.2.0/24", proxyFixed: true}); p != "" {
+			t.Fatalf("fixed proxy: %q", p)
+		}
+		if p := s.otherProxy(ctx, &engHost{proxy: "b1", proxyNetwork: "198.51.100.0/24"}); p != "" {
+			t.Fatalf("alone in its network: %q", p)
+		}
+		if p := s.otherProxy(ctx, &engHost{proxy: "b1"}); p != "a1" && p != "a2" {
+			t.Fatalf("no network: %q", p)
+		}
+	}
+	if _, err := s.CreateHost(ctx, events.System(), HostInput{Name: "other-px", Address: "192.0.2.7", Mode: "cf"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Assign(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := s.loadConfig(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range cfg.hosts {
+		if h.name == "other-px" && (h.proxyNetwork != "192.0.2.0/24" || h.proxyFixed) {
+			t.Fatalf("engine host: %+v", h)
+		}
+	}
+}

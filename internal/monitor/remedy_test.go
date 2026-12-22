@@ -258,6 +258,7 @@ func TestRemedies(t *testing.T) {
 	// Security review CF-07: a trigger on a trapper item (values without a
 	// login) never starts a remedy by itself.
 	one(`INSERT INTO mon_items (template_id, key, type, delay) VALUES ($1, 'x', 'trap', '0') RETURNING id`, tpl)
+	one(`INSERT INTO mon_template_links (template_id, host_id) VALUES ($1, $2) RETURNING id`, tpl, host(lab2))
 	pTrap := problem(host(lab2), "")
 	if err := s.AutoRemedies(ctx, time.Now().Add(4*time.Hour)); err != nil {
 		t.Fatal(err)
@@ -280,5 +281,76 @@ func TestRemedies(t *testing.T) {
 	}
 	if list, _ := s.RemedyRuns(ctx, 0); len(list) < 7 || list[0].RemedyID != nil {
 		t.Fatalf("runs after delete: %+v", list)
+	}
+}
+
+// Values made from trapper or syslog items are as untrusted as those items.
+func TestUntrustedKeys(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, nil, slog.New(slog.DiscardHandler))
+	admin := events.System()
+	h, err := s.CreateHost(ctx, admin, HostInput{Name: "remedy-src", Address: "192.0.2.90", Mode: "cf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.CreateHost(ctx, admin, HostInput{Name: "remedy-other", Address: "192.0.2.91", Mode: "cf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var src, calc uuid.UUID
+	for name, id := range map[string]*uuid.UUID{"Remedy sources": &src, "Remedy sums": &calc} {
+		tpl, err := s.CreateTemplate(ctx, admin, TemplateInput{Name: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		*id = tpl.ID
+		if _, err := s.CreateLink(ctx, admin, tpl.ID, LinkInput{HostID: &h.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.CreateLink(ctx, admin, calc, LinkInput{HostID: &other.ID}); err != nil {
+		t.Fatal(err)
+	}
+	add := func(tpl uuid.UUID, key, typ, master, formula string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `INSERT INTO mon_items (template_id, key, type, master_key, params) VALUES ($1, $2, $3, $4, $5)`,
+			tpl, key, typ, master, js(map[string]any{"params": formula})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(src, "raw", "trap", "", "")
+	add(src, "raw.part", "dependent", "raw", "")
+	add(src, "raw.part.deep", "dependent", "raw.part", "")
+	add(src, "ping", "simple", "", "")
+	add(src, "ping.part", "dependent", "ping", "")
+	// Calculated in another template of the same host.
+	add(calc, "sum", "calculated", "", "last(//ping)+last(//raw.part.deep)")
+	add(calc, "sum.sum", "calculated", "", "last(//sum)*2")
+	add(calc, "clean", "calculated", "", "last(//ping.part)*2")
+
+	keys, err := s.untrustedKeys(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for expr, want := range map[string]bool{
+		"last(/T/raw)=0":                           true,
+		"last(/T/raw.part.deep)=0":                 true,
+		"last(/T/sum.sum)>1":                       true,
+		"last(/T/ping)=0 and last(/T/sum)>1":       true,
+		"last(/T/ping)=0":                          false,
+		"last(/T/ping.part)=0 or last(/T/clean)=1": false,
+		"not an expression":                        true,
+	} {
+		if got := (remedyTarget{host: h.ID, expression: expr}).readsUntrusted(keys); got != want {
+			t.Errorf("%s: untrusted %v, want %v", expr, got, want)
+		}
+	}
+	// The other host has the calculated items, but not the trapper item.
+	if (remedyTarget{host: other.ID, expression: "last(/T/sum)>1"}).readsUntrusted(keys) {
+		t.Error("the trapper item of one host counts for another")
+	}
+	if !(remedyTarget{host: uuid.New(), expression: "last(/T/ping)=0"}).readsUntrusted(keys) {
+		t.Error("an unknown host is trusted")
 	}
 }

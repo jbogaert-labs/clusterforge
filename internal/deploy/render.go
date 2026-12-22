@@ -225,6 +225,11 @@ type ApplyOptions struct {
 	CommandID string
 	// Retry is de wachttijd tussen pogingen als de agent even weg is.
 	Retry time.Duration
+	// Pending zijn herstarts die een eerdere poging nog moest doen: het
+	// bestand staat er al, dus deze poging ziet geen wijziging meer. Met
+	// SavePending bewaart ApplySteps wat er nog moet; nil bewaart niets.
+	Pending     []protocol.ServiceStep
+	SavePending func([]protocol.ServiceStep) error
 	// Logf schrijft een regel in het logboek van de stap; Flush bewaart wat
 	// er staat. Flush mag nil zijn.
 	Logf  func(format string, a ...any)
@@ -233,47 +238,110 @@ type ApplyOptions struct {
 
 // ApplySteps voert gerenderde stappen uit op één node, één commando per
 // stap, zodat de voortgang zichtbaar is. Daarna herlaadt of herstart ze de
-// services waarvan de configuratie veranderde. Het geeft het aantal stappen
-// dat iets aanpaste.
+// services waarvan de configuratie veranderde, en als laatste lopen de
+// stappen met verifies, die nakijken of dat echt gebeurde. Het geeft het
+// aantal stappen dat iets aanpaste.
 func ApplySteps(ctx context.Context, bus Commander, o ApplyOptions, steps []templates.Step) (int, error) {
 	flush := func() {
 		if o.Flush != nil {
 			o.Flush()
 		}
 	}
-	var notify []protocol.ServiceStep
+	verified := map[string]bool{}
+	for _, s := range steps {
+		for _, name := range s.Verifies {
+			verified[name] = true
+		}
+	}
+	notify := slices.Clone(o.Pending)
+	save := func(list []protocol.ServiceStep) error {
+		if o.SavePending == nil {
+			return nil
+		}
+		return o.SavePending(list)
+	}
 	changed := 0
-	for i, s := range steps {
-		res, err := applyOne(ctx, bus, o, fmt.Sprintf("%d", i+1), s.Step)
+	apply := func(i int, s templates.Step) error {
+		// Vooraf bewaren: valt de server of de verbinding weg terwijl de agent
+		// het bestand schrijft, dan ziet de volgende poging geen wijziging
+		// meer, maar de herstart moet er toch komen.
+		var add []protocol.ServiceStep
+		for _, h := range s.Notify {
+			if !containsService(notify, h) && !containsService(add, h) {
+				add = append(add, h)
+			}
+		}
+		if len(add) > 0 {
+			if err := save(slices.Concat(notify, add)); err != nil {
+				return err
+			}
+		}
+		res, resent, err := applyOne(ctx, bus, o, fmt.Sprintf("%d", i+1), s.Step)
 		if err != nil {
-			return changed, fmt.Errorf("%s: %w", s.Title, err)
+			return fmt.Errorf("%s: %w", s.Title, err)
 		}
 		mark := "ongewijzigd"
 		if res.Changed {
 			mark = "aangepast"
 			changed++
-			for _, h := range s.Notify {
-				if !containsService(notify, h) {
-					notify = append(notify, h)
-				}
-			}
+		}
+		if res.Changed || resent {
+			notify = append(notify, add...)
 			// Een service die net gestart of herstart is, leest zijn
-			// configuratie al opnieuw.
-			if svc := s.Service; svc != nil && (svc.State == "started" || svc.State == "restarted") {
+			// configuratie al opnieuw. Alleen enable is geen start.
+			if svc := s.Service; svc != nil && restarted(svc, res) {
 				notify = slices.DeleteFunc(notify, func(h protocol.ServiceStep) bool { return h.Name == svc.Name })
+			}
+		}
+		if len(add) > 0 || s.Service != nil && res.Changed {
+			if err := save(notify); err != nil {
+				return err
 			}
 		}
 		o.Logf("%s: %s", s.Title, mark)
 		flush()
+		return nil
 	}
-	for i, h := range notify {
-		if _, err := applyOne(ctx, bus, o, fmt.Sprintf("notify-%d", i+1), protocol.Step{Service: &h}); err != nil {
-			return changed, fmt.Errorf("service %s: %w", h.Name, err)
+	for i, s := range steps {
+		if len(s.Verifies) > 0 {
+			continue
 		}
-		o.Logf("service %s: %s na gewijzigde configuratie", h.Name, map[string]string{"reloaded": "herladen", "restarted": "herstart"}[h.State])
+		if err := apply(i, s); err != nil {
+			return changed, err
+		}
+	}
+	for i := 0; len(notify) > 0; i++ {
+		h := notify[0]
+		if !verified[h.Name] {
+			if _, _, err := applyOne(ctx, bus, o, fmt.Sprintf("notify-%d", i+1), protocol.Step{Service: &h}); err != nil {
+				return changed, fmt.Errorf("service %s: %w", h.Name, err)
+			}
+			o.Logf("service %s: %s na gewijzigde configuratie", h.Name, map[string]string{"reloaded": "herladen", "restarted": "herstart"}[h.State])
+		}
+		notify = notify[1:]
+		if err := save(notify); err != nil {
+			return changed, err
+		}
+	}
+	for i, s := range steps {
+		if len(s.Verifies) == 0 {
+			continue
+		}
+		if err := apply(i, s); err != nil {
+			return changed, err
+		}
 	}
 	o.Logf("%d van %d stappen pasten iets aan", changed, len(steps))
 	return changed, nil
+}
+
+// restarted zegt of een servicestap de service echt (her)startte. De agent
+// meldt elk commando ("systemctl start naam"); een service die al draaide en
+// alleen enabled werd, heeft zijn nieuwe configuratie nog niet gelezen.
+func restarted(svc *protocol.ServiceStep, res protocol.StepResult) bool {
+	return slices.ContainsFunc(res.Output, func(l string) bool {
+		return l == "systemctl start "+svc.Name || l == "systemctl restart "+svc.Name
+	})
 }
 
 func containsService(list []protocol.ServiceStep, s protocol.ServiceStep) bool {
@@ -286,16 +354,16 @@ func containsService(list []protocol.ServiceStep, s protocol.ServiceStep) bool {
 }
 
 // applyOne stuurt één stap naar de agent, met een paar pogingen als de
-// agent even niet bereikbaar is.
-func applyOne(ctx context.Context, bus Commander, o ApplyOptions, suffix string, step protocol.Step) (protocol.StepResult, error) {
+// agent even niet bereikbaar is. resent zegt dat een eerdere poging geen
+// antwoord gaf: de agent kan de stap toen al gezet hebben.
+func applyOne(ctx context.Context, bus Commander, o ApplyOptions, suffix string, step protocol.Step) (sr protocol.StepResult, resent bool, err error) {
 	cmd := protocol.Command{ID: o.CommandID + "-" + suffix, Action: protocol.CmdApply, Steps: []protocol.Step{step}}
 	var res protocol.Result
-	var err error
 	for attempt := range 3 {
 		if attempt > 0 {
 			select {
 			case <-ctx.Done():
-				return protocol.StepResult{}, context.Cause(ctx)
+				return sr, resent, context.Cause(ctx)
 			case <-time.After(o.Retry):
 			}
 		}
@@ -307,18 +375,18 @@ func applyOne(ctx context.Context, bus Commander, o ApplyOptions, suffix string,
 		if err == nil || ctx.Err() != nil || !unreachable {
 			break
 		}
+		resent = resent || errors.Is(err, agentbus.ErrNoAnswer)
 		o.Logf("agent op %s niet bereikt: %v", o.Hostname, err)
 		if o.Flush != nil {
 			o.Flush()
 		}
 	}
 	if ctx.Err() != nil {
-		return protocol.StepResult{}, context.Cause(ctx)
+		return sr, resent, context.Cause(ctx)
 	}
 	if err != nil {
-		return protocol.StepResult{}, err
+		return sr, resent, err
 	}
-	var sr protocol.StepResult
 	if len(res.Steps) > 0 {
 		sr = res.Steps[0]
 	}
@@ -330,9 +398,9 @@ func applyOne(ctx context.Context, bus Commander, o ApplyOptions, suffix string,
 		if sr.Error != "" {
 			msg = sr.Error
 		}
-		return sr, errors.New(msg)
+		return sr, resent, errors.New(msg)
 	}
-	return sr, nil
+	return sr, resent, nil
 }
 
 // MissingTemplates geeft de clusters waarvan de templateversie niet in deze

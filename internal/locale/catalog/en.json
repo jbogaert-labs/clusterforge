@@ -6648,6 +6648,7 @@
 "een dienst hoort bij een cluster of bij een losse node, niet bij beide": "a service belongs to a cluster or to a standalone node, not both",
 "een dienst kan niet van zichzelf afhangen": "a service cannot depend on itself",
 "een eigen 'location /' botst met het blok van ClusterForge op deze host (forward auth of sjabloon). Zet het in het sjabloon, of zet de host in Sjabloon op \"geen thema\" en Authentik uit": "an own 'location /' clashes with the ClusterForge block on this host (forward auth or template). Put it in the template, or set the host to \"no theme\" in Template and Authentik off",
+"een export bevat alle hosts; maak er een token voor alle clusters voor": "an export holds every host; make a token for all clusters for it",
 "een externe dienst heeft een adres": "an external service has an address",
 "een externe dienst heeft een poort": "an external service has a port",
 "een externe dienst met dat adres en die poort bestaat al": "an external service with that address and that port already exists",

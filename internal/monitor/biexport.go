@@ -328,7 +328,7 @@ func (s *Service) writeBIFile(ctx context.Context, e BIExport, now time.Time) er
 	}
 	ctx, cancel := context.WithTimeout(ctx, biExportTimeout)
 	defer cancel()
-	rows, err := s.BIRows(ctx, e.Table, q, now)
+	rows, err := s.BIRows(ctx, e.Table, q, nil, now)
 	if err != nil {
 		return err
 	}

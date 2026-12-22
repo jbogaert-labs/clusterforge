@@ -19,6 +19,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Changed
 
+- **API tokens for some clusters also limit monitoring.** With the scopes `monitor.api`, `monitor.ack`, `monitor.bi` and `monitor.send` such a token reaches the hosts, problems and maintenance windows of its clusters only. Devices without a cluster and the scheduled BI files need a token for all clusters.
 - **Monitoring proxies: sign-in and failover.** A reinstalled proxy takes its name back with an enrollment code, a revoked key stays refused after it is removed from the list, and one address can have at most five keys waiting. A check only moves to another proxy in the same network, and never away from a proxy chosen by hand.
 - **Automatic remedies look at the source of a value.** Problems on dependent and calculated items that come from trapper, SNMP trap or syslog items now ask for a click, like problems on those items themselves.
 - **Imports from Nagios and Zabbix use secret macros.** SNMP communities, passwords and logins in URLs from an import become secret macros of the host, also on hosts that were imported before. The description of an imported check names its command without the arguments. A shared check of a host group now gets the macros of every host in the group.

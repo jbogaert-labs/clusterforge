@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -156,13 +157,16 @@ func (c *biCache) put(key string, rows []odata.Row, now time.Time) {
 // BIQuery gives the rows of a table for a query, filtered and sorted.
 // cacheKey names the caller (an API token): the next pages of the same
 // query reuse the rows for two minutes instead of reading them again.
-func (s *Service) BIQuery(ctx context.Context, set string, q *odata.Query, cacheKey string) ([]odata.Row, error) {
+func (s *Service) BIQuery(ctx context.Context, set string, q *odata.Query, sc *Scope, cacheKey string) ([]odata.Row, error) {
 	key := cacheKey + "|" + q.Key()
+	if sc.Restricted() {
+		key += "|" + fmt.Sprint(sc.ClusterIDs)
+	}
 	now := time.Now()
 	if rows, ok := s.bi.get(key, now); ok {
 		return rows, nil
 	}
-	rows, err := s.BIRows(ctx, set, q, now)
+	rows, err := s.BIRows(ctx, set, q, sc, now)
 	if err != nil {
 		return nil, err
 	}
@@ -172,17 +176,18 @@ func (s *Service) BIQuery(ctx context.Context, set string, q *odata.Query, cache
 }
 
 // BIRows reads a table; q (may be nil) narrows what is read where the
-// filter allows it: host ids, item keys and the time range.
-func (s *Service) BIRows(ctx context.Context, set string, q *odata.Query, now time.Time) ([]odata.Row, error) {
+// filter allows it: host ids, item keys and the time range. sc limits the
+// rows to the hosts the caller may see.
+func (s *Service) BIRows(ctx context.Context, set string, q *odata.Query, sc *Scope, now time.Time) ([]odata.Row, error) {
 	switch set {
 	case "Hosts":
-		return s.biHosts(ctx)
+		return s.biHosts(ctx, sc)
 	case "Items":
-		return s.biItems(ctx, q)
+		return s.biItems(ctx, q, sc)
 	case "Problems":
-		return s.biProblems(ctx, q, now)
+		return s.biProblems(ctx, q, sc, now)
 	case "HourlyTrends", "DailyTrends":
-		return s.biTrends(ctx, set, q, now)
+		return s.biTrends(ctx, set, q, sc, now)
 	}
 	return nil, &BIError{Msg: "unknown table " + set}
 }
@@ -213,8 +218,8 @@ func timeOrNil(t *time.Time) any {
 	return *t
 }
 
-func (s *Service) biHosts(ctx context.Context) ([]odata.Row, error) {
-	hosts, err := s.ListHosts(ctx)
+func (s *Service) biHosts(ctx context.Context, sc *Scope) ([]odata.Row, error) {
+	hosts, err := s.HostsIn(ctx, sc)
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +276,7 @@ type biHost struct {
 
 // biHostItems gives the (non-cluster) hosts with their items, sorted by
 // name, limited to the hosts the filter asks for.
-func (s *Service) biHostItems(ctx context.Context, q *odata.Query) ([]biHost, error) {
+func (s *Service) biHostItems(ctx context.Context, q *odata.Query, sc *Scope) ([]biHost, error) {
 	cfg, err := s.loadConfig(ctx)
 	if err != nil {
 		return nil, err
@@ -279,7 +284,7 @@ func (s *Service) biHostItems(ctx context.Context, q *odata.Query) ([]biHost, er
 	want := wantedHosts(q)
 	var out []biHost
 	for _, h := range cfg.hosts {
-		if h.isCluster || (want != nil && !want[h.id]) {
+		if h.isCluster || !sc.allowsEngine(h) || (want != nil && !want[h.id]) {
 			continue
 		}
 		out = append(out, biHost{h.id, h.name, cfg.hostItems(h)})
@@ -295,8 +300,8 @@ func itemName(it *engItem) string {
 	return it.key
 }
 
-func (s *Service) biItems(ctx context.Context, q *odata.Query) ([]odata.Row, error) {
-	hosts, err := s.biHostItems(ctx, q)
+func (s *Service) biItems(ctx context.Context, q *odata.Query, sc *Scope) ([]odata.Row, error) {
+	hosts, err := s.biHostItems(ctx, q, sc)
 	if err != nil {
 		return nil, err
 	}
@@ -357,7 +362,7 @@ func tooMany() error {
 	return &BIError{Msg: "more than 1,000,000 rows: narrow the query with $filter (on HostId, Key or the time)"}
 }
 
-func (s *Service) biProblems(ctx context.Context, q *odata.Query, now time.Time) ([]odata.Row, error) {
+func (s *Service) biProblems(ctx context.Context, q *odata.Query, sc *Scope, now time.Time) ([]odata.Row, error) {
 	from, to := time.Time{}, now.Add(time.Minute)
 	if q != nil {
 		f, t := q.TimeBounds("OpenedAt")
@@ -372,8 +377,12 @@ func (s *Service) biProblems(ctx context.Context, q *odata.Query, now time.Time)
 	if to.Sub(from) > 731*24*time.Hour {
 		return nil, &BIError{Msg: "the range of OpenedAt is at most two years"}
 	}
-	list, err := s.listProblems(ctx, `(p.opened_at >= $1 OR p.resolved_at IS NULL) AND p.opened_at < $2 ORDER BY p.opened_at LIMIT $3`,
-		from, to, biMaxRows+1)
+	where, args := `(p.opened_at >= $1 OR p.resolved_at IS NULL) AND p.opened_at < $2`, []any{from, to, biMaxRows + 1}
+	if sc.Restricted() {
+		where += problemsOfClusters(4)
+		args = append(args, sc.ClusterIDs)
+	}
+	list, err := s.listProblems(ctx, where+` ORDER BY p.opened_at LIMIT $3`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -400,7 +409,7 @@ func (s *Service) biProblems(ctx context.Context, q *odata.Query, now time.Time)
 // biTrends reads min, avg and max per hour or day, one host at a time.
 // Within the raw retention it reads the raw values; beyond seven days the
 // hourly trends when they are kept.
-func (s *Service) biTrends(ctx context.Context, set string, q *odata.Query, now time.Time) ([]odata.Row, error) {
+func (s *Service) biTrends(ctx context.Context, set string, q *odata.Query, sc *Scope, now time.Time) ([]odata.Row, error) {
 	w := trendWindows[set]
 	from, to := time.Time{}, now
 	if q != nil {
@@ -426,7 +435,7 @@ func (s *Service) biTrends(ctx context.Context, set string, q *odata.Query, now 
 	if client == nil || !client.Enabled() {
 		return nil, &BIError{Msg: "VictoriaMetrics is not configured"}
 	}
-	hosts, err := s.biHostItems(ctx, q)
+	hosts, err := s.biHostItems(ctx, q, sc)
 	if err != nil {
 		return nil, err
 	}

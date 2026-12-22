@@ -25,20 +25,33 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 // Kind is de taak die zabbix-agent2 op een node toepast.
 const Kind = "zabbixagent.apply"
 
-// RetryFailed is hoe lang een mislukte automatische toepassing wacht.
-const RetryFailed = time.Hour
+// RetryAfter is hoe lang automatisch toepassen wacht na n mislukte pogingen
+// na elkaar met dezelfde instellingen: 15 minuten, telkens het dubbele, en
+// hoogstens een dag (storing 22/12: een trage repository van Zabbix). Andere
+// instellingen, een nieuwe sleutel, een nieuw script of Toepassen met de hand
+// beginnen opnieuw.
+func RetryAfter(n int) time.Duration {
+	const first, most = 15 * time.Minute, 24 * time.Hour
+	if n < 1 {
+		return 0
+	}
+	if n > 7 {
+		return most
+	}
+	return min(first<<(n-1), most)
+}
 
-// MaxAutoFailures: na zoveel mislukte pogingen na elkaar met dezelfde
-// instellingen stopt automatisch toepassen (test 19/12: kali en pikaosz4
-// faalden elk halfuur met dezelfde fout). Andere instellingen, een nieuwe
-// sleutel, een nieuw script of Toepassen met de hand beginnen opnieuw.
-const MaxAutoFailures = 2
+// MaxAutoJobs is hoeveel automatische taken tegelijk wachten of lopen. Een
+// taak kan een halfuur op een trage repository wachten; zo houden ze nooit
+// alle plaatsen van de wachtrij bezet.
+const MaxAutoJobs = 2
 
 // Service beheert zabbix-agent2 op de nodes.
 type Service struct {
@@ -75,6 +88,7 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, runner *jobs.Runner, bus 
 	}
 	if runner != nil {
 		runner.Register(Kind, s.apply)
+		runner.OnFinished(Kind, s.finished)
 	}
 	return s
 }
@@ -300,7 +314,8 @@ func (s *Service) Enable(ctx context.Context, actor events.Actor, ids []uuid.UUI
 
 func (s *Service) enable(ctx context.Context, n Node) error {
 	if n.Enabled {
-		_, err := s.pool.Exec(ctx, `UPDATE zabbix_agent_nodes SET managed = true, apply_failed_at = NULL WHERE node_id = $1`, n.NodeID)
+		_, err := s.pool.Exec(ctx, `UPDATE zabbix_agent_nodes SET managed = true, apply_failed_at = NULL, apply_failed_hash = '', apply_failures = 0
+			WHERE node_id = $1`, n.NodeID)
 		return err
 	}
 	psk := newPSK()
@@ -409,6 +424,11 @@ func (s *Service) apply(ctx context.Context, j *jobs.Job) error {
 		return err
 	}
 	err := s.applySteps(ctx, j, p)
+	if err != nil && (jobs.Canceled(ctx) || jobs.Interrupted(ctx)) {
+		// Geannuleerd: finished onthoudt dat. Onderbroken: de taak gaat na de
+		// herstart van de server verder.
+		return err
+	}
 	bg := context.WithoutCancel(ctx)
 	n, nerr := s.Node(bg, p.NodeID)
 	if nerr != nil {
@@ -434,6 +454,29 @@ func (s *Service) apply(ctx context.Context, j *jobs.Job) error {
 		s.Changed()
 	}
 	return nil
+}
+
+// finished onthoudt dat iemand de taak annuleerde, ook als ze nog wachtte en
+// apply dus nooit liep. Zonder dit zette de volgende ronde haar een minuut
+// later opnieuw in de wachtrij (storing 22/12). Geen mislukte pogingen maar
+// wel de hash: zo laat automatisch toepassen de node met rust tot er iets
+// anders toe te passen is.
+func (s *Service) finished(ctx context.Context, j store.Job) {
+	if j.Status != store.JobStatusCanceled || j.NodeID == nil {
+		return
+	}
+	n, err := s.Node(ctx, *j.NodeID)
+	if err != nil {
+		return
+	}
+	set, err := s.Settings(ctx)
+	if err == nil {
+		_, err = s.pool.Exec(ctx, `UPDATE zabbix_agent_nodes SET apply_error = 'geannuleerd', apply_failed_at = now(), apply_failed_hash = $2,
+			apply_failures = 0 WHERE node_id = $1`, n.NodeID, n.Config(set).Hash())
+	}
+	if err != nil {
+		s.log.Warn("annuleren van Zabbix-agent toepassen onthouden mislukt", "node", n.Hostname, "err", err)
+	}
 }
 
 func (s *Service) applySteps(ctx context.Context, j *jobs.Job, p applyParams) error {
@@ -587,14 +630,23 @@ func (s *Service) Tick(ctx context.Context) error {
 			s.log.Warn("Zabbix-proxytoewijzing mislukt", "err", err)
 		}
 	}
+	busy := 0
 	for _, n := range nodes {
+		if n.ApplyRunning {
+			busy++
+		}
+	}
+	for _, n := range nodes {
+		if busy >= MaxAutoJobs {
+			break
+		}
 		if !n.Online || !n.Supported || (n.Prod() && !set.AutoProd) || n.ApplyRunning {
 			continue
 		}
 		if n.Enabled && !n.Managed {
 			continue
 		}
-		if n.ApplyFailedAt != nil && now.Sub(*n.ApplyFailedAt) < RetryFailed {
+		if n.ApplyFailedAt != nil && now.Sub(*n.ApplyFailedAt) < RetryAfter(n.ApplyFailures) {
 			continue
 		}
 		if n.AutoPaused {
@@ -610,7 +662,9 @@ func (s *Service) Tick(ctx context.Context) error {
 		}
 		if _, err := s.Apply(ctx, events.System(), n.NodeID); err != nil {
 			s.log.Warn("Zabbix-agent automatisch toepassen mislukt", "node", n.Hostname, "err", err)
+			continue
 		}
+		busy++
 	}
 	return nil
 }

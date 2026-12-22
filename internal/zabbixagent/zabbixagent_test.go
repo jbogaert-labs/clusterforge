@@ -3,6 +3,7 @@ package zabbixagent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -437,11 +438,10 @@ func TestScriptDerivatives(t *testing.T) {
 	}
 }
 
-// TestAutoApplyStopsAfterRepeatedFailure: kali faalde elk halfuur met
-// dezelfde fout (test 19/12). Na twee mislukte pogingen met dezelfde
-// instellingen stopt automatisch toepassen; andere instellingen beginnen
-// opnieuw.
-func TestAutoApplyStopsAfterRepeatedFailure(t *testing.T) {
+// TestAutoApplyBacksOffAndStaysCanceled (storing 22/12): na een fout wacht
+// automatisch toepassen telkens langer, en een geannuleerde taak komt niet
+// terug, ook niet als ze nog in de wachtrij stond.
+func TestAutoApplyBacksOffAndStaysCanceled(t *testing.T) {
 	pool := storetest.DB(t)
 	ctx := context.Background()
 	log := slog.New(slog.DiscardHandler)
@@ -505,20 +505,104 @@ func TestAutoApplyStopsAfterRepeatedFailure(t *testing.T) {
 	if n.ApplyFailures != 1 || n.AutoPaused || jobsFor() != 1 {
 		t.Fatalf("eerste poging: %+v (%d taken)", n, jobsFor())
 	}
-	clock = clock.Add(2 * time.Hour)
-	n = round()
-	if n.ApplyFailures != 2 || !n.AutoPaused || jobsFor() != 2 {
-		t.Fatalf("tweede poging: %+v (%d taken)", n, jobsFor())
+	// apply_failed_at komt van de database; zet hem op de klok van de test.
+	failedNow := func() {
+		if _, err := pool.Exec(ctx, `UPDATE zabbix_agent_nodes SET apply_failed_at = $1`, clock); err != nil {
+			t.Fatal(err)
+		}
 	}
-	clock = clock.Add(2 * time.Hour)
-	if n = round(); jobsFor() != 2 || !n.AutoPaused {
-		t.Fatalf("na twee keer dezelfde fout toch opnieuw: %+v (%d taken)", n, jobsFor())
+	tries := 1
+	for _, wait := range []time.Duration{15 * time.Minute, 30 * time.Minute, time.Hour, 2 * time.Hour} {
+		failedNow()
+		clock = clock.Add(wait - time.Minute)
+		if round(); jobsFor() != tries {
+			t.Fatalf("te vroeg opnieuw na poging %d", tries)
+		}
+		clock = clock.Add(2 * time.Minute)
+		tries++
+		if n = round(); jobsFor() != tries || n.ApplyFailures != tries {
+			t.Fatalf("na %s: %+v (%d taken)", wait, n, jobsFor())
+		}
 	}
+	if d := RetryAfter(100); d != 24*time.Hour {
+		t.Fatalf("langste tussentijd %s", d)
+	}
+
+	// De wachtrij staat stil en iemand annuleert de wachtende taak.
+	cancel()
+	time.Sleep(200 * time.Millisecond)
+	clock = clock.Add(48 * time.Hour)
+	beat := func() {
+		if _, err := pool.Exec(ctx, `UPDATE node_status SET heartbeat_at = $2 WHERE node_id = $1`, k, clock); err != nil {
+			t.Fatal(err)
+		}
+	}
+	beat()
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	n, err = s.Node(ctx, k)
+	if err != nil || !n.ApplyRunning {
+		t.Fatalf("geen wachtende taak: %v %+v", err, n)
+	}
+	tries++
+	if _, err := runner.Cancel(ctx, *n.ApplyJobID, events.System()); err != nil {
+		t.Fatal(err)
+	}
+	for range 5 {
+		clock = clock.Add(48 * time.Hour)
+		beat()
+		if err := s.Tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err = s.Node(ctx, k); err != nil || !n.AutoPaused || jobsFor() != tries {
+		t.Fatalf("geannuleerde taak kwam terug: %v %+v (%d taken, verwacht %d)", err, n, jobsFor(), tries)
+	}
+	rctx2, cancel2 := context.WithCancel(ctx)
+	defer cancel2()
+	go runner.Run(rctx2)
 	// Andere instellingen: weer proberen.
 	if _, err := pool.Exec(ctx, `UPDATE zabbix_agent_settings SET host_metadata = 'Linux kali'`); err != nil {
 		t.Fatal(err)
 	}
-	if n = round(); jobsFor() != 3 || n.ApplyFailures != 1 || n.AutoPaused {
+	if n = round(); jobsFor() != tries+1 || n.ApplyFailures != 1 || n.AutoPaused {
 		t.Fatalf("na andere instellingen: %+v (%d taken)", n, jobsFor())
+	}
+}
+
+// TestAutoApplyKeepsQueueFree (storing 22/12): nieuwe nodes zetten samen
+// hoogstens MaxAutoJobs taken in de wachtrij.
+func TestAutoApplyKeepsQueueFree(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	ev := events.NewWriter(store.New(pool), log)
+	runner := jobs.NewRunner(pool, ev, log)
+	for i := range 6 {
+		seed(t, pool, fmt.Sprintf("nieuw-%d", i), fmt.Sprintf("192.0.2.%d", 10+i), nil, false)
+	}
+	s := NewService(pool, ev, runner, &fakeBus{scripts: map[uuid.UUID]string{}, fail: map[uuid.UUID]bool{}}, log)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Box = box
+	s.lastProxy = time.Now()
+	tok := "geheim-token"
+	if _, err := s.UpdateSettings(ctx, events.System(), nil, SettingsInput{Settings: Settings{
+		AutoApply: true, Server: "192.0.2.1", Version: "8.0", HostMetadata: "Linux", APIURL: "http://192.0.2.1/zabbix",
+		HostGroup: "ClusterForge", Templates: []string{"Linux by Zabbix agent"},
+	}, Token: &tok}); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if err := s.Tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE kind = $1`, Kind).Scan(&n); err != nil || n != MaxAutoJobs {
+		t.Fatalf("%d taken in de wachtrij, verwacht %d (%v)", n, MaxAutoJobs, err)
 	}
 }

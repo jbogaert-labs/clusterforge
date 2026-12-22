@@ -12209,7 +12209,7 @@
   "p.updates.zoals_de_omgeving_2": "Zoals de omgeving ({environment})",
   "p.zabbix.adres_van_de_webinterface_api": "Adres van de webinterface; /api_jsonrpc.php komt er vanzelf achter.",
   "p.zabbix.api_token": "API-token",
-  "p.zabbix.automatisch_opnieuw_proberen_staat_stil": "Automatisch opnieuw proberen staat stil na twee keer dezelfde fout; met de hand toepassen kan altijd, en andere instellingen of een nieuwe sleutel proberen het opnieuw.",
+  "p.zabbix.automatisch_opnieuw_proberen_staat_stil": "Geannuleerd: ClusterForge laat deze node met rust tot je zelf toepast, of tot de instellingen of de sleutel veranderen.",
   "p.zabbix.automatisch_op_elke_node_met": "Automatisch op elke node met een ClusterForge-agent",
   "p.zabbix.beheren": "Beheren",
   "p.zabbix.bestaat_de_host_nog_niet": "Bestaat de host nog niet in Zabbix, dan maakt ClusterForge hem aan in deze groep.",

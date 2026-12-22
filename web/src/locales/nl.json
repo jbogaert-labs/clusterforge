@@ -428,7 +428,6 @@
   "c.auth.accountrecovery.je_oude_tweestapsverificatie_is_uitgesch": "Je oude tweestapsverificatie is uitgeschakeld. Verwijder het oude ClusterForge-item uit je authenticator-app en scan deze nieuwe code.",
   "c.auth.accountrecovery.kopieer": "Kopieer",
   "c.auth.accountrecovery.nieuw_wachtwoord": "Nieuw wachtwoord",
-  "c.auth.accountrecovery.of_voer_deze_sleutel_handmatig": "Of voer deze sleutel handmatig in:",
   "c.auth.accountrecovery.qr_code_voor_je_authenticator": "QR-code voor je authenticator-app",
   "c.auth.accountrecovery.stap_1_van_2_nieuw": "Stap 1 van 2: nieuw wachtwoord",
   "c.auth.accountrecovery.stap_2_van_2_tweestapsverificatie": "Stap 2 van 2: tweestapsverificatie",
@@ -8617,7 +8616,7 @@
   "p.instellingen.plugins": "Plugins",
   "p.instellingen.prodacties": "Prodacties",
   "p.instellingen.qr_code_voor_je_authenticator": "QR-code voor je authenticator-app",
-  "p.instellingen.scan_de_qr_code_of": "Scan de QR-code, of voer deze sleutel handmatig in:",
+  "p.instellingen.scan_de_qr_code_of": "Scan de QR-code met je authenticator-app.",
   "p.instellingen.schijfbewaking": "Schijfbewaking",
   "p.instellingen.taal_language": "Taal / Language",
   "p.instellingen.thema_van_de_interface_voor": "Thema van de interface, voor deze browser. Ook te wisselen met de knop rechtsboven. Zoeken kan overal met",
@@ -14034,5 +14033,11 @@
   "p.monitor.watch_test_intro": "De node controleert ClusterForge nu en stuurt zelf een testbericht naar elk kanaal, zoals hij het alarm zou sturen.",
   "p.monitor.watch_test_sees": "gezien vanaf deze node",
   "p.monitor.not_applicable": "niet van toepassing: {why}",
-  "p.monitor.latest_counts": "{items} items, {errors} met een fout, {na} niet van toepassing"
+  "p.monitor.latest_counts": "{items} items, {errors} met een fout, {na} niet van toepassing",
+  "c.auth.totpkey.of_handmatig": "Of voer deze sleutel handmatig in:",
+  "c.auth.totpkey.open_in_app": "Openen in de authenticator-app op dit toestel",
+  "c.auth.accountrecovery.nieuw_titel": "Tweestapsverificatie instellen",
+  "c.auth.accountrecovery.nieuw_uitleg": "Elke beheerder logt in met een wachtwoord én een code uit een authenticator-app (zoals Aegis, 2FAS, Google Authenticator of 1Password). Scan de code met die app, of open hem op dit toestel, en vul daarna de code van 6 cijfers in.",
+  "p.aan_de_slag.nagekeken_klaar": "Nagekeken stappen gedaan",
+  "p.aan_de_slag.van_nagekeken": "{done} van {count} nagekeken stappen gedaan"
 }

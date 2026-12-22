@@ -83,6 +83,22 @@ cd /opt/clusterforge && sudo docker compose exec server clusterforge-server admi
 
 Open `http://<this machine>:8080` and sign in. An admin account sets up two-factor authentication (an authenticator app) at its first sign-in.
 
+### Locked out?
+
+On the sign-in page, *Forgot your password or cannot sign in?* gives a recovery code. On the server, turn that code into a temporary password:
+
+```sh
+cd /opt/clusterforge && sudo docker compose exec server clusterforge-server user reset <recovery code>
+```
+
+When the sign-in page itself is not reachable, reset the account by name instead:
+
+```sh
+cd /opt/clusterforge && sudo docker compose exec server clusterforge-server user reset -user admin
+```
+
+The temporary password works once. At the next sign-in you choose a new password and set up two-factor authentication again. `clusterforge-server user list` shows the accounts.
+
 !!! warning "Keep your master key"
     `CF_MASTER_KEY` in `.env` encrypts stored secrets (Proxmox token, Git tokens, ...). Keep a copy outside the machine. Without it, you have to enter those secrets again.
 

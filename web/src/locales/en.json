@@ -428,7 +428,6 @@
   "c.auth.accountrecovery.je_oude_tweestapsverificatie_is_uitgesch": "Your old two-factor authentication is disabled. Remove the old ClusterForge entry from your authenticator app and scan this new code.",
   "c.auth.accountrecovery.kopieer": "Copy",
   "c.auth.accountrecovery.nieuw_wachtwoord": "New password",
-  "c.auth.accountrecovery.of_voer_deze_sleutel_handmatig": "Or enter this key manually:",
   "c.auth.accountrecovery.qr_code_voor_je_authenticator": "QR code for your authenticator app",
   "c.auth.accountrecovery.stap_1_van_2_nieuw": "Step 1 of 2: new password",
   "c.auth.accountrecovery.stap_2_van_2_tweestapsverificatie": "Step 2 of 2: two-factor authentication",
@@ -8617,7 +8616,7 @@
   "p.instellingen.plugins": "Plugins",
   "p.instellingen.prodacties": "Production actions",
   "p.instellingen.qr_code_voor_je_authenticator": "QR code for your authenticator app",
-  "p.instellingen.scan_de_qr_code_of": "Scan the QR code, or enter this key manually:",
+  "p.instellingen.scan_de_qr_code_of": "Scan the QR code with your authenticator app.",
   "p.instellingen.schijfbewaking": "Disk monitoring",
   "p.instellingen.taal_language": "Language / Taal",
   "p.instellingen.thema_van_de_interface_voor": "Theme of the interface, for this browser. Also switchable with the button at the top right. Search works everywhere with",
@@ -14034,5 +14033,11 @@
   "p.monitor.watch_test_intro": "The node checks ClusterForge now and sends a test message by itself to every channel, the way it would send the alarm.",
   "p.monitor.watch_test_sees": "as seen from this node",
   "p.monitor.not_applicable": "does not apply: {why}",
-  "p.monitor.latest_counts": "{items} items, {errors} with an error, {na} do not apply"
+  "p.monitor.latest_counts": "{items} items, {errors} with an error, {na} do not apply",
+  "c.auth.totpkey.of_handmatig": "Or enter this key manually:",
+  "c.auth.totpkey.open_in_app": "Open in the authenticator app on this device",
+  "c.auth.accountrecovery.nieuw_titel": "Set up two-factor authentication",
+  "c.auth.accountrecovery.nieuw_uitleg": "Every administrator signs in with a password and a code from an authenticator app (such as Aegis, 2FAS, Google Authenticator or 1Password). Scan the code with that app, or open it on this device, then enter the 6-digit code.",
+  "p.aan_de_slag.nagekeken_klaar": "Checked steps done",
+  "p.aan_de_slag.van_nagekeken": "{done} of {count} checked steps done"
 }

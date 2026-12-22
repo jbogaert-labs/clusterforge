@@ -10927,5 +10927,6 @@
 "geen monitoringproxy bereikbaar om dit te controleren": "no monitoring proxy reachable to check this",
 "Herinnering: het probleem (%s) op %s is na %d minuten nog niet bevestigd. Laatste waarde: %s.": "Reminder: the problem (%s) on %s is still not acknowledged after %d minutes. Last value: %s.",
 "Escalatie, stap %d: het probleem (%s) op %s is na %d minuten nog niet bevestigd. Laatste waarde: %s.": "Escalation, step %d: the problem (%s) on %s is still not acknowledged after %d minutes. Last value: %s.",
-"%s bevestigde het probleem op %s. %s": "%s acknowledged the problem on %s. %s"
+"%s bevestigde het probleem op %s. %s": "%s acknowledged the problem on %s. %s",
+"deze site gebruikt geen https": "this site does not use https"
 }

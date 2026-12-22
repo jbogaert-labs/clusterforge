@@ -414,6 +414,14 @@ func (s *Service) collectDiscovery(ctx context.Context, cfg *engConfig, now time
 		errText := ""
 		if err != nil {
 			errText = err.Error()
+			// Not only after the delay (often an hour): a new device has no
+			// proxy yet in its first round, and a node may just restart.
+			wait := discoveryRetry
+			var silent proxySilent
+			if errors.As(err, &silent) || errors.Is(err, errNoProxyYet) || errors.Is(err, errAgentTooOld) {
+				wait = time.Minute
+			}
+			s.retryWithin(itemRef{j.h.id, lldDueKey(j.r.ID)}, now, wait)
 			s.log.Debug("monitoring: ontdekking mislukt", "rule", j.r.Key, "host", j.h.name, "err", err)
 		}
 		_, _ = s.pool.Exec(ctx, `INSERT INTO mon_discovery_state (rule_id, host_id, ran_at, error, entities) VALUES ($1, $2, $3, $4, $5)
@@ -423,6 +431,16 @@ func (s *Service) collectDiscovery(ctx context.Context, cfg *engConfig, now time
 }
 
 var errNoNewValue = errors.New("geen nieuwe waarde")
+
+var errNoProxyYet = errors.New("geen proxy voor deze host")
+
+// proxySilent is the error of a proxy, by name, that does not answer.
+type proxySilent string
+
+func (p proxySilent) Error() string { return "proxy " + string(p) + " antwoordt niet" }
+
+// discoveryRetry is how soon a discovery that failed runs again.
+const discoveryRetry = 5 * time.Minute
 
 // readRule reads the value of a rule like an item, then applies its
 // preprocessing.
@@ -482,7 +500,7 @@ func (s *Service) readRule(ctx context.Context, cfg *engConfig, h *engHost, r *e
 	case proxyTypes[r.Type]:
 		nc := s.conn()
 		if nc == nil || h.proxy == "" {
-			return "", errors.New("geen proxy voor deze host")
+			return "", errNoProxyYet
 		}
 		var params map[string]any
 		if len(r.Params) > 0 {

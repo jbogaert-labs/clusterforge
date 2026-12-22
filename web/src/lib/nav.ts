@@ -366,7 +366,7 @@ export const navGroups: NavGroup[] = [
             href: "/monitor/switchover",
             label: "Overstap",
             keywords:
-              "zabbix nagios import vergelijken omzetten stand hostgroep terugzetten migratie",
+              "zabbix nagios import vergelijken omzetten stand hostgroep terugzetten migratie koppeltabel koppelen trigger",
           },
           {
             href: "/monitor/proxies",

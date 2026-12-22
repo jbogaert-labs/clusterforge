@@ -4055,6 +4055,66 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /monitor/switchover/maps:
+    get:
+      operationId: listMonitorProblemMaps
+      summary: The rules that map Zabbix problems to ClusterForge problems for the switchover comparison (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MonProblemMap" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMonitorProblemMap
+      summary: Map a Zabbix problem (name pattern, * for any text) to ClusterForge problems, or mark it as not needed for the switchover (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonProblemMapInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonProblemMap" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /monitor/switchover/maps/{mapId}:
+    parameters:
+      - { name: mapId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateMonitorProblemMap
+      summary: Change a problem mapping rule (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonProblemMapInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonProblemMap" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMonitorProblemMap
+      summary: Remove a problem mapping rule (admin, plugin monitoring)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /monitor/switchover:
     post:
       operationId: switchMonitorHosts
@@ -27362,6 +27422,28 @@ components:
         since: { type: string, format: date-time, nullable: true }
         zabbix: { type: boolean }
         cf: { type: boolean }
+        cf_name: { type: string, description: The ClusterForge problem a mapping rule matched to this Zabbix problem }
+        map_id: { type: string, format: uuid, description: The mapping rule that matched or ignored this problem }
+        ignored: { type: boolean, description: A Zabbix problem that does not hold the host back (ignored by a rule, or severity information or not classified) }
+        suggest: { type: string, description: A Zabbix name pattern to map this Zabbix-only problem with }
+    MonProblemMap:
+      type: object
+      required: [id, zabbix, cf, ignore, note, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        zabbix: { type: string, description: Zabbix problem name pattern; * stands for any text, case does not count }
+        cf: { type: string, description: ClusterForge problem name pattern; empty when ignore is set }
+        ignore: { type: boolean, description: The Zabbix problem does not need a ClusterForge counterpart }
+        note: { type: string }
+        created_at: { type: string, format: date-time }
+    MonProblemMapInput:
+      type: object
+      required: [zabbix]
+      properties:
+        zabbix: { type: string }
+        cf: { type: string }
+        ignore: { type: boolean }
+        note: { type: string }
     MonCompareHost:
       type: object
       required: [id, name, mode, mode_before, in_zabbix, zabbix_items, cf_items, problems, only_zabbix, only_cf, ready, reasons]

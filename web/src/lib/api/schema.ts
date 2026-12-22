@@ -3539,6 +3539,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/switchover/maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The rules that map Zabbix problems to ClusterForge problems for the switchover comparison (admin, plugin monitoring) */
+        get: operations["listMonitorProblemMaps"];
+        put?: never;
+        /** Map a Zabbix problem (name pattern, * for any text) to ClusterForge problems, or mark it as not needed for the switchover (admin, plugin monitoring) */
+        post: operations["createMonitorProblemMap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/switchover/maps/{mapId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a problem mapping rule (admin, plugin monitoring) */
+        put: operations["updateMonitorProblemMap"];
+        post?: never;
+        /** Remove a problem mapping rule (admin, plugin monitoring) */
+        delete: operations["deleteMonitorProblemMap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/switchover": {
         parameters: {
             query?: never;
@@ -25883,6 +25921,36 @@ export interface components {
             since: string | null;
             zabbix: boolean;
             cf: boolean;
+            /** @description The ClusterForge problem a mapping rule matched to this Zabbix problem */
+            cf_name?: string;
+            /**
+             * Format: uuid
+             * @description The mapping rule that matched or ignored this problem
+             */
+            map_id?: string;
+            /** @description A Zabbix problem that does not hold the host back (ignored by a rule */
+            ignored?: boolean;
+            /** @description A Zabbix name pattern to map this Zabbix-only problem with */
+            suggest?: string;
+        };
+        MonProblemMap: {
+            /** Format: uuid */
+            id: string;
+            /** @description Zabbix problem name pattern; * stands for any text */
+            zabbix: string;
+            /** @description ClusterForge problem name pattern; empty when ignore is set */
+            cf: string;
+            /** @description The Zabbix problem does not need a ClusterForge counterpart */
+            ignore: boolean;
+            note: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        MonProblemMapInput: {
+            zabbix: string;
+            cf?: string;
+            ignore?: boolean;
+            note?: string;
         };
         MonCompareHost: {
             /** Format: uuid */
@@ -34528,6 +34596,110 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    listMonitorProblemMaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonProblemMap"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createMonitorProblemMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonProblemMapInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonProblemMap"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateMonitorProblemMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonProblemMapInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonProblemMap"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteMonitorProblemMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     switchMonitorHosts: {

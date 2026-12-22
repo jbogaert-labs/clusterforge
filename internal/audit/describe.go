@@ -593,6 +593,13 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Subnetregel %s (%s) bewaard", str(p, "name"), str(p, "cidr"))
 	case "monitor.subnet_rule_deleted":
 		return fmt.Sprintf("Subnetregel %s verwijderd", str(p, "name"))
+	case "monitor.problem_map_saved":
+		if b, _ := p["ignore"].(bool); b {
+			return fmt.Sprintf("Zabbix-probleem %s blokkeert de overstap niet meer", str(p, "zabbix"))
+		}
+		return fmt.Sprintf("Zabbix-probleem %s gekoppeld aan %s", str(p, "zabbix"), str(p, "cf"))
+	case "monitor.problem_map_deleted":
+		return fmt.Sprintf("Probleemkoppeling voor %s verwijderd", str(p, "zabbix"))
 	case "monitor.subnet_host_added":
 		return fmt.Sprintf("%s uit subnetregel %s als host toegevoegd", str(p, "ip"), str(p, "rule"))
 	case "monitor.agent_key_created":

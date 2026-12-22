@@ -7197,6 +7197,11 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+        "409":
+          description: The same user created a token with this name a few seconds ago (a repeated request).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api-tokens/{tokenId}:
     parameters:
       - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }

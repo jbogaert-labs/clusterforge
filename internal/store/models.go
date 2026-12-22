@@ -2642,6 +2642,17 @@ type NotifyProblem struct {
 	MailedAt   *time.Time
 }
 
+type NotifyRetry struct {
+	ID        int64
+	ChannelID string
+	Ref       string
+	Event     string
+	Message   []byte
+	Attempts  int32
+	FirstAt   time.Time
+	NextAt    time.Time
+}
+
 type NotifySetting struct {
 	ID            int32
 	Channels      []byte

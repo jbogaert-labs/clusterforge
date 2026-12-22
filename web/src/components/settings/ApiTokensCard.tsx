@@ -3,7 +3,7 @@
 import { askConfirm } from "@/components/Confirm";
 import { Modal } from "@/components/Modal";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ago } from "@/components/inventory/bits";
 import { CopyBlock } from "@/components/inventory/InstallAgent";
 import {
@@ -538,8 +538,14 @@ function EditToken({
   const [rate, setRate] = useState<"normal" | "high">(token.rate ?? "normal");
   const [error, setError] = useState<string | null>(null);
 
+  // One request at a time: a double click comes before the button is
+  // disabled by the next render.
+  const busy = useRef(false);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy.current) return;
+    busy.current = true;
     setError(null);
     try {
       await update.mutateAsync({
@@ -732,6 +738,8 @@ function CreateToken({
       setError(
         err instanceof ApiError ? err.message : tr("common.er_ging_iets_mis"),
       );
+    } finally {
+      busy.current = false;
     }
   }
 

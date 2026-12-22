@@ -248,6 +248,7 @@ export type PublishActionKind =
   | "scan"
   | "move"
   | "open_paths"
+  | "app_lines"
   | "disable"
   | "ak_disable"
   | "restore_disabled"

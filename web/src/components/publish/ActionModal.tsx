@@ -18,6 +18,7 @@ export function ActionModal({
   onClose,
   children,
   blocked = false,
+  safe,
 }: {
   title: string;
   action: PublishAction;
@@ -26,6 +27,9 @@ export function ActionModal({
   children?: ReactNode;
   // blocked: de velden zijn veranderd en het plan is nog niet bijgewerkt.
   blocked?: boolean;
+  // safe: a safer alternative offered next to the action (Accept next to
+  // Restore), shown as the main button when the action removes lines.
+  safe?: { label: string; onClick: () => void };
 }) {
   const start = useStartPublish();
   // Na het starten verandert NPM; het plan blijft dan staan zoals het was.
@@ -40,9 +44,11 @@ export function ActionModal({
   // Een ander doel kan bewust een andere app zijn; standaard draait de
   // controle dan terug (testlijst 2, 1.1).
   const [otherApp, setOtherApp] = useState(false);
+  const [removeOK, setRemoveOK] = useState(false);
   const canOther = ["update", "retarget", "retarget_many", "restore"].includes(action.action);
   const p = plan.data;
   const needConfirm = !!p?.confirm;
+  const removed = p?.removed ?? [];
   const job = start.data?.job;
 
   return (
@@ -66,6 +72,21 @@ export function ActionModal({
                 {w}
               </Alert>
             ))}
+            {removed.length > 0 && !job && (
+              <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/40">
+                <p className="font-medium text-amber-900 dark:text-amber-200">
+                  {tr("c.publish.actionmodal.deze_regels_verdwijnen", { count: removed.length })}
+                </p>
+                <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-white p-2 font-mono text-xs dark:bg-slate-900">
+                  {removed.join("\n")}
+                </pre>
+                {safe && <p className="text-xs text-amber-900 dark:text-amber-200">{tr("c.publish.actionmodal.aanvaarden_houdt_ze")}</p>}
+                <label className="flex items-center gap-2 text-xs">
+                  <input type="checkbox" checked={removeOK} onChange={(e) => setRemoveOK(e.target.checked)} />
+                  {tr("c.publish.actionmodal.ik_weet_dat_ze_verdwijnen")}
+                </label>
+              </div>
+            )}
             <p className="text-xs text-slate-500">
               {tr("c.publish.actionmodal.clusterforge_maakt_eerst_een_kopie")}</p>
             {canOther && !job && (
@@ -93,10 +114,15 @@ export function ActionModal({
           <Button variant="secondary" onClick={onClose}>
             {job ? tr("common.sluiten") : tr("common.annuleren")}
           </Button>
+          {!job && safe && removed.length > 0 && (
+            <Button variant="primary" onClick={() => { safe.onClick(); onClose(); }}>
+              {safe.label}
+            </Button>
+          )}
           {!job && (
             <Button
-              variant={action.action === "delete" ? "danger" : "primary"}
-              disabled={!p || blocked || start.isPending || (needConfirm && confirm.trim() !== p?.confirm)}
+              variant={action.action === "delete" || removed.length > 0 ? "danger" : "primary"}
+              disabled={!p || blocked || start.isPending || (needConfirm && confirm.trim() !== p?.confirm) || (removed.length > 0 && !removeOK)}
               onClick={() =>
                 start.mutate({
                   ...action,

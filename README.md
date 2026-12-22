@@ -21,7 +21,7 @@
 
 <p align="center">
   <a href="https://docs.jbogaert.be/clusterforge/"><b>📖 Documentation</b></a> ·
-  <a href="https://github.com/orgs/jbogaert-labs/discussions">💬 Questions &amp; ideas</a> ·
+  <a href="https://github.com/jbogaert-labs/clusterforge/issues">💬 Questions &amp; ideas</a> ·
   <a href="https://github.com/sponsors/Jonasz1996">💖 Sponsor</a> ·
   <a href="https://buymeacoffee.com/jbogaertlabs">☕ Buy me a coffee</a>
 </p>

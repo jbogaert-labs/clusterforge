@@ -10928,5 +10928,6 @@
 "Docker herstarten zodra dat veilig is (geen containers, live-restore of het updatevenster)": "Restart Docker as soon as that is safe (no containers, live-restore or the update window)",
 "ongebruikt netwerk %s (%s) verwijderen": "remove unused network %s (%s)",
 "netwerk %s (%s) opnieuw maken in een vrij subnet uit %s": "recreate network %s (%s) in a free subnet from %s",
-"stand is auto of voorstel": "mode is auto or voorstel"
+"stand is auto of voorstel": "mode is auto or voorstel",
+"publicatie: bezoekersadres zetten": "publishing: setting the visitor address headers"
 }

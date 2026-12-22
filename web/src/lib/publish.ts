@@ -330,6 +330,8 @@ export type PublishPlan = {
       }[]
     | null;
   confirm?: string;
+  // Lines in Advanced that the action removes (restore after a change in NPM).
+  removed?: string[];
 };
 
 const keys = {

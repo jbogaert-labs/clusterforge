@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"crypto/subtle"
 	"fmt"
 	"log/slog"
 	"net"
@@ -75,8 +74,7 @@ func (s *Server) requireSession(next http.Handler) http.Handler {
 			return
 		}
 		if !isSafeMethod(r.Method) {
-			got := r.Header.Get(csrfHeader)
-			if got == "" || subtle.ConstantTimeCompare([]byte(got), []byte(p.CSRFToken)) != 1 {
+			if !p.CheckCSRF(r.Header.Get(csrfHeader)) {
 				writeError(w, http.StatusForbidden, "csrf", "ontbrekende of onjuiste CSRF-token")
 				return
 			}

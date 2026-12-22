@@ -110,6 +110,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/reports"
 	"github.com/Jonasz1996/clusterforge/internal/risk"
 	"github.com/Jonasz1996/clusterforge/internal/rollout"
+	"github.com/Jonasz1996/clusterforge/internal/sealing"
 	"github.com/Jonasz1996/clusterforge/internal/seaweedcheck"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/secupdates"
@@ -347,6 +348,11 @@ func serve() error {
 	}
 
 	var box *secrets.Box
+	if n, err := authSvc.HashCSRFTokens(ctx); err != nil {
+		log.Warn("CSRF-tokens van bestaande sessies", "err", err)
+	} else if n > 0 {
+		log.Info("CSRF-tokens van bestaande sessies staan nu als hash in de database", "count", n)
+	}
 	if cfg.MasterKey != nil {
 		if box, err = secrets.New(cfg.MasterKey); err != nil {
 			return err
@@ -363,6 +369,11 @@ func serve() error {
 		log.Warn("CF_MASTER_KEY is niet gezet; Proxmox koppelen kan pas met een masterkey")
 	}
 
+	sealer := sealing.New(box)
+	if err := sealer.Begin(ctx, pool); err != nil {
+		log.Warn("versleutelen van geheimen in de database voorbereiden", "err", err)
+	}
+
 	eval := status.NewEvaluator(pool, ev, log)
 	ingest := metrics.NewIngester(cfg.VictoriaMetricsURL, q, log)
 	// In het eigen cluster (fase 45) schrijft de server ook naar
@@ -376,6 +387,7 @@ func serve() error {
 			return ingest.Ingest(ctx, nodeID, m, time.Now())
 		},
 		Changed: eval.Kick,
+		Sealer:  sealer,
 	})
 	if err != nil {
 		return err
@@ -486,6 +498,7 @@ func serve() error {
 	zbp := zabbixpacks.NewService(pool, ev, runner, bus, zba, log)
 	// ClusterForge Monitoring (plugin clusterforge-monitoring, plan 20/12).
 	mon := monitor.NewService(pool, ev, log)
+	mon.SetSealer(sealer)
 	mon.SetConn(bus.Conn())
 	mon.SetEnabled(func() bool { return plg.Enabled(monitor.Plugin) })
 	mon.SetZabbixInUse(func() bool {
@@ -992,6 +1005,7 @@ func serve() error {
 	loop := func(name string, run func(context.Context)) {
 		plg.Go(ctx, plugins.LoopOwner(name), name, startLoop, run)
 	}
+	goLoop(ctx, log, "sealing", func(c context.Context) { sealer.Run(c, pool, log) })
 	loop("hub", hub.Run)
 	loop("monitor", mon.Run)
 	if trendIngest.Enabled() {

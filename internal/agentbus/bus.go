@@ -32,6 +32,7 @@ import (
 	"github.com/nats-io/nkeys"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/sealing"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
@@ -180,6 +181,8 @@ type Hooks struct {
 	Metrics func(ctx context.Context, nodeID uuid.UUID, m protocol.Metrics) error
 	// Changed wordt aangeroepen na elke heartbeat en nieuwe facts.
 	Changed func()
+	// Sealer keeps the key of the NATS certificate sealed; nil keeps it plain.
+	Sealer *sealing.Sealer
 }
 
 // Start start NATS op listen (host:poort; poort 0 kiest een vrije poort) en
@@ -197,7 +200,10 @@ func Start(ctx context.Context, listen string, pool *pgxpool.Pool, ev *events.Wr
 		port = server.RANDOM_PORT
 	}
 	q := store.New(pool)
-	cert, fingerprint, err := loadOrCreateCert(ctx, q)
+	if hooks.Sealer != nil {
+		hooks.Sealer.AddSweep("server_secrets NATS", hooks.Sealer.SweepServerSecrets(pool, secretKey))
+	}
+	cert, fingerprint, err := loadOrCreateCert(ctx, q, hooks.Sealer)
 	if err != nil {
 		return nil, fmt.Errorf("NATS-certificaat: %w", err)
 	}

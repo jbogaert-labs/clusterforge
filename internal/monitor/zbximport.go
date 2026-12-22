@@ -809,16 +809,16 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 		if err := tx.QueryRow(ctx, `SELECT macros FROM mon_templates WHERE id = $1`, id).Scan(&raw); err != nil {
 			return uuid.Nil, err
 		}
-		unjs(raw, &stored)
+		unjsMacros(raw, &stored)
 	}
 	in.Macros = keepSecretMacros(stored, in.Macros)
 	if id == uuid.Nil {
 		err = tx.QueryRow(ctx, `INSERT INTO mon_templates (name, description, source, version, macros, valuemaps, tags, linked)
 			VALUES ($1, $2, $7, $3, $4, $5, $6, $8) RETURNING id`,
-			in.Name, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags), cmp.Or(p.source, "zabbix"), in.Linked).Scan(&id)
+			in.Name, in.Description, p.version, jsMacros(in.Macros), js(in.ValueMaps), js(in.Tags), cmp.Or(p.source, "zabbix"), in.Linked).Scan(&id)
 	} else {
 		_, err = tx.Exec(ctx, `UPDATE mon_templates SET description = $2, version = $3, macros = $4, valuemaps = $5, tags = $6, linked = $7, updated_at = now() WHERE id = $1`,
-			id, in.Description, p.version, js(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked)
+			id, in.Description, p.version, jsMacros(in.Macros), js(in.ValueMaps), js(in.Tags), in.Linked)
 		if err == nil {
 			_, err = tx.Exec(ctx, `DELETE FROM mon_triggers WHERE template_id = $1`, id)
 		}
@@ -837,7 +837,7 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 		if _, err := tx.Exec(ctx, `INSERT INTO mon_items (template_id, key, name, type, value_type, delay, history, trends, units, master_key, params, preprocessing, valuemap, tags, description, enabled)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
 			id, it.Key, it.Name, it.Type, it.ValueType, it.Delay, it.History, it.Trends, it.Units, it.MasterKey,
-			js(it.Params), js(it.Preprocessing), it.ValueMap, js(it.Tags), it.Description, enabled); err != nil {
+			jsParams(it.Params), js(it.Preprocessing), it.ValueMap, js(it.Tags), it.Description, enabled); err != nil {
 			return uuid.Nil, fmt.Errorf("item %s: %w", it.Key, dbErr(err))
 		}
 	}
@@ -859,8 +859,8 @@ func (s *Service) writeImport(ctx context.Context, p *plannedTemplate, existing 
 			ON CONFLICT (template_id, key) WHERE template_id IS NOT NULL DO UPDATE SET name = $3, type = $4, delay = $5, lifetime = $6,
 				master_key = $7, params = $8, preprocessing = $9, macro_paths = $10, filter = $11, item_prototypes = $12,
 				trigger_prototypes = $13, description = $14, enabled = $15, overrides = $16`,
-			id, r.Key, r.Name, r.Type, r.Delay, r.Lifetime, r.MasterKey, js(r.Params), js(r.Preprocessing), js(r.MacroPaths),
-			js(r.Filter), js(r.ItemPrototypes), js(r.TriggerPrototypes), r.Description, enabled, js(r.Overrides)); err != nil {
+			id, r.Key, r.Name, r.Type, r.Delay, r.Lifetime, r.MasterKey, jsParams(r.Params), js(r.Preprocessing), js(r.MacroPaths),
+			js(r.Filter), jsPrototypes(r.ItemPrototypes), js(r.TriggerPrototypes), r.Description, enabled, js(r.Overrides)); err != nil {
 			return uuid.Nil, fmt.Errorf("ontdekkingsregel %s: %w", r.Key, dbErr(err))
 		}
 	}

@@ -29,7 +29,7 @@ De rem op inloggen telt mislukte pogingen per gebruikersnaam en adres samen: 10 
 ## Accounts en geheimen
 
 - Elk account meldt zich aan met een wachtwoord en kan (beheerders: moeten) tweestapsverificatie gebruiken. Single sign-on via OIDC is een toevoeging; de lokale login blijft werken.
-- `.env` bevat het databasewachtwoord en `CF_MASTER_KEY`, die opgeslagen geheimen zoals Proxmox- en Git-tokens versleutelt. De scripts maken het bestand alleen leesbaar voor de eigenaar. Bewaar een kopie buiten de machine, maar nooit in een onversleutelde back-up die je netwerk verlaat.
+- `.env` bevat het databasewachtwoord en `CF_MASTER_KEY`, die opgeslagen geheimen versleutelt: Proxmox- en Git-tokens, de sleutel van de agentverbinding (NATS), de CA van het sender-protocol en de wachtwoorden en SNMP-geheimen van de monitoring. Zonder die sleutel start ClusterForge niet op die database. De scripts maken het bestand alleen leesbaar voor de eigenaar. Bewaar een kopie buiten de machine, maar nooit in een onversleutelde back-up die je netwerk verlaat.
 - Agents zijn ondertekend (minisign) en vastgepind op een versie; de server weigert te oude agents. Zie [Agents](agents.nl.md).
 
 ## Monitoringproxy's

@@ -359,7 +359,36 @@ func TestCentral(t *testing.T) {
 		t.Fatalf("met de hand: %+v", got)
 	}
 
-	// 6. Plugin uit: zoals voorheen (geen ID, eigen topic, niveau bepaalt).
+	// 6. A monitoring problem: every escalation and reminder goes out under
+	// the id of the problem, and the end keeps its own title. A test alarm
+	// goes every time.
+	mon := func(action string, want ...string) string {
+		t.Helper()
+		clock = clock.Add(5 * time.Minute)
+		write(action, db, map[string]any{"problem_id": "p1", "name": "down", "host": "db-1", "severity": 5, "notify": true, "step": 2, "minutes": 5, "by": "jonas"})
+		if err := ntf.Tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+		got := fake.take()
+		if len(got) != 1 || got[0]["title"] != want[0] || got[0]["topic"] != "databases" {
+			t.Fatalf("%s: %+v, want %q", action, got, want[0])
+		}
+		id, _ := got[0]["sequence_id"].(string)
+		return id
+	}
+	mails.take()
+	id := mon("monitor.problem_opened", "db-1: down")
+	for _, x := range [][2]string{{"monitor.problem_escalated", "Nog open: db-1: down"}, {"monitor.problem_escalated", "Nog open: db-1: down"},
+		{"monitor.problem_acked", "Bevestigd: db-1: down"}, {"monitor.problem_resolved", "Opgelost: db-1: down"}} {
+		if got := mon(x[0], x[1]); got != id || id == "" {
+			t.Errorf("%s: id %q, want %q", x[0], got, id)
+		}
+	}
+	for range 2 {
+		mon("monitor.alert_test", "Testalarm: ClusterForge Monitoring")
+	}
+
+	// 7. Plugin uit: zoals voorheen (geen ID, eigen topic, niveau bepaalt).
 	on.Store(false)
 	write("cluster.database_stuck_alarm", db, map[string]any{"hostname": "db2", "reason": "x"})
 	if err := ntf.Tick(ctx); err != nil {

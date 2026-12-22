@@ -37,6 +37,7 @@ func monitorMessage(e audit.Entry) (Message, bool) {
 	}
 	// The fixed priority table: disaster 5, high 4, warning and average 3.
 	m.Priority = map[int]int{2: 3, 3: 3, 4: 4, 5: 5}[sev]
+	m.Was = m.Level
 	host, name := str("host"), str("name")
 	switch e.Action {
 	case "monitor.problem_opened":
@@ -118,6 +119,10 @@ func monitorMessage(e audit.Entry) (Message, bool) {
 	if m.Ref == "" {
 		m.Ref = str("ref")
 	}
+	if g := str("group"); m.Ref == "" && g != "" {
+		m.Ref = "group:" + g
+	}
+	m.Again = e.Action == "monitor.problem_escalated" || e.Action == "monitor.problem_acked"
 	return m, true
 }
 

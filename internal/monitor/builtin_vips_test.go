@@ -50,6 +50,14 @@ func TestVIPItems(t *testing.T) {
 	check(n2, "cf.docker.project.standby[cf-clusterforge]", "1")
 	check(n3, "cf.docker.project.standby[cf-clusterforge]", "1")
 
+	check(n1, "cf.docker.projects.down", "0")
+	check(n2, "cf.docker.projects.down", "0")
+	check(n2, "cf.docker.projects.down.list", "")
+	// Removed with "docker compose down": still a standby there, but not on
+	// the active node.
+	check(n2, "cf.docker.project.standby[cf-gone]", "1")
+	check(n1, "cf.docker.project.standby[cf-gone]", "0")
+
 	// The same VIP on two nodes is a split-brain.
 	facts[n2].Interfaces = on("192.0.2.154/32")
 	r.factsCache = facts
@@ -58,6 +66,8 @@ func TestVIPItems(t *testing.T) {
 	// A partly running project on a standby node still counts as down.
 	facts[n2].Docker = server("running(1), exited(1)")
 	check(n2, "cf.docker.project.standby[cf-clusterforge]", "0")
+
+	check(n2, "cf.docker.projects.down.list", "cf-clusterforge (running(1), exited(1))")
 
 	// Outside a cluster nothing is standby.
 	solo := uuid.New()

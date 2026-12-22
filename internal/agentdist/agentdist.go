@@ -101,11 +101,21 @@ func CTTemplateScript(w http.ResponseWriter, _ *http.Request) {
 }
 
 // MonAgentScript serves /install/monagent.ps1, which installs the
-// monitoring agent for Windows from this server.
-func MonAgentScript(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(monAgentScript)
+// monitoring agent for Windows from this server. Like agent.sh it carries
+// the public key of the signed agents in dir as its default.
+func MonAgentScript(dir, pinned string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(MonAgentPS1(dir, pinned))
+	}
+}
+
+// MonAgentPS1 is monagent.ps1 with the public key of the signed agents in
+// dir filled in (empty when they are not signed).
+func MonAgentPS1(dir, pinned string) []byte {
+	key, _ := signedDefaults(dir, pinned)
+	return bytes.Replace(monAgentScript, []byte("\n$CfPubkeyDefault = ''\n"), []byte("\n$CfPubkeyDefault = '"+key+"'\n"), 1)
 }
 
 // Downloads serveert /downloads/<naam> uit dir.

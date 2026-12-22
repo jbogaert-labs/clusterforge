@@ -189,7 +189,7 @@ jobs:
             cf_agent_signing_key=${{ env.CF_KEY_LINE }}
             cf_agent_signing_password=${{ secrets.CF_AGENT_SIGNING_PASSWORD }}
           outputs: type=local,dest=release-agents
-      - name: agent.sh with key and version
+      - name: agent.sh and monagent.ps1 with key and version
         env:
           REF: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
@@ -198,6 +198,8 @@ jobs:
           sed -e "s|^CF_PUBKEY_DEFAULT=\"\"$|CF_PUBKEY_DEFAULT=\"$pub\"|" -e "s|^CF_PIN_DEFAULT=\"\"$|CF_PIN_DEFAULT=\"$REF\"|" internal/agentdist/install.sh > agent.sh
           grep -q "^CF_PUBKEY_DEFAULT=\"$pub\"$" agent.sh
           grep -q "^CF_PIN_DEFAULT=\"$REF\"$" agent.sh
+          sed -e "s|^\$CfPubkeyDefault = ''$|\$CfPubkeyDefault = '$pub'|" internal/agentdist/monagent.ps1 > monagent.ps1
+          grep -q "^\$CfPubkeyDefault = '$pub'$" monagent.ps1
           ls -l release-agents
       - name: Assets on the published release
         env:
@@ -233,7 +235,7 @@ jobs:
           if [ "$FILL" = true ]; then
             gh release edit "$REF" --notes-file notes.md
           fi
-          gh release upload "$REF" --clobber agent.sh images.txt release-agents/cf-agent-* release-agents/cf-monagent-* release-agents/minisign.pub
+          gh release upload "$REF" --clobber agent.sh monagent.ps1 images.txt release-agents/cf-agent-* release-agents/cf-monagent-* release-agents/minisign.pub
 
   docs:
     runs-on: ubuntu-latest

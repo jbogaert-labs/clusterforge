@@ -13841,6 +13841,8 @@
   "p.monitor.win_agent_intro": "De monitoringagent (cf-monagent) is voor Windows-machines zonder de ClusterForge-agent. Hij leest de items van de template \"ClusterForge Windows\" en je goedgekeurde PowerShell-scripts, en stuurt de waarden via HTTPS naar ClusterForge. Hij luistert op geen enkele poort.",
   "p.monitor.win_agent_install": "Voer dit uit in PowerShell als administrator op de Windows-machine:",
   "p.monitor.win_agent_copy": "Commando kopiëren",
+  "p.monitor.win_agent_paste_key": "Het script vraagt de sleutel van deze host; plak hem daar (zo komt hij niet in de PowerShell-geschiedenis):",
+  "p.monitor.win_agent_copy_key": "Sleutel kopiëren",
   "p.monitor.win_agent_once": "De sleutel staat alleen nu in beeld; bewaar hem niet elders.",
   "p.monitor.win_agent_key": "Sleutel",
   "p.monitor.win_agent_seen": "Laatst gemeld",

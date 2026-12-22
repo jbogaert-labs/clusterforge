@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -331,5 +332,32 @@ func TestMoveTarget(t *testing.T) {
 	s.PinFor = nil
 	if srv, _ := s.moveTarget(context.Background(), st, "192.0.2.5"); srv != "http://192.0.2.5:8080" {
 		t.Fatalf("no listener: %s", srv)
+	}
+}
+
+// Security review CF-15: release images on GHCR are verified against the
+// release workflow of their repository; own builds elsewhere are not.
+func TestSignerIdentity(t *testing.T) {
+	id := SignerIdentity("ghcr.io/jbogaert-labs/clusterforge-server:v0.23.0")
+	re := regexp.MustCompile(id)
+	if !re.MatchString("https://github.com/jbogaert-labs/clusterforge/.github/workflows/release.yml@refs/tags/v0.23.0") {
+		t.Fatalf("identity %q does not match the release workflow", id)
+	}
+	for _, bad := range []string{
+		"https://github.com/someone/clusterforge/.github/workflows/release.yml@refs/tags/v0.23.0",
+		"https://github.com/jbogaert-labs/clusterforge/.github/workflows/ci.yml@refs/heads/main",
+		"https://githubXcom/jbogaert-labs/clusterforge/.github/workflows/release.yml@refs/tags/v1",
+	} {
+		if re.MatchString(bad) {
+			t.Errorf("identity %q matches %s", id, bad)
+		}
+	}
+	for _, own := range []string{"registry.example.com/me/clusterforge-server:v1.0.0", "ghcr.io/x/clusterforge-server:b9116ae", "ghcr.io/x/other:v1.0.0"} {
+		if SignerIdentity(own) != "" {
+			t.Errorf("%s gets an identity", own)
+		}
+	}
+	if s := UpdateScript("ghcr.io/jbogaert-labs/clusterforge-server:v0.23.0", time.Minute, false); !strings.Contains(s, "VERIFY='1'") || !strings.Contains(s, "COSIGN='ghcr.io/sigstore/cosign/cosign:v3.1.7@sha256:") {
+		t.Fatalf("update script without verification:\n%s", s[:300])
 	}
 }

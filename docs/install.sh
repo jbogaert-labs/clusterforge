@@ -36,7 +36,9 @@ APP=clusterforge
 GH_REPO=jbogaert-labs/clusterforge
 IMAGE_REPO=${CF_IMAGE_REPO:-ghcr.io/jbogaert-labs/clusterforge-server}
 DOCS=https://docs.jbogaert.be/clusterforge/
-COMPOSE_URL=${CF_COMPOSE_URL:-https://raw.githubusercontent.com/$GH_REPO/main/compose.yaml}
+# compose.yaml comes from the tag of the version that is installed, never
+# from main (see release_tag below). CF_COMPOSE_URL overrides it.
+COMPOSE_URL=${CF_COMPOSE_URL:-}
 DIR=${CF_DIR:-/opt/$APP}
 
 # Measured 14/12: ~410 MB RAM and 1.1 GB disk (+ images) at rest; core-only values.
@@ -198,8 +200,34 @@ host_timezone() {
   printf '%s' "${tz:-UTC}"
 }
 
+# release_tag is the git tag of the version to install: CF_VERSION, the
+# version pinned in an existing .env, or the latest release.
+release_tag() {
+  local t=${1:-}
+  case "$t" in "" | latest) t= ;; esac
+  if [ -z "$t" ]; then
+    t=$(curl -fsSL "https://api.github.com/repos/$GH_REPO/releases/latest" 2>/dev/null |
+      sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+    [ -n "$t" ] || die "could not look up the latest release on api.github.com; set CF_VERSION=vX.Y.Z and try again"
+  fi
+  case "$t" in v*) ;; *) t=v$t ;; esac
+  printf '%s' "$t" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || die "$t is not a release version (vX.Y.Z)"
+  printf '%s' "$t"
+}
+
+# record_digest notes the digest of the server image that now runs.
+record_digest() {
+  local img dg
+  img=$(envval CF_IMAGE)
+  img=${img:-$IMAGE_REPO:latest}
+  dg=$("${DOCKER[@]}" image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$img" 2>/dev/null | grep "^${img%:*}@sha256:" | head -n 1) || true
+  [ -n "$dg" ] || return 0
+  printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$img" "$dg" | as_root tee -a "$DIR/image-digests" >/dev/null
+  ok "image $dg"
+}
+
 fetch_compose() {
-  say "Downloading compose.yaml"
+  say "Downloading compose.yaml ($1)"
   local tmp
   tmp=$(mktemp)
   curl -fsSL "$COMPOSE_URL" -o "$tmp" || die "could not download $COMPOSE_URL"
@@ -326,7 +354,19 @@ main() {
     fresh=1
   fi
 
-  fetch_compose
+  local tag
+  if [ -n "$COMPOSE_URL" ]; then
+    tag=custom
+  elif [ "$fresh" = 1 ]; then
+    tag=$(release_tag "${CF_VERSION:-}") || exit 1
+  else
+    local pinned
+    pinned=$(envval CF_IMAGE)
+    case "$pinned" in "" | *:latest) pinned= ;; *) pinned=${pinned##*:} ;; esac
+    tag=$(release_tag "$pinned") || exit 1
+  fi
+  [ -n "$COMPOSE_URL" ] || COMPOSE_URL=https://raw.githubusercontent.com/$GH_REPO/$tag/compose.yaml
+  fetch_compose "$tag"
   if [ "$fresh" = 1 ]; then
     write_env
   else
@@ -341,6 +381,7 @@ main() {
 
   say "Pulling images"
   dc pull
+  record_digest
   say "Starting ClusterForge"
   dc up -d --remove-orphans
   wait_healthy || die "ClusterForge did not become healthy within 5 minutes; see: cd $DIR && docker compose logs server"

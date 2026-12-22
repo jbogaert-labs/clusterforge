@@ -214,6 +214,26 @@ pull() {
   return 0
 }
 
+# Security review CF-15: a ClusterForge release image on GHCR is only used
+# when its keyless signature from the release workflow of its repository
+# checks out for exactly the pulled digest. The digest is recorded.
+COSIGN=ghcr.io/sigstore/cosign/cosign:v3.1.7@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d
+verify_image() {
+  dg=$(docker image inspect -f '{{"{{"}}range .RepoDigests{{"}}"}}{{"{{"}}println .{{"}}"}}{{"{{"}}end{{"}}"}}' "$1" 2>/dev/null | grep "^${1%:*}@sha256:" | head -n 1)
+  [ -n "$dg" ] || fail "geen digest voor $1; er is niets veranderd"
+  owner=$(printf '%s' "$1" | sed -n 's|^ghcr\.io/\([a-z0-9][a-z0-9-]*\)/clusterforge-server:v\{0,1\}[0-9][0-9.]*\.[0-9][0-9]*\(-.*\)\{0,1\}$|\1|p')
+  if [ -n "$owner" ]; then
+    docker run --rm "$COSIGN" verify \
+      --certificate-identity-regexp "^https://github\\.com/$owner/clusterforge/\\.github/workflows/release\\.yml@refs/tags/v" \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com "$dg" >/dev/null 2>"$STATE/cosign.err" ||
+      fail "de handtekening van $dg klopt niet of ontbreekt ($(tail -n 1 "$STATE/cosign.err" 2>/dev/null)); er is niets veranderd"
+    echo "  handtekening klopt: $dg"
+  else
+    echo "  niet ondertekend gecontroleerd (eigen image): $dg"
+  fi
+  printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$dg" >> "$STATE/image-digests"
+}
+
 set_image() { (umask 077 && printf 'CF_IMAGE=%s\n' "$1" > "$IMG.new" && mv "$IMG.new" "$IMG"); }
 
 valid_image() {
@@ -444,6 +464,8 @@ bijwerken() {
   echo "  nieuw: $img"
   say "Image halen"
   pull "$img" || fail "docker pull $img (bestaat de tag? is ghcr.io bereikbaar?)"
+  verify_image "$img"
+  [ -z "$SCANNER" ] || verify_image "$img-scanner"
   newid=$(docker image inspect -f '{{"{{"}}.Id{{"}}"}}' "$img")
   say "Back-up van de database"
   mkdir -p "$BACKUPS" && chmod 0700 "$BACKUPS"

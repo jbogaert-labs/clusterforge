@@ -725,13 +725,39 @@ func header(vars ...string) string {
 	return b.String()
 }
 
-// UpdateScript is het script voor bijwerken op één server.
+// CosignImage verifies the image signatures during an update. Pinned by
+// digest: a moved tag cannot change what checks the signature.
+const CosignImage = "ghcr.io/sigstore/cosign/cosign:v3.1.7@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d"
+
+// SignerIdentity is the signing identity that a release image of image
+// must carry: the release workflow of the repository on GitHub that
+// published it (keyless, security review CF-15). Empty for an image that
+// is not a ClusterForge release on GHCR, such as an own build elsewhere.
+func SignerIdentity(image string) string {
+	m := releaseImage.FindStringSubmatch(image)
+	if m == nil {
+		return ""
+	}
+	return "^https://github\\.com/" + regexp.QuoteMeta(m[1]) + "/clusterforge/\\.github/workflows/release\\.yml@refs/tags/v"
+}
+
+var releaseImage = regexp.MustCompile(`^ghcr\.io/([a-z0-9][a-z0-9-]{0,38})/clusterforge-server:v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
+
+// UpdateScript is het script voor bijwerken op één server. A release image
+// on GHCR is only used once its signature checks out; its digest is
+// recorded.
 func UpdateScript(image string, wait time.Duration, dry bool) string {
 	d := "0"
 	if dry {
 		d = "1"
 	}
-	return header("IMAGE", image, "WAIT", strconv.Itoa(int(wait.Seconds())), "KEEP", "5", "DRY", d) + composeUpdate
+	id := SignerIdentity(image)
+	verify := "0"
+	if id != "" {
+		verify = "1"
+	}
+	return header("IMAGE", image, "WAIT", strconv.Itoa(int(wait.Seconds())), "KEEP", "5", "DRY", d,
+		"VERIFY", verify, "IDENTITY", id, "COSIGN", CosignImage) + composeUpdate
 }
 
 // ExportScript maakt de dump voor de verhuizing.

@@ -737,6 +737,15 @@ func window(c *evalCtx, args []node, i int) (d time.Duration, n int, ok bool) {
 	return time.Duration(f * float64(time.Second)), 0, true
 }
 
+// fullWindow says whether a time window d lies wholly after the start of
+// the engine. The history is kept in memory, so right after a start a
+// window holds only the few values since then: an average over them, or a
+// count, says nothing about the window yet. A window of #n values (d 0)
+// is always full.
+func fullWindow(c *evalCtx, d time.Duration) bool {
+	return d == 0 || c.started.IsZero() || c.now.Sub(c.started) >= d
+}
+
 // selectSamples gives the samples within the window (newest first).
 func selectSamples(c *evalCtx, s []Sample, d time.Duration, n int) []Sample {
 	if n > 0 {
@@ -871,7 +880,7 @@ func (n *funcNode) eval(c *evalCtx) value {
 		return analyseHistory(c, n, hist)
 	case "count":
 		d, k, ok := window(c, n.args, 0)
-		if !ok {
+		if !ok || !fullWindow(c, d) {
 			return unknownValue()
 		}
 		sel := selectSamples(c, hist, d, k)
@@ -885,7 +894,7 @@ func (n *funcNode) eval(c *evalCtx) value {
 		return num(float64(cnt))
 	}
 	d, k, ok := window(c, n.args, 0)
-	if !ok {
+	if !ok || !fullWindow(c, d) {
 		return unknownValue()
 	}
 	sel := selectSamples(c, hist, d, k)

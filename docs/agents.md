@@ -56,7 +56,7 @@ On a **new installation** nothing else changes on a node by itself:
 | What | Default | Where you change it |
 | --- | --- | --- |
 | Hardening baseline: sysctl, file permissions, SSH settings (root only with a key, MaxAuthTries, X11 off, modern ciphers) | Proposal: shown under Vulnerabilities → Baseline and Hardening; nothing is applied until you fix a finding yourself or switch the profile to automatic | Vulnerabilities → Baseline: set a profile (LXC, VM, Proxmox host or one cluster) to *Automatic*, *Proposal* or *Off* |
-| Docker subnets: `default-address-pools` and a registry mirror in `/etc/docker/daemon.json`, bridges moved out of 192.168.0.0/16 | Plugin off; when on, proposal only | Settings → Plugins, then Docker → Subnets: *Switch to automatic* or *Back to proposals* |
+| Docker subnets: `default-address-pools` and a registry mirror in `/etc/docker/daemon.json`, bridges moved out of the 192.168 range | Plugin off; when on, proposal only | Settings → Plugins, then Docker → Subnets: *Switch to automatic* or *Back to proposals* |
 | Security updates: rolling `apt` rounds for packages with a fixable CVE | Plugin off | Settings → Plugins |
 
 When a baseline profile is set to *Automatic*, the agents apply it within about five minutes and repair drift every hour. SSH changes come with a rollback timer and a check that the agent and port 22 still answer. `PermitRootLogin prohibit-password` is only set when root has an `authorized_keys`, so whoever logs in as root with a password is never locked out; switching off password logins altogether is a separate opt-in that needs a key for root or a user with a login shell.

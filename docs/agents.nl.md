@@ -56,7 +56,7 @@ Bij een **nieuwe installatie** verandert er verder niets vanzelf op een node:
 | Wat | Standaard | Waar je het aanpast |
 | --- | --- | --- |
 | Verhardingsbaseline: sysctl, bestandsrechten, SSH (root alleen met sleutel, MaxAuthTries, X11 uit, moderne versleuteling) | Voorstel: te zien bij Kwetsbaarheden → Baseline en Verharding; er gebeurt niets tot je een bevinding zelf oplost of het profiel op automatisch zet | Kwetsbaarheden → Baseline: zet een profiel (LXC, VM, Proxmox-host of één cluster) op *Automatisch*, *Voorstel* of *Uit* |
-| Docker-subnetten: `default-address-pools` en een registry-mirror in `/etc/docker/daemon.json`, bridges weg uit 192.168.0.0/16 | Plugin uit; aan alleen als voorstel | Instellingen → Plugins, daarna Docker → Subnetten: *Automatisch aanzetten* of *Terug naar voorstellen* |
+| Docker-subnetten: `default-address-pools` en een registry-mirror in `/etc/docker/daemon.json`, bridges weg uit het 192.168-bereik | Plugin uit; aan alleen als voorstel | Instellingen → Plugins, daarna Docker → Subnetten: *Automatisch aanzetten* of *Terug naar voorstellen* |
 | Beveiligingsupdates: rolling `apt`-rondes voor pakketten met een oplosbare CVE | Plugin uit | Instellingen → Plugins |
 
 Staat een baselineprofiel op *Automatisch*, dan passen de agents het binnen ongeveer vijf minuten toe en herstellen ze elk uur afwijkingen. SSH-wijzigingen krijgen een terugdraaitimer en een controle dat de agent en poort 22 nog antwoorden. `PermitRootLogin prohibit-password` komt er alleen als root een `authorized_keys` heeft, zodat wie als root met een wachtwoord inlogt nooit buitengesloten raakt; wachtwoorden helemaal uitzetten is een aparte keuze die een sleutel voor root of voor een gebruiker met login-shell vraagt.

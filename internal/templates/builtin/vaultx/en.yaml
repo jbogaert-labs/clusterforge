@@ -1,0 +1,60 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: Vault-X (HA)
+description: Vault-X, a self-hosted password vault, on three or five nodes with one shared PostgreSQL (Patroni, with its own VIP on the primary) and a keepalived VIP. Vault-X runs on every node at the same time against the same database; when a node fails another takes over the VIP without copying anything. An existing Vault-X is taken over with vaultx-ctl.sh overnemen, with a verified backup first, a count and checksum per table and a rollback on failure. The existing node may itself be one of the nodes (its PostgreSQL stays alongside as a way back), or stay outside.
+params:
+    auth_pass:
+        label: VRRP password
+        help: Leave empty to generate one. Keepalived uses at most 8 characters.
+    cpu:
+        label: vCPU per node
+    db_password:
+        label: Password of the database user vaultx
+        help: Leave empty to generate one; you see it under Connection.
+    db_vip:
+        label: Database VIP
+        help: A second free address; it is always on the PostgreSQL primary.
+    disk:
+        label: Disk per node
+        help: Attachments are in the database; count on the database plus the nightly backups.
+    lan_networks:
+        label: Thuisnetwerken (nieuw cluster)
+        help: Comma-separated networks that count as the home network (VAULTX_LAN_NETWORKS), such as 10.42.0.0/24. Empty is the default of Vault-X (all private networks). On a takeover the value comes from the old node.
+    memory:
+        label: Memory per node
+        help: For Vault-X, PostgreSQL and building the frontend (Node).
+    nieuw:
+        label: New cluster with an empty vault
+        help: Off (default) makes Vault-X wait for the takeover of an existing vault and starts no node with an empty database. Only turn on for a vault that does not exist yet.
+    nodes:
+        label: Number of nodes
+        help: Patroni needs a majority; with three, one may fail. One node (without HA) is only possible in a cluster of environment lab or test.
+    oidc_client_id:
+        label: OIDC client ID (nieuw cluster)
+    oidc_client_secret:
+        label: OIDC client secret (nieuw cluster)
+        help: Only for a new cluster; on a takeover the one of the old node applies.
+    oidc_issuer:
+        label: OIDC-issuer (nieuw cluster)
+        help: Optional. The issuer of the Authentik provider, with a slash; empty is local login only (password and MFA), which always keeps working. On a takeover the OIDC settings come from the old node.
+    public_url:
+        label: Publieke URL (nieuw cluster)
+        help: How users open Vault-X, without a slash, such as https://vault.example.com. Required for a new cluster. On a takeover the URL comes from the old node and this one does not apply.
+    secret_key:
+        label: Geheime sleutel (nieuw cluster)
+        help: VAULTX_SECRET_KEY for a new cluster. Leave empty to generate one. On a takeover the cluster takes over the key of the old node and this one does not apply.
+    taal:
+        label: Taal
+        help: The default language of Vault-X, en (English) or nl (Dutch), as VAULTX_DEFAULT_LOCALE. Empty = the default of Vault-X itself (English), or what a taken-over installation had. Every user then chooses under their own name; Integrations > Language in Vault-X wins.
+    trusted_proxies:
+        label: IP's van Nginx Proxy Manager (nieuw cluster)
+        help: 'Comma-separated IPs or networks that Vault-X trusts as a proxy (VAULTX_TRUSTED_PROXIES), such as the network of Nginx Proxy Manager (10.42.1.0/24). Required for a new cluster: without it Vault-X sees every login as coming from outside and demands a second step, so a new account can never set up MFA. On a takeover the value comes from the old node.'
+    version:
+        label: Vault-X version
+        help: Default latest = the newest release of github.com/jbogaert-labs/vaultx, which ClusterForge pins at rollout (every node the same, never another one by itself). Or a release tag (v0.9.3), commit or branch of that repository. When you take over an existing Vault-X, give its commit (git -C /opt/vaultx rev-parse HEAD on the old node; vaultx-ctl.sh bron-info shows it). Another value rebuilds Vault-X on every node on Apply and restarts it, one node at a time; every node first makes a backup of the database and does not build if that fails. Roll back with Version on the previous commit, Apply, and then the command that restores the backup from before the update.
+    vip:
+        label: VIP
+        help: The address of Vault-X (http://VIP and https://VIP). Then point the proxy host in Nginx Proxy Manager to this address, port 80. Not .1 to .3 of the VLAN (gateways).
+    vrid:
+        label: VRRP-id
+        help: Unique per keepalived group in the same network. Leave empty to pick a free number.

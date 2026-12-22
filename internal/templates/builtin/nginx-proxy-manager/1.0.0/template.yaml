@@ -54,7 +54,7 @@ params:
       Adressen of netwerken (gescheiden door spaties) die de beheer-UI mogen
       openen, naast localhost, de NPM-nodes en het VIP. Die poort heeft geen
       TLS. Vul je beheernet in (en waar ClusterForge draait), zoals
-      192.168.90.0/24. Leeg = alleen de nodes zelf.
+      192.168.1.0/24. Leeg = alleen de nodes zelf.
     optional: true
     pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)( [0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*'
   - name: security_headers

@@ -23,6 +23,9 @@ import (
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
+// oldBridgeNet is an unused Docker bridge inside the LAN range.
+const oldBridgeNet = "192.168.48.0/20"
+
 func TestMerge(t *testing.T) {
 	// Geen daemon.json: alleen de pool.
 	out, pools, changed, err := Merge(nil)
@@ -184,7 +187,7 @@ func TestCheckRepairs(t *testing.T) {
 		return []string{"CFDN docker=1 active=1 live_restore=false running=3 started=100 modified=50 gpufix=1",
 			"CFDNJSON " + base64.StdEncoding.EncodeToString([]byte(`{"log-driver":"json-file"}`)),
 			"CFDNNET bridge|n0|172.17.0.0/16 |3||3",
-			"CFDNNET oud_default|n1|192.168.48.0/20 |0|oud|0",
+			"CFDNNET oud_default|n1|" + oldBridgeNet + " |0|oud|0",
 			"CFDNNET app_default|n2|192.168.32.0/20 |1|app|1",
 			"CFDNNET cf-ondertitelaar_default|n3|192.168.16.0/20 |1|cf-ondertitelaar|1",
 			"CFDNNET gestopt_default|n4|192.168.64.0/20 |0|gestopt|1",
@@ -333,7 +336,7 @@ func TestCheckProposalOnly(t *testing.T) {
 	run := &fakeRun{status: func(int) []string {
 		return []string{"CFDN docker=1 active=1 live_restore=false running=0 started=100 modified=50 gpufix=0",
 			"CFDNJSON " + base64.StdEncoding.EncodeToString([]byte(`{"log-driver":"json-file"}`)),
-			"CFDNNET oud_default|n1|192.168.48.0/20 |0|oud|0",
+			"CFDNNET oud_default|n1|" + oldBridgeNet + " |0|oud|0",
 		}
 	}}
 	h := dockerhost.Host{NodeID: node, Hostname: "node-a", Online: true}

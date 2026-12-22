@@ -1,0 +1,25 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: Docker hosts with containers (HA)
+description: 'One or more Docker hosts on which ClusterForge manages the Compose projects (Containers page): the files as the wanted state, the same on every node, start, stop and update from the web interface, with health per container. With a VIP, keepalived runs: a stack placed on the VIP only runs on the node that holds the VIP, and its directories are synced to the other nodes (containers paused briefly). If a critical stack fails on the VIP node, the VIP moves to another node, which starts the stack. Existing Docker hosts are taken over without data loss: Docker and the containers stay as they are until you take them over under Containers.'
+params:
+    auth_pass:
+        label: VRRP password
+        help: Leave empty to generate one. Keepalived uses at most 8 characters.
+    cpu:
+        label: vCPU per node
+    disk:
+        label: Disk per node
+    grace_seconds:
+        label: Start-up time after a VIP change
+        help: For this long after getting the VIP, a critical stack that is still starting does not count as failed.
+    memory:
+        label: Memory per node
+    nodes:
+        label: Number of nodes
+    vip:
+        label: VIP
+        help: Empty for separate Docker hosts without keepalived. When you take over hosts with keepalived, the old VIP can stay if it is in the network of the nodes.
+    vrid:
+        label: VRRP-id
+        help: Unique per keepalived group in the same network. Leave empty to pick a free number.

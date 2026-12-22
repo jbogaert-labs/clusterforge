@@ -1892,7 +1892,7 @@
   "c.inventory.agentupgrades.agents_vanzelf_bijwerken": "Update agents automatically",
   "c.inventory.agentupgrades.alle_agents_zijn_bij": "All agents are up to date.",
   "c.inventory.agentupgrades.alleen_prod": "Only {name} (prod, {n})",
-  "c.inventory.agentupgrades.alleen_s_nachts_02_00": "Only at night (02:00-05:00)",
+  "c.inventory.agentupgrades.alleen_s_nachts_02_00": "Only at night (02:00-05:00, server time)",
   "c.inventory.agentupgrades.bekijk_de_taak": "view the job",
   "c.inventory.agentupgrades.bezig": "{cluster_name} (busy)",
   "c.inventory.agentupgrades.bezig_2": "Busy:",

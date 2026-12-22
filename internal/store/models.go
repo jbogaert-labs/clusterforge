@@ -392,11 +392,12 @@ type Agent struct {
 }
 
 type AgentEndpointSetting struct {
-	ID        uuid.UUID
-	ServerUrl string
-	NatsUrl   string
-	UpdatedBy *uuid.UUID
-	UpdatedAt time.Time
+	ID           uuid.UUID
+	ServerUrl    string
+	NatsUrl      string
+	UpdatedBy    *uuid.UUID
+	UpdatedAt    time.Time
+	HttpsDefault bool
 }
 
 type AgentUpgradeOff struct {
@@ -1971,6 +1972,46 @@ type MonActionRun struct {
 	SentAll      bool
 }
 
+type MonAgentKey struct {
+	HostID       uuid.UUID
+	KeyHash      string
+	KeyHint      string
+	CreatedBy    string
+	CreatedAt    time.Time
+	LastSeenAt   *time.Time
+	LastAddress  string
+	AgentVersion string
+	Os           string
+	Hostname     string
+}
+
+type MonBiExport struct {
+	ID        uuid.UUID
+	Name      string
+	TableName string
+	Format    string
+	Schedule  string
+	Filter    string
+	Keep      int32
+	Enabled   bool
+	CreatedAt time.Time
+	NextRunAt *time.Time
+	LastRunAt *time.Time
+	LastError string
+}
+
+type MonBiExportFile struct {
+	ID         uuid.UUID
+	ExportID   uuid.UUID
+	Name       string
+	CreatedAt  time.Time
+	PeriodFrom *time.Time
+	PeriodTo   *time.Time
+	Rows       int32
+	Size       int32
+	Content    []byte
+}
+
 type MonDashboard struct {
 	ID          uuid.UUID
 	Name        string
@@ -1979,6 +2020,9 @@ type MonDashboard struct {
 	IsDefault   bool
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Variables   []byte
+	TimeRange   string
+	Refresh     string
 }
 
 type MonDiscoveryRule struct {
@@ -2011,19 +2055,24 @@ type MonDiscoveryState struct {
 }
 
 type MonHost struct {
-	ID           uuid.UUID
-	NodeID       *uuid.UUID
-	Name         string
-	Address      string
-	Kind         string
-	Mode         string
-	Macros       []byte
-	Tags         []byte
-	Enabled      bool
-	CreatedAt    time.Time
-	Proxy        *string
-	ProxyFixed   bool
-	ProxyNetwork string
+	ID            uuid.UUID
+	NodeID        *uuid.UUID
+	Name          string
+	Address       string
+	Kind          string
+	Mode          string
+	Macros        []byte
+	Tags          []byte
+	Enabled       bool
+	CreatedAt     time.Time
+	Proxy         *string
+	ProxyFixed    bool
+	ProxyNetwork  string
+	ModeBefore    *string
+	ModeChangedAt *time.Time
+	Inventory     []byte
+	InventoryMode string
+	SenderTlsOnly bool
 }
 
 type MonItem struct {
@@ -2050,12 +2099,13 @@ type MonItem struct {
 }
 
 type MonItemValue struct {
-	HostID    uuid.UUID
-	Key       string
-	Value     string
-	Clock     time.Time
-	Error     string
-	CheckedAt time.Time
+	HostID        uuid.UUID
+	Key           string
+	Value         string
+	Clock         time.Time
+	Error         string
+	CheckedAt     time.Time
+	NotApplicable string
 }
 
 type MonLogCursor struct {
@@ -2080,6 +2130,34 @@ type MonLogRule struct {
 	Pattern   string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type MonMaintenance struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	ActiveSince time.Time
+	ActiveTill  *time.Time
+	Timezone    string
+	Collect     bool
+	HostIds     []uuid.UUID
+	ClusterIds  []uuid.UUID
+	HostTags    []byte
+	Periods     []byte
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type MonMap struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	Width       int32
+	Height      int32
+	Elements    []byte
+	Links       []byte
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type MonMute struct {
@@ -2140,6 +2218,15 @@ type MonProblem struct {
 	ClosedReason   string
 }
 
+type MonProblemMap struct {
+	ID        uuid.UUID
+	Zabbix    string
+	Cf        string
+	Ignore    bool
+	Note      string
+	CreatedAt time.Time
+}
+
 type MonProxy struct {
 	Name      string
 	Hostname  string
@@ -2150,6 +2237,19 @@ type MonProxy struct {
 	Address   string
 	LogsOk    bool
 	Networks  []string
+}
+
+type MonProxyKey struct {
+	Name       string
+	Nkey       string
+	Status     string
+	Source     string
+	Remote     string
+	CreatedAt  time.Time
+	ApprovedAt *time.Time
+	ApprovedBy string
+	RevokedAt  *time.Time
+	LastSeen   *time.Time
 }
 
 type MonRemedy struct {
@@ -2185,9 +2285,111 @@ type MonRemedyRun struct {
 	FinishedAt  *time.Time
 }
 
+type MonReport struct {
+	ID          uuid.UUID
+	Name        string
+	Kind        string
+	Period      string
+	Weekday     int32
+	Hour        int32
+	MinSeverity int32
+	HostTags    []byte
+	Channels    []string
+	Enabled     bool
+	LastSentAt  *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type MonScript struct {
+	ID             uuid.UUID
+	Name           string
+	Description    string
+	Interpreter    string
+	Content        string
+	Sha256         string
+	TimeoutSeconds int32
+	Privileged     bool
+	ApprovedSha256 string
+	ApprovedBy     string
+	ApprovedAt     *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type MonSenderCert struct {
+	Serial    string
+	HostID    uuid.UUID
+	IssuedAt  time.Time
+	NotAfter  time.Time
+	IssuedBy  string
+	RevokedAt *time.Time
+}
+
+type MonService struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	ParentID    *uuid.UUID
+	ProblemTags []byte
+	MinSeverity int16
+	Algorithm   string
+	SlaTarget   pgtype.Numeric
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type MonSetting struct {
 	Key   string
 	Value []byte
+}
+
+type MonSshHostKey struct {
+	Target             string
+	Fingerprint        string
+	FirstSeen          time.Time
+	LastSeen           time.Time
+	SeenBy             string
+	ChangedFingerprint string
+	ChangedAt          *time.Time
+	TrustedBy          string
+}
+
+type MonSubnetFound struct {
+	ID        uuid.UUID
+	RuleID    uuid.UUID
+	Ip        string
+	Dns       string
+	Icmp      bool
+	Ports     []int32
+	SnmpName  string
+	SnmpDescr string
+	SnmpOid   string
+	FirstSeen time.Time
+	LastSeen  time.Time
+	Up        bool
+	HostID    *uuid.UUID
+}
+
+type MonSubnetRule struct {
+	ID               uuid.UUID
+	Name             string
+	Cidr             string
+	Exclude          []string
+	Proxy            string
+	IntervalMinutes  int32
+	Ports            []int32
+	Snmp             []byte
+	AddHosts         bool
+	Tags             []byte
+	DisableAfterDays int32
+	Enabled          bool
+	LastRunAt        *time.Time
+	LastProxy        string
+	LastError        string
+	LastTookMs       float64
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 type MonTemplate struct {
@@ -2228,6 +2430,23 @@ type MonTrigger struct {
 	Enabled            bool
 	DiscoveredBy       *uuid.UUID
 	LostAt             *time.Time
+}
+
+type MonUserAccess struct {
+	UserID     uuid.UUID
+	HostTags   []byte
+	ClusterIds []uuid.UUID
+	CanAck     bool
+	UpdatedAt  time.Time
+}
+
+type MonWatchNode struct {
+	NodeID   uuid.UUID
+	Removed  bool
+	Hash     string
+	Status   []byte
+	AnswerAt *time.Time
+	Error    string
 }
 
 type NetreqsCluster struct {
@@ -2385,6 +2604,7 @@ type NotifyDelivery struct {
 	Event     string
 	Ok        bool
 	Test      bool
+	Ref       string
 }
 
 type NotifyLog struct {
@@ -2396,6 +2616,7 @@ type NotifyLog struct {
 	Key      string
 	Outcome  string
 	Channels int32
+	Ref      string
 }
 
 type NotifyProblem struct {
@@ -2920,6 +3141,15 @@ type RecoveryReport struct {
 	GeneratedAt time.Time
 }
 
+type ReleaseCommit struct {
+	ClusterID uuid.UUID
+	Param     string
+	Repo      string
+	Tag       string
+	CommitSha string
+	SeenAt    time.Time
+}
+
 type Replacement struct {
 	ID          uuid.UUID
 	ClusterID   uuid.UUID
@@ -3085,6 +3315,7 @@ type SecurityImportToken struct {
 	RotatedAt  *time.Time
 	Rate       string
 	KnownIps   []string
+	AutoFix    bool
 }
 
 type SecurityInventory struct {

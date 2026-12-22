@@ -10931,5 +10931,7 @@
 "Agents gaan naar %s: deze server heeft geen HTTPS-poort 8443 met een vastgezette sleutel.": "Agents go to %s: this server has no HTTPS port 8443 with a pinned key.",
 "Agents gaan naar %s: %s antwoordt nog niet met de vastgezette sleutel (%v). Zet ze later om bij Instellingen → Adres voor agents.": "Agents go to %s: %s does not answer with the pinned key yet (%v). Switch them later under Settings → Agent address.",
 "Agents gaan naar %s met de vastgezette sleutel.": "Agents go to %s with the pinned key.",
-"geen digest voor %s; er is niets veranderd": "no digest for %s; nothing was changed"
+"geen digest voor %s; er is niets veranderd": "no digest for %s; nothing was changed",
+"Verplaatste release-tag bevestigd": "Moved release tag confirmed",
+"Een release-tag wijst nu naar een andere commit dan bij de vorige uitrol: %s. Iemand heeft de tag verplaatst of opnieuw gemaakt. Bekijk de wijziging en bevestig ze, of kies een andere versie.": "A release tag now points to another commit than at the previous apply: %s. Someone moved or re-created the tag. Review the change and confirm it, or choose another version."
 }

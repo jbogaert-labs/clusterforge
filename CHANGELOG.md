@@ -29,7 +29,6 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
-- **Monitoring: `nodata()` also fires for an item that never reported at all.** An item that the agent or a proxy never sent anything for, not even an error, had no history, so `nodata()` stayed unknown for good. It now counts from the start of the engine, so a restart gives no false alarm.
 - **Monitoring: suppressions by a dependency, a mute or the host mode end.** A problem suppressed by one of these stayed suppressed after the dependency recovered, the mute ended or the host moved to ClusterForge; it now alerts as soon as the reason is gone.
 - **Notifications: no alerts lost in a storm.** A round read only the 100 newest events, so with grouping during a large outage some group alerts never arrived. Every event since the last round is now read.
 - **Monitoring: grouped problems escalate.** A problem on three or more hosts gave one group alert and then nothing: no next step, no reminder, and actions with a host or tag condition or a delayed first step were skipped. The group now follows every matching action like a single problem.

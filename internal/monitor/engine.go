@@ -814,22 +814,6 @@ func (s *Service) historyOf(host uuid.UUID) History {
 	}
 }
 
-// itemHistory gives the history of the items of h for trigger evaluation.
-// An item that exists on the host but has no value since the start counts
-// as found with no samples, so nodata() fires for a target that was
-// already down when the server started or the item was added. Only a key
-// that is not an item of the host is not found.
-func (cfg *engConfig) itemHistory(h *engHost, base History) History {
-	items := cfg.hostItems(h)
-	return func(key string) ([]Sample, bool) {
-		if v, ok := base(key); ok {
-			return v, true
-		}
-		_, known := items.byKey[key]
-		return nil, known
-	}
-}
-
 // --- evaluating ----------------------------------------------------------------------
 
 type openProblem struct {

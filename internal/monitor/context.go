@@ -263,7 +263,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 	if h.isCluster {
 		hist = func(string) ([]Sample, bool) { return nil, false }
 	} else {
-		hist = r.cfg.itemHistory(h, s.historyOf(h.id))
+		hist = s.historyOf(h.id)
 	}
 	macros := func(name, c string) (string, bool) { return r.cfg.macro(h, name, c) }
 	// State per trigger name for dependencies, within this host.

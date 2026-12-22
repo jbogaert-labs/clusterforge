@@ -83,6 +83,9 @@ type Collector struct {
 	// bestandssysteem van een pad; nil leest het van het systeem. Tests geven
 	// zo een vaste schijf, los van de machine waarop ze draaien.
 	Statfs func(path string) (size, free, avail uint64, ok bool)
+	// StatInodes gives the inodes of the file system on a path; nil reads
+	// them from the system.
+	StatInodes func(path string) (total, free uint64, ok bool)
 	// OnUnits krijgt de units van elke heartbeat, voor het journaal. Mag
 	// nil zijn.
 	OnUnits func([]UnitInfo)
@@ -353,6 +356,19 @@ func (c *Collector) bootTime() time.Time {
 }
 
 type fsStat struct{ size, free, avail uint64 }
+
+// inodeMetrics adds the inodes of a file system, as node_exporter does. File
+// systems without a fixed number (vfat, btrfs) give 0 and no metric.
+func (c *Collector) inodeMetrics(m *metricSet, path string, labels []string) {
+	read := c.StatInodes
+	if read == nil {
+		read = statInodes
+	}
+	if total, free, ok := read(c.path(path)); ok && total > 0 {
+		m.add("node_filesystem_files", float64(total), labels...)
+		m.add("node_filesystem_files_free", float64(free), labels...)
+	}
+}
 
 func (c *Collector) statfs(path string) (fsStat, bool) {
 	if c.Statfs != nil {

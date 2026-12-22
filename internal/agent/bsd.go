@@ -306,6 +306,7 @@ func (c *Collector) bsdMetrics(ctx context.Context) protocol.Metrics {
 		m.add("node_filesystem_size_bytes", float64(st.size), l...)
 		m.add("node_filesystem_free_bytes", float64(st.free), l...)
 		m.add("node_filesystem_avail_bytes", float64(st.avail), l...)
+		c.inodeMetrics(&m, mt.path, l)
 	}
 	if out, err := c.run(ctx, "netstat", "--libxo", "json", "-i", "-b", "-n", "-W"); err == nil {
 		bsdNetMetrics(&m, out)

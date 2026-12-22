@@ -78,6 +78,18 @@ func (s *Service) ingestDepth(ctx context.Context, cfg *engConfig, h *engHost, k
 	}
 }
 
+// ingestNA records that an item and its dependent items do not apply to a
+// host.
+func (s *Service) ingestNA(ctx context.Context, cfg *engConfig, h *engHost, key, why string, at time.Time, depth int) {
+	s.recordNA(ctx, h.id, key, at, why)
+	if depth >= maxDependentDepth {
+		return
+	}
+	for _, d := range cfg.hostItems(h).dependents[key] {
+		s.ingestNA(ctx, cfg, h, d.key, why, at, depth+1)
+	}
+}
+
 // collectCalculated evaluates the calculated items that are due; the
 // formula (params.params, as in the Zabbix export) reads the values of the
 // same host: last(//vfs.fs.size[/,used])/last(//vfs.fs.size[/,total])*100.

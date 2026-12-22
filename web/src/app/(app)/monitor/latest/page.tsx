@@ -94,6 +94,13 @@ function Latest() {
               <Empty>{tr("p.monitor.no_values")}</Empty>
             ) : (
               <div className="overflow-x-auto">
+                <p className="mb-3 text-sm text-slate-500">
+                  {tr("p.monitor.latest_counts", {
+                    items: rows.length,
+                    errors: rows.filter((v) => v.error).length,
+                    na: rows.filter((v) => v.not_applicable).length,
+                  })}
+                </p>
                 <table className={tableClass}>
                   <thead>
                     <tr>
@@ -127,6 +134,13 @@ function Latest() {
                           {v.error && (
                             <div className="text-xs text-red-600 dark:text-red-400">
                               {v.error}
+                            </div>
+                          )}
+                          {v.not_applicable && (
+                            <div className="font-sans text-xs text-slate-500">
+                              {tr("p.monitor.not_applicable", {
+                                why: v.not_applicable,
+                              })}
                             </div>
                           )}
                         </td>

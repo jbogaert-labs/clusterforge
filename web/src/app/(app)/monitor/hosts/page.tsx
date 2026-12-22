@@ -1082,6 +1082,13 @@ function ValuesModal({
                           {v.error}
                         </div>
                       )}
+                      {v.not_applicable && (
+                        <div className="font-sans text-xs text-slate-500">
+                          {tr("p.monitor.not_applicable", {
+                            why: v.not_applicable,
+                          })}
+                        </div>
+                      )}
                     </td>
                     <td className={tdClass}>
                       {new Date(v.clock).toLocaleString()}

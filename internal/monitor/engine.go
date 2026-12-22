@@ -501,11 +501,29 @@ func (s *Service) collectBuiltin(ctx context.Context, cfg *engConfig, now time.T
 	run.cfg = cfg
 	for _, j := range jobs {
 		v, err := run.value(j.h, j.query)
+		if why := naReason(err); why != "" {
+			s.ingestNA(ctx, cfg, j.h, j.key, why, now, 0)
+			continue
+		}
 		errText := ""
 		if err != nil {
 			errText = err.Error()
 		}
+		if errors.Is(err, errNoSample) {
+			s.retrySoon(itemRef{j.h.id, j.key}, now)
+		}
 		s.ingestValue(ctx, cfg, j.h, j.key, v, errText, now)
+	}
+}
+
+// retrySoon reads an item again after a minute instead of after its own
+// delay. An item read once an hour would otherwise keep its error for an
+// hour when the agent had not sent its first measurements yet.
+func (s *Service) retrySoon(ref itemRef, now time.Time) {
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	if t := now.Add(time.Minute); s.eng.due[ref].After(t) {
+		s.eng.due[ref] = t
 	}
 }
 
@@ -686,8 +704,17 @@ func (s *Service) Record(ctx context.Context, host uuid.UUID, key string, at tim
 		ON CONFLICT (host_id, key) DO UPDATE SET
 			value = CASE WHEN EXCLUDED.error = '' THEN EXCLUDED.value ELSE mon_item_values.value END,
 			clock = CASE WHEN EXCLUDED.error = '' THEN EXCLUDED.clock ELSE mon_item_values.clock END,
-			error = EXCLUDED.error, checked_at = now()`,
+			error = EXCLUDED.error, not_applicable = '', checked_at = now()`,
 		host, key, value, at, errText); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: waarde bewaren mislukt", "key", key, "err", err)
+	}
+}
+
+// recordNA keeps that an item does not apply to a host: no value, no error.
+func (s *Service) recordNA(ctx context.Context, host uuid.UUID, key string, at time.Time, why string) {
+	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_item_values (host_id, key, value, clock, error, not_applicable) VALUES ($1, $2, '', $3, '', $4)
+		ON CONFLICT (host_id, key) DO UPDATE SET value = '', error = '', not_applicable = EXCLUDED.not_applicable, checked_at = now()`,
+		host, key, at, why); err != nil && ctx.Err() == nil {
 		s.log.Warn("monitoring: waarde bewaren mislukt", "key", key, "err", err)
 	}
 }
@@ -999,7 +1026,7 @@ func (s *Service) problem(ctx context.Context, id uuid.UUID) (Problem, error) {
 
 // LatestValues gives the last value of every item of a host.
 func (s *Service) LatestValues(ctx context.Context, host uuid.UUID) ([]ItemValue, error) {
-	rows, err := s.pool.Query(ctx, `SELECT key, value, clock, error, checked_at FROM mon_item_values WHERE host_id = $1 ORDER BY key`, host)
+	rows, err := s.pool.Query(ctx, `SELECT key, value, clock, error, not_applicable, checked_at FROM mon_item_values WHERE host_id = $1 ORDER BY key`, host)
 	if err != nil {
 		return nil, err
 	}
@@ -1007,7 +1034,7 @@ func (s *Service) LatestValues(ctx context.Context, host uuid.UUID) ([]ItemValue
 	out := []ItemValue{}
 	for rows.Next() {
 		var v ItemValue
-		if err := rows.Scan(&v.Key, &v.Value, &v.Clock, &v.Error, &v.CheckedAt); err != nil {
+		if err := rows.Scan(&v.Key, &v.Value, &v.Clock, &v.Error, &v.NotApplicable, &v.CheckedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, v)
@@ -1026,6 +1053,9 @@ type ItemValue struct {
 	Clock     time.Time `json:"clock"`
 	Error     string    `json:"error"`
 	CheckedAt time.Time `json:"checked_at"`
+	// NotApplicable is why the item has no meaning on this host; it then
+	// has no value and no error.
+	NotApplicable string `json:"not_applicable,omitempty"`
 	// Mapped is the value through the value map of the item, if any.
 	Mapped string `json:"mapped,omitempty"`
 }

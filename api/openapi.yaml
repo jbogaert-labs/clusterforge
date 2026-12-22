@@ -28283,6 +28283,7 @@ components:
         value: { type: string }
         clock: { type: string, format: date-time, description: When the value was read }
         error: { type: string, description: The last error reading the item; empty when fine }
+        not_applicable: { type: string, description: "Why the item has no meaning on this host, such as a container without sensors; it then has no value and no error" }
         checked_at: { type: string, format: date-time }
         mapped: { type: string, description: The value through the value map of the item, if it has one }
     MonProblemComment:

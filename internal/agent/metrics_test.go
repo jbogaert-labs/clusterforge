@@ -37,15 +37,17 @@ vethabc: 1 1 0 0 0 0 0 0 1 1 0 0 0 0 0 0
 	writeFile(t, root, "/proc/sys/kernel/ostype", "Linux\n")
 	writeFile(t, root, "/proc/sys/kernel/hostname", "web01\n")
 
-	m := (&Collector{Root: root}).Metrics()
+	m := (&Collector{Root: root, StatInodes: func(string) (uint64, uint64, bool) { return 1000, 250, true }}).Metrics()
 	got := map[string]float64{}
 	for _, s := range m.Samples {
 		got[key(s)] = s.Value
 	}
 	want := map[string]float64{
-		`node_cpu_seconds_total{cpu="0",mode="user"}`:  1,
-		`node_cpu_seconds_total{cpu="1",mode="idle"}`:  10,
-		`node_cpu_seconds_total{cpu="1",mode="steal"}`: 0.03,
+		`node_cpu_seconds_total{cpu="0",mode="user"}`:                                 1,
+		`node_cpu_seconds_total{cpu="1",mode="idle"}`:                                 10,
+		`node_cpu_seconds_total{cpu="1",mode="steal"}`:                                0.03,
+		`node_filesystem_files{device="/dev/sda1",fstype="ext4",mountpoint="/"}`:      1000,
+		`node_filesystem_files_free{device="/dev/sda1",fstype="ext4",mountpoint="/"}`: 250,
 		`node_load1`:                                      0.5,
 		`node_load15`:                                     0.3,
 		`node_memory_MemTotal_bytes`:                      16000 * 1024,

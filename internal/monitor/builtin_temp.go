@@ -68,6 +68,9 @@ func (r *builtinRun) tempSensors(h *engHost) ([]tempSensor, error) {
 	}
 	list := cache[h.nodeID.String()]
 	if len(list) == 0 {
+		if r.measured(h) {
+			return nil, notApplicable("deze node meldt geen temperatuursensoren")
+		}
 		return nil, errNoValue
 	}
 	return list, nil
@@ -98,7 +101,7 @@ func init() {
 					return tempValue(t.value), nil
 				}
 			}
-			return "", errNoValue
+			return "", errNoChip
 		})
 	addBuiltin("sensor.temp.max.source", "sensor.temp.max.source[<chip>]", a, "Welke sensor de hoogste temperatuur levert, als chip en label (coretemp Package id 0)", "", "char",
 		func(r *builtinRun, h *engHost, p []string) (string, error) {
@@ -112,12 +115,12 @@ func init() {
 					return t.name(), nil
 				}
 			}
-			return "", errNoValue
+			return "", errNoChip
 		})
 	addBuiltin("sensor.temp.discovery", "sensor.temp.discovery", g, "Ontdekking van de temperatuurchips van de node: {#CHIP}", "", "text",
 		func(r *builtinRun, h *engHost, _ []string) (string, error) {
 			list, err := r.tempSensors(h)
-			if errors.Is(err, errNoValue) || errors.Is(err, errInContainer) {
+			if errors.Is(err, errNoValue) || naReason(err) != "" {
 				return lld(nil)
 			}
 			if err != nil {
@@ -136,5 +139,8 @@ func init() {
 		})
 }
 
-// errNoValue: the agent reports no temperature for this node or chip.
+// errNoChip: the node has sensors, but not this chip.
+var errNoChip = notApplicable("deze temperatuurchip is er niet op deze node")
+
+// errNoValue: the source gives no value now.
 var errNoValue = errors.New("geen meetwaarde van de agent")

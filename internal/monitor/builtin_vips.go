@@ -1,7 +1,6 @@
 package monitor
 
 import (
-	"errors"
 	"net/netip"
 	"slices"
 	"strings"
@@ -212,7 +211,7 @@ func init() {
 }
 
 // errInContainer: a container reads the sensors of its host.
-var errInContainer = errors.New("een container leest de sensoren van zijn host: de temperatuur hoort bij de host zelf")
+var errInContainer = notApplicable("een container leest de sensoren van zijn host: de temperatuur hoort bij de host zelf")
 
 // containerVirt are the virtualization types (systemd-detect-virt) of a
 // container, which sees the hardware sensors of its host.

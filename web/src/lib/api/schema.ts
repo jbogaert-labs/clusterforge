@@ -26879,6 +26879,8 @@ export interface components {
             clock: string;
             /** @description The last error reading the item; empty when fine */
             error: string;
+            /** @description Why the item has no meaning on this host, such as a container without sensors; it then has no value and no error */
+            not_applicable?: string;
             /** Format: date-time */
             checked_at: string;
             /** @description The value through the value map of the item */

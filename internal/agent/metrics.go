@@ -67,6 +67,7 @@ func (c *Collector) Metrics() protocol.Metrics {
 		m.add("node_filesystem_size_bytes", float64(st.size), l...)
 		m.add("node_filesystem_free_bytes", float64(st.free), l...)
 		m.add("node_filesystem_avail_bytes", float64(st.avail), l...)
+		c.inodeMetrics(&m, mt.path, l)
 	}
 	c.diskMetrics(&m)
 	c.netMetrics(&m)

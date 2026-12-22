@@ -162,6 +162,27 @@ func (s *Service) planScanStep(ctx context.Context, st Settings, npm *NPMRead, b
 		p.Title = "Paden zonder Authentik: " + name
 		p.Lines = append(p.Lines, fmt.Sprintf("NPM: in Advanced %s zonder Authentik, de rest blijft achter Authentik", strings.Join(paths, ", ")))
 		p.Hosts = append(p.Hosts, ph)
+	case ActAppLines:
+		h, name, err := host()
+		if err != nil {
+			return false, err
+		}
+		ph := PlannedHost{HostID: h.ID, Domain: name, Scheme: schemeOf(h),
+			Body: map[string]any{"advanced_config": h.AdvancedConfig}, Old: map[string]any{"advanced_config": h.AdvancedConfig}}
+		clusters, err := s.clusters(ctx)
+		if err != nil {
+			return false, err
+		}
+		nodes, err := s.nodes(ctx)
+		if err != nil {
+			return false, err
+		}
+		if !planAppLines(&ph, h, clusters, nodes) {
+			return false, invalid("de vaste regels van de app staan al bij %s", name)
+		}
+		p.Title = "Vaste regels van de app: " + name
+		p.Lines = append(p.Lines, "NPM: vaste regels van de app in Advanced; je eigen regels blijven staan")
+		p.Hosts = append(p.Hosts, ph)
 	case ActDropFallback:
 		h, name, err := host()
 		if err != nil {

@@ -58,7 +58,7 @@ type ScanItem struct {
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
 	// What: publish, move, target, vip, outpost, advanced, protect,
-	// ak_repair, unprotect, paths, disable, ak_disable.
+	// ak_repair, unprotect, paths, app_lines, disable, ak_disable.
 	What   string `json:"what"`
 	Domain string `json:"domain"`
 	Title  string `json:"title"`
@@ -337,6 +337,19 @@ func buildScan(st Settings, ov *Overview, pols map[string]Policy, owners map[str
 					Action{Action: ActOpenPaths, HostID: v.ID})
 			}
 		}
+	}
+
+	// 3a. Vaste regels van een app die nog ontbreken in Advanced. Als laatste:
+	// een andere wijziging aan de host brengt ze ook mee.
+	for _, v := range ov.Hosts {
+		lines, h := ov.appLines[v.ID], raw[v.ID]
+		if len(lines) == 0 || !v.Enabled || len(v.Domains) == 0 || withAppLines(h.AdvancedConfig, lines) == h.AdvancedConfig {
+			continue
+		}
+		name := strings.ToLower(v.Domains[0])
+		items = append(items, ScanItem{ID: fmt.Sprintf("app_lines:%d", v.ID), Kind: ScanUpdate, What: "app_lines", Domain: name, HostID: v.ID, Owner: ownerText(name),
+			Title: name + ": vaste regels van de app ontbreken", Detail: strings.Join(lines, " ") + " in Advanced; eigen regels blijven staan",
+			Action: Action{Action: ActAppLines, HostID: v.ID}})
 	}
 
 	// 3b. Authentik-apps en -providers zonder NPM-host.

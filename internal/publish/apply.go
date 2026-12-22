@@ -661,7 +661,7 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 		if err := s.planScan(ctx, a, &p); err != nil {
 			return Plan{}, err
 		}
-	case ActMove, ActOpenPaths, ActDisable, ActAKDisable, ActRestoreDisabled, ActPurgeDisabled, ActDropFallback:
+	case ActMove, ActOpenPaths, ActAppLines, ActDisable, ActAKDisable, ActRestoreDisabled, ActPurgeDisabled, ActDropFallback:
 		ak, err := s.planScanStep(ctx, st, npm, byID, managed, a, &p)
 		if err != nil {
 			return Plan{}, err
@@ -669,6 +669,12 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 		akNeeded = akNeeded || ak
 	default:
 		return Plan{}, invalid("onbekende actie %q", a.Action)
+	}
+	// Terugzetten geeft precies wat er stond.
+	if a.Action != ActRevert && a.Action != ActRestoreDisabled && a.Action != ActScan {
+		if err := s.addAppLines(ctx, byID, &p); err != nil {
+			return Plan{}, err
+		}
 	}
 	if akNeeded {
 		if _, err := s.akNode(ctx, st); err != nil {

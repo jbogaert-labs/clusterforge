@@ -1823,6 +1823,160 @@ func TestMediaPlatformVerfrisWachtOpSchrijven(t *testing.T) {
 	}
 }
 
+// TestMediaPlatformMountGeheugen: status meldt het als het eigen geheugen van
+// de mount een kwartier boven 85% van de grens van de unit blijft: dan
+// krijgt de verfris het niet omlaag en doodt de kernel de mount aan de
+// grens. Korter erboven is gewoon (de verfris loopt of is uitgesteld), en
+// zonder draaiende mount is er niets te melden.
+func TestMediaPlatformMountGeheugen(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	cg := "cg/system.slice/cf-platform-mount.service/"
+	// 85% van 2 GiB is 1,7 GiB. De cache van de bestanden telt niet mee.
+	laag, hoog := on("anon 536870912\nfile 4294967296\n"), on("anon 1900000000\nfile 0\n")
+	n.set(map[string]*string{
+		"active-cf-platform-mount": on(""), "mounted": on(""), "data/.cf-platform-active": on("x\n"),
+		"mount-cg":         on("/system.slice/cf-platform-mount.service\n"),
+		cg + "memory.stat": laag, cg + "memory.swap.current": on("0\n"), cg + "memory.max": on("2147483648\n"),
+	})
+	marker := filepath.Join(n.dir, "run-mount.geheugen-hoog")
+	age := func(d time.Duration) {
+		t.Helper()
+		at := time.Now().Add(-d)
+		must(t, os.Chtimes(marker, at, at))
+	}
+	ch := n.mpStatus()["mount_geheugen"]
+	if ch == nil || ch["ok"] != true || ch["severity"] != "amber" || !strings.Contains(ch["detail"].(string), "85% van de grens van 2.0GB") {
+		t.Fatalf("laag geheugen: %v", ch)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("laag geheugen liet de markering staan")
+	}
+	// Boven de grens van de verfris (1536 MiB) maar onder 85%: niets.
+	n.set(map[string]*string{cg + "memory.stat": on("anon 1700000000\nfile 0\n")})
+	if ch = n.mpStatus()["mount_geheugen"]; ch == nil || ch["ok"] != true {
+		t.Fatalf("boven de verfris, onder 85%%: %v", ch)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("onder 85% kwam er een markering")
+	}
+	// Erboven: de markering komt er, de controle blijft in orde.
+	n.set(map[string]*string{cg + "memory.stat": hoog})
+	if ch = n.mpStatus()["mount_geheugen"]; ch == nil || ch["ok"] != true {
+		t.Fatalf("net boven 85%%: %v", ch)
+	}
+	st, err := os.Stat(marker)
+	must(t, err)
+	// Een volgende run laat de markering zoals ze is: haar leeftijd telt.
+	age(12 * time.Minute)
+	if ch = n.mpStatus()["mount_geheugen"]; ch == nil || ch["ok"] != true {
+		t.Fatalf("12 min boven 85%%: %v", ch)
+	}
+	if st2, err := os.Stat(marker); err != nil || !st2.ModTime().Before(st.ModTime()) {
+		t.Fatalf("de markering is opnieuw gezet: %v %v", st2, err)
+	}
+	age(17 * time.Minute)
+	ch = n.mpStatus()["mount_geheugen"]
+	if ch == nil || ch["ok"] != false || ch["severity"] != "amber" || !strings.Contains(ch["detail"].(string), "staat al meer dan 15 min boven") ||
+		!strings.Contains(ch["detail"].(string), "85% van de grens van 2.0GB") {
+		t.Fatalf("17 min boven 85%%: %v", ch)
+	}
+	// Weer eronder: in orde, en de markering is weg.
+	n.set(map[string]*string{cg + "memory.stat": laag})
+	if ch = n.mpStatus()["mount_geheugen"]; ch == nil || ch["ok"] != true {
+		t.Fatalf("weer onder de grens: %v", ch)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("weer onder de grens: de markering staat er nog")
+	}
+	// Een andere grens op de unit: 85% daarvan. 1,0 GiB eigen geheugen is
+	// boven 85% van 1 GiB.
+	n.set(map[string]*string{cg + "memory.max": on("1073741824\n"), cg + "memory.stat": on("anon 1000000000\nfile 0\n")})
+	n.mpStatus()
+	age(17 * time.Minute)
+	if ch = n.mpStatus()["mount_geheugen"]; ch == nil || ch["ok"] != false || !strings.Contains(ch["detail"].(string), "85% van de grens van 1.0GB") {
+		t.Fatalf("een grens van 1 GiB: %v", ch)
+	}
+	// Geen grens in deze CT: de 2 GiB die de unit vraagt telt.
+	n.set(map[string]*string{cg + "memory.max": on("max\n")})
+	if ch = n.mpStatus()["mount_geheugen"]; ch == nil || ch["ok"] != true || !strings.Contains(ch["detail"].(string), "85% van de grens van 2.0GB") {
+		t.Fatalf("zonder grens: %v", ch)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("zonder grens: 1,0 GiB telde als te hoog")
+	}
+	// De mount draait niet: geen controle, en een oude markering telt niet
+	// mee voor de volgende keer.
+	must(t, os.WriteFile(marker, nil, 0o644))
+	age(17 * time.Minute)
+	n.set(map[string]*string{"mount-cg": nil})
+	if ch = n.mpStatus()["mount_geheugen"]; ch != nil {
+		t.Fatalf("zonder mount: %v", ch)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("zonder mount: de markering staat er nog")
+	}
+}
+
+// TestMediaPlatformMediabeheerGestart: mediabeheer start op de achtergrond
+// van up. Lukt dat niet, dan bestaan de containers niet en zag geen controle
+// het. Twintig minuten na up meldt status op de node met het VIP wat er
+// niet gestart is; eerder, zonder gezonde app of op een stand-by niet.
+func TestMediaPlatformMediabeheerGestart(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"arr": true})
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	ago := func(d time.Duration) *string { return on(fmt.Sprintf("%d\n", time.Now().Add(-d).Unix())) }
+	n.set(map[string]*string{
+		"vip": on(""), "mounted": on(""), "active-cf-platform-mount": on(""), "active-cf-platform": on(""),
+		"healthy": on(""), "app-up": on(""), "data/.cf-platform-active": on("x\n"),
+		"src/infra/single/compose.arr.yaml": on(""), "run-arr.mag": on(""), "run-start": ago(30 * time.Minute),
+	})
+	ch := n.mpStatus()["mediabeheer"]
+	if ch == nil || ch["ok"] != false || ch["severity"] != "amber" || !strings.Contains(ch["detail"].(string), "niet gestart: qbittorrent, prowlarr;") {
+		t.Fatalf("mediabeheer startte niet: %v", ch)
+	}
+	n.set(map[string]*string{"arr-running": on("")})
+	if ch = n.mpStatus()["mediabeheer"]; ch == nil || ch["ok"] != true || ch["detail"] != "qbittorrent, prowlarr" {
+		t.Fatalf("mediabeheer draait: %v", ch)
+	}
+	n.set(map[string]*string{"arr-running": nil})
+	for name, change := range map[string]map[string]*string{
+		"vijf minuten na up":       {"run-start": ago(5 * time.Minute)},
+		"een herstart is bezig":    {"run-start": nil},
+		"de app antwoordt niet":    {"healthy": nil},
+		"het platform stopt":       {"run-arr.mag": nil},
+		"een stand-by":             {"vip": nil},
+		"een versie zonder de map": {"src/infra/single/compose.arr.yaml": nil},
+	} {
+		n.set(change)
+		if ch := n.mpStatus()["mediabeheer"]; ch != nil {
+			t.Errorf("%s: %v", name, ch)
+		}
+		// Terug naar de stand waarin de controle er wel is.
+		n.set(map[string]*string{
+			"vip": on(""), "healthy": on(""), "run-arr.mag": on(""), "run-start": ago(30 * time.Minute),
+			"src/infra/single/compose.arr.yaml": on(""),
+		})
+		if ch := n.mpStatus()["mediabeheer"]; ch == nil {
+			t.Fatalf("na %s: de controle is weg", name)
+		}
+	}
+	// Mediabeheer uit: nooit.
+	tpl, c = mpContext(t, nil)
+	files, _ = npmFiles(t, tpl, c)
+	off := newMPNode(t, files)
+	off.set(map[string]*string{
+		"vip": on(""), "mounted": on(""), "active-cf-platform-mount": on(""), "active-cf-platform": on(""),
+		"healthy": on(""), "app-up": on(""), "data/.cf-platform-active": on("x\n"),
+		"src/infra/single/compose.arr.yaml": on(""), "run-arr.mag": on(""), "run-start": ago(30 * time.Minute),
+	})
+	if ch := off.mpStatus()["mediabeheer"]; ch != nil {
+		t.Errorf("mediabeheer uit: %v", ch)
+	}
+}
+
 // TestMediaPlatformMountStop: ExecStop van cf-platform-mount wacht tot het
 // wisselbestand leeg is (hoogstens MOUNT_STOP_WACHT s), anders meteen
 // (kapotte bestanden 8/12).

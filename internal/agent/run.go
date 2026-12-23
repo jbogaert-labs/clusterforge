@@ -47,6 +47,9 @@ type Agent struct {
 	HeartbeatInterval time.Duration
 	MetricsInterval   time.Duration
 	FactsInterval     time.Duration
+	// AppsInterval is how often the agent looks whether an app reports
+	// something else about itself (apps.go); zero is every 20 seconds.
+	AppsInterval time.Duration
 	// StatePath is het bestand waarin de agent onderhoud en power-commando's
 	// onthoudt; leeg gebruikt DefaultStatePath.
 	StatePath string
@@ -377,6 +380,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		go a.connsLoop(ctx, or(a.ConnsSample, protocol.ConnsSample), or(a.ConnsInterval, protocol.ConnsInterval))
 		go a.cronRunsLoop(ctx, or(a.CronRunsInterval, 5*time.Second))
 		go a.stuckLoop(ctx)
+		go a.appsLoop(ctx, or(a.AppsInterval, appsEvery))
 	} else {
 		a.opnResume(ctx)
 	}

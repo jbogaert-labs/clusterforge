@@ -108,6 +108,16 @@ VERFRIS_MB=1536
 VERFRIS_HARD_MB=1843
 VERFRIS_UITSTEL=/run/cf-platform-verfris-uitgesteld
 VERFRIS_UITSTEL_MIN=30
+# status meldt het als het eigen geheugen van de mount MOUNT_HOOG_MIN min
+# boven MOUNT_HOOG_PCT procent van de grens van de unit blijft: de verfris
+# krijgt het dan niet omlaag (uitgesteld, pas gedaan, of mislukt) en aan de
+# grens doodt de kernel de mount. MOUNT_HOOG is er zolang het erboven staat;
+# zijn leeftijd is hoelang al. Zonder grens in deze CT telt MOUNT_GRENS_MB,
+# de MemoryMax die de unit vraagt.
+MOUNT_HOOG=/run/cf-platform-mount.geheugen-hoog
+MOUNT_HOOG_MIN=15
+MOUNT_HOOG_PCT=85
+MOUNT_GRENS_MB=2048
 CGROUP=/sys/fs/cgroup
 HASH=/run/cf-platform.hash
 # De plaatsnamen (geo) bij up (30-11): de sha256 leest het hele bestand van
@@ -190,6 +200,9 @@ LIDARR_MUZIEK=/var/lib/cf-platform/lidarr-muziek
 # het starten zelf en het stoppen in down wachten op elkaar via ARR_LOCK.
 ARR_MAG=/run/cf-platform-arr.mag
 ARR_LOCK=/run/cf-platform-arr.lock
+# Zo lang na up hoort mediabeheer te draaien (arr_start wacht hoogstens een
+# kwartier op de app); status meldt daarna wat er niet gestart is.
+ARR_START_WACHT=1200
 # qBittorrent draait op elke node met mediabeheer (bug 2 van 6/12), met de
 # config (en dus de login) van de node met het VIP via de sync platform-arr.
 # Op een stand-by start zijn sessie gepauzeerd (Session\StartPaused, vanaf
@@ -2210,11 +2223,31 @@ status() {
   chk mount "Bestanden gemount ($DATA)" "$mnt" red "$([ "$mnt" = 1 ] && echo gemount || { gepauzeerd && echo "los voor een back-up van deze CT"; } || echo "niet gemount of antwoordt niet: journalctl -u cf-platform-mount")"
   mg=$(mount_rss)
   [ -n "$mg" ] && val mount_rss "Geheugen van de mount (RSS)" "$(human "$mg")" "$mg"
+  gm=""
   if cg=$(mount_cg); then
     gm=$(cat "$cg/memory.max" 2>/dev/null)
     [ -n "$gm" ] && chk mount_grens "Geheugengrens op de mount" "$([ "$gm" != max ] && echo 1 || echo 0)" amber \
       "$([ "$gm" != max ] && echo "$(human "$gm"), eigen $(human "$(mount_anon)")" || echo "geen: MemoryMax werkt niet in deze CT (alleen de verfris van check)")"
   fi
+  # Blijft het eigen geheugen van de mount dicht bij de grens van de unit
+  # (zie MOUNT_HOOG)? Zonder draaiende mount is er niets te melden.
+  ma=$(mount_anon)
+  case "$ma" in
+    '' | *[!0-9]*) rm -f "$MOUNT_HOOG" ;;
+    *)
+      case "$gm" in '' | *[!0-9]*) gm=$((MOUNT_GRENS_MB * 1024 * 1024)) ;; esac
+      hoog=$((gm / 100 * MOUNT_HOOG_PCT))
+      if [ "$ma" -gt "$hoog" ]; then
+        [ -f "$MOUNT_HOOG" ] || : >"$MOUNT_HOOG"
+      else
+        rm -f "$MOUNT_HOOG"
+      fi
+      if [ -n "$(find "$MOUNT_HOOG" -mmin "+$MOUNT_HOOG_MIN" 2>/dev/null)" ]; then
+        chk mount_geheugen "Geheugen van de mount onder de grens" 0 amber "eigen geheugen $(human "$ma") staat al meer dan ${MOUNT_HOOG_MIN} min boven $(human "$hoog") (${MOUNT_HOOG_PCT}% van de grens van $(human "$gm")): de verfris krijgt het niet omlaag, en aan de grens stopt de kernel de mount (journalctl -u cf-platform-verfris en -u cf-platform-mount)"
+      else
+        chk mount_geheugen "Geheugen van de mount onder de grens" 1 amber "eigen geheugen $(human "$ma"), melding boven $(human "$hoog") (${MOUNT_HOOG_PCT}% van de grens van $(human "$gm"))"
+      fi ;;
+  esac
   # Diagnose van de mount: pprof hoort niet blijvend aan te staan.
   if [ -f "$MOUNT_DEBUG" ]; then
     chk mount_debug "Diagnose van de mount (pprof)" 0 amber "staat aan sinds $(date -r "$MOUNT_DEBUG" '+%F %T'); uit met platform-ctl.sh mount-debug uit"
@@ -2337,6 +2370,25 @@ status() {
           p=$(cat "$POGINGEN" 2>/dev/null)
           chk start "Start van de app" 0 amber "/health antwoordt $(($(date +%s) - b)) s na de start nog niet${p:+ (al $p keer opnieuw gestart)}; na ${START_WACHT} s start check het platform opnieuw" ;;
         esac
+      fi
+      # Mediabeheer start op de achtergrond van up, pas als de app antwoordt
+      # (arr_start, hoogstens een kwartier wachten). Lukt dat niet, dan staat
+      # er alleen een regel "Mediabeheer: ..." in het log van cf-platform en
+      # bestaan de containers niet: "Containers gezond" ziet alleen wat er
+      # is. Een container die er wel is maar stilstaat, meldt die controle.
+      # Zonder de tijd van compose up (een herstart is bezig) valt er niets
+      # te zeggen.
+      if arr_on && [ "$code" = 200 ] && [ -f "$ARR_MAG" ]; then
+        b=$(cat "$APP_START" 2>/dev/null)
+        case "$b" in '' | *[!0-9]*) b="" ;; esac
+        if [ -n "$b" ] && [ $(($(date +%s) - b)) -ge "$ARR_START_WACHT" ]; then
+          weg=""
+          for svc in $(arr_svcs); do
+            [ -n "$(docker ps -aq --filter label=com.docker.compose.project=cf-platform --filter "label=com.docker.compose.service=$svc" 2>/dev/null)" ] || weg="$weg${weg:+, }$svc"
+          done
+          chk mediabeheer "Mediabeheer gestart" "$([ -z "$weg" ] && echo 1 || echo 0)" amber \
+            "$([ -z "$weg" ] && echo "$(arr_svcs | sed 's/ /, /g')" || echo "niet gestart: $weg; de reden staat in het log (journalctl -u cf-platform | grep Mediabeheer). Los die op en herstart het platform (systemctl restart cf-platform)")"
+        fi
       fi
       if [ "$(env_get PLAATSEN)" != uit ] && [ -f "$SRC/../../api/app/geo/load.py" ]; then
         # Niet zelf de sha256 op de mount (die hangt bij een vast volume):

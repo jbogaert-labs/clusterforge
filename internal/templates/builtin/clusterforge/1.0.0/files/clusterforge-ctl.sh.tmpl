@@ -327,13 +327,24 @@ read_key() {
   printf '%s' "$k"
 }
 
+# empty_sql makes the database empty. The user of the cluster owns the tables
+# but maybe not the schema. A superuser can own things of PostgreSQL itself,
+# which DROP OWNED refuses, but may always drop the schema.
+empty_sql() {
+  echo "DO \$\$ BEGIN
+    IF (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN DROP SCHEMA public CASCADE;
+    ELSE DROP OWNED BY CURRENT_USER; END IF;
+    IF to_regnamespace('public') IS NULL THEN CREATE SCHEMA public; END IF;
+  END \$\$;"
+}
+
 # Iets ging mis tijdens de overname: database van het cluster weer leeg,
 # overgenomen gegevens weg. Aan de oude server is niets veranderd.
 back() {
   echo "FOUT: $1" >&2
   echo "== Terugdraaien: server stoppen, database van het cluster leegmaken" >&2
   systemctl stop cf-clusterforge >/dev/null 2>&1
-  pg -c "DROP OWNED BY CURRENT_USER" >/dev/null 2>&1 || echo "WAARSCHUWING: de database van het cluster leegmaken mislukte" >&2
+  empty_sql | pg >/dev/null 2>&1 || echo "WAARSCHUWING: de database van het cluster leegmaken mislukte" >&2
   rm -f "$KEY" "$IMG" "$OLDENV" "$SRVENV" "$STAMP"
   rm -rf "$OUT"
   echo "Aan de oude server is niets veranderd; hij draait verder." >&2
@@ -469,9 +480,8 @@ dump_sql() {
 # the whole dump was read.
 restore_db() {
   out=$({
-    echo 'SET client_min_messages = warning; BEGIN; DROP OWNED BY CURRENT_USER;'
-    # Only when this user also owned the schema itself.
-    echo "DO \$\$ BEGIN IF to_regnamespace('public') IS NULL THEN CREATE SCHEMA public; END IF; END \$\$;"
+    echo 'SET client_min_messages = warning; BEGIN;'
+    empty_sql
     dump_sql "$1" && printf '%s\n' 'COMMIT;' '\echo restored'
   } | pg)
   [ "$(echo "$out" | tail -n 1)" = restored ]

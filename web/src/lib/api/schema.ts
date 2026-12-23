@@ -4696,6 +4696,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The house style (accent colour, logo, background) - public, the sign-in page uses it too */
+        get: operations["getBranding"];
+        /** Set the accent colour and switch the background on or off (admin) */
+        put: operations["putBranding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branding/palette": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The shades for an accent colour, to preview it before saving (admin) */
+        get: operations["getBrandingPalette"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branding/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part: "accent" | "logo" | "background";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload the logo (up to 1 MB) or the background (up to 5 MB): PNG, JPEG or WebP, checked by its first bytes; SVG is refused (admin). The images themselves are served at /branding/logo and /branding/background. */
+        put: operations["uploadBrandingImage"];
+        post?: never;
+        /** Put the accent colour, the logo or the background back to the default (admin) */
+        delete: operations["resetBranding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/crash-reports": {
         parameters: {
             query?: never;
@@ -19099,6 +19154,39 @@ export interface components {
             prereleases: boolean;
             /** Format: date-time */
             updated_at?: string;
+        };
+        Branding: {
+            /** @description #rrggbb, or null for the default colour */
+            accent: string | null;
+            palette: components["schemas"]["BrandingPalette"] | null;
+            /** @description A logo is uploaded */
+            logo: boolean;
+            /** @description A background is uploaded (shown only when background_on) */
+            background: boolean;
+            background_on: boolean;
+            /** @description Changes with every change; add it to the image addresses */
+            version: string;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        BrandingSettings: {
+            /** @description #rrggbb; empty = the default colour */
+            accent: string;
+            background_on: boolean;
+        };
+        BrandingPalette: {
+            accent: string;
+            /** @description Text on the accent colour */
+            on_accent: string;
+            accent_hover: string;
+            /** @description Shades 50-950 and selection for light mode; 500-700 have a contrast of at least 4.5:1 */
+            light: {
+                [key: string]: string;
+            };
+            /** @description Shades for dark mode; 300-700 have a contrast of at least 4.5:1 */
+            dark: {
+                [key: string]: string;
+            };
         };
         AboutRelease: {
             tag: string;
@@ -37299,6 +37387,134 @@ export interface operations {
                     "application/json": components["schemas"]["AboutStatus"];
                 };
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+        };
+    };
+    putBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getBrandingPalette: {
+        parameters: {
+            query: {
+                /** @description #rrggbb */
+                accent: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingPalette"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    uploadBrandingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part: "accent" | "logo" | "background";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+        };
+    };
+    resetBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part: "accent" | "logo" | "background";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
         };

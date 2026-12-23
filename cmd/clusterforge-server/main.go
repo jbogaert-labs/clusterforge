@@ -48,6 +48,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/autobrake"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/branding"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/certs"
 	"github.com/Jonasz1996/clusterforge/internal/cloudflare"
@@ -505,6 +506,8 @@ func serve() error {
 	abt := about.NewService(pool, ev, log, buildInfo())
 	abt.Build.Image = self.CurrentImage()
 	abt.Self = self
+	// Settings → House style: accent colour, logo and background.
+	brd := branding.NewService(pool, ev, log)
 	loc := locale.NewService(pool)
 	go loc.Watch(ctx)
 	go self.WatchSchema(ctx, 2*time.Minute)
@@ -1187,7 +1190,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Crash: crash, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, ZFSOps: zfsOps, DockerNet: dnet, SeaweedCheck: swc, ModLab: mlab, LokaleAI: lai, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Retention: jret, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, Monitor: mon, ZabbixMon: zbm, SOC: socs, Security: secs, SecUpdates: secu, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, ZoneOpt: zop, LookForge: lkf, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Branding: brd, Crash: crash, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, ZFSOps: zfsOps, DockerNet: dnet, SeaweedCheck: swc, ModLab: mlab, LokaleAI: lai, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Retention: jret, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, Monitor: mon, ZabbixMon: zbm, SOC: socs, Security: secs, SecUpdates: secu, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, ZoneOpt: zop, LookForge: lkf, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,

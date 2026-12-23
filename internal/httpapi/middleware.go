@@ -40,6 +40,7 @@ var publicRoutes = map[string]bool{
 	"GET /api/v1/health/monitoring":  true,
 	"GET /api/v1/auth/oidc":          true,
 	"GET /api/v1/locale":             true,
+	"GET /api/v1/branding":           true,
 	"GET /api/v1/auth/oidc/start":    true,
 	"GET /api/v1/auth/oidc/callback": true,
 	"POST /api/v1/auth/login":        true,

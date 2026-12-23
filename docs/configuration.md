@@ -33,3 +33,15 @@ Settings → Plugins switches features on and off. A plugin that is off runs no 
 ## Language
 
 Settings → Language: every user picks their own language; admins set the default for the installation and the login page.
+
+## House style
+
+Settings → House style (administrators): an accent colour, a logo and a background image for everyone, on the sign-in page too. Without a choice ClusterForge looks as it always did, also after an update.
+
+- **Accent colour**: picked with the colour picker or typed as `#rrggbb`; the page shows it at once and *Save* keeps it. Text on a button becomes near black or white by its WCAG luminance (limit 0.179). Links, borders and focus rings get darker in light mode and lighter in dark mode until they have a contrast of at least 4.5:1, so any colour stays readable.
+- **Logo**: in the top bar, the menu and on the sign-in page.
+- **Background**: fills the screen; the content sits on a panel in the colour of the theme (90% opaque, 12 px blur) and the top bar is 82% opaque. A switch turns it off without losing the picture.
+- **Uploads**: PNG, JPEG or WebP, up to 1 MB for the logo and 5 MB for the background. The server checks the type by the first bytes and refuses anything else, SVG included, because an SVG can carry script.
+- Everything is stored in the database, so every node of a ClusterForge cluster shows the same and a backup includes it. Each part has its own button to go back to the default; every change is in the audit log.
+
+Light, dark or as the system stays each user's own choice under Settings → Appearance.

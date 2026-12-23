@@ -11890,5 +11890,18 @@
 "Transactie-ID's van PostgreSQL raken op": "PostgreSQL is running out of transaction ids",
 "PostgreSQL nummert elke transactie en moet oude nummers vrijgeven met VACUUM voor de teller rond is. Dat lukt hier al lang niet meer: meestal door een transactie of een replicatieslot dat heel lang openstaat, of doordat autovacuum uit staat. Bij 100 procent weigert PostgreSQL elke schrijfopdracht tot een VACUUM van de oudste database klaar is. Zoek de oudste met: SELECT datname, age(datfrozenxid) FROM pg_database ORDER BY 2 DESC.": "PostgreSQL numbers every transaction and has to release old numbers with VACUUM before the counter wraps around. That has not worked here for a long time: usually because of a transaction or a replication slot that has been open for very long, or because autovacuum is off. At 100 percent PostgreSQL refuses every write until a VACUUM of the oldest database is done. Find the oldest with: SELECT datname, age(datfrozenxid) FROM pg_database ORDER BY 2 DESC.",
 "Patroni staat op pauze": "Patroni is paused",
-"Het cluster staat al een uur in onderhoudsmodus (patronictl pause): Patroni schakelt niet om als de primary uitvalt en start PostgreSQL niet opnieuw. Is het onderhoud klaar, zet het dan weer aan met patronictl resume.": "The cluster has been in maintenance mode for an hour (patronictl pause): Patroni does not fail over when the primary fails and does not start PostgreSQL again. When the maintenance is done, turn it back on with patronictl resume."
+"Het cluster staat al een uur in onderhoudsmodus (patronictl pause): Patroni schakelt niet om als de primary uitvalt en start PostgreSQL niet opnieuw. Is het onderhoud klaar, zet het dan weer aan met patronictl resume.": "The cluster has been in maintenance mode for an hour (patronictl pause): Patroni does not fail over when the primary fails and does not start PostgreSQL again. When the maintenance is done, turn it back on with patronictl resume.",
+"Huisstijl gewijzigd": "House style changed",
+"Accentkleur van de huisstijl teruggezet naar de standaard": "Accent colour of the house style reset to the default",
+"Logo van de huisstijl verwijderd": "Logo of the house style removed",
+"Achtergrond van de huisstijl verwijderd": "Background of the house style removed",
+"Nieuw logo voor de huisstijl (%s)": "New logo for the house style (%s)",
+"Nieuwe achtergrond voor de huisstijl (%s)": "New background for the house style (%s)",
+"Huisstijl gewijzigd: accentkleur %s": "House style changed: accent colour %s",
+"accentkleur: geef een kleur als #rrggbb": "accent colour: give a colour as #rrggbb",
+"leeg bestand": "empty file",
+"bestand te groot: hoogstens %d MB": "file too large: at most %d MB",
+"alleen PNG, JPEG of WebP (geen SVG)": "only PNG, JPEG or WebP (no SVG)",
+"huisstijl is hier niet beschikbaar": "the house style is not available here",
+"alleen het logo en de achtergrond zijn een afbeelding": "only the logo and the background are images"
 }

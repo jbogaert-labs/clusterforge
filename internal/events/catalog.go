@@ -305,6 +305,7 @@ var Known = map[string]Spec{
 	"clusterforge.update_started":        {CategoryJobs, "ClusterForge bijwerken gestart"},
 	"about.release_available":            {CategoryJobs, "Nieuwe release van ClusterForge beschikbaar"},
 	"about.settings_changed":             {CategoryJobs, "Instellingen van Over & updates gewijzigd"},
+	"branding.changed":                   {CategoryJobs, "Huisstijl gewijzigd"},
 	"crashreport.settings_changed":       {CategoryJobs, "Instellingen van de crashreporter gewijzigd"},
 	"crashreport.cleared":                {CategoryJobs, "Meldingen van de crashreporter gewist"},
 	"crashreport.exported":               {CategoryJobs, "Crashrapport geëxporteerd"},

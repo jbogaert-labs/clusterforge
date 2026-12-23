@@ -477,6 +477,37 @@ func fsInode(r *builtinRun, h *engHost, p []string) (string, error) {
 	return "", fmt.Errorf("onbekende modus %q", param(p, 1))
 }
 
+// fsReadOnly says how a file system is mounted: 0 writable, 1 read-only,
+// and 2 read-only while it still was writable in the last day. The last
+// one is what the kernel does to a file system after an error on its disk
+// (errors=remount-ro); a file system that never was writable in that day
+// is one somebody mounted that way.
+//
+// The day is counted in the measurements of the file system itself and
+// not in the values of this item: the answer is the same after a restart
+// of the server, and a fault that started while the server was away is
+// still told apart from a file system that was always read-only.
+func fsReadOnly(r *builtinRun, h *engHost, p []string) (string, error) {
+	m, err := label("mountpoint", param(p, 0))
+	if err != nil || param(p, 0) == "" {
+		return "", errors.New("cf.fs.readonly heeft een koppelpunt nodig: cf.fs.readonly[/]")
+	}
+	ro := `node_filesystem_readonly{` + m + `}`
+	none := func() error {
+		if gone := r.fsGone(h, param(p, 0)); gone != nil {
+			return gone
+		}
+		// The size is there, so the file system is measured.
+		if _, err := r.promValue(h, `max by (node_id) (node_filesystem_size_bytes{`+m+`})`); err != nil {
+			return nil
+		}
+		return notApplicable("de agent meldt niet of dit bestandssysteem alleen-lezen is: werk de agent op deze node bij")
+	}
+	// Per device: another file system on the same mount point starts its
+	// own day.
+	return r.promObject(h, `max by (node_id) (`+ro+` * (2 - min_over_time(`+ro+`[1d])))`, none)
+}
+
 // netIf gives traffic per second; bytes are given as bits per second, as
 // a Zabbix template shows them after its preprocessing.
 func netIf(dir string) builtinFunc {
@@ -845,6 +876,7 @@ func init() {
 	addBuiltin("system.swap.size", "system.swap.size[,<free|total|used|pfree|pused>]", a, "Swap in bytes of procent", "B", "float", swapSize)
 	addBuiltin("vfs.fs.size", "vfs.fs.size[<koppelpunt>,<total|free|used|pfree|pused>]", a, "Bestandssysteem; pused zoals df het toont", "B", "float", fsSize)
 	addBuiltin("vfs.fs.inode", "vfs.fs.inode[<koppelpunt>,<total|free|used|pfree|pused>]", a, "Inodes van een bestandssysteem", "", "float", fsInode)
+	addBuiltin("cf.fs.readonly", "cf.fs.readonly[<koppelpunt>]", a, "Of een bestandssysteem alleen-lezen is gekoppeld: 0 schrijfbaar, 1 alleen-lezen, 2 alleen-lezen terwijl het in de laatste 24 uur nog schrijfbaar was. Dat laatste doet de kernel na een fout op de schijf", "", "unsigned", fsReadOnly)
 	addBuiltin("vfs.dev.util", "vfs.dev.util[<apparaat>]", a, "Hoe druk een schijf is in procent; zonder apparaat de drukste", "%", "float", devUtil)
 	addBuiltin("net.if.in", "net.if.in[<interface>,<bytes|packets|errors|dropped>]", a, "Inkomend verkeer per seconde; bytes als bits per seconde", "bps", "float", netIf("receive"))
 	addBuiltin("net.if.out", "net.if.out[<interface>,<bytes|packets|errors|dropped>]", a, "Uitgaand verkeer per seconde; bytes als bits per seconde", "bps", "float", netIf("transmit"))

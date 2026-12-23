@@ -40,6 +40,25 @@ Op een host waarvoor geen enkele template geldt, controleert ClusterForge niets.
 - *Monitoring → Hosts* noemt deze hosts bovenaan de pagina.
 - De template *ClusterForge zelfbewaking* geeft na een half uur de waarschuwing *Hosts zonder template*. Het item ernaast geeft de namen. In een cluster van ClusterForge-nodes meldt alleen de node met de hoofd-VIP dit, zodat het probleem één keer verschijnt.
 
+## Items zonder waarde
+
+Een controle die mislukt, geeft geen waarde, en een regel op een item zonder waarde zegt niets: ze meldt niet, en nergens blijkt dat ze dat niet kan. De template *ClusterForge zelfbewaking* telt die items over alle hosts en geeft de waarschuwing *Items zonder waarde* als het er een kwartier lang meer zijn dan `{$CF.MON.ITEMS.FAILING.MAX}` (standaard 0). Het probleem noemt per host hoeveel het er zijn, met het eerste item en zijn fout: `web1: 3 (cf.http.local[8088,/health]: geen antwoord op poort 8088)`. *Laatste waarden* van de host toont ze allemaal.
+
+Een item telt mee als zijn controles nog lopen en mislukken, en zijn laatste waarde minstens een half uur en twee van zijn intervallen oud is. Wat niet meetelt:
+
+- een item dat niet van toepassing is op de host, en een item dat alleen geen waarde heeft omdat het item waaruit het volgt er geen heeft;
+- een host in onderhoud, en een node waarvan de agent niet antwoordt: de regel *Agent meldt zich niet* spreekt voor die node, en elk item ervan zou meetellen;
+- een item dat niemand meer controleert, zoals dat van een host waarvan de proxy weg is.
+
+De gewone oorzaken zijn een agent die te oud is voor het item, een dienst of een pad dat op die host niet bestaat, ontbrekende rechten, of een apparaat dat niet antwoordt. Los de oorzaak op of zet het item uit op die host; verhoog de macro als een bekend aantal zo mag blijven.
+
+| Item | Waarde |
+| --- | --- |
+| `cf.mon.items.failing` | Aantal items zonder waarde over alle hosts |
+| `cf.mon.items.failing.list` | De hosts, die met de meeste eerst, hooguit twintig |
+
+In een cluster van ClusterForge-nodes meldt alleen de node met de hoofd-VIP dit, zodat het probleem één keer verschijnt.
+
 ## API
 
 | Aanroep | Doet |

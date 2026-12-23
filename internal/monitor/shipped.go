@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.11"
+const shippedVersion = "4.12"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -631,6 +631,7 @@ func shippedTemplates() []shippedTemplate {
 					m("{$CF.MON.DISK.FREE.MIN}", "5368709120", "Minimaal vrije schijf voor VictoriaMetrics en VictoriaLogs, in bytes (5 GiB)"),
 					m("{$CF.MON.NATS.PENDING.MAX}", "1000", "Wachtende NATS-berichten bij een proxy, 5 minuten lang"),
 					m("{$CF.MON.ROUND.MAX}", "8", "Seconden voor een monitoringronde, 5 minuten lang (een ronde start elke 10 s)"),
+					m("{$CF.MON.ITEMS.FAILING.MAX}", "0", "Aantal items zonder waarde dat zo mag blijven; meer dan dit, een kwartier lang, geeft een probleem"),
 				}},
 			items: []ItemInput{
 				bi("cf.mon.proxy.alive", "Monitoringproxy actief", "unsigned", "", "1m"),
@@ -640,6 +641,8 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.mon.engine.round", "Duur van een monitoringronde", "float", "s", "1m"),
 				bi("cf.mon.hosts.untemplated", "Hosts zonder template", "unsigned", "", "5m"),
 				bi("cf.mon.hosts.untemplated.list", "Hosts zonder template: de namen", "text", "", "5m"),
+				bi("cf.mon.items.failing", "Items zonder waarde", "unsigned", "", "5m"),
+				bi("cf.mon.items.failing.list", "Items zonder waarde: de hosts", "text", "", "5m"),
 			},
 			triggers: []TriggerInput{
 				trig("Monitoringproxy meldt zich niet", "max(/"+sm+"/cf.mon.proxy.alive,3m)=0", 3,
@@ -654,6 +657,8 @@ func shippedTemplates() []shippedTemplate {
 					"Rondes duren langer dan de pauze ertussen; alarmen komen later."),
 				trig("Hosts zonder template", "min(/"+sm+"/cf.mon.hosts.untemplated,30m)>0", 2,
 					"Op een of meer hosts is al een half uur geen enkele template van toepassing: ClusterForge controleert er niets. Het item met de namen zegt welke. Koppel een template aan de host, aan zijn cluster of aan zijn soort node; Monitoring → Hosts biedt de standaardtemplates aan."),
+				trig("Items zonder waarde", "min(/"+sm+"/cf.mon.items.failing,15m)>{$CF.MON.ITEMS.FAILING.MAX} and info(/"+sm+"/cf.mon.items.failing.list)", 2,
+					"Een of meer items geven al minstens een half uur geen waarde omdat hun controle mislukt. Een regel op zo'n item meldt niets, dus daar kijkt ClusterForge niet meer. Het probleem noemt per host het aantal en het eerste item met zijn fout; de pagina Laatste waarden van de host toont ze allemaal. Meestal is de agent te oud voor het item, bestaat de dienst of het pad niet op die host, of ontbreken rechten. Los de fout op of zet het item uit op die host. Mag een vast aantal zo blijven, verhoog dan {$CF.MON.ITEMS.FAILING.MAX}."),
 			},
 		},
 	}, appTemplates(ln, db)...)

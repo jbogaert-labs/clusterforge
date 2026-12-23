@@ -8,7 +8,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
-// Opdracht Jonas 1/12: vastgelopen MariaDB herstellen, per cluster.
+// vastgelopen MariaDB herstellen, per cluster.
 func TestDbSelfHeal(t *testing.T) {
 	e, c := adminClient(t)
 	ctx := context.Background()

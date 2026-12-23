@@ -105,7 +105,7 @@ func (s *Server) kickZabbixMon() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		if err := s.zabbixMon.Tick(ctx); err != nil {
-			s.log.Debug("Zabbix-monitoringronde mislukt", "err", err)
+			s.log.Debug("Zabbix monitoring round failed", "err", err)
 		}
 	}()
 }
@@ -185,7 +185,7 @@ func (s *Server) GetZabbixLatest(w http.ResponseWriter, r *http.Request, params 
 	writeJSON(w, http.StatusOK, out)
 }
 
-// GetZabbixByKey geeft één item-key over alle hosts (Jonas 1/12, punt 2).
+// GetZabbixByKey geeft één item-key over alle hosts.
 func (s *Server) GetZabbixByKey(w http.ResponseWriter, r *http.Request, params gen.GetZabbixByKeyParams) {
 	limit := 10
 	if params.Limit != nil {

@@ -80,7 +80,7 @@ func (s *Server) RefreshSecurity(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 		defer cancel()
 		if err := s.security.Tick(ctx); err != nil {
-			s.log.Warn("beveiligingsronde mislukt", "err", err)
+			s.log.Warn("security round failed", "err", err)
 		}
 	}()
 	w.WriteHeader(http.StatusAccepted)

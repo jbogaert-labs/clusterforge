@@ -1,5 +1,5 @@
 -- +goose Up
--- Backlog 288 (SSO-principe van Jonas, 1/12): een Authentik-gebruiker wordt
+-- Backlog 288 (SSO-principe van de beheerder, 1/12): een Authentik-gebruiker wordt
 -- alleen expliciet aan een bestaand account gekoppeld, vanuit het eigen
 -- profiel (mode link). Koppelen op gebruikersnaam verdwijnt.
 ALTER TABLE oidc_login_states DROP CONSTRAINT IF EXISTS oidc_login_states_mode_check;

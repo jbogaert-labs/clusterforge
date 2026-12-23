@@ -25,7 +25,7 @@ import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
 import { tr, fmtLocale } from "@/lib/tr";
 
-// Centrale meldingen (plugin centrale-meldingen, plan Jonas 8/12): elke
+// Centrale meldingen (plugin centrale-meldingen): elke
 // inframelding naar het ntfy-kanaal van de app, als probleem met een vaste
 // ID en Opgelost, de vaste prioriteitentabel, het mailvangnet, ntfy zelf
 // bewaken en Zabbix zonder overlap. Volgt internal/meldcentrum.

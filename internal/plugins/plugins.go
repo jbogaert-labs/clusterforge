@@ -1,5 +1,5 @@
 // Package plugins houdt bij welke functies van ClusterForge aan staan
-// (regel Jonas 6/12). Een plugin is een functie die niet tot de kern hoort:
+// . Een plugin is een functie die niet tot de kern hoort:
 // staat hij uit, dan draaien zijn achtergrondlussen niet, geeft zijn API
 // 404 plugin_off en verdwijnt hij uit het menu. Zijn gegevens blijven in de
 // database, zodat weer aanzetten verdergaat waar hij stopte.
@@ -93,15 +93,15 @@ var Catalog = []Plugin{
 		Web:        []string{"/kwetsbaarheden"},
 		Events:     []string{"security.import_token", "security.scope", "security.finding", "security.kev", "security.scan"},
 		Containers: []string{"scanner (compose-profiel scanner)"}},
-	// Jonas 13/12: "kan je dat laten fixen door clusterforge? default door alle agents".
+	// "kan je dat laten fixen door clusterforge? default door alle agents".
 	{Key: "verharding-baseline", Name: "Verharding-baseline", Description: "De veilige verhardingsregels (sysctl, bestandsrechten, SSH: root alleen met sleutel, moderne crypto, MaxAuthTries 3, X11 uit) per soort node (LXC, VM, Proxmox-host) of per cluster: als voorstel (standaard bij een nieuwe installatie) of automatisch, dan dwingt elke agent ze af en herstelt hij drift, ook op nieuwe nodes. SSH met terugdraaitimer en automatische controle (sshd -t, agent bereikbaar, poort 22). Wachtwoorden uitzetten is een aparte opt-in; OPNsense en TrueNAS nooit.",
 		Default: true, Requires: []string{"kwetsbaarheden"}, Loops: []string{"baseline"}, API: []string{"/security/baseline"}, Web: []string{"/kwetsbaarheden/baseline"}, Events: []string{"security.baseline"}},
-	// Jonas 13/12: beveiligingsupdates via een automatische rolling-ronde per cluster.
+	// beveiligingsupdates via een automatische rolling-ronde per cluster.
 	{Key: "beveiligingsupdates", Name: "Beveiligingsupdates", Description: "Per cluster een automatische rolling-ronde die alleen de pakketten met een open, oplosbare CVE bijwerkt: één node tegelijk, de VIP-houder als laatste na een failover, met een snapshot vooraf als het updatebeleid dat vraagt. Pakketten met een KEV-CVE (actief misbruikt) gaan meteen, de rest in het updatevenster van het cluster. Op media-clusters ook de Docker-images. Proxmox-hosts alleen als voorstel; OPNsense en TrueNAS nooit; een cluster met automatisch bijwerken op uit doet niet mee.",
 		Default: false, Requires: []string{"kwetsbaarheden"}, Loops: []string{"secupdates"}, API: []string{"/security/updates"}, Web: []string{"/kwetsbaarheden/updates"}, Events: []string{"updates.security"}},
 	{Key: "publicatie", Name: "Publicatie", Description: "Apps publiceren via Nginx Proxy Manager en Authentik: proxy hosts, certificaten, CSS-thema, verkeer en logins.",
 		Default: false, Loops: []string{"publish", "publish-feeds"}, API: []string{"/publish"}, Web: []string{"/publicatie"}, Events: []string{"publish."}},
-	// Jonas 13/12: WAN 80/443 naar NPM alleen nog vanaf Cloudflare.
+	// WAN 80/443 naar NPM alleen nog vanaf Cloudflare.
 	{Key: "cloudflare", Experimental: true, Name: "Extern publiceren via Cloudflare", Description: "De firewall laat WAN 80/443 naar NPM alleen toe vanaf Cloudflare. Publiceren maakt of controleert eerst het proxied record (oranje wolk) in Cloudflare, en elke 6 uur kijkt ClusterForge na of alle gepubliceerde namen nog proxied staan. NPM krijgt real_ip: alleen de reeksen van Cloudflare (elke dag opgehaald) zijn vertrouwd en het echte client-IP komt uit CF-Connecting-IP, zodat NPM, zijn logs, CrowdSec en de apps het echte IP zien. CrowdSec bant op de NPM-nodes nooit een adres van Cloudflare. RustDesk, TURN en torrent blijven rechtstreeks.",
 		Default: false, Requires: []string{"publicatie"}, Loops: []string{"cloudflare"}, API: []string{"/cloudflare"}, Web: []string{"/publicatie/cloudflare"}, Events: []string{"cloudflare."}},
 	// Zone optimisation: read-only first, apply per item after approval,
@@ -122,10 +122,10 @@ var Catalog = []Plugin{
 		Default: false, Requires: []string{"docker"}, Loops: []string{"dockernet"}, API: []string{"/docker-subnets"}, Web: []string{"/docker/subnetten"}, Events: []string{"dockernet."}},
 	{Key: "ntfy", Name: "ntfy", Description: "Een ntfy-server op de Postfix-relay voor pushmeldingen, en de meldingen van ClusterForge erheen sturen.",
 		Default: false, Loops: []string{"ntfyenv", "ntfysync"}, API: []string{"/ntfy"}, Events: []string{"ntfy."}},
-	// Plan Jonas 8/12: één centraal meldingsysteem (ntfy op de relay).
+	// Plan één centraal meldingsysteem (ntfy op de relay).
 	{Key: "centrale-meldingen", Name: "Centrale meldingen", Description: "Elke inframelding gaat naar het ntfy-kanaal van de app waar ze over gaat (media plat naar media), als probleem met een vaste ID: herhalingen tellen, Opgelost vervangt de melding. Vaste prioriteiten 1-5, mail via de relay als vangnet, ntfy zelf bewaakt, en van Zabbix alleen wat ClusterForge niet ziet.",
 		Default: false, Requires: []string{"ntfy"}, Loops: []string{"centralemeldingen"}, API: []string{"/notify-central"}, Web: []string{"/instellingen/meldingen"}, Events: []string{"meldcentrum."}},
-	// Jonas 8/12: 32 bestanden in het media-SeaweedFS misten chunks op alle
+	// 32 bestanden in het media-SeaweedFS misten chunks op alle
 	// kopieën (EIO bij lezen). Zien voor een app het merkt; nooit wissen.
 	{Key: "seaweed-controle", Name: "SeaweedFS-controle", Description: "Elke week (zondag 10:00) per SeaweedFS-cluster een read-only volume.fsck die bestanden zoekt waarvan chunks ontbreken, met de lijst en een melding (Opgelost zodra ze weg zijn). Elke 5 min het journal van weed mount: een storm van 404's of een harde herstart van de mount is een alarm, met een extra controle. ClusterForge wist of herstelt nooit zelf iets (geen purge, geen reallyDelete).",
 		Default: false, Loops: []string{"seaweedfsck", "seaweedmount"}, API: []string{"/seaweed-check"}, Web: []string{"/back-ups/seaweed"}, Events: []string{"seaweed."}},
@@ -137,31 +137,31 @@ var Catalog = []Plugin{
 		Default: false, Loops: []string{"zfstune"}, API: []string{"/zfs"}, Web: []string{"/proxmox/zfs"}, Events: []string{"zfs."}},
 	{Key: "firewallvereisten", Experimental: true, Name: "Firewall-vereisten per app", Description: "Elke rol zegt wat hij op de firewall nodig heeft (uitgaande namen en poorten, LAN-toegang, port forwards, publiceren via NPM). ClusterForge toont het verschil met OPNsense als voorbeeld en checklist en zet het na bevestiging als aliassen en regels, met herstelpunt en terugdraaitimer. Beheertoegang (anti-lockout, Proxmox, ClusterForge, SSH, VLAN 90) raakt het nooit.",
 		Default: false, Requires: []string{"opnsense"}, Loops: []string{"netreqs"}, API: []string{"/firewall-requirements"}, Web: []string{"/opnsense/vereisten"}, Events: []string{"netreqs."}},
-	// Jonas 8/12: config-back-up van hosts en OPNsense.
+	// config-back-up van hosts en OPNsense.
 	{Key: "configbackup", Name: "Config-back-up", Description: "De configuratie van de nodes via de agent (Proxmox /etc/pve, /etc/network/interfaces, keepalived, ...) en van OPNsense-firewalls via de API: versleuteld bewaard met versies, verschil, vastzetten en terugzetten. Een ongewijzigde configuratie geeft geen nieuwe versie.",
 		Default: false, Loops: []string{"configbackup"}, API: []string{"/config-backups"}, Web: []string{"/config-backup"}, Events: []string{"configbackup."}},
-	// Jonas 8/12: de configbestanden van de clusters beheren.
+	// de configbestanden van de clusters beheren.
 	{Key: "configbestanden", Experimental: true, Name: "Configbestanden beheren", Description: "Per cluster en node de configbestanden uit de config-back-up: welke tussen de nodes verschillen, live bekijken, geschiedenis, vergelijken (versies, nu, tussen nodes) en bewerken of een oude inhoud terugzetten als taak, met kopie vooraf, controle (nginx -t, keepalived -t, haproxy -c, sshd -t, ...) en herladen; bij een fout staat de vorige inhoud terug.",
 		Default: false, Requires: []string{"configbackup"}, API: []string{"/config-files"}, Web: []string{"/configbestanden"}, Events: []string{"configfile."}},
-	// Jonas 7/12 (groen licht 8/12): veiligheidskopie vóór updates.
+	// veiligheidskopie vóór updates.
 	{Key: "veiligheidskopie", Name: "Veiligheidskopie vóór updates", Description: "Bij Bijwerken de vinkjes Snapshot vooraf en Dump vooraf. Bij een update die de database kan migreren (nieuwe versie, cluster met database) staan ze standaard aan: een dump (pg_dump of mariadb-dump) onder 5 GB, daarboven alleen de Proxmox-snapshot. Ook updates uit Git krijgen dan vanzelf een kopie. Dumps volgen de bewaardagen van de database; snapshots van ClusterForge ouder dan 7 dagen ruimt de plugin op.",
 		Default: true, Loops: []string{"precopy"}, API: []string{"/precopies"}},
-	// Jonas 13/12: Instellingen → Over & updates (versie, releases,
+	// Instellingen → Over & updates (versie, releases,
 	// documentatie, koffielink, bijwerken met één klik).
 	{Key: "over-updates", Name: "Over & updates", Description: "Instellingen → Over & updates: de versie (versie, commit, builddatum), nieuwe releases met release-notes (GitHub Releases, URL instelbaar), bijwerken met één klik via de zelfupdate (back-up vooraf, healthcheck, terugdraaien), een link naar de documentatie en een bescheiden koffielink. Zonder release-URL kijkt ClusterForge nergens naar buiten.",
 		Default: true, Loops: []string{"releasecheck"}, API: []string{"/about"}, Web: []string{"/instellingen/over"}, Events: []string{"about."}},
-	// Jonas 19/12: "een tool om de databases te managen, queries draaien,
+	// "een tool om de databases te managen, queries draaien,
 	// iets als DBeaver maar speciaal voor de ClusterForge-omgeving, met
 	// agents die het afspreken en uitvoeren, en een live log van alle 3".
 	{Key: "databasebeheer", Experimental: true, Name: "Databasebeheer", Description: "Een SQL-console voor de databases van de clusters (MariaDB Galera en PostgreSQL met Patroni), zoals DBeaver: schema, query-editor en resultaten. De agents van de datanodes spreken eerst af wie uitvoert (de Synced node met het VIP, of de primary), die voert de query uit, en na een schrijfquery bevestigen de andere dat de wijziging bij hen is. Per node een live log met de stappen van de agent en het journal van de database. Standaard alleen-lezen; schrijven alleen voor admins, op prod met de slug ter bevestiging, en elke schrijfquery komt in het logboek.",
 		Default: false, API: []string{"/database-console"}, Web: []string{"/databases/beheer"}, Events: []string{"cluster.database_query"}},
 	{Key: "assistant", Name: "Assistent", Description: "De assistent die vragen over de omgeving beantwoordt.",
 		Default: false, API: []string{"/assistant"}, Web: []string{"/assistent"}, Events: []string{"assistant."}},
-	// Jonas 7/12: AI met het lokale model op de AI-machine (Ollama, Qwen).
+	// AI met het lokale model op de AI-machine (Ollama, Qwen).
 	// Standaard uit; ClusterForge werkt volledig zonder.
 	{Key: "ai", Experimental: true, Name: "AI-assistent en AI-scan (lokaal model)", Description: "Vragen over ClusterForge aan het lokale model (Ollama op de AI-machine), een AI-scan van de hele toestand met impact en fixes, en de AI-API met scopes. De AI stelt acties alleen voor: elke actie pas na bevestiging, met auditlog. Vragen wachten op de GPU-vensters.",
 		Default: false, Loops: []string{"aiqueue"}, API: []string{"/ai"}, Web: []string{"/ai"}, Events: []string{"ai."}},
-	// Jonas 13/12: diagnose van het hele systeem met vijf ernstniveaus en
+	// diagnose van het hele systeem met vijf ernstniveaus en
 	// een Ja/Nee per fix. De AI leest alleen; de vangrails (kill-switch,
 	// nooit firewall of SSH, nooit twee clusterleden tegelijk, snapshot
 	// vooraf) gelden voor elke fix van de AI.
@@ -170,18 +170,18 @@ var Catalog = []Plugin{
 		Events: []string{"ai.diagnose_", "ai.cve_"}},
 	{Key: "ollama-toegang", Experimental: true, Name: "Toegang tot Ollama", Description: "De nodes van een mediacluster met de AI-assistent (en ClusterForge zelf met de plugin AI) mogen naar Ollama op de AI-machine: eigen firewallregels daar, alleen de Ollama-poort en alleen vanaf die nodes. Ollama zelf beheert ClusterForge niet.",
 		Default: false, Loops: []string{"ollamatoegang"}, API: []string{"/ollama-access"}, Web: []string{"/firewall/ollama"}, Events: []string{"ollama_access."}},
-	// Jonas 13/12: ModLab (repo game-modding, game-modding-werkbank) als app
+	// ModLab (repo game-modding, game-modding-werkbank) als app
 	// op één standalone host, met .env-geheimen, updates per commit-tag en
 	// een kopie vooraf. Later Lokale AI erbij op dezelfde host.
 	{Key: "modlab", Experimental: true, Name: "ModLab", Description: "ModLab (game-modding) op één standalone host uitrollen en beheren: de template modlab, updates per commit-tag uit GHCR (of lokaal gebouwd) met een kopie van modlab.db en de kleine gegevens vooraf en terugzetten, en de .env-geheimen (zoals de Freesound-sleutel of de SMB-gegevens naar de game-pc) versleuteld in ClusterForge, alleen de laatste 4 tekens zichtbaar. Een bestaande installatie (map met docker-compose.yaml en data/) neemt hij over zonder dataverlies.",
 		Default: false, Loops: []string{"modlabsecrets"}, API: []string{"/modlab"}, Web: []string{"/apps/modlab"}, Events: []string{"modlab."}, Templates: []string{"modlab"}},
-	// Jonas 13/12: Lokale AI (repo lokale-ai) als app op één standalone host,
+	// Lokale AI (repo lokale-ai) als app op één standalone host,
 	// de laatste app vóór online gaan; samen met ModLab op dezelfde host via
 	// modlab 1.1.0 (parameter lokale_ai). Ollama op die host beheert
 	// ClusterForge nooit.
 	{Key: "lokale-ai", Experimental: true, Name: "Lokale AI", Description: "Lokale AI (de webinterface van de lokale AI-machine) op één standalone host uitrollen en beheren: de template lokale-ai (of naast ModLab met de template modlab), installeren en bijwerken met install.sh van een vaste release met --managed-by clusterforge, een kopie van de database vooraf en vanzelf terug bij een mislukte update, en de geheimen (zoals het OIDC client secret) versleuteld in ClusterForge, alleen de laatste 4 tekens zichtbaar. Een bestaande installatie neemt hij over zonder dataverlies. Ollama en Docker op die host herstart hij nooit.",
 		Default: false, Loops: []string{"lokaleaisecrets"}, API: []string{"/lokale-ai"}, Web: []string{"/apps/lokale-ai"}, Events: []string{"lokale_ai."}, Templates: []string{"lokale-ai"}},
-	// Plan 20/12 (Jonas): ClusterForge's own monitoring, a main function
+	// Plan 20/12: ClusterForge's own monitoring, a main function
 	// that works on its own; it can run next to an existing monitoring
 	// system and take over from it host by host. Templates, items, triggers and
 	// problems; values come from the agents through the cf-monproxy
@@ -382,7 +382,7 @@ func (s *Service) Run(ctx context.Context) {
 			return
 		case <-t.C:
 			if err := s.Load(ctx); err != nil && ctx.Err() == nil {
-				s.log.Debug("plugins lezen mislukt", "err", err)
+				s.log.Debug("reading plugins failed", "err", err)
 			}
 		}
 	}
@@ -589,7 +589,7 @@ func (s *Service) Go(ctx context.Context, key, loop string, start func(ctx conte
 			select {
 			case <-done:
 			case <-time.After(30 * time.Second):
-				s.log.Warn("lus van plugin stopt niet binnen 30 s", "plugin", key, "loop", loop)
+				s.log.Warn("plugin loop does not stop within 30 s", "plugin", key, "loop", loop)
 			}
 		}
 	}()

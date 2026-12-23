@@ -723,6 +723,10 @@ func (s *Service) UpdateHost(ctx context.Context, actor events.Actor, id uuid.UU
 		id, in.Name, in.Address, in.Mode, jsMacros(in.Macros), js(in.Tags), enabled); err != nil {
 		return old, dbErr(err)
 	}
+	if enabled != old.Enabled {
+		// An admin chose the state: a subnet rule no longer switches it back.
+		_, _ = s.pool.Exec(ctx, `UPDATE mon_subnet_found SET disabled_by_rule = false WHERE host_id = $1`, id)
+	}
 	payload := map[string]any{"name": in.Name}
 	if old.Mode != in.Mode {
 		payload["mode"] = in.Mode

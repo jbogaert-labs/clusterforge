@@ -13,25 +13,25 @@ func TestLoginGuard(t *testing.T) {
 	ipOf := func(i int) string { return fmt.Sprintf("10.0.%d.%d", i/200, 1+i%200) }
 	// Failures for one name from many addresses: no block before GuardUserMax.
 	for i := range GuardUserMax - 1 {
-		if b := g.fail(context.Background(), now.Add(time.Duration(i)*time.Second), "Jonas", ipOf(i)); len(b) != 0 {
+		if b := g.fail(context.Background(), now.Add(time.Duration(i)*time.Second), "Morgan", ipOf(i)); len(b) != 0 {
 			t.Fatalf("poging %d blokkeert al: %+v", i, b)
 		}
 	}
-	if _, ok := g.blocked(context.Background(), now, "jonas", "10.9.0.1"); ok {
+	if _, ok := g.blocked(context.Background(), now, "morgan", "10.9.0.1"); ok {
 		t.Fatal("nog niet geblokkeerd verwacht")
 	}
 	// The next one blocks the name (case does not matter), not the address.
-	b := g.fail(context.Background(), now.Add(time.Duration(GuardUserMax)*time.Second), "jonas", "10.0.0.250")
-	if len(b) != 1 || b[0].ByIP || b[0].Key != "jonas" || b[0].Fails != GuardUserMax {
+	b := g.fail(context.Background(), now.Add(time.Duration(GuardUserMax)*time.Second), "morgan", "10.0.0.250")
+	if len(b) != 1 || b[0].ByIP || b[0].Key != "morgan" || b[0].Fails != GuardUserMax {
 		t.Fatalf("blokkade: %+v", b)
 	}
-	if e, ok := g.blocked(context.Background(), now.Add(time.Minute+time.Duration(GuardUserMax)*time.Second), "JONAS", "10.0.0.9"); !ok || e.ByIP {
+	if e, ok := g.blocked(context.Background(), now.Add(time.Minute+time.Duration(GuardUserMax)*time.Second), "MORGAN", "10.0.0.9"); !ok || e.ByIP {
 		t.Fatalf("naam moet geblokkeerd zijn: %+v %v", e, ok)
 	}
 	if _, ok := g.blocked(context.Background(), now.Add(time.Minute), "anna", "10.0.0.1"); ok {
 		t.Fatal("andere naam mag niet geblokkeerd zijn")
 	}
-	if _, ok := g.blocked(context.Background(), now.Add(time.Duration(GuardUserMax)*time.Second+GuardUserBlock), "jonas", ""); ok {
+	if _, ok := g.blocked(context.Background(), now.Add(time.Duration(GuardUserMax)*time.Second+GuardUserBlock), "morgan", ""); ok {
 		t.Fatal("blokkade moet voorbij zijn")
 	}
 	if n := len(g.active(context.Background(), now.Add(time.Minute+time.Duration(GuardUserMax)*time.Second))); n != 1 {

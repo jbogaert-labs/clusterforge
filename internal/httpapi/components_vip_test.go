@@ -17,7 +17,7 @@ import (
 
 const ncVIP = "10.0.20.185"
 
-// ncKeepalived is keepalived.conf zoals Jonas hem op de Nextcloud-nodes
+// ncKeepalived is keepalived.conf zoals Morgan hem op de Nextcloud-nodes
 // schreef: het VIP volgt Apache.
 func ncKeepalived(name string, prio int) string {
 	return fmt.Sprintf(`global_defs {

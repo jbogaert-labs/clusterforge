@@ -1,5 +1,5 @@
-// Package meldcentrum is de plugin centrale-meldingen (plan Jonas 8/12):
-// één centraal meldingsysteem waarop Jonas meteen ziet of er ergens een
+// Package meldcentrum is de plugin centrale-meldingen :
+// één centraal meldingsysteem waarop de beheerder meteen ziet of er ergens een
 // brandje is.
 //
 //   - ClusterForge meldt alle infra (dienst plat, schijf, back-ups,
@@ -262,7 +262,7 @@ func (s *Service) central(ctx context.Context) (mailrelay.Central, bool) {
 	s.relay, s.relayOK, s.relayAt, s.relayErr = c, ok && err == nil, s.Now(), ""
 	if err != nil {
 		s.relayErr = err.Error()
-		s.log.Warn("centrale meldingen: ntfy van de relay lezen", "err", err)
+		s.log.Warn("central notifications: reading ntfy of the relay", "err", err)
 	}
 	return s.relay, s.relayOK
 }
@@ -371,12 +371,12 @@ func (r *router) topic(cluster string) string {
 func (s *Service) Prepare(ctx context.Context, msgs []notify.Message) (keep, repeat []notify.Message) {
 	st, err := s.Load(ctx)
 	if err != nil {
-		s.log.Warn("centrale meldingen: instellingen lezen", "err", err)
+		s.log.Warn("central notifications: reading settings", "err", err)
 		return msgs, nil
 	}
 	r, err := s.router(ctx, st)
 	if err != nil {
-		s.log.Warn("centrale meldingen: clusters lezen", "err", err)
+		s.log.Warn("central notifications: reading clusters", "err", err)
 		return msgs, nil
 	}
 	relay, relayOK := s.central(ctx)
@@ -390,7 +390,7 @@ func (s *Service) Prepare(ctx context.Context, msgs []notify.Message) (keep, rep
 		}
 		if relayOK {
 			m.Topic, m.TopicHost = r.topic(cluster), relay.Host
-			// Beveiliging (Jonas 13/12): een eigen kanaal, welke app het
+			// Beveiliging: een eigen kanaal, welke app het
 			// ook raakt.
 			if SecurityEvent(m.Event) {
 				m.Topic = r.securityTopic()

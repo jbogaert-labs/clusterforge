@@ -7,7 +7,7 @@ package main
 //	make dev-github DIR=/tmp/cf-config
 //
 // Koppel daarna bij GitOps met API-adres http://127.0.0.1:8098, repository
-// jonas/cf-config en token dev-token.
+// example/cf-config en token dev-token.
 import (
 	"flag"
 	"fmt"
@@ -30,7 +30,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "geef met -dir de map met de inhoud van de repository")
 		os.Exit(2)
 	}
-	gh := ghfake.New("jonas", "cf-config", *token)
+	gh := ghfake.New("example", "cf-config", *token)
 	var last map[string]string
 	scan := func() {
 		files := map[string]string{}
@@ -57,7 +57,7 @@ func main() {
 		if last != nil {
 			msg = "Wijziging van " + time.Now().Format("15:04:05")
 		}
-		sha := gh.Replace(msg, "Jonas", files)
+		sha := gh.Replace(msg, "Example", files)
 		fmt.Printf("commit %s %q met %d bestanden\n", sha[:7], msg, len(files))
 		last = files
 	}
@@ -67,7 +67,7 @@ func main() {
 			scan()
 		}
 	}()
-	fmt.Printf("nep-GitHub op http://%s: repository jonas/cf-config, branch main, token %s\n", *addr, *token)
+	fmt.Printf("nep-GitHub op http://%s: repository example/cf-config, branch main, token %s\n", *addr, *token)
 	srv := &http.Server{Addr: *addr, Handler: gh, ReadHeaderTimeout: 5 * time.Second}
 	if err := srv.ListenAndServe(); err != nil {
 		fmt.Fprintln(os.Stderr, err)

@@ -1,5 +1,5 @@
-// Package cloudflare is de plugin "Extern publiceren via Cloudflare" (Jonas
-// 13/12). Sinds 13/12 laat de firewall WAN 80/443 naar NPM alleen nog toe
+// Package cloudflare is de plugin "Extern publiceren via Cloudflare".
+// Sinds 13/12 laat de firewall WAN 80/443 naar NPM alleen nog toe
 // vanaf de adressen van Cloudflare (alias Cloudflare_IPs). Een app gaat dus
 // alleen online via een proxied naam (oranje wolk) in Cloudflare. Deze
 // plugin:

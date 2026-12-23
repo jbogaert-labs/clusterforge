@@ -103,7 +103,7 @@ func TestSecretsScrubbed(t *testing.T) {
 }
 
 func TestScrubJSONAndTokens(t *testing.T) {
-	in := `body {"user":"jonas","password":"hunter2","client_secret": "s3cr3t","nested":"{\"api_key\":\"k-999\"}"} ` +
+	in := `body {"user":"morgan","password":"hunter2","client_secret": "s3cr3t","nested":"{\"api_key\":\"k-999\"}"} ` +
 		`token cfa_AbCdEfGh12345678 en cfi_ZZZZyyyy0000 ` + "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaA\n-----END OPENSSH PRIVATE KEY-----"
 	out := Scrub(in)
 	for _, bad := range []string{"hunter2", "s3cr3t", "k-999", "AbCdEfGh12345678", "ZZZZyyyy0000", "b3BlbnNzaA"} {
@@ -111,7 +111,7 @@ func TestScrubJSONAndTokens(t *testing.T) {
 			t.Errorf("%q niet weggepoetst: %s", bad, out)
 		}
 	}
-	if !strings.Contains(out, `"user":"jonas"`) {
+	if !strings.Contains(out, `"user":"morgan"`) {
 		t.Errorf("gewone velden moeten blijven: %s", out)
 	}
 }

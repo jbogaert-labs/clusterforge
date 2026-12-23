@@ -99,6 +99,7 @@
 43 internal/publish/cssthema_test.go
 6 internal/publish/dns_test.go
 9 internal/publish/internal_test.go
+1 internal/publish/options.go
 1 internal/publish/overview.go
 2 internal/publish/policy.go
 1 internal/publish/probe.go
@@ -190,6 +191,7 @@
 3 pkg/protocol/reconfigure.go
 2 web/src/app/(app)/docker/networks/page.tsx
 1 web/src/app/(app)/docker/subnetten/page.tsx
+1 web/src/components/publish/HostOptions.tsx
 6 web/src/lib/api/schema.ts
 2 web/src/locales/en.json
 2 web/src/locales/nl.json

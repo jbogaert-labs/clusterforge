@@ -392,7 +392,7 @@ func (s *Service) Overview(ctx context.Context) ([]Scope, error) {
 	if s.DB != nil {
 		groups, err := s.DB(ctx)
 		if err != nil {
-			s.log.Warn("databases lezen voor onderhoud mislukt", "err", err)
+			s.log.Warn("reading databases for maintenance failed", "err", err)
 		}
 		for _, g := range groups {
 			expect := 0
@@ -846,7 +846,7 @@ func (s *Service) save(ctx context.Context, j *jobs.Job, p params, n jobNode, r 
 	if _, err := s.pool.Exec(ctx, `INSERT INTO upkeep_results (job_id, node_id, cluster_id, hostname, mode, ok, freed, result)
 		SELECT $1, $2, $3, $4, $5, $6, $7, $8 WHERE EXISTS (SELECT 1 FROM nodes WHERE id = $2)`,
 		j.ID, n.ID, p.ClusterID, n.Hostname, mode, r.OK(), r.Freed, raw); err != nil {
-		s.log.Warn("onderhoud bewaren mislukt", "node", n.Hostname, "err", err)
+		s.log.Warn("saving maintenance failed", "node", n.Hostname, "err", err)
 	}
 	if mode == ModePreview || s.ev == nil {
 		return
@@ -903,7 +903,7 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 		case err != nil:
 			errs = append(errs, fmt.Errorf("%s: %w", sc.Name, err))
 		default:
-			s.log.Info("automatisch onderhoud gestart", "beleid", sc.Name, "job", id)
+			s.log.Info("automatic maintenance started", "policy", sc.Name, "job", id)
 			errs = append(errs, s.record(ctx, sc.Key, now, &id, ""))
 		}
 	}
@@ -955,7 +955,7 @@ func (s *Service) urgent(ctx context.Context, now time.Time, scopes []Scope) err
 				errs = append(errs, err)
 				break
 			}
-			s.log.Info("spoedonderhoud gestart: schijf vol", "node", d.Hostname, "job", id)
+			s.log.Info("emergency maintenance started: disk full", "node", d.Hostname, "job", id)
 			errs = append(errs, s.record(ctx, urgentScope(d.NodeID), now, &id, fmt.Sprintf("schijf %.0f %% vol", d.Ratio*100)))
 			break
 		}

@@ -838,7 +838,7 @@ func (s *Service) manageDone(ctx context.Context, actor events.Actor, j *jobs.Jo
 }
 
 // AutoReinit zet een automatische heropbouw van een replica van Patroni in
-// de wachtrij (opdracht Jonas 7/12): eerst een back-up van elke database op
+// de wachtrij: eerst een back-up van elke database op
 // de primary, dan reinitialize op die replica, wachten tot ze weer
 // repliceert, en daarna een melding. Nooit de primary (reinitCheck), en
 // nooit twee tegelijk: zolang er een taak op het cluster loopt, geeft het
@@ -908,6 +908,6 @@ func (s *Service) autoReinitEvent(ctx context.Context, j *jobs.Job, comp store.C
 	if err := s.ev.Write(ctx, s.q, events.Event{
 		Actor: events.System(), SubjectType: "node", SubjectID: n.NodeID.String(), ClusterID: &comp.ClusterID, Action: action, Payload: p,
 	}); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }

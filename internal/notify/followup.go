@@ -67,7 +67,7 @@ var followUpList = func() []string {
 func (s *Service) followUp(ctx context.Context, st Settings, sec map[string]Secret, m Message) {
 	channels, bundled, held, known, err := s.heard(ctx, m.Ref)
 	if err != nil {
-		s.log.Warn("meldingen: eerdere meldingen lezen", "err", err)
+		s.log.Warn("notifications: reading earlier notifications", "err", err)
 		known = false
 	}
 	if known && !bundled && len(channels) == 0 {

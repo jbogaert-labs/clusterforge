@@ -14,7 +14,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/shared/constant"
 )
 
-// Het cloudmodel (plugin ai-diagnose, Jonas 13/12: "lokale Ollama als
+// Het cloudmodel (plugin ai-diagnose: "lokale Ollama als
 // standaard, cloud-API optioneel"). Alleen als een beheerder bij AI →
 // Instellingen het model op Anthropic zet en zelf een API-sleutel invult.
 // De sleutel staat versleuteld in de database; de webinterface, het

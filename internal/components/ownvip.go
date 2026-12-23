@@ -34,7 +34,7 @@ import (
 const vrrpSecret = "vrrp"
 
 // firstVRID is het laagste VRRP-id dat ClusterForge voor een eigen VIP
-// kiest; daaronder laat het ruimte voor wat Jonas zelf instelde.
+// kiest; daaronder laat het ruimte voor wat de beheerder zelf instelde.
 const firstVRID = 50
 
 // ownVIP zijn de namen van het eigen VIP van een engine: het bestand in

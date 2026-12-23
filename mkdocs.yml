@@ -39,6 +39,7 @@ plugins:
             Clusters & HA: Clusters en HA
             Updating: Bijwerken
             Security: Beveiliging
+            Blocking behind a CDN: Blokkeren achter een CDN
             Agents: Agents
             FAQ: Veelgestelde vragen
             Privacy: Privacy
@@ -53,6 +54,7 @@ nav:
   - Clusters & HA: ha.md
   - Updating: updating.md
   - Security: security.md
+  - Blocking behind a CDN: crowdsec-cdn.md
   - Agents: agents.md
   - ZFS actions API: zfs-actions.md
   - Cluster contract: cluster-contract.md

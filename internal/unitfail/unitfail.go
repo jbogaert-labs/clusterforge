@@ -1,5 +1,5 @@
 // Package unitfail meldt een dienst die langer dan een uur gefaald is
-// (opdracht Jonas 6/12). HomeAssistant3 stond van 2/12 tot 6/12 met een
+// . HomeAssistant3 stond van 2/12 tot 6/12 met een
 // gefaalde mariadb.service zonder dat er een melding kwam. Nu: elke
 // gevolgde unit die in de heartbeat failed is, krijgt een begintijd; na
 // After komt één event node.service_failed_long, dat de meldingen altijd
@@ -64,10 +64,10 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Check(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("gefaalde diensten bekijken mislukt", "err", err)
+			s.log.Warn("checking failed services failed", "err", err)
 		}
 		if err := s.CheckLoops(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("crashlussen bekijken mislukt", "err", err)
+			s.log.Warn("checking crash loops failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -226,7 +226,7 @@ func (s *Service) CheckLoops(ctx context.Context) error {
 			}
 			if err := s.Events.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "node", SubjectID: h.n.ID.String(),
 				ClusterID: h.n.ClusterID, Action: "node.service_crashloop", Payload: p}); err != nil {
-				s.log.Warn("event schrijven mislukt", "err", err)
+				s.log.Warn("writing an event failed", "err", err)
 			}
 		}
 	}
@@ -267,7 +267,7 @@ func (s *Service) event(ctx context.Context, n nodeUnits, unit, action string, d
 	if err := s.Events.Write(ctx, nil, events.Event{
 		Actor: events.System(), SubjectType: "node", SubjectID: n.ID.String(), ClusterID: n.ClusterID, Action: action, Payload: p,
 	}); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 

@@ -152,7 +152,7 @@ func networkHint(ip string, firewalls []protocol.OPNsenseFacts, past []pastTarge
 			}
 			used[vp.Addr().String()] = true
 			if h.Gateway == "" && (v.Mode == "" || v.Mode == "carp") {
-				// Bij een CARP-cluster is het VIP de gateway (.1 bij Jonas).
+				// Bij een CARP-cluster is het VIP de gateway (meestal .1).
 				h.Gateway, h.Source["gateway"] = vp.Addr().String(), "firewall"
 			}
 		}

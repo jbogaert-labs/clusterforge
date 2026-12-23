@@ -27,13 +27,13 @@ func TestKubernetesScore(t *testing.T) {
 	// shop/db met één pod, postgres:latest, een volume en vier herstarts.
 	fake.Add(
 		kubefake.Namespace("shop"),
-		kubefake.Deployment(kubefake.WorkloadSpec{Namespace: "shop", Name: "api", Image: "ghcr.io/jonas/api:2.1.0", Replicas: 2, Ready: 2}),
+		kubefake.Deployment(kubefake.WorkloadSpec{Namespace: "shop", Name: "api", Image: "ghcr.io/morgan/api:2.1.0", Replicas: 2, Ready: 2}),
 		kubefake.Pod(kubefake.PodSpec{
-			Namespace: "shop", Name: "api-5f6-a", Node: "leren-worker-01", Image: "ghcr.io/jonas/api:2.1.0", OwnerKind: "ReplicaSet", OwnerName: "api-5f6",
+			Namespace: "shop", Name: "api-5f6-a", Node: "leren-worker-01", Image: "ghcr.io/morgan/api:2.1.0", OwnerKind: "ReplicaSet", OwnerName: "api-5f6",
 			Memory: "256Mi",
 		}),
 		kubefake.Pod(kubefake.PodSpec{
-			Namespace: "shop", Name: "api-5f6-b", Node: "leren-server-01", Image: "ghcr.io/jonas/api:2.1.0", OwnerKind: "ReplicaSet", OwnerName: "api-5f6",
+			Namespace: "shop", Name: "api-5f6-b", Node: "leren-server-01", Image: "ghcr.io/morgan/api:2.1.0", OwnerKind: "ReplicaSet", OwnerName: "api-5f6",
 			Memory: "256Mi", Restarts: 1, LastReason: "OOMKilled",
 		}),
 		kubefake.StatefulSet(kubefake.WorkloadSpec{Namespace: "shop", Name: "db", Image: "postgres:latest", Replicas: 1, Ready: 1}),
@@ -205,7 +205,7 @@ func TestKubernetesScore(t *testing.T) {
 		"k3s `v1.35.9`", "Kubernetes 1.35 krijgt updates tot februari 2027", "`https://10.0.40.100:6443`, via het VIP",
 		"| **leren-server-01** | server | leren-server-01 | 10.0.40.11 | `v1.35.9` |", "| **leren-worker-02** | worker |",
 		"Eigen namespaces: `demo` en `shop`.",
-		"| **shop/db** | StatefulSet | 1 | `postgres:latest` |", "| **shop/api** | Deployment | 2 | `ghcr.io/jonas/api:2.1.0` |", "`coredns`",
+		"| **shop/db** | StatefulSet | 1 | `postgres:latest` |", "| **shop/api** | Deployment | 2 | `ghcr.io/morgan/api:2.1.0` |", "`coredns`",
 		"shop.lab.thuis", "Ingress shop/api", "Service `api`, poort 80", "Service kube-system/traefik",
 		"| **shop/data-db-0** | local-path | 5Gi | op leren-worker-01 in `/var/lib/rancher/k3s/storage/pvc-3f1c_shop_data-db-0` | db-0 |",
 		"Een claim zonder klasse krijgt `local-path`.",

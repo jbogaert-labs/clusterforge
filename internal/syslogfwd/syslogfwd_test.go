@@ -21,11 +21,11 @@ import (
 func TestFormat(t *testing.T) {
 	ip := "10.0.0.9"
 	e := audit.Entry{ID: 42, Ts: time.Date(2026, 11, 30, 20, 1, 2, 3000, time.UTC), Action: "auth.login_failed", Category: "security",
-		Summary: `Mislukte inlogpoging voor "jonas"`, Actor: audit.Actor{Type: "user", Name: `ja]n"\x`}, IP: &ip,
+		Summary: `Mislukte inlogpoging voor "morgan"`, Actor: audit.Actor{Type: "user", Name: `ja]n"\x`}, IP: &ip,
 		Cluster: &audit.Ref{Name: "Web"}}
 	got := Format(e, 16, "cf 01")
 	want := `<132>1 2026-11-30T20:01:02.000003Z cf01 clusterforge - auth.login_failed [clusterforge@32473 id="42" category="security" actor_type="user" actor="ja\]n\"\\x" cluster="Web" ip="10.0.0.9"] ` +
-		"\ufeff" + `Mislukte inlogpoging voor "jonas"`
+		"\ufeff" + `Mislukte inlogpoging voor "morgan"`
 	if got != want {
 		t.Fatalf("\n got %s\nwant %s", got, want)
 	}
@@ -174,10 +174,10 @@ func TestForward(t *testing.T) {
 	}
 	// Testbericht naar een nieuwe server.
 	g := newFakeSyslog(t)
-	if err := s.Test(ctx, Settings{Address: g.ln.Addr().String(), Facility: 16}, "jonas"); err != nil {
+	if err := s.Test(ctx, Settings{Address: g.ln.Addr().String(), Facility: 16}, "morgan"); err != nil {
 		t.Fatal(err)
 	}
-	if m := g.wait(t, 1); !strings.Contains(m[0], "Testbericht van ClusterForge") || !strings.Contains(m[0], `actor="jonas"`) {
+	if m := g.wait(t, 1); !strings.Contains(m[0], "Testbericht van ClusterForge") || !strings.Contains(m[0], `actor="morgan"`) {
 		t.Fatalf("test: %q", m)
 	}
 	// Naar de nieuwe server: wat wachtte, gaat mee, en de fout is weg.

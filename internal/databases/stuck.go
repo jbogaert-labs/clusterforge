@@ -1,6 +1,6 @@
 package databases
 
-// Een vastgelopen MariaDB zelf herstellen (opdracht Jonas 1/12). Op 1/12
+// Een vastgelopen MariaDB zelf herstellen. Op 1/12
 // bleef mariadb-upgrade op zabbix-server-01 vijf uur hangen op een metadata
 // lock die de applier van Galera vasthield: de node bleef Joined, de
 // wachtrij liep op, flow control legde het hele cluster stil. ClusterForge

@@ -239,7 +239,7 @@ func TestCameraRole(t *testing.T) {
 	}
 }
 
-// TestBaseFromAlias (8/12): Docker Hub op AWS roteert; wat Jonas in
+// TestBaseFromAlias (8/12): Docker Hub op AWS roteert; wat Morgan in
 // CT_basis_extern zet (vaste IP's, netten, geneste aliassen, namen), neemt
 // de basis over.
 func TestBaseFromAlias(t *testing.T) {

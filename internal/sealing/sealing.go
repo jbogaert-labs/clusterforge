@@ -141,9 +141,9 @@ func (s *Sealer) Sweep(ctx context.Context, log *slog.Logger) {
 	for _, w := range sweeps {
 		n, err := w.fn(ctx)
 		if err != nil && ctx.Err() == nil {
-			log.Warn("geheimen in de database versleutelen", "what", w.name, "err", err)
+			log.Warn("encrypting secrets in the database", "what", w.name, "err", err)
 		} else if n > 0 {
-			log.Info("geheimen in de database versleuteld met de masterkey", "what", w.name, "count", n)
+			log.Info("secrets in the database encrypted with the master key", "what", w.name, "count", n)
 		}
 	}
 }
@@ -158,7 +158,7 @@ func (s *Sealer) Run(ctx context.Context, pool *pgxpool.Pool, log *slog.Logger) 
 		wait := time.Hour
 		if !s.on.Load() {
 			if from, err := s.from(ctx, pool); err != nil {
-				log.Warn("begin van het versleutelen lezen", "err", err)
+				log.Warn("reading the encryption start", "err", err)
 			} else if d := time.Until(from); d > 0 {
 				wait = min(wait, d+time.Second)
 			} else {

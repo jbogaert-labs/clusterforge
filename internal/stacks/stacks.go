@@ -187,7 +187,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, clusterID uuid.
 	}
 	cid := clusterID
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "docker_stack", SubjectID: subject, ClusterID: &cid, Action: action, Payload: payload}); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 

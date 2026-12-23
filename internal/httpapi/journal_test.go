@@ -84,7 +84,7 @@ func TestJournal(t *testing.T) {
 	start := time.Now().Add(-time.Hour).Local()
 	history := "Start-Date: " + start.Format("2006-01-02  15:04:05") + "\n" +
 		"Commandline: apt-get install --only-upgrade nginx\n" +
-		"Requested-By: jonas (1000)\n" +
+		"Requested-By: morgan (1000)\n" +
 		"Upgrade: nginx:amd64 (1.24.0-1, 1.24.0-2)\n" +
 		"End-Date: " + start.Add(5*time.Second).Format("2006-01-02  15:04:05") + "\n\n"
 	var root string
@@ -104,7 +104,7 @@ func TestJournal(t *testing.T) {
 		return findChange(got.Changes, "package", "upgrade") != nil
 	})
 	pkg := findChange(got.Changes, "package", "upgrade")
-	if pkg.Summary != "nginx bijgewerkt van 1.24.0-1 naar 1.24.0-2 (jonas)" || pkg.Source != "agent" || pkg.Hostname != "web-01" ||
+	if pkg.Summary != "nginx bijgewerkt van 1.24.0-1 naar 1.24.0-2 (morgan)" || pkg.Source != "agent" || pkg.Hostname != "web-01" ||
 		pkg.Detail["via"] != "apt-get" || pkg.Ts.Sub(start).Abs() > 2*time.Second {
 		t.Fatalf("pakket: %+v", pkg)
 	}

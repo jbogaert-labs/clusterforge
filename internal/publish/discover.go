@@ -21,7 +21,7 @@ import (
 func (s *Service) refreshServices(ctx context.Context) (offline bool) {
 	nodes, err := s.nodes(ctx)
 	if err != nil {
-		s.log.Warn("publicatie: nodes lezen", "err", err)
+		s.log.Warn("publishing: reading nodes", "err", err)
 		return false
 	}
 	var offMu sync.Mutex
@@ -58,7 +58,7 @@ func (s *Service) refreshServices(ctx context.Context) (offline bool) {
 			if _, err := s.pool.Exec(ctx, `INSERT INTO publish_services (node_id, services, error, checked_at) VALUES ($1, $2, $3, now())
 				ON CONFLICT (node_id) DO UPDATE SET services = CASE WHEN EXCLUDED.error = '' THEN EXCLUDED.services ELSE publish_services.services END,
 				error = EXCLUDED.error, checked_at = now()`, n.ID, data, msg); err != nil {
-				s.log.Warn("publicatie: diensten bewaren", "node", n.Hostname, "err", err)
+				s.log.Warn("publishing: saving services", "node", n.Hostname, "err", err)
 			}
 		}(n)
 	}

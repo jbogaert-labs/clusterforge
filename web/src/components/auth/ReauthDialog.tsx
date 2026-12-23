@@ -12,7 +12,7 @@ export type ReauthMessage = { type: "cf-oidc-reauth"; ok: boolean; error?: strin
 // ReauthDialog vraagt een gevoelige wijziging te bevestigen als de sessie via
 // Authentik loopt en de laatste aanmelding meer dan 5 minuten oud is. Lokaal
 // bevestigen met het ClusterForge-wachtwoord of de TOTP-code kan altijd, ook
-// als Authentik plat ligt (opdracht Jonas 7/12: alles werkt standalone);
+// als Authentik plat ligt;
 // opnieuw aanmelden bij Authentik is een extra mogelijkheid. Het venster van
 // Authentik opent pas na een klik: anders houdt de pop-upblokkering het
 // tegen. Daarna gaat de wijziging vanzelf door.

@@ -17,7 +17,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 )
 
-// De AI-CVE-check (plugin ai-diagnose, Jonas 13/12). Kwetsbaarheden vindt
+// De AI-CVE-check (plugin ai-diagnose). Kwetsbaarheden vindt
 // de CVE's zelf (Debian Security Tracker en KEV voor apt, Trivy voor de
 // images en de app-mappen, de netwerkscan, de pentest). De AI weegt elke
 // open bevinding in deze opstelling: is ze uit te buiten (poort open,
@@ -28,7 +28,7 @@ import (
 // fix een gewone update (rolling per cluster, snapshot vooraf, één lid
 // tegelijk, terugdraaien bij een fout) via hetzelfde voorstel en dezelfde
 // vangrails als elke andere fix van de AI. Proxmox-hosts, PBS, OPNsense
-// en TrueNAS blijven van Jonas: daar alleen het advies.
+// en TrueNAS blijven van de beheerder: daar alleen het advies.
 
 // CVE-soorten van een fix.
 const (

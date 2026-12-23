@@ -1,4 +1,4 @@
-// Package locale houdt de taal bij (meertaligheid, Jonas 13/12): de
+// Package locale houdt de taal bij (meertaligheid): de
 // standaardtaal van de installatie en per gebruiker een eigen keuze. De
 // teksten zelf staan in de vertaalbestanden van de webinterface
 // (web/src/locales/<taal>.json); een taal erbij is een bestand erbij en

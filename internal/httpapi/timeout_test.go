@@ -45,14 +45,14 @@ func lockTable(t *testing.T, e *testEnv, table string) {
 
 func TestLoginTimesOutInsteadOfHanging(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	logs := &lockedBuffer{}
 	e.api.log = slog.New(slog.NewTextHandler(logs, nil))
 	e.api.loginTimeout = 500 * time.Millisecond
 	lockTable(t, e, "users")
 
 	start := time.Now()
-	status, _, er := e.client().login("jonas", "een-lang-wachtwoord", "")
+	status, _, er := e.client().login("morgan", "een-lang-wachtwoord", "")
 	if status != 503 || er.Code != "timeout" {
 		t.Fatalf("login bij een vastzittende database: %d %q, verwacht 503 timeout", status, er.Code)
 	}
@@ -66,9 +66,9 @@ func TestLoginTimesOutInsteadOfHanging(t *testing.T) {
 
 func TestSessionCheckTimesOutInsteadOfHanging(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	c := e.client()
-	if s, _, _ := c.login("jonas", "een-lang-wachtwoord", ""); s != 200 {
+	if s, _, _ := c.login("morgan", "een-lang-wachtwoord", ""); s != 200 {
 		t.Fatalf("login: %d", s)
 	}
 	logs := &lockedBuffer{}

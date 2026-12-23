@@ -124,6 +124,7 @@ func Script(p Plan) string {
 	} else {
 		w("if systemctl list-unit-files crowdsec-firewall-bouncer.service >/dev/null 2>&1; then systemctl disable --now crowdsec-firewall-bouncer >/dev/null 2>&1 || true; fi")
 	}
+	writeAllowlist(&b, p.Whitelist)
 	w("# Na het toepassen: nginx moet nog altijd door nginx -t.")
 	w("cf_nginx_guard")
 	w("")
@@ -277,4 +278,47 @@ func RemoveScript() string {
 		"nft delete table ip6 crowdsec6 2>/dev/null || true",
 		`echo "CrowdSec is verwijderd."`,
 	}, "\n") + "\n"
+}
+
+// allowlistName is the allowlist ClusterForge keeps in the local API.
+const allowlistName = "clusterforge"
+
+// writeAllowlist keeps the whitelist also as an allowlist in the local API
+// of CrowdSec (cscli allowlists, CrowdSec 1.6.6 and later). The parser
+// whitelist only covers what this node detects itself; an allowlist also
+// drops these addresses from imported blocklists and from the community
+// blocklist, and cscli refuses a manual ban on them. An older CrowdSec
+// without allowlists keeps only the parser whitelist.
+//
+// A list someone made by hand with only addresses that ClusterForge now
+// covers is taken over: it is removed once the list of ClusterForge holds
+// all of them. A list with other addresses, or one the Console manages,
+// stays as it is.
+func writeAllowlist(b *strings.Builder, list []string) {
+	w := func(format string, args ...any) { fmt.Fprintf(b, format+"\n", args...) }
+	w("")
+	w(`echo "== Allowlist"`)
+	w("if cscli allowlists list >/dev/null 2>&1; then")
+	w("  AL=%s", allowlistName)
+	w("  AL_WANT=%q", strings.Join(list, " "))
+	w("  cf_al_values() { cscli allowlists inspect \"$1\" -o json 2>/dev/null | grep -o '\"value\": *\"[^\"]*\"' | sed 's/.*\"\\([^\"]*\\)\"$/\\1/' || true; }")
+	w("  cscli allowlists inspect \"$AL\" >/dev/null 2>&1 || cscli allowlists create \"$AL\" -d 'ClusterForge: never banned (own networks and CDN)' >/dev/null")
+	w("  AL_HAVE=\" $(cf_al_values \"$AL\" | tr '\\n' ' ') \"")
+	w("  for v in $AL_WANT; do case \"$AL_HAVE\" in *\" $v \"*) ;; *) cscli allowlists add \"$AL\" \"$v\" -d 'ClusterForge' >/dev/null && echo \"  + $v\" ;; esac; done")
+	w("  for v in $AL_HAVE; do case \" $AL_WANT \" in *\" $v \"*) ;; *) cscli allowlists remove \"$AL\" \"$v\" >/dev/null && echo \"  - $v\" ;; esac; done")
+	w("  # Own lists whose addresses ClusterForge now covers are taken over.")
+	w("  for l in $(cscli allowlists list -o json 2>/dev/null | grep -o '\"name\": *\"[^\"]*\"' | sed 's/.*\"\\([^\"]*\\)\"$/\\1/'); do")
+	w("    [ \"$l\" = \"$AL\" ] && continue")
+	w("    if cscli allowlists inspect \"$l\" -o json 2>/dev/null | grep -q '\"console_managed\": *true'; then continue; fi")
+	w("    vals=$(cf_al_values \"$l\" | tr '\\n' ' '); covered=1")
+	w("    for v in $vals; do case \" $AL_WANT \" in *\" $v \"*) ;; *) covered=\"\" ;; esac; done")
+	w("    if [ -n \"$covered\" ] && [ -n \"${vals// /}\" ]; then")
+	w("      cscli allowlists delete \"$l\" >/dev/null && echo \"  allowlist $l taken over: all its addresses are in $AL\"")
+	w("    else")
+	w("      echo \"  allowlist $l kept (own addresses)\"")
+	w("    fi")
+	w("  done")
+	w("else")
+	w(`  echo "  this CrowdSec has no allowlists yet (from 1.6.6): only the parser whitelist"`)
+	w("fi")
 }

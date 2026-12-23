@@ -39,7 +39,7 @@ func (s *Service) SyncAll(ctx context.Context) {
 	conns, err := s.q.ListProxmoxConnections(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
-			s.log.Error("Proxmox-verbindingen ophalen", "err", err)
+			s.log.Error("fetching Proxmox connections", "err", err)
 		}
 		return
 	}
@@ -84,7 +84,7 @@ func (s *Service) Sync(ctx context.Context, id uuid.UUID) error {
 		// wat er in Proxmox zelf gebeurde.
 		var terr error
 		if tasks, terr = api.Tasks(ctx); terr != nil && ctx.Err() == nil {
-			s.log.Warn("Proxmox-taken lezen mislukt", "proxmox", conn.Name, "err", terr)
+			s.log.Warn("reading Proxmox tasks failed", "proxmox", conn.Name, "err", terr)
 		}
 	}
 	if err != nil {
@@ -96,7 +96,7 @@ func (s *Service) Sync(ctx context.Context, id uuid.UUID) error {
 	}
 	changed, err := s.save(ctx, conn, v, res, tasks)
 	if err != nil {
-		s.log.Error("Proxmox-sync bewaren", "proxmox", conn.Name, "err", err)
+		s.log.Error("saving the Proxmox sync", "proxmox", conn.Name, "err", err)
 		return err
 	}
 	if changed && s.Changed != nil {
@@ -116,14 +116,14 @@ func (s *Service) saveError(ctx context.Context, conn store.ProxmoxConnection, s
 		if conn.LastError != "" {
 			return nil
 		}
-		s.log.Warn("Proxmox-sync mislukt", "proxmox", conn.Name, "err", syncErr)
+		s.log.Warn("Proxmox sync failed", "proxmox", conn.Name, "err", syncErr)
 		return s.ev.Write(ctx, q, events.Event{
 			Actor: events.System(), SubjectType: "proxmox", SubjectID: conn.ID.String(), Action: "proxmox.sync_failed",
 			Payload: map[string]any{"name": conn.Name, "error": msg},
 		})
 	})
 	if err != nil {
-		s.log.Error("Proxmox-syncfout bewaren", "proxmox", conn.Name, "err", err)
+		s.log.Error("saving the Proxmox sync error", "proxmox", conn.Name, "err", err)
 	}
 }
 

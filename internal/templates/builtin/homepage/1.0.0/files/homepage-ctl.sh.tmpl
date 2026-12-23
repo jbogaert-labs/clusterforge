@@ -1096,7 +1096,7 @@ mappen() {
   return 0
 }
 
-# voor_update (backlog 276, Jonas 1/12): een dump van de database van het
+# voor_update (backlog 276): een dump van de database van het
 # cluster vóór een nieuwe versie, in $BACKUPS/cf-voor-update (niet tussen de
 # dagelijkse dumps van de homepage, die hun eigen opruiming hebben). Elke
 # node maakt er een voor hij bouwt; lukt ze niet, dan bouwt hij niet.
@@ -1247,7 +1247,7 @@ bouwen() {
     esac
     mig_voor=$(migratie)
   fi
-  # Jonas 1/12: een nieuwe versie pas na een geslaagde back-up.
+  # een nieuwe versie pas na een geslaagde back-up.
   if [ -n "$prev" ] && [ "$prev" != "$commit" ]; then
     voor_update
   fi

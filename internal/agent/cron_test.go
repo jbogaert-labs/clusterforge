@@ -33,7 +33,7 @@ func cronHost(t *testing.T, now time.Time, journal *string) *Collector {
 	writeTree(t, root, map[string]string{
 		"/etc/crontab": "SHELL=/bin/sh\nPATH=/usr/local/sbin:/usr/bin\n# m h dom mon dow user\tcommand\n" +
 			"17 *\t* * *\troot\tcd / && run-parts --report /etc/cron.hourly\n",
-		"/etc/cron.d/galera-bootstrap":  "# oude cron van Jonas\n*/5 * * * * root /usr/local/bin/galera-check.sh >/dev/null 2>&1\n",
+		"/etc/cron.d/galera-bootstrap":  "# oude cron van Morgan\n*/5 * * * * root /usr/local/bin/galera-check.sh >/dev/null 2>&1\n",
 		"/etc/cron.d/nextcloud-sync":    "MAILTO=\"\"\n0 */6 * * * root rsync -a --delete /var/www/nextcloud/data/ root@192.168.10.187:/var/www/nextcloud/data/\n",
 		"/etc/cron.d/e2scrub_all":       "30 3 * * 0 root test -e /run/systemd/system || SERVICE_MODE=1 /usr/lib/x86_64-linux-gnu/e2fsprogs/e2scrub_all_cron\n",
 		"/etc/cron.d/oud.dpkg-old":      "* * * * * root /bin/false\n",

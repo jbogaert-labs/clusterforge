@@ -28,10 +28,10 @@ func TestSetAccountNote(t *testing.T) {
 	if s := c.do("PUT", url, map[string]any{"note": strings.Repeat("é", 501)}, &er); s != http.StatusBadRequest {
 		t.Fatalf("te lang: %d %+v", s, er)
 	}
-	if s := c.do("PUT", url, map[string]any{"note": "  Test-kijker van Jonas  "}, &er); s != http.StatusNoContent {
+	if s := c.do("PUT", url, map[string]any{"note": "  Test-kijker van Morgan  "}, &er); s != http.StatusNoContent {
 		t.Fatalf("notitie: %d %+v", s, er)
 	}
-	if s := c.do("PUT", url, map[string]any{"note": "Test-kijker van Jonas"}, &er); s != http.StatusNoContent {
+	if s := c.do("PUT", url, map[string]any{"note": "Test-kijker van Morgan"}, &er); s != http.StatusNoContent {
 		t.Fatalf("zelfde notitie: %d %+v", s, er)
 	}
 	var list struct {
@@ -46,7 +46,7 @@ func TestSetAccountNote(t *testing.T) {
 	found := false
 	for _, a := range list.Items {
 		if a.Username == "piet" {
-			found = a.Note == "Test-kijker van Jonas"
+			found = a.Note == "Test-kijker van Morgan"
 		}
 	}
 	if !found {

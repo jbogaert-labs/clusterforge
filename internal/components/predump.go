@@ -12,7 +12,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
-// Dump vooraf (plugin veiligheidskopie, Jonas 7/12): vóór een update met
+// Dump vooraf (plugin veiligheidskopie): vóór een update met
 // een mogelijke databasemigratie een dump van elke database van het
 // cluster, met dezelfde dumps als de nachtelijke (zelfde map, zelfde
 // controle, zelfde opruimen na de bewaardagen), maar met trigger

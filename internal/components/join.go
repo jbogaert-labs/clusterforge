@@ -1,7 +1,7 @@
 package components
 
 // Een node toevoegen aan een database die draait: een nieuwe node van het
-// cluster, ook een CT die Jonas zelf maakte, krijgt het onderdeel en sluit
+// cluster, ook een CT die de beheerder zelf maakte, krijgt het onderdeel en sluit
 // aan. Het is een nieuwe revisie met de node erbij, die de gewone taak
 // toepast; de andere nodes herstarten daarbij niet.
 //

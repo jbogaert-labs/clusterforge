@@ -186,7 +186,7 @@ roles:
 	}
 }
 
-// TestVersionParamsRebuild (Jonas 1/12, backlog 274): een versie van een
+// TestVersionParamsRebuild: een versie van een
 // app-recept wijzigen moet bij Toepassen bouwen en herstarten, node per
 // node. Zonder rebuild neemt het plan alleen de gewijzigde bestanden mee
 // (bij cssthema en VaultX alleen de VERSION-regel). Een uitzondering staat

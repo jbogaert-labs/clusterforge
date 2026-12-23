@@ -13,7 +13,7 @@ import (
 // naam opvraagt, kreeg de "Congratulations"-pagina van NPM, zonder https,
 // zonder clickjacking-header, CSP, nosniff of Referrer-Policy. Met "444"
 // sluit nginx zo'n verbinding zonder antwoord, op 80 en op 443. Een eigen
-// keuze van Jonas (redirect of eigen html) blijft staan; alleen de
+// keuze van de beheerder (redirect of eigen html) blijft staan; alleen de
 // standaardpagina's van NPM worden 444.
 
 // DefaultSite is wat NPM toont voor een onbekende host.
@@ -43,10 +43,10 @@ func (s *Service) ensureDefaultSite(ctx context.Context, st Settings) {
 		if err != nil {
 			msg = err.Error()
 		}
-		s.log.Warn("NPM-standaardsite op 444 zetten", "node", node.Hostname, "err", msg)
+		s.log.Warn("setting the NPM default site to 444", "node", node.Hostname, "err", msg)
 		return
 	}
-	s.log.Info("NPM-standaardsite op 444 gezet", "node", node.Hostname, "was", cur.Value)
+	s.log.Info("NPM default site set to 444", "node", node.Hostname, "was", cur.Value)
 	if s.ev != nil {
 		_ = s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "publish", SubjectID: "npm",
 			Action: "publish.default_site", Payload: map[string]any{"node": node.Hostname, "was": cur.Value, "now": DefaultSite}})

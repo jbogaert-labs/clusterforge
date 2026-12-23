@@ -15,7 +15,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 )
 
-// Vangrails (Jonas 13/12: "is krachtig platform kan alles platleggen").
+// Vangrails.
 // De AI leest alleen en stelt voor; een beheerder drukt op Ja. Ook dan
 // houden deze grenzen een fix tegen, voor elke bron (assistent, scan,
 // diagnose, AI-API):
@@ -214,8 +214,8 @@ func (s *Service) checkAction(ctx context.Context, a Action) error {
 		return err
 	}
 	if disruptive(spec, a) {
-		// Proxmox-hosts, PBS, OPNsense en TrueNAS beheert Jonas zelf: daar
-		// alleen voorstellen, nooit een fix van de AI (Jonas 13/12).
+		// Proxmox-hosts, PBS, OPNsense en TrueNAS beheer je zelf: daar
+		// alleen voorstellen, nooit een fix van de AI.
 		var host, kind string
 		err := s.pool.QueryRow(ctx, `SELECT n.hostname, `+hostKindSQL+` AS kind FROM nodes n LEFT JOIN node_facts nf ON nf.node_id = n.id
 			WHERE (n.id = ANY($1) OR ($2::uuid IS NOT NULL AND $3 AND n.cluster_id = $2)) AND n.lifecycle::text <> 'decommissioned'

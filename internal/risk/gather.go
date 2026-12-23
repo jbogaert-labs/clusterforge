@@ -227,7 +227,7 @@ func (s *Service) gather(ctx context.Context, now time.Time) (world, error) {
 			if ctx.Err() != nil {
 				return w, err
 			}
-			s.log.Warn("SPOF's rekenen voor de score mislukt", "err", err)
+			s.log.Warn("computing SPOFs for the score failed", "err", err)
 		}
 	}
 	if w.platform.StaleLinks, err = s.staleLinks(ctx, now); err != nil {
@@ -447,7 +447,7 @@ func (s *Service) nodeMetrics(ctx context.Context, now time.Time) (map[uuid.UUID
 		m, err := s.metrics.Risk(ctx, now)
 		if err != nil {
 			if s.metricsErr == nil {
-				s.log.Warn("risicoqueries in VictoriaMetrics mislukt", "err", err)
+				s.log.Warn("risk queries in VictoriaMetrics failed", "err", err)
 			}
 			s.metricsCache, s.metricsErr = nil, err
 		} else {
@@ -467,7 +467,7 @@ func (s *Service) backupInputs(ctx context.Context) (map[uuid.UUID][]BackupInput
 	}
 	ov, err := s.backups.Overview(ctx)
 	if err != nil {
-		s.log.Warn("back-ups lezen voor de score mislukt", "err", err)
+		s.log.Warn("reading backups for the score failed", "err", err)
 		return out, verified
 	}
 	for _, it := range ov.Items {

@@ -2,7 +2,7 @@ package protocol
 
 import "time"
 
-// Databasebeheer (plugin databasebeheer, Jonas 19/12): een eigen query in
+// Databasebeheer (plugin databasebeheer): een eigen query in
 // een database van een cluster, zoals in DBeaver. De server laat de agents
 // van de datanodes eerst afspreken wie uitvoert (de Synced node met het VIP
 // bij Galera, de primary bij Patroni), stuurt de query naar die agent, en

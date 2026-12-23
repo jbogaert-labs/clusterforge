@@ -38,7 +38,7 @@ const examples = [
   tr("p.ai.wat_gebeurt_er_als_de"),
 ];
 
-// De AI-assistent (plugin ai, Jonas 7/12): vragen over ClusterForge aan het
+// De AI-assistent (plugin ai): vragen over ClusterForge aan het
 // lokale model. Het antwoord komt als het GPU-venster open is; voorstellen
 // voor acties gebeuren pas na bevestiging door een beheerder.
 function AiInner() {

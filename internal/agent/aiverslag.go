@@ -1,6 +1,6 @@
 package agent
 
-// Fase 38: cf-agent op de machine van AI-verslag (Jonas' OPNsense-analyse,
+// Fase 38: cf-agent op de machine van AI-verslag (de eigen OPNsense-analyse,
 // een FastAPI-dienst op 127.0.0.1:8088). Net als bij PBS en TrueNAS geeft
 // de agent de lokale API door; welke paden de GUI gebruikt, beslist de
 // server (internal/aiverslag).

@@ -14,7 +14,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/locale"
 )
 
-// Instellingen → Crashreporter (Jonas 19/12): de fouten en panics van de
+// Instellingen → Crashreporter: de fouten en panics van de
 // server bekijken, de reporter instellen, een rapport exporteren en een
 // bug melden op GitHub. Alleen beheerders: de meldingen kunnen namen en
 // paden uit de omgeving bevatten.
@@ -176,7 +176,7 @@ func (s *Server) ExportCrashReports(w http.ResponseWriter, r *http.Request, para
 func (s *Server) crashEvent(r *http.Request, actor events.Actor, action string, payload map[string]any) {
 	if err := s.ev.Write(r.Context(), nil, events.Event{Actor: actor, SubjectType: "server", SubjectID: "clusterforge",
 		Action: action, Payload: payload}); err != nil {
-		s.log.Warn("logboek schrijven mislukt", "err", err)
+		s.log.Warn("writing the audit log failed", "err", err)
 	}
 }
 

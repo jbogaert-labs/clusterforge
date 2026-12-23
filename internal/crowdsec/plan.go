@@ -13,14 +13,14 @@ import (
 )
 
 // DefaultWhitelist zijn de netwerken die CrowdSec nooit bant: de eigen
-// netwerken, zodat een proxy, een clusternode of Jonas' pc nooit geband
+// netwerken, zodat een proxy, een clusternode of de pc van de beheerder nooit geband
 // wordt.
 var DefaultWhitelist = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "::1/128", "fc00::/7"}
 
-// NodeConfig is wat Jonas per node instelt.
+// NodeConfig is wat de beheerder per node instelt.
 type NodeConfig struct {
 	Bouncer bool
-	// Extra zijn profielen die Jonas zelf aanzet; Disabled die hij uitzet.
+	// Extra zijn profielen die de beheerder zelf aanzet; Disabled die hij uitzet.
 	Extra    []string
 	Disabled []string
 	// Peers zijn profielen die op een andere node van hetzelfde cluster
@@ -132,7 +132,9 @@ func (p Plan) hash() string {
 	// v3 (7/12): de api_url van de bouncer volgt de poort van de lokale API
 	// (#665). Nodes die al toegepast waren, ook de Proxmox-hosts, kregen die
 	// fix nooit en hielden :8080; met v3 past elke node één keer opnieuw toe.
-	_, _ = fmt.Fprintf(h, "v3\nbouncer=%v\n", p.Bouncer)
+	// v4: the whitelist is also an allowlist in the local API, so it also
+	// holds for imported blocklists; every node applies once more.
+	_, _ = fmt.Fprintf(h, "v4\nbouncer=%v\n", p.Bouncer)
 	for _, c := range p.Collections {
 		_, _ = fmt.Fprintf(h, "col %s\n", c)
 	}

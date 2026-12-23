@@ -6,7 +6,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/notify"
 )
 
-// De vaste prioriteitentabel (plan Jonas 8/12), dezelfde voor alle apps:
+// De vaste prioriteitentabel dezelfde voor alle apps:
 //
 //	5 dienst plat of dataverlies (ook 's nachts met geluid)
 //	4 degraded of back-up mislukt

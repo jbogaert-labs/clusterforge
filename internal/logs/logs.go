@@ -509,6 +509,6 @@ func (s *Service) event(ctx context.Context, actor events.Actor, v View, action 
 	}
 	payload := map[string]any{"name": v.Name, "sources": len(v.Sources)}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "log_view", SubjectID: v.ID.String(), ClusterID: v.ClusterID, Action: action, Payload: payload}); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }

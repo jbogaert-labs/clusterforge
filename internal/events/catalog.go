@@ -221,6 +221,8 @@ var Known = map[string]Spec{
 	"crowdsec.console_enrolled":      {CategorySecurity, "Node aangemeld bij de CrowdSec Console"},
 	"crowdsec.console_enroll_failed": {CategorySecurity, "Aanmelden bij de CrowdSec Console mislukt"},
 	"crowdsec.console_off_changed":   {CategorySecurity, "CrowdSec Console losgekoppeld of weer toegelaten"},
+	"crowdsec.edge_changed":          {CategorySecurity, "Blokkeren op echt bezoekersadres aan- of uitgezet"},
+	"crowdsec.edge_failed":           {CategorySecurity, "Blokkeerbestand voor NPM niet bijgewerkt"},
 	"crowdsec.console_disconnected":  {CategorySecurity, "CrowdSec Console uitgezet op node"},
 	"crowdsec.list_changed":          {CategorySecurity, "Centrale blocklist gewijzigd"},
 	"crowdsec.list_rolled_back":      {CategorySecurity, "Centrale blocklist teruggedraaid"},
@@ -274,13 +276,15 @@ var Known = map[string]Spec{
 	"security.scan_failed":        {CategorySecurity, "Netwerkscan mislukt"},
 	"security.scanner_linked":     {CategorySecurity, "Scannercontainer gekoppeld"},
 
-	"job.queued":           {CategoryJobs, "Taak aangevraagd"},
-	"job.succeeded":        {CategoryJobs, "Taak gelukt"},
-	"job.failed":           {CategoryJobs, "Taak mislukt"},
-	"job.canceled":         {CategoryJobs, "Taak geannuleerd"},
-	"job.cancel_requested": {CategoryJobs, "Annuleren van taak gevraagd"},
-	"job.retried":          {CategoryJobs, "Taak opnieuw gestart"},
-	"job.gates_skipped":    {CategoryJobs, "Toch doorgaan: load-gate overgeslagen"},
+	"job.queued":             {CategoryJobs, "Taak aangevraagd"},
+	"jobs.cleaned":           {CategoryJobs, "Oude afgeronde taken opgeruimd"},
+	"jobs.retention_changed": {CategoryJobs, "Bewaartermijn van taken gewijzigd"},
+	"job.succeeded":          {CategoryJobs, "Taak gelukt"},
+	"job.failed":             {CategoryJobs, "Taak mislukt"},
+	"job.canceled":           {CategoryJobs, "Taak geannuleerd"},
+	"job.cancel_requested":   {CategoryJobs, "Annuleren van taak gevraagd"},
+	"job.retried":            {CategoryJobs, "Taak opnieuw gestart"},
+	"job.gates_skipped":      {CategoryJobs, "Toch doorgaan: load-gate overgeslagen"},
 
 	"agent.enrolled":                     {CategoryAgents, "Agent aangemeld"},
 	"agent.enroll_failed":                {CategoryAgents, "Aanmelding van agent geweigerd"},
@@ -464,7 +468,7 @@ var Known = map[string]Spec{
 	"truenas.call_requested":          {CategoryProxmox, "Actie op TrueNAS gevraagd"},
 	"aiverslag.call_requested":        {CategorySecurity, "Actie in AI-verslag gevraagd"},
 	"aiverslag.ext_install_requested": {CategorySecurity, "Koppeling ClusterForge in AI-verslag installeren gevraagd"},
-	// AI-assistent en AI-scan met het lokale model (plugin ai, Jonas 7/12)
+	// AI-assistent en AI-scan met het lokale model (plugin ai)
 	// en de toegang van de media-nodes tot Ollama (plugin ollama-toegang).
 	"ai.settings_updated":            {CategoryAssistant, "Instellingen van de AI (Ollama, model, GPU-vensters) gewijzigd"},
 	"ai.action_proposed":             {CategoryAssistant, "AI stelde een actie voor (wacht op bevestiging)"},
@@ -502,6 +506,7 @@ var Known = map[string]Spec{
 	"monitor.problem_map_saved":    {CategoryStatus, "Monitoring: probleemkoppeling bewaard"},
 	"monitor.problem_map_deleted":  {CategoryStatus, "Monitoring: probleemkoppeling verwijderd"},
 	"monitor.subnet_host_added":    {CategoryStatus, "Monitoring: host gevonden in subnet toegevoegd"},
+	"monitor.subnet_host_switched": {CategoryStatus, "Monitoring: subnetregel zette een host uit of aan"},
 	"monitor.agent_key_created":    {CategoryStatus, "Monitoring: sleutel monitoringagent gemaakt"},
 	"monitor.agent_key_deleted":    {CategoryStatus, "Monitoring: sleutel monitoringagent ingetrokken"},
 	"monitor.host_deleted":         {CategoryStatus, "Monitoring: host verwijderd"},
@@ -694,7 +699,7 @@ var Known = map[string]Spec{
 	"cluster.database_restarted":      {CategoryStatus, "Database op een node herstart"},
 	"cluster.database_failover":       {CategoryStatus, "Failover van de database"},
 	"cluster.database_state_transfer": {CategoryStatus, "Databasenode haalt data bij een andere"},
-	// Vastgelopen MariaDB zelf herstellen (opdracht Jonas 1/12).
+	// Vastgelopen MariaDB zelf herstellen.
 	"cluster.database_stuck":              {CategoryStatus, "MariaDB vastgelopen"},
 	"cluster.database_stuck_killed":       {CategoryStatus, "Vastgelopen MariaDB: query afgebroken"},
 	"cluster.database_stuck_restarted":    {CategoryStatus, "Vastgelopen MariaDB: herstart"},

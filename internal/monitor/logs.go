@@ -31,7 +31,7 @@ const PluginFirewallLogs = "firewall-logs"
 func (s *Service) QueryLogs(ctx context.Context, q LogQuery) ([]map[string]string, []string, error) {
 	nc := s.conn()
 	if nc == nil {
-		return nil, nil, invalid("geen proxy bereikbaar")
+		return nil, nil, ErrNoLogStore
 	}
 	ps, err := s.ListProxies(ctx)
 	if err != nil {
@@ -74,11 +74,15 @@ func (s *Service) QueryLogs(ctx context.Context, q LogQuery) ([]map[string]strin
 	}
 	wg.Wait()
 	if live == 0 {
-		return nil, nil, invalid("geen proxy bereikbaar")
+		return nil, nil, ErrNoLogStore
 	}
 	sort.Strings(errs)
 	return rows, errs, nil
 }
+
+// ErrNoLogStore: no monitoring proxy with log storage is reachable. The
+// log pages show an empty list with an explanation, not an error.
+var ErrNoLogStore = invalid("geen proxy bereikbaar")
 
 // logsDown is the error of a log item when no proxy could answer.
 type logsDown string
@@ -101,6 +105,8 @@ type FirewallQuery struct {
 
 // FirewallView is the firewall log page: the latest lines and what stands out.
 type FirewallView struct {
+	// NoStore: no proxy with log storage is reachable; the view is empty.
+	NoStore  bool                `json:"no_store,omitempty"`
 	From     time.Time           `json:"from"`
 	To       time.Time           `json:"to"`
 	Lines    []map[string]string `json:"lines"`
@@ -260,6 +266,10 @@ func (s *Service) FirewallLogs(ctx context.Context, q FirewallQuery) (FirewallVi
 	errSeen := map[string]bool{}
 	for _, p := range parts {
 		rows, errs, err := s.QueryLogs(ctx, LogQuery{Query: p.query, Start: v.From, End: v.To, Limit: p.limit})
+		if errors.Is(err, ErrNoLogStore) {
+			v.NoStore = true
+			return v, nil
+		}
 		if err != nil {
 			return v, err
 		}

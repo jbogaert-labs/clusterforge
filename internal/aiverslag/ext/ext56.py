@@ -1,5 +1,5 @@
 # ext56 — ClusterForge-koppeling (fase 38 van ClusterForge). AI-verslag krijgt context uit ClusterForge, zodat de AI weet welke
-#  adressen servers van Jonas zijn, in welk cluster en welke omgeving ze zitten, wanneer er gepland onderhoud is en wat ClusterForge
+#  adressen eigen servers zijn, in welk cluster en welke omgeving ze zitten, wanneer er gepland onderhoud is en wat ClusterForge
 #  er de laatste 24 uur aan veranderde. Zo geeft AI-verslag minder vals alarm bij een geplande herstart of failover, en kan het bij
 #  een storing zeggen "om 14:02 werd via ClusterForge de agent bijgewerkt".
 #
@@ -120,7 +120,7 @@ def regels(ctx, nu=None):
         naam = _s(n["naam"], 63)
         ips = [i for i in (n.get("ips") or []) if isinstance(i, str)][:6]
         cl, omg, rol = _s(n.get("cluster"), 60), _s(n.get("omgeving"), 12), _s(n.get("rol"), 60)
-        wat = f"{naam} ({', '.join(ips) or 'geen IP'}) is een server van Jonas, beheerd door ClusterForge"
+        wat = f"{naam} ({', '.join(ips) or 'geen IP'}) is een eigen server, beheerd door ClusterForge"
         if cl:
             wat += f": cluster {cl}" + (f" ({omg})" if omg else "")
         if rol:

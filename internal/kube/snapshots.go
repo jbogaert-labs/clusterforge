@@ -147,7 +147,7 @@ func (s *Service) syncSnapshots(ctx context.Context, clusterID uuid.UUID) {
 		return
 	}
 	if err := s.RefreshSnapshots(ctx, clusterID); err != nil && !errors.Is(err, ErrNotFound) {
-		s.log.Warn("etcd-snapshots lezen mislukt", "cluster", clusterID, "err", err)
+		s.log.Warn("reading etcd snapshots failed", "cluster", clusterID, "err", err)
 	}
 }
 

@@ -290,7 +290,7 @@ type CronEntry struct {
 	Unit        string `json:"unit,omitempty"`
 	Description string `json:"description,omitempty"`
 	// Package is het Debian-pakket waar het bestand bij hoort; leeg voor
-	// wat Jonas zelf maakte.
+	// wat de beheerder zelf maakte.
 	Package string `json:"package,omitempty"`
 	// Enabled is false voor een timer die niet aanstaat.
 	Enabled bool `json:"enabled"`

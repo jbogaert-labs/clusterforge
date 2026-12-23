@@ -329,8 +329,8 @@ func TestRealNPM(t *testing.T) {
 	for i := range 12 {
 		fake.addEvent("login_failed", "AnonymousUser", "203.0.113.9", now.Add(-time.Duration(30-i)*time.Minute), map[string]any{"username": "admin", "geo": map[string]any{"country": "NL"}})
 	}
-	fake.addEvent("login", "jonas", "198.51.100.7", now.Add(-5*time.Minute), nil)
-	fake.addEvent("authorize_application", "jonas", "198.51.100.7", now.Add(-4*time.Minute), map[string]any{"authorized_application": map[string]any{"name": "App"}})
+	fake.addEvent("login", "morgan", "198.51.100.7", now.Add(-5*time.Minute), nil)
+	fake.addEvent("authorize_application", "morgan", "198.51.100.7", now.Add(-4*time.Minute), map[string]any{"authorized_application": map[string]any{"name": "App"}})
 	var tv *TrafficView
 	deadline = time.Now().Add(30 * time.Second)
 	for {

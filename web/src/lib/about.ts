@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
-// Over & updates (plugin over-updates, Jonas 13/12).
+// Over & updates (plugin over-updates).
 export type AboutStatus = components["schemas"]["AboutStatus"];
 export type AboutSettings = components["schemas"]["AboutSettings"];
 export type AboutRelease = components["schemas"]["AboutRelease"];

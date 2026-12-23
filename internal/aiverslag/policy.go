@@ -87,7 +87,7 @@ func checkRead(path string, params map[string]string) error {
 // Rule beschrijft een schrijfactie.
 type Rule struct {
 	Title string `json:"title"`
-	// Confirm is wat Jonas moet overtikken; leeg als het niet hoeft.
+	// Confirm is wat de beheerder moet overtikken; leeg als het niet hoeft.
 	Confirm string `json:"confirm,omitempty"`
 	// Firewall: de actie verandert iets op de firewall (een fix); dat
 	// vraagt tweestapsverificatie bij de gebruiker.

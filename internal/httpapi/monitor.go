@@ -34,6 +34,9 @@ func (s *Server) monitorError(w http.ResponseWriter, r *http.Request, err error)
 		writeError(w, http.StatusConflict, "busy", err.Error())
 	case errors.Is(err, monitor.ErrBuiltin):
 		writeError(w, http.StatusConflict, "builtin", err.Error())
+	case errors.Is(err, monitor.ErrBusy):
+		w.Header().Set("Retry-After", "10")
+		writeError(w, http.StatusTooManyRequests, "busy", "er lopen al te veel zware opvragingen tegelijk; probeer het zo opnieuw")
 	default:
 		s.internalError(w, r, err)
 	}

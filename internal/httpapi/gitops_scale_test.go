@@ -188,7 +188,7 @@ func TestGitOpsScale(t *testing.T) {
 	api := strings.NewReplacer("name: Web\n", "name: API\n", "slug: web", "slug: api", "environment: prod", "environment: lab",
 		"vip: 10.0.20.100", "vip: 10.0.20.200", "first_ip: 10.0.20.11/24", "first_ip: 10.0.20.21/24").Replace(export)
 	api = vrid.ReplaceAllString(api, "vrid: 60")
-	sha := gh.Commit("API-cluster erbij", "Jonas", map[string]string{"clusters/api/cluster.yaml": api})
+	sha := gh.Commit("API-cluster erbij", "Morgan", map[string]string{"clusters/api/cluster.yaml": api})
 	var create gitChange
 	eventually(t, "plan voor api", func() bool {
 		for _, ch := range c.gitChanges("?status=pending") {
@@ -227,7 +227,7 @@ func TestGitOpsScale(t *testing.T) {
 		c.do("GET", apiURL, nil, &apiCl)
 		return apiCl.Status == "healthy"
 	})
-	if apiCl.Name != "API" || !apiCl.GitManaged || !strings.HasSuffix(apiCl.GitRepoURL, "/jonas/cf-config/blob/main/clusters/api/cluster.yaml") || apiCl.Environment != "lab" {
+	if apiCl.Name != "API" || !apiCl.GitManaged || !strings.HasSuffix(apiCl.GitRepoURL, "/morgan/cf-config/blob/main/clusters/api/cluster.yaml") || apiCl.Environment != "lab" {
 		t.Fatalf("api: %+v", apiCl)
 	}
 	var hist struct {

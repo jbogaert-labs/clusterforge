@@ -30,7 +30,7 @@ func (s *Service) keepForRetry(ctx context.Context, c Channel, m Message) {
 			c.ID, retryRef(m), m.Event, b, now, now.Add(retryAfter[0]))
 	}
 	if err != nil {
-		s.log.Warn("meldingen: mislukte melding bewaren", "err", err)
+		s.log.Warn("notifications: saving a failed notification", "err", err)
 	}
 }
 
@@ -115,7 +115,7 @@ func (s *Service) retry(ctx context.Context, st Settings) error {
 			down[c.ID] = true
 		}
 		if it.attempts >= len(retryAfter) {
-			s.log.Warn("melding definitief niet aangekomen", "channel", c.Name, "title", m.Title, "attempts", it.attempts+1)
+			s.log.Warn("notification permanently undelivered", "channel", c.Name, "title", m.Title, "attempts", it.attempts+1)
 			if err := drop(it.id); err != nil {
 				return err
 			}

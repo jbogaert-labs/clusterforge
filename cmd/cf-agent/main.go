@@ -315,7 +315,7 @@ func run(args []string, log *slog.Logger) error {
 	}
 
 	a := &agent.Agent{Config: c, Version: version, Log: log, StatePath: *statePath, ConfigPath: *config}
-	log.Info("cf-agent gestart", "version", version, "node", c.NodeID, "nats", c.NatsURL)
+	log.Info("cf-agent started", "version", version, "node", c.NodeID, "nats", c.NatsURL)
 	return a.Run(ctx)
 }
 
@@ -323,7 +323,7 @@ func run(args []string, log *slog.Logger) error {
 // ClusterForge in een nieuwe VM uit een golden image zet, via cf-agent
 // enroll, of in een CT uit een CT-template zonder token (claimFile).
 func waitEnroll(ctx context.Context, log *slog.Logger, config, enrollFile, claimFile string) (*agent.Config, error) {
-	log.Info("nog niet aangemeld; wachten op een aanmeldbestand of cf-agent enroll", "bestand", enrollFile)
+	log.Info("not enrolled yet; waiting for an enrollment file or cf-agent enroll", "file", enrollFile)
 	var nextClaim time.Time
 	claimWaiting := false
 	for {
@@ -334,9 +334,9 @@ func waitEnroll(ctx context.Context, log *slog.Logger, config, enrollFile, claim
 		e, err := agent.LoadEnrollFile(enrollFile)
 		switch {
 		case err == nil:
-			log.Info("aanmelden met het aanmeldbestand", "server", e.Server)
+			log.Info("enrolling with the enrollment file", "server", e.Server)
 			if err := doEnroll(ctx, e.Server, e.Token, "", config, e.AllowHTTP, e.Pin); err != nil {
-				log.Error("aanmelden mislukt; straks opnieuw", "err", err)
+				log.Error("enrollment failed; retrying later", "err", err)
 				delay = 15 * time.Second
 				break
 			}
@@ -360,17 +360,17 @@ func waitEnroll(ctx context.Context, log *slog.Logger, config, enrollFile, claim
 			switch {
 			case errors.Is(err, agent.ErrNotClaimed):
 				if !claimWaiting {
-					log.Info("CT uit een CT-template: wachten tot een uitrol in ClusterForge deze hostname aanmeldt", "server", cl.Server)
+					log.Info("CT from a CT template: waiting for a rollout in ClusterForge to enroll this hostname", "server", cl.Server)
 					claimWaiting = true
 				}
 			case err != nil:
-				log.Error("aanmelden zonder token mislukt; straks opnieuw", "err", err)
+				log.Error("enrollment without a token failed; retrying later", "err", err)
 				nextClaim = time.Now().Add(30 * time.Second)
 			default:
 				if err := c.Save(config); err != nil {
 					return nil, err
 				}
-				log.Info("aangemeld zonder token", "node", c.NodeID)
+				log.Info("enrolled without a token", "node", c.NodeID)
 				_ = os.Remove(claimFile)
 				return c, nil
 			}

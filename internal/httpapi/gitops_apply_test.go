@@ -32,11 +32,11 @@ func gitLinked(t *testing.T, e *testEnv, c *client, clusterID string) (*ghfake.S
 	c.do("GET", "/api/v1/clusters/"+clusterID, nil, &cl)
 	path := "clusters/" + cl.Slug + "/cluster.yaml"
 	_, _, export := c.get("/api/v1/clusters/" + clusterID + "/git/export")
-	gh := ghfake.New("jonas", "cf-config", "github_pat_test")
+	gh := ghfake.New("morgan", "cf-config", "github_pat_test")
 	srv := httptest.NewServer(gh)
 	t.Cleanup(srv.Close)
-	gh.Commit(cl.Name+" uit ClusterForge", "Jonas", map[string]string{path: export})
-	in := map[string]any{"api_url": srv.URL, "repository": "jonas/cf-config", "token": "github_pat_test"}
+	gh.Commit(cl.Name+" uit ClusterForge", "Morgan", map[string]string{path: export})
+	in := map[string]any{"api_url": srv.URL, "repository": "morgan/cf-config", "token": "github_pat_test"}
 	if s := c.do("PUT", "/api/v1/gitops/repo", in, nil); s != 200 {
 		t.Fatalf("repository koppelen: %d", s)
 	}
@@ -52,7 +52,7 @@ func gitLinked(t *testing.T, e *testEnv, c *client, clusterID string) (*ghfake.S
 	// commit zet een nieuw bestand in Git en wacht op het plan ervan.
 	commit := func(content string) string {
 		t.Helper()
-		sha := gh.Commit("Wijziging", "Jonas", map[string]string{path: content})
+		sha := gh.Commit("Wijziging", "Morgan", map[string]string{path: content})
 		eventually(t, "plan voor "+sha[:7], func() bool {
 			cs := c.gitChanges("?status=pending")
 			return len(cs) == 1 && cs[0].Commit.SHA == sha
@@ -192,7 +192,7 @@ func TestGitOpsApply(t *testing.T) {
 	}
 	if s := v.do("GET", clusterURL+"/spec-revisions", nil, &hist); s != 200 || len(hist.Items) != 2 || hist.Items[0].Revision != 2 ||
 		hist.Items[0].Source != "git" || hist.Items[0].CommitSha == nil || *hist.Items[0].CommitSha != sha ||
-		!strings.HasSuffix(hist.Items[0].CommitURL, "/jonas/cf-config/commit/"+sha) || hist.Items[0].CreatedBy == nil || hist.Items[0].CreatedBy.Name != "admin" ||
+		!strings.HasSuffix(hist.Items[0].CommitURL, "/morgan/cf-config/commit/"+sha) || hist.Items[0].CreatedBy == nil || hist.Items[0].CreatedBy.Name != "admin" ||
 		hist.Items[1].CommitSha != nil {
 		t.Fatalf("revisies: %d %+v", s, hist)
 	}

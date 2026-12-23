@@ -52,7 +52,7 @@ export function HostGroupCard({ isAdmin }: { isAdmin: boolean }) {
             <div>
               {g.cluster_id ? (
                 <Link
-                  href={`/clusters/${g.cluster_id}`}
+                  href={`/clusters/detail?id=${g.cluster_id}`}
                   className="font-medium text-brand-700 hover:underline dark:text-brand-300"
                 >
                   {g.name}

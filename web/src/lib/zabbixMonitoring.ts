@@ -292,7 +292,7 @@ export const panelTypeLabel: Record<PanelType, string> = {
   table: tr("l.zabbixmonitoring.tabel_over_alle_hosts"),
 };
 
-// useZabbixByKey (Jonas 1/12, punt 2) geeft één item-key over alle hosts,
+// useZabbixByKey geeft één item-key over alle hosts,
 // voor het tabelpaneel.
 export function useZabbixByKey(key: string, limit: number, order: "asc" | "desc") {
   return useQuery({

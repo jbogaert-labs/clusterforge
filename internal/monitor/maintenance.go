@@ -179,7 +179,7 @@ func (in *MaintenanceInput) normalize() (*time.Location, error) {
 		return nil, invalid("beschrijving te lang (hoogstens 2000 tekens)")
 	}
 	in.Timezone = strings.TrimSpace(in.Timezone)
-	loc, err := time.LoadLocation(in.Timezone)
+	loc, err := maintenanceZone(in.Timezone)
 	if err != nil {
 		return nil, invalid("onbekende tijdzone %s", in.Timezone)
 	}
@@ -221,6 +221,18 @@ func (in *MaintenanceInput) normalize() (*time.Location, error) {
 		}
 	}
 	return loc, nil
+}
+
+// serverZone is the time zone of the server; tests replace it.
+var serverZone = func() *time.Location { return time.Local }
+
+// maintenanceZone gives the time zone of a window. Empty is the time zone
+// of the server, as the form says; time.LoadLocation("") would be UTC.
+func maintenanceZone(name string) (*time.Location, error) {
+	if name == "" {
+		return serverZone(), nil
+	}
+	return time.LoadLocation(name)
 }
 
 // activeAt says whether the window is on at now, and until when.
@@ -371,7 +383,7 @@ func scanMaintenance(row pgx.Row, now time.Time) (Maintenance, error) {
 	if m.Periods == nil {
 		m.Periods = []Period{}
 	}
-	if loc, err := time.LoadLocation(m.Timezone); err == nil {
+	if loc, err := maintenanceZone(m.Timezone); err == nil {
 		m.loc = loc
 	}
 	if on, until := m.activeAt(now); on {

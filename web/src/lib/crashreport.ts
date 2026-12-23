@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
-// Crashreporter (Jonas 19/12): Instellingen → Crashreporter.
+// Crashreporter: Instellingen → Crashreporter.
 export type CrashStatus = components["schemas"]["CrashReportStatus"];
 export type CrashSettings = components["schemas"]["CrashReportSettings"];
 export type CrashEntry = components["schemas"]["CrashReportEntry"];

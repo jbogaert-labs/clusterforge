@@ -10,7 +10,7 @@ import { useLocale, useT, tr } from "@/lib/i18n";
 import { call } from "@/lib/replace";
 import { fmtLocale } from "@/lib/tr";
 
-// Lokale AI op één host (plugin lokale-ai, Jonas 13/12): per cluster met
+// Lokale AI op één host (plugin lokale-ai): per cluster met
 // Lokale AI (template lokale-ai, of modlab met lokale_ai) de geheimen, zoals
 // LAI_OIDC_CLIENT_SECRET. Een waarde gaat er alleen in: terug komen de naam
 // en de laatste 4 tekens. Volgt internal/lokaleai.

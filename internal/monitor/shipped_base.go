@@ -14,7 +14,12 @@ func linuxBaseTemplate(name string) shippedTemplate {
 		highMark: "{$VFS.FS.PUSED.MAX.CRIT:\"{#FSNAME}\"}", fullMark: "{$VFS.FS.PUSED.MAX.FULL:\"{#FSNAME}\"}",
 		fastTerm: "{$VFS.FS.FULL.TIME.CRIT:\"{#FSNAME}\"}", slowTerm: "{$VFS.FS.FULL.TIME.WARN:\"{#FSNAME}\"}",
 		holdHigh: "5m", holdFull: "3m", highSeverity: 4,
-		highText: "Ruim op of maak het bestandssysteem groter. De drempel kan per koppelpunt met een macro-context, zoals {$VFS.FS.PUSED.MAX.CRIT:\"/data\"}.",
+		// A dataset of a storage pool is as full as its pool, and the rule
+		// of the pool says so once. It only speaks for itself when it is
+		// fuller than the pool, which takes a limit of its own, or when
+		// the agent does not report the pool.
+		highUnless: " and (hasdata(" + k("cf.pool[{#FSPOOL},pused]") + ",10m)=0 or last(" + k("vfs.fs.size[{#FSNAME},pused]") + ")>last(" + k("cf.pool[{#FSPOOL},pused]") + ")+2)",
+		highText:   "Ruim op of maak het bestandssysteem groter. De drempel kan per koppelpunt met een macro-context, zoals {$VFS.FS.PUSED.MAX.CRIT:\"/data\"}.",
 	}
 	return shippedTemplate{
 		input: TemplateInput{Name: name,
@@ -54,7 +59,7 @@ func linuxBaseTemplate(name string) shippedTemplate {
 		},
 		rules: []DiscoveryRuleInput{
 			{Key: "vfs.fs.discovery", Name: "Bestandssystemen", Type: "builtin", Delay: "1h", Lifetime: "7d",
-				Description: "Echte bestandssystemen op een schijf van de node; shares, tmpfs, overlay en andere pseudobestandssystemen tellen niet. Een ZFS-dataset op de node met de pool krijgt de regels \"loopt vol\" en \"is vol\" niet: die ruimte is van de pool, en wordt daar één keer gemeld.",
+				Description: "Echte bestandssystemen op een schijf van de node; shares, tmpfs, overlay en andere pseudobestandssystemen tellen niet. Een ZFS-dataset op de node met de pool krijgt de regels \"loopt vol\" en \"is vol\" niet: die ruimte is van de pool, en wordt daar één keer gemeld. \"Bijna vol\" meldt zo'n dataset alleen als hij voller is dan zijn pool (een quota), of als de agent de pool niet meldt.",
 				ItemPrototypes: []ItemInput{
 					bi("vfs.fs.size[{#FSNAME},pused]", "{#FSNAME}: bezetting", "float", "%", "1m"),
 					bi("vfs.fs.size[{#FSNAME},total]", "{#FSNAME}: grootte", "unsigned", "B", "1h"),
@@ -63,11 +68,11 @@ func linuxBaseTemplate(name string) shippedTemplate {
 				},
 				Overrides: []LLDOverride{{
 					Name: "Ruimte van een opslagpool", Step: 1,
-					Filter:     LLDFilter{Conditions: []LLDCondition{{Macro: "{#FSOWNER}", Operator: "EXISTS"}}},
+					Filter:     LLDFilter{Conditions: []LLDCondition{{Macro: "{#FSPOOL}", Value: ".+"}}},
 					Operations: disk.ownSpaceOnly(),
 				}},
 				TriggerPrototypes: append(disk.triggers(),
-					trig("{#FSNAME}: schijf raakt vol", "min("+k("vfs.fs.size[{#FSNAME},pused]")+",5m)>{$VFS.FS.PUSED.MAX.WARN:\"{#FSNAME}\"}", 2, "",
+					trig("{#FSNAME}: schijf raakt vol", "min("+k("vfs.fs.size[{#FSNAME},pused]")+",5m)>{$VFS.FS.PUSED.MAX.WARN:\"{#FSNAME}\"}"+disk.highUnless, 2, "",
 						disk.highName, disk.slowName, disk.fastName, disk.fullName),
 					trig("{#FSNAME}: bijna geen inodes meer", "max("+k("vfs.fs.inode[{#FSNAME},pfree]")+",5m)<{$VFS.FS.INODE.PFREE.MIN.CRIT:\"{#FSNAME}\"}", 4,
 						"Er kunnen geen bestanden meer bij, ook al is er nog ruimte. Meestal heel veel kleine bestanden (cache, sessies, mail)."),

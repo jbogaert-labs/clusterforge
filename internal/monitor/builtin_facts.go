@@ -349,16 +349,16 @@ func init() {
 			}
 			return name, nil
 		}))
-	addBuiltin("vfs.fs.discovery", "vfs.fs.discovery", g, "Ontdekking van de echte bestandssystemen van de node: {#FSNAME}, {#FSTYPE}, {#FSDEVICE}, en {#FSOWNER} (pool) bij een ZFS-dataset op de node die de pool heeft", "", "text",
+	addBuiltin("vfs.fs.discovery", "vfs.fs.discovery", g, "Ontdekking van de echte bestandssystemen van de node: {#FSNAME}, {#FSTYPE}, {#FSDEVICE}, en {#FSPOOL}: de opslagpool van een ZFS-dataset op de node die de pool heeft, anders leeg", "", "text",
 		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
 			var rows []map[string]string
 			seen := map[string]bool{}
 			for _, fs := range x.Filesystems {
 				if realFS(fs) && !seen[fs.Mount] {
 					seen[fs.Mount] = true
-					row := map[string]string{"{#FSNAME}": fs.Mount, "{#FSTYPE}": fs.Type, "{#FSDEVICE}": fs.Device}
+					row := map[string]string{"{#FSNAME}": fs.Mount, "{#FSTYPE}": fs.Type, "{#FSDEVICE}": fs.Device, "{#FSPOOL}": ""}
 					if poolSpace(fs.Type, inContainer(x)) {
-						row["{#FSOWNER}"] = "pool"
+						row["{#FSPOOL}"], _, _ = strings.Cut(fs.Device, "/")
 					}
 					rows = append(rows, row)
 				}

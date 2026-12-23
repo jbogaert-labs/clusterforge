@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -160,6 +162,311 @@ func TestFillRules(t *testing.T) {
 	e, _ := ParseExpression(byName[fast].Expression)
 	if _, _, known := e.Eval(now, now.Add(-10*time.Minute), series(40, part{40, 0.5}), macros); known {
 		t.Error("the pace counts ten minutes after a start")
+	}
+}
+
+// A ZFS dataset on the node that holds the pool sees the space of that
+// pool: its level only counts when the dataset is fuller than the pool (a
+// quota), or when the agent does not report the pool.
+func TestDatasetWaitsForItsPool(t *testing.T) {
+	rule := shippedRule(t, linuxBase, "vfs.fs.discovery")
+	var override *LLDOverride
+	for i, o := range rule.Overrides {
+		for _, c := range o.Filter.Conditions {
+			if c.Macro == "{#FSPOOL}" {
+				override = &rule.Overrides[i]
+			}
+		}
+	}
+	if override == nil {
+		t.Fatal("no override for the dataset of a pool")
+	}
+	// The override is for a row with a pool, and leaves the pace rules and
+	// the full disk to the pool.
+	for pool, want := range map[string]bool{"": false, "tank": true, "pve": true} {
+		got, err := override.Filter.matches(map[string]string{"{#FSNAME}": "/x", "{#FSPOOL}": pool}, func(s string) string { return s })
+		if err != nil || got != want {
+			t.Errorf("pool %q: the override applies %v (%v), want %v", pool, got, err, want)
+		}
+	}
+	left := map[string]bool{}
+	for _, op := range override.Operations {
+		if op.Object == "trigger_prototype" && op.Discover != nil && !*op.Discover {
+			left[op.Value] = true
+		}
+	}
+	for _, name := range []string{"{#FSNAME}: schijf is vol", "{#FSNAME}: schijf loopt snel vol", "{#FSNAME}: schijf loopt vol"} {
+		if !left[name] {
+			t.Errorf("the dataset of a pool keeps %q", name)
+		}
+	}
+	if len(left) != 3 {
+		t.Errorf("the dataset of a pool leaves out %v", left)
+	}
+
+	now := time.Date(2026, 12, 23, 15, 0, 0, 0, time.UTC)
+	macros := func(name, _ string) (string, bool) {
+		v := shippedMacro(linuxBase, name)
+		return v, v != ""
+	}
+	flat := func(level float64) []Sample {
+		values := make([]float64, 30)
+		for i := range values {
+			values[i] = level
+		}
+		return minuteSeries(now, values...)
+	}
+	for _, c := range []struct {
+		name    string
+		pool    string
+		dataset float64
+		data    map[string][]Sample
+		want    bool
+	}{
+		{"a disk of the node", "", 93, nil, true},
+		{"as full as its pool", "tank", 93, map[string][]Sample{"cf.pool[tank,pused]": flat(93)}, false},
+		{"emptier than its pool", "tank", 93, map[string][]Sample{"cf.pool[tank,pused]": flat(97)}, false},
+		{"a full pool", "tank", 100, map[string][]Sample{"cf.pool[tank,pused]": flat(100)}, false},
+		{"rounding", "tank", 93.4, map[string][]Sample{"cf.pool[tank,pused]": flat(92.1)}, false},
+		{"a quota that is almost used up", "tank", 96, map[string][]Sample{"cf.pool[tank,pused]": flat(60)}, true},
+		{"the agent does not report pools", "tank", 93, nil, true},
+		{"the agent stopped reporting the pool", "tank", 93, map[string][]Sample{"cf.pool[tank,pused]": minuteSeries(now.Add(-20*time.Minute), 93)}, true},
+		{"another pool is reported", "tank", 93, map[string][]Sample{"cf.pool[rpool,pused]": flat(93)}, true},
+		{"the pool item only gave errors", "tank", 93, map[string][]Sample{"cf.pool[tank,pused]": {{At: now.Add(-time.Minute), Value: silentValue}}}, true},
+	} {
+		data := map[string][]Sample{"vfs.fs.size[/x,pused]": flat(c.dataset)}
+		for k, v := range c.data {
+			data[k] = v
+		}
+		hist := func(k string) ([]Sample, bool) { s, ok := data[k]; return s, ok }
+		checked := 0
+		for _, tr := range rule.TriggerPrototypes {
+			if !strings.HasSuffix(tr.Name, "bijna vol") && !strings.HasSuffix(tr.Name, "raakt vol") {
+				continue
+			}
+			checked++
+			e, err := ParseExpression(strings.NewReplacer("{#FSNAME}", "/x", "{#FSPOOL}", c.pool).Replace(tr.Expression))
+			if err != nil {
+				t.Fatalf("%s: %v", tr.Expression, err)
+			}
+			if got, _, known := e.Eval(now, now.Add(-time.Hour), hist, macros); got != c.want || !known {
+				t.Errorf("%s: %s = %v (known %v), want %v", c.name, tr.Name, got, known, c.want)
+			}
+		}
+		if checked != 2 {
+			t.Fatalf("%d level rules", checked)
+		}
+	}
+}
+
+// The rules of a storage pool: the four steps of space with the largest
+// volumes in the alert, the metadata of a thin pool, the state of a ZFS
+// pool and the space only its snapshots still hold.
+func TestPoolRules(t *testing.T) {
+	const ln = "ClusterForge Linux-node"
+	rule := shippedRule(t, ln, "cf.pool.discovery")
+	if rule.Type != "agent" {
+		t.Fatalf("the pools are read by the agent, not %q", rule.Type)
+	}
+	named := func(s string) string { return strings.ReplaceAll(s, "{#POOL}", "tank") }
+	byName := map[string]TriggerInput{}
+	for _, tr := range rule.TriggerPrototypes {
+		tr.Expression = named(tr.Expression)
+		byName[named(tr.Name)] = tr
+	}
+	const (
+		high, slow, fast, full = "Opslagpool tank bijna vol", "Opslagpool tank loopt vol", "Opslagpool tank loopt snel vol", "Opslagpool tank is vol"
+		metaHigh, metaFull     = "Opslagpool tank: metadata bijna vol", "Opslagpool tank: metadata is vol"
+		degraded, failed       = "Opslagpool tank is gedegradeerd", "Opslagpool tank is uitgevallen"
+		snapshots              = "Opslagpool tank: snapshots houden veel ruimte vast"
+	)
+	order := []string{full, fast, slow, high, metaFull, metaHigh, failed, degraded, snapshots}
+	for name, severity := range map[string]int{high: 4, slow: 4, fast: 5, full: 5, metaHigh: 4, metaFull: 5, degraded: 4, failed: 5, snapshots: 2} {
+		if tr, ok := byName[name]; !ok || *tr.Severity != severity {
+			t.Fatalf("%s: %+v, want severity %d", name, tr, severity)
+		}
+	}
+	if len(byName) != len(order) {
+		t.Fatalf("%d rules, want %d", len(byName), len(order))
+	}
+	// A rule is evaluated after the rules it depends on, and every name
+	// it waits for is a rule of the pool.
+	for _, tr := range rule.TriggerPrototypes {
+		for _, d := range tr.DependsOn {
+			other, ok := byName[named(d)]
+			if !ok {
+				t.Errorf("%s depends on %s, which is not a rule of the pool", tr.Name, d)
+			} else if len(other.DependsOn) >= len(tr.DependsOn) {
+				t.Errorf("%s depends on %s, which has as many dependencies", tr.Name, d)
+			}
+		}
+	}
+	// What each kind of pool leaves out: a ZFS pool has no metadata of
+	// its own, a thin pool no state and no space counted for snapshots.
+	itemNames := map[string]string{}
+	for _, it := range rule.ItemPrototypes {
+		_, params := protocol.ParseItemKey(it.Key)
+		itemNames[it.Name] = params[len(params)-1]
+		if it.Type != "agent" {
+			t.Errorf("%s is of type %q", it.Key, it.Type)
+		}
+	}
+	kinds := map[string]map[string]bool{}
+	for _, kind := range []string{"zfs", "lvmthin"} {
+		out := map[string]bool{}
+		for _, o := range rule.Overrides {
+			if ok, err := o.Filter.matches(map[string]string{"{#POOL}": "tank", "{#POOLTYPE}": kind}, func(s string) string { return s }); err != nil {
+				t.Fatal(err)
+			} else if !ok {
+				continue
+			}
+			for _, op := range o.Operations {
+				if op.Discover == nil || *op.Discover || op.Operator != "EQUAL" {
+					t.Errorf("%s: operation %+v", o.Name, op)
+					continue
+				}
+				switch op.Object {
+				case "item_prototype":
+					what, ok := itemNames[op.Value]
+					if !ok {
+						t.Errorf("%s leaves out the item %q, which the rule does not have", o.Name, op.Value)
+					}
+					out[what] = true
+				case "trigger_prototype":
+					if _, ok := byName[named(op.Value)]; !ok {
+						t.Errorf("%s leaves out the trigger %q, which the rule does not have", o.Name, op.Value)
+					}
+					out[named(op.Value)] = true
+				}
+			}
+		}
+		kinds[kind] = out
+	}
+	for kind, want := range map[string][]string{
+		"zfs":     {"meta", metaHigh, metaFull},
+		"lvmthin": {"health", "snapshots", degraded, failed, snapshots},
+	} {
+		if len(kinds[kind]) != len(want) {
+			t.Errorf("a %s pool leaves out %v, want %v", kind, kinds[kind], want)
+		}
+		for _, w := range want {
+			if !kinds[kind][w] {
+				t.Errorf("a %s pool keeps %q", kind, w)
+			}
+		}
+	}
+	// No rule that is kept reads an item that is left out.
+	for kind, out := range kinds {
+		for name, tr := range byName {
+			if out[name] {
+				continue
+			}
+			for what := range out {
+				if strings.Contains(tr.Expression, "cf.pool[tank,"+what+"]") {
+					t.Errorf("a %s pool: %s reads %s, which that pool does not have", kind, name, what)
+				}
+			}
+		}
+	}
+
+	now := time.Date(2026, 12, 23, 15, 0, 0, 0, time.UTC)
+	started := now.Add(-24 * time.Hour)
+	macros := func(name, _ string) (string, bool) {
+		v := shippedMacro(ln, name)
+		return v, v != ""
+	}
+	// Every macro of the rules has a default in the template.
+	for _, tr := range byName {
+		for _, name := range userMacro.FindAllString(tr.Expression, -1) {
+			name, _, _ = strings.Cut(name, ":")
+			name = strings.TrimSuffix(name, "}") + "}"
+			if _, ok := macros(name, ""); !ok {
+				t.Errorf("%s uses %s, which the template does not set", tr.Name, name)
+			}
+		}
+	}
+	units := func(k string) string {
+		switch _, p := protocol.ParseItemKey(k); p[len(p)-1] {
+		case "pused", "meta":
+			return "%"
+		case "size", "free", "snapshots":
+			return "B"
+		}
+		return ""
+	}
+	flat := func(level float64) []Sample {
+		values := make([]float64, 400)
+		for i := range values {
+			values[i] = level
+		}
+		return minuteSeries(now, values...)
+	}
+	rising := func(from, pace float64, minutes int) []Sample {
+		values := make([]float64, minutes+1)
+		for i := range values {
+			values[i] = from + pace*float64(i)
+		}
+		return minuteSeries(now, values...)
+	}
+	text := func(v string) []Sample { return []Sample{{At: now.Add(-time.Minute), Value: v}} }
+	const detail = "top: data/vm-101-disk-0 500 GiB; snapshots: 426 GiB (data/vm-101-disk-0 300 GiB 3× 83d)"
+	for _, c := range []struct {
+		name string
+		data map[string][]Sample
+		// open are the rules that are true, with what each shows.
+		open map[string]string
+	}{
+		{"a quiet ZFS pool", map[string][]Sample{"pused": flat(40), "health": text("ONLINE"), "snapshots": text("100"), "size": text("1000"), "detail": text(detail)}, nil},
+		{"almost full", map[string][]Sample{"pused": flat(93), "health": text("ONLINE"), "detail": text(detail)},
+			map[string]string{high: "93 %; " + detail}},
+		// 0.5 % a minute for forty minutes: 60 % now, full in 80 minutes.
+		{"fills up fast", map[string][]Sample{"pused": rising(40, 0.5, 40), "detail": text(detail)},
+			map[string]string{fast: "1h 20m; 60 %; " + detail}},
+		// 0.05 % a minute for seven hours: 61 % now, full in 13 hours.
+		{"fills up", map[string][]Sample{"pused": rising(40, 0.05, 420), "detail": text(detail)},
+			map[string]string{slow: "13h; 61 %; " + detail}},
+		{"full", map[string][]Sample{"pused": flat(99.2), "detail": text(detail)},
+			map[string]string{full: "99.2 %; " + detail, high: "99.2 %; " + detail}},
+		// The agent of the node does not give the detail: the alarm does
+		// not wait for it.
+		{"full without detail", map[string][]Sample{"pused": flat(99.2)}, map[string]string{full: "99.2 %", high: "99.2 %"}},
+		{"degraded", map[string][]Sample{"pused": flat(40), "health": text("DEGRADED")}, map[string]string{degraded: "DEGRADED"}},
+		{"suspended", map[string][]Sample{"pused": flat(40), "health": text("SUSPENDED")}, map[string]string{failed: "SUSPENDED"}},
+		{"faulted", map[string][]Sample{"health": text("FAULTED")}, map[string]string{failed: "FAULTED"}},
+		{"snapshots hold a third", map[string][]Sample{"pused": flat(70), "snapshots": text("350"), "size": text("1000"), "detail": text(detail)},
+			map[string]string{snapshots: "350 B; " + detail}},
+		{"snapshots hold a quarter", map[string][]Sample{"pused": flat(70), "snapshots": text("250"), "size": text("1000")}, nil},
+		{"a thin pool with room", map[string][]Sample{"pused": flat(40), "meta": flat(12)}, nil},
+		{"metadata almost full", map[string][]Sample{"pused": flat(40), "meta": flat(85)}, map[string]string{metaHigh: "85 %"}},
+		{"metadata full", map[string][]Sample{"pused": flat(40), "meta": flat(96.5)}, map[string]string{metaFull: "96.5 %", metaHigh: "96.5 %"}},
+	} {
+		hist := func(k string) ([]Sample, bool) {
+			_, p := protocol.ParseItemKey(k)
+			if len(p) != 2 || p[0] != "tank" {
+				return nil, false
+			}
+			s, ok := c.data[p[1]]
+			return s, ok
+		}
+		open := map[string]string{}
+		for _, name := range order {
+			e, err := ParseExpression(byName[name].Expression)
+			if err != nil {
+				t.Fatalf("%s: %v", byName[name].Expression, err)
+			}
+			if got, _, _ := e.Eval(now, started, hist, macros); got {
+				open[name] = e.InfoText(now, started, hist, nil, macros, units)
+			}
+		}
+		if len(open) != len(c.open) {
+			t.Errorf("%s: open %v, want %v", c.name, open, c.open)
+			continue
+		}
+		for name, info := range c.open {
+			if got, ok := open[name]; !ok || got != info {
+				t.Errorf("%s: %s shows %q (open %v), want %q", c.name, name, got, ok, info)
+			}
+		}
 	}
 }
 
@@ -681,6 +988,332 @@ func TestShippedDiskProblems(t *testing.T) {
 	guest(101, "win11", "running")
 	guest(102, "db", "running")
 	if got = step(70, nil); len(got) != 0 {
+		t.Fatalf("at the end: %v", names(got))
+	}
+}
+
+// A storage pool through the whole engine, with a stand-in agent: what
+// the discovery makes for a ZFS pool and for a thin pool, a pool that
+// fills up (one alert, with the largest volumes, and none for the
+// datasets on it), snapshots, metadata and a pool that loses a disk.
+func TestShippedPoolProblems(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var node uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO nodes (hostname, role) VALUES ('store1', 'node') RETURNING id`).Scan(&node); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO node_status (node_id, heartbeat_at) VALUES ($1, now())`, node)
+	facts, _ := json.Marshal(protocol.Facts{Hostname: "store1", Filesystems: []protocol.Filesystem{
+		{Mount: "/", Device: "/dev/sda2", Type: "ext4", SizeBytes: 100},
+		{Mount: "/tank", Device: "tank", Type: "zfs", SizeBytes: 100},
+		{Mount: "/tank/data", Device: "tank/data", Type: "zfs", SizeBytes: 100},
+	}, Mounts: &protocol.MountFacts{Other: []string{}}})
+	exec(`INSERT INTO node_facts (node_id, hash, facts, collected_at) VALUES ($1, 'x', $2, now())`, node, facts)
+
+	// What the node reports: the level of each file system (through the
+	// stand-in VictoriaMetrics) and the pools (through the stand-in agent).
+	var mu sync.Mutex
+	level := map[string]float64{"/": 40, "/tank": 30, "/tank/data": 30}
+	const detail = "top: data/vm-101-disk-0 500 GiB, backup 96.5 GiB; snapshots: 300 GiB (data/vm-101-disk-0 300 GiB 3× 83d)"
+	agent := map[string]string{
+		"cf.pool.discovery":        `[{"{#POOLTYPE}":"zfs","{#POOL}":"tank"},{"{#POOLTYPE}":"lvmthin","{#POOL}":"pve/data"}]`,
+		"cf.pool[tank,pused]":      "40",
+		"cf.pool[tank,size]":       "1000",
+		"cf.pool[tank,free]":       "600",
+		"cf.pool[tank,health]":     "ONLINE",
+		"cf.pool[tank,snapshots]":  "100",
+		"cf.pool[tank,detail]":     detail,
+		"cf.pool[pve/data,pused]":  "50",
+		"cf.pool[pve/data,size]":   "1000",
+		"cf.pool[pve/data,free]":   "500",
+		"cf.pool[pve/data,meta]":   "12",
+		"cf.pool[pve/data,detail]": "top: vm-201-disk-0 300 GiB",
+	}
+	asked := map[string]int{}
+	vm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("query")
+		mu.Lock()
+		v := "1"
+		if strings.Contains(q, "100 * (") {
+			for mount, l := range level {
+				if strings.Contains(q, `mountpoint="`+mount+`"`) {
+					v = fmt.Sprintf("%.4f", l)
+				}
+			}
+		}
+		mu.Unlock()
+		_, _ = fmt.Fprintf(w, `{"status":"success","data":{"resultType":"vector","result":[{"metric":{"node_id":%q},"value":[0,%q]}]}}`, node.String(), v)
+	}))
+	defer vm.Close()
+
+	s := NewService(pool, events.NewWriter(nil, nil), nil)
+	s.ev = nil
+	s.SetMetrics(metrics.NewClient(vm.URL))
+	s.SetAgentItems(func(_ context.Context, _ uuid.UUID, req protocol.ItemsRequest) (protocol.ItemsResponse, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		res := protocol.ItemsResponse{}
+		for _, q := range req.Items {
+			asked[q.Key]++
+			if v, ok := agent[q.Key]; ok && v != "" {
+				res.Results = append(res.Results, protocol.ItemValue{Key: q.Key, Value: v})
+			} else {
+				res.Results = append(res.Results, protocol.ItemValue{Key: q.Key, Error: "niet ondersteund in deze test"})
+			}
+		}
+		return res, nil
+	})
+	admin := events.Actor{Type: "user", ID: uuid.NewString()}
+	if err := s.EnsureShipped(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SyncNodes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	templates, err := s.ListTemplates(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts, err := s.ListHosts(ctx)
+	if err != nil || len(hosts) != 1 {
+		t.Fatalf("hosts: %v %v", hosts, err)
+	}
+	host := hosts[0].ID
+	for _, tpl := range templates {
+		if tpl.Name == "ClusterForge Linux-node" {
+			if _, err := s.CreateLink(ctx, admin, tpl.ID, LinkInput{HostID: &host}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	now := time.Now()
+	s.eng.started = now.Add(-2 * time.Hour)
+	mine := regexp.MustCompile(`schijf|Opslagpool`)
+	step := func(minutes int, each func()) map[string]Problem {
+		t.Helper()
+		for range minutes {
+			now = now.Add(time.Minute)
+			if each != nil {
+				mu.Lock()
+				each()
+				mu.Unlock()
+			}
+			if err := s.Tick(ctx, now); err != nil {
+				t.Fatal(err)
+			}
+		}
+		list, err := s.ListProblems(ctx, false, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]Problem{}
+		for _, p := range list {
+			if mine.MatchString(p.Name) {
+				out[p.Name] = p
+			}
+		}
+		return out
+	}
+	names := func(m map[string]Problem) []string {
+		var out []string
+		for n, p := range m {
+			if p.Suppressed != "" {
+				n += " (stil)"
+			}
+			out = append(out, n)
+		}
+		sort.Strings(out)
+		return out
+	}
+	set := func(key string, v float64) { agent[key] = strconv.FormatFloat(v, 'f', 2, 64) }
+	if got := step(8, nil); len(got) != 0 {
+		t.Fatalf("quiet node: %v", names(got))
+	}
+
+	// What the discovery made of the two pools.
+	list := func(table string) string {
+		t.Helper()
+		rows, err := pool.Query(ctx, `SELECT name FROM `+table+` WHERE host_id = $1 AND discovered_by IS NOT NULL ORDER BY name`, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var out []string
+		for rows.Next() {
+			var n string
+			if err := rows.Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(n, "Opslagpool") || strings.Contains(n, "/tank") && strings.Contains(n, "schijf") {
+				out = append(out, n)
+			}
+		}
+		return "\n" + strings.Join(out, "\n") + "\n"
+	}
+	wantItems := `
+Opslagpool pve/data: bezetting
+Opslagpool pve/data: grootste volumes en snapshots
+Opslagpool pve/data: grootte
+Opslagpool pve/data: metadata in gebruik
+Opslagpool pve/data: vrij
+Opslagpool tank: bezetting
+Opslagpool tank: grootste volumes en snapshots
+Opslagpool tank: grootte
+Opslagpool tank: ruimte die alleen snapshots vasthouden
+Opslagpool tank: toestand
+Opslagpool tank: vrij
+`
+	if got := list("mon_items"); !strings.HasSuffix(got, wantItems) {
+		t.Errorf("items of the pools:%s", got)
+	}
+	wantTriggers := `
+/tank/data: schijf bijna vol
+/tank/data: schijf raakt vol
+/tank: schijf bijna vol
+/tank: schijf raakt vol
+Opslagpool pve/data bijna vol
+Opslagpool pve/data is vol
+Opslagpool pve/data loopt snel vol
+Opslagpool pve/data loopt vol
+Opslagpool pve/data: metadata bijna vol
+Opslagpool pve/data: metadata is vol
+Opslagpool tank bijna vol
+Opslagpool tank is gedegradeerd
+Opslagpool tank is uitgevallen
+Opslagpool tank is vol
+Opslagpool tank loopt snel vol
+Opslagpool tank loopt vol
+Opslagpool tank: snapshots houden veel ruimte vast
+`
+	if got := list("mon_triggers"); got != wantTriggers {
+		t.Errorf("triggers of the pools and their datasets:%s", got)
+	}
+	// A key that a kind of pool does not have is never asked.
+	mu.Lock()
+	for _, key := range []string{"cf.pool[tank,meta]", "cf.pool[pve/data,health]", "cf.pool[pve/data,snapshots]"} {
+		if asked[key] != 0 {
+			t.Errorf("%s was asked %d times", key, asked[key])
+		}
+	}
+	if asked["cf.pool[tank,pused]"] < 5 || asked["cf.pool[pve/data,meta]"] == 0 {
+		t.Errorf("the agent was asked: %v", asked)
+	}
+	mu.Unlock()
+	if t.Failed() {
+		t.FailNow()
+	}
+
+	// The pool fills up at 0.5 % a minute, and the datasets on it see
+	// their space shrink with it. After half an hour there is one alert:
+	// the pool, with the time left, the level and what takes the space.
+	p := 40.0
+	fill := func() {
+		p = min(p+0.5, 99.5)
+		set("cf.pool[tank,pused]", p)
+		level["/tank"], level["/tank/data"] = p-1, p-1
+	}
+	if got := step(20, fill); len(got) != 0 {
+		t.Fatalf("20 minutes of filling: %v", names(got))
+	}
+	got := step(12, fill)
+	fast, ok := got["Opslagpool tank loopt snel vol"]
+	if !ok || fast.Severity != 5 || fast.Suppressed != "" || len(got) != 1 {
+		t.Fatalf("half an hour of filling: %v", names(got))
+	}
+	if !regexp.MustCompile(`^1h \d+m; 5\d(\.\d+)? %; ` + regexp.QuoteMeta(detail) + `$`).MatchString(fast.LastValue) {
+		t.Errorf("the alert shows %q, want the time left, the level and the largest volumes", fast.LastValue)
+	}
+	// It goes on until the pool is full. The pool says so; the datasets
+	// on it are at the same level and say nothing.
+	got = step(100, fill)
+	if want := []string{"Opslagpool tank bijna vol (stil)", "Opslagpool tank is vol", "Opslagpool tank loopt snel vol"}; strings.Join(names(got), "|") != strings.Join(want, "|") {
+		t.Fatalf("full pool: %v, want %v", names(got), want)
+	}
+	if v := got["Opslagpool tank is vol"]; v.Severity != 5 || v.LastValue != "99.5 %; "+detail {
+		t.Errorf("full pool: %+v", v)
+	}
+	// By now snapshots hold 60 % of the pool: that is said in the alert
+	// of the full pool, not in one of its own.
+	step(12, func() { agent["cf.pool[tank,snapshots]"] = "600" })
+	got = step(1, nil)
+	if v, ok := got["Opslagpool tank: snapshots houden veel ruimte vast"]; !ok || v.Suppressed == "" || v.Severity != 2 {
+		t.Errorf("snapshots while the pool is full: %v", names(got))
+	}
+	// Snapshots are removed by the administrator: the pool has room again
+	// and every problem closes.
+	p = 40
+	step(1, func() {
+		set("cf.pool[tank,pused]", p)
+		agent["cf.pool[tank,snapshots]"] = "100"
+		level["/tank"], level["/tank/data"] = 39, 39
+	})
+	if got = step(12, nil); len(got) != 0 {
+		t.Fatalf("after making room: %v", names(got))
+	}
+
+	// A dataset with a quota is almost at its limit while the pool has
+	// room: that is its own problem.
+	got = step(8, func() { level["/tank/data"] = 96 })
+	if v, ok := got["/tank/data: schijf bijna vol"]; !ok || v.Suppressed != "" || v.Severity != 4 || len(got) != 2 {
+		t.Fatalf("a dataset at its quota: %v", names(got))
+	}
+	if v, ok := got["/tank/data: schijf raakt vol"]; !ok || v.Suppressed == "" {
+		t.Errorf("the lower level should stay behind the high one: %v", names(got))
+	}
+	if got = step(8, func() { level["/tank/data"] = 39 }); len(got) != 0 {
+		t.Fatalf("the dataset has room again: %v", names(got))
+	}
+
+	// Snapshots alone hold more than 30 % of the pool.
+	step(11, func() { agent["cf.pool[tank,snapshots]"] = "350" })
+	got = step(1, nil)
+	if v, ok := got["Opslagpool tank: snapshots houden veel ruimte vast"]; !ok || v.Suppressed != "" || v.Severity != 2 || len(got) != 1 ||
+		v.LastValue != "350 B; "+detail {
+		t.Fatalf("snapshots hold a third: %v %+v", names(got), v)
+	}
+	step(11, func() { agent["cf.pool[tank,snapshots]"] = "100" })
+	if got = step(1, nil); len(got) != 0 {
+		t.Fatalf("snapshots removed: %v", names(got))
+	}
+
+	// The metadata of the thin pool runs full while there is room for
+	// data: high first, then a disaster.
+	step(6, func() { agent["cf.pool[pve/data,meta]"] = "85" })
+	got = step(6, nil)
+	if v, ok := got["Opslagpool pve/data: metadata bijna vol"]; !ok || v.Suppressed != "" || v.Severity != 4 || v.LastValue != "85 %" || len(got) != 1 {
+		t.Fatalf("metadata at 85 %%: %v %+v", names(got), v)
+	}
+	step(6, func() { agent["cf.pool[pve/data,meta]"] = "96.5" })
+	got = step(6, nil)
+	if v, ok := got["Opslagpool pve/data: metadata is vol"]; !ok || v.Suppressed != "" || v.Severity != 5 || v.LastValue != "96.5 %" || len(got) != 2 {
+		t.Fatalf("metadata at 96.5 %%: %v %+v", names(got), v)
+	}
+	step(6, func() { agent["cf.pool[pve/data,meta]"] = "12" })
+	if got = step(6, nil); len(got) != 0 {
+		t.Fatalf("metadata enlarged: %v", names(got))
+	}
+
+	// A disk of the ZFS pool fails, and then a second one.
+	step(6, func() { agent["cf.pool[tank,health]"] = "DEGRADED" })
+	got = step(1, nil)
+	if v, ok := got["Opslagpool tank is gedegradeerd"]; !ok || v.Suppressed != "" || v.Severity != 4 || v.LastValue != "DEGRADED" || len(got) != 1 {
+		t.Fatalf("degraded pool: %v %+v", names(got), v)
+	}
+	step(6, func() { agent["cf.pool[tank,health]"] = "SUSPENDED" })
+	got = step(1, nil)
+	if v, ok := got["Opslagpool tank is uitgevallen"]; !ok || v.Suppressed != "" || v.Severity != 5 || v.LastValue != "SUSPENDED" || len(got) != 1 {
+		t.Fatalf("suspended pool: %v %+v", names(got), v)
+	}
+	step(6, func() { agent["cf.pool[tank,health]"] = "ONLINE" })
+	if got = step(1, nil); len(got) != 0 {
 		t.Fatalf("at the end: %v", names(got))
 	}
 }

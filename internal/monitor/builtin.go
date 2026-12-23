@@ -132,6 +132,10 @@ type builtinRun struct {
 	temps     map[string][]tempSensor
 	tempsDone bool
 
+	// oom holds the OOM kills of the last oomMinutes (builtin_oom.go).
+	oom        []oomKill
+	oomMinutes int
+
 	certsDone, backupsDone bool
 	dumps                  []DBDump
 	dumpsDone              bool

@@ -518,8 +518,39 @@ const DefaultJournaldCursor = "/var/lib/clusterforge/journald.cursor"
 
 var (
 	sshAccepted = regexp.MustCompile(`Accepted (\S+) for (\S+) from (\S+) port \d+`)
-	oomKilled   = regexp.MustCompile(`Killed process \d+ \(([^)]+)\)`)
+	oomKilled   = regexp.MustCompile(`Killed process (\d+) \(([^)]+)\)`)
+	// oomContext is the line the kernel writes just before the kill, such
+	// as "oom-kill:constraint=CONSTRAINT_MEMCG,...,oom_memcg=/lxc/105,
+	// task_memcg=/lxc/105/ns/system.slice/mariadb.service,task=mariadbd,
+	// pid=4321,uid=100999": which limit was hit and where the process ran.
+	oomContext = regexp.MustCompile(`oom-kill:constraint=(\w+),.*?task_memcg=([^,]*),task=[^,]*,pid=(\d+)`)
+	oomMemcg   = regexp.MustCompile(`oom_memcg=([^,]*),`)
+	// A guest of Proxmox runs in /lxc/<vmid> or /qemu.slice/<vmid>.scope.
+	oomGuest = regexp.MustCompile(`^/(?:lxc/(\d+)(?:/|$)|qemu\.slice/(\d+)\.scope)`)
 )
+
+// oomDetail turns the context line of an OOM kill into the fields of the
+// change: limit says whether a cgroup limit was hit (a container or a
+// service) or the whole node ran out, guest is the VMID of the Proxmox guest
+// the process ran in, and unit is its systemd unit.
+func oomDetail(constraint, oomCgroup, taskCgroup string) map[string]string {
+	d := map[string]string{"limit": "node"}
+	if constraint == "CONSTRAINT_MEMCG" {
+		d["limit"] = "cgroup"
+	}
+	for _, cg := range []string{oomCgroup, taskCgroup} {
+		if m := oomGuest.FindStringSubmatch(cg); m != nil {
+			d["guest"] = m[1] + m[2]
+			break
+		}
+	}
+	if i := strings.LastIndex(taskCgroup, "/"); i >= 0 {
+		if unit := taskCgroup[i+1:]; len(unit) <= 80 && (strings.HasSuffix(unit, ".service") || strings.HasSuffix(unit, ".scope")) {
+			d["unit"] = unit
+		}
+	}
+	return d
+}
 
 // journald vraagt journalctl om de SSH- en kernelberichten sinds de vorige
 // keer. journalctl bewaart zelf de cursor; de eerste keer gaat hij
@@ -563,6 +594,8 @@ func (j *Journal) run(ctx context.Context, name string, args ...string) ([]byte,
 // Van een login blijven alleen gebruiker, bron-IP en methode over.
 func parseJournalctl(out []byte) []protocol.Change {
 	var res []protocol.Change
+	// The context of an OOM kill by pid, until the line with the kill.
+	oom := map[string]map[string]string{}
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for sc.Scan() {
@@ -581,8 +614,17 @@ func parseJournalctl(out []byte) []protocol.Change {
 				Detail: map[string]string{"ip": m[3], "method": m[1]}})
 			continue
 		}
+		if m := oomContext.FindStringSubmatch(line); m != nil {
+			cg := ""
+			if g := oomMemcg.FindStringSubmatch(line); g != nil {
+				cg = g[1]
+			}
+			oom[m[3]] = oomDetail(m[1], cg, m[2])
+			continue
+		}
 		if m := oomKilled.FindStringSubmatch(line); m != nil {
-			res = append(res, protocol.Change{TS: ts, Kind: protocol.ChangeOOM, Subject: m[1], Action: "killed"})
+			res = append(res, protocol.Change{TS: ts, Kind: protocol.ChangeOOM, Subject: m[2], Action: "killed", Detail: oom[m[1]]})
+			delete(oom, m[1])
 		}
 	}
 	return res

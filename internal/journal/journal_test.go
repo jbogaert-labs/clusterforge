@@ -40,6 +40,8 @@ func TestDescribe(t *testing.T) {
 		{Entry{Kind: KindLogin, Subject: "root", Action: "login", Detail: map[string]string{"ip": "10.0.0.5", "method": "publickey"}},
 			"SSH-login als root vanaf 10.0.0.5 (sleutel)"},
 		{Entry{Kind: KindOOM, Subject: "php-fpm8.2", Action: "killed"}, "php-fpm8.2 gestopt door geheugentekort (OOM-killer)"},
+		{Entry{Kind: KindOOM, Subject: "mariadbd", Action: "killed", Detail: map[string]string{"guest": "105", "unit": "mariadb.service", "limit": "cgroup"}},
+			"mariadbd gestopt door geheugentekort (OOM-killer) in gast 105"},
 		{Entry{Kind: KindVM, Subject: "101", Action: "qmstop", By: "root@pam", Detail: map[string]string{"status": "OK"}},
 			"VM 101 hard gestopt in Proxmox door root@pam"},
 		{Entry{Kind: KindVM, Subject: "101", Action: "qmstart", By: "clusterforge@pve!cf", Detail: map[string]string{"clusterforge": "true"}},

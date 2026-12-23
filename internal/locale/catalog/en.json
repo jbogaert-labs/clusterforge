@@ -11596,5 +11596,15 @@
 "De namen van de hosts zonder template, hooguit twintig en dan hoeveel er nog zijn": "The names of the hosts without a template, at most twenty and then how many more there are",
 "Hosts zonder template": "Hosts without a template",
 "Hosts zonder template: de namen": "Hosts without a template: the names",
-"Op een of meer hosts is al een half uur geen enkele template van toepassing: ClusterForge controleert er niets. Het item met de namen zegt welke. Koppel een template aan de host, aan zijn cluster of aan zijn soort node; Monitoring → Hosts biedt de standaardtemplates aan.": "No template has applied to one or more hosts for half an hour: ClusterForge checks nothing on them. The item with the names says which. Link a template to the host, to its cluster or to its kind of node; Monitoring → Hosts offers the default templates."
+"Op een of meer hosts is al een half uur geen enkele template van toepassing: ClusterForge controleert er niets. Het item met de namen zegt welke. Koppel een template aan de host, aan zijn cluster of aan zijn soort node; Monitoring → Hosts biedt de standaardtemplates aan.": "No template has applied to one or more hosts for half an hour: ClusterForge checks nothing on them. The item with the names says which. Link a template to the host, to its cluster or to its kind of node; Monitoring → Hosts offers the default templates.",
+"geef het aantal minuten, van 1 tot %d": "give the number of minutes, from 1 to %d",
+"cf.oom.kills[<minuten>]": "cf.oom.kills[<minutes>]",
+"cf.oom.list[<minuten>]": "cf.oom.list[<minutes>]",
+"Aantal processen dat de kernel stopte wegens geheugentekort (OOM-kill), in het laatste uur of het opgegeven aantal minuten. Een container op Proxmox krijgt de kills die zijn host voor hem meldt": "Number of processes the kernel stopped because memory ran out (OOM kill), in the last hour or the given number of minutes. A container on Proxmox gets the kills its host reports for it",
+"De processen die de kernel stopte wegens geheugentekort, de nieuwste eerst, met hun dienst en hoe vaak. Op een Proxmox-host staat het VMID erbij van een gast die geen node van ClusterForge is": "The processes the kernel stopped because memory ran out, newest first, with their service and how often. On a Proxmox host the VMID is added for a guest that is not a node of ClusterForge",
+"Processen gestopt wegens geheugentekort, laatste uur": "Processes stopped because memory ran out, last hour",
+"Processen gestopt wegens geheugentekort: welke": "Processes stopped because memory ran out: which",
+"Proces gestopt wegens geheugentekort (OOM)": "Process stopped because memory ran out (OOM)",
+"De kernel stopte in het laatste uur een proces omdat het geheugen op was: dat van de node, of dat van een container of dienst met een eigen limiet. Het item ernaast zegt welk proces. Geef meer geheugen of zoek wat groeit. Het probleem sluit een uur na de laatste keer.": "In the last hour the kernel stopped a process because memory ran out: that of the node, or that of a container or service with a limit of its own. The item next to it says which process. Give more memory or find what grows. The problem closes an hour after the last time.",
+"%s gestopt door geheugentekort (OOM-killer) in gast %s": "%s stopped due to out of memory (OOM killer) in guest %s"
 }

@@ -170,6 +170,28 @@ func (r *builtinRun) dbValue(h *engHost, expr, sel string) (string, error) {
 	})
 }
 
+// dbDown names the databases on the node that do not answer, for a node
+// that runs more than one.
+func dbDown(r *builtinRun, h *engHost, _ []string) (string, error) {
+	var down []string
+	measured := false
+	for _, e := range [][2]string{{protocol.DBPostgreSQL, "PostgreSQL"}, {protocol.DBMariaDB, "MariaDB"}} {
+		v, err := r.promValue(h, `max by (node_id) (node_db_up{engine="`+e[0]+`"})`)
+		if err != nil {
+			continue
+		}
+		measured = true
+		if v == "0" {
+			down = append(down, e[1])
+		}
+	}
+	if !measured {
+		// No database is measured here: the answer cf.db.up gives.
+		return r.dbValue(h, `min by (node_id) (node_db_up{})`, "")
+	}
+	return strings.Join(down, ", "), nil
+}
+
 func dbOnly(expr string) builtinFunc {
 	return func(r *builtinRun, h *engHost, _ []string) (string, error) { return r.dbValue(h, expr, "") }
 }
@@ -444,8 +466,9 @@ func init() {
 		}))
 
 	const d = "database"
-	addBuiltin("cf.db.up", "cf.db.up[<postgresql|mariadb>]", d, "1 als de database op de node antwoordt", "", "unsigned",
-		dbProm(`max by (node_id) (node_db_up{$sel})`))
+	addBuiltin("cf.db.up", "cf.db.up[<postgresql|mariadb>]", d, "1 als de database op de node antwoordt; zonder parameter 1 als elke database op de node antwoordt", "", "unsigned",
+		dbProm(`min by (node_id) (node_db_up{$sel})`))
+	addBuiltin("cf.db.down", "cf.db.down", d, "De databases op de node die niet antwoorden: PostgreSQL, MariaDB of beide; leeg als elke database antwoordt", "", "text", dbDown)
 	addBuiltin("cf.db.primary", "cf.db.primary[<engine>]", d, "1 als deze node de primaire database is", "", "unsigned",
 		dbProm(`max by (node_id) (node_db_primary{$sel})`))
 	addBuiltin("cf.db.connections", "cf.db.connections[<engine>]", d, "Open verbindingen met de database", "", "unsigned",

@@ -730,6 +730,9 @@ func (h *Host) runuser(args []string) ([]byte, error) {
 		if p.Receiver != "" {
 			rows = [][]string{{p.Receiver}}
 		}
+	case dbsql.PGActivity:
+		// A quiet database: no open transaction, no deadlocks, young ids.
+		rows = [][]string{{t[p.Recovery], "0", "", "", "", "", "", "0", "0", "1000"}}
 	case dbsql.PGClients:
 		for _, c := range p.Clients {
 			rows = append(rows, []string{c.User, c.Host, c.Database, strconv.Itoa(c.Count)})

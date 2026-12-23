@@ -19,8 +19,8 @@ description: >-
   data blijft waar ze staat en de oude .env geldt verder voor wat je nog niet
   in ClusterForge zette.
 
-  Lokale AI op dezelfde host (1.1.0): zet Lokale AI aan. ClusterForge
-  installeert dan ook Lokale AI (release met install.sh, vaste versie, kopie
+  HomeNeuron op dezelfde host (1.1.0): zet HomeNeuron aan. ClusterForge
+  installeert dan ook HomeNeuron (release met install.sh, vaste versie, kopie
   vooraf), precies zoals de template lokale-ai; Ollama moet er al staan en
   ClusterForge herstart nooit Ollama of Docker.
 cluster_type: generic
@@ -143,18 +143,18 @@ params:
     max: 30
   - name: lokale_ai
     type: bool
-    label: Lokale AI op deze host
+    label: HomeNeuron op deze host
     help: >-
-      Aan installeert en beheert ook Lokale AI (zoals de template lokale-ai)
+      Aan installeert en beheert ook HomeNeuron (zoals de template lokale-ai)
       op dezelfde host. Ollama moet er al draaien. Zet dan Ollama hierboven
       op het IP van deze host (niet 127.0.0.1: ModLab draait in Docker). Uit
-      laat een bestaande Lokale AI zoals ze is (niets wordt verwijderd).
+      laat een bestaande HomeNeuron zoals ze is (niets wordt verwijderd).
     default: false
   - name: lai_version
     type: string
     label: Versie
     help: >-
-      De release van Lokale AI (zonder v), zoals 0.3.7. Standaard latest =
+      De release van HomeNeuron (zonder v), zoals 0.3.7. Standaard latest =
       de nieuwste release van github.com/jbogaert-labs/lokale-ai, die
       ClusterForge bij de uitrol vastzet: de node krijgt altijd een vaste
       versie, nooit vanzelf een andere. Een andere waarde maakt eerst een
@@ -188,8 +188,8 @@ params:
     help: >-
       De taal van install.sh (LAI_LANG), en (Engels) of nl (Nederlands): de
       meldingen in het draaiboek en het journal. Leeg = Engels. De
-      webinterface van Lokale AI volgt de browser of de keuze van de
-      gebruiker, los hiervan. Vanaf Lokale AI 0.3.7.
+      webinterface van HomeNeuron volgt de browser of de keuze van de
+      gebruiker, los hiervan. Vanaf HomeNeuron 0.3.7.
     optional: true
     options: [en, nl]
   - name: lai_port
@@ -217,7 +217,7 @@ params:
       LAI_OIDC_ISSUER, zoals https://auth.voorbeeld.be/application/o/lokale-ai/.
       Lokale login blijft altijd werken; SSO koppelt alleen aan een bestaand
       account. Het client secret (alleen voor een confidential client) zet je
-      als geheim LAI_OIDC_CLIENT_SECRET bij Apps → Lokale AI.
+      als geheim LAI_OIDC_CLIENT_SECRET bij Apps → HomeNeuron.
     optional: true
     pattern: 'https://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
   - name: lai_oidc_client_id
@@ -390,11 +390,11 @@ roles:
           template: lokale-ai-ctl.sh.tmpl
           mode: "0755"
       - command:
-          title: bestaande Lokale AI overnemen
+          title: bestaande HomeNeuron overnemen
           run: /usr/local/lib/clusterforge/lokale-ai-ctl.sh overnemen
           unless: /usr/local/lib/clusterforge/lokale-ai-ctl.sh overgenomen
       - command:
-          title: Lokale AI {{ if .params.lokale_ai }}{{ .params.lai_version }} installeren of bijwerken{{ else }}uit{{ end }}
+          title: HomeNeuron {{ if .params.lokale_ai }}{{ .params.lai_version }} installeren of bijwerken{{ else }}uit{{ end }}
           run: /usr/local/lib/clusterforge/lokale-ai-ctl.sh apply
           unless: /usr/local/lib/clusterforge/lokale-ai-ctl.sh unchanged
 
@@ -422,10 +422,10 @@ runbook:
     - { title: "Kopie nu maken", run: "/usr/local/lib/clusterforge/modlab-ctl.sh kopie hand", on: all }
     - { title: "Kopieën tonen", run: "/usr/local/lib/clusterforge/modlab-ctl.sh kopieen", on: all }
     - { title: "Terugzetten naar de nieuwste kopie (met haar versie)", run: "/usr/local/lib/clusterforge/modlab-ctl.sh terugzetten", on: all }
-    - { title: "Lokale AI: stand", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh status", on: all }
-    - { title: "Lokale AI: logboek", run: "journalctl -u lokale-ai -u lokale-ai-helper -n 200 --no-pager", on: all }
-    - { title: "Lokale AI: kopie nu maken", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh kopie hand", on: all }
-    - { title: "Lokale AI: terugdraaien naar de vorige versie (met haar database)", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh terug", on: all }
+    - { title: "HomeNeuron: stand", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh status", on: all }
+    - { title: "HomeNeuron: logboek", run: "journalctl -u lokale-ai -u lokale-ai-helper -n 200 --no-pager", on: all }
+    - { title: "HomeNeuron: kopie nu maken", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh kopie hand", on: all }
+    - { title: "HomeNeuron: terugdraaien naar de vorige versie (met haar database)", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh terug", on: all }
   alarms:
     - alarm: "ModLab draait niet"
       do: >-

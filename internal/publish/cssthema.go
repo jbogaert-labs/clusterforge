@@ -286,14 +286,14 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 	in.URL = strings.TrimRight(strings.TrimSpace(in.URL), "/")
 	in.URL = strings.TrimSuffix(in.URL, "/api/v1")
 	if in.URL != "" && !cssthemaURLRe.MatchString(in.URL) {
-		return CssthemaSettings{}, invalid("%q is geen adres van cssthema (zoals http://192.168.1.30)", in.URL)
+		return CssthemaSettings{}, invalid("%q is geen adres van LookForge (zoals http://10.42.0.30)", in.URL)
 	}
 	if in.Enabled && in.URL == "" {
-		return CssthemaSettings{}, invalid("vul het adres van cssthema in")
+		return CssthemaSettings{}, invalid("vul het adres van LookForge in")
 	}
 	key := strings.TrimSpace(in.APIKey)
 	if key != "" && (!strings.HasPrefix(key, "ct_") || len(key) > 200 || strings.ContainsAny(key, " \r\n")) {
-		return CssthemaSettings{}, invalid("de API-key van cssthema begint met ct_ (Beheer → API-keys in cssthema)")
+		return CssthemaSettings{}, invalid("de API-key van LookForge begint met ct_ (Beheer → API-keys in LookForge)")
 	}
 	skip := []string{}
 	for _, w := range in.Skip {
@@ -354,7 +354,7 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 		enc, keyID, broad = nil, "", false
 	}
 	if in.Enabled && len(enc) == 0 {
-		return CssthemaSettings{}, invalid("plak de API-key van cssthema (scopes services:read en services:write)")
+		return CssthemaSettings{}, invalid("plak de API-key van LookForge (scopes services:read en services:write)")
 	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema (id, enabled, url, api_key, api_key_key, skip, extra_paths, skip_hosts, start_paths, key_broad, host_paths, updated_at)
 		VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
@@ -922,13 +922,13 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page
 	}
 	if !st.Enabled {
 		if force {
-			return nil, invalid("de koppeling met cssthema staat uit")
+			return nil, invalid("de koppeling met LookForge staat uit")
 		}
 		return nil, nil
 	}
 	key, err := s.cssthemaKey(st)
 	if err != nil {
-		return nil, invalid("de API-key van cssthema is niet te lezen (%v); plak hem opnieuw", err)
+		return nil, invalid("de API-key van LookForge is niet te lezen (%v); plak hem opnieuw", err)
 	}
 	ov, err := s.Overview(ctx)
 	if err != nil {
@@ -1110,7 +1110,7 @@ func (s *Service) cssthemaOne(ctx context.Context, base, key string, j cssJob, p
 		s.cssBusyUntil.Store(s.Now().Add(busy.retry).Unix())
 	}
 	if err != nil {
-		p.Status, p.Detail = CSSError, "cssthema: "+err.Error()
+		p.Status, p.Detail = CSSError, "LookForge: "+err.Error()
 		p.sha = ""
 		s.saveCssthemaPage(ctx, t, p, false)
 		return
@@ -1197,7 +1197,7 @@ func pushCssthema(ctx context.Context, base, key string, t cssTarget, page strin
 		case http.StatusUnauthorized:
 			msg = "de API-key is ongeldig, ingetrokken of verlopen (" + msg + ")"
 		case http.StatusTooManyRequests:
-			msg = "cssthema neemt even niets meer aan van deze key (te veel pagina's); ClusterForge probeert het over " +
+			msg = "LookForge neemt even niets meer aan van deze key (te veel pagina's); ClusterForge probeert het over " +
 				cmp.Or(res.Header.Get("Retry-After"), "enkele") + " s opnieuw"
 			retry, err := strconv.Atoi(res.Header.Get("Retry-After"))
 			if err != nil || retry <= 0 || retry > 3600 {
@@ -1205,13 +1205,13 @@ func pushCssthema(ctx context.Context, base, key string, t cssTarget, page strin
 			}
 			return cssthemaResult{}, &cssBusyError{msg: fmt.Sprintf("http %d: %s", res.StatusCode, msg), retry: time.Duration(retry) * time.Second}
 		case http.StatusForbidden:
-			msg = "geweigerd: heeft de key scope snapshots:push en staat ClusterForge in TRUSTED_PROXIES van cssthema? (" + msg + ")"
+			msg = "geweigerd: heeft de key scope snapshots:push en staat ClusterForge in TRUSTED_PROXIES van LookForge? (" + msg + ")"
 		case http.StatusRequestEntityTooLarge:
 			// nginx antwoordt met HTML: die tekst zegt niets.
-			msg = fmt.Sprintf("de pagina is te groot voor cssthema (%.1f MB, de grens is 4 MB); zet dit pad uit of leg de pagina vast met vastleggen.py",
+			msg = fmt.Sprintf("de pagina is te groot voor LookForge (%.1f MB, de grens is 4 MB); zet dit pad uit of leg de pagina vast met vastleggen.py",
 				float64(len(pg.Zip))/(1<<20))
 		case http.StatusUnprocessableEntity:
-			msg = "cssthema kon de pagina niet lezen (" + msg + "); werk de agent op deze node bij of meld het met de foutmelding"
+			msg = "LookForge kon de pagina niet lezen (" + msg + "); werk de agent op deze node bij of meld het met de foutmelding"
 		}
 		return cssthemaResult{}, fmt.Errorf("http %d: %s", res.StatusCode, clip(msg, 300))
 	}
@@ -1236,14 +1236,14 @@ func redirectHint(res *http.Response) string {
 	}
 	loc := res.Header.Get("Location")
 	if loc == "" {
-		return "cssthema stuurt door zonder nieuw adres; controleer het adres in de koppeling"
+		return "LookForge stuurt door zonder nieuw adres; controleer het adres in de koppeling"
 	}
 	if u, err := res.Request.URL.Parse(loc); err == nil {
 		u.Path = strings.TrimSuffix(strings.TrimSuffix(u.Path, "/api/v1/agent-snapshots"), "/api/v1/meta")
 		u.RawQuery, u.Fragment = "", ""
 		loc = strings.TrimRight(u.String(), "/")
 	}
-	return "cssthema stuurt door naar " + loc + "; vul dat adres in bij de koppeling (ClusterForge volgt geen doorverwijzing met de key)"
+	return "LookForge stuurt door naar " + loc + "; vul dat adres in bij de koppeling (ClusterForge volgt geen doorverwijzing met de key)"
 }
 
 func unwrapURLErr(err error) error {
@@ -1317,12 +1317,12 @@ func (s *Service) TestCssthema(ctx context.Context, in CssthemaInput) (CssthemaT
 		base = st.URL
 	}
 	if !cssthemaURLRe.MatchString(base) {
-		return CssthemaTest{}, invalid("%q is geen adres van cssthema (zoals http://192.168.1.30)", base)
+		return CssthemaTest{}, invalid("%q is geen adres van LookForge (zoals http://10.42.0.30)", base)
 	}
 	key := strings.TrimSpace(in.APIKey)
 	if key == "" {
 		if key, err = s.cssthemaKey(st); err != nil {
-			return CssthemaTest{Detail: "Geen API-key: plak de key uit cssthema (Beheer → API-keys, scope snapshots:push)."}, nil
+			return CssthemaTest{Detail: "Geen API-key: plak de key uit LookForge (Beheer → API-keys, scope snapshots:push)."}, nil
 		}
 	}
 	return testCssthema(ctx, base, key), nil
@@ -1336,7 +1336,7 @@ func testCssthema(ctx context.Context, base, key string) CssthemaTest {
 	}
 	res, err := c.Do(req)
 	if err != nil {
-		return CssthemaTest{Detail: fmt.Sprintf("cssthema is niet bereikbaar op %s: %v", base, unwrapURLErr(err))}
+		return CssthemaTest{Detail: fmt.Sprintf("LookForge is niet bereikbaar op %s: %v", base, unwrapURLErr(err))}
 	}
 	var meta struct {
 		Version string `json:"version"`
@@ -1347,7 +1347,7 @@ func testCssthema(ctx context.Context, base, key string) CssthemaTest {
 		return CssthemaTest{Detail: hint + "."}
 	}
 	if res.StatusCode != http.StatusOK || json.Unmarshal(data, &meta) != nil {
-		return CssthemaTest{Detail: fmt.Sprintf("%s/api/v1/meta gaf http %d; is dit het adres van cssthema?", base, res.StatusCode)}
+		return CssthemaTest{Detail: fmt.Sprintf("%s/api/v1/meta gaf http %d; is dit het adres van LookForge?", base, res.StatusCode)}
 	}
 	out := CssthemaTest{Version: meta.Version}
 
@@ -1374,20 +1374,20 @@ func testCssthema(ctx context.Context, base, key string) CssthemaTest {
 	switch res.StatusCode {
 	case http.StatusUnprocessableEntity, http.StatusOK:
 		out.OK = true
-		out.Detail = "cssthema " + meta.Version + " bereikbaar en de key mag pagina's aanleveren."
+		out.Detail = "LookForge " + meta.Version + " bereikbaar en de key mag pagina's aanleveren."
 		if plainPublic(base) {
-			out.Detail += " Let op: het adres gebruikt gewoon http naar een host buiten het LAN, dus de key gaat onversleuteld over het netwerk. Gebruik het LAN-adres van cssthema of https."
+			out.Detail += " Let op: het adres gebruikt gewoon http naar een host buiten het LAN, dus de key gaat onversleuteld over het netwerk. Gebruik het LAN-adres van LookForge of https."
 		}
 		if keyReadsServices(ctx, c, base, key) {
 			out.Broad = true
-			out.Detail += " Maar de key mag ook meer (de diensten lezen): maak in cssthema een key met alleen scope snapshots:push en trek deze in, zodat een gelekte key niets anders kan."
+			out.Detail += " Maar de key mag ook meer (de diensten lezen): maak in LookForge een key met alleen scope snapshots:push en trek deze in, zodat een gelekte key niets anders kan."
 		}
 	case http.StatusUnauthorized:
-		out.Detail = "cssthema is bereikbaar, maar de key is ongeldig, ingetrokken of verlopen."
+		out.Detail = "LookForge is bereikbaar, maar de key is ongeldig, ingetrokken of verlopen."
 	case http.StatusForbidden:
-		out.Detail = "Geweigerd: geef de key scope snapshots:push, en zet het IP van ClusterForge in TRUSTED_PROXIES van cssthema."
+		out.Detail = "Geweigerd: geef de key scope snapshots:push, en zet het IP van ClusterForge in TRUSTED_PROXIES van LookForge."
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
-		out.Detail = "Deze cssthema kent /api/v1/agent-snapshots nog niet: werk cssthema bij."
+		out.Detail = "Deze LookForge kent /api/v1/agent-snapshots nog niet: werk LookForge bij."
 	default:
 		out.Detail = fmt.Sprintf("Onverwacht antwoord http %d bij het aanleveren.", res.StatusCode)
 	}
@@ -1422,7 +1422,7 @@ func slowRoundNotice(r *CssthemaRound, now time.Time) (Notice, bool) {
 		return Notice{}, false
 	}
 	return Notice{ID: "publish-cssthema-slow",
-		Title: fmt.Sprintf("De laatste ronde naar cssthema duurde %d minuten", r.Ms/60000),
+		Title: fmt.Sprintf("De laatste ronde naar LookForge duurde %d minuten", r.Ms/60000),
 		Detail: "een app antwoordt traag of er staan veel extra paden; kijk in de paginatabel welke pagina's lang duren " +
 			"en zet hosts die je niet thematiseert uit",
 		Href: "/publicatie?cssthema=1", Count: 1}, true
@@ -1431,8 +1431,8 @@ func slowRoundNotice(r *CssthemaRound, now time.Time) (Notice, bool) {
 // broadKeyNotice: de bewaarde key mag meer dan aanleveren; lekt hij uit
 // ClusterForge, dan kan iemand ook de diensten en thema's van cssthema lezen.
 func broadKeyNotice(hint string) Notice {
-	return Notice{ID: "publish-cssthema-broad-key", Title: "De API-key voor cssthema mag meer dan pagina's aanleveren",
-		Detail: "maak in cssthema (Beheer → API-keys) een key met alleen scope snapshots:push, plak die in ClusterForge en trek " +
+	return Notice{ID: "publish-cssthema-broad-key", Title: "De API-key voor LookForge mag meer dan pagina's aanleveren",
+		Detail: "maak in LookForge (Beheer → API-keys) een key met alleen scope snapshots:push, plak die in ClusterForge en trek " +
 			cmp.Or(hint, "de oude") + " in",
 		Href: "/publicatie?cssthema=1", Count: 1}
 }
@@ -1448,7 +1448,9 @@ func cssthemaNoticesFor(pages map[cssKey]CssthemaPage, now time.Time) []Notice {
 			name += " (" + p.Page + ")"
 		}
 		names = append(names, name)
-		if strings.Contains(p.Detail, "cssthema: http 401") || strings.Contains(p.Detail, "cssthema: http 403") {
+		// Pages saved before the rename still say cssthema.
+		detail := strings.ReplaceAll(p.Detail, "cssthema: ", "LookForge: ")
+		if strings.Contains(detail, "LookForge: http 401") || strings.Contains(detail, "LookForge: http 403") {
 			refused = append(refused, name)
 		}
 	}
@@ -1458,10 +1460,10 @@ func cssthemaNoticesFor(pages map[cssKey]CssthemaPage, now time.Time) []Notice {
 	slices.Sort(names)
 	href := "/publicatie?cssthema=1"
 	if len(refused) > 0 {
-		return []Notice{{ID: "publish-cssthema-refused", Red: true, Title: "cssthema weigert de pagina's van ClusterForge al een dag",
-			Detail: "de API-key is ingetrokken of mist scope snapshots:push; maak een nieuwe in cssthema (Beheer → API-keys)",
+		return []Notice{{ID: "publish-cssthema-refused", Red: true, Title: "LookForge weigert de pagina's van ClusterForge al een dag",
+			Detail: "de API-key is ingetrokken of mist scope snapshots:push; maak een nieuwe in LookForge (Beheer → API-keys)",
 			Href:   href, Count: len(refused)}}
 	}
-	return []Notice{{ID: "publish-cssthema-failing", Title: fmt.Sprintf("%d pagina's geraken al een dag niet in cssthema", len(names)),
+	return []Notice{{ID: "publish-cssthema-failing", Title: fmt.Sprintf("%d pagina's geraken al een dag niet in LookForge", len(names)),
 		Names: names, Href: href, Count: len(names)}}
 }

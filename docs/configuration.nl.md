@@ -15,16 +15,16 @@ De meeste instellingen staan in de webinterface (Instellingen). De server zelf s
 | `CF_OIDC_ALLOW_HTTP` | `false` | Een `http://`-issuer voor SSO toestaan op een andere host dan localhost. Sleutels en tokens gaan dan onversleuteld over het netwerk. |
 | `CF_NATS_BIND` / `CF_NATS_ADVERTISE` | `0.0.0.0` / — | Waar agents NATS bereiken (poort 4222) |
 | `CF_SESSION_TTL` / `CF_SESSION_MAX_AGE` | `12h` / `720h` | Hoe lang sessies gelden |
-| `CF_TEST_WINDOW` | `zo 03:00-05:00` | Venster voor geplande failover- en back-uptests |
+| `CF_TEST_WINDOW` | `sun 03:00-05:00` | Venster voor geplande failover- en back-uptests |
 | `CF_BACKUP_KEEP` / `CF_BACKUP_DIR` | `7` / `./backups` | Nachtelijke dumps van de database met Docker Compose: hoeveel er blijven (`0` maakt er geen) en waar |
 | `CF_VM_RETENTION` | `90d` | Hoe lang metrics bewaard blijven |
 | `CF_DEFAULT_LANGUAGE` | `en` | Standaardtaal van de webinterface (`en`, `nl`) |
 | `CF_RELEASES_URL` | — | Waar nieuwe releases staan (`https://github.com/jbogaert-labs/clusterforge`); leeg = nooit kijken |
 | `CF_RELEASES_IMAGE` | — | Image van de releases, zonder tag |
 | `CF_DOCS_URL` / `CF_COFFEE_URL` | — | Links bij Instellingen → Over & updates |
-| `TZ` | `Europe/Brussels` | Tijdzone van planningen |
+| `TZ` | `UTC` | Tijdzone van planningen |
 
-De laatste vier kun je ook bij Instellingen → Over & updates instellen; wat je daar bewaart, wint.
+`CF_RELEASES_URL`, `CF_RELEASES_IMAGE`, `CF_DOCS_URL` en `CF_COFFEE_URL` kun je ook bij Instellingen → Over & updates instellen; wat je daar bewaart, wint.
 
 ## Plugins
 

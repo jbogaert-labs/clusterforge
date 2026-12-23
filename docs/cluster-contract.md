@@ -1,6 +1,6 @@
 # Cluster contract
 
-A ClusterForge cluster runs internal services next to the apps: etcd and Patroni for PostgreSQL, and SeaweedFS for the file storage of media. Their APIs are meant for the cluster nodes only. An app container must never reach them. Otherwise one server-side request forgery (SSRF) in the app is enough to read every stored file or rewrite the database configuration.
+A ClusterForge cluster runs internal services next to the apps: etcd and Patroni for PostgreSQL, and SeaweedFS for the file storage of HomeCloud-X. Their APIs are meant for the cluster nodes only. An app container must never reach them. Otherwise one server-side request forgery (SSRF) in the app is enough to read every stored file or rewrite the database configuration.
 
 This page lists what an app running on a ClusterForge cluster can rely on, and what it must not try to reach.
 
@@ -36,7 +36,7 @@ An app reads and writes files through the SeaweedFS mount that ClusterForge bind
 
 - **SeaweedFS authentication.** `/etc/seaweedfs/security.toml` on every node sets JWT keys for writing and reading on the volume servers and on the filer HTTP API. A `guard` allows the master and volume admin API only from localhost and the cluster nodes. The keys are the same on every node of a cluster and differ per cluster. `weed mount` and `weed shell` on the node read the same file.
 - **Patroni.** `restapi.authentication` with a password, plus `allowlist` (localhost) and `allowlist_include_members`. Changes are accepted only from cluster members that know the password.
-- **Firewall on the own node.** The firewall plan opens the ports above only to the cluster members. For the container networks it opens only PostgreSQL and, on media, the Patroni REST API for reading.
+- **Firewall on the own node.** The firewall plan opens the ports above only to the cluster members. For the container networks it opens only PostgreSQL and, on HomeCloud-X, the Patroni REST API for reading.
 - **Firewall to the other nodes.** Docker masquerades container traffic to another node as the node's own address, so on that node it looks like a cluster member. The scripts `intern-fw-db.sh` (etcd, Patroni) and `intern-fw-seaweedfs.sh` (SeaweedFS) therefore reject, in the `DOCKER-USER` chain, every connection from a Docker bridge to these ports on the cluster nodes and the VIP. A systemd unit sets the rules again after every Docker start.
 - **Check per cluster.** *Security → Report* shows a finding of the kind *Cluster contract*:
   - **Critical** when a node runs SeaweedFS (master, volume, filer) without JWT keys;

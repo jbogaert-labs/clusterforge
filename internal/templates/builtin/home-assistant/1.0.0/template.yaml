@@ -70,7 +70,7 @@ params:
     type: bool
     label: X-Frame-Options sturen
     help: >-
-      Uit (standaard) laat het mediaplatform Home Assistant in een iframe
+      Uit (standaard) laat HomeCloud-X Home Assistant in een iframe
       tonen. Home Assistant 2026.11+ leest http niet meer uit YAML maar uit
       /config/.storage/http; ClusterForge zet daar use_x_frame_options, de
       poort en de proxy's, telkens vlak voor Home Assistant start.

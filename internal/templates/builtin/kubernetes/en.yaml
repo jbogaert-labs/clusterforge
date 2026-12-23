@@ -16,13 +16,13 @@ params:
         label: Number of servers
         help: One server is enough to learn. Three survive the loss of one; etcd always needs a majority, so an even number is not possible.
     token:
-        label: Jointoken
+        label: Join token
         help: Leave empty to generate one. New nodes join the cluster with this token.
     vip:
         label: VIP
         help: The fixed address of the cluster, for kubectl and your apps. It must be free and in the same network as the nodes.
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network. Leave empty to pick a free number.
     worker_cpu:
         label: vCPU per worker

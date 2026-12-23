@@ -26,7 +26,7 @@ params:
         label: Number of nodes
         help: Patroni needs a majority; with three, one may fail.
     secret_key:
-        label: Geheime sleutel (nieuw cluster)
+        label: Secret key (new cluster)
         help: AUTHENTIK_SECRET_KEY for a new cluster. Leave empty to generate one. When you take over an existing Authentik, the takeover brings its key and this one does not apply.
     sync_minutes:
         label: Media sync every so many minutes
@@ -38,5 +38,5 @@ params:
         label: VIP
         help: The address of Authentik (http://VIP:9000, https://VIP:9443). When you take over an existing Authentik, give the same VIP so your proxy does not need to change. Not .1 to .3 of the VLAN (gateways).
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network. When you take over an existing Authentik with keepalived, give its virtual_router_id. Leave empty to pick a free number.

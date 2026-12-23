@@ -18,7 +18,7 @@ params:
         label: Disk per node
         help: Attachments are in the database; count on the database plus the nightly backups.
     lan_networks:
-        label: Thuisnetwerken (nieuw cluster)
+        label: Home networks (new cluster)
         help: Comma-separated networks that count as the home network (VAULTX_LAN_NETWORKS), such as 10.42.0.0/24. Empty is the default of Vault-X (all private networks). On a takeover the value comes from the old node.
     memory:
         label: Memory per node
@@ -30,21 +30,21 @@ params:
         label: Number of nodes
         help: Patroni needs a majority; with three, one may fail. One node (without HA) is only possible in a cluster of environment lab or test.
     oidc_client_id:
-        label: OIDC client ID (nieuw cluster)
+        label: OIDC client ID (new cluster)
     oidc_client_secret:
-        label: OIDC client secret (nieuw cluster)
+        label: OIDC client secret (new cluster)
         help: Only for a new cluster; on a takeover the one of the old node applies.
     oidc_issuer:
-        label: OIDC-issuer (nieuw cluster)
+        label: OIDC issuer (new cluster)
         help: Optional. The issuer of the Authentik provider, with a slash; empty is local login only (password and MFA), which always keeps working. On a takeover the OIDC settings come from the old node.
     public_url:
-        label: Publieke URL (nieuw cluster)
+        label: Public URL (new cluster)
         help: How users open Vault-X, without a slash, such as https://vault.example.com. Required for a new cluster. On a takeover the URL comes from the old node and this one does not apply.
     secret_key:
-        label: Geheime sleutel (nieuw cluster)
+        label: Secret key (new cluster)
         help: VAULTX_SECRET_KEY for a new cluster. Leave empty to generate one. On a takeover the cluster takes over the key of the old node and this one does not apply.
     taal:
-        label: Taal
+        label: Language
         help: The default language of Vault-X, en (English) or nl (Dutch), as VAULTX_DEFAULT_LOCALE. Empty = the default of Vault-X itself (English), or what a taken-over installation had. Every user then chooses under their own name; Integrations > Language in Vault-X wins.
     trusted_proxies:
         label: IP's van Nginx Proxy Manager (nieuw cluster)
@@ -56,5 +56,5 @@ params:
         label: VIP
         help: The address of Vault-X (http://VIP and https://VIP). Then point the proxy host in Nginx Proxy Manager to this address, port 80. Not .1 to .3 of the VLAN (gateways).
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network. Leave empty to pick a free number.

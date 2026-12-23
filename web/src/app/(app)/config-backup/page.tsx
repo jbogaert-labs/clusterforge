@@ -430,7 +430,7 @@ function VersionsCard({ t, admin, onClose }: { t: CbTarget; admin: boolean; onCl
   );
 }
 
-const statusText = { added: "nieuw", removed: "weg", changed: "gewijzigd", meta: "rechten/eigenaar" } as const;
+const statusText = { added: tr("common.nieuw_2"), removed: tr("common.weg"), changed: tr("common.gewijzigd"), meta: tr("common.woord.rechten_eigenaar") } as const;
 const statusTone = { added: "green", removed: "red", changed: "amber", meta: "slate" } as const;
 
 function DiffView({ id }: { id: string }) {

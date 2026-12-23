@@ -4,9 +4,9 @@ title: Vault-X (HA)
 description: >-
   Vault-X, de eigen wachtwoordkluis, op drie of vijf nodes met één gedeelde
   PostgreSQL (Patroni, met een eigen VIP op de primary) en een VIP van
-  keepalived. VaultX draait op elke node tegelijk tegen dezelfde database;
+  keepalived. Vault-X draait op elke node tegelijk tegen dezelfde database;
   valt een node weg, dan neemt een andere het VIP over zonder dat er iets
-  gekopieerd moet worden. Een bestaande VaultX neem je over met
+  gekopieerd moet worden. Een bestaande Vault-X neem je over met
   vaultx-ctl.sh overnemen, met een gecontroleerde back-up vooraf, een
   telling en controlesom per tabel en terugdraaien bij een fout. De
   bestaande node mag zelf een van de nodes zijn (zijn PostgreSQL blijft
@@ -37,7 +37,7 @@ params:
     type: ipv4
     label: VIP
     immutable: true
-    help: Het adres van VaultX (http://VIP en https://VIP). Zet daarna de proxy host in Nginx Proxy Manager naar dit adres, poort 80. Niet .1 tot .3 van het VLAN (gateways).
+    help: Het adres van Vault-X (http://VIP en https://VIP). Zet daarna de proxy host in Nginx Proxy Manager naar dit adres, poort 80. Niet .1 tot .3 van het VLAN (gateways).
   - name: db_vip
     type: ipv4
     label: VIP van de database
@@ -51,8 +51,8 @@ params:
     choices: [1, 3, 5]
   - name: version
     type: string
-    label: Versie van VaultX
-    help: Standaard latest = de nieuwste release van github.com/jbogaert-labs/vaultx, die ClusterForge bij de uitrol vastzet (elke node dezelfde, nooit vanzelf een andere). Of een release-tag (v0.9.3), commit of branch van die repo. Neem je een bestaande VaultX over, geef dan zijn commit (git -C /opt/vaultx rev-parse HEAD op de oude node; vaultx-ctl.sh bron-info toont hem). Een andere waarde bouwt VaultX bij Toepassen op elke node opnieuw en herstart het, één node tegelijk; elke node maakt eerst een back-up van de database en bouwt niet als die mislukt. Terugdraaien gaat met Versie op de vorige commit, Toepassen, en dan het commando Back-up van vóór de update terugzetten.
+    label: Versie van Vault-X
+    help: Standaard latest = de nieuwste release van github.com/jbogaert-labs/vaultx, die ClusterForge bij de uitrol vastzet (elke node dezelfde, nooit vanzelf een andere). Of een release-tag (v0.9.3), commit of branch van die repo. Neem je een bestaande Vault-X over, geef dan zijn commit (git -C /opt/vaultx rev-parse HEAD op de oude node; vaultx-ctl.sh bron-info toont hem). Een andere waarde bouwt Vault-X bij Toepassen op elke node opnieuw en herstart het, één node tegelijk; elke node maakt eerst een back-up van de database en bouwt niet als die mislukt. Terugdraaien gaat met Versie op de vorige commit, Toepassen, en dan het commando Back-up van vóór de update terugzetten.
     default: latest
     release: jbogaert-labs/vaultx
     rebuild: true
@@ -60,19 +60,19 @@ params:
   - name: taal
     type: string
     label: Taal
-    help: De standaardtaal van VaultX, en (Engels) of nl (Nederlands), als VAULTX_DEFAULT_LOCALE. Leeg = de standaard van VaultX zelf (Engels), of wat een overgenomen installatie had. Elke gebruiker kiest daarna zelf onder zijn naam; Integraties > Taal in VaultX wint ervan.
+    help: De standaardtaal van Vault-X, en (Engels) of nl (Nederlands), als VAULTX_DEFAULT_LOCALE. Leeg = de standaard van Vault-X zelf (Engels), of wat een overgenomen installatie had. Elke gebruiker kiest daarna zelf onder zijn naam; Integraties > Taal in Vault-X wint ervan.
     optional: true
     options: [en, nl]
   - name: nieuw
     type: bool
     label: Nieuw cluster met een lege kluis
     immutable: true
-    help: Uit (standaard) wacht VaultX op de overname van een bestaande kluis en start geen enkele node met een lege database. Alleen aanzetten voor een kluis die nog niet bestaat.
+    help: Uit (standaard) wacht Vault-X op de overname van een bestaande kluis en start geen enkele node met een lege database. Alleen aanzetten voor een kluis die nog niet bestaat.
     default: false
   - name: public_url
     type: string
     label: Publieke URL (nieuw cluster)
-    help: Zoals gebruikers VaultX openen, zonder slash, zoals https://vaultx.jouwdomein.be. Verplicht bij een nieuw cluster. Bij een overname komt de URL van de oude node en geldt deze niet.
+    help: Zoals gebruikers Vault-X openen, zonder slash, zoals https://vaultx.jouwdomein.be. Verplicht bij een nieuw cluster. Bij een overname komt de URL van de oude node en geldt deze niet.
     optional: true
     required_if: nieuw
     pattern: 'https?://[A-Za-z0-9.:-]+'
@@ -80,9 +80,9 @@ params:
     type: string
     label: IP's van Nginx Proxy Manager (nieuw cluster)
     help: >-
-      Komma-gescheiden IP's of netten die VaultX als proxy vertrouwt
+      Komma-gescheiden IP's of netten die Vault-X als proxy vertrouwt
       (VAULTX_TRUSTED_PROXIES), zoals het net van Nginx Proxy Manager
-      (192.168.1.0/24). Verplicht bij een nieuw cluster: zonder ziet VaultX
+      (192.168.1.0/24). Verplicht bij een nieuw cluster: zonder ziet Vault-X
       elke login als van buitenaf en eist het een tweede stap, zodat een nieuw
       account nooit MFA kan instellen. Bij een overname komt de waarde van de
       oude node.
@@ -95,7 +95,7 @@ params:
     help: >-
       Komma-gescheiden netten die als thuisnetwerk tellen
       (VAULTX_LAN_NETWORKS), zoals 192.168.0.0/24. Leeg is de standaard van
-      VaultX (alle private netten). Bij een overname komt de waarde van de
+      Vault-X (alle private netten). Bij een overname komt de waarde van de
       oude node.
     optional: true
     pattern: '[0-9A-Fa-f.:/, ]{1,500}'
@@ -148,7 +148,7 @@ params:
   - name: memory
     type: size
     label: Geheugen per node
-    help: Voor VaultX, PostgreSQL en het bouwen van de frontend (Node).
+    help: Voor Vault-X, PostgreSQL en het bouwen van de frontend (Node).
     default: 3G
     min: 2G
     max: 64G
@@ -213,17 +213,17 @@ roles:
       # vaultxoud op 5433, met een back-up vooraf, zodat Patroni 5432 krijgt.
       # VaultX blijft draaien en bedient het VIP tot de overname.
       - command:
-          title: oude VaultX klaarzetten
+          title: oude Vault-X klaarzetten
           run: /usr/local/lib/clusterforge/vaultx-ctl.sh voorbereiden
           unless: /usr/local/lib/clusterforge/vaultx-ctl.sh voorbereid
       # Code ophalen en bouwen; een andere versie bouwt opnieuw. De vorige
       # build blijft staan tot de nieuwe lukt.
       - command:
-          title: VaultX ophalen en bouwen (enkele minuten)
+          title: Vault-X ophalen en bouwen (enkele minuten)
           run: /usr/local/lib/clusterforge/vaultx-ctl.sh bouwen
           unless: /usr/local/lib/clusterforge/vaultx-ctl.sh gebouwd
       - command:
-          title: nginx voor VaultX
+          title: nginx voor Vault-X
           run: /usr/local/lib/clusterforge/vaultx-ctl.sh nginx
           unless: /usr/local/lib/clusterforge/vaultx-ctl.sh nginx-ok
       # Enabled op elke node. Zolang de database er niet is of de kluis nog
@@ -242,7 +242,7 @@ roles:
           run: systemctl daemon-reload && systemctl enable cf-vaultx cf-vaultx-backup.timer && systemctl start --no-block cf-vaultx cf-vaultx-backup.timer
           unless: systemctl is-enabled --quiet cf-vaultx && systemctl is-enabled --quiet cf-vaultx-backup.timer
       - command:
-          title: VaultX herstarten na een wijziging
+          title: Vault-X herstarten na een wijziging
           run: /usr/local/lib/clusterforge/vaultx-ctl.sh restart-if-changed
           unless: /usr/local/lib/clusterforge/vaultx-ctl.sh unchanged
       - directory: { path: /etc/keepalived/conf.d, mode: "0755" }
@@ -275,14 +275,14 @@ services:
 # Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
 runbook:
   restart: >-
-    De api van VaultX (cf-vaultx) draait op elke node tegen één PostgreSQL.
+    De api van Vault-X (cf-vaultx) draait op elke node tegen één PostgreSQL.
     Herstart op één node tegelijk; begin bij de nodes zonder VIP. 
   failover: >-
-    Keepalived zet het VIP op een node waar VaultX gezond antwoordt. De
-    database (Patroni) heeft een eigen VIP dat de primary volgt. VaultX start
+    Keepalived zet het VIP op een node waar Vault-X gezond antwoordt. De
+    database (Patroni) heeft een eigen VIP dat de primary volgt. Vault-X start
     alleen met dezelfde sleutel als de markering in de database.
   backup: >-
-    Naast de dumps van de database: de nachtelijke back-up (cf-vaultx-backup) op de node met het VIP van de database. Een nieuwe Versie van VaultX maakt op elke node eerst een back-up (vaultx-…-voor-update in /var/backups/cf-vaultx). Terugdraaien: Versie terug op de commit van die back-up en Toepassen, daarna Back-up van vóór de update terugzetten en VaultX herstarten op elke node.
+    Naast de dumps van de database: de nachtelijke back-up (cf-vaultx-backup) op de node met het VIP van de database. Een nieuwe Versie van Vault-X maakt op elke node eerst een back-up (vaultx-…-voor-update in /var/backups/cf-vaultx). Terugdraaien: Versie terug op de commit van die back-up en Toepassen, daarna Back-up van vóór de update terugzetten en Vault-X herstarten op elke node.
   pre_update: >-
     Eerst een dump van de database, .env en de commit in /var/backups/cf-vaultx (vaultx-…-voor-update.dump); zonder back-up wordt er niet gebouwd. Terug: commando Back-up van vóór de update terugzetten (VIP-node).
   commands:
@@ -291,7 +291,7 @@ runbook:
     - { title: "Back-ups op deze node", run: "/usr/local/lib/clusterforge/vaultx-ctl.sh backups", on: all }
     - { title: "Nu een back-up maken", run: "/usr/local/lib/clusterforge/vaultx-ctl.sh voor-update", on: vip }
     - { title: "Back-up van vóór de update terugzetten (eerst Versie terug op die commit)", run: "/usr/local/lib/clusterforge/vaultx-ctl.sh terugzetten", on: vip }
-    - { title: "VaultX herstarten", run: "systemctl try-restart cf-vaultx", on: all }
+    - { title: "Vault-X herstarten", run: "systemctl try-restart cf-vaultx", on: all }
   alarms:
     - alarm: "Start niet: markering of sleutel klopt niet"
       do: >-

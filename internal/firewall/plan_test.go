@@ -280,3 +280,32 @@ func TestBuildIgnoresTransientRPCClients(t *testing.T) {
 		t.Error("a new showmount source port changed the plan hash")
 	}
 }
+
+// A renamed app shows its new name, but the comment of the ufw rule keeps
+// the old one: it counts in the hash of the plan, and a rename must not ask
+// every node to apply the firewall again.
+func TestRenamedAppKeepsRuleComment(t *testing.T) {
+	for _, c := range []struct{ key, unit, name, comment string }{
+		{"vaultx", "cf-vaultx", "Vault-X", "cf:VaultX"},
+		{"cssthema", "cf-cssthema-api", "LookForge", "cf:cssthema"},
+		{"homepage", "cf-homepage-api", "LabBeacon", "cf:Homepage"},
+	} {
+		p := Build(Input{Status: &protocol.FirewallStatus{}, Units: []string{c.unit}, Settings: testSettings})
+		e := findEntry(p, "tcp", "80")
+		if e == nil || e.Software != c.name {
+			t.Errorf("%s: entry %+v", c.key, e)
+		}
+		found := false
+		for _, r := range p.Rules {
+			if r.Port == "80" {
+				found = true
+				if r.Comment != c.comment {
+					t.Errorf("%s: comment %q, want %q", c.key, r.Comment, c.comment)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no rule for port 80", c.key)
+		}
+	}
+}

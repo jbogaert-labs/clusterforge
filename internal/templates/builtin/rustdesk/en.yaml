@@ -22,15 +22,15 @@ params:
     disk:
         label: Disk per node
     jwt_key:
-        label: JWT-sleutel (API)
+        label: JWT key (API)
         help: Leave empty to generate one. The same on every node, otherwise clients must log in again after a failover.
     memory:
         label: Memory per node
     moonlight:
-        label: Moonlight Web erbij
+        label: Add Moonlight Web
         help: On installs Moonlight Web (the web bridge to Sunshine, streaming in the browser) on every node; it runs on the node with the VIP. Off stops it; the data stays. If Moonlight Web already runs on the media platform (parameter Gaming there), leave this off.
     moonlight_image:
-        label: Image van Moonlight Web
+        label: Image of Moonlight Web
         help: With a colon for the version. Another value restarts Moonlight Web on the VIP node.
     moonlight_nat_ip:
         label: Address in the WebRTC candidate
@@ -42,7 +42,7 @@ params:
         label: WebRTC UDP ports up to
         help: End of the range (included). Two ports per simultaneous stream are enough; 100 is plenty.
     moonlight_udp_min:
-        label: WebRTC UDP-poorten van
+        label: WebRTC UDP ports from
         help: Start of the UDP port range for WebRTC. To play from outside, forward this range in the NAT to the VIP.
     nodes:
         label: Number of nodes
@@ -54,24 +54,24 @@ params:
         label: Image of the RustDesk server
         help: With a colon for the version, such as rustdesk/rustdesk-server:1.1.14. Another value restarts RustDesk on the VIP node.
     sunshine_host:
-        label: Sunshine-host (game-pc of game-VM)
+        label: Sunshine host (game PC or game VM)
         help: 'The IP or host name of the PC with Sunshine, such as 10.42.1.101. You pair Moonlight Web with it through the web interface (PIN in Sunshine); ClusterForge checks that Sunshine is reachable there. Another PC later: change it here and Apply, and add the new PC in Moonlight Web.'
     sync_minutes:
         label: Sync every so many minutes
         help: A copy is at most this old when the VIP node fails. Clients sign in again by themselves after a failover; what you changed in the API may be missing for that long.
     timezone:
-        label: Tijdzone
+        label: Time zone
     trusted_proxies:
-        label: IP's van Nginx Proxy Manager
+        label: IPs of Nginx Proxy Manager
         help: Comma-separated. The API then sees the real address of the visitor (logs, blocking after failed logins).
     vip:
         label: VIP
         help: The internal address of RustDesk. Point the NAT of your router to this address (TCP 21115-21117 and UDP 21116). When you take over an existing keepalived cluster, give the VIP it has now.
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network. Leave empty to pick a free number.
     webclient:
-        label: RustDesk-webclient erbij
+        label: Add RustDesk web client
         help: On starts a container on the VIP node with the RustDesk desktop client on a virtual screen (Xvfb), in the browser through noVNC, for the plugin "Remote" of HomeCloud-X. Needs an image.
     webclient_id_server:
         label: ID server for the web client

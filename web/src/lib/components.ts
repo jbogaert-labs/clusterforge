@@ -103,7 +103,7 @@ export const recoverAction: Record<string, string> = {
 };
 
 export const positionFrom: Record<string, string> = {
-  running: "draait",
+  running: tr("common.draait_2"),
   grastate: "grastate.dat",
   recovery: "galera_recovery",
 };

@@ -6,11 +6,18 @@ import { useEffect } from "react";
 // useLiveUpdates luistert naar /api/v1/stream en laadt na elke wijziging de
 // lijsten, details en het logboek opnieuw. Valt de stream weg, dan verbindt de
 // browser zelf opnieuw; de schermen verversen intussen ook op een timer.
+//
+// A tab in the background closes its stream after a while and opens it again
+// when it is shown. Over plain HTTP a browser has only six connections per
+// server for all tabs together, and an open stream keeps one: with six tabs
+// open, the next page would never load.
+const HIDDEN_CLOSE_MS = 5_000;
+
 export function useLiveUpdates(enabled: boolean) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!enabled || typeof EventSource === "undefined") return;
-    const es = new EventSource("/api/v1/stream");
+    let es: EventSource | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onChange = () => {
       // Een reeks wijzigingen tegelijk geeft één keer opnieuw laden.
@@ -34,10 +41,34 @@ export function useLiveUpdates(enabled: boolean) {
         void qc.invalidateQueries({ queryKey: ["commands"] });
       }, 300);
     };
-    es.addEventListener("change", onChange);
+    const open = () => {
+      if (es) return;
+      es = new EventSource("/api/v1/stream");
+      es.addEventListener("change", onChange);
+    };
+    const close = () => {
+      es?.close();
+      es = undefined;
+    };
+    let closing: ReturnType<typeof setTimeout> | undefined;
+    const onVisibility = () => {
+      clearTimeout(closing);
+      if (document.hidden) {
+        closing = setTimeout(close, HIDDEN_CLOSE_MS);
+      } else if (!es) {
+        open();
+        // What changed while the stream was closed.
+        onChange();
+      }
+    };
+    if (document.hidden) onVisibility();
+    else open();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       clearTimeout(timer);
-      es.close();
+      clearTimeout(closing);
+      document.removeEventListener("visibilitychange", onVisibility);
+      close();
     };
   }, [enabled, qc]);
 }

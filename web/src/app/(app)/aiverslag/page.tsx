@@ -504,9 +504,9 @@ function unitState(u: AIVUnit) {
     return tr("l.aiverslag.mislukt", { v: u.result ? ` (${u.result})` : "" });
   if (u.active === "active")
     return u.sub === "running"
-      ? "draait"
+      ? tr("common.draait_2")
       : u.sub === "waiting"
-        ? "wacht"
+        ? tr("common.wacht_2")
         : u.sub;
   if (u.active === "activating") return tr("p.aiverslag.bezig_2");
   if (u.active === "inactive" && u.result === "success") return "klaar";

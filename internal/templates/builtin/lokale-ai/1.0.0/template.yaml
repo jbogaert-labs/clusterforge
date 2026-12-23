@@ -13,12 +13,12 @@ description: >-
 
   Ollama installeert of beheert ClusterForge niet: het moet er al staan.
   ClusterForge herstart nooit Docker of Ollama en laadt of ontlaadt geen
-  modellen. Het OIDC-geheim vul je in bij Apps → Lokale AI (versleuteld, je
+  modellen. Het OIDC-geheim vul je in bij Apps → HomeNeuron (versleuteld, je
   ziet alleen de laatste 4 tekens). Het eerste beheerderswachtwoord staat op
   de host in /root/lokale-ai-admin.txt en komt nooit in een logboek. Een
   bestaande installatie (/opt/lokale-ai) neemt de rol over zonder dataverlies.
   Samen met ModLab op dezelfde host: kies de template modlab (1.1.0 of
-  nieuwer) met Lokale AI aan.
+  nieuwer) met HomeNeuron aan.
 cluster_type: generic
 autostart: true
 
@@ -27,7 +27,7 @@ params:
     type: string
     label: Versie
     help: >-
-      De release van Lokale AI (zonder v), zoals 0.3.7. Standaard latest =
+      De release van HomeNeuron (zonder v), zoals 0.3.7. Standaard latest =
       de nieuwste release van github.com/jbogaert-labs/lokale-ai, die
       ClusterForge bij de uitrol vastzet: de node krijgt altijd een vaste
       versie, nooit vanzelf een andere. Een andere waarde maakt eerst een
@@ -61,8 +61,8 @@ params:
     help: >-
       De taal van install.sh (LAI_LANG), en (Engels) of nl (Nederlands): de
       meldingen in het draaiboek en het journal. Leeg = Engels. De
-      webinterface van Lokale AI volgt de browser of de keuze van de
-      gebruiker, los hiervan. Vanaf Lokale AI 0.3.7.
+      webinterface van HomeNeuron volgt de browser of de keuze van de
+      gebruiker, los hiervan. Vanaf HomeNeuron 0.3.7.
     optional: true
     options: [en, nl]
   - name: lai_port
@@ -90,7 +90,7 @@ params:
       LAI_OIDC_ISSUER, zoals https://auth.voorbeeld.be/application/o/lokale-ai/.
       Lokale login blijft altijd werken; SSO koppelt alleen aan een bestaand
       account. Het client secret (alleen voor een confidential client) zet je
-      als geheim LAI_OIDC_CLIENT_SECRET bij Apps → Lokale AI.
+      als geheim LAI_OIDC_CLIENT_SECRET bij Apps → HomeNeuron.
     optional: true
     pattern: 'https://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
   - name: lai_oidc_client_id
@@ -203,11 +203,11 @@ roles:
       # Een bestaande installatie: eerst een kopie (database, lokale-ai.env,
       # catalogusdiensten). Er wordt niets gewist.
       - command:
-          title: bestaande Lokale AI overnemen
+          title: bestaande HomeNeuron overnemen
           run: /usr/local/lib/clusterforge/lokale-ai-ctl.sh overnemen
           unless: /usr/local/lib/clusterforge/lokale-ai-ctl.sh overgenomen
       - command:
-          title: Lokale AI {{ .params.lai_version }} installeren of bijwerken
+          title: HomeNeuron {{ .params.lai_version }} installeren of bijwerken
           run: /usr/local/lib/clusterforge/lokale-ai-ctl.sh apply
           unless: /usr/local/lib/clusterforge/lokale-ai-ctl.sh unchanged
 
@@ -222,10 +222,10 @@ services:
 
 runbook:
   restart: >-
-    Lokale AI draait als lokale-ai.service (gebruiker lokaleai) met
+    HomeNeuron draait als lokale-ai.service (gebruiker lokaleai) met
     lokale-ai-helper.service (root, voor de catalogusdiensten). Herstarten
     van die twee kan gewoon. Ollama en Docker niet herstarten vanuit
-    ClusterForge: andere apps (AI-verslag, pentest) gebruiken ze ook.
+    ClusterForge: andere apps (LabSentry, LabStrike) gebruiken ze ook.
   backup: >-
     Vóór elke versiewissel en vóór een overname maakt de host een kopie in
     /var/backups/cf-lokale-ai: lokaleai.db (online sqlite-backup met
@@ -235,13 +235,13 @@ runbook:
     lokale-ai stoppen, de drie paden terugzetten, starten. Verwijderen (data
     blijft): /opt/lokale-ai/current/deploy/install.sh --verwijder op de host.
   commands:
-    - { title: "Stand van Lokale AI", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh status", on: all }
+    - { title: "Stand van HomeNeuron", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh status", on: all }
     - { title: "Logboek", run: "journalctl -u lokale-ai -u lokale-ai-helper -n 200 --no-pager", on: all }
     - { title: "Kopie nu maken", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh kopie hand", on: all }
     - { title: "Kopieën tonen", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh kopieen", on: all }
     - { title: "Terugdraaien naar de vorige versie (met haar database)", run: "/usr/local/lib/clusterforge/lokale-ai-ctl.sh terug", on: all }
   alarms:
-    - alarm: "Lokale AI draait niet"
+    - alarm: "HomeNeuron draait niet"
       do: >-
         Kijk naar de stand en het logboek. Mislukte een update, dan staat de
         vorige versie al terug; zet de Versie in ClusterForge terug of kies

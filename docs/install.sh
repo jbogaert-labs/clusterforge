@@ -14,7 +14,7 @@
 #   NONINTERACTIVE  1 = ask nothing (installs Docker when it is missing)
 #   CF_SKIP_CHECKS  1 = continue below the minimum requirements
 #
-# Minimum: 2 CPU cores (amd64 or arm64), 1 GB RAM, 10 GB free disk, Docker
+# Minimum: 2 CPU cores (amd64 or arm64), 1.5 GB RAM, 10 GB free disk, Docker
 # with Compose v2. Recommended: 2-4 cores, 2 GB RAM, 20 GB SSD (with every
 # optional part: 4 cores, 4 GB, 40 GB).
 # Docs: https://docs.jbogaert.be/clusterforge/install/

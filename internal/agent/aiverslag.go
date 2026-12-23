@@ -44,7 +44,7 @@ const (
 	aivAppName = "ClusterForge"
 )
 
-const errNotAIV = pveError("AI-verslag staat niet op deze machine (/opt/aiverslag/app.py of aiverslag-web.service ontbreekt)")
+const errNotAIV = pveError("LabSentry staat niet op deze machine (/opt/aiverslag/app.py of aiverslag-web.service ontbreekt)")
 
 // aivUnits zijn de units die de facts tonen, in deze volgorde.
 var aivUnits = []string{
@@ -273,7 +273,7 @@ func (c *aivClient) send(ctx context.Context, method, path string, query url.Val
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
-		return 0, nil, fmt.Errorf("AI-verslag niet bereikbaar op %s: %w", c.base, err)
+		return 0, nil, fmt.Errorf("LabSentry niet bereikbaar op %s: %w", c.base, err)
 	}
 	defer func() { _ = res.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(res.Body, pveGetMax+1))
@@ -292,7 +292,7 @@ func aivDetail(code int, data []byte) error {
 	if json.Unmarshal(data, &m) == nil {
 		for _, k := range []string{"detail", "fout", "error", "melding"} {
 			if s, ok := m[k].(string); ok && s != "" {
-				return fmt.Errorf("AI-verslag (%d): %s", code, s)
+				return fmt.Errorf("LabSentry (%d): %s", code, s)
 			}
 		}
 	}
@@ -303,7 +303,7 @@ func aivDetail(code int, data []byte) error {
 	if txt == "" {
 		txt = http.StatusText(code)
 	}
-	return fmt.Errorf("AI-verslag (%d): %s", code, txt)
+	return fmt.Errorf("LabSentry (%d): %s", code, txt)
 }
 
 // valid zegt of de sleutel nog werkt (/api/app/start vraagt een app-sleutel).
@@ -336,7 +336,7 @@ func (c *aivClient) pair(ctx context.Context) (string, error) {
 		Code string `json:"code"`
 	}
 	if json.Unmarshal(data, &pc) != nil || pc.Code == "" {
-		return "", errors.New("AI-verslag gaf geen koppelcode")
+		return "", errors.New("LabSentry gaf geen koppelcode")
 	}
 	body, _ = json.Marshal(map[string]string{"code": pc.Code})
 	code, data, err = c.send(ctx, http.MethodPost, "/api/app/pair", nil, body, "", false)
@@ -350,7 +350,7 @@ func (c *aivClient) pair(ctx context.Context) (string, error) {
 		Token string `json:"token"`
 	}
 	if json.Unmarshal(data, &pr) != nil || pr.Token == "" {
-		return "", errors.New("AI-verslag gaf geen sleutel")
+		return "", errors.New("LabSentry gaf geen sleutel")
 	}
 	if err := os.MkdirAll(c.h.path("/etc/clusterforge"), 0o700); err != nil {
 		return "", err
@@ -455,7 +455,7 @@ func (r *RunExecutor) aivCall(ctx context.Context, c *protocol.AIVCallSpec, out 
 	if err := c.Validate(); err != nil {
 		return -1, err
 	}
-	_, _ = fmt.Fprintf(out, "\n$ %s %s (AI-verslag, app-sleutel %s)\n", c.Method, c.Path, aivAppName)
+	_, _ = fmt.Fprintf(out, "\n$ %s %s (LabSentry, app-sleutel %s)\n", c.Method, c.Path, aivAppName)
 	var body []byte
 	if c.Method == http.MethodPost {
 		body = c.Body
@@ -584,7 +584,7 @@ func (r *RunExecutor) aivInstall(ctx context.Context, e *protocol.AIVExtension, 
 		case <-time.After(aivStartPoll):
 		}
 	}
-	logf("AI-verslag draait met %s.", e.Name)
+	logf("LabSentry draait met %s.", e.Name)
 	return 0, nil
 }
 

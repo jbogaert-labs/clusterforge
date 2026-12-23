@@ -46,6 +46,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Changed
 
+- **New names of the other apps.** The interface, notifications, templates and docs now use the names LabSentry (was AI-verslag), LookForge (cssthema), HomeNeuron (Lokale AI), HomeCloud-X (media), LabBeacon (homepage), LabStrike (pentest) and Vault-X (VaultX). Only visible text changed: template keys, parameters, image and repository names, service names, paths and the API stay the same, so nothing on your nodes changes.
+- **A new installation has no main domain for publishing.** The field was filled in with the domain of the first installation. It is empty now until you enter your own; an existing installation keeps what it has. Migration 00315.
 - **Monitoring: a Proxmox storage that is almost full is now a high problem** (it was average), like a file system at the same level, and its usage is read every minute instead of every five. A storage of the type LVM without a thin pool keeps the average severity: there the number is allocated space.
 - **New proxy hosts get gzip by default**, and the host that serves the default CSS theme gets a 2-second connect time-out, so pages do not wait on their stylesheet when that app is down. Existing hosts change only when you apply options to them.
 - **First sign-in of a new admin.** Setting up two-factor authentication gets its own title and text; "step 2 of 2" is only shown after a reset. The key of a new authenticator entry has a copy button and a link that opens the authenticator app on the same device.
@@ -67,6 +69,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **English interface: about 2,300 texts were still Dutch**, mostly lines in the audit log, short error messages, names of steps in tasks, names of plugins, the generated documentation, findings under Risk and SOC, and labels in template forms. The check that finds missing translations now recognises them too.
+- **Six open tabs no longer block the interface over plain HTTP.** Every tab kept a connection open for live updates, and a browser allows six per server. A tab in the background now closes it and catches up when you return.
+- **The first nightly database dump on a new installation is no longer empty.** With Docker Compose it was made before the server had created its tables, and counted as the dump of that day.
+- Docs: the first sign-in uses HTTPS on port 8443, the defaults of `CF_TEST_WINDOW` and `TZ`, where an update puts its database dump, and that a cluster from a template gets a managed firewall.
 - Monitoring: the values of a round are saved together instead of one by one, which means far fewer writes to the database
 - Audit log: sealing new events no longer reads the whole log every time
 - Config backups: the lock of the scheduled backup is always released, so scheduled backups cannot stop until a restart

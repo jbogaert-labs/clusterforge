@@ -207,6 +207,9 @@ services:
           # Every half hour: is it past 2 am, and is there no dump of today?
           f=clusterforge-$$(date +%Y%m%d)-nightly.dump
           if [ "$$KEEP" -gt 0 ] && [ "$$(date +%H)" -ge 2 ] && [ ! -s "$$f" ]; then
+            # On a new installation the server still has to make the tables: a
+            # dump now would be empty and would count as the one of today.
+            until [ -n "$$(psql -Atc "SELECT to_regclass('public.users')" 2>/dev/null)" ]; do sleep 20; done
             if pg_dump -Fc -f nightly.part && pg_restore -l nightly.part >/dev/null; then
               mv nightly.part "$$f" && echo "$$f made"
               ls -1 clusterforge-*-nightly.dump | sort -r | tail -n +$$((KEEP + 1)) | while read -r old; do rm -f "./$$old"; done

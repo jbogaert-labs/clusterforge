@@ -33,7 +33,7 @@ params:
         label: IP van Nginx Proxy Manager (nieuw cluster)
         help: Only for a new cluster (HOMEPAGE_NPM_IP). Empty leaves the nginx of LabBeacon open to the LAN; on a takeover the value comes from the old node.
     taal:
-        label: Taal
+        label: Language
         help: The default language of LabBeacon, en (English) or nl (Dutch), as HOMEPAGE_TAAL. Empty = the default of the app itself (English), or what a taken-over installation had. Display > Language in the app wins; every user still chooses their own.
     version:
         label: LabBeacon version
@@ -42,5 +42,5 @@ params:
         label: VIP
         help: The address of LabBeacon (http://VIP). Then point the host in Nginx Proxy Manager to this address, port 80, and your syslog to this address. Not .1 to .3 of the VLAN (gateways).
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network. Leave empty to pick a free number.

@@ -479,7 +479,7 @@ export function useBackups(dc: string, stores: { node: string; storage: string }
     }),
   });
   const items = qs.flatMap((q) => q.data ?? []).sort((a, b) => b.ctime - a.ctime);
-  const errors = qs.map((q, i) => (q.error ? `${stores[i].storage}: ${q.error instanceof Error ? q.error.message : "fout"}` : "")).filter(Boolean);
+  const errors = qs.map((q, i) => (q.error ? `${stores[i].storage}: ${q.error instanceof Error ? q.error.message : tr("common.fout_2")}` : "")).filter(Boolean);
   return { items, loading: qs.some((q) => q.isLoading), errors };
 }
 
@@ -536,7 +536,7 @@ export function usePerNode<T>(dc: string, nodes: string[], sub: string, refetch:
       return { queryKey: keys.get(dc, path, undefined), queryFn: () => pveGet<T>(dc, path), refetchInterval: refetch, retry: false };
     }),
   });
-  return nodes.map((n, i) => ({ node: n, data: qs[i]?.data, error: qs[i]?.error instanceof Error ? qs[i].error.message : qs[i]?.error ? "fout" : "", loading: !!qs[i]?.isLoading }));
+  return nodes.map((n, i) => ({ node: n, data: qs[i]?.data, error: qs[i]?.error instanceof Error ? qs[i].error.message : qs[i]?.error ? tr("common.fout_2") : "", loading: !!qs[i]?.isLoading }));
 }
 
 export async function startHostUpdate(dc: string, body: HostUpdateInput): Promise<Job> {
@@ -608,7 +608,7 @@ export function usePerStorage<T, S extends { node: string; storage: string } = {
       return { queryKey: keys.get(dc, path, params), queryFn: () => pveGet<T[]>(dc, path, params), refetchInterval: 60_000, retry: false, enabled };
     }),
   });
-  return stores.map((s, i) => ({ ...s, data: qs[i]?.data, error: qs[i]?.error instanceof Error ? qs[i].error.message : qs[i]?.error ? "fout" : "", loading: !!qs[i]?.isLoading }));
+  return stores.map((s, i) => ({ ...s, data: qs[i]?.data, error: qs[i]?.error instanceof Error ? qs[i].error.message : qs[i]?.error ? tr("common.fout_2") : "", loading: !!qs[i]?.isLoading }));
 }
 
 // storesWith zoekt de beschikbare opslag met een bepaald soort inhoud.

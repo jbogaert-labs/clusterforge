@@ -1,6 +1,6 @@
 # Clustercontract
 
-Een ClusterForge-cluster draait interne diensten naast de apps: etcd en Patroni voor PostgreSQL, en SeaweedFS voor de bestanden van media. Hun API's zijn alleen voor de clusternodes bedoeld. Een app-container mag er nooit bij kunnen, anders volstaat één server-side request forgery (SSRF) in de app om elk opgeslagen bestand te lezen of de databaseconfiguratie te herschrijven.
+Een ClusterForge-cluster draait interne diensten naast de apps: etcd en Patroni voor PostgreSQL, en SeaweedFS voor de bestanden van HomeCloud-X. Hun API's zijn alleen voor de clusternodes bedoeld. Een app-container mag er nooit bij kunnen, anders volstaat één server-side request forgery (SSRF) in de app om elk opgeslagen bestand te lezen of de databaseconfiguratie te herschrijven.
 
 ## Poorten die app-containers niet bereiken
 

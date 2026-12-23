@@ -220,7 +220,7 @@ func (s *Service) StartInstall(ctx context.Context, actor events.Actor, id uuid.
 		return store.Job{}, ValidationError{v.Why}
 	}
 	nodeID := id
-	title := fmt.Sprintf("Koppeling ClusterForge (%s %s) in AI-verslag installeren", ExtName, ExtVersion())
+	title := fmt.Sprintf("Koppeling ClusterForge (%s %s) in LabSentry installeren", ExtName, ExtVersion())
 	j, err := s.jobs.Enqueue(ctx, jobs.Spec{Kind: InstallKind, Title: title, Actor: actor, NodeID: &nodeID, Params: installParams{NodeID: id, Hostname: v.Hostname}})
 	if err != nil {
 		return store.Job{}, err
@@ -269,7 +269,7 @@ func (s *Service) runInstall(ctx context.Context, j *jobs.Job) error {
 		if err := s.PushContext(ctx, p.NodeID, c); err != nil {
 			return err
 		}
-		st.Logf("%d servers, %d VIP's, %d in onderhoud, %d wijzigingen naar AI-verslag gestuurd.", len(c.Nodes), len(c.VIPs), len(c.Onderhoud), len(c.Wijzigingen))
+		st.Logf("%d servers, %d VIP's, %d in onderhoud, %d wijzigingen naar LabSentry gestuurd.", len(c.Nodes), len(c.VIPs), len(c.Onderhoud), len(c.Wijzigingen))
 		s.setPushed(p.NodeID, nil)
 		return nil
 	})

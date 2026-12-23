@@ -21,5 +21,5 @@ params:
         label: VIP
         help: Empty for separate Docker hosts without keepalived. When you take over hosts with keepalived, the old VIP can stay if it is in the network of the nodes.
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network. Leave empty to pick a free number.

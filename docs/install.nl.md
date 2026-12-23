@@ -43,7 +43,7 @@ Gemeten op een verse installatie (Debian 13-LXC, in rust na het inrichten): Clus
 | Besturingssysteem | 64-bit Linux (Debian 12/13 of Ubuntu 24.04 LTS aangeraden), of Windows 10/11 met Docker Desktop (WSL 2) |
 | Docker | Docker Engine met Docker Compose v2 (het Linux-script biedt aan Docker te installeren) |
 | Proxmox-LXC | Unprivileged, met nesting en keyctl aan |
-| Poorten | 8080 (webinterface, achter een reverse proxy met TLS) en 4222 (agents) |
+| Poorten | 8443 (webinterface en agents via HTTPS, zelfondertekend certificaat), 8080 (webinterface via gewone HTTP, voor een reverse proxy met TLS) en 4222 (agents) |
 
 - **Windows:** Docker Desktop heeft zelf geheugen nodig: reken op minstens **4 GB** RAM in de pc (8 GB aanbevolen).
 - **ClusterForge als eigen HA-cluster** (3 nodes): per node ongeveer hetzelfde als hierboven, plus 150–250 MB voor PostgreSQL/Patroni.
@@ -84,7 +84,7 @@ Het script vraagt een gebruikersnaam en wachtwoord voor het eerste beheerdersacc
 cd /opt/clusterforge && sudo docker compose exec server clusterforge-server admin create -username admin
 ```
 
-Open `http://<deze machine>:8080` en meld je aan. Een beheerdersaccount stelt bij de eerste aanmelding tweestapsverificatie in (een authenticator-app).
+Open `https://<deze machine>:8443` en meld je aan. De browser waarschuwt voor het zelfondertekende certificaat; vergelijk de sleutel met die van het installatiescript. Gewone HTTP op poort 8080 is er voor een reverse proxy. Een beheerdersaccount stelt bij de eerste aanmelding tweestapsverificatie in (een authenticator-app).
 
 ### Buitengesloten?
 

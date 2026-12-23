@@ -56,7 +56,7 @@ export default function PbsOrphansPage() {
         items: list.map((o) => ({ server_id: o.server_id, store: o.store, ns: o.ns, backup_type: o.backup_type, backup_id: o.backup_id })),
       }),
     onSuccess: (r) => {
-      setMsg(tr("p.pbs.verweesd.gestart_zie_taken_voor_het", { count: r.job_ids.length, v: r.job_ids.length === 1 ? "taak" : "taken" }));
+      setMsg(tr("p.pbs.verweesd.gestart_zie_taken_voor_het", { count: r.job_ids.length, v: r.job_ids.length === 1 ? tr("common.woord.taak") : tr("common.woord.taken") }));
       setPicked(new Set());
       void qc.invalidateQueries({ queryKey: ["pbs-orphans"] });
     },

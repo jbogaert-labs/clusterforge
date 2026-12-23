@@ -248,7 +248,9 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, userID *
 	if in.Domain == "" {
 		in.Domain = cur.Domain
 	}
-	if !protocol.ValidDomain(in.Domain) || strings.HasPrefix(in.Domain, "*.") {
+	// Empty is allowed: a new installation has no main domain yet, and
+	// connecting NPM or Authentik comes first.
+	if in.Domain != "" && !protocol.ValidDomain(in.Domain) || strings.HasPrefix(in.Domain, "*.") {
 		return Settings{}, invalid("%q is geen geldig domein (zoals example.com)", in.Domain)
 	}
 	defaults := cur.Defaults

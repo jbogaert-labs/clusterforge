@@ -45,7 +45,7 @@ type ValidationError struct{ Msg string }
 func (e ValidationError) Error() string { return e.Msg }
 
 // ErrNotFound: geen AI-verslag met een agent onder dat id.
-var ErrNotFound = errors.New("geen AI-verslag met een agent")
+var ErrNotFound = errors.New("geen LabSentry met een agent")
 
 type Service struct {
 	q     *store.Queries
@@ -92,9 +92,9 @@ func (v Instance) ready() string {
 	case !v.Online:
 		return fmt.Sprintf("de agent op %s is offline", v.Hostname)
 	case v.Protocol < protocol.AIVSince:
-		return fmt.Sprintf("de agent op %s is te oud voor AI-verslag (protocol %d, %d nodig); werk hem bij via Nodes → Agents bijwerken", v.Hostname, v.Protocol, protocol.AIVSince)
+		return fmt.Sprintf("de agent op %s is te oud voor LabSentry (protocol %d, %d nodig); werk hem bij via Nodes → Agents bijwerken", v.Hostname, v.Protocol, protocol.AIVSince)
 	case !v.Facts.Reachable:
-		return fmt.Sprintf("de webdienst van AI-verslag op %s antwoordt niet (%s); kijk aiverslag-web.service na", v.Hostname, v.Facts.URL)
+		return fmt.Sprintf("de webdienst van LabSentry op %s antwoordt niet (%s); kijk aiverslag-web.service na", v.Hostname, v.Facts.URL)
 	}
 	return ""
 }
@@ -345,7 +345,7 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 	}
 	defer s.cache.clear()
 	return j.Step(ctx, j.Title, func(ctx context.Context, st *jobs.Step) error {
-		res, err := s.Do(ctx, st, st, p.NodeID, p.Call, j.Title+" in AI-verslag op "+p.Hostname)
+		res, err := s.Do(ctx, st, st, p.NodeID, p.Call, j.Title+" in LabSentry op "+p.Hostname)
 		if err != nil {
 			return err
 		}

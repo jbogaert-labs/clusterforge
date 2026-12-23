@@ -472,7 +472,7 @@ export const akTone = (s: AKState) => (s === "beschermd" ? "green" : s === "half
 
 export function fullName(label: string, domain: string) {
   const l = label.trim().toLowerCase().replace(/\.$/, "");
-  return l.includes(".") ? l : `${l}.${domain}`;
+  return l.includes(".") || !domain ? l : `${l}.${domain}`;
 }
 
 // --- Fase 39: verkeer van NPM en logins van Authentik ---

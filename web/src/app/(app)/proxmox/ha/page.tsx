@@ -44,17 +44,17 @@ const stateTone = (s?: string) =>
   s === "started" ? ("green" as const) : s === "error" || s === "fence" ? ("red" as const) : s === "stopped" || s === "disabled" || s === "ignored" ? ("slate" as const) : ("amber" as const);
 
 const stateWord: Record<string, string> = {
-  started: "draait",
-  stopped: "gestopt",
+  started: tr("common.draait_2"),
+  stopped: tr("common.gestopt_2"),
   disabled: tr("common.uit"),
-  ignored: "genegeerd",
-  error: "fout",
+  ignored: tr("common.woord.genegeerd"),
+  error: tr("common.fout_2"),
   fence: "fencing",
-  migrate: "verhuist",
-  relocate: "verplaatst",
-  freeze: "bevroren",
-  recovery: "herstelt",
-  request_stop: "stopt",
+  migrate: tr("common.woord.verhuist"),
+  relocate: tr("common.woord.verplaatst"),
+  freeze: tr("common.woord.bevroren"),
+  recovery: tr("common.woord.herstelt"),
+  request_stop: tr("common.woord.stopt"),
   starting: "start",
 };
 

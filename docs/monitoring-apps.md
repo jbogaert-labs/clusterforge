@@ -4,10 +4,12 @@ ClusterForge ships a monitoring template for every application it deploys. The t
 
 | Template | Link to | Checks |
 | --- | --- | --- |
-| *ClusterForge homepage*, *Vault-X*, *cssthema* | the cluster of the application | API, worker, health answer, backup |
-| *ClusterForge media* | the cluster of the media platform | API on the node with the VIP, health answer |
-| *ClusterForge AI-verslag* | the machine it runs on | web service, API answer, schedule, last runs, Ollama |
+| *ClusterForge homepage* (LabBeacon), *Vault-X*, *cssthema* (LookForge) | the cluster of the application | API, worker, health answer, backup |
+| *ClusterForge media* (HomeCloud-X) | the cluster of HomeCloud-X | API on the node with the VIP, health answer |
+| *ClusterForge AI-verslag* (LabSentry) | the machine it runs on | web service, API answer, schedule, last runs, Ollama |
 | *ClusterForge zelf (HA)* | the ClusterForge cluster | ClusterForge itself |
+
+The templates keep the name they were shipped with, because hosts and clusters are linked to that name; the app is between brackets.
 
 The cluster templates bring *ClusterForge Linux-node* and *ClusterForge database* along, so one link is enough.
 
@@ -24,7 +26,7 @@ The two base templates add these for every cluster:
 - **Keepalived is in FAULT** on a node: a check fails or the interface is gone, so the node cannot take over the VIP.
 - **The VIP of the database is not on the Patroni leader** for five minutes: the applications reach a node that may not write.
 - **A nightly database dump failed, is too old or is missing.** This is about the dumps ClusterForge makes itself.
-- **Nodes cannot write to SeaweedFS and read back**, on a media cluster. Every node writes a small file to every volume server, reads it back and removes it, every five minutes. It warns after two failures in a row; the item gives the node and the reason.
+- **Nodes cannot write to SeaweedFS and read back**, on a HomeCloud-X cluster. Every node writes a small file to every volume server, reads it back and removes it, every five minutes. It warns after two failures in a row; the item gives the node and the reason.
 
 ## Items for your own templates
 
@@ -37,4 +39,4 @@ The two base templates add these for every cluster:
 | `cf.db.vip.misplaced` | 1 when the database VIP and the leader are apart |
 | `cf.db.dump.bad`, `.missing`, `.age`, `.list` | the nightly dumps of the cluster |
 
-The first four need an up-to-date agent (protocol 75). On an older agent they show *does not apply* and ask for the update. `cf.seaweed.roundtrip` also needs a media platform template that installs the round-trip check; until then it shows *does not apply*.
+The first four need an up-to-date agent (protocol 75). On an older agent they show *does not apply* and ask for the update. `cf.seaweed.roundtrip` also needs a HomeCloud-X template that installs the round-trip check; until then it shows *does not apply*.

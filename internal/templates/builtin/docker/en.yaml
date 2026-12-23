@@ -8,7 +8,7 @@ params:
     disk:
         label: Disk per node
     log_max_files:
-        label: Logbestanden per container
+        label: Log files per container
         help: Docker keeps this many log files per container; the oldest is dropped.
     log_max_size:
         label: Size of a container log

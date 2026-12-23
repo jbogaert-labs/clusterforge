@@ -13,31 +13,31 @@ params:
     memory:
         label: Memory per node
     message_size_mb:
-        label: Grootste mail (MB)
+        label: Largest mail (MB)
     mynetworks:
-        label: Netwerken die mogen relayen
+        label: Networks that may relay
         help: 'Comma-separated CIDRs of your internal VLANs, such as 10.42.0.0/24,10.42.1.0/24. Never 0.0.0.0/0: only these networks may send mail through the relay. Wider than /8 is not possible. Up to 2000 characters (about 100 networks); a space after the comma is fine.'
     nodes:
         label: Number of nodes
     ntfy:
-        label: ntfy-server erbij
+        label: Add ntfy server
         help: 'On installs ntfy (push notifications to your phone and browser) on every node, on port 80 of the VIP. Users and the ClusterForge token are the same on every node. Every node keeps missed messages itself: after a failover the app sees new messages at once, older ones from the previous node not. Off stops ntfy.'
     ntfy_apps:
         label: Apps with their own ntfy user
         help: Comma-separated names. Every app gets user app-<name> with its own token and may only send on the topics <name> and <name>-*. ClusterForge puts NTFY_URL, NTFY_TOKEN and NTFY_TOPIC in /etc/clusterforge/ntfy.env on the nodes of its own apps; the token of an app outside ClusterForge is shown on the ntfy card.
     ntfy_cache_hours:
-        label: ntfy-berichten bewaren (uren)
+        label: Keep ntfy messages (hours)
     ntfy_ios:
-        label: Directe ntfy-meldingen op iPhone
+        label: Instant ntfy notifications on iPhone
         help: On sends an empty signal through ntfy.sh with every message so iOS wakes up at once (the content stays here). Needs a public URL.
     ntfy_password:
         label: Password of that ntfy user
         help: Leave empty to generate one; you can show it in the parameters of the cluster.
     ntfy_public_url:
-        label: Publieke URL van ntfy
+        label: Public URL of ntfy
         help: How your phone opens ntfy, without a slash, such as https://ntfy.example.com (proxy host in NPM to the VIP, port 80, without Authentik in front). Leave empty to use http://VIP.
     ntfy_readers:
-        label: Apps die alle app-topics mogen lezen
+        label: Apps that may read all app topics
         help: 'Comma-separated names. Every reader gets user read-<name> with its own token that may read all topics of the apps above (and the ClusterForge topic), the same on every node. ClusterForge puts it as NTFY_READ_TOKEN in /etc/clusterforge/ntfy.env (HomeCloud-X: the notification centre); you can show it on the ntfy card.'
     ntfy_token:
         label: Secret for the ClusterForge ntfy token
@@ -58,7 +58,7 @@ params:
         label: Port of the smarthost
         help: 587 or 2525 with STARTTLS, 465 with TLS from the start, 25 without login.
     relay_tls:
-        label: TLS verplicht
+        label: Require TLS
         help: On makes Postfix refuse to pass mail on without encryption. Off only for a relay of your provider on port 25 that knows no TLS.
     relay_user:
         label: User at the smarthost
@@ -67,7 +67,7 @@ params:
         label: Smarthost
         help: The SMTP server of your provider, such as smtp-relay.brevo.com or smtp.office365.com, without port.
     sender:
-        label: Afzender
+        label: Sender
         help: Every mail goes out with this address as sender, such as servers@example.com. The domain must be verified at your provider (SPF/DKIM).
     sender_name:
         label: Sender name
@@ -79,5 +79,5 @@ params:
         label: VIP
         help: The address your servers send mail to (port 25). It must be free and in the same network as the nodes.
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network. Leave empty to pick a free number.

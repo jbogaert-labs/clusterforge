@@ -152,7 +152,7 @@ function PackCard({ p, isAdmin, onEdit }: { p: ZabbixTemplateEntry; isAdmin: boo
             {p.hosts.map((h) => (
               <span key={h.cluster_id} className={h.error ? "text-red-600 dark:text-red-400" : undefined} title={h.error || undefined}>
                 {h.host}
-                {h.error ? " (fout)" : ""}{" "}
+                {h.error ? ` (${tr("common.fout_2")})` : ""}{" "}
               </span>
             ))}
           </p>

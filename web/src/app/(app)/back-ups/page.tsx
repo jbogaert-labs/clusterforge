@@ -118,7 +118,7 @@ function Tiles({ items, conns }: { items: BackupItem[]; conns: BackupConnection[
       />
       <Tile
         label={tr("p.back_ups.niet_in_een_back_upjob")}
-        value={unknownCoverage && uncovered === 0 ? "onbekend" : String(uncovered)}
+        value={unknownCoverage && uncovered === 0 ? tr("common.onbekend_2") : String(uncovered)}
         tone={uncovered > 0 ? "warn" : "plain"}
       />
     </div>

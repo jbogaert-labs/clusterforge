@@ -71,7 +71,7 @@ function downloadCsv(pages: CssthemaPage[]) {
   const url = URL.createObjectURL(new Blob(["\ufeff" + pagesCsv(pages)], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `cssthema-paginas-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `lookforge-paginas-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

@@ -1,6 +1,6 @@
 # ZFS actions API
 
-ClusterForge can run a fixed list of ZFS actions on the Proxmox hosts for another program. The first client is the disk management of [media](https://github.com/jbogaert-labs/media) (Admin → Disk management). That program runs in an unprivileged container and cannot reach a host itself. The plugin **ZFS** must be on.
+ClusterForge can run a fixed list of ZFS actions on the Proxmox hosts for another program. The first client is the disk management of [HomeCloud-X](https://github.com/jbogaert-labs/media) (Admin → Disk management). That program runs in an unprivileged container and cannot reach a host itself. The plugin **ZFS** must be on.
 
 The Proxmox API already covers creating a pool, adding it as storage, and container mount points. This API covers what the Proxmox API lacks: scrubs, snapshots, growing a pool, log, cache and special devices, datasets, and the ARC limit.
 
@@ -79,7 +79,7 @@ A plan carries warning codes that a client shows before running:
 
 1. In TrueNAS, export the pool (Storage → Export/Disconnect, without destroying data) and move the disks to the Proxmox host.
 2. `GET /zfs/hosts/{node}` lists it under `importable`. Run `pool_import` (with `new_name` if the name is taken).
-3. Run `ct_bind_mount` with `read_only: true` to show a dataset inside the container, for example under the import folder of media, and import the files from there.
+3. Run `ct_bind_mount` with `read_only: true` to show a dataset inside the container, for example under the import folder of HomeCloud-X, and import the files from there.
 
 ## Errors
 

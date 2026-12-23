@@ -51,7 +51,7 @@ export function StatusBar({ ov, admin }: { ov: PublishOverview; admin: boolean }
         <LinkState name="NPM" r={ov.npm} />
         <LinkState name="Authentik" r={ov.authentik} />
         <span className="text-slate-600 dark:text-slate-300">
-          {tr("c.publish.bits.hoofddomein")}{" "}<span className="font-medium">{ov.settings.domain}</span>
+          {tr("c.publish.bits.hoofddomein")}{" "}<span className="font-medium">{ov.settings.domain || tr("p.publicatie.cloudflare.niet_ingevuld")}</span>
         </span>
         <span className="text-slate-600 dark:text-slate-300">
           {tr("c.publish.bits.webdiensten_niet_gepubliceerd", { web: c.web, unpublished: c.unpublished })}{c.internal ? tr("c.publish.bits.intern_verborgen", { count: c.internal }) : ""} {" "}{tr("c.publish.bits.proxy_hosts", { hosts: c.hosts })}{" "}

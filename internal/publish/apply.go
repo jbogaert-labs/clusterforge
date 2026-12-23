@@ -197,6 +197,9 @@ func FullName(label, domain string) (string, error) {
 	case !labelRe.MatchString(label):
 		return "", invalid("%q is geen geldig subdomein: kleine letters, cijfers en -", label)
 	}
+	if domain == "" {
+		return "", invalid("vul eerst het hoofddomein in bij Instellingen → Domeinen en publicatie, of geef de volledige naam")
+	}
 	return label + "." + domain, nil
 }
 

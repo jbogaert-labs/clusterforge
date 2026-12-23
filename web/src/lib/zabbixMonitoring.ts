@@ -89,7 +89,7 @@ export const levelLabel: Record<ZabbixLevel, string> = {
 export const availLabel: Record<string, string> = {
   ok: tr("l.zabbixmonitoring.bereikbaar"),
   down: tr("common.onbereikbaar"),
-  unknown: "onbekend",
+  unknown: tr("common.onbekend_2"),
   none: tr("l.zabbixmonitoring.geen_interface"),
   disabled: tr("l.zabbixmonitoring.uitgeschakeld"),
 };

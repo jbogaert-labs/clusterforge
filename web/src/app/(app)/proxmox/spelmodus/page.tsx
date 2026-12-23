@@ -117,7 +117,7 @@ function HostGameMode({ node }: { node: string }) {
   const sel = picked ?? new Set(guests.filter((g) => g.previous).map((g) => g.vmid));
   const warnings = gameWarnings(guests, sel);
   const done = (r: { job_ids: string[] }, what: string) => {
-    setMsg(tr("p.proxmox.spelmodus.gestart_zie_taken_voor_het", { what, count: r.job_ids.length, v: r.job_ids.length === 1 ? "taak" : "taken" }));
+    setMsg(tr("p.proxmox.spelmodus.gestart_zie_taken_voor_het", { what, count: r.job_ids.length, v: r.job_ids.length === 1 ? tr("common.woord.taak") : tr("common.woord.taken") }));
     void qc.invalidateQueries({ queryKey: ["game-mode", node] });
     void qc.invalidateQueries({ queryKey: ["attention"] });
   };

@@ -30,7 +30,7 @@ type dashboardAIV struct {
 }
 
 var aivLevelLabel = map[string]string{
-	"normaal": "Normaal", "waakzaam": "Waakzaam", "verhoogd": "Verhoogd", "kritiek": "Kritiek", "onbekend": "Geen AI-verslag",
+	"normaal": "Normaal", "waakzaam": "Waakzaam", "verhoogd": "Verhoogd", "kritiek": "Kritiek", "onbekend": "Geen LabSentry",
 }
 
 // dashboardAIVHandler: GET /api/dashboard/v1/aiverslag (ook
@@ -39,11 +39,11 @@ var aivLevelLabel = map[string]string{
 func (s *Server) dashboardAIVHandler(w http.ResponseWriter, r *http.Request) {
 	t, _ := r.Context().Value(dashboardTokenKey{}).(store.ApiToken)
 	if len(t.ClusterIds) > 0 {
-		writeError(w, http.StatusForbidden, "forbidden", "AI-verslag gaat over het hele netwerk; maak er een token voor alle clusters voor")
+		writeError(w, http.StatusForbidden, "forbidden", "LabSentry gaat over het hele netwerk; maak er een token voor alle clusters voor")
 		return
 	}
 	if s.aiverslag == nil {
-		writeError(w, http.StatusServiceUnavailable, "unavailable", "AI-verslag is niet beschikbaar")
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "LabSentry is niet beschikbaar")
 		return
 	}
 	d := dashboardAIVFrom(s.aiverslag.Cached())
@@ -88,7 +88,7 @@ func dashboardAIVFrom(sums []aiverslag.Summary) dashboardAIV {
 	case len(d.Reasons) > 0:
 		d.Reason = strings.Join(d.Reasons, "; ")
 	case len(sums) == 0:
-		d.Reason = "geen machine met AI-verslag"
+		d.Reason = "geen machine met LabSentry"
 	}
 	return d
 }

@@ -52,7 +52,7 @@ func (s *Server) dashboardV2Routes(r chi.Router) {
 		writeError(w, http.StatusNotFound, "not_found", "onbekend endpoint")
 	})
 	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
-		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "de homepage-API kan alleen lezen (GET)")
+		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "de LabBeacon-API kan alleen lezen (GET)")
 	})
 }
 

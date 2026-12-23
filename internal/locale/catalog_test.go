@@ -76,3 +76,31 @@ func TestTranslateTwoStep(t *testing.T) {
 		t.Errorf("twee stappen: %q", got)
 	}
 }
+
+func TestTranslateDocument(t *testing.T) {
+	c := build(map[string]string{
+		"%s niet met %s":                    "%s not with %s",
+		"Wijzig dit niet met de hand.":      "Do not edit this by hand.",
+		"Een node herstarten":               "Restart a node",
+		"Terugzetten: %s.":                  "Restore: %s.",
+		"%s is nu down: %s":                 "%s is down now: %s",
+		"Waar":                              "Where",
+		"Bevinding":                         "Finding",
+		"VIP %s heeft geen eigenaar":        "VIP %s has no owner",
+		"VIP %s heeft geen failovertest":    "VIP %s has no failover test",
+		"Geen gewenste staat: leg die vast": "No desired state: record it",
+	})
+	doc := "# Web\n\nWijzig dit niet met de hand.\n\n## Een node herstarten\n\n" +
+		"| Waar | Bevinding |\n| --- | --- |\n| Web | Web is nu down: VIP 192.0.2.1 heeft geen eigenaar |\n\n" +
+		"Terugzetten: [Runbooks](runbooks.md#een-node-herstarten).\n\n```\nWaar\n```\n"
+	want := "# Web\n\nDo not edit this by hand.\n\n## Restart a node\n\n" +
+		"| Where | Finding |\n| --- | --- |\n| Web | Web is down now: VIP 192.0.2.1 has no owner |\n\n" +
+		"Restore: [Runbooks](runbooks.md#restart-a-node).\n\n```\nWaar\n```\n"
+	if got := c.translate(doc, 0); got != want {
+		t.Errorf("document:\n%s", got)
+	}
+	list := "VIP 192.0.2.1 heeft geen eigenaar; VIP 192.0.2.1 heeft geen failovertest; Geen gewenste staat: leg die vast"
+	if got := c.translate(list, 0); got != "VIP 192.0.2.1 has no owner; VIP 192.0.2.1 has no failover test; No desired state: record it" {
+		t.Errorf("list: %q", got)
+	}
+}

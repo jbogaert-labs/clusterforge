@@ -56,7 +56,7 @@ var serviceProblems = map[string]string{
 // restartProblems zegt in gewone taal waarom een bekende dienst steeds
 // opnieuw start, in plaats van alleen "crasht".
 var restartProblems = map[string]string{
-	"cf-vaultx": "VaultX start niet: meestal bezet de oude VaultX nog poort 8000 (journalctl -u cf-vaultx zegt welk proces)",
+	"cf-vaultx": "Vault-X start niet: meestal bezet de oude Vault-X nog poort 8000 (journalctl -u cf-vaultx zegt welk proces)",
 }
 
 type Result struct {

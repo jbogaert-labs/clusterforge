@@ -547,8 +547,15 @@ func TestChangeFlow(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO node_facts (node_id, hash, facts, collected_at) VALUES ($1, 'y', $2, now())`, db1, nf); err != nil {
 		t.Fatal(err)
 	}
+	// Without a main domain the names end in "lan", with one in "lan.<domain>".
+	if av, err := s.Auto(ctx, ida); err != nil || av.Domain != "lan" {
+		t.Fatalf("no main domain: %v %q", err, av.Domain)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE publish_settings SET domain = 'example.com'`); err != nil {
+		t.Fatal(err)
+	}
 	av, err := s.Auto(ctx, ida)
-	if err != nil || av.Settings.DNS != ModePreview || av.Domain != "lan.jbogaert.be" || av.Pending != 4 {
+	if err != nil || av.Settings.DNS != ModePreview || av.Domain != "lan.example.com" || av.Pending != 4 {
 		t.Fatalf("automatisch: %v %+v", err, av)
 	}
 	if _, err := s.SetAuto(ctx, events.System(), nil, ida, AutoSettings{Aliases: ModeOff, DNS: ModeOff, DHCP: ModeManaged, Domain: "lan.test"}); err != nil {

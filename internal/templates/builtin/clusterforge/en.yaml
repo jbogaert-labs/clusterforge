@@ -21,37 +21,37 @@ params:
         label: Memory per node
         help: For the server, PostgreSQL and VictoriaMetrics.
     monitoring:
-        label: Monitoringproxy
+        label: Monitoring proxy
         help: 'Monitoring plugin: a monitoring proxy and VictoriaLogs on every node. Also turn on the plugin under Settings → Plugins. VictoriaLogs keeps 30 days of logs, at most 15 GiB per node.'
     nodes:
         label: Number of nodes
         help: Patroni needs a majority; with three, one may fail.
     scanner:
-        label: Scannercontainer
+        label: Scanner container
         help: The nmap scanner of Vulnerabilities, next to the server on the node with the VIP. After the move, link it again under Vulnerabilities → Scans.
     snmptrap_communities:
-        label: SNMP-trap-communities
+        label: SNMP trap communities
         help: 'With the monitoring parameter: the communities the proxy accepts for SNMP traps, separated by commas. Empty accepts any community; fill in at least one so a device on the network cannot send false traps.'
     store_login:
-        label: Login op VictoriaMetrics en VictoriaLogs
+        label: Login on VictoriaMetrics and VictoriaLogs
         help: VictoriaMetrics (8428), the trends (8429) and VictoriaLogs (9428) ask for a user and password. ClusterForge itself knows them; if Grafana reads port 8428 directly, give it basic auth with user cf and the password from CF_VICTORIAMETRICS_URL in /etc/cf-clusterforge/base.env on a node. Off leaves them without login, as before; then at least turn on the firewall.
     sync_minutes:
         label: Sync every so many minutes
         help: The master key, the image and the settings go from the VIP node to the other nodes this often. They rarely change.
     syslog:
-        label: Syslog ontvangen
+        label: Receive syslog
         help: With the monitoring parameter the proxy listens for syslog on port 5514 (UDP and TCP). Off if you do not use it.
     taal:
-        label: Taal
+        label: Language
         help: The default language of the web interface, en (English) or nl (Dutch), as CF_DEFAULT_LANGUAGE. Empty = that of the old server, otherwise English. The language under Settings in ClusterForge wins; every user still chooses their own.
     timezone:
-        label: Tijdzone
+        label: Time zone
     vip:
         label: VIP
         help: 'The address of ClusterForge: the web interface on http://VIP:8080 and NATS for the agents on VIP:4222. After the move all agents point here; point your reverse proxy (NPM) to this address too. Not .1 to .3 of the VLAN (gateways).'
     vm_retention:
-        label: Metrics bewaren
+        label: Keep metrics
         help: How long VictoriaMetrics keeps the metrics, on every node.
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network. Leave empty to pick a free number.

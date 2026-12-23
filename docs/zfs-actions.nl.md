@@ -1,6 +1,6 @@
 # ZFS-handelingen (API)
 
-ClusterForge kan voor een ander programma een vaste lijst ZFS-handelingen uitvoeren op de Proxmox-hosts. De eerste gebruiker is het schijfbeheer van [media](https://github.com/jbogaert-labs/media) (Beheer → Schijfbeheer). Dat programma draait in een onbevoorrechte container en kan zelf niet aan een host. De plugin **ZFS** moet aan staan.
+ClusterForge kan voor een ander programma een vaste lijst ZFS-handelingen uitvoeren op de Proxmox-hosts. De eerste gebruiker is het schijfbeheer van [HomeCloud-X](https://github.com/jbogaert-labs/media) (Beheer → Schijfbeheer). Dat programma draait in een onbevoorrechte container en kan zelf niet aan een host. De plugin **ZFS** moet aan staan.
 
 Wat de Proxmox-API al kan, blijft daar: een pool maken, opslag toevoegen en mount points van containers. Deze API doet wat de Proxmox-API niet kan: scrubs, snapshots, een pool uitbreiden, log-, cache- en special-apparaten, datasets en de ARC-limiet.
 
@@ -24,4 +24,4 @@ Er is geen vrije shell, en niets gebruikt `-f`. Een nieuwe schijf moet een lege,
 
 1. Exporteer de pool in TrueNAS (Storage → Export/Disconnect, zonder gegevens te wissen) en zet de schijven in de Proxmox-host.
 2. `GET /zfs/hosts/{node}` toont de pool onder `importable`. Voer `pool_import` uit (met `new_name` als de naam al bestaat).
-3. Voer `ct_bind_mount` uit met `read_only: true` om een dataset in de container te tonen, bijvoorbeeld onder de importmap van media, en importeer de bestanden van daar. Elke handeling komt in het logboek, ook een mislukte.
+3. Voer `ct_bind_mount` uit met `read_only: true` om een dataset in de container te tonen, bijvoorbeeld onder de importmap van HomeCloud-X, en importeer de bestanden van daar. Elke handeling komt in het logboek, ook een mislukte.

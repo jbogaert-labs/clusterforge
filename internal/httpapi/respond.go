@@ -26,12 +26,16 @@ func writeError(w http.ResponseWriter, status int, code, msg string) {
 
 // decode leest een JSON-body met een maximale grootte en zonder onbekende velden.
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
-	return decodeMax(w, r, v, maxBodyBytes)
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	return decodeFrom(w, dec, v)
 }
 
 // decodeMax is decode with its own size limit, for requests that carry a file.
 func decodeMax(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
+	return decodeFrom(w, json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)), v)
+}
+
+func decodeFrom(w http.ResponseWriter, dec *json.Decoder, v any) bool {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "ongeldige JSON: "+err.Error())

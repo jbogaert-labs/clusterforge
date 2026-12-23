@@ -22293,7 +22293,7 @@ components:
       required: [revision, source, commit_sha, commit_url, created_at, created_by, template, template_version, nodes, changes]
       properties:
         revision: { type: integer }
-        source: { type: string, enum: [ui, api, git] }
+        source: { type: string, enum: [ui, api, git, auto] }
         commit_sha: { type: string, nullable: true, description: The commit with source git }
         commit_url: { type: string, description: "The commit on GitHub, or empty" }
         created_at: { type: string, format: date-time }

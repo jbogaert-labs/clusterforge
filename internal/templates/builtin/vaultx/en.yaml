@@ -47,8 +47,8 @@ params:
         label: Taal
         help: The default language of Vault-X, en (English) or nl (Dutch), as VAULTX_DEFAULT_LOCALE. Empty = the default of Vault-X itself (English), or what a taken-over installation had. Every user then chooses under their own name; Integrations > Language in Vault-X wins.
     trusted_proxies:
-        label: IP's van Nginx Proxy Manager (nieuw cluster)
-        help: 'Comma-separated IPs or networks that Vault-X trusts as a proxy (VAULTX_TRUSTED_PROXIES), such as the network of Nginx Proxy Manager (10.42.1.0/24). Required for a new cluster: without it Vault-X sees every login as coming from outside and demands a second step, so a new account can never set up MFA. On a takeover the value comes from the old node.'
+        label: IPs of Nginx Proxy Manager (new cluster)
+        help: 'Comma-separated IPs or networks that Vault-X trusts as a proxy (VAULTX_TRUSTED_PROXIES), such as the network of Nginx Proxy Manager (10.42.1.0/24). Required for a new cluster: without it Vault-X sees every login as coming from outside and demands a second step, so a new account can never set up MFA. On a takeover the value comes from the old node. When a value is set, ClusterForge adds the address of every node of Nginx Proxy Manager and keeps it up to date; what you typed stays. The change waits for Apply.'
     version:
         label: Vault-X version
         help: Default latest = the newest release of github.com/jbogaert-labs/vaultx, which ClusterForge pins at rollout (every node the same, never another one by itself). Or a release tag (v0.9.3), commit or branch of that repository. When you take over an existing Vault-X, give its commit (git -C /opt/vaultx rev-parse HEAD on the old node; vaultx-ctl.sh bron-info shows it). Another value rebuilds Vault-X on every node on Apply and restarts it, one node at a time; every node first makes a backup of the database and does not build if that fails. Roll back with Version on the previous commit, Apply, and then the command that restores the backup from before the update.

@@ -30,8 +30,8 @@ params:
         label: Number of nodes
         help: Patroni needs a majority; with three, one may fail. One node (without HA) is only possible in a cluster of environment lab or test.
     npm_ip:
-        label: IP van Nginx Proxy Manager (nieuw cluster)
-        help: Only for a new cluster (HOMEPAGE_NPM_IP). Empty leaves the nginx of LabBeacon open to the LAN; on a takeover the value comes from the old node.
+        label: IP of Nginx Proxy Manager
+        help: 'Only this address and the node itself reach the dashboard; the rest of the LAN only reaches push monitors, webhooks and /api/healthz (HOMEPAGE_NPM_IP). When Nginx Proxy Manager runs as a cluster, give the address of every node, separated by a comma (192.0.2.10,192.0.2.11). A change reaches every node on Apply. Empty: a new cluster is open to the whole LAN, and an existing cluster keeps what it has. When Nginx Proxy Manager is set up under Publishing, ClusterForge fills in the address of every NPM node and the shared address itself and keeps the list up to date; an address you add stays. The change waits for Apply.'
     taal:
         label: Taal
         help: The default language of LabBeacon, en (English) or nl (Dutch), as HOMEPAGE_TAAL. Empty = the default of the app itself (English), or what a taken-over installation had. Display > Language in the app wins; every user still chooses their own.

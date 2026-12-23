@@ -7391,15 +7391,18 @@ func (e SpecEditInputOffline) Valid() bool {
 
 // Defines values for SpecRevisionSource.
 const (
-	SpecRevisionSourceApi SpecRevisionSource = "api"
-	SpecRevisionSourceGit SpecRevisionSource = "git"
-	SpecRevisionSourceUi  SpecRevisionSource = "ui"
+	SpecRevisionSourceApi  SpecRevisionSource = "api"
+	SpecRevisionSourceAuto SpecRevisionSource = "auto"
+	SpecRevisionSourceGit  SpecRevisionSource = "git"
+	SpecRevisionSourceUi   SpecRevisionSource = "ui"
 )
 
 // Valid indicates whether the value is a known member of the SpecRevisionSource enum.
 func (e SpecRevisionSource) Valid() bool {
 	switch e {
 	case SpecRevisionSourceApi:
+		return true
+	case SpecRevisionSourceAuto:
 		return true
 	case SpecRevisionSourceGit:
 		return true

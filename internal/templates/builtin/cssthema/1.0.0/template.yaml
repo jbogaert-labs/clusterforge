@@ -95,10 +95,31 @@ params:
       het net van Nginx Proxy Manager en dat van je pc (192.168.0.0/24,
       192.168.1.0/24). Verplicht bij een nieuw cluster: zonder weigert het
       dashboard elk verzoek ("not in TRUSTED_PROXIES"). Bij een overname komt
-      de waarde van de oude node.
+      de waarde van de oude node. Staat er een waarde, dan vult ClusterForge
+      het adres van elke node van Nginx Proxy Manager aan en houdt het die
+      bij; wat je zelf invult, blijft staan. De wijziging wacht op Toepassen.
+    fill: npm_nodes
     optional: true
     required_if: nieuw
     pattern: '[0-9A-Fa-f.:/,]{1,500}'
+  - name: real_ip_proxies
+    type: string
+    label: Echte client-IP van
+    help: >-
+      Komma-gescheiden IP-adressen van je reverse proxy (REAL_IP_PROXIES),
+      zoals elke node van Nginx Proxy Manager. Alleen van die adressen neemt
+      LookForge het adres van de bezoeker uit X-Forwarded-For over, voor de
+      aanmeldlimiet en de auditlog. Alleen losse adressen, nooit een netwerk:
+      een gewoon toestel kan die header zelf invullen. Nodig vanaf LookForge
+      0.14.0 als in de vertrouwde proxy's alleen netten staan; anders deelt
+      iedereen achter de proxy één aanmeldlimiet. Leeg: de losse adressen uit
+      de vertrouwde proxy's, zoals nu. Staat er een waarde, dan vult
+      ClusterForge het adres van elke node van Nginx Proxy Manager aan en houdt
+      het die bij; wat je zelf invult, blijft staan. Wijzigen herlaadt nginx op
+      elke node.
+    fill: npm_nodes
+    optional: true
+    pattern: '[0-9A-Fa-f.:,]{1,500}'
   - name: http_toegang
     type: string
     label: Poort 80 alleen vanaf

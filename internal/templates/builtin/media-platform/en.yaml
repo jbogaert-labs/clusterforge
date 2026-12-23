@@ -201,8 +201,8 @@ params:
         label: Taal
         help: The default language of the platform, en (English) or nl (Dutch), as PLATFORM_DEFAULT_LOCALE; also the language of the commands on the node. Empty = the default of the platform itself. Admin > Branding in the platform wins over it; every user still chooses for themselves.
     trusted_proxies:
-        label: Reverse proxy ervoor
-        help: The IP addresses of a reverse proxy such as Nginx Proxy Manager that handles the certificate, comma-separated (with an NPM cluster also the nodes themselves). Empty = no proxy. Platform 0.8.2 and later.
+        label: Reverse proxy in front
+        help: The IP addresses of a reverse proxy such as Nginx Proxy Manager that handles the certificate, comma-separated (with an NPM cluster also the nodes themselves). Empty = no proxy. Platform 0.8.2 and later. When a value is set, ClusterForge adds the address of every node of Nginx Proxy Manager and keeps it up to date; what you typed stays. The change waits for Apply.
     turn:
         label: TURN server for Calls (calling from outside)
         help: 'The platform''s TURN server (infra/turn, compose project cf-turn, network_mode host) ready on every node, but only active on the node with the VIP: forward 3478 UDP+TCP and 49160-49200 UDP on the router to the VIP, and calling from outside keeps working after a failover. ClusterForge creates the secret itself (derived from the media key) and sets it in Admin, Plugins, Calls. Apply takes over a manual /opt/cf-turn (stopped and set aside). Off stops it and deletes nothing.'

@@ -14341,5 +14341,6 @@
   "p.publicatie.lookforge.no_fetches": "LookForge has not fetched anything yet.",
   "p.publicatie.lookforge.key": "key {name}",
   "p.publicatie.lookforge.fetch_result": "{files} files, {skipped} skipped, {size}",
-  "p.publicatie.lookforge.fetch_times": "Started {created} · expires {expires}"
+  "p.publicatie.lookforge.fetch_times": "Started {created} · expires {expires}",
+  "l.deploy.clusterforge_zelf": "ClusterForge itself"
 }

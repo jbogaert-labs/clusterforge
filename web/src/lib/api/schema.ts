@@ -20789,7 +20789,7 @@ export interface components {
         SpecRevision: {
             revision: number;
             /** @enum {string} */
-            source: "ui" | "api" | "git";
+            source: "ui" | "api" | "git" | "auto";
             /** @description The commit with source git */
             commit_sha: string | null;
             /** @description The commit on GitHub, or empty */

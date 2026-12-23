@@ -14341,5 +14341,6 @@
   "p.publicatie.lookforge.no_fetches": "LookForge haalde nog niets op.",
   "p.publicatie.lookforge.key": "sleutel {name}",
   "p.publicatie.lookforge.fetch_result": "{files} bestanden, {skipped} overgeslagen, {size}",
-  "p.publicatie.lookforge.fetch_times": "Gestart {created} · verloopt {expires}"
+  "p.publicatie.lookforge.fetch_times": "Gestart {created} · verloopt {expires}",
+  "l.deploy.clusterforge_zelf": "ClusterForge zelf"
 }

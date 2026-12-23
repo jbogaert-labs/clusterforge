@@ -4,12 +4,13 @@ ClusterForge uses [semantic versioning](https://semver.org/): a **patch** (1.2.*
 
 ## From the web interface (recommended)
 
-Settings → About & updates shows the running version, checks for new releases (once you set a release URL) and shows their notes. **Update to vX.Y.Z** then:
+Settings → About & updates shows the running version, checks for new releases (once you set a release URL, such as `https://github.com/jbogaert-labs/clusterforge`) and shows their notes. **Update to vX.Y.Z** then:
 
 1. dumps the database and copies `.env` and the compose file to `/root/cf-backup`,
 2. pulls the new image and the compose file of that version,
-3. restarts the stack and waits for the health check with the new version,
-4. rolls everything back — including the database when migrations ran — if the new version is not healthy.
+3. checks the signature of a release image: it must be signed by the release workflow of its GitHub repository for exactly the pulled digest, otherwise nothing changes; the digest is recorded in `image-digests` next to `compose.yaml`,
+4. restarts the stack and waits for the health check with the new version,
+5. rolls everything back — including the database when migrations ran — if the new version is not healthy.
 
 This needs the ClusterForge agent on the machine that runs the server (Nodes → Install agent, on that machine itself). Without it, use the command line.
 
@@ -27,7 +28,7 @@ This follows `latest`. If `CF_IMAGE` in `.env` names a fixed version (the web in
 
 ```sh
 cd /opt/clusterforge
-IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v1.3.0
+IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v0.22.0
 sudo docker run --rm --entrypoint /usr/local/bin/clusterforge-server "$IMAGE" update-script "$IMAGE" > update.sh
 sudo sh update.sh
 ```

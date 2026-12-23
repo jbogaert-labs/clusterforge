@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 import { list } from "./failover";
-import { tr } from "@/lib/tr";
+import { tr, hours } from "@/lib/tr";
 
 export type DisasterScenario = components["schemas"]["DisasterScenario"];
 export type DisasterScenarioInput = components["schemas"]["DisasterScenarioInput"];
@@ -156,7 +156,7 @@ export const scheduleLabels: Record<DRSchedule, string> = {
 
 // minutesText toont een doel in minuten als "60 min" of "2 u".
 export function minutesText(m: number) {
-  return m >= 60 && m % 60 === 0 ? `${m / 60} u` : `${m} min`;
+  return m >= 60 && m % 60 === 0 ? `${hours(m / 60)}` : `${m} min`;
 }
 
 // targetsText beschrijft de doelen van een cluster.

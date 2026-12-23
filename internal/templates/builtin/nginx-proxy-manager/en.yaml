@@ -1,0 +1,52 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: Nginx Proxy Manager (HA)
+description: Nginx Proxy Manager (Docker, SQLite) on two or more nodes with a keepalived VIP. NPM only runs on the node with the VIP; the other nodes stand by. Every few minutes the VIP node makes a consistent copy of the database (sqlite3 .backup, never the open file), the rest of /data and the certificates, and ClusterForge syncs it to the other nodes. When another node gets the VIP, it puts the newest valid copy in place and starts NPM. A copy that arrived half or does not check out (sha256, integrity_check) is never used.
+params:
+    admin_allow:
+        label: Admin UI only from
+        help: Addresses or networks (separated by spaces) that may open the admin UI, besides localhost, the NPM nodes and the VIP. That port has no TLS. Fill in your management network (and where ClusterForge runs), such as 10.42.1.0/24. Empty = only the nodes themselves.
+    admin_port:
+        label: Beheerpoort
+        help: The web interface of NPM, on the VIP.
+    auth_pass:
+        label: VRRP password
+        help: Leave empty to generate one. Keepalived uses at most 8 characters.
+    cpu:
+        label: vCPU per node
+    csp_report_only:
+        label: CSP (Report-Only)
+        help: 'Content-Security-Policy-Report-Only for a service that does not send a CSP itself. Report-Only blocks nothing: the browser only reports what the rule would stop (console). Empty = not set.'
+    disk:
+        label: Disk per node
+    hsts:
+        label: HSTS
+        help: Strict-Transport-Security, only over https. Preload only once all subdomains have https.
+    memory:
+        label: Memory per node
+    nodes:
+        label: Number of nodes
+        help: NPM runs on one node at a time; the others stand by with a copy.
+    npm_image:
+        label: Image van NPM
+        help: With a colon before the version, such as jc21/nginx-proxy-manager:2.12.6. Another value restarts NPM on the VIP node.
+    permissions_allow:
+        label: No Permissions-Policy for
+        help: Regular expression on the host name of hosts that need camera, microphone or location (video call, remote desktop, Home Assistant). Empty = all hosts.
+    permissions_policy:
+        label: Permissions-Policy
+        help: Only for a service that does not send a Permissions-Policy itself.
+    security_headers:
+        label: Beveiligingsheaders centraal
+        help: 'HSTS, Permissions-Policy and Content-Security-Policy-Report-Only on every proxy host and on the default pages of NPM, each once (also when the service behind it sends it twice). The HSTS switch per proxy host in NPM then sends nothing anymore: this value applies everywhere.'
+    sync_minutes:
+        label: Sync every so many minutes
+        help: This is how old a copy is at most when the VIP node fails; what you changed after that is missing on the other node after a failover. A copy is small, every minute is fine.
+    timezone:
+        label: Tijdzone
+    vip:
+        label: VIP
+        help: The address of NPM (ports 80 and 443, management on the admin port). Point your router here.
+    vrid:
+        label: VRRP-id
+        help: Unique per keepalived group in the same network. Leave empty to pick a free number.

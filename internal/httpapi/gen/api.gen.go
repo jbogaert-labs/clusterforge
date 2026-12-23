@@ -2709,6 +2709,42 @@ func (e DockerReportResult) Valid() bool {
 	}
 }
 
+// Defines values for DockerSubnetsSettingsMode.
+const (
+	DockerSubnetsSettingsModeAuto     DockerSubnetsSettingsMode = "auto"
+	DockerSubnetsSettingsModeVoorstel DockerSubnetsSettingsMode = "voorstel"
+)
+
+// Valid indicates whether the value is a known member of the DockerSubnetsSettingsMode enum.
+func (e DockerSubnetsSettingsMode) Valid() bool {
+	switch e {
+	case DockerSubnetsSettingsModeAuto:
+		return true
+	case DockerSubnetsSettingsModeVoorstel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DockerSubnetsViewMode.
+const (
+	DockerSubnetsViewModeAuto     DockerSubnetsViewMode = "auto"
+	DockerSubnetsViewModeVoorstel DockerSubnetsViewMode = "voorstel"
+)
+
+// Valid indicates whether the value is a known member of the DockerSubnetsViewMode enum.
+func (e DockerSubnetsViewMode) Valid() bool {
+	switch e {
+	case DockerSubnetsViewModeAuto:
+		return true
+	case DockerSubnetsViewModeVoorstel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DocsFileChangeChange.
 const (
 	DocsFileChangeChangeAdded    DocsFileChangeChange = "added"
@@ -14869,6 +14905,9 @@ type DockerSubnetsNode struct {
 	// PoolsOk daemon.json heeft default-address-pools buiten 192.168
 	PoolsOk bool `json:"pools_ok"`
 
+	// Proposals What ClusterForge would change (proposal mode)
+	Proposals []string `json:"proposals"`
+
 	// RestartAt Volgende updatevenster waarin ClusterForge herstart
 	RestartAt *time.Time `json:"restart_at,omitempty"`
 
@@ -14883,13 +14922,23 @@ type DockerSubnetsNode struct {
 	Window  *string `json:"window,omitempty"`
 }
 
+// DockerSubnetsSettings defines model for DockerSubnetsSettings.
+type DockerSubnetsSettings struct {
+	// Mode auto applies the changes by itself; voorstel only shows them
+	Mode DockerSubnetsSettingsMode `json:"mode"`
+}
+
+// DockerSubnetsSettingsMode auto applies the changes by itself; voorstel only shows them
+type DockerSubnetsSettingsMode string
+
 // DockerSubnetsView defines model for DockerSubnetsView.
 type DockerSubnetsView struct {
 	EveryMinutes int `json:"every_minutes"`
 
 	// Lan Wat Docker nooit mag gebruiken (192.168.0.0/16)
-	Lan   string              `json:"lan"`
-	Nodes []DockerSubnetsNode `json:"nodes"`
+	Lan   string                `json:"lan"`
+	Mode  DockerSubnetsViewMode `json:"mode"`
+	Nodes []DockerSubnetsNode   `json:"nodes"`
 
 	// Pool De default-address-pool die ClusterForge zet
 	Pool     string `json:"pool"`
@@ -14898,6 +14947,9 @@ type DockerSubnetsView struct {
 	// Reserved Voor vaste subnetten (GPU-helpers)
 	Reserved string `json:"reserved"`
 }
+
+// DockerSubnetsViewMode defines model for DockerSubnetsView.Mode.
+type DockerSubnetsViewMode string
 
 // DocsCommit defines model for DocsCommit.
 type DocsCommit struct {
@@ -23520,6 +23572,9 @@ type SpecApplied struct {
 
 // SpecApplyInput defines model for SpecApplyInput.
 type SpecApplyInput struct {
+	// AcceptMovedTags Confirms release tags that now point to another commit than at the previous apply (blocked_code tag_moved)
+	AcceptMovedTags *bool `json:"accept_moved_tags,omitempty"`
+
 	// Confirm Op prod de slug van het cluster
 	Confirm *string `json:"confirm,omitempty"`
 
@@ -23572,6 +23627,9 @@ type SpecEditForm struct {
 
 // SpecEditInput defines model for SpecEditInput.
 type SpecEditInput struct {
+	// AcceptMovedTags Confirms release tags that now point to another commit than at the previous apply (blocked_code tag_moved)
+	AcceptMovedTags *bool `json:"accept_moved_tags,omitempty"`
+
 	// Offline Wat er gebeurt met een node waarvan de agent niet verbonden is: start (eerst de Proxmox-gast starten en op de agent wachten) of skip (overslaan; Drift herstellen haalt hem later in). Weg: het plan kan dan niet
 	Offline *SpecEditInputOffline `json:"offline,omitempty"`
 
@@ -23608,7 +23666,7 @@ type SpecEditPlan struct {
 	// Blocked Waarom toepassen nu niet kan; leeg als het kan
 	Blocked string `json:"blocked"`
 
-	// BlockedCode render_failed, membership, dhcp_growth, agent_offline, cannot_start of all_offline; leeg als toepassen kan
+	// BlockedCode render_failed, membership, dhcp_growth, tag_moved, agent_offline, cannot_start of all_offline; leeg als toepassen kan
 	BlockedCode string `json:"blocked_code"`
 
 	// FullApply Een eerdere revisie is niet op alle nodes toegepast
@@ -23616,6 +23674,9 @@ type SpecEditPlan struct {
 
 	// Hash Toepassen vraagt hem terug; zo gebeurt wat je zag
 	Hash string `json:"hash"`
+
+	// MovedTags Release tags that point to another commit than at the previous apply on this cluster: moved or re-created upstream. Applying needs accept_moved_tags
+	MovedTags *[]SpecMovedTag `json:"moved_tags,omitempty"`
 
 	// NeedsConfirmation Het cluster is prod: toepassen vraagt de slug
 	NeedsConfirmation bool `json:"needs_confirmation"`
@@ -23643,6 +23704,20 @@ type SpecHistory struct {
 	// Revision Huidige revisie; 0 zonder spec
 	Revision int                             `json:"revision"`
 	Template nullable.Nullable[SpecTemplate] `json:"template"`
+}
+
+// SpecMovedTag defines model for SpecMovedTag.
+type SpecMovedTag struct {
+	// Now Commit the tag points to now
+	Now   string `json:"now"`
+	Param string `json:"param"`
+
+	// Repo GitHub repository, owner/name
+	Repo string `json:"repo"`
+	Tag  string `json:"tag"`
+
+	// Was Commit at the previous apply
+	Was string `json:"was"`
 }
 
 // SpecParam defines model for SpecParam.
@@ -27906,6 +27981,9 @@ type RunDisasterScenarioJSONRequestBody = DisasterRunInput
 // SetDiskWatchSettingsJSONRequestBody defines body for SetDiskWatchSettings for application/json ContentType.
 type SetDiskWatchSettingsJSONRequestBody = DiskWatchSettings
 
+// SetDockerSubnetsModeJSONRequestBody defines body for SetDockerSubnetsMode for application/json ContentType.
+type SetDockerSubnetsModeJSONRequestBody = DockerSubnetsSettings
+
 // CallDockerApiJSONRequestBody defines body for CallDockerApi for application/json ContentType.
 type CallDockerApiJSONRequestBody = DockerCallInput
 
@@ -29489,9 +29567,15 @@ type ServerInterface interface {
 	// CheckDockerSubnets Alle nodes (of één) meteen nakijken en herstellen wat veilig kan (admin, plugin docker-subnetten)
 	// (POST /docker-subnets/check)
 	CheckDockerSubnets(w http.ResponseWriter, r *http.Request, params CheckDockerSubnetsParams)
+	// ApplyDockerSubnets Apply the proposed subnet changes on one node now (admin, plugin docker-subnetten)
+	// (POST /docker-subnets/nodes/{nodeId}/apply)
+	ApplyDockerSubnets(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
 	// RestartDockerForSubnets Docker op een node nu herstarten zodat de nieuwe subnetten gelden; draaiende containers start ClusterForge daarna weer (admin, plugin docker-subnetten)
 	// (POST /docker-subnets/nodes/{nodeId}/restart)
 	RestartDockerForSubnets(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// SetDockerSubnetsMode Choose whether ClusterForge applies the subnet changes by itself (auto) or only proposes them (voorstel) (admin, plugin docker-subnetten)
+	// (PUT /docker-subnets/settings)
+	SetDockerSubnetsMode(w http.ResponseWriter, r *http.Request)
 	// GetDockerAll Een lijst (containers, images, volumes, netwerken, system df, info) van elke node met Docker tegelijk (fase 28)
 	// (GET /docker/all)
 	GetDockerAll(w http.ResponseWriter, r *http.Request, params GetDockerAllParams)
@@ -33080,9 +33164,21 @@ func (_ Unimplemented) CheckDockerSubnets(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ApplyDockerSubnets Apply the proposed subnet changes on one node now (admin, plugin docker-subnetten)
+// (POST /docker-subnets/nodes/{nodeId}/apply)
+func (_ Unimplemented) ApplyDockerSubnets(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // RestartDockerForSubnets Docker op een node nu herstarten zodat de nieuwe subnetten gelden; draaiende containers start ClusterForge daarna weer (admin, plugin docker-subnetten)
 // (POST /docker-subnets/nodes/{nodeId}/restart)
 func (_ Unimplemented) RestartDockerForSubnets(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetDockerSubnetsMode Choose whether ClusterForge applies the subnet changes by itself (auto) or only proposes them (voorstel) (admin, plugin docker-subnetten)
+// (PUT /docker-subnets/settings)
+func (_ Unimplemented) SetDockerSubnetsMode(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -44255,6 +44351,32 @@ func (siw *ServerInterfaceWrapper) CheckDockerSubnets(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ApplyDockerSubnets operation middleware
+func (siw *ServerInterfaceWrapper) ApplyDockerSubnets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyDockerSubnets(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RestartDockerForSubnets operation middleware
 func (siw *ServerInterfaceWrapper) RestartDockerForSubnets(w http.ResponseWriter, r *http.Request) {
 
@@ -44272,6 +44394,20 @@ func (siw *ServerInterfaceWrapper) RestartDockerForSubnets(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestartDockerForSubnets(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDockerSubnetsMode operation middleware
+func (siw *ServerInterfaceWrapper) SetDockerSubnetsMode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDockerSubnetsMode(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -59435,6 +59571,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/docker-subnets/check", wrapper.CheckDockerSubnets)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/docker-subnets/settings", wrapper.SetDockerSubnetsMode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/docker-subnets/nodes/{nodeId}/apply", wrapper.ApplyDockerSubnets)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/docker-subnets/nodes/{nodeId}/restart", wrapper.RestartDockerForSubnets)

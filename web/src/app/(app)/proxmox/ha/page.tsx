@@ -136,7 +136,7 @@ function HaView({ dc }: { dc: Datacenter }) {
                     <th className={thClass}>{tr("common.nu")}</th>
                     <th className={thClass}>{tr("common.host")}</th>
                     <th className={thClass}>{tr("p.proxmox.ha.herstarts_verhuizen")}</th>
-                    <th className={thClass}>
+                    <th className={`${thClass} relative`}>
                       <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>

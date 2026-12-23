@@ -1,8 +1,8 @@
 name: cssthema
 version: 1.0.0
-title: cssthema (HA)
+title: LookForge (HA)
 description: >-
-  cssthema, de centrale CSS-themabouwer, op drie of vijf nodes met één
+  LookForge, de centrale CSS-themabouwer, op drie of vijf nodes met één
   gedeelde PostgreSQL (Patroni, met een eigen VIP op de primary) en een VIP
   van keepalived. De api draait op elke node tegen dezelfde database; de
   worker, de eigen CSS-bestanden en de opslag volgen het VIP (een sync
@@ -92,8 +92,8 @@ params:
     label: IP's van Nginx Proxy Manager (nieuw cluster)
     help: >-
       Komma-gescheiden IP's of netten die cssthema als proxy vertrouwt, zoals
-      het net van Nginx Proxy Manager en dat van je pc (192.168.102.0/24,
-      192.168.90.0/24). Verplicht bij een nieuw cluster: zonder weigert het
+      het net van Nginx Proxy Manager en dat van je pc (192.168.0.0/24,
+      192.168.1.0/24). Verplicht bij een nieuw cluster: zonder weigert het
       dashboard elk verzoek ("not in TRUSTED_PROXIES"). Bij een overname komt
       de waarde van de oude node.
     optional: true
@@ -104,7 +104,7 @@ params:
     label: Poort 80 alleen vanaf
     help: >-
       Komma-gescheiden IP's of netten die poort 80 van cssthema mogen
-      bereiken (HTTP_ALLOW_FROM, pentest 13/12): het IP van Nginx Proxy
+      bereiken (HTTP_ALLOW_FROM): het IP van Nginx Proxy
       Manager en het netwerk van je pc, de ClusterForge-agents en Zabbix
       (een LAN-net dekt ze meestal). De nodes zelf mogen altijd. Leeg is
       iedereen, zoals vroeger. Wijzigen herlaadt nginx op elke node.

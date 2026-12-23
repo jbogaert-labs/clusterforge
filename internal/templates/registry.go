@@ -70,7 +70,14 @@ func Load(fsys fs.FS) (*Registry, error) {
 		if err != nil {
 			return nil, err
 		}
+		en, err := readEnglish(fsys, n.Name())
+		if err != nil {
+			return nil, err
+		}
 		for _, v := range versions {
+			if v.Name() == englishFile {
+				continue
+			}
 			if !v.IsDir() {
 				return nil, fmt.Errorf("%s/%s: een template staat in %s/<versie>/", n.Name(), v.Name(), n.Name())
 			}
@@ -83,6 +90,7 @@ func Load(fsys fs.FS) (*Registry, error) {
 			if t.Name != n.Name() || t.Version != v.Name() {
 				return nil, fmt.Errorf("%s: template.yaml zegt %s %s", dir, t.Name, t.Version)
 			}
+			t.English = en
 			r.byName[t.Name] = append(r.byName[t.Name], t)
 		}
 		slices.SortFunc(r.byName[n.Name()], func(a, b *Template) int { return compareVersions(a.Version, b.Version) })

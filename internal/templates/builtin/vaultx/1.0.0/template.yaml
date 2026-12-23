@@ -1,8 +1,8 @@
 name: vaultx
 version: 1.0.0
-title: VaultX (HA)
+title: Vault-X (HA)
 description: >-
-  VaultX, de eigen wachtwoordkluis, op drie of vijf nodes met één gedeelde
+  Vault-X, de eigen wachtwoordkluis, op drie of vijf nodes met één gedeelde
   PostgreSQL (Patroni, met een eigen VIP op de primary) en een VIP van
   keepalived. VaultX draait op elke node tegelijk tegen dezelfde database;
   valt een node weg, dan neemt een andere het VIP over zonder dat er iets
@@ -82,7 +82,7 @@ params:
     help: >-
       Komma-gescheiden IP's of netten die VaultX als proxy vertrouwt
       (VAULTX_TRUSTED_PROXIES), zoals het net van Nginx Proxy Manager
-      (192.168.102.0/24). Verplicht bij een nieuw cluster: zonder ziet VaultX
+      (192.168.1.0/24). Verplicht bij een nieuw cluster: zonder ziet VaultX
       elke login als van buitenaf en eist het een tweede stap, zodat een nieuw
       account nooit MFA kan instellen. Bij een overname komt de waarde van de
       oude node.
@@ -94,7 +94,7 @@ params:
     label: Thuisnetwerken (nieuw cluster)
     help: >-
       Komma-gescheiden netten die als thuisnetwerk tellen
-      (VAULTX_LAN_NETWORKS), zoals 192.168.90.0/24. Leeg is de standaard van
+      (VAULTX_LAN_NETWORKS), zoals 192.168.0.0/24. Leeg is de standaard van
       VaultX (alle private netten). Bij een overname komt de waarde van de
       oude node.
     optional: true

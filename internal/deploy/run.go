@@ -124,6 +124,20 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 			return err
 		}
 	}
+	if tpl.FirstStart != nil {
+		if err := j.Step(ctx, "App voor het eerst starten", func(ctx context.Context, st *jobs.Step) error {
+			err := firstStart(ctx, s.bus, tpl.FirstStart, r.p.Nodes, r.j.ID.String(), 10*s.Poll, st.Logf, func() { _ = st.Flush(ctx) })
+			if err == nil || ctx.Err() != nil {
+				return err
+			}
+			if why := r.diagnose(ctx, st); len(why) > 0 {
+				return fmt.Errorf("%w; laatste fout op %s", err, strings.Join(why, "; "))
+			}
+			return err
+		}); err != nil {
+			return err
+		}
+	}
 	if err := j.Step(ctx, "Controleren of het cluster werkt", r.check); err != nil {
 		return err
 	}

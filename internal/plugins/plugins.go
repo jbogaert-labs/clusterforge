@@ -61,25 +61,31 @@ type Plugin struct {
 	Templates []string
 }
 
+// LegacyOn are the plugins that were on by default before new installations
+// started with only the essentials (nodes, clusters, updates, back-ups and
+// vulnerabilities). A migration gave every existing installation an explicit
+// row for each of them, so their state did not change.
+var LegacyOn = []string{"opnsense", "truenas", "pbs", "aiverslag", "zabbix", "crowdsec", "soc", "beveiligingsupdates", "publicatie", "cloudflare", "kubernetes", "gitops", "docker", "losse-containers", "docker-subnetten", "ntfy", "seaweed-controle", "vip-bereik", "zfs", "firewallvereisten", "configbackup", "configbestanden", "databasebeheer", "assistant", "ollama-toegang"}
+
 // Catalog zijn alle plugins. Een functie komt erbij zodra ze is
 // opgesplitst; wat hier niet staat, hoort (nog) bij de kern.
 var Catalog = []Plugin{
 	{Key: "opnsense", Name: "OPNsense", Description: "Firewallregels, flows en automatische blokkades op OPNsense.",
-		Default: true, Loops: []string{"opnsense", "opnflows", "opnauto"}, API: []string{"/opnsense"}, Web: []string{"/opnsense"}, Events: []string{"opnsense."}},
+		Default: false, Loops: []string{"opnsense", "opnflows", "opnauto"}, API: []string{"/opnsense"}, Web: []string{"/opnsense"}, Events: []string{"opnsense."}},
 	{Key: "truenas", Name: "TrueNAS", Description: "Pools, shares en snapshots van TrueNAS bewaken.",
-		Default: true, Loops: []string{"truenas"}, API: []string{"/truenas"}, Web: []string{"/truenas"}, Events: []string{"truenas."}},
+		Default: false, Loops: []string{"truenas"}, API: []string{"/truenas"}, Web: []string{"/truenas"}, Events: []string{"truenas."}},
 	{Key: "pbs", Name: "Proxmox Backup Server", Description: "Datastores, back-ups en wezen op PBS.",
-		Default: true, Loops: []string{"pbs"}, API: []string{"/pbs", "/pbs-orphans"}, Web: []string{"/pbs"}, Events: []string{"pbs."}},
+		Default: false, Loops: []string{"pbs"}, API: []string{"/pbs", "/pbs-orphans"}, Web: []string{"/pbs"}, Events: []string{"pbs."}},
 	{Key: "aiverslag", Name: "AI-verslag", Description: "Verslagen van het AI-verslagproject koppelen.",
-		Default: true, Loops: []string{"aiverslag"}, API: []string{"/aiverslag"}, Web: []string{"/aiverslag"}, Events: []string{"aiverslag."}},
+		Default: false, Loops: []string{"aiverslag"}, API: []string{"/aiverslag"}, Web: []string{"/aiverslag"}, Events: []string{"aiverslag."}},
 	{Key: "zabbix", Name: "Zabbix", Description: "Zabbix-problemen, dashboards en de Zabbix-agent op de nodes.",
-		Default: true, Loops: []string{"zabbixmon", "zabbixagent"}, API: []string{"/zabbix", "/zabbix-agents", "/zabbix-problem"}, Web: []string{"/zabbix"}, Events: []string{"zabbix.", "zabbixagent."}},
+		Default: false, Loops: []string{"zabbixmon", "zabbixagent"}, API: []string{"/zabbix", "/zabbix-agents", "/zabbix-problem"}, Web: []string{"/zabbix"}, Events: []string{"zabbix.", "zabbixagent."}},
 	{Key: "zabbixtemplates", Name: "Zabbix-templates per app", Description: "Zabbix-templates per app automatisch uitrollen: template importeren, scripts, UserParameters en collector op de nodes zetten en de template aan de hosts koppelen.",
 		Default: false, Requires: []string{"zabbix"}, Loops: []string{"zabbixpacks"}, API: []string{"/zabbix-templates"}, Web: []string{"/zabbix/templates"}, Events: []string{"zabbixpacks."}},
 	{Key: "crowdsec", Name: "CrowdSec", Description: "CrowdSec op de nodes: collecties, bouncer, gedeelde bans.",
-		Default: true, Loops: []string{"crowdsec"}, API: []string{"/crowdsec"}, Web: []string{"/crowdsec"}, Events: []string{"crowdsec."}},
+		Default: false, Loops: []string{"crowdsec"}, API: []string{"/crowdsec"}, Web: []string{"/crowdsec"}, Events: []string{"crowdsec."}},
 	{Key: "soc", Name: "SOC", Description: "Beveiligingsmeldingen samenvoegen en beoordelen.",
-		Default: true, Loops: []string{"soc"}, API: []string{"/soc"}, Web: []string{"/soc"}},
+		Default: false, Loops: []string{"soc"}, API: []string{"/soc"}, Web: []string{"/soc"}},
 	{Key: "kwetsbaarheden", Name: "Kwetsbaarheden", Description: "CVE's en actief misbruikte lekken per node, verharding, netwerkscans en de scannercontainer.",
 		Default: true, Loops: []string{"security"},
 		API: []string{"=/security", "/security/refresh", "/security/hardening", "/security/findings", "/security/scopes", "/security/scans",
@@ -88,55 +94,55 @@ var Catalog = []Plugin{
 		Events:     []string{"security.import_token", "security.scope", "security.finding", "security.kev", "security.scan"},
 		Containers: []string{"scanner (compose-profiel scanner)"}},
 	// Jonas 13/12: "kan je dat laten fixen door clusterforge? default door alle agents".
-	{Key: "verharding-baseline", Name: "Verharding-baseline", Description: "Elke agent dwingt de veilige verhardingsregels (sysctl, bestandsrechten, SSH: root alleen met sleutel, moderne crypto, MaxAuthTries 3, X11 uit) standaard af en herstelt drift, ook op nieuwe nodes. Profiel per soort node (LXC, VM, Proxmox-host) of per cluster. SSH met terugdraaitimer en automatische controle (sshd -t, agent bereikbaar, poort 22). Wachtwoorden uitzetten is een aparte opt-in; Proxmox-hosts standaard alleen als voorstel; OPNsense en TrueNAS nooit.",
+	{Key: "verharding-baseline", Name: "Verharding-baseline", Description: "De veilige verhardingsregels (sysctl, bestandsrechten, SSH: root alleen met sleutel, moderne crypto, MaxAuthTries 3, X11 uit) per soort node (LXC, VM, Proxmox-host) of per cluster: als voorstel (standaard bij een nieuwe installatie) of automatisch, dan dwingt elke agent ze af en herstelt hij drift, ook op nieuwe nodes. SSH met terugdraaitimer en automatische controle (sshd -t, agent bereikbaar, poort 22). Wachtwoorden uitzetten is een aparte opt-in; OPNsense en TrueNAS nooit.",
 		Default: true, Requires: []string{"kwetsbaarheden"}, Loops: []string{"baseline"}, API: []string{"/security/baseline"}, Web: []string{"/kwetsbaarheden/baseline"}, Events: []string{"security.baseline"}},
 	// Jonas 13/12: beveiligingsupdates via een automatische rolling-ronde per cluster.
 	{Key: "beveiligingsupdates", Name: "Beveiligingsupdates", Description: "Per cluster een automatische rolling-ronde die alleen de pakketten met een open, oplosbare CVE bijwerkt: één node tegelijk, de VIP-houder als laatste na een failover, met een snapshot vooraf als het updatebeleid dat vraagt. Pakketten met een KEV-CVE (actief misbruikt) gaan meteen, de rest in het updatevenster van het cluster. Op media-clusters ook de Docker-images. Proxmox-hosts alleen als voorstel; OPNsense en TrueNAS nooit; een cluster met automatisch bijwerken op uit doet niet mee.",
-		Default: true, Requires: []string{"kwetsbaarheden"}, Loops: []string{"secupdates"}, API: []string{"/security/updates"}, Web: []string{"/kwetsbaarheden/updates"}, Events: []string{"updates.security"}},
+		Default: false, Requires: []string{"kwetsbaarheden"}, Loops: []string{"secupdates"}, API: []string{"/security/updates"}, Web: []string{"/kwetsbaarheden/updates"}, Events: []string{"updates.security"}},
 	{Key: "publicatie", Name: "Publicatie", Description: "Apps publiceren via Nginx Proxy Manager en Authentik: proxy hosts, certificaten, CSS-thema, verkeer en logins.",
-		Default: true, Loops: []string{"publish", "publish-feeds"}, API: []string{"/publish"}, Web: []string{"/publicatie"}, Events: []string{"publish."}},
+		Default: false, Loops: []string{"publish", "publish-feeds"}, API: []string{"/publish"}, Web: []string{"/publicatie"}, Events: []string{"publish."}},
 	// Jonas 13/12: WAN 80/443 naar NPM alleen nog vanaf Cloudflare.
 	{Key: "cloudflare", Experimental: true, Name: "Extern publiceren via Cloudflare", Description: "De firewall laat WAN 80/443 naar NPM alleen toe vanaf Cloudflare. Publiceren maakt of controleert eerst het proxied record (oranje wolk) in Cloudflare, en elke 6 uur kijkt ClusterForge na of alle gepubliceerde namen nog proxied staan. NPM krijgt real_ip: alleen de reeksen van Cloudflare (elke dag opgehaald) zijn vertrouwd en het echte client-IP komt uit CF-Connecting-IP, zodat NPM, zijn logs, CrowdSec en de apps het echte IP zien. CrowdSec bant op de NPM-nodes nooit een adres van Cloudflare. RustDesk, TURN en torrent blijven rechtstreeks.",
-		Default: true, Requires: []string{"publicatie"}, Loops: []string{"cloudflare"}, API: []string{"/cloudflare"}, Web: []string{"/publicatie/cloudflare"}, Events: []string{"cloudflare."}},
+		Default: false, Requires: []string{"publicatie"}, Loops: []string{"cloudflare"}, API: []string{"/cloudflare"}, Web: []string{"/publicatie/cloudflare"}, Events: []string{"cloudflare."}},
 	// Zone optimisation: read-only first, apply per item after approval,
 	// with revert and public verification.
 	{Key: "zone-optimalisatie", Experimental: true, Name: "Zone-optimalisatie", Description: "Leest de beveiligingsinstellingen van de publieke DNS-zone bij de provider (eerst Cloudflare) met een API-token dat alleen mag lezen, en toont per onderdeel de huidige waarde, de voorgestelde, waarom en het risico: minimaal TLS 1.2, CAA voor issue en issuewild, DMARC, DNSSEC en de strikte SSL-modus (alleen na een geslaagde certificaatcontrole op elke NPM-node). Toepassen gebeurt per onderdeel na bevestiging, met terugdraaien en een controle via publieke DNS en TLS. HSTS en Always Use HTTPS worden alleen getoond, nooit aangepast.",
 		Default: false, Requires: []string{"publicatie"}, Loops: []string{"zoneopt"}, API: []string{"/zoneopt"}, Web: []string{"/publicatie/zone-optimalisatie"}, Events: []string{"zoneopt."}},
 	{Key: "kubernetes", Experimental: true, Name: "Kubernetes", Description: "k3s-clusters uitrollen en bewaken.",
-		Default: true, Loops: []string{"kub"}, API: []string{"/kubernetes"}, Web: []string{"/kubernetes"}, Events: []string{"kube."}},
+		Default: false, Loops: []string{"kub"}, API: []string{"/kubernetes"}, Web: []string{"/kubernetes"}, Events: []string{"kube."}},
 	{Key: "gitops", Name: "GitOps", Description: "Wijzigingen lezen uit en schrijven naar Git.",
-		Default: true, Loops: []string{"git"}, API: []string{"/gitops"}, Web: []string{"/gitops"}, Events: []string{"gitops."}},
+		Default: false, Loops: []string{"git"}, API: []string{"/gitops"}, Web: []string{"/gitops"}, Events: []string{"gitops."}},
 	{Key: "docker", Name: "Docker", Description: "Containers en stacks op de nodes.",
-		Default: true, Loops: []string{"docker"}, API: []string{"/docker"}, Web: []string{"/docker", "/containers"}, Events: []string{"docker."}},
+		Default: false, Loops: []string{"docker"}, API: []string{"/docker"}, Web: []string{"/docker", "/containers"}, Events: []string{"docker."}},
 	{Key: "losse-containers", Name: "Losse containers naast ClusterForge", Description: "Containers op de nodes van het mediacluster die niet van ClusterForge zijn (een oude stack ernaast) melden, met dubbele bovenaan, en ze na bevestiging opruimen.",
-		Default: true, Requires: []string{"docker"}, Web: []string{"/docker/los"}},
+		Default: false, Requires: []string{"docker"}, Web: []string{"/docker/los"}},
 	// Bug 8/12: Docker gaf een compose-netwerk 192.168.16.0/20 en de node
 	// routeerde VLAN 25/30 via die bridge.
 	{Key: "docker-subnetten", Name: "Docker-subnetten buiten 192.168", Description: "Op elke node met Docker default-address-pools buiten 192.168.0.0/16 in daemon.json (samengevoegd met de rest), ongebruikte bridges in 192.168 opruimen en gebruikte opnieuw maken in een vrij subnet. Docker herstart alleen als het veilig is (geen containers, live-restore) of in het updatevenster; anders met een knop.",
-		Default: true, Requires: []string{"docker"}, Loops: []string{"dockernet"}, API: []string{"/docker-subnets"}, Web: []string{"/docker/subnetten"}, Events: []string{"dockernet."}},
+		Default: false, Requires: []string{"docker"}, Loops: []string{"dockernet"}, API: []string{"/docker-subnets"}, Web: []string{"/docker/subnetten"}, Events: []string{"dockernet."}},
 	{Key: "ntfy", Name: "ntfy", Description: "Een ntfy-server op de Postfix-relay voor pushmeldingen, en de meldingen van ClusterForge erheen sturen.",
-		Default: true, Loops: []string{"ntfyenv", "ntfysync"}, API: []string{"/ntfy"}, Events: []string{"ntfy."}},
+		Default: false, Loops: []string{"ntfyenv", "ntfysync"}, API: []string{"/ntfy"}, Events: []string{"ntfy."}},
 	// Plan Jonas 8/12: één centraal meldingsysteem (ntfy op de relay).
 	{Key: "centrale-meldingen", Name: "Centrale meldingen", Description: "Elke inframelding gaat naar het ntfy-kanaal van de app waar ze over gaat (media plat naar media), als probleem met een vaste ID: herhalingen tellen, Opgelost vervangt de melding. Vaste prioriteiten 1-5, mail via de relay als vangnet, ntfy zelf bewaakt, en van Zabbix alleen wat ClusterForge niet ziet.",
 		Default: false, Requires: []string{"ntfy"}, Loops: []string{"centralemeldingen"}, API: []string{"/notify-central"}, Web: []string{"/instellingen/meldingen"}, Events: []string{"meldcentrum."}},
 	// Jonas 8/12: 32 bestanden in het media-SeaweedFS misten chunks op alle
 	// kopieën (EIO bij lezen). Zien voor een app het merkt; nooit wissen.
 	{Key: "seaweed-controle", Name: "SeaweedFS-controle", Description: "Elke week (zondag 10:00) per SeaweedFS-cluster een read-only volume.fsck die bestanden zoekt waarvan chunks ontbreken, met de lijst en een melding (Opgelost zodra ze weg zijn). Elke 5 min het journal van weed mount: een storm van 404's of een harde herstart van de mount is een alarm, met een extra controle. ClusterForge wist of herstelt nooit zelf iets (geen purge, geen reallyDelete).",
-		Default: true, Loops: []string{"seaweedfsck", "seaweedmount"}, API: []string{"/seaweed-check"}, Web: []string{"/back-ups/seaweed"}, Events: []string{"seaweed."}},
+		Default: false, Loops: []string{"seaweedfsck", "seaweedmount"}, API: []string{"/seaweed-check"}, Web: []string{"/back-ups/seaweed"}, Events: []string{"seaweed."}},
 	// Incident 13/12: media-VIP na een failover van buiten onbereikbaar
 	// (verouderde ARP-entry op OPNsense).
 	{Key: "vip-bereik", Name: "VIP van buiten bereikbaar", Description: "Elke minuut vraagt de server elk VIP op via TCP (de poorten die ooit antwoordden). Antwoordt het twee keer niet terwijl het op de houder wel antwoordt, dan stuurt de houder een gratuitous ARP (arping wordt zo nodig geïnstalleerd); helpt dat niet, dan volgt een alarm tot het VIP weer bereikbaar is. Elke 6 uur ook arping op alle nodes van een cluster met een VIP.",
-		Default: true, Loops: []string{"vipbereik"}, Events: []string{"vipreach."}},
+		Default: false, Loops: []string{"vipbereik"}, Events: []string{"vipreach."}},
 	{Key: "zfs", Name: "ZFS-instellingen", Description: "ZFS op de Proxmox-hosts: de dnode-limiet van de ARC beheren en een alarm als arc_prune de CPU opeet.",
-		Default: true, Loops: []string{"zfstune"}, API: []string{"/zfs"}, Web: []string{"/proxmox/zfs"}, Events: []string{"zfs."}},
+		Default: false, Loops: []string{"zfstune"}, API: []string{"/zfs"}, Web: []string{"/proxmox/zfs"}, Events: []string{"zfs."}},
 	{Key: "firewallvereisten", Experimental: true, Name: "Firewall-vereisten per app", Description: "Elke rol zegt wat hij op de firewall nodig heeft (uitgaande namen en poorten, LAN-toegang, port forwards, publiceren via NPM). ClusterForge toont het verschil met OPNsense als voorbeeld en checklist en zet het na bevestiging als aliassen en regels, met herstelpunt en terugdraaitimer. Beheertoegang (anti-lockout, Proxmox, ClusterForge, SSH, VLAN 90) raakt het nooit.",
-		Default: true, Requires: []string{"opnsense"}, Loops: []string{"netreqs"}, API: []string{"/firewall-requirements"}, Web: []string{"/opnsense/vereisten"}, Events: []string{"netreqs."}},
+		Default: false, Requires: []string{"opnsense"}, Loops: []string{"netreqs"}, API: []string{"/firewall-requirements"}, Web: []string{"/opnsense/vereisten"}, Events: []string{"netreqs."}},
 	// Jonas 8/12: config-back-up van hosts en OPNsense.
 	{Key: "configbackup", Name: "Config-back-up", Description: "De configuratie van de nodes via de agent (Proxmox /etc/pve, /etc/network/interfaces, keepalived, ...) en van OPNsense-firewalls via de API: versleuteld bewaard met versies, verschil, vastzetten en terugzetten. Een ongewijzigde configuratie geeft geen nieuwe versie.",
-		Default: true, Loops: []string{"configbackup"}, API: []string{"/config-backups"}, Web: []string{"/config-backup"}, Events: []string{"configbackup."}},
+		Default: false, Loops: []string{"configbackup"}, API: []string{"/config-backups"}, Web: []string{"/config-backup"}, Events: []string{"configbackup."}},
 	// Jonas 8/12: de configbestanden van de clusters beheren.
 	{Key: "configbestanden", Experimental: true, Name: "Configbestanden beheren", Description: "Per cluster en node de configbestanden uit de config-back-up: welke tussen de nodes verschillen, live bekijken, geschiedenis, vergelijken (versies, nu, tussen nodes) en bewerken of een oude inhoud terugzetten als taak, met kopie vooraf, controle (nginx -t, keepalived -t, haproxy -c, sshd -t, ...) en herladen; bij een fout staat de vorige inhoud terug.",
-		Default: true, Requires: []string{"configbackup"}, API: []string{"/config-files"}, Web: []string{"/configbestanden"}, Events: []string{"configfile."}},
+		Default: false, Requires: []string{"configbackup"}, API: []string{"/config-files"}, Web: []string{"/configbestanden"}, Events: []string{"configfile."}},
 	// Jonas 7/12 (groen licht 8/12): veiligheidskopie vóór updates.
 	{Key: "veiligheidskopie", Name: "Veiligheidskopie vóór updates", Description: "Bij Bijwerken de vinkjes Snapshot vooraf en Dump vooraf. Bij een update die de database kan migreren (nieuwe versie, cluster met database) staan ze standaard aan: een dump (pg_dump of mariadb-dump) onder 5 GB, daarboven alleen de Proxmox-snapshot. Ook updates uit Git krijgen dan vanzelf een kopie. Dumps volgen de bewaardagen van de database; snapshots van ClusterForge ouder dan 7 dagen ruimt de plugin op.",
 		Default: true, Loops: []string{"precopy"}, API: []string{"/precopies"}},
@@ -148,9 +154,9 @@ var Catalog = []Plugin{
 	// iets als DBeaver maar speciaal voor de ClusterForge-omgeving, met
 	// agents die het afspreken en uitvoeren, en een live log van alle 3".
 	{Key: "databasebeheer", Experimental: true, Name: "Databasebeheer", Description: "Een SQL-console voor de databases van de clusters (MariaDB Galera en PostgreSQL met Patroni), zoals DBeaver: schema, query-editor en resultaten. De agents van de datanodes spreken eerst af wie uitvoert (de Synced node met het VIP, of de primary), die voert de query uit, en na een schrijfquery bevestigen de andere dat de wijziging bij hen is. Per node een live log met de stappen van de agent en het journal van de database. Standaard alleen-lezen; schrijven alleen voor admins, op prod met de slug ter bevestiging, en elke schrijfquery komt in het logboek.",
-		Default: true, API: []string{"/database-console"}, Web: []string{"/databases/beheer"}, Events: []string{"cluster.database_query"}},
+		Default: false, API: []string{"/database-console"}, Web: []string{"/databases/beheer"}, Events: []string{"cluster.database_query"}},
 	{Key: "assistant", Name: "Assistent", Description: "De assistent die vragen over de omgeving beantwoordt.",
-		Default: true, API: []string{"/assistant"}, Web: []string{"/assistent"}, Events: []string{"assistant."}},
+		Default: false, API: []string{"/assistant"}, Web: []string{"/assistent"}, Events: []string{"assistant."}},
 	// Jonas 7/12: AI met het lokale model op de AI-machine (Ollama, Qwen).
 	// Standaard uit; ClusterForge werkt volledig zonder.
 	{Key: "ai", Experimental: true, Name: "AI-assistent en AI-scan (lokaal model)", Description: "Vragen over ClusterForge aan het lokale model (Ollama op de AI-machine), een AI-scan van de hele toestand met impact en fixes, en de AI-API met scopes. De AI stelt acties alleen voor: elke actie pas na bevestiging, met auditlog. Vragen wachten op de GPU-vensters.",
@@ -163,7 +169,7 @@ var Catalog = []Plugin{
 		Default: false, Requires: []string{"ai"}, API: []string{"/ai/diagnose", "/ai/cve"}, Web: []string{"/ai/diagnose", "/kwetsbaarheden/ai"},
 		Events: []string{"ai.diagnose_", "ai.cve_"}},
 	{Key: "ollama-toegang", Experimental: true, Name: "Toegang tot Ollama", Description: "De nodes van een mediacluster met de AI-assistent (en ClusterForge zelf met de plugin AI) mogen naar Ollama op de AI-machine: eigen firewallregels daar, alleen de Ollama-poort en alleen vanaf die nodes. Ollama zelf beheert ClusterForge niet.",
-		Default: true, Loops: []string{"ollamatoegang"}, API: []string{"/ollama-access"}, Web: []string{"/firewall/ollama"}, Events: []string{"ollama_access."}},
+		Default: false, Loops: []string{"ollamatoegang"}, API: []string{"/ollama-access"}, Web: []string{"/firewall/ollama"}, Events: []string{"ollama_access."}},
 	// Jonas 13/12: ModLab (repo game-modding, game-modding-werkbank) als app
 	// op één standalone host, met .env-geheimen, updates per commit-tag en
 	// een kopie vooraf. Later Lokale AI erbij op dezelfde host.

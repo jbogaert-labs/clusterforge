@@ -70,10 +70,36 @@ type contractEntry struct {
 	Label string `json:"label"`
 }
 
+// contractFirewall is the state of a node's firewall: the plan protects
+// the contract only when ClusterForge manages the firewall, the current
+// plan is applied and the firewall is on (security review CF-29).
+type contractFirewall struct {
+	Mode    string
+	Pending bool
+	Active  bool
+}
+
+func (f contractFirewall) holds() bool { return f.Mode == "managed" && !f.Pending && f.Active }
+
 // ContractDrafts gives the contract findings of one node from its
-// SeaweedFS facts and its firewall plan entries.
-func ContractDrafts(sw *protocol.SeaweedFacts, plan []contractEntry) []Draft {
+// SeaweedFS facts, its firewall plan entries and the state of its firewall
+// (nil: no plan).
+func ContractDrafts(sw *protocol.SeaweedFacts, plan []contractEntry, fw *contractFirewall) []Draft {
 	var out []Draft
+	if fw != nil && !fw.holds() && contractRelevant(sw, plan) {
+		why := "ClusterForge beheert de firewall van deze node niet"
+		switch {
+		case fw.Mode == "managed" && fw.Pending:
+			why = "het laatste firewallplan is nog niet toegepast"
+		case fw.Mode == "managed":
+			why = "de firewall staat niet aan"
+		}
+		out = append(out, Draft{Kind: KindContract, Key: "firewall-inactive", Severity: SevHigh,
+			Title:   "Firewallplan niet actief",
+			Summary: "De regels die de interne clusterpoorten afschermen staan alleen op papier: " + why + ".",
+			Fix:     "Zet de firewall van de node op Beheerd en pas het plan toe (Firewall). Zie docs/cluster-contract.md.",
+			Detail:  map[string]any{"mode": fw.Mode, "pending": fw.Pending, "active": fw.Active}})
+	}
 	if sw != nil {
 		var roles []string
 		for _, p := range sw.Processes {
@@ -133,6 +159,25 @@ func ContractDrafts(sw *protocol.SeaweedFacts, plan []contractEntry) []Draft {
 	return out
 }
 
+// contractRelevant says whether the node runs a service of the contract:
+// SeaweedFS, or a plan entry for one of its ports.
+func contractRelevant(sw *protocol.SeaweedFacts, plan []contractEntry) bool {
+	if sw != nil && len(sw.Processes) > 0 {
+		return true
+	}
+	for _, e := range plan {
+		if e.Proto != "tcp" {
+			continue
+		}
+		for _, cp := range ContractPorts {
+			if portIn(e.Port, cp.Port) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // portIn says whether port lies in a plan port ("8081" or "30000:30009").
 func portIn(spec string, port int) bool {
 	lo, hi, ranged := strings.Cut(spec, ":")
@@ -182,14 +227,17 @@ func (s *Service) checkContracts(ctx context.Context, nodes []Node) error {
 		return err
 	}
 	plans := map[uuid.UUID][]contractEntry{}
-	rows, err = s.pool.Query(ctx, `SELECT node_id, coalesce(plan->'entries', '[]') FROM firewall_nodes WHERE plan IS NOT NULL`)
+	fws := map[uuid.UUID]*contractFirewall{}
+	rows, err = s.pool.Query(ctx, `SELECT node_id, coalesce(plan->'entries', '[]'), mode, plan_hash <> applied_hash,
+		coalesce((status->>'active')::boolean, false) FROM firewall_nodes WHERE plan IS NOT NULL`)
 	if err != nil {
 		return err
 	}
 	for rows.Next() {
 		var id uuid.UUID
 		var raw []byte
-		if err := rows.Scan(&id, &raw); err != nil {
+		fw := &contractFirewall{}
+		if err := rows.Scan(&id, &raw, &fw.Mode, &fw.Pending, &fw.Active); err != nil {
 			rows.Close()
 			return err
 		}
@@ -197,13 +245,14 @@ func (s *Service) checkContracts(ctx context.Context, nodes []Node) error {
 		if json.Unmarshal(raw, &es) == nil {
 			plans[id] = es
 		}
+		fws[id] = fw
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return err
 	}
 	for _, n := range nodes {
-		if err := s.sync(ctx, n, KindContract, ContractDrafts(facts[n.NodeID], plans[n.NodeID])); err != nil {
+		if err := s.sync(ctx, n, KindContract, ContractDrafts(facts[n.NodeID], plans[n.NodeID], fws[n.NodeID])); err != nil {
 			return err
 		}
 	}

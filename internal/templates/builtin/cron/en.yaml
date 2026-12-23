@@ -1,0 +1,22 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: Cron cluster
+description: Two or more servers that run your scheduled jobs together, each job on one node at a time. Keepalived gives the VIP to the node with the highest priority on which cron runs, and cf-leader only runs a job on the node that holds the VIP. If that node or its cron fails, the next one takes over within seconds.
+params:
+    auth_pass:
+        label: VRRP password
+        help: Leave empty to generate one. Keepalived uses at most 8 characters.
+    cpu:
+        label: vCPU per node
+    disk:
+        label: Disk per node
+    memory:
+        label: Memory per node
+    node_count:
+        label: Number of nodes
+    vip:
+        label: VIP
+        help: Whoever holds the VIP runs the jobs. It must be free and in the same network as the nodes.
+    vrid:
+        label: VRRP-id
+        help: Unique per keepalived group in the same network. Leave empty to pick a free number.

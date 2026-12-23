@@ -240,6 +240,7 @@ func newMPNode(t *testing.T, files map[string]string) *mpNode {
 		"/srv/platform-data", dir+"/data",
 		"/opt/cf-platform/src", dir+"/src",
 		"/opt/cf-platform/modellen", dir+"/modellen",
+		"/opt/platform/data", dir+"/single",
 		"/run/cf-platform.hash", dir+"/hash",
 		"/run/cf-platform-arr.", dir+"/run-arr.",
 		"/run/cf-platform-backup.", dir+"/run-backup.",
@@ -332,6 +333,8 @@ esac`,
 		"pg_dump": `echo "pg_dump $* PGPASSWORD=$PGPASSWORD" >> "$CF_TEST_DIR/log"
 while [ $# -gt 0 ]; do [ "$1" = -f ] && echo dump > "$2"; shift; done`,
 		"docker": `echo "docker $*${PLATFORM_BLOB_SPLIT:+ [PLATFORM_BLOB_SPLIT=$PLATFORM_BLOB_SPLIT]}" >> "$CF_TEST_DIR/log"
+[ "$1" = compose ] && echo "cpus ${MEDIA_CPUS:-} ${OFFICE_CPUS:-} ${ANALYSE_CPUS:-}" > "$CF_TEST_DIR/cpus"
+[ "$1 $3" = "info {{.NCPU}}" ] && { cat "$CF_TEST_DIR/docker-ncpu" 2>/dev/null; exit 0; }
 w() { i=0; while [ ! -f "$CF_TEST_DIR/$1" ] && [ $i -lt 400 ]; do ` + realSleep + ` 0.025; i=$((i + 1)); done; }
 case "$1" in
 info) cat "$CF_TEST_DIR/docker-info" 2>/dev/null;;
@@ -2853,5 +2856,111 @@ func TestMediaPlatformPrintserver(t *testing.T) {
 	}
 	if strings.Contains(string(nft), "chain nas {") || strings.Contains(string(nft), "chain web {") {
 		t.Errorf("alleen het deel print:\n%s", nft)
+	}
+}
+
+// TestMediaPlatformCPUGrens: vanaf 14/12 staan de grenzen als
+// cpus: ${MEDIA_CPUS:-3} in de compose-bestanden. Op een node met 2 cores
+// weigert Docker 3, dus krijgt compose nooit meer dan Docker ziet.
+func TestMediaPlatformCPUGrens(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	src := filepath.Join(n.dir, "src/infra/single")
+	for name, content := range map[string]string{
+		"compose.office-limits.yaml": "services:\n  office:\n    cpus: ${OFFICE_CPUS:-2}\n",
+		"compose.media-limits.yaml":  "services:\n  media:\n    cpus: ${MEDIA_CPUS:-3}\n",
+	} {
+		must(t, os.WriteFile(filepath.Join(src, name), []byte(content), 0o644))
+	}
+	for _, tc := range []struct {
+		naam  string
+		state map[string]*string
+		want  string
+	}{
+		{"1 core", map[string]*string{"docker-info": on("true true\n"), "docker-ncpu": on("1\n")}, "cpus 1 1 1"},
+		{"2 cores", map[string]*string{"docker-ncpu": on("2\n")}, "cpus 2 2 1"},
+		{"4 cores", map[string]*string{"docker-ncpu": on("4\n")}, "cpus 3 2 1"},
+		{"Docker zegt niets, nproc 2", map[string]*string{"docker-ncpu": nil, "nproc": on("2\n")}, "cpus 2 2 1"},
+	} {
+		t.Run(tc.naam, func(t *testing.T) {
+			n.set(tc.state)
+			if out, err := n.run("compose", "config"); err != nil {
+				t.Fatalf("compose: %v %s", err, out)
+			}
+			b, _ := os.ReadFile(filepath.Join(n.dir, "cpus"))
+			if got := strings.TrimSpace(string(b)); got != tc.want {
+				t.Errorf("grenzen %q, verwacht %q", got, tc.want)
+			}
+			if f := n.composeFiles(); !strings.Contains(f, "compose.office-limits.yaml compose.media-limits.yaml") {
+				t.Errorf("bestanden: %s", f)
+			}
+		})
+	}
+}
+
+// TestMediaPlatformEersteStart: een verse uitrol start het platform zelf en
+// is pas klaar als het antwoordt; niet als er een single overgenomen moet
+// worden.
+func TestMediaPlatformEersteStart(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	if f := tpl.FirstStart; f == nil || f.Role != "node" {
+		t.Fatalf("first_start: %+v", f)
+	}
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	marker := filepath.Join(n.dir, "data/.cf-platform-active")
+
+	if out, err := n.run("eerste-start", "mag"); err != nil || out != "" {
+		t.Fatalf("mag zonder single: %v %q", err, out)
+	}
+	if out, err := n.run("eerste-start"); err == nil || !strings.Contains(out, "nog niet gemount") {
+		t.Fatalf("zonder mount: %v %s", err, out)
+	}
+	n.set(map[string]*string{"mounted": on(""), "vip": on("")})
+	if out, err := n.run("eerste-start"); err != nil || !strings.Contains(n.log(), "systemctl start cf-platform") {
+		t.Fatalf("eerste start: %v %s\n%s", err, out, n.log())
+	}
+	first, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Een hervatte uitrol: niets opnieuw.
+	if out, err := n.run("eerste-start"); err != nil || !strings.Contains(out, "al gestart") {
+		t.Fatalf("tweede keer: %v %s", err, out)
+	}
+	if b, _ := os.ReadFile(marker); string(b) != string(first) {
+		t.Error("de markering werd opnieuw gezet")
+	}
+	if out, err := n.run("eerste-start", "klaar"); err == nil || !strings.Contains(out, "antwoordt nog niet (http 503)") {
+		t.Fatalf("klaar zonder app: %v %s", err, out)
+	}
+	n.set(map[string]*string{"healthy": on(""), "app-up": on("")})
+	if out, err := n.run("eerste-start", "klaar"); err != nil {
+		t.Fatalf("klaar: %v %s", err, out)
+	}
+	// Een single op deze machine: eerst overnemen.
+	n = newMPNode(t, files)
+	must(t, os.MkdirAll(filepath.Join(n.dir, "single/platform"), 0o755))
+	must(t, os.WriteFile(filepath.Join(n.dir, "single/platform/platform.db"), nil, 0o644))
+	if out, err := n.run("eerste-start", "mag"); err != nil || !strings.Contains(out, "overstap proef") {
+		t.Fatalf("mag met single: %v %s", err, out)
+	}
+}
+
+// TestMediaPlatformEigenaarDatamap: SeaweedFS geeft de wortel na elke mount
+// aan root; up zet hem op het platform, vóór de mappen erin.
+func TestMediaPlatformEigenaarDatamap(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	n.set(map[string]*string{"mounted": on("")})
+	if out, err := n.run("mappen"); err != nil {
+		t.Fatalf("mappen: %v %s", err, out)
+	}
+	l, data := n.log(), filepath.Join(n.dir, "data")
+	i, j := strings.Index(l, "chown 10001:10001 "+data+"\n"), strings.Index(l, "mkdir -p "+data+"/arr")
+	if i < 0 || j < i {
+		t.Errorf("eigenaar van de datamap:\n%s", l)
 	}
 }

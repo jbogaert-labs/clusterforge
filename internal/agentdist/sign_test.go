@@ -82,21 +82,21 @@ func TestInstallSigned(t *testing.T) {
 			}
 			bin := filepath.Join(e.root, "usr/local/bin/cf-agent")
 			out, code := e.run("--server", e.srv, "--upgrade")
-			if code != 0 || !strings.Contains(out, "handtekening klopt: cf-agent 0.5.0") || !strings.Contains(out, "naar 0.5.0") {
+			if code != 0 || !strings.Contains(out, "signature valid: cf-agent 0.5.0") || !strings.Contains(out, "to 0.5.0") {
 				t.Fatalf("ondertekend bijwerken: %d %s", code, out)
 			}
 			// Vastgezette versie die de server niet aanbiedt.
-			if out, code := e.run("--server", e.srv, "--upgrade", "--version", "0.6.0"); code != 1 || !strings.Contains(out, "niet de vastgezette 0.6.0") {
+			if out, code := e.run("--server", e.srv, "--upgrade", "--version", "0.6.0"); code != 1 || !strings.Contains(out, "not the pinned 0.6.0") {
 				t.Fatalf("vastgezette versie: %d %s", code, out)
 			}
 			// Andere sleutel.
 			other, _ := minisign.GenerateKey()
-			if out, code := e.run("--server", e.srv, "--upgrade", "--pubkey", other.Public().String()); code != 1 || !strings.Contains(out, "klopt NIET") {
+			if out, code := e.run("--server", e.srv, "--upgrade", "--pubkey", other.Public().String()); code != 1 || !strings.Contains(out, "does NOT match") {
 				t.Fatalf("andere sleutel: %d %s", code, out)
 			}
 			// Binary vervangen, .sha256 mee aangepast, manifest niet.
 			e.serve("#!/bin/sh\necho kwaad\n", "")
-			if out, code := e.run("--server", e.srv, "--upgrade"); code != 1 || !strings.Contains(out, "niet (zo) in het ondertekende manifest") {
+			if out, code := e.run("--server", e.srv, "--upgrade"); code != 1 || !strings.Contains(out, "not (like this) in the signed manifest") {
 				t.Fatalf("vervangen binary: %d %s", code, out)
 			}
 			if b, _ := os.ReadFile(bin); !strings.Contains(string(b), "0.5.0") {
@@ -106,7 +106,7 @@ func TestInstallSigned(t *testing.T) {
 			e.serve("#!/bin/sh\necho 0.5.0\n", "")
 			raw, _ := os.ReadFile(filepath.Join(e.downloads, ManifestName))
 			write(t, filepath.Join(e.downloads, ManifestName), strings.Replace(string(raw), "0.5.0", "0.5.1", 1), 0o644)
-			if out, code := e.run("--server", e.srv, "--upgrade"); code != 1 || !strings.Contains(out, "klopt NIET") {
+			if out, code := e.run("--server", e.srv, "--upgrade"); code != 1 || !strings.Contains(out, "does NOT match") {
 				t.Fatalf("vervalst manifest: %d %s", code, out)
 			}
 			_ = k
@@ -117,15 +117,15 @@ func TestInstallSigned(t *testing.T) {
 func TestInstallUnsigned(t *testing.T) {
 	e := newInstallEnv(t)
 	out, code := e.run("--server", e.srv, "--upgrade")
-	if code != 0 || !strings.Contains(out, "geen ondertekende agent") {
+	if code != 0 || !strings.Contains(out, "no signed agent") {
 		t.Fatalf("niet ondertekend: %d %s", code, out)
 	}
 	k, _ := minisign.GenerateKey()
-	if out, code := e.run("--server", e.srv, "--upgrade", "--pubkey", k.Public().String()); code != 1 || !strings.Contains(out, "--pubkey eist er een") {
+	if out, code := e.run("--server", e.srv, "--upgrade", "--pubkey", k.Public().String()); code != 1 || !strings.Contains(out, "--pubkey requires one") {
 		t.Fatalf("--pubkey zonder handtekening: %d %s", code, out)
 	}
 	if runtime.GOOS == "linux" {
-		if out, code := e.run("--server", e.srv, "--upgrade", "--version", "9.9.9"); code != 1 || !strings.Contains(out, "niet de vastgezette 9.9.9") {
+		if out, code := e.run("--server", e.srv, "--upgrade", "--version", "9.9.9"); code != 1 || !strings.Contains(out, "not the pinned 9.9.9") {
 			t.Fatalf("vastgezet zonder handtekening: %d %s", code, out)
 		}
 	}

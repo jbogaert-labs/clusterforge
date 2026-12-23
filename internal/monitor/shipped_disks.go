@@ -111,6 +111,17 @@ func poolMacros() []Macro {
 	}
 }
 
+// leaveOut gives the operations of an override that skips the prototypes
+// with these names: object is item_prototype or trigger_prototype.
+func leaveOut(object string, names ...string) []LLDOperation {
+	no := false
+	var ops []LLDOperation
+	for _, name := range names {
+		ops = append(ops, LLDOperation{Object: object, Operator: "EQUAL", Value: name, Discover: &no})
+	}
+	return ops
+}
+
 // poolRule is the discovery of the storage pools of a node, as its agent
 // reports them: ZFS pools and the thin pools of LVM. A pool gets the same
 // four steps as a file system, and its alert names the largest volumes
@@ -138,14 +149,6 @@ func poolRule(tpl string) DiscoveryRuleInput {
 		failed   = "Opslagpool {#POOL} is uitgevallen"
 		snapshot = "Opslagpool {#POOL}: snapshots houden veel ruimte vast"
 	)
-	no := false
-	leaveOut := func(object string, names ...string) []LLDOperation {
-		var ops []LLDOperation
-		for _, name := range names {
-			ops = append(ops, LLDOperation{Object: object, Operator: "EQUAL", Value: name, Discover: &no})
-		}
-		return ops
-	}
 	meta := item("meta", "Opslagpool {#POOL}: metadata in gebruik", "float", "%", "5m")
 	health := item("health", "Opslagpool {#POOL}: toestand", "char", "", "5m")
 	snapshots := item("snapshots", "Opslagpool {#POOL}: ruimte die alleen snapshots vasthouden", "unsigned", "B", "10m")

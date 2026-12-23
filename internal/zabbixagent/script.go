@@ -201,3 +201,115 @@ echo "zabbix-agent2 draait met PSK-identiteit %s"
 `, c.Version, psk, AgentConf(c), c.PSKIdentity)
 	return b.String()
 }
+
+// RemoveScript takes the Zabbix agent off a node: the collectors and
+// scripts of the Zabbix templates per application (cf-zbx-*), zabbix-agent2
+// and the old zabbix-agent with their plugins, the package source and its
+// key, /etc/zabbix and the zabbix user with its docker group membership.
+// On a node that also runs a Zabbix server, proxy or web frontend only the
+// agent goes: the package source, the user and the configuration of the
+// server stay. The script can run again: what is gone already is skipped.
+func RemoveScript() string {
+	return `#!/bin/bash
+set -uo pipefail
+export DEBIAN_FRONTEND=noninteractive
+APT_OPTS=(-y -o DPkg::Lock::Timeout=600)
+fail=0
+
+# 1. Collectors and scripts of the Zabbix templates per application, also
+# the units of a manual installation from before ClusterForge.
+units=$(ls /etc/systemd/system/ 2>/dev/null | grep -E '^(cf-zbx-.*|clusterforge-zbx|aiverslag-zbx|[a-z0-9-]+-zbx)\.(timer|service)$' || true)
+for u in $(printf '%s\n' $units | sort -r); do
+  systemctl disable --now "$u" >/dev/null 2>&1 || true
+  rm -f "/etc/systemd/system/$u"
+  echo "unit weg: $u"
+done
+if [ -n "$units" ]; then
+  systemctl daemon-reload
+  systemctl reset-failed >/dev/null 2>&1 || true
+fi
+for d in /etc/zabbix/scripts /etc/zabbix/cf-zbx /var/lib/clusterforge-zbx; do
+  if [ -e "$d" ]; then rm -rf "$d"; echo "map weg: $d"; fi
+done
+
+# 2. Does this node run a Zabbix server, proxy or frontend? Then only the
+# agent goes.
+server=""
+if command -v dpkg-query >/dev/null; then
+  server=$(dpkg-query -W -f='${Package} ${db:Status-Abbrev}\n' 'zabbix-server-*' 'zabbix-proxy-*' 'zabbix-frontend-*' 'zabbix-web-*' 2>/dev/null | awk '$2 ~ /^ii/ {print $1}' | tr '\n' ' ')
+fi
+if [ -n "$server" ]; then
+  echo "Zabbix-server of -proxy op deze node ($server): alleen de agent gaat weg"
+fi
+
+# 3. The agent itself.
+for svc in zabbix-agent2 zabbix-agent; do
+  if systemctl list-unit-files "$svc.service" >/dev/null 2>&1; then
+    systemctl disable --now "$svc" >/dev/null 2>&1 || true
+  fi
+done
+if command -v dpkg-query >/dev/null; then
+  pkgs=$(dpkg-query -W -f='${Package} ${db:Status-Abbrev}\n' 'zabbix-agent*' 2>/dev/null | awk '$2 ~ /^(ii|rc|iF|iU|iH)/ {print $1}' | tr '\n' ' ')
+  if [ -z "$server" ]; then
+    rel=$(dpkg-query -W -f='${Package} ${db:Status-Abbrev}\n' 'zabbix-release' 2>/dev/null | awk '$2 ~ /^(ii|rc)/ {print $1}')
+    pkgs="$pkgs $rel"
+  fi
+  pkgs=$(echo $pkgs)
+  if [ -n "$pkgs" ]; then
+    echo "pakketten weg: $pkgs"
+    apt-get purge "${APT_OPTS[@]}" $pkgs || { echo "apt-get purge mislukte"; fail=1; }
+  fi
+fi
+
+# 4. Package source and key (only without a Zabbix server on the node).
+if [ -z "$server" ]; then
+  for f in /etc/apt/sources.list.d/zabbix*.list /etc/apt/sources.list.d/zabbix*.sources \
+           /etc/apt/trusted.gpg.d/zabbix*.gpg /etc/apt/trusted.gpg.d/zabbix*.asc \
+           /usr/share/keyrings/zabbix*.gpg /etc/apt/keyrings/zabbix*.gpg; do
+    if [ -e "$f" ]; then rm -f "$f"; echo "bron weg: $f"; fi
+  done
+  apt-get update -q >/dev/null 2>&1 || echo "apt-get update gaf een fout (niet erg voor het verwijderen)"
+fi
+
+# 5. Configuration.
+if [ -z "$server" ]; then
+  if [ -e /etc/zabbix ]; then rm -rf /etc/zabbix; echo "map weg: /etc/zabbix"; fi
+  rm -rf /var/log/zabbix /run/zabbix
+else
+  rm -rf /etc/zabbix/zabbix_agent2.conf* /etc/zabbix/zabbix_agent2.d /etc/zabbix/zabbix_agent2.psk \
+         /etc/zabbix/zabbix_agentd.conf* /etc/zabbix/zabbix_agentd.d /etc/zabbix/zabbix_agentd.psk
+  echo "agentconfig weg uit /etc/zabbix; de rest hoort bij de Zabbix-server"
+fi
+
+# 6. The user: out of the docker group, and gone without a Zabbix server.
+if id zabbix >/dev/null 2>&1; then
+  if id -nG zabbix | tr ' ' '\n' | grep -qx docker; then
+    gpasswd -d zabbix docker >/dev/null && echo "zabbix uit de groep docker"
+  fi
+  if [ -z "$server" ]; then
+    if pgrep -u zabbix >/dev/null 2>&1; then
+      echo "er draaien nog processen als zabbix: de gebruiker blijft"
+      fail=1
+    else
+      userdel zabbix >/dev/null 2>&1 && echo "gebruiker zabbix weg"
+      if getent group zabbix >/dev/null; then groupdel zabbix >/dev/null 2>&1 || true; fi
+    fi
+  fi
+fi
+
+# 7. Check.
+if systemctl is-active --quiet zabbix-agent2 2>/dev/null || systemctl is-active --quiet zabbix-agent 2>/dev/null; then
+  echo "een Zabbix-agent draait nog"
+  fail=1
+fi
+if command -v dpkg-query >/dev/null && dpkg-query -W -f='${db:Status-Abbrev}\n' 'zabbix-agent*' 2>/dev/null | grep -q '^ii'; then
+  echo "er staat nog een zabbix-agent-pakket"
+  fail=1
+fi
+if [ "$fail" -ne 0 ]; then
+  echo "Zabbix-agent niet helemaal verwijderd"
+  exit 1
+fi
+echo "Zabbix-agent verwijderd"
+`
+}

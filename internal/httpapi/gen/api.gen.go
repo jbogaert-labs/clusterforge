@@ -7930,6 +7930,7 @@ func (e WeekReportLoginBlocksTopKind) Valid() bool {
 const (
 	ZabbixAgentNodesInputActionApply    ZabbixAgentNodesInputAction = "apply"
 	ZabbixAgentNodesInputActionManage   ZabbixAgentNodesInputAction = "manage"
+	ZabbixAgentNodesInputActionRemove   ZabbixAgentNodesInputAction = "remove"
 	ZabbixAgentNodesInputActionRotate   ZabbixAgentNodesInputAction = "rotate"
 	ZabbixAgentNodesInputActionUnmanage ZabbixAgentNodesInputAction = "unmanage"
 )
@@ -7940,6 +7941,8 @@ func (e ZabbixAgentNodesInputAction) Valid() bool {
 	case ZabbixAgentNodesInputActionApply:
 		return true
 	case ZabbixAgentNodesInputActionManage:
+		return true
+	case ZabbixAgentNodesInputActionRemove:
 		return true
 	case ZabbixAgentNodesInputActionRotate:
 		return true
@@ -25188,20 +25191,28 @@ type ZabbixAgentNode struct {
 	Pending            bool                                  `json:"pending"`
 	PskCreatedAt       nullable.Nullable[time.Time]          `json:"psk_created_at"`
 	PskIdentity        string                                `json:"psk_identity"`
-	Supported          bool                                  `json:"supported"`
-	ZabbixHostId       string                                `json:"zabbix_host_id"`
+	RemoveError        string                                `json:"remove_error"`
+	RemoveJobId        nullable.Nullable[openapi_types.UUID] `json:"remove_job_id"`
+
+	// RemoveRequested Remove was chosen; automatic apply of the agent and the Zabbix templates leaves the node alone until the agent is applied by hand
+	RemoveRequested bool                         `json:"remove_requested"`
+	RemoveRunning   bool                         `json:"remove_running"`
+	RemovedAt       nullable.Nullable[time.Time] `json:"removed_at"`
+	Supported       bool                         `json:"supported"`
+	ZabbixHostId    string                       `json:"zabbix_host_id"`
 }
 
 // ZabbixAgentNodesInput defines model for ZabbixAgentNodesInput.
 type ZabbixAgentNodesInput struct {
+	// Action remove takes zabbix-agent2, its package source, /etc/zabbix, the zabbix user in the docker group and the collectors of the Zabbix templates off the node
 	Action ZabbixAgentNodesInputAction `json:"action"`
 
-	// All All nodes that are not applied yet (apply) or all nodes
+	// All All nodes that are not applied yet (apply)
 	All     *bool                 `json:"all,omitempty"`
 	NodeIds *[]openapi_types.UUID `json:"node_ids,omitempty"`
 }
 
-// ZabbixAgentNodesInputAction defines model for ZabbixAgentNodesInput.Action.
+// ZabbixAgentNodesInputAction remove takes zabbix-agent2, its package source, /etc/zabbix, the zabbix user in the docker group and the collectors of the Zabbix templates off the node
 type ZabbixAgentNodesInputAction string
 
 // ZabbixAgentNodesResult defines model for ZabbixAgentNodesResult.

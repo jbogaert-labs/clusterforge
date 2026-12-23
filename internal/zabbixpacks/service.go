@@ -107,7 +107,12 @@ func (s *Service) world(ctx context.Context) (world, error) {
 }
 
 // hasAgent: zabbix-agent2 staat op de node (door ClusterForge of zelf).
+// A node from which the agent is (being) removed has none: its templates
+// go with the agent.
 func hasAgent(n zabbixagent.Node) bool {
+	if n.RemoveRequested {
+		return false
+	}
 	return n.AppliedAt != nil || n.AgentService == "active"
 }
 
@@ -383,6 +388,10 @@ func (s *Service) Tick(ctx context.Context, force bool, only string) error {
 				continue
 			}
 			n, ok := byID[id]
+			if ok && n.RemoveRequested {
+				// The removal of the agent takes the files of every template.
+				continue
+			}
 			if !ok || !n.Online {
 				if !ok {
 					// Node zonder agent: niets meer weg te halen.

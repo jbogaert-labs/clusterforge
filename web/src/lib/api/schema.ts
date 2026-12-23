@@ -23811,6 +23811,14 @@ export interface components {
             auto_paused: boolean;
             zabbix_host_id: string;
             pending: boolean;
+            /** @description Remove was chosen; automatic apply of the agent and the Zabbix templates leaves the node alone until the agent is applied by hand */
+            remove_requested: boolean;
+            /** Format: uuid */
+            remove_job_id: string | null;
+            remove_running: boolean;
+            /** Format: date-time */
+            removed_at: string | null;
+            remove_error: string;
         };
         ZabbixAgentsOverview: {
             settings: components["schemas"]["ZabbixAgentSettings"];
@@ -23822,10 +23830,13 @@ export interface components {
             message: string;
         };
         ZabbixAgentNodesInput: {
-            /** @enum {string} */
-            action: "manage" | "unmanage" | "apply" | "rotate";
+            /**
+             * @description remove takes zabbix-agent2, its package source, /etc/zabbix, the zabbix user in the docker group and the collectors of the Zabbix templates off the node
+             * @enum {string}
+             */
+            action: "manage" | "unmanage" | "apply" | "rotate" | "remove";
             node_ids?: string[];
-            /** @description All nodes that are not applied yet (apply) or all nodes */
+            /** @description All nodes that are not applied yet (apply) */
             all?: boolean;
         };
         ZabbixAgentNodesResult: {

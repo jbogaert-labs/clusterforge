@@ -80,6 +80,13 @@ type Node struct {
 	ZabbixHostID string `json:"zabbix_host_id"`
 	// Pending: wat er moet staan, is nog niet toegepast.
 	Pending bool `json:"pending"`
+	// RemoveRequested: someone chose Remove; automatic apply of the agent
+	// and of the Zabbix templates leaves the node alone from then on.
+	RemoveRequested bool       `json:"remove_requested"`
+	RemoveJobID     *uuid.UUID `json:"remove_job_id"`
+	RemoveRunning   bool       `json:"remove_running"`
+	RemovedAt       *time.Time `json:"removed_at"`
+	RemoveError     string     `json:"remove_error"`
 
 	pskEnc  []byte
 	pskKey  string
@@ -123,7 +130,8 @@ SELECT n.id, n.hostname, coalesce(host(n.primary_ip), ''), n.cluster_id,
        zn.psk_enc, coalesce(zn.psk_key_id, ''), coalesce(zn.psk_hash, ''),
        coalesce(zn.applied_hash, ''), zn.applied_at, zn.apply_job_id, coalesce(j.status::text IN ('queued', 'running'), false),
        coalesce(zn.apply_error, ''), zn.apply_failed_at, coalesce(zn.zabbix_host_id, ''),
-       coalesce(zn.apply_failures, 0), coalesce(zn.apply_failed_hash, '')
+       coalesce(zn.apply_failures, 0), coalesce(zn.apply_failed_hash, ''),
+       zr.node_id IS NOT NULL, zr.job_id, coalesce(rj.status::text IN ('queued', 'running'), false), zr.removed_at, coalesce(zr.error, '')
 FROM nodes n
 JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
 LEFT JOIN clusters c ON c.id = n.cluster_id
@@ -131,6 +139,8 @@ LEFT JOIN node_status s ON s.node_id = n.id
 LEFT JOIN node_facts f ON f.node_id = n.id
 LEFT JOIN zabbix_agent_nodes zn ON zn.node_id = n.id
 LEFT JOIN jobs j ON j.id = zn.apply_job_id
+LEFT JOIN zabbix_agent_removals zr ON zr.node_id = n.id
+LEFT JOIN jobs rj ON rj.id = zr.job_id
 `
 
 // ErrNotFound: geen node met een agent.
@@ -177,7 +187,8 @@ func (s *Service) nodes(ctx context.Context, set Settings, sql string, args ...a
 		if err := rows.Scan(&n.NodeID, &n.Hostname, &n.IP, &n.ClusterID, &n.ClusterName, &n.ClusterEnv,
 			&proto, &hb, &facts, &services, &n.Enabled, &n.Managed, &n.PSKIdentity, &n.PSKCreatedAt,
 			&n.pskEnc, &n.pskKey, &n.pskHash, &n.AppliedHash, &n.AppliedAt, &n.ApplyJobID, &n.ApplyRunning,
-			&n.ApplyError, &n.ApplyFailedAt, &n.ZabbixHostID, &n.ApplyFailures, &n.ApplyFailedHash); err != nil {
+			&n.ApplyError, &n.ApplyFailedAt, &n.ZabbixHostID, &n.ApplyFailures, &n.ApplyFailedHash,
+			&n.RemoveRequested, &n.RemoveJobID, &n.RemoveRunning, &n.RemovedAt, &n.RemoveError); err != nil {
 			return nil, err
 		}
 		n.Supported = int(proto) >= protocol.RunSince
@@ -207,7 +218,7 @@ func (s *Service) nodes(ctx context.Context, set Settings, sql string, args ...a
 				n.AgentService = m["zabbix-agent2"]
 			}
 		}
-		if n.Enabled {
+		if n.Enabled && !n.RemoveRequested {
 			h := n.Config(set).Hash()
 			n.Pending = h != n.AppliedHash
 			n.AutoPaused = n.Pending && n.ApplyFailures == 0 && n.ApplyFailedHash == h

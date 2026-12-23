@@ -233,6 +233,8 @@ func (s *Service) MonAgentValues(ctx context.Context, hostID uuid.UUID, address 
 	}
 	_, _ = s.pool.Exec(ctx, `UPDATE mon_agent_keys SET last_seen_at = now(), last_address = $2, agent_version = $3, os = $4, hostname = $5
 		WHERE host_id = $1`, hostID, clip(address, 64), clip(in.Version, 64), clip(in.OS, 128), clip(in.Hostname, 128))
+	ctx, save := s.batchValues(ctx)
+	defer save()
 	hi := cfg.hostItems(h)
 	now := time.Now()
 	fail := func(v protocol.MonAgentValue, why string) {

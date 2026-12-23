@@ -488,11 +488,13 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	s.eng.mu.Lock()
 	s.eng.round = now
 	s.eng.mu.Unlock()
-	s.collectBuiltin(ctx, cfg, now)
-	s.collectAgent(ctx, cfg, now)
-	s.collect(ctx, cfg, now)
-	s.collectProxmoxAPI(ctx, cfg, now)
-	s.collectCalculated(ctx, cfg, now)
+	for _, collect := range []func(context.Context, *engConfig, time.Time){
+		s.collectBuiltin, s.collectAgent, s.collect, s.collectProxmoxAPI, s.collectCalculated,
+	} {
+		bctx, save := s.batchValues(ctx)
+		collect(bctx, cfg, now)
+		save()
+	}
 	s.collectDiscovery(ctx, cfg, now)
 	if err := s.evaluate(ctx, cfg, now); err != nil {
 		return err
@@ -808,14 +810,7 @@ func (s *Service) Record(ctx context.Context, host uuid.UUID, key string, at tim
 		}
 		s.eng.mu.Unlock()
 	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_item_values (host_id, key, value, clock, error) VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (host_id, key) DO UPDATE SET
-			value = CASE WHEN EXCLUDED.error = '' THEN EXCLUDED.value ELSE mon_item_values.value END,
-			clock = CASE WHEN EXCLUDED.error = '' THEN EXCLUDED.clock ELSE mon_item_values.clock END,
-			error = EXCLUDED.error, not_applicable = '', checked_at = now()`,
-		host, key, value, at, errText); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: saving a value failed", "key", key, "err", err)
-	}
+	s.keepValue(ctx, itemValue{ref: itemRef{host, key}, value: value, at: at, err: errText})
 }
 
 // recordNA keeps that an item does not apply to a host: no value, no error.
@@ -824,11 +819,7 @@ func (s *Service) recordNA(ctx context.Context, host uuid.UUID, key string, at t
 	delete(s.eng.silent, itemRef{host, key})
 	s.eng.na[itemRef{host, key}] = true
 	s.eng.mu.Unlock()
-	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_item_values (host_id, key, value, clock, error, not_applicable) VALUES ($1, $2, '', $3, '', $4)
-		ON CONFLICT (host_id, key) DO UPDATE SET value = '', error = '', not_applicable = EXCLUDED.not_applicable, checked_at = now()`,
-		host, key, at, why); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: saving a value failed", "key", key, "err", err)
-	}
+	s.keepValue(ctx, itemValue{ref: itemRef{host, key}, at: at, na: why})
 }
 
 func (s *Service) historyOf(host uuid.UUID) History {

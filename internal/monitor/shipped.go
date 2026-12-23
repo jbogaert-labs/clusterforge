@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.12"
+const shippedVersion = "4.13"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -63,6 +63,7 @@ func shippedTemplates() []shippedTemplate {
 	const ct, vm, db, cfz = "ClusterForge LXC-container", "ClusterForge VM", "ClusterForge database", "ClusterForge zelf (HA)"
 	const base, icmp, snmp = linuxBase, TemplatePing, TemplateSNMP
 	no := false
+	pgMacros, pgItems, pgTriggers := postgresChecks(db)
 	// The storage of a Proxmox node. While the agent of the node reports
 	// the pool or the file system the storage is on, that rule alerts: it
 	// sees the same space and names what fills it.
@@ -298,14 +299,14 @@ func shippedTemplates() []shippedTemplate {
 		{
 			input: TemplateInput{Name: db, Linked: []string{TemplateEtcd},
 				Description: "PostgreSQL (Patroni) of MariaDB (Galera) op een node met de ClusterForge-agent, uit de metingen die de agent al stuurt. Koppel aan de databasenodes of hun rol; de clustertriggers kijken over alle nodes van het cluster. Brengt ClusterForge etcd mee, voor de etcd van Patroni.",
-				Macros: []Macro{
+				Macros: append([]Macro{
 					m("{$DB.CONN.PUSED.MAX}", "80", "Open verbindingen in procent van max_connections, 5 minuten lang"),
 					m("{$DB.LAG.MAX}", "30", "Seconden dat een replica achter mag lopen, 5 minuten lang"),
 					m("{$DB.CACHE.HIT.MIN}", "90", "Minimaal aandeel leesopdrachten uit de cache, in procent, 30 minuten lang"),
 					m("{$GALERA.SIZE.MIN}", "3", "Nodes in het Galera-cluster"),
 					m("{$GALERA.FLOW.MAX}", "10", "Procent van de tijd dat Galera schrijven pauzeert, 10 minuten lang"),
-				}},
-			items: []ItemInput{
+				}, pgMacros...)},
+			items: append([]ItemInput{
 				bi("cf.db.up", "Database antwoordt", "unsigned", "", "1m"),
 				bi("cf.db.primary", "Primaire database", "unsigned", "", "1m"),
 				bi("cf.db.connections", "Open verbindingen", "unsigned", "", "1m"),
@@ -324,9 +325,10 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.db.galera.size", "Galera-clustergrootte", "unsigned", "", "1m"),
 				bi("cf.db.galera.recv_queue", "Galera-ontvangstwachtrij", "float", "", "1m"),
 				bi("cf.db.galera.flow_control", "Galera flow control", "float", "%", "1m"),
-			},
-			triggers: []TriggerInput{
-				trig("Database antwoordt niet", "max(/"+db+"/cf.db.up,3m)=0", 4, ""),
+			}, pgItems...),
+			triggers: append([]TriggerInput{
+				trig("Database antwoordt niet", "max(/"+db+"/cf.db.up,3m)=0 and info(/"+db+"/cf.db.down) and info(/"+db+"/cf.patroni[state.problem])", 4,
+					"Een database op deze node antwoordt al 3 minuten niet. Op een node met MariaDB en PostgreSQL noemt de melding welke. Voor PostgreSQL staat erbij wat Patroni zegt: starting, start failed, stopped, crashed, of creating replica als de replica opnieuw wordt opgebouwd. Staat de dienst zelf stil, dan meldt de controle van de diensten dat."),
 				trig("Bijna alle databaseverbindingen in gebruik", "min(/"+db+"/cf.db.connections.pused,5m)>{$DB.CONN.PUSED.MAX}", 3,
 					"Nieuwe verbindingen worden straks geweigerd (fout 500 in de apps). ClusterForge breekt lege verbindingen zelf af; zoek welke app er zoveel opent.", "Database antwoordt niet"),
 				trig("Replica loopt achter", "min(/"+db+"/cf.db.replication.lag,5m)>{$DB.LAG.MAX}", 3, "", "Database antwoordt niet"),
@@ -349,7 +351,7 @@ func shippedTemplates() []shippedTemplate {
 					Severity: sev(4), Scope: "cluster", Description: "Na een failover volgt een replica de nieuwe leider niet: hij staat al 5 minuten op een oudere timeline en krijgt geen wijzigingen meer. Herstel hem met een Patroni-reinit; ClusterForge doet dat zelf als het replicaherstel aan staat."},
 				{Name: "Meer dan één primaire database (split-brain)", Expression: "sum(last_foreach(/" + db + "/cf.db.primary))>1",
 					Severity: sev(5), Scope: "cluster", Description: "Twee nodes nemen schrijfopdrachten aan; de gegevens lopen uiteen."},
-			},
+			}, pgTriggers...),
 		},
 		{
 			input: TemplateInput{Name: cfz, Linked: []string{ln, db, sm},

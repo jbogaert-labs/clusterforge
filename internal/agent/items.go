@@ -99,6 +99,7 @@ func (a *Agent) handleItems(data []byte) protocol.ItemsResponse {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	r := &itemReader{root: a.Root, version: a.Version, run: runArgvEnv, exec: a.exec, now: time.Now, seaweed: &a.seaweedTrip,
+		psql: a.psql, dbUnits: a.dbUnits, patroniGet: a.patroniGet,
 		execLong: func(ctx context.Context, name string, args ...string) ([]byte, error) {
 			return a.execTimeout(ctx, roundTripMax, name, args...)
 		}}
@@ -132,6 +133,12 @@ type itemReader struct {
 	// seaweed keeps the last round trip through the storage between
 	// requests.
 	seaweed *roundTrip
+	// psql runs a fixed query on the PostgreSQL of this node, dbUnits lists
+	// the units of its databases and patroniGet asks the REST API of
+	// Patroni. nil is a node where the items for them do not apply.
+	psql       func(ctx context.Context, db, query string) ([][]string, error)
+	dbUnits    func(ctx context.Context) ([]UnitInfo, error)
+	patroniGet func(ctx context.Context, path string, timeout time.Duration) (int, []byte, error)
 
 	once   sync.Once
 	params []userParam

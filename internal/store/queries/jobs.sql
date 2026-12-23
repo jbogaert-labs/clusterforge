@@ -100,8 +100,9 @@ LIMIT @max_rows;
 -- name: ListJobSteps :many
 SELECT * FROM job_steps WHERE job_id = $1 ORDER BY seq;
 
--- name: SaveJobStep :exec
--- Alleen de poging die de taak nog heeft, schrijft zijn stappen weg.
+-- name: SaveJobStep :execrows
+-- Alleen de poging die de taak nog heeft, schrijft zijn stappen weg; geen rij
+-- betekent dat een andere poging hem heeft.
 INSERT INTO job_steps (job_id, seq, name, status, finished_at, state, log, error)
 SELECT @job_id, @seq, @name, @status, @finished_at, @state, @log, @error
 WHERE EXISTS (SELECT 1 FROM jobs WHERE id = @job_id AND attempts = @attempts)

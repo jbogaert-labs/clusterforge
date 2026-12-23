@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // Step 8 of the monitoring plan: cluster triggers and suppression with the
@@ -456,13 +457,14 @@ func (r *evalRound) coveringCluster(h *engHost, t *engTrigger) string {
 // unsuppress lifts a suppression whose context is over and alerts. why is
 // the text of the alert; "" gives "nog steeds na" and the context.
 func (s *Service) unsuppress(ctx context.Context, p openProblem, h *engHost, last, why string) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE mon_problems SET suppressed = '' WHERE id = $1 AND resolved_at IS NULL`, p.id)
-	if err != nil || tag.RowsAffected() == 0 {
-		return err
-	}
 	if why == "" {
 		why = "nog steeds na " + strings.TrimSpace(p.suppressed[strings.Index(p.suppressed, ":")+1:])
 	}
-	s.problemEvent(ctx, EventProblemOpened, p.id, h, p.name, p.severity, last, "", why)
-	return nil
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE mon_problems SET suppressed = '' WHERE id = $1 AND resolved_at IS NULL`, p.id)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		return s.problemEvent(ctx, tx, EventProblemOpened, p.id, h, p.name, p.severity, last, "", why)
+	})
 }

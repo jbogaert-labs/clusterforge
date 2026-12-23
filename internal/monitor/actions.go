@@ -355,7 +355,7 @@ func (r route) apply(payload map[string]any) {
 
 // routeOpened matches a new problem against the actions, records where it
 // is in each and gives where the first alert goes.
-func (s *Service) routeOpened(ctx context.Context, id uuid.UUID, sub alertSubject) route {
+func (s *Service) routeOpened(ctx context.Context, db store.DBTX, id uuid.UUID, sub alertSubject) route {
 	acts, defined, err := s.activeActions(ctx)
 	if err != nil {
 		s.log.Warn("monitoring: reading actions failed", "err", err)
@@ -377,7 +377,7 @@ func (s *Service) routeOpened(ctx context.Context, id uuid.UUID, sub alertSubjec
 			now := time.Now().UTC()
 			sent = &now
 		}
-		if _, err := s.pool.Exec(ctx, `INSERT INTO mon_action_runs (problem_id, action_id, step, last_sent, sent_channels, sent_all, started_at)
+		if _, err := db.Exec(ctx, `INSERT INTO mon_action_runs (problem_id, action_id, step, last_sent, sent_channels, sent_all, started_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`, id, a.ID, step, sent, chans, all, s.roundTime()); err != nil {
 			s.log.Warn("monitoring: tracking an action failed", "err", err)
 		}
@@ -388,7 +388,7 @@ func (s *Service) routeOpened(ctx context.Context, id uuid.UUID, sub alertSubjec
 // routeFollowUp gives where the message about the end (or the
 // acknowledgement) of a problem goes: the channels that heard about it,
 // from the actions that want it.
-func (s *Service) routeFollowUp(ctx context.Context, id uuid.UUID, ack bool) route {
+func (s *Service) routeFollowUp(ctx context.Context, db store.DBTX, id uuid.UUID, ack bool) route {
 	_, defined, err := s.activeActions(ctx)
 	if err != nil || !defined {
 		return route{notify: !ack, all: true}
@@ -397,7 +397,7 @@ func (s *Service) routeFollowUp(ctx context.Context, id uuid.UUID, ack bool) rou
 	if ack {
 		col = "a.on_ack"
 	}
-	return s.heardBy(ctx, s.pool, `SELECT r.sent_all, r.sent_channels FROM mon_action_runs r JOIN mon_actions a ON a.id = r.action_id
+	return s.heardBy(ctx, db, `SELECT r.sent_all, r.sent_channels FROM mon_action_runs r JOIN mon_actions a ON a.id = r.action_id
 		WHERE r.problem_id = $1 AND r.step >= 0 AND a.enabled AND `+col, id)
 }
 

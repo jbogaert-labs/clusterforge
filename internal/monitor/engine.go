@@ -16,6 +16,7 @@ import (
 	"github.com/nats-io/nats.go"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
 // The engine is the heart of the plugin. Every Round it
@@ -1055,16 +1056,22 @@ func (s *Service) openProblem(ctx context.Context, cfg *engConfig, h *engHost, t
 	if !h.isCluster {
 		host = &h.id
 	}
-	err := s.pool.QueryRow(ctx, `INSERT INTO mon_problems (trigger_id, host_id, cluster_id, name, severity, suppressed, last_value, value_changed_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		ON CONFLICT DO NOTHING RETURNING id`, t.id, host, h.clusterID, name, severity, suppressed, last, now).Scan(&id)
+	// The problem and its event are saved together: a problem without an
+	// event would stay open without ever giving an alert.
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `INSERT INTO mon_problems (trigger_id, host_id, cluster_id, name, severity, suppressed, last_value, value_changed_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			ON CONFLICT DO NOTHING RETURNING id`, t.id, host, h.clusterID, name, severity, suppressed, last, now).Scan(&id); err != nil {
+			return err
+		}
+		return s.problemEvent(ctx, tx, EventProblemOpened, id, h, name, severity, last, suppressed, "")
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, nil
 	}
 	if err != nil {
 		return uuid.Nil, err
 	}
-	s.problemEvent(ctx, EventProblemOpened, id, h, name, severity, last, suppressed, "")
 	return id, nil
 }
 
@@ -1078,22 +1085,28 @@ func (s *Service) closeProblem(ctx context.Context, p openProblem, h *engHost, w
 }
 
 func (s *Service) endProblem(ctx context.Context, p openProblem, h *engHost, why, closedReason string) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE mon_problems SET resolved_at = now(), closed_reason = $2 WHERE id = $1 AND resolved_at IS NULL`, p.id, closedReason)
-	if err != nil || tag.RowsAffected() == 0 {
-		return err
-	}
-	var supp string
-	_ = s.pool.QueryRow(ctx, `SELECT suppressed FROM mon_problems WHERE id = $1`, p.id).Scan(&supp)
 	if h == nil {
 		h = &engHost{id: p.subject}
 	}
-	s.problemEvent(ctx, EventProblemResolved, p.id, h, p.name, p.severity, "", supp, why)
-	return nil
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var supp string
+		err := tx.QueryRow(ctx, `UPDATE mon_problems SET resolved_at = now(), closed_reason = $2 WHERE id = $1 AND resolved_at IS NULL
+			RETURNING suppressed`, p.id, closedReason).Scan(&supp)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return s.problemEvent(ctx, tx, EventProblemResolved, p.id, h, p.name, p.severity, "", supp, why)
+	})
 }
 
-func (s *Service) problemEvent(ctx context.Context, action string, id uuid.UUID, h *engHost, name string, severity int, last, suppressed, why string) {
+// problemEvent writes the event of a change to a problem in the
+// transaction of that change.
+func (s *Service) problemEvent(ctx context.Context, tx pgx.Tx, action string, id uuid.UUID, h *engHost, name string, severity int, last, suppressed, why string) error {
 	if s.ev == nil {
-		return
+		return nil
 	}
 	payload := map[string]any{
 		"problem_id": id.String(), "name": name, "severity": severity, "host": h.name,
@@ -1108,9 +1121,9 @@ func (s *Service) problemEvent(ctx context.Context, action string, id uuid.UUID,
 			if !h.isCluster {
 				sub.host = &h.id
 			}
-			r = s.routeOpened(ctx, id, sub)
+			r = s.routeOpened(ctx, tx, id, sub)
 		default:
-			r = s.routeFollowUp(ctx, id, false)
+			r = s.routeFollowUp(ctx, tx, id, false)
 		}
 		r.apply(payload)
 	} else {
@@ -1131,10 +1144,8 @@ func (s *Service) problemEvent(ctx context.Context, action string, id uuid.UUID,
 	if why != "" {
 		payload["reason"] = why
 	}
-	if err := s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "mon_problem", SubjectID: id.String(),
-		ClusterID: h.clusterID, Action: action, Payload: payload}); err != nil {
-		s.log.Warn("monitoring: writing an event failed", "action", action, "err", err)
-	}
+	return s.ev.Write(ctx, store.New(tx), events.Event{Actor: events.System(), SubjectType: "mon_problem", SubjectID: id.String(),
+		ClusterID: h.clusterID, Action: action, Payload: payload})
 }
 
 // AckProblem acknowledges a problem with an optional message, and closes
@@ -1183,7 +1194,7 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 		payload["host"] = p.ClusterName
 	}
 	if p.Suppressed == "" && notifies(p.Severity, "") {
-		s.routeFollowUp(ctx, id, true).apply(payload)
+		s.routeFollowUp(ctx, s.pool, id, true).apply(payload)
 	}
 	s.audit(ctx, actor, "mon_problem", id, EventProblemAcked, payload)
 	return p, nil

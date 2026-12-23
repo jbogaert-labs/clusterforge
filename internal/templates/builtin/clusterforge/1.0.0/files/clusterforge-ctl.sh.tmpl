@@ -25,6 +25,9 @@
 #   clusterforge-ctl.sh bijwerken <image> [<seconden>]
 #                                        op de VIP-node: back-up, nieuw image,
 #                                        herstarten, gezond? anders terug
+#   clusterforge-ctl.sh terugzetten <dump>
+#                                        op de VIP-node: de database terugzetten
+#                                        uit een dump (.dump of .pgsql.zst)
 set -u
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
@@ -452,6 +455,59 @@ ontvang() {
   echo "Klaar: $(hostname) kan de server overnemen bij een failover (image $(image))."
 }
 
+# dump_sql writes the SQL of a dump: .dump from pg_dump -Fc, or .pgsql.zst
+# from the nightly dumps.
+dump_sql() {
+  case "$1" in
+    *.zst) zstd -dcq "$1" ;;
+    *) "$(pgbin pg_restore)" --no-owner --no-privileges -f - "$1" ;;
+  esac
+}
+
+# restore_db puts dump $1 back in one transaction: the current tables go and
+# those of the dump come, or nothing changes. The COMMIT only follows when
+# the whole dump was read.
+restore_db() {
+  out=$({
+    echo 'SET client_min_messages = warning; BEGIN; DROP OWNED BY CURRENT_USER;'
+    # Only when this user also owned the schema itself.
+    echo "DO \$\$ BEGIN IF to_regnamespace('public') IS NULL THEN CREATE SCHEMA public; END IF; END \$\$;"
+    dump_sql "$1" && printf '%s\n' 'COMMIT;' '\echo restored'
+  } | pg)
+  [ "$(echo "$out" | tail -n 1)" = restored ]
+}
+
+terugzetten() {
+  f=${1:-}
+  [ -s "$f" ] || fail "gebruik: $0 terugzetten <dump> (.dump of .pgsql.zst)"
+  case "$f" in *.zst) command -v zstd >/dev/null 2>&1 || fail "zstd ontbreekt: apt-get install zstd" ;; esac
+  has_vip || fail "doe dit op de node met het VIP ($VIP)"
+  can_serve || fail "hier staat nog geen ClusterForge"
+  say "Back-up van de huidige database"
+  mkdir -p "$BACKUPS" && chmod 0700 "$BACKUPS"
+  now=$BACKUPS/cf-$(date +%Y%m%d-%H%M%S)-voor-terugzetten.dump
+  if (umask 077 && "$(pgbin pg_dump)" -Fc "$(dburl)" > "$now") && [ -s "$now" ]; then
+    echo "  $now"
+  else
+    warn "de huidige database is niet te dumpen; verder zonder"
+  fi
+  say "Server stoppen en $f terugzetten"
+  # Zolang dit merkteken er is, start check de server niet en blijft het VIP.
+  date +%s > "$UPDATING"
+  systemctl stop cf-clusterforge
+  ok=0
+  restore_db "$f" && ok=1
+  systemctl start cf-clusterforge || warn "systemctl start cf-clusterforge"
+  if [ $ok = 0 ]; then
+    rm -f "$UPDATING"
+    fail "terugzetten mislukte; de database is niet veranderd en de server start weer"
+  fi
+  wait_healthy "$(docker image inspect -f '{{"{{"}}.Id{{"}}"}}' "$(image)" 2>/dev/null)" 420 && ok=2
+  rm -f "$UPDATING"
+  [ $ok = 2 ] || fail "de dump staat terug, maar de server wordt niet gezond (journalctl -u cf-clusterforge)"
+  echo "Teruggezet: databaseversie $(schema)."
+}
+
 bijwerken() {
   img=${1:-}
   wait=${2:-420}
@@ -494,8 +550,8 @@ bijwerken() {
   if [ -n "$before" ] && [ "$now" != "$before" ]; then
     echo "  de nieuwe versie voerde migraties uit ($before → $now): database terugzetten uit $f"
     systemctl stop cf-clusterforge
-    pg -c "DROP OWNED BY CURRENT_USER" >/dev/null || warn "database leegmaken mislukte"
-    "$(pgbin pg_restore)" --no-owner --no-privileges -d "$(dburl)" "$f" || warn "pg_restore meldde fouten"
+    restore_db "$f" ||
+      warn "terugzetten mislukte; de database is nog volledig, op versie $now van de nieuwe versie, en de vorige versie start daarop. Later opnieuw: $0 terugzetten $f"
   fi
   systemctl restart cf-clusterforge || warn "systemctl restart cf-clusterforge"
   ok=0
@@ -764,6 +820,10 @@ case "${1:-}" in
     shift
     bijwerken "$@"
     ;;
+  terugzetten)
+    shift
+    terugzetten "$@"
+    ;;
   unchanged)
     systemctl is-active --quiet cf-clusterforge || exit 0
     [ "$(cat "$HASH" 2>/dev/null)" = "$(fingerprint)" ]
@@ -773,7 +833,7 @@ case "${1:-}" in
     systemctl try-restart cf-clusterforge
     ;;
   *)
-    echo "gebruik: $0 up|down|check|master|backup|snapshot|status|rol|klaar|overnemen|ontvang|pull|set-image|bijwerken|metrics-status" >&2
+    echo "gebruik: $0 up|down|check|master|backup|snapshot|status|rol|klaar|overnemen|ontvang|pull|set-image|bijwerken|terugzetten|metrics-status" >&2
     exit 2
     ;;
 esac

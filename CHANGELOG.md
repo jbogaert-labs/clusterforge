@@ -12,6 +12,8 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Added
 
+- **Nightly database dump with Docker Compose.** A small extra container makes a dump every night in `./backups` and keeps the last seven (`CF_BACKUP_KEEP`, `0` turns it off). Copy them and `.env` to another machine.
+- **Restoring ClusterForge as its own cluster.** `clusterforge-ctl.sh terugzetten <dump>` on the VIP node puts a dump back, and the backup manual describes going back to a dump and rebuilding a lost cluster.
 - **Publishing: NPM options per proxy host.** When editing a proxy host you can set gzip, the maximum upload size, connect/read/send time-outs, access from your own networks only (the rest gets 403), security headers, `frame-ancestors` and a `Permissions-Policy`, with presets for common cases. ClusterForge writes them in a marked block of its own in Advanced; directives you already set by hand stay yours, are skipped, and are listed on the host. Applying shows the change first and uses the usual copy, `nginx -t`, revert on failure, and sync to every NPM node. Headers are set with `more_set_headers`, so they also apply when HSTS is on.
 - **Publishing: connection test from every NPM node.** A proxy host shows which target and port every NPM node must reach, and tests it from each of them, so a firewall rule that only covers the active node is caught before a failover. Publishing warns when another NPM node cannot reach the target.
 
@@ -53,6 +55,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **Restore works on an updated database.** The manual restored a dump over the existing database, which left newer tables behind so the server did not start. It now empties the database first, and a test runs the commands of the manual. When an update rolls back, the database goes back in one transaction: a restore that fails no longer leaves half a database behind.
 - **Database migrations: one server at a time, and never in the way.** Servers that start together run the migrations one after the other instead of both at once. A migration that needs a table in use steps aside after 5 seconds and tries again, so other queries on that table do not pile up behind it. An index whose build was interrupted is built again.
 - **Removing old tasks is faster.** The tables that refer to tasks have an index on the task (migration 00311, built without blocking).
 - **Monitoring: a light cluster problem no longer silences a more severe node problem.** An open cluster problem (such as *Backups too old*, a warning) used to suppress every node problem of the same template, whatever its severity. It now only stands in for node problems that are at most as severe; explicit dependencies still suppress as before.

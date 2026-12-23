@@ -16,6 +16,7 @@ Most settings live in the web interface (Settings). The server itself is configu
 | `CF_NATS_BIND` / `CF_NATS_ADVERTISE` | `0.0.0.0` / — | Where agents reach NATS (port 4222) |
 | `CF_SESSION_TTL` / `CF_SESSION_MAX_AGE` | `12h` / `720h` | Session lifetime |
 | `CF_TEST_WINDOW` | `zo 03:00-05:00` | Window for scheduled failover and backup tests |
+| `CF_BACKUP_KEEP` / `CF_BACKUP_DIR` | `7` / `./backups` | Nightly database dumps with Docker Compose: how many stay (`0` makes none) and where |
 | `CF_VM_RETENTION` | `90d` | How long metrics are kept |
 | `CF_DEFAULT_LANGUAGE` | `en` | Default language of the web interface (`en`, `nl`) |
 | `CF_RELEASES_URL` | — | Where to look for new releases (`https://github.com/jbogaert-labs/clusterforge`); empty = never |

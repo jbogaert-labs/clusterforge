@@ -41,7 +41,10 @@ jobs:
   database:
     # The tests that need PostgreSQL; without one the job above skips them.
     # internal/httpapi is the largest by far, so it runs in parts.
-    runs-on: ubuntu-latest
+    # Pinned: the PostgreSQL tools of the runner must not be newer than the
+    # server below (PostgreSQL 16, as in the clusters). pg_dump and
+    # pg_restore 17+ write settings that PostgreSQL 16 refuses.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false

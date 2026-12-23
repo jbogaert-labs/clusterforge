@@ -47,8 +47,12 @@ func (r *Runner) connectPoll() time.Duration {
 
 // state is de state van de stap.
 type state struct {
-	RunID  string `json:"run_id"`
-	Offset int64  `json:"offset"`
+	RunID string `json:"run_id"`
+	// Starting is set until the agent confirmed the start. A resumed task
+	// then asks for the same run again, and the agent never starts a run it
+	// already knows twice.
+	Starting bool  `json:"starting,omitempty"`
+	Offset   int64 `json:"offset"`
 	// Status is de eindstand, zodra de run afgelopen is.
 	Status *protocol.RunStatus `json:"status,omitempty"`
 }
@@ -102,7 +106,13 @@ func (r *Runner) do(ctx context.Context, log Log, ss StepState, nodeID uuid.UUID
 	// opnieuw met het nieuwe id.
 	var s state
 	if !ss.State(&s) || s.RunID == "" || s.Status != nil {
-		s = state{RunID: spec.ID}
+		s = state{RunID: spec.ID, Starting: true}
+		if err := ss.SetState(ctx, s); err != nil {
+			return protocol.RunStatus{}, err
+		}
+	}
+	if s.Starting {
+		spec.ID = s.RunID
 		res, err := r.request(ctx, nodeID, protocol.RunRequest{Op: protocol.RunStart, Spec: &spec})
 		// Incident 6/12: na een update van de server waren de agents nog
 		// niet terug verbonden, en 31 taken faalden meteen met "de agent is
@@ -121,11 +131,16 @@ func (r *Runner) do(ctx context.Context, log Log, ss StepState, nodeID uuid.UUID
 			}
 		}
 		if err != nil {
+			if errors.Is(err, agentbus.ErrAgentOffline) {
+				_ = ss.SetState(ctx, state{}) // it never got there: a retry starts anew
+			}
 			return protocol.RunStatus{}, fmt.Errorf("de run starten: %w", err)
 		}
 		if res.Status == nil && res.Error != "" {
+			_ = ss.SetState(ctx, state{})
 			return protocol.RunStatus{}, errors.New(res.Error)
 		}
+		s.Starting = false
 		if err := ss.SetState(ctx, s); err != nil {
 			return protocol.RunStatus{}, err
 		}

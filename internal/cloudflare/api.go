@@ -96,6 +96,13 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	return nil
 }
 
+// Do calls the Cloudflare API with an arbitrary method and path; other
+// packages (the zone optimisation plugin) use it for endpoints this client
+// has no helper for.
+func (c *Client) Do(ctx context.Context, method, path string, in, out any) error {
+	return c.do(ctx, method, path, in, out)
+}
+
 // MinTLS leest de minimale TLS-versie van de zone ("1.0" .. "1.3").
 func (c *Client) MinTLS(ctx context.Context, zoneID string) (string, error) {
 	var out struct {

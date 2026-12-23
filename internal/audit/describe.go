@@ -1299,6 +1299,14 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "IP-reeksen van Cloudflare gewijzigd"
 	case "cloudflare.realip_applied":
 		return "Echt bezoekers-IP achter Cloudflare toegepast op " + or(str(p, "node"), "?")
+	case "zoneopt.settings_changed":
+		return "Instellingen van zone-optimalisatie gewijzigd (zone " + or(str(p, "zone"), "leeg") + ")"
+	case "zoneopt.applied":
+		return "Zone " + or(str(p, "zone"), "?") + ": " + or(str(p, "item"), "?") + " van " + or(str(p, "from"), "leeg") + " naar " + or(str(p, "to"), "?") + " gezet"
+	case "zoneopt.reverted":
+		return "Zone " + or(str(p, "zone"), "?") + ": " + or(str(p, "item"), "?") + " teruggezet naar " + or(str(p, "to"), "leeg")
+	case "zoneopt.verify_failed":
+		return "Zone " + or(str(p, "zone"), "?") + ": controle van " + or(str(p, "item"), "?") + " mislukt: " + or(str(p, "detail"), "?")
 	case "about.release_available":
 		return "Nieuwe release van ClusterForge beschikbaar: " + or(str(p, "tag"), "?") + " (nu " + or(str(p, "from_version"), "?") + ")"
 	case "about.settings_changed":

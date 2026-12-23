@@ -306,7 +306,7 @@ var aiReadAllow = []string{
 	"replacements", "reports", "resources", "risk", "runbook-steps", "seaweed-check", "security", "self-location",
 	"service-down", "services", "settings", "soc", "stacks", "templates", "test-runs", "truenas", "update-snapshots",
 	"updates", "upkeep", "vip-advice", "vips", "week", "week-report", "zabbix", "zabbix-agents", "zabbix-problem",
-	"zabbix-templates", "zfs",
+	"zabbix-templates", "zfs", "zoneopt",
 }
 
 // aiReadDeny zijn de delen van de API die de AI niet leest: wie er

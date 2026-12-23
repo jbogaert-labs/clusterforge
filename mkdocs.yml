@@ -45,6 +45,7 @@ plugins:
             Privacy: Privacy
             Cluster contract: Clustercontract
             Monitoring data in BI tools: Monitoringgegevens in BI-tools
+            Zone optimisation: Zone-optimalisatie
 nav:
   - Home: index.md
   - Installation: install.md
@@ -67,6 +68,7 @@ nav:
   - Switching over from Zabbix: monitoring-switchover.md
   - Watch from outside ClusterForge: monitoring-outside-watch.md
   - Monitoring your applications: monitoring-apps.md
+  - Zone optimisation: zone-optimization.md
   - FAQ: faq.md
   - Privacy: privacy.md
 # Internal working documents never go on the public site (and are kept out

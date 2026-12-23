@@ -379,3 +379,19 @@ func TestUUIDsV4(t *testing.T) {
 		t.Fatal("FixUUIDs is niet vast")
 	}
 }
+
+// A node from which the Zabbix agent is removed gets no template, even
+// while its heartbeat still says the agent runs.
+func TestPlanSkipsRemovedAgent(t *testing.T) {
+	now := time.Now()
+	n := zabbixagent.Node{NodeID: uuid.New(), Supported: true, AppliedAt: &now, AgentService: "active"}
+	w := world{nodes: []zabbixagent.Node{n}, clusters: map[uuid.UUID]Cluster{}}
+	e := Entry{Pack: Pack{Key: "x", Enabled: true, MatchAll: true}}
+	if len(w.plan(e)) != 1 {
+		t.Fatal("node with agent not planned")
+	}
+	w.nodes[0].RemoveRequested = true
+	if got := w.plan(e); len(got) != 0 {
+		t.Fatalf("removed agent planned: %+v", got)
+	}
+}

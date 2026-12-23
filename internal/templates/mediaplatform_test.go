@@ -257,6 +257,9 @@ func newMPNode(t *testing.T, files map[string]string) *mpNode {
 		"/var/lib/cf-platform", dir+"/cfp",
 		"/usr/local/bin/weed", "weed",
 		"/var/cache/weed-mount", dir+"/weedcache",
+		"/etc/systemd/system/clamav-daemon.", dir+"/systemd/clamav-daemon.",
+		"/etc/clamav/", dir+"/clamav/",
+		"/var/lib/clamav", dir+"/clamavdb",
 	)
 	n := &mpNode{t: t, dir: dir, script: filepath.Join(dir, "platform-ctl.sh")}
 	must(t, os.MkdirAll(filepath.Join(dir, "bin"), 0o755))
@@ -281,7 +284,8 @@ func newMPNode(t *testing.T, files map[string]string) *mpNode {
 		t.Skip("sha256sum staat niet op deze machine")
 	}
 	stubs := map[string]string{
-		"ip": `[ -f "$CF_TEST_DIR/vip" ] && echo "2: eth0    inet 192.168.10.150/24 scope global secondary eth0"; exit 0`,
+		"ip": `case "$*" in *docker0*) [ -f "$CF_TEST_DIR/docker0" ] && echo "3: docker0    inet $(cat "$CF_TEST_DIR/docker0")/16 scope global docker0"; exit 0;; esac
+[ -f "$CF_TEST_DIR/vip" ] && echo "2: eth0    inet 192.168.10.150/24 scope global secondary eth0"; exit 0`,
 		"mountpoint": `[ -f "$CF_TEST_DIR/mount-hangs" ] && exec ` + realSleep + ` 60
 [ -f "$CF_TEST_DIR/mounted" ]`,
 		"systemctl": `case "$1 $2" in "is-active --quiet") [ -f "$CF_TEST_DIR/active-$3" ]; exit $?;; "is-failed --quiet") exit 1;; esac
@@ -2075,11 +2079,16 @@ func TestMediaPlatformVirusscan(t *testing.T) {
 		t.Errorf("platform-cluster.yaml:\n%s", files["/etc/clusterforge/platform-cluster.yaml"])
 	}
 	ctl := files["/usr/local/lib/clusterforge/platform-ctl.sh"]
-	for _, want := range []string{"MemoryMax=1536M", "StreamMaxLength 110M", "TCPSocket 3310", "apt-get install -y clamav-daemon clamav-freshclam"} {
+	for _, want := range []string{"MemoryMax=3G", "Restart=on-failure", "StreamMaxLength 110M", "TCPSocket 3310", "apt-get install -y clamav-daemon clamav-freshclam"} {
 		if !strings.Contains(ctl, want) {
 			t.Errorf("platform-ctl.sh mist %q", want)
 		}
 	}
+	if !strings.Contains(files["/etc/systemd/system/cf-clamd-volg.timer"], "OnUnitActiveSec=5min") ||
+		!strings.Contains(files["/etc/systemd/system/cf-clamd-volg.service"], "platform-ctl.sh virusscan --volg") {
+		t.Errorf("timer cf-clamd-volg ontbreekt")
+	}
+	testVirusscanAan(t, files)
 
 	tpl, c = mpContext(t, nil)
 	files, _ = npmFiles(t, tpl, c)
@@ -2091,6 +2100,104 @@ func TestMediaPlatformVirusscan(t *testing.T) {
 	if err != nil || !strings.Contains(out, "Virusscan: uit") || !strings.Contains(n.log(), "systemctl disable --now clamav-daemon\n") ||
 		strings.Contains(n.log(), "apt-get") {
 		t.Fatalf("virusscan uit: %v %s\n%s", err, out, n.log())
+	}
+}
+
+// testVirusscanAan: on a node with virusscan on, clamd gets 3 GB with a
+// restart on failure, listens on the address docker0 really has (and
+// follows it when it changes), the manual drop-ins go only once the own
+// settings stand, and status reports a clamd that does not answer.
+func testVirusscanAan(t *testing.T, files map[string]string) {
+	t.Helper()
+	n := newMPNode(t, files)
+	must(t, os.MkdirAll(filepath.Join(n.dir, "clamav"), 0o755))
+	must(t, os.MkdirAll(filepath.Join(n.dir, "clamavdb"), 0o755))
+	must(t, os.MkdirAll(filepath.Join(n.dir, "systemd/clamav-daemon.service.d"), 0o755))
+	must(t, os.MkdirAll(filepath.Join(n.dir, "systemd/clamav-daemon.socket.d"), 0o755))
+	for name, body := range map[string]string{
+		"clamd":   "exit 0",
+		"apt-get": `echo "apt-get $*" >> "$CF_TEST_DIR/log"`,
+		"bash":    `[ -f "$CF_TEST_DIR/clamd-pong" ] && case "$*" in *"$(cat "$CF_TEST_DIR/clamd-pong")"*) exit 0;; esac; exit 1`,
+	} {
+		must(t, os.WriteFile(filepath.Join(n.dir, "bin", name), []byte("#!/bin/sh\n"+body+"\n"), 0o755))
+	}
+	read := func(p string) string { b, _ := os.ReadFile(filepath.Join(n.dir, p)); return string(b) }
+	exists := func(p string) bool { _, err := os.Stat(filepath.Join(n.dir, p)); return err == nil }
+	n.set(map[string]*string{
+		"docker0":           on("172.18.0.1"),
+		"clamav/clamd.conf": on("LocalSocket /run/clamav/clamd.ctl\nTCPAddr 172.17.0.1\n"),
+		"clamavdb/main.cvd": on(""),
+		"systemd/clamav-daemon.service.d/zz-geheugen-herladen.conf": on("[Service]\nMemoryMax=3G\n"),
+		"systemd/clamav-daemon.socket.d/zz-docker-adres.conf":       on("[Socket]\nListenStream=172.18.0.1:3310\n"),
+	})
+	env := filepath.Join(n.dir, "etc/platform.env")
+	envb, _ := os.ReadFile(env)
+	must(t, os.WriteFile(env, []byte(strings.Replace(string(envb), "VIRUSSCAN=uit", "VIRUSSCAN=aan", 1)), 0o600))
+
+	if _, err := n.cmd("virusscan", "--check").CombinedOutput(); err == nil {
+		t.Fatal("--check ok before apply")
+	}
+	out, err := n.run("virusscan")
+	if err != nil || !strings.Contains(out, "Virusscan: aan") {
+		t.Fatalf("virusscan aan: %v %s\n%s", err, out, n.log())
+	}
+	unit, sock, conf := read("systemd/clamav-daemon.service.d/clusterforge.conf"), read("systemd/clamav-daemon.socket.d/clusterforge-tcp.conf"), read("clamav/clamd.conf")
+	if !strings.Contains(unit, "MemoryMax=3G\n") || !strings.Contains(unit, "Restart=on-failure\n") || strings.Contains(unit, "1536M") {
+		t.Errorf("memory drop-in:\n%s", unit)
+	}
+	if !strings.Contains(sock, "ListenStream=127.0.0.1:3310\nListenStream=172.18.0.1:3310\n") || strings.Contains(sock, "172.17.0.1") ||
+		!strings.Contains(sock, "ListenStream=/run/clamav/clamd.ctl\n") {
+		t.Errorf("socket drop-in:\n%s", sock)
+	}
+	if !strings.Contains(conf, "TCPAddr 172.18.0.1\n") || strings.Contains(conf, "172.17.0.1") || !strings.Contains(conf, "LocalSocket /run/clamav/clamd.ctl\n") {
+		t.Errorf("clamd.conf:\n%s", conf)
+	}
+	if exists("systemd/clamav-daemon.service.d/zz-geheugen-herladen.conf") || exists("systemd/clamav-daemon.socket.d/zz-docker-adres.conf") {
+		t.Error("manual drop-ins still there")
+	}
+	log := n.log()
+	if !strings.Contains(log, "systemctl enable --now cf-clamd-volg.timer\n") || !strings.Contains(log, "systemctl restart clamav-daemon.socket\n") ||
+		strings.Index(log, "systemctl stop clamav-daemon.service") > strings.Index(log, "systemctl restart clamav-daemon.socket") {
+		t.Errorf("units:\n%s", log)
+	}
+	// Nothing changed: the timer restarts nothing.
+	if out, err := n.run("virusscan", "--volg"); err != nil || strings.Contains(n.log(), "restart") {
+		t.Errorf("volg without change: %v %s\n%s", err, out, n.log())
+	}
+	// docker0 moves: the timer follows.
+	n.set(map[string]*string{"docker0": on("172.20.0.1")})
+	if out, err := n.run("virusscan", "--volg"); err != nil || !strings.Contains(n.log(), "systemctl restart clamav-daemon.socket\n") {
+		t.Errorf("volg after docker0 change: %v %s\n%s", err, out, n.log())
+	}
+	if sock := read("systemd/clamav-daemon.socket.d/clusterforge-tcp.conf"); !strings.Contains(sock, "ListenStream=172.20.0.1:3310\n") || strings.Contains(sock, "172.18.0.1") {
+		t.Errorf("socket after change:\n%s", sock)
+	}
+	if !strings.Contains(read("clamav/clamd.conf"), "TCPAddr 172.20.0.1\n") {
+		t.Errorf("clamd.conf after change:\n%s", read("clamav/clamd.conf"))
+	}
+	// A manual drop-in that comes back while the own settings stand goes again.
+	n.set(map[string]*string{"systemd/clamav-daemon.socket.d/zz-docker-adres.conf": on("[Socket]\n")})
+	if _, err := n.cmd("virusscan", "--check").CombinedOutput(); err == nil {
+		t.Error("--check ok with a manual drop-in")
+	}
+	// Status: a clamd that does not answer is a red check, also on docker0.
+	status := func() string {
+		t.Helper()
+		if _, err := n.run("status", "--stil"); err != nil {
+			t.Fatal(err)
+		}
+		return read("varlib/app-status/media-platform.json")
+	}
+	if st := status(); !strings.Contains(st, `"id":"clamd","label":"Virusscan (clamd)","ok":false,"severity":"red"`) {
+		t.Errorf("clamd down not reported:\n%s", st)
+	}
+	n.set(map[string]*string{"clamd-pong": on("127.0.0.1")})
+	if st := status(); !strings.Contains(st, `"id":"clamd","label":"Virusscan (clamd)","ok":false`) || !strings.Contains(st, "docker0 (172.20.0.1:3310)") {
+		t.Errorf("clamd not on docker0 not reported:\n%s", st)
+	}
+	n.set(map[string]*string{"clamd-pong": on("/dev/tcp")})
+	if st := status(); !strings.Contains(st, `"id":"clamd","label":"Virusscan (clamd)","ok":true`) {
+		t.Errorf("clamd ok:\n%s", st)
 	}
 }
 

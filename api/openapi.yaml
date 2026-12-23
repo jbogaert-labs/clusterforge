@@ -25522,7 +25522,8 @@ components:
       type: object
       required: [node_id, hostname, ip, cluster_id, cluster_name, cluster_environment, online, supported, docker,
         agent_service, enabled, managed, psk_identity, psk_created_at, applied_at, apply_job_id, apply_running,
-        apply_error, apply_failed_at, apply_failures, auto_paused, zabbix_host_id, pending]
+        apply_error, apply_failed_at, apply_failures, auto_paused, zabbix_host_id, pending,
+        remove_requested, remove_job_id, remove_running, removed_at, remove_error]
       properties:
         node_id: { type: string, format: uuid }
         hostname: { type: string }
@@ -25549,6 +25550,11 @@ components:
           description: The task was cancelled; automatic apply leaves the node alone until the settings, the key or the script change. Applying by hand is always possible
         zabbix_host_id: { type: string }
         pending: { type: boolean }
+        remove_requested: { type: boolean, description: Remove was chosen; automatic apply of the agent and the Zabbix templates leaves the node alone until the agent is applied by hand }
+        remove_job_id: { type: string, format: uuid, nullable: true }
+        remove_running: { type: boolean }
+        removed_at: { type: string, format: date-time, nullable: true }
+        remove_error: { type: string }
     ZabbixAgentsOverview:
       type: object
       required: [settings, nodes]
@@ -25566,9 +25572,12 @@ components:
       type: object
       required: [action]
       properties:
-        action: { type: string, enum: [manage, unmanage, apply, rotate] }
+        action:
+          type: string
+          enum: [manage, unmanage, apply, rotate, remove]
+          description: remove takes zabbix-agent2, its package source, /etc/zabbix, the zabbix user in the docker group and the collectors of the Zabbix templates off the node
         node_ids: { type: array, items: { type: string, format: uuid } }
-        all: { type: boolean, description: All nodes that are not applied yet (apply) or all nodes }
+        all: { type: boolean, description: All nodes that are not applied yet (apply), all nodes that still have an agent (remove) or all nodes }
     ZabbixAgentNodesResult:
       type: object
       required: [jobs, skipped]

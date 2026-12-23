@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.5"
+const shippedVersion = "4.6"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -67,6 +67,7 @@ func shippedTemplates() []shippedTemplate {
 		icmpTemplate(icmp),
 		snmpTemplate(snmp),
 		windowsTemplate(TemplateWindows),
+		etcdTemplate(),
 		{
 			input: TemplateInput{Name: ln, Linked: []string{base},
 				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, certificaten, controles van de apps, Compose-projecten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
@@ -255,8 +256,8 @@ func shippedTemplates() []shippedTemplate {
 			},
 		},
 		{
-			input: TemplateInput{Name: db,
-				Description: "PostgreSQL (Patroni) of MariaDB (Galera) op een node met de ClusterForge-agent, uit de metingen die de agent al stuurt. Koppel aan de databasenodes of hun rol; de clustertriggers kijken over alle nodes van het cluster.",
+			input: TemplateInput{Name: db, Linked: []string{TemplateEtcd},
+				Description: "PostgreSQL (Patroni) of MariaDB (Galera) op een node met de ClusterForge-agent, uit de metingen die de agent al stuurt. Koppel aan de databasenodes of hun rol; de clustertriggers kijken over alle nodes van het cluster. Brengt ClusterForge etcd mee, voor de etcd van Patroni.",
 				Macros: []Macro{
 					m("{$DB.CONN.PUSED.MAX}", "80", "Open verbindingen in procent van max_connections, 5 minuten lang"),
 					m("{$DB.LAG.MAX}", "30", "Seconden dat een replica achter mag lopen, 5 minuten lang"),

@@ -141,7 +141,10 @@ func (c *Collector) bsdFacts(ctx context.Context, f *protocol.Facts) {
 }
 
 // bsdMount is een regel van mount -p.
-type bsdMount struct{ device, path, fstype string }
+type bsdMount struct {
+	device, path, fstype string
+	readonly             bool
+}
 
 // bsdMounts leest de echte bestandssystemen uit mount -p. Van ZFS telt per
 // pool één dataset, liefst die op /: alle datasets van een pool delen de
@@ -162,7 +165,7 @@ func parseMountP(out []byte) []bsdMount {
 		if len(f) < 3 || (f[2] != "ufs" && f[2] != "zfs") {
 			continue
 		}
-		m := bsdMount{device: f[0], path: f[1], fstype: f[2]}
+		m := bsdMount{device: f[0], path: f[1], fstype: f[2], readonly: len(f) > 3 && mountedReadOnly(f[3])}
 		if m.fstype == "zfs" {
 			pool, _, _ := strings.Cut(m.device, "/")
 			if i, ok := pools[pool]; ok {
@@ -306,6 +309,7 @@ func (c *Collector) bsdMetrics(ctx context.Context) protocol.Metrics {
 		m.add("node_filesystem_size_bytes", float64(st.size), l...)
 		m.add("node_filesystem_free_bytes", float64(st.free), l...)
 		m.add("node_filesystem_avail_bytes", float64(st.avail), l...)
+		m.add("node_filesystem_readonly", readOnlyValue(mt.readonly), l...)
 		c.inodeMetrics(&m, mt.path, l)
 	}
 	if out, err := c.run(ctx, "netstat", "--libxo", "json", "-i", "-b", "-n", "-W"); err == nil {

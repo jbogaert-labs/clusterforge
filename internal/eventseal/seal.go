@@ -113,6 +113,22 @@ func (s *Service) Seal(ctx context.Context) (int, error) {
 	}
 }
 
+// candidates reads the two groups apart: the new events by id and the late
+// ones by time. In one condition with OR, PostgreSQL reads the whole table.
+const candidates = `WITH late AS MATERIALIZED (
+		SELECT id FROM events WHERE ts > $2::timestamptz - interval '1 hour' AND ts < now() - $3::interval AND id <= $1
+	), fresh AS MATERIALIZED (
+		SELECT e.id FROM events e WHERE e.id > $1 AND e.ts < now() - $3::interval
+		  AND NOT EXISTS (SELECT 1 FROM event_seals s WHERE s.event_id = e.id)
+		ORDER BY e.id LIMIT $4
+	), todo AS MATERIALIZED (
+		SELECT id FROM fresh
+		UNION ALL
+		SELECT late.id FROM late WHERE NOT EXISTS (SELECT 1 FROM event_seals s WHERE s.event_id = late.id)
+		ORDER BY id LIMIT $4
+	)
+	SELECT ` + selectRow + ` FROM todo JOIN events e USING (id) ORDER BY id`
+
 func (s *Service) sealBatch(ctx context.Context) (int, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -133,11 +149,7 @@ func (s *Service) sealBatch(ctx context.Context) (int, error) {
 	}
 	// Kandidaten: alles na het hoogste gezegelde id, plus wat sinds het
 	// laatste zegel laat binnenkwam met een lager id.
-	rows, err := tx.Query(ctx, `SELECT `+selectRow+` FROM events e
-		WHERE (e.id > $1 OR e.ts > $2::timestamptz - interval '1 hour')
-		  AND e.ts < now() - $3::interval
-		  AND NOT EXISTS (SELECT 1 FROM event_seals s WHERE s.event_id = e.id)
-		ORDER BY e.id LIMIT $4`, maxID, lastAt, fmt.Sprintf("%d seconds", int(settle.Seconds())), batch)
+	rows, err := tx.Query(ctx, candidates, maxID, lastAt, fmt.Sprintf("%d seconds", int(settle.Seconds())), batch)
 	if err != nil {
 		return 0, err
 	}

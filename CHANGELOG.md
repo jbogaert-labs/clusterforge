@@ -55,6 +55,9 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- Audit log: sealing new events no longer reads the whole log every time
+- Config backups: the lock of the scheduled backup is always released, so scheduled backups cannot stop until a restart
+- Tasks: a task step that was done while the database did not answer no longer runs a second time; its result is saved once the database is back
 - **Restore works on an updated database.** The manual restored a dump over the existing database, which left newer tables behind so the server did not start. It now empties the database first, and a test runs the commands of the manual. When an update rolls back, the database goes back in one transaction: a restore that fails no longer leaves half a database behind.
 - **High availability: no old data after a takeover.** Part of the database connections could stay on the replica of the own node for up to an hour after the primary was back. They are now replaced as soon as one connection can write.
 - **Database migrations: one server at a time, and never in the way.** Servers that start together run the migrations one after the other instead of both at once. A migration that needs a table in use steps aside after 5 seconds and tries again, so other queries on that table do not pile up behind it. An index whose build was interrupted is built again.

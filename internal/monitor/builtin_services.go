@@ -15,10 +15,30 @@ import (
 // turns every service that listens into items, so a new app on a node is
 // watched without a template of its own, and a service that stops
 // listening raises a problem. Dynamic ports (32768 and up) are left out:
-// they change on every start, as with rpc.statd.
+// they change on every start, as with rpc.statd. So are the UDP ports of
+// the reserved client range 600-1023: bindresvport() in glibc and libtirpc
+// hands those out to RPC and NFS clients (Proxmox pvestatd polls its NFS
+// storages that way), so such a socket is a client that comes and goes,
+// not a service.
 
 // dynamicPortMin is the start of the Linux ephemeral port range.
 const dynamicPortMin = 32768
+
+// reservedClientMin and reservedClientMax bound the ports bindresvport()
+// picks from.
+const (
+	reservedClientMin = 600
+	reservedClientMax = 1023
+)
+
+// transientPort says whether a bound port is a temporary one rather than a
+// service that listens on a fixed port.
+func transientPort(proto string, port int) bool {
+	if port >= dynamicPortMin {
+		return true
+	}
+	return proto == "udp" && port >= reservedClientMin && port <= reservedClientMax
+}
 
 // listenRow is one service on one port.
 type listenRow struct {
@@ -30,7 +50,7 @@ func serviceListeners(x *protocol.Facts) []listenRow {
 	seen := map[string]bool{}
 	var out []listenRow
 	for _, l := range x.Listeners {
-		if l.Unit == "" || l.Port <= 0 || l.Port >= dynamicPortMin {
+		if l.Unit == "" || l.Port <= 0 || transientPort(l.Proto, l.Port) {
 			continue
 		}
 		k := l.Unit + "|" + l.Proto + "|" + strconv.Itoa(l.Port)

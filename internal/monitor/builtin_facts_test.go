@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"encoding/json"
+	"regexp"
 	"testing"
 	"time"
 
@@ -74,6 +75,9 @@ func TestServiceDiscovery(t *testing.T) {
 		{Proto: "tcp", Addr: "127.0.0.1", Port: 5432, Unit: "postgresql@16-main"},
 		{Proto: "udp", Addr: "0.0.0.0", Port: 45123, Unit: "rpc-statd"},
 		{Proto: "tcp", Addr: "0.0.0.0", Port: 22},
+		// RPC client sockets from bindresvport(), as pvestatd opens them.
+		{Proto: "udp", Addr: "0.0.0.0", Port: 600, Unit: "pvestatd"},
+		{Proto: "udp", Addr: "0.0.0.0", Port: 1021, Unit: "nfs-client"},
 	}}
 	r := &builtinRun{s: &Service{}, now: time.Now(), factsCache: map[uuid.UUID]*protocol.Facts{id: f}}
 	h := &engHost{nodeID: &id}
@@ -94,5 +98,36 @@ func TestServiceDiscovery(t *testing.T) {
 	}
 	if _, err := r.value(h, "cf.service.listening[nginx,tcp,x]"); err == nil {
 		t.Error("bad port accepted")
+	}
+	// A service that really stops listening is still reported.
+	f.Listeners = f.Listeners[1:2]
+	if got, _ := r.value(h, "cf.service.listening[nginx,tcp,443]"); got != "1" {
+		t.Errorf("one address left: %q", got)
+	}
+	f.Listeners = nil
+	if got, _ := r.value(h, "cf.service.listening[nginx,tcp,443]"); got != "0" {
+		t.Errorf("nginx gone: %q", got)
+	}
+}
+
+// The ports that come and go: the reserved client range for UDP only, and
+// the services skipped by default, while a fixed service is kept.
+func TestServiceTransientPorts(t *testing.T) {
+	for _, c := range []struct {
+		proto string
+		port  int
+		want  bool
+	}{{"udp", 599, false}, {"udp", 600, true}, {"udp", 1021, true}, {"udp", 1023, true}, {"udp", 1024, false},
+		{"tcp", 636, false}, {"tcp", 993, false}, {"udp", 32768, true}, {"tcp", 40000, true}, {"tcp", 443, false}} {
+		if got := transientPort(c.proto, c.port); got != c.want {
+			t.Errorf("%s/%d: %v", c.proto, c.port, got)
+		}
+	}
+	re := regexp.MustCompile(serviceIgnoreDefault)
+	for unit, skip := range map[string]bool{"pvestatd": true, "docker": true, "containerd": true, "cf-agent": true,
+		"systemd-resolved": true, "nginx": false, "pveproxy": false, "dockerd-extra": false, "postgresql@16-main": false} {
+		if re.MatchString(unit) != skip {
+			t.Errorf("%s: skip %v", unit, !skip)
+		}
 	}
 }

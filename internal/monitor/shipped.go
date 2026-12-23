@@ -16,7 +16,16 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.1"
+const shippedVersion = "4.2"
+
+// serviceIgnoreDefault are the services the port discovery skips by
+// default. Besides system services that hold no fixed port, these open
+// ports that come and go: pvestatd (RPC clients towards NFS storage),
+// docker and containerd (the published ports of containers, which the
+// Compose checks already watch) and cf-agent (commands the agent runs sit
+// in its cgroup). That they still run is watched by the discovery of
+// enabled systemd services and by "Agent meldt zich niet".
+const serviceIgnoreDefault = "^(rpcbind|rpc-statd|systemd-.*|chronyd|chrony|avahi-daemon|cups|cups-browsed|pvestatd|docker|containerd|cf-agent)$"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -64,7 +73,7 @@ func shippedTemplates() []shippedTemplate {
 				Macros: []Macro{
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}"),
 					m("{$CF.UNIT.IGNORE}", "^(systemd-.*|getty@.*|serial-getty@.*|console-getty|container-getty@.*|emergency|rescue)\\.service$", "Ingeschakelde systemd-diensten die niet hoeven te draaien (reguliere expressie)"),
-					m("{$CF.SERVICE.IGNORE}", "^(rpcbind|rpc-statd|systemd-.*|chronyd|chrony|avahi-daemon|cups|cups-browsed)$", "Diensten die de dienstenontdekking overslaat (reguliere expressie)"),
+					m("{$CF.SERVICE.IGNORE}", serviceIgnoreDefault, "Diensten die de dienstenontdekking overslaat (reguliere expressie)"),
 					m("{$BACKUP.AGE.MAX}", "36", "Uren zonder back-up van de gast"),
 					m("{$VFS.FS.FULL.DAYS.MIN}", "14", "Dagen tot / vol is in het tempo van de laatste 3 dagen"),
 					m("{$BASELINE.DEV.MAX}", "4", "Standaardafwijkingen boven het gewone niveau voor dit tijdstip"),

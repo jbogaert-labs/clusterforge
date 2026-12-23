@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.4"
+const shippedVersion = "4.5"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -102,6 +102,8 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.faults.list", "Fouten volgens de agent (lijst)", "text", "", "1m"),
 				bi("cf.stuck[processes]", "Vastgelopen processen", "unsigned", "", "1m"),
 				bi("cf.stuck[mounts]", "Koppelpunten die niet antwoorden", "unsigned", "", "1m"),
+				bi("cf.oom.kills", "Processen gestopt wegens geheugentekort, laatste uur", "unsigned", "", "1m"),
+				bi("cf.oom.list", "Processen gestopt wegens geheugentekort: welke", "text", "", "1m"),
 				bi("cf.certs.local.days", "Dagen tot het eerste certificaat op de node verloopt", "float", "d", "1h"),
 				bi("cf.fs.pused.max", "Bezetting volste bestandssysteem", "float", "%", "5m"),
 				bi("cf.fs.pused.max.name", "Volste bestandssysteem", "char", "", "5m"),
@@ -202,6 +204,8 @@ func shippedTemplates() []shippedTemplate {
 					"Processen hangen in de kernel (D-toestand), meestal door netwerkopslag die niet antwoordt.", "Agent meldt zich niet"),
 				trig("Koppelpunt antwoordt niet", "min(/"+ln+"/cf.stuck[mounts],5m)>0", 3,
 					"Een NFS-, CIFS- of FUSE-koppelpunt hangt.", "Agent meldt zich niet"),
+				trig("Proces gestopt wegens geheugentekort (OOM)", "last(/"+ln+"/cf.oom.kills)>0", 3,
+					"De kernel stopte in het laatste uur een proces omdat het geheugen op was: dat van de node, of dat van een container of dienst met een eigen limiet. Het item ernaast zegt welk proces. Geef meer geheugen of zoek wat groeit. Het probleem sluit een uur na de laatste keer."),
 				trig("Certificaat op de node verloopt bijna", "last(/"+ln+"/cf.certs.local.days)>=0 and last(/"+ln+"/cf.certs.local.days)<{$CERT.DAYS.CRIT}", 4, ""),
 				trig("Certificaat op de node verloopt binnenkort", "last(/"+ln+"/cf.certs.local.days)>=0 and last(/"+ln+"/cf.certs.local.days)<{$CERT.DAYS.WARN}", 2, "",
 					"Certificaat op de node verloopt bijna"),

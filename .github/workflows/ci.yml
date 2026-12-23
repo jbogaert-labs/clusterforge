@@ -80,6 +80,16 @@ jobs:
         with:
           go-version-file: go.mod
           check-latest: true
+      - name: room for more locks
+        # Emptying the schema locks every table at once, and two packages do
+        # that at the same time. The default of 64 gives "out of shared
+        # memory" in whichever test comes second. It needs a restart.
+        env:
+          PG: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$PG" psql -U clusterforge -c "ALTER SYSTEM SET max_locks_per_transaction = 1024"
+          docker restart "$PG"
+          timeout 60 sh -c 'until docker exec "$PG" pg_isready -h 127.0.0.1 -U clusterforge; do sleep 1; done'
       - run: scripts/test-db.sh ${{ matrix.args }}
         env:
           CF_TEST_DATABASE_URL: postgres://clusterforge:clusterforge@localhost:5432/clusterforge?sslmode=disable

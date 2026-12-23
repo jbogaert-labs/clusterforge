@@ -379,7 +379,9 @@ func runJS(script, value string) (string, error) {
 	defer timer.Stop()
 	stop := make(chan struct{})
 	defer close(stop)
-	go func(base uint64) {
+	// The limit is read here, not in the watchdog: a watchdog that is still
+	// running when the step ended must not read the variable.
+	go func(limit uint64) {
 		t := time.NewTicker(jsWatchEvery)
 		defer t.Stop()
 		for {
@@ -387,13 +389,13 @@ func runJS(script, value string) (string, error) {
 			case <-stop:
 				return
 			case <-t.C:
-				if heapBytes() > base+jsHeapGrowth {
+				if heapBytes() > limit {
 					vm.Interrupt(errJSMemory)
 					return
 				}
 			}
 		}
-	}(heapBytes())
+	}(heapBytes() + jsHeapGrowth)
 	fn, err := vm.RunString("(function (value) {\n" + script + "\n})")
 	if err != nil {
 		return "", fmt.Errorf("JavaScript: %s", jsErr(err))

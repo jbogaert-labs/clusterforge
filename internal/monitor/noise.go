@@ -243,7 +243,7 @@ func (ms muteSet) reason(trigger uuid.UUID, h *engHost) string {
 		if m.cluster != nil && (h.clusterID == nil || *m.cluster != *h.clusterID) {
 			continue
 		}
-		r := "gedempt tot " + m.until.Format("2006-01-02 15:04")
+		r := suppressMuted + m.until.Format("2006-01-02 15:04")
 		if m.reason != "" {
 			r += ": " + m.reason
 		}
@@ -268,6 +268,8 @@ type groupState struct {
 	name     string
 	severity int
 	cluster  *uuid.UUID
+	// lead is the problem that carries the alert actions of the group.
+	lead uuid.UUID
 }
 
 // groupName is the trigger name without the host in it.
@@ -295,7 +297,7 @@ func (s *Service) openPending(ctx context.Context, cfg *engConfig, open map[prob
 	var order []uuid.UUID
 	for _, p := range pending {
 		if p.suppressed != "" || !notifies(p.severity, "") {
-			if err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, p.suppressed, now); err != nil {
+			if _, err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, p.suppressed, now); err != nil {
 				return err
 			}
 			continue
@@ -313,7 +315,7 @@ func (s *Service) openPending(ctx context.Context, cfg *engConfig, open map[prob
 		s.eng.mu.Unlock()
 		if !active && (set.GroupThreshold == 0 || total < set.GroupThreshold) {
 			for _, p := range list {
-				if err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, "", now); err != nil {
+				if _, err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, "", now); err != nil {
 					return err
 				}
 			}
@@ -337,12 +339,23 @@ func (s *Service) openPending(ctx context.Context, cfg *engConfig, open map[prob
 			s.eng.mu.Unlock()
 		}
 		supp := fmt.Sprintf("%s: %s op %d hosts", groupedPrefix, g.name, total)
+		subjects := make([]alertSubject, 0, len(list))
 		for _, p := range list {
-			if err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, supp, now); err != nil {
+			id, err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, supp, now)
+			if err != nil {
 				return err
 			}
+			// The first problem of the group carries its alert actions, so
+			// the group escalates and reminds like a single problem.
+			if g.lead == uuid.Nil && id != uuid.Nil {
+				g.lead = id
+				s.eng.mu.Lock()
+				s.eng.groups[tid] = g
+				s.eng.mu.Unlock()
+			}
+			subjects = append(subjects, alertSubject{host: &p.h.id, clusterID: p.h.clusterID, tags: p.h.allTags(), name: g.name, severity: p.severity})
 		}
-		s.groupEvent(ctx, EventProblemGrouped, g, total, hosts)
+		s.groupEvent(ctx, EventProblemGrouped, g, total, hosts, subjects)
 	}
 	return nil
 }
@@ -367,16 +380,17 @@ func (s *Service) endGroups(ctx context.Context) error {
 		g := s.eng.groups[id]
 		delete(s.eng.groups, id)
 		s.eng.mu.Unlock()
-		s.groupEvent(ctx, EventGroupResolved, g, 0, nil)
+		s.groupEvent(ctx, EventGroupResolved, g, 0, nil, nil)
 	}
 	return nil
 }
 
 // loadGroups finds the groups that were open before a restart.
 func (s *Service) loadGroups(ctx context.Context) error {
-	rows, err := s.pool.Query(ctx, `SELECT DISTINCT ON (p.trigger_id) p.trigger_id, t.name, p.severity, p.opened_at
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT ON (p.trigger_id) p.trigger_id, t.name, p.severity, p.opened_at, p.id
 		FROM mon_problems p JOIN mon_triggers t ON t.id = p.trigger_id
-		WHERE p.resolved_at IS NULL AND p.suppressed LIKE $1 ORDER BY p.trigger_id, p.opened_at`, groupedPrefix+"%")
+		WHERE p.resolved_at IS NULL AND p.suppressed LIKE $1
+		ORDER BY p.trigger_id, EXISTS (SELECT 1 FROM mon_action_runs r WHERE r.problem_id = p.id) DESC, p.opened_at`, groupedPrefix+"%")
 	if err != nil {
 		return err
 	}
@@ -388,23 +402,27 @@ func (s *Service) loadGroups(ctx context.Context) error {
 		var name string
 		var sev int16
 		var at time.Time
-		if err := rows.Scan(&id, &name, &sev, &at); err != nil {
+		var lead uuid.UUID
+		if err := rows.Scan(&id, &name, &sev, &at, &lead); err != nil {
 			return err
 		}
 		if _, ok := s.eng.groups[id]; !ok {
-			s.eng.groups[id] = groupState{key: fmt.Sprintf("%s:%d", id, at.Unix()), name: groupName(&engTrigger{name: name}), severity: int(sev)}
+			s.eng.groups[id] = groupState{key: fmt.Sprintf("%s:%d", id, at.Unix()), name: groupName(&engTrigger{name: name}), severity: int(sev), lead: lead}
 		}
 	}
 	return rows.Err()
 }
 
-func (s *Service) groupEvent(ctx context.Context, action string, g groupState, count int, hosts []string) {
+func (s *Service) groupEvent(ctx context.Context, action string, g groupState, count int, hosts []string, subjects []alertSubject) {
 	if s.ev == nil {
 		return
 	}
 	payload := map[string]any{"group": g.key, "name": g.name, "severity": g.severity}
 	if notifies(g.severity, "") {
-		s.routeGroup(ctx, g.name, g.severity, g.cluster).apply(payload)
+		if action != EventProblemGrouped {
+			g.lead = uuid.Nil // the end of a group starts no runs
+		}
+		s.routeGroup(ctx, g, subjects).apply(payload)
 	} else {
 		payload["notify"] = false
 	}

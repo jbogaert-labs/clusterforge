@@ -42,6 +42,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -113,6 +114,8 @@ type WebChecker interface {
 // Service doet het bijwerken en verhuizen.
 type Service struct {
 	standby standbyWatch
+	// behind is the last check of the schema (schema.go).
+	behind atomic.Pointer[Behind]
 	// served counts the export parts that a move handed out in full and
 	// serving the ones going out now. Each part goes out once, except the
 	// settings with the master key: once per node of the new cluster

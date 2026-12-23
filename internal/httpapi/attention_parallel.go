@@ -26,6 +26,7 @@ type attnPar struct {
 // attentionParallel start elk zelfstandig onderdeel in een eigen goroutine.
 func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 	p := &attnPar{jobs: []attnJob{
+		{"serverBehind", s.serverBehindAttention},
 		{"stuck", s.stuckAttention},
 		{"lock", s.lockAttention},
 		{"gameMode", s.gameModeAttention},

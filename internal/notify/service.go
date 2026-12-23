@@ -878,6 +878,8 @@ func (s *Service) eventMessages(ctx context.Context, st Settings, last int64) ([
 	// ntfy-gebruikers per relay-node gelijkgezet of verschillend (bug 13/12):
 	// altijd.
 	actions = append(actions, NtfyAuthActions...)
+	// An older server on a database that a newer one migrated: always.
+	actions = append(actions, "clusterforge.server_behind")
 	// Een nieuwe kritieke kwetsbaarheid volgens de AI-CVE-check:
 	// altijd, één melding per bevinding.
 	actions = append(actions, "security.cve_critical")
@@ -1198,6 +1200,16 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 		}
 		if r.Link != "" {
 			m.Link = r.Link + "/logboek"
+		}
+		return m, true
+	}
+	if e.Action == "clusterforge.server_behind" {
+		version, _ := e.Payload["version"].(string)
+		m.Title = "ClusterForge-server is ouder dan zijn database"
+		m.Body = "De server draait versie " + version + ", maar een nieuwere server heeft de database al bijgewerkt. Werk deze node bij naar de versie van de andere nodes, of laat een bijgewerkte node overnemen."
+		m.Level, m.Tags = "critical", []string{"rotating_light"}
+		if r.Link != "" {
+			m.Link = r.Link + "/instellingen/over"
 		}
 		return m, true
 	}

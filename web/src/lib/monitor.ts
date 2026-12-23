@@ -823,6 +823,7 @@ export const monApi = {
   createLink: (tpl: string, b: MonLinkInput) =>
     call<MonLink>("POST", `/monitor/templates/${tpl}/links`, b),
   deleteLink: (id: string) => call<void>("DELETE", `/monitor/links/${id}`),
+  linkDefaults: () => call<MonLink[]>("POST", "/monitor/default-links"),
   createHost: (b: MonHostInput) => call<MonHost>("POST", "/monitor/hosts", b),
   updateHost: (id: string, b: MonHostInput) =>
     call<MonHost>("PUT", `/monitor/hosts/${id}`, b),
@@ -898,6 +899,38 @@ export function severityTone(s: number): "slate" | "blue" | "amber" | "red" {
   if (s >= 2) return "amber";
   if (s === 1) return "blue";
   return "slate";
+}
+
+// The kinds of node a template can be linked to: every node of the kind
+// gets it, also one that joins later.
+export const nodeKinds = [
+  "lxc",
+  "vm",
+  "physical",
+  "proxmox",
+  "pbs",
+  "opnsense",
+  "truenas",
+] as const;
+
+export function nodeKindLabel(k: string): string {
+  switch (k) {
+    case "lxc":
+      return tr("p.monitor.kind_lxc");
+    case "vm":
+      return tr("p.monitor.kind_vm");
+    case "physical":
+      return tr("p.monitor.kind_physical");
+    case "proxmox":
+      return tr("p.monitor.kind_proxmox");
+    case "pbs":
+      return tr("p.monitor.kind_pbs");
+    case "opnsense":
+      return tr("p.monitor.kind_opnsense");
+    case "truenas":
+      return tr("p.monitor.kind_truenas");
+  }
+  return k;
 }
 
 export function modeLabel(m: string): string {

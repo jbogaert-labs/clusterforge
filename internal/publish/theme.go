@@ -205,7 +205,7 @@ func withoutTheme(adv string) string {
 
 // ownAdvanced is de Advanced zonder de blokken van ClusterForge.
 func ownAdvanced(adv string) string {
-	return strings.TrimSpace(withoutExtras(withoutTheme(withoutSnippet(withoutAppBlock(withEdge(adv, false))))))
+	return strings.TrimSpace(withoutOptions(withoutExtras(withoutTheme(withoutSnippet(withoutAppBlock(withEdge(adv, false)))))))
 }
 
 func joinBlocks(parts ...string) string {

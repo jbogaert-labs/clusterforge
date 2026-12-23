@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { ActionModal } from "@/components/publish/ActionModal";
+import { HostOptions } from "@/components/publish/HostOptions";
+import { HostReach } from "@/components/publish/HostReach";
 import { Alert, Button, Field, Input, Select } from "@/components/ui";
 import { useSetHostCss, type PublishAction, type PublishHost, type PublishOverview } from "@/lib/publish";
 import { tr, fmtLocale } from "@/lib/tr";
@@ -211,6 +213,8 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
       )}
       {host && <HostCss host={host} />}
       {host && <HostEdge host={host} />}
+      {host && <HostOptions host={host} />}
+      {host && <HostReach host={host} />}
       <Button onClick={() => setShown(draft)}>{shown ? tr("c.publish.hosteditor.voorbeeld_bijwerken") : tr("c.publish.hosteditor.voorbeeld")}</Button>
     </div>
   );

@@ -35,6 +35,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **API tokens: a new token is no longer kept in browser storage.** It stays visible across pages in the same tab until it is marked as copied, but only in memory.
 - **A double click on "Create" made several API tokens.** The form sends one request at a time, and the server answers 409 when the same user made the same token in the last 10 seconds.
 - **A NUL character in a request gave an internal error** (for example in the user name at sign-in). It is now a 400 on every endpoint.
 - **PostgreSQL: `no pg_hba.conf entry for replication connection from host "::1"`.** The configuration of Patroni allows its own replication connection over 127.0.0.1 and ::1, and a test now keeps it that way. A cluster that was deployed before this rule existed gets it with *Apply again* on the database of the cluster; PostgreSQL does not restart for it.

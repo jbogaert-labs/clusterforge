@@ -1,0 +1,140 @@
+package agent
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"os/exec"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Items for the health of the Docker containers on this node. A container
+// can run while its own health check fails, or start again and again; the
+// service and the project then still look fine.
+//
+//	cf.docker.health[unhealthy]        running containers whose health check fails
+//	cf.docker.health[unhealthy.list]   their names
+//	cf.docker.health[restarting]       containers Docker is starting again
+//	cf.docker.health[restarting.list]  those, and the ones that started again
+//	                                   in the last quarter, with how often
+//	cf.docker.health[restarts]         automatic restarts of all containers,
+//	                                   counted since they were made
+//
+// On a node without Docker the items do not apply.
+
+func init() {
+	nativeItems["cf.docker.health"] = itemDockerHealth
+}
+
+const (
+	// dockerRestartRecent is how long after its last start a container that
+	// was started again counts as restarting.
+	dockerRestartRecent = 15 * time.Minute
+	// dockerListMax is how many names a list gives.
+	dockerListMax = 10
+)
+
+// containerHealth is what the items read from docker inspect.
+type containerHealth struct {
+	Name  string `json:"Name"`
+	State struct {
+		Status    string    `json:"Status"`
+		StartedAt time.Time `json:"StartedAt"`
+		Health    *struct {
+			Status string `json:"Status"`
+		} `json:"Health"`
+	} `json:"State"`
+	RestartCount int `json:"RestartCount"`
+}
+
+// containers lists the containers of this node, once per request.
+func (r *itemReader) containers(ctx context.Context) ([]containerHealth, error) {
+	r.dockerOnce.Do(func() {
+		ids, err := r.exec(ctx, "docker", "ps", "-a", "-q", "--no-trunc")
+		if err != nil {
+			if errors.Is(err, exec.ErrNotFound) || strings.Contains(err.Error(), "executable file not found") {
+				r.dockerErr = itemNotApplicable("geen Docker op deze node")
+			} else {
+				r.dockerErr = errors.New("Docker antwoordt niet: " + failure(ids, err))
+			}
+			return
+		}
+		list := strings.Fields(string(ids))
+		if len(list) == 0 {
+			return
+		}
+		data, err := r.exec(ctx, "docker", append([]string{"inspect"}, list...)...)
+		// A container that went away between the two commands makes
+		// inspect fail while it still describes the others.
+		i := bytes.IndexByte(data, '[')
+		if i < 0 || json.NewDecoder(bytes.NewReader(data[i:])).Decode(&r.docker) != nil {
+			r.docker, r.dockerErr = nil, errors.New("docker inspect: "+failure(data, err))
+		}
+	})
+	return r.docker, r.dockerErr
+}
+
+// failure gives the first line of the output of a failed command, or the
+// error when it printed nothing.
+func failure(out []byte, err error) string {
+	line := firstLine(string(out))
+	if line == "" && err != nil {
+		line = err.Error()
+	}
+	if len(line) > 200 {
+		line = line[:200]
+	}
+	return line
+}
+
+func itemDockerHealth(ctx context.Context, r *itemReader, p []string) (string, error) {
+	what := param(p, 0)
+	if !slices.Contains([]string{"unhealthy", "unhealthy.list", "restarting", "restarting.list", "restarts"}, what) {
+		return "", errors.New("kies unhealthy, unhealthy.list, restarting, restarting.list of restarts: cf.docker.health[unhealthy]")
+	}
+	cs, err := r.containers(ctx)
+	if err != nil {
+		return "", err
+	}
+	var names []string
+	count, restarts := 0, 0
+	for _, c := range cs {
+		name := strings.TrimPrefix(c.Name, "/")
+		restarts += c.RestartCount
+		switch what {
+		case "unhealthy", "unhealthy.list":
+			// A stopped container keeps its last health status.
+			if c.State.Status == "running" && c.State.Health != nil && c.State.Health.Status == "unhealthy" {
+				count++
+				names = append(names, name)
+			}
+		case "restarting", "restarting.list":
+			loop := c.State.Status == "restarting"
+			if loop {
+				count++
+			}
+			// Between two attempts the container runs for a moment: one
+			// that Docker started again a short while ago counts for the
+			// list as well.
+			if loop || (c.RestartCount > 0 && c.State.Status == "running" && r.now().Sub(c.State.StartedAt) < dockerRestartRecent) {
+				names = append(names, name+" ("+strconv.Itoa(c.RestartCount)+"×)")
+			}
+		}
+	}
+	switch what {
+	case "restarts":
+		return strconv.Itoa(restarts), nil
+	case "unhealthy", "restarting":
+		return strconv.Itoa(count), nil
+	}
+	sort.Strings(names)
+	if extra := len(names) - dockerListMax; extra > 0 {
+		names = append(names[:dockerListMax], "+"+strconv.Itoa(extra))
+	}
+	return strings.Join(names, ", "), nil
+}

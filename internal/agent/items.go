@@ -134,6 +134,12 @@ type itemReader struct {
 	once   sync.Once
 	params []userParam
 	runAs  string
+
+	// docker holds the containers of this node for the items of one
+	// request (items_docker.go).
+	dockerOnce sync.Once
+	docker     []containerHealth
+	dockerErr  error
 }
 
 // userParam is one UserParameter line.

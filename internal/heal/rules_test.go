@@ -11,7 +11,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
-// fixture is het databasecluster van Jonas op 18 oktober: Node1 en Node2
+// fixture is het databasecluster van Morgan op 18 oktober: Node1 en Node2
 // zetten de unit op failed maar mariadbd blijft aansluiten op de oude
 // adressen, Node3 draait zonder meerderheid.
 type fixture struct {
@@ -20,7 +20,7 @@ type fixture struct {
 	hosts []string
 }
 
-func jonas() *fixture {
+func morgan() *fixture {
 	f := &fixture{hosts: []string{"DatabaseClusterNode1", "DatabaseClusterNode2", "DatabaseClusterNode3"}}
 	cid := uuid.New()
 	g := databases.Group{ClusterID: &cid, ClusterName: "database cluster", ClusterSlug: "database-cluster", ClusterEnv: "lab", Engine: protocol.DBMariaDB, Kind: databases.KindGalera, Health: databases.HealthDown}
@@ -61,8 +61,8 @@ func codes(r Report) string {
 	return strings.Join(c, " ")
 }
 
-func TestDiagnoseJonas(t *testing.T) {
-	f := jonas()
+func TestDiagnoseMorgan(t *testing.T) {
+	f := morgan()
 	r := Diagnose(f.in)
 	want := "process_hung@DatabaseClusterNode1 unit_disabled@DatabaseClusterNode1 process_hung@DatabaseClusterNode2 unit_disabled@DatabaseClusterNode2 " +
 		"galera_wrong_address@DatabaseClusterNode1 galera_wrong_address@DatabaseClusterNode2 galera_wrong_address@DatabaseClusterNode3 " +
@@ -92,7 +92,7 @@ func TestDiagnoseJonas(t *testing.T) {
 	if len(p.Steps) != 5 || !strings.Contains(p.Steps[1], "DatabaseClusterNode1 (pid 169)") {
 		t.Errorf("stappen: %q", p.Steps)
 	}
-	if again := Diagnose(jonas().in); again.Plan.Hash == p.Hash {
+	if again := Diagnose(morgan().in); again.Plan.Hash == p.Hash {
 		t.Error("een ander cluster heeft dezelfde hash")
 	}
 }
@@ -100,7 +100,7 @@ func TestDiagnoseJonas(t *testing.T) {
 func TestDiagnoseRestartAll(t *testing.T) {
 	// Na een gewone herstart van alle nodes met de goede adressen: alles
 	// gestopt, niets hangt.
-	f := jonas()
+	f := morgan()
 	for i, id := range f.ids {
 		n := f.in.Nodes[id]
 		n.Inspect.Galera.ClusterAddress = "gcomm://192.168.10.181,192.168.10.182,192.168.10.183"
@@ -132,7 +132,7 @@ func TestDiagnoseRestartAll(t *testing.T) {
 func TestDiagnoseGaleraPackage(t *testing.T) {
 	// Alles gestopt na een herstart; Node1 ging naar MariaDB 12.3.2 zonder
 	// mariadb-server-galera.
-	f := jonas()
+	f := morgan()
 	for i, id := range f.ids {
 		n := f.in.Nodes[id]
 		n.Inspect.Galera.ClusterAddress = "gcomm://192.168.10.181,192.168.10.182,192.168.10.183"
@@ -229,7 +229,7 @@ func TestDiagnoseGaleraPackage(t *testing.T) {
 func TestDiagnoseGaleraPackageEverywhere(t *testing.T) {
 	// Alle nodes naar 12.3 zonder mariadb-server-galera, en alles gestopt:
 	// geen node kan beginnen, dus geen knop.
-	f := jonas()
+	f := morgan()
 	for i, id := range f.ids {
 		n := f.in.Nodes[id]
 		n.Inspect.Galera.ClusterAddress = "gcomm://192.168.10.181,192.168.10.182,192.168.10.183"
@@ -248,7 +248,7 @@ func TestDiagnoseGaleraPackageEverywhere(t *testing.T) {
 func TestDiagnoseSST(t *testing.T) {
 	// Node1 haalt al een uur een volledige kopie bij Node2, die Primary is;
 	// Node3 staat stil, dus Galera meldt dat het die niet bereikt.
-	f := jonas()
+	f := morgan()
 	for i, id := range f.ids {
 		n := f.in.Nodes[id]
 		n.Inspect.Galera.ClusterAddress = "gcomm://192.168.10.181,192.168.10.182,192.168.10.183"
@@ -286,7 +286,7 @@ func TestDiagnoseSST(t *testing.T) {
 }
 
 func TestDiagnoseNewClusterFlag(t *testing.T) {
-	f := jonas()
+	f := morgan()
 	// Node3 draait; een afgebroken galera_new_cluster liet de vlag staan.
 	f.in.Nodes[f.ids[2]].Inspect.Galera.NewClusterFlag = true
 	r := Diagnose(f.in)
@@ -309,7 +309,7 @@ func TestDiagnoseNewClusterFlag(t *testing.T) {
 
 func TestDiagnoseJoinPrimary(t *testing.T) {
 	// Node3 is Primary, Node1 staat stil: alleen starten, vanzelf mag.
-	f := jonas()
+	f := morgan()
 	for i, id := range f.ids {
 		n := f.in.Nodes[id]
 		n.Inspect.Galera.ClusterAddress = "gcomm://192.168.10.181,192.168.10.182,192.168.10.183"
@@ -352,7 +352,7 @@ func TestDiagnoseJoinPrimary(t *testing.T) {
 }
 
 func TestDiagnoseHealthyAndManaged(t *testing.T) {
-	f := jonas()
+	f := morgan()
 	for i, id := range f.ids {
 		n := f.in.Nodes[id]
 		n.Inspect.Galera.ClusterAddress = "gcomm://192.168.10.181,192.168.10.182,192.168.10.183"
@@ -367,7 +367,7 @@ func TestDiagnoseHealthyAndManaged(t *testing.T) {
 		t.Errorf("gezond: %s %+v", codes(r), r.Plan)
 	}
 
-	m := jonas()
+	m := morgan()
 	m.in.Managed = &Managed{ComponentID: uuid.New(), Title: "MariaDB Galera"}
 	r := Diagnose(m.in)
 	if r.Plan == nil || r.Plan.Managed == nil || r.Plan.Action != "" || !strings.Contains(r.Plan.Steps[0], "Opnieuw starten") {
@@ -375,7 +375,7 @@ func TestDiagnoseHealthyAndManaged(t *testing.T) {
 	}
 }
 
-// zabbix is het zabbix-cluster van Jonas op 19 oktober: de uitrol van het
+// zabbix is het zabbix-cluster van Morgan op 19 oktober: de uitrol van het
 // onderdeel kwam op ZabbixHa1 niet verder, zabbix2 heeft nog geen MariaDB,
 // dus de groep is alleen ZabbixHa1, die als enige draait.
 func zabbix() Input {
@@ -636,7 +636,7 @@ func TestDiagnoseSingle(t *testing.T) {
 func TestDiagnoseKnownNode(t *testing.T) {
 	// De config klopt, maar ClusterForge meldt de MariaDB van Node3 nog
 	// niet: zijn adres is niet verouderd en het plan haalt hem er niet uit.
-	f := jonas()
+	f := morgan()
 	cur := "gcomm://192.168.10.181,192.168.10.182,192.168.10.183"
 	for _, id := range f.ids {
 		n := f.in.Nodes[id]
@@ -786,7 +786,7 @@ func TestDiagnoseMySQL(t *testing.T) {
 	}
 
 	// Galera op MySQL zonder Primary: niet zelf opnieuw beginnen.
-	f := jonas()
+	f := morgan()
 	for i, id := range f.ids {
 		n := f.in.Nodes[id]
 		n.Inspect.Unit, n.Inspect.Galera.ClusterAddress, n.Inspect.Galera.NodeAddress, n.Inspect.Galera.PeerTimeouts = "mysql", "gcomm://192.168.10.181,192.168.10.182,192.168.10.183", "", nil

@@ -46,7 +46,7 @@ func (s *Service) stopHeartbeat(ctx context.Context) {
 		return
 	}
 	if err := s.cancelHeartbeat(ctx, HeartbeatSeq); err != nil {
-		s.log.Warn("monitoring: dead man's switch intrekken mislukt", "err", err)
+		s.log.Warn("monitoring: revoking the dead man's switch failed", "err", err)
 	}
 }
 
@@ -102,7 +102,7 @@ func (s *Service) roundDone(ctx context.Context, start, end time.Time) {
 	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ($1, $2)
 		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, engineHealthKey, js(h)); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: enginestatus bewaren mislukt", "err", err)
+		s.log.Warn("monitoring: saving the engine state failed", "err", err)
 	}
 }
 

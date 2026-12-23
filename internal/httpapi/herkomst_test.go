@@ -45,7 +45,7 @@ func TestAuditOrigin(t *testing.T) {
 
 	// Een git-URL met een wachtwoord of token komt niet in het logboek.
 	var er apiErr
-	for _, u := range []string{"https://jonas:ghp_abc@github.com/x/y.git", "https://ghp_abc@github.com/x/y.git", "ssh://git:geheim@host/y.git"} {
+	for _, u := range []string{"https://morgan:ghp_abc@github.com/x/y.git", "https://ghp_abc@github.com/x/y.git", "ssh://git:geheim@host/y.git"} {
 		if s := c.do("PATCH", "/api/v1/clusters/"+cl.ID, map[string]any{"git_repo_url": u}, &er); s != 400 || !strings.Contains(er.Message, "git-URL") {
 			t.Errorf("%s: %d %+v", u, s, er)
 		}

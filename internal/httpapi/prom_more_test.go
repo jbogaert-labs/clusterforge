@@ -46,7 +46,7 @@ func TestPromLoginBlocks(t *testing.T) {
 	e := newTestEnv(t)
 	e.api.loginLimiter = newIPLimiter(time.Millisecond, 1000)
 	e.api.ssoLimiter = newIPLimiter(time.Millisecond, 1000)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	ctx := context.Background()
 	m := &promWriter{}
 	e.api.promLoginBlocks(ctx, m)
@@ -55,7 +55,7 @@ func TestPromLoginBlocks(t *testing.T) {
 	}
 	c := e.client()
 	for range auth.GuardUserMax {
-		c.login("jonas", "fout-wachtwoord", "")
+		c.login("morgan", "fout-wachtwoord", "")
 	}
 	m = &promWriter{}
 	e.api.promLoginBlocks(ctx, m)
@@ -286,7 +286,7 @@ func TestPromOPNsenseFrom(t *testing.T) {
 	checkPromText(t, out)
 }
 
-// Jonas 1/12, punt 1: verkeer door de firewalls in Prometheus.
+// verkeer door de firewalls in Prometheus.
 func TestPromFlowsFrom(t *testing.T) {
 	m := &promWriter{}
 	promFlowsFrom(m, nil)

@@ -1,5 +1,5 @@
 -- +goose Up
--- ModLab (plugin modlab, Jonas 13/12): de geheimen uit de .env van ModLab
+-- ModLab (plugin modlab): de geheimen uit de .env van ModLab
 -- (zoals FREESOUND_API_KEY of het SMB-wachtwoord naar de game-pc), per
 -- cluster versleuteld met de masterkey. ClusterForge toont alleen de
 -- laatste 4 tekens en zet ze als /etc/cf-modlab/secrets.env (0600) op de

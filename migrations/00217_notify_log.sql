@@ -1,5 +1,5 @@
 -- +goose Up
--- Jonas 1/12, punt 3: belangrijke meldingen mogen niet verzuipen in de ruis.
+-- belangrijke meldingen mogen niet verzuipen in de ruis.
 -- Elke melding die ClusterForge maakte, met wat ermee gebeurde: verstuurd,
 -- gebundeld met andere, niet opnieuw gestuurd (dezelfde binnen het uur),
 -- gedempt, over de grens van 30 per uur of in de stille uren. Zo toont

@@ -984,9 +984,9 @@ func (r *disasterRun) emergency() {
 	})
 	for _, x := range res {
 		if x.Error != "" {
-			r.s.log.Error("noodherstel van rampoefening mislukt", "run", r.run.ID, "node", x.Hostname, "err", x.Error)
+			r.s.log.Error("emergency recovery of a disaster drill failed", "run", r.run.ID, "node", x.Hostname, "err", x.Error)
 		} else {
-			r.s.log.Info("noodherstel van rampoefening", "run", r.run.ID, "node", x.Hostname)
+			r.s.log.Info("emergency recovery of a disaster drill", "run", r.run.ID, "node", x.Hostname)
 		}
 	}
 }
@@ -996,7 +996,7 @@ func (r *disasterRun) event(ctx context.Context, action string, extra map[string
 		Actor: events.System(), SubjectType: "test_run", SubjectID: r.run.ID.String(), ClusterID: &r.def.ClusterID,
 		Action: action, Payload: eventPayload(r.run.ID, r.def, extra),
 	}); err != nil {
-		r.s.log.Warn("event van rampoefening", "action", action, "err", err)
+		r.s.log.Warn("disaster drill event", "action", action, "err", err)
 	}
 }
 
@@ -1059,7 +1059,7 @@ func (s *Service) runFinished(ctx context.Context, j store.Job) {
 	_ = json.Unmarshal(run.Definition, &def)
 	steps, err := s.q.ListJobSteps(ctx, j.ID)
 	if err != nil {
-		s.log.Error("stappen van rampoefening lezen", "job", j.ID, "err", err)
+		s.log.Error("reading disaster drill steps", "job", j.ID, "err", err)
 		return
 	}
 	injected, recovered := false, false

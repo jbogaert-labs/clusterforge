@@ -1,5 +1,5 @@
 -- +goose Up
--- Fase 49: de uitzonderingen die Jonas op 28/11 gaf. Aan te passen op de
+-- Fase 49: de uitzonderingen die de beheerder op 28/11 gaf. Aan te passen op de
 -- pagina Publicatie → Uitzonderingen.
 INSERT INTO publish_policies (name, mode, paths, note) VALUES
     ('authentik', 'never', '{}', 'Authentik zelf'),

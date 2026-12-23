@@ -67,7 +67,7 @@ func newMonBench(t *testing.T, rules Rules, b ChannelInput) *monBench {
 // event writes a monitoring event; channels nil means every channel.
 func (m *monBench) event(action, problem string, severity int, channels []string) {
 	m.t.Helper()
-	p := map[string]any{"problem_id": problem, "name": "down", "host": "db-1", "severity": severity, "notify": true, "step": 2, "minutes": 10, "by": "jonas"}
+	p := map[string]any{"problem_id": problem, "name": "down", "host": "db-1", "severity": severity, "notify": true, "step": 2, "minutes": 10, "by": "morgan"}
 	if channels != nil {
 		p["channels"] = channels
 	}

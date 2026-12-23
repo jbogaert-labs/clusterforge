@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { useEffect, useState, type FormEvent } from "react";
+import { TotpKey } from "@/components/auth/TotpKey";
 import { Alert, Button, Input, Label } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -130,9 +131,13 @@ export function AccountSetup({
   mustChangePassword: boolean;
   onLogout: () => void;
 }) {
+  // After a reset the password comes first (step 1 of 2). A new account
+  // only sets up two-factor authentication, so it gets no step count.
+  const [afterPassword, setAfterPassword] = useState(mustChangePassword);
+  if (mustChangePassword && !afterPassword) setAfterPassword(true);
   return (
     <div className={box}>
-      {mustChangePassword ? <NewPassword /> : <NewTotp />}
+      {mustChangePassword ? <NewPassword /> : <NewTotp afterReset={afterPassword} />}
       <Button type="button" variant="ghost" className="w-full" onClick={onLogout}>
         {tr("c.auth.accountrecovery.uitloggen")}</Button>
     </div>
@@ -185,9 +190,9 @@ function NewPassword() {
   );
 }
 
-function NewTotp() {
+function NewTotp({ afterReset }: { afterReset: boolean }) {
   const qc = useQueryClient();
-  const [setup, setSetup] = useState<{ secret: string; qr: string } | null>(null);
+  const [setup, setSetup] = useState<{ secret: string; qr: string; url: string } | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -198,7 +203,7 @@ function NewTotp() {
       try {
         const res = unwrap(await api.POST("/auth/totp/setup"));
         const qr = await QRCode.toDataURL(res.otpauth_url, { margin: 1, width: 192 });
-        if (!stop) setSetup({ secret: res.secret, qr });
+        if (!stop) setSetup({ secret: res.secret, qr, url: res.otpauth_url });
       } catch (err) {
         if (!stop) setError(errorText(err));
       }
@@ -225,17 +230,18 @@ function NewTotp() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <h2 className="text-base font-semibold">{tr("c.auth.accountrecovery.stap_2_van_2_tweestapsverificatie")}</h2>
+      <h2 className="text-base font-semibold">
+        {afterReset ? tr("c.auth.accountrecovery.stap_2_van_2_tweestapsverificatie") : tr("c.auth.accountrecovery.nieuw_titel")}
+      </h2>
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        {tr("c.auth.accountrecovery.je_oude_tweestapsverificatie_is_uitgesch")}</p>
+        {afterReset ? tr("c.auth.accountrecovery.je_oude_tweestapsverificatie_is_uitgesch") : tr("c.auth.accountrecovery.nieuw_uitleg")}
+      </p>
       {error && <Alert>{error}</Alert>}
       {setup ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element -- data-URL, geen optimalisatie nodig */}
           <img src={setup.qr} alt={tr("c.auth.accountrecovery.qr_code_voor_je_authenticator")} className="mx-auto h-48 w-48 rounded bg-white p-1" />
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tr("c.auth.accountrecovery.of_voer_deze_sleutel_handmatig")}{" "}<code className="break-all font-mono">{setup.secret}</code>
-          </p>
+          <TotpKey secret={setup.secret} url={setup.url} />
           <div>
             <Label htmlFor="setup-code">{tr("c.auth.accountrecovery.code_uit_de_app")}</Label>
             <Input

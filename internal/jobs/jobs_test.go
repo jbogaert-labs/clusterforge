@@ -532,6 +532,9 @@ func TestLostJobNotFinished(t *testing.T) {
 	q := store.New(pool)
 	started := make(chan struct{})
 	r := newRunner(pool)
+	// The other server keeps the task; it must not count as stale while
+	// this test waits on a busy machine.
+	r.StaleAfter = time.Hour
 	r.Register("test.lost", func(ctx context.Context, j *Job) error {
 		return j.Step(ctx, "wachten", func(ctx context.Context, s *Step) error {
 			close(started)
@@ -625,7 +628,7 @@ func TestSkipGates(t *testing.T) {
 	pool := storetest.DB(t)
 	q := store.New(pool)
 	var user uuid.UUID
-	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash) VALUES ('jonas', 'x') RETURNING id`).Scan(&user); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash) VALUES ('morgan', 'x') RETURNING id`).Scan(&user); err != nil {
 		t.Fatal(err)
 	}
 	gate := make(chan struct{})

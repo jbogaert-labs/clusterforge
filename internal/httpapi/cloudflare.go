@@ -10,7 +10,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 )
 
-// Extern publiceren via Cloudflare (plugin cloudflare, Jonas 13/12); de
+// Extern publiceren via Cloudflare (plugin cloudflare); de
 // pagina is web/src/app/(app)/publicatie/cloudflare.
 
 func (s *Server) cloudflareOff(w http.ResponseWriter) bool {

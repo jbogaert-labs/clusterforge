@@ -11,7 +11,7 @@ import (
 )
 
 // Backlog 24: Authentik bewaken. Authentik is de voordeur; een outpost die
-// niet meer binnenkomt of een certificaat dat verloopt, merkte Jonas pas
+// niet meer binnenkomt of een certificaat dat verloopt, merkte de beheerder pas
 // bij het inloggen. Bij elke ronde (elke vijf minuten) leest ClusterForge
 // de gezondheid van de outposts en de certificaten mee.
 

@@ -129,12 +129,12 @@ func (s *Service) finished(ctx context.Context, j store.Job) {
 	var p Plan
 	if j.ClusterID != nil && j.Status == store.JobStatusSucceeded && json.Unmarshal(j.Params, &p) == nil && p.Mode == ModeChange {
 		if err := s.q.SetAppliedRevision(ctx, store.SetAppliedRevisionParams{ID: *j.ClusterID, Revision: int32(p.Revision)}); err != nil {
-			s.log.Warn("toegepaste revisie bewaren mislukt", "job", j.ID, "err", err)
+			s.log.Warn("saving the applied revision failed", "job", j.ID, "err", err)
 		}
 	}
 	if j.ClusterID != nil {
 		if err := s.drift.CheckAfterJob(ctx, *j.ClusterID, j.ID); err != nil {
-			s.log.Warn("driftcontrole na herstel mislukt", "job", j.ID, "err", err)
+			s.log.Warn("drift check after recovery failed", "job", j.ID, "err", err)
 		}
 	}
 	if s.Changed != nil {

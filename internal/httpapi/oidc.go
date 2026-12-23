@@ -319,7 +319,7 @@ func (s *Server) StartOidcLogin(w http.ResponseWriter, r *http.Request, params g
 	}
 	prov, err := s.oidcProvider(ctx, o.Issuer)
 	if err != nil {
-		s.log.Warn("oidc: discovery mislukt", "err", err)
+		s.log.Warn("oidc: discovery failed", "err", err)
 		oidcFail(w, r, mode, "Authentik is niet bereikbaar: "+err.Error())
 		return
 	}
@@ -411,7 +411,7 @@ func (s *Server) OidcCallback(w http.ResponseWriter, r *http.Request, params gen
 	}
 	raw, err := s.oidc.client.Exchange(ctx, prov, o.ClientID, secret, deref(params.Code), st.redirect, st.verifier)
 	if err != nil {
-		s.log.Warn("oidc: code inruilen mislukt", "err", err)
+		s.log.Warn("oidc: code exchange failed", "err", err)
 		s.oidcFailed(ctx, ip, nil, "exchange", err.Error())
 		oidcFail(w, r, st.mode, "code inruilen bij Authentik mislukt: "+err.Error())
 		return
@@ -649,8 +649,8 @@ func quoteGroups(o store.OidcSetting) string {
 }
 
 // oidcLinkOrCreate: een Authentik-gebruiker zonder gekoppeld account. Nooit
-// vanzelf koppelen aan een bestaand account (backlog 288, SSO-principe van
-// Jonas): bestaat de gebruikersnaam al, dan geweigerd met de uitleg hoe je
+// vanzelf koppelen aan een bestaand account (backlog 288, SSO-principe):
+// bestaat de gebruikersnaam al, dan geweigerd met de uitleg hoe je
 // zelf koppelt. Anders een nieuw account als Automatisch aanmaken aanstaat.
 func (s *Server) oidcLinkOrCreate(ctx context.Context, o store.OidcSetting, issuer string, c oidc.Claims, role store.UserRole) (store.User, error) {
 	name := oidcUsername(c)
@@ -922,7 +922,7 @@ func (s *Server) endSessionURL(ctx context.Context) string {
 	defer cancel()
 	prov, err := s.oidcProvider(ctx, o.Issuer)
 	if err != nil {
-		s.log.Warn("oidc: uitloggen bij Authentik niet mogelijk", "err", err)
+		s.log.Warn("oidc: signing out at Authentik not possible", "err", err)
 		return ""
 	}
 	u, err := url.Parse(prov.EndSessionURL)
@@ -1359,7 +1359,7 @@ func (s *Server) SetAccountNote(w http.ResponseWriter, r *http.Request, userID u
 }
 
 // ReauthLocal bevestigt een gevoelige actie met het ClusterForge-wachtwoord
-// of de TOTP-code, ook in een sessie via Authentik (opdracht Jonas 7/12:
+// of de TOTP-code, ook in een sessie via Authentik (
 // alles moet standalone blijven werken; Authentik is hoogstens een extra
 // manier). Daarna geldt de sessie als net bevestigd, zoals na opnieuw
 // aanmelden bij Authentik.

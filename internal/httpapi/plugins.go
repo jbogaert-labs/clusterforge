@@ -21,7 +21,7 @@ func pluginOut(p plugins.State) gen.Plugin {
 		Requires:     nz(p.Requires), Containers: nz(p.Containers), Web: nz(p.Web), UpdatedAt: p.UpdatedAt}
 }
 
-// ListPlugins: regel Jonas 6/12, elke functie buiten de kern is een plugin.
+// ListPlugins: elke functie buiten de kern is een plugin.
 func (s *Server) ListPlugins(w http.ResponseWriter, r *http.Request) {
 	out := []gen.Plugin{}
 	if s.plugins != nil {

@@ -93,6 +93,6 @@ func (s *Service) ConsoleOpened(ctx context.Context, actor events.Actor, p Conso
 	if err := s.ev.Write(ctx, nil, events.Event{
 		Actor: actor, SubjectType: "node", SubjectID: p.Host.NodeID.String(), Action: "docker.console_opened", Payload: payload,
 	}); err != nil {
-		s.log.Warn("console in logboek zetten mislukt", "err", err)
+		s.log.Warn("writing the console to the audit log failed", "err", err)
 	}
 }

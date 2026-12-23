@@ -136,7 +136,7 @@ func TestCentral(t *testing.T) {
 	mc.Now, mc.Loc, mc.HTTP, mc.Mail = now, time.UTC, srv.Client(), mails.send
 	zbx := &zabbixFake{}
 	mc.Relay = relayFake{mailrelay.Central{Cluster: relayID, Name: "Mailrelay", Internal: srv.URL, Host: host, Topic: "clusterforge",
-		Sender: "servers@example.be", TestTo: "jonas@example.be", Nodes: []string{"127.0.0.2"}}}
+		Sender: "servers@example.be", TestTo: "morgan@example.be", Nodes: []string{"127.0.0.2"}}}
 	mc.Zabbix, mc.Notify = zbx, ntf
 	on := atomic.Bool{}
 	on.Store(true)
@@ -178,7 +178,7 @@ func TestCentral(t *testing.T) {
 		t.Errorf("ID niet in de tekst: %q", got[0]["message"])
 	}
 	m := mails.take()
-	if len(m) != 1 || !strings.HasPrefix(m[0], "127.0.0.1:25 servers@example.be jonas@example.be") || !strings.Contains(m[0], "P5") {
+	if len(m) != 1 || !strings.HasPrefix(m[0], "127.0.0.1:25 servers@example.be morgan@example.be") || !strings.Contains(m[0], "P5") {
 		t.Fatalf("mail media plat: %q", m)
 	}
 
@@ -365,7 +365,7 @@ func TestCentral(t *testing.T) {
 	mon := func(action string, want ...string) string {
 		t.Helper()
 		clock = clock.Add(5 * time.Minute)
-		write(action, db, map[string]any{"problem_id": "p1", "name": "down", "host": "db-1", "severity": 5, "notify": true, "step": 2, "minutes": 5, "by": "jonas"})
+		write(action, db, map[string]any{"problem_id": "p1", "name": "down", "host": "db-1", "severity": 5, "notify": true, "step": 2, "minutes": 5, "by": "morgan"})
 		if err := ntf.Tick(ctx); err != nil {
 			t.Fatal(err)
 		}

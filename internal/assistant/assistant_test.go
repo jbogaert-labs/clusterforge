@@ -55,8 +55,8 @@ func TestTitleAndContext(t *testing.T) {
 	}
 	loc, _ := time.LoadLocation("Europe/Brussels")
 	now := time.Date(2026, 10, 11, 14, 5, 0, 0, loc)
-	got := questionContext(now, "jonas", true, "cluster Web (id 1)")
-	want := "Context van ClusterForge: nu is het zondag 11 oktober 2026, 14:05 (UTC+02:00). De vraag komt van jonas (beheerder). " +
+	got := questionContext(now, "morgan", true, "cluster Web (id 1)")
+	want := "Context van ClusterForge: nu is het zondag 11 oktober 2026, 14:05 (UTC+02:00). De vraag komt van morgan (beheerder). " +
 		"Het gesprek begon op de pagina van cluster Web (id 1)."
 	if got != want {
 		t.Fatalf("context = %q", got)

@@ -27,7 +27,7 @@ func (s *Service) ListLoop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.ListTick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("blocklist-ronde mislukt", "err", err)
+			s.log.Warn("blocklist round failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -44,7 +44,7 @@ func (s *Service) ListTick(ctx context.Context) error {
 	defer s.listMu.Unlock()
 	s.fetchDue(ctx)
 	if err := s.autoBlock(ctx); err != nil {
-		s.log.Warn("automatisch blokkeren mislukt", "err", err)
+		s.log.Warn("automatic blocking failed", "err", err)
 	}
 	// Verlopen waarden: alleen als er iets verlopen is sinds de laatste
 	// uitrekening, maar dat goedkoop nagaan is duurder dan gewoon rekenen
@@ -172,7 +172,7 @@ func (s *Service) syncNodes(ctx context.Context) error {
 				tag = listTag(l.Slug, l.Generation, int(now.Unix()/60)+1)
 			}
 			if err := s.importList(ctx, n, tag, vals); err != nil {
-				s.log.Warn("blocklist zetten mislukt", "node", n.Hostname, "list", l.Slug, "err", err)
+				s.log.Warn("setting the blocklist failed", "node", n.Hostname, "list", l.Slug, "err", err)
 				if _, err2 := s.pool.Exec(ctx, `INSERT INTO crowdsec_list_nodes (node_id, list_id, tag, error, failed_at) VALUES ($1, $2, $3, $4, now())
 					ON CONFLICT (node_id, list_id) DO UPDATE SET error = $4, failed_at = now()`, n.NodeID, l.ID, st.Tag, err.Error()); err2 != nil {
 					return err2
@@ -205,7 +205,7 @@ func (s *Service) syncNodes(ctx context.Context) error {
 		drop = cleanDrop(drop, keep)
 		if len(drop) > 0 {
 			if _, err := s.request(ctx, n, protocol.CrowdSecRequest{Op: protocol.CrowdSecOpListDrop, Drop: drop}); err != nil {
-				s.log.Warn("oude blocklist weghalen mislukt", "node", n.Hostname, "err", err)
+				s.log.Warn("removing the old blocklist failed", "node", n.Hostname, "err", err)
 			} else if n.Lists != nil {
 				for _, t := range drop {
 					delete(n.Lists, t)
@@ -248,7 +248,7 @@ func (s *Service) importList(ctx context.Context, n Node, tag string, vals []str
 // consoleOff zet de Console uit op één node.
 func (s *Service) consoleOff(ctx context.Context, n Node) {
 	if _, err := s.request(ctx, n, protocol.CrowdSecRequest{Op: protocol.CrowdSecOpConsoleOff}); err != nil {
-		s.log.Warn("Console uitzetten mislukt", "node", n.Hostname, "err", err)
+		s.log.Warn("turning off the Console failed", "node", n.Hostname, "err", err)
 		_, _ = s.pool.Exec(ctx, `UPDATE crowdsec_nodes SET console_error = $2, console_failed_at = now() WHERE node_id = $1`, n.NodeID,
 			"Console uitzetten: "+err.Error())
 		return

@@ -77,6 +77,9 @@ type Service struct {
 	// DNS maakt of controleert het record van een naam voordat die in NPM
 	// komt (plugin cloudflare, 13/12); nil slaat dat over.
 	DNS DNS
+	// Edge says whether proxy hosts may block by real visitor address
+	// (plugin CrowdSec); nil means they may not.
+	Edge EdgeGate
 
 	mu       sync.Mutex
 	npmToken npmToken
@@ -136,7 +139,7 @@ type Defaults struct {
 	ManualOnly bool `json:"manual_only"`
 }
 
-// DefaultDefaults zijn de standaarden die Jonas koos (17/11): SSL,
+// DefaultDefaults zijn de standaarden die de beheerder koos (17/11): SSL,
 // websockets, exploits blokkeren, Authentik aan behalve voor apps met een
 // eigen login.
 func DefaultDefaults() Defaults {
@@ -205,7 +208,7 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if len(defaults) > 2 {
 		_ = json.Unmarshal(defaults, &st.Defaults)
 	}
-	// 8/12 Jonas: HTTP/2 is altijd de standaard (HTTP/1.1 laat in Chrome
+	// HTTP/2 is altijd de standaard (HTTP/1.1 laat in Chrome
 	// maar 6 verbindingen per site toe); een oude opgeslagen "uit" telt niet.
 	st.Defaults.HTTP2 = true
 	st.NPMHasSecret = len(st.npmSecretEnc) > 0
@@ -375,7 +378,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, action string, 
 		return
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "publish", SubjectID: "settings", Action: action, Payload: payload}); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 
@@ -422,7 +425,7 @@ func (s *Service) refresh(ctx context.Context) (failed bool) {
 	failed = s.refreshServices(ctx)
 	st, err := s.Settings(ctx)
 	if err != nil {
-		s.log.Warn("publicatie: instellingen lezen", "err", err)
+		s.log.Warn("publishing: reading settings", "err", err)
 		return true
 	}
 	if st.NPMLinked() {
@@ -452,11 +455,11 @@ func (s *Service) refresh(ctx context.Context) (failed bool) {
 		go func() {
 			defer s.cssSyncing.Store(false)
 			if _, err := s.SyncCssthema(ctx, false, nil, ""); err != nil {
-				s.log.Warn("cssthema: pagina's ophalen", "err", err)
+				s.log.Warn("cssthema: fetching pages", "err", err)
 			}
 		}()
 	}
-	// Fase 49: alleen scannen als Jonas op Scannen klikt; niets vanzelf.
+	// Fase 49: alleen scannen als de beheerder op Scannen klikt; niets vanzelf.
 	if !st.Defaults.ManualOnly {
 		s.autoRepairAK(ctx, st)
 		s.autoPublish(ctx, st)
@@ -470,14 +473,14 @@ func (s *Service) saveRead(ctx context.Context, kind string, data any, rerr erro
 		msg = rerr.Error()
 		if _, err := s.pool.Exec(ctx, `INSERT INTO publish_reads (kind, error, read_at) VALUES ($1, $2, now())
 			ON CONFLICT (kind) DO UPDATE SET error = EXCLUDED.error, read_at = now()`, kind, msg); err != nil {
-			s.log.Warn("publicatie bewaren", "kind", kind, "err", err)
+			s.log.Warn("saving the publication", "kind", kind, "err", err)
 		}
 		return
 	}
 	b, _ := json.Marshal(data)
 	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_reads (kind, data, error, read_at) VALUES ($1, $2, '', now())
 		ON CONFLICT (kind) DO UPDATE SET data = EXCLUDED.data, error = '', read_at = now()`, kind, b); err != nil {
-		s.log.Warn("publicatie bewaren", "kind", kind, "err", err)
+		s.log.Warn("saving the publication", "kind", kind, "err", err)
 	}
 }
 

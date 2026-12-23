@@ -37,7 +37,7 @@ type HostAgents interface {
 }
 
 // reserved zegt of a een van de eerste drie adressen van subnet is: daar
-// staan bij Jonas de CARP-VIP (.1) en de twee firewalls (.2, .3).
+// staan doorgaans de CARP-VIP (.1) en de twee firewalls (.2, .3).
 func reserved(subnet netip.Prefix, a netip.Addr) bool {
 	first := subnet.Masked().Addr()
 	for range 3 {

@@ -278,7 +278,7 @@ roles:
           path: /usr/local/lib/clusterforge/cssthema-ctl.sh
           template: cssthema-ctl.sh.tmpl
           mode: "0755"
-      # Jonas 1/12: cssthema-account op elke node.
+      # cssthema-account op elke node.
       - file:
           path: /usr/local/sbin/cssthema-account
           template: cssthema-account.sh.tmpl

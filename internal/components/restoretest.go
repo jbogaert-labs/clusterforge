@@ -105,7 +105,7 @@ func (s *Service) RunRestoreTests(ctx context.Context, now time.Time) error {
 			_, err = s.enqueueRestoreTest(ctx, r.ClusterID, r.ID, d, now)
 			var ce *ConflictError
 			if errors.As(err, &ce) {
-				s.log.Info("proefterugzetting wacht", "cluster", r.ClusterName, "database", d.Database, "reason", ce.Msg)
+				s.log.Info("trial restore waiting", "cluster", r.ClusterName, "database", d.Database, "reason", ce.Msg)
 				break
 			}
 			if err != nil {
@@ -365,6 +365,6 @@ func (s *Service) restoreTestEvent(ctx context.Context, comp store.ClusterCompon
 		})
 	}
 	if err != nil {
-		s.log.Error("event schrijven mislukt", "action", action, "err", err)
+		s.log.Error("writing an event failed", "action", action, "err", err)
 	}
 }

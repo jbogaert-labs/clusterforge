@@ -278,7 +278,7 @@ export function UpgradeDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Cl
 }
 
 // JoinDialog voegt een node van het cluster toe aan de database, ook een CT
-// die Jonas zelf maakte. De andere nodes herstarten daarbij niet.
+// die de beheerder zelf maakte. De andere nodes herstarten daarbij niet.
 export function JoinDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterComponent; onClose: () => void }) {
   const router = useRouter();
   const totp = useProdTotp();

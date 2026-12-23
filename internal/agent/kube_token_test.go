@@ -29,7 +29,7 @@ func TestKubeBridgeToken(t *testing.T) {
 	}
 	issue := func(account, role string) (protocol.KubeTokenResult, func(method, path, body string) (int, string)) {
 		t.Helper()
-		res := token(protocol.KubeTokenRequest{Account: account, Role: role, Seconds: 7 * 86400, Owner: "jonas"})
+		res := token(protocol.KubeTokenRequest{Account: account, Role: role, Seconds: 7 * 86400, Owner: "morgan"})
 		var out protocol.KubeTokenResult
 		if res.Status != http.StatusCreated || json.Unmarshal(res.Body, &out) != nil || out.Token == "" {
 			t.Fatalf("token %s: %+v", account, res)
@@ -37,16 +37,16 @@ func TestKubeBridgeToken(t *testing.T) {
 		return out, kubefake.TokenClient(fake.URL(), out.CA, out.Token)
 	}
 
-	admin, asAdmin := issue("cf-jonas-1a2b3c", protocol.KubeAccessAdmin)
+	admin, asAdmin := issue("cf-morgan-1a2b3c", protocol.KubeAccessAdmin)
 	if d := time.Until(admin.Expires); d < 7*24*time.Hour-time.Minute || d > 7*24*time.Hour+time.Minute || string(admin.CA) != string(fake.CA()) {
 		t.Fatalf("token: verloopt %s, CA %q", admin.Expires, admin.CA)
 	}
-	sa := fake.Get("v1", "ServiceAccount", "clusterforge", "cf-jonas-1a2b3c")
-	binding := fake.Get("rbac.authorization.k8s.io/v1", "ClusterRoleBinding", "", "clusterforge:cf-jonas-1a2b3c")
+	sa := fake.Get("v1", "ServiceAccount", "clusterforge", "cf-morgan-1a2b3c")
+	binding := fake.Get("rbac.authorization.k8s.io/v1", "ClusterRoleBinding", "", "clusterforge:cf-morgan-1a2b3c")
 	if sa == nil || binding == nil || fake.Get("v1", "Namespace", "", "clusterforge") == nil {
 		t.Fatalf("objecten: %v %v", sa, binding)
 	}
-	if ann := sa["metadata"].(map[string]any)["annotations"].(map[string]any); ann["clusterforge.io/gebruiker"] != "jonas" {
+	if ann := sa["metadata"].(map[string]any)["annotations"].(map[string]any); ann["clusterforge.io/gebruiker"] != "morgan" {
 		t.Fatalf("annotatie: %v", ann)
 	}
 	if ref := binding["roleRef"].(map[string]any); ref["name"] != "cluster-admin" {
@@ -78,7 +78,7 @@ func TestKubeBridgeToken(t *testing.T) {
 	for _, tr := range []protocol.KubeTokenRequest{
 		{Account: "default", Role: "admin", Seconds: 3600},
 		{Account: "cf-", Role: "admin", Seconds: 3600},
-		{Account: "cf-Jonas", Role: "admin", Seconds: 3600},
+		{Account: "cf-Morgan", Role: "admin", Seconds: 3600},
 		{Account: "cf-x/../y", Role: "admin", Seconds: 3600},
 		{Account: "cf-x", Role: "edit", Seconds: 3600},
 		{Account: "cf-x", Role: "admin", Seconds: 60},
@@ -99,12 +99,12 @@ func TestKubeBridgeToken(t *testing.T) {
 	// Intrekken haalt beide objecten weg, en het token werkt meteen niet
 	// meer; nog eens intrekken mag.
 	for range 2 {
-		if res := token(protocol.KubeTokenRequest{Account: "cf-jonas-1a2b3c", Revoke: true}); res.Status != http.StatusOK || res.Error != "" {
+		if res := token(protocol.KubeTokenRequest{Account: "cf-morgan-1a2b3c", Revoke: true}); res.Status != http.StatusOK || res.Error != "" {
 			t.Fatalf("intrekken: %+v", res)
 		}
 	}
-	if fake.Get("v1", "ServiceAccount", "clusterforge", "cf-jonas-1a2b3c") != nil ||
-		fake.Get("rbac.authorization.k8s.io/v1", "ClusterRoleBinding", "", "clusterforge:cf-jonas-1a2b3c") != nil {
+	if fake.Get("v1", "ServiceAccount", "clusterforge", "cf-morgan-1a2b3c") != nil ||
+		fake.Get("rbac.authorization.k8s.io/v1", "ClusterRoleBinding", "", "clusterforge:cf-morgan-1a2b3c") != nil {
 		t.Fatal("niet weggehaald")
 	}
 	if code, _ := asAdmin("GET", "/api/v1/namespaces", ""); code != http.StatusUnauthorized {

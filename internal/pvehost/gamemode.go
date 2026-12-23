@@ -239,7 +239,7 @@ func (s *Service) StartGameMode(ctx context.Context, actor events.Actor, userID 
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "node", SubjectID: in.NodeID.String(), Action: "game_mode.started",
 		Payload: map[string]any{"host": v.Host.Hostname, "vmids": vmidList(ids), "count": len(ids), "hours": in.Hours}}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 	return gameMode(g, v.Host.Hostname), jobs, nil
 }
@@ -280,7 +280,7 @@ func (s *Service) EndGameMode(ctx context.Context, actor events.Actor, userID *u
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "node", SubjectID: nodeID.String(), Action: "game_mode.ended",
 		Payload: map[string]any{"host": hostname, "vmids": vmidList(cur.Vmids), "started": start}}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 	return jobs, nil
 }

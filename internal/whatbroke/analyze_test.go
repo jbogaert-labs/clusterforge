@@ -186,7 +186,7 @@ func TestAnalyzeHostOffline(t *testing.T) {
 		audit.Subject{Type: "proxmox", ID: f.conn.String(), Name: "lab"}, nil, nil, nil,
 		map[string]any{"name": "lab", "host": "pve1", "from": "online", "to": "offline"})
 	elsewhere := f.change(f.db1, t0.Add(-3*time.Minute), journal.SourceAgent,
-		journal.Entry{Kind: journal.KindLogin, Subject: "jonas", Action: "login"}, nil)
+		journal.Entry{Kind: journal.KindLogin, Subject: "morgan", Action: "login"}, nil)
 	in := Input{
 		Started: t0,
 		Subjects: []Subject{

@@ -1,5 +1,5 @@
 -- +goose Up
--- Plugins (regel Jonas 6/12): elke functie die niet tot de kern hoort, is
+-- Plugins: elke functie die niet tot de kern hoort, is
 -- een plugin die aan of uit staat. Zonder rij geldt de standaard uit de
 -- catalogus (internal/plugins), zodat een bestaande installatie na de
 -- update hetzelfde blijft werken.

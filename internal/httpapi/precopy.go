@@ -7,7 +7,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/precopy"
 )
 
-// Plugin veiligheidskopie (Jonas 7/12): de vinkjes Snapshot vooraf en Dump
+// Plugin veiligheidskopie: de vinkjes Snapshot vooraf en Dump
 // vooraf bij Bijwerken, en de kopieën die genomen zijn.
 
 // precopyOn: de server heeft de veiligheidskopie en de plugin staat aan.

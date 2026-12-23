@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { Job } from "./proxmox";
+import type { components } from "./api/schema";
 import { tr } from "@/lib/tr";
 
 // Fase 35: diensten publiceren via Nginx Proxy Manager en beschermen met
@@ -102,6 +103,11 @@ export type PublishHost = {
   typo_domains?: string[];
   advanced_fix?: { old: string; new: string; why: string }[];
   themed?: boolean;
+  // The host blocks visitors with a CrowdSec ban by their real address.
+  edge_block?: boolean;
+  // NPM options of ClusterForge, and those the own Advanced sets by hand.
+  options?: PublishHostOptions;
+  manual_options?: Record<string, string>;
   css?: string;
   css_set?: string;
   // Testlijst 3: wat het doel zelf antwoordde, en "opruimen?" als het dood is.
@@ -241,6 +247,7 @@ export type PublishActionKind =
   | "restore"
   | "rename"
   | "theme_many"
+  | "options"
   | "ak_repair"
   | "move_address"
   | "delete_dead"
@@ -253,7 +260,8 @@ export type PublishActionKind =
   | "ak_disable"
   | "restore_disabled"
   | "purge_disabled"
-  | "drop_fallback";
+  | "drop_fallback"
+  | "edge_block";
 
 export type PublishAction = {
   action: PublishActionKind;
@@ -272,6 +280,8 @@ export type PublishAction = {
   authentik_group?: string;
   confirm?: string;
   hosts?: number[];
+  // edge_block: on or off.
+  on?: boolean;
   net?: string;
   old_domain?: string;
   new_domain?: string;
@@ -288,6 +298,20 @@ export type PublishAction = {
   ak_slug?: string;
   ak_provider?: number;
   disabled_id?: string;
+  options?: PublishHostOptions;
+};
+
+// NPM options per publication (server-level nginx in a block of ClusterForge).
+export type PublishHostOptions = {
+  gzip?: boolean;
+  max_body?: string;
+  connect_timeout?: number;
+  read_timeout?: number;
+  send_timeout?: number;
+  allow_only?: string[];
+  security_headers?: boolean;
+  frame_ancestors?: string;
+  permissions?: string;
 };
 
 // Een wijziging die ClusterForge aan een proxy host deed (testlijst 2, 1.1).
@@ -889,5 +913,15 @@ export function useTestCssthema() {
   return useMutation({
     mutationFn: async (body: { url: string; api_key: string }) =>
       unwrap(await api.POST("/publish/cssthema/test", { body: body as unknown as Body })) as unknown as CssthemaTest,
+  });
+}
+
+export type PublishReach = components["schemas"]["PublishReach"];
+
+/** Test the target of a host from every NPM node (changes nothing). */
+export function useReachPublishHost() {
+  return useMutation({
+    mutationFn: async (hostId: number) =>
+      unwrap(await api.POST("/publish/hosts/{hostId}/reach", { params: { path: { hostId } } })),
   });
 }

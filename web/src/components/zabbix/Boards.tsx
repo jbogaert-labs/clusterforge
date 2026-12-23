@@ -68,7 +68,7 @@ export function emptyPanel(type: PanelType = "graph"): ZabbixPanel {
 }
 
 // usesHostChoice: een paneel met een item-key volgt de host die bovenaan
-// het dashboard gekozen is (Jonas 1/12, punt 2; zoals een variabele in
+// het dashboard gekozen is (zoals een variabele in
 // Grafana). Een tabel toont de key over alle hosts en telt niet mee.
 export function usesHostChoice(panels: ZabbixPanel[]) {
   return panels.some((p) => (p.type === "problems" ? p.hostid === chosenHost : p.type !== "table" && p.items.some((i) => !!i.key)));
@@ -897,7 +897,7 @@ export function useBoardActions(onOpen: (id: string | null) => void) {
   };
 }
 
-// --- sjablonen (Jonas 1/12, punt 2) ------------------------------------------------------
+// --- sjablonen ------------------------------------------------------
 
 export type BoardTemplate = { key: string; label: string; description: string; board: ZabbixDashboardInput };
 

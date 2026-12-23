@@ -86,6 +86,22 @@ cd /opt/clusterforge && sudo docker compose exec server clusterforge-server admi
 
 Open `http://<deze machine>:8080` en meld je aan. Een beheerdersaccount stelt bij de eerste aanmelding tweestapsverificatie in (een authenticator-app).
 
+### Buitengesloten?
+
+Op de aanmeldpagina geeft *Wachtwoord vergeten of kan niet inloggen?* een herstelcode. Maak er op de server een tijdelijk wachtwoord van:
+
+```sh
+cd /opt/clusterforge && sudo docker compose exec server clusterforge-server user reset <herstelcode>
+```
+
+Is de aanmeldpagina zelf niet bereikbaar, herstel het account dan op naam:
+
+```sh
+cd /opt/clusterforge && sudo docker compose exec server clusterforge-server user reset -user admin
+```
+
+Het tijdelijke wachtwoord werkt één keer. Bij de volgende aanmelding kies je een nieuw wachtwoord en stel je tweestapsverificatie opnieuw in. `clusterforge-server user list` toont de accounts.
+
 !!! warning "Bewaar je hoofdsleutel"
     `CF_MASTER_KEY` in `.env` versleutelt de opgeslagen geheimen (Proxmox-token, Git-tokens, ...). Bewaar een kopie buiten de machine. Zonder moet je die geheimen opnieuw invullen.
 

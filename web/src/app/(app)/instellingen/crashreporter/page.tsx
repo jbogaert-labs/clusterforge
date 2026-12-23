@@ -23,7 +23,7 @@ import { useLocale, useT } from "@/lib/i18n";
 import { useIsAdmin } from "@/lib/inventory";
 import { fmtLocale } from "@/lib/tr";
 
-// Instellingen → Crashreporter (Jonas 19/12): fouten, panics en harde
+// Instellingen → Crashreporter: fouten, panics en harde
 // crashes van de server bekijken, de reporter opzetten, een rapport
 // exporteren en een bug melden op GitHub. Er gaat niets vanzelf naar
 // buiten; de beheerder kijkt alles na op GitHub voor hij verstuurt.

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestLokaleAIPlugin (Jonas 13/12): de plugin lokale-ai staat standaard uit.
+// TestLokaleAIPlugin: de plugin lokale-ai staat standaard uit.
 // Dan is de template weg uit de lijst, weigert een uitrol ermee en bestaat
 // de API niet. Aan: de template staat erbij en een geheim komt nooit terug,
 // alleen de laatste 4 tekens.

@@ -12,7 +12,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/seaweedcheck"
 )
 
-// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, Jonas 8/12); de
+// Kapotte bestanden in SeaweedFS (plugin seaweed-controle); de
 // pagina is web/src/app/(app)/back-ups/seaweed.
 
 func (s *Server) GetSeaweedCheck(w http.ResponseWriter, r *http.Request) {

@@ -3,7 +3,7 @@
 import { askConfirm } from "@/components/Confirm";
 import { Modal } from "@/components/Modal";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ago } from "@/components/inventory/bits";
 import { CopyBlock } from "@/components/inventory/InstallAgent";
 import {
@@ -392,7 +392,7 @@ function TokenList({ items }: { items: ApiToken[] }) {
   );
 }
 
-// AI-API (plugin ai, Jonas 7/12): drie niveaus, elk een vaste set scopes.
+// AI-API (plugin ai): drie niveaus, elk een vaste set scopes.
 // Een AI-token geldt altijd voor alle clusters (de AI leest het geheel).
 const aiPresets = {
   "ai-read": ["ai.read"],
@@ -538,8 +538,14 @@ function EditToken({
   const [rate, setRate] = useState<"normal" | "high">(token.rate ?? "normal");
   const [error, setError] = useState<string | null>(null);
 
+  // One request at a time: a double click comes before the button is
+  // disabled by the next render.
+  const busy = useRef(false);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy.current) return;
+    busy.current = true;
     setError(null);
     try {
       await update.mutateAsync({
@@ -651,9 +657,9 @@ function EditToken({
   );
 }
 
-// Testlijst 3, N22: een nieuw token blijft staan (ook na een andere pagina,
-// in dezelfde tab) tot je "Ik heb het gekopieerd" aanklikt.
-const pendingKey = "cf-api-token-pending";
+// A new token stays visible until "I have copied it" is clicked, also after
+// moving to another page in the same tab. It is kept in memory only, never
+// in browser storage, so it is gone after a reload.
 type Pending = {
   token: string;
   picked: string[];
@@ -661,21 +667,19 @@ type Pending = {
   ai?: boolean;
 };
 
+let pendingToken: Pending | null = null;
+
 function readPending(): Pending | null {
-  try {
-    const raw = window.sessionStorage.getItem(pendingKey);
-    return raw ? (JSON.parse(raw) as Pending) : null;
-  } catch {
-    return null;
-  }
+  return pendingToken;
 }
 
 function writePending(p: Pending | null) {
+  pendingToken = p;
   try {
-    if (p) window.sessionStorage.setItem(pendingKey, JSON.stringify(p));
-    else window.sessionStorage.removeItem(pendingKey);
+    // Older versions kept the token in session storage: remove it.
+    window.sessionStorage.removeItem("cf-api-token-pending");
   } catch {
-    // Zonder opslag blijft het token alleen op deze pagina staan.
+    // No storage: nothing to remove.
   }
 }
 
@@ -710,8 +714,14 @@ function CreateToken({
   const [error, setError] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(pending?.token ?? null);
 
+  // One request at a time: a double click comes before the button is
+  // disabled by the next render.
+  const busy = useRef(false);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy.current) return;
+    busy.current = true;
     setError(null);
     try {
       const res = await create.mutateAsync({
@@ -732,6 +742,8 @@ function CreateToken({
       setError(
         err instanceof ApiError ? err.message : tr("common.er_ging_iets_mis"),
       );
+    } finally {
+      busy.current = false;
     }
   }
 
@@ -822,13 +834,15 @@ function CreateToken({
                 ? tr("c.settings.apitokenscard.monitor_send_hint", { origin })
                 : scope === "monitor.bi"
                   ? tr("c.settings.apitokenscard.monitor_bi_hint", { origin })
-                : isMonScope(scope)
-                  ? tr("c.settings.apitokenscard.monitor_api_hint", { origin })
-                  : isAiScope(scope)
-                    ? aiHint
-                    : tr(
-                        "c.settings.apitokenscard.least_privilege_een_token_voor",
-                      )
+                  : isMonScope(scope)
+                    ? tr("c.settings.apitokenscard.monitor_api_hint", {
+                        origin,
+                      })
+                    : isAiScope(scope)
+                      ? aiHint
+                      : tr(
+                          "c.settings.apitokenscard.least_privilege_een_token_voor",
+                        )
         }
       >
         <Select

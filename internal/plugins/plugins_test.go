@@ -254,6 +254,6 @@ func TestTemplateOwner(t *testing.T) {
 	}
 	p, _ := Find("modlab")
 	if p.Default {
-		t.Fatal("de plugin modlab staat standaard uit (plugin-regel Jonas)")
+		t.Fatal("de plugin modlab staat standaard uit (plugin-regel Morgan)")
 	}
 }

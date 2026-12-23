@@ -48,7 +48,7 @@ func (w *Writer) Write(ctx context.Context, q *store.Queries, e Event) error {
 	}
 	payload, err := encodePayload(e.Payload, OriginFrom(ctx))
 	if err != nil {
-		w.log.ErrorContext(ctx, "event schrijven mislukt", "action", e.Action, "err", err)
+		w.log.ErrorContext(ctx, "writing an event failed", "action", e.Action, "err", err)
 		return err
 	}
 	err = q.InsertEvent(ctx, store.InsertEventParams{
@@ -61,7 +61,7 @@ func (w *Writer) Write(ctx context.Context, q *store.Queries, e Event) error {
 		Payload:     payload,
 	})
 	if err != nil {
-		w.log.ErrorContext(ctx, "event schrijven mislukt", "action", e.Action, "err", err)
+		w.log.ErrorContext(ctx, "writing an event failed", "action", e.Action, "err", err)
 	}
 	return err
 }

@@ -342,7 +342,7 @@ export function useDryRunCronSync() {
 
 // rsyncOf herkent een rsync van een map naar een map op een andere node,
 // zoals rsync -a --delete /srv/data/ root@nc2:/srv/data/. Welke nodes het
-// doel zijn, zegt het cluster; dat kiest Jonas in het formulier.
+// doel zijn, zegt het cluster; dat kiest de beheerder in het formulier.
 export function rsyncOf(command: string): ManagedCronSyncInput | null {
   const words = command.trim().split(/\s+/);
   const i = words.findIndex((w) => (w.split("/").pop() ?? "") === "rsync");

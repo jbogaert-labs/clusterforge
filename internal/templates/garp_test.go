@@ -72,7 +72,7 @@ func TestGARPAllTemplates(t *testing.T) {
 		tpl, _ := Latest(name)
 		in := map[string]any{"vip": "10.0.30.100", "vrid": 61, "auth_pass": "geheim12"}
 		if name == "generic" {
-			in["image"], in["port"], in["container_port"], in["health_path"] = "ghcr.io/jonas/app:1.4.2", 8080, 3000, "/health"
+			in["image"], in["port"], in["container_port"], in["health_path"] = "ghcr.io/morgan/app:1.4.2", 8080, 3000, "/health"
 		}
 		steps, _ := render(t, tpl, in)
 		i := slices.IndexFunc(steps, func(s Step) bool { return s.File != nil && s.File.Path == KeepalivedConf })

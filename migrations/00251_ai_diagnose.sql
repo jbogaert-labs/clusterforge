@@ -1,5 +1,5 @@
 -- +goose Up
--- Plugin ai-diagnose (Jonas 13/12): een diagnose van het hele systeem met
+-- Plugin ai-diagnose: een diagnose van het hele systeem met
 -- bevindingen in vijf ernstniveaus (info, laag, middel, hoog, kritiek), per
 -- bevinding een fix met het exacte commando of de diff en een Ja/Nee-knop.
 -- De AI leest alleen; een fix gebeurt pas na Ja, als gewone taak, met een

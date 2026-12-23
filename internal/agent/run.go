@@ -74,6 +74,9 @@ type Agent struct {
 	// container met image nginx-proxy-manager, cf-npm eerst). Voor tests.
 	NPMSnapshotDir string
 	NPMContainer   string
+	// EdgeNPM gives the NPM container and its data directory for the
+	// block file (crowdsec_edge.go); nil looks it up. For tests.
+	EdgeNPM func(ctx context.Context) (container, dataDir string, err error)
 	// DumpDir is de map met de dumps van de databases; leeg is
 	// protocol.DBDumpDir. Tests gebruiken een map.
 	DumpDir string

@@ -96,7 +96,7 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, bus Com
 // Run controleert tot ctx afloopt.
 func (s *Service) Run(ctx context.Context) {
 	if s.Interval <= 0 {
-		s.log.Info("driftcontrole op de achtergrond staat uit (CF_DRIFT_INTERVAL=0)")
+		s.log.Info("background drift check is off (CF_DRIFT_INTERVAL=0)")
 		return
 	}
 	s.mu.Lock()
@@ -130,7 +130,7 @@ func (s *Service) Run(ctx context.Context) {
 		}
 		wait = s.Interval
 		if err := s.Kick(ctx, nil); err != nil && ctx.Err() == nil {
-			s.log.Error("driftcontrole plannen mislukt", "err", err)
+			s.log.Error("scheduling the drift check failed", "err", err)
 		}
 	}
 }
@@ -206,7 +206,7 @@ func (s *Service) scheduled(ctx context.Context, w work) {
 	if obs.status == InSync || obs.status == Drift {
 		prev, err := s.q.GetDriftCheck(ctx, n.ID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			s.log.Error("driftcontrole lezen mislukt", "node", n.Hostname, "err", err)
+			s.log.Error("reading the drift check failed", "node", n.Hostname, "err", err)
 			return
 		}
 		prevKeys := lastKeys(prev)
@@ -226,7 +226,7 @@ func (s *Service) scheduled(ctx context.Context, w work) {
 		}
 	}
 	if err := s.save(ctx, n, obs); err != nil && ctx.Err() == nil {
-		s.log.Error("driftcontrole opslaan mislukt", "node", n.Hostname, "err", err)
+		s.log.Error("saving the drift check failed", "node", n.Hostname, "err", err)
 	}
 }
 

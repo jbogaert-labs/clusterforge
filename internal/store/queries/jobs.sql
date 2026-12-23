@@ -37,6 +37,14 @@ WHERE id = (
 )
 RETURNING *;
 
+-- name: UnclaimJob :exec
+-- Undoes a claim that came in as the server stopped: the task waits again
+-- as if it was never taken, so the attempt does not count.
+UPDATE jobs
+SET status = 'queued', attempts = attempts - 1,
+    started_at = CASE WHEN attempts = 1 THEN NULL ELSE started_at END
+WHERE id = @id AND attempts = @attempts AND status = 'running';
+
 -- name: JobHeartbeat :one
 -- attempts is het slot: een poging die is overgenomen, ziet geen rij meer.
 UPDATE jobs SET heartbeat_at = now() WHERE id = @id AND attempts = @attempts AND status = 'running' RETURNING cancel_requested;

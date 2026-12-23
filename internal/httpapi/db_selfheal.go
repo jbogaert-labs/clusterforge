@@ -14,7 +14,7 @@ import (
 )
 
 // GetDbSelfHeal: hoe ClusterForge een vastgelopen MariaDB in dit cluster
-// behandelt (opdracht Jonas 1/12).
+// behandelt.
 func (s *Server) GetDbSelfHeal(w http.ResponseWriter, r *http.Request, clusterID uuid.UUID) {
 	ctx := r.Context()
 	var exists bool

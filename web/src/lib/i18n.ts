@@ -9,7 +9,7 @@ import { dictionaries, initialLocale, setCurrentLocale, storageKey, translate, t
 
 export { dictionaries, tr, translate, type Vars } from "@/lib/tr";
 
-// Meertaligheid (Jonas 13/12). Elke tekst staat in een vertaalbestand
+// Meertaligheid. Elke tekst staat in een vertaalbestand
 // (src/locales/<taal>.json, platte sleutels); de code gebruikt alleen
 // sleutels: t("about.title"). Een taal erbij = een bestand erbij, hier in
 // dictionaries en in internal/locale (Available) op de server.

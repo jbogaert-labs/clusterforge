@@ -669,7 +669,7 @@ export type SdnVnet = { vnet: string; zone: string; tag?: number; alias?: string
 export type SdnSubnet = { subnet: string; cidr?: string; gateway?: string; snat?: number; vnet?: string; state?: string };
 
 // isGatewayAddress zegt of een IPv4-adres op .1-.3 van een /24 valt: daar
-// staan bij Jonas de CARP-VIP en de twee firewalls.
+// staan doorgaans de CARP-VIP en de twee firewalls.
 export function isGatewayAddress(cidr?: string) {
   const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)\/(\d+)$/.exec(cidr ?? "");
   return !!m && Number(m[5]) >= 24 && ["1", "2", "3"].includes(m[4]);

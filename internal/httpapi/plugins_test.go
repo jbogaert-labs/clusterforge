@@ -11,7 +11,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
-// Regel Jonas 6/12: elke functie buiten de kern is een plugin die je aan- en
+// elke functie buiten de kern is een plugin die je aan- en
 // uitzet; uit = zijn API geeft 404 plugin_off, de gegevens blijven.
 func TestPlugins(t *testing.T) {
 	e, c := adminClient(t)

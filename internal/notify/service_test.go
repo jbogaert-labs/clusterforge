@@ -316,8 +316,8 @@ func TestZabbixMessage(t *testing.T) {
 func TestEscalatedMessage(t *testing.T) {
 	s := &Service{}
 	m, ok := s.message(context.Background(), Rules{Link: "https://cf"}, audit.Entry{Action: "zabbix.problem_escalated", Payload: map[string]any{
-		"eventid": "9", "name": "Disk full", "host": "db1", "by": "jonas", "note": "kan iemand kijken?"}}, map[string]string{})
-	if !ok || m.Title != "Geëscaleerd: Disk full" || m.Level != "critical" || m.Body != "jonas vraagt hulp bij dit Zabbix-probleem op db1. kan iemand kijken?" {
+		"eventid": "9", "name": "Disk full", "host": "db1", "by": "morgan", "note": "kan iemand kijken?"}}, map[string]string{})
+	if !ok || m.Title != "Geëscaleerd: Disk full" || m.Level != "critical" || m.Body != "morgan vraagt hulp bij dit Zabbix-probleem op db1. kan iemand kijken?" {
 		t.Fatalf("%v %+v", ok, m)
 	}
 }
@@ -662,12 +662,12 @@ func TestLoginNewIPMessage(t *testing.T) {
 	s := &Service{}
 	r := Rules{Failures: true, Link: "https://cf"}
 	m, ok := s.message(context.Background(), r, audit.Entry{Action: "auth.login_new_ip",
-		Payload: map[string]any{"username": "jonas", "ip": "203.0.113.5", "first": false}}, nil)
-	if !ok || m.Title != "Login vanaf een nieuw adres: jonas" || !strings.Contains(m.Body, "203.0.113.5") || m.Link != "https://cf/logboek?category=security" {
+		Payload: map[string]any{"username": "morgan", "ip": "203.0.113.5", "first": false}}, nil)
+	if !ok || m.Title != "Login vanaf een nieuw adres: morgan" || !strings.Contains(m.Body, "203.0.113.5") || m.Link != "https://cf/logboek?category=security" {
 		t.Fatalf("%v %+v", ok, m)
 	}
 	if _, ok := s.message(context.Background(), r, audit.Entry{Action: "auth.login_new_ip",
-		Payload: map[string]any{"username": "jonas", "ip": "203.0.113.5", "first": true}}, nil); ok {
+		Payload: map[string]any{"username": "morgan", "ip": "203.0.113.5", "first": true}}, nil); ok {
 		t.Fatal("eerste login gaf een melding")
 	}
 	if !slices.Contains(FailureActions, "auth.login_new_ip") {

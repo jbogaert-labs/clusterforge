@@ -1,4 +1,4 @@
-// Package capacity is de capaciteitsplanning (backlog 4, idee van Jonas):
+// Package capacity is de capaciteitsplanning (backlog 4):
 // elke dag de bezetting van de bestandssystemen van de nodes en van de
 // Proxmox-opslag, en per schijf de trend: hoeveel groeit hij per week en
 // wanneer zit hij vol. Wat binnen het gekozen aantal weken vol zit, komt
@@ -115,7 +115,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Collect(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("capaciteit meten mislukt", "err", err)
+			s.log.Warn("measuring capacity failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -198,11 +198,11 @@ func (s *Service) Collect(ctx context.Context) error {
 	day := s.Now().Format("2006-01-02")
 	if s.PBS != nil {
 		if err := s.collectExt(ctx, KindPBS, s.PBS); err != nil {
-			s.log.Warn("PBS-datastores meten mislukt", "err", err)
+			s.log.Warn("measuring PBS datastores failed", "err", err)
 		}
 	}
 	if err := s.collectHosts(ctx); err != nil {
-		s.log.Warn("geheugen en CPU van de Proxmox-hosts meten mislukt", "err", err)
+		s.log.Warn("measuring memory and CPU of the Proxmox hosts failed", "err", err)
 	}
 	for _, x := range all {
 		if _, err := s.pool.Exec(ctx, `INSERT INTO capacity_history (kind, key, day, label, location, href, used_bytes, size_bytes)

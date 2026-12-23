@@ -11,14 +11,14 @@ import (
 // startte (geen automatische taken), en op status.
 func TestListJobsFilter(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	e.createUser("piet", "een-lang-wachtwoord", store.UserRoleAdmin)
 	c := e.client()
-	c.login("jonas", "een-lang-wachtwoord", "")
+	c.login("morgan", "een-lang-wachtwoord", "")
 	ctx := context.Background()
 	if _, err := e.pool.Exec(ctx, `INSERT INTO jobs (kind, title, status, requested_by) VALUES
-		('x', 'mijn gelukt', 'succeeded', (SELECT id FROM users WHERE username = 'jonas')),
-		('x', 'mijn mislukt', 'failed', (SELECT id FROM users WHERE username = 'jonas')),
+		('x', 'mijn gelukt', 'succeeded', (SELECT id FROM users WHERE username = 'morgan')),
+		('x', 'mijn mislukt', 'failed', (SELECT id FROM users WHERE username = 'morgan')),
 		('x', 'van piet', 'failed', (SELECT id FROM users WHERE username = 'piet')),
 		('firewall.apply', 'Firewall toepassen', 'succeeded', NULL),
 		('firewall.apply', 'Firewall toepassen', 'failed', NULL)`); err != nil {

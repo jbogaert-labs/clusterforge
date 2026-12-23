@@ -1022,6 +1022,18 @@ type CrowdsecDecision struct {
 	FirstSeen  time.Time
 }
 
+type CrowdsecEdgeNode struct {
+	NodeID    uuid.UUID
+	State     string
+	Detail    string
+	Ready     bool
+	Own       int32
+	Lists     int32
+	Dropped   int32
+	WrittenAt *time.Time
+	CheckedAt time.Time
+}
+
 type CrowdsecList struct {
 	ID             uuid.UUID
 	Slug           string
@@ -1128,6 +1140,7 @@ type CrowdsecSetting struct {
 	NotifyEnc      []byte
 	NotifyKeyID    string
 	ConsoleOff     bool
+	EdgeEnabled    bool
 }
 
 type CrowdsecShared struct {
@@ -1766,6 +1779,16 @@ type Job struct {
 	GatesSkippedAt  *time.Time
 }
 
+type JobRetentionSetting struct {
+	ID          int32
+	KeepDays    int32
+	StartAfter  time.Time
+	LastRunAt   *time.Time
+	LastRemoved int64
+	UpdatedAt   time.Time
+	UpdatedBy   *uuid.UUID
+}
+
 type JobStep struct {
 	JobID      uuid.UUID
 	Seq        int32
@@ -1977,6 +2000,7 @@ type MonActionRun struct {
 	LastSent     *time.Time
 	SentChannels []string
 	SentAll      bool
+	StartedAt    *time.Time
 }
 
 type MonAgentKey struct {
@@ -2017,6 +2041,12 @@ type MonBiExportFile struct {
 	Rows       int32
 	Size       int32
 	Content    []byte
+}
+
+type MonClosedTrigger struct {
+	TriggerID uuid.UUID
+	SubjectID uuid.UUID
+	ClosedAt  time.Time
 }
 
 type MonDashboard struct {

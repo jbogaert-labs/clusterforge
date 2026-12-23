@@ -76,6 +76,9 @@ type Action struct {
 	// Hosts zijn de hosts bij ActRename; leeg is alle beheerde hosts onder
 	// het oude domein.
 	Hosts []int `json:"hosts,omitempty"`
+	// Options are the NPM options at ActOptions, and at ActPublish to
+	// replace the defaults for a new host (gzip on).
+	Options *HostOptions `json:"options,omitempty"`
 	// OldDomain en NewDomain bij ActRename.
 	OldDomain string `json:"old_domain,omitempty"`
 	NewDomain string `json:"new_domain,omitempty"`
@@ -103,6 +106,8 @@ type Action struct {
 	AKSlug     string   `json:"ak_slug,omitempty"`
 	AKProvider int      `json:"ak_provider,omitempty"`
 	DisabledID string   `json:"disabled_id,omitempty"`
+	// On bij ActEdgeBlock: aan of uit.
+	On *bool `json:"on,omitempty"`
 }
 
 // Plan is wat een actie zou doen, voor het voorbeeldscherm en de taak.
@@ -672,8 +677,16 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 			return Plan{}, err
 		}
 		akNeeded = true
+	case ActOptions:
+		if err := s.planOptions(npm, a, &p); err != nil {
+			return Plan{}, err
+		}
 	case ActThemeMany:
 		if err := s.planThemeMany(ctx, st, npm, managed, a, &p); err != nil {
+			return Plan{}, err
+		}
+	case ActEdgeBlock:
+		if err := s.planEdgeBlock(ctx, npm, managed, a, &p); err != nil {
 			return Plan{}, err
 		}
 	case ActMoveAddress:
@@ -707,6 +720,12 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 		if err := s.addAppLines(ctx, byID, &p); err != nil {
 			return Plan{}, err
 		}
+		if a.Action != ActEdgeBlock {
+			keepEdge(byID, &p)
+		}
+	}
+	if a.Action != ActRevert && a.Action != ActRestoreDisabled && a.Action != ActOptions {
+		keepOptions(byID, &p)
 	}
 	if akNeeded {
 		if _, err := s.akNode(ctx, st); err != nil {
@@ -746,6 +765,18 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 	if innerPlan(ctx) {
 		// Een regel van een scan: de algemene regels komen in het plan van de scan.
 		return p, nil
+	}
+	// Which connection every NPM node needs for a new or changed target.
+	if nodes, err := s.npmNodes(ctx, st); err == nil && len(nodes) > 1 {
+		for _, ph := range p.Hosts {
+			host, ok := ph.Body["forward_host"].(string)
+			if ph.Delete || !ok {
+				continue
+			}
+			if line := reachNeed(nodes, ph.Domain, host, toInt(ph.Body["forward_port"])); line != "" {
+				p.Lines = append(p.Lines, line)
+			}
+		}
 	}
 	p.Lines = append(p.Lines, "Vooraf en achteraf: HTTP-code en titel van de pagina vergelijken; toont de host daarna een andere app, dan gaat hij terug")
 	p.Lines = append([]string{fmt.Sprintf("Kopie van de NPM-database en nginx-config op %s", node.Hostname)}, p.Lines...)
@@ -947,6 +978,22 @@ func (s *Service) planPublish(ctx context.Context, st Settings, npm *NPMRead, ta
 		ph.Advanced = own
 		lines = append(lines, "Eigen Advanced (nginx) meegegeven")
 	}
+	opts := s.newHostOptions(ctx, name)
+	if a.Options != nil {
+		opts = *a.Options
+		if err := opts.Validate(); err != nil {
+			return PlannedHost{}, nil, nil, err
+		}
+	}
+	if !opts.Empty() {
+		if adv, _ := body["advanced_config"].(string); true {
+			body["advanced_config"] = withOptions(adv, opts)
+		}
+		if ph.Advanced != "" {
+			ph.Advanced = withOptions(ph.Advanced, opts)
+		}
+		lines = append(lines, fmt.Sprintf("NPM-opties: %s", opts.Summary()))
+	}
 	if protect {
 		if !st.AuthentikLinked() {
 			warns = append(warns, "Authentik is niet gekoppeld: de host komt er zonder login")
@@ -1132,7 +1179,7 @@ func (s *Service) runApply(ctx context.Context, j *jobs.Job) error {
 			return err
 		}
 	}
-	if p.Action.Action == ActScan || (p.Action.Action == ActRetargetMany || p.Action.Action == ActThemeMany || p.Action.Action == ActAKRepair || p.Action.Action == ActMoveAddress || p.Action.Action == ActDeleteDead) && len(p.Plan.Hosts) > 1 {
+	if p.Action.Action == ActScan || (p.Action.Action == ActRetargetMany || p.Action.Action == ActThemeMany || p.Action.Action == ActOptions || p.Action.Action == ActEdgeBlock || p.Action.Action == ActAKRepair || p.Action.Action == ActMoveAddress || p.Action.Action == ActDeleteDead) && len(p.Plan.Hosts) > 1 {
 		return s.runMany(ctx, j, st, node, snapshot, p)
 	}
 	for i := range p.Plan.Hosts {
@@ -1466,6 +1513,8 @@ func (s *Service) verify(ctx context.Context, step *jobs.Step, st Settings, node
 	if h != nil && h.ForwardHost != "" && h.ForwardPort > 0 {
 		if msg := s.checkTargetFrom(ctx, step, node, h.ForwardScheme, h.ForwardHost, h.ForwardPort); msg != "" {
 			failed = append(failed, msg)
+		} else {
+			s.checkReachOthers(ctx, step, st, node, h.ForwardScheme, h.ForwardHost, h.ForwardPort)
 		}
 	}
 	if len(failed) > 0 {
@@ -1622,11 +1671,11 @@ func (s *Service) rollback(ctx context.Context, step *jobs.Step, st Settings, no
 // remember werkt publish_hosts bij na een geslaagde wijziging.
 func (s *Service) remember(ctx context.Context, j *jobs.Job, st Settings, node nodeRow, a Action, hostID int, created bool, ph *PlannedHost, ak akCreated) error {
 	if err := s.recordChange(ctx, j, a, hostID, created, ph); err != nil {
-		s.log.Warn("publicatie: wijziging niet onthouden", "host", hostID, "err", err)
+		s.log.Warn("publishing: change not recorded", "host", hostID, "err", err)
 	}
 	if ph.Owner != nil {
 		if err := s.saveOwner(ctx, ph.Domain, *ph.Owner, j.RequestedBy); err != nil {
-			s.log.Warn("publicatie: eigenaar niet onthouden", "domain", ph.Domain, "err", err)
+			s.log.Warn("publishing: owner not recorded", "domain", ph.Domain, "err", err)
 		}
 	}
 	if ph.Delete {

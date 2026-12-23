@@ -208,7 +208,7 @@ func (s *Service) ProxyKeyAuth(nkey, connName, remote string) (string, bool) {
 		return name, true
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		s.log.Warn("monitoring: proxysleutel opzoeken mislukt", "err", err)
+		s.log.Warn("monitoring: looking up the proxy key failed", "err", err)
 		return "", false
 	}
 	name, ok := strings.CutPrefix(connName, "cf-monproxy ")
@@ -253,7 +253,7 @@ func (s *Service) notePending(ctx context.Context, name, nkey, remote string) {
 		WHERE p.total < $4 AND p.here < $5
 		ON CONFLICT DO NOTHING`, name, nkey, host, maxPendingKeys, maxPendingPerAddress)
 	if err != nil {
-		s.log.Warn("monitoring: proxysleutel bewaren mislukt", "proxy", name, "err", err)
+		s.log.Warn("monitoring: saving the proxy key failed", "proxy", name, "err", err)
 		return
 	}
 	if tag.RowsAffected() > 0 {

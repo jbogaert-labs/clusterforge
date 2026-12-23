@@ -21,6 +21,11 @@ const CrowdSecEnrollSince = 31
 // loskoppelt (console_off) en bij poll de lijsten per tag meldt (fase 47).
 const CrowdSecListsSince = 57
 
+// CrowdSecEdgeSince is the first protocol version that writes the bans of
+// CrowdSec as a block file for Nginx Proxy Manager (op edge), so a proxy
+// host blocks by the real visitor address behind a CDN.
+const CrowdSecEdgeSince = 76
+
 // SubjectCrowdSec draagt de CrowdSec-verzoeken: cf.node.<id>.crowdsec.
 const SubjectCrowdSec = "crowdsec"
 
@@ -52,7 +57,65 @@ const (
 	// (cscli console disable --all) en herstart CrowdSec. De community-
 	// blocklist (CAPI) blijft.
 	CrowdSecOpConsoleOff = "console_off"
+	// CrowdSecOpEdge writes the active bans of this node as a geo file for
+	// the Nginx Proxy Manager that runs here (see CrowdSecEdge).
+	CrowdSecOpEdge = "edge"
 )
+
+// CrowdSecEdge asks a node with Nginx Proxy Manager to write the active
+// bans of its CrowdSec as a geo file, which proxy hosts use to block by the
+// real visitor address. The file never holds an address in Never, nor a
+// range wider than /16 (IPv4) or /32 (IPv6). A failed check of the file or
+// of nginx -t keeps the previous file.
+type CrowdSecEdge struct {
+	// Off empties the block list at once (the emergency switch).
+	Off bool `json:"off,omitempty"`
+	// Never are the addresses and networks that are never blocked: the
+	// whitelist (with the CDN ranges), the own nodes and special networks.
+	Never []string `json:"never"`
+	// OwnEvery and ListsEvery are the least time between two reloads for a
+	// change in the own detections and in the blocklists, in seconds.
+	OwnEvery   int `json:"own_every"`
+	ListsEvery int `json:"lists_every"`
+}
+
+// MaxCrowdSecEdgeNever is the largest number of entries in Never.
+const MaxCrowdSecEdgeNever = 2000
+
+// Validate checks the request.
+func (e CrowdSecEdge) Validate() error {
+	if len(e.Never) > MaxCrowdSecEdgeNever {
+		return fmt.Errorf("never has at most %d entries", MaxCrowdSecEdgeNever)
+	}
+	for _, v := range e.Never {
+		if _, _, err := ListValue(v); err != nil {
+			return err
+		}
+	}
+	if e.OwnEvery < 0 || e.ListsEvery < 0 {
+		return fmt.Errorf("negative interval")
+	}
+	return nil
+}
+
+// CrowdSecEdgeResult is the outcome of op edge.
+type CrowdSecEdgeResult struct {
+	// State is ok (written or unchanged), waiting (a change waits for its
+	// interval), skip (no Nginx Proxy Manager runs here) or error.
+	State  string `json:"state"`
+	Detail string `json:"detail,omitempty"`
+	// Ready: the http block that defines $cf_blocked is in place and
+	// nginx accepts it; only then may a proxy host use the variable.
+	Ready bool `json:"ready"`
+	// Own and Lists count the entries from own detections and from
+	// blocklists; Dropped the values that may never be blocked.
+	Own     int `json:"own"`
+	Lists   int `json:"lists"`
+	Dropped int `json:"dropped"`
+	// Reloaded: nginx was reloaded in this request.
+	Reloaded  bool      `json:"reloaded,omitempty"`
+	WrittenAt time.Time `json:"written_at,omitzero"`
+}
 
 // MaxCrowdSecListChunk is het grootste aantal waarden per list_import.
 const MaxCrowdSecListChunk = 5000
@@ -134,7 +197,8 @@ type CrowdSecRequest struct {
 	Enroll *CrowdSecEnroll    `json:"enroll,omitempty"`
 	List   *CrowdSecListChunk `json:"list,omitempty"`
 	// Drop hoort bij list_drop: de tags die weg moeten.
-	Drop []string `json:"drop,omitempty"`
+	Drop []string      `json:"drop,omitempty"`
+	Edge *CrowdSecEdge `json:"edge,omitempty"`
 }
 
 // CrowdSecEnroll meldt een node aan bij de CrowdSec Console.
@@ -222,7 +286,8 @@ type CrowdSecResponse struct {
 	Status *CrowdSecStatus `json:"status,omitempty"`
 	Poll   *CrowdSecPoll   `json:"poll,omitempty"`
 	// Count is bij decide het aantal gezette of verwijderde bans.
-	Count int `json:"count,omitempty"`
+	Count int                 `json:"count,omitempty"`
+	Edge  *CrowdSecEdgeResult `json:"edge,omitempty"`
 }
 
 // CrowdSecStatus is de stand van CrowdSec op een node.

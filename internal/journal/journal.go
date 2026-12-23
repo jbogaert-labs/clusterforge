@@ -140,7 +140,7 @@ func clean(s string, n int) string {
 
 var urlCreds = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://)[^\s/@:]+(:[^\s/@]*)?@`)
 
-// stripURLPassword maakt van http://jonas:geheim@host weer http://host.
+// stripURLPassword maakt van http://user:geheim@host weer http://host.
 func stripURLPassword(s string) string {
 	if !strings.Contains(s, "@") || !strings.Contains(s, "://") {
 		return s

@@ -130,7 +130,7 @@ func (n Node) Signals() Signals {
 	return s
 }
 
-// Config is wat Jonas voor de node koos.
+// Config is wat de beheerder voor de node koos.
 func (n Node) Config() NodeConfig {
 	return NodeConfig{Bouncer: n.Bouncer, Extra: n.ExtraProfiles, Disabled: n.DisabledProfiles}
 }

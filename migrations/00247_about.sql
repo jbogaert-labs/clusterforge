@@ -1,5 +1,5 @@
 -- +goose Up
--- Plugin over-updates (Jonas 13/12): pagina Instellingen → Over & updates
+-- Plugin over-updates: pagina Instellingen → Over & updates
 -- met de versie, nieuwe releases (GitHub Releases), de documentatie en een
 -- bescheiden koffielink. Niets is hardcoded: zonder release-URL kijkt
 -- ClusterForge nergens naar buiten (privacy, geen telemetrie).
@@ -23,7 +23,7 @@ CREATE TABLE about_settings (
     updated_at     timestamptz NOT NULL DEFAULT now()
 );
 
--- Meertaligheid (Jonas 13/12): de taal per gebruiker (leeg = de
+-- Meertaligheid: de taal per gebruiker (leeg = de
 -- standaardtaal) en de standaardtaal van de installatie. Een nieuwe
 -- installatie is Engels; een bestaande blijft Nederlands.
 CREATE TABLE user_prefs (

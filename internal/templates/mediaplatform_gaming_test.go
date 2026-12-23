@@ -99,7 +99,7 @@ esac
 	write(t, map[string]string{
 		media2 + "/oud/compose.yaml":   "services: {}\n",
 		media2 + "/oud/.env":           "LAN_ADDRESS=192.168.10.147\n",
-		media2 + "/oud/data/data.json": `{"users":[{"name":"jonas"}],"hosts":[{"address":"192.168.10.101"}]}`,
+		media2 + "/oud/data/data.json": `{"users":[{"name":"morgan"}],"hosts":[{"address":"192.168.10.101"}]}`,
 	})
 	if _, err := run2("klaar", "--check"); err == nil {
 		t.Fatal("klaar --check met een handmatige /opt/cf-moonlight")
@@ -126,7 +126,7 @@ esac
 	if out, err := run1("klaar"); err != nil || !strings.Contains(out, "draait op jbogaertmedia1") {
 		t.Fatalf("klaar op media1 met VIP: %v %s", err, out)
 	}
-	if b, _ := os.ReadFile(media1 + "/lokaal/data.json"); !strings.Contains(string(b), "jonas") {
+	if b, _ := os.ReadFile(media1 + "/lokaal/data.json"); !strings.Contains(string(b), "morgan") {
 		t.Fatalf("media1 haalde de data niet op: %q", b)
 	}
 	if b, _ := os.ReadFile(filepath.Join(media1, "log")); !strings.Contains(string(b), "docker compose -p cf-moonlight --project-directory "+media1+"/src/infra/gaming --env-file "+media1+"/gaming.env") {
@@ -166,7 +166,7 @@ esac
 	}
 
 	// Een nieuwe koppeling op media1: volg legt ze op SeaweedFS.
-	write(t, map[string]string{media1 + "/lokaal/data.json": `{"users":[{"name":"jonas"}],"hosts":[{"address":"192.168.10.101"},{"address":"192.168.10.120"}]}`})
+	write(t, map[string]string{media1 + "/lokaal/data.json": `{"users":[{"name":"morgan"}],"hosts":[{"address":"192.168.10.101"},{"address":"192.168.10.120"}]}`})
 	if _, err := run1("volg"); err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,7 @@
 -- Fase 36: apps voor de homepage-API v2. ClusterForge herkent apps zelf
 -- (internal/homeapps); deze tabel onthoudt wanneer een app voor het eerst
 -- en voor het laatst gezien is (zodat een verdwenen app nog 24 uur als
--- "weg?" op de homepage staat) en wat Jonas in de GUI bijstuurde.
+-- "weg?" op de homepage staat) en wat de beheerder in de GUI bijstuurde.
 CREATE TABLE home_apps (
     key          text PRIMARY KEY,
     name         text NOT NULL DEFAULT '',
@@ -16,7 +16,7 @@ CREATE TABLE home_apps (
     updated_at   timestamptz NOT NULL DEFAULT now()
 );
 
--- Webdiensten die Jonas bij "Twijfel" negeerde of tot app maakte.
+-- Webdiensten die de beheerder bij "Twijfel" negeerde of tot app maakte.
 CREATE TABLE home_app_doubts (
     service_key text PRIMARY KEY,
     -- ignore of app

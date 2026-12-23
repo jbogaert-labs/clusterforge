@@ -64,7 +64,7 @@ type Action = NonNullable<AttentionItem["actions"]>[number];
 export function AttentionCard() {
   const q = useAttention();
   const isAdmin = useMe().data?.user.role === "admin";
-  // Plugin ai (Jonas 7/12): de AI-assistent uitleg laten geven over een
+  // Plugin ai: de AI-assistent uitleg laten geven over een
   // regel. Alleen een link: de pagina laadt niets van de AI.
   const ai = usePluginOn("ai") && isAdmin;
   const items = q.data?.items ?? [];

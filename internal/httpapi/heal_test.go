@@ -61,7 +61,7 @@ func (h healView) codes() string {
 	return strings.Join(c, " ")
 }
 
-// healDB zet het databasecluster van Jonas van 18 oktober neer: drie
+// healDB zet het databasecluster van Morgan van 18 oktober neer: drie
 // Galera-nodes in lab met een config die nog naar de oude adressen
 // 192.168.0.190-192 wijst. db1 hangt (unit failed, mariadbd draait nog),
 // db2 staat stil, db3 draait zonder meerderheid.
@@ -280,7 +280,7 @@ func (d *healDB) heal(t *testing.T, e *testEnv, c *client, ready func(healView) 
 	return out
 }
 
-// TestHeal is de acceptatie van mijlpaal 1 van fase 7: bij Jonas' storing
+// TestHeal is de acceptatie van mijlpaal 1 van fase 7: bij Morgans storing
 // zegt Zelfherstel dat Galera de andere nodes op oude adressen zoekt, dat
 // MariaDB op db1 hangt en dat er geen Primary component is, met een plan dat
 // niet vanzelf mag omdat het de adressen wijzigt.
@@ -326,7 +326,7 @@ func TestHeal(t *testing.T) {
 }
 
 // TestHealRun is de acceptatie van mijlpaal 2 van fase 7: Nu herstellen op
-// Jonas' storing zet de Galera-adressen goed (met een kopie van de config),
+// Morgans storing zet de Galera-adressen goed (met een kopie van de config),
 // stopt het hangende mariadbd op db1, leest de posities, begint het cluster
 // op db1 dat de nieuwste data heeft, en laat db2 en db3 aansluiten tot alle
 // drie Synced zijn. Alleen een beheerder mag het, met het plan dat hij zag.
@@ -495,7 +495,7 @@ func TestHealRun(t *testing.T) {
 		t.Fatalf("niets te doen: %d", s)
 	}
 
-	// Een nieuwe stroomstoring: alles valt uit. Terwijl Jonas het plan
+	// Een nieuwe stroomstoring: alles valt uit. Terwijl Morgan het plan
 	// bekijkt, begint hij het cluster zelf op db3. Het herstel begint dan
 	// geen tweede cluster, maar laat db1 en db2 bij db3 aansluiten.
 	d.mu.Lock()

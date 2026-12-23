@@ -16,7 +16,7 @@ import (
 // Ollama is een kleine client voor de API van Ollama. Hij kent bewust
 // alleen lezen (/api/version, /api/tags, /api/ps) en antwoorden
 // (/api/chat): ClusterForge haalt, laadt, maakt of verwijdert nooit een
-// model (Jonas 7/12: "geen ander model laten inladen"; de box wordt elders
+// model ("geen ander model laten inladen"; de box wordt elders
 // beheerd). TestOllamaPaths bewaakt dat.
 type Ollama struct {
 	BaseURL string

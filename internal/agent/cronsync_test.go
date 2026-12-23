@@ -65,7 +65,7 @@ func TestSync(t *testing.T) {
 	source := &Agent{Root: srcRoot, Exec: func(context.Context, string, ...string) ([]byte, error) { return nil, nil }}
 	target := &Agent{Root: dstRoot, Exec: source.Exec}
 	writeTree(t, dstRoot, map[string]string{"/etc/ssh/ssh_host_ed25519_key.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOTe root@doel\n",
-		"/root/.ssh/authorized_keys": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEigen jonas@pc\n"}, 0o600)
+		"/root/.ssh/authorized_keys": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEigen morgan@pc\n"}, 0o600)
 
 	// De sleutels: de bron maakt de zijne, het doel geeft zijn hostsleutel.
 	keys := source.cronKeys(ctx, []string{src})
@@ -100,7 +100,7 @@ func TestSync(t *testing.T) {
 		t.Fatalf("doel: %+v", res)
 	}
 	auth, _ := os.ReadFile(filepath.Join(dstRoot, protocol.SyncAuthorizedKeys))
-	want := "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEigen jonas@pc\n" + protocol.SyncBlockBegin + "\n" +
+	want := "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEigen morgan@pc\n" + protocol.SyncBlockBegin + "\n" +
 		`restrict,from="10.0.0.185,192.0.2.1",command="/usr/local/bin/cf-agent sync-receive --from ` + nodeSrc + `" ` +
 		keys.Keys.PublicKey + " cf-sync-nc1\n" + protocol.SyncBlockEnd + "\n"
 	if string(auth) != want {
@@ -196,12 +196,12 @@ func TestSync(t *testing.T) {
 		t.Errorf("proefrun met mislukte voorbereiding: %+v", dry)
 	}
 
-	// Zonder syncs gaat het blok weg; de eigen sleutel van Jonas blijft.
+	// Zonder syncs gaat het blok weg; de eigen sleutel van Morgan blijft.
 	if res := target.cronApply(ctx, nil, nil); res.Error != "" {
 		t.Fatal(res.Error)
 	}
 	auth, _ = os.ReadFile(filepath.Join(dstRoot, protocol.SyncAuthorizedKeys))
-	if string(auth) != "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEigen jonas@pc\n" {
+	if string(auth) != "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEigen morgan@pc\n" {
 		t.Errorf("na het weghalen:\n%s", auth)
 	}
 }

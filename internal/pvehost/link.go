@@ -105,7 +105,7 @@ func (s *Service) LinkNode(ctx context.Context, nodeID uuid.UUID) (linked bool, 
 		return false, "", err
 	}
 	if s.log != nil {
-		s.log.Info("node aan zijn Proxmox-gast gekoppeld", "node", hostname, "vmid", m.Guest.VMID, "host", m.Host)
+		s.log.Info("node linked to its Proxmox guest", "node", hostname, "vmid", m.Guest.VMID, "host", m.Host)
 	}
 	return true, "", nil
 }

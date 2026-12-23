@@ -21,7 +21,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 )
 
-// De AI met het lokale model (plugin ai, Jonas 7/12): de assistent bij
+// De AI met het lokale model (plugin ai): de assistent bij
 // "Wat moet ik doen", de AI-scan, de voorstellen en het auditlog. Het werk
 // zelf zit in internal/aiops; hier de webinterface en het uitvoeren van een
 // bevestigde actie (aiExecute).

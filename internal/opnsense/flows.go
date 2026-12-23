@@ -38,7 +38,7 @@ func (s *Service) FlowsLoop(ctx context.Context) {
 		if time.Since(prune) > time.Hour {
 			prune = time.Now()
 			if _, err := s.pool.Exec(ctx, `DELETE FROM opnsense_flows WHERE hour < $1`, s.Now().Add(-FlowsKeep)); err != nil {
-				s.log.Warn("oude OPNsense-stromen opruimen mislukt", "err", err)
+				s.log.Warn("cleaning up old OPNsense flows failed", "err", err)
 			}
 		}
 	}
@@ -47,7 +47,7 @@ func (s *Service) FlowsLoop(ctx context.Context) {
 func (s *Service) collectFlows(ctx context.Context) {
 	fws, err := s.Firewalls(ctx)
 	if err != nil {
-		s.log.Warn("OPNsense-stromen: firewalls lezen mislukt", "err", err)
+		s.log.Warn("OPNsense flows: reading firewalls failed", "err", err)
 		return
 	}
 	for _, f := range fws {
@@ -55,7 +55,7 @@ func (s *Service) collectFlows(ctx context.Context) {
 			continue
 		}
 		if err := s.CollectFlows(ctx, f.NodeID); err != nil {
-			s.log.Debug("OPNsense-filterlog lezen mislukt", "firewall", f.Hostname, "err", err)
+			s.log.Debug("reading the OPNsense filter log failed", "firewall", f.Hostname, "err", err)
 		}
 	}
 }

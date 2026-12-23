@@ -51,17 +51,17 @@ type Settings struct {
 	Protected []string `json:"protected"`
 	// NoForward zijn poorten die nooit van WAN doorgestuurd worden.
 	NoForward []int `json:"no_forward"`
-	// BaseOn: de basis geldt voor elke rol (CT_basis_extern bij Jonas).
+	// BaseOn: de basis geldt voor elke rol (CT_basis_extern bij de beheerder).
 	BaseOn bool              `json:"base_on"`
 	Base   templates.Network `json:"base"`
-	// BaseFrom is een bestaande alias op de firewall (bij Jonas
+	// BaseFrom is een bestaande alias op de firewall (bij de beheerder
 	// CT_basis_extern) waarvan ClusterForge bij elke controle de adressen,
 	// netten en namen overneemt in de basis: wie daar roterende IP's
 	// bijzet (Docker Hub op AWS, CrowdSec, GitHub), hoeft dat niet ook in
 	// ClusterForge te doen. Leeg = niets overnemen.
 	BaseFrom string `json:"base_from"`
-	// Extern publiceren (Jonas 13/12): WAN 80/443 naar NPM mag alleen nog
-	// van Cloudflare komen (alias CloudflareAlias, bij Jonas Cloudflare_IPs:
+	// Extern publiceren: WAN 80/443 naar NPM mag alleen nog
+	// van Cloudflare komen (alias CloudflareAlias, bij de beheerder Cloudflare_IPs:
 	// cloudflare.com/ips-v4 + ips-v6, dagelijks bijgewerkt). ClusterForge
 	// zet die regel niet (80/443 stuurt het nooit door) maar controleert hem
 	// en zet hem op de checklist.

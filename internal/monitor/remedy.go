@@ -544,7 +544,7 @@ func (s *Service) skipRemedy(ctx context.Context, t remedyTarget, reason string)
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_remedy_runs (remedy_id, problem_id, host_id, node_id, cluster_id, command, auto, status, reason, finished_at)
 		VALUES ($1, $2, $3, $4, $5, $6, true, 'skipped', $7, now())`,
 		t.remedy.ID, t.problem, t.host, t.node, t.cluster, t.remedy.CommandName, reason); err != nil {
-		s.log.Warn("monitoring: herstel overslaan bewaren mislukt", "err", err)
+		s.log.Warn("monitoring: saving a skipped remedy failed", "err", err)
 		return
 	}
 	if s.ev != nil && t.node != nil {
@@ -654,7 +654,7 @@ func (s *Service) remedyJob(ctx context.Context, j *jobs.Job) error {
 			}
 		}
 		spec := protocol.RunSpec{
-			ID: fmt.Sprintf("%s-%d-remedy", j.ID, j.Attempts), Kind: protocol.RunScript,
+			ID: remedyRunID(j.ID), Kind: protocol.RunScript,
 			Title:  fmt.Sprintf("%s (revisie %d) op %s, herstel voor %s", p.Command, p.Revision, p.Hostname, p.Problem),
 			Script: p.Script, User: p.RunAs, TimeoutSeconds: p.Timeout,
 		}
@@ -682,7 +682,7 @@ func (s *Service) remedyJob(ctx context.Context, j *jobs.Job) error {
 	bg := context.WithoutCancel(ctx)
 	if _, uerr := s.pool.Exec(bg, `UPDATE mon_remedy_runs SET status = $2, reason = $3, snapshot = $4, finished_at = now() WHERE id = $1`,
 		p.RunID, status, reason, snapName); uerr != nil {
-		s.log.Warn("monitoring: herstel bijwerken mislukt", "err", uerr)
+		s.log.Warn("monitoring: updating a remedy failed", "err", uerr)
 	}
 	if status == "ok" {
 		_, _ = s.pool.Exec(bg, `UPDATE mon_remedies SET failures = 0 WHERE id = $1`, p.RemedyID)
@@ -698,4 +698,11 @@ func (s *Service) remedyJob(ctx context.Context, j *jobs.Job) error {
 				"hostname": p.Hostname, "result": status, "error": reason, "auto": p.Auto, "snapshot": snapName, "job_id": j.ID.String()}})
 	}
 	return err
+}
+
+// remedyRunID names the run of a remedy on the node. It stays the same
+// when the task resumes after a restart of the server, so the server picks
+// up the run that is already going instead of running the command again.
+func remedyRunID(job uuid.UUID) string {
+	return job.String() + "-remedy"
 }

@@ -1,6 +1,6 @@
 -- +goose Up
 -- Fase 49: Scannen op de pagina Publicatie. Eén plan in drie soorten
--- (toevoegen, bijwerken, verwijderen), alleen als Jonas op Scannen klikt.
+-- (toevoegen, bijwerken, verwijderen), alleen als de beheerder op Scannen klikt.
 
 -- Uitzonderingen per dienst (op het eerste deel van de naam, zoals
 -- matomo voor matomo.jbogaert.be): mode authentik (standaard), never (nooit
@@ -17,7 +17,7 @@ CREATE TABLE publish_policies (
 
 -- Eigenaar per naam: elke NPM-host en Authentik-app hoort bij één cluster
 -- of dienst. Na een verhuizing blijft het vorige doel als terugval
--- (fallback_*) tot Jonas het weghaalt. Geen foreign key op cluster_id:
+-- (fallback_*) tot de beheerder het weghaalt. Geen foreign key op cluster_id:
 -- na het verwijderen van een cluster blijft de eigenaar zichtbaar.
 CREATE TABLE publish_owners (
     domain           text PRIMARY KEY,

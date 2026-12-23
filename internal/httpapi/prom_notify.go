@@ -82,7 +82,7 @@ func (s *Server) promNotify(ctx context.Context, m *promWriter) {
 }
 
 // promNotifyNoise (backlog 197): wat er de laatste 24 uur met de meldingen
-// gebeurde (Jonas 1/12, punt 3), uit het meldingenlogboek.
+// gebeurde, uit het meldingenlogboek.
 func (s *Server) promNotifyNoise(ctx context.Context, m *promWriter) {
 	n, err := s.notify.Noise(ctx, 1)
 	if err != nil {

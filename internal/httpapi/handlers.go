@@ -58,7 +58,7 @@ ON CONFLICT (id) DO UPDATE SET host = EXCLUDED.host, at = EXCLUDED.at`, probeHos
 				s.ro.MarkReadOnly()
 				wr = gen.HealthWriteSkipped
 			} else if err != nil {
-				s.log.Warn("health: schrijftest mislukt", "err", err)
+				s.log.Warn("health: write test failed", "err", err)
 				wr, h.Status, status = gen.HealthWriteFailed, gen.HealthStatusDegraded, http.StatusServiceUnavailable
 			}
 		}

@@ -389,7 +389,7 @@ func TestUsers(t *testing.T) {
 	}
 }
 
-// TestOverviewArbiter: het zabbix-cluster van Jonas, met de uitrol van het
+// TestOverviewArbiter: het zabbix-cluster van Morgan, met de uitrol van het
 // onderdeel MariaDB nog niet af. Zabbixproxy is de scheidsrechter en heeft
 // zijn eigen MariaDB zonder Galera, voor de Zabbix-proxy. Die is een losse
 // server in het cluster, niet een node van de database van het cluster.

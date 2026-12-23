@@ -7,7 +7,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
-// TestNotifyNoiseMute (Jonas 1/12, punt 3): iedereen leest de ruis, alleen
+// TestNotifyNoiseMute: iedereen leest de ruis, alleen
 // een beheerder dempt; dienst plat en overzichten zijn niet te dempen.
 func TestNotifyNoiseMute(t *testing.T) {
 	e, c := adminClient(t)

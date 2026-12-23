@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Jonas 1/12, punt 1: de tabellen voor Power BI.
+// de tabellen voor Power BI.
 func TestDataExport(t *testing.T) {
 	e, c := adminClient(t)
 	ctx := context.Background()

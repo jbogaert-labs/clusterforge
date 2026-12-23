@@ -45,7 +45,7 @@ func openValue(v, aad string) string {
 	out, err := sealer.Load().Open(v, aad)
 	if err != nil {
 		if _, seen := openFailed.LoadOrStore(aad, true); !seen {
-			slog.Warn("monitoring: geheim openen mislukt", "what", aad, "err", err)
+			slog.Warn("monitoring: opening a secret failed", "what", aad, "err", err)
 		}
 		return v
 	}

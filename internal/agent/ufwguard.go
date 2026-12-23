@@ -266,7 +266,7 @@ func (a *Agent) ufwActive(ctx context.Context) bool {
 // is bereikbaar en de server meldt het.
 func (a *Agent) ufwRepair(ctx context.Context, reason string) protocol.UFWRepair {
 	rep := protocol.UFWRepair{Reason: reason, Missing: a.missingModules()}
-	a.Log.Warn("ufw is kapot; zelfherstel met ufw-init flush-all + start", "reden", reason, "ontbrekende modules", rep.Missing)
+	a.Log.Warn("ufw is kapot; zelfherstel met ufw-init flush-all + start", "reason", reason, "ontbrekende modules", rep.Missing)
 	dockerBefore := a.dockerChains(ctx)
 	init := a.ufwInitPath()
 	if out, err := a.exec(ctx, init, "flush-all"); err != nil {

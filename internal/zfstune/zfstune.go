@@ -3,7 +3,7 @@
 //
 // Op elitedeskmini ging de dnode-cache van ZFS boven zijn limiet
 // (zfs_arc_dnode_limit_percent=10 is te laag bij veel CT's en Docker-lagen)
-// en draaide arc_prune continu op 70-90 % CPU. Jonas zette de limiet daar
+// en draaide arc_prune continu op 70-90 % CPU. De beheerder zette de limiet daar
 // met de hand op 30 (live en in /etc/modprobe.d/zfs.conf). ClusterForge
 // doet dat nu zelf:
 //   - om de Every meet het per host met een agent de limiet (live en in

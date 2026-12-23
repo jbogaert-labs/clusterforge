@@ -22,12 +22,10 @@ import (
 
 func approved(interp, content string, args ...string) *protocol.ItemScript {
 	sum := sha256.Sum256([]byte(content))
-	// The first PowerShell start on a fresh CI machine can take longer than
-	// 5 s; the tests are about the runner, not about that start.
-	timeout := 5
-	if interp == "powershell" {
-		timeout = 30
-	}
+	// The first start of an interpreter (PowerShell, Node.js) on a busy CI
+	// machine can take longer than 5 s; the tests are about the runner, not
+	// about that start. The timeout test sets its own limit.
+	timeout := 30
 	return &protocol.ItemScript{Name: "t", Interpreter: interp, Content: content, SHA256: hex.EncodeToString(sum[:]), Args: args, Timeout: timeout}
 }
 

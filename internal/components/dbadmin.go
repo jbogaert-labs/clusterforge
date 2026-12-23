@@ -627,7 +627,7 @@ func (s *Service) dbEvent(ctx context.Context, actor events.Actor, t dbTarget, a
 		Actor: actor, SubjectType: "cluster", SubjectID: t.cluster.ID.String(), ClusterID: &t.cluster.ID, Action: action, Payload: payload,
 	})
 	if err != nil {
-		s.log.Error("event schrijven mislukt", "action", action, "err", err)
+		s.log.Error("writing an event failed", "action", action, "err", err)
 	}
 	if s.DBChanged != nil {
 		s.DBChanged()

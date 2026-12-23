@@ -173,7 +173,7 @@ func (s *Service) RecipeDatabaseFor(ctx context.Context, clusterID uuid.UUID) {
 func (s *Service) recipeDatabase(ctx context.Context, clusterID, compID uuid.UUID) {
 	engine, run, err := s.recipeSteps(ctx, clusterID)
 	if err != nil {
-		s.log.Error("database-instructies renderen mislukt", "cluster", clusterID, "err", err)
+		s.log.Error("rendering database instructions failed", "cluster", clusterID, "err", err)
 		return
 	}
 	if len(run) == 0 {
@@ -184,7 +184,7 @@ func (s *Service) recipeDatabase(ctx context.Context, clusterID, compID uuid.UUI
 		// die er al is.
 		rows, err := s.q.ListClusterComponents(ctx, clusterID)
 		if err != nil {
-			s.log.Error("onderdelen lezen mislukt", "cluster", clusterID, "err", err)
+			s.log.Error("reading components failed", "cluster", clusterID, "err", err)
 			return
 		}
 		for _, r := range rows {
@@ -215,10 +215,10 @@ func (s *Service) recipeDatabase(ctx context.Context, clusterID, compID uuid.UUI
 		if err != nil {
 			ev.Action = "cluster.recipe_database_failed"
 			ev.Payload = map[string]any{"steps": msgs, "error": err.Error()}
-			s.log.Error("database-instructies van het recept mislukt", "cluster", clusterID, "err", err)
+			s.log.Error("database instructions of the recipe failed", "cluster", clusterID, "err", err)
 		}
 		if err := s.ev.Write(ctx, s.q, ev); err != nil {
-			s.log.Error("event schrijven mislukt", "action", ev.Action, "err", err)
+			s.log.Error("writing an event failed", "action", ev.Action, "err", err)
 		}
 		if s.Changed != nil {
 			s.Changed()

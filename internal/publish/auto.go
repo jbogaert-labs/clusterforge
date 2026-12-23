@@ -389,7 +389,7 @@ func (s *Service) autoPublish(ctx context.Context, st Settings) {
 			state = EXCLUDED.state, job_id = EXCLUDED.job_id, cleanup = EXCLUDED.cleanup, tries = EXCLUDED.tries, error = EXCLUDED.error,
 			tried_at = now(), updated_at = now()`,
 			c.ServiceKey, c.Domain, svc.ClusterID, svc.ClusterName, state, jobID, rule.Cleanup, tries, msg); err != nil {
-			s.log.Warn("automatisch publiceren bewaren", "err", err)
+			s.log.Warn("saving automatic publishing", "err", err)
 		}
 		s.event(ctx, autoActor(), "publish.auto_started", map[string]any{"service_key": c.ServiceKey, "domain": c.Domain, "error": msg})
 		return

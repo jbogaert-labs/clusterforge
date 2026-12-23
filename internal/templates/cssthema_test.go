@@ -48,7 +48,7 @@ const (
 	ctBase = "/etc/cf-cssthema/base.env"
 )
 
-// Jonas 1/12: Aanmelden als parameter; behouden schrijft niets.
+// Aanmelden als parameter; behouden schrijft niets.
 func TestRenderCssthemaAanmelden(t *testing.T) {
 	tpl, c := ctContext(t, nil)
 	files, _ := npmFiles(t, tpl, c)
@@ -313,7 +313,7 @@ func (n *ctNode) run(args ...string) (string, error) {
 
 // TestCssthemaWorkerBijsturen: miste master of de api-start de worker
 // (database even weg), dan zet de keepalived-check hem op de VIP-node terug,
-// hoogstens eens per pauze (Jonas 1/12).
+// hoogstens eens per pauze.
 func TestCssthemaWorkerBijsturen(t *testing.T) {
 	tpl, c := ctContext(t, nil)
 	files, _ := npmFiles(t, tpl, c)
@@ -657,7 +657,7 @@ func TestCssthemaOvernemen(t *testing.T) {
 	if out, err := n.run("worker-mag"); err != nil {
 		t.Errorf("worker-mag na de overname: %v %s", err, out)
 	}
-	// Jonas 1/12: Aanmelden van het recept wint van de overgenomen waarde.
+	// Aanmelden van het recept wint van de overgenomen waarde.
 	if !strings.Contains(string(b), "AUTH_MODE=geen") {
 		t.Errorf("overgenomen AUTH_MODE ontbreekt:\n%s", b)
 	}
@@ -696,7 +696,7 @@ func TestCssthemaOvernemen(t *testing.T) {
 	if out, err := n.run("master"); err != nil {
 		t.Errorf("master: %v %s", err, out)
 	}
-	// Jonas 1/12: worker-start na een herstart van de api; de stub zegt dat
+	// worker-start na een herstart van de api; de stub zegt dat
 	// de worker draait, dus worker-ok slaagt en worker-start doet niets.
 	if out, err := n.run("worker-ok"); err != nil {
 		t.Errorf("worker-ok: %v %s", err, out)
@@ -764,7 +764,7 @@ func TestCssthemaOvernemen(t *testing.T) {
 		}
 	}
 
-	// Jonas 1/12: back-up vóór een nieuwe versie, en terugzetten.
+	// back-up vóór een nieuwe versie, en terugzetten.
 	if out, err := n.run("voor-update"); err != nil || !strings.Contains(out, "back-up klaar") {
 		t.Fatalf("voor-update: %v\n%s", err, out)
 	}
@@ -816,7 +816,7 @@ func TestCssthemaOvernemen(t *testing.T) {
 	}
 }
 
-// Jonas 1/12: cssthema-account op elke node, met de instellingen en de venv
+// cssthema-account op elke node, met de instellingen en de venv
 // van het cluster.
 func TestCssthemaAccount(t *testing.T) {
 	tpl, c := ctContext(t, nil)
@@ -836,12 +836,12 @@ func TestCssthemaAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := func(env ...string) (string, error) {
-		cmd := exec.Command("/bin/sh", filepath.Join(dir, "cssthema-account"), "nieuw", "jonas@example.be", "--rol", "admin")
+		cmd := exec.Command("/bin/sh", filepath.Join(dir, "cssthema-account"), "nieuw", "morgan@example.be", "--rol", "admin")
 		cmd.Env = append(os.Environ(), append([]string{"CF_CT_TEST=1", "CF_CT_ACCOUNT_VENV=" + venv}, env...)...)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
-	if out, err := run("CF_CT_ACCOUNT_ENV=" + filepath.Join(dir, "cssthema.env")); err != nil || strings.TrimSpace(out) != "lokaal 192.0.2.161 nieuw jonas@example.be --rol admin" {
+	if out, err := run("CF_CT_ACCOUNT_ENV=" + filepath.Join(dir, "cssthema.env")); err != nil || strings.TrimSpace(out) != "lokaal 192.0.2.161 nieuw morgan@example.be --rol admin" {
 		t.Fatalf("account: %v %q", err, out)
 	}
 	if out, err := run("CF_CT_ACCOUNT_ENV=" + filepath.Join(dir, "geen.env")); err == nil || !strings.Contains(out, "start cssthema eerst") {

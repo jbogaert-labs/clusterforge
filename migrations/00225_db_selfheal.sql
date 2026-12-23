@@ -1,5 +1,5 @@
 -- +goose Up
--- Opdracht Jonas 1/12: een vastgelopen MariaDB herstelt ClusterForge zelf.
+-- een vastgelopen MariaDB herstelt ClusterForge zelf.
 -- Per cluster: auto (standaard, ook zonder rij), notify (alleen melden) of
 -- off.
 CREATE TABLE db_selfheal (

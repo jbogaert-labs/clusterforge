@@ -118,7 +118,7 @@ func TestDeployCT(t *testing.T) {
 	}{
 		"dhcp": {func(tg map[string]any) { tg["network"] = "dhcp" }, "target.network"},
 		"ssh": {func(tg map[string]any) {
-			tg["ssh_keys"] = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGJvbmFzIGtleQ jonas@laptop"
+			tg["ssh_keys"] = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGJvbmFzIGtleQ morgan@laptop"
 		}, "target.ssh_keys"},
 	} {
 		var er deployErr

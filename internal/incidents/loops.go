@@ -65,7 +65,7 @@ func restartLoops(ctx context.Context, tx pgx.Tx, w *World, now time.Time) error
 	return rows.Err()
 }
 
-// dbStuck (opdracht Jonas 1/12): een MariaDB waarvoor ClusterForge alarm gaf
+// dbStuck: een MariaDB waarvoor ClusterForge alarm gaf
 // (cluster.database_stuck_alarm) en die sindsdien niet weer gezond werd
 // (cluster.database_stuck_resolved), is een incident met de reden.
 func dbStuck(ctx context.Context, tx pgx.Tx, w *World, now time.Time) error {

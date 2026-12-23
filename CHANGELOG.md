@@ -45,6 +45,9 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **Monitoring: suppressions by a dependency, a mute or the host mode end.** A problem suppressed by one of these stayed suppressed after the dependency recovered, the mute ended or the host moved to ClusterForge; it now alerts as soon as the reason is gone.
+- **Notifications: no alerts lost in a storm.** A round read only the 100 newest events, so with grouping during a large outage some group alerts never arrived. Every event since the last round is now read.
+- **Monitoring: grouped problems escalate.** A problem on three or more hosts gave one group alert and then nothing: no next step, no reminder, and actions with a host or tag condition or a delayed first step were skipped. The group now follows every matching action like a single problem.
 - **API tokens: a new token is no longer kept in browser storage.** It stays visible across pages in the same tab until it is marked as copied, but only in memory.
 - **A double click on "Create" made several API tokens.** The form sends one request at a time, and the server answers 409 when the same user made the same token in the last 10 seconds.
 - **A NUL character in a request gave an internal error** (for example in the user name at sign-in). It is now a 400 on every endpoint.

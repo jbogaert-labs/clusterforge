@@ -759,6 +759,36 @@ var severityRank = map[string]int{"low": 1, "high": 2, "critical": 3}
 
 var severityLabel = map[string]string{"low": "laag", "high": "hoog", "critical": "kritiek"}
 
+// maxEventsPerRound bounds the events one notification round reads.
+const maxEventsPerRound = 20000
+
+// eventsSince gives the events with actions after cursor up to and with
+// last, newest first.
+func (s *Service) eventsSince(ctx context.Context, cursor, last int64, actions []string) ([]audit.Entry, error) {
+	before := last + 1
+	var out []audit.Entry
+	for {
+		page, next, err := s.audit.List(ctx, audit.Filter{Before: &before, Limit: 500, Actions: actions})
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range page {
+			if e.ID <= cursor {
+				return out, nil
+			}
+			out = append(out, e)
+		}
+		if next == nil {
+			return out, nil
+		}
+		if len(out) >= maxEventsPerRound {
+			s.log.Warn("meldingen: te veel gebeurtenissen in één ronde; de oudste zijn overgeslagen", "read", len(out))
+			return out, nil
+		}
+		before = *next
+	}
+}
+
 // fromEvents leest de events na de cursor, verzet de cursor (wie dat eerst
 // doet, stuurt) en maakt er meldingen van.
 func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error) {
@@ -833,10 +863,10 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	if len(actions) == 0 {
 		return nil, nil
 	}
-	// De nieuwste eerst; ouder dan de cursor valt weg. Meer dan 100 in een
-	// ronde is een storm: dan komen de nieuwste 100.
-	before := last + 1
-	items, _, err := s.audit.List(ctx, audit.Filter{Before: &before, Limit: 100, Actions: actions})
+	// Every event since the cursor, page by page (newest first): during a
+	// storm one round can bring hundreds, and an event that is skipped is
+	// an alert that never arrives. maxEventsPerRound only bounds memory.
+	items, err := s.eventsSince(ctx, st.cursor, last, actions)
 	if err != nil {
 		return nil, err
 	}

@@ -35,6 +35,13 @@ const (
 	suppressCluster = "clusterprobleem: "
 )
 
+// Prefixes of a suppression that suppression() decides again every round.
+const (
+	suppressDepends = "afhankelijk van "
+	suppressMuted   = "gedempt tot "
+	suppressZabbix  = "hoststand Zabbix"
+)
+
 // Host macros for the quiet window of a host.
 const (
 	QuietExprMacro   = "{$CF.QUIET.EXPR}"
@@ -295,29 +302,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 			if !fired || wasClosed {
 				continue
 			}
-			suppressed := ""
-			for _, d := range t.dependsOn {
-				if state[d] {
-					suppressed = "afhankelijk van " + d
-					break
-				}
-			}
-			if suppressed == "" {
-				suppressed = reason()
-			}
-			if suppressed == "" && !h.isCluster && h.clusterID != nil && t.templateID != nil {
-				if name := r.clusterOpen[*h.clusterID][*t.templateID]; name != "" {
-					suppressed = suppressCluster + name
-				}
-			}
-			if suppressed == "" {
-				suppressed = r.mutes.reason(t.id, h)
-			}
-			if suppressed == "" && t.templateID != nil && h.mode == "zabbix" {
-				if tpl := r.cfg.templates[*t.templateID]; tpl != nil && tpl.source == "zabbix" {
-					suppressed = "hoststand Zabbix"
-				}
-			}
+			suppressed := r.suppression(h, t, state, reason)
 			r.pending = append(r.pending, pendingOpen{h: h, t: t, severity: r.severity(h, t), last: last, suppressed: suppressed})
 			state[t.name] = true
 			if h.isCluster {
@@ -355,7 +340,14 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		// Suppressed by a job, maintenance or a quiet window that is over,
 		// and still there: the alarm goes out after all.
 		if contextual(p.suppressed) && !r.stillSuppressed(h, t, p.suppressed, reason()) {
-			if err := s.unsuppress(ctx, p, h, last); err != nil {
+			if err := s.unsuppress(ctx, p, h, last, ""); err != nil {
+				return err
+			}
+		}
+		// Suppressed by a dependency, a mute or the host mode Zabbix: lifted
+		// as soon as that reason is gone, so the problem alerts after all.
+		if why := liftable(p.suppressed); why != "" && r.suppression(h, t, state, reason) == "" {
+			if err := s.unsuppress(ctx, p, h, last, why); err != nil {
 				return err
 			}
 		}
@@ -365,6 +357,48 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		}
 	}
 	return nil
+}
+
+// suppression gives why a problem of t on h that opens now is suppressed,
+// or "" when it alerts. state holds the triggers of h evaluated so far.
+func (r *evalRound) suppression(h *engHost, t *engTrigger, state map[string]bool, reason func() string) string {
+	for _, d := range t.dependsOn {
+		if state[d] {
+			return suppressDepends + problemName(r.cfg, h, &engTrigger{name: d})
+		}
+	}
+	if why := reason(); why != "" {
+		return why
+	}
+	if !h.isCluster && h.clusterID != nil && t.templateID != nil {
+		if name := r.clusterOpen[*h.clusterID][*t.templateID]; name != "" {
+			return suppressCluster + name
+		}
+	}
+	if why := r.mutes.reason(t.id, h); why != "" {
+		return why
+	}
+	if t.templateID != nil && h.mode == "zabbix" {
+		if tpl := r.cfg.templates[*t.templateID]; tpl != nil && tpl.source == "zabbix" {
+			return suppressZabbix
+		}
+	}
+	return ""
+}
+
+// liftable says whether a suppression is one that suppression() decides
+// again every round (a dependency, a mute or the host mode), and gives the
+// text for the alert when it is lifted; "" for any other suppression.
+func liftable(suppressed string) string {
+	switch {
+	case strings.HasPrefix(suppressed, suppressDepends):
+		return "het bovenliggende probleem is hersteld"
+	case strings.HasPrefix(suppressed, suppressMuted):
+		return "de demping is afgelopen"
+	case suppressed == suppressZabbix:
+		return "de host wordt nu door ClusterForge bewaakt"
+	}
+	return ""
 }
 
 // stillSuppressed says whether the context of a suppression still holds.
@@ -389,13 +423,16 @@ func (r *evalRound) markCluster(h *engHost, t *engTrigger, name string) {
 	}
 }
 
-// unsuppress lifts a suppression whose context is over and alerts.
-func (s *Service) unsuppress(ctx context.Context, p openProblem, h *engHost, last string) error {
+// unsuppress lifts a suppression whose context is over and alerts. why is
+// the text of the alert; "" gives "nog steeds na" and the context.
+func (s *Service) unsuppress(ctx context.Context, p openProblem, h *engHost, last, why string) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE mon_problems SET suppressed = '' WHERE id = $1 AND resolved_at IS NULL`, p.id)
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
 	}
-	why := strings.TrimSpace(p.suppressed[strings.Index(p.suppressed, ":")+1:])
-	s.problemEvent(ctx, EventProblemOpened, p.id, h, p.name, p.severity, last, "", "nog steeds na "+why)
+	if why == "" {
+		why = "nog steeds na " + strings.TrimSpace(p.suppressed[strings.Index(p.suppressed, ":")+1:])
+	}
+	s.problemEvent(ctx, EventProblemOpened, p.id, h, p.name, p.severity, last, "", why)
 	return nil
 }

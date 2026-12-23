@@ -80,7 +80,11 @@ params:
       Alleen dit adres en de node zelf komen bij het dashboard; de rest van het LAN bereikt alleen push-monitors,
       webhooks en /api/healthz (HOMEPAGE_NPM_IP). Draait Nginx Proxy Manager als cluster, geef dan het adres van elke
       node, met een komma ertussen (192.0.2.10,192.0.2.11). Een wijziging gaat bij Toepassen door op elke node. Leeg: een nieuw cluster is
-      open voor het hele LAN, en een bestaand cluster houdt wat het heeft.
+      open voor het hele LAN, en een bestaand cluster houdt wat het heeft. Is Nginx Proxy Manager ingesteld bij Publicatie, dan
+      vult ClusterForge zelf het adres van elke NPM-node en het gedeelde adres in en houdt het de lijst bij; een adres dat je zelf
+      toevoegt, blijft staan. De wijziging wacht op Toepassen.
+    fill: npm_nodes
+    fill_empty: true
   - name: crowdsec_lapi
     type: ipv4
     label: Adres van de CrowdSec-LAPI

@@ -139,10 +139,12 @@ func TestRenderCssthema(t *testing.T) {
 
 	// Een nieuw cluster: sleutel en hostnamen in base.env.
 	tplN, cN := ctContext(t, map[string]any{"nieuw": true, "dashboard_host": "cssthema.example.be",
-		"public_base_url": "https://css.example.be", "trusted_proxies": "192.0.2.10", "http_toegang": "192.0.2.0/24,198.51.100.7"})
+		"public_base_url": "https://css.example.be", "trusted_proxies": "192.0.2.10", "http_toegang": "192.0.2.0/24,198.51.100.7",
+		"real_ip_proxies": "192.0.2.21,192.0.2.22"})
 	filesN, _ := npmFiles(t, tplN, cN)
 	for _, w := range []string{"SECRET_KEY=sleutel-van-de-template", "DASHBOARD_HOST=cssthema.example.be",
 		"PUBLIC_BASE_URL=https://css.example.be", "TRUSTED_PROXIES=192.0.2.10", "HTTP_ALLOW_FROM=192.0.2.0/24,198.51.100.7",
+		"REAL_IP_PROXIES=192.0.2.21,192.0.2.22",
 		// Bug 14/12: behouden betekent niets in een nieuw cluster.
 		"AUTH_MODE=lokaal"} {
 		if !strings.Contains(filesN[ctBase], w) {
@@ -152,6 +154,15 @@ func TestRenderCssthema(t *testing.T) {
 
 	if _, c := ctContext(t, nil); strings.Contains(func() map[string]string { f, _ := npmFiles(t, tpl, c); return f }()[ctBase], "AUTH_MODE") {
 		t.Error("overname met behouden: AUTH_MODE in base.env")
+	}
+	// Zonder real_ip_proxies geen REAL_IP_PROXIES in base.env: de overgenomen
+	// waarde of de losse adressen uit TRUSTED_PROXIES blijven gelden.
+	if strings.Contains(files[ctBase], "REAL_IP_PROXIES") {
+		t.Errorf("base.env zonder parameter bevat REAL_IP_PROXIES:\n%s", files[ctBase])
+	}
+	// Alleen losse adressen: een netwerk kan de header vervalsen.
+	if _, err := tpl.Validate(map[string]any{"vip": "192.0.2.160", "db_vip": "192.0.2.161", "real_ip_proxies": "192.0.2.0/24"}); err == nil {
+		t.Error("real_ip_proxies met een netwerk aanvaard")
 	}
 	// Bug 14/12: een nieuw cluster zonder trusted_proxies weigert elk verzoek.
 	if _, err := tpl.Validate(map[string]any{"vip": "192.0.2.160", "db_vip": "192.0.2.161", "nieuw": true}); err == nil ||
@@ -846,5 +857,60 @@ func TestCssthemaAccount(t *testing.T) {
 	}
 	if out, err := run("CF_CT_ACCOUNT_ENV=" + filepath.Join(dir, "geen.env")); err == nil || !strings.Contains(out, "start cssthema eerst") {
 		t.Fatalf("zonder env: %v %q", err, out)
+	}
+}
+
+// REAL_IP_PROXIES (LookForge 0.14.0+): the recipe value wins over the
+// taken-over one, without it the taken-over value stays, and nginx_confd
+// passes it on to the real-ip script of LookForge.
+func TestCssthemaRealIPProxies(t *testing.T) {
+	for _, tc := range []struct{ param, want string }{
+		{"192.0.2.21,192.0.2.22", "192.0.2.21,192.0.2.22"},
+		{"", "192.0.2.99"},
+	} {
+		in := map[string]any{}
+		if tc.param != "" {
+			in["real_ip_proxies"] = tc.param
+		}
+		tpl, c := ctContext(t, in)
+		files, _ := npmFiles(t, tpl, c)
+		ctl := files[ctCtl]
+		var prelude strings.Builder
+		for _, f := range []string{"ntfy_out", "taal_out", "real_out", "settings", "nginx_settings", "nginx_confd"} {
+			prelude.WriteString(shellFunc(t, ctl, f))
+		}
+		dir := t.TempDir()
+		// A stand-in for docker/nginx/entrypoint/40-cssthema-real-ip.sh of
+		// LookForge: it writes what it gets.
+		write(t, map[string]string{
+			filepath.Join(dir, "etc", "base.env"):                                                        files[ctBase],
+			filepath.Join(dir, "cf", "cssthema.env"):                                                     "TRUSTED_PROXIES=10.42.0.0/24\nREAL_IP_PROXIES=192.0.2.99\n",
+			filepath.Join(dir, "code", "docker", "nginx", "entrypoint", "40-cssthema-real-ip.sh"):        "echo \"tp=$TRUSTED_PROXIES rp=$REAL_IP_PROXIES\" > \"$CSSTHEMA_REAL_IP_CONF\"\n",
+			filepath.Join(dir, "code", "docker", "nginx", "entrypoint", "41-cssthema-dashboard-host.sh"): "true\n",
+		})
+		vars := ""
+		for _, v := range []string{"NOT_TAKEN", "NTFY_KEYS", "AUTH_KEYS", "TAAL_KEY", "REAL_KEY"} {
+			for _, l := range strings.Split(ctl, "\n") {
+				if strings.HasPrefix(l, v+"=") {
+					vars += l + "\n"
+				}
+			}
+		}
+		script := "set -u\nNIEUW=false\nETC=" + dir + "/etc\nCF=" + dir + "/cf\nCODE=" + dir + "/code\n" + vars + prelude.String() +
+			"mkdir -p " + dir + "/out && nginx_confd " + dir + "/out\n"
+		sh := filepath.Join(dir, "t.sh")
+		if err := os.WriteFile(sh, []byte(script), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command("sh", sh).CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		got, err := os.ReadFile(filepath.Join(dir, "out", "cssthema-real-ip.conf"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "tp=10.42.0.0/24 rp=" + tc.want + "\n"; string(got) != want {
+			t.Errorf("parameter %q: %q, want %q", tc.param, got, want)
+		}
 	}
 }

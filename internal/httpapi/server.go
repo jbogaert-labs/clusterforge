@@ -62,6 +62,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/logs"
 	"github.com/Jonasz1996/clusterforge/internal/lokaleai"
+	"github.com/Jonasz1996/clusterforge/internal/lookforge"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
@@ -164,6 +165,7 @@ type Server struct {
 	lokaleai     *lokaleai.Service
 	cloudflare   *cloudflare.Service
 	zoneopt      *zoneopt.Service
+	lookforge    *lookforge.Service
 	netreqs      *netreqs.Service
 	configBackup *configbackup.Service
 	updates      *updates.Service
@@ -353,6 +355,8 @@ type Deps struct {
 	Cloudflare *cloudflare.Service
 	// ZoneOpt: zone optimisation at the DNS provider (plugin zone-optimalisatie).
 	ZoneOpt *zoneopt.Service
+	// LookForge: the fetch API for website files (plugin lookforge).
+	LookForge *lookforge.Service
 	// NetReqs: de firewall-vereisten per rol (plugin firewallvereisten, 7/12).
 	NetReqs *netreqs.Service
 	// ConfigBackup: config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
@@ -487,6 +491,7 @@ func New(d Deps) *Server {
 		lokaleai:     d.LokaleAI,
 		cloudflare:   d.Cloudflare,
 		zoneopt:      d.ZoneOpt,
+		lookforge:    d.LookForge,
 		netreqs:      d.NetReqs,
 		configBackup: d.ConfigBackup,
 		updates:      d.Updates,
@@ -646,6 +651,14 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireAPIToken, s.requireScope("zfs", false)).Get("/zfs/hosts", s.zfsHostsAPI)
 		api.With(s.requireAPIToken, s.requireScope("zfs", false)).Get("/zfs/hosts/{node}", s.zfsStateAPI)
 		api.With(s.apiToken(true), s.requireScope("zfs", false)).Post("/zfs/hosts/{node}/actions", s.zfsActionAPI)
+		// LookForge pulls website files (plugin lookforge): only with the
+		// scope lookforge.fetch, never with an unscoped token.
+		lf := api.With(s.lookforgeAuth)
+		lf.Get("/lookforge/apps", s.lookforgeAppsAPI)
+		lf.Post("/lookforge/apps/{appId}/fetch", s.lookforgeFetchAPI)
+		lf.Get("/lookforge/fetches/{fetchId}", s.lookforgeFetchStatusAPI)
+		lf.Get("/lookforge/fetches/{fetchId}/bundle", s.lookforgeBundleAPI)
+		lf.Delete("/lookforge/fetches/{fetchId}", s.lookforgeDeleteAPI)
 		// Values for trapper items of the monitoring plugin, sent in by
 		// scripts; only with the scope monitor.send.
 		api.With(s.apiToken(true), s.requireScope("monitor.send", false)).Post("/monitor/sender", s.monitorSenderAPI)

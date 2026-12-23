@@ -56,9 +56,19 @@ type Param struct {
 	// ReleaseStripV haalt de v voor het versienummer weg (v0.3.7 → 0.3.7),
 	// voor een release-bundel of een image-tag zonder v.
 	ReleaseStripV bool `yaml:"release_strip_v"`
+	// Fill is a comma-separated list that ClusterForge keeps up to date
+	// itself. FillNPMNodes adds the address of every node of Nginx Proxy
+	// Manager and its shared address; an address someone typed stays.
+	Fill string `yaml:"fill"`
+	// FillEmpty also fills an empty value. Without it an empty value stays
+	// empty, for a list whose empty value means "keep what the node has".
+	FillEmpty bool `yaml:"fill_empty"`
 
 	re *regexp.Regexp
 }
+
+// FillNPMNodes is Param.Fill for the addresses of Nginx Proxy Manager.
+const FillNPMNodes = "npm_nodes"
 
 // LatestRelease is de waarde van een parameter met Release die bij de
 // uitrol de nieuwste release wordt.
@@ -120,6 +130,14 @@ func (p *Param) check() error {
 		}
 	} else if p.ReleaseStripV {
 		return fmt.Errorf("release_strip_v hoort bij release")
+	}
+	switch {
+	case p.Fill != "" && p.Fill != FillNPMNodes:
+		return fmt.Errorf("fill: unknown value %q", p.Fill)
+	case p.Fill != "" && p.Type != "string":
+		return fmt.Errorf("fill only applies to a string")
+	case p.FillEmpty && p.Fill == "":
+		return fmt.Errorf("fill_empty belongs to fill")
 	}
 	if len(p.Options) > 0 {
 		if p.Type != "string" {

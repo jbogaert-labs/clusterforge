@@ -46,6 +46,7 @@ var knownColumns = map[string]string{
 	"kube_events.key":                      "not a secret",
 	"login_guard.key":                      "not a secret",
 	"lokaleai_secrets.value_enc":           "sealed (secrets.Box)",
+	"lookforge_fetches.token_name":         "name, not the secret",
 	"modlab_secrets.value_enc":             "sealed (secrets.Box)",
 	"mon_discovery_rules.key":              "not a secret",
 	"mon_groups.key":                       "not a secret",

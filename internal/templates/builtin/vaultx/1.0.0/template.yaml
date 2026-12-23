@@ -85,7 +85,10 @@ params:
       (192.168.1.0/24). Verplicht bij een nieuw cluster: zonder ziet Vault-X
       elke login als van buitenaf en eist het een tweede stap, zodat een nieuw
       account nooit MFA kan instellen. Bij een overname komt de waarde van de
-      oude node.
+      oude node. Staat er een waarde, dan vult ClusterForge het adres van elke
+      node van Nginx Proxy Manager aan en houdt het die bij; wat je zelf
+      invult, blijft staan. De wijziging wacht op Toepassen.
+    fill: npm_nodes
     optional: true
     required_if: nieuw
     pattern: '[0-9A-Fa-f.:/, ]{1,500}'

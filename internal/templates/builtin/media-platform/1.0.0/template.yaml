@@ -606,7 +606,11 @@ params:
     help: >-
       De IP-adressen van een reverse proxy zoals Nginx Proxy Manager die het
       certificaat doet, komma-gescheiden (bij een NPM-cluster ook de nodes zelf).
-      Leeg = geen proxy. Platform 0.8.2 en later.
+      Leeg = geen proxy. Platform 0.8.2 en later. Staat er een waarde, dan
+      vult ClusterForge het adres van elke node van Nginx Proxy Manager aan en
+      houdt het die bij; wat je zelf invult, blijft staan. De wijziging wacht
+      op Toepassen.
+    fill: npm_nodes
     default: ""
     pattern: '([0-9A-Fa-f.:]+(,[0-9A-Fa-f.:]+)*)?'
   - name: web_alleen_van

@@ -4,7 +4,7 @@ ClusterForge uses [semantic versioning](https://semver.org/): a **patch** (1.2.*
 
 ## From the web interface (recommended)
 
-Settings → About & updates shows the running version, checks for new releases (once you set a release URL) and shows their notes. **Update to vX.Y.Z** then:
+Settings → About & updates shows the running version, checks for new releases (once you set a release URL, such as `https://github.com/jbogaert-labs/clusterforge`) and shows their notes. **Update to vX.Y.Z** then:
 
 1. dumps the database and copies `.env` and the compose file to `/root/cf-backup`,
 2. pulls the new image and the compose file of that version,
@@ -28,7 +28,7 @@ This follows `latest`. If `CF_IMAGE` in `.env` names a fixed version (the web in
 
 ```sh
 cd /opt/clusterforge
-IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v1.3.0
+IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v0.22.0
 sudo docker run --rm --entrypoint /usr/local/bin/clusterforge-server "$IMAGE" update-script "$IMAGE" > update.sh
 sudo sh update.sh
 ```

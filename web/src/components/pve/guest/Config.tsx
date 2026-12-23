@@ -133,7 +133,7 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
                   <th className={thClass}>{tr("common.volume")}</th>
                   <th className={thClass}>{tr("common.grootte")}</th>
                   <th className={thClass}>{tr("common.opties")}</th>
-                  <th className={thClass}>
+                  <th className={`${thClass} relative`}>
                     <span className="sr-only">{tr("common.acties")}</span>
                   </th>
                 </tr>
@@ -218,7 +218,7 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
                   <th className={thClass}>MAC</th>
                   <th className={thClass}>{type === "lxc" ? tr("common.adres") : tr("common.model")}</th>
                   <th className={thClass}>{tr("common.firewall")}</th>
-                  <th className={thClass}>
+                  <th className={`${thClass} relative`}>
                     <span className="sr-only">{tr("common.acties")}</span>
                   </th>
                 </tr>

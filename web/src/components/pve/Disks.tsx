@@ -163,7 +163,7 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
                     <th className={thClass}>{tr("c.pve.disks.in_gebruik")}</th>
                     <th className={thClass}>SMART</th>
                     <th className={thClass}>{tr("c.pve.disks.slijtage")}</th>
-                    <th className={thClass}>
+                    <th className={`${thClass} relative`}>
                       <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>

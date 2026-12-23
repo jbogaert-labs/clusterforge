@@ -16,16 +16,18 @@ irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex
 
 Run the same line again to **update**: your `.env` is never overwritten.
 
+On a minimal Debian, run `apt install curl` first; as root, leave out `sudo` in the commands on this page.
+
 ## Requirements
 
-Measured on a fresh install (Debian 13 LXC, at rest after setting up): ClusterForge uses about **410 MB RAM** and **1.1 GB disk** plus the container images.
+Measured on a fresh install (Debian 13 LXC, at rest after setting up): ClusterForge uses about **480 MB RAM** after 10 minutes and about **670 MB** once it holds data, plus **1.1 GB disk** and the container images.
 
 **Core only** (server, PostgreSQL, VictoriaMetrics, NATS; optional parts off):
 
 |  | Minimum | Recommended |
 | --- | --- | --- |
 | CPU | 2 cores, x86-64 (amd64) or ARM64 | 2–4 cores |
-| RAM | 1 GB | 2 GB |
+| RAM | 1.5 GB | 2 GB |
 | Disk | 10 GB free | 20 GB on SSD |
 
 **With everything** (network scanner container, all plugins on, many nodes, 90 days of metrics):
@@ -40,13 +42,14 @@ Measured on a fresh install (Debian 13 LXC, at rest after setting up): ClusterFo
 | --- | --- |
 | Operating system | 64-bit Linux (Debian 12/13 or Ubuntu 24.04 LTS recommended), or Windows 10/11 with Docker Desktop (WSL 2) |
 | Docker | Docker Engine with Docker Compose v2 (the Linux installer offers to install Docker) |
+| Proxmox LXC | Unprivileged, with nesting and keyctl enabled |
 | Ports | 8080 (web interface, behind a reverse proxy with TLS) and 4222 (agents) |
 
 - **Windows:** Docker Desktop needs memory of its own: count on at least **4 GB** RAM in the PC (8 GB recommended).
 - **ClusterForge as its own HA cluster** (3 nodes): per node about the same as above, plus 150–250 MB for PostgreSQL/Patroni.
 - **AI plugins:** the model runs on your own Ollama machine, not on ClusterForge; its RAM/VRAM depends on the model (about 0.5 GB for qwen3:0.6b, 5–6 GB for 8B models).
 
-The installers check CPU, RAM and free disk space against the core minimum (Windows: 4 GB RAM for Docker Desktop) and stop below it (`CF_SKIP_CHECKS=1` continues anyway); below the recommended values they only warn. Windows is fine to try ClusterForge; run it on Linux for real clusters: the network scanner and moving ClusterForge onto its own cluster need Linux.
+The installers check CPU, RAM and free disk space against the core minimum (Windows: 4 GB RAM for Docker Desktop) and stop below it on a new install (`CF_SKIP_CHECKS=1` continues anyway; an update only warns); below the recommended values they only warn. Windows is fine to try ClusterForge; run it on Linux for real clusters: the network scanner and moving ClusterForge onto its own cluster need Linux.
 
 ## What the installer does
 
@@ -67,7 +70,7 @@ Set these before the command, e.g. `curl -fsSL https://docs.jbogaert.be/clusterf
 | `CF_DIR` | `/opt/clusterforge` (Windows: `%USERPROFILE%\clusterforge`) | Install directory |
 | `CF_BIND` | `0.0.0.0` (Windows: `127.0.0.1`) | Address of the web interface; `127.0.0.1` = only through a reverse proxy on the same machine |
 | `CF_LANGUAGE` | `en` | Default interface language (`en` or `nl`) |
-| `CF_VERSION` | `latest` | Image tag for a new install, e.g. `v1.2.0` |
+| `CF_VERSION` | `latest` | Image tag for a new install, e.g. `v0.22.0` (from the next release also `0.22.0`) |
 | `NONINTERACTIVE` | — | `1` = ask nothing (installs Docker when it is missing; no admin account is created) |
 | `CF_SKIP_CHECKS` | — | `1` = continue below the minimum requirements |
 
@@ -126,6 +129,24 @@ docker compose up -d --build
 ```
 
 Building needs about 3 GB of memory.
+
+## Uninstall
+
+!!! danger "This deletes all data"
+    The commands below delete the database, the metrics, the stored secrets and the images. Nothing can be recovered afterwards. Keep a copy of `.env` and a database backup (`backups/`) first if you may want them back.
+
+On the server, as root:
+
+```sh
+cd /opt/clusterforge && sudo docker compose down -v --rmi all
+cd / && sudo rm -rf /opt/clusterforge
+```
+
+`down -v --rmi all` stops the containers and removes them with their volumes, network and images. Docker itself stays installed.
+
+On Windows (PowerShell): `cd $env:USERPROFILE\clusterforge; docker compose down -v --rmi all`, then delete that folder.
+
+Remove the agents from your nodes as described in [Agents](agents.md#uninstall).
 
 ## Agents on your nodes
 

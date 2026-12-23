@@ -1,8 +1,8 @@
 name: homepage
 version: 1.0.0
-title: Homepage (HA)
+title: LabBeacon (HA)
 description: >-
-  De eigen homepage (github.com/jbogaert-labs/homepage: dashboard, monitoring,
+  LabBeacon, de eigen homepage (github.com/jbogaert-labs/homepage: dashboard, monitoring,
   syslog) op drie of vijf nodes met één gedeelde PostgreSQL met TimescaleDB
   (Patroni, met een eigen VIP op de primary) en een VIP van keepalived. De
   api en de syslog-ontvanger draaien op elke node; de checks (de worker)

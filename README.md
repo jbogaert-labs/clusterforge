@@ -21,7 +21,7 @@
 
 <p align="center">
   <a href="https://docs.jbogaert.be/clusterforge/"><b>📖 Documentation</b></a> ·
-  <a href="https://github.com/orgs/jbogaert-labs/discussions">💬 Questions &amp; ideas</a> ·
+  <a href="https://github.com/jbogaert-labs/clusterforge/issues">💬 Questions &amp; ideas</a> ·
   <a href="https://github.com/sponsors/Jonasz1996">💖 Sponsor</a> ·
   <a href="https://buymeacoffee.com/jbogaertlabs">☕ Buy me a coffee</a>
 </p>
@@ -69,16 +69,30 @@ The script checks your system, offers to install Docker, creates a `.env` with r
 Running the same command again updates it; your `.env` is never overwritten.
 It then asks for the first admin account (which sets up two-factor authentication at its first sign-in) and prints the URL to open.
 
+On a minimal Debian, run `apt install curl` first; as root, leave out `sudo` in the commands of this page and the docs.
+
+### Try it in 10 minutes
+
+No cluster and no Proxmox needed. One Linux machine is enough: a small VM, an LXC container or a spare PC with 2 cores and 2 GB RAM.
+
+1. Run the install line above (about 3 minutes, most of it downloading images).
+2. Open the address it prints, sign in and set up two-factor authentication.
+3. Go to *Nodes → Install agent* and run the command it shows on the same machine. The agent enrolls within a minute.
+4. Look around: inventory, package updates, firewall and hardening checks, the security overview. Nothing changes on the machine until you press a button.
+5. Done? Remove everything with the steps under [Uninstall](https://docs.jbogaert.be/clusterforge/install/#uninstall).
+
 ## Requirements
 
 | | Minimum | Recommended |
 |---|---|---|
 | CPU | 2 cores (amd64 or arm64) | 2-4 cores |
-| RAM | 1 GB | 2 GB |
+| RAM | 1.5 GB | 2 GB |
 | Disk | 10 GB | 20 GB SSD |
 | Software | Docker with Compose v2 (the installer can install Docker) | Proxmox VE 8+ for the managed nodes |
+| Proxmox LXC | Unprivileged, with nesting and keyctl enabled | |
+| Nodes (agent) | 64-bit Linux with systemd (or FreeBSD, TrueNAS) | |
 
-Measured at rest on a fresh install: about 410 MB RAM and 1.1 GB disk plus the images. With every optional part on (network scanner, all plugins, many nodes): 2 GB RAM and 20 GB minimum, 4 cores, 4 GB and 40 GB recommended. Windows with Docker Desktop needs 4 GB RAM. Details: [Installation](https://docs.jbogaert.be/clusterforge/install/#requirements).
+Measured on a fresh install: about 480 MB RAM after 10 minutes and about 670 MB once it holds data, plus 1.1 GB disk and the images. With every optional part on (network scanner, all plugins, many nodes): 2 GB RAM and 20 GB minimum, 4 cores, 4 GB and 40 GB recommended. Windows with Docker Desktop needs 4 GB RAM. Details: [Installation](https://docs.jbogaert.be/clusterforge/install/#requirements).
 
 ## Other ways to install
 

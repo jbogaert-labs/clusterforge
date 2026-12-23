@@ -274,6 +274,19 @@ func TestSecurityEndToEnd(t *testing.T) {
 		} `json:"outcomes"`
 	}
 	var fr fixRun
+	// The SSH rule only applies when root can still log in with a key.
+	if err := os.MkdirAll(filepath.Join(root, "root/.ssh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "root/.ssh/authorized_keys"), []byte("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOnlyForTests admin@example.com\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	passwd := filepath.Join(root, "etc/passwd")
+	if b, _ := os.ReadFile(passwd); !strings.Contains(string(b), "root:") {
+		if err := os.WriteFile(passwd, append(b, []byte("root:x:0:0:root:/root:/bin/bash\n")...), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if s := c.do("POST", "/api/v1/security/fixes", map[string]any{"node_id": web01.ID, "rules": []string{"rm -rf"}}, nil); s != 400 {
 		t.Fatalf("onbekende regel: %d", s)
 	}

@@ -171,7 +171,7 @@ function HostHardware({ dc, node, nodeId, hw }: { dc: Datacenter; node: string; 
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>
+                <th className={`${thClass} relative`}>
                   <span className="sr-only">{tr("p.proxmox.hardware.vfio")}</span>
                 </th>
                 <th className={thClass}>{tr("common.groep")}</th>

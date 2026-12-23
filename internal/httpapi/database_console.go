@@ -161,14 +161,6 @@ func consoleRun(run components.QueryRun, lang string) consoleRunView {
 	return out
 }
 
-// requestLang is de taal van de webinterface; leeg is Nederlands.
-func requestLang(r *http.Request) string {
-	if l := r.Header.Get(localeHeader); l != "" {
-		return l
-	}
-	return r.URL.Query().Get("lang")
-}
-
 // writeData schrijft JSON met gegevens van een app (rijen, tabelnamen)
 // buiten de vertaling van localize om: die zou een waarde die toevallig
 // een Nederlandse zin is, vertalen.

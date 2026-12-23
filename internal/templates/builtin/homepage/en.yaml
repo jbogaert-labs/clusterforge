@@ -1,0 +1,46 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: LabBeacon (HA)
+description: 'LabBeacon (github.com/jbogaert-labs/homepage: dashboard, monitoring, syslog) on three or five nodes with one shared PostgreSQL with TimescaleDB (Patroni, with its own VIP on the primary) and a keepalived VIP. The API and the syslog receiver run on every node; the checks (the worker) run on exactly one node: the one with the VIP and the lock in the database. An existing installation is taken over with homepage-ctl.sh overnemen on that node itself, with a verified backup first, a count and checksum per table and a rollback on failure. The existing node is node 1; its PostgreSQL stays alongside as a way back. Without an existing installation, turn on New cluster: node 1 then takes the empty database into use.'
+params:
+    auth_pass:
+        label: VRRP password
+        help: Leave empty to generate one. Keepalived uses at most 8 characters.
+    cpu:
+        label: vCPU per node
+    crowdsec_lapi:
+        label: Address of the CrowdSec LAPI
+        help: 'Only for the firewall requirements (firewall requirements plugin): the security plugins read the CrowdSec LAPI on TCP 8080 of this address. Empty = no rule (for example when the LAPI is in the same VLAN).'
+    db_password:
+        label: Password of the database user homepage
+        help: Leave empty to generate one; you see it under Connection.
+    db_vip:
+        label: Database VIP
+        help: A second free address; it is always on the PostgreSQL primary.
+    disk:
+        label: Disk per node
+        help: Checks, measurements and logs are in PostgreSQL, a copy on every node.
+    memory:
+        label: Memory per node
+        help: For LabBeacon, PostgreSQL with TimescaleDB and building the frontend.
+    nieuw:
+        label: New cluster without an existing installation
+        help: Off (default) makes LabBeacon wait for the takeover of an existing installation and starts no node with an empty database. On makes node 1 create the key, the setup token and the settings, take the empty database into use, and the sync brings them to the other nodes. homepage-ctl.sh status does not show the setup token for the first account; read it on node 1 in /etc/cf-homepage/setup-token.
+    nodes:
+        label: Number of nodes
+        help: Patroni needs a majority; with three, one may fail. One node (without HA) is only possible in a cluster of environment lab or test.
+    npm_ip:
+        label: IP van Nginx Proxy Manager (nieuw cluster)
+        help: Only for a new cluster (HOMEPAGE_NPM_IP). Empty leaves the nginx of LabBeacon open to the LAN; on a takeover the value comes from the old node.
+    taal:
+        label: Taal
+        help: The default language of LabBeacon, en (English) or nl (Dutch), as HOMEPAGE_TAAL. Empty = the default of the app itself (English), or what a taken-over installation had. Display > Language in the app wins; every user still chooses their own.
+    version:
+        label: LabBeacon version
+        help: Default latest = the newest release of github.com/jbogaert-labs/homepage, which ClusterForge pins at rollout (every node the same, never another one by itself). Or a release tag (v0.9.3), commit or branch of that repository. When you take over an existing installation, give its commit (line commit= in /etc/homepage/versie on the old node; homepage-ctl.sh status shows it). Another value rebuilds LabBeacon on every node and restarts it, one node at a time, with a check that every node runs that commit. Every node first makes a dump of the database (homepage-ctl.sh backups lists them) and does not build if that fails. On a branch (main), drift shows when main on GitHub is ahead; Repair drift then builds the latest commit.
+    vip:
+        label: VIP
+        help: The address of LabBeacon (http://VIP). Then point the host in Nginx Proxy Manager to this address, port 80, and your syslog to this address. Not .1 to .3 of the VLAN (gateways).
+    vrid:
+        label: VRRP-id
+        help: Unique per keepalived group in the same network. Leave empty to pick a free number.

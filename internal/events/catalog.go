@@ -370,9 +370,12 @@ var Known = map[string]Spec{
 	"publish.cssthema_saved":              {CategoryInventory, "Koppeling met cssthema bewaard (adres, key, hosts)"},
 	"publish.cssthema_failed":             {CategoryInventory, "Een pagina naar cssthema sturen mislukt"},
 	"publish.cssthema_recovered":          {CategoryInventory, "Een pagina naar cssthema sturen lukt weer"},
+	"publish.client_headers":              {CategoryInventory, "Bezoekersheaders (X-Real-IP, X-Forwarded-For) aan een proxy host toegevoegd"},
 	// Via een eigen s.event(...)-helper; de catalogustest zag die eerst niet.
 	"dockernet.daemon_json_updated": {CategoryInventory, "Docker-adrespool (daemon.json) bijgewerkt"},
 	"dockernet.daemon_json_failed":  {CategoryInventory, "Docker-adrespool (daemon.json) bijwerken mislukt"},
+	"dockernet.mode_changed":        {CategoryInventory, "Docker-subnetten: automatisch of voorstel gewijzigd"},
+	"dockernet.apply_requested":     {CategoryInventory, "Docker-subnetten op een node laten toepassen"},
 	"dockernet.docker_restarted":    {CategoryInventory, "Docker herstart voor de nieuwe adrespool"},
 	"dockernet.restart_failed":      {CategoryInventory, "Docker herstarten voor de adrespool mislukt"},
 	"dockernet.mirror_set":          {CategoryInventory, "Docker-registry-mirror (daemon.json) gezet"},

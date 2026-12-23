@@ -1,0 +1,49 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: Zabbix with HA
+description: Zabbix from Debian 13 (7.0 LTS) or, with a version such as 8.0, from repo.zabbix.com. Three (or five) servers each run the Zabbix server in HA mode (one active, the others standby), the web interface with Nginx and MariaDB Galera; the VIP is on a node whose database may write, and both the Zabbix server and the web interface connect through the VIP. Besides that one heavier proxy (with SQLite) that the agents on your hosts send to. The database is added by itself after the rollout, with the database zabbix, the user zabbix and the Zabbix schema.
+params:
+    auth_pass:
+        label: VRRP password
+        help: Leave empty to generate one. Keepalived uses at most 8 characters.
+    db_password:
+        label: Password of the database user zabbix
+        help: Leave empty to generate one; you do not need it yourself.
+    proxy_cpu:
+        label: vCPU of the proxy
+    proxy_disk:
+        label: Disk of the proxy
+        help: The proxy keeps up to 24 hours of values when the servers cannot be reached.
+    proxy_encryption:
+        label: Versleuteling tussen proxy en servers
+        help: none or psk. With psk the proxy encrypts its traffic with a key that ClusterForge makes; ClusterForge also sets the same key and identity in Zabbix for the proxy (Administration → Proxies, with the host name of the proxy as name), so you never have to type it anywhere.
+    proxy_memory:
+        label: Memory of the proxy
+    proxy_psk_identity:
+        label: PSK identity of the proxy
+        help: Only with psk. Letters, digits, dot, dash and underscore.
+    server_cpu:
+        label: vCPU per server
+    server_disk:
+        label: Disk per server
+        help: For Zabbix and the database together.
+    server_memory:
+        label: Memory per server
+    servers:
+        label: Number of servers
+        help: Galera wants an odd number; with three, one may fail.
+    vip:
+        label: VIP
+        help: The address of the web interface (http://VIP/) and of the database. It must be free and in the same network as the nodes.
+    vrid:
+        label: VRRP-id
+        help: Unique per keepalived group in the same network. Leave empty to pick a free number.
+    web_toegang:
+        label: Web interface only from
+        help: 'IPs or networks (spaces or commas) that may reach port 80/443 of the web interface, in ufw: Nginx Proxy Manager and ClusterForge (for the API and the dashboards). The cluster nodes and the VIP are always allowed. Empty = your own network, as before.'
+    web_url:
+        label: Public address of the web interface (https)
+        help: Such as https://zabbix.example.com (without / at the end), published through Nginx Proxy Manager with a certificate. When filled in, the web interface sends every browser that comes directly over http there, so logging in never happens without TLS. The API (api_jsonrpc.php) and /cf-health stay on http for ClusterForge. Empty = no redirect, as before.
+    zabbix_version:
+        label: Zabbix version
+        help: debian is Zabbix 7.0 LTS from Debian 13. A version such as 8.0 or 7.4 takes Zabbix from repo.zabbix.com, with their zabbix-release package for Debian 13. Fixed after the rollout.

@@ -52,7 +52,7 @@ export function SnapshotsTab({ ctx }: { ctx: GuestCtx }) {
                   <th className={thClass}>{tr("common.naam")}</th>
                   <th className={thClass}>{tr("common.gemaakt")}</th>
                   <th className={thClass}>{tr("common.beschrijving")}</th>
-                  <th className={thClass}>
+                  <th className={`${thClass} relative`}>
                     <span className="sr-only">{tr("common.acties")}</span>
                   </th>
                 </tr>

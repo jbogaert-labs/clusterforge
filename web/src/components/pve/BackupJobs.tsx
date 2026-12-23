@@ -140,7 +140,7 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
                     <th className={thClass}>{tr("common.naar")}</th>
                     <th className={thClass}>{tr("common.bewaren_2")}</th>
                     <th className={thClass}>{tr("common.volgende")}</th>
-                    <th className={thClass}>
+                    <th className={`${thClass} relative`}>
                       <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>

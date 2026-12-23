@@ -482,7 +482,7 @@ func (s *Service) track(ctx context.Context, st Settings, m *notify.Message) (se
 	}
 	footer := "\n\nProbleem-ID " + m.Seq
 	if m.Resolve {
-		if found && p.ResolvedAt != nil {
+		if found && p.ResolvedAt != nil && !m.Redelivered {
 			return false, false, nil
 		}
 		if found {
@@ -510,9 +510,10 @@ func (s *Service) track(ctx context.Context, st Settings, m *notify.Message) (se
 		m.Body += footer
 		return true, mail, tx.Commit(ctx)
 	}
-	if found && m.Again && p.open(now) {
+	if found && (m.Again || m.Redelivered) && p.open(now) {
 		// An escalation, a reminder or an acknowledgement: always sent, and
-		// the problem keeps its own title.
+		// the problem keeps its own title. Also a message whose first try
+		// stopped halfway: this problem may be from that try.
 		if _, err := tx.Exec(ctx, `UPDATE notify_problems SET last_at = $2, sent_at = $2 WHERE key = $1`, m.Key, now); err != nil {
 			return true, false, err
 		}

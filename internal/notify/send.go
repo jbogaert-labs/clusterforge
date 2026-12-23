@@ -78,6 +78,11 @@ type Message struct {
 	// Again: this message repeats an open problem on purpose (an escalation
 	// or a reminder), so it goes even when the problem is known.
 	Again bool
+	// Redelivered: an earlier try to send this message stopped halfway, so
+	// the problem may be known already. Not saved.
+	Redelivered bool `json:"-"`
+	// outbox is its row in notify_outbox; 0 when it has none.
+	outbox int64
 }
 
 // KindEmail is a channel that mails through the Postfix relay that

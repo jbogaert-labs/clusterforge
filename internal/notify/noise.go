@@ -88,9 +88,11 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 	}
 	// Alert actions name channels; if none of them exists any more, the
 	// message goes to every channel rather than nowhere.
+	batch := outboxIDs(msgs)
 	for i := range msgs {
 		if ref := retryRef(msgs[i]); msgs[i].Resolve && ref != "" {
 			s.dropRetries(ctx, ref)
+			s.dropQueued(ctx, ref, msgs[i], batch)
 		}
 		if msgs[i].Channels != nil && !anyChannel(st.Channels, msgs[i].Channels) {
 			msgs[i].Channels = nil
@@ -185,7 +187,11 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 				s.sendTo(ctx, c, sec, m)
 			}
 		default:
-			s.sendTo(ctx, c, sec, bundleMessage(want, st.Rules.Link, s.Now()))
+			if !s.sendTo(ctx, c, sec, bundleMessage(want, st.Rules.Link, s.Now())) {
+				for _, m := range want {
+					s.markUnsaved(m)
+				}
+			}
 		}
 		n++
 	}
@@ -216,15 +222,32 @@ func (s *Service) sendAll(ctx context.Context, st Settings, sec map[string]Secre
 	return n
 }
 
-func (s *Service) sendTo(ctx context.Context, c Channel, sec map[string]Secret, m Message) {
+// sendTo sends m to one channel, or keeps it for another try. It gives
+// false when neither worked; m then stays in the outbox.
+func (s *Service) sendTo(ctx context.Context, c Channel, sec map[string]Secret, m Message) bool {
 	err := s.send(ctx, c, sec[c.ID], m, false)
 	if err != nil {
 		s.log.Warn("sending a notification failed", "channel", c.Name, "err", err)
-		s.keepForRetry(ctx, c, m)
+		if !s.keepForRetry(ctx, c, m) {
+			s.markUnsaved(m)
+			return false
+		}
 	}
 	if h := s.centralHook(); h != nil && m.Seq != "" {
 		h.Sent(ctx, c, m, err)
 	}
+	return true
+}
+
+// markUnsaved keeps m in the outbox for a later round.
+func (s *Service) markUnsaved(m Message) {
+	if m.outbox == 0 {
+		return
+	}
+	if s.unsaved == nil {
+		s.unsaved = map[int64]bool{}
+	}
+	s.unsaved[m.outbox] = true
 }
 
 // bundleMessage zet meldingen in één bericht: de titels, de zwaarste eerst.
@@ -261,7 +284,14 @@ func (s *Service) sentRecently(ctx context.Context, key string) bool {
 	return err == nil && n > 0
 }
 
+// logOutcome records what happened to m; m is then handled, unless a
+// channel failed and m could not be kept: then a later round sends it again.
 func (s *Service) logOutcome(ctx context.Context, m Message, outcome string, channels int) {
+	if s.unsaved[m.outbox] {
+		delete(s.unsaved, m.outbox)
+		return
+	}
+	defer s.settle(ctx, m)
 	title := m.Title
 	if len(title) > 300 {
 		title = title[:300]

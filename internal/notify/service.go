@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/audit"
@@ -352,6 +353,11 @@ type Service struct {
 	tick sync.Mutex
 	// prunedAt: wanneer notify_log laatst opgeruimd werd.
 	prunedAt time.Time
+	// handled are outbox rows still to delete; unsaved are those with a
+	// channel that failed and could not be kept for another try. Both under
+	// tick (outbox.go).
+	handled []int64
+	unsaved map[int64]bool
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Service {
@@ -670,51 +676,57 @@ func (s *Service) Tick(ctx context.Context) error {
 	if err := s.retry(ctx, st); err != nil {
 		s.log.Warn("notifications: resending failed", "err", err)
 	}
-	msgs, err := s.fromEvents(ctx, st)
-	if err != nil {
-		return err
-	}
+	// An error in one source does not hold up the messages of the others.
+	errs := []error{s.fromEvents(ctx, st)}
+	// msgs are the messages that could not be saved in the outbox first.
+	var msgs []Message
 	// De dagelijkse meldingen en de herinnering zetten bij het maken meteen
 	// een merkteken (verstuurd vandaag, herinnerd). In de stille uren worden
 	// ze niet gestuurd, dus maken we ze dan ook niet: anders gaan ze
 	// verloren. Na de stille uren komen ze alsnog (backlog 65).
 	if !s.quiet(st.Rules) {
 		if m, ok, err := s.certMessage(ctx, st); err != nil {
-			return err
+			errs = append(errs, err)
 		} else if ok {
-			msgs = append(msgs, m)
+			msgs = append(msgs, s.queued(ctx, []Message{m})...)
 		}
 		if m, ok, err := s.dailyMessage(ctx, st); err != nil {
 			s.log.Warn("making the daily overview failed", "err", err)
 		} else if ok {
-			msgs = append(msgs, m)
+			msgs = append(msgs, s.queued(ctx, []Message{m})...)
 		}
 		if m, ok, err := s.weeklyMessage(ctx, st); err != nil {
 			s.log.Warn("creating the weekly report notification failed", "err", err)
 		} else if ok {
-			msgs = append(msgs, m)
+			msgs = append(msgs, s.queued(ctx, []Message{m})...)
 		}
 		if m, ok, err := s.remindMessage(ctx, st); err != nil {
 			s.log.Warn("creating a reminder failed", "err", err)
 		} else if ok {
-			msgs = append(msgs, m)
+			msgs = append(msgs, s.queued(ctx, []Message{m})...)
 		}
 	}
 	down, err := s.downMessages(ctx, st)
-	if err != nil {
-		return err
-	}
-	msgs = append(msgs, down...)
+	errs = append(errs, err)
+	msgs = append(msgs, s.queued(ctx, down)...)
 	s.pruneLog(ctx)
-	if len(msgs) == 0 || len(st.Channels) == 0 {
-		return nil
+	if len(st.Channels) == 0 {
+		// Nobody to tell; a channel added later starts with what is new.
+		_, err := s.pool.Exec(ctx, `DELETE FROM notify_outbox`)
+		return errors.Join(append(errs, err)...)
 	}
 	sec, err := s.secrets(st)
 	if err != nil {
-		return err
+		return errors.Join(append(errs, err)...)
 	}
-	s.deliver(ctx, st, sec, msgs)
-	return nil
+	waiting, err := s.claim(ctx)
+	errs = append(errs, err)
+	if msgs = append(waiting, msgs...); len(msgs) > 0 {
+		stop := s.keepClaim(ctx, msgs)
+		s.deliver(ctx, st, sec, msgs)
+		stop()
+	}
+	return errors.Join(errs...)
 }
 
 // quiet zegt of het nu in de stille uren valt.
@@ -789,28 +801,35 @@ func (s *Service) eventsSince(ctx context.Context, cursor, last int64, actions [
 	}
 }
 
-// fromEvents leest de events na de cursor, verzet de cursor (wie dat eerst
-// doet, stuurt) en maakt er meldingen van.
-func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error) {
+// fromEvents reads the events after the cursor and saves their messages in
+// the outbox, in one transaction with the new cursor: a round that fails
+// anywhere before that reads them again. With two servers the one that
+// moves the cursor first wins.
+func (s *Service) fromEvents(ctx context.Context, st Settings) error {
 	// Not simply the highest number: an event of a transaction that is still
 	// open can have a lower one and would be skipped for good.
 	last, err := events.Settled(ctx, s.pool, st.cursor)
-	if err != nil {
-		return nil, err
+	if err != nil || last <= st.cursor {
+		return err
 	}
-	if last <= st.cursor {
-		return nil, nil
+	var out []Message
+	if len(st.Channels) > 0 {
+		if out, err = s.eventMessages(ctx, st, last); err != nil {
+			return err
+		}
 	}
-	tag, err := s.pool.Exec(ctx, `UPDATE notify_settings SET cursor = $1 WHERE id = 1 AND cursor = $2`, last, st.cursor)
-	if err != nil {
-		return nil, err
-	}
-	if tag.RowsAffected() == 0 {
-		return nil, nil
-	}
-	if len(st.Channels) == 0 {
-		return nil, nil
-	}
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE notify_settings SET cursor = $1 WHERE id = 1 AND cursor = $2`, last, st.cursor)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		return queue(ctx, tx, out)
+	})
+}
+
+// eventMessages makes the messages of the events after the cursor up to
+// and with last.
+func (s *Service) eventMessages(ctx context.Context, st Settings, last int64) ([]Message, error) {
 	var actions []string
 	if st.Rules.Incidents != IncidentsOff {
 		actions = append(actions, incidentActions...)

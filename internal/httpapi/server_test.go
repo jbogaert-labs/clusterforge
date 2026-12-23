@@ -362,6 +362,12 @@ func newTestEnv(t *testing.T) *testEnv {
 	if _, err := pool.Exec(ctx, `INSERT INTO hardening_baseline (scope, mode) VALUES ('lxc', 'auto'), ('vm', 'auto') ON CONFLICT (scope) DO NOTHING`); err != nil {
 		t.Fatal(err)
 	}
+	// The plugin states as the server reads them at its start; without this
+	// every plugin would answer with its default.
+	plg := plugins.NewService(pool, ev, log)
+	if err := plg.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
 	// Plugin veiligheidskopie zoals in main.
 	pcs := precopy.NewService(pool, log)
 	pcs.DeleteSnapshot = pvh.DeleteUpdateSnapshot
@@ -372,7 +378,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		Config:  cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
 		Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro, GitOps: git, Assistant: asst,
 		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), SecUpdates: secupdates.NewService(pool, upd, ev), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, Capacity: capacity.NewService(pool, log), Syslog: syslogfwd.NewService(pool, audit.NewService(q), ev, log), PBS: pbsSvc, OPNsense: opnSvc, NetReqs: netreqs.NewService(pool, ev, opnSvc, nil, log), ConfigBackup: configbackup.NewService(pool, ev, bus, box, log), Publish: pub, Box: box, Version: "test",
-		Plugins: plugins.NewService(pool, ev, log), AI: aiSvc, OllamaAccess: oac, ModLab: modlab.NewService(pool, ev, log, box, bus), Monitor: monitor.NewService(pool, ev, log), LokaleAI: lokaleai.NewService(pool, ev, log, box, bus),
+		Plugins: plg, AI: aiSvc, OllamaAccess: oac, ModLab: modlab.NewService(pool, ev, log, box, bus), Monitor: monitor.NewService(pool, ev, log), LokaleAI: lokaleai.NewService(pool, ev, log, box, bus),
 		About: about.NewService(pool, ev, log, about.Build{Version: "test"}), Locale: locale.NewService(pool),
 	})
 	srv := httptest.NewServer(api.Handler())

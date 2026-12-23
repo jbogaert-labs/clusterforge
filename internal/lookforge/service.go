@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"path"
 	"strings"
 	"sync"
 	"time"
@@ -229,7 +230,7 @@ func (s *Service) list(ctx context.Context, node uuid.UUID, container, path stri
 		p.Skipped = []protocol.WebSkipped{}
 	}
 	for _, f := range res.Files {
-		p.Bytes += f.Size
+		p.Bytes += max(f.Size, 0)
 	}
 	return p, nil
 }
@@ -376,8 +377,7 @@ func (s *Service) Start(ctx context.Context, tok Token, app uuid.UUID) (Fetch, e
 		return Fetch{}, err
 	}
 	var running, perApp, perToken int
-	if err := tx.QueryRow(ctx, `SELECT
-		count(*) FILTER (WHERE source_id = $1 AND status IN ('queued', 'running')),
+	if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE source_id = $1 AND (status IN ('queued', 'running') OR status = 'removed' AND finished_at IS NULL)),
 		count(*) FILTER (WHERE source_id = $1 AND created_at > now() - interval '1 hour'),
 		count(*) FILTER (WHERE token_id = $2 AND created_at > now() - interval '1 hour')
 		FROM lookforge_fetches`, app, tok.ID).Scan(&running, &perApp, &perToken); err != nil {
@@ -422,7 +422,7 @@ func (s *Service) Get(ctx context.Context, tok Token, id uuid.UUID) (Fetch, erro
 	if err != nil {
 		return f, err
 	}
-	if f.tokenID == nil || *f.tokenID != tok.ID {
+	if f.tokenID == nil || *f.tokenID != tok.ID || f.Status == statusRemoved {
 		return Fetch{}, ErrNotFound
 	}
 	return f, nil
@@ -447,12 +447,17 @@ func (s *Service) Bundle(ctx context.Context, tok Token, id uuid.UUID) (Fetch, [
 	return f, b, nil
 }
 
+// statusRemoved is a fetch its token deleted: gone for the API and the page,
+// but it still counts for the limits of Start until they no longer look at it.
+const statusRemoved = "removed"
+
 // Delete removes a fetch of this token and its bundle.
 func (s *Service) Delete(ctx context.Context, tok Token, id uuid.UUID) error {
 	if _, err := s.Get(ctx, tok, id); err != nil {
 		return err
 	}
-	_, err := s.pool.Exec(ctx, `DELETE FROM lookforge_fetches WHERE id = $1`, id)
+	_, err := s.pool.Exec(ctx, `UPDATE lookforge_fetches SET status = $2, bundle = NULL, expires_at = least(expires_at, created_at + interval '1 hour')
+		WHERE id = $1`, id, statusRemoved)
 	return err
 }
 
@@ -473,12 +478,16 @@ const manifestName = "clusterforge-manifest.json"
 func (s *Service) run(ctx context.Context, id uuid.UUID, src Source) {
 	s.sem <- struct{}{}
 	defer func() { <-s.sem }()
-	_, _ = s.pool.Exec(ctx, `UPDATE lookforge_fetches SET status = 'running' WHERE id = $1`, id)
+	_, _ = s.pool.Exec(ctx, `UPDATE lookforge_fetches SET status = 'running' WHERE id = $1 AND status = 'queued'`, id)
 	bundle, m, err := s.collect(ctx, src)
+	// Deleted while it ran: only note that it is no longer running.
+	defer func() {
+		_, _ = s.pool.Exec(ctx, `UPDATE lookforge_fetches SET finished_at = now() WHERE id = $1 AND status = $2 AND finished_at IS NULL`, id, statusRemoved)
+	}()
 	tokenName := ""
 	_ = s.pool.QueryRow(ctx, `SELECT token_name FROM lookforge_fetches WHERE id = $1`, id).Scan(&tokenName)
 	if err != nil {
-		_, _ = s.pool.Exec(ctx, `UPDATE lookforge_fetches SET status = 'failed', error = $2, finished_at = now() WHERE id = $1`, id, err.Error())
+		_, _ = s.pool.Exec(ctx, `UPDATE lookforge_fetches SET status = 'failed', error = $2, finished_at = now() WHERE id = $1 AND status <> $3`, id, err.Error(), statusRemoved)
 		s.event(ctx, events.System(), "lookforge.fetch_failed", map[string]any{"app": src.Name, "token": tokenName, "error": err.Error()})
 		return
 	}
@@ -487,7 +496,7 @@ func (s *Service) run(ctx context.Context, id uuid.UUID, src Source) {
 		size += f.Size
 	}
 	res, err := s.pool.Exec(ctx, `UPDATE lookforge_fetches SET status = 'done', files = $2, skipped = $3, bytes = $4, bundle = $5, finished_at = now()
-		WHERE id = $1`, id, len(m.Files), len(m.Skipped), size, bundle)
+		WHERE id = $1 AND status <> $6`, id, len(m.Files), len(m.Skipped), size, bundle, statusRemoved)
 	if err != nil || res.RowsAffected() == 0 {
 		// Deleted while it ran (DELETE or the approval was withdrawn).
 		return
@@ -515,6 +524,12 @@ func (s *Service) collect(ctx context.Context, src Source) ([]byte, manifest, er
 	zw := zip.NewWriter(&buf)
 	var total int64
 	for _, f := range res.Files {
+		// The agent decides what it sends, so check it again: the size sets
+		// a buffer and the path ends up in the zip.
+		if why := webFileRefused(f); why != "" {
+			m.Skipped = append(m.Skipped, protocol.WebSkipped{Path: f.Path, Why: why})
+			continue
+		}
 		if len(m.Files) >= protocol.MaxWebFiles || total+f.Size > protocol.MaxWebBundle || f.Size > protocol.MaxWebFile {
 			m.Skipped = append(m.Skipped, protocol.WebSkipped{Path: f.Path, Why: "bundle full"})
 			continue
@@ -550,6 +565,14 @@ func (s *Service) collect(ctx context.Context, src Source) ([]byte, manifest, er
 		return nil, m, err
 	}
 	return buf.Bytes(), m, nil
+}
+
+// webFileRefused says why a file of the listing cannot be fetched, or "".
+func webFileRefused(f protocol.WebFile) string {
+	if f.Size < 0 || f.Path == "" || path.Clean("/"+f.Path) != "/"+f.Path || strings.ContainsAny(f.Path, "\\\x00\r\n") {
+		return "invalid"
+	}
+	return protocol.WebFileAllowed(f.Path)
 }
 
 func (s *Service) readFile(ctx context.Context, src Source, f protocol.WebFile) ([]byte, error) {
@@ -594,6 +617,7 @@ func (s *Service) Tick(ctx context.Context) {
 func (s *Service) Loop(ctx context.Context) {
 	_, _ = s.pool.Exec(ctx, `UPDATE lookforge_fetches SET status = 'failed', error = 'de server is herstart', finished_at = now()
 		WHERE status IN ('queued', 'running')`)
+	_, _ = s.pool.Exec(ctx, `UPDATE lookforge_fetches SET finished_at = now() WHERE status = $1 AND finished_at IS NULL`, statusRemoved)
 	t := time.NewTicker(10 * time.Minute)
 	defer t.Stop()
 	s.Tick(ctx)
@@ -620,7 +644,7 @@ func (s *Service) View(ctx context.Context) (View, error) {
 	if v.Sources, err = s.Sources(ctx); err != nil {
 		return v, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT `+fetchCols+fetchFrom+` ORDER BY f.created_at DESC LIMIT 50`)
+	rows, err := s.pool.Query(ctx, `SELECT `+fetchCols+fetchFrom+` WHERE f.status <> $1 ORDER BY f.created_at DESC LIMIT 50`, statusRemoved)
 	if err != nil {
 		return v, err
 	}

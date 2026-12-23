@@ -127,11 +127,6 @@ func TestForward(t *testing.T) {
 	}
 	write("node.updated")
 	write("node.deleted")
-	// Nog te vers: wacht op de lag.
-	if n, err := s.Tick(ctx); err != nil || n != 0 {
-		t.Fatalf("te vers: %d %v", n, err)
-	}
-	s.Now = func() time.Time { return time.Now().Add(time.Minute) }
 	n, err := s.Tick(ctx)
 	// Het event van Update (audit.syslog_updated) gaat ook mee.
 	if err != nil || n != 3 {
@@ -193,5 +188,49 @@ func TestForward(t *testing.T) {
 	}
 	if _, _, _, ok := s.Attention(ctx); ok {
 		t.Fatal("aandacht na herstel")
+	}
+}
+
+// Een event uit een transactie die lang loopt, krijgt zijn nummer voor het
+// zichtbaar is. Het gaat toch mee, ook als er intussen latere vertrokken.
+func TestForwardLateCommit(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	q := store.New(pool)
+	log := slog.New(slog.DiscardHandler)
+	ev := events.NewWriter(q, log)
+	s := NewService(pool, audit.NewService(q), ev, log)
+	f := newFakeSyslog(t)
+	if _, err := s.Update(ctx, events.System(), Settings{Enabled: true, Address: f.ln.Addr().String(), Facility: 16}); err != nil {
+		t.Fatal(err)
+	}
+	write := func(q *store.Queries, action string) {
+		t.Helper()
+		if err := ev.Write(ctx, q, events.Event{Actor: events.System(), SubjectType: "node", SubjectID: "x", Action: action}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	write(store.New(tx), "node.deleted")
+	write(nil, "node.updated")
+	s.Now = func() time.Time { return time.Now().Add(time.Minute) }
+	if _, err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(f.wait(t, 3), "\n")
+	for _, a := range []string{"node.deleted", "node.updated"} {
+		if strings.Count(got, " "+a+" ") != 1 {
+			t.Errorf("%s: %q", a, got)
+		}
 	}
 }

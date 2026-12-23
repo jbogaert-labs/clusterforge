@@ -7,6 +7,8 @@ import (
 	"io"
 	"strings"
 	"time"
+
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 )
 
 // De feeds. Ze komen van de server zelf (uitgaand HTTPS); de nodes hebben
@@ -166,7 +168,7 @@ func trimText(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}
-	cut := s[:n]
+	cut := textcut.At(s, n)
 	if i := strings.LastIndexByte(cut, ' '); i > n/2 {
 		cut = cut[:i]
 	}

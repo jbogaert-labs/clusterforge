@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -308,12 +309,7 @@ func (s *Service) storeAuthEvent(ctx context.Context, e akEvent) error {
 	return err
 }
 
-func trimTo(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
-}
+func trimTo(s string, n int) string { return textcut.At(s, n) }
 
 func (s *Service) pruneFeeds(ctx context.Context) {
 	now := s.now()

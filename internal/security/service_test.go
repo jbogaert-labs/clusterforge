@@ -208,3 +208,17 @@ func TestServiceFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A pentest finding with a character on the border of the longest title does
+// not stop the import.
+func TestImportPentestLongTitle(t *testing.T) {
+	pool := storetest.DB(t)
+	log := slog.New(slog.DiscardHandler)
+	s := NewService(pool, events.NewWriter(store.New(pool), log), nil, log)
+	res, err := s.ImportPentest(context.Background(), events.System(), "test",
+		[]PentestFinding{{Host: "10.42.0.9", Title: strings.Repeat("a", 199) + "é", Severity: "high"}}, false,
+		func(string) *PentestTarget { return nil })
+	if err != nil || res.Accepted != 1 {
+		t.Errorf("import: %+v %v", res, err)
+	}
+}

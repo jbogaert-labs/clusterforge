@@ -1460,6 +1460,7 @@
 "%s uitgezet": "%s switched off",
 "%s uitzetten": "turn off %s",
 "%s vaak geremd": "%s throttled often",
+"%s veranderde tijdens het openen": "%s changed while it was opened",
 "%s vaak van eigenaar": "%s often changes owner",
 "%s valt %d nodes aan en is nergens geband": "%s attacks %d nodes and is banned nowhere",
 "%s valt niet onder het hoofddomein %s": "%s is not under the main domain %s",

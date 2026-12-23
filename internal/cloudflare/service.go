@@ -81,7 +81,6 @@ type Settings struct {
 
 	tokenEnc []byte
 	tokenKey string
-	zoneID   string
 }
 
 // RangesView zijn de reeksen met hun stand.
@@ -97,9 +96,9 @@ type RangesView struct {
 func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	var st Settings
 	var domain string
-	err := s.pool.QueryRow(ctx, `SELECT c.zone, c.record_target, c.realip, c.token_enc, c.token_key_id, c.zone_id,
+	err := s.pool.QueryRow(ctx, `SELECT c.zone, c.record_target, c.realip, c.token_enc, c.token_key_id,
 		coalesce((SELECT domain FROM publish_settings LIMIT 1), '')
-		FROM cloudflare_settings c`).Scan(&st.Zone, &st.RecordTarget, &st.RealIP, &st.tokenEnc, &st.tokenKey, &st.zoneID, &domain)
+		FROM cloudflare_settings c`).Scan(&st.Zone, &st.RecordTarget, &st.RealIP, &st.tokenEnc, &st.tokenKey, &domain)
 	if err != nil {
 		return st, err
 	}
@@ -150,13 +149,9 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, user *uu
 	if in.ClearToken {
 		enc, key = nil, ""
 	}
-	zoneID := cur.zoneID
-	if in.Zone != cur.Zone || in.Token != "" || in.ClearToken {
-		zoneID = ""
-	}
 	if _, err := s.pool.Exec(ctx, `UPDATE cloudflare_settings SET zone = $1, record_target = $2, realip = $3, token_enc = $4,
-		token_key_id = $5, zone_id = $6, records_at = NULL, updated_at = now(), updated_by = $7`,
-		in.Zone, in.RecordTarget, in.RealIP, enc, key, zoneID, user); err != nil {
+		token_key_id = $5, records_at = NULL, updated_at = now(), updated_by = $6`,
+		in.Zone, in.RecordTarget, in.RealIP, enc, key, user); err != nil {
 		return cur, err
 	}
 	s.event(ctx, actor, "cloudflare.settings_changed", map[string]any{
@@ -190,12 +185,11 @@ func (s *Service) client(ctx context.Context, st Settings) (*Client, string, err
 	if st.EffectiveZone == "" {
 		return nil, "", &FieldError{"geen zone: vul het domein van de publicatie in, of de zone bij Cloudflare"}
 	}
-	zid := st.zoneID
-	if zid == "" {
-		if zid, err = c.ZoneID(ctx, st.EffectiveZone); err != nil {
-			return nil, "", err
-		}
-		_, _ = s.pool.Exec(ctx, `UPDATE cloudflare_settings SET zone_id = $1`, zid)
+	// Looked up every time: without a zone of its own the plugin follows the
+	// domain of the publication, and a kept ID would stay with the old one.
+	zid, err := c.ZoneID(ctx, st.EffectiveZone)
+	if err != nil {
+		return nil, "", err
 	}
 	return c, zid, nil
 }

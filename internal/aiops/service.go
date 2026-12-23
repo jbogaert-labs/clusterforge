@@ -38,6 +38,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/assistant"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 )
 
 // Grenzen.
@@ -391,9 +392,7 @@ func (s *Service) audit(ctx context.Context, e AuditEntry) {
 		b, _ := json.Marshal(map[string]any{"afgekapt": string(args[:4000])})
 		args = b
 	}
-	if e.Error != "" && len(e.Error) > 1000 {
-		e.Error = e.Error[:1000]
-	}
+	e.Error = textcut.At(e.Error, 1000)
 	// Een audit mag niet mislukken omdat de vraag afgebroken werd.
 	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()

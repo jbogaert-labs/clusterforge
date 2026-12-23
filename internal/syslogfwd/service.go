@@ -23,9 +23,6 @@ import (
 const (
 	// Every is hoe vaak de lus kijkt of er iets te sturen is.
 	Every = 5 * time.Second
-	// lag: alleen events die minstens zo oud zijn, zodat een id uit een
-	// transactie die nog loopt niet overgeslagen wordt.
-	lag = 5 * time.Second
 	// batch is hoeveel regels per ronde.
 	batch = 500
 	// dialTimeout en writeTimeout per verbinding en per bericht.
@@ -278,7 +275,11 @@ func (s *Service) Tick(ctx context.Context) (int, error) {
 		s.closeConn()
 		return 0, nil
 	}
-	entries, err := s.audit.After(ctx, st.Cursor, s.Now().Add(-lag), batch)
+	last, err := events.Settled(ctx, s.pool, st.Cursor)
+	if err != nil {
+		return 0, err
+	}
+	entries, err := s.audit.After(ctx, st.Cursor, last, batch)
 	if err != nil || len(entries) == 0 {
 		return 0, err
 	}

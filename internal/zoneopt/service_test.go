@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -218,5 +220,112 @@ func TestService(t *testing.T) {
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM events WHERE action IN ('zoneopt.settings_changed', 'zoneopt.applied', 'zoneopt.reverted', 'zoneopt.verify_failed')`).Scan(&n)
 	if n != 6 {
 		t.Errorf("audit events: %d", n)
+	}
+}
+
+// testService is the plugin with a token, on a fresh database.
+func testService(t *testing.T) (*Service, uuid.UUID) {
+	t.Helper()
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewService(pool, events.NewWriter(store.New(pool), log), log, box)
+	var user uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash, role) VALUES ('admin', 'x', 'admin') RETURNING id`).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE publish_settings SET domain = 'example.com'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveSettings(ctx, events.User(user), &user, SettingsInput{CAAIssuers: []string{"letsencrypt.org"}, Token: "tok"}); err != nil {
+		t.Fatal(err)
+	}
+	return s, user
+}
+
+// Without a zone of its own the plugin follows the domain of the publication,
+// also after that changes.
+func TestZoneFollowsDomain(t *testing.T) {
+	s, _ := testService(t)
+	ctx := context.Background()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := r.URL.Query().Get("name")
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "result": []any{map[string]any{"id": "id-" + name, "name": name}}})
+	}))
+	defer api.Close()
+	s.API, s.HTTP = api.URL, api.Client()
+	for _, zone := range []string{"example.com", "example.net"} {
+		if _, err := s.pool.Exec(ctx, `UPDATE publish_settings SET domain = $1`, zone); err != nil {
+			t.Fatal(err)
+		}
+		p, env, err := s.provider(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if id := p.(*Cloudflare).ZoneID; env.Zone != zone || id != "id-"+zone {
+			t.Errorf("domain %s: zone %s with ID %s", zone, env.Zone, id)
+		}
+	}
+}
+
+// leavingProvider is a provider whose caller goes away during the change.
+type leavingProvider struct {
+	*fakeProvider
+	leave context.CancelFunc
+}
+
+func (p leavingProvider) Apply(ctx context.Context, env Env, it Item) (json.RawMessage, json.RawMessage, error) {
+	defer p.leave()
+	return p.fakeProvider.Apply(ctx, env, it)
+}
+
+func (p leavingProvider) Revert(ctx context.Context, env Env, key string, before, after json.RawMessage) error {
+	defer p.leave()
+	return p.fakeProvider.Revert(ctx, env, key, before, after)
+}
+
+// A change at the provider is always recorded, also when the page closes.
+func TestChangeRecordedWhenCallerLeaves(t *testing.T) {
+	s, user := testService(t)
+	bg := context.Background()
+	fp := &fakeProvider{value: "1.0"}
+	ctx, cancel := context.WithCancel(bg)
+	s.NewProvider = func(context.Context, Settings, string) (Provider, error) { return leavingProvider{fp, cancel}, nil }
+	c, err := s.Apply(ctx, user, KeyMinTLS, "1.2")
+	if err != nil {
+		t.Fatalf("apply: %v (value at the provider: %s)", err, fp.value)
+	}
+	ctx, cancel = context.WithCancel(bg)
+	defer cancel()
+	if c, err = s.Revert(ctx, user, c.ID); err != nil || c.RevertedAt == nil {
+		t.Errorf("revert: %+v %v", c, err)
+	}
+}
+
+// A change of another zone is not judged by the zone that is set now.
+func TestVerifyOnlyOwnZone(t *testing.T) {
+	s, user := testService(t)
+	ctx := context.Background()
+	fp := &fakeProvider{value: "1.0"}
+	s.NewProvider = func(context.Context, Settings, string) (Provider, error) { return fp, nil }
+	c, err := s.Apply(ctx, user, KeyMinTLS, "1.2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.pool.Exec(ctx, `UPDATE publish_settings SET domain = 'example.net'`); err != nil {
+		t.Fatal(err)
+	}
+	s.Now = func() time.Time { return time.Now().Add(2 * time.Hour) }
+	s.Tick(ctx)
+	if c, err = s.change(ctx, c.ID); err != nil || c.VerifyState != "pending" {
+		t.Errorf("after the zone changed: %+v %v", c, err)
+	}
+	var fe *FieldError
+	if _, err := s.Verify(ctx, c.ID); !errors.As(err, &fe) {
+		t.Errorf("verify by hand: %v", err)
 	}
 }

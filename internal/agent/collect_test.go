@@ -2,12 +2,16 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 func writeFile(t *testing.T, root, p, content string) {
@@ -129,6 +133,54 @@ func TestFactsFromRoot(t *testing.T) {
 	hb := c.Heartbeat(context.Background(), "1.0")
 	if hb.UptimeSeconds != 12345 || hb.Load != [3]float64{0.1, 0.2, 0.3} || hb.Services["keepalived"] != "active" {
 		t.Errorf("heartbeat: %+v", hb)
+	}
+}
+
+// A share, a FUSE mount and a second mount of a disk are reported by
+// their mount point, next to the file systems that are measured.
+func TestOtherMounts(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "/proc/mounts", strings.Join([]string{
+		"/dev/sda1 / ext4 rw 0 0",
+		"proc /proc proc rw 0 0",
+		"tmpfs /run tmpfs rw 0 0",
+		"overlay /var/lib/docker/overlay2/abc/merged overlay rw 0 0",
+		"nas.example.com:/export /mnt/nas nfs4 rw 0 0",
+		"/dev/sdb1 /mnt/usb\\040disk fuseblk rw 0 0",
+		"/dev/sda1 /srv/again ext4 rw 0 0",
+		"tank/data /tank/data zfs rw 0 0",
+		"nas.example.com:/export /mnt/nas nfs4 rw 0 0",
+		"",
+	}, "\n"))
+	c := &Collector{Root: root, Statfs: func(string) (uint64, uint64, uint64, bool) { return 100, 50, 50, true }}
+	fs := c.filesystems()
+	var measured []string
+	for _, f := range fs {
+		measured = append(measured, f.Mount)
+	}
+	if !slices.Equal(measured, []string{"/", "/tank/data"}) {
+		t.Fatalf("measured: %v", measured)
+	}
+	if got, want := c.otherMounts(fs), []string{"/mnt/nas", "/srv/again", "/mnt/usb disk"}; !slices.Equal(got, want) {
+		t.Errorf("other mounts: %q, want %q", got, want)
+	}
+	// Nothing else mounted still says so on the wire: the server tells an
+	// agent that knows the list from an older one by it.
+	writeFile(t, root, "/proc/mounts", "/dev/sda1 / ext4 rw 0 0\n")
+	f := c.Facts(context.Background())
+	if f.Mounts == nil || len(f.Mounts.Other) != 0 {
+		t.Fatalf("no other mounts: %+v", f.Mounts)
+	}
+	b, _ := json.Marshal(f)
+	var back protocol.Facts
+	if err := json.Unmarshal(b, &back); err != nil || back.Mounts == nil {
+		t.Errorf("the empty list is lost on the wire: %v, %s", err, b)
+	}
+	// It changes with every backup, so it is not part of what counts as a
+	// change of the node, and the stable facts of a node look as before.
+	stable, _ := json.Marshal(f.Stable())
+	if strings.Contains(string(stable), "mounts") {
+		t.Errorf("stable facts name the mounts: %s", stable)
 	}
 }
 

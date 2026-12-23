@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.7"
+const shippedVersion = "4.8"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -62,6 +62,21 @@ func shippedTemplates() []shippedTemplate {
 	const sm = "ClusterForge zelfbewaking"
 	const ct, vm, db, cfz = "ClusterForge LXC-container", "ClusterForge VM", "ClusterForge database", "ClusterForge zelf (HA)"
 	const base, icmp, snmp = linuxBase, TemplatePing, TemplateSNMP
+	no := false
+	// The storage of a Proxmox node. While the agent of the node reports
+	// the pool or the file system the storage is on, that rule alerts: it
+	// sees the same space and names what fills it.
+	storage := fill{
+		highName: "Opslag {#STORAGE} op {#NODE} bijna vol", slowName: "Opslag {#STORAGE} op {#NODE} loopt vol",
+		fastName: "Opslag {#STORAGE} op {#NODE} loopt snel vol", fullName: "Opslag {#STORAGE} op {#NODE} is vol",
+		item:     "/" + pv + "/pve.storage.pused[{#NODE},{#STORAGE}]",
+		highMark: "{$PVE.STORAGE.PUSED.MAX:\"{#STORAGE}\"}", fullMark: "{$PVE.STORAGE.PUSED.MAX.FULL:\"{#STORAGE}\"}",
+		fastTerm: "{$PVE.STORAGE.FULL.TIME.CRIT:\"{#STORAGE}\"}", slowTerm: "{$PVE.STORAGE.FULL.TIME.WARN:\"{#STORAGE}\"}",
+		holdHigh: "15m", holdFull: "5m", highSeverity: 4,
+		unless:   " and hasdata(/" + pv + "/cf.pool[{#POOL},pused],10m)=0 and hasdata(/" + pv + "/vfs.fs.size[{#FSNAME},pused],10m)=0",
+		depends:  []string{"Proxmox-node offline"},
+		highText: "Een volle opslag stopt back-ups en kan VM's en containers laten vastlopen.",
+	}
 	return append([]shippedTemplate{
 		linuxBaseTemplate(base),
 		icmpTemplate(icmp),
@@ -376,6 +391,9 @@ func shippedTemplates() []shippedTemplate {
 					m("{$LOAD_AVG_PER_CPU.MAX.WARN}", "1.5", "Load per CPU van de host, 5 minuten lang; containers delen deze load"),
 					m("{$PVE.SYNC.MAX}", "900", "Seconden zonder nieuwe gegevens van Proxmox"),
 					m("{$PVE.STORAGE.PUSED.MAX}", "90", "Bezetting van een opslag in procent; per opslag met een context"),
+					m("{$PVE.STORAGE.PUSED.MAX.FULL}", "98", "Bezetting van een opslag in procent waarbij ze als vol telt: ramp; per opslag met een context"),
+					m("{$PVE.STORAGE.FULL.TIME.CRIT}", "6h", "Loopt snel vol: in het tempo van het laatste half uur is de opslag binnen deze tijd vol (ramp); 0 zet de regel uit"),
+					m("{$PVE.STORAGE.FULL.TIME.WARN}", "1d", "Loopt vol: in het tempo van de laatste zes uur is de opslag binnen deze tijd vol (hoog); 0 zet de regel uit"),
 				}},
 			items: []ItemInput{
 				bi("pve.node.status", "Proxmox-node online", "unsigned", "", "1m"),
@@ -386,16 +404,27 @@ func shippedTemplates() []shippedTemplate {
 				bi("pve.sync.age", "Leeftijd Proxmox-gegevens", "unsigned", "s", "1m"),
 				bi("pve.cluster.quorate", "Proxmox-cluster heeft quorum", "unsigned", "", "1m"),
 				bi("pve.ha.problems", "HA-resources in fout", "unsigned", "", "1m"),
+				bi("pve.guests.count[io-error,internal-error]", "Gasten die stilstaan met een fout", "unsigned", "", "1m"),
+				bi("pve.guests.list[io-error,internal-error]", "Gasten die stilstaan met een fout (lijst)", "text", "", "1m"),
+				bi("pve.guests.count[paused]", "Gasten op pauze", "unsigned", "", "1m"),
+				bi("pve.guests.list[paused]", "Gasten op pauze (lijst)", "text", "", "1m"),
 			},
 			rules: []DiscoveryRuleInput{
-				{Key: "pve.storage.discovery", Name: "Opslag van de node", Type: "builtin", Delay: "1h", Lifetime: "7d",
+				{Key: "pve.storage.discovery", Name: "Opslag van de node", Type: "builtin", Delay: "10m", Lifetime: "7d",
+					Description: "Elke opslag die Proxmox op de node kent. Staat de opslag op een opslagpool of een bestandssysteem dat de agent van de node zelf meldt, dan zwijgen deze regels zolang die melding er is: dezelfde ruimte geeft één probleem.",
 					ItemPrototypes: []ItemInput{
-						bi("pve.storage.pused[{#NODE},{#STORAGE}]", "Opslag {#STORAGE}: bezetting", "float", "%", "5m"),
+						bi("pve.storage.pused[{#NODE},{#STORAGE}]", "Opslag {#STORAGE}: bezetting", "float", "%", "1m"),
 					},
-					TriggerPrototypes: []TriggerInput{
-						trig("Opslag {#STORAGE} op {#NODE} bijna vol", "min(/"+pv+"/pve.storage.pused[{#NODE},{#STORAGE}],15m)>{$PVE.STORAGE.PUSED.MAX:\"{#STORAGE}\"}", 3,
-							"Een volle opslag stopt back-ups en kan VM's en containers laten vastlopen.", "Proxmox-node offline"),
-					}},
+					Overrides: []LLDOverride{
+						{Name: "Een gedeelde opslag meldt op één node", Step: 1,
+							Filter:     LLDFilter{Conditions: []LLDCondition{{Macro: "{#PRIMARY}", Value: "^0$"}}},
+							Operations: []LLDOperation{{Object: "trigger_prototype", Operator: "LIKE", Value: "Opslag ", Enabled: &no}}},
+						{Name: "LVM zonder thin pool: toegewezen ruimte is geen volle schijf", Step: 2,
+							Filter: LLDFilter{Conditions: []LLDCondition{{Macro: "{#TYPE}", Value: "^lvm$"}}},
+							Operations: append(storage.ownSpaceOnly(),
+								LLDOperation{Object: "trigger_prototype", Operator: "EQUAL", Value: storage.highName, Severity: sev(3)})},
+					},
+					TriggerPrototypes: storage.triggers()},
 			},
 			triggers: []TriggerInput{
 				trig("Proxmox-node offline", "max(/"+pv+"/pve.node.status,3m)=0", 4, ""),
@@ -409,6 +438,10 @@ func shippedTemplates() []shippedTemplate {
 					"Zonder quorum start of verplaatst het cluster geen gasten en is /etc/pve alleen-lezen.", "Proxmox-node offline"),
 				trig("HA-resource in fout", "last(/"+pv+"/pve.ha.problems)>0", 3,
 					"Een HA-resource staat in error, fence of recovery; zie Proxmox → Datacenter → HA.", "Proxmox-cluster zonder quorum"),
+				trig("Gast staat stil met een fout", "min(/"+pv+"/pve.guests.count[io-error,internal-error],2m)>0 and info(/"+pv+"/pve.guests.list[io-error,internal-error])", 4,
+					"Een VM is door QEMU stilgezet. Bij io-error kan ze niet meer naar haar schijf schrijven, bijna altijd omdat de opslag vol is: maak ruimte vrij en hervat de VM in Proxmox (Resume). De melding noemt de gasten. Dit ziet ook een VM zonder agent.", "Proxmox-node offline"),
+				trig("Gast staat op pauze", "min(/"+pv+"/pve.guests.count[paused],15m)>0 and info(/"+pv+"/pve.guests.list[paused])", 2,
+					"Een VM staat al een kwartier op pauze. Tijdens een back-up in de modus suspend is dat bedoeld; anders hervat je ze in Proxmox (Resume).", "Proxmox-node offline", "Gast staat stil met een fout"),
 			},
 		},
 		{

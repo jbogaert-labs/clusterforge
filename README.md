@@ -52,7 +52,7 @@
 - **Updates you can trust**: a database dump or snapshot before app updates (on by default when the database changes), rolling updates node by node.
 - **Backups**: nightly dumps of the databases it manages, Proxmox and PBS backups in view, and restore tests in a sandbox.
 - **Firewall and hardening** per node, with automatic rollback when a check fails after applying.
-- **Monitoring**: Zabbix integration, a security overview (SOC) and notifications via ntfy and mail.
+- **Monitoring**: hosts, templates, triggers and alarms built in, or a Zabbix integration, plus a security overview (SOC) and notifications via ntfy and mail.
 - **Publishing**: put an app online behind your reverse proxy (Nginx Proxy Manager) and SSO (Authentik) in a few clicks.
 - **App catalogue**: install the other jbogaert-labs apps as HA packages. English and Dutch interface.
 

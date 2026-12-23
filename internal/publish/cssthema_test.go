@@ -475,7 +475,7 @@ func TestCssthemaRedirect(t *testing.T) {
 	}
 	tg := cssTarget{Domain: "a.jbogaert.be"}
 	_, err := pushCssthema(ctx, srv.URL, "ct_goed", tg, "start", &protocol.PageResult{Zip: []byte("ZIP")})
-	if err == nil || !strings.Contains(err.Error(), "http 308: cssthema "+want) {
+	if err == nil || !strings.Contains(err.Error(), "http 308: LookForge "+want) {
 		t.Fatalf("push: %v", err)
 	}
 	c := &http.Client{CheckRedirect: noRedirect}
@@ -511,9 +511,12 @@ func TestCssthemaNotices(t *testing.T) {
 	if len(n) != 1 || n[0].Red || n[0].Count != 2 || n[0].Names[0] != "a.jbogaert.be" || n[0].Names[1] != "c.jbogaert.be (login)" {
 		t.Fatalf("%+v", n)
 	}
-	pages[cssKey{1, "start"}] = CssthemaPage{Domain: "a.jbogaert.be", Status: CSSError, FailingSince: ago(25 * time.Hour), Detail: "cssthema: http 401: de API-key is ongeldig"}
-	if n := cssthemaNoticesFor(pages, now); len(n) != 1 || !n[0].Red || n[0].ID != "publish-cssthema-refused" {
-		t.Fatalf("%+v", n)
+	// Both the text of today and the one saved before the rename.
+	for _, app := range []string{"LookForge", "cssthema"} {
+		pages[cssKey{1, "start"}] = CssthemaPage{Domain: "a.jbogaert.be", Status: CSSError, FailingSince: ago(25 * time.Hour), Detail: app + ": http 401: de API-key is ongeldig"}
+		if n := cssthemaNoticesFor(pages, now); len(n) != 1 || !n[0].Red || n[0].ID != "publish-cssthema-refused" {
+			t.Fatalf("%s: %+v", app, n)
+		}
 	}
 }
 

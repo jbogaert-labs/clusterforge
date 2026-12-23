@@ -11,13 +11,13 @@ export type DeployInput = components["schemas"]["DeployInput"];
 export type DeployPlan = components["schemas"]["DeployPlan"];
 
 export const paramTypes: Record<TemplateParam["type"], string> = {
-  string: "tekst",
-  int: "getal",
+  string: tr("l.deploy.tekst"),
+  int: tr("l.deploy.getal"),
   bool: tr("l.deploy.ja_nee"),
   ipv4: tr("l.deploy.ipv4_adres"),
   cidr: tr("l.deploy.netwerk_cidr"),
-  size: "grootte",
-  secret: "geheim",
+  size: tr("l.deploy.grootte"),
+  secret: tr("l.deploy.geheim"),
 };
 
 export function useTemplates() {

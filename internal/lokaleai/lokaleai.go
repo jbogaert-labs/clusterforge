@@ -60,7 +60,7 @@ const Ctl = "/usr/local/lib/clusterforge/lokale-ai-ctl.sh"
 const MaxValue = 4096
 
 var (
-	ErrNotFound = errors.New("geen cluster met Lokale AI met die id")
+	ErrNotFound = errors.New("geen cluster met HomeNeuron met die id")
 	// install.sh en lokale-ai.env kennen alleen LAI_*.
 	nameRe = regexp.MustCompile(`^LAI_[A-Z0-9_]{1,60}$`)
 	// reserved zet de template of install.sh zelf; een geheim met die naam
@@ -304,7 +304,9 @@ func (s *Service) pushLogged(ctx context.Context, clusterID uuid.UUID) {
 	}
 }
 
-// Content is secrets.env voor deze geheimen (naam → waarde).
+// Content is secrets.env voor deze geheimen (naam → waarde). The comment
+// keeps the old name of HomeNeuron: another text would rewrite the file on
+// every host.
 func Content(values map[string]string) (string, error) {
 	var b strings.Builder
 	b.WriteString("# Beheerd door ClusterForge (plugin Lokale AI): de geheimen van Lokale AI.\n")
@@ -383,7 +385,7 @@ func (s *Service) push(ctx context.Context, clusterID uuid.UUID) error {
 		return err
 	}
 	steps := []templates.Step{
-		{Title: "geheimen van Lokale AI", Step: protocol.Step{File: &protocol.FileStep{Path: SecretsPath, Content: content, Mode: "0600", Owner: "root", Group: "root"}}},
+		{Title: "geheimen van HomeNeuron", Step: protocol.Step{File: &protocol.FileStep{Path: SecretsPath, Content: content, Mode: "0600", Owner: "root", Group: "root"}}},
 		// Alleen als het script er al staat (de template zette het). Het
 		// zet de geheimen in lokale-ai.env en herstart alleen lokale-ai,
 		// nooit Ollama of Docker.

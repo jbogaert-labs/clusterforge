@@ -15,7 +15,7 @@ params:
         label: Disk of the proxy
         help: The proxy keeps up to 24 hours of values when the servers cannot be reached.
     proxy_encryption:
-        label: Versleuteling tussen proxy en servers
+        label: Encryption between proxy and servers
         help: none or psk. With psk the proxy encrypts its traffic with a key that ClusterForge makes; ClusterForge also sets the same key and identity in Zabbix for the proxy (Administration → Proxies, with the host name of the proxy as name), so you never have to type it anywhere.
     proxy_memory:
         label: Memory of the proxy
@@ -36,7 +36,7 @@ params:
         label: VIP
         help: The address of the web interface (http://VIP/) and of the database. It must be free and in the same network as the nodes.
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network. Leave empty to pick a free number.
     web_toegang:
         label: Web interface only from

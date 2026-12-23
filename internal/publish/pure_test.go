@@ -26,6 +26,16 @@ func TestFullName(t *testing.T) {
 	}
 }
 
+// A new installation has no main domain: a full name works, a label does not.
+func TestFullNameWithoutDomain(t *testing.T) {
+	if got, err := FullName("app", ""); err == nil {
+		t.Errorf("label without a main domain gave %q", got)
+	}
+	if got, err := FullName("app.example.org", ""); err != nil || got != "app.example.org" {
+		t.Errorf("full name: %q, %v", got, err)
+	}
+}
+
 func TestSuggestLabel(t *testing.T) {
 	for in, want := range map[string]string{
 		"cf-homepage-1":                  "homepage",

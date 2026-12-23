@@ -32,7 +32,7 @@ export const changePeriods: { value: string; label: string; hours: number }[] = 
 
 export const kindLabels: Record<string, string> = {
   package: tr("l.journal.pakket"),
-  service: "dienst",
+  service: tr("common.woord.dienst"),
   file: tr("common.bestand"),
   boot: tr("l.journal.herstart"),
   login: tr("l.journal.login"),
@@ -42,7 +42,7 @@ export const kindLabels: Record<string, string> = {
   vm: tr("common.proxmox"),
   agent: tr("common.agent_2"),
   user: tr("l.journal.gebruiker"),
-  command: "commando",
+  command: tr("common.woord.commando"),
 };
 
 export const sourceLabels: Record<NodeChange["source"], string> = {

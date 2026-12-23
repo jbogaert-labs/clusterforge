@@ -273,7 +273,7 @@ function Owners({ ov, admin, onDropFallback }: { ov: PublishOverview; admin: boo
         {moved.length > 0 ? tr("c.publish.scancard.met_terugval", { count: moved.length }) : ""})
       </summary>
       <p className="my-2 text-xs text-slate-500">
-        {tr("c.publish.scancard.elke_npm_host_en_authentik", { domain: ov.settings.domain })}</p>
+        {tr("c.publish.scancard.elke_npm_host_en_authentik", { domain: ov.settings.domain || "example.com" })}</p>
       {set.isError && <Alert>{(set.error as Error).message}</Alert>}
       <Input placeholder={tr("common.zoeken")} value={filter} onChange={(e) => setFilter(e.target.value)} className="mb-2 max-w-xs" />
       <ul className="divide-y divide-slate-100 dark:divide-slate-800">

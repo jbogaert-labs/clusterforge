@@ -80,7 +80,9 @@ export function PluginsCard({ isAdmin }: { isAdmin: boolean }) {
 }
 
 // PluginOffNotice staat op een pagina van een plugin die uit staat.
-export function PluginOffNotice({ name }: { name: string }) {
+export function PluginOffNotice({ plugin }: { plugin: Plugin }) {
+  const tOr = useTOr();
+  const name = tOr(`plugin.${plugin.key}.name`, plugin.name);
   return (
     <Alert kind="info">
       {tr("c.settings.pluginscard.de_plugin_staat_uit_zet", { name })}{" "}

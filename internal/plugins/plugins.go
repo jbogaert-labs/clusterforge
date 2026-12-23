@@ -76,7 +76,7 @@ var Catalog = []Plugin{
 		Default: false, Loops: []string{"truenas"}, API: []string{"/truenas"}, Web: []string{"/truenas"}, Events: []string{"truenas."}},
 	{Key: "pbs", Name: "Proxmox Backup Server", Description: "Datastores, back-ups en wezen op PBS.",
 		Default: false, Loops: []string{"pbs"}, API: []string{"/pbs", "/pbs-orphans"}, Web: []string{"/pbs"}, Events: []string{"pbs."}},
-	{Key: "aiverslag", Name: "AI-verslag", Description: "Verslagen van het AI-verslagproject koppelen.",
+	{Key: "aiverslag", Name: "LabSentry", Description: "Verslagen van LabSentry koppelen.",
 		Default: false, Loops: []string{"aiverslag"}, API: []string{"/aiverslag"}, Web: []string{"/aiverslag"}, Events: []string{"aiverslag."}},
 	{Key: "zabbix", Name: "Zabbix", Description: "Zabbix-problemen, dashboards en de Zabbix-agent op de nodes.",
 		Default: false, Loops: []string{"zabbixmon", "zabbixagent"}, API: []string{"/zabbix", "/zabbix-agents", "/zabbix-problem"}, Web: []string{"/zabbix"}, Events: []string{"zabbix.", "zabbixagent."}},
@@ -182,7 +182,7 @@ var Catalog = []Plugin{
 	// de laatste app vóór online gaan; samen met ModLab op dezelfde host via
 	// modlab 1.1.0 (parameter lokale_ai). Ollama op die host beheert
 	// ClusterForge nooit.
-	{Key: "lokale-ai", Experimental: true, Name: "Lokale AI", Description: "Lokale AI (de webinterface van de lokale AI-machine) op één standalone host uitrollen en beheren: de template lokale-ai (of naast ModLab met de template modlab), installeren en bijwerken met install.sh van een vaste release met --managed-by clusterforge, een kopie van de database vooraf en vanzelf terug bij een mislukte update, en de geheimen (zoals het OIDC client secret) versleuteld in ClusterForge, alleen de laatste 4 tekens zichtbaar. Een bestaande installatie neemt hij over zonder dataverlies. Ollama en Docker op die host herstart hij nooit.",
+	{Key: "lokale-ai", Experimental: true, Name: "HomeNeuron", Description: "HomeNeuron (de webinterface van de lokale AI-machine) op één standalone host uitrollen en beheren: de template lokale-ai (of naast ModLab met de template modlab), installeren en bijwerken met install.sh van een vaste release met --managed-by clusterforge, een kopie van de database vooraf en vanzelf terug bij een mislukte update, en de geheimen (zoals het OIDC client secret) versleuteld in ClusterForge, alleen de laatste 4 tekens zichtbaar. Een bestaande installatie neemt hij over zonder dataverlies. Ollama en Docker op die host herstart hij nooit.",
 		Default: false, Loops: []string{"lokaleaisecrets"}, API: []string{"/lokale-ai"}, Web: []string{"/apps/lokale-ai"}, Events: []string{"lokale_ai."}, Templates: []string{"lokale-ai"}},
 	// Plan 20/12: ClusterForge's own monitoring, a main function
 	// that works on its own; it can run next to an existing monitoring

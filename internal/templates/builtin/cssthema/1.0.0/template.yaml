@@ -6,7 +6,7 @@ description: >-
   gedeelde PostgreSQL (Patroni, met een eigen VIP op de primary) en een VIP
   van keepalived. De api draait op elke node tegen dezelfde database; de
   worker, de eigen CSS-bestanden en de opslag volgen het VIP (een sync
-  brengt ze elke minuut naar de andere nodes). Een bestaande cssthema neem
+  brengt ze elke minuut naar de andere nodes). Een bestaande LookForge neem
   je over met cssthema-ctl.sh overnemen op die node zelf, met een
   gecontroleerde back-up vooraf, een telling en controlesom per tabel en
   terugdraaien bij een fout. De bestaande node is node 1; zijn PostgreSQL
@@ -40,7 +40,7 @@ params:
     type: ipv4
     label: VIP
     immutable: true
-    help: Het adres van cssthema (http://VIP). Zet daarna de proxy hosts in Nginx Proxy Manager (dashboard en CSS-domein) naar dit adres, poort 80. Niet .1 tot .3 van het VLAN (gateways).
+    help: Het adres van LookForge (http://VIP). Zet daarna de proxy hosts in Nginx Proxy Manager (dashboard en CSS-domein) naar dit adres, poort 80. Niet .1 tot .3 van het VLAN (gateways).
   - name: db_vip
     type: ipv4
     label: VIP van de database
@@ -54,8 +54,8 @@ params:
     choices: [1, 3, 5]
   - name: version
     type: string
-    label: Versie van cssthema
-    help: Standaard latest = de nieuwste release van github.com/jbogaert-labs/cssthema, die ClusterForge bij de uitrol vastzet (elke node dezelfde, nooit vanzelf een andere). Of een release-tag (v0.9.3), commit of branch van die repo. Neem je een bestaande cssthema over, geef dan zijn commit (cat /var/lib/cssthema/geinstalleerde-commit op de oude node; cssthema-ctl.sh status toont hem). Een andere waarde bouwt cssthema bij Toepassen op elke node opnieuw en herstart het, één node tegelijk; elke node maakt eerst een back-up (database, eigen bestanden, commit) en bouwt niet als die mislukt. Terugdraaien gaat met Versie op de vorige commit, Toepassen, en dan het commando Back-up van vóór de update terugzetten.
+    label: Versie van LookForge
+    help: Standaard latest = de nieuwste release van github.com/jbogaert-labs/cssthema, die ClusterForge bij de uitrol vastzet (elke node dezelfde, nooit vanzelf een andere). Of een release-tag (v0.9.3), commit of branch van die repo. Neem je een bestaande LookForge over, geef dan zijn commit (cat /var/lib/cssthema/geinstalleerde-commit op de oude node; cssthema-ctl.sh status toont hem). Een andere waarde bouwt LookForge bij Toepassen op elke node opnieuw en herstart het, één node tegelijk; elke node maakt eerst een back-up (database, eigen bestanden, commit) en bouwt niet als die mislukt. Terugdraaien gaat met Versie op de vorige commit, Toepassen, en dan het commando Back-up van vóór de update terugzetten.
     default: latest
     release: jbogaert-labs/cssthema
     rebuild: true
@@ -63,14 +63,14 @@ params:
   - name: taal
     type: string
     label: Taal
-    help: De standaardtaal van cssthema, en (Engels) of nl (Nederlands), als DEFAULT_LANGUAGE. Leeg = de standaard van cssthema zelf (Engels), of wat een overgenomen installatie had. Zo gezet ligt de taal vast (Beheer > Taal is dan alleen-lezen); elke gebruiker kiest nog zelf.
+    help: De standaardtaal van LookForge, en (Engels) of nl (Nederlands), als DEFAULT_LANGUAGE. Leeg = de standaard van LookForge zelf (Engels), of wat een overgenomen installatie had. Zo gezet ligt de taal vast (Beheer > Taal is dan alleen-lezen); elke gebruiker kiest nog zelf.
     optional: true
     options: [en, nl]
   - name: nieuw
     type: bool
-    label: Nieuw cluster zonder bestaande cssthema
+    label: Nieuw cluster zonder bestaande LookForge
     immutable: true
-    help: Uit (standaard) wacht cssthema op de overname van een bestaande installatie en start geen enkele node met een lege database. Alleen aanzetten als er nog geen cssthema bestaat.
+    help: Uit (standaard) wacht LookForge op de overname van een bestaande installatie en start geen enkele node met een lege database. Alleen aanzetten als er nog geen LookForge bestaat.
     default: false
   - name: dashboard_host
     type: string
@@ -91,7 +91,7 @@ params:
     type: string
     label: IP's van Nginx Proxy Manager (nieuw cluster)
     help: >-
-      Komma-gescheiden IP's of netten die cssthema als proxy vertrouwt, zoals
+      Komma-gescheiden IP's of netten die LookForge als proxy vertrouwt, zoals
       het net van Nginx Proxy Manager en dat van je pc (192.168.0.0/24,
       192.168.1.0/24). Verplicht bij een nieuw cluster: zonder weigert het
       dashboard elk verzoek ("not in TRUSTED_PROXIES"). Bij een overname komt
@@ -124,7 +124,7 @@ params:
     type: string
     label: Poort 80 alleen vanaf
     help: >-
-      Komma-gescheiden IP's of netten die poort 80 van cssthema mogen
+      Komma-gescheiden IP's of netten die poort 80 van LookForge mogen
       bereiken (HTTP_ALLOW_FROM): het IP van Nginx Proxy
       Manager en het netwerk van je pc, de ClusterForge-agents en Zabbix
       (een LAN-net dekt ze meestal). De nodes zelf mogen altijd. Leeg is
@@ -146,7 +146,7 @@ params:
       geen is zonder login (alleen achter Authentik in NPM of op het LAN);
       lokaal is eigen accounts met wachtwoord en MFA, die je maakt met het
       commando cssthema-account; oidc is aanmelden via Authentik, met de
-      lokale accounts als noodweg. Wijzigen herstart cssthema, één node
+      lokale accounts als noodweg. Wijzigen herstart LookForge, één node
       tegelijk.
     default: behouden
     pattern: '(behouden|geen|lokaal|oidc)'
@@ -196,11 +196,11 @@ params:
     label: Meldingen via ntfy
     help: >-
       Aan zet NTFY_URL, NTFY_TOPIC en NTFY_TOKEN hieronder in de env van
-      cssthema (plugin Meldingen (ntfy)): alleen eigen functionele problemen
-      van cssthema (thema breekt, publicatie, Authentik-koppeling, fout in
+      LookForge (plugin Meldingen (ntfy)): alleen eigen functionele problemen
+      van LookForge (thema breekt, publicatie, Authentik-koppeling, fout in
       worker of api), met probleem-ID en "opgelost". Infra (dienst plat,
       back-up) meldt ClusterForge zelf. Uit laat ntfy aan het dashboard
-      (Beheer › Meldingen (ntfy)). Wijzigen herstart cssthema, één node
+      (Beheer › Meldingen (ntfy)). Wijzigen herstart LookForge, één node
       tegelijk.
     default: false
     rebuild: true
@@ -220,7 +220,7 @@ params:
   - name: ntfy_token
     type: secret
     label: Token van ntfy (meldingen)
-    help: Het schrijftoken van de ntfy-gebruiker app-cssthema (op het cluster Mailrelay). Leeg laten maakt een willekeurig dat niet werkt; plak dus het echte token. Het komt alleen in de env van cssthema, nooit in een melding of log.
+    help: Het schrijftoken van de ntfy-gebruiker app-cssthema (op het cluster Mailrelay). Leeg laten maakt een willekeurig dat niet werkt; plak dus het echte token. Het komt alleen in de env van LookForge, nooit in een melding of log.
     length: 64
     rebuild: true
   - name: db_password
@@ -250,7 +250,7 @@ params:
   - name: memory
     type: size
     label: Geheugen per node
-    help: Voor cssthema, PostgreSQL, Redis en het bouwen van de frontend (Node).
+    help: Voor LookForge, PostgreSQL, Redis en het bouwen van de frontend (Node).
     default: 2G
     min: 2G
     max: 64G
@@ -310,7 +310,7 @@ roles:
           template: cssthema-demo.sh.tmpl
           mode: "0755"
       - command:
-          title: mappen voor de bestanden van cssthema
+          title: mappen voor de bestanden van LookForge
           run: /usr/local/lib/clusterforge/cssthema-ctl.sh mappen
           unless: /usr/local/lib/clusterforge/cssthema-ctl.sh mappen-ok
       - command:
@@ -322,17 +322,17 @@ roles:
       # 5433, met een back-up vooraf, zodat Patroni 5432 krijgt. cssthema
       # blijft draaien en bedient het VIP tot de overname.
       - command:
-          title: oude cssthema klaarzetten
+          title: oude LookForge klaarzetten
           run: /usr/local/lib/clusterforge/cssthema-ctl.sh voorbereiden
           unless: /usr/local/lib/clusterforge/cssthema-ctl.sh voorbereid
       # Code ophalen en bouwen, in dezelfde mappen als install.sh. Een
       # andere versie bouwt opnieuw; de vorige build blijft tot de nieuwe lukt.
       - command:
-          title: cssthema ophalen en bouwen (enkele minuten)
+          title: LookForge ophalen en bouwen (enkele minuten)
           run: /usr/local/lib/clusterforge/cssthema-ctl.sh bouwen
           unless: /usr/local/lib/clusterforge/cssthema-ctl.sh gebouwd
       - command:
-          title: nginx voor cssthema
+          title: nginx voor LookForge
           run: /usr/local/lib/clusterforge/cssthema-ctl.sh nginx
           unless: /usr/local/lib/clusterforge/cssthema-ctl.sh nginx-ok
       # De api is enabled op elke node. Zolang de database er niet is of de
@@ -355,11 +355,11 @@ roles:
           run: systemctl daemon-reload && systemctl enable cf-cssthema-api cf-cssthema-backup.timer && systemctl start --no-block cf-cssthema-api cf-cssthema-backup.timer
           unless: systemctl is-enabled --quiet cf-cssthema-api && systemctl is-enabled --quiet cf-cssthema-backup.timer
       - command:
-          title: worker van cssthema op de VIP-node
+          title: worker van LookForge op de VIP-node
           run: /usr/local/lib/clusterforge/cssthema-ctl.sh worker-start
           unless: /usr/local/lib/clusterforge/cssthema-ctl.sh worker-ok
       - command:
-          title: cssthema herstarten na een wijziging
+          title: LookForge herstarten na een wijziging
           run: /usr/local/lib/clusterforge/cssthema-ctl.sh restart-if-changed
           unless: /usr/local/lib/clusterforge/cssthema-ctl.sh unchanged
       - directory: { path: /etc/keepalived/conf.d, mode: "0755" }
@@ -400,14 +400,14 @@ services:
 # Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
 runbook:
   restart: >-
-    De api van cssthema (cf-cssthema-api) draait op elke node tegen één PostgreSQL.
+    De api van LookForge (cf-cssthema-api) draait op elke node tegen één PostgreSQL.
     Herstart op één node tegelijk; begin bij de nodes zonder VIP. De worker draait alleen op de node met het VIP.
   failover: >-
-    Keepalived zet het VIP op een node waar cssthema gezond antwoordt. De
-    database (Patroni) heeft een eigen VIP dat de primary volgt. cssthema start
+    Keepalived zet het VIP op een node waar LookForge gezond antwoordt. De
+    database (Patroni) heeft een eigen VIP dat de primary volgt. LookForge start
     alleen met dezelfde sleutel als de markering in de database.
   backup: >-
-    Naast de dumps van de database: de nachtelijke back-up (cf-cssthema-backup) op de node met het VIP van cssthema, die ook het tijdstip voor het dashboard zet (/var/lib/cssthema/laatste-backup); eigen bestanden in /var/lib/cssthema gaan met de sync cssthema-bestanden naar de andere nodes. Een nieuwe Versie van cssthema maakt op elke node eerst een back-up (cssthema-…-voor-update in /var/backups/cf-cssthema). Terugdraaien: Versie terug op de commit van die back-up en Toepassen, daarna Back-up van vóór de update terugzetten op de node met het VIP en cssthema herstarten op elke node.
+    Naast de dumps van de database: de nachtelijke back-up (cf-cssthema-backup) op de node met het VIP van LookForge, die ook het tijdstip voor het dashboard zet (/var/lib/cssthema/laatste-backup); eigen bestanden in /var/lib/cssthema gaan met de sync cssthema-bestanden naar de andere nodes. Een nieuwe Versie van LookForge maakt op elke node eerst een back-up (cssthema-…-voor-update in /var/backups/cf-cssthema). Terugdraaien: Versie terug op de commit van die back-up en Toepassen, daarna Back-up van vóór de update terugzetten op de node met het VIP en LookForge herstarten op elke node.
   pre_update: >-
     Eerst een dump van de database, de eigen bestanden en de commit in /var/backups/cf-cssthema (…-voor-update); zonder back-up wordt er niet gebouwd. Terug: commando Back-up van vóór de update terugzetten (VIP-node).
   commands:
@@ -416,12 +416,12 @@ runbook:
     - { title: "Back-ups op deze node", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh backups", on: all }
     - { title: "Nu een back-up maken", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh voor-update", on: vip }
     - { title: "Back-up van vóór de update terugzetten (eerst Versie terug op die commit)", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh terugzetten", on: vip }
-    - { title: "cssthema herstarten", run: "systemctl try-restart cf-cssthema-api", on: all }
+    - { title: "LookForge herstarten", run: "systemctl try-restart cf-cssthema-api", on: all }
     - { title: "Accounts van het dashboard", run: "cssthema-account lijst" }
     - { title: "Demodata toevoegen (test- of labcluster)", run: "cssthema-demo", on: vip }
     - { title: "Nieuw account (pas e-mail en rol aan)", run: "cssthema-account nieuw naam@jouwdomein.be --rol admin" }
     - { title: "Account resetten: tijdelijk wachtwoord, MFA gewist (pas e-mail aan)", run: "cssthema-account reset naam@jouwdomein.be" }
-    - { title: "Oude PostgreSQL cssthemaoud opruimen (eerst een back-up; daarna geen terugweg meer naar de oude cssthema)", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh oud-opruimen", on: all }
+    - { title: "Oude PostgreSQL cssthemaoud opruimen (eerst een back-up; daarna geen terugweg meer naar de oude LookForge)", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh oud-opruimen", on: all }
     - { title: "Worker starten (alleen op de VIP-node)", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh worker-start", on: vip }
   alarms:
     - alarm: "Start niet: markering of sleutel klopt niet"

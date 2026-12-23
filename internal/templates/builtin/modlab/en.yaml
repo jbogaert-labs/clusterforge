@@ -4,7 +4,7 @@ title: ModLab (game modding, one host)
 description: 'ModLab, the workbench for game modding, on one standalone host: no cluster and no VIP. ClusterForge installs Docker, the ModLab compose file and a systemd service cf-modlab. The version is a commit tag of the image in GHCR (or ClusterForge builds that commit itself from Git). Before every version change the host copies modlab.db and the small data (registries, settings, keys); if the new version does not start healthy, it restores the copy and the previous version by itself. The large data (uploads, banks, recordings) always stays; for that directory Snapshot first on Update is the fallback. You fill in the secrets from .env (such as the Freesound key or the SMB password to the gaming PC) under Apps → ModLab: encrypted in ClusterForge, you only see the last 4 characters. An existing installation (directory with docker-compose.yaml and data/) is taken over with Existing installation: the data stays where it is and the old .env keeps applying for what you have not yet set in ClusterForge. HomeNeuron on the same host (1.1.0): turn on HomeNeuron. ClusterForge then also installs HomeNeuron (release with install.sh, pinned version, copy first), exactly like the template lokale-ai; Ollama must already be there and ClusterForge never restarts Ollama or Docker.'
 params:
     ai_worker_url:
-        label: AI-worker
+        label: AI worker
         help: MODLAB_AI_WORKER_URL, such as http://ai.example.com:7860. Empty is not set (can also be set on /ai.html).
     analysis_mb:
         label: Memory for audio analysis (MB)
@@ -13,23 +13,23 @@ params:
         label: Build from Git
         help: On makes the host build the Version itself from the Git repository (docker build), for as long as there is no image in GHCR yet or GHCR cannot be reached. Off pulls the image from GHCR.
     copies_keep:
-        label: Kopieën vooraf bewaren
+        label: Copies to keep from before updates
         help: This many copies from before an update or takeover stay in /var/backups/cf-modlab; the oldest are removed.
     cpu:
         label: vCPU
     data_dir:
-        label: Datamap
+        label: Data directory
         help: 'The directory with modlab.db, uploads/, banks/ and the rest. Empty is /opt/cf-modlab/data. When you take over an existing installation, set its data/ here (such as /srv/modlab/data): the data then stays where it is.'
     disk:
         label: Disk
     game_pc:
-        label: Game-pc
+        label: Game PC
         help: The IP of the gaming PC. Only for the firewall requirements (SMB 445 from this host); you set the SMB details themselves in ModLab or as a secret.
     lai_copies_keep:
-        label: Kopieën vooraf bewaren
+        label: Copies to keep from before updates
         help: This many copies from before an update or takeover stay in /var/backups/cf-lokale-ai (install.sh also keeps 5 itself in /var/lib/lokale-ai/backups).
     lai_firewall:
-        label: install.sh zet ufw-regels
+        label: install.sh sets ufw rules
         help: 'Off (default) passes --no-firewall: ClusterForge manages the firewall of the node (port 8095 only from your own network). On lets install.sh open the port for the private networks itself if ufw is active.'
     lai_git_ref:
         label: From Git (commit)
@@ -38,10 +38,10 @@ params:
         label: Directory with the Ollama models
         help: LAI_OLLAMA_MODELS_DIR, for the estimate of free disk space. Empty = what install.sh found.
     lai_oidc_client_id:
-        label: OIDC client-ID
+        label: OIDC client ID
         help: LAI_OIDC_CLIENT_ID (public client with PKCE, or confidential with the secret).
     lai_oidc_issuer:
-        label: OIDC-issuer
+        label: OIDC issuer
         help: LAI_OIDC_ISSUER, such as https://auth.example.com/application/o/lokale-ai/. Local login always keeps working; SSO only links to an existing account. You set the client secret (only for a confidential client) as the secret LAI_OIDC_CLIENT_SECRET under Apps → HomeNeuron.
     lai_oidc_label:
         label: Text of the SSO button
@@ -59,10 +59,10 @@ params:
         label: Port of the metering proxy
         help: LAI_PROXY_PORT.
     lai_public_url:
-        label: Publieke URL
+        label: Public URL
         help: LAI_PUBLIC_URL, such as https://ai.example.com. Empty leaves the value on the host.
     lai_repo:
-        label: GitHub-repo
+        label: GitHub repository
         help: Owner/name of the repository with the releases. latest at Version is always the newest of jbogaert-labs/lokale-ai; with another repository here you give the version yourself.
     lai_secure_cookies:
         label: Only over HTTPS (secure cookies)
@@ -94,14 +94,14 @@ params:
         label: Port of the web interface
         help: ModLab has no login of its own. Publish it through NPM with Authentik and do not open this port to the outside.
     repo_url:
-        label: Git-repo
+        label: Git repository
         help: Only with Build from Git. A public https URL.
     telemetry_port:
         label: UDP port for telemetry (FH6 Data Out)
         help: Where the gaming PC sends the telemetry to. 0 is off.
     timezone:
-        label: Tijdzone
+        label: Time zone
         help: For the GPU window in local time.
     upscale_url:
-        label: AI-opschaling
+        label: AI upscaling
         help: MODLAB_UPSCALE_URL, the GPU container for textures. Empty is not set.

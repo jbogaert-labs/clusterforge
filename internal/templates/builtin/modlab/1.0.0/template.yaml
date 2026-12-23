@@ -17,7 +17,7 @@ description: >-
   ziet alleen de laatste 4 tekens. Een bestaande installatie (map met
   docker-compose.yaml en data/) neem je over met Bestaande installatie: de
   data blijft waar ze staat en de oude .env geldt verder voor wat je nog niet
-  in ClusterForge zette. Lokale AI (Ollama en de AI-worker) komt later als
+  in ClusterForge zette. HomeNeuron (Ollama en de AI-worker) komt later als
   extra onderdeel op dezelfde host; nu wijst ModLab naar de AI-machine.
 cluster_type: generic
 autostart: true

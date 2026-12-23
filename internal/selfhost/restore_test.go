@@ -247,7 +247,9 @@ func TestNightlyDump(t *testing.T) {
 			}
 		}
 		script := strings.NewReplacer("cd /backups", "cd "+dir, "sleep 1800", "exit 0", "$(date +%H)", "${HOUR}",
-			"$(date +%Y%m%d)", "20260104", "pg_dump -Fc", "pg_dump -d '"+e.url+"' -Fc").Replace(strings.ReplaceAll(c.Services["backup"].Command[0], "$$", "$"))
+			"$(date +%Y%m%d)", "20260104", "pg_dump -Fc", "pg_dump -d '"+e.url+"' -Fc",
+			// It waits for the tables of the server; they are here, so waiting is a failure.
+			"psql -Atc", "psql -d '"+e.url+"' -Atc", "sleep 20", "exit 1").Replace(strings.ReplaceAll(c.Services["backup"].Command[0], "$$", "$"))
 		run := func(hour, keep string) []string {
 			cmd := exec.Command("sh", "-c", script)
 			cmd.Env = append(os.Environ(), "HOUR="+hour, "KEEP="+keep)

@@ -11,6 +11,8 @@ ClusterForge ships a monitoring template for every application it deploys. The t
 
 The cluster templates bring *ClusterForge Linux-node* and *ClusterForge database* along, so one link is enough.
 
+The templates keep the name they were shipped with, because hosts and clusters are linked to that name. The apps themselves have new names since: homepage is LabBeacon, cssthema is LookForge, media is HomeCloud-X and AI-verslag is LabSentry.
+
 ## What raises an alarm
 
 - **No node answers healthy.** The application cannot be reached. This is the most severe alarm.

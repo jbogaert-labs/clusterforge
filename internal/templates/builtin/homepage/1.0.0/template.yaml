@@ -2,16 +2,16 @@ name: homepage
 version: 1.0.0
 title: LabBeacon (HA)
 description: >-
-  LabBeacon, de eigen homepage (github.com/jbogaert-labs/homepage: dashboard, monitoring,
+  LabBeacon (github.com/jbogaert-labs/homepage: dashboard, monitoring,
   syslog) op drie of vijf nodes met één gedeelde PostgreSQL met TimescaleDB
   (Patroni, met een eigen VIP op de primary) en een VIP van keepalived. De
   api en de syslog-ontvanger draaien op elke node; de checks (de worker)
   draaien op precies één node: die met het VIP en het slot in de database.
-  Een bestaande homepage neem je over met homepage-ctl.sh overnemen op die
+  Een bestaande LabBeacon neem je over met homepage-ctl.sh overnemen op die
   node zelf, met een gecontroleerde back-up vooraf, een telling en
   controlesom per tabel en terugdraaien bij een fout. De bestaande node is
   node 1; zijn PostgreSQL blijft ernaast staan als terugweg. Zonder
-  bestaande homepage zet je Nieuw cluster aan: node 1 neemt dan de lege
+  bestaande LabBeacon zet je Nieuw cluster aan: node 1 neemt dan de lege
   database in gebruik.
 cluster_type: generic
 
@@ -39,7 +39,7 @@ params:
     type: ipv4
     label: VIP
     immutable: true
-    help: Het adres van de homepage (http://VIP). Zet daarna de host in Nginx Proxy Manager naar dit adres, poort 80, en je syslog naar dit adres. Niet .1 tot .3 van het VLAN (gateways).
+    help: Het adres van LabBeacon (http://VIP). Zet daarna de host in Nginx Proxy Manager naar dit adres, poort 80, en je syslog naar dit adres. Niet .1 tot .3 van het VLAN (gateways).
   - name: db_vip
     type: ipv4
     label: VIP van de database
@@ -53,8 +53,8 @@ params:
     choices: [1, 3, 5]
   - name: version
     type: string
-    label: Versie van de homepage
-    help: Standaard latest = de nieuwste release van github.com/jbogaert-labs/homepage, die ClusterForge bij de uitrol vastzet (elke node dezelfde, nooit vanzelf een andere). Of een release-tag (v0.9.3), commit of branch van die repo. Neem je een bestaande homepage over, geef dan haar commit (regel commit= in /etc/homepage/versie op de oude node; homepage-ctl.sh status toont hem). Een andere waarde bouwt de homepage op elke node opnieuw en herstart ze, één node tegelijk, met een controle dat elke node die commit draait. Elke node maakt eerst een dump van de database (homepage-ctl.sh backups toont ze) en bouwt niet als die mislukt. Op een branch (main) toont de drift het als main op GitHub verder is; Drift herstellen bouwt dan de laatste commit.
+    label: Versie van LabBeacon
+    help: Standaard latest = de nieuwste release van github.com/jbogaert-labs/homepage, die ClusterForge bij de uitrol vastzet (elke node dezelfde, nooit vanzelf een andere). Of een release-tag (v0.9.3), commit of branch van die repo. Neem je een bestaande LabBeacon over, geef dan de commit (regel commit= in /etc/homepage/versie op de oude node; homepage-ctl.sh status toont hem). Een andere waarde bouwt LabBeacon op elke node opnieuw en herstart hem, één node tegelijk, met een controle dat elke node die commit draait. Elke node maakt eerst een dump van de database (homepage-ctl.sh backups toont ze) en bouwt niet als die mislukt. Op een branch (main) toont de drift het als main op GitHub verder is; Drift herstellen bouwt dan de laatste commit.
     default: latest
     release: jbogaert-labs/homepage
     rebuild: true
@@ -62,14 +62,14 @@ params:
   - name: taal
     type: string
     label: Taal
-    help: De standaardtaal van de homepage, en (Engels) of nl (Nederlands), als HOMEPAGE_TAAL. Leeg = de standaard van de homepage zelf (Engels), of wat een overgenomen installatie had. Weergave > Taal in de homepage wint ervan; elke gebruiker kiest nog zelf.
+    help: De standaardtaal van LabBeacon, en (Engels) of nl (Nederlands), als HOMEPAGE_TAAL. Leeg = de standaard van LabBeacon zelf (Engels), of wat een overgenomen installatie had. Weergave > Taal in LabBeacon wint ervan; elke gebruiker kiest nog zelf.
     optional: true
     options: [en, nl]
   - name: nieuw
     type: bool
-    label: Nieuw cluster zonder bestaande homepage
+    label: Nieuw cluster zonder bestaande LabBeacon
     immutable: true
-    help: Uit (standaard) wacht de homepage op de overname van een bestaande installatie en start geen enkele node met een lege database. Aan maakt node 1 de sleutel, het setup-token en de instellingen, neemt hij de lege database in gebruik en brengt de sync ze naar de andere nodes. Het setup-token voor het eerste account toont homepage-ctl.sh status niet; lees het op node 1 in /etc/cf-homepage/setup-token.
+    help: Uit (standaard) wacht LabBeacon op de overname van een bestaande installatie en start geen enkele node met een lege database. Aan maakt node 1 de sleutel, het setup-token en de instellingen, neemt hij de lege database in gebruik en brengt de sync ze naar de andere nodes. Het setup-token voor het eerste account toont homepage-ctl.sh status niet; lees het op node 1 in /etc/cf-homepage/setup-token.
     default: false
   - name: npm_ip
     type: string
@@ -120,7 +120,7 @@ params:
   - name: memory
     type: size
     label: Geheugen per node
-    help: Voor de homepage, PostgreSQL met TimescaleDB en het bouwen van de frontend.
+    help: Voor LabBeacon, PostgreSQL met TimescaleDB en het bouwen van de frontend.
     default: 2G
     min: 2G
     max: 64G
@@ -211,7 +211,7 @@ roles:
       # 5433, met een back-up vooraf, zodat Patroni 5432 krijgt. De homepage
       # blijft draaien en bedient het VIP tot de overname.
       - command:
-          title: oude homepage klaarzetten
+          title: oude LabBeacon klaarzetten
           run: /usr/local/lib/clusterforge/homepage-ctl.sh voorbereiden
           unless: /usr/local/lib/clusterforge/homepage-ctl.sh voorbereid
       # TimescaleDB voor de PostgreSQL van Patroni (pakketbron van
@@ -222,17 +222,17 @@ roles:
           run: /usr/local/lib/clusterforge/homepage-ctl.sh timescaledb
           unless: /usr/local/lib/clusterforge/homepage-ctl.sh timescaledb-ok
       - command:
-          title: mappen voor de homepage
+          title: mappen voor LabBeacon
           run: /usr/local/lib/clusterforge/homepage-ctl.sh mappen
           unless: /usr/local/lib/clusterforge/homepage-ctl.sh mappen-ok
       # Code ophalen en bouwen, in dezelfde mappen als install.sh. Een
       # andere versie bouwt opnieuw; de vorige build blijft tot de nieuwe lukt.
       - command:
-          title: homepage ophalen en bouwen (enkele minuten)
+          title: LabBeacon ophalen en bouwen (enkele minuten)
           run: /usr/local/lib/clusterforge/homepage-ctl.sh bouwen
           unless: /usr/local/lib/clusterforge/homepage-ctl.sh gebouwd
       - command:
-          title: nginx voor de homepage
+          title: nginx voor LabBeacon
           run: /usr/local/lib/clusterforge/homepage-ctl.sh nginx
           unless: /usr/local/lib/clusterforge/homepage-ctl.sh nginx-ok
       # De api en de syslog-ontvanger zijn enabled op elke node. Zolang de
@@ -264,7 +264,7 @@ roles:
           run: systemctl daemon-reload && systemctl enable cf-homepage-api cf-homepage-syslog cf-homepage-backup.timer cf-homepage-volg.timer && systemctl start --no-block cf-homepage-api cf-homepage-backup.timer cf-homepage-volg.timer
           unless: systemctl is-enabled --quiet cf-homepage-api && systemctl is-enabled --quiet cf-homepage-syslog && systemctl is-enabled --quiet cf-homepage-backup.timer && systemctl is-enabled --quiet cf-homepage-volg.timer
       - command:
-          title: homepage herstarten na een wijziging
+          title: LabBeacon herstarten na een wijziging
           run: /usr/local/lib/clusterforge/homepage-ctl.sh restart-if-changed
           unless: /usr/local/lib/clusterforge/homepage-ctl.sh unchanged
       - directory: { path: /etc/keepalived/conf.d, mode: "0755" }
@@ -308,16 +308,16 @@ services:
 # Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
 runbook:
   restart: >-
-    De api van de homepage (cf-homepage-api) draait op elke node tegen één PostgreSQL.
+    De api van LabBeacon (cf-homepage-api) draait op elke node tegen één PostgreSQL.
     Herstart op één node tegelijk; begin bij de nodes zonder VIP. De worker (cf-homepage-worker), die de checks doet, draait alleen op de node met het VIP en het slot in de database.
   failover: >-
-    Keepalived zet het VIP op een node waar de homepage gezond antwoordt. De
-    database (Patroni) heeft een eigen VIP dat de primary volgt. de homepage start
+    Keepalived zet het VIP op een node waar LabBeacon gezond antwoordt. De
+    database (Patroni) heeft een eigen VIP dat de primary volgt. LabBeacon start
     alleen met dezelfde sleutel als de markering in de database.
   backup: >-
     Naast de dumps van de database: /var/backups/homepage; de sync homepage-backups zet ze op de andere nodes.
-    Een nieuwe Versie van de homepage maakt op elke node eerst een dump (homepage-…dump in /var/backups/homepage/cf-voor-update, met de commit en de versie van TimescaleDB ernaast).
-    Terugdraaien: Versie terug op de commit van die dump en Toepassen, daarna Back-up van vóór de update terugzetten op de node met de primary van de database (de stand van nu gaat eerst in een dump …-voor-terugzetten), en de homepage herstarten op elke node.
+    Een nieuwe Versie van LabBeacon maakt op elke node eerst een dump (homepage-…dump in /var/backups/homepage/cf-voor-update, met de commit en de versie van TimescaleDB ernaast).
+    Terugdraaien: Versie terug op de commit van die dump en Toepassen, daarna Back-up van vóór de update terugzetten op de node met de primary van de database (de stand van nu gaat eerst in een dump …-voor-terugzetten), en LabBeacon herstarten op elke node.
   pre_update: >-
     Eerst op elke node een dump van de database met de commit en de versie van TimescaleDB in /var/backups/homepage/cf-voor-update; zonder back-up wordt er niet gebouwd. Terug: commando Back-up van vóór de update terugzetten (node met de primary).
   commands:
@@ -326,7 +326,7 @@ runbook:
     - { title: "Back-ups van vóór een update op deze node", run: "/usr/local/lib/clusterforge/homepage-ctl.sh backups", on: all }
     - { title: "Nu een back-up maken", run: "/usr/local/lib/clusterforge/homepage-ctl.sh voor-update", on: vip }
     - { title: "Back-up van vóór de update terugzetten (eerst Versie terug op die commit; op de primary van de database)", run: "/usr/local/lib/clusterforge/homepage-ctl.sh terugzetten" }
-    - { title: "Homepage herstarten (na terugzetten)", run: "systemctl restart cf-homepage-api cf-homepage-syslog", on: all }
+    - { title: "LabBeacon herstarten (na terugzetten)", run: "systemctl restart cf-homepage-api cf-homepage-syslog", on: all }
   alarms:
     - alarm: "Start niet: markering of sleutel klopt niet"
       do: >-

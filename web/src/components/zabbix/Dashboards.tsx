@@ -86,7 +86,7 @@ export function Gauge({ value, label, size = 88 }: { value: number | null | unde
   const c = Math.PI * r;
   const v = value == null ? 0 : Math.min(100, Math.max(0, value));
   return (
-    <div className="flex flex-col items-center" style={{ width: size }} title={`${label}: ${value == null ? "onbekend" : `${nf.format(value)} %`}`}>
+    <div className="flex flex-col items-center" style={{ width: size }} title={`${label}: ${value == null ? tr("common.onbekend_2") : `${nf.format(value)} %`}`}>
       <svg viewBox="0 0 80 46" width={size} height={size * 0.575} aria-hidden>
         <path d="M6 40 A34 34 0 0 1 74 40" fill="none" stroke="currentColor" strokeWidth="8" className="text-slate-100 dark:text-slate-800" strokeLinecap="round" />
         {value != null && (

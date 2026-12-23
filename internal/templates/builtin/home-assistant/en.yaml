@@ -15,10 +15,10 @@ params:
         label: Disk per node
         help: For Home Assistant, the database and the copy of /config.
     domotica_net:
-        label: Domotica-net
+        label: Home automation network
         help: The network with your home automation devices (such as 10.42.1.0/24) that Home Assistant may reach; only for the firewall requirements. Empty = no rule.
     ha_image:
-        label: Image van Home Assistant
+        label: Image of Home Assistant
         help: With a colon before the version, such as ghcr.io/home-assistant/home-assistant:2026.11. Another value restarts Home Assistant on the VIP node.
     keep_days:
         label: Keep history (days)
@@ -36,16 +36,16 @@ params:
         label: Sync every so many minutes
         help: This is how old /config is at most when the VIP node fails. The history is in the database and always current.
     timezone:
-        label: Tijdzone
+        label: Time zone
     trusted_proxies:
-        label: Reverse proxy's
+        label: Reverse proxies
         help: Addresses or networks of your reverse proxy (such as the VIP of Nginx Proxy Manager), separated by spaces. Empty without a proxy.
     vip:
         label: VIP
         help: The address of Home Assistant (http://VIP:8123) and of the database. Not .1 to .3 of the VLAN (gateways).
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network (and not the CARP VHID there). Leave empty to pick a free number.
     x_frame_options:
-        label: X-Frame-Options sturen
+        label: Send X-Frame-Options
         help: Off (default) lets HomeCloud-X show Home Assistant in an iframe. Home Assistant 2026.11+ no longer reads http from YAML but from /config/.storage/http; ClusterForge sets use_x_frame_options, the port and the proxies there, each time just before Home Assistant starts.

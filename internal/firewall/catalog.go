@@ -123,10 +123,10 @@ var Catalog = []Software{
 			lbl("API-server", tcp(ClassLAN, "21114"))), Fixed: true, Default: ClassAny},
 	{Key: "moonlight-web", Name: "Moonlight Web", Images: []string{"moonlight-web-stream"}, Units: []string{"cf-moonlight"},
 		Ports: slices.Concat(tcp(ClassLAN, "8080"), lbl("WebRTC", udp(ClassLAN, "40000:40100"))), Fixed: true, Default: ClassLAN},
-	{Key: "vaultx", Name: "VaultX", Units: []string{"cf-vaultx", "vaultx"}, Ports: tcp(ClassLAN, "80", "443"), Fixed: true, Default: ClassLAN},
+	{Key: "vaultx", Name: "Vault-X", Units: []string{"cf-vaultx", "vaultx"}, Ports: tcp(ClassLAN, "80", "443"), Fixed: true, Default: ClassLAN},
 	{Key: "ntfy", Name: "ntfy", Procs: []string{"ntfy"}, Units: []string{"cf-ntfy", "ntfy"}, Ports: tcp(ClassLAN, "80"), Fixed: true, Default: ClassLAN},
-	{Key: "cssthema", Name: "cssthema", Units: []string{"cf-cssthema-api", "cssthema-api"}, Ports: tcp(ClassLAN, "80"), Fixed: true, Default: ClassLAN},
-	{Key: "homepage", Name: "Homepage", Units: []string{"cf-homepage-api", "homepage-api"},
+	{Key: "cssthema", Name: "LookForge", Units: []string{"cf-cssthema-api", "cssthema-api"}, Ports: tcp(ClassLAN, "80"), Fixed: true, Default: ClassLAN},
+	{Key: "homepage", Name: "LabBeacon", Units: []string{"cf-homepage-api", "homepage-api"},
 		Ports: slices.Concat(tcp(ClassLAN, "80", "443"), lbl("syslog", tcp(ClassLAN, "514")), lbl("syslog", udp(ClassLAN, "514"))), Fixed: true, Default: ClassLAN},
 	{Key: "home-assistant", Name: "Home Assistant", Images: []string{"home-assistant"}, Procs: []string{"hass"}, Units: []string{"cf-homeassistant", "home-assistant"},
 		Ports: tcp(ClassLAN, "8123"), Fixed: true, Default: ClassLAN},
@@ -199,11 +199,11 @@ var Templates = map[string][]portSpec{
 		lbl("Moonlight Web", tcp(ClassLAN, "8080")), lbl("Moonlight Web (WebRTC)", udp(ClassLAN, "40000:40100")),
 		lbl("RustDesk-webclient (noVNC)", tcp(ClassLAN, "6080"))),
 	"vaultx": slices.Concat(lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
-		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("VaultX", tcp(ClassLAN, "80", "443"))),
+		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("Vault-X", tcp(ClassLAN, "80", "443"))),
 	"cssthema": slices.Concat(lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
-		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("SSH (syncs)", tcp(ClassCluster, "22")), lbl("cssthema", tcp(ClassLAN, "80"))),
+		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("SSH (syncs)", tcp(ClassCluster, "22")), lbl("LookForge", tcp(ClassLAN, "80"))),
 	"homepage": slices.Concat(lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
-		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("SSH (syncs)", tcp(ClassCluster, "22")), lbl("Homepage", tcp(ClassLAN, "80")),
+		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("SSH (syncs)", tcp(ClassCluster, "22")), lbl("LabBeacon", tcp(ClassLAN, "80")),
 		// Hardening 13/12: syslog alleen van de clusternodes.
 		lbl("syslog", tcp(ClassCluster, "514")), lbl("syslog", udp(ClassCluster, "514"))),
 	// Pentest 13/12: MariaDB (Galera, server en webinterface via het VIP)
@@ -258,11 +258,11 @@ var Templates = map[string][]portSpec{
 	// Vanaf modlab 1.1.0 kan Lokale AI op dezelfde host (parameter
 	// lokale_ai): er luistert pas iets als die aan staat.
 	"modlab": slices.Concat(lbl("ModLab", tcp(ClassLAN, "8000")), lbl("ModLab: telemetrie (FH6 Data Out)", udp(ClassLAN, "5685")),
-		lbl("Lokale AI (als aan)", tcp(ClassLAN, "8095")), lbl("Lokale AI: meetproxy naar Ollama (als aan)", tcp(ClassLAN, "11435"))),
+		lbl("HomeNeuron (als aan)", tcp(ClassLAN, "8095")), lbl("HomeNeuron: meetproxy naar Ollama (als aan)", tcp(ClassLAN, "11435"))),
 	// Lokale AI (plugin lokale-ai, 13/12): de webinterface voor NPM en de
 	// LAN, de meetproxy (alleen als LAI_PROXY_ENABLED). Ollama zelf (11434)
 	// hoort niet bij de rol.
-	"lokale-ai": slices.Concat(lbl("Lokale AI", tcp(ClassLAN, "8095")), lbl("Lokale AI: meetproxy naar Ollama", tcp(ClassLAN, "11435"))),
+	"lokale-ai": slices.Concat(lbl("HomeNeuron", tcp(ClassLAN, "8095")), lbl("HomeNeuron: meetproxy naar Ollama", tcp(ClassLAN, "11435"))),
 	"kubernetes": slices.Concat(lbl("k3s API", tcp(ClassLAN, "6443")), lbl("k3s", tcp(ClassCluster, "10250", "2379", "2380")),
 		lbl("flannel", udp(ClassCluster, "8472", "51820"))),
 }

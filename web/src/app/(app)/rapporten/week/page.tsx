@@ -726,11 +726,11 @@ function CapacityCard({ r }: { r: WeekReport }) {
       {items.length === 0 ? (
         <p className="text-sm text-slate-500">
           {tr("p.rapporten.week.volgens_de_trend_zit_niets", { weeks })}{" "}
-          {weeks === 1 ? "week" : tr("p.rapporten.week.weken")} {" "}{tr("p.rapporten.week.vol_schijven_en_geheugen_van")}</p>
+          {weeks === 1 ? tr("common.woord.week") : tr("p.rapporten.week.weken")} {" "}{tr("p.rapporten.week.vol_schijven_en_geheugen_van")}</p>
       ) : (
         <div className="overflow-x-auto">
           <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
-            {tr("p.rapporten.week.volgens_de_trend_vol_binnen", { weeks })}{" "}{weeks === 1 ? "week" : tr("p.rapporten.week.weken")}{" "}
+            {tr("p.rapporten.week.volgens_de_trend_vol_binnen", { weeks })}{" "}{weeks === 1 ? tr("common.woord.week") : tr("p.rapporten.week.weken")}{" "}
             {tr("p.rapporten.week.stand_van_nu")}</p>
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">

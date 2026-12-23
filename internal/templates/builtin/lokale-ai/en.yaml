@@ -8,10 +8,10 @@ params:
     disk:
         label: Disk
     lai_copies_keep:
-        label: Kopieën vooraf bewaren
+        label: Copies to keep from before updates
         help: This many copies from before an update or takeover stay in /var/backups/cf-lokale-ai (install.sh also keeps 5 of its own in /var/lib/lokale-ai/backups).
     lai_firewall:
-        label: install.sh zet ufw-regels
+        label: install.sh sets ufw rules
         help: 'Off (default) passes --no-firewall: ClusterForge manages the firewall of the node (port 8095 only for your own network). On lets install.sh open the port for the private networks itself when ufw is active.'
     lai_git_ref:
         label: From Git (commit)
@@ -20,10 +20,10 @@ params:
         label: Directory with the Ollama models
         help: LAI_OLLAMA_MODELS_DIR, for the estimate of free disk space. Empty = what install.sh found.
     lai_oidc_client_id:
-        label: OIDC client-ID
+        label: OIDC client ID
         help: LAI_OIDC_CLIENT_ID (public client with PKCE, or confidential with the secret).
     lai_oidc_issuer:
-        label: OIDC-issuer
+        label: OIDC issuer
         help: LAI_OIDC_ISSUER, such as https://auth.example.com/application/o/lokale-ai/. Local login always keeps working; SSO only links to an existing account. Set the client secret (only for a confidential client) as the secret LAI_OIDC_CLIENT_SECRET under Apps → HomeNeuron.
     lai_oidc_label:
         label: Text of the SSO button
@@ -41,10 +41,10 @@ params:
         label: Port of the metering proxy
         help: LAI_PROXY_PORT.
     lai_public_url:
-        label: Publieke URL
+        label: Public URL
         help: LAI_PUBLIC_URL, such as https://ai.example.com. Empty leaves the value on the host.
     lai_repo:
-        label: GitHub-repo
+        label: GitHub repository
         help: Owner/name of the repository with the releases. latest under Version is always the newest of jbogaert-labs/lokale-ai; with another repository here you give the version yourself.
     lai_secure_cookies:
         label: Only over HTTPS (secure cookies)

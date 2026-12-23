@@ -114,7 +114,7 @@ func TestWarnings(t *testing.T) {
 		txt = append(txt, x.Level+": "+x.Text)
 	}
 	all := strings.Join(txt, "\n")
-	for _, want := range []string{"critical: aiverslag-run.service is mislukt (exit-code)", "warning: Ollama draait niet", "warning: schijf van AI-verslag 92% vol",
+	for _, want := range []string{"critical: aiverslag-run.service is mislukt (exit-code)", "warning: Ollama draait niet", "warning: schijf van LabSentry 92% vol",
 		"warning: dreigingsniveau verhoogd: incident: scan van 1.2.3.4", "warning: 2 dreigingsfeed(s) werken niet", "warning: alarm niet gezien: C2-contact", "warning: analyse dns: timeout", "warning: laatste analyse is"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("mist %q in\n%s", want, all)

@@ -81,13 +81,13 @@ export function DiskView({ dc }: { dc: Datacenter }) {
 
 const usedWord = (u?: string) =>
   !u || u === "unused"
-    ? "leeg"
+    ? tr("common.leeg")
     : ((
         {
           ZFS: "ZFS",
           LVM: "LVM",
-          partitions: "partities",
-          mounted: "gemount",
+          partitions: tr("common.woord.partities"),
+          mounted: tr("common.woord.gemount"),
           "BIOS boot": "opstart",
           EFI: "EFI",
           "Device Mapper": "device mapper",
@@ -113,7 +113,7 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
     if (!agent) return;
     try {
       const j = await pveHostAction(agent.node_id, { op: { action: "zpool_scrub", scrub: { pool, stop } } });
-      setScrubMsg({ ok: true, text: tr("c.pve.disks.scrub_van", { pool, v: stop ? "gestopt" : "gestart" }), id: j.id });
+      setScrubMsg({ ok: true, text: tr("c.pve.disks.scrub_van", { pool, v: stop ? tr("common.gestopt_2") : tr("common.woord.gestart") }), id: j.id });
     } catch (e) {
       setScrubMsg({ ok: false, text: e instanceof Error ? e.message : tr("common.mislukt_2") });
     }

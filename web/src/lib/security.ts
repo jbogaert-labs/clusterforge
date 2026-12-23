@@ -248,9 +248,9 @@ export const severityTone: Record<Severity, Tone> = {
 };
 
 export const urgencyLabel: Record<string, string> = {
-  high: "hoog",
-  medium: "middel",
-  low: "laag",
+  high: tr("common.woord.hoog"),
+  medium: tr("common.woord.middel"),
+  low: tr("common.woord.laag"),
   "not yet assigned": tr("l.security.nog_niet_ingeschat"),
   "end-of-life": tr("l.security.geen_ondersteuning_meer"),
   unimportant: tr("l.security.onbelangrijk"),

@@ -500,6 +500,9 @@ func (b *builder) finish() Plan {
 		if name == "" {
 			name = orDash(e.Process)
 		}
+		if old, ok := commentNames[name]; ok {
+			name = old
+		}
 		if !slices.Contains(g.labels, name) {
 			g.labels = append(g.labels, name)
 		}
@@ -563,6 +566,11 @@ func orDash(s string) string {
 	}
 	return s
 }
+
+// commentNames keeps the old names of renamed apps in the comments of the ufw
+// rules. The comment counts in the hash of the plan: with the new name every
+// node with such an app would show a changed plan that opens nothing new.
+var commentNames = map[string]string{"Vault-X": "VaultX", "LookForge": "cssthema", "LabBeacon": "Homepage"}
 
 // commentText maakt een geldig ufw-commentaar.
 func commentText(s string) string {

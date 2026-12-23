@@ -70,7 +70,7 @@ func checkRead(path string, params map[string]string) error {
 		}
 	}
 	if !ok {
-		return fmt.Errorf("ClusterForge leest %s niet uit AI-verslag", path)
+		return fmt.Errorf("ClusterForge leest %s niet uit LabSentry", path)
 	}
 	for k := range params {
 		found := false
@@ -156,19 +156,19 @@ type patternRule struct {
 }
 
 var writeExact = map[string]Rule{
-	"/api/run":                       {Title: "Analyse van AI-verslag nu starten", body: noBody},
-	"/api/dagrapport/nu":             {Title: "Dagrapport van AI-verslag nu maken", body: noBody},
-	"/api/inzicht/dreiging/sync":     {Title: "Dreigingsfeeds van AI-verslag bijwerken", body: noBody},
-	"/api/inzicht/dreiging/briefing": {Title: "Dreigingsbriefing van AI-verslag maken", body: noBody},
-	"/api/chat":                      {Title: "Vraag aan AI-verslag", Direct: true, LogBody: true, body: chatBody},
-	"/api/app/actie":                 {Title: "Alarm van AI-verslag als gezien markeren", Direct: true, LogBody: true, body: seenBody},
+	"/api/run":                       {Title: "Analyse van LabSentry nu starten", body: noBody},
+	"/api/dagrapport/nu":             {Title: "Dagrapport van LabSentry nu maken", body: noBody},
+	"/api/inzicht/dreiging/sync":     {Title: "Dreigingsfeeds van LabSentry bijwerken", body: noBody},
+	"/api/inzicht/dreiging/briefing": {Title: "Dreigingsbriefing van LabSentry maken", body: noBody},
+	"/api/chat":                      {Title: "Vraag aan LabSentry", Direct: true, LogBody: true, body: chatBody},
+	"/api/app/actie":                 {Title: "Alarm van LabSentry als gezien markeren", Direct: true, LogBody: true, body: seenBody},
 }
 
 var writePattern = []patternRule{
-	{regexp.MustCompile(`^/api/investigate/` + catName + `/` + itemID + `$`), Rule{Title: "Bevinding van AI-verslag laten onderzoeken", body: noBody}},
-	{regexp.MustCompile(`^/api/approve/` + catName + `/` + itemID + `$`), Rule{Title: "Bevinding van AI-verslag goedkeuren (is normaal)", body: noBody}},
-	{regexp.MustCompile(`^/api/delete/` + catName + `/` + itemID + `$`), Rule{Title: "Bevinding van AI-verslag verwijderen", body: noBody}},
-	{regexp.MustCompile(`^/api/fix/` + catName + `/` + itemID + `/run$`), Rule{Title: "Fix van AI-verslag uitvoeren op de firewall", Confirm: "fix", Firewall: true, body: noBody}},
+	{regexp.MustCompile(`^/api/investigate/` + catName + `/` + itemID + `$`), Rule{Title: "Bevinding van LabSentry laten onderzoeken", body: noBody}},
+	{regexp.MustCompile(`^/api/approve/` + catName + `/` + itemID + `$`), Rule{Title: "Bevinding van LabSentry goedkeuren (is normaal)", body: noBody}},
+	{regexp.MustCompile(`^/api/delete/` + catName + `/` + itemID + `$`), Rule{Title: "Bevinding van LabSentry verwijderen", body: noBody}},
+	{regexp.MustCompile(`^/api/fix/` + catName + `/` + itemID + `/run$`), Rule{Title: "Fix van LabSentry uitvoeren op de firewall", Confirm: "fix", Firewall: true, body: noBody}},
 }
 
 // LookupRule geeft de regel van een schrijfpad.
@@ -190,7 +190,7 @@ func checkCall(path string, body json.RawMessage) (Rule, protocol.AIVCallSpec, e
 	}
 	rule, ok := LookupRule(path)
 	if !ok {
-		return Rule{}, protocol.AIVCallSpec{}, fmt.Errorf("ClusterForge doet %s niet in AI-verslag", path)
+		return Rule{}, protocol.AIVCallSpec{}, fmt.Errorf("ClusterForge doet %s niet in LabSentry", path)
 	}
 	b, err := rule.body(body)
 	if err != nil {

@@ -17,7 +17,8 @@ func TestPublishAPI(t *testing.T) {
 		} `json:"defaults"`
 		NPMHasSecret bool `json:"npm_has_secret"`
 	}
-	if s := c.do("GET", "/api/v1/publish/settings", nil, &st); s != http.StatusOK || st.Domain != "jbogaert.be" || !st.Defaults.Authentik || len(st.Defaults.AuthentikSkip) == 0 {
+	// A new installation has no main domain until you enter one.
+	if s := c.do("GET", "/api/v1/publish/settings", nil, &st); s != http.StatusOK || st.Domain != "" || !st.Defaults.Authentik || len(st.Defaults.AuthentikSkip) == 0 {
 		t.Fatalf("instellingen: %d %+v", s, st)
 	}
 	if s := c.do("PUT", "/api/v1/publish/settings", map[string]any{"domain": "niet geldig"}, nil); s != http.StatusBadRequest {

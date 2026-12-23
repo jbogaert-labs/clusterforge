@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"strconv"
@@ -144,6 +145,10 @@ func (w *localizeWriter) finish() {
 	_, _ = w.ResponseWriter.Write(out)
 }
 
+// fixedValues are the fields in the audit log whose values come from a fixed
+// list in the code and not from a user.
+var fixedValues = map[string]bool{"environment": true, "type": true, "lifecycle": true, "state": true, "strength": true, "kind": true, "status": true}
+
 // localizeValue vertaalt de tekenreeksen in een JSON-waarde (geen
 // sleutels).
 func localizeValue(lang string, v any) (any, bool) {
@@ -165,6 +170,15 @@ func localizeValue(lang string, v any) (any, bool) {
 	case map[string]any:
 		changed := false
 		for k, e := range x {
+			// A label is always a text of the server, also when it is one
+			// word ("Kwetsbaarheden"). The old and new value of a changed
+			// field are only that for fields with a fixed set of values.
+			if w, ok := e.(string); ok && (k == "label" || (k == "from" || k == "to") && fixedValues[fmt.Sprint(x["field"])]) {
+				if t := locale.Translate(lang, w); t != w {
+					x[k], changed = t, true
+				}
+				continue
+			}
 			if n, c := localizeValue(lang, e); c {
 				x[k], changed = n, true
 			}

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"testing"
 )
@@ -8,7 +9,7 @@ import (
 // TestPublishScanAPI: uitzonderingen en eigenaars; Scannen zelf wil een
 // gekoppelde NPM (de logica staat in internal/publish).
 func TestPublishScanAPI(t *testing.T) {
-	_, c := adminClient(t)
+	e, c := adminClient(t)
 	var view struct {
 		Policies []struct {
 			Name  string   `json:"name"`
@@ -25,8 +26,15 @@ func TestPublishScanAPI(t *testing.T) {
 	for _, p := range view.Policies {
 		seen[p.Name] = p.Mode
 	}
-	if seen["authentik"] != "never" || seen["vaultx"] != "own_login" || seen["epgiptv"] != "except_paths" {
+	if seen["authentik"] != "never" || seen["vaultx"] != "own_login" || seen["matomo"] != "except_paths" {
 		t.Errorf("uitzonderingen van Morgan: %v", seen)
+	}
+	if _, ok := seen["epgiptv"]; ok {
+		t.Error("a new installation has the rules of the first installation")
+	}
+	var domain string
+	if err := e.pool.QueryRow(context.Background(), `SELECT domain FROM publish_settings`).Scan(&domain); err != nil || domain != "" {
+		t.Errorf("main domain on a new installation: %q, %v", domain, err)
 	}
 	if s := c.do("POST", "/api/v1/publish/scan", nil, nil); s != http.StatusBadRequest {
 		t.Errorf("scannen zonder NPM: %d", s)

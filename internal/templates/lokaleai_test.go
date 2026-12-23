@@ -26,7 +26,7 @@ func laiContext(t *testing.T, name string, input map[string]any) (*Template, Con
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := Context{Params: params, Cluster: ClusterInfo{Name: "Lokale AI", Slug: "lokale-ai", Environment: "prod"},
+	c := Context{Params: params, Cluster: ClusterInfo{Name: "HomeNeuron", Slug: "lokale-ai", Environment: "prod"},
 		Nodes: []NodeInfo{{Hostname: "ai", Role: tpl.Roles[0].Name, Index: 1, Address: "192.0.2.151", Prefix: 24, Interface: "eth0"}}}
 	c.Node = &c.Nodes[0]
 	return tpl, c
@@ -48,7 +48,7 @@ func TestRenderLokaleAI(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := titles(steps)
-	if !strings.Contains(got, "bestaande Lokale AI overnemen") || !strings.Contains(got, "Lokale AI 0.2.3 installeren of bijwerken") ||
+	if !strings.Contains(got, "bestaande HomeNeuron overnemen") || !strings.Contains(got, "HomeNeuron 0.2.3 installeren of bijwerken") ||
 		strings.Index(got, "overnemen") > strings.Index(got, "installeren of bijwerken") {
 		t.Fatalf("stappen: %s", got)
 	}
@@ -128,7 +128,7 @@ func TestModLabWithLokaleAI(t *testing.T) {
 	if ctl := stepFile(t, steps, laiCtl); !strings.Contains(ctl, "ON=''") {
 		t.Fatal("modlab: Lokale AI standaard uit")
 	}
-	if !strings.Contains(titles(steps), "Lokale AI uit") {
+	if !strings.Contains(titles(steps), "HomeNeuron uit") {
 		t.Fatalf("stappen: %s", titles(steps))
 	}
 	_, c = laiContext(t, "modlab", map[string]any{"modlab_ref": "a7e0fc6", "lokale_ai": true, "lai_proxy": true})
@@ -140,7 +140,7 @@ func TestModLabWithLokaleAI(t *testing.T) {
 		t.Fatal("modlab met lokale_ai: aan")
 	}
 	got := titles(steps)
-	if !strings.Contains(got, "Lokale AI 0.2.3 installeren of bijwerken") || strings.Index(got, "ModLab (her)starten") > strings.Index(got, "Lokale AI 0.2.3") {
+	if !strings.Contains(got, "HomeNeuron 0.2.3 installeren of bijwerken") || strings.Index(got, "ModLab (her)starten") > strings.Index(got, "HomeNeuron 0.2.3") {
 		t.Fatalf("stappen: %s", got)
 	}
 	n, err := tpl.NetworkOf("modlab").Render(c.Params)

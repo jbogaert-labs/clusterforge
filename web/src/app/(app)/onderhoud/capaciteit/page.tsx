@@ -76,7 +76,7 @@ function cpuGrowth(perWeek: number) {
 }
 
 function kindLabel(kind: Item["kind"]) {
-  return kind === "node" ? "bestandssysteem" : kind === "memory" ? "geheugen" : kind === "cpu" ? "processor" : kind === "pbs" ? tr("p.onderhoud.capaciteit.pbs_datastore") : tr("p.onderhoud.capaciteit.proxmox_opslag");
+  return kind === "node" ? tr("common.woord.bestandssysteem") : kind === "memory" ? tr("common.woord.geheugen") : kind === "cpu" ? tr("common.woord.processor") : kind === "pbs" ? tr("p.onderhoud.capaciteit.pbs_datastore") : tr("p.onderhoud.capaciteit.proxmox_opslag");
 }
 
 function ItemsTable({ items, mode }: { items: Item[]; mode: Mode }) {
@@ -158,7 +158,7 @@ export default function CapacityPage() {
 
   const submit = async () => {
     const w = Number(shown);
-    if (await askConfirm(tr("p.onderhoud.capaciteit.waarschuwen_als_een_schijf_binnen", { w, v: w === 1 ? "week" : "weken" }), { confirmLabel: tr("common.bewaren_2") })) save.mutate(w);
+    if (await askConfirm(tr("p.onderhoud.capaciteit.waarschuwen_als_een_schijf_binnen", { w, v: w === 1 ? tr("common.woord.week") : tr("common.woord.weken") }), { confirmLabel: tr("common.bewaren_2") })) save.mutate(w);
   };
 
   return (

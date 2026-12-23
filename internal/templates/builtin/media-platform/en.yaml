@@ -10,22 +10,22 @@ params:
         label: Pause windows of the AI assistant
         help: Minutes of every hour in which questions wait, because the GPU then belongs to something else (such as :20-35,:45-60). Empty = always.
     analyse:
-        label: Gezichten en zoeken op beeld
+        label: Faces and image search
         help: The analysis container of the platform (from 0.8.1). Every node fetches the models itself (about 40 MB, about 1.6 GB with image search the first time). While image search is being converted, keep about 4 GB free on disk; count on 12 to 16 GB RAM per node.
     arr:
-        label: Mediabeheer (qBittorrent en Prowlarr)
+        label: Media management (qBittorrent and Prowlarr)
         help: 'Downloading with qBittorrent and torrent sites through Prowlarr (only a version with compose.arr.yaml), and music with Lidarr if the version has it (port 8686, only in your own network). They run only on the node with the VIP. The downloads are on that node itself (/var/lib/cf-platform/torrents): after a failover qBittorrent misses the files of a running download; the app sees it as failed and searches the title again. Ports 6881 (tcp and udp, torrent) and 9696 (Prowlarr, only in your own network).'
     auth_pass:
         label: VRRP password
         help: Leave empty to generate one. Keepalived uses at most 8 characters.
     beeld:
-        label: Zoeken op beeld
+        label: Image search
         help: The SigLIP 2 model, only with faces and image search on.
     beheer_alleen_van:
         label: Media management UIs only from
         help: Who may open the web interfaces of media management (Prowlarr 9696, Lidarr 8686) on the nodes directly, comma-separated IPv4 addresses or networks, for example the administrator's PC or the management VLAN. The app itself, the cluster nodes and the containers are always allowed. Empty = off (everyone, as before).
     blob_split:
-        label: Kopieën per bibliotheek (platform 0.8.3)
+        label: Copies per library (platform 0.8.3)
         help: 'On /beheer (Media, Libraries) you choose 1, 2 or 3 copies in the cluster per library, for example Movies on 2; the platform puts that content in blobs-r1/, blobs-r2/ or blobs-r3/ (PLATFORM_BLOB_SPLIT). On also sets the rules for those directories in SeaweedFS (fs.configure, collections r1 to r3), at every start on the node with the VIP. Off moves nothing and removes no rules. A version before 0.8.3 puts movies and series in blobs-media/ when this is on; ClusterForge does not set the rule for that directory (fs.configure, collection media), and the per-directory rule check ignores it: set it yourself, or turn this on only from 0.8.3.'
     browser:
         label: Browser (Chromium) in the platform
@@ -67,7 +67,7 @@ params:
     camera_memory:
         label: Memory of the camera node
     camera_nodes:
-        label: Camera-node (opnemer)
+        label: Camera node (recorder)
         help: '1 creates a node with the role camera: only the recorder of the platform''s camera plugin (infra/camera, compose project cf-camera, port 8640 with token), no platform, database or SeaweedFS and no VIP. ClusterForge puts the address and token of the recorder in the platform; turn on the plugin Cameras there yourself. At placement, choose the Proxmox host with the cameras (for example a Raspberry Pi, arm64: the agent picks an arm64 template there itself and Docker builds the recorder on the node). The recordings go to the storage directory below.'
     camera_opslag:
         label: Camera storage directory (in the CT)
@@ -93,7 +93,7 @@ params:
         label: Password of the database user
         help: Leave empty to generate one.
     db_user:
-        label: Databasegebruiker
+        label: Database user
         help: ClusterForge creates the user and the databases after the rollout.
     db_vip:
         label: Database VIP
@@ -102,24 +102,24 @@ params:
         label: Disk per node
         help: For the SeaweedFS volumes; with replication 001 every file is on two nodes.
     files_db_name:
-        label: Database van SeaweedFS (filer)
+        label: Database of SeaweedFS (filer)
     gaming:
         label: Moonlight Web for Gaming (play in the browser)
         help: 'Moonlight Web (infra/gaming of the platform, compose project cf-moonlight) ready on every node, only active on the node with the VIP: the web bridge to Sunshine on your gaming PC or gaming VM. Fill in http://VIP:port in the platform under Admin, Plugins, Gaming. Users and pairings (data.json) travel through SeaweedFS to the new VIP node. Apply takes over a manual /opt/cf-moonlight (data included, stopped and set aside). Off stops it and deletes nothing.'
     gaming_bitrate:
-        label: Bitrate van Moonlight Web (kbps)
+        label: Bitrate of Moonlight Web (kbps)
         help: Default for every role. 4K60 wants 60000-100000; Moonlight Web itself starts at 10000 (blurry at 4K).
     gaming_codec:
-        label: Videocodec van Moonlight Web
+        label: Video codec of Moonlight Web
         help: auto lets the browser and Sunshine choose the best (AV1 or HEVC if the GPU and browser support it, otherwise H.264). Moonlight Web itself starts at h264.
     gaming_muis:
-        label: Muis in Moonlight Web
+        label: Mouse in Moonlight Web
         help: 'relative = like Moonlight desktop: the mouse is captured by the game (pointer lock, click in the picture first). follow = like VNC/RDP (absolute). pointAndDrag = for touch screens. Default for every role; whoever changed it in their own browser keeps that (browser settings win).'
     gaming_poort:
         label: Moonlight Web port
         help: The web page on http://VIP:port. The WebRTC stream uses UDP 40000-40100 on the IP of the node itself (LAN only).
     gaming_resolutie:
-        label: Resolutie van Moonlight Web
+        label: Resolution of Moonlight Web
         help: native = the resolution of the browser's screen (4K on a 4K screen). Moonlight Web itself starts at 1920x1080.
     gaming_versie:
         label: Moonlight Web version
@@ -131,10 +131,10 @@ params:
         label: Address of the platform in your own network
         help: 'PLATFORM_LAN_ADDRESS in platform.env: the address devices in your own network use to reach the platform directly (for example for the camera recorder and Home Assistant). Empty = the VIP.'
     lidarr:
-        label: Lidarr (muziek)
+        label: Lidarr (music)
         help: Only with Media management on and a version that has Lidarr. Off keeps qBittorrent and Prowlarr running.
     lidarr_image:
-        label: Image van Lidarr
+        label: Image of Lidarr
         help: Empty = what the platform version chooses (lscr.io/linuxserver/lidarr:latest).
     media_worker_key:
         label: Key of the media worker
@@ -151,10 +151,10 @@ params:
         label: Number of nodes
         help: SeaweedFS needs an odd number of masters; with three, one may fail.
     office_image:
-        label: Image van office (OnlyOffice)
+        label: Image of office (OnlyOffice)
         help: Empty = what the platform version chooses (onlyoffice/documentserver, pinned version).
     office_jwt_secret:
-        label: Geheim tussen platform en office
+        label: Secret between platform and office
         help: Leave empty to generate one; the same on every node.
     office_link_secret:
         label: Secret for the office links
@@ -180,25 +180,25 @@ params:
         label: Printer ports only from
         help: 'Who may reach the platform''s print server (parameter Print server: IPP and AirPrint 631, LPD 515, raw 9100-9109) on the nodes, comma-separated IPv4 addresses or networks: the devices that print, for example the LAN or the VLAN of the PCs and phones. The nodes of this cluster and the containers are always allowed. Printing over SMB (445) falls under NAS ports only from; mDNS (5353/udp, the announcing) stays open, it is only your own network segment. Docker opens the ports outside ufw; hence the nftables table of the port filter on every node. Empty = off (everyone).'
     printserver:
-        label: Printserver (CUPS)
+        label: Print server (CUPS)
         help: 'For the platform plugin Print server: the image cf-printserver:local (CUPS with the drivers, infra/printserver) on every node, and the container next to the app on the node with the VIP, only with a version that has compose.printserver.yaml. The app then publishes IPP and AirPrint 631, LPD 515 and raw 9100-9109; the announcer (mDNS, 5353/udp) runs in the host network. Then turn on the plugin in Admin, Plugins; devices get the LAN address of the platform (the VIP). If one of those ports already belongs to another service on the node, the app starts without the print server. Off stops the container and deletes nothing.'
     prowlarr_image:
-        label: Image van Prowlarr
+        label: Image of Prowlarr
         help: Empty = what the platform version chooses (lscr.io/linuxserver/prowlarr:latest).
     qbit_image:
-        label: Image van qBittorrent
+        label: Image of qBittorrent
         help: Empty = what the platform version chooses (lscr.io/linuxserver/qbittorrent:latest). With a colon for the version.
     replication:
-        label: Replicatie van SeaweedFS
+        label: Replication of SeaweedFS
         help: '001 is two copies on different nodes, 002 three. With 002 the cluster first writes new files with two copies (so writing also works when one node is down); the third is added every hour for volumes that are full or did not change for a week, once all nodes are there. This is the cluster default (blobs/, for the platform PLATFORM_BLOB_DEFAULT_COPIES: 2 or 3). A directory with its own rule in SeaweedFS (the copies per library, blobs-r1/ to blobs-r3/) keeps it.'
     seaweedfs_image:
-        label: Image van SeaweedFS
+        label: Image of SeaweedFS
         help: 'With a colon for a pinned version, such as chrislusf/seaweedfs:3.97. The same weed goes on the node for the mount. No latest: every node would then keep the version from the moment it pulled the image, so mount, filer and volumes drift apart. Try a new version on a test cluster first.'
     secure_cookies:
         label: Cookies only over https
         help: On as soon as the platform is reachable from outside over https.
     taal:
-        label: Taal
+        label: Language
         help: The default language of the platform, en (English) or nl (Dutch), as PLATFORM_DEFAULT_LOCALE; also the language of the commands on the node. Empty = the default of the platform itself. Admin > Branding in the platform wins over it; every user still chooses for themselves.
     trusted_proxies:
         label: Reverse proxy in front
@@ -213,20 +213,20 @@ params:
         label: Public IP for TURN
         help: The public IP behind the router (what browsers get as relay address, TURN_EXTERNAL_IP). Empty = only the VIP (calls only in your own network).
     upscaler:
-        label: AI-upscaler (GPU)
+        label: AI upscaler (GPU)
         help: The upscaler (infra/upscaler, compose project cf-upscaler) on the node with the card from "Card for the GPU helpers". Off stops it and deletes nothing.
     vip:
         label: VIP
         help: The address of the platform (ports 80 and 443). Point your router here after the move.
     virusscan:
-        label: Virusscan (ClamAV)
+        label: Virus scan (ClamAV)
         help: 'For the platform plugin Virus scan: Debian''s clamav-daemon on every node (memory at most 1.5 GB, the definitions take about 1 GB), on port 3310 only for the containers. Then turn on the plugin in Admin, Plugins; the ClamAV address stays clamav. Off stops clamd and deletes nothing.'
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network. Leave empty to pick a free number.
     web_alleen_van:
         label: Web port only from
         help: Who may reach the app (ports 80 and 443) on the VIP and the nodes directly, comma-separated IPv4 addresses or networks, for example the Nginx Proxy Manager nodes. The nodes of this cluster and the containers are always allowed. Also add what talks to the app without NPM, such as Home Assistant or the ClusterForge server. All other devices then go through NPM (https). Docker opens the port outside ufw; hence a dedicated nftables table on every node. Empty = off (everyone, as before).
     youtube:
-        label: YouTube-module
+        label: YouTube module
         help: Search and watch YouTube and save a video as mp3 in a music folder (its own container with yt-dlp, with internet; only a version with compose.youtube.yaml). Runs only on the node with the VIP.

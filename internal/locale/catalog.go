@@ -34,6 +34,8 @@ type pattern struct {
 	// lits is het aantal letterlijke tekens: bij meer treffers wint het
 	// meest specifieke patroon.
 	lits int
+	// multi: the source text itself has several lines.
+	multi bool
 }
 
 type piece struct {
@@ -187,7 +189,7 @@ func compile(src, dst string) (*pattern, []string, bool) {
 	if err != nil {
 		return nil, nil, false
 	}
-	p := &pattern{re: rx, lits: lits}
+	p := &pattern{re: rx, lits: lits, multi: strings.Contains(src, "\n")}
 	last = 0
 	seq := 0
 	for _, loc := range verb.FindAllStringSubmatchIndex(dst, -1) {
@@ -233,33 +235,84 @@ func Translate(lang, s string) string {
 const maxLines = 2000
 
 func (c *catalog) translate(s string, depth int) string {
-	t := c.translateOne(s, depth)
-	if t != s || !strings.Contains(s, "\n") {
+	if !strings.Contains(s, "\n") {
+		return c.translateOne(s, depth)
+	}
+	// Several lines (a job log, a document): first a text that is known as a
+	// whole, then every line apart. A pattern of one line may only match all
+	// of it when no single line is known: its %s would otherwise swallow the
+	// whole document and translate a few words in the middle.
+	if t, ok := c.exact[s]; ok {
 		return t
 	}
-	// Een uitvoer van meerdere regels (een joblog): elke regel apart.
+	if t, ok := c.exact[strings.TrimSpace(s)]; ok {
+		i := strings.Index(s, strings.TrimSpace(s))
+		return s[:i] + t + s[i+len(strings.TrimSpace(s)):]
+	}
+	if t, ok := c.match(strings.TrimSpace(s), depth, true); ok {
+		i := strings.Index(s, strings.TrimSpace(s))
+		return s[:i] + t + s[i+len(strings.TrimSpace(s)):]
+	}
 	lines := strings.Split(s, "\n")
 	if len(lines) > maxLines {
 		return s
 	}
 	changed := false
+	code := false
 	for i, l := range lines {
+		if strings.HasPrefix(l, "```") {
+			code = !code
+		}
+		if code {
+			continue
+		}
 		if n := c.translateOne(l, 1); n != l {
 			lines[i], changed = n, true
 		}
 	}
 	if !changed {
-		return s
+		return c.translateOne(s, depth)
 	}
-	return strings.Join(lines, "\n")
+	return docAnchor.ReplaceAllStringFunc(strings.Join(lines, "\n"), c.anchor)
+}
+
+// docAnchor is a link in the generated documentation to a heading in another
+// chapter: [Runbooks](runbooks.md#een-node-herstarten).
+var docAnchor = regexp.MustCompile(`\.md#[a-z0-9-]+\)`)
+
+// docHeadings are the headings those links point to. The web interface makes
+// the id of a heading from its text, so a translated heading has another id.
+var docHeadings = map[string]string{
+	"zelfherstel":                     "Zelfherstel",
+	"een-node-vervangen":              "Een node vervangen",
+	"een-node-herstarten":             "Een node herstarten",
+	"het-vip-met-de-hand-verplaatsen": "Het VIP met de hand verplaatsen",
+	"terugzetten-uit-back-up":         "Terugzetten uit back-up",
+	"wat-recent-veranderde":           "Wat recent veranderde",
+	"revisies":                        "Revisies",
+}
+
+var notSlug = regexp.MustCompile(`[^a-z0-9]+`)
+
+func (c *catalog) anchor(link string) string {
+	h, ok := docHeadings[strings.TrimSuffix(strings.TrimPrefix(link, ".md#"), ")")]
+	if !ok {
+		return link
+	}
+	return ".md#" + strings.Trim(notSlug.ReplaceAllString(strings.ToLower(c.translateOne(h, 1)), "-"), "-") + ")"
 }
 
 func (c *catalog) translateOne(s string, depth int) string {
 	if t, ok := c.exact[s]; ok {
 		return t
 	}
-	if depth > 4 || !hasLetter(s) {
+	if depth > 7 || !hasLetter(s) {
 		return s
+	}
+	// The cells of a table row come before any pattern: a %s would otherwise
+	// match across them.
+	if t, ok := c.tableRow(s, depth); ok {
+		return t
 	}
 	// Spaties en leestekens rond de tekst blijven staan.
 	trim := strings.TrimSpace(s)
@@ -270,8 +323,15 @@ func (c *catalog) translateOne(s string, depth int) string {
 		}
 		return s
 	}
-	if t, ok := c.match(s, depth); ok {
+	if t, ok := c.match(s, depth, false); ok {
 		return t
+	}
+	// A list of findings on one line ("a; b: c; d"): every part
+	// apart, before the ": " inside one of them.
+	if parts := strings.Split(s, "; "); len(parts) > 1 && !strings.Contains(parts[0], ": ") && !strings.Contains(s, "\n") {
+		if t, ok := c.each(parts, depth); ok {
+			return strings.Join(t, "; ")
+		}
 	}
 	// Een foutketen "a: b: c" (fmt.Errorf met %w): elk deel apart.
 	// Meer regels: translate doet elke regel apart.
@@ -282,10 +342,66 @@ func (c *catalog) translateOne(s string, depth int) string {
 			return ta + ": " + tb
 		}
 	}
+	// A list whose first part has a ": " that is no text on its own.
+	if parts := strings.Split(s, "; "); len(parts) > 1 && !strings.Contains(s, "\n") {
+		if t, ok := c.each(parts, depth); ok {
+			return strings.Join(t, "; ")
+		}
+	}
+	// The names of changed fields ("naam, rol, tags"): only words known as such.
+	if parts := strings.Split(s, ", "); len(parts) > 1 && len(parts) <= 12 {
+		changed := false
+		for i, p := range parts {
+			if t, ok := c.exact[p]; ok {
+				parts[i], changed = t, true
+			}
+		}
+		if changed {
+			return strings.Join(parts, ", ")
+		}
+	}
+	return c.markdown(s, depth)
+}
+
+// each translates the parts and says whether any of them changed.
+func (c *catalog) each(parts []string, depth int) ([]string, bool) {
+	changed := false
+	for i, p := range parts {
+		if t := c.translate(p, depth+1); t != p {
+			parts[i], changed = t, true
+		}
+	}
+	return parts, changed
+}
+
+// mdPrefix is what a line of Markdown starts with before its text: a heading,
+// a list item or a quote.
+var mdPrefix = regexp.MustCompile(`^(?:#{1,6}|[-*>]|\d+\.) `)
+
+// tableRow translates the cells of a row of a Markdown table one by one. ok is
+// true for every row, also when nothing changed.
+func (c *catalog) tableRow(s string, depth int) (string, bool) {
+	if !strings.HasPrefix(s, "| ") || !strings.HasSuffix(s, " |") || len(s) <= 4 || strings.Contains(s, "\n") {
+		return "", false
+	}
+	cells, _ := c.each(strings.Split(s[2:len(s)-2], " | "), depth)
+	return "| " + strings.Join(cells, " | ") + " |", true
+}
+
+// markdown translates the text after a heading or list mark, and bold text.
+func (c *catalog) markdown(s string, depth int) string {
+	if m := mdPrefix.FindString(s); m != "" {
+		return m + c.translate(s[len(m):], depth+1)
+	}
+	if t := strings.TrimSuffix(strings.TrimPrefix(s, "**"), "**"); len(t) == len(s)-4 && !strings.Contains(t, "**") {
+		return "**" + c.translate(t, depth+1) + "**"
+	}
 	return s
 }
 
-func (c *catalog) match(s string, depth int) (string, bool) {
+// match looks for the most specific pattern that fits s. multi: only patterns
+// of several lines.
+func (c *catalog) match(s string, depth int, multi bool) (string, bool) {
 	seen := map[*pattern]bool{}
 	var best *pattern
 	var bestM []string
@@ -298,7 +414,7 @@ func (c *catalog) match(s string, depth int) (string, bool) {
 				continue
 			}
 			seen[p] = true
-			if best != nil && p.lits <= best.lits {
+			if multi && !p.multi || best != nil && p.lits <= best.lits {
 				continue
 			}
 			if m := p.re.FindStringSubmatch(s); m != nil {

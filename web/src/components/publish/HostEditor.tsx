@@ -124,7 +124,7 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
             onChange={(e) => set("names", e.target.value)}
           />
         ) : (
-          <Input id="he-names" value={f.names} placeholder={tr("c.publish.hosteditor.app_of_app", { domain: ov.settings.domain })} onChange={(e) => set("names", e.target.value)} />
+          <Input id="he-names" value={f.names} placeholder={tr("c.publish.hosteditor.app_of_app", { domain: ov.settings.domain || "example.com" })} onChange={(e) => set("names", e.target.value)} />
         )}
       </Field>
       {host?.typo_domains && (

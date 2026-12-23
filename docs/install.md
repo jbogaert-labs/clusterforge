@@ -43,7 +43,7 @@ Measured on a fresh install (Debian 13 LXC, at rest after setting up): ClusterFo
 | Operating system | 64-bit Linux (Debian 12/13 or Ubuntu 24.04 LTS recommended), or Windows 10/11 with Docker Desktop (WSL 2) |
 | Docker | Docker Engine with Docker Compose v2 (the Linux installer offers to install Docker) |
 | Proxmox LXC | Unprivileged, with nesting and keyctl enabled |
-| Ports | 8080 (web interface, behind a reverse proxy with TLS) and 4222 (agents) |
+| Ports | 8443 (web interface and agents over HTTPS, self-signed certificate), 8080 (web interface over plain HTTP, for a reverse proxy with TLS) and 4222 (agents) |
 
 - **Windows:** Docker Desktop needs memory of its own: count on at least **4 GB** RAM in the PC (8 GB recommended).
 - **ClusterForge as its own HA cluster** (3 nodes): per node about the same as above, plus 150–250 MB for PostgreSQL/Patroni.
@@ -84,7 +84,7 @@ The installer asks for a username and password for the first admin account. Skip
 cd /opt/clusterforge && sudo docker compose exec server clusterforge-server admin create -username admin
 ```
 
-Open `http://<this machine>:8080` and sign in. An admin account sets up two-factor authentication (an authenticator app) at its first sign-in.
+Open `https://<this machine>:8443` and sign in. The browser warns about the self-signed certificate; compare its key with the one the installer printed. Plain HTTP on port 8080 is there for a reverse proxy. An admin account sets up two-factor authentication (an authenticator app) at its first sign-in.
 
 ### Locked out?
 

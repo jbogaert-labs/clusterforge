@@ -227,7 +227,7 @@ func (s *Service) Overview(ctx context.Context, id uuid.UUID) (Overview, error) 
 	wg.Wait()
 	o.Warnings = Warnings(v, o.Start, o.App, o.State)
 	if o.Ext != nil && o.Ext.Installed && o.Ext.PushError != "" {
-		o.Warnings = append(o.Warnings, Warning{"warning", "context naar AI-verslag sturen mislukt: " + clip(o.Ext.PushError, 160)})
+		o.Warnings = append(o.Warnings, Warning{"warning", "context naar LabSentry sturen mislukt: " + clip(o.Ext.PushError, 160)})
 	}
 	return o, nil
 }
@@ -266,21 +266,21 @@ func Warnings(v Instance, start, app json.RawMessage, st *StateSummary) []Warnin
 		case u.Active == "failed":
 			out = append(out, Warning{"critical", fmt.Sprintf("%s is mislukt (%s)", u.Name, firstNon(u.Result, u.Sub))})
 		case u.Name == "aiverslag-web.service" && u.Active != "active":
-			out = append(out, Warning{"critical", "de webdienst van AI-verslag draait niet"})
+			out = append(out, Warning{"critical", "de webdienst van LabSentry draait niet"})
 		case u.Name == "ollama.service" && u.Active != "active":
-			out = append(out, Warning{"warning", "Ollama draait niet: AI-verslag kan geen AI-analyses maken"})
+			out = append(out, Warning{"warning", "Ollama draait niet: LabSentry kan geen AI-analyses maken"})
 		case strings.HasSuffix(u.Name, ".timer") && u.Active != "active":
 			out = append(out, Warning{"warning", fmt.Sprintf("%s staat niet aan", u.Name)})
 		}
 	}
 	if v.Online && !v.Facts.Reachable && v.Protocol >= protocol.AIVSince {
-		out = append(out, Warning{"critical", "de webdienst van AI-verslag antwoordt niet op " + v.Facts.URL})
+		out = append(out, Warning{"critical", "de webdienst van LabSentry antwoordt niet op " + v.Facts.URL})
 	}
 	switch {
 	case v.Facts.DataUsedPct >= 95:
-		out = append(out, Warning{"critical", fmt.Sprintf("schijf van AI-verslag %.0f%% vol", v.Facts.DataUsedPct)})
+		out = append(out, Warning{"critical", fmt.Sprintf("schijf van LabSentry %.0f%% vol", v.Facts.DataUsedPct)})
 	case v.Facts.DataUsedPct >= 90:
-		out = append(out, Warning{"warning", fmt.Sprintf("schijf van AI-verslag %.0f%% vol", v.Facts.DataUsedPct)})
+		out = append(out, Warning{"warning", fmt.Sprintf("schijf van LabSentry %.0f%% vol", v.Facts.DataUsedPct)})
 	}
 	var si startInfo
 	if len(start) > 0 && json.Unmarshal(start, &si) == nil {

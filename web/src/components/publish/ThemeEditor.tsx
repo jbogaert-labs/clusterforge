@@ -44,7 +44,7 @@ function Form({ t, ov, onClose }: { t: PublishTheme; ov: PublishOverview; onClos
           {tr("c.publish.themeeditor.een_sjabloon_voor_de_advanced")}{" "}<code>{"{css}"}</code> {" "}{tr("c.publish.themeeditor.het_css_bestand_van_de")}{" "}<code>{"{outpost}"}</code> (
           {ov.outpost || tr("c.publish.themeeditor.de_outpost_uit_de_instellingen")}), <code>{"{naam}"}</code> {" "}{tr("common.en_2")}{" "}<code>{"{label}"}</code> {" "}{tr("c.publish.themeeditor.in_een_host_zonder_css")}</p>
         <Field label={tr("c.publish.themeeditor.standaard_css_bestand")} htmlFor="th-css">
-          <Input id="th-css" value={css} placeholder={`https://css.${ov.settings.domain}/{naam}.css`} onChange={(e) => setCss(e.target.value)} />
+          <Input id="th-css" value={css} placeholder={`https://css.${ov.settings.domain || "example.com"}/{naam}.css`} onChange={(e) => setCss(e.target.value)} />
         </Field>
         <p className="text-xs text-slate-500">
           {"{naam}"} {" "}{tr("c.publish.themeeditor.is_het_eerste_deel_van")}{" "}{"{label}"} {" "}{tr("c.publish.themeeditor.het_eerste_deel_zoals_het")}</p>

@@ -499,7 +499,7 @@ export function AccountsCard() {
             title={confirmed ? undefined : tr("c.settings.accountscard.vul_eerst_je_eigen_wachtwoord")}
             onClick={async () => {
               if (
-                await askConfirm(tr("c.settings.accountscard.aanmaken_als", { newName: newName.trim(), v: newRole === "admin" ? "beheerder" : "kijker" }), {
+                await askConfirm(tr("c.settings.accountscard.aanmaken_als", { newName: newName.trim(), v: newRole === "admin" ? tr("common.woord.beheerder") : tr("common.woord.kijker") }), {
                   confirmLabel: tr("common.aanmaken"),
                   what: tr("c.settings.accountscard.je_krijgt_een_keer_een"),
                   undo: tr("c.settings.accountscard.uitschakelen_kan_hier_niets_wordt"),

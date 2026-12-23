@@ -313,7 +313,7 @@ function itemText(it: BaselineItem) {
     case "package":
       return tr("common.f.versie", { v: it.version });
     case "service":
-      return [it.enabled ? "ingeschakeld" : "uitgeschakeld", it.active ? "draait" : "gestopt"].join(", ");
+      return [it.enabled ? tr("common.woord.ingeschakeld") : tr("common.woord.uitgeschakeld"), it.active ? tr("common.draait_2") : tr("common.gestopt_2")].join(", ");
     case "file":
       return `${it.mode} ${it.owner}:${it.group}, ${formatBytes(it.size)}${it.content ? tr("c.drift.baseline.met_inhoud") : tr("c.drift.baseline.zonder_inhoud")}`;
     case "directory":

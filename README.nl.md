@@ -52,7 +52,7 @@
 - **Updates waar je op kunt rekenen**: een databasedump of snapshot vóór app-updates (standaard aan als de database verandert), rolling updates node per node.
 - **Back-ups**: elke nacht dumps van de databases die het beheert, Proxmox- en PBS-back-ups in beeld, en hersteltests in een sandbox.
 - **Firewall en verharding** per node, met automatisch terugdraaien als een controle na het toepassen faalt.
-- **Monitoring**: Zabbix-integratie, een beveiligingsoverzicht (SOC) en meldingen via ntfy en mail.
+- **Monitoring**: ingebouwd met hosts, templates, triggers en alarmen, of een Zabbix-integratie, plus een beveiligingsoverzicht (SOC) en meldingen via ntfy en mail.
 - **Publiceren**: zet een app in een paar klikken online achter je reverse proxy (Nginx Proxy Manager) en SSO (Authentik).
 - **App-catalogus**: installeer de andere jbogaert-labs-apps als HA-pakket. Engelse en Nederlandse interface.
 

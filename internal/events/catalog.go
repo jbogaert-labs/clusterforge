@@ -383,9 +383,9 @@ var Known = map[string]Spec{
 	"publish.requested":                   {CategoryInventory, "Publicatie in NPM of Authentik gevraagd"},
 	"publish.adopted":                     {CategoryInventory, "Proxy hosts van NPM overgenomen in ClusterForge"},
 	"publish.released":                    {CategoryInventory, "Proxy host niet meer beheerd door ClusterForge"},
-	"publish.cssthema_saved":              {CategoryInventory, "Koppeling met cssthema bewaard (adres, key, hosts)"},
-	"publish.cssthema_failed":             {CategoryInventory, "Een pagina naar cssthema sturen mislukt"},
-	"publish.cssthema_recovered":          {CategoryInventory, "Een pagina naar cssthema sturen lukt weer"},
+	"publish.cssthema_saved":              {CategoryInventory, "Koppeling met LookForge bewaard (adres, key, hosts)"},
+	"publish.cssthema_failed":             {CategoryInventory, "Een pagina naar LookForge sturen mislukt"},
+	"publish.cssthema_recovered":          {CategoryInventory, "Een pagina naar LookForge sturen lukt weer"},
 	"publish.client_headers":              {CategoryInventory, "Bezoekersheaders (X-Real-IP, X-Forwarded-For) aan een proxy host toegevoegd"},
 	// Via een eigen s.event(...)-helper; de catalogustest zag die eerst niet.
 	"dockernet.daemon_json_updated": {CategoryInventory, "Docker-adrespool (daemon.json) bijgewerkt"},
@@ -405,8 +405,8 @@ var Known = map[string]Spec{
 	"dockernet.conflict_resolved":   {CategoryInventory, "Botsing van Docker-subnet opgelost"},
 	"modlab.secret_set":             {CategoryInventory, "ModLab: geheim gezet (alleen de naam)"},
 	"modlab.secret_deleted":         {CategoryInventory, "ModLab: geheim weggehaald"},
-	"lokale_ai.secret_set":          {CategoryInventory, "Lokale AI: geheim gezet (alleen de naam)"},
-	"lokale_ai.secret_deleted":      {CategoryInventory, "Lokale AI: geheim weggehaald"},
+	"lokale_ai.secret_set":          {CategoryInventory, "HomeNeuron: geheim gezet (alleen de naam)"},
+	"lokale_ai.secret_deleted":      {CategoryInventory, "HomeNeuron: geheim weggehaald"},
 	"seaweed.fsck_lost":             {CategoryBackups, "SeaweedFS: bestanden missen chunks op alle kopieën"},
 	"seaweed.fsck_lost_resolved":    {CategoryBackups, "SeaweedFS: geen bestanden meer met verloren chunks"},
 	"seaweed.fsck_partial":          {CategoryBackups, "SeaweedFS: bestanden missen chunks op een deel van de kopieën"},
@@ -462,7 +462,7 @@ var Known = map[string]Spec{
 	"replace.taken_over":            {CategoryLifecycle, "Nieuwe node nam het adres over"},
 	"replace.takeover_requested":    {CategoryLifecycle, "Overname van het adres gevraagd"},
 	"zabbixagent.applied":           {CategoryAgents, "Zabbix-agent toegepast op node"},
-	"home_app.override":             {CategoryInventory, "Homepage-app aangepast (naam, groep, velden, verbergen)"},
+	"home_app.override":             {CategoryInventory, "LabBeacon-app aangepast (naam, groep, velden, verbergen)"},
 	"home_app.doubt":                {CategoryInventory, "Keuze gemaakt voor een dienst die misschien een app is"},
 	// Plugin zfs (bugs 7/12 punt 2).
 	"zfs.dnode_limit_set":             {CategoryProxmox, "ZFS: dnode-limiet van een host gekozen"},
@@ -474,8 +474,8 @@ var Known = map[string]Spec{
 	"zfs.action_failed":               {CategoryProxmox, "ZFS: handeling mislukt (API)"},
 	"pbs.api_requested":               {CategoryProxmox, "Actie op Proxmox Backup Server gevraagd"},
 	"truenas.call_requested":          {CategoryProxmox, "Actie op TrueNAS gevraagd"},
-	"aiverslag.call_requested":        {CategorySecurity, "Actie in AI-verslag gevraagd"},
-	"aiverslag.ext_install_requested": {CategorySecurity, "Koppeling ClusterForge in AI-verslag installeren gevraagd"},
+	"aiverslag.call_requested":        {CategorySecurity, "Actie in LabSentry gevraagd"},
+	"aiverslag.ext_install_requested": {CategorySecurity, "Koppeling ClusterForge in LabSentry installeren gevraagd"},
 	// AI-assistent en AI-scan met het lokale model (plugin ai)
 	// en de toegang van de media-nodes tot Ollama (plugin ollama-toegang).
 	"ai.settings_updated":            {CategoryAssistant, "Instellingen van de AI (Ollama, model, GPU-vensters) gewijzigd"},

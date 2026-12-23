@@ -35,41 +35,41 @@ params:
         label: Number of nodes
         help: Patroni needs a majority; with three, one may fail. One node (without HA) is only possible in a cluster of environment lab or test.
     ntfy:
-        label: Meldingen via ntfy
+        label: Notifications via ntfy
         help: 'On sets NTFY_URL, NTFY_TOPIC and NTFY_TOKEN below in the env of LookForge (plugin Notifications (ntfy)): only functional problems of LookForge itself (theme breaks, publication, Authentik link, error in worker or API), with a problem ID and "resolved". ClusterForge reports infrastructure (service down, backup) itself. Off leaves ntfy to the dashboard (Admin > Notifications (ntfy)). Changing it restarts LookForge, one node at a time.'
     ntfy_token:
-        label: Token van ntfy (meldingen)
+        label: Token of ntfy (notifications)
         help: The write token of the ntfy user app-cssthema (on the mail relay cluster). Leaving it empty generates a random one that does not work, so paste the real token. It only goes into the env of LookForge, never into a notification or log.
     ntfy_topic:
-        label: Topic van ntfy (meldingen)
+        label: Topic of ntfy (notifications)
     ntfy_url:
-        label: URL van ntfy (meldingen)
+        label: URL of ntfy (notifications)
         help: The internal address of the ntfy server (the VIP of the mail relay cluster), without slash. Not the public name, so notifications also work when NPM is down.
     oidc_admin_groups:
         label: Authentik groups with the role admin (oidc)
         help: Comma-separated. Empty is cssthema-admins. Whoever is in no group of a role does not get in.
     oidc_client_id:
-        label: OIDC client ID (aanmelden via oidc)
+        label: OIDC client ID (sign-in through oidc)
     oidc_client_secret:
-        label: OIDC client secret (aanmelden via oidc)
+        label: OIDC client secret (sign-in through oidc)
         help: The client secret of the provider in Authentik. Leaving it empty generates a random one that does not work, so paste the one from Authentik.
     oidc_editor_groups:
         label: Authentik groups with the role editor (oidc)
         help: Comma-separated. Empty is cssthema-editors.
     oidc_issuer:
-        label: OIDC-issuer (aanmelden via oidc)
+        label: OIDC issuer (sign-in through oidc)
         help: The OpenID Configuration Issuer of the provider in Authentik, such as https://auth.example.com/application/o/cssthema/ (with slash).
     oidc_viewer_groups:
         label: Authentik groups with the role viewer (oidc)
         help: Comma-separated. Empty is cssthema-viewers.
     public_base_url:
-        label: Publiek CSS-domein (nieuw cluster)
+        label: Public CSS domain (new cluster)
         help: Such as https://css.example.com. Required for a new cluster. On a takeover the value comes from the old node.
     secret_key:
-        label: Geheime sleutel (nieuw cluster)
+        label: Secret key (new cluster)
         help: SECRET_KEY for a new cluster. Leave empty to generate one. On a takeover the cluster takes over the key of the old node and this one does not apply.
     taal:
-        label: Taal
+        label: Language
         help: The default language of LookForge, en (English) or nl (Dutch), as DEFAULT_LANGUAGE. Empty = the default of LookForge itself (English), or what a taken-over installation had. Set this way the language is fixed (Admin > Language is then read-only); every user still chooses for themselves.
     trusted_proxies:
         label: IPs of Nginx Proxy Manager (new cluster)
@@ -84,5 +84,5 @@ params:
         label: VIP
         help: The address of LookForge (http://VIP). Then point the proxy hosts in Nginx Proxy Manager (dashboard and CSS domain) to this address, port 80. Not .1 to .3 of the VLAN (gateways).
     vrid:
-        label: VRRP-id
+        label: VRRP ID
         help: Unique per keepalived group in the same network. Leave empty to pick a free number.

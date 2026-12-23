@@ -31,7 +31,7 @@ export function AutoPublish({ ov, admin }: { ov: PublishOverview; admin: boolean
   return (
     <Card title={tr("c.publish.autopublish.automatisch_publiceren")}>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-        {tr("c.publish.autopublish.zet_het_aan_per_cluster")}{" "}<code>naam.{ov.settings.domain}</code>{" "}
+        {tr("c.publish.autopublish.zet_het_aan_per_cluster")}{" "}<code>app.{ov.settings.domain || "example.com"}</code>{" "}
         {tr("c.publish.autopublish.met_het_sjabloon_en_een")}{" "}<Link href="/taken?who=all" className="underline">{tr("c.publish.autopublish.taken")}</Link>{tr("c.publish.autopublish.clusterforge_gokt_nooit_een_dienst")}</p>
       {v.ready && <Alert kind="info">{v.ready}</Alert>}
       {save.isError && <Alert>{(save.error as Error).message}</Alert>}

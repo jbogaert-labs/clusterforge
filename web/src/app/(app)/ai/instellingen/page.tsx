@@ -295,7 +295,7 @@ function ToolsCard() {
                 <tr key={t.name} className="align-top">
                   <td className="py-1.5 pr-3 font-mono text-xs">{t.name}</td>
                   <td className="py-1.5 pr-3">
-                    {t.kind === "read" ? <Badge>{tr("p.ai.instellingen.lezen")}</Badge> : <Badge tone={t.risk === "hoog" ? "red" : t.risk === "middel" ? "amber" : "green"}>{tr("p.ai.instellingen.voorstel", { v: t.risk ? `, ${t.risk}` : "" })}</Badge>}
+                    {t.kind === "read" ? <Badge>{tr("p.ai.instellingen.lezen")}</Badge> : <Badge tone={t.risk === "hoog" ? "red" : t.risk === "middel" ? "amber" : "green"}>{tr("p.ai.instellingen.voorstel", { v: t.risk ? `, ${tr(`aidiag.sev.${t.risk}`)}` : "" })}</Badge>}
                   </td>
                   <td className="py-1.5 pr-3 font-mono text-xs">{t.scope}</td>
                   <td className="py-1.5 text-slate-600 dark:text-slate-400">{t.description}</td>

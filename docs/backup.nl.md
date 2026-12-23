@@ -10,7 +10,7 @@
 
 ClusterForge maakt elke nacht een dump in `/opt/clusterforge/backups` (`clusterforge-<datum>-nightly.dump`) en houdt de laatste zeven. Met `CF_BACKUP_KEEP` in `.env` wijzig je dat aantal (`0` zet het uit), met `CF_BACKUP_DIR` de map. Deze dumps staan op dezelfde schijf als de database en bevatten `.env` niet: kopieer allebei naar een andere machine.
 
-Elke update (webinterface of `install.sh update`) maakt al een dump van de database en een kopie van `.env` en het compose-bestand in `/root/cf-backup`, en houdt de laatste vijf.
+Elke update maakt vooraf ook een dump van de database. Een update vanuit de webinterface zet die in `/root/cf-backup`, samen met een kopie van `.env` en het compose-bestand; de installatieregel opnieuw uitvoeren zet hem in `/opt/clusterforge/backups` (`clusterforge-<datum>-<tijd>-before-update.dump`). Allebei houden ze de laatste vijf.
 
 ## Met de hand
 

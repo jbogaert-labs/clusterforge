@@ -224,6 +224,10 @@ func Describe(e Entry, redact bool) string {
 		}
 		return s
 	case KindOOM:
+		// On a Proxmox host the kill can be in a guest: say which one.
+		if g := e.Detail["guest"]; g != "" {
+			return fmt.Sprintf("%s gestopt door geheugentekort (OOM-killer) in gast %s", e.Subject, g)
+		}
 		return e.Subject + " gestopt door geheugentekort (OOM-killer)"
 	case KindVM:
 		return describeVM(e)

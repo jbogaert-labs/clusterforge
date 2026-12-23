@@ -218,7 +218,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if _, err := s.Sync(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("Ollama-toegang bijhouden mislukt", "err", err)
+			s.log.Warn("tracking Ollama access failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -239,11 +239,11 @@ func (s *Service) cleanupIfOff() {
 	defer cancel()
 	n, err := s.RemoveAll(ctx, events.System())
 	if err != nil {
-		s.log.Warn("Ollama-toegang: regels weghalen na uitzetten mislukt", "err", err)
+		s.log.Warn("Ollama access: removing rules after turning off failed", "err", err)
 		return
 	}
 	if n > 0 {
-		s.log.Info("Ollama-toegang: plugin uit, regels weggehaald", "regels", n)
+		s.log.Info("Ollama access: plugin off, rules removed", "rules", n)
 	}
 }
 

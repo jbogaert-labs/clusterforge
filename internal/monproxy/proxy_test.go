@@ -106,13 +106,15 @@ func TestProxyEndToEnd(t *testing.T) {
 	if opt.DatabaseURL == "" {
 		t.Skip("CF_TEST_DATABASE_URL not set")
 	}
-	go func() { _ = Run(ctx, opt, log) }()
-
+	// Create the host before the proxy starts: a new proxy takes its share
+	// on its first hello, while a host created later waits for the periodic
+	// assignment (30 s), which is longer than the wait below.
 	admin := events.Actor{Type: "user", ID: uuid.NewString()}
 	h, err := mon.CreateHost(ctx, admin, monitor.HostInput{Name: "nats", Address: "127.0.0.1", Mode: "cf"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	go func() { _ = Run(ctx, opt, log) }()
 	// Wait until the proxy said hello and got the host.
 	deadline := time.Now().Add(15 * time.Second)
 	for {

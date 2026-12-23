@@ -1011,7 +1011,7 @@ func (s *Service) finishRetire(ctx context.Context, j *jobs.Job, m store.DbMigra
 			msg += fmt.Sprintf("\nDe laatste dump staat op %s: %s.", res.route.Source.Hostname, dumpPath(m.Database, res.dump.File))
 		}
 		if ferr := s.q.FailDBMigrationRetire(wctx, store.FailDBMigrationRetireParams{RetireJobID: &j.ID, RetireMessage: msg}); ferr != nil {
-			s.log.Error("afbouwen vastleggen mislukt", "job", j.ID, "err", ferr)
+			s.log.Error("recording the teardown failed", "job", j.ID, "err", ferr)
 		}
 		return err
 	}
@@ -1050,7 +1050,7 @@ func (s *Service) finishRetire(ctx context.Context, j *jobs.Job, m store.DbMigra
 	now := s.Now()
 	row, ferr := s.q.RetireDBMigration(wctx, store.RetireDBMigrationParams{ID: m.ID, RetiredAt: &now, RetireMessage: strings.Join(lines, "\n")})
 	if ferr != nil {
-		s.log.Error("afbouwen vastleggen mislukt", "job", j.ID, "err", ferr)
+		s.log.Error("recording the teardown failed", "job", j.ID, "err", ferr)
 		return ferr
 	}
 	s.moveEvent(wctx, actorOf(j), "cluster.database_retired", row, map[string]any{
@@ -1071,6 +1071,6 @@ func (s *Service) failRetireOf(ctx context.Context, j store.Job) {
 	}
 	if err := s.q.FailDBMigrationRetire(ctx, store.FailDBMigrationRetireParams{RetireJobID: &j.ID,
 		RetireMessage: upperFirst(cmp.Or(j.Error, "de taak stopte")) + "."}); err != nil {
-		s.log.Error("afbouwen van een gestopte taak vastleggen mislukt", "job", j.ID, "err", err)
+		s.log.Error("recording the teardown of a stopped task failed", "job", j.ID, "err", err)
 	}
 }

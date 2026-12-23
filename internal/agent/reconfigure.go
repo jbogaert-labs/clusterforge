@@ -277,7 +277,7 @@ func RollbackReconfigure(ctx context.Context, cfgPath, statePath string, log *sl
 		return err
 	}
 	if m == nil || m.Status != upgradePending {
-		log.Info("niets terug te zetten: het nieuwe adres is bevestigd")
+		log.Info("nothing to restore: the new address is confirmed")
 		return nil
 	}
 	cur, err := LoadConfig(cfgPath)
@@ -304,7 +304,7 @@ func RollbackReconfigure(ctx context.Context, cfgPath, statePath string, log *sl
 	m.Status = upgradeRolledBack
 	m.Reason = "de agent bereikte de server niet binnen " + seconds(m.Deadline.Sub(m.Started)) + " op het nieuwe adres"
 	if err := saveJSON(path, *m); err != nil {
-		log.Warn("herconfiguratie-status bewaren mislukt", "err", err)
+		log.Warn("saving the reconfiguration state failed", "err", err)
 	}
 	log.Warn("oud agent.json teruggezet", "nats", m.FromNats, "server", m.FromServer, "failed_nats", m.ToNats)
 	out, err := restartAgent(ctx, exec)

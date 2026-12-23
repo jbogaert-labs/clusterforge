@@ -465,7 +465,7 @@ func (s *Service) Options(ctx context.Context, clusterID uuid.UUID) (Options, er
 			out.Hosts = hostOptions(w.Topo, nodes)
 			m = w.Topo
 		} else {
-			s.log.Warn("hosts voor rampoefeningen lezen", "err", err)
+			s.log.Warn("reading hosts for disaster drills", "err", err)
 		}
 	}
 	fns, err := s.faultNodes(ctx, clusterID, out.VIPs, m)

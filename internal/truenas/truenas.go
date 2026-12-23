@@ -317,7 +317,7 @@ func (s *Service) StartCall(ctx context.Context, actor events.Actor, id uuid.UUI
 		Actor: actor, SubjectType: "node", SubjectID: id.String(), Action: "truenas.call_requested",
 		Payload: map[string]any{"server": v.Hostname, "method": c.Method, "args": json.RawMessage(c.Args), "job_id": j.ID.String(), "title": title},
 	}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 	s.cache.clear()
 	s.jobs.Kick()

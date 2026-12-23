@@ -97,13 +97,13 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.SyncAll(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("cronjobs lezen mislukt", "err", err)
+			s.log.Warn("reading cron jobs failed", "err", err)
 		}
 		if err := s.ApplyAll(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("beheerde cronjobs op de nodes zetten mislukt", "err", err)
+			s.log.Warn("putting managed cron jobs on the nodes failed", "err", err)
 		}
 		if err := s.Prune(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("oude runs van cronjobs weghalen mislukt", "err", err)
+			s.log.Warn("removing old cron job runs failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -128,7 +128,7 @@ func (s *Service) SyncAll(ctx context.Context) error {
 		wg.Go(func() {
 			defer func() { <-sem }()
 			if err := s.syncNode(ctx, n); err != nil && ctx.Err() == nil {
-				s.log.Warn("cronjobs van een node lezen mislukt", "node", n.Hostname, "err", err)
+				s.log.Warn("reading the cron jobs of a node failed", "node", n.Hostname, "err", err)
 			}
 		})
 	}
@@ -387,7 +387,7 @@ func (s *Service) SetLogging(ctx context.Context, actor events.Actor, nodeID uui
 		return nil, err
 	}
 	if err := s.syncNode(ctx, n); err != nil {
-		s.log.Warn("cronjobs opnieuw lezen na de logging mislukt", "node", n.Hostname, "err", err)
+		s.log.Warn("rereading cron jobs after logging failed", "node", n.Hostname, "err", err)
 	}
 	return res.Output, nil
 }
@@ -450,7 +450,7 @@ func (s *Service) ToggleFound(ctx context.Context, actor events.Actor, nodeID uu
 		return nil, err
 	}
 	if err := s.syncNode(ctx, n); err != nil {
-		s.log.Warn("cronjobs opnieuw lezen na aan- of uitzetten mislukt", "node", n.Hostname, "err", err)
+		s.log.Warn("rereading cron jobs after turning on or off failed", "node", n.Hostname, "err", err)
 	}
 	return res.Output, nil
 }

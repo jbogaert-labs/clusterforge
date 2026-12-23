@@ -541,7 +541,7 @@ func (s *Service) runScan(ctx context.Context, sc Scan, scope Scope, scanner Sca
 	if err != nil {
 		if _, e := s.pool.Exec(dctx, `UPDATE security_scan_runs SET status = 'mislukt', error = $2, finished_at = $3 WHERE id = $1`,
 			runID, err.Error(), s.Now()); e != nil {
-			s.log.Warn("scan bewaren mislukt", "err", e)
+			s.log.Warn("saving the scan failed", "err", e)
 		}
 		s.event(dctx, events.System(), "security_scan", sc.ID.String(), nil, "security.scan_failed",
 			map[string]any{"name": sc.Name, "scanner": scanner.Hostname, "error": err.Error()})
@@ -567,7 +567,7 @@ func (s *Service) runScan(ctx context.Context, sc Scan, scope Scope, scanner Sca
 	}
 	result, open, found, err := s.analyzeScan(dctx, scope, res.Scan, probes)
 	if err != nil {
-		s.log.Warn("scan verwerken mislukt", "err", err)
+		s.log.Warn("processing the scan failed", "err", err)
 		_, _ = s.pool.Exec(dctx, `UPDATE security_scan_runs SET status = 'mislukt', error = $2, finished_at = $3 WHERE id = $1`,
 			runID, "verwerken mislukt: "+err.Error(), s.Now())
 		return
@@ -580,7 +580,7 @@ func (s *Service) runScan(ctx context.Context, sc Scan, scope Scope, scanner Sca
 	}
 	if _, err := s.pool.Exec(dctx, `UPDATE security_scan_runs SET status = 'klaar', finished_at = $2, hosts_up = $3, open_ports = $4,
     findings = $5, result = $6 WHERE id = $1`, runID, s.Now(), res.Scan.HostsUp, open, found, raw); err != nil {
-		s.log.Warn("scan bewaren mislukt", "err", err)
+		s.log.Warn("saving the scan failed", "err", err)
 	}
 	s.event(dctx, events.System(), "security_scan", sc.ID.String(), nil, "security.scan_done",
 		map[string]any{"name": sc.Name, "scanner": scanner.Hostname, "hosts_up": res.Scan.HostsUp, "open_ports": open, "findings": found})
@@ -606,7 +606,7 @@ func (s *Service) scheduleScans(ctx context.Context) error {
 			continue
 		}
 		if _, err := s.StartScan(ctx, events.System(), sc.ID, "schema"); err != nil {
-			s.log.Info("geplande scan niet gestart", "scan", sc.Name, "err", err)
+			s.log.Info("scheduled scan not started", "scan", sc.Name, "err", err)
 			// Volgende keer opnieuw; een uur later, zodat een offline
 			// scanner geen ronde per minuut kost.
 			if _, e := s.pool.Exec(ctx, `UPDATE security_scans SET next_run = $2 WHERE id = $1`, sc.ID, now.Add(time.Hour)); e != nil {

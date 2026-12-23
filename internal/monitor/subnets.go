@@ -393,7 +393,7 @@ func (s *Service) runDueSubnets(ctx context.Context) {
 	for _, id := range ids {
 		wg.Go(func() {
 			if _, err := s.RunSubnetRule(ctx, id); err != nil && ctx.Err() == nil {
-				s.log.Warn("subnetontdekking mislukt", "rule", id, "err", err)
+				s.log.Warn("subnet discovery failed", "rule", id, "err", err)
 			}
 		})
 	}
@@ -530,7 +530,7 @@ func (s *Service) storeSubnetHits(ctx context.Context, r SubnetRule, hits []Subn
 		if r.AddHosts && hostID == nil {
 			added, err := s.addSubnetHost(ctx, r, foundID, h)
 			if err != nil {
-				s.log.Info("subnetontdekking: host toevoegen mislukt", "rule", r.Name, "ip", h.IP, "err", err)
+				s.log.Info("subnet discovery: adding a host failed", "rule", r.Name, "ip", h.IP, "err", err)
 			} else if added {
 				run.Added++
 			}

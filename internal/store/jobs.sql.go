@@ -609,3 +609,22 @@ func (q *Queries) SkipJobGates(ctx context.Context, arg SkipJobGatesParams) (Job
 	)
 	return i, err
 }
+
+const unclaimJob = `-- name: UnclaimJob :exec
+UPDATE jobs
+SET status = 'queued', attempts = attempts - 1,
+    started_at = CASE WHEN attempts = 1 THEN NULL ELSE started_at END
+WHERE id = $1 AND attempts = $2 AND status = 'running'
+`
+
+type UnclaimJobParams struct {
+	ID       uuid.UUID
+	Attempts int32
+}
+
+// Undoes a claim that came in as the server stopped: the task waits again
+// as if it was never taken, so the attempt does not count.
+func (q *Queries) UnclaimJob(ctx context.Context, arg UnclaimJobParams) error {
+	_, err := q.db.Exec(ctx, unclaimJob, arg.ID, arg.Attempts)
+	return err
+}

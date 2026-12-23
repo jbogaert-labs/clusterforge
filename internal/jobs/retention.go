@@ -129,9 +129,9 @@ func (r *Retention) Loop(ctx context.Context) {
 		case <-t.C:
 		}
 		if n, err := r.Tick(ctx); err != nil {
-			r.log.Warn("taken opruimen", "err", err)
+			r.log.Warn("removing old tasks", "err", err)
 		} else if n > 0 {
-			r.log.Info("taken opgeruimd", "aantal", n)
+			r.log.Info("old tasks removed", "count", n)
 		}
 		t.Reset(6 * time.Hour)
 	}

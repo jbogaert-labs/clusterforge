@@ -136,11 +136,11 @@ func (s *Service) DefaultMode() string {
 func (s *Service) Run(ctx context.Context) {
 	nc := s.conn()
 	if nc == nil {
-		s.log.Warn("monitoring: geen NATS-verbinding")
+		s.log.Warn("monitoring: no NATS connection")
 		return
 	}
 	if _, err := s.ProxySecuritySettings(ctx); err != nil {
-		s.log.Warn("monitoring: aanmeldinstellingen van proxy's lezen mislukt", "err", err)
+		s.log.Warn("monitoring: reading proxy enrollment settings failed", "err", err)
 	}
 	onHello := func(m *nats.Msg) {
 		var h Hello
@@ -155,20 +155,20 @@ func (s *Service) Run(ctx context.Context) {
 		defer cancel()
 		fresh, err := s.hello(c, h)
 		if err != nil {
-			s.log.Warn("monitoring: hello van proxy bewaren mislukt", "proxy", h.Name, "err", err)
+			s.log.Warn("monitoring: saving a proxy hello failed", "proxy", h.Name, "err", err)
 			return
 		}
 		if fresh {
 			// A new proxy takes its share at once.
 			if _, err := s.Assign(c); err != nil {
-				s.log.Warn("monitoring: hosts verdelen mislukt", "err", err)
+				s.log.Warn("monitoring: distributing hosts failed", "err", err)
 			}
 		}
 	}
 	for _, subject := range []string{SubjectHello, SubjectProxyHello("*")} {
 		sub, err := nc.Subscribe(subject, onHello)
 		if err != nil {
-			s.log.Warn("monitoring: luisteren naar proxies mislukt", "err", err)
+			s.log.Warn("monitoring: listening for proxies failed", "err", err)
 			return
 		}
 		defer func() { _ = sub.Unsubscribe() }()
@@ -185,7 +185,7 @@ func (s *Service) Run(ctx context.Context) {
 		_ = m.Respond(data)
 	})
 	if err != nil {
-		s.log.Warn("monitoring: luisteren naar sleutels van proxy's mislukt", "err", err)
+		s.log.Warn("monitoring: listening for proxy keys failed", "err", err)
 		return
 	}
 	defer func() { _ = esub.Unsubscribe() }()
@@ -201,17 +201,17 @@ func (s *Service) Run(ctx context.Context) {
 		_ = m.Respond(data)
 	})
 	if err != nil {
-		s.log.Warn("monitoring: luisteren naar inschrijfcodes van proxy's mislukt", "err", err)
+		s.log.Warn("monitoring: listening for proxy enrollment codes failed", "err", err)
 		return
 	}
 	defer func() { _ = csub.Unsubscribe() }()
 	if psub, err := s.listenProxyCerts(ctx, nc); err != nil {
-		s.log.Warn("monitoring: luisteren naar certificaataanvragen van proxy's mislukt", "err", err)
+		s.log.Warn("monitoring: listening for proxy certificate requests failed", "err", err)
 	} else {
 		defer func() { _ = psub.Unsubscribe() }()
 	}
 	if tsub, err := s.listenTraps(ctx, nc); err != nil {
-		s.log.Warn("monitoring: luisteren naar verstuurde waarden mislukt", "err", err)
+		s.log.Warn("monitoring: listening for sent values failed", "err", err)
 	} else {
 		defer func() { _ = tsub.Unsubscribe() }()
 	}
@@ -219,10 +219,10 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if _, err := s.ProxySecuritySettings(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("monitoring: aanmeldinstellingen van proxy's lezen mislukt", "err", err)
+			s.log.Warn("monitoring: reading proxy enrollment settings failed", "err", err)
 		}
 		if _, err := s.Assign(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("monitoring: hosts verdelen mislukt", "err", err)
+			s.log.Warn("monitoring: distributing hosts failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():

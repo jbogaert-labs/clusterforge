@@ -319,7 +319,7 @@ func (s *Server) StartOidcLogin(w http.ResponseWriter, r *http.Request, params g
 	}
 	prov, err := s.oidcProvider(ctx, o.Issuer)
 	if err != nil {
-		s.log.Warn("oidc: discovery mislukt", "err", err)
+		s.log.Warn("oidc: discovery failed", "err", err)
 		oidcFail(w, r, mode, "Authentik is niet bereikbaar: "+err.Error())
 		return
 	}
@@ -411,7 +411,7 @@ func (s *Server) OidcCallback(w http.ResponseWriter, r *http.Request, params gen
 	}
 	raw, err := s.oidc.client.Exchange(ctx, prov, o.ClientID, secret, deref(params.Code), st.redirect, st.verifier)
 	if err != nil {
-		s.log.Warn("oidc: code inruilen mislukt", "err", err)
+		s.log.Warn("oidc: code exchange failed", "err", err)
 		s.oidcFailed(ctx, ip, nil, "exchange", err.Error())
 		oidcFail(w, r, st.mode, "code inruilen bij Authentik mislukt: "+err.Error())
 		return
@@ -922,7 +922,7 @@ func (s *Server) endSessionURL(ctx context.Context) string {
 	defer cancel()
 	prov, err := s.oidcProvider(ctx, o.Issuer)
 	if err != nil {
-		s.log.Warn("oidc: uitloggen bij Authentik niet mogelijk", "err", err)
+		s.log.Warn("oidc: signing out at Authentik not possible", "err", err)
 		return ""
 	}
 	u, err := url.Parse(prov.EndSessionURL)

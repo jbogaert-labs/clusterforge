@@ -97,7 +97,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, n *Node, action
 		e.Payload["hostname"] = n.Hostname
 	}
 	if err := s.ev.Write(ctx, nil, e); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 
@@ -361,7 +361,7 @@ func (s *Service) input(ctx context.Context, n Node, set Settings) (Input, error
 			if err != nil {
 				// Zonder parameters blijft het eigen netwerk: liever een
 				// ruimere poort dan een cluster dat niets meer ontvangt.
-				s.log.Warn("firewall: parameters van het cluster", "cluster", *n.ClusterID, "err", err)
+				s.log.Warn("firewall: cluster parameters", "cluster", *n.ClusterID, "err", err)
 			}
 			in.Params = map[string][]string{}
 			for _, name := range names {
@@ -832,7 +832,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("firewallronde mislukt", "err", err)
+			s.log.Warn("firewall round failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -853,7 +853,7 @@ func (s *Service) clearLoopError(ctx context.Context, n Node, now time.Time) {
 		return
 	}
 	if _, err := s.pool.Exec(ctx, `UPDATE firewall_nodes SET apply_error = '', apply_failed_at = NULL WHERE node_id = $1 AND apply_error = $2`, n.NodeID, loopError); err != nil {
-		s.log.Debug("melding van de lus wissen mislukt", "node", n.Hostname, "err", err)
+		s.log.Debug("clearing the loop notification failed", "node", n.Hostname, "err", err)
 	}
 }
 
@@ -905,7 +905,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		return err
 	}
 	if err := s.enrollTemplates(ctx); err != nil {
-		s.log.Warn("firewallbeheer standaard aanzetten op template-nodes mislukt", "err", err)
+		s.log.Warn("turning on firewall management by default on template nodes failed", "err", err)
 	}
 	nodes, err := s.Nodes(ctx)
 	if err != nil {
@@ -930,7 +930,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			// andere nodes binnenlaat; alleen lezen.
 			if n.StatusAt == nil || now.Sub(*n.StatusAt) >= s.StatusEvery {
 				if _, err := s.status(ctx, n); err != nil {
-					s.log.Debug("firewallstand ophalen mislukt", "node", n.Hostname, "err", err)
+					s.log.Debug("fetching the firewall state failed", "node", n.Hostname, "err", err)
 				}
 			}
 			continue
@@ -940,7 +940,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		}
 		if n.StatusAt == nil || now.Sub(*n.StatusAt) >= s.StatusEvery {
 			if n, err = s.status(ctx, n); err != nil {
-				s.log.Debug("firewallstand ophalen mislukt", "node", n.Hostname, "err", err)
+				s.log.Debug("fetching the firewall state failed", "node", n.Hostname, "err", err)
 				continue
 			}
 		} else if n, err = s.refreshPlan(ctx, n); err != nil {
@@ -966,7 +966,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			// nothing ran at all.
 			if stop, err := s.Brake.Check(ctx, Kind, n.NodeID, n.Hostname); err != nil || stop {
 				if err != nil {
-					s.log.Warn("rem op automatisch toepassen", "node", n.Hostname, "err", err)
+					s.log.Warn("brake on automatic apply", "node", n.Hostname, "err", err)
 				}
 				continue
 			}
@@ -975,14 +975,14 @@ func (s *Service) Tick(ctx context.Context) error {
 			}
 			if _, err := s.ApplyBecause(ctx, events.System(), n.NodeID, "automatisch toepassen (Firewall → Instellingen): "+diffWhy(n)); err != nil {
 				s.forgetAutoRun(n.NodeID, now)
-				s.log.Warn("firewall automatisch toepassen mislukt", "node", n.Hostname, "err", err)
+				s.log.Warn("applying the firewall automatically failed", "node", n.Hostname, "err", err)
 			} else if n.ClusterID != nil {
 				busy[*n.ClusterID] = true
 			}
 		}
 		if set.Monitor && n.Status != nil && n.Status.Installed {
 			if err := s.blocked(ctx, n); err != nil {
-				s.log.Debug("geblokkeerd verkeer ophalen mislukt", "node", n.Hostname, "err", err)
+				s.log.Debug("fetching blocked traffic failed", "node", n.Hostname, "err", err)
 			}
 		}
 	}

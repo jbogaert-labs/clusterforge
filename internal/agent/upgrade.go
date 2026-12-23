@@ -417,7 +417,7 @@ func RollbackUpgrade(ctx context.Context, bin, statePath string, log *slog.Logge
 		return err
 	}
 	if m == nil || m.Status != upgradePending {
-		log.Info("niets terug te zetten: de nieuwe agent is bevestigd")
+		log.Info("nothing to restore: the new agent is confirmed")
 		return nil
 	}
 	cur, err := fileSHA256(bin)
@@ -441,7 +441,7 @@ func RollbackUpgrade(ctx context.Context, bin, statePath string, log *slog.Logge
 	m.Status = upgradeRolledBack
 	m.Reason = "de nieuwe agent praatte niet binnen " + seconds(m.Deadline.Sub(m.Started)) + " met de server"
 	if err := saveMarker(path, *m); err != nil {
-		log.Warn("update-status bewaren mislukt", "err", err)
+		log.Warn("saving the update state failed", "err", err)
 	}
 	log.Warn("oude agent teruggezet", "version", m.FromVersion, "failed_version", m.ToVersion)
 	out, err := restartAgent(ctx, exec)

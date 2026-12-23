@@ -291,7 +291,7 @@ func (s *Service) pgReplicaDo(ctx context.Context, a pgReplicaAction) {
 			if err != nil {
 				// Er loopt al iets op het cluster (of geen onderdeel):
 				// volgende ronde opnieuw, zonder wachttijd te verbruiken.
-				s.log.Info("replica nog niet opnieuw opgebouwd", "node", m.Hostname, "reason", err)
+				s.log.Info("replica not rebuilt yet", "node", m.Hostname, "reason", err)
 				s.pgr.mu.Lock()
 				s.pgr.retry(a.key, m.NodeID)
 				s.pgr.mu.Unlock()

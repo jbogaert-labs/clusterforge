@@ -101,9 +101,9 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.InspectAll(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("zelfherstel: nodes bekijken mislukt", "err", err)
+			s.log.Warn("self-healing: checking nodes failed", "err", err)
 		} else if err := s.AutoRun(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("zelfherstel: vanzelf herstellen mislukt", "err", err)
+			s.log.Warn("self-healing: automatic recovery failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():

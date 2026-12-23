@@ -346,7 +346,7 @@ func (s *Service) RunNetDiscovery(ctx context.Context) {
 		t := time.NewTicker(NetScanEvery)
 		for ctx.Err() == nil {
 			if _, err := s.ScanNetwork(ctx); err != nil && ctx.Err() == nil {
-				s.log.Warn("netwerkontdekking mislukt", "err", err)
+				s.log.Warn("network discovery failed", "err", err)
 			}
 			select {
 			case <-ctx.Done():

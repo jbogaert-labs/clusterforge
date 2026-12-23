@@ -221,6 +221,8 @@ var Known = map[string]Spec{
 	"crowdsec.console_enrolled":      {CategorySecurity, "Node aangemeld bij de CrowdSec Console"},
 	"crowdsec.console_enroll_failed": {CategorySecurity, "Aanmelden bij de CrowdSec Console mislukt"},
 	"crowdsec.console_off_changed":   {CategorySecurity, "CrowdSec Console losgekoppeld of weer toegelaten"},
+	"crowdsec.edge_changed":          {CategorySecurity, "Blokkeren op echt bezoekersadres aan- of uitgezet"},
+	"crowdsec.edge_failed":           {CategorySecurity, "Blokkeerbestand voor NPM niet bijgewerkt"},
 	"crowdsec.console_disconnected":  {CategorySecurity, "CrowdSec Console uitgezet op node"},
 	"crowdsec.list_changed":          {CategorySecurity, "Centrale blocklist gewijzigd"},
 	"crowdsec.list_rolled_back":      {CategorySecurity, "Centrale blocklist teruggedraaid"},

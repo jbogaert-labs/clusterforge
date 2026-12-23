@@ -167,7 +167,7 @@ func (s *Service) Run(ctx context.Context) {
 	for {
 		s.inventoryDue(ctx)
 		if err := s.Evaluate(ctx); err != nil && ctx.Err() == nil {
-			s.log.Error("versheid van back-ups berekenen", "err", err)
+			s.log.Error("computing backup freshness", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -182,7 +182,7 @@ func (s *Service) inventoryDue(ctx context.Context) {
 	conns, err := s.q.ListProxmoxConnections(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
-			s.log.Error("Proxmox-verbindingen ophalen", "err", err)
+			s.log.Error("fetching Proxmox connections", "err", err)
 		}
 		return
 	}
@@ -192,7 +192,7 @@ func (s *Service) inventoryDue(ctx context.Context) {
 			continue
 		}
 		if err := s.Inventory(ctx, c.ID); err != nil && !errors.Is(err, ErrNotFound) && ctx.Err() == nil {
-			s.log.Warn("back-ups lezen mislukt", "proxmox", c.Name, "err", err)
+			s.log.Warn("reading backups failed", "proxmox", c.Name, "err", err)
 		}
 	}
 }
@@ -263,7 +263,7 @@ func (s *Service) Inventory(ctx context.Context, id uuid.UUID) error {
 		if conn.BackupError == "" {
 			return nil
 		}
-		s.log.Info("back-ups weer te lezen", "proxmox", conn.Name)
+		s.log.Info("backups readable again", "proxmox", conn.Name)
 		return s.ev.Write(ctx, q, events.Event{
 			Actor: events.System(), SubjectType: "proxmox", SubjectID: id.String(), Action: "backup.inventory_recovered",
 			Payload: map[string]any{"name": conn.Name, "count": len(vols)},
@@ -363,7 +363,7 @@ func (s *Service) readCoverage(ctx context.Context, api proxmox.API, conn store.
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		s.log.Warn("VM's zonder back-upjob lezen mislukt", "proxmox", conn.Name, "err", err)
+		s.log.Warn("reading VMs without a backup job failed", "proxmox", conn.Name, "err", err)
 		return nil, nil
 	}
 	return json.Marshal(nonNil(guests))
@@ -386,7 +386,7 @@ func (s *Service) saveError(ctx context.Context, conn store.ProxmoxConnection, i
 		})
 	})
 	if err != nil {
-		s.log.Error("fout bij back-ups lezen bewaren", "proxmox", conn.Name, "err", err)
+		s.log.Error("saving the error from reading backups", "proxmox", conn.Name, "err", err)
 	}
 }
 

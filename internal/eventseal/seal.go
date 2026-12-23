@@ -334,16 +334,16 @@ func (s *Service) Loop(ctx context.Context) {
 	var verified time.Time
 	for {
 		if n, err := s.Seal(ctx); err != nil {
-			s.log.Warn("logboek zegelen mislukt", "err", err)
+			s.log.Warn("sealing the audit log failed", "err", err)
 		} else if n > 0 {
-			s.log.Debug("logboek gezegeld", "regels", n)
+			s.log.Debug("logboek gezegeld", "rules", n)
 		}
 		if time.Since(verified) >= 24*time.Hour {
 			verified = time.Now()
 			if res, err := s.Verify(ctx); err != nil {
-				s.log.Warn("logboek nakijken mislukt", "err", err)
+				s.log.Warn("checking the audit log failed", "err", err)
 			} else if len(res.Problems) > 0 {
-				s.log.Error("logboek: de hashketen klopt niet", "problemen", len(res.Problems)+int(res.More))
+				s.log.Error("audit log: the hash chain does not match", "problemen", len(res.Problems)+int(res.More))
 			}
 		}
 		select {

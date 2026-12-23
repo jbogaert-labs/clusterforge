@@ -270,7 +270,7 @@ func (s *Service) StartQuery(ctx context.Context, actor events.Actor, in QueryIn
 		defer cancel()
 		defer func() {
 			if p := recover(); p != nil {
-				s.log.Error("databasebeheer: run gestopt", "panic", p)
+				s.log.Error("database management: run stopped", "panic", p)
 				s.fail(run, "", "internal", nil, fmt.Sprint(p))
 			}
 		}()
@@ -667,7 +667,7 @@ func (s *Service) queryEvent(ctx context.Context, run *QueryRun, node string, re
 		Action: "cluster.database_query", Payload: payload,
 	})
 	if err != nil {
-		s.log.Error("event schrijven mislukt", "action", "cluster.database_query", "err", err)
+		s.log.Error("writing an event failed", "action", "cluster.database_query", "err", err)
 	}
 	if s.DBChanged != nil {
 		s.DBChanged()

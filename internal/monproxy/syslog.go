@@ -221,7 +221,7 @@ func (r *receiver) write(ctx context.Context) {
 		}
 		if err := r.p.insertLogs(ctx, batch); err != nil {
 			r.stats.failed.Add(int64(len(batch)))
-			r.p.log.Warn("monproxy: logs niet weggeschreven", "lines", len(batch), "err", err)
+			r.p.log.Warn("monproxy: logs not written", "lines", len(batch), "err", err)
 		} else {
 			r.p.lines.Add(int64(len(batch)))
 		}

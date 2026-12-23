@@ -214,7 +214,7 @@ func (s *Service) ForApply(on func() bool) func(ctx context.Context, clusterID u
 		}
 		a, err := s.Assess(ctx, clusterID, ChangeOf(plan, tpl))
 		if err != nil {
-			s.log.Warn("veiligheidskopie: advies mislukt; de update volgt het cluster", "cluster", clusterID, "err", err)
+			s.log.Warn("safety copy: advice failed; the update follows the cluster", "cluster", clusterID, "err", err)
 			return nil, false
 		}
 		if !a.Migration {
@@ -312,7 +312,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if n, err := s.Prune(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("oude snapshots opruimen mislukt", "err", err, "weg", n)
+			s.log.Warn("cleaning up old snapshots failed", "err", err, "removed", n)
 		}
 		select {
 		case <-ctx.Done():

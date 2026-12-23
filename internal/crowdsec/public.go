@@ -307,7 +307,7 @@ func (s *Service) fetchList(ctx context.Context, actor events.Actor, l List, for
 func (s *Service) fetchDue(ctx context.Context) {
 	ls, err := s.allLists(ctx)
 	if err != nil {
-		s.log.Warn("lijsten lezen mislukt", "err", err)
+		s.log.Warn("reading lists failed", "err", err)
 		return
 	}
 	now := s.Now()
@@ -325,7 +325,7 @@ func (s *Service) fetchDue(ctx context.Context) {
 			continue
 		}
 		if _, err := s.fetchList(ctx, events.System(), l, false); err != nil {
-			s.log.Warn("blocklist ophalen mislukt", "list", l.Slug, "err", err)
+			s.log.Warn("fetching the blocklist failed", "list", l.Slug, "err", err)
 		}
 	}
 }

@@ -806,7 +806,7 @@ func (s *Service) finishMove(ctx context.Context, j *jobs.Job, m store.DbMigrati
 			Differences: differences, Message: res.message,
 		})
 		if ferr != nil {
-			s.log.Error("verhuizing vastleggen mislukt", "job", j.ID, "err", ferr)
+			s.log.Error("recording the move failed", "job", j.ID, "err", ferr)
 			return ferr
 		}
 		s.moveEvent(wctx, actorOf(j), "cluster.database_move_copied", row, nil)
@@ -845,7 +845,7 @@ func (s *Service) finishMove(ctx context.Context, j *jobs.Job, m store.DbMigrati
 		Tables: tables, Objects: objects, Differences: differences,
 	})
 	if ferr != nil {
-		s.log.Error("verhuizing vastleggen mislukt", "job", j.ID, "err", ferr)
+		s.log.Error("recording the move failed", "job", j.ID, "err", ferr)
 		row = m
 	}
 	s.moveEvent(wctx, actorOf(j), "cluster.database_move_failed", row, nil)
@@ -884,7 +884,7 @@ func (s *Service) moveEvent(ctx context.Context, actor events.Actor, action stri
 		})
 	}
 	if err != nil {
-		s.log.Error("event schrijven mislukt", "action", action, "err", err)
+		s.log.Error("writing an event failed", "action", action, "err", err)
 	}
 }
 

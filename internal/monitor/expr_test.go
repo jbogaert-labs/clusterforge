@@ -65,6 +65,12 @@ func TestExpressions(t *testing.T) {
 		{"last(/x/missing.key)>0 or last(/Linux/system.cpu.util)>90", true, true},
 		{"last(/x/missing.key)>0 and last(/Linux/system.cpu.util)<10", false, true},
 		{"not last(/Linux/agent.ping)=1", false, true},
+		// Precedence as in Zabbix: not binds before =, and = after <.
+		{"not 2 = 1", false, true},
+		{"not 2 = 0", true, true},
+		{"2 = 1 < 3", false, true},
+		{"1 = 2 < 3", true, true},
+		{"not last(/Linux/agent.ping)=0 and 1", true, true},
 		{"between(last(/Linux/system.cpu.util),90,100)=1", true, true},
 		{"in(last(/App/app.status),\"ok\",\"degraded: db slow\")=1", true, true},
 		{"abs(-5)=5", true, true},

@@ -273,7 +273,7 @@ func (s *Service) maybePublish(ctx context.Context) {
 	}
 	_, err := s.Publish(ctx, PublishAuto)
 	if err != nil && ctx.Err() == nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrNoTarget) {
-		s.log.Warn("documentatie publiceren mislukt", "err", err)
+		s.log.Warn("publishing documentation failed", "err", err)
 	}
 }
 
@@ -476,6 +476,6 @@ func (s *Service) record(ctx context.Context, t store.DocsTarget, res PublishRes
 		}))
 	})
 	if err != nil && ctx.Err() == nil {
-		s.log.Warn("uitkomst van het publiceren bewaren mislukt", "err", err)
+		s.log.Warn("saving the publishing result failed", "err", err)
 	}
 }

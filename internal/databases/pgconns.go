@@ -212,7 +212,7 @@ func (s *Service) pgConnsDo(ctx context.Context, o pgConnsObs, a pgConnsAction) 
 		if err := s.Events.Write(ctx, nil, events.Event{
 			Actor: events.System(), SubjectType: "node", SubjectID: o.NodeID.String(), ClusterID: o.ClusterID, Action: action, Payload: p,
 		}); err != nil {
-			s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+			s.log.Warn("writing an event failed", "action", action, "err", err)
 		}
 	}
 	switch a.Kind {

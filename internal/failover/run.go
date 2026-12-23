@@ -778,20 +778,20 @@ func (r *testRun) emergency() {
 			return
 		}
 		if _, err := r.s.Proxmox.PowerVM(ctx, r.plan.VM.ConnectionID, r.plan.VM.VMID, "start"); err != nil {
-			r.s.log.Error("noodherstel van failovertest mislukt", "run", r.run.ID, "node", r.plan.Target.Hostname, "err", err)
+			r.s.log.Error("emergency recovery of a failover test failed", "run", r.run.ID, "node", r.plan.Target.Hostname, "err", err)
 		} else {
-			r.s.log.Info("noodherstel van failovertest: VM gestart", "run", r.run.ID, "node", r.plan.Target.Hostname, "vmid", r.plan.VM.VMID)
+			r.s.log.Info("emergency recovery of a failover test: VM started", "run", r.run.ID, "node", r.plan.Target.Hostname, "vmid", r.plan.VM.VMID)
 		}
 		return
 	}
 	res, err := r.s.bus.Command(ctx, r.plan.Target.ID, serviceCommand(r.run.ID.String()+"-clear", r.reason()+" (noodherstel)", r.def.Unit, "started"))
 	switch {
 	case err != nil:
-		r.s.log.Error("noodherstel van failovertest mislukt", "run", r.run.ID, "node", r.plan.Target.Hostname, "err", err)
+		r.s.log.Error("emergency recovery of a failover test failed", "run", r.run.ID, "node", r.plan.Target.Hostname, "err", err)
 	case !res.OK:
-		r.s.log.Error("noodherstel van failovertest mislukt", "run", r.run.ID, "node", r.plan.Target.Hostname, "err", res.Error)
+		r.s.log.Error("emergency recovery of a failover test failed", "run", r.run.ID, "node", r.plan.Target.Hostname, "err", res.Error)
 	default:
-		r.s.log.Info("noodherstel van failovertest", "run", r.run.ID, "node", r.plan.Target.Hostname, "unit", r.def.Unit)
+		r.s.log.Info("emergency recovery of a failover test", "run", r.run.ID, "node", r.plan.Target.Hostname, "unit", r.def.Unit)
 	}
 }
 
@@ -851,7 +851,7 @@ func (r *testRun) event(ctx context.Context, action string, extra map[string]any
 		Actor: events.System(), SubjectType: "test_run", SubjectID: r.run.ID.String(), ClusterID: &r.cluster,
 		Action: action, Payload: payload,
 	}); err != nil {
-		r.s.log.Warn("event van failovertest", "action", action, "err", err)
+		r.s.log.Warn("failover test event", "action", action, "err", err)
 	}
 }
 
@@ -1108,7 +1108,7 @@ func (s *Service) testFinished(ctx context.Context, j store.Job) {
 	_ = json.Unmarshal(run.Definition, &def)
 	steps, err := s.q.ListJobSteps(ctx, j.ID)
 	if err != nil {
-		s.log.Error("stappen van failovertest lezen", "job", j.ID, "err", err)
+		s.log.Error("reading failover test steps", "job", j.ID, "err", err)
 		return
 	}
 	injected, returned := false, false
@@ -1132,7 +1132,7 @@ func (s *Service) testFinished(ctx context.Context, j store.Job) {
 		// De agent stopt vanzelf, maar niet meteen.
 		sctx, cancel := context.WithTimeout(ctx, s.EmergencyTimeout)
 		if _, err := s.DB.WriteProbe(sctx, w.Prober.ID, w.Engine, protocol.DBProbeRequest{Action: protocol.DBProbeStop, Run: run.ID.String()}); err != nil {
-			s.log.Warn("schrijftest stoppen mislukt", "run", run.ID, "node", w.Prober.Hostname, "err", err)
+			s.log.Warn("stopping the write test failed", "run", run.ID, "node", w.Prober.Hostname, "err", err)
 		}
 		cancel()
 	}

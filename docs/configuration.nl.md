@@ -6,7 +6,7 @@ De meeste instellingen staan in de webinterface (Instellingen). De server zelf s
 | --- | --- | --- |
 | `POSTGRES_PASSWORD` | — (verplicht) | Wachtwoord van de meegeleverde PostgreSQL |
 | `CF_MASTER_KEY` | — | 64 hextekens (`openssl rand -hex 32`); versleutelt opgeslagen geheimen |
-| `CF_IMAGE` | — | Het image en de tag die draait, bv. `ghcr.io/jbogaert-labs/clusterforge-server:v1.2.0` |
+| `CF_IMAGE` | — | Het image en de tag die draait, bv. `ghcr.io/jbogaert-labs/clusterforge-server:v0.22.0` |
 | `CF_BIND` | `127.0.0.1` | Adres van de webinterface op de host |
 | `CF_SECURE_COOKIES` | `true` | `false` alleen om zonder TLS te testen. Over de ingebouwde HTTPS-poort zijn cookies altijd secure. |
 | `CF_TLS_LISTEN` | `:8443` in `compose.yaml` | Ingebouwde HTTPS-poort voor agents en de webinterface, met het zelfondertekende NATS-certificaat. Leeg zet hem uit. Gepubliceerd op `CF_TLS_BIND` (standaard `CF_BIND`). |

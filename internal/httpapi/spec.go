@@ -47,7 +47,7 @@ func (s *Server) PlanClusterSpec(w http.ResponseWriter, r *http.Request, id uuid
 	if !decode(w, r, &in) {
 		return
 	}
-	e := gitops.Edit{Version: deref(in.Version), Params: in.Params}
+	e := gitops.Edit{Version: deref(in.Version), Params: in.Params, AcceptMovedTags: deref(in.AcceptMovedTags)}
 	if in.Offline != nil {
 		e.Offline = string(*in.Offline)
 	}
@@ -82,6 +82,13 @@ func (s *Server) PlanClusterSpec(w http.ResponseWriter, r *http.Request, id uuid
 			off = append(off, gen.SpecEditOfflineNode{NodeId: o.NodeID, Hostname: o.Hostname, CanStart: o.CanStart})
 		}
 		out.OfflineNodes = &off
+	}
+	if len(ep.MovedTags) > 0 {
+		mv := make([]gen.SpecMovedTag, 0, len(ep.MovedTags))
+		for _, m := range ep.MovedTags {
+			mv = append(mv, gen.SpecMovedTag{Param: m.Param, Repo: m.Repo, Tag: m.Tag, Was: m.Was, Now: m.Now})
+		}
+		out.MovedTags = &mv
 	}
 	if s.precopyOn() {
 		var tpl *templates.Template
@@ -142,7 +149,7 @@ func (s *Server) ApplyClusterSpec(w http.ResponseWriter, r *http.Request, id uui
 	if !s.confirmProd(w, r, p, c.Environment == store.EnvironmentProd, c.Slug, in.Confirm, "de specificatie wijzigen") {
 		return
 	}
-	e := gitops.Edit{Version: deref(in.Version), Params: in.Params}
+	e := gitops.Edit{Version: deref(in.Version), Params: in.Params, AcceptMovedTags: deref(in.AcceptMovedTags)}
 	if in.Offline != nil {
 		e.Offline = string(*in.Offline)
 	}

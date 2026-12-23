@@ -93,7 +93,7 @@ func (s *Server) cloudflareAttention(ctx context.Context) []gen.AttentionItem {
 	if s.cloudflare == nil || (s.plugins != nil && !s.plugins.Enabled(cloudflare.Plugin)) {
 		return nil
 	}
-	help := ptr("Sinds 13/12 laat de firewall WAN 80/443 naar NPM alleen toe vanaf Cloudflare. Een app is van buiten alleen bereikbaar via een proxied naam (oranje wolk), en NPM haalt het echte client-IP uit CF-Connecting-IP.")
+	help := ptr("Met deze plugin gaat een app alleen online via een proxied naam in Cloudflare (oranje wolk), en haalt NPM het echte client-IP uit CF-Connecting-IP. Laat de firewall WAN 80/443 naar NPM dan alleen toe vanaf de reeksen van Cloudflare.")
 	var out []gen.AttentionItem
 	for _, n := range s.cloudflare.Notices(ctx) {
 		tone := gen.AttentionItemToneAmber

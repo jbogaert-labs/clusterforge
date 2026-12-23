@@ -1,0 +1,19 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: Docker hosts
+description: One or more servers with Docker Engine and Docker Compose from Debian, ready for your own containers and compose stacks in /opt/stacks. ClusterForge manages the installation and /etc/docker/daemon.json, with log rotation so container logs do not fill the disk. A node that already has Docker keeps its Docker and settings. What runs in the containers is up to you; for Docker hosts with keepalived and managed stacks there is docker-ha.
+params:
+    cpu:
+        label: vCPU per node
+    disk:
+        label: Disk per node
+    log_max_files:
+        label: Logbestanden per container
+        help: Docker keeps this many log files per container; the oldest is dropped.
+    log_max_size:
+        label: Size of a container log
+        help: After that Docker starts a new log file.
+    memory:
+        label: Memory per node
+    node_count:
+        label: Number of nodes

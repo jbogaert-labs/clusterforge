@@ -42,7 +42,7 @@ import {
   type DRSchedule,
 } from "@/lib/disaster";
 import { list, probeText, seconds, type TestRun } from "@/lib/failover";
-import { tr, fmtLocale } from "@/lib/tr";
+import { tr, fmtLocale, hours } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
 const fmt = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "medium", timeStyle: "short" });
@@ -532,7 +532,7 @@ function DisasterForm({
           <Field
             label={tr("c.disaster.disaster.rpo_doel_van_het_cluster")}
             htmlFor="dr-rpo"
-            hint={tr("c.disaster.disaster.hoe_oud_de_gegevens_na", { v: t.default_rpo_hours ? `${t.default_rpo_hours} u` : tr("c.disaster.disaster.geen_doel") })}
+            hint={tr("c.disaster.disaster.hoe_oud_de_gegevens_na", { v: t.default_rpo_hours ? `${hours(t.default_rpo_hours)}` : tr("c.disaster.disaster.geen_doel") })}
           >
             <Input
               id="dr-rpo"

@@ -4,12 +4,17 @@
 package webui
 
 import (
+	"bytes"
+	"compress/gzip"
 	"embed"
 	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
+	"sync"
 )
 
 //go:embed all:dist
@@ -27,6 +32,11 @@ func Handler() http.Handler {
 	if err != nil {
 		panic(err)
 	}
+	return handler(sub)
+}
+
+// handler serves the files in sub (the export).
+func handler(sub fs.FS) http.Handler {
 	if _, err := fs.Stat(sub, "index.html"); err != nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -35,6 +45,7 @@ func Handler() http.Handler {
 	}
 	notFound, _ := fs.ReadFile(sub, "404.html")
 	policies := pagePolicies(sub)
+	gz := &gzipCache{fsys: sub}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -56,6 +67,15 @@ func Handler() http.Handler {
 		}
 		if csp, ok := policies[p]; ok {
 			w.Header().Set("Content-Security-Policy", csp)
+		}
+		if compressible(p) {
+			w.Header().Add("Vary", "Accept-Encoding")
+			if acceptsGzip(r) {
+				if b, ok := gz.get(p); ok {
+					serveGzip(w, r, p, b)
+					return
+				}
+			}
 		}
 		serveFile(w, r, sub, p)
 	})
@@ -100,4 +120,76 @@ func serveFile(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string) 
 		return
 	}
 	http.ServeContent(w, r, name, fi.ModTime(), rs)
+}
+
+// gzipCache keeps the gzip form of each embedded text file, made once on
+// first use: the files never change while the server runs.
+type gzipCache struct {
+	fsys  fs.FS
+	mu    sync.Mutex
+	files map[string][]byte
+}
+
+func (c *gzipCache) get(name string) ([]byte, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if b, ok := c.files[name]; ok {
+		return b, b != nil
+	}
+	if c.files == nil {
+		c.files = map[string][]byte{}
+	}
+	raw, err := fs.ReadFile(c.fsys, name)
+	if err != nil || len(raw) < minGzip {
+		c.files[name] = nil
+		return nil, false
+	}
+	var buf bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	_, _ = zw.Write(raw)
+	_ = zw.Close()
+	c.files[name] = buf.Bytes()
+	return buf.Bytes(), true
+}
+
+// minGzip: smaller files are not worth compressing.
+const minGzip = 1024
+
+// compressible says whether a file is text that gzip shrinks.
+func compressible(name string) bool {
+	switch path.Ext(name) {
+	case ".html", ".js", ".mjs", ".css", ".json", ".svg", ".txt", ".map", ".webmanifest":
+		return true
+	}
+	return false
+}
+
+// acceptsGzip reads Accept-Encoding; "gzip;q=0" refuses it.
+func acceptsGzip(r *http.Request) bool {
+	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
+		enc, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		if !strings.EqualFold(strings.TrimSpace(enc), "gzip") && strings.TrimSpace(enc) != "*" {
+			continue
+		}
+		q := strings.ReplaceAll(strings.TrimSpace(params), " ", "")
+		return q != "q=0" && q != "q=0.0" && q != "q=0.00" && q != "q=0.000"
+	}
+	return false
+}
+
+// serveGzip sends the compressed form of name, without range support (a
+// range of a gzip stream is not useful to a browser).
+func serveGzip(w http.ResponseWriter, r *http.Request, name string, b []byte) {
+	ct := mime.TypeByExtension(path.Ext(name))
+	if ct == "" {
+		ct = "application/octet-stream"
+	}
+	h := w.Header()
+	h.Set("Content-Type", ct)
+	h.Set("Content-Encoding", "gzip")
+	h.Set("Content-Length", strconv.Itoa(len(b)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(b)
+	}
 }

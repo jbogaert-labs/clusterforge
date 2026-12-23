@@ -27,7 +27,7 @@ var classes = map[string]Class{
 	"audit.throttled": ClassInfo,
 
 	"cluster.created": ClassInfo, "cluster.updated": ClassChange, "cluster.deleted": ClassInfo,
-	"cluster.deployed": ClassChange, "cluster.spec_changed": ClassChange, "cluster.apply_snapshot_set": ClassChange, "cluster.apply_snapshot_failed": ClassInfo, "secret.created": ClassChange,
+	"cluster.deployed": ClassChange, "cluster.spec_changed": ClassChange, "cluster.apply_snapshot_set": ClassChange, "cluster.release_tag_moved": ClassChange, "cluster.apply_snapshot_failed": ClassInfo, "secret.created": ClassChange,
 	"cluster.database_added": ClassInfo, "cluster.database_applied": ClassChange, "cluster.database_removed": ClassInfo,
 	"cluster.database_recovering": ClassChange, "cluster.database_recovered": ClassChange, "cluster.database_auto_recover": ClassChange,
 	"cluster.database_resynced": ClassChange, "cluster.database_switchover": ClassChange, "cluster.database_reinitialized": ClassChange,
@@ -144,6 +144,9 @@ var classes = map[string]Class{
 	"publish.cssthema_failed":             ClassSymptom,
 	"publish.cssthema_recovered":          ClassInfo,
 	"dockernet.daemon_json_updated":       ClassChange,
+	"dockernet.mode_changed":              ClassChange,
+	"dockernet.apply_requested":           ClassChange,
+	"publish.client_headers":              ClassChange,
 	"dockernet.daemon_json_failed":        ClassSymptom,
 	"dockernet.docker_restarted":          ClassChange,
 	"dockernet.restart_failed":            ClassSymptom,

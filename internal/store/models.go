@@ -392,11 +392,12 @@ type Agent struct {
 }
 
 type AgentEndpointSetting struct {
-	ID        uuid.UUID
-	ServerUrl string
-	NatsUrl   string
-	UpdatedBy *uuid.UUID
-	UpdatedAt time.Time
+	ID           uuid.UUID
+	ServerUrl    string
+	NatsUrl      string
+	UpdatedBy    *uuid.UUID
+	UpdatedAt    time.Time
+	HttpsDefault bool
 }
 
 type AgentUpgradeOff struct {
@@ -1385,6 +1386,13 @@ type DockerUpdateReport struct {
 	Report         []byte
 	CreatedAt      time.Time
 	ConversationID *uuid.UUID
+}
+
+type DockernetSetting struct {
+	ID        bool
+	Mode      string
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
 }
 
 type DocsTarget struct {
@@ -2642,6 +2650,17 @@ type NotifyProblem struct {
 	MailedAt   *time.Time
 }
 
+type NotifyRetry struct {
+	ID        int64
+	ChannelID string
+	Ref       string
+	Event     string
+	Message   []byte
+	Attempts  int32
+	FirstAt   time.Time
+	NextAt    time.Time
+}
+
 type NotifySetting struct {
 	ID            int32
 	Channels      []byte
@@ -3144,6 +3163,15 @@ type RecoveryReport struct {
 	Month       pgtype.Date
 	Report      []byte
 	GeneratedAt time.Time
+}
+
+type ReleaseCommit struct {
+	ClusterID uuid.UUID
+	Param     string
+	Repo      string
+	Tag       string
+	CommitSha string
+	SeenAt    time.Time
 }
 
 type Replacement struct {

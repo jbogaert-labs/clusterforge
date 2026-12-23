@@ -5,14 +5,14 @@ Windows machines do not run the ClusterForge agent. They get the lightweight **m
 ## Adding a Windows machine
 
 1. *Monitoring → Hosts → Add device*, give the name (and optionally the address), and tick **Windows machine with the monitoring agent**. Ping can be ticked as well.
-2. ClusterForge links the template **ClusterForge Windows** and shows a PowerShell command with the key of the host. The key is shown only once.
-3. On the Windows machine, open PowerShell **as administrator** and run the command:
+2. ClusterForge links the template **ClusterForge Windows** and shows a PowerShell command and, separately, the key of the host. The key is shown only once.
+3. On the Windows machine, open PowerShell **as administrator**, run the command and paste the key when the script asks for it:
 
    ```powershell
-   $env:CF_MON_SERVER='https://clusterforge.example'; $env:CF_MON_KEY='cfm_...'; irm https://clusterforge.example/install/monagent.ps1 | iex
+   $env:CF_MON_SERVER='https://clusterforge.example'; irm https://clusterforge.example/install/monagent.ps1 | iex
    ```
 
-   The script downloads `cf-monagent.exe` from your ClusterForge, checks its SHA-256, installs it in `C:\Program Files\ClusterForge` and starts the service. Values show up under *Latest data* within a minute.
+   The script downloads `cf-monagent.exe` from your ClusterForge, checks its SHA-256 and the signature of the agent manifest (see *Security*), installs it in `C:\Program Files\ClusterForge` and starts the service. Values show up under *Latest data* within a minute. Because the key is typed at the prompt, it does not end up in the PowerShell history.
 
 For an existing host: the **Windows agent** button on the host shows when the agent last reported, its version and Windows edition, and makes a new key or revokes it. A new key stops the agent with the old one.
 
@@ -66,6 +66,9 @@ With the item `cf.script[backup-age,D:\Backup]` this gives the age of the newest
 - The key (`cfm_...`) belongs to one host. It can only fetch the items of that host and send their values; ClusterForge keeps only its SHA-256. The configuration in `%ProgramData%\ClusterForge\monagent` is readable by SYSTEM, administrators and the service only. The installer sets these rights and refuses a directory or file there that belongs to another user.
 - The service runs under its own account `NT SERVICE\cf-monagent`, a member of *Event Log Readers* and *Performance Monitor Users* and nothing else. Install with `-account system` (or `$env:CF_MON_ACCOUNT='system'` before the command) only for scripts that need the rights of SYSTEM.
 - The agent talks HTTPS to the address you gave; plain HTTP is refused except to localhost. For a server with a self-signed certificate, install with `-pin <sha256 of the public key>`.
+- The install script checks the minisign signature of the agent manifest before it installs anything, and refuses a binary that is not in that manifest. It uses the public key of the agents of your server by default; set `$env:CF_MON_PUBKEY='RW...'` to require a specific key (the release notes list the key of each release). A server without signed agents (an own build without a signing key) gets a warning, unless `CF_MON_PUBKEY` is set: then the script refuses.
+- `$env:CF_MON_FINGERPRINT='sha256//...'` makes the script trust only the server key with that pin, for the self-signed HTTPS listener of ClusterForge on port 8443 (*Settings → Agent address* shows the pin). The agent then uses the same pin.
+- The script warns when `CF_MON_SERVER` is plain `http://`: the agent and the key would cross the network unprotected.
 - While ClusterForge cannot be reached, the agent keeps up to 5000 values and sends them later.
 
 ## Commands

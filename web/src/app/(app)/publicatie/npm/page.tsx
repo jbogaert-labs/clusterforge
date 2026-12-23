@@ -210,7 +210,24 @@ export default function PublishNPMPage() {
           </Card>
         </>
       )}
-      {open && <ActionModal title={open.title} action={open.action} onClose={() => setOpen(null)} />}
+      {open && (
+        <ActionModal
+          title={open.title}
+          action={open.action}
+          onClose={() => setOpen(null)}
+          safe={
+            open.action.action === "restore" && typeof open.action.host_id === "number"
+              ? {
+                  label: tr("p.publicatie.npm.wijziging_aanvaarden"),
+                  onClick: () => {
+                    const id = open.action.host_id as number;
+                    accept.mutate(id, { onError: (e) => toast((e as Error).message, "error") });
+                  },
+                }
+              : undefined
+          }
+        />
+      )}
       {theme && ov && <ThemeEditor ov={ov} onClose={() => setTheme(false)} />}
       {edit && ov && <HostEditor host={edit === "new" ? null : edit} ov={ov} onClose={() => setEdit(null)} />}
     </div>

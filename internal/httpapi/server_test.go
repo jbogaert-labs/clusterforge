@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/about"
+	"github.com/Jonasz1996/clusterforge/internal/branding"
 	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/lokaleai"
 	"github.com/Jonasz1996/clusterforge/internal/modlab"
@@ -379,7 +380,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro, GitOps: git, Assistant: asst,
 		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), SecUpdates: secupdates.NewService(pool, upd, ev), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, Capacity: capacity.NewService(pool, log), Syslog: syslogfwd.NewService(pool, audit.NewService(q), ev, log), PBS: pbsSvc, OPNsense: opnSvc, NetReqs: netreqs.NewService(pool, ev, opnSvc, nil, log), ConfigBackup: configbackup.NewService(pool, ev, bus, box, log), Publish: pub, Box: box, Version: "test",
 		Plugins: plg, AI: aiSvc, OllamaAccess: oac, ModLab: modlab.NewService(pool, ev, log, box, bus), Monitor: monitor.NewService(pool, ev, log), LokaleAI: lokaleai.NewService(pool, ev, log, box, bus),
-		About: about.NewService(pool, ev, log, about.Build{Version: "test"}), Locale: locale.NewService(pool),
+		About: about.NewService(pool, ev, log, about.Build{Version: "test"}), Branding: branding.NewService(pool, ev, log), Locale: locale.NewService(pool),
 	})
 	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)

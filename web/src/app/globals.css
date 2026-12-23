@@ -112,3 +112,59 @@ html[data-theme="dark"] {
     font-size: 16px;
   }
 }
+
+/* House style (Settings → House style). Without a choice <html> has neither
+   data-brand nor data-bg and nothing below applies. lib/branding.ts sets the
+   brand shades per mode; filled buttons take the accent itself, with near
+   black or white text by its luminance. */
+html[data-brand] :is(.bg-brand-500, .bg-brand-600, .bg-brand-700) {
+  background-color: var(--cf-accent);
+  color: var(--cf-on-accent);
+}
+html[data-brand] :is(.hover\:bg-brand-700, .hover\:bg-brand-600):hover:not(:disabled) {
+  background-color: var(--cf-accent-hover);
+}
+html[data-brand] ::selection {
+  background-color: var(--cf-selection);
+}
+
+/* A background image fills the screen; the content sits on a panel in the
+   colour of the theme (90%, 12px blur) and the top bar is 82% opaque. */
+@media screen {
+  html[data-bg] body {
+    background-image: var(--cf-bg);
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+  }
+  html[data-bg] .cf-panel {
+    background-color: rgb(248 250 252 / 0.9);
+    backdrop-filter: blur(12px);
+    border-radius: 0.75rem;
+  }
+  html[data-bg] .cf-topbar {
+    background-color: rgb(255 255 255 / 0.82);
+  }
+  html[data-bg][data-theme="dark"] .cf-panel {
+    background-color: rgb(2 6 23 / 0.9);
+  }
+  html[data-bg][data-theme="dark"] .cf-topbar {
+    background-color: rgb(15 23 42 / 0.82);
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  html[data-bg]:not([data-theme="light"]) .cf-panel {
+    background-color: rgb(2 6 23 / 0.9);
+  }
+  html[data-bg]:not([data-theme="light"]) .cf-topbar {
+    background-color: rgb(15 23 42 / 0.82);
+  }
+}
+@media screen {
+  html[data-bg] .cf-login {
+    padding: 1.5rem;
+  }
+  html[data-bg] main.cf-panel {
+    margin-block: 1rem;
+  }
+}

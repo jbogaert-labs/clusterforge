@@ -25,6 +25,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/branding"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/cloudflare"
 	"github.com/Jonasz1996/clusterforge/internal/commands"
@@ -151,6 +152,7 @@ type Server struct {
 	agentConf    *agentconf.Service
 	selfHost     *selfhost.Service
 	about        *about.Service
+	branding     *branding.Service
 	crash        *crashreport.Recorder
 	locale       *locale.Service
 	replace      *replace.Service
@@ -329,6 +331,8 @@ type Deps struct {
 	SelfHost *selfhost.Service
 	// About: Instellingen → Over & updates (plugin over-updates, 13/12).
 	About *about.Service
+	// Branding is the house style (accent colour, logo, background).
+	Branding *branding.Service
 	// Crash: de crashreporter (Instellingen → Crashreporter, 19/12).
 	Crash *crashreport.Recorder
 	// Locale: de taal per gebruiker en de standaardtaal (13/12).
@@ -478,6 +482,7 @@ func New(d Deps) *Server {
 		agentConf:    d.AgentConf,
 		selfHost:     d.SelfHost,
 		about:        d.About,
+		branding:     d.Branding,
 		crash:        d.Crash,
 		locale:       d.Locale,
 		replace:      d.Replace,
@@ -726,6 +731,8 @@ func (s *Server) Handler() http.Handler {
 	// base address themselves.
 	r.With(middleware.NoCache, s.compatPluginOn).Post("/api_jsonrpc.php", s.monitorCompatAPI)
 	r.Get("/.well-known/security.txt", securityTxt(time.Now))
+	// The logo and background of the house style; public, like the sign-in page.
+	r.Get("/branding/{part}", s.brandingImage)
 	// The key goes in an Authorization header (security review CF-08);
 	// the path form is kept for nodes that still have an older script.
 	r.Get("/selfexport/{what}", s.selfExport)

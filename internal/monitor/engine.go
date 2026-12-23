@@ -111,9 +111,12 @@ type engHost struct {
 	proxyNetwork string
 	nodeID       *uuid.UUID
 	clusterID    *uuid.UUID
-	role         string
-	macros       []Macro
-	templates    []uuid.UUID
+	// vip is the main VIP of the cluster of the host, for {CLUSTER.VIP};
+	// empty outside a cluster and in a cluster without one.
+	vip       string
+	role      string
+	macros    []Macro
+	templates []uuid.UUID
 	// Context for suppression and weight (step 8).
 	lifecycle   string
 	clusterName string
@@ -186,7 +189,9 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	rows, err := s.pool.Query(ctx, `SELECT h.id, h.name, h.address, h.mode, coalesce(h.proxy, ''), h.proxy_fixed, h.proxy_network, h.node_id, n.cluster_id, coalesce(n.role, ''), h.macros,
 		coalesce(n.lifecycle::text, ''), coalesce(c.name, ''), coalesce(c.environment::text, ''),
 		EXISTS (SELECT 1 FROM vips v WHERE v.owner_node_id = n.id), h.tags,
-		EXISTS (SELECT 1 FROM mon_agent_keys k WHERE k.host_id = h.id), h.sender_tls_only
+		EXISTS (SELECT 1 FROM mon_agent_keys k WHERE k.host_id = h.id), h.sender_tls_only,
+		coalesce(c.spec->'params'->>'vip', ''),
+		coalesce((SELECT array_agg(host(v.address) ORDER BY v.address) FROM vips v WHERE v.cluster_id = c.id), '{}')
 		FROM mon_hosts h LEFT JOIN nodes n ON n.id = h.node_id LEFT JOIN clusters c ON c.id = n.cluster_id WHERE h.enabled`)
 	if err != nil {
 		return nil, err
@@ -195,13 +200,16 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	for rows.Next() {
 		h := &engHost{}
 		var macros, tags []byte
+		var vipParam string
+		var vips []string
 		if err := rows.Scan(&h.id, &h.name, &h.address, &h.mode, &h.proxy, &h.proxyFixed, &h.proxyNetwork, &h.nodeID, &h.clusterID, &h.role, &macros,
-			&h.lifecycle, &h.clusterName, &h.env, &h.vipHolder, &tags, &h.monAgent, &h.senderTLSOnly); err != nil {
+			&h.lifecycle, &h.clusterName, &h.env, &h.vipHolder, &tags, &h.monAgent, &h.senderTLSOnly, &vipParam, &vips); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		unjsMacros(macros, &h.macros)
 		unjs(tags, &h.tags)
+		h.vip = mainVIP(vipParam, vips)
 		// A node that is decommissioned drops out everywhere.
 		if h.lifecycle == "decommissioned" {
 			continue
@@ -685,6 +693,10 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 	}
 	s.eng.mu.Unlock()
 	jobs = slices.DeleteFunc(jobs, func(j job) bool {
+		if needsClusterVIP(j.query) {
+			s.ingestNA(ctx, cfg, j.h, j.key, noClusterVIP, now, 0)
+			return true
+		}
 		name, params := ParseKey(j.query)
 		if name != "tls.cert.days" || !strings.HasPrefix(param(params, 0), "http://") {
 			return false
@@ -733,6 +745,19 @@ func (s *Service) collect(ctx context.Context, cfg *engConfig, now time.Time) {
 
 var hostMacro = regexp.MustCompile(`\{HOST\.(CONN|IP|DNS|HOST|NAME)\}`)
 
+// ClusterVIPMacro stands in an item key for the main VIP of the cluster
+// of the host: cf.http.vip[{CLUSTER.VIP},80,/health]. It stays as it is
+// on a host outside a cluster and in a cluster without a main VIP; such an
+// item does not apply there (needsClusterVIP).
+const ClusterVIPMacro = "{CLUSTER.VIP}"
+
+// needsClusterVIP says whether a key with its macros filled in still asks
+// for a VIP the cluster of the host does not have.
+func needsClusterVIP(query string) bool { return strings.Contains(query, ClusterVIPMacro) }
+
+// noClusterVIP is why such an item does not apply.
+const noClusterVIP = "het cluster van deze host heeft geen hoofd-VIP"
+
 // expandKey fills the host and user macros in an item key, as Zabbix
 // does: http.status[{$WEB.URL}].
 func (cfg *engConfig) expandKey(h *engHost, key string) string {
@@ -750,8 +775,12 @@ func (cfg *engConfig) expandKey(h *engHost, key string) string {
 	return expandHostMacros(key, h)
 }
 
-// expandHostMacros fills {HOST.CONN} and friends in an item key.
+// expandHostMacros fills {HOST.CONN} and friends in an item key, and
+// {CLUSTER.VIP} when the cluster of the host has a main VIP.
 func expandHostMacros(s string, h *engHost) string {
+	if h.vip != "" {
+		s = strings.ReplaceAll(s, ClusterVIPMacro, h.vip)
+	}
 	return hostMacro.ReplaceAllStringFunc(s, func(m string) string {
 		if m == "{HOST.HOST}" || m == "{HOST.NAME}" {
 			return h.name

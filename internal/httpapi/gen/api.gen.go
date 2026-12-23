@@ -10688,6 +10688,46 @@ type Blueprint struct {
 	Version     string      `json:"version"`
 }
 
+// Branding defines model for Branding.
+type Branding struct {
+	// Accent #rrggbb, or null for the default colour
+	Accent nullable.Nullable[string] `json:"accent"`
+
+	// Background A background is uploaded (shown only when background_on)
+	Background   bool `json:"background"`
+	BackgroundOn bool `json:"background_on"`
+
+	// Logo A logo is uploaded
+	Logo      bool                               `json:"logo"`
+	Palette   nullable.Nullable[BrandingPalette] `json:"palette"`
+	UpdatedAt nullable.Nullable[time.Time]       `json:"updated_at,omitempty"`
+
+	// Version Changes with every change; add it to the image addresses
+	Version string `json:"version"`
+}
+
+// BrandingPalette defines model for BrandingPalette.
+type BrandingPalette struct {
+	Accent      string `json:"accent"`
+	AccentHover string `json:"accent_hover"`
+
+	// Dark Shades for dark mode; 300-700 have a contrast of at least 4.5:1
+	Dark map[string]string `json:"dark"`
+
+	// Light Shades 50-950 and selection for light mode; 500-700 have a contrast of at least 4.5:1
+	Light map[string]string `json:"light"`
+
+	// OnAccent Text on the accent colour
+	OnAccent string `json:"on_accent"`
+}
+
+// BrandingSettings defines model for BrandingSettings.
+type BrandingSettings struct {
+	// Accent #rrggbb; empty = the default colour
+	Accent       string `json:"accent"`
+	BackgroundOn bool   `json:"background_on"`
+}
+
 // Capacity defines model for Capacity.
 type Capacity struct {
 	Items []struct {
@@ -26446,6 +26486,12 @@ type ResumeAutoBrakeJSONBody struct {
 	TargetId openapi_types.UUID `json:"target_id"`
 }
 
+// GetBrandingPaletteParams defines parameters for GetBrandingPalette.
+type GetBrandingPaletteParams struct {
+	// Accent #rrggbb
+	Accent string `form:"accent" json:"accent"`
+}
+
 // SetCapacitySettingsJSONBody defines parameters for SetCapacitySettings.
 type SetCapacitySettingsJSONBody struct {
 	// Weeks Number of weeks
@@ -27873,6 +27919,9 @@ type ResumeAutoBrakeJSONRequestBody ResumeAutoBrakeJSONBody
 // ComposeBlueprintJSONRequestBody defines body for ComposeBlueprint for application/json ContentType.
 type ComposeBlueprintJSONRequestBody = Composition
 
+// PutBrandingJSONRequestBody defines body for PutBranding for application/json ContentType.
+type PutBrandingJSONRequestBody = BrandingSettings
+
 // SetCapacitySettingsJSONRequestBody defines body for SetCapacitySettings for application/json ContentType.
 type SetCapacitySettingsJSONRequestBody SetCapacitySettingsJSONBody
 
@@ -29192,6 +29241,21 @@ type ServerInterface interface {
 	// ComposeBlueprint Compose a cluster from recipes
 	// (POST /blueprints)
 	ComposeBlueprint(w http.ResponseWriter, r *http.Request)
+	// GetBranding The house style (accent colour, logo, background) - public, the sign-in page uses it too
+	// (GET /branding)
+	GetBranding(w http.ResponseWriter, r *http.Request)
+	// PutBranding Set the accent colour and switch the background on or off (admin)
+	// (PUT /branding)
+	PutBranding(w http.ResponseWriter, r *http.Request)
+	// GetBrandingPalette The shades for an accent colour, to preview it before saving (admin)
+	// (GET /branding/palette)
+	GetBrandingPalette(w http.ResponseWriter, r *http.Request, params GetBrandingPaletteParams)
+	// ResetBranding Put the accent colour, the logo or the background back to the default (admin)
+	// (DELETE /branding/{part})
+	ResetBranding(w http.ResponseWriter, r *http.Request, part string)
+	// UploadBrandingImage Upload the logo (up to 1 MB) or the background (up to 5 MB): PNG, JPEG or WebP, checked by its first bytes; SVG is refused (admin). The images themselves are served at /branding/logo and /branding/background.
+	// (PUT /branding/{part})
+	UploadBrandingImage(w http.ResponseWriter, r *http.Request, part string)
 	// GetCapacity Capacity planning per disk, memory and CPU, with the threshold in weeks
 	// (GET /capacity)
 	GetCapacity(w http.ResponseWriter, r *http.Request)
@@ -32261,6 +32325,36 @@ func (_ Unimplemented) ListBlueprints(w http.ResponseWriter, r *http.Request) {
 // ComposeBlueprint Compose a cluster from recipes
 // (POST /blueprints)
 func (_ Unimplemented) ComposeBlueprint(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetBranding The house style (accent colour, logo, background) - public, the sign-in page uses it too
+// (GET /branding)
+func (_ Unimplemented) GetBranding(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutBranding Set the accent colour and switch the background on or off (admin)
+// (PUT /branding)
+func (_ Unimplemented) PutBranding(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetBrandingPalette The shades for an accent colour, to preview it before saving (admin)
+// (GET /branding/palette)
+func (_ Unimplemented) GetBrandingPalette(w http.ResponseWriter, r *http.Request, params GetBrandingPaletteParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetBranding Put the accent colour, the logo or the background back to the default (admin)
+// (DELETE /branding/{part})
+func (_ Unimplemented) ResetBranding(w http.ResponseWriter, r *http.Request, part string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadBrandingImage Upload the logo (up to 1 MB) or the background (up to 5 MB): PNG, JPEG or WebP, checked by its first bytes; SVG is refused (admin). The images themselves are served at /branding/logo and /branding/background.
+// (PUT /branding/{part})
+func (_ Unimplemented) UploadBrandingImage(w http.ResponseWriter, r *http.Request, part string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -39552,6 +39646,119 @@ func (siw *ServerInterfaceWrapper) ComposeBlueprint(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ComposeBlueprint(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBranding operation middleware
+func (siw *ServerInterfaceWrapper) GetBranding(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBranding(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutBranding operation middleware
+func (siw *ServerInterfaceWrapper) PutBranding(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutBranding(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBrandingPalette operation middleware
+func (siw *ServerInterfaceWrapper) GetBrandingPalette(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetBrandingPaletteParams
+
+	// ------------- Required query parameter "accent" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "accent", r.URL.Query(), &params.Accent, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "accent"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "accent", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBrandingPalette(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetBranding operation middleware
+func (siw *ServerInterfaceWrapper) ResetBranding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "part" -------------
+	var part string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "part", chi.URLParam(r, "part"), &part, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "part", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetBranding(w, r, part)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadBrandingImage operation middleware
+func (siw *ServerInterfaceWrapper) UploadBrandingImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "part" -------------
+	var part string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "part", chi.URLParam(r, "part"), &part, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "part", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadBrandingImage(w, r, part)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -60628,6 +60835,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/about/check", wrapper.CheckAboutReleases)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/branding", wrapper.GetBranding)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/branding", wrapper.PutBranding)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/branding/palette", wrapper.GetBrandingPalette)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/branding/{part}", wrapper.ResetBranding)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/branding/{part}", wrapper.UploadBrandingImage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/crash-reports", wrapper.ClearCrashReports)

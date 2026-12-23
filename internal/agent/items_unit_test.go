@@ -63,6 +63,20 @@ func TestItemHTTPLocalTimeAndBody(t *testing.T) {
 			t.Errorf("body of %s: %+v, want an error with %q", page, v, want)
 		}
 	}
+	// With any the body of a 503 counts too: a health page says there what
+	// is wrong. Half an answer is no answer, and gives nothing.
+	anyKey := func(page string) string { return "cf.http.local.body[" + u.Port() + "," + page + ",any]" }
+	for page, want := range map[string]string{"/ready": "not yet", "/api/tags": tags, "/": "", "/half": ""} {
+		if v := readItem(r, anyKey(page)); v.Value != want || v.Error != "" || v.NotApplicable {
+			t.Errorf("body of %s with any: %+v, want %q", page, v, want)
+		}
+	}
+	if v := readItem(r, anyKey("/large")); v.Value != "" || !strings.Contains(v.Error, "groter dan 64 KiB") {
+		t.Errorf("a large body with any: %+v", v)
+	}
+	if v := readItem(r, "cf.http.local.body["+u.Port()+",/ready,all]"); v.Value != "" || !strings.Contains(v.Error, "derde parameter") {
+		t.Errorf("an unknown third parameter: %+v", v)
+	}
 	// The time counts for any status, and is that of the whole answer.
 	for page, least := range map[string]int{"/api/tags": 0, "/ready": 0, "/slow": 250} {
 		v := readItem(r, key(".time", page))
@@ -87,6 +101,111 @@ func TestItemHTTPLocalTimeAndBody(t *testing.T) {
 	for _, kind := range []string{".time", ".body"} {
 		if v := readItem(r, key(kind, "/")); v.Value != "" || !strings.Contains(v.Error, "geen antwoord op poort "+u.Port()) {
 			t.Errorf("stopped server, %s: %+v", kind, v)
+		}
+	}
+	// With any a service that is stopped is an empty value and no error: on
+	// a standby node that is how it should be.
+	if v := readItem(r, anyKey("/")); v.Value != "" || v.Error != "" || v.NotApplicable {
+		t.Errorf("stopped server with any: %+v", v)
+	}
+}
+
+// cf.http.vip asks a page on a VIP of the cluster, and only on an address
+// that keepalived on this node is configured for.
+func TestItemHTTPVIP(t *testing.T) {
+	var path string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		switch r.URL.Path {
+		case "/health/ready":
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case "/move":
+			http.Redirect(w, r, "/elsewhere", http.StatusMovedPermanently)
+		}
+	}))
+	u, _ := url.Parse(srv.URL)
+	root := t.TempDir()
+	// The test server listens on loopback, so that is the VIP here, next
+	// to one that nothing answers on and one in an included file.
+	writeFile(t, root, "/etc/keepalived/keepalived.conf", `global_defs { router_id n1 }
+vrrp_instance VI_1 {
+    state BACKUP
+    interface eth0
+    virtual_router_id 51
+    virtual_ipaddress {
+        127.0.0.1/8 dev lo
+        192.0.2.10/24
+    }
+}
+include /etc/keepalived/conf.d/*.conf
+`)
+	writeFile(t, root, "/etc/keepalived/conf.d/db.conf", "vrrp_instance DB {\n    virtual_ipaddress {\n        192.0.2.20\n    }\n}\n")
+	r := &itemReader{root: root, now: time.Now}
+	key := func(vip, page string) string { return "cf.http.vip[" + vip + "," + u.Port() + "," + page + "]" }
+
+	for page, want := range map[string]string{"/": "200", "/health/ready": "503", "/move": "301"} {
+		path = ""
+		if v := readItem(r, key("127.0.0.1", page)); v.Value != want || v.Error != "" || v.NotApplicable {
+			t.Errorf("%s: %+v, want %s", page, v, want)
+		}
+		if path != page {
+			t.Errorf("%s: the server was asked %q", page, path)
+		}
+	}
+	// The written form of the address does not matter.
+	if v := readItem(r, key("::ffff:127.0.0.1", "/")); v.Value != "200" {
+		t.Errorf("mapped address: %+v", v)
+	}
+	// An address that is not a VIP of this node is never asked: not the
+	// address of the node itself, and not a name.
+	path = ""
+	for _, other := range []string{"127.0.0.2", "192.0.2.99", "::1"} {
+		if v := readItem(r, key(other, "/")); !v.NotApplicable || v.Value != "" || !strings.Contains(v.Error, "configuratie van keepalived") {
+			t.Errorf("%s is no VIP here: %+v", other, v)
+		}
+	}
+	for _, bad := range []string{"cf.http.vip[]", key("localhost", "/"), key("{CLUSTER.VIP}", "/"), key("127.0.0.1:80", "/")} {
+		if v := readItem(r, bad); v.Error == "" || v.NotApplicable || v.Value != "" {
+			t.Errorf("%s: %+v, want an error", bad, v)
+		}
+	}
+	if path != "" {
+		t.Errorf("the server was asked %q for an address that is no VIP", path)
+	}
+	for _, bad := range []string{"cf.http.vip[127.0.0.1]", "cf.http.vip[127.0.0.1,0,/]", "cf.http.vip[127.0.0.1," + u.Port() + ",@192.0.2.1/]"} {
+		if v := readItem(r, bad); v.Error == "" || v.NotApplicable {
+			t.Errorf("%s: %+v, want an error", bad, v)
+		}
+	}
+	// A VIP that does not answer is 0 and no error.
+	srv.Close()
+	if v := readItem(r, key("127.0.0.1", "/")); v.Value != "0" || v.Error != "" {
+		t.Errorf("a VIP that does not answer: %+v", v)
+	}
+	// A node without keepalived carries no VIP.
+	if v := readItem(&itemReader{root: t.TempDir(), now: time.Now}, key("127.0.0.1", "/")); !v.NotApplicable {
+		t.Errorf("no keepalived: %+v", v)
+	}
+	// The VIP of an included file counts as well.
+	if got := (&itemReader{root: root}).configuredVIPs(); len(got) != 3 || got[2].String() != "192.0.2.20" {
+		t.Errorf("configured VIPs: %v", got)
+	}
+	// On port 80 the VIP is asked as a user asks it: without the port in
+	// the Host header. A page on the node itself always names its port.
+	for _, c := range []struct {
+		host   string
+		port   int
+		asUser bool
+		want   string
+	}{
+		{"192.0.2.10", 80, true, "192.0.2.10"},
+		{"192.0.2.10", 8080, true, "192.0.2.10:8080"},
+		{"2001:db8::10", 80, true, "[2001:db8::10]"},
+		{"2001:db8::10", 8080, true, "[2001:db8::10]:8080"},
+		{"127.0.0.1", 80, false, "127.0.0.1:80"},
+	} {
+		if got := httpAuthority(c.host, c.port, c.asUser); got != c.want {
+			t.Errorf("address of %s port %d (as a user: %v) = %q, want %q", c.host, c.port, c.asUser, got, c.want)
 		}
 	}
 }

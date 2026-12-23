@@ -1044,6 +1044,14 @@ func foreach(c *evalCtx, n *funcNode, base string) value {
 	args := n.args
 	if base == "last" {
 		args = nil // the period of last_foreach only limits what counts as recent
+	} else if d, _, ok := window(c, args, 0); ok && !fullWindow(c, d) {
+		// Right after a start no host has a full period of history, so
+		// every host would drop out below and leave an empty vector. An
+		// empty vector reads as a cluster where nothing is the matter: a
+		// count over it is 0, and an open problem that asks for a number
+		// of hosts would close and come back minutes later. Nothing is
+		// known yet, and that is what the vector says.
+		return unknownValue()
 	}
 	out := value{isVec: true, vec: []value{}}
 	for _, h := range series {

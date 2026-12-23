@@ -202,6 +202,11 @@ func (s *Service) MonAgentConfig(ctx context.Context, hostID uuid.UUID) (protoco
 			continue
 		}
 		mi := protocol.MonAgentItem{ID: it.key, Key: cfg.expandKey(h, it.key), Interval: interval(it.delay)}
+		if needsClusterVIP(mi.Key) {
+			// A host outside a cluster has no VIP to ask.
+			s.ingestNA(ctx, cfg, h, it.key, noClusterVIP, now, 0)
+			continue
+		}
 		if name, _ := ParseKey(mi.Key); name == protocol.ScriptItemKey {
 			q, err := s.scriptQuery(ctx, mi.Key)
 			if err != nil {

@@ -5,6 +5,13 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ApiError } from "@/lib/api/client";
 import { meQueryKey } from "@/lib/auth";
 import { ReauthDialog } from "@/components/auth/ReauthDialog";
+import { useApplyBranding } from "@/lib/branding";
+
+// BrandingSync keeps the house style on the page, on the sign-in page too.
+function BrandingSync() {
+  useApplyBranding();
+  return null;
+}
 
 const noSubscribe = () => () => {};
 
@@ -47,6 +54,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <QueryClientProvider client={client}>
       {hydrated && (
         <>
+          <BrandingSync />
           {children}
           <ReauthDialog />
         </>

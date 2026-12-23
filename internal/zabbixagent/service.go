@@ -89,6 +89,7 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, runner *jobs.Runner, bus 
 	if runner != nil {
 		runner.Register(Kind, s.apply)
 		runner.OnFinished(Kind, s.finished)
+		runner.Register(RemoveKind, s.remove)
 	}
 	return s
 }
@@ -388,8 +389,11 @@ func (s *Service) Apply(ctx context.Context, actor events.Actor, id uuid.UUID) (
 		return uuid.Nil, &FieldError{n.Hostname + ": " + n.Unsupported}
 	case !n.Online:
 		return uuid.Nil, &FieldError{n.Hostname + " is offline"}
-	case n.ApplyRunning:
+	case n.ApplyRunning || n.RemoveRunning:
 		return uuid.Nil, &FieldError{"op " + n.Hostname + " loopt al een Zabbix-agent-taak"}
+	case n.RemoveRequested && actor.Type == events.System().Type:
+		// Automatic apply never undoes a removal; applying by hand does.
+		return uuid.Nil, &FieldError{"de Zabbix-agent is van " + n.Hostname + " verwijderd"}
 	}
 	if err := n.Config(set).Validate(); err != nil {
 		return uuid.Nil, &FieldError{err.Error()}
@@ -399,6 +403,11 @@ func (s *Service) Apply(ctx context.Context, actor events.Actor, id uuid.UUID) (
 			return uuid.Nil, ErrNoMasterKey
 		}
 		if err := s.enable(ctx, n); err != nil {
+			return uuid.Nil, err
+		}
+	}
+	if n.RemoveRequested {
+		if _, err := s.pool.Exec(ctx, `DELETE FROM zabbix_agent_removals WHERE node_id = $1`, n.NodeID); err != nil {
 			return uuid.Nil, err
 		}
 	}
@@ -640,7 +649,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		if busy >= MaxAutoJobs {
 			break
 		}
-		if !n.Online || !n.Supported || (n.Prod() && !set.AutoProd) || n.ApplyRunning {
+		if !n.Online || !n.Supported || (n.Prod() && !set.AutoProd) || n.ApplyRunning || n.RemoveRequested {
 			continue
 		}
 		if n.Enabled && !n.Managed {

@@ -39,6 +39,8 @@ export function SocStrip() {
   const l = o.level.level;
   const st = levelStyle[l];
   const s = o.stats;
+  // Without nodes there is nothing to score: no 100/100 on a new install.
+  if (s.nodes === 0) return null;
   const facts: [string, string][] = [
     [tr("c.soc.socstrip.score"), `${o.score.score}/100`],
     [tr("c.soc.socstrip.aanvallen_24_u"), nf.format(s.attacks)],

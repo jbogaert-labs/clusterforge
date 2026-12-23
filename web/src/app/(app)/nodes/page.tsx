@@ -225,7 +225,7 @@ function NodesInner() {
                     <th className={thClass}>{tr("common.status")}</th>
                     <th className={thClass}>{tr("c.list.aandacht")}</th>
                     <th className={thClass}>{tr("common.tags")}</th>
-                    <th className={thClass}>
+                    <th className={`${thClass} relative`}>
                       <span className="sr-only">{tr("c.list.acties")}</span>
                     </th>
                   </tr>

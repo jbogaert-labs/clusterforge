@@ -65,3 +65,9 @@ export function tr(key: string, vars?: Vars): string {
 export function fmtDec(v: number, digits: number): string {
   return v.toLocaleString(fmtLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
 }
+
+// hours gives a duration in hours with the unit of the language ("3 u" in
+// Dutch, "3 h" in English).
+export function hours(n: number | string): string {
+  return tr("unit.hours", { n });
+}

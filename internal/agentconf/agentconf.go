@@ -193,6 +193,12 @@ func (s *Service) Endpoints(ctx context.Context, requestHost string) (Endpoints,
 	if h := s.advertiseHost(); h != "" && s.TLSPort > 0 && !s.HTTPLoopback {
 		e.TLSURL, e.Pin = "https://"+net.JoinHostPort(h, strconv.Itoa(s.TLSPort)), s.Pin
 	}
+	// Security review CF-03: the HTTPS listener with its pinned key is the
+	// default for new installations. Older installations keep plain HTTP
+	// as their default (migration) until an administrator chooses HTTPS.
+	if e.TLSURL != "" && e.Pin != "" && s.httpsDefault(ctx) {
+		e.ServerDefault = e.TLSURL
+	}
 	if a := strings.TrimSpace(s.Advertise); a != "" {
 		e.NatsDefault, _ = protocol.NormalizeNatsURL(a, s.NATSPort)
 	} else if requestHost != "" {
@@ -219,6 +225,21 @@ func (s *Service) Endpoints(ctx context.Context, requestHost string) (Endpoints,
 		e.NatsURL, e.NatsSource = e.NatsDefault, SourceRequest
 	}
 	return e, nil
+}
+
+// httpsDefault says whether this installation uses the HTTPS listener as
+// the default agent address. When the setting cannot be read, plain HTTP
+// stays the default, as before.
+func (s *Service) httpsDefault(ctx context.Context) bool {
+	if s.pool == nil {
+		return true
+	}
+	on := true
+	if err := s.pool.QueryRow(ctx, `SELECT coalesce((SELECT https_default FROM agent_endpoint_settings LIMIT 1), true)`).Scan(&on); err != nil {
+		s.log.Warn("agent address: HTTPS default", "err", err)
+		return false
+	}
+	return on
 }
 
 // ValidationError: een ongeldig adres.

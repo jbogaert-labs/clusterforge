@@ -30,15 +30,17 @@ import (
 
 // Template is een geladen clustertemplate.
 type Template struct {
-	Name        string        `yaml:"name"`
-	Version     string        `yaml:"version"`
-	Title       string        `yaml:"title"`
-	Description string        `yaml:"description"`
-	ClusterType string        `yaml:"cluster_type"`
-	Params      []Param       `yaml:"params"`
-	Roles       []Role        `yaml:"roles"`
-	Checks      []any         `yaml:"checks"`
-	Services    []ServiceSpec `yaml:"services"`
+	Name        string  `yaml:"name"`
+	Version     string  `yaml:"version"`
+	Title       string  `yaml:"title"`
+	Description string  `yaml:"description"`
+	ClusterType string  `yaml:"cluster_type"`
+	Params      []Param `yaml:"params"`
+	// English holds the English texts from <name>/en.yaml; see Text.
+	English  *English      `yaml:"-"`
+	Roles    []Role        `yaml:"roles"`
+	Checks   []any         `yaml:"checks"`
+	Services []ServiceSpec `yaml:"services"`
 	// Failback zegt dat het VIP terugkeert naar de node met de hoogste
 	// prioriteit zodra die weer gezond is (keepalived met preempt). Een
 	// failovertest verwacht dat dan standaard.
@@ -70,11 +72,51 @@ type Template struct {
 	// Syncs zijn bestandssyncs die ClusterForge na de uitrol als beheerde
 	// cronjob zet, van de node met het VIP naar de andere nodes.
 	Syncs []SyncInfo `yaml:"syncs"`
+	// FirstStart start de app van een nieuw cluster en wacht tot ze
+	// antwoordt; nil als de stappen van de rollen dat al doen.
+	FirstStart *FirstStart `yaml:"first_start"`
 	// Runbook is wat het draaiboek van elk cluster uit deze template
 	// over de app zegt; nil zonder.
 	Runbook *Runbook `yaml:"runbook"`
 
 	files *template.Template
+}
+
+// FirstStart is het eerste starten van de app in een nieuw cluster, na de
+// software en de database van de template. Alleen een uitrol doet dit; Toepassen
+// en Drift herstellen nooit. De commando's zijn vaste tekst, zonder {{ }}.
+type FirstStart struct {
+	// Role is de rol waarvan de nodes meedoen.
+	Role string `yaml:"role"`
+	// Hold draait eerst op elke node. Wat het afdrukt, is een reden om niet
+	// vanzelf te starten (een bestaande installatie die nog overgenomen moet
+	// worden); dan toont de uitrol die reden en start ze niets.
+	Hold string `yaml:"hold"`
+	// Run draait daarna op de eerste node van de rol, en mag dat na een
+	// hervatte uitrol nog eens doen.
+	Run string `yaml:"run"`
+	// Ready draait op diezelfde node tot het slaagt, hoogstens
+	// WithinMinutes. Daarna mislukt de uitrol, met wat Ready het laatst zei.
+	Ready         string `yaml:"ready"`
+	WithinMinutes int    `yaml:"within_minutes"`
+}
+
+func (t *Template) checkFirstStart() error {
+	f := t.FirstStart
+	if f == nil {
+		return nil
+	}
+	switch {
+	case t.role(f.Role) == nil:
+		return fmt.Errorf("first_start: onbekende rol %q", f.Role)
+	case f.Run == "" || f.Ready == "":
+		return errors.New("first_start: run en ready zijn verplicht")
+	case f.WithinMinutes < 1 || f.WithinMinutes > 120:
+		return errors.New("first_start: within_minutes is 1 tot 120")
+	case strings.Contains(f.Hold+f.Run+f.Ready, "{{"):
+		return errors.New("first_start: de commando's zijn vaste tekst, zonder {{ }}")
+	}
+	return nil
 }
 
 // DatabaseInfo is de database die een template na de uitrol vanzelf krijgt.
@@ -378,6 +420,9 @@ func Parse(fsys fs.FS) (*Template, error) {
 		return nil, err
 	}
 	if err := t.checkRunbook(); err != nil {
+		return nil, err
+	}
+	if err := t.checkFirstStart(); err != nil {
 		return nil, err
 	}
 	if err := t.checkUnsafe(); err != nil {

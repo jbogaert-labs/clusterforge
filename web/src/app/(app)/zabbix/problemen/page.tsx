@@ -16,7 +16,7 @@ import {
   type ZabbixOverview,
   type ZabbixWindow,
 } from "@/lib/zabbixMonitoring";
-import { tr, fmtLocale } from "@/lib/tr";
+import { tr, fmtLocale, hours } from "@/lib/tr";
 
 export default function ZabbixProblemsPage() {
   return (
@@ -294,7 +294,7 @@ function took(sec: number) {
   const m = Math.round(sec / 60);
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
-  if (h < 48) return m % 60 ? `${h} u ${m % 60} min` : `${h} u`;
+  if (h < 48) return m % 60 ? `${hours(h)} ${m % 60} min` : `${hours(h)}`;
   return tr("p.zabbix.problemen.dagen", { v: Math.round(h / 24) });
 }
 

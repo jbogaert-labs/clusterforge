@@ -2033,6 +2033,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/docker-subnets/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose whether ClusterForge applies the subnet changes by itself (auto) or only proposes them (voorstel) (admin, plugin docker-subnetten) */
+        put: operations["setDockerSubnetsMode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/docker-subnets/nodes/{nodeId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply the proposed subnet changes on one node now (admin, plugin docker-subnetten) */
+        post: operations["applyDockerSubnets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/docker-subnets/nodes/{nodeId}/restart": {
         parameters: {
             query?: never;
@@ -23326,6 +23360,8 @@ export interface components {
              * @enum {string}
              */
             offline?: "start" | "skip";
+            /** @description Confirms release tags that now point to another commit than at the previous apply (blocked_code tag_moved) */
+            accept_moved_tags?: boolean;
         };
         SpecEditPlan: {
             plan: components["schemas"]["GitPlan"];
@@ -23340,10 +23376,22 @@ export interface components {
             precopy?: components["schemas"]["PreCopyAdvice"];
             /** @description Why applying is not possible now; empty when it is */
             blocked: string;
-            /** @description render_failed, membership, dhcp_growth, agent_offline, cannot_start or all_offline; empty when applying is possible */
+            /** @description render_failed, membership, dhcp_growth, tag_moved, agent_offline, cannot_start or all_offline; empty when applying is possible */
             blocked_code: string;
+            /** @description Release tags that point to another commit than at the previous apply on this cluster: moved or re-created upstream. Applying needs accept_moved_tags */
+            moved_tags?: components["schemas"]["SpecMovedTag"][];
             /** @description Nodes of the cluster whose agent is not connected now */
             offline_nodes?: components["schemas"]["SpecEditOfflineNode"][];
+        };
+        SpecMovedTag: {
+            param: string;
+            /** @description GitHub repository, owner/name */
+            repo: string;
+            tag: string;
+            /** @description Commit at the previous apply */
+            was: string;
+            /** @description Commit the tag points to now */
+            now: string;
         };
         SpecEditOfflineNode: {
             /** Format: uuid */
@@ -27289,7 +27337,16 @@ export interface components {
             all_copies: boolean;
             volume_gone?: boolean;
         };
+        DockerSubnetsSettings: {
+            /**
+             * @description auto applies the changes by itself; voorstel only shows them
+             * @enum {string}
+             */
+            mode: "auto" | "voorstel";
+        };
         DockerSubnetsView: {
+            /** @enum {string} */
+            mode: "auto" | "voorstel";
             nodes: components["schemas"]["DockerSubnetsNode"][];
             /** @description What Docker may never use (192.168.0.0/16) */
             lan: string;
@@ -27336,6 +27393,8 @@ export interface components {
             alarm?: string;
             /** @description Last repairs */
             actions: string[];
+            /** @description What ClusterForge would change (proposal mode) */
+            proposals: string[];
             /** Format: date-time */
             measured_at?: string;
             error?: string;
@@ -31686,6 +31745,54 @@ export interface operations {
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runs in the background */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    setDockerSubnetsMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DockerSubnetsSettings"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    applyDockerSubnets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

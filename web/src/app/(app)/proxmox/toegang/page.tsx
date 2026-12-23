@@ -80,7 +80,7 @@ function AccessView({ dc }: { dc: Datacenter }) {
                     <th className={thClass}>{tr("p.proxmox.toegang.groepen")}</th>
                     <th className={thClass}>{tr("p.proxmox.toegang.api_tokens")}</th>
                     <th className={thClass}>{tr("common.status")}</th>
-                    <th className={thClass}>
+                    <th className={`${thClass} relative`}>
                       <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>
@@ -205,7 +205,7 @@ function AccessView({ dc }: { dc: Datacenter }) {
                       <th className={thClass}>{tr("common.op_2")}</th>
                       <th className={thClass}>{tr("common.wie")}</th>
                       <th className={thClass}>{tr("common.rol")}</th>
-                      <th className={thClass}>
+                      <th className={`${thClass} relative`}>
                         <span className="sr-only">{tr("common.acties")}</span>
                       </th>
                     </tr>

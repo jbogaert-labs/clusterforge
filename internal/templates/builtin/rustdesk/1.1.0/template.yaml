@@ -121,7 +121,7 @@ params:
     type: string
     label: Sunshine-host (game-pc of game-VM)
     help: >-
-      Het IP of de hostnaam van de pc met Sunshine, zoals 192.168.10.101 voor
+      Het IP of de hostnaam van de pc met Sunshine, zoals 192.168.1.101 voor
       game-VM 101. Moonlight Web koppel je daarmee via de webinterface
       (pincode in Sunshine); ClusterForge controleert of Sunshine er
       bereikbaar is. Een andere pc later: hier aanpassen en Toepassen, en in

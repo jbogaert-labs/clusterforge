@@ -115,6 +115,9 @@ type Plan struct {
 	Hosts []PlannedHost `json:"hosts"`
 	// Confirm: de naam die overgetikt moet worden; leeg als het niet hoeft.
 	Confirm string `json:"confirm,omitempty"`
+	// Removed: lines in Advanced that the action removes (restore after a
+	// change in NPM); the web interface asks to confirm and offers Accept.
+	Removed []string `json:"removed,omitempty"`
 }
 
 // PlannedHost is één host in een plan.
@@ -203,6 +206,10 @@ var locationRoot = regexp.MustCompile(`(?m)^\s*location\s+/\s*\{`)
 // AuthentikSnippet is de forward auth van Authentik voor NPM, zoals de
 // documentatie van Authentik hem geeft, met de outpost als doel.
 func AuthentikSnippet(outpost string) string {
+	return clientHeaders(authentikSnippet(outpost))
+}
+
+func authentikSnippet(outpost string) string {
 	return snippetBegin + `
 proxy_buffers 8 16k;
 proxy_buffer_size 32k;
@@ -250,6 +257,28 @@ location @goauthentik_proxy_signin {
     return 302 /outpost.goauthentik.io/start?rd=$scheme://$http_host$request_uri;
 }
 ` + snippetEnd
+}
+
+// removedLines are the non-empty lines of have that are not in want: what a
+// restore of Advanced throws away.
+func removedLines(have, want string) []string {
+	keep := map[string]int{}
+	for _, l := range strings.Split(want, "\n") {
+		keep[strings.TrimSpace(l)]++
+	}
+	var out []string
+	for _, l := range strings.Split(have, "\n") {
+		t := strings.TrimSpace(l)
+		if t == "" {
+			continue
+		}
+		if keep[t] > 0 {
+			keep[t]--
+			continue
+		}
+		out = append(out, strings.TrimRight(l, " \t\r"))
+	}
+	return out
 }
 
 // withoutSnippet haalt het blok van ClusterForge uit een config.
@@ -401,6 +430,9 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 				want[k] = v
 			}
 			p.Title = "Terugzetten zoals ClusterForge hem wil: " + h.DomainNames[0]
+			if adv, ok := want["advanced_config"].(string); ok {
+				p.Removed = removedLines(h.AdvancedConfig, adv)
+			}
 		default:
 			if a.ForwardHost != "" {
 				if !hostRe.MatchString(a.ForwardHost) {

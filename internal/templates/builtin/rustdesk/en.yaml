@@ -1,0 +1,87 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: Remote & Gaming (RustDesk + Moonlight Web)
+description: 'The open-source RustDesk server (hbbs for ID and hole punching, hbbr as relay) on two or more nodes with a keepalived VIP, with the open-source API server lejianwen/rustdesk-api next to it (accounts, address book, OIDC login, web admin, connection and file logs, web client). Everything runs only on the node with the VIP; the other nodes stand by. The VIP node makes a consistent copy of the keys and both databases (sqlite3 .backup) every few minutes and ClusterForge syncs it to the other nodes, so after a failover the key is the same and clients change nothing. If hbbs/hbbr containers already run on the nodes, the first node takes over their key and database by itself. With Moonlight Web on, the same VIP node also runs Moonlight Web: the web bridge to Sunshine on your gaming PC or gaming VM, so you play in the browser over WebRTC without the Moonlight app. Users and paired PCs travel with the same copy to the other nodes. A failing Moonlight Web never takes RustDesk down: the VIP follows only RustDesk. With the RustDesk web client on, a container also runs the RustDesk desktop client on a virtual screen, visible in the browser through noVNC. It is preset to the own ID server, relay and key (the node reads the key from the own RustDesk server, never from the template).'
+params:
+    admin_password:
+        label: Password of admin (API)
+        help: For the user admin of the API server (web admin at /_admin/). Leave empty to generate one; you see it in the parameters of the cluster. Another password here sets it again.
+    always_relay:
+        label: Always through the relay
+        help: Off is faster (direct where possible). On if direct connections often fail.
+    api_image:
+        label: Image of the API server
+    api_url:
+        label: Public address of the API
+        help: Such as https://rustdesk-api.example.com, the proxy host in NPM to http://VIP:21114. Leave empty to use http://VIP:21114 (only in your LAN). Set this address in the client as API server.
+    auth_pass:
+        label: VRRP password
+        help: Leave empty to generate one. Keepalived uses at most 8 characters.
+    cpu:
+        label: vCPU per node
+    disk:
+        label: Disk per node
+    jwt_key:
+        label: JWT-sleutel (API)
+        help: Leave empty to generate one. The same on every node, otherwise clients must log in again after a failover.
+    memory:
+        label: Memory per node
+    moonlight:
+        label: Moonlight Web erbij
+        help: On installs Moonlight Web (the web bridge to Sunshine, streaming in the browser) on every node; it runs on the node with the VIP. Off stops it; the data stays. If Moonlight Web already runs on the media platform (parameter Gaming there), leave this off.
+    moonlight_image:
+        label: Image van Moonlight Web
+        help: With a colon for the version. Another value restarts Moonlight Web on the VIP node.
+    moonlight_nat_ip:
+        label: Address in the WebRTC candidate
+        help: The address Moonlight Web gives the browser to send the stream to. Leave empty to use the VIP (playing in your own network). Your public IP only if you play from outside and your router forwards the UDP range to the VIP.
+    moonlight_port:
+        label: Port of Moonlight Web
+        help: The web interface on http://VIP:port. Publish it through NPM with https (gamepads and keyboard only work over https).
+    moonlight_udp_max:
+        label: WebRTC UDP ports up to
+        help: End of the range (included). Two ports per simultaneous stream are enough; 100 is plenty.
+    moonlight_udp_min:
+        label: WebRTC UDP-poorten van
+        help: Start of the UDP port range for WebRTC. To play from outside, forward this range in the NAT to the VIP.
+    nodes:
+        label: Number of nodes
+        help: RustDesk runs on one node at a time; the others stand by with a copy.
+    public_host:
+        label: Public address
+        help: The host name or public IP that clients outside use to reach RustDesk (such as rustdesk.example.com), without port. hbbs passes this address on as relay.
+    server_image:
+        label: Image of the RustDesk server
+        help: With a colon for the version, such as rustdesk/rustdesk-server:1.1.14. Another value restarts RustDesk on the VIP node.
+    sunshine_host:
+        label: Sunshine-host (game-pc of game-VM)
+        help: 'The IP or host name of the PC with Sunshine, such as 10.42.1.101. You pair Moonlight Web with it through the web interface (PIN in Sunshine); ClusterForge checks that Sunshine is reachable there. Another PC later: change it here and Apply, and add the new PC in Moonlight Web.'
+    sync_minutes:
+        label: Sync every so many minutes
+        help: A copy is at most this old when the VIP node fails. Clients sign in again by themselves after a failover; what you changed in the API may be missing for that long.
+    timezone:
+        label: Tijdzone
+    trusted_proxies:
+        label: IP's van Nginx Proxy Manager
+        help: Comma-separated. The API then sees the real address of the visitor (logs, blocking after failed logins).
+    vip:
+        label: VIP
+        help: The internal address of RustDesk. Point the NAT of your router to this address (TCP 21115-21117 and UDP 21116). When you take over an existing keepalived cluster, give the VIP it has now.
+    vrid:
+        label: VRRP-id
+        help: Unique per keepalived group in the same network. Leave empty to pick a free number.
+    webclient:
+        label: RustDesk-webclient erbij
+        help: On starts a container on the VIP node with the RustDesk desktop client on a virtual screen (Xvfb), in the browser through noVNC, for the plugin "Remote" of HomeCloud-X. Needs an image.
+    webclient_id_server:
+        label: ID server for the web client
+        help: Where the client in the container signs in. Leave empty to use the VIP (it runs in your own network); the relay is the same host.
+    webclient_image:
+        label: Image of the web client
+        help: The image of the RustDesk client with Xvfb and noVNC, with a colon for the version (HomeCloud-X provides it).
+    webclient_port:
+        label: Port of the web client
+        help: noVNC on http://VIP:port. Put NPM with https in front, or let HomeCloud-X go there directly.
+    webclient_token:
+        label: Token of the web client
+        help: Leave empty to generate one. HomeCloud-X passes this token to open noVNC; you can show it in the parameters of the cluster.

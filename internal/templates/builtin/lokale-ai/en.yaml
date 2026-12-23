@@ -1,0 +1,59 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: HomeNeuron (one host)
+description: 'HomeNeuron, the web interface for the local AI machine (repository lokale-ai), on one standalone host: no cluster and no VIP, because the app uses SQLite and talks to Ollama and the GPU on the same host. ClusterForge installs and updates it with deploy/install.sh of a fixed release (sha256 verified, never latest) and --managed-by clusterforge. Before every version change install.sh and ClusterForge each make a copy of the database; if a new version does not start healthy, version and database go back by themselves. ClusterForge does not install or manage Ollama: it must already be there. ClusterForge never restarts Docker or Ollama and never loads or unloads models. Fill in the OIDC secret under Apps → HomeNeuron (encrypted, you only see the last 4 characters). The first administrator password is on the host in /root/lokale-ai-admin.txt and never goes into a log. An existing installation (/opt/lokale-ai) takes on the role without data loss. Together with ModLab on the same host: choose the modlab template (1.1.0 or newer) with HomeNeuron on.'
+params:
+    cpu:
+        label: vCPU
+    disk:
+        label: Disk
+    lai_copies_keep:
+        label: Kopieën vooraf bewaren
+        help: This many copies from before an update or takeover stay in /var/backups/cf-lokale-ai (install.sh also keeps 5 of its own in /var/lib/lokale-ai/backups).
+    lai_firewall:
+        label: install.sh zet ufw-regels
+        help: 'Off (default) passes --no-firewall: ClusterForge manages the firewall of the node (port 8095 only for your own network). On lets install.sh open the port for the private networks itself when ufw is active.'
+    lai_git_ref:
+        label: From Git (commit)
+        help: 'Empty: the release bundle of the Version above (offline, sha256). A commit or tag: the host fetches that source code from Git and installs it (pip from PyPI, needs internet), as long as the release is not there yet. The commit must be the Version above.'
+    lai_models_dir:
+        label: Directory with the Ollama models
+        help: LAI_OLLAMA_MODELS_DIR, for the estimate of free disk space. Empty = what install.sh found.
+    lai_oidc_client_id:
+        label: OIDC client-ID
+        help: LAI_OIDC_CLIENT_ID (public client with PKCE, or confidential with the secret).
+    lai_oidc_issuer:
+        label: OIDC-issuer
+        help: LAI_OIDC_ISSUER, such as https://auth.example.com/application/o/lokale-ai/. Local login always keeps working; SSO only links to an existing account. Set the client secret (only for a confidential client) as the secret LAI_OIDC_CLIENT_SECRET under Apps → HomeNeuron.
+    lai_oidc_label:
+        label: Text of the SSO button
+        help: LAI_OIDC_LABEL, zoals Authentik.
+    lai_ollama_url:
+        label: Ollama
+        help: LAI_OLLAMA_URL. Empty leaves the value on the host (default http://127.0.0.1:11434). ClusterForge only reads Ollama; it never loads, unloads or restarts.
+    lai_port:
+        label: Port of the web interface
+        help: LAI_PORT. Publish through NPM; open the port only to your own network.
+    lai_proxy:
+        label: Metering proxy for Ollama
+        help: LAI_PROXY_ENABLED. Counts tokens per client when they go to Ollama through the proxy port.
+    lai_proxy_port:
+        label: Port of the metering proxy
+        help: LAI_PROXY_PORT.
+    lai_public_url:
+        label: Publieke URL
+        help: LAI_PUBLIC_URL, such as https://ai.example.com. Empty leaves the value on the host.
+    lai_repo:
+        label: GitHub-repo
+        help: Owner/name of the repository with the releases. latest under Version is always the newest of jbogaert-labs/lokale-ai; with another repository here you give the version yourself.
+    lai_secure_cookies:
+        label: Only over HTTPS (secure cookies)
+        help: LAI_SECURE_COOKIES=1. On when the app is only reached through NPM over https.
+    lai_taal:
+        label: Language of the installation
+        help: 'The language of install.sh (LAI_LANG), en (English) or nl (Dutch): the messages in the runbook and the journal. Empty = English. The web interface of HomeNeuron follows the browser or the user''s choice, separately from this. From HomeNeuron 0.3.7.'
+    lai_version:
+        label: Version
+        help: 'The release of HomeNeuron (without v), such as 0.3.7. Default latest = the newest release of github.com/jbogaert-labs/lokale-ai, which ClusterForge pins at rollout: the node always gets a fixed version, never another one by itself. Another value first makes a copy and updates with install.sh; if that fails, version and database are put back by themselves. From 0.2.3 (install.sh with --managed-by).'
+    memory:
+        label: Memory

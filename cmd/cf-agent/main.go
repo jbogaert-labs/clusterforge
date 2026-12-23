@@ -24,51 +24,53 @@ import (
 // version wordt bij het bouwen gezet met -ldflags "-X main.version=...".
 var version = "dev"
 
-const usage = `cf-agent: de ClusterForge-agent
+const usage = `cf-agent: the ClusterForge agent
 
-Gebruik:
+Usage:
   cf-agent enroll -server https://clusterforge.example -token cfe_...
-  cf-agent run       verbindt met ClusterForge (zo start systemd hem); nog niet
-                     aangemeld, dan wacht hij op /etc/clusterforge/enroll.json;
-                     met /etc/clusterforge/claim.json (CT-template) meldt hij
-                     zich zonder token aan zodra een uitrol op zijn hostname wacht
-  cf-agent facts     toont de facts van deze machine
+  cf-agent run       connects to ClusterForge (this is how systemd starts it);
+                     when not enrolled yet it waits for
+                     /etc/clusterforge/enroll.json; with
+                     /etc/clusterforge/claim.json (CT template) it enrolls
+                     without a token as soon as a deployment waits for its
+                     hostname
+  cf-agent facts     shows the facts of this machine
   cf-agent check db [postgresql]
-                     exit 0 als de database op deze node mag schrijven: MariaDB
-                     Synced en Primary in Galera, of PostgreSQL de primary van
-                     Patroni; keepalived roept dit aan voor het VIP
+                     exit 0 when the database on this node may write: MariaDB
+                     Synced and Primary in Galera, or PostgreSQL the Patroni
+                     primary; keepalived calls this for the VIP
   cf-agent mariadb-systemd [-check]
-                     schrijft de drop-in zz-cf-systemctl-als-root.conf voor de
-                     unit van MariaDB: de regels met systemctl als root, nodig
-                     in een unprivileged LXC; -check: exit 1 als dat moet
+                     writes the drop-in zz-cf-systemctl-als-root.conf for the
+                     MariaDB unit: the systemctl lines as root, needed in an
+                     unprivileged LXC; -check: exit 1 when that is needed
   cf-agent fault-clear
-                     draait achtergebleven storingen van een rampoefening terug;
-                     cf-agent-fault-clear.service doet dit bij elke start
-  cf-agent verify -  leest een controle-aanvraag (JSON) van stdin en schrijft het
-                     resultaat naar stdout; de back-upcontrole start dit in een
-                     teruggezette sandbox
+                     reverts faults left behind by a disaster drill;
+                     cf-agent-fault-clear.service runs this at every start
+  cf-agent verify -  reads a verification request (JSON) from stdin and writes
+                     the result to stdout; the backup check starts this in a
+                     restored sandbox
   cf-agent cron-run <id>
-                     draait een beheerde cronjob van ClusterForge; de timer
-                     cf-cron-<id>.timer start dit
+                     runs a ClusterForge-managed cron job; the timer
+                     cf-cron-<id>.timer starts this
   cf-agent run-exec <id>
-                     voert een run van ClusterForge uit (script, apt of
-                     docker); de agent start dit met systemd-run
+                     executes a ClusterForge run (script, apt or docker); the
+                     agent starts this with systemd-run
   cf-agent sync-receive --from <node>
-                     ontvangt een bestandssync; alleen via de sleutel van
-                     een bron in authorized_keys
+                     receives a file sync; only through the key of a source
+                     in authorized_keys
   cf-agent self-check
-                     print versie, protocol en architectuur als JSON; een
-                     agent die zichzelf bijwerkt, controleert zo de nieuwe
+                     prints version, protocol and architecture as JSON; an
+                     agent that updates itself checks the new one this way
   cf-agent upgrade-rollback
-                     zet de oude agent terug als de nieuwe niet met de server
-                     praat; de timer cf-agent-rollback start dit
+                     restores the old agent when the new one cannot talk to
+                     the server; the timer cf-agent-rollback starts this
   cf-agent reconfigure-rollback
-                     zet het oude agent.json terug als de agent de server op
-                     het nieuwe adres niet bereikt; de timer
-                     cf-agent-reconfig-rollback start dit
-  cf-agent opn-rollback -id <wijziging>
-                     draait een OPNsense-wijziging terug die ClusterForge niet
-                     op tijd bevestigde; de terugdraaitimer start dit
+                     restores the old agent.json when the agent cannot reach
+                     the server at the new address; the timer
+                     cf-agent-reconfig-rollback starts this
+  cf-agent opn-rollback -id <change>
+                     reverts an OPNsense change that ClusterForge did not
+                     confirm in time; the rollback timer starts this
   cf-agent version
 `
 
@@ -124,7 +126,7 @@ func main() {
 		os.Exit(2)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "fout:", err)
+		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
 }
@@ -147,7 +149,7 @@ func verify(args []string) int {
 // roept dit elke twee seconden aan, dus het moet snel klaar zijn.
 func check(args []string) int {
 	if len(args) < 1 || len(args) > 2 || args[0] != "db" {
-		fmt.Fprintln(os.Stderr, "gebruik: cf-agent check db [mariadb|postgresql]")
+		fmt.Fprintln(os.Stderr, "usage: cf-agent check db [mariadb|postgresql]")
 		return 2
 	}
 	engine := ""
@@ -167,7 +169,7 @@ func check(args []string) int {
 // SIGTERM (systemctl stop) stopt de job.
 func cronRun(args []string) int {
 	if len(args) != 1 {
-		fmt.Fprintln(os.Stderr, "gebruik: cf-agent cron-run <id>")
+		fmt.Fprintln(os.Stderr, "usage: cf-agent cron-run <id>")
 		return 2
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -179,7 +181,7 @@ func cronRun(args []string) int {
 // stop) stopt hem.
 func runExec(args []string) int {
 	if len(args) != 1 {
-		fmt.Fprintln(os.Stderr, "gebruik: cf-agent run-exec <id>")
+		fmt.Fprintln(os.Stderr, "usage: cf-agent run-exec <id>")
 		return 2
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -387,7 +389,7 @@ func waitEnroll(ctx context.Context, log *slog.Logger, config, enrollFile, claim
 func mariadbSystemd(args []string) int {
 	check := len(args) == 1 && args[0] == "-check"
 	if len(args) > 1 || len(args) == 1 && !check {
-		fmt.Fprintln(os.Stderr, "gebruik: cf-agent mariadb-systemd [-check]")
+		fmt.Fprintln(os.Stderr, "usage: cf-agent mariadb-systemd [-check]")
 		return 2
 	}
 	todo, msg, err := agent.MariaDBSystemctlRoot(context.Background(), check)
@@ -395,7 +397,7 @@ func mariadbSystemd(args []string) int {
 		fmt.Println(msg)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "fout:", err)
+		fmt.Fprintln(os.Stderr, "error:", err)
 		return 2
 	}
 	if check && todo {

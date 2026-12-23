@@ -57,7 +57,7 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Sync(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("lijst met vertrouwde proxy's niet bijgewerkt", "err", err)
+			s.log.Warn("trusted proxy lists not updated", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -187,7 +187,7 @@ func (s *Service) syncCluster(ctx context.Context, id uuid.UUID, spec deploy.Spe
 		if err != nil {
 			return err
 		}
-		s.log.Info("lijst met vertrouwde proxy's bijgewerkt; wacht op Toepassen", "cluster", id, "revision", rev, "params", changed)
+		s.log.Info("trusted proxy list updated; waits for Apply", "cluster", id, "revision", rev, "params", changed)
 	}
 	for name, mine := range added {
 		if _, err := s.pool.Exec(ctx, `

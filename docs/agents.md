@@ -37,6 +37,8 @@ curl -fsSL -k --pinnedpubkey sha256//PIN https://192.0.2.10:8443/install/agent.s
   | sudo sh -s -- --server https://192.0.2.10:8443 --fingerprint sha256//PIN --token cfe_...
 ```
 
+On a **new installation** this HTTPS address is the default: the one-line installer sets `CF_NATS_ADVERTISE` to the machine's address, so new nodes, Proxmox bootstraps and deployments enroll over HTTPS with the key pinned. Installations from before keep plain HTTP as their default until you set an HTTPS address here; port 8080 stays available for a reverse proxy. Moving ClusterForge onto its own cluster needs an HTTPS agent address, because the move sends the master key and the database; afterwards the agents switch to the cluster's HTTPS port once it answers with the same key, otherwise they stay on HTTP.
+
 `-k` only skips the check against public authorities: curl still refuses any key other than the pinned one. Existing agents switch to the HTTPS address with *Switch agents* on the same page; that needs agent protocol 73 or newer, so update older agents first. Over plain `http://`, enrolment tokens and downloaded agents cross the network unprotected.
 
 The signature is checked with `minisign` when it is installed, otherwise with `openssl` 3 (Debian 12+, Ubuntu 22.04+). On Debian 11, run `apt install minisign` first.

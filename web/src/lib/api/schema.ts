@@ -23324,6 +23324,8 @@ export interface components {
              * @enum {string}
              */
             offline?: "start" | "skip";
+            /** @description Confirms release tags that now point to another commit than at the previous apply (blocked_code tag_moved) */
+            accept_moved_tags?: boolean;
         };
         SpecEditPlan: {
             plan: components["schemas"]["GitPlan"];
@@ -23338,10 +23340,22 @@ export interface components {
             precopy?: components["schemas"]["PreCopyAdvice"];
             /** @description Waarom toepassen nu niet kan; leeg als het kan */
             blocked: string;
-            /** @description render_failed, membership, dhcp_growth, agent_offline, cannot_start of all_offline; leeg als toepassen kan */
+            /** @description render_failed, membership, dhcp_growth, tag_moved, agent_offline, cannot_start of all_offline; leeg als toepassen kan */
             blocked_code: string;
+            /** @description Release tags that point to another commit than at the previous apply on this cluster: moved or re-created upstream. Applying needs accept_moved_tags */
+            moved_tags?: components["schemas"]["SpecMovedTag"][];
             /** @description Nodes van het cluster waarvan de agent nu niet verbonden is */
             offline_nodes?: components["schemas"]["SpecEditOfflineNode"][];
+        };
+        SpecMovedTag: {
+            param: string;
+            /** @description GitHub repository, owner/name */
+            repo: string;
+            tag: string;
+            /** @description Commit at the previous apply */
+            was: string;
+            /** @description Commit the tag points to now */
+            now: string;
         };
         SpecEditOfflineNode: {
             /** Format: uuid */

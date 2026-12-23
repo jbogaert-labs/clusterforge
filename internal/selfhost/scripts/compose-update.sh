@@ -57,6 +57,30 @@ docker pull -q "$IMAGE" || fail "docker pull $IMAGE (bestaat de tag? is ghcr.io 
 if has_service scanner; then
   docker pull -q "$IMAGE-scanner" || fail "docker pull $IMAGE-scanner"
 fi
+# Security review CF-15: a release image is only used when its signature,
+# made by the release workflow of the repository, checks out for exactly
+# the digest that was pulled. The digest is recorded.
+digest_of() {
+  docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$1" 2>/dev/null | grep "^${1%:*}@sha256:" | head -n 1
+}
+verify_image() {
+  dg=$(digest_of "$1")
+  [ -n "$dg" ] || fail "geen digest voor $1; er is niets veranderd"
+  if [ "${VERIFY:-0}" = 1 ]; then
+    docker run --rm "$COSIGN" verify --certificate-identity-regexp "$IDENTITY" \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com "$dg" >/dev/null 2>"$DIR/.cosign.err" ||
+      fail "de handtekening van $dg klopt niet of ontbreekt ($(tail -n 1 "$DIR/.cosign.err" 2>/dev/null)); er is niets veranderd"
+    rm -f "$DIR/.cosign.err"
+    echo "  handtekening klopt: $dg"
+  else
+    echo "  niet ondertekend gecontroleerd (eigen image): $dg"
+  fi
+  printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$dg" >> "$DIR/image-digests"
+}
+verify_image "$IMAGE"
+if has_service scanner; then
+  verify_image "$IMAGE-scanner"
+fi
 NEWID=$(docker image inspect -f '{{.Id}}' "$IMAGE") || fail "image $IMAGE niet gevonden na pull"
 NEWVER=$(docker run --rm --entrypoint /usr/local/bin/clusterforge-server "$IMAGE" version 2>/dev/null || echo onbekend)
 echo "  versie in het image: $NEWVER"

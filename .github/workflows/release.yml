@@ -7,7 +7,9 @@ name: Release
 # and attaches the signed agents and agent.sh to that release. Empty release
 # notes are filled from CHANGELOG.md. The workflow never creates a release.
 # Installing uses docs/install.sh and docs/install.ps1 (docs.jbogaert.be),
-# which use compose.yaml from main and the :latest image.
+# which take compose.yaml from the tag of the version they install. The
+# images are signed keyless with this workflow's identity, and a version is
+# never pushed twice.
 # About & updates in the web interface reads these releases.
 
 on:
@@ -34,6 +36,8 @@ jobs:
     permissions:
       contents: write
       packages: write
+      # Keyless image signing with this workflow's identity (Sigstore).
+      id-token: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -102,21 +106,20 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Refuse to rebuild a published version from another ref
-        if: github.event_name == 'workflow_dispatch' && inputs.ref != '' && inputs.ref != inputs.tag
+      - name: Refuse to overwrite a published version
         env:
           IMAGE: ${{ steps.meta.outputs.image }}
-          REF: ${{ inputs.tag }}
-          FROM: ${{ inputs.ref }}
+          REF: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          # A version tag must always mean the same code. Rebuilding vX.Y.Z from
-          # another branch or commit would silently change what that tag runs;
-          # publish a new patch version instead.
+          # A version tag must always mean the same image: installations
+          # record its digest and verify its signature. Never push over an
+          # existing version; publish a new patch version instead.
           if docker buildx imagetools inspect "$IMAGE:$REF" >/dev/null 2>&1; then
-            echo "::error::$IMAGE:$REF already exists; build a new version instead of rebuilding $REF from $FROM"
+            echo "::error::$IMAGE:$REF already exists; publish a new version instead of rebuilding $REF"
             exit 1
           fi
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      - id: server
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: deploy/Dockerfile
@@ -134,7 +137,8 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ github.event.release.tag_name || inputs.tag }}
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      - id: scanner
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: deploy/Dockerfile
@@ -147,6 +151,28 @@ jobs:
             BUILD_DATE=${{ steps.meta.outputs.date }}
           tags: ${{ steps.meta.outputs.scanner }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      # Sign both images by digest with this workflow's identity (keyless,
+      # Sigstore). The update of ClusterForge checks this signature before it
+      # switches, and the digests go into the release notes.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Sign the images
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          SERVER: ${{ steps.server.outputs.digest }}
+          SCANNER: ${{ steps.scanner.outputs.digest }}
+        run: |
+          for d in "$SERVER" "$SCANNER"; do
+            echo "$d" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "::error::no image digest ($d)"; exit 1; }
+            cosign sign --yes "$IMAGE@$d"
+          done
+          {
+            echo "### Images"
+            echo
+            echo "- server: \`$IMAGE@$SERVER\`"
+            echo "- scanner: \`$IMAGE@$SCANNER\`"
+          } >> "$GITHUB_STEP_SUMMARY"
       # The signed agents as assets, and agent.sh with the public key and
       # this version filled in: the public install instructions use that
       # agent.sh from GitHub, not the one from the server.
@@ -163,7 +189,7 @@ jobs:
             cf_agent_signing_key=${{ env.CF_KEY_LINE }}
             cf_agent_signing_password=${{ secrets.CF_AGENT_SIGNING_PASSWORD }}
           outputs: type=local,dest=release-agents
-      - name: agent.sh with key and version
+      - name: agent.sh and monagent.ps1 with key and version
         env:
           REF: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
@@ -172,13 +198,20 @@ jobs:
           sed -e "s|^CF_PUBKEY_DEFAULT=\"\"$|CF_PUBKEY_DEFAULT=\"$pub\"|" -e "s|^CF_PIN_DEFAULT=\"\"$|CF_PIN_DEFAULT=\"$REF\"|" internal/agentdist/install.sh > agent.sh
           grep -q "^CF_PUBKEY_DEFAULT=\"$pub\"$" agent.sh
           grep -q "^CF_PIN_DEFAULT=\"$REF\"$" agent.sh
+          sed -e "s|^\$CfPubkeyDefault = ''$|\$CfPubkeyDefault = '$pub'|" internal/agentdist/monagent.ps1 > monagent.ps1
+          grep -q "^\$CfPubkeyDefault = '$pub'$" monagent.ps1
           ls -l release-agents
       - name: Assets on the published release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF: ${{ github.event.release.tag_name || inputs.tag }}
           FILL: ${{ steps.notes.outputs.fill }}
+          IMAGE: ${{ steps.meta.outputs.image }}
+          SERVER: ${{ steps.server.outputs.digest }}
+          SCANNER: ${{ steps.scanner.outputs.digest }}
+          REPO: ${{ github.repository }}
         run: |
+          printf '%s@%s\n%s@%s\n' "$IMAGE:$REF" "$SERVER" "$IMAGE:$REF-scanner" "$SCANNER" > images.txt
           {
             echo
             echo "### Install / update"
@@ -192,11 +225,17 @@ jobs:
             echo "Public key (minisign): \`$(sed -n 2p release-agents/minisign.pub)\`"
             echo
             echo "Verify: \`minisign -Vm cf-agent.manifest -p minisign.pub\`, then compare the \`sha256sum\` of the binary with the manifest."
+            echo
+            echo "### Images"
+            echo
+            echo "Server \`$IMAGE@$SERVER\`, scanner \`$IMAGE@$SCANNER\` (also in \`images.txt\`). Both are signed with the identity of this workflow:"
+            echo
+            echo "\`cosign verify --certificate-identity-regexp '^https://github.com/$REPO/.github/workflows/release.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com $IMAGE@$SERVER\`"
           } >> notes.md
           if [ "$FILL" = true ]; then
             gh release edit "$REF" --notes-file notes.md
           fi
-          gh release upload "$REF" --clobber agent.sh release-agents/cf-agent-* release-agents/cf-monagent-* release-agents/minisign.pub
+          gh release upload "$REF" --clobber agent.sh monagent.ps1 images.txt release-agents/cf-agent-* release-agents/cf-monagent-* release-agents/minisign.pub
 
   docs:
     runs-on: ubuntu-latest

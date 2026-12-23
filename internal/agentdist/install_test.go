@@ -96,7 +96,7 @@ func TestInstallUpgrade(t *testing.T) {
 
 	// Een verkeerde checksum laat de oude agent staan.
 	e.serve("#!/bin/sh\necho kwaad\n", strings.Repeat("0", 64))
-	if out, code := e.run("--server", e.srv, "--upgrade"); code != 1 || !strings.Contains(out, "checksum klopt niet") {
+	if out, code := e.run("--server", e.srv, "--upgrade"); code != 1 || !strings.Contains(out, "checksum does not match") {
 		t.Fatalf("checksum: %d %s", code, out)
 	}
 	if b, _ := os.ReadFile(bin); !strings.Contains(string(b), "0.1.0") {
@@ -105,7 +105,7 @@ func TestInstallUpgrade(t *testing.T) {
 
 	e.serve("#!/bin/sh\necho 0.2.0\n", "")
 	out, code := e.run("--server", e.srv+"/", "--upgrade")
-	if code != 0 || !strings.Contains(out, "bijgewerkt van 0.1.0 naar 0.2.0") {
+	if code != 0 || !strings.Contains(out, "updated from 0.1.0 to 0.2.0") {
 		t.Fatalf("upgrade: %d %s", code, out)
 	}
 	if b, _ := os.ReadFile(filepath.Join(e.root, "etc/clusterforge/agent.json")); string(b) != `{"node_id":"n1"}` {
@@ -133,7 +133,7 @@ func TestInstallUpgrade(t *testing.T) {
 	if err := os.Remove(filepath.Join(e.root, "etc/clusterforge/agent.json")); err != nil {
 		t.Fatal(err)
 	}
-	if out, code := e.run("--server", e.srv, "--upgrade"); code != 1 || !strings.Contains(out, "installeer hem met --token") {
+	if out, code := e.run("--server", e.srv, "--upgrade"); code != 1 || !strings.Contains(out, "install it with --token") {
 		t.Fatalf("zonder aanmelding: %d %s", code, out)
 	}
 }
@@ -168,7 +168,7 @@ func TestInstallFreeBSD(t *testing.T) {
 		return string(out), 0
 	}
 	out, code := run("--server", e.srv, "--token", "cfe_abc")
-	if code != 0 || !strings.Contains(out, "cf-agent draait en is aangemeld") {
+	if code != 0 || !strings.Contains(out, "cf-agent is running and enrolled") {
 		t.Fatalf("installeren: %d %s", code, out)
 	}
 	rc, err := os.ReadFile(filepath.Join(e.root, "usr/local/etc/rc.d/cf_agent"))
@@ -185,7 +185,7 @@ func TestInstallFreeBSD(t *testing.T) {
 		t.Fatal("systemd-units op FreeBSD")
 	}
 	out, code = run("--server", e.srv, "--upgrade")
-	if code != 0 || !strings.Contains(out, "bijgewerkt van 0.3.0 naar 0.3.0") {
+	if code != 0 || !strings.Contains(out, "updated from 0.3.0 to 0.3.0") {
 		t.Fatalf("bijwerken: %d %s", code, out)
 	}
 	if out, code := run("--server", e.srv, "--no-enroll"); code != 2 {
@@ -207,7 +207,7 @@ func TestInstallTrueNAS(t *testing.T) {
 		return string(out), 0
 	}
 	out, code := run("--server", e.srv, "--token", "cfe_nas")
-	if code != 0 || !strings.Contains(out, "start vanzelf na een herstart of update") {
+	if code != 0 || !strings.Contains(out, "starts by itself after a reboot or update") {
 		t.Fatalf("installeren: %d %s", code, out)
 	}
 	home := filepath.Join(e.root, "data/clusterforge")
@@ -238,7 +238,7 @@ func TestInstallTrueNAS(t *testing.T) {
 		t.Fatalf("aanmelden: %q", b)
 	}
 	out, code = run("--server", e.srv, "--upgrade")
-	if code != 0 || !strings.Contains(out, "bijgewerkt naar 0.4.0") {
+	if code != 0 || !strings.Contains(out, "updated to 0.4.0") {
 		t.Fatalf("bijwerken: %d %s", code, out)
 	}
 	if out, code := run("--server", e.srv, "--no-enroll"); code != 2 {
@@ -263,5 +263,26 @@ func TestInstallFingerprintChecks(t *testing.T) {
 		if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 2 || !strings.Contains(string(out), tc.want) {
 			t.Errorf("%v: %v %s", tc.args, err, out)
 		}
+	}
+}
+
+func TestInstallUninstall(t *testing.T) {
+	e := newInstallEnv(t)
+	write(t, filepath.Join(e.root, "etc/systemd/system/cf-agent.service"), "[Unit]\n", 0o644)
+	write(t, filepath.Join(e.root, "var/lib/clusterforge/fix/manifest"), "x", 0o600)
+	if out, code := e.run("--uninstall", "--token", "cfe_x"); code != 2 {
+		t.Fatalf("--uninstall with --token: %d %s", code, out)
+	}
+	out, code := e.run("--uninstall")
+	if code != 0 || !strings.Contains(out, "What stays on this machine") {
+		t.Fatalf("uninstall: %d %s", code, out)
+	}
+	for _, gone := range []string{"usr/local/bin/cf-agent", "etc/clusterforge", "etc/systemd/system/cf-agent.service"} {
+		if _, err := os.Stat(filepath.Join(e.root, gone)); !os.IsNotExist(err) {
+			t.Fatalf("%s still there: %v", gone, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(e.root, "var/lib/clusterforge/fix/manifest")); err != nil {
+		t.Fatalf("/var/lib/clusterforge removed: %v", err)
 	}
 }

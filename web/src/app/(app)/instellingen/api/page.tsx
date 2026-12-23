@@ -260,24 +260,26 @@ function Code({ ex, lang }: { ex: Example; lang: Lang }) {
 
 function Endpoints({ rows }: { rows: [string, string, string][] }) {
   return (
-    <table className="w-full text-left text-sm">
-      <thead className="text-xs text-slate-500">
-        <tr>
-          <th className="py-1 pr-3 font-medium">{tr("p.instellingen.api.methode")}</th>
-          <th className="py-1 pr-3 font-medium">{tr("common.pad")}</th>
-          <th className="py-1 font-medium">{tr("common.wat")}</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-        {rows.map(([m, p, w]) => (
-          <tr key={m + p}>
-            <td className="py-1 pr-3 font-mono text-xs">{m}</td>
-            <td className="py-1 pr-3 font-mono text-xs">{p}</td>
-            <td className="py-1">{w}</td>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[32rem] text-left text-sm">
+        <thead className="text-xs text-slate-500">
+          <tr>
+            <th className="py-1 pr-3 font-medium">{tr("p.instellingen.api.methode")}</th>
+            <th className="py-1 pr-3 font-medium">{tr("common.pad")}</th>
+            <th className="py-1 font-medium">{tr("common.wat")}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {rows.map(([m, p, w]) => (
+            <tr key={m + p}>
+              <td className="py-1 pr-3 font-mono text-xs">{m}</td>
+              <td className="py-1 pr-3 font-mono text-xs">{p}</td>
+              <td className="py-1">{w}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

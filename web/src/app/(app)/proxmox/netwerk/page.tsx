@@ -117,7 +117,7 @@ function Interfaces({ dc, node }: { dc: Datacenter; node: string }) {
                     <th className={thClass}>{tr("common.gateway")}</th>
                     <th className={thClass}>{tr("common.poorten")}</th>
                     <th className={thClass}>{tr("common.status")}</th>
-                    <th className={thClass}>
+                    <th className={`${thClass} relative`}>
                       <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>
@@ -435,7 +435,7 @@ function Sdn({ dc }: { dc: Datacenter }) {
                     <th className={thClass}>{tr("p.proxmox.netwerk.zone_2")}</th>
                     <th className={thClass}>{tr("common.tag")}</th>
                     <th className={thClass}>{tr("p.proxmox.netwerk.subnets")}</th>
-                    <th className={thClass}>
+                    <th className={`${thClass} relative`}>
                       <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>

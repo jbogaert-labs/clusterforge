@@ -27,8 +27,11 @@ func TestPlugins(t *testing.T) {
 		t.Fatalf("lijst: %d %+v", s, list)
 	}
 	for _, p := range list.Plugins {
-		if cat, _ := plugins.Find(p.Key); p.Enabled != cat.Default {
-			t.Fatalf("%s: aan=%v, standaard %v", p.Key, p.Enabled, cat.Default)
+		// The test environment is an existing installation: the plugins
+		// that used to be on by default stay on (plugins.LegacyOn).
+		cat, _ := plugins.Find(p.Key)
+		if want := cat.Default || slices.Contains(plugins.LegacyOn, p.Key); p.Enabled != want {
+			t.Fatalf("%s: aan=%v, verwacht %v", p.Key, p.Enabled, want)
 		}
 	}
 	if s := c.do("GET", "/api/v1/crowdsec", nil, nil); s != 200 {

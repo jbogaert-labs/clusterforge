@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
-import { tr, fmtLocale } from "@/lib/tr";
+import { tr, fmtLocale, hours } from "@/lib/tr";
 
 // Zabbix-monitoring (fase 33): de stand uit de Zabbix-API, elke minuut
 // verzameld door de server.
@@ -124,8 +124,8 @@ export function since(iso: string, now = Date.now()) {
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return h > 0 ? `${d} d ${h} u` : `${d} d`;
-  if (h > 0) return m > 0 ? `${h} u ${m} min` : `${h} u`;
+  if (d > 0) return h > 0 ? `${d} d ${hours(h)}` : `${d} d`;
+  if (h > 0) return m > 0 ? `${hours(h)} ${m} min` : `${hours(h)}`;
   if (m > 0) return `${m} min`;
   return `${s} s`;
 }
@@ -180,11 +180,11 @@ function duration(s: number) {
   const parts: string[] = [];
   for (const [n, l] of [
     [86400, "d"],
-    [3600, "u"],
+    [3600, "h"],
     [60, "min"],
   ] as const) {
     if (x >= n) {
-      parts.push(`${Math.floor(x / n)} ${l}`);
+      parts.push(l === "h" ? hours(Math.floor(x / n)) : `${Math.floor(x / n)} ${l}`);
       x %= n;
     }
     if (parts.length === 2) break;

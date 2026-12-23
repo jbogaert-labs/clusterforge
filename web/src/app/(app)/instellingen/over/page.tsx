@@ -525,7 +525,7 @@ function SettingsCard({ d, isAdmin }: { d: AboutStatus; isAdmin: boolean }) {
         <p className="text-slate-600 dark:text-slate-400">{t("about.settings.privacy")}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("about.settings.releaseUrl")} htmlFor="about-release" hint={t("about.settings.releaseUrlHint")}>
-            <Input id="about-release" value={f.release_url} disabled={!isAdmin} onChange={set("release_url")} placeholder="https://github.com/org/clusterforge" />
+            <Input id="about-release" value={f.release_url} disabled={!isAdmin} onChange={set("release_url")} placeholder="https://github.com/jbogaert-labs/clusterforge" />
           </Field>
           <Field label={t("about.settings.imageRepo")} htmlFor="about-image" hint={t("about.settings.imageRepoHint", { repo })}>
             <Input id="about-image" className="font-mono" value={f.image_repo} disabled={!isAdmin} onChange={set("image_repo")} />

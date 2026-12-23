@@ -72,15 +72,13 @@ type BaselineProfile struct {
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
-// DefaultBaseline is de ingebouwde standaard: alle veilige regels
-// automatisch, behalve op een Proxmox-host (alleen voorstel: updates,
-// herstarts en wijzigingen daar blijven bij de beheerder).
+// DefaultBaseline is the built-in default: every safe rule, as a proposal.
+// A new installation changes nothing on a node until an administrator sets
+// a profile to automatic. Installations from before this default got
+// explicit automatic profiles for LXC and VM in a migration, so they keep
+// working as before.
 func DefaultBaseline(kind string) BaselineProfile {
-	p := BaselineProfile{Scope: kind, Mode: BaselineAuto, SSH: true, Sysctl: true, Files: true, Services: true, Builtin: true}
-	if kind == KindPVEHost {
-		p.Mode = BaselineSuggest
-	}
-	return p
+	return BaselineProfile{Scope: kind, Mode: BaselineSuggest, SSH: true, Sysctl: true, Files: true, Services: true, Builtin: true}
 }
 
 func nodeKind(n Node) string {

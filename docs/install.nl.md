@@ -16,16 +16,18 @@ $env:CF_LANGUAGE = 'nl'; irm https://docs.jbogaert.be/clusterforge/install.ps1 |
 
 Dezelfde regel opnieuw uitvoeren **werkt bij**: je `.env` wordt nooit overschreven.
 
+Op een minimale Debian voer je eerst `apt install curl` uit; als root laat je `sudo` weg in de commando's op deze pagina.
+
 ## Vereisten
 
-Gemeten op een verse installatie (Debian 13-LXC, in rust na het inrichten): ClusterForge gebruikt ongeveer **410 MB RAM** en **1,1 GB schijf** plus de container-images.
+Gemeten op een verse installatie (Debian 13-LXC, in rust na het inrichten): ClusterForge gebruikt ongeveer **480 MB RAM** na 10 minuten en ongeveer **670 MB** zodra er data in staat, plus **1,1 GB schijf** en de container-images.
 
 **Alleen de kern** (server, PostgreSQL, VictoriaMetrics, NATS; optionele onderdelen uit):
 
 |  | Minimum | Aanbevolen |
 | --- | --- | --- |
 | CPU | 2 kernen, x86-64 (amd64) of ARM64 | 2–4 kernen |
-| RAM | 1 GB | 2 GB |
+| RAM | 1,5 GB | 2 GB |
 | Schijf | 10 GB vrij | 20 GB op SSD |
 
 **Met alles** (netwerkscannercontainer, alle plugins aan, veel nodes, 90 dagen metrics):
@@ -40,20 +42,21 @@ Gemeten op een verse installatie (Debian 13-LXC, in rust na het inrichten): Clus
 | --- | --- |
 | Besturingssysteem | 64-bit Linux (Debian 12/13 of Ubuntu 24.04 LTS aangeraden), of Windows 10/11 met Docker Desktop (WSL 2) |
 | Docker | Docker Engine met Docker Compose v2 (het Linux-script biedt aan Docker te installeren) |
+| Proxmox-LXC | Unprivileged, met nesting en keyctl aan |
 | Poorten | 8080 (webinterface, achter een reverse proxy met TLS) en 4222 (agents) |
 
 - **Windows:** Docker Desktop heeft zelf geheugen nodig: reken op minstens **4 GB** RAM in de pc (8 GB aanbevolen).
 - **ClusterForge als eigen HA-cluster** (3 nodes): per node ongeveer hetzelfde als hierboven, plus 150–250 MB voor PostgreSQL/Patroni.
 - **AI-plugins:** het model draait op je eigen Ollama-machine, niet op ClusterForge; RAM/VRAM hangt af van het model (ongeveer 0,5 GB voor qwen3:0.6b, 5–6 GB voor 8B-modellen).
 
-De scripts controleren CPU, RAM en vrije schijfruimte tegen het minimum van de kern (Windows: 4 GB RAM voor Docker Desktop) en stoppen eronder (`CF_SKIP_CHECKS=1` gaat toch door); onder de aanbevolen waarden waarschuwen ze alleen. Windows is prima om ClusterForge te proberen; draai het voor echte clusters op Linux: de netwerkscanner en ClusterForge naar een eigen cluster verhuizen hebben Linux nodig.
+De scripts controleren CPU, RAM en vrije schijfruimte tegen het minimum van de kern (Windows: 4 GB RAM voor Docker Desktop) en stoppen eronder bij een nieuwe installatie (`CF_SKIP_CHECKS=1` gaat toch door; bij bijwerken waarschuwen ze alleen); onder de aanbevolen waarden waarschuwen ze alleen. Windows is prima om ClusterForge te proberen; draai het voor echte clusters op Linux: de netwerkscanner en ClusterForge naar een eigen cluster verhuizen hebben Linux nodig.
 
 ## Wat het script doet
 
 1. Controleert de machine (CPU-architectuur en kernen, RAM, vrije schijfruimte).
 2. **Linux:** installeert Docker met het officiële script van [get.docker.com](https://get.docker.com) als het ontbreekt, nadat het je dat vraagt. **Windows:** biedt `winget install -e --id Docker.DockerDesktop` aan als Docker Desktop ontbreekt; start Docker Desktop daarna en voer het commando opnieuw uit.
 3. Controleert dat Docker draait en Compose v2 heeft.
-4. Haalt [`compose.yaml`](https://github.com/jbogaert-labs/clusterforge/blob/main/compose.yaml) naar `/opt/clusterforge` (Windows: `%USERPROFILE%\clusterforge`).
+4. Haalt `compose.yaml` van de versie die het installeert (de laatste release, `CF_VERSION`, of de versie waarop je `.env` vastgezet is) naar `/opt/clusterforge` (Windows: `%USERPROFILE%\clusterforge`).
 5. Bij een nieuwe installatie: schrijft `.env` met een willekeurig databasewachtwoord en hoofdsleutel (alleen voor jou leesbaar). Een bestaande `.env` wordt **nooit** overschreven.
 6. Bij bijwerken: maakt eerst een back-up van de database in `backups/` (de vijf nieuwste blijven staan).
 7. Voert `docker compose pull` en `docker compose up -d` uit, wacht tot de server gezond is, biedt aan het eerste beheerdersaccount te maken en toont het adres.
@@ -67,7 +70,7 @@ Zet ze vóór het commando, bv. `curl -fsSL https://docs.jbogaert.be/clusterforg
 | `CF_DIR` | `/opt/clusterforge` (Windows: `%USERPROFILE%\clusterforge`) | Installatiemap |
 | `CF_BIND` | `0.0.0.0` (Windows: `127.0.0.1`) | Adres van de webinterface; `127.0.0.1` = alleen via een reverse proxy op dezelfde machine |
 | `CF_LANGUAGE` | `en` | Standaardtaal van de webinterface (`en` of `nl`) |
-| `CF_VERSION` | `latest` | Image-tag voor een nieuwe installatie, bv. `v1.2.0` |
+| `CF_VERSION` | `latest` | Image-tag voor een nieuwe installatie, bv. `v0.22.0` (vanaf de volgende release ook `0.22.0`) |
 | `NONINTERACTIVE` | — | `1` = niets vragen (installeert Docker als het ontbreekt; maakt geen beheerdersaccount) |
 | `CF_SKIP_CHECKS` | — | `1` = doorgaan onder de minimale vereisten |
 
@@ -143,6 +146,24 @@ docker compose up -d --build
 ```
 
 Bouwen vraagt ongeveer 3 GB geheugen.
+
+## Verwijderen
+
+!!! danger "Dit wist alle data"
+    De commando's hieronder wissen de database, de metrics, de bewaarde geheimen en de images. Daarna is niets meer terug te halen. Bewaar eerst een kopie van `.env` en een databaseback-up (`backups/`) als je ze misschien terug wilt.
+
+Op de server, als root:
+
+```sh
+cd /opt/clusterforge && sudo docker compose down -v --rmi all
+cd / && sudo rm -rf /opt/clusterforge
+```
+
+`down -v --rmi all` stopt de containers en verwijdert ze met hun volumes, netwerk en images. Docker zelf blijft geïnstalleerd.
+
+Op Windows (PowerShell): `cd $env:USERPROFILE\clusterforge; docker compose down -v --rmi all`, en verwijder daarna die map.
+
+Verwijder de agents van je nodes zoals beschreven onder [Agents](agents.md#verwijderen).
 
 ## Agents op je nodes
 

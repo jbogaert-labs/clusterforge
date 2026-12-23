@@ -82,7 +82,7 @@ export function StorageList({ dc, res }: { dc: Datacenter; res: PveResource[] })
                     <th className={thClass}>{tr("common.type")}</th>
                     <th className={thClass}>{tr("common.inhoud")}</th>
                     <th className={thClass}>{tr("c.pve.storage.gebruik_per_host")}</th>
-                    <th className={thClass}>
+                    <th className={`${thClass} relative`}>
                       <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>

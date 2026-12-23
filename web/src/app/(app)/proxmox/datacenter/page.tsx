@@ -171,7 +171,7 @@ function HostsCard({ dc, o }: { dc: Datacenter; o: Overview }) {
                 <th className={thClass}>{tr("common.gasten")}</th>
                 <th className={cx(thClass, "hidden md:table-cell")}>{tr("common.versie")}</th>
                 <th className={cx(thClass, "hidden lg:table-cell")}>{tr("p.proxmox.datacenter.corosync")}</th>
-                <th className={thClass}>
+                <th className={`${thClass} relative`}>
                   <span className="sr-only">{tr("common.acties")}</span>
                 </th>
               </tr>

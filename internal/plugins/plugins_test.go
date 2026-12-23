@@ -130,6 +130,7 @@ func TestCheckRequires(t *testing.T) {
 
 func TestMiddleware(t *testing.T) {
 	s := newTest(t)
+	s.set(t, "zabbix", true)
 	h := s.Middleware("/api/v1")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusTeapot) }))
 	do := func(path string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
@@ -151,6 +152,7 @@ func TestMiddleware(t *testing.T) {
 
 func TestGoStartsAndStops(t *testing.T) {
 	s := newTest(t)
+	s.set(t, "zabbix", true)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var running, starts atomic.Int32
@@ -224,8 +226,16 @@ func TestWebAndEventOwner(t *testing.T) {
 		}
 	}
 	s := newTest(t)
-	if s.Off("") || s.Off("zabbix") {
+	if s.Off("") || s.Off("kwetsbaarheden") {
 		t.Fatal("kern en standaard staan aan")
+	}
+	// A new installation starts with most plugins off.
+	if !s.Off("zabbix") {
+		t.Fatal("zabbix staat standaard uit")
+	}
+	s.set(t, "zabbix", true)
+	if s.Off("zabbix") {
+		t.Fatal("zabbix staat aan")
 	}
 	s.set(t, "zabbix", false)
 	if !s.Off("zabbix") {

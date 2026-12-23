@@ -19,7 +19,7 @@ import {
   type ManagedCronJob,
 } from "@/lib/cronjobs";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr, fmtLocale } from "@/lib/tr";
+import { tr, fmtLocale, hours } from "@/lib/tr";
 
 const timeFmt = new Intl.DateTimeFormat(fmtLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -126,7 +126,7 @@ function CronJobInner() {
                 </>
               )}
               <dt className="text-slate-500">{tr("p.cronjobs.job.tijdslimiet")}</dt>
-              <dd>{j.timeout_seconds >= 3600 ? `${j.timeout_seconds / 3600} u` : `${Math.round(j.timeout_seconds / 60)} min`}</dd>
+              <dd>{j.timeout_seconds >= 3600 ? `${hours(j.timeout_seconds / 3600)}` : `${Math.round(j.timeout_seconds / 60)} min`}</dd>
               <dt className="text-slate-500">{tr("p.cronjobs.job.als_hij_mislukt")}</dt>
               <dd>
                 {j.retries > 0 ? tr("p.cronjobs.job.keer_opnieuw_proberen_met_een", { retries: j.retries }) : tr("p.cronjobs.job.niet_opnieuw_proberen")}

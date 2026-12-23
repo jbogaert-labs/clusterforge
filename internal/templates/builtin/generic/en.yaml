@@ -1,0 +1,33 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: Your own application
+description: Your own application as a container image on two or more servers behind one VIP. Every node runs the container as the systemd service cf-app with Docker; keepalived gives the VIP to the node with the highest priority on which the application runs. ClusterForge rolls out a new image tag node by node.
+params:
+    auth_pass:
+        label: VRRP password
+        help: Leave empty to generate one. Keepalived uses at most 8 characters.
+    container_port:
+        label: Port in the container
+    cpu:
+        label: vCPU per node
+    disk:
+        label: Disk per node
+    health_path:
+        label: Path for the check
+        help: After the rollout, http://VIP:port with this path must return 200.
+    image:
+        label: Container-image
+        help: Such as ghcr.io/example/app:1.4.2 or nginx:stable. A registry with a password is not supported yet.
+    memory:
+        label: Memory per node
+    node_count:
+        label: Number of nodes
+    port:
+        label: Port
+        help: The port on the VIP and on every node.
+    vip:
+        label: VIP
+        help: The address the application is reachable on. It must be free and in the same network as the nodes.
+    vrid:
+        label: VRRP-id
+        help: Unique per keepalived group in the same network. Leave empty to pick a free number.

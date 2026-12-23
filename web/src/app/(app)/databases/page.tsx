@@ -132,7 +132,7 @@ function GroupCard({ g, heal }: { g: DatabaseGroup; heal?: HealReport }) {
                 <th className={`${thClass} text-right`}>{tr("common.tabellen")}</th>
                 <th className={thClass}>{tr("common.gebruikt_door")}</th>
                 {movable(g) && (
-                  <th className={thClass}>
+                  <th className={`${thClass} relative`}>
                     <span className="sr-only">{tr("p.databases.verhuizen")}</span>
                   </th>
                 )}

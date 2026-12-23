@@ -116,15 +116,19 @@ func TestFixSSHWithRollbackTimer(t *testing.T) {
 	for _, o := range res.Outcomes {
 		by[o.Rule] = o
 	}
-	if !by["ssh-root-login"].OK || !by["ssh-x11"].OK {
+	if !by["ssh-x11"].OK {
 		t.Fatalf("uitkomsten: %+v", res.Outcomes)
+	}
+	// No key for root: whoever logs in as root with a password keeps access.
+	if by["ssh-root-login"].OK || !strings.Contains(by["ssh-root-login"].Error, "authorized_keys") {
+		t.Fatalf("root-login zonder sleutel voor root: %+v", by["ssh-root-login"])
 	}
 	// Geen authorized_keys: wachtwoorden blijven aan.
 	if by["ssh-password-auth"].OK || !strings.Contains(by["ssh-password-auth"].Error, "authorized_keys") {
 		t.Fatalf("password-auth zonder sleutel: %+v", by["ssh-password-auth"])
 	}
 	b, err := os.ReadFile(filepath.Join(root, fixSSHDropIn))
-	if err != nil || !strings.Contains(string(b), "PermitRootLogin prohibit-password") || strings.Contains(string(b), "PasswordAuthentication") {
+	if err != nil || !strings.Contains(string(b), "X11Forwarding no") || strings.Contains(string(b), "PermitRootLogin") || strings.Contains(string(b), "PasswordAuthentication") {
 		t.Fatalf("drop-in: %q %v", b, err)
 	}
 	if _, err := os.Stat(filepath.Join(root, fixSSHScript)); err != nil {
@@ -155,7 +159,7 @@ func TestFixSSHWithRollbackTimer(t *testing.T) {
 		t.Fatalf("oude timer niet gestopt: %v", f.calls)
 	}
 	b, _ = os.ReadFile(filepath.Join(root, fixSSHDropIn))
-	if !strings.Contains(string(b), "PermitRootLogin prohibit-password") || !strings.Contains(string(b), "MaxAuthTries 3") {
+	if !strings.Contains(string(b), "X11Forwarding no") || !strings.Contains(string(b), "MaxAuthTries 3") {
 		t.Fatalf("drop-in na samenvoegen: %q", b)
 	}
 	if _, err := os.Stat(filepath.Join(root, fixSSHFiles, sshFileKey(fixSSHDropIn)+".absent")); err != nil {
@@ -280,6 +284,7 @@ func TestFixSSHConflictAndLegacy(t *testing.T) {
 	write("/etc/ssh/sshd_config.d/00-aaa.conf", "X11Forwarding yes\nMatch User x\n  X11Forwarding yes\n")
 	write("/etc/ssh/sshd_config.d/50-cloud-init.conf", "X11Forwarding yes\n")
 	write(fixSSHDropInOld, "# oud\nMaxAuthTries 3\n")
+	write("/root/.ssh/authorized_keys", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOnlyForTests root@example.com\n")
 	orig := f.exec
 	a.Exec = func(ctx context.Context, name string, args ...string) ([]byte, error) {
 		if name == "systemctl" && len(args) > 0 && args[0] == "reload" {

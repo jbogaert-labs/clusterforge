@@ -1,17 +1,18 @@
 name: media-platform
 version: 1.0.0
-title: Bestanden-, office- en mediaplatform
+title: HomeCloud-X (HA)
 description: >-
-  Het alles-in-één platform (github.com/jbogaert-labs/media)
+  HomeCloud-X, het alles-in-één platform (github.com/jbogaert-labs/media)
   op drie of meer nodes. Elke node draait SeaweedFS (master, volume server
   en filer, met de metadata van de filer in PostgreSQL) en mount de
   bestanden op /srv/platform-data. Vóór de controle van de uitrol zet ClusterForge PostgreSQL
   met Patroni en etcd op dezelfde nodes, met een eigen VIP dat de primary
   volgt, en maakt de databases platform en seaweedfs. Keepalived geeft het VIP aan
   één node, en alleen daar draait het platform (app, office en media); valt
-  die weg, dan start het op de node die het VIP krijgt. Het platform start
-  pas nadat de overstap van één node klaar is (platform-ctl.sh overstap echt;
-  een nieuw cluster zonder single: platform-ctl.sh overstap nieuw).
+  die weg, dan start het op de node die het VIP krijgt. Een nieuw platform
+  start vanzelf, en de uitrol is pas klaar als het antwoordt. Staat er op een
+  van de nodes al een platform op één machine, dan start er niets tot je dat
+  overneemt (platform-ctl.sh overstap proef, dan overstap echt).
 cluster_type: generic
 
 # PostgreSQL (Patroni) op de nodes zelf, na de uitrol, met een eigen VIP op
@@ -30,6 +31,15 @@ database:
   steps:
     - { kind: db_user, user: "{{ .params.db_user }}", password: "{{ .params.db_password }}", grant_on: "{{ .params.db_name }}" }
     - { kind: db_user, user: "{{ .params.db_user }}", password: "{{ .params.db_password }}", grant_on: "{{ .params.files_db_name }}" }
+# Een nieuw cluster: het platform starten zodra de database er is, en pas
+# geslaagd melden als het antwoordt. De eerste keer haalt Docker het image van
+# office nog op.
+first_start:
+  role: node
+  hold: /usr/local/lib/clusterforge/platform-ctl.sh eerste-start mag
+  run: /usr/local/lib/clusterforge/platform-ctl.sh eerste-start
+  ready: /usr/local/lib/clusterforge/platform-ctl.sh eerste-start klaar
+  within_minutes: 40
 # Terugspringen zou het platform zonder reden stoppen en elders starten.
 failback: false
 # Elke node start mee met zijn Proxmox-host (onboot), ook een bestaande CT
@@ -203,7 +213,7 @@ params:
     type: bool
     label: Printserver (CUPS)
     help: >-
-      Voor de plugin Printserver van het platform (13/12): het image
+      Voor de plugin Printserver van het platform: het image
       cf-printserver:local (CUPS met de drivers, infra/printserver) op elke
       node, en de container naast de app op de node met het VIP, alleen met
       een versie die compose.printserver.yaml heeft. De app publiceert dan
@@ -231,7 +241,7 @@ params:
       De upscaler en de ondertitelaar (Whisper) draaien op elke node met een
       NVIDIA-kaart waarvan de naam dit bevat (nvidia-smi), met de instellingen
       van /beheer (database) en een sleutel van het cluster: niets per node
-      invullen. Alleen de RTX 3060 Ti mag (jbogaertmedia2). Leeg = uit.
+      invullen. Bijvoorbeeld RTX 3060 Ti. Leeg = uit.
     default: "3060 Ti"
     pattern: '[A-Za-z0-9 ._-]{0,40}'
   - name: upscaler
@@ -286,7 +296,7 @@ params:
       cf-camera, poort 8640 met token), geen platform, database of
       SeaweedFS en geen VIP. ClusterForge zet het adres en het token van de
       opnemer in het platform; zet daar zelf de plugin Camera's aan. Kies bij
-      de plaatsing de Proxmox-host met de camera's (bv. de Domotica-PI, arm64:
+      de plaatsing de Proxmox-host met de camera's (bv. een Raspberry Pi, arm64:
       de agent kiest daar zelf een arm64-template en Docker bouwt de opnemer
       op de node zelf). De opnames gaan naar de opslagmap hieronder.
     default: 0
@@ -297,7 +307,7 @@ params:
     label: Proxmox-host van de camera-node
     help: >-
       De naam van de Proxmox-host (zoals in Proxmox, of de hostname van zijn
-      agent) waar de camera-node komt, bv. de Domotica-PI. Die host heeft een
+      agent) waar de camera-node komt, bv. een Raspberry Pi. Die host heeft een
       agent nodig. Met een eigen adres hieronder mag hij in een andere
       Proxmox-koppeling zitten of in geen enkele. Leeg = ClusterForge kiest in
       de koppeling van het cluster, met het netwerk van het cluster.
@@ -318,7 +328,7 @@ params:
   - name: camera_gw
     type: string
     label: Gateway van de camera-node
-    help: Bij een eigen adres; leeg = het eerste adres van dat netwerk (zoals 192.168.30.1).
+    help: Bij een eigen adres; leeg = het eerste adres van dat netwerk (zoals 192.168.1.1).
     default: ""
     pattern: '(((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9]))?'
   - name: camera_dns
@@ -338,8 +348,8 @@ params:
     label: VLAN-tag van de camera-node
     help: >-
       Bij een eigen adres. 0 = geen tag: voor een bridge zonder
-      VLAN-awareness die zelf al in het juiste VLAN zit (zoals vmbr0 op de
-      Domotica-PI in VLAN 30). Anders de tag op net0 (1-4094); op een bridge
+      VLAN-awareness die zelf al in het juiste VLAN zit (zoals vmbr0 op een
+      Pi in zijn eigen VLAN). Anders de tag op net0 (1-4094); op een bridge
       zonder VLAN-awareness maakt Proxmox daar zelf vmbr0v<tag> voor.
     default: 0
     min: 0
@@ -424,7 +434,7 @@ params:
     type: string
     label: Adres van Ollama
     help: >-
-      De Ollama-server op de AI-machine (CT 151), met poort. Ook voor de
+      De Ollama-server op de AI-machine, met poort. Ook voor de
       firewallregels van Toegang tot Ollama.
     default: "http://ollama.home.arpa:11434"
     pattern: 'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?'
@@ -566,7 +576,7 @@ params:
     label: Eigen adres van de browser
     help: >-
       Het eigen adres met https://, zoals in Nginx Proxy Manager (naar het
-      platform, met Websockets aan), bv. https://browser.jbogaert.be. Nodig met
+      platform, met Websockets aan), bv. https://browser.voorbeeld.be. Nodig met
       Browser aan.
     default: ""
     pattern: '(https://[A-Za-z0-9.-]+(:[0-9]{1,5})?)?'
@@ -575,7 +585,7 @@ params:
     label: NAS-bladwijzers in de browser
     help: >-
       Adressen voor Thunar, gescheiden door spaties, bv.
-      smb://192.168.10.203/media. Nooit een gebruiker of wachtwoord in het
+      smb://192.168.1.203/media. Nooit een gebruiker of wachtwoord in het
       adres: Thunar vraagt het. Leeg = geen.
     default: ""
     max_length: 1000
@@ -603,7 +613,7 @@ params:
     type: string
     label: Webpoort alleen vanaf
     help: >-
-      Security 13/12: wie de app (poort 80 en 443) op het VIP en de nodes
+      Wie de app (poort 80 en 443) op het VIP en de nodes
       rechtstreeks mag bereiken, komma-gescheiden IPv4-adressen of netten,
       bijv. de nodes van Nginx Proxy Manager. De nodes van dit cluster en de
       containers mogen altijd. Zet hier ook wat de app zonder NPM aanspreekt,
@@ -617,7 +627,7 @@ params:
     type: string
     label: Mediabeheer-UI's alleen vanaf
     help: >-
-      Security 13/12 (pentest ronde 3): wie de webinterfaces van mediabeheer
+      Wie de webinterfaces van mediabeheer
       (Prowlarr 9696, Lidarr 8686) op de nodes rechtstreeks mag openen,
       komma-gescheiden IPv4-adressen of netten, bijv. de pc van de beheerder of
       het beheer-VLAN. De app zelf, de clusternodes en de containers mogen
@@ -628,7 +638,7 @@ params:
     type: string
     label: NAS-poorten alleen vanaf
     help: >-
-      Security 13/12: wie de NAS-plugins van het platform (portmapper 111,
+      Wie de NAS-plugins van het platform (portmapper 111,
       NFS 2049, SMB 445, SFTP 2222, FTP 2121 en 30000-30009) op de nodes mag
       bereiken, komma-gescheiden IPv4-adressen of netten: de toestellen die
       de shares echt gebruiken. De nodes van dit cluster en de containers

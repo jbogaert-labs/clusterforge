@@ -33,6 +33,9 @@
 #   platform-ctl.sh compose …        docker compose met de bestanden van het cluster
 #   platform-ctl.sh overstap proef|echt [datamap]
 #                                    van de single-node op deze machine naar het cluster
+#   platform-ctl.sh eerste-start [mag|klaar]
+#                                    (uitrol) een nieuw platform starten en wachten tot
+#                                    het antwoordt; niet als hier een single staat
 #   platform-ctl.sh mount            weed mount starten (ExecStart van cf-platform-mount)
 #   platform-ctl.sh geheugen         wat de mount aan geheugen gebruikt (RSS, anon, cache)
 #   platform-ctl.sh backup-pauze [max-wachten-s] | backup-hervat
@@ -250,6 +253,17 @@ limits_fit() {
   sed -n 's/^[[:space:]]*cpus:[[:space:]]*//p' "$1" | tr -d "\"'" |
     awk -v n="$ncpu" '($1 + 0) > (n + 0) { bad = 1 } END { exit bad }'
 }
+# De versies vanaf 14/12 vragen hun cpus met een variabele
+# (cpus: ${MEDIA_CPUS:-3}). Zoals install.sh: het gewenste aantal, maar nooit
+# meer dan Docker hier ziet; anders weigert Docker de container.
+cpu_grenzen() {
+  cores=$(docker info --format '{{"{{"}}.NCPU{{"}}"}}' 2>/dev/null)
+  case "$cores" in '' | 0 | *[!0-9]*) cores=$(nproc 2>/dev/null) || cores=1 ;; esac
+  MEDIA_CPUS=3 OFFICE_CPUS=2 ANALYSE_CPUS=1
+  [ "$cores" -ge 3 ] || MEDIA_CPUS=$cores
+  [ "$cores" -ge 2 ] || OFFICE_CPUS=$cores
+  export MEDIA_CPUS OFFICE_CPUS ANALYSE_CPUS
+}
 limits_use() { [ -n "$limits" ] && [ -f "$1" ] && limits_fit "$1"; }
 compose() {
   if youtube_on; then
@@ -267,7 +281,7 @@ compose() {
     set -- -f "$SRC/compose.arr.yaml" -f /etc/clusterforge/platform-arr.yaml "$@"
   fi
   set -- -f /etc/clusterforge/platform-cluster.yaml "$@"
-  limits=""; limits_ok && limits=1
+  limits=""; limits_ok && { limits=1; cpu_grenzen; }
   if analyse_on; then
     set -- -f /etc/clusterforge/platform-analyse.yaml "$@"
     if limits_use "$SRC/compose.analyse-limits.yaml"; then
@@ -556,6 +570,42 @@ overstap() {
   echo "Terug naar de single: rm $ACTIVE op een node, systemctl stop cf-platform op de VIP-node, docker start $(echo $single) (de kopie $ACTIVE_LOCAL op een node telt dan niet meer: die gaat weg zodra hij het platform wil starten)"
 }
 
+# --- eerste start (uitrol van een nieuw cluster) ------------------------------
+# ClusterForge doet dit zelf na een uitrol (first_start in de template):
+# mag drukt af waarom het niet vanzelf mag, zonder argument start het nieuwe
+# platform, en klaar slaagt pas als de app op het VIP antwoordt.
+eerste_start() {
+  single=/opt/platform/data/platform/platform.db
+  case "${1:-}" in
+    mag)
+      [ -f "$ACTIVE_LOCAL" ] && return 0
+      [ -f "$single" ] && echo "hier staat een single van het platform ($single). Neem die over met platform-ctl.sh overstap proef en daarna platform-ctl.sh overstap echt; het nieuwe platform start pas dan."
+      return 0
+      ;;
+    klaar)
+      for p in /health/ready /health; do
+        code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 "http://$VIP$p" 2>/dev/null)
+        [ "$code" = 200 ] && { echo "http://$VIP$p antwoordt"; return 0; }
+        [ "$code" = 404 ] || break
+      done
+      echo "http://$VIP$p antwoordt nog niet (http $code)"
+      return 1
+      ;;
+    '')
+      # De mount wacht op de filer, en die op PostgreSQL, dat er net pas is.
+      i=0
+      until gemount; do
+        i=$((i + 1))
+        [ "$i" -le 60 ] || fail "$DATA is na 5 minuten nog niet gemount (journalctl -u cf-platform-mount -u cf-seaweedfs)"
+        sleep 5
+      done
+      # Een hervatte uitrol: al gestart.
+      fuse test -f "$ACTIVE" && { overgestapt; echo "het platform is al gestart op $(fuse cat "$ACTIVE")"; return 0; }
+      overstap nieuw
+      ;;
+    *) fail "gebruik: $0 eerste-start [mag|klaar]" ;;
+  esac
+}
 
 # --- back-up ---------------------------------------------------------------
 # Een back-up van de database van het platform (pg_dump -Fc via het VIP van de
@@ -1065,6 +1115,12 @@ sleutels_klaar() {
 # krijgt 10001. Elke start op de VIP-node (up), en met de hand.
 mappen() {
   gemount || { echo "$DATA is niet gemount, of de mount antwoordt niet" >&2; return 1; }
+  # De map zelf eerst: SeaweedFS geeft de wortel na elke mount aan root, en
+  # dan kan het platform (en mkdir hieronder) er niets in maken.
+  if [ "$(fuse stat -c %u:%g -- "$DATA")" != 10001:10001 ]; then
+    fuse chown 10001:10001 "$DATA" || { echo "kon de eigenaar van $DATA niet zetten" >&2; return 1; }
+    echo "$DATA: eigenaar 10001"
+  fi
   set -- arr
   if arr_on; then set -- "$@" arr/qbittorrent arr/prowlarr; fi
   if lidarr_on; then set -- "$@" arr/lidarr import import/lidarr; fi
@@ -2528,12 +2584,16 @@ case "${1:-}" in
     if arr_on; then arr_dirs || exit 1; fi
     ;;
   compose) shift; compose "$@" ;;
+  eerste-start)
+    shift
+    eerste_start "$@"
+    ;;
   overstap)
     shift
     overstap "$@"
     ;;
   *)
-    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|virusscan|geo|replicatie|mapregels|sleutels-klaar|compose|overstap (proef|echt|nieuw)|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen|camera-koppel|ai-koppel|webfilter|printserver" >&2
+    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|virusscan|geo|replicatie|mapregels|sleutels-klaar|compose|overstap (proef|echt|nieuw)|eerste-start|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen|camera-koppel|ai-koppel|webfilter|printserver" >&2
     exit 2
     ;;
 esac

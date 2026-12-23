@@ -177,7 +177,7 @@ func (t Theme) render(protect bool, name, css, outpost string) string {
 		out = append(out, l)
 	}
 	body := strings.NewReplacer("{css}", css, "{outpost}", outpost, "{naam}", short, "{label}", label).Replace(strings.Join(out, "\n"))
-	return themeBegin + "\n" + strings.TrimSpace(body) + "\n" + themeEnd
+	return themeBegin + "\n" + clientHeaders(strings.TrimSpace(body)) + "\n" + themeEnd
 }
 
 // themeBlock geeft het themablok in een config, of leeg.

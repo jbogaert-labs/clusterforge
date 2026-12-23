@@ -180,6 +180,43 @@ services:
       interval: 5s
       retries: 10
 
+  # A dump of the database every night in ./backups. CF_BACKUP_KEEP is how
+  # many stay (0 makes none). Copy them, and .env, to another machine: see
+  # docs/backup.md.
+  backup:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: clusterforge
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PGDATABASE: clusterforge
+      KEEP: ${CF_BACKUP_KEEP:-7}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ${CF_BACKUP_DIR:-./backups}:/backups
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        cd /backups && chmod 0700 . && umask 077 || exit 1
+        while :; do
+          # Every half hour: is it past 2 am, and is there no dump of today?
+          f=clusterforge-$$(date +%Y%m%d)-nightly.dump
+          if [ "$$KEEP" -gt 0 ] && [ "$$(date +%H)" -ge 2 ] && [ ! -s "$$f" ]; then
+            if pg_dump -Fc -f nightly.part && pg_restore -l nightly.part >/dev/null; then
+              mv nightly.part "$$f" && echo "$$f made"
+              ls -1 clusterforge-*-nightly.dump | sort -r | tail -n +$$((KEEP + 1)) | while read -r old; do rm -f "./$$old"; done
+            else
+              echo "the nightly dump failed; trying again in half an hour" >&2
+            fi
+          fi
+          sleep 1800
+        done
+
   victoriametrics:
     image: victoriametrics/victoria-metrics:v1.158.0
     restart: unless-stopped

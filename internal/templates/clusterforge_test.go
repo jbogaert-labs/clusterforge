@@ -508,3 +508,26 @@ func TestRenderClusterForgeMonitoring(t *testing.T) {
 		t.Errorf("monitoring staat standaard aan: %v", off.Params["monitoring"])
 	}
 }
+
+// Restoring a dump only runs on the VIP node of a cluster in use, with a
+// dump that is there.
+func TestClusterForgeRestoreGuards(t *testing.T) {
+	n := newCFNode(t, 1)
+	dump := filepath.Join(n.dir, "cf.dump")
+	refuse := func(want string, args ...string) {
+		t.Helper()
+		out, err := n.run(append([]string{"terugzetten"}, args...)...)
+		if err == nil || !strings.Contains(out, want) {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	refuse("gebruik")
+	refuse("gebruik", dump)
+	must(t, os.WriteFile(dump, []byte("x"), 0o600))
+	refuse("VIP", dump)
+	n.touch("vip")
+	refuse("nog geen ClusterForge", dump)
+	if log, _ := os.ReadFile(filepath.Join(n.dir, "log")); strings.Contains(string(log), "stop") {
+		t.Fatalf("the server was stopped:\n%s", log)
+	}
+}

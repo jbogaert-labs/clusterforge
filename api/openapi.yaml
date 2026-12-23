@@ -25065,6 +25065,7 @@ components:
           type: string
           enum: [start, skip]
           description: "Wat er gebeurt met een node waarvan de agent niet verbonden is: start (eerst de Proxmox-gast starten en op de agent wachten) of skip (overslaan; Drift herstellen haalt hem later in). Weg: het plan kan dan niet"
+        accept_moved_tags: { type: boolean, description: "Confirms release tags that now point to another commit than at the previous apply (blocked_code tag_moved)" }
     SpecEditPlan:
       type: object
       required: [plan, hash, needs_confirmation, full_apply, blocked, blocked_code]
@@ -25078,11 +25079,24 @@ components:
         blocked: { type: string, description: "Waarom toepassen nu niet kan; leeg als het kan" }
         blocked_code:
           type: string
-          description: "render_failed, membership, dhcp_growth, agent_offline, cannot_start of all_offline; leeg als toepassen kan"
+          description: "render_failed, membership, dhcp_growth, tag_moved, agent_offline, cannot_start of all_offline; leeg als toepassen kan"
+        moved_tags:
+          type: array
+          description: "Release tags that point to another commit than at the previous apply on this cluster: moved or re-created upstream. Applying needs accept_moved_tags"
+          items: { $ref: "#/components/schemas/SpecMovedTag" }
         offline_nodes:
           type: array
           description: Nodes van het cluster waarvan de agent nu niet verbonden is
           items: { $ref: "#/components/schemas/SpecEditOfflineNode" }
+    SpecMovedTag:
+      type: object
+      required: [param, repo, tag, was, now]
+      properties:
+        param: { type: string }
+        repo: { type: string, description: "GitHub repository, owner/name" }
+        tag: { type: string }
+        was: { type: string, description: Commit at the previous apply }
+        now: { type: string, description: Commit the tag points to now }
     SpecEditOfflineNode:
       type: object
       required: [node_id, hostname, can_start]

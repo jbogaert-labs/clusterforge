@@ -118,6 +118,7 @@ var Known = map[string]Spec{
 	"cluster.deployed":                 {CategoryInventory, "Cluster uitgerold"},
 	"cluster.spec_changed":             {CategoryInventory, "Specificatie van cluster gewijzigd"},
 	"cluster.apply_snapshot_set":       {CategoryInventory, "Snapshot vóór Toepassen aan- of uitgezet"},
+	"cluster.release_tag_moved":        {CategorySecurity, "Verplaatste release-tag bevestigd"},
 	"cluster.apply_snapshot_failed":    {CategoryInventory, "Snapshot vóór Toepassen mislukt"},
 	"cluster.recovery_targets_updated": {CategoryBackups, "RTO- en RPO-doelen van cluster gewijzigd"},
 	"secret.created":                   {CategoryInventory, "Geheim van cluster opgeslagen"},

@@ -146,10 +146,14 @@ func (s *Server) selfExport(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	token := chi.URLParam(r, "token")
-	if token == "" {
-		token, _ = strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	// The export holds the master key and the database: only over TLS, on
+	// the server's own HTTPS listener or behind a trusted reverse proxy
+	// that terminated it (security review CF-08).
+	if !overTLS(r, s.cfg.TrustProxyHeaders) {
+		http.Error(w, "de export gaat alleen over HTTPS", http.StatusForbidden)
+		return
 	}
+	token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	w.Header().Set("Cache-Control", "no-store")
 	s.selfHost.ServeExport(w, r, strings.TrimSpace(token), chi.URLParam(r, "what"))
 }
@@ -167,4 +171,10 @@ func (s *Server) GetSelfMetricsImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"nodes": nodes})
+}
+
+// overTLS says whether the request came in over TLS: on the server's own
+// HTTPS listener, or through a trusted reverse proxy that terminated it.
+func overTLS(r *http.Request, trustProxy bool) bool {
+	return r.TLS != nil || (trustProxy && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"))
 }

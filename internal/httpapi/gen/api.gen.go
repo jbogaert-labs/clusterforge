@@ -23595,6 +23595,9 @@ type SpecApplied struct {
 
 // SpecApplyInput defines model for SpecApplyInput.
 type SpecApplyInput struct {
+	// AcceptMovedTags Confirms release tags that now point to another commit than at the previous apply (blocked_code tag_moved)
+	AcceptMovedTags *bool `json:"accept_moved_tags,omitempty"`
+
 	// Confirm Op prod de slug van het cluster
 	Confirm *string `json:"confirm,omitempty"`
 
@@ -23647,6 +23650,9 @@ type SpecEditForm struct {
 
 // SpecEditInput defines model for SpecEditInput.
 type SpecEditInput struct {
+	// AcceptMovedTags Confirms release tags that now point to another commit than at the previous apply (blocked_code tag_moved)
+	AcceptMovedTags *bool `json:"accept_moved_tags,omitempty"`
+
 	// Offline Wat er gebeurt met een node waarvan de agent niet verbonden is: start (eerst de Proxmox-gast starten en op de agent wachten) of skip (overslaan; Drift herstellen haalt hem later in). Weg: het plan kan dan niet
 	Offline *SpecEditInputOffline `json:"offline,omitempty"`
 
@@ -23683,7 +23689,7 @@ type SpecEditPlan struct {
 	// Blocked Waarom toepassen nu niet kan; leeg als het kan
 	Blocked string `json:"blocked"`
 
-	// BlockedCode render_failed, membership, dhcp_growth, agent_offline, cannot_start of all_offline; leeg als toepassen kan
+	// BlockedCode render_failed, membership, dhcp_growth, tag_moved, agent_offline, cannot_start of all_offline; leeg als toepassen kan
 	BlockedCode string `json:"blocked_code"`
 
 	// FullApply Een eerdere revisie is niet op alle nodes toegepast
@@ -23691,6 +23697,9 @@ type SpecEditPlan struct {
 
 	// Hash Toepassen vraagt hem terug; zo gebeurt wat je zag
 	Hash string `json:"hash"`
+
+	// MovedTags Release tags that point to another commit than at the previous apply on this cluster: moved or re-created upstream. Applying needs accept_moved_tags
+	MovedTags *[]SpecMovedTag `json:"moved_tags,omitempty"`
 
 	// NeedsConfirmation Het cluster is prod: toepassen vraagt de slug
 	NeedsConfirmation bool `json:"needs_confirmation"`
@@ -23718,6 +23727,20 @@ type SpecHistory struct {
 	// Revision Huidige revisie; 0 zonder spec
 	Revision int                             `json:"revision"`
 	Template nullable.Nullable[SpecTemplate] `json:"template"`
+}
+
+// SpecMovedTag defines model for SpecMovedTag.
+type SpecMovedTag struct {
+	// Now Commit the tag points to now
+	Now   string `json:"now"`
+	Param string `json:"param"`
+
+	// Repo GitHub repository, owner/name
+	Repo string `json:"repo"`
+	Tag  string `json:"tag"`
+
+	// Was Commit at the previous apply
+	Was string `json:"was"`
 }
 
 // SpecParam defines model for SpecParam.

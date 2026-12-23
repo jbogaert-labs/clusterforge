@@ -8,8 +8,9 @@ Instellingen → Over & updates toont de versie die draait, kijkt naar nieuwe re
 
 1. een dump van de database en een kopie van `.env` en het compose-bestand in `/root/cf-backup`,
 2. het nieuwe image en het compose-bestand van die versie ophalen,
-3. de stack herstarten en wachten op de gezondheidscontrole met de nieuwe versie,
-4. alles terugdraaien, ook de database als er migraties liepen, als de nieuwe versie niet gezond wordt.
+3. de handtekening van een release-image nakijken: het moet ondertekend zijn door de release-workflow van zijn GitHub-repository, voor precies de gehaalde digest, anders verandert er niets; de digest komt in `image-digests` naast `compose.yaml`,
+4. de stack herstarten en wachten op de gezondheidscontrole met de nieuwe versie,
+5. alles terugdraaien, ook de database als er migraties liepen, als de nieuwe versie niet gezond wordt.
 
 Dat vraagt de ClusterForge-agent op de machine waar de server draait (Nodes → Agent installeren, op die machine zelf). Zonder: gebruik de commandoregel.
 

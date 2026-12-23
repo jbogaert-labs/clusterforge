@@ -285,6 +285,16 @@ func (s *Server) CreateMonitorLink(w http.ResponseWriter, r *http.Request, templ
 	s.monitorWrite(w, r, http.StatusCreated, v, err)
 }
 
+// LinkMonitorDefaults links the shipped templates to their kind of node.
+func (s *Server) LinkMonitorDefaults(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	v, err := s.monitor.LinkDefaults(r.Context(), actor)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
 func (s *Server) DeleteMonitorLink(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	actor, ok := s.monitorAdmin(w, r)
 	if !ok {

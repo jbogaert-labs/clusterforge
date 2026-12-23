@@ -2275,7 +2275,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Apply a template to a host, a cluster or a role (admin, plugin monitoring) */
+        /** Apply a template to a host, a cluster, a role or a kind of node (admin, plugin monitoring) */
         post: operations["createMonitorLink"];
         delete?: never;
         options?: never;
@@ -2295,6 +2295,26 @@ export interface paths {
         post?: never;
         /** Remove a template link (admin, plugin monitoring) */
         delete: operations["deleteMonitorLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/default-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link the shipped templates to their kind of node (admin, plugin monitoring)
+         * @description Links every shipped template that fits a kind of node (LXC container, virtual machine, Linux on hardware, Proxmox host, Proxmox Backup Server, OPNsense) to that kind, where the link does not exist yet. Every node of the kind gets the template, also one that joins later. Returns the links that were made.
+         */
+        post: operations["linkMonitorDefaults"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -25718,13 +25738,18 @@ export interface components {
             description: string;
             enabled: boolean;
         };
-        /** @description Exactly one of host_id, cluster_id and role. */
+        /** @description Exactly one of host_id, cluster_id, role and node_kind. */
         MonLinkInput: {
             /** Format: uuid */
             host_id?: string;
             /** Format: uuid */
             cluster_id?: string;
             role?: string;
+            /**
+             * @description Every node of this kind, also one that joins later: an LXC container, a virtual machine, Linux on hardware, a Proxmox host, a Proxmox Backup Server, an OPNsense firewall or a TrueNAS server.
+             * @enum {string}
+             */
+            node_kind?: "lxc" | "vm" | "physical" | "proxmox" | "pbs" | "opnsense" | "truenas";
         };
         MonLink: {
             /** Format: uuid */
@@ -25736,7 +25761,9 @@ export interface components {
             /** Format: uuid */
             cluster_id: string | null;
             role: string | null;
-            /** @description Name of the host */
+            /** @description Kind of node the template applies to; see MonLinkInput */
+            node_kind: string | null;
+            /** @description Name of the host, cluster, role or kind of node */
             target: string;
         };
         MonHostInput: {
@@ -32577,6 +32604,28 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    linkMonitorDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new links; empty when they all existed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonLink"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     listMonitorHosts: {

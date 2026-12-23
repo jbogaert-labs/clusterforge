@@ -228,14 +228,17 @@ type TriggerInput struct {
 	Enabled            *bool    `json:"enabled"`
 }
 
-// Link applies a template to a host, a cluster or a role.
+// Link applies a template to a host, a cluster, a role or a kind of node.
 type Link struct {
 	ID         uuid.UUID  `json:"id"`
 	TemplateID uuid.UUID  `json:"template_id"`
 	HostID     *uuid.UUID `json:"host_id"`
 	ClusterID  *uuid.UUID `json:"cluster_id"`
 	Role       *string    `json:"role"`
-	// Target is the name of the host, the cluster or the role.
+	// NodeKind is one of the kinds of kinds.go: every node of that kind,
+	// also one that joins later.
+	NodeKind *string `json:"node_kind"`
+	// Target is the name of the host, the cluster, the role or the kind.
 	Target string `json:"target"`
 }
 
@@ -244,6 +247,7 @@ type LinkInput struct {
 	HostID    *uuid.UUID `json:"host_id"`
 	ClusterID *uuid.UUID `json:"cluster_id"`
 	Role      *string    `json:"role"`
+	NodeKind  *string    `json:"node_kind"`
 }
 
 // Host is a monitored host.

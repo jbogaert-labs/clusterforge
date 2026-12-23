@@ -5241,6 +5241,39 @@ func (e MonLLDOverrideOperationsOperator) Valid() bool {
 	}
 }
 
+// Defines values for MonLinkInputNodeKind.
+const (
+	MonLinkInputNodeKindLxc      MonLinkInputNodeKind = "lxc"
+	MonLinkInputNodeKindOpnsense MonLinkInputNodeKind = "opnsense"
+	MonLinkInputNodeKindPbs      MonLinkInputNodeKind = "pbs"
+	MonLinkInputNodeKindPhysical MonLinkInputNodeKind = "physical"
+	MonLinkInputNodeKindProxmox  MonLinkInputNodeKind = "proxmox"
+	MonLinkInputNodeKindTruenas  MonLinkInputNodeKind = "truenas"
+	MonLinkInputNodeKindVm       MonLinkInputNodeKind = "vm"
+)
+
+// Valid indicates whether the value is a known member of the MonLinkInputNodeKind enum.
+func (e MonLinkInputNodeKind) Valid() bool {
+	switch e {
+	case MonLinkInputNodeKindLxc:
+		return true
+	case MonLinkInputNodeKindOpnsense:
+		return true
+	case MonLinkInputNodeKindPbs:
+		return true
+	case MonLinkInputNodeKindPhysical:
+		return true
+	case MonLinkInputNodeKindProxmox:
+		return true
+	case MonLinkInputNodeKindTruenas:
+		return true
+	case MonLinkInputNodeKindVm:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonLogRuleKind.
 const (
 	MonLogRuleKindDocker  MonLogRuleKind = "docker"
@@ -19319,19 +19352,28 @@ type MonLink struct {
 	ClusterId nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
 	HostId    nullable.Nullable[openapi_types.UUID] `json:"host_id"`
 	Id        openapi_types.UUID                    `json:"id"`
-	Role      nullable.Nullable[string]             `json:"role"`
 
-	// Target Name of the host
+	// NodeKind Kind of node the template applies to; see MonLinkInput
+	NodeKind nullable.Nullable[string] `json:"node_kind"`
+	Role     nullable.Nullable[string] `json:"role"`
+
+	// Target Name of the host, cluster, role or kind of node
 	Target     string             `json:"target"`
 	TemplateId openapi_types.UUID `json:"template_id"`
 }
 
-// MonLinkInput Exactly one of host_id, cluster_id and role.
+// MonLinkInput Exactly one of host_id, cluster_id, role and node_kind.
 type MonLinkInput struct {
 	ClusterId *openapi_types.UUID `json:"cluster_id,omitempty"`
 	HostId    *openapi_types.UUID `json:"host_id,omitempty"`
-	Role      *string             `json:"role,omitempty"`
+
+	// NodeKind Every node of this kind, also one that joins later: an LXC container, a virtual machine, Linux on hardware, a Proxmox host, a Proxmox Backup Server, an OPNsense firewall or a TrueNAS server.
+	NodeKind *MonLinkInputNodeKind `json:"node_kind,omitempty"`
+	Role     *string               `json:"role,omitempty"`
 }
+
+// MonLinkInputNodeKind Every node of this kind, also one that joins later: an LXC container, a virtual machine, Linux on hardware, a Proxmox host, a Proxmox Backup Server, an OPNsense firewall or a TrueNAS server.
+type MonLinkInputNodeKind string
 
 // MonLogCount defines model for MonLogCount.
 type MonLogCount struct {
@@ -30153,6 +30195,9 @@ type ServerInterface interface {
 	// UpdateMonitorDashboard Change a dashboard (admin, plugin monitoring)
 	// (PUT /monitor/dashboards/{dashboardId})
 	UpdateMonitorDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi_types.UUID)
+	// LinkMonitorDefaults Link the shipped templates to their kind of node (admin, plugin monitoring)
+	// (POST /monitor/default-links)
+	LinkMonitorDefaults(w http.ResponseWriter, r *http.Request)
 	// AddMonitorDevice Add a device without an agent with ping, website and/or SNMP checks, linked to the shipped templates (admin, plugin monitoring)
 	// (POST /monitor/devices)
 	AddMonitorDevice(w http.ResponseWriter, r *http.Request)
@@ -30522,7 +30567,7 @@ type ServerInterface interface {
 	// CreateMonitorItem Add an item to a template (admin, plugin monitoring)
 	// (POST /monitor/templates/{templateId}/items)
 	CreateMonitorItem(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
-	// CreateMonitorLink Apply a template to a host, a cluster or a role (admin, plugin monitoring)
+	// CreateMonitorLink Apply a template to a host, a cluster, a role or a kind of node (admin, plugin monitoring)
 	// (POST /monitor/templates/{templateId}/links)
 	CreateMonitorLink(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
 	// TestMonitorTemplate Read the items of a template on one host now and evaluate its triggers, without storing anything (admin, plugin monitoring)
@@ -34236,6 +34281,12 @@ func (_ Unimplemented) UpdateMonitorDashboard(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// LinkMonitorDefaults Link the shipped templates to their kind of node (admin, plugin monitoring)
+// (POST /monitor/default-links)
+func (_ Unimplemented) LinkMonitorDefaults(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AddMonitorDevice Add a device without an agent with ping, website and/or SNMP checks, linked to the shipped templates (admin, plugin monitoring)
 // (POST /monitor/devices)
 func (_ Unimplemented) AddMonitorDevice(w http.ResponseWriter, r *http.Request) {
@@ -34974,7 +35025,7 @@ func (_ Unimplemented) CreateMonitorItem(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateMonitorLink Apply a template to a host, a cluster or a role (admin, plugin monitoring)
+// CreateMonitorLink Apply a template to a host, a cluster, a role or a kind of node (admin, plugin monitoring)
 // (POST /monitor/templates/{templateId}/links)
 func (_ Unimplemented) CreateMonitorLink(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -49080,6 +49131,20 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorDashboard(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// LinkMonitorDefaults operation middleware
+func (siw *ServerInterfaceWrapper) LinkMonitorDefaults(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LinkMonitorDefaults(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddMonitorDevice operation middleware
 func (siw *ServerInterfaceWrapper) AddMonitorDevice(w http.ResponseWriter, r *http.Request) {
 
@@ -59876,6 +59941,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/links/{linkId}", wrapper.DeleteMonitorLink)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/default-links", wrapper.LinkMonitorDefaults)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/hosts", wrapper.ListMonitorHosts)

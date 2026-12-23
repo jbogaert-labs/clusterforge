@@ -1,6 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Tabs } from "@/components/Tabs";
@@ -14,7 +13,7 @@ import { ClusterHealth } from "@/components/monitoring/ClusterHealth";
 import { SocStrip } from "@/components/soc/SocStrip";
 import { FleetRiskCard } from "@/components/risk/Risk";
 import { Alert, Card, PageHeader } from "@/components/ui";
-import { api } from "@/lib/api/client";
+import { useHealth } from "@/lib/version";
 import { useAuditRecent } from "@/lib/audit";
 import { useMe } from "@/lib/auth";
 import { useClusters, useNodes } from "@/lib/inventory";
@@ -23,11 +22,7 @@ import { tr } from "@/lib/tr";
 export default function OverviewPage() {
   const me = useMe();
   const isAdmin = me.data?.user.role === "admin";
-  const health = useQuery({
-    queryKey: ["health"],
-    queryFn: async () => (await api.GET("/health")).data,
-    refetchInterval: 30_000,
-  });
+  const health = useHealth();
   const clusters = useClusters();
   const nodes = useNodes(true);
   const events = useAuditRecent({}, 20, isAdmin);

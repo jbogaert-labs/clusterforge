@@ -71,6 +71,7 @@ func (s *Server) DownloadAuditArchive(w http.ResponseWriter, r *http.Request, mo
 		s.internalError(w, r, err)
 		return
 	}
+	allowSlowDownload(w)
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Content-Disposition", `attachment; filename="clusterforge-logboek-`+month+`.ndjson.gz"`)
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))

@@ -102,7 +102,7 @@ function ContentView({ srv }: { srv: PbsServer }) {
             <Select id="c-ns" value={ns} onChange={(e) => setParam("ns", e.target.value)}>
               {(nss.data ?? [{ ns: "" }]).map((n) => (
                 <option key={n.ns} value={n.ns}>
-                  {n.ns || "(hoofd)"}
+                  {n.ns || tr("p.pbs.inhoud.root")}
                 </option>
               ))}
             </Select>
@@ -185,7 +185,7 @@ function ContentView({ srv }: { srv: PbsServer }) {
           intro={tr("p.pbs.inhoud.een_namespace_scheidt_back_ups")}
           fields={[
             { key: "name", label: tr("common.naam"), required: true, placeholder: tr("common.prod") },
-            { key: "parent", label: tr("p.pbs.inhoud.onder"), type: "select", options: (nss.data ?? [{ ns: "" }]).map((n) => ({ value: n.ns, label: n.ns || "(hoofd)" })) },
+            { key: "parent", label: tr("p.pbs.inhoud.onder"), type: "select", options: (nss.data ?? [{ ns: "" }]).map((n) => ({ value: n.ns, label: n.ns || tr("p.pbs.inhoud.root") })) },
           ]}
           initial={{ parent: ns }}
           method="create"

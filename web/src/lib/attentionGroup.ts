@@ -84,7 +84,7 @@ export function attentionText(
   const red = items.filter((i) => i.tone === "red");
   const rest = items.filter((i) => i.tone !== "red");
   const line = (it: AttentionItem) => {
-    const parts = [`${it.tone === "red" ? "[ROOD]" : "[ORANJE]"} ${it.title}`];
+    const parts = [`${it.tone === "red" ? tr("l.attentiongroup.red") : tr("l.attentiongroup.orange")} ${it.title}`];
     if (it.detail) parts.push(`  ${it.detail}`);
     const extra: string[] = [];
     if (it.since)

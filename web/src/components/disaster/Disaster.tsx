@@ -264,8 +264,8 @@ function StartDialog({ s, onClose }: { s: DisasterScenario; onClose: () => void 
           <>
             <p>
               {s.kind === "sequence"
-                ? tr("c.disaster.disaster.een_reeks_van_op", { count: p.steps.length, v: p.steps.length === 1 ? "stap" : "stappen", list: list(targetNames(p.targets)) || "niets" })
-                : `${p.description}: ${list(targetNames(p.targets)) || "niets"}`}
+                ? tr("c.disaster.disaster.een_reeks_van_op", { count: p.steps.length, v: tr(p.steps.length === 1 ? "common.f.step_word" : "common.f.steps_word"), list: list(targetNames(p.targets)) || tr("common.niets") })
+                : `${p.description}: ${list(targetNames(p.targets)) || tr("common.niets")}`}
               {tr("c.disaster.disaster.de_storing_duurt_daarna_zet", { duration: duration(s.fault_seconds), duration2: duration(s.recovery_seconds) })}</p>
             {p.steps.length > 0 && <StepList steps={p.steps} />}
             <div>
@@ -1020,7 +1020,7 @@ export function DisasterReportView({ run, d }: { run: TestRun; d: DisasterReport
             {d.kind === "sequence" ? (
               <StepList steps={d.steps} report />
             ) : (
-              `${d.description}: ${list(targetNames(d.targets)) || "niets"}`
+              `${d.description}: ${list(targetNames(d.targets)) || tr("common.niets")}`
             )}
             {d.skipped.length > 0 && <span className="block text-xs text-slate-500">{tr("c.disaster.disaster.bleven_aan")}{" "}{list(d.skipped)}</span>}
           </dd>
@@ -1221,7 +1221,7 @@ function DisasterTimeline({ run, d }: { run: TestRun; d: DisasterReport }) {
                     key={i}
                     className={cx("absolute inset-y-0", s.ok ? "bg-emerald-500" : "bg-red-500")}
                     style={{ left: pct(s.from_ms), width: `calc(${pct(s.to_ms - s.from_ms)} + 1px)` }}
-                    title={tr("c.disaster.disaster.van_tot", { v: s.ok ? "Bereikbaar" : "Onbereikbaar", seconds: seconds(s.from_ms), seconds2: seconds(s.to_ms) })}
+                    title={tr("c.disaster.disaster.van_tot", { v: s.ok ? tr("common.bereikbaar") : tr("p.home.onbereikbaar"), seconds: seconds(s.from_ms), seconds2: seconds(s.to_ms) })}
                   />
                 ))}
               </div>

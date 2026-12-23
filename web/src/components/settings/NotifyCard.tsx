@@ -95,7 +95,7 @@ function RecentLine({ recent }: { recent?: Recent }) {
       {recent.map((d, i) => (
         <span
           key={i}
-          title={`${new Date(d.at).toLocaleString(fmtLocale())}: ${d.test ? "test" : d.event || "overzicht"}, ${d.ok ? "aangekomen" : "mislukt"}`}
+          title={`${new Date(d.at).toLocaleString(fmtLocale())}: ${d.test ? "test" : d.event || tr("p.opnsense.ha.overzicht")}, ${d.ok ? tr("c.settings.notifycard.aangekomen") : tr("common.mislukt")}`}
           className={`inline-block h-2.5 w-2.5 rounded-full ${d.ok ? "bg-emerald-500" : "bg-red-500"}`}
         />
       ))}

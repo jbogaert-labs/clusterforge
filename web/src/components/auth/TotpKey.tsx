@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { copyText } from "@/lib/clipboard";
 import { tr } from "@/lib/tr";
 
 // TotpKey: the key of a new two-factor setup, to type in by hand, with a
@@ -17,13 +18,9 @@ export function TotpKey({ secret, url }: { secret: string; url: string }) {
           type="button"
           className="shrink-0 rounded px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700"
           onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(secret);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            } catch {
-              // No clipboard (http without TLS): selecting and copying still works.
-            }
+            if (!(await copyText(secret))) return;
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
           }}
         >
           {copied ? tr("c.auth.accountrecovery.gekopieerd") : tr("c.auth.accountrecovery.kopieer")}

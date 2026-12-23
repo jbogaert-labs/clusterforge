@@ -1,13 +1,13 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, unwrap } from "@/lib/api/client";
 import { meQueryKey, useMe } from "@/lib/auth";
 import { localizeNav } from "@/lib/nav";
-import { dictionaries, initialLocale, setCurrentLocale, storageKey, translate, type Vars } from "@/lib/tr";
+import { dictionaries, initialLocale, isLocale, loadDictionary, setCurrentLocale, storageKey, translate, type Vars } from "@/lib/tr";
 
-export { dictionaries, tr, translate, type Vars } from "@/lib/tr";
+export { tr, translate, type Vars } from "@/lib/tr";
 
 // Meertaligheid. Elke tekst staat in een vertaalbestand
 // (src/locales/<taal>.json, platte sleutels); de code gebruikt alleen
@@ -47,9 +47,8 @@ export function useLocale(): string {
   const pub = usePublicLocale(me === null).data;
   const l = me ? (me.locale ?? me.default_locale) : pub?.default_locale;
   const chosen = l ?? stored() ?? "en";
-  return dictionaries[chosen] ? chosen : "en";
+  return isLocale(chosen) ? chosen : "en";
 }
-
 
 // useT geeft t(sleutel, variabelen) in de taal van deze gebruiker.
 export function useT(): (key: string, vars?: Vars) => string {
@@ -72,6 +71,7 @@ export function useLocaleSync(): string {
   const locale = useLocale();
   setCurrentLocale(locale);
   localizeNav((k) => dictionaries[locale]?.[k]);
+  const [, setLoaded] = useState("");
   useEffect(() => {
     document.documentElement.lang = locale;
     let saved = false;
@@ -84,7 +84,9 @@ export function useLocaleSync(): string {
     // Teksten die al bij het laden berekend zijn, staan nog in de oude
     // taal: één keer herladen (alleen als de keuze bewaard is, anders zou
     // het blijven herladen).
-    if (saved && locale !== initialLocale) window.location.reload();
+    if (locale === initialLocale) return;
+    if (saved) window.location.reload();
+    else void loadDictionary(locale).then(() => setLoaded(locale));
   }, [locale]);
   return locale;
 }

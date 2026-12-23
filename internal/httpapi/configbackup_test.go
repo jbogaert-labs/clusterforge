@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -48,6 +49,17 @@ func TestConfigBackupAPI(t *testing.T) {
 	}
 	if s := c.do("PUT", "/api/v1/config-backups/nodes/"+id, map[string]any{"enabled": false, "extra_paths": []string{"/etc/wireguard"}}, nil); s != 200 {
 		t.Fatalf("node bewaren: %d", s)
+	}
+	// A config.xml or a config file is often larger than the normal 1 MB: it
+	// must get past the size limit, to the check that follows.
+	big := strings.Repeat("x", 2<<20)
+	var tooBig apiErr
+	if s := c.do("POST", "/api/v1/config-backups/opnsense/00000000-0000-0000-0000-000000000001/import", map[string]any{"data": big}, &tooBig); s < 400 || tooBig.Code == "bad_request" {
+		t.Fatalf("import of 2 MB: %d %+v", s, tooBig)
+	}
+	tooBig = apiErr{}
+	if s := c.do("POST", "/api/v1/config-files/nodes/"+id+"/write", map[string]any{"path": "/etc/hosts", "content": big, "expect_sha256": "none"}, &tooBig); s < 400 || tooBig.Code == "bad_request" {
+		t.Fatalf("write of 2 MB: %d %+v", s, tooBig)
 	}
 	// Terugzetten zonder code: geweigerd.
 	if s := c.do("POST", "/api/v1/config-backups/versions/00000000-0000-0000-0000-000000000001/restore", map[string]any{"paths": []string{"/etc/hosts"}}, nil); s < 400 || s == 404 {

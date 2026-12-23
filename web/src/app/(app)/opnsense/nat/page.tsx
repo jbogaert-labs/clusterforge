@@ -219,7 +219,7 @@ function SectionCard({ n, s, admin, onChange }: { n: OpnFirewall; s: Section; ad
                               onClick={() =>
                                 onChange({
                                   calls: [{ path: `firewall/${s.ctrl}/toggleRule/${r.uuid}/${on(r) ? 0 : 1}` }],
-                                  before: say(`${name(r)} ${on(r) ? "uitzetten" : "aanzetten"}.`),
+                                  before: say(`${name(r)} ${on(r) ? tr("common.uitzetten_2") : tr("common.aanzetten_2")}.`),
                                 })
                               }
                             >

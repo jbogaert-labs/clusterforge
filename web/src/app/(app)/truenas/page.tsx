@@ -274,7 +274,7 @@ function AlertsCard({ alerts, admin, runner }: { alerts: TNAlert[]; admin: boole
   const open = alerts.filter((a) => !a.dismissed);
   const dismissed = alerts.length - open.length;
   return (
-    <Card title={`Meldingen${open.length ? ` · ${open.length}` : ""}`}>
+    <Card title={`${tr("common.meldingen")}${open.length ? ` · ${open.length}` : ""}`}>
       {open.length === 0 ? (
         <p className="text-sm text-slate-500">{tr("p.truenas.geen_open_meldingen")}{dismissed ? ` (${dismissed} weggeklikt)` : ""}.</p>
       ) : (

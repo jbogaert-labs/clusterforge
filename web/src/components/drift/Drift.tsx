@@ -221,7 +221,7 @@ function DriftCard({
 
 function itemsText(it: NonNullable<DriftSource["items"]>) {
   const parts = [
-    it.packages.length > 0 && `${it.packages.length} ${it.packages.length === 1 ? "pakket" : "pakketten"}`,
+    it.packages.length > 0 && tr(it.packages.length === 1 ? "common.f.one_package" : "common.f.n_packages", { n: it.packages.length }),
     it.services.length > 0 && `${it.services.length} ${it.services.length === 1 ? "service" : "services"}`,
     it.files.length > 0 && (it.files.length === 1 ? tr("c.drift.drift.een_bestand_map") : tr("c.drift.drift.n_bestanden_mappen", { count: it.files.length })),
   ].filter(Boolean);

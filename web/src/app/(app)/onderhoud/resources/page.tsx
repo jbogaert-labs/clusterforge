@@ -36,7 +36,7 @@ const kindNames: Record<ResourceProposal["kind"], string> = {
 };
 
 const levelTone = { crit: "red", warn: "amber", info: "blue" } as const;
-const levelName = { crit: "kritiek", warn: "waarschuwing", info: "tip" } as const;
+const levelName = { crit: tr("aidiag.sev.kritiek"), warn: tr("common.waarschuwing_2"), info: tr("p.soc.tip") };
 
 const fields: { key: keyof ResourceThresholds; label: string; step?: string }[] = [
   { key: "disk_pct", label: tr("p.onderhoud.resources.schijf_vol_vanaf") },
@@ -155,6 +155,7 @@ function ThresholdsCard({ admin }: { admin: boolean }) {
                   <td key={f.key} className="py-1 pr-3">
                     <Input
                       type="number"
+                      aria-label={`${env}: ${f.label}`}
                       step={f.step ?? "1"}
                       disabled={!admin}
                       value={cur[env][f.key]}

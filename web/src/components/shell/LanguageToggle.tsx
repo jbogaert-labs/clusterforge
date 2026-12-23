@@ -19,7 +19,7 @@ export function LanguageToggle() {
       onClick={() => set.mutate(next)}
       disabled={set.isPending}
       title={label}
-      aria-label={label}
+      aria-label={`${locale.toUpperCase()}: ${label}`}
       className="rounded-md px-1.5 py-1 text-xs font-semibold text-slate-600 uppercase hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800"
     >
       {locale}

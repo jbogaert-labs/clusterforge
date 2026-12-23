@@ -9,6 +9,7 @@ import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { type MonBIExport, type MonBIExportInput, monApi, useMonBIExports, useMonMutation } from "@/lib/monitor";
+import { copyText } from "@/lib/clipboard";
 import { fmtLocale, tr } from "@/lib/tr";
 
 // BI export: the read-only OData feed for Power BI and Excel, and exports
@@ -28,12 +29,7 @@ function size(n: number): string {
 }
 
 async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast(tr("p.monitor.bi_copied"), "success");
-  } catch {
-    toast(text, "info");
-  }
+  if (!(await copyText(text, tr("p.monitor.bi_copied")))) toast(text, "info");
 }
 
 export default function MonitorBIExportPage() {

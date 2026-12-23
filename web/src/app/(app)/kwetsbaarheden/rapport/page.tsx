@@ -186,8 +186,8 @@ function Stat({ label, value, tone }: { label: string; value: string | number; t
         className={cx(
           "mt-1 text-xl font-semibold tabular-nums",
           tone === "red" && "text-red-600",
-          tone === "amber" && "text-amber-600",
-          tone === "green" && "text-emerald-600",
+          tone === "amber" && "text-amber-700 dark:text-amber-400",
+          tone === "green" && "text-emerald-700 dark:text-emerald-400",
         )}
       >
         {value}

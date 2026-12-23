@@ -98,7 +98,7 @@ export function TermView({ url, onState }: { url: string; onState: (s: ConsoleSt
       ws.onmessage = (e) => term.write(new Uint8Array(e.data as ArrayBuffer));
       ws.onclose = (e) => {
         if (cancelled) return;
-        term.write("\r\n\x1b[90m[verbinding gesloten]\x1b[0m\r\n");
+        term.write(`\r\n\x1b[90m[${tr("c.pve.console.closed")}]\x1b[0m\r\n`);
         report.current({ phase: "closed", reason: e.reason || (e.wasClean ? undefined : tr("c.pve.console.de_verbinding_viel_weg")) });
       };
       cleanup.push(() => ws.close());

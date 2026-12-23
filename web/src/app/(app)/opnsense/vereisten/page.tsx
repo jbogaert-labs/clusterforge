@@ -10,6 +10,7 @@ import { useMe } from "@/lib/auth";
 import { netLines, useNetReqs, useNetReqsApply, useNetReqsIgnore, useNetSettingsSave, type NetItem, type NetSettings } from "@/lib/netreqs";
 import { readNode, type OpnCluster } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
+import { copyText } from "@/lib/clipboard";
 import { tr, fmtLocale } from "@/lib/tr";
 
 export default function OpnRequirementsPage() {
@@ -77,10 +78,7 @@ function Requirements({ c }: { c: OpnCluster }) {
           )}
           <Button
             variant="secondary"
-            onClick={() => {
-              void navigator.clipboard?.writeText(v.checklist);
-              toast(tr("p.opnsense.vereisten.checklist_gekopieerd_markdown"));
-            }}
+            onClick={() => void copyText(v.checklist, tr("p.opnsense.vereisten.checklist_gekopieerd_markdown"))}
           >
             {tr("p.opnsense.vereisten.checklist_kopieren")}</Button>
           <label className="flex items-center gap-1 text-slate-500">

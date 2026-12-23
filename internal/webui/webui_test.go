@@ -80,3 +80,39 @@ func TestGzip(t *testing.T) {
 		}
 	}
 }
+
+func TestNotModified(t *testing.T) {
+	page := "<!doctype html><title>x</title>" + strings.Repeat("<p>ClusterForge</p>", 200)
+	h := handler(fstest.MapFS{
+		"index.html": {Data: []byte(page)},
+		"login.html": {Data: []byte("<!doctype html><title>login</title>")},
+	})
+	get := func(p, enc, tag string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, p, nil)
+		req.Header.Set("Accept-Encoding", enc)
+		if tag != "" {
+			req.Header.Set("If-None-Match", tag)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	seen := map[string]bool{}
+	for _, tc := range []struct{ path, enc string }{{"/", "gzip"}, {"/", ""}, {"/login", "gzip"}} {
+		tag := get(tc.path, tc.enc, "").Header().Get("ETag")
+		if tag == "" || seen[tag] {
+			t.Fatalf("%s %q: tag %q is empty or used twice", tc.path, tc.enc, tag)
+		}
+		seen[tag] = true
+		for _, sent := range []string{tag, `"old", W/` + tag} {
+			rec := get(tc.path, tc.enc, sent)
+			if rec.Code != http.StatusNotModified || rec.Body.Len() != 0 || rec.Header().Get("ETag") != tag ||
+				rec.Header().Get("Content-Security-Policy") == "" {
+				t.Fatalf("%s %q with %s: %d, %d bytes, %v", tc.path, tc.enc, sent, rec.Code, rec.Body.Len(), rec.Header())
+			}
+		}
+		if rec := get(tc.path, tc.enc, `"old"`); rec.Code != http.StatusOK || rec.Body.Len() == 0 {
+			t.Fatalf("%s %q with an old tag: %d", tc.path, tc.enc, rec.Code)
+		}
+	}
+}

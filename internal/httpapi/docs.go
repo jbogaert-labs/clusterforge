@@ -53,6 +53,7 @@ func (s *Server) DownloadDocs(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	allowSlowDownload(w)
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", `attachment; filename="clusterforge-documentatie.zip"`)
 	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))

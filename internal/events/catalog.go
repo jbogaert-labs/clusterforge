@@ -327,6 +327,7 @@ var Known = map[string]Spec{
 	"clusterforge.move_started":          {CategoryJobs, "ClusterForge verhuizen naar het eigen cluster gestart"},
 	"clusterforge.moved":                 {CategoryJobs, "ClusterForge verhuisd naar het eigen cluster"},
 	"clusterforge.move_failed":           {CategoryJobs, "ClusterForge verhuizen mislukt"},
+	"clusterforge.server_behind":         {CategoryFailover, "ClusterForge-server is ouder dan zijn database"},
 	"clusterforge.standby_not_ready":     {CategoryFailover, "ClusterForge-node kan de server niet overnemen"},
 	"clusterforge.standby_ready":         {CategoryFailover, "ClusterForge-node kan de server weer overnemen"},
 	"clusterforge.standby_fixed":         {CategoryFailover, "Gefaalde ClusterForge-server op een standby gewist"},

@@ -316,7 +316,7 @@ limits_note() {
 # platform-cluster.yaml).
 # - Debian start clamd via clamav-daemon.socket: de poorten staan daarom in een
 #   drop-in van de socket, met het adres dat docker0 nu echt heeft (niet altijd
-#   172.17.0.1). De timer cf-clamd-volg kijkt elke 5 minuten of dat adres
+#   het standaardadres van Docker). De timer cf-clamd-volg kijkt elke 5 minuten of dat adres
 #   veranderde en zet de socket dan opnieuw (virusscan --volg).
 # - Geheugen: de definities nemen ±1 GB, maar bij het herladen houdt clamd de
 #   oude en de nieuwe even samen vast (gemeten 2,0 GB). Met 1,5 GB werd clamd

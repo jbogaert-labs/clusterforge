@@ -359,10 +359,6 @@ func serve() error {
 		})
 	} else if err := migrateRetry(ctx, log, pool); err != nil {
 		return err
-	} else if inDB, known, err := store.SchemaAhead(ctx, pool); err == nil && inDB > known {
-		// A newer server migrated this database: this one is older than its
-		// schema. It runs, but say so clearly.
-		log.Error("this server is older than the database schema: update it to the version of the other nodes", "schema", inDB, "known", known)
 	}
 	go roMon.Run(ctx, 5*time.Second)
 	crash.Attach(ctx, pool)
@@ -510,6 +506,7 @@ func serve() error {
 	abt.Self = self
 	loc := locale.NewService(pool)
 	go loc.Watch(ctx)
+	go self.WatchSchema(ctx, 2*time.Minute)
 	go self.WatchStandbys(ctx, 2*time.Minute, roMon.ReadOnly)
 	// Fase 10: pakketten en Docker bijwerken, en eigen commando's draaien.
 	upd := updates.NewService(pool, ev, runner, bus)

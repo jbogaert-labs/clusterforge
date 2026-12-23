@@ -120,7 +120,7 @@ var classes = map[string]Class{
 	"crashreport.settings_changed": ClassChange, "crashreport.cleared": ClassChange, "crashreport.exported": ClassInfo, "locale.default_changed": ClassChange,
 	"clusterforge.update_started": ClassInfo, "clusterforge.updated": ClassChange, "clusterforge.update_failed": ClassSymptom,
 	"clusterforge.move_started": ClassInfo, "clusterforge.moved": ClassChange, "clusterforge.move_failed": ClassSymptom,
-	"clusterforge.standby_not_ready": ClassSymptom, "clusterforge.standby_ready": ClassChange, "clusterforge.standby_fixed": ClassChange,
+	"clusterforge.server_behind": ClassSymptom, "clusterforge.standby_not_ready": ClassSymptom, "clusterforge.standby_ready": ClassChange, "clusterforge.standby_fixed": ClassChange,
 	"clusterforge.standby_image_aligned": ClassChange, "clusterforge.standby_image_failed": ClassSymptom,
 	"settings.agent_endpoints": ClassChange, "node.agent_reconfigured": ClassChange, "node.agent_reconfigure_failed": ClassInfo,
 	"agent.revoked": ClassChange, "enrollment_token.created": ClassInfo, "enrollment_token.deleted": ClassInfo,

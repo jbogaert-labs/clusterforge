@@ -511,7 +511,12 @@ func (r *Runner) runOne(ctx context.Context) bool {
 	if r.Paused != nil && r.Paused() {
 		return false
 	}
-	j, err := r.q.ClaimJob(ctx)
+	// The claim is not cut off when the server stops: a cancelled query can
+	// still commit on the database, and the task would then stay "running"
+	// without anyone running it until its heartbeat counts as stale.
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	j, err := r.q.ClaimJob(cctx)
+	cancel()
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false
 	}
@@ -522,6 +527,11 @@ func (r *Runner) runOne(ctx context.Context) bool {
 		if ctx.Err() == nil {
 			r.log.Error("fetching a task", "err", err)
 		}
+		return false
+	}
+	if ctx.Err() != nil {
+		// The server stopped during the claim: give the task back at once.
+		r.unclaim(j)
 		return false
 	}
 	// Er kan meer werk liggen; een andere worker mag meekijken.
@@ -548,12 +558,19 @@ func (r *Runner) RunChild(id uuid.UUID) {
 	// Onder het slot, zodat Run niet al klaar is met wachten.
 	r.children.Add(1)
 	r.mu.Unlock()
-	j, err := r.q.ClaimJobByID(ctx, id)
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	j, err := r.q.ClaimJobByID(cctx, id)
+	cancel()
 	if err != nil {
 		r.children.Done()
 		if !errors.Is(err, pgx.ErrNoRows) && !store.IsReadOnly(err) && ctx.Err() == nil {
 			r.log.Error("fetching a child task", "job", id, "err", err)
 		}
+		return
+	}
+	if ctx.Err() != nil {
+		r.children.Done()
+		r.unclaim(j)
 		return
 	}
 	go func() {
@@ -671,6 +688,14 @@ func (r *Runner) heartbeat(ctx context.Context, j store.Job, cancel context.Canc
 		case cancelRequested:
 			cancel(ErrCanceled)
 		}
+	}
+}
+
+func (r *Runner) unclaim(j store.Job) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := r.q.UnclaimJob(ctx, store.UnclaimJobParams{ID: j.ID, Attempts: j.Attempts}); err != nil {
+		r.log.Error("giving a task back to the queue", "job", j.ID, "err", err)
 	}
 }
 

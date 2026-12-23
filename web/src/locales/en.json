@@ -13896,7 +13896,7 @@
   "p.monitor.subnet_add_hosts": "Add as host automatically",
   "p.monitor.subnet_add_hosts_hint": "New devices become hosts with ping (and SNMP when it answers)",
   "p.monitor.subnet_disable_after": "Disable after (days gone)",
-  "p.monitor.subnet_disable_after_hint": "Added hosts that stay silent this long are disabled; 0 = never",
+  "p.monitor.subnet_disable_after_hint": "Hosts this rule added itself that stay silent this long are switched off, and back on when they answer again. Existing hosts it only linked, and hosts you switched on or off yourself, stay as they are. 0 = never",
   "p.monitor.subnet_enabled": "Enabled",
   "p.monitor.subnet_checks": "Checks",
   "p.monitor.subnet_found": "Found",
@@ -14144,5 +14144,8 @@
   "c.settings.storagecard.dagen": "{n} days",
   "c.settings.storagecard.laatste_ronde": "Last cleanup on {date}: {n} tasks.",
   "c.settings.storagecard.nog_geen_ronde": "Not cleaned up yet; this happens every 6 hours.",
-  "c.settings.storagecard.opgeslagen": "Saved."
+  "c.settings.storagecard.opgeslagen": "Saved.",
+  "p.monitor.subnet_snmp_v2_warning": "SNMP v1 and v2c send the community unencrypted to every address in the range, including devices you do not know. Choose SNMP v3 if your devices support it.",
+  "p.monitor.subnet_snmp_v3": "3 (recommended)",
+  "p.monitor.proxy_shared_risk": "While the shared token is allowed, anyone who holds it can pose as any proxy without its own key and receive its checks. Proxies with their own key are shielded from it. Turn the token off once every proxy has its own key."
 }

@@ -553,6 +553,7 @@ func serve() error {
 	}
 	bus.SetProxyAuth(mon.ProxyAuth)
 	bus.SetProxyKeyAuth(mon.ProxyKeyAuth)
+	bus.SetProxyKeyed(mon.KeyedProxies)
 	bus.SetProxyEnrollAuth(mon.ProxyEnrollAuth)
 	mon.SetDisconnectKey(bus.Disconnect)
 	mon.SetDisconnectShared(bus.DisconnectSharedProxies)

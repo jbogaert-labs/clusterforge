@@ -11524,5 +11524,12 @@
 "ongeldige JSON: een tekst bevat een NUL-teken": "invalid JSON: a text contains a NUL character",
 "Oude afgeronde taken opgeruimd": "Old finished tasks removed",
 "Bewaartermijn van taken gewijzigd": "Task retention changed",
-"bewaar taken 0 (altijd) of tussen 7 en 3650 dagen": "keep tasks 0 (always) or between 7 and 3650 days"
+"bewaar taken 0 (altijd) of tussen 7 en 3650 dagen": "keep tasks 0 (always) or between 7 and 3650 days",
+"Monitoring: subnetregel zette een host uit of aan": "Monitoring: subnet rule switched a host off or on",
+"Subnetregel %s zette host %s (%s) weer aan: het adres antwoordt opnieuw": "Subnet rule %s switched host %s (%s) back on: the address answers again",
+"Subnetregel %s zette host %s (%s) uit: %s dagen geen antwoord": "Subnet rule %s switched host %s (%s) off: no answer for %s days",
+"er lopen al te veel zware opvragingen tegelijk; probeer het zo opnieuw": "too many heavy requests are already running; try again shortly",
+"de configuratie is groter dan %d MiB: importeer in delen": "the configuration is larger than %d MiB: import it in parts",
+"regel %d: meer dan %d templates in use": "line %d: more than %d templates in use",
+"regel %d: %s wordt na overerving langer dan %d KiB": "line %d: %s grows longer than %d KiB through inheritance"
 }

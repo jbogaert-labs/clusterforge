@@ -14,7 +14,13 @@ import (
 var (
 	powershellNames = []string{"pwsh"}
 	pythonNames     = []string{"python3"}
+	nodeNames       = []string{"node"}
 )
+
+func lookInterpreter(name string) (string, error) { return exec.LookPath(name) }
+
+// scriptWorkDir is the working directory of scripts.
+func scriptWorkDir() (string, error) { return os.TempDir(), nil }
 
 const shellScripts = true
 

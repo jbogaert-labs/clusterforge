@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
@@ -22,7 +23,7 @@ func (s *Server) AnalyzeMonitor(w http.ResponseWriter, r *http.Request) {
 		s.monitorError(w, r, err)
 		return
 	}
-	v, err := s.monitor.Analyze(r.Context(), sc, in)
+	v, err := s.monitor.Analyze(monitorCaller(r), sc, in)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
 
@@ -39,7 +40,7 @@ func (s *Server) CorrelateMonitor(w http.ResponseWriter, r *http.Request) {
 		s.monitorError(w, r, err)
 		return
 	}
-	v, err := s.monitor.Correlate(r.Context(), sc, in)
+	v, err := s.monitor.Correlate(monitorCaller(r), sc, in)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
 
@@ -59,7 +60,7 @@ func (s *Server) ListMonitorRelatedProblems(w http.ResponseWriter, r *http.Reque
 	if params.Window != nil {
 		window = *params.Window
 	}
-	v, err := s.monitor.RelatedProblems(r.Context(), sc, rng, window)
+	v, err := s.monitor.RelatedProblems(monitorCaller(r), sc, rng, window)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
 
@@ -74,4 +75,11 @@ func (s *Server) GetMonitorMap3D(w http.ResponseWriter, r *http.Request) {
 	}
 	v, err := s.monitor.Map3D(r.Context(), sc)
 	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
+// monitorCaller tags the request with the signed-in user, so heavy reads
+// are limited per user.
+func monitorCaller(r *http.Request) context.Context {
+	p, _ := principalFrom(r.Context())
+	return monitor.WithCaller(r.Context(), "user:"+p.User.ID.String())
 }

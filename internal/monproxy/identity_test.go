@@ -59,6 +59,7 @@ func newKeyEnv(t *testing.T) *keyEnv {
 	}
 	bus.SetProxyAuth(mon.ProxyAuth)
 	bus.SetProxyKeyAuth(mon.ProxyKeyAuth)
+	bus.SetProxyKeyed(mon.KeyedProxies)
 	bus.SetProxyEnrollAuth(mon.ProxyEnrollAuth)
 	mon.SetDisconnectKey(bus.Disconnect)
 	mon.SetDisconnectShared(bus.DisconnectSharedProxies)
@@ -207,6 +208,42 @@ func TestProxyKeyApprovalAndRights(t *testing.T) {
 	if err := e.mon.ApproveProxyKey(e.ctx, e.admin, "px-b", pub); err != nil {
 		t.Fatal(err)
 	}
+
+	// The shared token can no longer speak for a proxy with its own key,
+	// but still for a proxy without one (security review CF-33).
+	tok, _, err := readSecrets(e.ctx, os.Getenv("CF_TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sharedViolations := make(chan string, 8)
+	shared, err := nats.Connect(e.url, nats.Token(tok), nats.Secure(conf), nats.CustomInboxPrefix(agentbus.ProxyInbox),
+		nats.ErrorHandler(func(_ *nats.Conn, _ *nats.Subscription, err error) { sharedViolations <- err.Error() }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := shared.Publish(monitor.SubjectProxyHello("px-b"), []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case v := <-sharedViolations:
+		if !strings.Contains(strings.ToLower(v), "permissions violation") {
+			t.Fatal(v)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("shared token published for a proxy with its own key")
+	}
+	if err := shared.Publish(monitor.SubjectProxyHello("px-legacy"), []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
+	if err := shared.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case v := <-sharedViolations:
+		t.Fatalf("shared token refused for a proxy without a key: %s", v)
+	case <-time.After(500 * time.Millisecond):
+	}
+	shared.Close()
 
 	// Rights: own subjects yes, another proxy's checks and the shared
 	// subjects no.

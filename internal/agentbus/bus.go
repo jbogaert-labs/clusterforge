@@ -79,6 +79,9 @@ type Bus struct {
 	proxyAuth atomic.Pointer[ProxyAuthFunc]
 	// proxyKeyAuth checks the own key of a monitoring proxy; nil refuses.
 	proxyKeyAuth atomic.Pointer[ProxyKeyAuthFunc]
+	// proxyKeyed lists the proxies with an active own key; their subjects
+	// are closed to the shared token.
+	proxyKeyed atomic.Pointer[func() []string]
 	// proxyEnrollAuth lets a new proxy key in to hand in an enrollment
 	// code, and nothing else; nil refuses.
 	proxyEnrollAuth atomic.Pointer[ProxyEnrollAuthFunc]
@@ -98,6 +101,9 @@ type ProxyKeyAuthFunc func(nkey, connName, remote string) (string, bool)
 // SetProxyKeyAuth sets who checks the key of a monitoring proxy that has
 // its own key (security review CF-06).
 func (b *Bus) SetProxyKeyAuth(fn ProxyKeyAuthFunc) { b.proxyKeyAuth.Store(&fn) }
+
+// SetProxyKeyed sets who lists the proxies with an active own key.
+func (b *Bus) SetProxyKeyed(fn func() []string) { b.proxyKeyed.Store(&fn) }
 
 // ProxyEnrollAuthFunc gives the proxy name for an enroll-only connection of
 // an unknown key (connection name "cf-monproxy-enroll <name>").
@@ -159,10 +165,18 @@ func proxyKeyPermissions(name string) *server.Permissions {
 	}
 }
 
-func proxyPermissions() *server.Permissions {
+// proxyPermissions are the rights of a proxy with the shared token. The
+// subjects of proxies that have their own active key are denied, so the
+// shared token cannot speak for them nor read what is meant for them.
+// The list is taken when the connection is made.
+func proxyPermissions(keyed []string) *server.Permissions {
+	var deny []string
+	for _, name := range keyed {
+		deny = append(deny, ProxyPrefix+".proxy."+name+".>", ProxyInbox+"."+name+".>")
+	}
 	return &server.Permissions{
-		Publish:   &server.SubjectPermission{Allow: []string{ProxyPrefix + ".>"}},
-		Subscribe: &server.SubjectPermission{Allow: []string{ProxyPrefix + ".>", ProxyInbox + ".>"}},
+		Publish:   &server.SubjectPermission{Allow: []string{ProxyPrefix + ".>"}, Deny: deny},
+		Subscribe: &server.SubjectPermission{Allow: []string{ProxyPrefix + ".>", ProxyInbox + ".>"}, Deny: deny},
 		Response:  &server.ResponsePermission{MaxMsgs: 1, Expires: time.Minute},
 	}
 }
@@ -366,7 +380,11 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 			return true
 		}
 		if fn := b.proxyAuth.Load(); fn != nil && (*fn)(o.Token) {
-			c.RegisterUser(&server.User{Username: ProxyUser, Permissions: proxyPermissions()})
+			var keyed []string
+			if kf := b.proxyKeyed.Load(); kf != nil {
+				keyed = (*kf)()
+			}
+			c.RegisterUser(&server.User{Username: ProxyUser, Permissions: proxyPermissions(keyed)})
 			return true
 		}
 		return false

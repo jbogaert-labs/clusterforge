@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"bufio"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -52,11 +53,23 @@ type nagConfig struct {
 
 var nagKept = []string{"host", "hostgroup", "service", "command", "contact", "contactgroup"}
 
-// maxNagObjects bounds what one import reads.
-const maxNagObjects = 20000
+// Bounds of one import, so a crafted configuration cannot keep the server
+// busy: objects, input size, templates per object, inheritance depth and
+// the length of a field after inheritance.
+const (
+	maxNagObjects    = 20000
+	maxNagBytes      = 16 << 20
+	maxNagUses       = 32
+	maxNagDepth      = 20
+	maxNagFieldBytes = 64 << 10
+	maxNagLineBytes  = 8 << 10
+)
 
 // parseNagios reads the define blocks of a Nagios object configuration.
 func parseNagios(content string) (*nagConfig, error) {
+	if len(content) > maxNagBytes {
+		return nil, invalid("de configuratie is groter dan %d MiB: importeer in delen", maxNagBytes>>20)
+	}
 	var objs []*nagObject
 	var cur *nagObject
 	sc := bufio.NewScanner(strings.NewReader(content))
@@ -120,12 +133,14 @@ func parseNagios(content string) (*nagConfig, error) {
 	if len(objs) == 0 {
 		return nil, invalid("geen define-blokken gevonden: plak de objectconfiguratie van Nagios (hosts.cfg, services.cfg, commands.cfg, contacts.cfg, ...)")
 	}
-	return resolveNagios(objs), nil
+	return resolveNagios(objs)
 }
 
 // resolveNagios applies the templates ("use", "name", "register 0") and
-// sorts the objects by type.
-func resolveNagios(objs []*nagObject) *nagConfig {
+// sorts the objects by type. Every template is resolved once; a loop in
+// "use" is ignored, and too many templates or a field that grows too long
+// through additive inheritance stop the import.
+func resolveNagios(objs []*nagObject) (*nagConfig, error) {
 	tpl := map[string]map[string]*nagObject{} // type → name → template
 	for _, o := range objs {
 		if name := o.get("name"); name != "" {
@@ -135,17 +150,33 @@ func resolveNagios(objs []*nagObject) *nagConfig {
 			tpl[o.Type][name] = o
 		}
 	}
-	var resolve func(o *nagObject, depth int) map[string]string
-	resolve = func(o *nagObject, depth int) map[string]string {
+	done := map[*nagObject]map[string]string{}
+	busy := map[*nagObject]bool{}
+	var resolve func(o *nagObject, depth int) (map[string]string, error)
+	resolve = func(o *nagObject, depth int) (map[string]string, error) {
+		if r, ok := done[o]; ok {
+			return r, nil
+		}
+		busy[o] = true
+		defer delete(busy, o)
 		out := map[string]string{}
-		if depth < 20 {
+		uses := o.list("use")
+		if len(uses) > maxNagUses {
+			return nil, invalid("regel %d: meer dan %d templates in use", o.Line, maxNagUses)
+		}
+		if depth < maxNagDepth {
 			// The templates listed first win: apply them last.
-			uses := o.list("use")
 			for i := len(uses) - 1; i >= 0; i-- {
-				if t, ok := tpl[o.Type][uses[i]]; ok && t != o {
-					for k, v := range resolve(t, depth+1) {
-						out[k] = v
-					}
+				t, ok := tpl[o.Type][uses[i]]
+				if !ok || busy[t] {
+					continue
+				}
+				fields, err := resolve(t, depth+1)
+				if err != nil {
+					return nil, err
+				}
+				for k, v := range fields {
+					out[k] = v
 				}
 			}
 		}
@@ -154,12 +185,18 @@ func resolveNagios(objs []*nagObject) *nagConfig {
 				// Additive inheritance: the template's list and this one.
 				v = out[k] + "," + strings.TrimPrefix(v, "+")
 			}
+			if len(v) > maxNagFieldBytes {
+				return nil, invalid("regel %d: %s wordt na overerving langer dan %d KiB", o.Line, k, maxNagFieldBytes>>10)
+			}
 			out[k] = v
 		}
 		delete(out, "name")
 		delete(out, "register")
 		delete(out, "use")
-		return out
+		if depth == 0 || len(uses) == 0 || depth < maxNagDepth {
+			done[o] = out
+		}
+		return out, nil
 	}
 	cfg := &nagConfig{HostGroups: map[string]*nagObject{}, Commands: map[string]string{},
 		Contacts: map[string]*nagObject{}, ContactGroups: map[string]*nagObject{}, Unsupported: map[string]int{}}
@@ -171,7 +208,11 @@ func resolveNagios(objs []*nagObject) *nagConfig {
 		if o.get("register") == "0" {
 			continue // a template only
 		}
-		r := &nagObject{Type: o.Type, Fields: resolve(o, 0), Line: o.Line}
+		fields, err := resolve(o, 0)
+		if err != nil {
+			return nil, err
+		}
+		r := &nagObject{Type: o.Type, Fields: maps.Clone(fields), Line: o.Line}
 		switch o.Type {
 		case "host":
 			if r.get("host_name") != "" {
@@ -200,7 +241,7 @@ func resolveNagios(objs []*nagObject) *nagConfig {
 		}
 	}
 	sort.SliceStable(cfg.Hosts, func(i, j int) bool { return cfg.Hosts[i].get("host_name") < cfg.Hosts[j].get("host_name") })
-	return cfg
+	return cfg, nil
 }
 
 // groupsOf gives the host groups of a host: its own hostgroups field, the

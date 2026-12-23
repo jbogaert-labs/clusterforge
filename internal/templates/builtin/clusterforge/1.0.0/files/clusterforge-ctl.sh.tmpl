@@ -475,16 +475,46 @@ dump_sql() {
   esac
 }
 
+# aside_sql puts the current tables aside: dropping them in the transaction of
+# the restore takes more locks than PostgreSQL has room for by default. A
+# user that does not own the schema can only drop its own tables.
+aside_sql() {
+  cat <<'SQL'
+DO $$ BEGIN
+  IF (SELECT pg_has_role(nspowner, 'USAGE') FROM pg_namespace WHERE nspname = 'public')
+     AND has_database_privilege(current_database(), 'CREATE') THEN
+    ALTER SCHEMA public RENAME TO clusterforge_voor_terugzetten;
+    CREATE SCHEMA public;
+  ELSE
+    DROP OWNED BY CURRENT_USER;
+  END IF;
+END $$;
+SQL
+}
+
+# drop_aside_sql removes what aside_sql put aside, each table on its own.
+drop_aside_sql() {
+  cat <<'SQL'
+SET client_min_messages = warning;
+SELECT format('DROP TABLE IF EXISTS %s CASCADE', c.oid::regclass) FROM pg_class c
+WHERE c.relnamespace = to_regnamespace('clusterforge_voor_terugzetten') AND c.relkind IN ('r', 'p') ORDER BY c.oid
+\gexec
+DROP SCHEMA IF EXISTS clusterforge_voor_terugzetten CASCADE;
+SQL
+}
+
 # restore_db puts dump $1 back in one transaction: the current tables go and
 # those of the dump come, or nothing changes. The COMMIT only follows when
 # the whole dump was read.
 restore_db() {
+  drop_aside_sql | pg >/dev/null || return 1
   out=$({
     echo 'SET client_min_messages = warning; BEGIN;'
-    empty_sql
+    aside_sql
     dump_sql "$1" && printf '%s\n' 'COMMIT;' '\echo restored'
   } | pg)
-  [ "$(echo "$out" | tail -n 1)" = restored ]
+  [ "$(echo "$out" | tail -n 1)" = restored ] || return 1
+  drop_aside_sql | pg >/dev/null || warn "de oude tabellen opruimen mislukte; dat gebeurt bij de volgende keer terugzetten"
 }
 
 terugzetten() {

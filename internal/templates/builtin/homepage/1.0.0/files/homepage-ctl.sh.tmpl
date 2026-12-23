@@ -326,17 +326,107 @@ nginx_settings() {
     grep -E '^HOMEPAGE_(NPM_IP|LAN_OPEN|LAN_NETS)=' "$CF/homepage.env"
   fi
 }
+# npm_lezen: HOMEPAGE_NPM_IP mag een lijst zijn (een NPM-paar met failover),
+# zoals install.sh ze leest: adressen, en netwerken naast die adressen. Geeft
+# per deel "ip <adres>", "net <netwerk>" of "fout <deel>".
+npm_lezen() {
+  printf '%s' "$1" | python3 -I -c '
+import ipaddress, re, sys
+for d in re.split(r"[\s,;]+", sys.stdin.read().strip()):
+    if not d:
+        continue
+    try:
+        if "/" in d:
+            print("net", ipaddress.ip_network(d, strict=False))
+        else:
+            print("ip", ipaddress.ip_address(d))
+    except ValueError:
+        print("fout", re.sub(r"[^0-9A-Za-z.:/_-]", "?", d)[:60])
+'
+}
+# npm_fout zegt wat er mis is met HOMEPAGE_NPM_IP; leeg als het in orde is.
+npm_fout() {
+  [ -n "$1" ] || return 0
+  lijst=$(npm_lezen "$1") || { echo "HOMEPAGE_NPM_IP is niet te lezen (python3 faalt)"; return 0; }
+  slecht=$(echo "$lijst" | sed -n 's/^fout //p' | tr '\n' ' ')
+  if [ -n "$slecht" ]; then
+    echo "HOMEPAGE_NPM_IP: geen geldig adres: ${slecht% }"
+  elif ! echo "$lijst" | grep -q '^ip '; then
+    echo "HOMEPAGE_NPM_IP: geen adres van Nginx Proxy Manager zelf (geef naast een netwerk ook de adressen)"
+  fi
+}
+npm_waarde() { nginx_settings | sed -n 's/^HOMEPAGE_NPM_IP=//p' | tail -n 1 | tr -d "\"'"; }
+# De parameter npm_ip in een bestaand cluster. homepage.env (gaat met de sync
+# mee) onthoudt in "# cf-npm-ip=" welke waarde van de parameter al verwerkt
+# is; alleen een nieuwe waarde gaat erin, zodat wat iemand zelf in het
+# bestand zette blijft staan. Leeg verandert niets.
+npm_verwerkt() { grep -qxF "# cf-npm-ip=$NPM_IP" "$CF/homepage.env" 2>/dev/null; }
+# npm_wacht: er staat een nieuwe waarde klaar die nog niet verwerkt is.
+npm_wacht() { [ -n "$NPM_IP" ] && [ -s "$CF/homepage.env" ] && ! npm_verwerkt && [ "$(npm_waarde)" != "$NPM_IP" ]; }
+npm_doorvoeren() {
+  [ -s "$CF/homepage.env" ] || return 0
+  npm_verwerkt && return 0
+  nu=$(npm_waarde) zet=
+  if [ -n "$NPM_IP" ] && [ "$nu" != "$NPM_IP" ]; then
+    zet=1
+    # Nog nooit verwerkt (een cluster van vóór deze regel), met een geldig
+    # adres dat na het maken met de hand gewijzigd is: dat blijft.
+    if ! grep -q '^# cf-npm-ip=' "$CF/homepage.env" && [ -n "$nu" ] && [ -z "$(npm_fout "$nu")" ] &&
+      [ "$(stat -c %Y "$CF/homepage.env")" -gt $(($(stat -c %Y "$CF/secret.key" 2>/dev/null || echo 0) + 300)) ]; then
+      zet=
+      echo "Let op: HOMEPAGE_NPM_IP is op de node zelf gewijzigd ($nu) en blijft zo; ClusterForge heeft $NPM_IP. Een volgende wijziging in ClusterForge gaat wel door." >&2
+    fi
+  fi
+  tmp_env=$CF/.homepage.env.$$
+  (
+    umask 077
+    if [ -n "$zet" ]; then
+      grep -Ev '^(HOMEPAGE_NPM_IP=|# cf-npm-ip=)' "$CF/homepage.env"
+      echo "HOMEPAGE_NPM_IP=$NPM_IP"
+    else
+      grep -v '^# cf-npm-ip=' "$CF/homepage.env"
+    fi
+    echo "# cf-npm-ip=$NPM_IP"
+  ) > "$tmp_env" && mv -f "$tmp_env" "$CF/homepage.env" || { rm -f "$tmp_env"; return 1; }
+  [ -z "$zet" ] || echo "Nginx Proxy Manager: $NPM_IP (was ${nu:-niet opgegeven})"
+  return 0
+}
 # De site, de map en de headers in een map ($1), plus de staat voor de
 # homepage ($1/staat, zoals /etc/homepage/nginx).
 nginx_render() {
   s=$(nginx_settings)
-  npm=$(echo "$s" | sed -n 's/^HOMEPAGE_NPM_IP=//p' | tail -n 1 | tr -d '"')
+  npm=$(npm_waarde)
   open=$(echo "$s" | sed -n 's/^HOMEPAGE_LAN_OPEN=//p' | tail -n 1 | tr -d '"')
   nets=$(echo "$s" | sed -n 's/^HOMEPAGE_LAN_NETS=//p' | tail -n 1 | tr -d "\"'" | tr ',' ' ')
   dicht=1 staat=dicht reden=
   case "$open" in 1 | true | yes | ja | aan) dicht=0 staat=open reden=lan-open ;; esac
-  if ! echo "$npm" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'; then
-    npm=127.0.0.1 dicht=0 staat=open reden=npm-onbekend
+  # Leeg: geen NPM opgegeven, dus open voor het LAN. Staat er iets wat geen
+  # adres is, dan blijft het dicht: alleen de leesbare adressen tellen, en
+  # anders 192.0.2.1 (bestaat nergens), en de stap in ClusterForge faalt.
+  echt="" re=""
+  if [ -z "$npm" ]; then
+    npm=127.0.0.1 echt='set_real_ip_from 127.0.0.1;' re='127\\.0\\.0\\.1' dicht=0 staat=open reden=npm-onbekend
+  else
+    fout=$(npm_fout "$npm")
+    if [ -n "$fout" ]; then
+      echo "$fout. Het LAN blijft dicht." >&2
+      [ "$dicht" = 0 ] || reden="npm-ongeldig"
+    fi
+    lijst=$(npm_lezen "$npm" | grep -v '^fout ')
+    echo "$lijst" | grep -q '^ip ' || lijst="$lijst
+ip 192.0.2.1"
+    npm=
+    # shellcheck disable=SC2046
+    set -- "$1" $(echo "$lijst" | sed -n 's/^\(ip\|net\) /\1=/p')
+    map=$1
+    shift
+    for a in "$@"; do
+      w=${a#*=}
+      echt="$echt${echt:+ }set_real_ip_from $w;" npm="$npm${npm:+,}$w"
+      case "$a" in ip=*) re="$re${re:+|}$(echo "$w" | sed 's/\./\\\\./g')" ;; esac
+    done
+    set -- "$map"
+    case "$re" in *"|"*) re="(?:$re)" ;; esac
   fi
   geo='' goed=''
   for n in $nets; do
@@ -344,10 +434,9 @@ nginx_render() {
       geo="$geo$n lan; " goed="$goed${goed:+ }$n"
     fi
   done
-  re=$(echo "$npm" | sed 's/\./\\\\./g')
-  sed "s/__NPM_IP__/$npm/" "$CODE/deploy/nginx.conf" > "$1/site" || return 1
+  sed "s#set_real_ip_from __NPM_IP__;#$echt#" "$CODE/deploy/nginx.conf" > "$1/site" || return 1
   [ -e /proc/net/if_inet6 ] || sed -i '/listen \[::\]/d' "$1/site"
-  sed "s/__NPM_IP_RE__/$re/; s/__LAN_DICHT__/$dicht/; s#__LAN_NETS__#$geo#" "$CODE/deploy/nginx-map.conf" > "$1/map" || return 1
+  sed "s#__NPM_IP_RE__#$re#; s/__LAN_DICHT__/$dicht/; s#__LAN_NETS__#$geo#" "$CODE/deploy/nginx-map.conf" > "$1/map" || return 1
   cp "$CODE/deploy/nginx-headers.conf" "$1/headers" || return 1
   : > "$1/tls"
   printf 'lan=%s\nreden=%s\nnpm=%s\nnetten=%s\n' "$staat" "$reden" "$npm" "$goed" > "$1/staat"
@@ -385,6 +474,8 @@ nginx_sync() {
 }
 nginx_ok() {
   nginx_oud_blijft && return 0
+  npm_wacht && return 1
+  [ -z "$(npm_fout "$(npm_waarde)")" ] || return 1
   tmp=$(mktemp -d) || return 1
   nginx_render "$tmp" > /dev/null 2>&1 || { rm -rf "$tmp"; return 1; }
   r=0
@@ -395,16 +486,20 @@ nginx_ok() {
 nginx_() {
   if nginx_oud_blijft; then echo "De nginx van de oude homepage blijft tot de overname."; return 0; fi
   [ -s "$CODE/deploy/nginx.conf" ] || fail "de homepage is nog niet opgehaald"
-  for pattern in __NPM_IP__ 'proxy_pass http://127.0.0.1:8000;' 'root /opt/homepage/frontend/dist;'; do
+  for pattern in 'set_real_ip_from __NPM_IP__;' 'proxy_pass http://127.0.0.1:8000;' 'root /opt/homepage/frontend/dist;'; do
     grep -qF "$pattern" "$CODE/deploy/nginx.conf" || fail "nginx-config van de homepage veranderd: '$pattern' niet gevonden"
   done
   mkdir -p "$ETC" "$NGINX/sites-enabled"
+  npm_doorvoeren || fail "npm_ip in $CF/homepage.env zetten"
   nginx_sync
   if ! nginx -t; then
     fail "nginx -t weigert de site van de homepage"
   fi
   sysctl_ enable nginx >/dev/null 2>&1
   sysctl_ reload-or-restart nginx || fail "nginx herladen"
+  # Pas nu: de site staat er al, dicht voor het LAN.
+  fout=$(npm_fout "$(npm_waarde)")
+  [ -z "$fout" ] || fail "$fout. Het LAN blijft dicht. Vul in ClusterForge bij Wijzigen het adres van Nginx Proxy Manager in (een of meer, met een komma ertussen), of pas $CF/homepage.env aan op de node met het VIP."
 }
 
 # TimescaleDB: dezelfde versie als de oude database ($CF/timescaledb, na de
@@ -503,6 +598,7 @@ nieuw_instellingen() {
       echo "# Nieuw cluster ($ME, $(date -u +%FT%TZ)); daarna gaat dit bestand met de sync naar de andere nodes."
       [ -s "$CODE/deploy/homepage.env.example" ] && grep -E '^[A-Z][A-Z0-9_]*=' "$CODE/deploy/homepage.env.example" | grep -Ev "$NOT_TAKEN"
       if [ -n "$NPM_IP" ]; then echo "HOMEPAGE_NPM_IP=$NPM_IP"; fi
+      echo "# cf-npm-ip=$NPM_IP"
     ) > "$tmp" && mv -f "$tmp" "$CF/homepage.env" || { rm -f "$tmp"; return 1; }
   fi
   return 0
@@ -586,6 +682,7 @@ voorstart() {
     cmp -s "$CF/$f" "$ETC/$f" && continue
     install -m 0640 -g homepage "$CF/$f" "$ETC/$f" 2>/dev/null || install -m 0640 "$CF/$f" "$ETC/$f" || fail "$ETC/$f"
   done
+  npm_doorvoeren || fail "npm_ip in $CF/homepage.env zetten"
   tmp=$ETC/.homepage.env.$$
   (umask 077 && settings > "$tmp") || { rm -f "$tmp"; fail "$APPENV schrijven"; }
   chgrp homepage "$tmp" 2>/dev/null

@@ -1,3 +1,4 @@
+import { tr } from "@/lib/tr";
 // De navigatie van ClusterForge, in groepen. Dezelfde lijst voedt de zijbalk,
 // het menu op mobiel, de zoekfunctie (Ctrl K) en de titel van het tabblad.
 
@@ -1347,7 +1348,7 @@ export function itemHrefs(i: NavItem): string[] {
 }
 
 export function titleFor(pathname: string): string {
-  if (pathname === "/" || pathname === "") return "Overzicht";
+  if (pathname === "/" || pathname === "") return tr("nav.Overzicht");
   const e = entryFor(pathname);
   if (!e) return "";
   const item =

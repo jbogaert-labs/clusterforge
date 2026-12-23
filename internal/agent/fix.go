@@ -384,6 +384,30 @@ func hasAuthorizedKeys(c *Collector) bool {
 	return false
 }
 
+// hasRootAuthorizedKeys: heeft root zelf een niet-lege authorized_keys?
+func hasRootAuthorizedKeys(c *Collector) bool {
+	for _, line := range strings.Split(c.read("/etc/passwd"), "\n") {
+		f := strings.Split(line, ":")
+		if len(f) < 7 || f[0] != "root" || f[5] == "" {
+			continue
+		}
+		return keysIn(c, f[5])
+	}
+	return false
+}
+
+func keysIn(c *Collector, home string) bool {
+	for _, name := range []string{"authorized_keys", "authorized_keys2"} {
+		for _, l := range strings.Split(c.read(filepath.Join(home, ".ssh", name)), "\n") {
+			l = strings.TrimSpace(l)
+			if l != "" && !strings.HasPrefix(l, "#") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (a *Agent) sshRollbackPending(ctx context.Context) bool {
 	out, _ := a.exec(ctx, "systemctl", "is-active", fixRollbackUnit+".timer")
 	return strings.TrimSpace(string(out)) == "active"
@@ -560,6 +584,15 @@ func (a *Agent) fixSSH(ctx context.Context, rules []string, after time.Duration)
 				continue
 			}
 			want[r] = list
+		case "ssh-root-login":
+			// PermitRootLogin prohibit-password locks out whoever logs in
+			// as root with a password: only with a key for root itself.
+			if !hasRootAuthorizedKeys(c) {
+				outs = append(outs, protocol.FixOutcome{Rule: r,
+					Error: "root heeft geen authorized_keys; zet eerst een sleutel voor root, anders kan wie als root met een wachtwoord inlogt niet meer binnen"})
+				continue
+			}
+			want[r] = fixSSH[r]
 		case "ssh-password-auth":
 			if !hasAuthorizedKeys(c) {
 				outs = append(outs, protocol.FixOutcome{Rule: r,

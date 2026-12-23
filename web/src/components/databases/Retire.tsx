@@ -274,7 +274,7 @@ function MovesTable({ moves }: { moves: RetireMove[] }) {
             <th className={thClass}>{tr("c.databases.retire.verhuisd")}</th>
             <th className={thClass}>{tr("common.naar")}</th>
             <th className={thClass}>{tr("c.databases.retire.oude_database")}</th>
-            <th className={thClass}>
+            <th className={`${thClass} relative`}>
               <span className="sr-only">{tr("c.databases.retire.afbouwen")}</span>
             </th>
           </tr>

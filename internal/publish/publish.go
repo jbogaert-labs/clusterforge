@@ -434,6 +434,7 @@ func (s *Service) refresh(ctx context.Context) (failed bool) {
 		failed = failed || err != nil
 		if err == nil {
 			s.raiseDesired(ctx, data)
+			s.upgradeClientHeaders(ctx, st, data)
 			s.ensureDefaultSite(ctx, st)
 		}
 		// Testlijst 3: de doelen zelf bekijken, in de achtergrond.

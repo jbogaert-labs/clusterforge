@@ -459,7 +459,11 @@ func serve() error {
 	upg.URLFix = acf
 	// Versie latest van een template (vaultx, homepage, ...) wordt bij de
 	// uitrol de nieuwste release van zijn repo bij jbogaert-labs.
-	templates.Releases = templates.NewGitHubReleases()
+	gh := templates.NewGitHubReleases()
+	templates.Releases = gh
+	// A release tag that moved upstream is confirmed before it is built
+	// (security review CF-31).
+	templates.Commits = gh
 	// Fase 45: ClusterForge werkt zichzelf bij vanuit de webinterface en
 	// verhuist naar een eigen cluster (template clusterforge).
 	self := selfhost.NewService(pool, ev, log, runner, bus, bus, box, acf)
@@ -775,6 +779,7 @@ func serve() error {
 	dnet := dockernet.NewService(ev, log, &noderun.Runner{Bus: bus}, dkr, func(ctx context.Context, h dockerhost.Host) planner.Window {
 		return upd.WindowFor(ctx, h.ClusterID, h.Environment)
 	})
+	dnet.Pool = pool
 	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, Jonas 8/12):
 	// wekelijks een read-only volume.fsck en het journal van weed mount.
 	swc := seaweedcheck.NewService(pool, ev, log, &noderun.Runner{Bus: bus})

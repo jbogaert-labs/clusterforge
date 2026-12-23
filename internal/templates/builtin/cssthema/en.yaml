@@ -1,0 +1,85 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: LookForge (HA)
+description: LookForge, the central CSS theme builder, on three or five nodes with one shared PostgreSQL (Patroni, with its own VIP on the primary) and a keepalived VIP. The API runs on every node against the same database; the worker, the own CSS files and the storage follow the VIP (a sync brings them to the other nodes every minute). An existing LookForge is taken over with cssthema-ctl.sh overnemen on that node itself, with a verified backup first, a count and checksum per table and a rollback on failure. The existing node is node 1; its PostgreSQL stays alongside as a way back.
+params:
+    auth_mode:
+        label: Sign-in on the dashboard
+        help: behouden keeps what the takeover brought; on a new cluster behouden is the same as lokaal (otherwise there is no login). geen is without login (only behind Authentik in NPM or on the LAN); lokaal is own accounts with password and MFA, which you create with the command cssthema-account; oidc is sign-in through Authentik, with the local accounts as a fallback. Changing it restarts LookForge, one node at a time.
+    auth_pass:
+        label: VRRP password
+        help: Leave empty to generate one. Keepalived uses at most 8 characters.
+    cpu:
+        label: vCPU per node
+    dashboard_host:
+        label: Host name of the dashboard (new cluster)
+        help: Such as theme.example.com. Required for a new cluster. On a takeover the settings come from the old node and this one does not apply.
+    db_password:
+        label: Password of the database user cssthema
+        help: Leave empty to generate one; you see it under Connection.
+    db_vip:
+        label: Database VIP
+        help: A second free address; it is always on the PostgreSQL primary.
+    disk:
+        label: Disk per node
+    http_toegang:
+        label: Port 80 only from
+        help: 'Comma-separated IPs or networks that may reach port 80 of LookForge (HTTP_ALLOW_FROM): the IP of Nginx Proxy Manager and the network of your PC, the ClusterForge agents and monitoring (a LAN network usually covers them). The nodes themselves are always allowed. Empty is everyone, as before. Changing it reloads nginx on every node.'
+    memory:
+        label: Memory per node
+        help: For LookForge, PostgreSQL, Redis and building the frontend (Node).
+    nieuw:
+        label: New cluster without an existing installation
+        help: Off (default) makes LookForge wait for the takeover of an existing installation and starts no node with an empty database. Only turn on if no installation exists yet.
+    nodes:
+        label: Number of nodes
+        help: Patroni needs a majority; with three, one may fail. One node (without HA) is only possible in a cluster of environment lab or test.
+    ntfy:
+        label: Meldingen via ntfy
+        help: 'On sets NTFY_URL, NTFY_TOPIC and NTFY_TOKEN below in the env of LookForge (plugin Notifications (ntfy)): only functional problems of LookForge itself (theme breaks, publication, Authentik link, error in worker or API), with a problem ID and "resolved". ClusterForge reports infrastructure (service down, backup) itself. Off leaves ntfy to the dashboard (Admin > Notifications (ntfy)). Changing it restarts LookForge, one node at a time.'
+    ntfy_token:
+        label: Token van ntfy (meldingen)
+        help: The write token of the ntfy user app-cssthema (on the mail relay cluster). Leaving it empty generates a random one that does not work, so paste the real token. It only goes into the env of LookForge, never into a notification or log.
+    ntfy_topic:
+        label: Topic van ntfy (meldingen)
+    ntfy_url:
+        label: URL van ntfy (meldingen)
+        help: The internal address of the ntfy server (the VIP of the mail relay cluster), without slash. Not the public name, so notifications also work when NPM is down.
+    oidc_admin_groups:
+        label: Authentik groups with the role admin (oidc)
+        help: Comma-separated. Empty is cssthema-admins. Whoever is in no group of a role does not get in.
+    oidc_client_id:
+        label: OIDC client ID (aanmelden via oidc)
+    oidc_client_secret:
+        label: OIDC client secret (aanmelden via oidc)
+        help: The client secret of the provider in Authentik. Leaving it empty generates a random one that does not work, so paste the one from Authentik.
+    oidc_editor_groups:
+        label: Authentik groups with the role editor (oidc)
+        help: Comma-separated. Empty is cssthema-editors.
+    oidc_issuer:
+        label: OIDC-issuer (aanmelden via oidc)
+        help: The OpenID Configuration Issuer of the provider in Authentik, such as https://auth.example.com/application/o/cssthema/ (with slash).
+    oidc_viewer_groups:
+        label: Authentik groups with the role viewer (oidc)
+        help: Comma-separated. Empty is cssthema-viewers.
+    public_base_url:
+        label: Publiek CSS-domein (nieuw cluster)
+        help: Such as https://css.example.com. Required for a new cluster. On a takeover the value comes from the old node.
+    secret_key:
+        label: Geheime sleutel (nieuw cluster)
+        help: SECRET_KEY for a new cluster. Leave empty to generate one. On a takeover the cluster takes over the key of the old node and this one does not apply.
+    taal:
+        label: Taal
+        help: The default language of LookForge, en (English) or nl (Dutch), as DEFAULT_LANGUAGE. Empty = the default of LookForge itself (English), or what a taken-over installation had. Set this way the language is fixed (Admin > Language is then read-only); every user still chooses for themselves.
+    trusted_proxies:
+        label: IP's van Nginx Proxy Manager (nieuw cluster)
+        help: 'Comma-separated IPs or networks that LookForge trusts as a proxy, such as the network of Nginx Proxy Manager and that of your PC (10.42.0.0/24, 10.42.1.0/24). Required for a new cluster: without it the dashboard refuses every request ("not in TRUSTED_PROXIES"). On a takeover the value comes from the old node.'
+    version:
+        label: LookForge version
+        help: Default latest = the newest release of github.com/jbogaert-labs/cssthema, which ClusterForge pins at rollout (every node the same, never another one by itself). Or a release tag (v0.9.3), commit or branch of that repository. When you take over an existing installation, give its commit (cat /var/lib/cssthema/geinstalleerde-commit on the old node; cssthema-ctl.sh status shows it). Another value rebuilds LookForge on every node on Apply and restarts it, one node at a time; every node first makes a backup (database, own files, commit) and does not build if that fails. Roll back with Version on the previous commit, Apply, and then the command that restores the backup from before the update.
+    vip:
+        label: VIP
+        help: The address of LookForge (http://VIP). Then point the proxy hosts in Nginx Proxy Manager (dashboard and CSS domain) to this address, port 80. Not .1 to .3 of the VLAN (gateways).
+    vrid:
+        label: VRRP-id
+        help: Unique per keepalived group in the same network. Leave empty to pick a free number.

@@ -1,8 +1,8 @@
 name: homepage
 version: 1.0.0
-title: Homepage (HA)
+title: LabBeacon (HA)
 description: >-
-  De eigen homepage (github.com/jbogaert-labs/homepage: dashboard, monitoring,
+  LabBeacon, de eigen homepage (github.com/jbogaert-labs/homepage: dashboard, monitoring,
   syslog) op drie of vijf nodes met één gedeelde PostgreSQL met TimescaleDB
   (Patroni, met een eigen VIP op de primary) en een VIP van keepalived. De
   api en de syslog-ontvanger draaien op elke node; de checks (de worker)
@@ -72,10 +72,15 @@ params:
     help: Uit (standaard) wacht de homepage op de overname van een bestaande installatie en start geen enkele node met een lege database. Aan maakt node 1 de sleutel, het setup-token en de instellingen, neemt hij de lege database in gebruik en brengt de sync ze naar de andere nodes. Het setup-token voor het eerste account toont homepage-ctl.sh status niet; lees het op node 1 in /etc/cf-homepage/setup-token.
     default: false
   - name: npm_ip
-    type: ipv4
-    label: IP van Nginx Proxy Manager (nieuw cluster)
+    type: string
+    label: IP van Nginx Proxy Manager
     optional: true
-    help: Alleen bij een nieuw cluster (HOMEPAGE_NPM_IP). Leeg laat nginx van de homepage open voor het LAN; bij een overname komt de waarde van de oude node.
+    pattern: '((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(, ?((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){0,9}'
+    help: >-
+      Alleen dit adres en de node zelf komen bij het dashboard; de rest van het LAN bereikt alleen push-monitors,
+      webhooks en /api/healthz (HOMEPAGE_NPM_IP). Draait Nginx Proxy Manager als cluster, geef dan het adres van elke
+      node, met een komma ertussen (192.0.2.10,192.0.2.11). Een wijziging gaat bij Toepassen door op elke node. Leeg: een nieuw cluster is
+      open voor het hele LAN, en een bestaand cluster houdt wat het heeft.
   - name: crowdsec_lapi
     type: ipv4
     label: Adres van de CrowdSec-LAPI

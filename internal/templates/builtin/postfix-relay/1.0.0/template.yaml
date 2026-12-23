@@ -72,7 +72,7 @@ params:
     label: Netwerken die mogen relayen
     help: >-
       Komma-gescheiden CIDR's van je interne VLAN's, zoals
-      192.168.10.0/24,192.168.113.0/24. Nooit 0.0.0.0/0: alleen deze netwerken
+      192.168.0.0/24,192.168.1.0/24. Nooit 0.0.0.0/0: alleen deze netwerken
       mogen mail via de relay sturen. Ruimer dan /8 kan niet. Tot 2000 tekens
       (zo'n 100 netwerken); een spatie na de komma mag.
     max_length: 2000

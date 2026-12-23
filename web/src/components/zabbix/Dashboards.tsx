@@ -22,7 +22,7 @@ import {
   type ZabbixTopCount,
   type ZabbixWindow,
 } from "@/lib/zabbixMonitoring";
-import { tr, fmtLocale } from "@/lib/tr";
+import { tr, fmtLocale, hours } from "@/lib/tr";
 
 export type DashKey = "infra" | "nodes" | "zabbix" | "problemen";
 export const dashboards: { key: DashKey; label: string; description: string }[] = [
@@ -238,7 +238,7 @@ function TopList({ rows, empty, host }: { rows: ZabbixTopCount[]; empty: string;
 function duration(s: number) {
   if (s < 60) return `${Math.round(s)} s`;
   if (s < 3600) return `${Math.round(s / 60)} min`;
-  if (s < 86400) return `${nf.format(s / 3600)} u`;
+  if (s < 86400) return `${hours(nf.format(s / 3600))}`;
   return `${nf.format(s / 86400)} d`;
 }
 

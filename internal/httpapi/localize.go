@@ -28,11 +28,8 @@ const maxLocalizeBytes = 16 << 20
 // alleen wat de catalogus kent (internal/locale/catalog).
 func localize(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		lang := r.Header.Get(localeHeader)
-		if lang == "" {
-			lang = r.URL.Query().Get("lang")
-		}
-		if lang == "" || lang == "nl" || !locale.Valid(lang) || r.Header.Get("Upgrade") != "" ||
+		lang := requestLang(r)
+		if lang == "nl" || r.Header.Get("Upgrade") != "" ||
 			strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
 			next.ServeHTTP(w, r)
 			return
@@ -41,6 +38,20 @@ func localize(next http.Handler) http.Handler {
 		next.ServeHTTP(lw, r)
 		lw.finish()
 	})
+}
+
+// requestLang is the language of the web interface for this request: the
+// X-CF-Locale header or the lang query parameter, and nl without either or
+// for an unknown language.
+func requestLang(r *http.Request) string {
+	lang := r.Header.Get(localeHeader)
+	if lang == "" {
+		lang = r.URL.Query().Get("lang")
+	}
+	if lang == "" || !locale.Valid(lang) {
+		return "nl"
+	}
+	return lang
 }
 
 type localizeWriter struct {

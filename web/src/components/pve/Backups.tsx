@@ -104,7 +104,7 @@ export function BackupList({ dc, res, vmid }: { dc: Datacenter; res: PveResource
                       <th className={thClass}>{tr("common.storage")}</th>
                       <th className={thClass}>{tr("common.notitie")}</th>
                       <th className={thClass}>{tr("c.pve.backups.staat")}</th>
-                      <th className={thClass}>
+                      <th className={`${thClass} relative`}>
                         <span className="sr-only">{tr("common.acties")}</span>
                       </th>
                     </tr>

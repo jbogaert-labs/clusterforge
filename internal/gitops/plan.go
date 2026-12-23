@@ -124,6 +124,8 @@ type planned struct {
 	rebuild bool
 	// offline: wat er gebeurt met een node die uit staat (rollout.Offline*).
 	offline string
+	// acceptMoved confirms moved release tags (Edit.AcceptMovedTags).
+	acceptMoved bool
 }
 
 // planChange is planUpdate met de diffs per node erbij. commit is leeg bij

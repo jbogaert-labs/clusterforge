@@ -170,8 +170,15 @@ func (c *codeWriter) Write(b []byte) (int, error) {
 		}
 		nb, _ := json.Marshal(e)
 		b = append(nb, '\n')
+	} else {
+		b = []byte(`{"code":"invalid_key","message":""}` + "\n")
 	}
-	c.ResponseWriter.Header().Set("Content-Length", strconv.Itoa(len(b)))
+	// The body is always a JSON error object; say so explicitly so that no
+	// client can read it as HTML.
+	h := c.ResponseWriter.Header()
+	h.Set("Content-Type", "application/json; charset=utf-8")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Length", strconv.Itoa(len(b)))
 	c.ResponseWriter.WriteHeader(c.status)
 	c.status = 0
 	return c.ResponseWriter.Write(b)

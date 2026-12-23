@@ -248,11 +248,11 @@ func (s *Server) lookforgeBundleAPI(w http.ResponseWriter, r *http.Request) {
 		s.lookforgeError(w, r, err)
 		return
 	}
+	name := "lookforge-" + f.ID.String() + ".zip"
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="lookforge-`+f.ID.String()+`.zip"`)
-	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(b)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	http.ServeContent(w, r, name, f.CreatedAt, bytes.NewReader(b))
 }
 
 func (s *Server) lookforgeDeleteAPI(w http.ResponseWriter, r *http.Request) {

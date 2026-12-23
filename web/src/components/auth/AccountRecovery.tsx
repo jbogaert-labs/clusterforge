@@ -8,6 +8,7 @@ import { Alert, Button, Input, Label } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { meQueryKey } from "@/lib/auth";
+import { copyText } from "@/lib/clipboard";
 import { tr, fmtLocale } from "@/lib/tr";
 
 type RecoveryHelp = components["schemas"]["RecoveryHelp"];
@@ -97,13 +98,9 @@ function CommandLine({ text, large = false }: { text: string; large?: boolean })
         type="button"
         className="shrink-0 rounded px-2 py-0.5 text-xs text-slate-300 hover:bg-slate-700"
         onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(text);
+          if (!(await copyText(text))) return;
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
-          } catch {
-            // Geen klembord (http zonder TLS): selecteren en kopiëren kan nog.
-          }
         }}
       >
         {copied ? tr("c.auth.accountrecovery.gekopieerd") : tr("c.auth.accountrecovery.kopieer")}

@@ -1,11 +1,19 @@
-import en from "@/locales/en.json";
-import nl from "@/locales/nl.json";
-
 // Vertalen zonder React (meertaligheid 13/12). Hier en niet in i18n.ts,
 // omdat dit ook werkt in een module zonder "use client" (zoals
 // not-found.tsx of gedeelde onderdelen). De taal zet useLocaleSync.
 
-export const dictionaries: Record<string, Record<string, string>> = { en, nl };
+type Dictionary = Record<string, string>;
+
+// Each language is a file of its own of about 1 MB. A page only loads the
+// one it shows; both together were about half of what a visit downloads.
+const loaders: Record<string, () => Promise<{ default: Dictionary }>> = {
+  en: () => import("@/locales/en.json"),
+  nl: () => import("@/locales/nl.json"),
+};
+export const isLocale = (l: string) => Object.hasOwn(loaders, l);
+
+// The languages loaded so far.
+export const dictionaries: Record<string, Dictionary> = {};
 // Zoals in JSX: undefined, null en true/false tonen niets.
 export type Vars = Record<string, string | number | boolean | null | undefined>;
 export const storageKey = "cf-locale";
@@ -13,7 +21,7 @@ export const storageKey = "cf-locale";
 const show = (v: Vars[string]) => (v == null || typeof v === "boolean" ? "" : String(v));
 
 export function translate(locale: string, key: string, vars?: Vars): string {
-  const s = dictionaries[locale]?.[key] ?? dictionaries.en[key] ?? key;
+  const s = (dictionaries[locale] ?? dictionaries[initialLocale])?.[key] ?? key;
   if (!vars) return s;
   return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? show(vars[k]) : m));
 }
@@ -31,8 +39,17 @@ function storedLocale(): string | undefined {
 // browser, daarna wat useLocaleSync vindt.
 export const initialLocale = (() => {
   const s = storedLocale();
-  return s && dictionaries[s] ? s : "en";
+  return s && isLocale(s) ? s : "en";
 })();
+
+export async function loadDictionary(locale: string): Promise<void> {
+  dictionaries[locale] ??= (await loaders[locale]()).default;
+}
+
+// Modules that translate while they load (tr() in a list at the top of a
+// file) need the texts at once, so every importer waits for this one file.
+await loadDictionary(initialLocale);
+
 let currentLocale = initialLocale;
 
 export function setCurrentLocale(l: string) {

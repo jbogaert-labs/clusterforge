@@ -172,7 +172,7 @@ function HostGameMode({ node }: { node: string }) {
             <div className="space-y-3">
               <Alert kind="info">
                 {tr("p.proxmox.spelmodus.spelmodus_loopt_sinds")}{" "}{timeFmt.format(new Date(active.started_at))}{tr("p.proxmox.spelmodus.herinnering_om")}{" "}{timeFmt.format(new Date(active.remind_at))}.{" "}
-                {active.vmids.length} {active.vmids.length === 1 ? tr("p.proxmox.spelmodus.gast_staat") : tr("p.proxmox.spelmodus.gasten_staan")} {" "}{tr("p.proxmox.spelmodus.uit")}{" "}{guests.filter((g) => active.vmids.includes(g.vmid)).map((g) => `${g.name || g.vmid} (${g.status === "running" ? "draait" : "uit"})`).join(", ")}.
+                {active.vmids.length} {active.vmids.length === 1 ? tr("p.proxmox.spelmodus.gast_staat") : tr("p.proxmox.spelmodus.gasten_staan")} {" "}{tr("p.proxmox.spelmodus.uit")}{" "}{guests.filter((g) => active.vmids.includes(g.vmid)).map((g) => `${g.name || g.vmid} (${g.status === "running" ? tr("common.draait_2") : tr("common.uit")})`).join(", ")}.
               </Alert>
               <div className="flex flex-wrap gap-2">
                 <Button disabled={end.isPending} onClick={() => void onEnd(true)}>

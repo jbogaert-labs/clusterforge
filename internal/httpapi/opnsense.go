@@ -310,6 +310,7 @@ func (s *Server) DownloadOpnsenseBackup(w http.ResponseWriter, r *http.Request, 
 		s.opnError(w, err)
 		return
 	}
+	allowSlowDownload(w)
 	w.Header().Set("Content-Type", "application/xml")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	w.Header().Set("Cache-Control", "no-store")

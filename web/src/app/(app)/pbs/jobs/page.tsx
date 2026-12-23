@@ -106,7 +106,7 @@ function GCCard({ srv }: { srv: PbsServer }) {
                   {(q.data ?? []).map((j) => (
                     <tr key={j.store}>
                       <td className={cx(tdClass, "font-medium")}>{j.store}</td>
-                      <td className={cx(tdClass, "font-mono text-xs")}>{j.schedule || <span className="text-amber-600">{tr("common.geen_2")}</span>}</td>
+                      <td className={cx(tdClass, "font-mono text-xs")}>{j.schedule || <span className="text-amber-700 dark:text-amber-400">{tr("common.geen_2")}</span>}</td>
                       <td className={tdClass}>
                         <LastRun j={j} />
                       </td>
@@ -261,7 +261,7 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
                         <span className="ml-1 text-xs text-slate-500">
                           {j.store}
                           {j.ns ? ` / ${j.ns}` : ""}
-                          {kind === "sync" && ` ${j["sync-direction"] === "push" ? "→" : "←"} ${j.remote || "lokaal"}:${j["remote-store"] ?? ""}`}
+                          {kind === "sync" && ` ${j["sync-direction"] === "push" ? "→" : "←"} ${j.remote || tr("p.pbs.jobs.local")}:${j["remote-store"] ?? ""}`}
                         </span>
                         {j.disable && (
                           <span className="ml-2">

@@ -4,21 +4,28 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api/client";
 
+// useHealth is the health of the server. Everything on a page shares one
+// request; the layout asks again every 10 seconds (useReadOnly).
+export function useHealth(enabled = true, refetchInterval: number | false = false) {
+  return useQuery({
+    queryKey: ["health"],
+    queryFn: async () => (await api.GET("/health")).data ?? null,
+    staleTime: 5_000,
+    refetchInterval,
+    refetchOnWindowFocus: true,
+    enabled,
+  });
+}
+
 // useServerUpdated zegt of de server een andere versie draait dan toen deze
 // pagina laadde. Na een serverupdate verwijst een open tabblad nog naar oude
 // bestanden; dan blijven schermen hangen op "Laden…" tot je vernieuwt.
 export function useServerUpdated(enabled: boolean) {
-  const q = useQuery({
-    queryKey: ["health", "version"],
-    queryFn: async () => (await api.GET("/health")).data?.version ?? "",
-    refetchInterval: 60_000,
-    refetchOnWindowFocus: true,
-    enabled,
-  });
+  const q = useHealth(enabled);
   const first = useRef<string | null>(null);
   const [changed, setChanged] = useState(false);
   useEffect(() => {
-    const v = q.data;
+    const v = q.data?.version;
     if (!v) return;
     if (first.current === null) first.current = v;
     else if (v !== first.current) setChanged(true);
@@ -30,17 +37,8 @@ export function useServerUpdated(enabled: boolean) {
 // de meerderheid van het eigen cluster is weg. Lezen kan, wijzigen niet;
 // zodra de meerderheid terug is, verdwijnt de balk vanzelf.
 export function useReadOnly(enabled: boolean) {
-  const q = useQuery({
-    queryKey: ["health", "read_only"],
-    queryFn: async () => {
-      const d = (await api.GET("/health")).data;
-      return { readOnly: !!d?.read_only, since: d?.read_only_since ?? null };
-    },
-    refetchInterval: 10_000,
-    refetchOnWindowFocus: true,
-    enabled,
-  });
-  return q.data ?? { readOnly: false, since: null };
+  const d = useHealth(enabled, 10_000).data;
+  return { readOnly: !!d?.read_only, since: d?.read_only_since ?? null };
 }
 
 const reloadKey = "cf-chunk-reload";

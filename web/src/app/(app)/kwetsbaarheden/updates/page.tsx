@@ -149,7 +149,7 @@ function GroupRow({ g, isAdmin }: { g: SecUpdateGroup; isAdmin: boolean }) {
                 · <Link href={`/taken/detail?id=${g.last.job_id}`}>{tr("common.taak")}</Link>
               </>
             )}
-            {g.last.note && <div className="text-amber-600">{g.last.note}</div>}
+            {g.last.note && <div className="text-amber-700 dark:text-amber-400">{g.last.note}</div>}
           </div>
         ) : (
           <span className="text-xs text-slate-500">{tr("common.nog_geen")}</span>

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 //go:embed install.sh
@@ -142,6 +143,9 @@ func Downloads(dir string) http.HandlerFunc {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		}
 		w.Header().Set("Cache-Control", "no-cache")
+		// The server's write limit of a minute is too short for an agent of
+		// tens of megabytes over a slow line.
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Minute))
 		http.ServeContent(w, r, name, st.ModTime(), f)
 	}
 }

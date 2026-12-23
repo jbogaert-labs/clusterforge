@@ -59,7 +59,7 @@ export function RestartService({ unit, nodeIds, onClose }: { unit: string; nodeI
               disabled={blocked || run.isPending}
               onClick={() =>
                 run.mutate({
-                  name: `${unit} herstarten`,
+                  name: tr("c.restartservice.command_name", { unit }),
                   script: `systemctl restart -- '${unit.replace(/'/g, "")}'\nsystemctl is-active -- '${unit.replace(/'/g, "")}'`,
                   node_ids: nodeIds,
                   ...(prod.length === 1 ? { confirm } : {}),

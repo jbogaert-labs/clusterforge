@@ -107,7 +107,7 @@ function Summary({ nodes }: { nodes: BaselineNode[] }) {
 }
 
 function Tile({ label, value, tone }: { label: string; value: string | number; tone?: "red" | "amber" | "green" }) {
-  const color = tone === "red" ? "text-red-600" : tone === "amber" ? "text-amber-600" : tone === "green" ? "text-green-600" : "";
+  const color = tone === "red" ? "text-red-600" : tone === "amber" ? "text-amber-700 dark:text-amber-400" : tone === "green" ? "text-green-700 dark:text-green-400" : "";
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>

@@ -4,9 +4,13 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --color-brand-50: oklch(0.97 0.02 250);
   --color-brand-100: oklch(0.93 0.04 250);
+  --color-brand-200: oklch(0.88 0.06 250);
+  --color-brand-300: oklch(0.81 0.09 250);
+  --color-brand-400: oklch(0.71 0.13 250);
   --color-brand-500: oklch(0.58 0.15 250);
   --color-brand-600: oklch(0.51 0.15 250);
   --color-brand-700: oklch(0.45 0.14 250);
+  --color-brand-950: oklch(0.27 0.08 250);
 }
 
 /* Donker alleen op het scherm: afgedrukt is alles licht, ook in donkere modus.
@@ -22,6 +26,21 @@
     &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
       @slot;
     }
+  }
+}
+
+/* Quiet text. Slate 500 on a dark card has a contrast of 3.7; 4.5 is needed to
+   read it well. One step lighter in dark, here once for the whole interface. It
+   changes the variable and not the colour: Tailwind's own rule comes later in
+   the stylesheet and would win, and dark:text-... must still win from this. */
+@utility text-slate-500 {
+  @variant dark {
+    --color-slate-500: var(--color-slate-400);
+  }
+}
+@utility text-red-600 {
+  @variant dark {
+    --color-red-600: var(--color-red-400);
   }
 }
 
@@ -69,7 +88,12 @@ html[data-theme="dark"] {
 }
 @media screen and (prefers-color-scheme: dark) {
   .cf-chart .u-legend {
-    color: var(--color-slate-400);
+    --color-slate-500: var(--color-slate-400);
+  }
+}
+@utility text-red-600 {
+  @variant dark {
+    --color-red-600: var(--color-red-400);
   }
 }
 

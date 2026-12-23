@@ -16,3 +16,6 @@ website/site/
 cf-agent.pub
 __pycache__/
 *.pyc
+
+# Built Windows agent
+/cf-monagent.exe

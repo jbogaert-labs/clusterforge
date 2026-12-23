@@ -139,7 +139,7 @@ func ProblemKey(e audit.Entry) (key string, resolvable, resolve bool) {
 		return "seaweed404:" + node + ":" + str("unit"), true, e.Action == "seaweed.mount_404_ok"
 	case "cluster.database_stuck_alarm", "cluster.database_orphan_alarm", "cluster.database_conns_alarm",
 		"zfs.arc_prune_alarm", "node.service_crashloop", "vip.flapping", "disk.smart_failed", "disk.wear_high",
-		"clusterforge.standby_not_ready", "crowdsec.parser_silent", "configbackup.failed", "security.tool_timeout",
+		"clusterforge.server_behind", "clusterforge.standby_not_ready", "crowdsec.parser_silent", "configbackup.failed", "security.tool_timeout",
 		"seaweed.fsck_failed", "seaweed.mount_restarted":
 		// Een alarm zonder eigen "voorbij"-event: één probleem per plek.
 		where := node

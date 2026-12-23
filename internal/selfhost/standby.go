@@ -159,6 +159,11 @@ func (s *Service) CheckStandbys(ctx context.Context) error {
 		}
 		return nil
 	}
+	// A server that is behind runs the older version: its image is not the
+	// truth. This also covers images without a version, such as a commit.
+	if !s.mayAlign(ctx) {
+		return nil
+	}
 	want := vip[0].r.Image
 	// Never back: a node that was off during an update and then got the
 	// VIP first runs the older version; the others keep the newer one.
@@ -183,6 +188,22 @@ func (s *Service) CheckStandbys(ctx context.Context) error {
 		s.alignImage(ctx, cluster, x.NodeID, x.Hostname, x.Image, want)
 	}
 	return nil
+}
+
+// mayAlign says whether the image of this server may go to the standbys.
+func (s *Service) mayAlign(ctx context.Context) bool {
+	if s.pool == nil {
+		return true
+	}
+	b, err := s.CheckSchema(ctx)
+	if err != nil {
+		s.log.Info("standby images: the database schema could not be checked; nothing aligned", "err", err)
+		return false
+	}
+	if b != nil {
+		s.log.Warn("standby images: this server is older than the database schema; nothing aligned", "schema", b.Schema, "known", b.Known)
+	}
+	return b == nil
 }
 
 // olderImage says whether image a is an older release than b (both with a

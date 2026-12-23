@@ -49,7 +49,8 @@ func TestMigrateTogether(t *testing.T) {
 		t.Fatalf("schema %d, want %d (%v)", inDB, known, err)
 	}
 	var n int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'`).Scan(&n); err != nil || n != 0 {
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'
+		AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("%d advisory locks left (%v)", n, err)
 	}
 }

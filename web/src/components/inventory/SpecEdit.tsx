@@ -183,6 +183,37 @@ function changed(f: SpecEditForm, values: Record<string, string>) {
 }
 
 type OfflineNode = NonNullable<SpecEditPlan["offline_nodes"]>[number];
+type MovedTag = NonNullable<SpecEditPlan["moved_tags"]>[number];
+
+// MovedTags: release tags that point to another commit than at the previous
+// apply (moved or re-created upstream). Applying needs an explicit yes.
+function MovedTags({ tags, value, onChange }: { tags: MovedTag[]; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <fieldset className="space-y-2 rounded-md border border-red-300 p-3 text-sm dark:border-red-800">
+      <legend className="px-1 font-medium text-red-800 dark:text-red-300">{tr("c.inventory.specedit.tag_moved_titel")}</legend>
+      <p className="text-slate-600 dark:text-slate-400">{tr("c.inventory.specedit.tag_moved_uitleg")}</p>
+      <ul className="space-y-1">
+        {tags.map((t) => (
+          <li key={`${t.param}-${t.tag}`} className="break-all">
+            <span className="font-medium">{t.repo} {t.tag}</span>{" "}
+            <a
+              className="font-mono text-sky-700 underline dark:text-sky-400"
+              href={`https://github.com/${t.repo}/compare/${t.was}...${t.now}`}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              {t.was.slice(0, 7)} → {t.now.slice(0, 7)}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" checked={value} onChange={(e) => onChange(e.target.checked)} />
+        <span>{tr("c.inventory.specedit.tag_moved_bevestigen")}</span>
+      </label>
+    </fieldset>
+  );
+}
 
 // OfflineChoice: nodes waarvan de agent niet verbonden is, met de keuze wat
 // Toepassen ermee doet. Eerst starten kan alleen bij een gekoppelde
@@ -233,7 +264,10 @@ function PlanStep({
   // Een node die uit staat (19/12): het plan toont hem meteen, en je kiest
   // Eerst starten of Overslaan en later inhalen.
   const [offline, setOffline] = useState<"" | "start" | "skip">("");
-  const planned = { ...edit, offline: offline || undefined };
+  // A release tag that moved upstream (security review CF-31): only with an
+  // explicit confirmation.
+  const [acceptMoved, setAcceptMoved] = useState(false);
+  const planned = { ...edit, offline: offline || undefined, accept_moved_tags: acceptMoved || undefined };
   const plan = useSpecPlan(cluster.id, planned);
   // Welke back-up het recept vóór een nieuwe versie zelf maakt (backlog 291).
   const form = useSpecEditForm(cluster.id, edit.version ?? "");
@@ -287,7 +321,10 @@ function PlanStep({
     <div className="space-y-4">
       <p>
         <span className="font-medium">{pl.summary}.</span> {" "}{tr("c.inventory.specedit.dit_is_een_plan_er")}</p>
-      {p.blocked && <Alert>{p.blocked}</Alert>}
+      {p.blocked && p.blocked_code !== "tag_moved" && <Alert>{p.blocked}</Alert>}
+      {(p.moved_tags?.length ?? 0) > 0 && (
+        <MovedTags tags={p.moved_tags ?? []} value={acceptMoved} onChange={setAcceptMoved} />
+      )}
       {(p.offline_nodes?.length ?? 0) > 0 && (
         <OfflineChoice nodes={p.offline_nodes ?? []} value={offline} onChange={setOffline} />
       )}

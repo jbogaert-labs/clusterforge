@@ -113,10 +113,14 @@ type WebChecker interface {
 // Service doet het bijwerken en verhuizen.
 type Service struct {
 	standby standbyWatch
-	// served holds the export parts that a move already handed out in
-	// full: each part goes out once (security review CF-08).
+	// served counts the export parts that a move handed out in full and
+	// serving the ones going out now. Each part goes out once, except the
+	// settings with the master key: once per node of the new cluster
+	// (metaFor; security review CF-08).
 	servedMu    sync.Mutex
-	served      map[string]bool
+	served      map[string]int
+	serving     map[string]bool
+	metaFor     map[uuid.UUID]int
 	standbyHook func(action string)      // tests
 	alignHook   func(host, image string) // tests
 	// Web: nil slaat de poortcontrole per agent over.
@@ -143,6 +147,9 @@ type Service struct {
 	MasterKey []byte
 	// Settings zijn de meeverhuizende instellingen (CarriedSettings).
 	Settings map[string]string
+	// ProbeTLS checks that url answers with the key pin; nil is a real
+	// HTTPS request (tests replace it).
+	ProbeTLS func(ctx context.Context, url, pin string) error
 	// PinFor gives the key pin when the move address is this server's own
 	// HTTPS listener (nil: none).
 	PinFor func(server string) string
@@ -641,6 +648,11 @@ func (s *Service) StartMove(ctx context.Context, actor events.Actor, cluster, ho
 	if serverURL == "" {
 		return store.Job{}, &ConflictError{"het adres voor agents is onbekend; stel het in bij Instellingen → Adres voor agents"}
 	}
+	// The move hands the master key and the database to the new nodes:
+	// only over HTTPS (security review CF-08).
+	if !strings.HasPrefix(serverURL, "https://") {
+		return store.Job{}, &ConflictError{"een verhuizing stuurt de hoofdsleutel en de database alleen over HTTPS; zet het adres voor agents eerst op HTTPS (Instellingen → Adres voor agents: poort 8443 of een reverse proxy met TLS)"}
+	}
 	if err := s.busy(ctx); err != nil {
 		return store.Job{}, err
 	}
@@ -713,13 +725,39 @@ func header(vars ...string) string {
 	return b.String()
 }
 
-// UpdateScript is het script voor bijwerken op één server.
+// CosignImage verifies the image signatures during an update. Pinned by
+// digest: a moved tag cannot change what checks the signature.
+const CosignImage = "ghcr.io/sigstore/cosign/cosign:v3.1.7@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d"
+
+// SignerIdentity is the signing identity that a release image of image
+// must carry: the release workflow of the repository on GitHub that
+// published it (keyless, security review CF-15). Empty for an image that
+// is not a ClusterForge release on GHCR, such as an own build elsewhere.
+func SignerIdentity(image string) string {
+	m := releaseImage.FindStringSubmatch(image)
+	if m == nil {
+		return ""
+	}
+	return "^https://github\\.com/" + regexp.QuoteMeta(m[1]) + "/clusterforge/\\.github/workflows/release\\.yml@refs/tags/v"
+}
+
+var releaseImage = regexp.MustCompile(`^ghcr\.io/([a-z0-9][a-z0-9-]{0,38})/clusterforge-server:v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
+
+// UpdateScript is het script voor bijwerken op één server. A release image
+// on GHCR is only used once its signature checks out; its digest is
+// recorded.
 func UpdateScript(image string, wait time.Duration, dry bool) string {
 	d := "0"
 	if dry {
 		d = "1"
 	}
-	return header("IMAGE", image, "WAIT", strconv.Itoa(int(wait.Seconds())), "KEEP", "5", "DRY", d) + composeUpdate
+	id := SignerIdentity(image)
+	verify := "0"
+	if id != "" {
+		verify = "1"
+	}
+	return header("IMAGE", image, "WAIT", strconv.Itoa(int(wait.Seconds())), "KEEP", "5", "DRY", d,
+		"VERIFY", verify, "IDENTITY", id, "COSIGN", CosignImage) + composeUpdate
 }
 
 // ExportScript maakt de dump voor de verhuizing.
@@ -734,6 +772,61 @@ func ctl(args ...string) string {
 		q[i] = shq(a)
 	}
 	return "#!/bin/sh\nset -e\n[ -x " + Ctl + " ] || { echo 'FOUT: " + Ctl + " ontbreekt; is deze node uitgerold met de template clusterforge?' >&2; exit 1; }\nexec " + Ctl + " " + strings.Join(q, " ") + "\n"
+}
+
+// ctlKey is ctl with the one-time key of the move on stdin: the script
+// reads it when its key argument is "-", so the key is never on a command
+// line (ps) on the node.
+func ctlKey(key string, args ...string) string {
+	q := make([]string, len(args))
+	for i, a := range args {
+		q[i] = shq(a)
+	}
+	return "#!/bin/sh\nset -e\n[ -x " + Ctl + " ] || { echo 'FOUT: " + Ctl + " ontbreekt; is deze node uitgerold met de template clusterforge?' >&2; exit 1; }\nexec " + Ctl + " " + strings.Join(q, " ") + " <<'CF_MOVE_KEY'\n" + key + "\nCF_MOVE_KEY\n"
+}
+
+// moveTarget is the agent address after a move: the HTTPS listener of the
+// cluster (port 8443) with the pinned key, which moves along with the
+// database, once the old server reached it with that key. Otherwise plain
+// HTTP on 8080, so agents never lose the server (security review CF-03).
+func (s *Service) moveTarget(ctx context.Context, st *jobs.Step, vip string) (server, pin string) {
+	plain := "http://" + net.JoinHostPort(vip, "8080")
+	tlsURL := "https://" + net.JoinHostPort(vip, "8443")
+	if s.PinFor != nil {
+		pin = s.PinFor(tlsURL)
+	}
+	if pin == "" {
+		st.Logf("Agents gaan naar %s: deze server heeft geen HTTPS-poort 8443 met een vastgezette sleutel.", plain)
+		return plain, ""
+	}
+	probe := s.ProbeTLS
+	if probe == nil {
+		probe = probePinned
+	}
+	if err := probe(ctx, tlsURL+"/healthz", pin); err != nil {
+		st.Logf("Agents gaan naar %s: %s antwoordt nog niet met de vastgezette sleutel (%v). Zet ze later om bij Instellingen → Adres voor agents.", plain, tlsURL, err)
+		return plain, ""
+	}
+	st.Logf("Agents gaan naar %s met de vastgezette sleutel.", tlsURL)
+	return tlsURL, pin
+}
+
+// probePinned does a GET on url and trusts only the key with pin.
+func probePinned(ctx context.Context, url, pin string) error {
+	c := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{TLSClientConfig: protocol.PinnedKeyTLSConfig(pin), Proxy: nil}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return err
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode >= 500 {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return nil
 }
 
 // capture houdt de regels van een run bij en zet ze ook in de stap.
@@ -987,6 +1080,10 @@ type exportState struct {
 }
 
 type reconfState struct {
+	// Server and Pin are the agent address chosen after the move, kept so
+	// a resumed job sends the same one.
+	Server string               `json:"server,omitempty"`
+	Pin    string               `json:"pin,omitempty"`
 	SentAt time.Time            `json:"sent_at"`
 	Sent   []uuid.UUID          `json:"sent"`
 	Names  map[uuid.UUID]string `json:"names"`
@@ -1114,7 +1211,7 @@ func (s *Service) portCheck(ctx context.Context, st *jobs.Step, vip string, afte
 // herstartte, kwam met zijn oude agent.json terug bij deze (oude) server
 // (testlijst 3, N3): die krijgt eerst alsnog het nieuwe adres, en het
 // stoppen wacht tot de agent van de host weer verbonden is.
-func (s *Service) stopOld(ctx context.Context, j *jobs.Job, st *jobs.Step, host uuid.UUID, server, nats string, sent []uuid.UUID) error {
+func (s *Service) stopOld(ctx context.Context, j *jobs.Job, st *jobs.Step, host uuid.UUID, server, pin, nats string, sent []uuid.UUID) error {
 	deadline := s.Now().Add(10 * time.Minute)
 	redirected := map[uuid.UUID]bool{}
 	for {
@@ -1134,7 +1231,7 @@ func (s *Service) stopOld(ctx context.Context, j *jobs.Job, st *jobs.Step, host 
 			cmd := protocol.Command{
 				ID: "move-again-" + j.ID.String() + "-" + a.NodeID.String(), Action: protocol.CmdAgentReconfigure,
 				Deadline: s.Now().Add(protocol.ReconfigureTimeout), Reason: j.Title,
-				Reconfigure: &protocol.AgentReconfigure{ServerURL: server, NatsURL: nats},
+				Reconfigure: &protocol.AgentReconfigure{ServerURL: server, NatsURL: nats, Pin: pin},
 			}
 			cctx, cancel := context.WithTimeout(ctx, protocol.ReconfigureTimeout+30*time.Second)
 			res, err := s.bus.Command(cctx, a.NodeID, cmd)
@@ -1255,24 +1352,29 @@ func (s *Service) doMove(ctx context.Context, j *jobs.Job, p moveParams) error {
 	}); err != nil {
 		return err
 	}
+	s.allowMeta(j.ID, 1+len(rs.Rest))
 	url := p.ServerURL
-	args := []string{"overnemen", url, token}
+	// The one-time key goes to clusterforge-ctl.sh on stdin ("-"), never
+	// on its command line (security review CF-08).
+	args := []string{"overnemen", url, "-"}
+	var pinArgs []string
 	if s.PinFor != nil {
 		if pin := s.PinFor(url); pin != "" {
-			args = append(args, "--pin", "sha256//"+pin)
+			pinArgs = []string{"--pin", "sha256//" + pin}
 		}
 	}
+	args = append(args, pinArgs...)
 	if !p.Metrics {
 		args = append(args, "--zonder-metrics")
 	}
 	if err := j.Step(ctx, rs.VIP.Hostname+": overnemen (database, hoofdsleutel, server starten)", func(ctx context.Context, st *jobs.Step) error {
-		return s.runOn(ctx, st, rs.VIP.Node, "cf-overnemen-"+j.ID.String(), "overnemen", ctl(args...), 2*time.Hour)
+		return s.runOn(ctx, st, rs.VIP.Node, "cf-overnemen-"+j.ID.String(), "overnemen", ctlKey(token, args...), 2*time.Hour)
 	}); err != nil {
 		return err
 	}
 	for _, r := range rs.Rest {
 		if err := j.Step(ctx, r.Hostname+": hoofdsleutel en instellingen", func(ctx context.Context, st *jobs.Step) error {
-			return s.runOn(ctx, st, r.Node, "cf-ontvang-"+j.ID.String()+"-"+r.Node.String(), "ontvang", ctl("ontvang", url, token), 30*time.Minute)
+			return s.runOn(ctx, st, r.Node, "cf-ontvang-"+j.ID.String()+"-"+r.Node.String(), "ontvang", ctlKey(token, append([]string{"ontvang", url, "-"}, pinArgs...)...), 30*time.Minute)
 		}); err != nil {
 			return err
 		}
@@ -1285,14 +1387,17 @@ func (s *Service) doMove(ctx context.Context, j *jobs.Job, p moveParams) error {
 	if vip == "" {
 		return errors.New("het VIP van het cluster is onbekend")
 	}
-	server := "http://" + net.JoinHostPort(vip, "8080")
 	nats := "tls://" + net.JoinHostPort(vip, "4222")
 	var rc reconfState
 	if err := j.Step(ctx, "Agents omzetten naar het VIP "+vip, func(ctx context.Context, st *jobs.Step) error {
-		return s.reconfigureAll(ctx, j, st, server, nats, &rc)
+		if !st.State(&rc) || rc.Server == "" {
+			rc.Server, rc.Pin = s.moveTarget(ctx, st, vip)
+		}
+		return s.reconfigureAll(ctx, j, st, rc.Server, rc.Pin, nats, &rc)
 	}); err != nil {
 		return err
 	}
+	server := rc.Server
 	j.Done("Agents omzetten naar het VIP "+vip, &rc)
 	if len(rc.Failed) > 0 && !p.Force {
 		return fmt.Errorf("niet alle agents staan op het cluster (%s); de oude server blijft draaien. Zet ze om bij Instellingen → Adres voor agents, of start opnieuw met \"toch verhuizen\"", strings.Join(rc.Failed, ", "))
@@ -1305,7 +1410,7 @@ func (s *Service) doMove(ctx context.Context, j *jobs.Job, p moveParams) error {
 		s.event(ctx, actorOf(j), "clusterforge.moved", map[string]any{"cluster_id": p.Cluster, "vip": vip, "job_id": j.ID})
 		st.Logf("ClusterForge draait nu op %s. Log daar opnieuw in.", server)
 		st.Logf("Nog te doen, als voorstel bij het cluster (Vervangen en het VIP): de firewallregel voor 4222 en 8080 naar %s, en de NPM-host van ClusterForge naar %s:8080 met het wildcard-certificaat.", vip, vip)
-		return s.stopOld(ctx, j, st, p.Host, server, nats, rc.Sent)
+		return s.stopOld(ctx, j, st, p.Host, server, rc.Pin, nats, rc.Sent)
 	}); err != nil {
 		return err
 	}
@@ -1337,7 +1442,7 @@ func (s *Service) sumDump(job uuid.UUID) (string, int64, error) {
 // test het nieuwe adres eerst en zet zijn oude agent.json terug als hij de
 // server daar niet bereikt; dan komt hij hier terug. Wie na de wachttijd
 // niet terug is, praat met het cluster.
-func (s *Service) reconfigureAll(ctx context.Context, j *jobs.Job, st *jobs.Step, server, nats string, rc *reconfState) error {
+func (s *Service) reconfigureAll(ctx context.Context, j *jobs.Job, st *jobs.Step, server, pin, nats string, rc *reconfState) error {
 	if !st.State(rc) || rc.SentAt.IsZero() {
 		agents, err := s.agents(ctx)
 		if err != nil {
@@ -1360,7 +1465,7 @@ func (s *Service) reconfigureAll(ctx context.Context, j *jobs.Job, st *jobs.Step
 				cmd := protocol.Command{
 					ID: "move-" + j.ID.String() + "-" + a.NodeID.String(), Action: protocol.CmdAgentReconfigure,
 					Deadline: rc.SentAt.Add(protocol.ReconfigureTimeout), Reason: j.Title,
-					Reconfigure: &protocol.AgentReconfigure{ServerURL: server, NatsURL: nats},
+					Reconfigure: &protocol.AgentReconfigure{ServerURL: server, NatsURL: nats, Pin: pin},
 				}
 				cctx, cancel := context.WithTimeout(ctx, protocol.ReconfigureTimeout+30*time.Second)
 				res, err := s.bus.Command(cctx, a.NodeID, cmd)
@@ -1448,27 +1553,42 @@ func (s *Service) exportJob(ctx context.Context, token string) (uuid.UUID, error
 	return uuid.Nil, ErrNoMove
 }
 
+// allowMeta lets the settings of the move job go out n times: to the VIP
+// node and to every other node of the new cluster.
+func (s *Service) allowMeta(job uuid.UUID, n int) {
+	s.servedMu.Lock()
+	defer s.servedMu.Unlock()
+	if s.metaFor == nil {
+		s.metaFor = map[uuid.UUID]int{}
+	}
+	s.metaFor[job] = n
+}
+
 // claimPart reserves a part of the export of job: false when it already
-// went out in full. done(true) marks it served for good; done(false) frees
-// it again for a retry after an interrupted download.
+// went out as often as allowed, or is going out now. done(true) counts it
+// as served; done(false) frees it again for a retry after an interrupted
+// download.
 func (s *Service) claimPart(job uuid.UUID, what string) (ok bool, done func(complete bool)) {
 	key := job.String() + "/" + what
 	s.servedMu.Lock()
 	defer s.servedMu.Unlock()
 	if s.served == nil {
-		s.served = map[string]bool{}
+		s.served, s.serving = map[string]int{}, map[string]bool{}
 	}
-	if _, busy := s.served[key]; busy {
+	limit := 1
+	if what == "meta" && s.metaFor[job] > 1 {
+		limit = s.metaFor[job]
+	}
+	if s.serving[key] || s.served[key] >= limit {
 		return false, nil
 	}
-	s.served[key] = false
+	s.serving[key] = true
 	return true, func(complete bool) {
 		s.servedMu.Lock()
 		defer s.servedMu.Unlock()
+		delete(s.serving, key)
 		if complete {
-			s.served[key] = true
-		} else {
-			delete(s.served, key)
+			s.served[key]++
 		}
 	}
 }

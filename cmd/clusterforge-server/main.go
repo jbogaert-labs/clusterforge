@@ -459,7 +459,11 @@ func serve() error {
 	upg.URLFix = acf
 	// Versie latest van een template (vaultx, homepage, ...) wordt bij de
 	// uitrol de nieuwste release van zijn repo bij jbogaert-labs.
-	templates.Releases = templates.NewGitHubReleases()
+	gh := templates.NewGitHubReleases()
+	templates.Releases = gh
+	// A release tag that moved upstream is confirmed before it is built
+	// (security review CF-31).
+	templates.Commits = gh
 	// Fase 45: ClusterForge werkt zichzelf bij vanuit de webinterface en
 	// verhuist naar een eigen cluster (template clusterforge).
 	self := selfhost.NewService(pool, ev, log, runner, bus, bus, box, acf)

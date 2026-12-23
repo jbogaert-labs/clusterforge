@@ -56,7 +56,7 @@ The installers check CPU, RAM and free disk space against the core minimum (Wind
 1. Checks the machine (CPU architecture and cores, RAM, free disk space).
 2. **Linux:** installs Docker with the official script from [get.docker.com](https://get.docker.com) when it is missing, after asking you. **Windows:** offers `winget install -e --id Docker.DockerDesktop` when Docker Desktop is missing; start Docker Desktop afterwards and run the command again.
 3. Checks that Docker runs and has Compose v2.
-4. Downloads [`compose.yaml`](https://github.com/jbogaert-labs/clusterforge/blob/main/compose.yaml) to `/opt/clusterforge` (Windows: `%USERPROFILE%\clusterforge`).
+4. Downloads `compose.yaml` of the version it installs (the latest release, `CF_VERSION`, or the version your `.env` is pinned to) to `/opt/clusterforge` (Windows: `%USERPROFILE%\clusterforge`).
 5. On a new install, writes `.env` with a random database password and master key (only readable by you). An existing `.env` is **never** overwritten.
 6. On an update, backs up the database to `backups/` first (the five newest are kept).
 7. Runs `docker compose pull` and `docker compose up -d`, waits until the server is healthy, offers to create the first admin account and shows the address.

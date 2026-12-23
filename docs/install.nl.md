@@ -56,7 +56,7 @@ De scripts controleren CPU, RAM en vrije schijfruimte tegen het minimum van de k
 1. Controleert de machine (CPU-architectuur en kernen, RAM, vrije schijfruimte).
 2. **Linux:** installeert Docker met het officiële script van [get.docker.com](https://get.docker.com) als het ontbreekt, nadat het je dat vraagt. **Windows:** biedt `winget install -e --id Docker.DockerDesktop` aan als Docker Desktop ontbreekt; start Docker Desktop daarna en voer het commando opnieuw uit.
 3. Controleert dat Docker draait en Compose v2 heeft.
-4. Haalt [`compose.yaml`](https://github.com/jbogaert-labs/clusterforge/blob/main/compose.yaml) naar `/opt/clusterforge` (Windows: `%USERPROFILE%\clusterforge`).
+4. Haalt `compose.yaml` van de versie die het installeert (de laatste release, `CF_VERSION`, of de versie waarop je `.env` vastgezet is) naar `/opt/clusterforge` (Windows: `%USERPROFILE%\clusterforge`).
 5. Bij een nieuwe installatie: schrijft `.env` met een willekeurig databasewachtwoord en hoofdsleutel (alleen voor jou leesbaar). Een bestaande `.env` wordt **nooit** overschreven.
 6. Bij bijwerken: maakt eerst een back-up van de database in `backups/` (de vijf nieuwste blijven staan).
 7. Voert `docker compose pull` en `docker compose up -d` uit, wacht tot de server gezond is, biedt aan het eerste beheerdersaccount te maken en toont het adres.

@@ -44,9 +44,9 @@ func TestTemplatesFleet(t *testing.T) {
 	for _, tp := range tpls.Items {
 		list = append(list, tp.Name+" "+tp.Version+" "+tp.ClusterType+" "+tp.Title)
 	}
-	if got := strings.Join(list, ", "); got != "authentik 1.0.0 generic Authentik (HA), clusterforge 1.0.0 generic ClusterForge zelf (HA), cron 1.0.0 cron Cron-cluster, cssthema 1.0.0 generic cssthema (HA), docker 1.0.0 docker Docker-hosts, docker-ha 1.0.0 docker Docker-hosts met containers (HA), "+
-		"generic 1.0.0 generic Eigen applicatie, home-assistant 1.0.0 generic Home Assistant (HA), homepage 1.0.0 generic Homepage (HA), keepalived-nginx 1.1.0 keepalived Nginx met keepalived, kubernetes 1.1.0 kubernetes Kubernetes (k3s), "+
-		"media-platform 1.0.0 generic Bestanden-, office- en mediaplatform, nginx-proxy-manager 1.0.0 generic Nginx Proxy Manager (HA), postfix-relay 1.1.0 keepalived Postfix-relay + ntfy (HA), rustdesk 1.1.0 generic Remote & Gaming (RustDesk + Moonlight Web), vaultx 1.0.0 generic VaultX (HA), zabbix 1.0.0 generic Zabbix met HA" {
+	if got := strings.Join(list, ", "); got != "authentik 1.0.0 generic Authentik (HA), clusterforge 1.0.0 generic ClusterForge zelf (HA), cron 1.0.0 cron Cron-cluster, cssthema 1.0.0 generic LookForge (HA), docker 1.0.0 docker Docker-hosts, docker-ha 1.0.0 docker Docker-hosts met containers (HA), "+
+		"generic 1.0.0 generic Eigen applicatie, home-assistant 1.0.0 generic Home Assistant (HA), homepage 1.0.0 generic LabBeacon (HA), keepalived-nginx 1.1.0 keepalived Nginx met keepalived, kubernetes 1.1.0 kubernetes Kubernetes (k3s), "+
+		"media-platform 1.0.0 generic HomeCloud-X (HA), nginx-proxy-manager 1.0.0 generic Nginx Proxy Manager (HA), postfix-relay 1.1.0 keepalived Postfix-relay + ntfy (HA), rustdesk 1.1.0 generic Remote & Gaming (RustDesk + Moonlight Web), vaultx 1.0.0 generic Vault-X (HA), zabbix 1.0.0 generic Zabbix met HA" {
 		t.Fatalf("templatelijst: %s", got)
 	}
 	app := tpls.Items[6].Services[0]

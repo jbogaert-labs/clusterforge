@@ -1,43 +1,30 @@
 name: CI
 
-# Checks on every pull request and push to main: leak scan, Go (gofmt, vet,
-# tests with the race detector) and the web interface (typecheck, lint,
-# translations, build). Releases are in release.yml.
+# Checks on every pull request and push to main: Go (gofmt, vet, tests with
+# the race detector) and the web interface (leak scan first, then typecheck,
+# lint, translations, build). Releases are in release.yml.
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, closed]
   push:
     branches: [main]
 
 permissions:
   contents: read
 
+# One run per pull request: a new push (or closing the pull request) cancels
+# the run in progress. On main a started run is never cancelled; a queued one
+# is replaced by the run of the newest merge.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  lekscan:
-    # This public repository is the source: no secrets, internal paths,
-    # private addresses or real domains may be added. See scripts/lekscan.sh.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: gitleaks (full history)
-        run: |
-          go install github.com/zricethezav/gitleaks/v8@v8.30.1
-          "$(go env GOPATH)/bin/gitleaks" git --no-banner --redact -c .gitleaks.toml .
-      - name: internal paths, addresses and domains
-        run: scripts/lekscan.sh -v
-
   go:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
@@ -61,7 +48,10 @@ jobs:
   database:
     # The tests that need PostgreSQL; without one the job above skips them.
     # internal/httpapi is the largest by far, so it runs in parts.
-    runs-on: ubuntu-latest
+    # Pinned: the PostgreSQL tools of the runner must not be newer than the
+    # server below (PostgreSQL 16, as in the clusters). pg_dump and
+    # pg_restore 17+ write settings that PostgreSQL 16 refuses.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -98,6 +88,8 @@ jobs:
   windows:
     # cf-monagent is only used on Windows: its tests run there, with a real
     # install of the service.
+    # Slow and only relevant for the Windows agent: not on draft pull requests.
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -112,12 +104,32 @@ jobs:
           CF_MONAGENT_SERVICE_TEST: "1"
 
   web:
+    # The leak scan runs first: this public repository is the source, so no
+    # secrets, internal paths, private addresses or real domains may be added
+    # (see scripts/lekscan.sh). It fails within a minute, before the slower
+    # checks report.
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: gitleaks (full history)
+        working-directory: .
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          "$(go env GOPATH)/bin/gitleaks" git --no-banner --redact -c .gitleaks.toml .
+      - name: internal paths, addresses and domains
+        working-directory: .
+        run: scripts/lekscan.sh -v
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           package_json_file: web/package.json

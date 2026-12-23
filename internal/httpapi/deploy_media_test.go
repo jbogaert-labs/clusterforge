@@ -2,11 +2,14 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,6 +28,29 @@ func TestDeployMediaPlatformExisting(t *testing.T) {
 	group := &agenttest.Group{Takeover: 200 * time.Millisecond}
 	ids := map[string]string{}
 	names := []string{"mp1", "mp2", "mp3"}
+	// Wat de uitrol aan het platform vraagt. De eerste keer antwoordt het nog niet.
+	var startMu sync.Mutex
+	var started []string
+	shell := func(name string) func(string) (bool, []byte, error) {
+		return func(cmd string) (bool, []byte, error) {
+			if cmd == "false" {
+				return true, nil, errors.New("exit status 1")
+			}
+			_, arg, ok := strings.Cut(cmd, "platform-ctl.sh eerste-start")
+			if !ok {
+				return false, nil, nil
+			}
+			startMu.Lock()
+			defer startMu.Unlock()
+			call := strings.TrimSpace(name + arg)
+			first := !slices.Contains(started, call)
+			started = append(started, call)
+			if first && strings.HasSuffix(arg, " klaar") {
+				return true, []byte("antwoordt nog niet"), errors.New("exit status 1")
+			}
+			return true, nil, nil
+		}
+	}
 	for i, name := range names {
 		ip := fmt.Sprintf("10.0.20.%d", 71+i)
 		var n node
@@ -40,6 +66,7 @@ func TestDeployMediaPlatformExisting(t *testing.T) {
 			g.hosts[name] = h
 			g.mu.Unlock()
 			h.SetAfter(g.after(name, h))
+			h.Shell = shell(name)
 			ag.Exec, ag.Root, ag.Collector.Run, ag.Collector.Addresses = h.Exec, root, h.Exec, h.Addresses
 			ag.ExecStdin, ag.Stream, ag.DumpDir = h.ExecStdin, h.Stream, filepath.Join(root, "var/backups/clusterforge-db")
 			ag.Collector.Interfaces, ag.Collector.PrimaryAddress = h.Interfaces, func() string { return ip }
@@ -89,9 +116,14 @@ func TestDeployMediaPlatformExisting(t *testing.T) {
 	for _, st := range j.Steps {
 		steps = append(steps, st.Name)
 	}
-	if got := strings.Join(steps, " | "); !strings.Contains(got, "Database van de template klaarzetten | Controleren of het cluster werkt") {
+	if got := strings.Join(steps, " | "); !strings.Contains(got, "Database van de template klaarzetten | App voor het eerst starten | Controleren of het cluster werkt") {
 		t.Fatalf("stappen: %s", got)
 	}
+	startMu.Lock()
+	if got := strings.Join(started, ", "); got != "mp1 mag, mp2 mag, mp3 mag, mp1, mp1 klaar, mp1 klaar" {
+		t.Errorf("eerste start: %s", got)
+	}
+	startMu.Unlock()
 	conf, err := os.ReadFile(filepath.Join(g.hosts["mp1"].Root, "etc/keepalived/keepalived.conf"))
 	if err != nil || !strings.Contains(string(conf), "include /etc/keepalived/conf.d/*.conf\n") {
 		t.Fatalf("keepalived.conf: %v\n%s", err, conf)

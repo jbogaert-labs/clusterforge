@@ -1,0 +1,107 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: ModLab (game modding, one host)
+description: 'ModLab, the workbench for game modding, on one standalone host: no cluster and no VIP. ClusterForge installs Docker, the ModLab compose file and a systemd service cf-modlab. The version is a commit tag of the image in GHCR (or ClusterForge builds that commit itself from Git). Before every version change the host copies modlab.db and the small data (registries, settings, keys); if the new version does not start healthy, it restores the copy and the previous version by itself. The large data (uploads, banks, recordings) always stays; for that directory Snapshot first on Update is the fallback. You fill in the secrets from .env (such as the Freesound key or the SMB password to the gaming PC) under Apps → ModLab: encrypted in ClusterForge, you only see the last 4 characters. An existing installation (directory with docker-compose.yaml and data/) is taken over with Existing installation: the data stays where it is and the old .env keeps applying for what you have not yet set in ClusterForge. HomeNeuron on the same host (1.1.0): turn on HomeNeuron. ClusterForge then also installs HomeNeuron (release with install.sh, pinned version, copy first), exactly like the template lokale-ai; Ollama must already be there and ClusterForge never restarts Ollama or Docker.'
+params:
+    ai_worker_url:
+        label: AI-worker
+        help: MODLAB_AI_WORKER_URL, such as http://ai.example.com:7860. Empty is not set (can also be set on /ai.html).
+    analysis_mb:
+        label: Memory for audio analysis (MB)
+        help: MODLAB_ANALYSIS_MB. Zware analyses daarboven lopen na elkaar.
+    bouwen:
+        label: Build from Git
+        help: On makes the host build the Version itself from the Git repository (docker build), for as long as there is no image in GHCR yet or GHCR cannot be reached. Off pulls the image from GHCR.
+    copies_keep:
+        label: Kopieën vooraf bewaren
+        help: This many copies from before an update or takeover stay in /var/backups/cf-modlab; the oldest are removed.
+    cpu:
+        label: vCPU
+    data_dir:
+        label: Datamap
+        help: 'The directory with modlab.db, uploads/, banks/ and the rest. Empty is /opt/cf-modlab/data. When you take over an existing installation, set its data/ here (such as /srv/modlab/data): the data then stays where it is.'
+    disk:
+        label: Disk
+    game_pc:
+        label: Game-pc
+        help: The IP of the gaming PC. Only for the firewall requirements (SMB 445 from this host); you set the SMB details themselves in ModLab or as a secret.
+    lai_copies_keep:
+        label: Kopieën vooraf bewaren
+        help: This many copies from before an update or takeover stay in /var/backups/cf-lokale-ai (install.sh also keeps 5 itself in /var/lib/lokale-ai/backups).
+    lai_firewall:
+        label: install.sh zet ufw-regels
+        help: 'Off (default) passes --no-firewall: ClusterForge manages the firewall of the node (port 8095 only from your own network). On lets install.sh open the port for the private networks itself if ufw is active.'
+    lai_git_ref:
+        label: From Git (commit)
+        help: 'Empty: the release bundle of the Version above (offline, sha256). A commit or tag: the host fetches that source code from Git and installs it (pip from PyPI, needs internet), as long as the release is not there yet. The commit must be the Version above.'
+    lai_models_dir:
+        label: Directory with the Ollama models
+        help: LAI_OLLAMA_MODELS_DIR, for the estimate of free disk space. Empty = what install.sh found.
+    lai_oidc_client_id:
+        label: OIDC client-ID
+        help: LAI_OIDC_CLIENT_ID (public client with PKCE, or confidential with the secret).
+    lai_oidc_issuer:
+        label: OIDC-issuer
+        help: LAI_OIDC_ISSUER, such as https://auth.example.com/application/o/lokale-ai/. Local login always keeps working; SSO only links to an existing account. You set the client secret (only for a confidential client) as the secret LAI_OIDC_CLIENT_SECRET under Apps → HomeNeuron.
+    lai_oidc_label:
+        label: Text of the SSO button
+        help: LAI_OIDC_LABEL, zoals Authentik.
+    lai_ollama_url:
+        label: Ollama
+        help: LAI_OLLAMA_URL. Empty leaves the value on the host (default http://127.0.0.1:11434). ClusterForge only reads Ollama; never loads, unloads or restarts it.
+    lai_port:
+        label: Port of the web interface
+        help: LAI_PORT. Publish it through NPM; open the port only to your own network.
+    lai_proxy:
+        label: Metering proxy for Ollama
+        help: LAI_PROXY_ENABLED. Counts tokens per client when they go to Ollama through the proxy port.
+    lai_proxy_port:
+        label: Port of the metering proxy
+        help: LAI_PROXY_PORT.
+    lai_public_url:
+        label: Publieke URL
+        help: LAI_PUBLIC_URL, such as https://ai.example.com. Empty leaves the value on the host.
+    lai_repo:
+        label: GitHub-repo
+        help: Owner/name of the repository with the releases. latest at Version is always the newest of jbogaert-labs/lokale-ai; with another repository here you give the version yourself.
+    lai_secure_cookies:
+        label: Only over HTTPS (secure cookies)
+        help: LAI_SECURE_COOKIES=1. On if the app is only reached through NPM with https.
+    lai_taal:
+        label: Language of the installation
+        help: 'The language of install.sh (LAI_LANG), en (English) or nl (Dutch): the messages in the runbook and the journal. Empty = English. The web interface of HomeNeuron follows the browser or the choice of the user, separately from this. From HomeNeuron 0.3.7.'
+    lai_version:
+        label: Version
+        help: 'The HomeNeuron release (without v), such as 0.3.7. Default latest = the newest release of github.com/jbogaert-labs/lokale-ai, which ClusterForge pins at rollout: the node always gets a pinned version, never another one by itself. Another value first makes a copy and updates with install.sh; if that fails, version and database are restored by themselves. From 0.2.3 (install.sh with --managed-by).'
+    lokale_ai:
+        label: HomeNeuron on this host
+        help: 'On also installs and manages HomeNeuron (like the template lokale-ai) on the same host. Ollama must already run there. Then set Ollama above to the IP of this host (not 127.0.0.1: ModLab runs in Docker). Off leaves an existing HomeNeuron as it is (nothing is removed).'
+    memory:
+        label: Memory
+    modlab_image:
+        label: Image (without tag)
+        help: The image in GHCR, in lower case. The tag is the Version above.
+    modlab_ref:
+        label: Version
+        help: 'The tag of the image. Default latest = the newest release of github.com/jbogaert-labs/modlab (without v, such as 1.6.0), which ClusterForge pins at rollout: never another version by itself. Or another release tag, a short commit (a7e0fc6) or a branch such as main. Another value first makes a copy, pulls the new version and restarts ModLab; if it does not start healthy, the previous version is restored with the copy by itself. ClusterForge does not pull main again as long as that image is already there.'
+    ollama_url:
+        label: Ollama
+        help: MODLAB_OLLAMA_URL, such as http://ollama.example.com:11434 (Ollama on the AI machine). Empty lets ModLab take its own default.
+    overnemen_van:
+        label: Existing installation
+        help: The directory of a ModLab that already runs (with docker-compose.yaml), such as /srv/modlab. Before the first start the host makes a copy, keeps the .env of that directory readable only for root as a fallback for secrets you have not yet set in ClusterForge, and stops the old containers (without deleting anything). Empty for a new installation.
+    port:
+        label: Port of the web interface
+        help: ModLab has no login of its own. Publish it through NPM with Authentik and do not open this port to the outside.
+    repo_url:
+        label: Git-repo
+        help: Only with Build from Git. A public https URL.
+    telemetry_port:
+        label: UDP port for telemetry (FH6 Data Out)
+        help: Where the gaming PC sends the telemetry to. 0 is off.
+    timezone:
+        label: Tijdzone
+        help: For the GPU window in local time.
+    upscale_url:
+        label: AI-opschaling
+        help: MODLAB_UPSCALE_URL, the GPU container for textures. Empty is not set.

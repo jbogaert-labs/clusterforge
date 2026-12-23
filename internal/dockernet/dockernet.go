@@ -50,11 +50,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/dockerhost"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/planner"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/templates"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
@@ -84,6 +87,9 @@ const SkipTrueNAS = "niet van toepassing: TrueNAS beheert Docker zelf"
 
 // ErrNotFound: geen node met Docker.
 var ErrNotFound = errors.New("geen node met Docker")
+
+// ErrInvalidMode: the mode is not auto or voorstel.
+var ErrInvalidMode = errors.New("stand is auto of voorstel")
 
 // Runner voert een script uit op een node.
 type Runner interface {
@@ -166,10 +172,22 @@ type Node struct {
 	Error      string     `json:"error,omitempty"`
 	// Skipped: de plugin slaat deze node over, en waarom (TrueNAS).
 	Skipped string `json:"skipped,omitempty"`
+	// Proposals: what ClusterForge would change in proposal mode.
+	Proposals []string `json:"proposals"`
 }
+
+// Modes: automatic applies the changes by itself; proposal ("voorstel")
+// only measures and shows what it would change, until an administrator
+// presses Apply for a node. A new installation starts with proposal;
+// installations from before kept automatic (migration).
+const (
+	ModeAuto    = "auto"
+	ModeSuggest = "voorstel"
+)
 
 // View is wat de pagina toont.
 type View struct {
+	Mode     string `json:"mode"`
 	Nodes    []Node `json:"nodes"`
 	LAN      string `json:"lan"`
 	Pool     string `json:"pool"`
@@ -190,6 +208,7 @@ type nodeState struct {
 	err        string
 	alarm      string
 	actions    []string
+	proposals  []string
 	hostname   string
 	online     bool
 	skipped    string
@@ -202,6 +221,8 @@ type nodeState struct {
 
 // Service meet en herstelt.
 type Service struct {
+	// Pool stores the mode; without it the service runs in proposal mode.
+	Pool   *pgxpool.Pool
 	ev     *events.Writer
 	log    *slog.Logger
 	Run    Runner
@@ -705,7 +726,8 @@ func SafeRestart(m Measure, inWindow bool) (bool, string) {
 	return false, ""
 }
 
-// Refresh kijkt alle nodes (of één) na en herstelt wat veilig kan.
+// Refresh kijkt alle nodes (of één) na en herstelt wat veilig kan; in
+// proposal mode only measures.
 func (s *Service) Refresh(ctx context.Context, only *uuid.UUID) error {
 	s.refresh.Lock()
 	defer s.refresh.Unlock()
@@ -713,12 +735,102 @@ func (s *Service) Refresh(ctx context.Context, only *uuid.UUID) error {
 	if err != nil {
 		return err
 	}
+	apply := s.Mode(ctx) == ModeAuto
 	for _, h := range hosts {
 		if only != nil && h.NodeID != *only {
 			continue
 		}
-		s.check(ctx, h, false)
+		s.check(ctx, h, false, apply)
 	}
+	return nil
+}
+
+// Proposals says in words what an automatic round would change on a node.
+func Proposals(m Measure) []string {
+	var out []string
+	if !m.Docker {
+		return nil
+	}
+	_, _, changed, merr := Merge(m.DaemonJSON)
+	switch {
+	case merr != nil:
+		out = append(out, "daemon.json is niet te lezen: "+merr.Error())
+	case changed:
+		out = append(out, "daemon.json: default-address-pools "+Pool.String()+" erbij (de rest blijft)")
+	}
+	if merr == nil && !HasMirror(m.DaemonJSON) {
+		out = append(out, "daemon.json: registry-mirrors "+templates.DockerMirror+" erbij (reload, geen herstart)")
+	}
+	if m.Active && (changed || (restartNeeded(m) && poolsOK(m.DaemonJSON))) {
+		out = append(out, "Docker herstarten zodra dat veilig is (geen containers, live-restore of het updatevenster)")
+	}
+	for _, n := range m.Networks {
+		if !n.Conflict() || n.Name == "bridge" {
+			continue
+		}
+		if n.All == 0 {
+			out = append(out, fmt.Sprintf("ongebruikt netwerk %s (%s) verwijderen", n.Name, strings.Join(n.Subnets, " ")))
+		} else {
+			out = append(out, fmt.Sprintf("netwerk %s (%s) opnieuw maken in een vrij subnet uit %s", n.Name, strings.Join(n.Subnets, " "), Pool))
+		}
+	}
+	return out
+}
+
+// Mode reads the mode; without a stored choice it is proposal.
+func (s *Service) Mode(ctx context.Context) string {
+	if s.Pool == nil {
+		return ModeSuggest
+	}
+	var mode string
+	err := s.Pool.QueryRow(ctx, `SELECT mode FROM dockernet_settings`).Scan(&mode)
+	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			s.log.Warn("docker-subnetten: stand lezen", "err", err)
+		}
+		return ModeSuggest
+	}
+	return mode
+}
+
+// SetMode stores the mode (admin).
+func (s *Service) SetMode(ctx context.Context, actor events.Actor, mode string) error {
+	if mode != ModeAuto && mode != ModeSuggest {
+		return ErrInvalidMode
+	}
+	if s.Pool == nil {
+		return errors.New("geen database")
+	}
+	var by *uuid.UUID
+	if id, err := uuid.Parse(actor.ID); err == nil && actor.Type == store.ActorTypeUser {
+		by = &id
+	}
+	if _, err := s.Pool.Exec(ctx, `INSERT INTO dockernet_settings (id, mode, updated_by, updated_at) VALUES (true, $1, $2, now())
+		ON CONFLICT (id) DO UPDATE SET mode = EXCLUDED.mode, updated_by = EXCLUDED.updated_by, updated_at = now()`, mode, by); err != nil {
+		return err
+	}
+	if s.ev != nil {
+		_ = s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "settings", SubjectID: "docker-subnets", Action: "dockernet.mode_changed", Payload: map[string]any{"mode": mode}})
+	}
+	return nil
+}
+
+// Apply applies the proposals on one node now (button), in the background.
+func (s *Service) Apply(ctx context.Context, actor events.Actor, node uuid.UUID) error {
+	h, err := s.host(ctx, node)
+	if err != nil {
+		return err
+	}
+	if s.ev != nil {
+		_ = s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "node", SubjectID: node.String(), Action: "dockernet.apply_requested", Payload: map[string]any{"hostname": h.Hostname}})
+	}
+	go func() {
+		bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Minute)
+		defer cancel()
+		s.refresh.Lock()
+		defer s.refresh.Unlock()
+		s.check(bctx, h, false, true)
+	}()
 	return nil
 }
 
@@ -747,8 +859,9 @@ func (s *Service) measure(ctx context.Context, h dockerhost.Host) (Measure, erro
 }
 
 // check meet één node en herstelt; forceRestart herstart Docker ook buiten
-// het venster (knop).
-func (s *Service) check(ctx context.Context, h dockerhost.Host, forceRestart bool) {
+// het venster (knop). Without apply (proposal mode) it only measures and
+// records what it would change.
+func (s *Service) check(ctx context.Context, h dockerhost.Host, forceRestart, apply bool) {
 	st := s.st(h)
 	// TrueNAS (8/12): Docker en daemon.json zijn van TrueNAS zelf (Apps,
 	// alleen-lezen rootfs, de middleware schrijft daemon.json terug), en de
@@ -772,9 +885,12 @@ func (s *Service) check(ctx context.Context, h dockerhost.Host, forceRestart boo
 		s.mu.Unlock()
 		return
 	}
-	var actions, errs []string
+	var actions, errs, proposals []string
 	now := s.Now()
-	if m.Docker {
+	if m.Docker && !apply {
+		proposals = Proposals(m)
+	}
+	if m.Docker && apply {
 		// 1. daemon.json
 		out, _, changed, merr := Merge(m.DaemonJSON)
 		written := false
@@ -892,6 +1008,7 @@ func (s *Service) check(ctx context.Context, h dockerhost.Host, forceRestart boo
 	if len(actions) > 0 {
 		st.actions = append(actions, st.actions...)[:min(10, len(actions)+len(st.actions))]
 	}
+	st.proposals = proposals
 	st.err = strings.Join(errs, "; ")
 	s.mu.Unlock()
 	switch {
@@ -1009,10 +1126,10 @@ func (s *Service) View(ctx context.Context) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	v := View{Nodes: []Node{}, LAN: LAN.String(), Pool: Pool.String(), PoolSize: PoolSize, Reserved: Reserved.String(), EveryMin: int(Every / time.Minute)}
+	v := View{Mode: s.Mode(ctx), Nodes: []Node{}, LAN: LAN.String(), Pool: Pool.String(), PoolSize: PoolSize, Reserved: Reserved.String(), EveryMin: int(Every / time.Minute)}
 	now := s.Now()
 	for _, h := range hosts {
-		out := Node{NodeID: h.NodeID, Hostname: h.Hostname, Cluster: h.Cluster, Online: h.Online, Conflicts: []Network{}, Actions: []string{}, Pools: []string{}}
+		out := Node{NodeID: h.NodeID, Hostname: h.Hostname, Cluster: h.Cluster, Online: h.Online, Conflicts: []Network{}, Actions: []string{}, Pools: []string{}, Proposals: []string{}}
 		if h.TrueNAS {
 			// Ook zonder controle: geen "nog niet nagekeken" of oude fout.
 			out.Skipped = SkipTrueNAS
@@ -1041,6 +1158,7 @@ func (s *Service) View(ctx context.Context) (View, error) {
 			}
 			out.Alarm, out.Error = st.alarm, st.err
 			out.Actions = append(out.Actions, st.actions...)
+			out.Proposals = append(out.Proposals, st.proposals...)
 		}
 		s.mu.Unlock()
 		if out.RestartNeeded {
@@ -1089,7 +1207,7 @@ func (s *Service) Restart(ctx context.Context, actor events.Actor, node uuid.UUI
 		defer cancel()
 		s.refresh.Lock()
 		defer s.refresh.Unlock()
-		s.check(bctx, h, true)
+		s.check(bctx, h, true, true)
 	}()
 	return nil
 }

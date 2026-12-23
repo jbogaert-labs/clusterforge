@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components, operations } from "./api/schema";
-import { tr } from "@/lib/tr";
+import { tr, hours } from "@/lib/tr";
 
 export type BackupSandbox = components["schemas"]["BackupSandbox"];
 export type BackupVerification = components["schemas"]["BackupVerification"];
@@ -79,7 +79,7 @@ export function duration(sec: number | null | undefined) {
   if (s < 60) return `${s} s`;
   if (s < 3600) return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`;
   const m = Math.floor((s % 3600) / 60);
-  return m ? `${Math.floor(s / 3600)} u ${m} min` : `${Math.floor(s / 3600)} u`;
+  return m ? `${hours(Math.floor(s / 3600))} ${m} min` : `${hours(Math.floor(s / 3600))}`;
 }
 
 // recovery is de hersteltijd van een run: terugzetten plus opstarten.

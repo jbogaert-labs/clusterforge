@@ -392,11 +392,12 @@ type Agent struct {
 }
 
 type AgentEndpointSetting struct {
-	ID        uuid.UUID
-	ServerUrl string
-	NatsUrl   string
-	UpdatedBy *uuid.UUID
-	UpdatedAt time.Time
+	ID           uuid.UUID
+	ServerUrl    string
+	NatsUrl      string
+	UpdatedBy    *uuid.UUID
+	UpdatedAt    time.Time
+	HttpsDefault bool
 }
 
 type AgentUpgradeOff struct {
@@ -1385,6 +1386,13 @@ type DockerUpdateReport struct {
 	Report         []byte
 	CreatedAt      time.Time
 	ConversationID *uuid.UUID
+}
+
+type DockernetSetting struct {
+	ID        bool
+	Mode      string
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
 }
 
 type DocsTarget struct {
@@ -3162,6 +3170,15 @@ type RecoveryReport struct {
 	Month       pgtype.Date
 	Report      []byte
 	GeneratedAt time.Time
+}
+
+type ReleaseCommit struct {
+	ClusterID uuid.UUID
+	Param     string
+	Repo      string
+	Tag       string
+	CommitSha string
+	SeenAt    time.Time
 }
 
 type Replacement struct {

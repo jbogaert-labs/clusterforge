@@ -78,3 +78,13 @@ html[data-theme="dark"] {
 .cf-tile:has(> .cf-tile-body:empty) {
   display: none;
 }
+
+/* Phones zoom into a field whose text is smaller than 16px, and the page then
+   stays zoomed in. On narrow screens fields therefore use 16px text. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

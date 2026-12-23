@@ -211,9 +211,9 @@ function Tiles({ o }: { o: SocOverview }) {
       <Tile
         href="#score"
         label={tr("p.soc.beveiligingsscore")}
-        value={`${sc.score}/100`}
-        tone={sc.score < 50 ? "red" : sc.score < 80 ? "amber" : "green"}
-        sub={sc.previous == null ? tr("p.soc.nog_geen_vergelijking") : <Delta now={sc.score} prev={sc.previous} win={w} upIsBad={false} />}
+        value={s.nodes === 0 ? "–" : `${sc.score}/100`}
+        tone={s.nodes === 0 ? undefined : sc.score < 50 ? "red" : sc.score < 80 ? "amber" : "green"}
+        sub={s.nodes === 0 ? tr("p.soc.nog_geen_nodes") : sc.previous == null ? tr("p.soc.nog_geen_vergelijking") : <Delta now={sc.score} prev={sc.previous} win={w} upIsBad={false} />}
       >
         <Sparkline points={sc.trend.map((p) => p.score)} />
       </Tile>

@@ -600,6 +600,9 @@ func (s *Server) Handler() http.Handler {
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Use(middleware.NoCache)
+		// gzip JSON and text answers; outside localize, so that translation
+		// sees the plain JSON. Streams (text/event-stream) stay uncompressed.
+		api.Use(middleware.Compress(5, "application/json", "text/plain", "text/csv", "application/yaml"))
 		api.Use(localize)
 		if s.plugins != nil {
 			api.Use(s.plugins.Middleware("/api/v1"))
@@ -701,9 +704,8 @@ func (s *Server) Handler() http.Handler {
 	// The key goes in an Authorization header (security review CF-08);
 	// the path form is kept for nodes that still have an older script.
 	r.Get("/selfexport/{what}", s.selfExport)
-	r.Get("/selfexport/{token}/{what}", s.selfExport)
 	r.Get("/install/agent.sh", agentdist.InstallScript(s.cfg.AgentDir, s.cfg.AgentPubKey))
-	r.Get("/install/monagent.ps1", agentdist.MonAgentScript)
+	r.Get("/install/monagent.ps1", agentdist.MonAgentScript(s.cfg.AgentDir, s.cfg.AgentPubKey))
 	r.Get("/install/golden-image.sh", agentdist.GoldenImageScript)
 	r.Get("/install/ct-template.sh", agentdist.CTTemplateScript)
 	r.Get("/downloads/*", agentdist.Downloads(s.cfg.AgentDir))

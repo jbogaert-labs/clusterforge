@@ -20,7 +20,7 @@ import {
 } from "@/lib/disaster";
 import { list, probeText, type TestRun } from "@/lib/failover";
 import { duration } from "@/lib/verify";
-import { tr, fmtLocale } from "@/lib/tr";
+import { tr, fmtLocale, hours } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
 const dlClass = "grid gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[9rem_1fr]";
@@ -45,7 +45,7 @@ function Target({ value, target, met, unit }: { value: string; target: number; m
       <span className="tabular-nums">{value}</span>
       {target > 0 ? (
         <>
-          <span className="text-slate-500">{tr("c.disaster.rehearsal.doel")}{" "}{unit === "min" ? minutesText(target) : `${target} u`}</span>
+          <span className="text-slate-500">{tr("c.disaster.rehearsal.doel")}{" "}{unit === "min" ? minutesText(target) : `${hours(target)}`}</span>
           {met !== null && <Badge tone={met ? "green" : "amber"}>{met ? tr("c.disaster.rehearsal.gehaald") : tr("c.disaster.rehearsal.niet_gehaald")}</Badge>}
         </>
       ) : (

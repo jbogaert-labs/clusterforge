@@ -7,7 +7,7 @@ import { QueryState } from "@/components/inventory/bits";
 import { Alert, Button, cx, Field, Input, Select } from "@/components/ui";
 import { API_PROTOCOL, useDatacenterId, useDatacenters, usePveCall, type Datacenter, type PveCall } from "@/lib/pve";
 import type { Job } from "@/lib/proxmox";
-import { tr } from "@/lib/tr";
+import { tr, hours } from "@/lib/tr";
 
 // DatacenterGate kiest het Proxmox-cluster en toont de kinderen alleen als
 // ClusterForge het via een agent kan lezen.
@@ -158,9 +158,9 @@ export function uptime(s: number) {
   if (!s) return "–";
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
-  if (d > 0) return `${d} d ${h} u`;
+  if (d > 0) return `${d} d ${hours(h)}`;
   const m = Math.floor((s % 3600) / 60);
-  return `${h} u ${m} min`;
+  return `${hours(h)} ${m} min`;
 }
 
 export function gb(bytes: number, digits = 1) {

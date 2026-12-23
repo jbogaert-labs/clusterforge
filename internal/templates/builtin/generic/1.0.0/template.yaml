@@ -21,7 +21,7 @@ params:
   - name: image
     type: string
     label: Container-image
-    help: Zoals ghcr.io/jonas/app:1.4.2 of nginx:stable. Een registry met wachtwoord kan nog niet.
+    help: Zoals ghcr.io/voorbeeld/app:1.4.2 of nginx:stable. Een registry met wachtwoord kan nog niet.
     default: nginx:stable
     # Alleen de tekens van een image-referentie: geen spatie, geen
     # aanhalingsteken en geen $, zodat de waarde niets anders in de unit

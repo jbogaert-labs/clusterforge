@@ -1,10 +1,14 @@
 package httpapi
 
 import (
+	"compress/gzip"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/go-chi/chi/v5/middleware"
 )
 
 func TestLocalizeTranslatesJSONForEnglish(t *testing.T) {
@@ -54,5 +58,29 @@ func TestLocalizeKeepsIdentifiersAndNonJSON(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Body.String() != "node niet gevonden" {
 		t.Fatalf("tekst moet ongewijzigd: %s", rec.Body.String())
+	}
+}
+
+// TestCompressedAndLocalized: a JSON answer is gzip compressed for a client
+// that asks for it, and still translated.
+func TestCompressedAndLocalized(t *testing.T) {
+	h := middleware.Compress(5, "application/json")(localize(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "not_found", "node niet gevonden")
+	})))
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/x", nil)
+	req.Header.Set(localeHeader, "en")
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Header().Get("Content-Encoding") != "gzip" {
+		t.Fatalf("not compressed: %v", rec.Header())
+	}
+	zr, err := gzip.NewReader(rec.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(zr)
+	if !strings.Contains(string(b), `"message":"node not found"`) {
+		t.Fatalf("body %s", b)
 	}
 }

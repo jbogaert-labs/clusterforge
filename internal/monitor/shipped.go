@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.9"
+const shippedVersion = "4.10"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -98,10 +98,15 @@ func shippedTemplates() []shippedTemplate {
 					m("{$CERT.DAYS.WARN}", "14", "Dagen tot een certificaat op de node verloopt: waarschuwing"),
 					m("{$CERT.DAYS.CRIT}", "3", "Dagen tot een certificaat op de node verloopt: hoog"),
 					m("{$DOCKER.RESTARTS.MAX}", "3", "Automatische herstarts van containers in een kwartier"),
+					m("{$LOAD_AVG_PER_CPU.MAX.WARN}", "1.5", "Load per CPU, 5 minuten lang; een container ziet de load van zijn host en heeft deze regel niet"),
+					m("{$CLOCK.OFFSET.WARN}", "5", "Seconden die de klok van de node mag afwijken van die van ClusterForge, 10 minuten lang: waarschuwing"),
+					m("{$CLOCK.OFFSET.MAX}", "60", "Seconden die de klok van de node mag afwijken van die van ClusterForge, 5 minuten lang: gemiddeld"),
 				}, poolMacros()...)},
 			items: []ItemInput{
 				bi("agent.ping", "Agent bereikbaar", "unsigned", "", "30s"),
 				bi("agent.version", "Agentversie", "char", "", "1h"),
+				bi("cf.clock.offset", "Klok tegenover die van ClusterForge", "float", "s", "1m"),
+				bi("system.cpu.load[percpu,avg1]", "Load per CPU (1 minuut)", "float", "", "1m"),
 				bi("sensor.temp.max", "Hoogste temperatuur", "float", "°C", "1m"),
 				bi("sensor.temp.max.source", "Sensor met de hoogste temperatuur", "char", "", "1m"),
 				bi("cf.units.failed", "Gefaalde systemd-units", "unsigned", "", "1m"),
@@ -209,6 +214,12 @@ func shippedTemplates() []shippedTemplate {
 					"ClusterForge meldt een node die niet antwoordt al zelf; deze trigger is informatief en dient als afhankelijkheid."),
 				trig("Gefaalde systemd-unit", "last(/"+ln+"/cf.units.failed)>0", 1,
 					"ClusterForge meldt gefaalde units al zelf; deze trigger is informatief."),
+				trig("Klok wijkt sterk af", "(min(/"+ln+"/cf.clock.offset,5m)>{$CLOCK.OFFSET.MAX} or max(/"+ln+"/cf.clock.offset,5m)<-{$CLOCK.OFFSET.MAX}) and count(/"+ln+"/cf.clock.offset,5m)>=3 and info(abs(last(/"+ln+"/cf.clock.offset)),\"s\")", 3,
+					"De klok van de node loopt al minuten meer dan een minuut voor of achter op die van ClusterForge. Inloggen met een code (TOTP), certificaten en de volgorde in logboeken gaan daardoor fout, en een databasecluster kan de node weigeren. Kijk naar de tijdsynchronisatie op de node: timedatectl en chronyc tracking. Het item ernaast zegt de richting: positief is voor. Wijken alle nodes evenveel af, dan loopt de klok van de ClusterForge-server zelf fout.", "Agent meldt zich niet"),
+				trig("Klok wijkt af", "(min(/"+ln+"/cf.clock.offset,10m)>{$CLOCK.OFFSET.WARN} or max(/"+ln+"/cf.clock.offset,10m)<-{$CLOCK.OFFSET.WARN}) and count(/"+ln+"/cf.clock.offset,10m)>=5 and info(abs(last(/"+ln+"/cf.clock.offset)),\"s\")", 2,
+					"De klok van de node loopt al 10 minuten enkele seconden voor of achter op die van ClusterForge: de tijdsynchronisatie werkt niet goed. Kijk op de node naar timedatectl en chronyc tracking. Het item ernaast zegt de richting: positief is voor. Een container deelt de klok van zijn host en heeft deze regel niet: de host meldt het.", "Klok wijkt sterk af", "Agent meldt zich niet"),
+				trig("Load hoog", "min(/"+ln+"/system.cpu.load[percpu,avg1],5m)>{$LOAD_AVG_PER_CPU.MAX.WARN}", 2,
+					"Er wachten al 5 minuten meer taken op CPU of schijf dan de machine cores heeft. Kijk welk proces rekent of op de schijf wacht (top, iotop). Op een Proxmox-host voelen alle containers en VM's het: kijk daar welke gast het meeste CPU gebruikt. Een container ziet de load van zijn host en heeft deze regel niet.", "Agent meldt zich niet"),
 				trig("Agentversie gewijzigd", "change(/"+ln+"/agent.version)=1", 1,
 					"De ClusterForge-agent op de node is bijgewerkt of teruggezet; informatief. Het probleem sluit bij de volgende meting met dezelfde versie."),
 				trig("Back-up te oud", "last(/"+ln+"/pve.backup.age)>{$BACKUP.AGE.MAX} or last(/"+ln+"/pve.backup.age)=-1", 2,
@@ -243,7 +254,7 @@ func shippedTemplates() []shippedTemplate {
 		},
 		{
 			input: TemplateInput{Name: ct, Linked: []string{ln},
-				Description: "Een LXC-container op Proxmox met de ClusterForge-agent. Bovenop ClusterForge Linux-node: status, geheugen en CPU zoals Proxmox ze ziet, tegenover de limieten van de container. Load in een container is die van de Proxmox-host; die meldt ClusterForge Proxmox VE één keer per host.",
+				Description: "Een LXC-container op Proxmox met de ClusterForge-agent. Bovenop ClusterForge Linux-node: status, geheugen en CPU zoals Proxmox ze ziet, tegenover de limieten van de container. Load en klok in een container zijn die van de Proxmox-host: de host meldt ze zelf, één keer.",
 				Macros: []Macro{
 					m("{$GUEST.MEM.MAX}", "90", "Geheugen van de container tegenover zijn limiet in Proxmox, in procent"),
 					m("{$GUEST.CPU.MAX}", "90", "CPU van de container tegenover zijn limiet (cores) in Proxmox, in procent, 15 minuten lang"),
@@ -389,7 +400,6 @@ func shippedTemplates() []shippedTemplate {
 				Macros: []Macro{
 					m("{$PVE.CPU.MAX}", "90", "CPU-gebruik van de node in procent, 10 minuten lang"),
 					m("{$PVE.MEM.MAX}", "90", "Geheugengebruik van de node in procent, 10 minuten lang"),
-					m("{$LOAD_AVG_PER_CPU.MAX.WARN}", "1.5", "Load per CPU van de host, 5 minuten lang; containers delen deze load"),
 					m("{$PVE.SYNC.MAX}", "900", "Seconden zonder nieuwe gegevens van Proxmox"),
 					m("{$PVE.STORAGE.PUSED.MAX}", "90", "Bezetting van een opslag in procent; per opslag met een context"),
 					m("{$PVE.STORAGE.PUSED.MAX.FULL}", "98", "Bezetting van een opslag in procent waarbij ze als vol telt: ramp; per opslag met een context"),
@@ -400,7 +410,6 @@ func shippedTemplates() []shippedTemplate {
 				bi("pve.node.status", "Proxmox-node online", "unsigned", "", "1m"),
 				bi("pve.node.cpu", "CPU-gebruik Proxmox-node", "float", "%", "1m"),
 				bi("pve.node.mem.pused", "Geheugengebruik Proxmox-node", "float", "%", "1m"),
-				bi("system.cpu.load[percpu,avg1]", "Load per CPU (1 minuut)", "float", "", "1m"),
 				bi("pve.tasks.failed", "Mislukte Proxmox-taken (24 u)", "unsigned", "", "5m"),
 				bi("pve.sync.age", "Leeftijd Proxmox-gegevens", "unsigned", "s", "1m"),
 				bi("pve.cluster.quorate", "Proxmox-cluster heeft quorum", "unsigned", "", "1m"),
@@ -430,8 +439,6 @@ func shippedTemplates() []shippedTemplate {
 			triggers: []TriggerInput{
 				trig("Proxmox-node offline", "max(/"+pv+"/pve.node.status,3m)=0", 4, ""),
 				trig("Proxmox-node CPU hoog", "min(/"+pv+"/pve.node.cpu,10m)>{$PVE.CPU.MAX}", 2, "", "Proxmox-node offline"),
-				trig("Load hoog op de Proxmox-host", "min(/"+pv+"/system.cpu.load[percpu,avg1],5m)>{$LOAD_AVG_PER_CPU.MAX.WARN}", 2,
-					"Er wachten meer taken op CPU of schijf dan de host cores heeft; alle containers en VM's op de host voelen het. Zie welke gast het meeste CPU gebruikt.", "Proxmox-node offline"),
 				trig("Proxmox-node geheugen bijna vol", "min(/"+pv+"/pve.node.mem.pused,10m)>{$PVE.MEM.MAX}", 3, "", "Proxmox-node offline"),
 				trig("Mislukte Proxmox-taak", "last(/"+pv+"/pve.tasks.failed)>0", 2, "Een taak (back-up, migratie, ...) mislukte in de laatste 24 uur; zie Proxmox → Taken."),
 				trig("ClusterForge leest Proxmox niet meer", "last(/"+pv+"/pve.sync.age)>{$PVE.SYNC.MAX}", 3, ""),

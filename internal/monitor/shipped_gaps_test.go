@@ -223,13 +223,36 @@ func TestShippedLoadAndGuestCPU(t *testing.T) {
 		t.Error("container with a quiet minute still at its limit")
 	}
 
-	load := shippedTrigger(t, pv, "Load hoog op de Proxmox-host")
+	// One rule for the load, in the template every Linux node has: hardware,
+	// a VM and a Proxmox host get it there, and a container has no value
+	// for the item (TestLoadAndClockOfAContainer).
+	const ln = "ClusterForge Linux-node"
+	for _, tpl := range []string{pv, "ClusterForge VM"} {
+		if v := shippedMacro(tpl, "{$LOAD_AVG_PER_CPU.MAX.WARN}"); v != "" {
+			t.Errorf("%s sets its own load macro: %s", tpl, v)
+		}
+		for _, st := range shippedTemplates() {
+			if st.input.Name != tpl {
+				continue
+			}
+			for _, tr := range st.triggers {
+				if strings.Contains(tr.Expression, "system.cpu.load") {
+					t.Errorf("%s has its own load rule: %s", tpl, tr.Name)
+				}
+			}
+		}
+	}
+	load := shippedTrigger(t, ln, "Load hoog")
 	high := series(now, time.Minute, "2.1", "1.9", "2.4", "1.8", "2.0", "2.2")
-	if got, ok := evalTrigger(t, pv, load, now, map[string][]Sample{"system.cpu.load[percpu,avg1]": high}, nil); !ok || !got {
-		t.Errorf("busy host: %v %v", got, ok)
+	if got, ok := evalTrigger(t, ln, load, now, map[string][]Sample{"system.cpu.load[percpu,avg1]": high}, nil); !ok || !got {
+		t.Errorf("busy machine: %v %v", got, ok)
+	}
+	high[2].Value = "1.2"
+	if got, _ := evalTrigger(t, ln, load, now, map[string][]Sample{"system.cpu.load[percpu,avg1]": high}, nil); got {
+		t.Error("a machine with a quiet minute raised the load trigger")
 	}
 	low := series(now, time.Minute, "0.4", "0.5", "0.3", "0.6", "0.5", "0.4")
-	if got, _ := evalTrigger(t, pv, load, now, map[string][]Sample{"system.cpu.load[percpu,avg1]": low}, nil); got {
-		t.Error("quiet host raised the load trigger")
+	if got, _ := evalTrigger(t, ln, load, now, map[string][]Sample{"system.cpu.load[percpu,avg1]": low}, nil); got {
+		t.Error("quiet machine raised the load trigger")
 	}
 }

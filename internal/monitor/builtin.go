@@ -162,6 +162,16 @@ type nodeInfo struct {
 	opnsense  *protocol.OPNsenseFacts
 	vmid      *int32
 	proxmoxID *uuid.UUID
+	// clockOffset is the clock of the node minus that of this server, as
+	// measured at its last heartbeat.
+	clockOffset time.Duration
+}
+
+// sharesKernel says whether the node runs on the kernel of its host, and
+// so shows the load and the clock of that host: a container. WSL counts as
+// a container elsewhere, but it runs a kernel of its own.
+func sharesKernel(f *protocol.Facts) bool {
+	return inContainer(f) && f.Virtualization != "wsl"
 }
 
 type pveResource struct {
@@ -359,6 +369,11 @@ func cpuLoad(r *builtinRun, h *engHost, p []string) (string, error) {
 	case "", "all":
 		return r.promValue(h, `max by (node_id) (`+metric+`)`)
 	case "percpu":
+		// A container sees the load of its host and the CPUs of its own
+		// limit: dividing the one by the other says nothing.
+		if f, err := r.facts(h); err == nil && sharesKernel(f) {
+			return "", notApplicable("een container ziet de load van zijn host: de host meldt ze zelf")
+		}
 		return r.promValue(h, `max by (node_id) (`+metric+`) / count by (node_id) (node_cpu_seconds_total{mode="idle"})`)
 	}
 	return "", fmt.Errorf("onbekende cpu %q (all, percpu)", param(p, 0))
@@ -519,7 +534,8 @@ func (r *builtinRun) node(h *engHost) (*nodeInfo, error) {
 
 func (r *builtinRun) loadNodes() error {
 	r.nodes = map[uuid.UUID]*nodeInfo{}
-	rows, err := r.s.pool.Query(r.ctx, `SELECT n.id, n.hostname, s.heartbeat_at, coalesce(a.version, ''), f.facts -> 'opnsense', n.pve_vmid, n.proxmox_id
+	rows, err := r.s.pool.Query(r.ctx, `SELECT n.id, n.hostname, s.heartbeat_at, coalesce(a.version, ''), f.facts -> 'opnsense', n.pve_vmid, n.proxmox_id,
+			coalesce(s.clock_offset_ms, 0)
 		FROM nodes n
 		LEFT JOIN node_status s ON s.node_id = n.id
 		LEFT JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
@@ -531,10 +547,12 @@ func (r *builtinRun) loadNodes() error {
 		var id uuid.UUID
 		n := &nodeInfo{}
 		var opn []byte
-		if err := rows.Scan(&id, &n.hostname, &n.heartbeat, &n.version, &opn, &n.vmid, &n.proxmoxID); err != nil {
+		var offsetMs int32
+		if err := rows.Scan(&id, &n.hostname, &n.heartbeat, &n.version, &opn, &n.vmid, &n.proxmoxID, &offsetMs); err != nil {
 			rows.Close()
 			return err
 		}
+		n.clockOffset = time.Duration(offsetMs) * time.Millisecond
 		if len(opn) > 0 && string(opn) != "null" {
 			var f protocol.OPNsenseFacts
 			if json.Unmarshal(opn, &f) == nil {
@@ -574,6 +592,24 @@ func agentPing(r *builtinRun, h *engHost, _ []string) (string, error) {
 		return "1", nil
 	}
 	return "0", nil
+}
+
+// clockOffset gives how far the clock of the node is from that of this
+// server, in seconds: positive when the node is ahead. The agent stamps
+// every heartbeat and the server compares that with its own clock, so the
+// time on the wire counts as the node being behind.
+func clockOffset(r *builtinRun, h *engHost, _ []string) (string, error) {
+	n, err := r.node(h)
+	if err != nil {
+		return "", err
+	}
+	if f, err := r.facts(h); err == nil && sharesKernel(f) {
+		return "", notApplicable("een container heeft de klok van zijn host: de host meldt een afwijking zelf")
+	}
+	if n.heartbeat == nil || r.now.Sub(*n.heartbeat) >= status.HeartbeatLate {
+		return "", errors.New("de agent meldt zich niet: de klok is niet te vergelijken")
+	}
+	return strconv.FormatFloat(n.clockOffset.Seconds(), 'f', 3, 64), nil
 }
 
 func boolStr(b bool) string {
@@ -790,6 +826,7 @@ func pbsStore(f func(r *builtinRun, d PBSDatastore) string) builtinFunc {
 func init() {
 	const a, c, o, v, b = "agent", "clusterforge", "opnsense", "proxmox", "pbs"
 	addBuiltin("agent.ping", "agent.ping", a, "1 als de agent zich de laatste 30 seconden meldde, anders 0", "", "unsigned", agentPing)
+	addBuiltin("cf.clock.offset", "cf.clock.offset", a, "Klok van de node tegenover die van de ClusterForge-server, in seconden: positief als de node voorloopt. Gemeten bij elke heartbeat; een container deelt de klok van zijn host en heeft dit item niet", "s", "float", clockOffset)
 	addBuiltin("agent.version", "agent.version", a, "Versie van de ClusterForge-agent", "", "char",
 		nodeField(func(n *nodeInfo, _ []string) (string, error) { return n.version, nil }))
 	addBuiltin("agent.hostname", "agent.hostname", a, "Hostnaam van de node", "", "char",
@@ -797,7 +834,7 @@ func init() {
 	addBuiltin("system.hostname", "system.hostname", a, "Hostnaam van de node", "", "char",
 		nodeField(func(n *nodeInfo, _ []string) (string, error) { return n.hostname, nil }))
 	addBuiltin("system.cpu.util", "system.cpu.util[,<modus>]", a, "CPU-gebruik in procent; met modus (iowait, steal, system, user ...) alleen die tijd", "%", "float", cpuUtil)
-	addBuiltin("system.cpu.load", "system.cpu.load[<all|percpu>,<avg1|avg5|avg15>]", a, "Load; percpu deelt door het aantal CPU's", "", "float", cpuLoad)
+	addBuiltin("system.cpu.load", "system.cpu.load[<all|percpu>,<avg1|avg5|avg15>]", a, "Load; percpu deelt door het aantal CPU's en is er niet in een container, die de load van zijn host ziet", "", "float", cpuLoad)
 	addBuiltin("system.cpu.num", "system.cpu.num", a, "Aantal CPU's", "", "unsigned",
 		prom(`count by (node_id) (node_cpu_seconds_total{mode="idle"})`))
 	addBuiltin("system.uptime", "system.uptime", a, "Tijd sinds de laatste start", "s", "unsigned",

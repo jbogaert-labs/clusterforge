@@ -86,7 +86,7 @@ export function MediaView({ dc, res }: { dc: Datacenter; res: PveResource[] }) {
                       <th className={thClass}>{tr("common.opslag")}</th>
                       <th className={thClass}>{tr("common.grootte")}</th>
                       <th className={thClass}>{tr("c.pve.media.datum")}</th>
-                      <th className={thClass}>
+                      <th className={`${thClass} relative`}>
                         <span className="sr-only">{tr("common.acties")}</span>
                       </th>
                     </tr>

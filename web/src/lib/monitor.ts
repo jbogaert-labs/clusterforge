@@ -669,10 +669,11 @@ export function useMonAgentKey(hostId: string) {
 }
 
 // monAgentCommand is the PowerShell command that installs the monitoring
-// agent on a Windows machine with the key of its host.
-export function monAgentCommand(key: string): string {
+// agent on a Windows machine. The key of the host is not in it: the script
+// asks for it, so it stays out of the PowerShell history.
+export function monAgentCommand(): string {
   const origin = window.location.origin;
-  return `$env:CF_MON_SERVER='${origin}'; $env:CF_MON_KEY='${key}'; irm ${origin}/install/monagent.ps1 | iex`;
+  return `$env:CF_MON_SERVER='${origin}'; irm ${origin}/install/monagent.ps1 | iex`;
 }
 
 export const monApi = {

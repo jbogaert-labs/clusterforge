@@ -111,6 +111,10 @@ export function InstallAgent({ nodeId, onClose }: { nodeId?: string; onClose: ()
   return (
     <form onSubmit={submit} className="space-y-4">
       {error && <Alert>{error}</Alert>}
+      <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+        {tr("c.inventory.installagent.wat_de_agent_verandert")}{" "}
+        <a href="https://docs.jbogaert.be/clusterforge/agents/#what-the-agent-changes-on-a-node" target="_blank" rel="noreferrer" className="underline">{tr("c.inventory.installagent.meer_uitleg")}</a>
+      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={tr("common.omschrijving")} htmlFor="t-desc" hint={tr("c.inventory.installagent.optioneel_bijvoorbeeld_voor_welke_server")}>
           <Input id="t-desc" maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} />

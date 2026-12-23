@@ -57,7 +57,7 @@ func recoveryCommands(custom, code string) []gen.RecoveryCommand {
 		return []cmd{{Label: "Op de server", Command: c}}
 	}
 	return []cmd{
-		{Label: "Docker Compose: op de server, in de map van docker-compose.yml (bv. /opt/clusterforge/deploy)", Command: "docker compose exec server clusterforge-server user reset " + code},
+		{Label: "Docker Compose: op de server, in de map van compose.yaml (standaard /opt/clusterforge)", Command: "docker compose exec server clusterforge-server user reset " + code},
 		{Label: "ClusterForge-cluster (HA): op een van de nodes", Command: "docker exec cf-clusterforge-server clusterforge-server user reset " + code},
 	}
 }

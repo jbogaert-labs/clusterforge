@@ -6,7 +6,7 @@ Most settings live in the web interface (Settings). The server itself is configu
 | --- | --- | --- |
 | `POSTGRES_PASSWORD` | — (required) | Password of the bundled PostgreSQL |
 | `CF_MASTER_KEY` | — | 64 hex characters (`openssl rand -hex 32`); encrypts stored secrets |
-| `CF_IMAGE` | — | The image and tag that runs, e.g. `ghcr.io/jbogaert-labs/clusterforge-server:v1.2.0` |
+| `CF_IMAGE` | — | The image and tag that runs, e.g. `ghcr.io/jbogaert-labs/clusterforge-server:v0.22.0` |
 | `CF_BIND` | `127.0.0.1` | Address of the web interface on the host |
 | `CF_SECURE_COOKIES` | `true` | `false` only while testing without TLS. Requests over the built-in HTTPS listener always get secure cookies. |
 | `CF_TLS_LISTEN` | `:8443` in `compose.yaml` | Built-in HTTPS listener for agents and the web interface, with the self-signed NATS certificate. Empty turns it off. Published on `CF_TLS_BIND` (default `CF_BIND`). |

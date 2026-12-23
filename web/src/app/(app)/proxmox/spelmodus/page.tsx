@@ -191,7 +191,7 @@ function HostGameMode({ node }: { node: string }) {
                 <table className={tableClass}>
                   <thead>
                     <tr>
-                      <th className={thClass}>
+                      <th className={`${thClass} relative`}>
                         <span className="sr-only">{tr("common.kiezen")}</span>
                       </th>
                       <th className={thClass}>{tr("common.gast")}</th>

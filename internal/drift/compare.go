@@ -319,10 +319,12 @@ func (c *comparer) path(step, title, kind string, st *protocol.PathState, mode, 
 	if want := permText(mode, defMode); st.Mode != want {
 		c.add(f("mode", want, st.Mode), st.Mode)
 	}
-	if owner != "" && st.Owner != owner {
+	// An empty owner or group means the agent could not tell (no root
+	// rights, or a platform without owners): unknown, not drift.
+	if owner != "" && st.Owner != "" && st.Owner != owner {
 		c.add(f("owner", owner, st.Owner), st.Owner)
 	}
-	if group != "" && st.Group != group {
+	if group != "" && st.Group != "" && st.Group != group {
 		c.add(f("group", group, st.Group), st.Group)
 	}
 }

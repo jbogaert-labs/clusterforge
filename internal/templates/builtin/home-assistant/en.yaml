@@ -1,0 +1,51 @@
+# English title, description and parameter texts of this template, for every
+# version. The Dutch originals stay in <version>/template.yaml.
+title: Home Assistant (HA)
+description: 'Home Assistant (Docker) on three or five nodes with a keepalived VIP and MariaDB Galera on every node. Home Assistant only runs on the node with the VIP, and that node must have a database that may write. The history (recorder) is in Galera, so every node has it at once. The rest of /config (.storage, YAML, SQLite of integrations such as zigbee.db) is copied consistently by the VIP node every few minutes, and ClusterForge syncs that copy to the other nodes. When another node gets the VIP, it puts the newest valid copy in place and starts Home Assistant. The database homeassistant and its user are added by themselves after the rollout. USB sticks (Zigbee, Z-Wave) do not move along: use a network coordinator or MQTT on a machine of its own.'
+params:
+    auth_pass:
+        label: VRRP password
+        help: Leave empty to generate one. Keepalived uses at most 8 characters.
+    cpu:
+        label: vCPU per node
+    db_password:
+        label: Password of the database user homeassistant
+        help: Leave empty to generate one; you see it under Connection.
+    disk:
+        label: Disk per node
+        help: For Home Assistant, the database and the copy of /config.
+    domotica_net:
+        label: Domotica-net
+        help: The network with your home automation devices (such as 10.42.1.0/24) that Home Assistant may reach; only for the firewall requirements. Empty = no rule.
+    ha_image:
+        label: Image van Home Assistant
+        help: With a colon before the version, such as ghcr.io/home-assistant/home-assistant:2026.11. Another value restarts Home Assistant on the VIP node.
+    keep_days:
+        label: Keep history (days)
+        help: purge_keep_days of the recorder.
+    memory:
+        label: Memory per node
+        help: For Home Assistant and MariaDB together.
+    nodes:
+        label: Number of nodes
+        help: Galera wants an odd number; with three, one may fail.
+    port:
+        label: Port
+        help: The web interface of Home Assistant, on the VIP.
+    sync_minutes:
+        label: Sync every so many minutes
+        help: This is how old /config is at most when the VIP node fails. The history is in the database and always current.
+    timezone:
+        label: Tijdzone
+    trusted_proxies:
+        label: Reverse proxy's
+        help: Addresses or networks of your reverse proxy (such as the VIP of Nginx Proxy Manager), separated by spaces. Empty without a proxy.
+    vip:
+        label: VIP
+        help: The address of Home Assistant (http://VIP:8123) and of the database. Not .1 to .3 of the VLAN (gateways).
+    vrid:
+        label: VRRP-id
+        help: Unique per keepalived group in the same network (and not the CARP VHID there). Leave empty to pick a free number.
+    x_frame_options:
+        label: X-Frame-Options sturen
+        help: Off (default) lets HomeCloud-X show Home Assistant in an iframe. Home Assistant 2026.11+ no longer reads http from YAML but from /config/.storage/http; ClusterForge sets use_x_frame_options, the port and the proxies there, each time just before Home Assistant starts.

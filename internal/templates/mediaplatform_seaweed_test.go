@@ -154,8 +154,23 @@ func TestSeaweedTour(t *testing.T) {
 	}
 	leader, assignErr := write, ""
 	registered := map[string]bool{}
+	// The handlers run on goroutines of the HTTP servers; the test changes
+	// their state between runs. masterMu guards the master's state, n.mu
+	// that of a volume server; locked takes all of them.
+	var masterMu sync.Mutex
+	locked := func(f func()) {
+		masterMu.Lock()
+		defer masterMu.Unlock()
+		for _, n := range nodes {
+			n.mu.Lock()
+			defer n.mu.Unlock()
+		}
+		f()
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/dir/status", func(w http.ResponseWriter, _ *http.Request) {
+		masterMu.Lock()
+		defer masterMu.Unlock()
 		for _, n := range nodes {
 			if registered[n.addr] {
 				_, _ = fmt.Fprintf(w, `{"Url":"%s:%s"}`, n.addr, port)
@@ -163,6 +178,8 @@ func TestSeaweedTour(t *testing.T) {
 		}
 	})
 	mux.HandleFunc("/dir/assign", func(w http.ResponseWriter, r *http.Request) {
+		masterMu.Lock()
+		defer masterMu.Unlock()
 		if assignErr != "" {
 			w.WriteHeader(http.StatusNotAcceptable)
 			_, _ = fmt.Fprintf(w, `{"error":%q}`, assignErr)
@@ -181,11 +198,13 @@ func TestSeaweedTour(t *testing.T) {
 	t.Cleanup(func() { _ = ms.Close() })
 
 	reset := func() {
-		leader, assignErr = write, ""
-		for _, n := range nodes {
-			n.write, n.read, n.files, n.deleted = write, read, map[string][]byte{}, 0
-			registered[n.addr] = true
-		}
+		locked(func() {
+			leader, assignErr = write, ""
+			for _, n := range nodes {
+				n.write, n.read, n.files, n.deleted = write, read, map[string][]byte{}, 0
+				registered[n.addr] = true
+			}
+		})
 	}
 	run := func() (string, error) {
 		cmd := exec.Command("/bin/sh", script, "rondgang")
@@ -200,11 +219,13 @@ func TestSeaweedTour(t *testing.T) {
 	if out, err := run(); err != nil || strings.Count(out, "schrijven, lezen en opruimen gelukt") != 3 {
 		t.Fatalf("gezond cluster: %v\n%s", err, out)
 	}
-	for _, n := range nodes {
-		if len(n.files) != 0 || n.deleted != 1 {
-			t.Errorf("%s: niet opgeruimd: %d bestanden, %d gewist", n.addr, len(n.files), n.deleted)
+	locked(func() {
+		for _, n := range nodes {
+			if len(n.files) != 0 || n.deleted != 1 {
+				t.Errorf("%s: niet opgeruimd: %d bestanden, %d gewist", n.addr, len(n.files), n.deleted)
+			}
 		}
-	}
+	})
 	bad := nodes[2]
 	for name, tc := range map[string]struct {
 		set  func()
@@ -219,7 +240,7 @@ func TestSeaweedTour(t *testing.T) {
 			[]string{"lezen op " + bad.addr + " mislukt", "401"}},
 	} {
 		reset()
-		tc.set()
+		locked(tc.set)
 		out, err := run()
 		if err == nil {
 			t.Errorf("%s: de controle slaagt\n%s", name, out)
@@ -232,7 +253,7 @@ func TestSeaweedTour(t *testing.T) {
 	}
 	// Een volle schijf is geen storing tussen de nodes.
 	reset()
-	assignErr = "failed to find writable volumes for collection"
+	locked(func() { assignErr = "failed to find writable volumes for collection" })
 	if out, err := run(); err != nil || strings.Count(out, "alleen de toegang is gecontroleerd") != 3 {
 		t.Errorf("volle schijf: %v\n%s", err, out)
 	}

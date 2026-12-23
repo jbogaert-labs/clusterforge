@@ -271,8 +271,23 @@ func TestManagedCronJobs(t *testing.T) {
 	// Een agent met protocol 17 krijgt een melding. De agent stopt eerst,
 	// anders zet zijn heartbeat het protocol meteen terug.
 	stops["nc3"]()
-	if _, err := e.pool.Exec(ctx, "UPDATE agents SET protocol_version = 17 WHERE node_id = $1", ids["nc3"]); err != nil {
-		t.Fatal(err)
+	// A last heartbeat that the server handles after the agent stopped can
+	// still set the protocol back; set it until it stays.
+	for try := 0; ; try++ {
+		if _, err := e.pool.Exec(ctx, "UPDATE agents SET protocol_version = 17 WHERE node_id = $1", ids["nc3"]); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(200 * time.Millisecond)
+		var v int
+		if err := e.pool.QueryRow(ctx, "SELECT protocol_version FROM agents WHERE node_id = $1", ids["nc3"]).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		if v == 17 {
+			break
+		}
+		if try == 25 {
+			t.Fatalf("protocol of nc3 stays at %d", v)
+		}
 	}
 	in["enabled"], in["name"], in["cluster_id"] = true, "tweede", clusterID
 	if s := c.do("POST", "/api/v1/cron-jobs", in, &job); s != http.StatusCreated {

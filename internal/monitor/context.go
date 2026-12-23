@@ -83,8 +83,9 @@ type evalRound struct {
 	jobs map[uuid.UUID]string
 	// maint: the maintenance windows that are on.
 	maint []Maintenance
-	// clusterOpen: per cluster, per template, the open cluster problem.
-	clusterOpen map[uuid.UUID]map[uuid.UUID]string
+	// clusterOpen: per cluster, per template, the most severe open cluster
+	// problem.
+	clusterOpen map[uuid.UUID]map[uuid.UUID]clusterProblem
 	quiet       map[string]*Expr
 	clusters    []clusterSubject
 	clustersSet bool
@@ -295,7 +296,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		if !known {
 			state[t.name] = isOpen
 			if isOpen && h.isCluster {
-				r.markCluster(h, t, p.name)
+				r.markCluster(h, t, p.name, p.severity)
 			}
 			continue
 		}
@@ -317,7 +318,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 			r.pending = append(r.pending, pendingOpen{h: h, t: t, severity: r.severity(h, t), last: last, suppressed: suppressed})
 			state[t.name] = true
 			if h.isCluster {
-				r.markCluster(h, t, problemName(r.cfg, h, t))
+				r.markCluster(h, t, problemName(r.cfg, h, t), r.severity(h, t))
 			}
 			continue
 		}
@@ -336,7 +337,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		}
 		state[t.name] = true
 		if h.isCluster {
-			r.markCluster(h, t, p.name)
+			r.markCluster(h, t, p.name, p.severity)
 		}
 		// Open and unchanged for too long: close it, with the reason.
 		if r.set.AutocloseDays > 0 && now.Sub(p.valueChanged) > time.Duration(r.set.AutocloseDays)*24*time.Hour {
@@ -379,10 +380,8 @@ func (r *evalRound) suppression(h *engHost, t *engTrigger, state map[string]bool
 	if why := reason(); why != "" {
 		return why
 	}
-	if !h.isCluster && h.clusterID != nil && t.templateID != nil {
-		if name := r.clusterOpen[*h.clusterID][*t.templateID]; name != "" {
-			return suppressCluster + name
-		}
+	if name := r.coveringCluster(h, t); name != "" {
+		return suppressCluster + name
 	}
 	if why := r.mutes.reason(t.id, h); why != "" {
 		return why
@@ -413,23 +412,46 @@ func liftable(suppressed string) string {
 // stillSuppressed says whether the context of a suppression still holds.
 func (r *evalRound) stillSuppressed(h *engHost, t *engTrigger, suppressed, reason string) bool {
 	if strings.HasPrefix(suppressed, suppressCluster) {
-		return h.clusterID != nil && t.templateID != nil && r.clusterOpen[*h.clusterID][*t.templateID] != ""
+		return r.coveringCluster(h, t) != ""
 	}
 	return reason != ""
 }
 
-func (r *evalRound) markCluster(h *engHost, t *engTrigger, name string) {
+// clusterProblem is an open cluster problem that may stand in for the
+// node problems of the same template.
+type clusterProblem struct {
+	name     string
+	severity int
+}
+
+func (r *evalRound) markCluster(h *engHost, t *engTrigger, name string, severity int) {
 	if t.templateID == nil {
 		return
 	}
 	m := r.clusterOpen[h.id]
 	if m == nil {
-		m = map[uuid.UUID]string{}
+		m = map[uuid.UUID]clusterProblem{}
 		r.clusterOpen[h.id] = m
 	}
-	if m[*t.templateID] == "" {
-		m[*t.templateID] = name
+	if cur, ok := m[*t.templateID]; !ok || severity > cur.severity {
+		m[*t.templateID] = clusterProblem{name: name, severity: severity}
 	}
+}
+
+// coveringCluster gives the name of the open cluster problem that stands in
+// for a problem of t on node h, or "". A cluster problem only stands in for
+// node problems that are at most as severe: a warning such as "back-ups too
+// old" must not silence a high node problem of the same template. Explicit
+// dependencies (t.dependsOn) are handled apart and always suppress.
+func (r *evalRound) coveringCluster(h *engHost, t *engTrigger) string {
+	if h.isCluster || h.clusterID == nil || t.templateID == nil {
+		return ""
+	}
+	cp, ok := r.clusterOpen[*h.clusterID][*t.templateID]
+	if !ok || cp.severity < r.severity(h, t) {
+		return ""
+	}
+	return cp.name
 }
 
 // unsuppress lifts a suppression whose context is over and alerts. why is

@@ -176,3 +176,77 @@ func TestContext(t *testing.T) {
 		t.Fatalf("quiet: %+v", got["lab-1 weg"])
 	}
 }
+
+// TestClusterSuppressionSeverity: an open cluster problem only stands in
+// for node problems of the same template that are at most as severe. A
+// warning on the cluster must not silence a high node problem.
+func TestClusterSuppressionSeverity(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	var cl uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment, status) VALUES ('web', 'Web', 'generic', 'prod', 'healthy') RETURNING id`).Scan(&cl); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"web-1", "web-2"} {
+		if _, err := pool.Exec(ctx, `INSERT INTO nodes (hostname, cluster_id, role) VALUES ($1, $2, 'web')`, n, cl); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := NewService(pool, events.NewWriter(nil, nil), nil)
+	s.ev = nil
+	admin := events.Actor{Type: "user", ID: uuid.NewString()}
+	if err := s.SyncNodes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	tpl, err := s.CreateTemplate(ctx, admin, TemplateInput{Name: "Ping"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateItem(ctx, admin, tpl.ID, ItemInput{Key: "icmpping", Type: "simple", ValueType: "unsigned"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tr := range []TriggerInput{
+		{Name: "{HOST.NAME} weg", Expression: "last(/Ping/icmpping)=0", Severity: sev(4)},
+		{Name: "{HOST.NAME} traag", Expression: "last(/Ping/icmpping)=0", Severity: sev(2)},
+		{Name: "{HOST.NAME}: back-ups te oud", Scope: "cluster", Expression: `count(last_foreach(/*/icmpping),"eq",0)>=1`, Severity: sev(2)},
+	} {
+		if _, err := s.CreateTrigger(ctx, admin, tpl.ID, tr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.CreateLink(ctx, admin, tpl.ID, LinkInput{ClusterID: &cl}); err != nil {
+		t.Fatal(err)
+	}
+	hosts, err := s.ListHosts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostID := map[string]uuid.UUID{}
+	for _, h := range hosts {
+		hostID[h.Name] = h.ID
+	}
+	now := time.Now()
+	s.eng.started = now.Add(-time.Hour)
+	s.Record(ctx, hostID["web-1"], "icmpping", now, "0", "")
+	s.Record(ctx, hostID["web-2"], "icmpping", now, "1", "")
+	if err := s.Tick(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.ListProblems(ctx, false, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Problem{}
+	for _, p := range list {
+		got[p.Name] = p
+	}
+	if p, ok := got["Web: back-ups te oud"]; !ok || p.Suppressed != "" {
+		t.Fatalf("cluster warning: %+v", got)
+	}
+	if p, ok := got["web-1 weg"]; !ok || p.Suppressed != "" {
+		t.Fatalf("high node problem silenced by a cluster warning: %+v", p)
+	}
+	if p := got["web-1 traag"]; !strings.HasPrefix(p.Suppressed, suppressCluster) {
+		t.Fatalf("equal node problem should be covered: %+v", p)
+	}
+}

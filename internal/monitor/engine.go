@@ -988,7 +988,7 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 	}
 	s.eng.mu.Unlock()
 	r := &evalRound{s: s, ctx: ctx, cfg: cfg, now: now, started: started, set: set, mutes: mutes, open: open,
-		seen: map[problemKey]bool{}, jobs: jobs, maint: maint, clusterOpen: map[uuid.UUID]map[uuid.UUID]string{}, quiet: map[string]*Expr{}}
+		seen: map[problemKey]bool{}, jobs: jobs, maint: maint, clusterOpen: map[uuid.UUID]map[uuid.UUID]clusterProblem{}, quiet: map[string]*Expr{}}
 	// Cluster triggers first: an open cluster problem stands in for the
 	// node problems of the same template below it.
 	for _, c := range r.clusterSubjects() {

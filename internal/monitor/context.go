@@ -267,7 +267,16 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 	if h.isCluster {
 		hist = func(string) ([]Sample, bool) { return nil, false }
 	} else {
-		hist = r.cfg.itemHistory(h, s.historyOf(h.id))
+		hist = s.itemHistory(r.cfg, h)
+	}
+	// notHere: the last expression has a nodata() on an item that does not
+	// apply to this host.
+	notHere := false
+	na := func(key string) bool {
+		s.eng.mu.Lock()
+		defer s.eng.mu.Unlock()
+		notHere = notHere || s.eng.na[itemRef{h.id, key}]
+		return s.eng.na[itemRef{h.id, key}]
 	}
 	macros := func(name, c string) (string, bool) { return r.cfg.macro(h, name, c) }
 	// After a maintenance window without data collection the host starts
@@ -295,7 +304,17 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		k := problemKey{t.id, h.id}
 		r.seen[k] = true
 		p, isOpen := r.open[k]
-		fired, last, known := t.expr.EvalEach(now, started, hist, st.each, macros)
+		notHere = false
+		fired, last, known := t.expr.EvalEach(now, started, hist, st.each, na, macros)
+		if !known && isOpen && notHere {
+			// It alerted about missing data before the item turned out not to
+			// apply; nothing else would ever close it.
+			if err := s.resolveProblem(ctx, p, h, "item niet van toepassing"); err != nil {
+				return err
+			}
+			state[t.name] = false
+			continue
+		}
 		if !known {
 			state[t.name] = isOpen
 			if isOpen && h.isCluster {
@@ -323,7 +342,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		// Open: does it recover?
 		recovered := !fired
 		if t.recovery != nil {
-			rec, _, ok := t.recovery.EvalEach(now, started, hist, st.each, macros)
+			rec, _, ok := t.recovery.EvalEach(now, started, hist, st.each, na, macros)
 			recovered = ok && rec
 		}
 		if recovered {

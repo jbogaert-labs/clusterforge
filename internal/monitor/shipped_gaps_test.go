@@ -85,7 +85,7 @@ func evalTrigger(t *testing.T, template string, tr TriggerInput, now time.Time, 
 		v := shippedMacro(template, name)
 		return v, v != ""
 	}
-	res, _, ok := e.EvalEach(now, now.Add(-24*time.Hour), h, ea, macros)
+	res, _, ok := e.EvalEach(now, now.Add(-24*time.Hour), h, ea, nil, macros)
 	return res, ok
 }
 

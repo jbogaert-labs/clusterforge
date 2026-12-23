@@ -106,6 +106,8 @@ type evalCtx struct {
 	// each gives the history of an item on every host of the cluster, for
 	// the *_foreach functions of a cluster trigger; nil on a host.
 	each Each
+	// na says whether an item does not apply to the host; may be nil.
+	na func(key string) bool
 }
 
 // Each gives the values of an item on every host of a cluster, one list
@@ -130,13 +132,14 @@ func ParseExpression(s string) (*Expr, error) {
 // Eval evaluates the expression at now. The result is true, false or
 // unknown (ok false).
 func (e *Expr) Eval(now time.Time, started time.Time, hist History, macros func(name, context string) (string, bool)) (result bool, last string, ok bool) {
-	return e.EvalEach(now, started, hist, nil, macros)
+	return e.EvalEach(now, started, hist, nil, nil, macros)
 }
 
 // EvalEach is Eval with the hosts of a cluster for the *_foreach
-// functions, as in avg(last_foreach(/*/system.cpu.util))>80.
-func (e *Expr) EvalEach(now time.Time, started time.Time, hist History, each Each, macros func(name, context string) (string, bool)) (result bool, last string, ok bool) {
-	c := &evalCtx{now: now, hist: hist, macros: macros, started: started, each: each}
+// functions, as in avg(last_foreach(/*/system.cpu.util))>80. nodata() asks
+// na (may be nil) whether an item does not apply to the host.
+func (e *Expr) EvalEach(now time.Time, started time.Time, hist History, each Each, na func(key string) bool, macros func(name, context string) (string, bool)) (result bool, last string, ok bool) {
+	c := &evalCtx{now: now, hist: hist, macros: macros, started: started, each: each, na: na}
 	v := e.root.eval(c)
 	if v.unknown {
 		return false, "", false
@@ -827,6 +830,10 @@ func (n *funcNode) eval(c *evalCtx) value {
 	}
 	if base, ok := strings.CutSuffix(n.name, "_foreach"); ok {
 		return foreach(c, n, base)
+	}
+	if n.name == "nodata" && c.na != nil && c.na(n.ref) {
+		// No data is expected here, so it says nothing.
+		return unknownValue()
 	}
 	hist, ok := c.hist(n.ref)
 	if !ok {

@@ -91,6 +91,10 @@ func (e *restoreEnv) restored() {
 	if v := e.version(); v != oldSchema {
 		e.t.Fatalf("at %d after the restore, want %d", v, oldSchema)
 	}
+	var left bool
+	if err := e.pool.QueryRow(context.Background(), `SELECT to_regnamespace('clusterforge_voor_terugzetten') IS NOT NULL`).Scan(&left); err != nil || left {
+		e.t.Fatalf("the tables put aside are still there (%v)", err)
+	}
 	var n int
 	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM clusters WHERE slug = 'before'`).Scan(&n); err != nil || n != 1 {
 		e.t.Fatalf("the row of the dump: %d (%v)", n, err)
@@ -138,10 +142,16 @@ func TestRestoreScripts(t *testing.T) {
 	e := newRestoreEnv(t)
 	for name, script := range map[string]string{
 		"compose": "compose() { shift 3; c=$1; shift; if [ \"$c\" = psql ]; then psql \"$@\" -d \"$URL\"; else \"$c\" \"$@\"; fi; }\n" +
-			shellFuncs(t, "scripts/compose-update.sh", "pgq", "restore_db"),
+			shellFuncs(t, "scripts/compose-update.sh", "pgq", "pgin", "aside_sql", "drop_aside_sql", "restore_db"),
 		"cluster": "dburl() { echo \"$URL\"; }\n" +
-			shellFuncs(t, "../templates/builtin/clusterforge/1.0.0/files/clusterforge-ctl.sh.tmpl", "pgbin", "pg", "empty_sql", "dump_sql", "restore_db"),
+			shellFuncs(t, "../templates/builtin/clusterforge/1.0.0/files/clusterforge-ctl.sh.tmpl", "pgbin", "pg", "aside_sql", "drop_aside_sql", "dump_sql", "restore_db"),
 	} {
+		// PostgreSQL has room for 6,400 locks by default, shared by all. The
+		// restore itself says how many it holds, right before the COMMIT.
+		if !strings.Contains(script, "'COMMIT;'") {
+			t.Fatalf("%s: no COMMIT", name)
+		}
+		script = strings.ReplaceAll(script, "'COMMIT;'", "'SELECT 1 / (CASE WHEN count(*) < 5000 THEN 1 ELSE 0 END) FROM pg_locks WHERE pid = pg_backend_pid();' 'COMMIT;'")
 		restore := func(dump string) error {
 			cmd := exec.Command("sh", "-c", script+"restore_db "+dump)
 			cmd.Env = append(os.Environ(), "URL="+e.url)
@@ -193,7 +203,7 @@ func TestRestoreAsOrdinaryUser(t *testing.T) {
 	defer db.Close()
 	url := fmt.Sprintf("postgres://%s:x@%s:%d/%s?sslmode=disable", name, cfg.ConnConfig.Host, cfg.ConnConfig.Port, name)
 	script := "dburl() { echo \"$URL\"; }\n" +
-		shellFuncs(t, "../templates/builtin/clusterforge/1.0.0/files/clusterforge-ctl.sh.tmpl", "pgbin", "pg", "empty_sql", "dump_sql", "restore_db")
+		shellFuncs(t, "../templates/builtin/clusterforge/1.0.0/files/clusterforge-ctl.sh.tmpl", "pgbin", "pg", "aside_sql", "drop_aside_sql", "dump_sql", "restore_db")
 	for round := range 2 { // an empty database, then one with newer tables
 		cmd := exec.Command("sh", "-c", script+"restore_db "+e.dump)
 		cmd.Env = append(os.Environ(), "URL="+url)

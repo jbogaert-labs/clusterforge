@@ -1032,7 +1032,7 @@ paths:
   /settings/storage:
     get:
       operationId: getStorage
-      summary: Database size, largest tables and how long finished tasks are kept (admin)
+      summary: Database size, largest tables and how long finished tasks and history are kept (admin)
       responses:
         "200":
           description: OK
@@ -1043,7 +1043,7 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
     put:
       operationId: setStorage
-      summary: Set how long finished tasks are kept (admin)
+      summary: Set how long finished tasks and history are kept (admin)
       requestBody:
         required: true
         content:
@@ -26937,14 +26937,19 @@ components:
         facility: { type: integer, minimum: 0, maximum: 23 }
     StorageInput:
       type: object
-      required: [keep_days]
+      description: What is left out keeps its value.
       properties:
         keep_days:
           type: integer
           description: Days a finished task is kept; 0 keeps every task, otherwise 7 to 3650.
+        history_keep_days:
+          type: integer
+          description: >-
+            Days other history is kept (closed problems and incidents, finished scans, tests and changes); 0
+            keeps everything, otherwise 90 to 3650.
     Storage:
       type: object
-      required: [database_bytes, tables, jobs]
+      required: [database_bytes, tables, jobs, history, audit_keep_months]
       properties:
         database_bytes: { type: integer, format: int64 }
         tables:
@@ -26956,21 +26961,27 @@ components:
               name: { type: string }
               bytes: { type: integer, format: int64 }
               rows: { type: integer, format: int64, description: Estimate from the statistics }
-        jobs:
-          type: object
-          required: [keep_days, start_after, last_removed, due]
-          properties:
-            keep_days: { type: integer }
-            start_after:
-              type: string
-              format: date-time
-              description: No cleanup before this time (on an updated installation, 14 days after the update).
-            last_run_at: { type: string, format: date-time, nullable: true }
-            last_removed: { type: integer, format: int64 }
-            due:
-              type: integer
-              format: int64
-              description: Finished tasks the next round would remove.
+        jobs: { $ref: "#/components/schemas/StorageRetention" }
+        history: { $ref: "#/components/schemas/StorageRetention" }
+        audit_keep_months:
+          type: integer
+          description: After how many months the audit log goes to its archive; 0 is never.
+    StorageRetention:
+      type: object
+      description: How long finished tasks, or history such as closed problems, are kept.
+      required: [keep_days, start_after, last_removed, due]
+      properties:
+        keep_days: { type: integer }
+        start_after:
+          type: string
+          format: date-time
+          description: No cleanup before this time (on an updated installation, 14 days after the update).
+        last_run_at: { type: string, format: date-time, nullable: true }
+        last_removed: { type: integer, format: int64 }
+        due:
+          type: integer
+          format: int64
+          description: Rows the next round would remove.
     SyslogState:
       allOf:
         - { $ref: "#/components/schemas/SyslogSettings" }

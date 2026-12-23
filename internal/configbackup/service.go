@@ -615,13 +615,24 @@ func (s *Service) tick(ctx context.Context) {
 	if err != nil || st.EveryHours == 0 {
 		return
 	}
-	// Eén server tegelijk (CF-HA): een advisory lock.
+	// Eén server tegelijk (CF-HA): een advisory lock. The lock belongs to the
+	// connection that took it, so that one is held until the lock is released.
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return
+	}
+	defer conn.Release()
 	var got bool
-	if err := s.pool.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtext('configbackup'))`).Scan(&got); err != nil || !got {
+	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtext('configbackup'))`).Scan(&got); err != nil || !got {
 		return
 	}
 	defer func() {
-		_, _ = s.pool.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtext('configbackup'))`)
+		uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if _, err := conn.Exec(uctx, `SELECT pg_advisory_unlock(hashtext('configbackup'))`); err != nil {
+			// Still locked: closing the connection lets go of it.
+			_ = conn.Conn().Close(uctx)
+		}
 	}()
 	now := s.Now()
 	nodes, err := s.Nodes(ctx)

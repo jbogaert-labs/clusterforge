@@ -924,9 +924,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Database size, largest tables and how long finished tasks are kept (admin) */
+        /** Database size, largest tables and how long finished tasks and history are kept (admin) */
         get: operations["getStorage"];
-        /** Set how long finished tasks are kept (admin) */
+        /** Set how long finished tasks and history are kept (admin) */
         put: operations["setStorage"];
         post?: never;
         delete?: never;
@@ -25329,9 +25329,12 @@ export interface components {
             ca_pem?: string;
             facility?: number;
         };
+        /** @description What is left out keeps its value. */
         StorageInput: {
             /** @description Days a finished task is kept; 0 keeps every task, otherwise 7 to 3650. */
-            keep_days: number;
+            keep_days?: number;
+            /** @description Days other history is kept (closed problems and incidents, finished scans, tests and changes); 0 keeps everything, otherwise 90 to 3650. */
+            history_keep_days?: number;
         };
         Storage: {
             /** Format: int64 */
@@ -25346,23 +25349,28 @@ export interface components {
                  */
                 rows: number;
             }[];
-            jobs: {
-                keep_days: number;
-                /**
-                 * Format: date-time
-                 * @description No cleanup before this time (on an updated installation, 14 days after the update).
-                 */
-                start_after: string;
-                /** Format: date-time */
-                last_run_at?: string | null;
-                /** Format: int64 */
-                last_removed: number;
-                /**
-                 * Format: int64
-                 * @description Finished tasks the next round would remove.
-                 */
-                due: number;
-            };
+            jobs: components["schemas"]["StorageRetention"];
+            history: components["schemas"]["StorageRetention"];
+            /** @description After how many months the audit log goes to its archive; 0 is never. */
+            audit_keep_months: number;
+        };
+        /** @description How long finished tasks, or history such as closed problems, are kept. */
+        StorageRetention: {
+            keep_days: number;
+            /**
+             * Format: date-time
+             * @description No cleanup before this time (on an updated installation, 14 days after the update).
+             */
+            start_after: string;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            /** Format: int64 */
+            last_removed: number;
+            /**
+             * Format: int64
+             * @description Rows the next round would remove.
+             */
+            due: number;
         };
         SyslogState: components["schemas"]["SyslogSettings"] & {
             /** Format: int64 */

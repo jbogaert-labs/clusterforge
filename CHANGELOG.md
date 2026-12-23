@@ -12,6 +12,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Added
 
+- Settings → Storage: closed problems and incidents, and finished scans, tests and changes, are removed after 365 days (adjustable, 0 keeps everything). An existing installation starts 14 days after the update. The page also says when the audit log is not archived
 - **Nightly database dump with Docker Compose.** A small extra container makes a dump every night in `./backups` and keeps the last seven (`CF_BACKUP_KEEP`, `0` turns it off). Copy them and `.env` to another machine.
 - **Restoring ClusterForge as its own cluster.** `clusterforge-ctl.sh terugzetten <dump>` on the VIP node puts a dump back, and the backup manual describes going back to a dump and rebuilding a lost cluster.
 - **Publishing: NPM options per proxy host.** When editing a proxy host you can set gzip, the maximum upload size, connect/read/send time-outs, access from your own networks only (the rest gets 403), security headers, `frame-ancestors` and a `Permissions-Policy`, with presets for common cases. ClusterForge writes them in a marked block of its own in Advanced; directives you already set by hand stay yours, are skipped, and are listed on the host. Applying shows the change first and uses the usual copy, `nginx -t`, revert on failure, and sync to every NPM node. Headers are set with `more_set_headers`, so they also apply when HSTS is on.
@@ -56,6 +57,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- Monitoring: the values of a round are saved together instead of one by one, which means far fewer writes to the database
+- Audit log: sealing new events no longer reads the whole log every time
+- Config backups: the lock of the scheduled backup is always released, so scheduled backups cannot stop until a restart
+- Tasks: a task step that was done while the database did not answer no longer runs a second time; its result is saved once the database is back
 - **Restore works on an updated database.** The manual restored a dump over the existing database, which left newer tables behind so the server did not start. It now empties the database first, and a test runs the commands of the manual. When an update rolls back, the database goes back in one transaction: a restore that fails no longer leaves half a database behind.
 - **High availability: no old data after a takeover.** Part of the database connections could stay on the replica of the own node for up to an hour after the primary was back. They are now replaced as soon as one connection can write.
 - **Database migrations: one server at a time, and never in the way.** Servers that start together run the migrations one after the other instead of both at once. A migration that needs a table in use steps aside after 5 seconds and tries again, so other queries on that table do not pile up behind it. An index whose build was interrupted is built again.

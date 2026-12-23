@@ -24043,17 +24043,15 @@ type Status string
 
 // Storage defines model for Storage.
 type Storage struct {
-	DatabaseBytes int64 `json:"database_bytes"`
-	Jobs          struct {
-		// Due Finished tasks the next round would remove.
-		Due         int64                        `json:"due"`
-		KeepDays    int                          `json:"keep_days"`
-		LastRemoved int64                        `json:"last_removed"`
-		LastRunAt   nullable.Nullable[time.Time] `json:"last_run_at,omitempty"`
+	// AuditKeepMonths After how many months the audit log goes to its archive; 0 is never.
+	AuditKeepMonths int   `json:"audit_keep_months"`
+	DatabaseBytes   int64 `json:"database_bytes"`
 
-		// StartAfter No cleanup before this time (on an updated installation, 14 days after the update).
-		StartAfter time.Time `json:"start_after"`
-	} `json:"jobs"`
+	// History How long finished tasks, or history such as closed problems, are kept.
+	History StorageRetention `json:"history"`
+
+	// Jobs How long finished tasks, or history such as closed problems, are kept.
+	Jobs   StorageRetention `json:"jobs"`
 	Tables []struct {
 		Bytes int64  `json:"bytes"`
 		Name  string `json:"name"`
@@ -24063,10 +24061,25 @@ type Storage struct {
 	} `json:"tables"`
 }
 
-// StorageInput defines model for StorageInput.
+// StorageInput What is left out keeps its value.
 type StorageInput struct {
+	// HistoryKeepDays Days other history is kept (closed problems and incidents, finished scans, tests and changes); 0 keeps everything, otherwise 90 to 3650.
+	HistoryKeepDays *int `json:"history_keep_days,omitempty"`
+
 	// KeepDays Days a finished task is kept; 0 keeps every task, otherwise 7 to 3650.
-	KeepDays int `json:"keep_days"`
+	KeepDays *int `json:"keep_days,omitempty"`
+}
+
+// StorageRetention How long finished tasks, or history such as closed problems, are kept.
+type StorageRetention struct {
+	// Due Rows the next round would remove.
+	Due         int64                        `json:"due"`
+	KeepDays    int                          `json:"keep_days"`
+	LastRemoved int64                        `json:"last_removed"`
+	LastRunAt   nullable.Nullable[time.Time] `json:"last_run_at,omitempty"`
+
+	// StartAfter No cleanup before this time (on an updated installation, 14 days after the update).
+	StartAfter time.Time `json:"start_after"`
 }
 
 // StuckFacts Processes in D state and FUSE mounts that do not answer; see pkg/protocol.
@@ -31249,10 +31262,10 @@ type ServerInterface interface {
 	// UpdateService Change a service, or confirm, ignore or reset a proposal (admin)
 	// (PATCH /services/{serviceId})
 	UpdateService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID)
-	// GetStorage Database size, largest tables and how long finished tasks are kept (admin)
+	// GetStorage Database size, largest tables and how long finished tasks and history are kept (admin)
 	// (GET /settings/storage)
 	GetStorage(w http.ResponseWriter, r *http.Request)
-	// SetStorage Set how long finished tasks are kept (admin)
+	// SetStorage Set how long finished tasks and history are kept (admin)
 	// (PUT /settings/storage)
 	SetStorage(w http.ResponseWriter, r *http.Request)
 	// GetSyslog Audit log to syslog, settings and state
@@ -36433,13 +36446,13 @@ func (_ Unimplemented) UpdateService(w http.ResponseWriter, r *http.Request, ser
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetStorage Database size, largest tables and how long finished tasks are kept (admin)
+// GetStorage Database size, largest tables and how long finished tasks and history are kept (admin)
 // (GET /settings/storage)
 func (_ Unimplemented) GetStorage(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// SetStorage Set how long finished tasks are kept (admin)
+// SetStorage Set how long finished tasks and history are kept (admin)
 // (PUT /settings/storage)
 func (_ Unimplemented) SetStorage(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)

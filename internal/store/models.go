@@ -1780,13 +1780,17 @@ type Job struct {
 }
 
 type JobRetentionSetting struct {
-	ID          int32
-	KeepDays    int32
-	StartAfter  time.Time
-	LastRunAt   *time.Time
-	LastRemoved int64
-	UpdatedAt   time.Time
-	UpdatedBy   *uuid.UUID
+	ID                 int32
+	KeepDays           int32
+	StartAfter         time.Time
+	LastRunAt          *time.Time
+	LastRemoved        int64
+	UpdatedAt          time.Time
+	UpdatedBy          *uuid.UUID
+	HistoryKeepDays    int32
+	HistoryStartAfter  time.Time
+	HistoryLastRunAt   *time.Time
+	HistoryLastRemoved int64
 }
 
 type JobStep struct {

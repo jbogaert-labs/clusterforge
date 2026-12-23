@@ -14,8 +14,9 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 )
 
-// Retention removes finished tasks after a number of days, so the database
-// does not grow without end. Queued and running tasks are never removed.
+// Retention removes finished tasks and other history (history.go) after a
+// number of days, so the database does not grow without end. Queued and
+// running tasks are never removed.
 type Retention struct {
 	pool *pgxpool.Pool
 	ev   *events.Writer
@@ -36,7 +37,7 @@ type RetentionSettings struct {
 	StartAfter  time.Time  `json:"start_after"`
 	LastRunAt   *time.Time `json:"last_run_at"`
 	LastRemoved int64      `json:"last_removed"`
-	// Due is how many finished tasks the next round would remove.
+	// Due is how many finished tasks (or rows of history) the next round would remove.
 	Due int64 `json:"due"`
 }
 
@@ -52,6 +53,10 @@ type Storage struct {
 	DatabaseBytes int64             `json:"database_bytes"`
 	Tables        []TableSize       `json:"tables"`
 	Jobs          RetentionSettings `json:"jobs"`
+	History       RetentionSettings `json:"history"`
+	// AuditKeepMonths: after how many months the audit log goes to its
+	// archive; 0 is never.
+	AuditKeepMonths int `json:"audit_keep_months"`
 }
 
 func NewRetention(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Retention {
@@ -92,7 +97,13 @@ func (r *Retention) Storage(ctx context.Context) (Storage, error) {
 	if err != nil {
 		return out, err
 	}
-	out.Jobs, err = r.settings(ctx)
+	if out.Jobs, err = r.settings(ctx); err != nil {
+		return out, err
+	}
+	if out.History, err = r.historySettings(ctx); err != nil {
+		return out, err
+	}
+	err = r.pool.QueryRow(ctx, `SELECT keep_months FROM events_archive_settings WHERE id = 1`).Scan(&out.AuditKeepMonths)
 	return out, err
 }
 
@@ -101,19 +112,8 @@ func (r *Retention) SetKeepDays(ctx context.Context, user uuid.UUID, days int) (
 	if days != 0 && (days < 7 || days > 3650) {
 		return Storage{}, ErrKeepDays
 	}
-	var old int
-	if err := r.pool.QueryRow(ctx, `SELECT keep_days FROM job_retention_settings WHERE id = 1`).Scan(&old); err != nil {
+	if err := r.setDays(ctx, user, days, "keep_days", "job_retention", "jobs.retention_changed"); err != nil {
 		return Storage{}, err
-	}
-	if old != days {
-		if _, err := r.pool.Exec(ctx, `UPDATE job_retention_settings SET keep_days = $1, updated_at = now(), updated_by = $2 WHERE id = 1`,
-			days, user); err != nil {
-			return Storage{}, err
-		}
-		if err := r.ev.Write(ctx, nil, events.Event{Actor: events.User(user), SubjectType: "settings", SubjectID: "job_retention",
-			Action: "jobs.retention_changed", Payload: map[string]any{"keep_days": days, "was": old}}); err != nil {
-			return Storage{}, err
-		}
 	}
 	return r.Storage(ctx)
 }
@@ -129,15 +129,15 @@ func (r *Retention) Loop(ctx context.Context) {
 		case <-t.C:
 		}
 		if n, err := r.Tick(ctx); err != nil {
-			r.log.Warn("removing old tasks", "err", err)
+			r.log.Warn("removing old tasks and history", "err", err)
 		} else if n > 0 {
-			r.log.Info("old tasks removed", "count", n)
+			r.log.Info("old tasks and history removed", "count", n)
 		}
 		t.Reset(6 * time.Hour)
 	}
 }
 
-// Tick removes finished tasks older than the setting, in batches. With two
+// Tick removes finished tasks and history older than the settings, in batches. With two
 // servers only one does it (advisory lock).
 func (r *Retention) Tick(ctx context.Context) (int64, error) {
 	conn, err := r.pool.Acquire(ctx)
@@ -152,9 +152,15 @@ func (r *Retention) Tick(ctx context.Context) (int64, error) {
 	defer func() {
 		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtext('cf.job_retention'))`)
 	}()
+	n, err := r.jobsTick(ctx)
+	h, herr := r.historyTick(ctx)
+	return n + h, errors.Join(err, herr)
+}
+
+func (r *Retention) jobsTick(ctx context.Context) (int64, error) {
 	var keep int
 	var start time.Time
-	if err := conn.QueryRow(ctx, `SELECT keep_days, start_after FROM job_retention_settings WHERE id = 1`).Scan(&keep, &start); err != nil {
+	if err := r.pool.QueryRow(ctx, `SELECT keep_days, start_after FROM job_retention_settings WHERE id = 1`).Scan(&keep, &start); err != nil {
 		return 0, err
 	}
 	now := r.now()
@@ -162,24 +168,12 @@ func (r *Retention) Tick(ctx context.Context) (int64, error) {
 		return 0, nil
 	}
 	cutoff := now.AddDate(0, 0, -keep)
-	var total int64
-	for {
-		tag, err := conn.Exec(ctx, `DELETE FROM jobs WHERE id IN (SELECT id FROM jobs
-			WHERE status IN ('succeeded', 'failed', 'canceled') AND finished_at < $1 LIMIT $2)`, cutoff, RetentionBatch)
-		if err != nil {
-			return total, fmt.Errorf("taken opruimen: %w", err)
-		}
-		total += tag.RowsAffected()
-		if tag.RowsAffected() < RetentionBatch {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return total, ctx.Err()
-		case <-time.After(200 * time.Millisecond):
-		}
+	total, err := r.deleteBatches(ctx, `DELETE FROM jobs WHERE id IN (SELECT id FROM jobs
+		WHERE status IN ('succeeded', 'failed', 'canceled') AND finished_at < $1 LIMIT $2)`, cutoff)
+	if err != nil {
+		return total, fmt.Errorf("taken opruimen: %w", err)
 	}
-	if _, err := conn.Exec(ctx, `UPDATE job_retention_settings SET last_run_at = $1, last_removed = $2 WHERE id = 1`, now, total); err != nil {
+	if _, err := r.pool.Exec(ctx, `UPDATE job_retention_settings SET last_run_at = $1, last_removed = $2 WHERE id = 1`, now, total); err != nil {
 		return total, err
 	}
 	if total > 0 {

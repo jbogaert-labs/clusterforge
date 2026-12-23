@@ -117,6 +117,8 @@ type itemReader struct {
 	// exec runs a system command (systemctl show).
 	exec func(ctx context.Context, name string, args ...string) ([]byte, error)
 	now  func() time.Time
+	// mono reads the monotonic clock of the kernel; nil is monotonicNow.
+	mono func() (time.Duration, error)
 	// dial checks a TCP port; nil is net.Dialer.
 	dial func(ctx context.Context, network, addr string) (net.Conn, error)
 	// runIn runs a script item with its program on stdin; nil is
@@ -821,6 +823,12 @@ func readCapped(f string, max int64) ([]byte, error) {
 var unitNameRe = regexp.MustCompile(`^[A-Za-z0-9@._:\\-]+$`)
 var unitPropRe = regexp.MustCompile(`^[A-Za-z]+$`)
 
+// unitKeyName says whether s can be the name of a systemd unit in a key. A
+// name that starts with a dash would be read by systemctl as an option.
+func unitKeyName(s string) bool {
+	return unitNameRe.MatchString(s) && !strings.HasPrefix(s, "-")
+}
+
 // itemUnitInfo reads a property of a systemd unit, ActiveState by default:
 // systemd.unit.info[nginx.service,SubState].
 func itemUnitInfo(ctx context.Context, r *itemReader, p []string) (string, error) {
@@ -828,7 +836,7 @@ func itemUnitInfo(ctx context.Context, r *itemReader, p []string) (string, error
 	if prop == "" {
 		prop = "ActiveState"
 	}
-	if !unitNameRe.MatchString(unit) || !unitPropRe.MatchString(prop) {
+	if !unitKeyName(unit) || !unitPropRe.MatchString(prop) {
 		return "", errors.New("ongeldige unit of eigenschap")
 	}
 	out, err := r.exec(ctx, "systemctl", "show", unit, "-p", prop, "--value")

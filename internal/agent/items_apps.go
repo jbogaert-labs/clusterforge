@@ -23,6 +23,8 @@ import (
 
 func init() {
 	nativeItems["cf.http.local"] = itemHTTPLocal
+	nativeItems["cf.http.local.time"] = itemHTTPLocalTime
+	nativeItems["cf.http.local.body"] = itemHTTPLocalBody
 	nativeItems["cf.file.age"] = itemFileAge
 	nativeItems["cf.keepalived.state"] = itemKeepalivedState
 	nativeItems["cf.seaweed.roundtrip"] = itemSeaweedRoundTrip
@@ -34,13 +36,29 @@ type itemNotApplicable string
 
 func (e itemNotApplicable) Error() string { return string(e) }
 
-// itemHTTPLocal gives the HTTP status of a page on this node:
-// cf.http.local[8000,/health/ready]. Only loopback, redirects are not
-// followed; 0 when nothing answers.
-func itemHTTPLocal(ctx context.Context, _ *itemReader, p []string) (string, error) {
+// httpLocalLimit is how long a page on this node may take to answer.
+const httpLocalLimit = 8 * time.Second
+
+// localAnswer is what a page on this node answered.
+type localAnswer struct {
+	// code is the HTTP status, and 0 when nothing answers.
+	code int
+	// body is the start of the body, at most itemOutputMax+1 bytes: one
+	// byte more than fits says that the body is too large.
+	body []byte
+	// whole says that the body was read to its end, or to that limit.
+	whole bool
+	took  time.Duration
+}
+
+// httpLocal asks a page on this node: port and path are the first two
+// parameters of the cf.http.local keys. Only loopback, and redirects are
+// not followed. The error is for a key that cannot be asked at all.
+func httpLocal(ctx context.Context, p []string) (localAnswer, error) {
+	var a localAnswer
 	port, err := strconv.Atoi(param(p, 0))
 	if err != nil || port < 1 || port > 65535 {
-		return "", errors.New("ongeldige poort")
+		return a, errors.New("ongeldige poort")
 	}
 	page := param(p, 1)
 	if page == "" {
@@ -48,25 +66,81 @@ func itemHTTPLocal(ctx context.Context, _ *itemReader, p []string) (string, erro
 	}
 	u, err := url.Parse("http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(port)) + page)
 	if err != nil || !strings.HasPrefix(page, "/") {
-		return "", errors.New("ongeldig pad: begin met /")
+		return a, errors.New("ongeldig pad: begin met /")
 	}
-	c, cancel := context.WithTimeout(ctx, 8*time.Second)
+	c, cancel := context.WithTimeout(ctx, httpLocalLimit)
 	defer cancel()
 	req, err := http.NewRequestWithContext(c, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return "", err
+		return a, err
 	}
 	cl := &http.Client{
 		Transport:     &http.Transport{DisableKeepAlives: true},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
+	start := time.Now()
 	res, err := cl.Do(req)
 	if err != nil {
-		return "0", nil
+		return a, nil
 	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 64<<10))
+	a.code = res.StatusCode
+	a.body, err = io.ReadAll(io.LimitReader(res.Body, itemOutputMax+1))
 	_ = res.Body.Close()
-	return strconv.Itoa(res.StatusCode), nil
+	a.whole, a.took = err == nil, time.Since(start)
+	return a, nil
+}
+
+// noLocalAnswer is the error of the keys that need a whole answer to say
+// anything.
+func noLocalAnswer(p []string) error {
+	return errors.New("geen antwoord op poort " + param(p, 0))
+}
+
+// itemHTTPLocal gives the HTTP status of a page on this node:
+// cf.http.local[8000,/health/ready]. Only loopback, redirects are not
+// followed; 0 when nothing answers.
+func itemHTTPLocal(ctx context.Context, _ *itemReader, p []string) (string, error) {
+	a, err := httpLocal(ctx, p)
+	if err != nil {
+		return "", err
+	}
+	return strconv.Itoa(a.code), nil
+}
+
+// itemHTTPLocalTime gives how long a page on this node took to answer, in
+// milliseconds: cf.http.local.time[8000,/health/ready]. Whatever the
+// status; no value when nothing answers.
+func itemHTTPLocalTime(ctx context.Context, _ *itemReader, p []string) (string, error) {
+	a, err := httpLocal(ctx, p)
+	if err != nil {
+		return "", err
+	}
+	if a.code == 0 || !a.whole {
+		return "", noLocalAnswer(p)
+	}
+	return strconv.FormatInt(a.took.Milliseconds(), 10), nil
+}
+
+// itemHTTPLocalBody gives the body of a page on this node, for a status
+// page in JSON that the server takes values from:
+// cf.http.local.body[11434,/api/tags]. Only an answer with a status in the
+// 200s counts, and a body that does not fit in a value is an error rather
+// than half a document.
+func itemHTTPLocalBody(ctx context.Context, _ *itemReader, p []string) (string, error) {
+	a, err := httpLocal(ctx, p)
+	if err != nil {
+		return "", err
+	}
+	if a.code == 0 || !a.whole {
+		return "", noLocalAnswer(p)
+	}
+	if a.code < 200 || a.code > 299 {
+		return "", errors.New("antwoord " + strconv.Itoa(a.code) + " op poort " + param(p, 0))
+	}
+	if len(a.body) > itemOutputMax {
+		return "", errors.New("het antwoord is groter dan " + strconv.Itoa(itemOutputMax>>10) + " KiB")
+	}
+	return strings.TrimRight(string(a.body), "\r\n"), nil
 }
 
 // itemFileAge gives the age in seconds of the newest file with content that

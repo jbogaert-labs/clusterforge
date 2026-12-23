@@ -93,6 +93,9 @@ func TestItemReader(t *testing.T) {
 		{"vfs.file.exists[../etc/passwd]", "", "pad moet absoluut en zonder .. zijn"},
 		{"systemd.unit.info[nginx.service]", "active", ""},
 		{"systemd.unit.info[nginx;reboot]", "", "ongeldige unit of eigenschap"},
+		// A name systemctl would read as an option.
+		{"systemd.unit.info[--no-pager]", "", "ongeldige unit of eigenschap"},
+		{"systemd.unit.info[-Hroot@192.0.2.1]", "", "ongeldige unit of eigenschap"},
 		{"app.queue[jobs,high]", "queue-jobs-high", ""},
 		{"app.version", "1.4.2", ""},
 		{"app.fail", "", "commando stopte met code 1"},

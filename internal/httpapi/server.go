@@ -638,7 +638,7 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.apiToken(true), s.requireScope("zfs", false)).Post("/zfs/hosts/{node}/actions", s.zfsActionAPI)
 		// LookForge pulls website files (plugin lookforge): only with the
 		// scope lookforge.fetch, never with an unscoped token.
-		lf := api.With(lookforgeCodes, s.apiToken(true), s.requireScope("lookforge.fetch", false))
+		lf := api.With(s.lookforgeAuth)
 		lf.Get("/lookforge/apps", s.lookforgeAppsAPI)
 		lf.Post("/lookforge/apps/{appId}/fetch", s.lookforgeFetchAPI)
 		lf.Get("/lookforge/fetches/{fetchId}", s.lookforgeFetchStatusAPI)

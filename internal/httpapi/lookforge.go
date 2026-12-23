@@ -132,12 +132,22 @@ func (s *Server) SuggestLookForgeRoots(w http.ResponseWriter, r *http.Request) {
 
 // --- LookForge itself ------------------------------------------------------
 
-// lookforgeCodes renames the generic token errors to the codes of the fetch
+// lookforgeAuth checks the key and renames the generic token errors to the codes of the fetch
 // API: a missing, unknown or revoked key is invalid_key, a key without the
 // scope is missing_scope.
-func lookforgeCodes(next http.Handler) http.Handler {
+//
+// Only the token check writes through the renaming writer; the handlers
+// themselves answer on the original one.
+func (s *Server) lookforgeAuth(next http.Handler) http.Handler {
+	check := chi.Chain(s.apiToken(true), s.requireScope("lookforge.fetch", false))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(&codeWriter{ResponseWriter: w}, r)
+		var passed *http.Request
+		check.Handler(http.HandlerFunc(func(_ http.ResponseWriter, r2 *http.Request) {
+			passed = r2
+		})).ServeHTTP(&codeWriter{ResponseWriter: w}, r)
+		if passed != nil {
+			next.ServeHTTP(w, passed)
+		}
 	})
 }
 

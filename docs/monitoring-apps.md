@@ -19,6 +19,7 @@ The cluster templates bring *ClusterForge Linux-node* and *ClusterForge database
 - **The worker runs where it should not**: on a node without the VIP for five minutes, or on more than one node at once, which makes background tasks run twice. A failover in progress does not count.
 - **Runs, but does not answer healthy** on one node for five minutes.
 - **The health answer says what is wrong** on one node for five minutes: the database, the migrations, Redis or the shared storage. See [What the health answer says](#what-the-health-answer-says).
+- **A check the application does itself fails** on one node for three minutes, or **its status is no longer written**. See [The checks an application does itself](#the-checks-an-application-does-itself).
 - **Backup failed**, or **no backup in the last 26 hours** on any node. A node that skips the backup on purpose because it is a standby does not count. Change the limit with the macro `{$APP.BACKUP.AGE.MAX}`, in seconds.
 
 The two base templates add these for every cluster:
@@ -70,6 +71,39 @@ The nodes ask this themselves, from inside the network of the cluster. Whether t
 
 The agent only asks an address that keepalived on that node is configured for. The VIP is the template parameter `vip` of the cluster, or else the only VIP the cluster has. In a cluster with several VIPs and no such parameter the item shows *does not apply*.
 
+## The checks an application does itself
+
+Some things only the application can check: whether its storage is mounted the right way, whether its watchdog is restarting it, whether a background service was started. An application writes those to a small status file on the node, `/var/lib/clusterforge/app-status/<app>.json`. The Media platform does that every minute. The agent reads the file, and the template *ClusterForge Linux-node* makes two items of every check in it: whether it is in order (`cf.app.check[<app>,<check>]`) and what the application says about it (`cf.app.check.detail[<app>,<check>]`).
+
+| Alarm | Severity | When |
+| --- | --- | --- |
+| *niet in orde* (failing), one per check | Average | The check has not been in order for three minutes. The alert shows what the application says about it |
+| *de stand is verouderd* (the status is stale), one per application | Average | The status was more than ten minutes old when the agent last sent it, for five minutes. The status script no longer runs, so the checks show the past and nobody sees a fault that starts now. The alert shows the age |
+
+The agent sends the status with the facts of the node: every quarter of an hour, and at once when a check turns good or bad, appears or disappears, when the role or the version of the application changes, and when the status stops being written or is written again. It looks every 20 seconds. Other words in the detail of a check are no reason to send; they follow with the next regular send. A check that fails opens its problem about five minutes after the application wrote it. An agent from before this version only sends every quarter of an hour, so there it can take twenty minutes.
+
+A check comes and goes. An application reports some checks only while they mean something, such as the watchdog of Media while it is restarting the app, and the checks of the node with the VIP move with the VIP. A check that is new is found within two minutes. A check that is no longer reported shows *does not apply*, which is not a failing item, and its problem closes within a few minutes.
+
+The limit for a stale status is the macro `{$APP.STATUS.AGE.MAX}`, in seconds (600). Give one application its own limit with a context, such as `{$APP.STATUS.AGE.MAX:"media-platform"}`. When an application is removed from a node, remove its file there as well; until then its status counts as stale.
+
+Two checks of Media that no other rule covers:
+
+| Check | When it fails |
+| --- | --- |
+| *Geheugen van de mount onder de grens* (memory of the mount below the limit), on every node | The own memory of the SeaweedFS mount (without the file cache) has been above 85% of the memory limit of its service for more than a quarter of an hour. The platform restarts the mount well before that, so staying there means that restart is postponed, was done just before, or fails. At the limit the kernel stops the mount |
+| *Mediabeheer gestart* (media management started), on the node with the VIP | Twenty minutes after the platform started, a service of media management such as qBittorrent has no container. Those services start in the background once the application answers; when that fails there is only a line in the log |
+
+Your own application can report the same way. Write a JSON file named after the application (lower case letters, digits and dashes), as a new file that you move into place:
+
+```json
+{"app": "my-app", "title": "My app", "version": "1.4.2", "role": "actief",
+ "updated_at": "2026-12-20T12:00:00Z",
+ "checks": [{"id": "queue", "label": "Queue is processed", "ok": false, "severity": "amber", "detail": "412 jobs waiting"}],
+ "values": [{"id": "jobs", "label": "Jobs waiting", "value": "412"}]}
+```
+
+The agent reads at most 8 files of 64 KiB, with 30 checks and 30 values each, and never follows a symbolic link. `updated_at` is what the rule for a stale status looks at.
+
 ## AI-verslag
 
 AI-verslag runs on one machine, so its template watches that machine instead of a cluster:
@@ -102,6 +136,11 @@ The worker, the alert watcher and the snapshot to GitHub are not part of every i
 | `cf.http.local.body[port,path]` | the answer itself, up to 64 KiB, for a status in the 200s; add a JSONPath step to take one field or to count a list |
 | `cf.http.local.body[port,path,any]` | the answer whatever its status, so also the page that explains a 503; empty when nothing answers. Make dependent items of it with a JSONPath step and the error handler *custom value*, so a field that is missing gives an empty value instead of a failed check |
 | `cf.http.vip[{CLUSTER.VIP},port,path]` | HTTP status of a page asked on the VIP of the cluster, from the node; 0 when nothing answers. Redirects are not followed. *Does not apply* on a node whose keepalived does not know that address |
+| `cf.app.check[app,check]`, `cf.app.check.detail[app,check]` | 1 when a check of an application is in order, and what the application says about it. *Does not apply* while the application does not report the check on this node |
+| `cf.app.age[app]` | seconds the status of an application was old when the agent last sent it. It does not count on between two sends |
+| `cf.app.value[app,id]`, `cf.app.version[app]` | a value the application reports about itself, and the version that runs on the node |
+| `cf.app.checks.failed` | the number of checks of applications on the node that are not in order |
+| `cf.app.discovery`, `cf.app.discovery[apps]` | discovery of the checks (`{#APP}`, `{#CHECK}`, `{#LABEL}`) and of the applications themselves (`{#APP}`, `{#TITLE}`) |
 | `cf.unit.age[unit]` | seconds since the last run of a systemd unit ended, with success or not. Negative when no run ended since the machine started: then it is the time since that start. *Does not apply* where the unit does not exist |
 | `cf.unit.age[unit,timestamp]` | the same for another timestamp of the unit, such as `ActiveEnterTimestamp` (how long a service runs) or `InactiveExitTimestamp` (when the last run started); only the properties systemd calls `...Timestamp` |
 | `cf.file.age[pattern]` | seconds since the newest file that matches; empty files do not count; -1 without one |

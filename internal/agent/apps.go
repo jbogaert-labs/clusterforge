@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"time"
 	"unicode/utf8"
 
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -95,4 +97,84 @@ func appClip(s string, n int) string {
 		n--
 	}
 	return s[:n]
+}
+
+// What an app reports about itself travels with the facts, and those go
+// every protocol.FactsInterval. That is too slow for what the monitoring
+// decides on: a check that turns bad, a check that is only there while
+// something is wrong, a node that takes the app over. appsLoop looks more
+// often and sends the facts at once when that changes.
+
+const (
+	// appsEvery is how often the agent looks. A status script writes once
+	// a minute.
+	appsEvery = 20 * time.Second
+	// appsStale: a status older than this is no longer written. It is a
+	// little over the age from which the monitoring warns by default (600
+	// seconds), so that what is sent then is over that limit, also when
+	// the clocks of the node and the server differ by some seconds.
+	appsStale = 10*time.Minute + 30*time.Second
+)
+
+// appsWatch remembers what was last sent for this reason.
+type appsWatch struct {
+	// quiet is the least time between two sends, so that a check that
+	// flaps does not collect the facts over and over.
+	quiet time.Duration
+	last  string
+	sent  time.Time
+}
+
+// changed says whether the facts should go now. A change that comes within
+// the quiet time waits: it is seen again at the next look.
+func (w *appsWatch) changed(apps []protocol.AppStatus, now time.Time) bool {
+	state := appsState(apps, now)
+	if state == w.last || now.Sub(w.sent) < w.quiet {
+		return false
+	}
+	w.last, w.sent = state, now
+	return true
+}
+
+// appsState is what the monitoring decides on in the status of the apps:
+// which apps and checks there are, whether each check is good, the version
+// and the role, and whether the status is still written. The words and
+// numbers of a status change every minute and are no reason to send.
+func appsState(apps []protocol.AppStatus, now time.Time) string {
+	type check struct {
+		ID string
+		OK bool
+	}
+	type app struct {
+		App, Version, Role string
+		Stale              bool
+		Checks             []check
+	}
+	out := make([]app, 0, len(apps))
+	for _, a := range apps {
+		s := app{App: a.App, Version: a.Version, Role: a.Role, Stale: !a.UpdatedAt.IsZero() && now.Sub(a.UpdatedAt) > appsStale}
+		for _, c := range a.Checks {
+			s.Checks = append(s.Checks, check{c.ID, c.OK})
+		}
+		out = append(out, s)
+	}
+	b, _ := json.Marshal(out)
+	return string(b)
+}
+
+func (a *Agent) appsLoop(ctx context.Context, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	// What is there at the start goes with the first facts.
+	w := appsWatch{quiet: 3 * every, last: appsState(a.Collector.apps(), time.Now())}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if w.changed(a.Collector.apps(), time.Now()) {
+				a.signal(a.factsNow)
+			}
+		}
+	}
 }

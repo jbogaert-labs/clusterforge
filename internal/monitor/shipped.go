@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.14"
+const shippedVersion = "4.15"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -91,6 +91,7 @@ func shippedTemplates() []shippedTemplate {
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}"),
 					m("{$CF.UNIT.IGNORE}", "^(systemd-.*|getty@.*|serial-getty@.*|console-getty|container-getty@.*|emergency|rescue)\\.service$", "Ingeschakelde systemd-diensten die niet hoeven te draaien (reguliere expressie)"),
 					m("{$CF.SERVICE.IGNORE}", serviceIgnoreDefault, "Diensten die de dienstenontdekking overslaat (reguliere expressie)"),
+					m("{$APP.STATUS.AGE.MAX}", "600", "Seconden die de stand van een app oud mag zijn; per app met een context, zoals {$APP.STATUS.AGE.MAX:\"media-platform\"}"),
 					m("{$BACKUP.AGE.MAX}", "36", "Uren zonder back-up van de gast"),
 					m("{$VFS.FS.FULL.DAYS.MIN}", "14", "Dagen tot / vol is in het tempo van de laatste 3 dagen"),
 					m("{$BASELINE.DEV.MAX}", "4", "Standaardafwijkingen boven het gewone niveau voor dit tijdstip"),
@@ -153,14 +154,34 @@ func shippedTemplates() []shippedTemplate {
 						trig("Temperatuur hoog: {#CHIP}", "min(/"+ln+"/sensor.temp.max[{#CHIP}],5m)>{$TEMP.MAX:\"{#CHIP}\"}", 3,
 							"Welke sensor het is, staat in het item ernaast. De drempel kan per host en per chip met een macro-context, zoals {$TEMP.MAX:\"nvme\"}. Een container meet niets: de host meldt het één keer.", "Agent meldt zich niet"),
 					}},
-				{Key: "cf.app.discovery", Name: "Controles van de apps", Type: "builtin", Delay: "10m", Lifetime: "1d",
+				// Every two minutes, not ten: a check that is only there while
+				// something is wrong has to be found while it still is.
+				{Key: "cf.app.discovery", Name: "Controles van de apps", Type: "builtin", Delay: "2m", Lifetime: "1d",
+					Description: "Elke controle die een app zelf doet en in haar stand op de node meldt. De agent stuurt die stand elk kwartier door, en meteen als een controle omslaat, erbij komt of verdwijnt.",
 					ItemPrototypes: []ItemInput{
 						bi("cf.app.check[{#APP},{#CHECK}]", "{#APP}: {#LABEL}", "unsigned", "", "1m"),
 						bi("cf.app.check.detail[{#APP},{#CHECK}]", "{#APP}: {#LABEL} (toelichting)", "text", "", "1m"),
 					},
 					TriggerPrototypes: []TriggerInput{
-						trig("{#APP}: {#LABEL} niet in orde", "max(/"+ln+"/cf.app.check[{#APP},{#CHECK}],3m)=0", 3,
-							"Een controle die de app zelf doet; de toelichting staat in het item ernaast.", "Agent meldt zich niet"),
+						// Counted, not a maximum: an app reports some checks only
+						// while they mean something, and what the node with the VIP
+						// checks moves with the VIP. Such a check gives no values
+						// any more. A maximum over nothing is unknown, which would
+						// leave the problem open until the item is removed a day
+						// later; a count over nothing is 0, so it closes.
+						trig("{#APP}: {#LABEL} niet in orde",
+							"count(/"+ln+"/cf.app.check[{#APP},{#CHECK}],3m,\"eq\",\"1\")=0 and count(/"+ln+"/cf.app.check[{#APP},{#CHECK}],3m)>=2 and info(/"+ln+"/cf.app.check.detail[{#APP},{#CHECK}])", 3,
+							"Een controle die de app zelf doet, is al 3 minuten niet in orde. De waarde is haar toelichting. Meldt de app de controle niet meer, bijvoorbeeld omdat de VIP naar een andere node ging, dan sluit het probleem vanzelf.", "Agent meldt zich niet"),
+					}},
+				{Key: "cf.app.discovery[apps]", Name: "Apps met een eigen stand", Type: "builtin", Delay: "10m", Lifetime: "1d",
+					Description: "Elke app die haar stand op de node schrijft (/var/lib/clusterforge/app-status). Haar controles zijn zo vers als die stand.",
+					ItemPrototypes: []ItemInput{
+						bi("cf.app.age[{#APP}]", "{#APP}: leeftijd van de stand", "unsigned", "s", "1m"),
+					},
+					TriggerPrototypes: []TriggerInput{
+						trig("{#APP}: de stand is verouderd",
+							"count(/"+ln+"/cf.app.age[{#APP}],5m,\"le\",{$APP.STATUS.AGE.MAX:\"{#APP}\"})=0 and count(/"+ln+"/cf.app.age[{#APP}],5m)>=3 and info(/"+ln+"/cf.app.age[{#APP}])", 3,
+							"De app schrijft haar stand op deze node niet meer bij: wat haar controles tonen, is van toen, en een fout die nu ontstaat ziet niemand. De waarde is hoe oud de stand was toen de agent ze het laatst doorstuurde. Meestal draait de timer van haar statusscript niet meer of blijft het script hangen (systemctl list-timers, journalctl van die dienst). Is de app van deze node weg, verwijder dan haar bestand in /var/lib/clusterforge/app-status. De grens kan per app met een macro-context, zoals {$APP.STATUS.AGE.MAX:\"media-platform\"}.", "Agent meldt zich niet"),
 					}},
 				{Key: "cf.service.discovery", Name: "Diensten die luisteren", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					Description: "Elke systemd-dienst die op een vaste poort luistert, zoals de agent hem ziet. Dienst uitsluiten: {$CF.SERVICE.IGNORE} (reguliere expressie) op de host of de template.",

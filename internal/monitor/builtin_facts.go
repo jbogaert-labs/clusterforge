@@ -39,12 +39,17 @@ func (r *builtinRun) facts(h *engHost) (*protocol.Facts, error) {
 		r.factsCache = map[uuid.UUID]*protocol.Facts{}
 	}
 	var raw []byte
-	err := r.s.pool.QueryRow(r.ctx, `SELECT facts FROM node_facts WHERE node_id = $1`, *h.nodeID).Scan(&raw)
+	var at time.Time
+	err := r.s.pool.QueryRow(r.ctx, `SELECT facts, collected_at FROM node_facts WHERE node_id = $1`, *h.nodeID).Scan(&raw, &at)
 	var f *protocol.Facts
 	if err == nil {
 		var x protocol.Facts
 		if json.Unmarshal(raw, &x) == nil {
 			f = &x
+			if r.factsAt == nil {
+				r.factsAt = map[uuid.UUID]time.Time{}
+			}
+			r.factsAt[*h.nodeID] = at
 		}
 	}
 	r.factsCache[*h.nodeID] = f
@@ -52,6 +57,20 @@ func (r *builtinRun) facts(h *engHost) (*protocol.Facts, error) {
 		return nil, errors.New("de agent heeft nog geen gegevens gestuurd")
 	}
 	return f, nil
+}
+
+// factsReceived is when the server received the facts of the node: the
+// moment they describe. The agent sends them every quarter of an hour and
+// when something in them changes that cannot wait.
+func (r *builtinRun) factsReceived(h *engHost) time.Time {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if h.nodeID != nil {
+		if at, ok := r.factsAt[*h.nodeID]; ok && !at.IsZero() {
+			return at
+		}
+	}
+	return r.now
 }
 
 func factField(f func(x *protocol.Facts, p []string, now time.Time) (string, error)) builtinFunc {
@@ -120,18 +139,33 @@ func realInterface(i protocol.Interface, container bool) bool {
 	return !strings.HasPrefix(i.Name, "veth") && !strings.HasPrefix(i.Name, "docker") && !strings.HasPrefix(i.Name, "br-")
 }
 
-func appCheck(x *protocol.Facts, app, id string) (protocol.AppCheck, bool) {
-	for _, a := range x.Apps {
-		if a.App != app {
-			continue
-		}
-		for _, c := range a.Checks {
-			if c.ID == id {
-				return c, true
-			}
+// appStatus gives what an app reports about itself on the node. An app
+// that reports nothing here does not apply: it was removed, or its status
+// script never ran.
+func appStatus(x *protocol.Facts, app string) (*protocol.AppStatus, error) {
+	for i := range x.Apps {
+		if x.Apps[i].App == app {
+			return &x.Apps[i], nil
 		}
 	}
-	return protocol.AppCheck{}, false
+	return nil, notApplicable("deze app meldt op deze node geen stand")
+}
+
+// appCheck gives one check of an app. A check comes and goes: one that says
+// the watchdog is restarting the app is only there while that is so, and
+// what only the node with the VIP checks moves with the VIP. A check the
+// app does not report now does not apply, which is no failure of the item.
+func appCheck(x *protocol.Facts, app, id string) (protocol.AppCheck, error) {
+	a, err := appStatus(x, app)
+	if err != nil {
+		return protocol.AppCheck{}, err
+	}
+	for _, c := range a.Checks {
+		if c.ID == id {
+			return c, nil
+		}
+	}
+	return protocol.AppCheck{}, notApplicable("de app meldt deze controle nu niet op deze node")
 }
 
 // dbProm reads a database metric of the node; engine narrows it to
@@ -400,9 +434,24 @@ func init() {
 			sort.Slice(rows, func(a, b int) bool { return rows[a]["{#IFNAME}"] < rows[b]["{#IFNAME}"] })
 			return lld(rows)
 		}))
-	addBuiltin("cf.app.discovery", "cf.app.discovery", g, "Ontdekking van de controles van de apps op de node: {#APP}, {#CHECK}, {#LABEL}", "", "text",
-		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+	addBuiltin("cf.app.discovery", "cf.app.discovery[<apps>]", g, "Ontdekking van de controles van de apps op de node: {#APP}, {#CHECK}, {#LABEL}; met apps de apps zelf: {#APP}, {#TITLE}", "", "text",
+		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
 			var rows []map[string]string
+			switch param(p, 0) {
+			case "":
+			case "apps":
+				for _, a := range x.Apps {
+					title := a.Title
+					if title == "" {
+						title = a.App
+					}
+					rows = append(rows, map[string]string{"{#APP}": a.App, "{#TITLE}": title})
+				}
+				sort.Slice(rows, func(i, j int) bool { return rows[i]["{#APP}"] < rows[j]["{#APP}"] })
+				return lld(rows)
+			default:
+				return "", errors.New("de parameter is apps of leeg")
+			}
 			for _, a := range x.Apps {
 				for _, c := range a.Checks {
 					rows = append(rows, map[string]string{"{#APP}": a.App, "{#CHECK}": c.ID, "{#LABEL}": c.Label, "{#SEVERITY}": c.Severity})
@@ -415,17 +464,39 @@ func init() {
 		}))
 	addBuiltin("cf.app.check", "cf.app.check[<app>,<check>]", g, "1 als deze controle van de app in orde is", "", "unsigned",
 		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
-			c, ok := appCheck(x, param(p, 0), param(p, 1))
-			if !ok {
-				return "", fmt.Errorf("controle %s van %s niet gevonden", param(p, 1), param(p, 0))
+			c, err := appCheck(x, param(p, 0), param(p, 1))
+			if err != nil {
+				return "", err
 			}
 			return boolStr(c.OK), nil
 		}))
 	addBuiltin("cf.app.check.detail", "cf.app.check.detail[<app>,<check>]", g, "Toelichting bij een controle van de app", "", "text",
 		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
-			c, _ := appCheck(x, param(p, 0), param(p, 1))
+			c, err := appCheck(x, param(p, 0), param(p, 1))
+			if err != nil {
+				return "", err
+			}
 			return c.Detail, nil
 		}))
+	// The age at the moment the agent sent the status, not the age now:
+	// between two sends the status on the server does not change, and
+	// counting on would call every status old after a few minutes. An
+	// agent that sends nothing at all has its own rule.
+	addBuiltin("cf.app.age", "cf.app.age[<app>]", g, "Hoe oud de stand van de app was toen de agent ze het laatst doorstuurde", "s", "unsigned",
+		func(r *builtinRun, h *engHost, p []string) (string, error) {
+			x, err := r.facts(h)
+			if err != nil {
+				return "", err
+			}
+			a, err := appStatus(x, param(p, 0))
+			if err != nil {
+				return "", err
+			}
+			if a.UpdatedAt.IsZero() {
+				return "", notApplicable("de app meldt niet wanneer ze haar stand schreef")
+			}
+			return itoa(max(int(r.factsReceived(h).Sub(a.UpdatedAt).Round(time.Second).Seconds()), 0)), nil
+		})
 	addBuiltin("cf.app.checks.failed", "cf.app.checks.failed", g, "Aantal controles van apps op de node dat niet in orde is", "", "unsigned",
 		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
 			n := 0
@@ -440,29 +511,28 @@ func init() {
 		}))
 	addBuiltin("cf.app.value", "cf.app.value[<app>,<id>]", g, "Een waarde die de app zelf meldt (bijvoorbeeld een versie of een teller)", "", "text",
 		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
-			for _, a := range x.Apps {
-				if a.App != param(p, 0) {
-					continue
-				}
-				for _, v := range a.Values {
-					if v.ID == param(p, 1) {
-						if v.Bytes != nil {
-							return strconv.FormatUint(*v.Bytes, 10), nil
-						}
-						return v.Value, nil
+			a, err := appStatus(x, param(p, 0))
+			if err != nil {
+				return "", err
+			}
+			for _, v := range a.Values {
+				if v.ID == param(p, 1) {
+					if v.Bytes != nil {
+						return strconv.FormatUint(*v.Bytes, 10), nil
 					}
+					return v.Value, nil
 				}
 			}
-			return "", fmt.Errorf("waarde %s van %s niet gevonden", param(p, 1), param(p, 0))
+			// As with a check: a value is only there while it means something.
+			return "", notApplicable("de app meldt deze waarde nu niet op deze node")
 		}))
 	addBuiltin("cf.app.version", "cf.app.version[<app>]", g, "Versie van een app die ClusterForge op de node uitrolde", "", "char",
 		factField(func(x *protocol.Facts, p []string, _ time.Time) (string, error) {
-			for _, a := range x.Apps {
-				if a.App == param(p, 0) {
-					return a.Version, nil
-				}
+			a, err := appStatus(x, param(p, 0))
+			if err != nil {
+				return "", err
 			}
-			return "", fmt.Errorf("app %s niet gevonden", param(p, 0))
+			return a.Version, nil
 		}))
 
 	const d = "database"

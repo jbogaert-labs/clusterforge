@@ -56,6 +56,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 ### Fixed
 
 - **Restore works on an updated database.** The manual restored a dump over the existing database, which left newer tables behind so the server did not start. It now empties the database first, and a test runs the commands of the manual. When an update rolls back, the database goes back in one transaction: a restore that fails no longer leaves half a database behind.
+- **High availability: no old data after a takeover.** Part of the database connections could stay on the replica of the own node for up to an hour after the primary was back. They are now replaced as soon as one connection can write.
 - **Database migrations: one server at a time, and never in the way.** Servers that start together run the migrations one after the other instead of both at once. A migration that needs a table in use steps aside after 5 seconds and tries again, so other queries on that table do not pile up behind it. An index whose build was interrupted is built again.
 - **Removing old tasks is faster.** The tables that refer to tasks have an index on the task (migration 00311, built without blocking).
 - **Monitoring: a light cluster problem no longer silences a more severe node problem.** An open cluster problem (such as *Backups too old*, a warning) used to suppress every node problem of the same template, whatever its severity. It now only stands in for node problems that are at most as severe; explicit dependencies still suppress as before.

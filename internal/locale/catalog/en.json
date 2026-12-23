@@ -5112,7 +5112,7 @@
 "actie is START, STOP, RESTART of RELOAD": "action is START, STOP, RESTART or RELOAD",
 "actie is maintenance_on, maintenance_off of failover_test": "action is maintenance_on, maintenance_off or failover_test",
 "actie is open of close": "action is open or close",
-"action is manage, unmanage, apply of rotate": "action is manage, unmanage, apply or rotate",
+"action is manage, unmanage, apply, rotate of remove": "action is manage, unmanage, apply, rotate or remove",
 "adres %q is het netwerkadres": "address %q is the network address",
 "adres %q: alleen http://127.0.0.1 of http://[::1]": "address %q: only http://127.0.0.1 or http://[::1]",
 "adres %q: geef een IPv4-adres met prefix, zoals 192.168.1.204/24": "address %q: give an IPv4 address with prefix, such as 192.168.1.204/24",

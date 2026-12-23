@@ -2124,11 +2124,11 @@ func testVirusscanAan(t *testing.T, files map[string]string) {
 	read := func(p string) string { b, _ := os.ReadFile(filepath.Join(n.dir, p)); return string(b) }
 	exists := func(p string) bool { _, err := os.Stat(filepath.Join(n.dir, p)); return err == nil }
 	n.set(map[string]*string{
-		"docker0":           on("172.18.0.1"),
-		"clamav/clamd.conf": on("LocalSocket /run/clamav/clamd.ctl\nTCPAddr 172.17.0.1\n"),
+		"docker0":           on("10.42.0.1"),
+		"clamav/clamd.conf": on("LocalSocket /run/clamav/clamd.ctl\nTCPAddr 10.42.9.9\n"),
 		"clamavdb/main.cvd": on(""),
 		"systemd/clamav-daemon.service.d/zz-geheugen-herladen.conf": on("[Service]\nMemoryMax=3G\n"),
-		"systemd/clamav-daemon.socket.d/zz-docker-adres.conf":       on("[Socket]\nListenStream=172.18.0.1:3310\n"),
+		"systemd/clamav-daemon.socket.d/zz-docker-adres.conf":       on("[Socket]\nListenStream=10.42.0.1:3310\n"),
 	})
 	env := filepath.Join(n.dir, "etc/platform.env")
 	envb, _ := os.ReadFile(env)
@@ -2145,11 +2145,11 @@ func testVirusscanAan(t *testing.T, files map[string]string) {
 	if !strings.Contains(unit, "MemoryMax=3G\n") || !strings.Contains(unit, "Restart=on-failure\n") || strings.Contains(unit, "1536M") {
 		t.Errorf("memory drop-in:\n%s", unit)
 	}
-	if !strings.Contains(sock, "ListenStream=127.0.0.1:3310\nListenStream=172.18.0.1:3310\n") || strings.Contains(sock, "172.17.0.1") ||
+	if !strings.Contains(sock, "ListenStream=127.0.0.1:3310\nListenStream=10.42.0.1:3310\n") || strings.Contains(sock, "10.42.9.9") ||
 		!strings.Contains(sock, "ListenStream=/run/clamav/clamd.ctl\n") {
 		t.Errorf("socket drop-in:\n%s", sock)
 	}
-	if !strings.Contains(conf, "TCPAddr 172.18.0.1\n") || strings.Contains(conf, "172.17.0.1") || !strings.Contains(conf, "LocalSocket /run/clamav/clamd.ctl\n") {
+	if !strings.Contains(conf, "TCPAddr 10.42.0.1\n") || strings.Contains(conf, "10.42.9.9") || !strings.Contains(conf, "LocalSocket /run/clamav/clamd.ctl\n") {
 		t.Errorf("clamd.conf:\n%s", conf)
 	}
 	if exists("systemd/clamav-daemon.service.d/zz-geheugen-herladen.conf") || exists("systemd/clamav-daemon.socket.d/zz-docker-adres.conf") {
@@ -2165,14 +2165,14 @@ func testVirusscanAan(t *testing.T, files map[string]string) {
 		t.Errorf("volg without change: %v %s\n%s", err, out, n.log())
 	}
 	// docker0 moves: the timer follows.
-	n.set(map[string]*string{"docker0": on("172.20.0.1")})
+	n.set(map[string]*string{"docker0": on("10.42.1.1")})
 	if out, err := n.run("virusscan", "--volg"); err != nil || !strings.Contains(n.log(), "systemctl restart clamav-daemon.socket\n") {
 		t.Errorf("volg after docker0 change: %v %s\n%s", err, out, n.log())
 	}
-	if sock := read("systemd/clamav-daemon.socket.d/clusterforge-tcp.conf"); !strings.Contains(sock, "ListenStream=172.20.0.1:3310\n") || strings.Contains(sock, "172.18.0.1") {
+	if sock := read("systemd/clamav-daemon.socket.d/clusterforge-tcp.conf"); !strings.Contains(sock, "ListenStream=10.42.1.1:3310\n") || strings.Contains(sock, "10.42.0.1") {
 		t.Errorf("socket after change:\n%s", sock)
 	}
-	if !strings.Contains(read("clamav/clamd.conf"), "TCPAddr 172.20.0.1\n") {
+	if !strings.Contains(read("clamav/clamd.conf"), "TCPAddr 10.42.1.1\n") {
 		t.Errorf("clamd.conf after change:\n%s", read("clamav/clamd.conf"))
 	}
 	// A manual drop-in that comes back while the own settings stand goes again.
@@ -2192,7 +2192,7 @@ func testVirusscanAan(t *testing.T, files map[string]string) {
 		t.Errorf("clamd down not reported:\n%s", st)
 	}
 	n.set(map[string]*string{"clamd-pong": on("127.0.0.1")})
-	if st := status(); !strings.Contains(st, `"id":"clamd","label":"Virusscan (clamd)","ok":false`) || !strings.Contains(st, "docker0 (172.20.0.1:3310)") {
+	if st := status(); !strings.Contains(st, `"id":"clamd","label":"Virusscan (clamd)","ok":false`) || !strings.Contains(st, "docker0 (10.42.1.1:3310)") {
 		t.Errorf("clamd not on docker0 not reported:\n%s", st)
 	}
 	n.set(map[string]*string{"clamd-pong": on("/dev/tcp")})

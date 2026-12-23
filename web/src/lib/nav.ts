@@ -469,6 +469,12 @@ export const navGroups: NavGroup[] = [
             keywords:
               "authentik logins mislukte aanmeldingen brute force gebruikers",
           },
+          {
+            href: "/publicatie/lookforge",
+            label: "LookForge",
+            keywords:
+              "lookforge cssthema thema websitebestanden ophalen api sleutel huisstijl",
+          },
         ],
       },
       {

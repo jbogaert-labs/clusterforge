@@ -542,6 +542,7 @@ func agentPermissions(nodeID uuid.UUID) *server.Permissions {
 			protocol.Subject(id, protocol.SubjectItems),
 			protocol.Subject(id, protocol.SubjectWatch),
 			protocol.Subject(id, protocol.SubjectConfigBackup),
+			protocol.Subject(id, protocol.SubjectWebFiles),
 			protocol.Subject(id, protocol.SubjectSecurity),
 			protocol.Subject(id, protocol.SubjectConsole),
 			protocol.Subject(id, protocol.SubjectConsole) + ".*.in",

@@ -115,6 +115,7 @@ var classes = map[string]Class{
 	"cloudflare.settings_changed": ClassChange, "cloudflare.record_created": ClassChange, "cloudflare.record_proxied": ClassChange,
 	"cloudflare.records_fixed": ClassChange, "cloudflare.min_tls_set": ClassChange, "cloudflare.ranges_changed": ClassInfo, "cloudflare.realip_applied": ClassChange,
 	"zoneopt.settings_changed": ClassChange, "zoneopt.applied": ClassChange, "zoneopt.reverted": ClassChange, "zoneopt.verify_failed": ClassSymptom,
+	"lookforge.source_approved": ClassChange, "lookforge.source_removed": ClassChange, "lookforge.fetched": ClassInfo, "lookforge.fetch_failed": ClassInfo,
 	"about.release_available": ClassInfo, "about.settings_changed": ClassChange,
 	"crashreport.settings_changed": ClassChange, "crashreport.cleared": ClassChange, "crashreport.exported": ClassInfo, "locale.default_changed": ClassChange,
 	"clusterforge.update_started": ClassInfo, "clusterforge.updated": ClassChange, "clusterforge.update_failed": ClassSymptom,

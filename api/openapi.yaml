@@ -4914,6 +4914,91 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
+  /lookforge:
+    get:
+      operationId: getLookForge
+      summary: LookForge fetch API - the approved directories and the recent fetches (plugin lookforge)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /lookforge/preview:
+    post:
+      operationId: previewLookForgeSource
+      summary: List what a directory would give LookForge, without approving it (admin, plugin lookforge)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: The files that would be sent and the skipped ones
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /lookforge/sources:
+    post:
+      operationId: addLookForgeSource
+      summary: Approve a directory on the host or in a container volume for LookForge (admin, plugin lookforge)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: Approved; the view
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /lookforge/sources/{id}:
+    delete:
+      operationId: removeLookForgeSource
+      summary: Withdraw the approval of a directory; its fetches are removed (admin, plugin lookforge)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Removed; the view
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /lookforge/suggest:
+    post:
+      operationId: suggestLookForgeRoots
+      summary: Ask the agent of a node for likely web roots (nginx, Apache, /var/www, container volumes); nothing is approved (admin, plugin lookforge)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node_id]
+              properties:
+                node_id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Suggestions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /zoneopt:
     get:
       operationId: getZoneOpt
@@ -17502,7 +17587,7 @@ components:
           items: { type: string }
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send, monitor.api, monitor.ack, monitor.bi] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send, monitor.api, monitor.ack, monitor.bi, lookforge.fetch] }
           description: Empty = all read routes; otherwise only the capabilities named
         expires_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
@@ -17598,7 +17683,7 @@ components:
           description: Empty = all clusters
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send, monitor.api, monitor.ack, monitor.bi] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send, monitor.api, monitor.ack, monitor.bi, lookforge.fetch] }
           description: Empty = all read routes
         rate: { type: string, enum: [normal, high] }
     ApiTokenInput:
@@ -17612,7 +17697,7 @@ components:
           description: Empty or omitted = all clusters
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send, monitor.api, monitor.ack, monitor.bi] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send, monitor.api, monitor.ack, monitor.bi, lookforge.fetch] }
           description: >-
             Empty or absent = all read routes (as before). Otherwise the token may only read those
             capabilities: 'pentest' = only the pentest inventory (GET /api/v1/pentest/nodes) and sending

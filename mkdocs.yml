@@ -48,6 +48,7 @@ plugins:
             Monitoring templates: Monitoringtemplates
             Disk space monitoring: Schijfruimte bewaken
             Zone optimisation: Zone-optimalisatie
+            LookForge fetch API: LookForge-ophaal-API
 nav:
   - Home: index.md
   - Installation: install.md
@@ -61,6 +62,7 @@ nav:
   - ZFS actions API: zfs-actions.md
   - Cluster contract: cluster-contract.md
   - Monitoring templates: monitoring-templates.md
+  - LookForge fetch API: lookforge-fetch.md
   - Compatible monitoring API: monitoring-api.md
   - Monitoring data in BI tools: monitoring-bi.md
   - Monitoring scripts: monitoring-scripts.md

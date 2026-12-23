@@ -557,17 +557,18 @@ func (e ApiTokenRate) Valid() bool {
 
 // Defines values for ApiTokenScopes.
 const (
-	ApiTokenScopesAiLogs      ApiTokenScopes = "ai.logs"
-	ApiTokenScopesAiPropose   ApiTokenScopes = "ai.propose"
-	ApiTokenScopesAiRead      ApiTokenScopes = "ai.read"
-	ApiTokenScopesDashboard   ApiTokenScopes = "dashboard"
-	ApiTokenScopesMetrics     ApiTokenScopes = "metrics"
-	ApiTokenScopesMonitorAck  ApiTokenScopes = "monitor.ack"
-	ApiTokenScopesMonitorApi  ApiTokenScopes = "monitor.api"
-	ApiTokenScopesMonitorBi   ApiTokenScopes = "monitor.bi"
-	ApiTokenScopesMonitorSend ApiTokenScopes = "monitor.send"
-	ApiTokenScopesPentest     ApiTokenScopes = "pentest"
-	ApiTokenScopesZfs         ApiTokenScopes = "zfs"
+	ApiTokenScopesAiLogs         ApiTokenScopes = "ai.logs"
+	ApiTokenScopesAiPropose      ApiTokenScopes = "ai.propose"
+	ApiTokenScopesAiRead         ApiTokenScopes = "ai.read"
+	ApiTokenScopesDashboard      ApiTokenScopes = "dashboard"
+	ApiTokenScopesLookforgeFetch ApiTokenScopes = "lookforge.fetch"
+	ApiTokenScopesMetrics        ApiTokenScopes = "metrics"
+	ApiTokenScopesMonitorAck     ApiTokenScopes = "monitor.ack"
+	ApiTokenScopesMonitorApi     ApiTokenScopes = "monitor.api"
+	ApiTokenScopesMonitorBi      ApiTokenScopes = "monitor.bi"
+	ApiTokenScopesMonitorSend    ApiTokenScopes = "monitor.send"
+	ApiTokenScopesPentest        ApiTokenScopes = "pentest"
+	ApiTokenScopesZfs            ApiTokenScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenScopes enum.
@@ -580,6 +581,8 @@ func (e ApiTokenScopes) Valid() bool {
 	case ApiTokenScopesAiRead:
 		return true
 	case ApiTokenScopesDashboard:
+		return true
+	case ApiTokenScopesLookforgeFetch:
 		return true
 	case ApiTokenScopesMetrics:
 		return true
@@ -620,17 +623,18 @@ func (e ApiTokenInputRate) Valid() bool {
 
 // Defines values for ApiTokenInputScopes.
 const (
-	ApiTokenInputScopesAiLogs      ApiTokenInputScopes = "ai.logs"
-	ApiTokenInputScopesAiPropose   ApiTokenInputScopes = "ai.propose"
-	ApiTokenInputScopesAiRead      ApiTokenInputScopes = "ai.read"
-	ApiTokenInputScopesDashboard   ApiTokenInputScopes = "dashboard"
-	ApiTokenInputScopesMetrics     ApiTokenInputScopes = "metrics"
-	ApiTokenInputScopesMonitorAck  ApiTokenInputScopes = "monitor.ack"
-	ApiTokenInputScopesMonitorApi  ApiTokenInputScopes = "monitor.api"
-	ApiTokenInputScopesMonitorBi   ApiTokenInputScopes = "monitor.bi"
-	ApiTokenInputScopesMonitorSend ApiTokenInputScopes = "monitor.send"
-	ApiTokenInputScopesPentest     ApiTokenInputScopes = "pentest"
-	ApiTokenInputScopesZfs         ApiTokenInputScopes = "zfs"
+	ApiTokenInputScopesAiLogs         ApiTokenInputScopes = "ai.logs"
+	ApiTokenInputScopesAiPropose      ApiTokenInputScopes = "ai.propose"
+	ApiTokenInputScopesAiRead         ApiTokenInputScopes = "ai.read"
+	ApiTokenInputScopesDashboard      ApiTokenInputScopes = "dashboard"
+	ApiTokenInputScopesLookforgeFetch ApiTokenInputScopes = "lookforge.fetch"
+	ApiTokenInputScopesMetrics        ApiTokenInputScopes = "metrics"
+	ApiTokenInputScopesMonitorAck     ApiTokenInputScopes = "monitor.ack"
+	ApiTokenInputScopesMonitorApi     ApiTokenInputScopes = "monitor.api"
+	ApiTokenInputScopesMonitorBi      ApiTokenInputScopes = "monitor.bi"
+	ApiTokenInputScopesMonitorSend    ApiTokenInputScopes = "monitor.send"
+	ApiTokenInputScopesPentest        ApiTokenInputScopes = "pentest"
+	ApiTokenInputScopesZfs            ApiTokenInputScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenInputScopes enum.
@@ -643,6 +647,8 @@ func (e ApiTokenInputScopes) Valid() bool {
 	case ApiTokenInputScopesAiRead:
 		return true
 	case ApiTokenInputScopesDashboard:
+		return true
+	case ApiTokenInputScopesLookforgeFetch:
 		return true
 	case ApiTokenInputScopesMetrics:
 		return true
@@ -683,17 +689,18 @@ func (e ApiTokenUpdateRate) Valid() bool {
 
 // Defines values for ApiTokenUpdateScopes.
 const (
-	ApiTokenUpdateScopesAiLogs      ApiTokenUpdateScopes = "ai.logs"
-	ApiTokenUpdateScopesAiPropose   ApiTokenUpdateScopes = "ai.propose"
-	ApiTokenUpdateScopesAiRead      ApiTokenUpdateScopes = "ai.read"
-	ApiTokenUpdateScopesDashboard   ApiTokenUpdateScopes = "dashboard"
-	ApiTokenUpdateScopesMetrics     ApiTokenUpdateScopes = "metrics"
-	ApiTokenUpdateScopesMonitorAck  ApiTokenUpdateScopes = "monitor.ack"
-	ApiTokenUpdateScopesMonitorApi  ApiTokenUpdateScopes = "monitor.api"
-	ApiTokenUpdateScopesMonitorBi   ApiTokenUpdateScopes = "monitor.bi"
-	ApiTokenUpdateScopesMonitorSend ApiTokenUpdateScopes = "monitor.send"
-	ApiTokenUpdateScopesPentest     ApiTokenUpdateScopes = "pentest"
-	ApiTokenUpdateScopesZfs         ApiTokenUpdateScopes = "zfs"
+	ApiTokenUpdateScopesAiLogs         ApiTokenUpdateScopes = "ai.logs"
+	ApiTokenUpdateScopesAiPropose      ApiTokenUpdateScopes = "ai.propose"
+	ApiTokenUpdateScopesAiRead         ApiTokenUpdateScopes = "ai.read"
+	ApiTokenUpdateScopesDashboard      ApiTokenUpdateScopes = "dashboard"
+	ApiTokenUpdateScopesLookforgeFetch ApiTokenUpdateScopes = "lookforge.fetch"
+	ApiTokenUpdateScopesMetrics        ApiTokenUpdateScopes = "metrics"
+	ApiTokenUpdateScopesMonitorAck     ApiTokenUpdateScopes = "monitor.ack"
+	ApiTokenUpdateScopesMonitorApi     ApiTokenUpdateScopes = "monitor.api"
+	ApiTokenUpdateScopesMonitorBi      ApiTokenUpdateScopes = "monitor.bi"
+	ApiTokenUpdateScopesMonitorSend    ApiTokenUpdateScopes = "monitor.send"
+	ApiTokenUpdateScopesPentest        ApiTokenUpdateScopes = "pentest"
+	ApiTokenUpdateScopesZfs            ApiTokenUpdateScopes = "zfs"
 )
 
 // Valid indicates whether the value is a known member of the ApiTokenUpdateScopes enum.
@@ -706,6 +713,8 @@ func (e ApiTokenUpdateScopes) Valid() bool {
 	case ApiTokenUpdateScopesAiRead:
 		return true
 	case ApiTokenUpdateScopesDashboard:
+		return true
+	case ApiTokenUpdateScopesLookforgeFetch:
 		return true
 	case ApiTokenUpdateScopesMetrics:
 		return true
@@ -27012,6 +27021,11 @@ type PutLocaleJSONBody struct {
 	DefaultLocale string `json:"default_locale"`
 }
 
+// SuggestLookForgeRootsJSONBody defines parameters for SuggestLookForgeRoots.
+type SuggestLookForgeRootsJSONBody struct {
+	NodeId openapi_types.UUID `json:"node_id"`
+}
+
 // GetMapParams defines parameters for GetMap.
 type GetMapParams struct {
 	Layer       GetMapParamsLayer   `form:"layer" json:"layer"`
@@ -28248,6 +28262,15 @@ type UpdateLogViewJSONRequestBody = LogViewInput
 
 // SetLokaleAISecretJSONRequestBody defines body for SetLokaleAISecret for application/json ContentType.
 type SetLokaleAISecretJSONRequestBody = LokaleAISecretInput
+
+// PreviewLookForgeSourceJSONRequestBody defines body for PreviewLookForgeSource for application/json ContentType.
+type PreviewLookForgeSourceJSONRequestBody = PveObject
+
+// AddLookForgeSourceJSONRequestBody defines body for AddLookForgeSource for application/json ContentType.
+type AddLookForgeSourceJSONRequestBody = PveObject
+
+// SuggestLookForgeRootsJSONRequestBody defines body for SuggestLookForgeRoots for application/json ContentType.
+type SuggestLookForgeRootsJSONRequestBody SuggestLookForgeRootsJSONBody
 
 // SetModlabSecretJSONRequestBody defines body for SetModlabSecret for application/json ContentType.
 type SetModlabSecretJSONRequestBody = ModlabSecretInput
@@ -30108,6 +30131,21 @@ type ServerInterface interface {
 	// SetLokaleAISecret Set a local AI secret, such as LAI_OIDC_CLIENT_SECRET (stored encrypted, then in /etc/lokale-ai.env on the host); the value never comes back (admin, plugin lokale-ai)
 	// (PUT /lokale-ai/clusters/{clusterId}/secrets/{name})
 	SetLokaleAISecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string)
+	// GetLookForge LookForge fetch API - the approved directories and the recent fetches (plugin lookforge)
+	// (GET /lookforge)
+	GetLookForge(w http.ResponseWriter, r *http.Request)
+	// PreviewLookForgeSource List what a directory would give LookForge, without approving it (admin, plugin lookforge)
+	// (POST /lookforge/preview)
+	PreviewLookForgeSource(w http.ResponseWriter, r *http.Request)
+	// AddLookForgeSource Approve a directory on the host or in a container volume for LookForge (admin, plugin lookforge)
+	// (POST /lookforge/sources)
+	AddLookForgeSource(w http.ResponseWriter, r *http.Request)
+	// RemoveLookForgeSource Withdraw the approval of a directory; its fetches are removed (admin, plugin lookforge)
+	// (DELETE /lookforge/sources/{id})
+	RemoveLookForgeSource(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SuggestLookForgeRoots Ask the agent of a node for likely web roots (nginx, Apache, /var/www, container volumes); nothing is approved (admin, plugin lookforge)
+	// (POST /lookforge/suggest)
+	SuggestLookForgeRoots(w http.ResponseWriter, r *http.Request)
 	// GetMap A layer of the infrastructure map
 	// (GET /map)
 	GetMap(w http.ResponseWriter, r *http.Request, params GetMapParams)
@@ -34104,6 +34142,36 @@ func (_ Unimplemented) DeleteLokaleAISecret(w http.ResponseWriter, r *http.Reque
 // SetLokaleAISecret Set a local AI secret, such as LAI_OIDC_CLIENT_SECRET (stored encrypted, then in /etc/lokale-ai.env on the host); the value never comes back (admin, plugin lokale-ai)
 // (PUT /lokale-ai/clusters/{clusterId}/secrets/{name})
 func (_ Unimplemented) SetLokaleAISecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetLookForge LookForge fetch API - the approved directories and the recent fetches (plugin lookforge)
+// (GET /lookforge)
+func (_ Unimplemented) GetLookForge(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewLookForgeSource List what a directory would give LookForge, without approving it (admin, plugin lookforge)
+// (POST /lookforge/preview)
+func (_ Unimplemented) PreviewLookForgeSource(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddLookForgeSource Approve a directory on the host or in a container volume for LookForge (admin, plugin lookforge)
+// (POST /lookforge/sources)
+func (_ Unimplemented) AddLookForgeSource(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveLookForgeSource Withdraw the approval of a directory; its fetches are removed (admin, plugin lookforge)
+// (DELETE /lookforge/sources/{id})
+func (_ Unimplemented) RemoveLookForgeSource(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SuggestLookForgeRoots Ask the agent of a node for likely web roots (nginx, Apache, /var/www, container volumes); nothing is approved (admin, plugin lookforge)
+// (POST /lookforge/suggest)
+func (_ Unimplemented) SuggestLookForgeRoots(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -48434,6 +48502,88 @@ func (siw *ServerInterfaceWrapper) SetLokaleAISecret(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetLookForge operation middleware
+func (siw *ServerInterfaceWrapper) GetLookForge(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLookForge(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewLookForgeSource operation middleware
+func (siw *ServerInterfaceWrapper) PreviewLookForgeSource(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewLookForgeSource(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddLookForgeSource operation middleware
+func (siw *ServerInterfaceWrapper) AddLookForgeSource(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddLookForgeSource(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveLookForgeSource operation middleware
+func (siw *ServerInterfaceWrapper) RemoveLookForgeSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveLookForgeSource(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SuggestLookForgeRoots operation middleware
+func (siw *ServerInterfaceWrapper) SuggestLookForgeRoots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SuggestLookForgeRoots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMap operation middleware
 func (siw *ServerInterfaceWrapper) GetMap(w http.ResponseWriter, r *http.Request) {
 
@@ -60406,6 +60556,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/cloudflare/records/fix", wrapper.FixCloudflareRecords)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/lookforge", wrapper.GetLookForge)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/lookforge/preview", wrapper.PreviewLookForgeSource)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/lookforge/sources", wrapper.AddLookForgeSource)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/lookforge/sources/{id}", wrapper.RemoveLookForgeSource)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/lookforge/suggest", wrapper.SuggestLookForgeRoots)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/zoneopt", wrapper.GetZoneOpt)

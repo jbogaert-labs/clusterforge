@@ -61,7 +61,11 @@ func TestArchive(t *testing.T) {
 	}
 	_ = tx.Rollback(ctx)
 
-	// Uit: niets.
+	// Uit: niets. A new installation starts at 12 months, so switch it off
+	// first.
+	if _, err := pool.Exec(ctx, `UPDATE events_archive_settings SET keep_months = 0 WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
 	if n, err := s.Tick(ctx); err != nil || n != 0 {
 		t.Fatalf("uit: %d %v", n, err)
 	}

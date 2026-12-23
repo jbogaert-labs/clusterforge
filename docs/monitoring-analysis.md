@@ -31,12 +31,13 @@ Items that hit their limit soonest come first.
 
 ## In triggers
 
-Three functions work on the values the engine keeps in memory (the last 24 hours):
+These functions work on the values the engine keeps in memory (the last 24 hours):
 
 | Function | Value |
 | --- | --- |
 | `forecast(/host/key,period,time)` | The value expected `time` from now, from a straight line through `period` |
 | `timeleft(/host/key,period,limit)` | Seconds until that line reaches `limit`; `-1` when it is not heading there |
+| `timeleft(/host/key,period,limit,"steady")` | The same, but only for a value that moved towards `limit` during the whole `period`; `-1` otherwise |
 | `anomaly(/host/key,period)` | How many robust standard deviations the last value is from the others in `period` |
 
 `period` is a time (`6h`) or a number of values (`#30`). Examples:
@@ -45,6 +46,28 @@ Three functions work on the values the engine keeps in memory (the last 24 hours
 timeleft(/Linux/vfs.fs.size[/,pused],6h,100)>=0 and timeleft(/Linux/vfs.fs.size[/,pused],6h,100)<1d
 anomaly(/Linux/system.cpu.util,2h)>6
 ```
+
+A straight line through one large file predicts a full disk that never comes. The fit `"steady"` splits the period in three equal parts and only counts the value when each part brought at least a tenth of the whole movement: a disk that keeps filling, not a burst. It needs a period in time, and it is unknown until the server has run for that long, so a rule waits after a restart instead of guessing from a few values. The shipped disk rules use it, see [Disk space](monitoring-disks.md).
+
+## What a problem shows
+
+A problem shows the last value of the first item of its expression. Two functions change what a rule shows and when it speaks, without deciding anything themselves:
+
+| Function | Value |
+| --- | --- |
+| `info(/host/key)` | Always true. The problem shows the last value of this item, in its units, instead of the first item |
+| `info(value,"s")` | Always true. The problem shows `value`, the result of any expression, in the given units |
+| `hasdata(/host/key,period)` | `1` when the item gave a value within `period`, `0` when it did not or when the host has no such item; never unknown |
+
+Several `info()` calls are shown in order, separated by `; `. Seconds are written as a duration (`2h 44m`), bytes and bits per second are scaled, and a `timeleft()` that is not heading to its limit is left out. An alert then reads like `Last value: 2h 44m; 96.2 %`:
+
+```
+timeleft(/Linux/vfs.fs.size[/,pused],30m,100,"steady")<6h
+  and info(timeleft(/Linux/vfs.fs.size[/,pused],30m,100,"steady"),"s")
+  and info(/Linux/vfs.fs.size[/,pused])
+```
+
+`hasdata()` lets one rule stand in for another whose source fell silent. The storage rules of Proxmox use it to leave the alert to the rule of the storage pool for as long as the agent reports that pool: `... and hasdata(/Proxmox/cf.pool[tank,pused],10m)=0`.
 
 ## API
 

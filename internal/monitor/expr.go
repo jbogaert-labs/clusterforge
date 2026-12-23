@@ -27,6 +27,9 @@ type Expr struct {
 	root node
 	// Refs are the item keys the expression reads.
 	Refs []string
+	// infos are the info() calls: what they name is what the problem
+	// shows, instead of the value of the first item.
+	infos []*funcNode
 }
 
 type node interface {
@@ -126,7 +129,7 @@ func ParseExpression(s string) (*Expr, error) {
 	if p.tok.kind != tEOF {
 		return nil, p.errorf("onverwacht %q", p.tok.text)
 	}
-	return &Expr{root: n, Refs: p.refs}, nil
+	return &Expr{root: n, Refs: p.refs, infos: p.infos}, nil
 }
 
 // Eval evaluates the expression at now. The result is true, false or
@@ -166,6 +169,51 @@ func (e *Expr) Value(now time.Time, started time.Time, hist History, macros func
 	return formatFloat(v.num), true
 }
 
+// HasInfo says whether the expression names values with info().
+func (e *Expr) HasInfo() bool { return len(e.infos) > 0 }
+
+// InfoText gives what a problem shows when its expression names values
+// with info(): info(/host/key) is the last value of an item in the units
+// of that item (units gives them), info(value,"s") the value of an
+// expression in the units of its second parameter. A value that is not
+// known is left out, and so is a timeleft() that is not heading to its
+// limit.
+func (e *Expr) InfoText(now time.Time, started time.Time, hist History, each Each, macros func(name, context string) (string, bool), units func(key string) string) string {
+	c := &evalCtx{now: now, hist: hist, macros: macros, started: started, each: each}
+	var out []string
+	for _, n := range e.infos {
+		text := ""
+		if n.ref != "" {
+			if s, ok := hist(n.ref); ok && len(s) > 0 && !s[0].silent() {
+				u := ""
+				if units != nil {
+					u = units(n.ref)
+				}
+				text = displayValue(s[0].Value, u)
+			}
+		} else {
+			v := n.args[0].eval(c)
+			if v.unknown || v.isVec {
+				continue
+			}
+			if f, ok := n.args[0].(*funcNode); ok && f.name == "timeleft" && !v.isStr && v.num < 0 {
+				continue
+			}
+			u := ""
+			if len(n.args) > 1 {
+				if x := n.args[1].eval(c); !x.unknown {
+					u = x.String()
+				}
+			}
+			text = displayValue(v.String(), u)
+		}
+		if text != "" {
+			out = append(out, text)
+		}
+	}
+	return strings.Join(out, "; ")
+}
+
 // --- lexer -------------------------------------------------------------------
 
 type tokKind int
@@ -195,6 +243,8 @@ type parser struct {
 	tok  token
 	err  error
 	refs []string
+	// infos are the info() calls.
+	infos []*funcNode
 	// inArgs is true while reading the arguments of a function: a / then
 	// starts an item reference.
 	inArgs int
@@ -592,6 +642,12 @@ func (p *parser) parsePrimary() (node, error) {
 		if !spec.item && f.ref != "" {
 			return nil, p.errorf("%s leest geen item", name)
 		}
+		if name == "info" {
+			if f.ref == "" && len(f.args) == 0 {
+				return nil, p.errorf("info heeft een item of een waarde nodig: info(/host/sleutel) of info(waarde,\"s\")")
+			}
+			p.infos = append(p.infos, f)
+		}
 		return f, p.firstErr(nil)
 	}
 	if t.kind == tEOF {
@@ -733,6 +789,7 @@ var functions = map[string]funcSpec{
 	"sum_foreach": {item: true}, "count_foreach": {item: true},
 	"change": {item: true}, "find": {item: true}, "fuzzytime": {item: true}, "length": {item: true, either: true},
 	"forecast": {item: true}, "timeleft": {item: true}, "anomaly": {item: true},
+	"info": {item: true, either: true}, "hasdata": {item: true},
 	"abs": {}, "between": {}, "in": {},
 }
 
@@ -834,6 +891,22 @@ func (n *funcNode) eval(c *evalCtx) value {
 	if n.name == "nodata" && c.na != nil && c.na(n.ref) {
 		// No data is expected here, so it says nothing.
 		return unknownValue()
+	}
+	if n.name == "info" {
+		// Names a value the problem shows (InfoText). It never decides
+		// anything: true also without a value.
+		return num(1)
+	}
+	if n.name == "hasdata" {
+		// 1 when the item gave a value within the period, 0 when it did
+		// not or when the host has no such item. Never unknown, so a rule
+		// can stand in for another one whose source fell silent.
+		d, _, ok := window(c, n.args, 0)
+		if !ok || d <= 0 {
+			return unknownValue()
+		}
+		hist, ok := c.hist(n.ref)
+		return boolVal(ok && len(hist) > 0 && !hist[0].silent() && !hist[0].At.Before(c.now.Add(-d)))
 	}
 	hist, ok := c.hist(n.ref)
 	if !ok {
@@ -1113,7 +1186,10 @@ func ValidRanges(list string) bool {
 //
 //	forecast(/host/key,period,time)     value expected time seconds from now
 //	timeleft(/host/key,period,limit)    seconds until the value reaches limit
-//	                                    (-1: not heading there)
+//	                                    (-1: not heading there); with the
+//	                                    fit "steady" as a fourth parameter
+//	                                    only for a value that moved towards
+//	                                    the limit during the whole period
 //	anomaly(/host/key,period)           how many robust standard deviations
 //	                                    the last value is from the period
 //
@@ -1162,6 +1238,18 @@ func analyseHistory(c *evalCtx, n *funcNode, hist []Sample) value {
 		}
 		if n.name == "forecast" {
 			return num(a + b*(now+x))
+		}
+		// The fit "steady" only counts a value that moved towards the
+		// limit during the whole window; a short burst is not a pace.
+		if len(n.args) > 2 {
+			if fit := n.args[2].eval(c); !fit.unknown && fit.String() == "steady" {
+				if d == 0 || !fullWindow(c, d) {
+					return unknownValue()
+				}
+				if !steady(ts, vs, now-d.Seconds(), now, x) {
+					return num(-1)
+				}
+			}
 		}
 		return num(math.Round(timeLeft(a, b, now, x)))
 	}

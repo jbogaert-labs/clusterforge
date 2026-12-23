@@ -307,6 +307,21 @@ type Facts struct {
 	// AIVerslag beschrijft AI-verslag (de eigen OPNsense-analyse) op deze
 	// machine; nil zonder.
 	AIVerslag *AIVFacts `json:"aiverslag,omitempty"`
+
+	// Mounts says what is mounted on the node next to Filesystems; nil
+	// from an agent that does not know it yet. Not in Stable: a backup
+	// mounts and unmounts.
+	Mounts *MountFacts `json:"mounts,omitempty"`
+}
+
+// MountFacts is what is mounted on a node without being measured as a
+// file system. With it the server can tell whether a path lies on one of
+// the file systems in the facts, or on something in between.
+type MountFacts struct {
+	// Other are the mount points of a share, a FUSE mount, a disk with a
+	// file system the agent does not measure and a second mount of a disk.
+	// Pseudo file systems are left out.
+	Other []string `json:"other"`
 }
 
 // Tools zijn de gereedschappen die storingsinjectie nodig heeft: nft voor
@@ -812,6 +827,7 @@ func (f Facts) Stable() Facts {
 		}
 		out.Docker = &d
 	}
+	out.Mounts = nil
 	out.AptUpdatedAt = time.Time{}
 	out.Seaweed = f.Seaweed.Stable()
 	out.Stuck = nil

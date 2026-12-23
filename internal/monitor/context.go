@@ -306,6 +306,19 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		p, isOpen := r.open[k]
 		notHere = false
 		fired, last, known := t.expr.EvalEach(now, started, hist, st.each, na, macros)
+		if known && (fired || isOpen) && t.expr.HasInfo() {
+			// The values the expression names with info(), each in its
+			// units, instead of the value of the first item.
+			items := r.cfg.hostItems(h).byKey
+			if text := t.expr.InfoText(now, started, hist, st.each, macros, func(key string) string {
+				if it := items[key]; it != nil {
+					return it.units
+				}
+				return ""
+			}); text != "" {
+				last = text
+			}
+		}
 		if !known && isOpen && notHere {
 			// It alerted about missing data before the item turned out not to
 			// apply; nothing else would ever close it.

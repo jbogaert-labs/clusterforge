@@ -7,6 +7,15 @@ package monitor
 
 func linuxBaseTemplate(name string) shippedTemplate {
 	k := func(key string) string { return "/" + name + "/" + key }
+	disk := fill{
+		highName: "{#FSNAME}: schijf bijna vol", slowName: "{#FSNAME}: schijf loopt vol",
+		fastName: "{#FSNAME}: schijf loopt snel vol", fullName: "{#FSNAME}: schijf is vol",
+		item:     k("vfs.fs.size[{#FSNAME},pused]"),
+		highMark: "{$VFS.FS.PUSED.MAX.CRIT:\"{#FSNAME}\"}", fullMark: "{$VFS.FS.PUSED.MAX.FULL:\"{#FSNAME}\"}",
+		fastTerm: "{$VFS.FS.FULL.TIME.CRIT:\"{#FSNAME}\"}", slowTerm: "{$VFS.FS.FULL.TIME.WARN:\"{#FSNAME}\"}",
+		holdHigh: "5m", holdFull: "3m", highSeverity: 4,
+		highText: "Ruim op of maak het bestandssysteem groter. De drempel kan per koppelpunt met een macro-context, zoals {$VFS.FS.PUSED.MAX.CRIT:\"/data\"}.",
+	}
 	return shippedTemplate{
 		input: TemplateInput{Name: name,
 			Description: "CPU, geheugen, swap, bestandssystemen en netwerkinterfaces van een Linux-node, uit wat de ClusterForge-agent al meet. Er is geen andere agent nodig. De template \"ClusterForge Linux-node\" bouwt hierop verder; drempels zijn macro's.",
@@ -16,6 +25,9 @@ func linuxBaseTemplate(name string) shippedTemplate {
 				m("{$SWAP.PFREE.MIN.WARN}", "50", "Minimaal vrije swap in procent"),
 				m("{$VFS.FS.PUSED.MAX.WARN}", "80", "Bezetting van een bestandssysteem in procent: waarschuwing"),
 				m("{$VFS.FS.PUSED.MAX.CRIT}", "90", "Bezetting van een bestandssysteem in procent: hoog"),
+				m("{$VFS.FS.PUSED.MAX.FULL}", "98", "Bezetting van een bestandssysteem in procent waarbij het als vol telt: ramp"),
+				m("{$VFS.FS.FULL.TIME.CRIT}", "6h", "Loopt snel vol: in het tempo van het laatste half uur is het bestandssysteem binnen deze tijd vol (ramp); 0 zet de regel uit"),
+				m("{$VFS.FS.FULL.TIME.WARN}", "1d", "Loopt vol: in het tempo van de laatste zes uur is het bestandssysteem binnen deze tijd vol (hoog); 0 zet de regel uit"),
 				m("{$VFS.FS.INODE.PFREE.MIN.WARN}", "20", "Vrije inodes in procent: waarschuwing"),
 				m("{$VFS.FS.INODE.PFREE.MIN.CRIT}", "10", "Vrije inodes in procent: hoog"),
 				m("{$VFS.DEV.UTIL.MAX}", "95", "I/O-bezetting van de drukste schijf in procent, 15 minuten lang"),
@@ -42,23 +54,26 @@ func linuxBaseTemplate(name string) shippedTemplate {
 		},
 		rules: []DiscoveryRuleInput{
 			{Key: "vfs.fs.discovery", Name: "Bestandssystemen", Type: "builtin", Delay: "1h", Lifetime: "7d",
-				Description: "Echte bestandssystemen; tmpfs, overlay en andere pseudobestandssystemen tellen niet.",
+				Description: "Echte bestandssystemen op een schijf van de node; shares, tmpfs, overlay en andere pseudobestandssystemen tellen niet. Een ZFS-dataset op de node met de pool krijgt de regels \"loopt vol\" en \"is vol\" niet: die ruimte is van de pool, en wordt daar één keer gemeld.",
 				ItemPrototypes: []ItemInput{
 					bi("vfs.fs.size[{#FSNAME},pused]", "{#FSNAME}: bezetting", "float", "%", "1m"),
 					bi("vfs.fs.size[{#FSNAME},total]", "{#FSNAME}: grootte", "unsigned", "B", "1h"),
 					bi("vfs.fs.size[{#FSNAME},free]", "{#FSNAME}: vrij", "unsigned", "B", "1m"),
 					bi("vfs.fs.inode[{#FSNAME},pfree]", "{#FSNAME}: vrije inodes", "float", "%", "5m"),
 				},
-				TriggerPrototypes: []TriggerInput{
-					trig("{#FSNAME}: schijf bijna vol", "min("+k("vfs.fs.size[{#FSNAME},pused]")+",5m)>{$VFS.FS.PUSED.MAX.CRIT:\"{#FSNAME}\"}", 4,
-						"Ruim op of maak het bestandssysteem groter. De drempel kan per koppelpunt met een macro-context, zoals {$VFS.FS.PUSED.MAX.CRIT:\"/data\"}."),
+				Overrides: []LLDOverride{{
+					Name: "Ruimte van een opslagpool", Step: 1,
+					Filter:     LLDFilter{Conditions: []LLDCondition{{Macro: "{#FSOWNER}", Operator: "EXISTS"}}},
+					Operations: disk.ownSpaceOnly(),
+				}},
+				TriggerPrototypes: append(disk.triggers(),
 					trig("{#FSNAME}: schijf raakt vol", "min("+k("vfs.fs.size[{#FSNAME},pused]")+",5m)>{$VFS.FS.PUSED.MAX.WARN:\"{#FSNAME}\"}", 2, "",
-						"{#FSNAME}: schijf bijna vol"),
+						disk.highName, disk.slowName, disk.fastName, disk.fullName),
 					trig("{#FSNAME}: bijna geen inodes meer", "max("+k("vfs.fs.inode[{#FSNAME},pfree]")+",5m)<{$VFS.FS.INODE.PFREE.MIN.CRIT:\"{#FSNAME}\"}", 4,
 						"Er kunnen geen bestanden meer bij, ook al is er nog ruimte. Meestal heel veel kleine bestanden (cache, sessies, mail)."),
 					trig("{#FSNAME}: weinig inodes vrij", "max("+k("vfs.fs.inode[{#FSNAME},pfree]")+",5m)<{$VFS.FS.INODE.PFREE.MIN.WARN:\"{#FSNAME}\"}", 2, "",
 						"{#FSNAME}: bijna geen inodes meer"),
-				}},
+				)},
 			{Key: "net.if.discovery", Name: "Netwerkinterfaces", Type: "builtin", Delay: "1h", Lifetime: "7d",
 				Description: "Zonder loopback, de veth-kant van containers en Docker-bruggen.",
 				ItemPrototypes: []ItemInput{

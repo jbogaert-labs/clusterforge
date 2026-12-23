@@ -272,6 +272,7 @@ func (c *Collector) Facts(ctx context.Context) protocol.Facts {
 		f.Virtualization = strings.TrimSpace(string(out))
 	}
 	f.Filesystems = c.filesystems()
+	f.Mounts = &protocol.MountFacts{Other: c.otherMounts(f.Filesystems)}
 	f.Services = c.services(ctx)
 	f.Docker = c.docker(ctx)
 	f.Keepalived = c.keepalived(f.Services)
@@ -407,6 +408,50 @@ func (c *Collector) filesystems() []protocol.Filesystem {
 		out = append(out, protocol.Filesystem{
 			Mount: m.path, Device: m.device, Type: m.fstype, SizeBytes: st.size, UsedBytes: st.size - st.free,
 		})
+	}
+	return out
+}
+
+// pseudoFilesystems are the types of mounts that hold no files of their
+// own on a disk or a share: the kernel's views, memory and the layers of
+// containers. A node with Docker has hundreds of them.
+var pseudoFilesystems = []string{
+	"proc", "sysfs", "devtmpfs", "devpts", "tmpfs", "ramfs", "cgroup", "cgroup2", "pstore", "bpf", "debugfs", "tracefs",
+	"securityfs", "configfs", "fusectl", "mqueue", "hugetlbfs", "autofs", "binfmt_misc", "rpc_pipefs", "nfsd", "nsfs",
+	"efivarfs", "selinuxfs", "overlay", "squashfs", "fuse.lxcfs", "fuse.gvfsd-fuse", "fuse.portal",
+}
+
+// otherMountsMax bounds the list; the shortest paths stay, which are the
+// ones a storage or a data directory lives under.
+const otherMountsMax = 200
+
+// otherMounts gives the mount points that are not among measured, the
+// file systems in the facts, and that are not a pseudo file system: a
+// share, a FUSE mount, or a disk that is mounted a second time. Never nil.
+func (c *Collector) otherMounts(measured []protocol.Filesystem) []string {
+	skip := map[string]bool{}
+	for _, fs := range measured {
+		skip[fs.Mount] = true
+	}
+	out := []string{}
+	for line := range strings.SplitSeq(c.read("/proc/mounts"), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 3 || slices.Contains(pseudoFilesystems, f[2]) {
+			continue
+		}
+		if p := unescapeMount(f[1]); !skip[p] {
+			skip[p] = true
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int {
+		if len(a) != len(b) {
+			return len(a) - len(b)
+		}
+		return strings.Compare(a, b)
+	})
+	if len(out) > otherMountsMax {
+		out = out[:otherMountsMax]
 	}
 	return out
 }

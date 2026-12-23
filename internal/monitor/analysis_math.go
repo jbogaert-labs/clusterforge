@@ -198,6 +198,57 @@ func timeLeft(a, b, now, limit float64) float64 {
 	return t - now
 }
 
+// steadyShare is the part of the whole movement that each third of the
+// window has to bring for the movement to count as steady.
+const steadyShare = 0.1
+
+// steady says whether the values moved towards limit during the whole
+// window from..to (seconds): each third of the window brings at least a
+// tenth of the total movement. A burst, such as one large file on a disk,
+// moves the value in one third only, and a line through it says nothing
+// about where the value goes. ts and vs are the samples in any order.
+func steady(ts, vs []float64, from, to, limit float64) bool {
+	if len(ts) != len(vs) || to <= from {
+		return false
+	}
+	type point struct {
+		t, v float64
+		ok   bool
+	}
+	// The oldest sample of the window, and the newest of each third.
+	var first point
+	var last [3]point
+	third := (to - from) / 3
+	for i, t := range ts {
+		if t < from || t > to {
+			continue
+		}
+		if !first.ok || t < first.t {
+			first = point{t, vs[i], true}
+		}
+		k := min(int((t-from)/third), 2)
+		if !last[k].ok || t > last[k].t {
+			last[k] = point{t, vs[i], true}
+		}
+	}
+	// The window has to be covered from its first third on.
+	if !first.ok || !last[0].ok || !last[1].ok || !last[2].ok || first.t >= last[0].t {
+		return false
+	}
+	total := last[2].v - first.v
+	if total == 0 || (limit > last[2].v) != (total > 0) {
+		return false
+	}
+	prev := first.v
+	for _, p := range last {
+		if (p.v-prev)/total < steadyShare {
+			return false
+		}
+		prev = p.v
+	}
+	return true
+}
+
 // pearson is the correlation of two equally long series; ok is false when
 // one of them is flat or too short.
 func pearson(x, y []float64) (float64, bool) {

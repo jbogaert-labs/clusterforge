@@ -49,7 +49,7 @@ func TestFactItems(t *testing.T) {
 			t.Errorf("%s = %q (%v), want %q", key, got, err, want)
 		}
 	}
-	if v, err := r.value(h, "vfs.fs.discovery"); err != nil || v != `[{"{#FSDEVICE}":"","{#FSNAME}":"/","{#FSTYPE}":"ext4"},{"{#FSDEVICE}":"","{#FSNAME}":"/data","{#FSTYPE}":"zfs"}]` {
+	if v, err := r.value(h, "vfs.fs.discovery"); err != nil || v != `[{"{#FSDEVICE}":"","{#FSNAME}":"/","{#FSTYPE}":"ext4"},{"{#FSDEVICE}":"","{#FSNAME}":"/data","{#FSOWNER}":"pool","{#FSTYPE}":"zfs"}]` {
 		t.Errorf("fs discovery: %s %v", v, err)
 	}
 	if v, err := r.value(h, "net.if.discovery"); err != nil || v != `[{"{#IFKIND}":"physical","{#IFNAME}":"eth0"},{"{#IFKIND}":"bridge","{#IFNAME}":"vmbr0"}]` {

@@ -365,23 +365,6 @@ func init() {
 			}
 			return strconv.Itoa(n), nil
 		})
-	addBuiltin("pve.storage.discovery", "pve.storage.discovery", v, "Ontdekking van de opslag van de Proxmox-node: {#NODE}, {#STORAGE}, {#TYPE}, {#SHARED}", "", "text",
-		func(r *builtinRun, h *engHost, _ []string) (string, error) {
-			dd, err := r.proxmox()
-			if err != nil {
-				return "", err
-			}
-			rows := []map[string]string{}
-			for _, x := range dd.resources {
-				if x.typ != "storage" || !strings.EqualFold(x.node, h.name) || x.storage == "" {
-					continue
-				}
-				t, _ := x.data["plugintype"].(string)
-				rows = append(rows, map[string]string{"{#NODE}": x.node, "{#STORAGE}": x.storage, "{#TYPE}": t, "{#SHARED}": boolStr(anyNum(x.data["shared"]) == 1)})
-			}
-			sort.Slice(rows, func(i, j int) bool { return rows[i]["{#STORAGE}"] < rows[j]["{#STORAGE}"] })
-			return lld(rows)
-		})
 
 	addBuiltin("pbs.api.up", "pbs.api.up", b, "1 als ClusterForge de Proxmox Backup Server kan lezen", "", "unsigned",
 		func(r *builtinRun, h *engHost, _ []string) (string, error) {

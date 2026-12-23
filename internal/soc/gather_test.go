@@ -88,7 +88,7 @@ func TestOverview(t *testing.T) {
 	for range BruteForceLogins {
 		exec(t, pool, `INSERT INTO events (actor_type, subject_type, action, payload) VALUES ('system', 'user', 'auth.login_failed', '{"ip":"198.51.100.9","reason":"bad_password"}')`)
 	}
-	exec(t, pool, `INSERT INTO users (username, password_hash, role) VALUES ('jonas', 'x', 'admin')`)
+	exec(t, pool, `INSERT INTO users (username, password_hash, role) VALUES ('morgan', 'x', 'admin')`)
 
 	s := NewService(pool, slog.New(slog.DiscardHandler))
 	o, err := s.Overview(ctx, Window24h)

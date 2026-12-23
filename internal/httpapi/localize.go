@@ -22,7 +22,7 @@ const localeHeader = "X-CF-Locale"
 const maxLocalizeBytes = 16 << 20
 
 // localize vertaalt de teksten van de server in een JSON-antwoord naar de
-// taal van de webinterface (meertaligheid, Jonas 14/12): foutmeldingen,
+// taal van de webinterface (meertaligheid): foutmeldingen,
 // samenvattingen in het logboek, controles en uitleg. Alleen tekenreeksen
 // met een spatie komen in aanmerking (geen id's of statuswaarden), en
 // alleen wat de catalogus kent (internal/locale/catalog).

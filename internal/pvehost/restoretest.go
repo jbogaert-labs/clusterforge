@@ -4,7 +4,7 @@ package pvehost
 // nieuwe gast met een vrij ID, koppelt het netwerk en doorgegeven hardware
 // los (zodat hij niet botst met het origineel), start hem, wacht tot hij
 // draait (bij een VM met guest agent tot die antwoordt) en ruimt hem daarna
-// altijd weer op. Zo weet Jonas dat een back-up echt terug te zetten is.
+// altijd weer op. Zo weet de beheerder dat een back-up echt terug te zetten is.
 
 import (
 	"context"

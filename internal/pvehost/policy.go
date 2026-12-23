@@ -37,7 +37,7 @@ type rule struct {
 	keys   *regexp.Regexp
 	// title maakt de titel van de taak uit de delen van het pad.
 	title func(m map[string]string, params map[string]string) string
-	// confirm geeft wat Jonas moet overtikken; leeg is geen bevestiging.
+	// confirm geeft wat de beheerder moet overtikken; leeg is geen bevestiging.
 	confirm func(m map[string]string, params map[string]string) string
 	// secret zijn velden die nooit in de uitvoer of het logboek komen.
 	secret []string

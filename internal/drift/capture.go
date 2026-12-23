@@ -50,7 +50,7 @@ type CapturedNode struct {
 }
 
 // Capture legt vast wat er nu op de gekozen nodes staat. Nodes die al een
-// baseline hebben en niet gekozen zijn, houden de hunne; zo legt Jonas één
+// baseline hebben en niet gekozen zijn, houden de hunne; zo legt de beheerder één
 // node opnieuw vast na een bewuste wijziging.
 func (s *Service) Capture(ctx context.Context, actor events.Actor, clusterID uuid.UUID, in CaptureInput) (Captured, error) {
 	c, err := s.q.GetCluster(ctx, clusterID)

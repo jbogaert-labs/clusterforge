@@ -79,6 +79,9 @@ type Bus struct {
 	proxyAuth atomic.Pointer[ProxyAuthFunc]
 	// proxyKeyAuth checks the own key of a monitoring proxy; nil refuses.
 	proxyKeyAuth atomic.Pointer[ProxyKeyAuthFunc]
+	// proxyKeyed lists the proxies with an active own key; their subjects
+	// are closed to the shared token.
+	proxyKeyed atomic.Pointer[func() []string]
 	// proxyEnrollAuth lets a new proxy key in to hand in an enrollment
 	// code, and nothing else; nil refuses.
 	proxyEnrollAuth atomic.Pointer[ProxyEnrollAuthFunc]
@@ -98,6 +101,9 @@ type ProxyKeyAuthFunc func(nkey, connName, remote string) (string, bool)
 // SetProxyKeyAuth sets who checks the key of a monitoring proxy that has
 // its own key (security review CF-06).
 func (b *Bus) SetProxyKeyAuth(fn ProxyKeyAuthFunc) { b.proxyKeyAuth.Store(&fn) }
+
+// SetProxyKeyed sets who lists the proxies with an active own key.
+func (b *Bus) SetProxyKeyed(fn func() []string) { b.proxyKeyed.Store(&fn) }
 
 // ProxyEnrollAuthFunc gives the proxy name for an enroll-only connection of
 // an unknown key (connection name "cf-monproxy-enroll <name>").
@@ -124,7 +130,7 @@ func proxyEnrollPermissions(name string) *server.Permissions {
 func (b *Bus) DisconnectSharedProxies() {
 	conns, err := b.ns.Connz(&server.ConnzOptions{User: ProxyUser, Limit: 1000})
 	if err != nil {
-		b.log.Warn("NATS-verbindingen opzoeken mislukt", "err", err)
+		b.log.Warn("looking up NATS connections failed", "err", err)
 		return
 	}
 	for _, c := range conns.Conns {
@@ -159,10 +165,18 @@ func proxyKeyPermissions(name string) *server.Permissions {
 	}
 }
 
-func proxyPermissions() *server.Permissions {
+// proxyPermissions are the rights of a proxy with the shared token. The
+// subjects of proxies that have their own active key are denied, so the
+// shared token cannot speak for them nor read what is meant for them.
+// The list is taken when the connection is made.
+func proxyPermissions(keyed []string) *server.Permissions {
+	var deny []string
+	for _, name := range keyed {
+		deny = append(deny, ProxyPrefix+".proxy."+name+".>", ProxyInbox+"."+name+".>")
+	}
 	return &server.Permissions{
-		Publish:   &server.SubjectPermission{Allow: []string{ProxyPrefix + ".>"}},
-		Subscribe: &server.SubjectPermission{Allow: []string{ProxyPrefix + ".>", ProxyInbox + ".>"}},
+		Publish:   &server.SubjectPermission{Allow: []string{ProxyPrefix + ".>"}, Deny: deny},
+		Subscribe: &server.SubjectPermission{Allow: []string{ProxyPrefix + ".>", ProxyInbox + ".>"}, Deny: deny},
 		Response:  &server.ResponsePermission{MaxMsgs: 1, Expires: time.Minute},
 	}
 }
@@ -262,7 +276,7 @@ func Start(ctx context.Context, listen string, pool *pgxpool.Pool, ev *events.Wr
 		b.Close()
 		return nil, err
 	}
-	log.Info("NATS gestart", "listen", ns.Addr().String(), "fingerprint", fingerprint)
+	log.Info("NATS started", "listen", ns.Addr().String(), "fingerprint", fingerprint)
 	return b, nil
 }
 
@@ -305,7 +319,7 @@ func (b *Bus) Port() int {
 func (b *Bus) Disconnect(nkeyPublic string) {
 	conns, err := b.ns.Connz(&server.ConnzOptions{User: nkeyPublic, Limit: 100})
 	if err != nil {
-		b.log.Warn("NATS-verbindingen opzoeken mislukt", "err", err)
+		b.log.Warn("looking up NATS connections failed", "err", err)
 		return
 	}
 	for _, c := range conns.Conns {
@@ -366,7 +380,11 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 			return true
 		}
 		if fn := b.proxyAuth.Load(); fn != nil && (*fn)(o.Token) {
-			c.RegisterUser(&server.User{Username: ProxyUser, Permissions: proxyPermissions()})
+			var keyed []string
+			if kf := b.proxyKeyed.Load(); kf != nil {
+				keyed = (*kf)()
+			}
+			c.RegisterUser(&server.User{Username: ProxyUser, Permissions: proxyPermissions(keyed)})
 			return true
 		}
 		return false
@@ -397,7 +415,7 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 				c.RegisterUser(&server.User{Username: "cfmon-enroll:" + name, Permissions: proxyEnrollPermissions(name)})
 				return true
 			}
-			b.log.Warn("monitoringproxy geweigerd voor inschrijving", "nkey", o.Nkey, "remote", remote)
+			b.log.Warn("monitoring proxy refused for enrollment", "nkey", o.Nkey, "remote", remote)
 			return false
 		}
 		if fn := b.proxyKeyAuth.Load(); fn != nil && strings.HasPrefix(o.Name, "cf-monproxy ") {
@@ -405,10 +423,10 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 				c.RegisterUser(&server.User{Username: "cfmon:" + name, Permissions: proxyKeyPermissions(name)})
 				return true
 			}
-			b.log.Warn("monitoringproxy geweigerd: onbekende, wachtende of ingetrokken sleutel", "nkey", o.Nkey, "remote", remote)
+			b.log.Warn("monitoring proxy refused: unknown, pending or revoked key", "nkey", o.Nkey, "remote", remote)
 			return false
 		}
-		b.log.Warn("agent geweigerd: onbekende of ingetrokken sleutel", "nkey", o.Nkey, "remote", remote)
+		b.log.Warn("agent refused: unknown or revoked key", "nkey", o.Nkey, "remote", remote)
 		return false
 	}
 	if b.secondDuringSandbox(ctx, agent.NodeID, o.Nkey, c.RemoteAddress()) {
@@ -416,7 +434,7 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 	}
 	if ra := c.RemoteAddress(); ra != nil {
 		if _, err := b.authedConnections(o.Nkey, ra.String()); err != nil {
-			b.log.Warn("NATS-verbindingen opzoeken mislukt", "err", err)
+			b.log.Warn("looking up NATS connections failed", "err", err)
 		}
 	}
 	last := b.lastHeartbeat(ctx, agent.NodeID)
@@ -432,7 +450,7 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 func (b *Bus) secondDuringSandbox(ctx context.Context, nodeID uuid.UUID, nkey string, self net.Addr) bool {
 	conns, err := b.ns.Connz(&server.ConnzOptions{User: nkey, Limit: 100})
 	if err != nil {
-		b.log.Warn("NATS-verbindingen opzoeken mislukt", "err", err)
+		b.log.Warn("looking up NATS connections failed", "err", err)
 		return false
 	}
 	others := 0
@@ -449,7 +467,7 @@ func (b *Bus) secondDuringSandbox(ctx context.Context, nodeID uuid.UUID, nkey st
 	active, err := b.q.SandboxActiveForNode(ctx, &nodeID)
 	if err != nil {
 		// Bij twijfel weigeren: de agent probeert het straks opnieuw.
-		b.log.Warn("sandbox-register lezen mislukt; tweede verbinding geweigerd", "node", nodeID, "err", err)
+		b.log.Warn("reading the sandbox register failed; second connection refused", "node", nodeID, "err", err)
 		return true
 	}
 	if !active {
@@ -459,7 +477,7 @@ func (b *Bus) secondDuringSandbox(ctx context.Context, nodeID uuid.UUID, nkey st
 	if self != nil {
 		remote = self.String()
 	}
-	b.log.Warn("tweede agentverbinding geweigerd tijdens een back-upcontrole", "node", nodeID, "remote", remote)
+	b.log.Warn("second agent connection refused during a backup check", "node", nodeID, "remote", remote)
 	b.refusedEvent(nodeID, remote)
 	return true
 }
@@ -491,7 +509,7 @@ func (b *Bus) refusedEvent(nodeID uuid.UUID, remote string) {
 			e.Payload["hostname"] = n.Node.Hostname
 		}
 		if err := b.ev.Write(ctx, nil, e); err != nil {
-			b.log.Warn("event schrijven mislukt", "err", err)
+			b.log.Warn("writing an event failed", "err", err)
 		}
 	}()
 }

@@ -2178,7 +2178,7 @@ func TestMediaPlatformQbitStandby(t *testing.T) {
 	n := newMPNode(t, files)
 	conf := filepath.Join(n.dir, "cfp/arr/qbittorrent/qBittorrent/qBittorrent.conf")
 	must(t, os.MkdirAll(filepath.Dir(conf), 0o755))
-	must(t, os.WriteFile(conf, []byte("[BitTorrent]\nSession\\DefaultSavePath=/downloads\n\n[Preferences]\nWebUI\\Username=Jonas\n"), 0o644))
+	must(t, os.WriteFile(conf, []byte("[BitTorrent]\nSession\\DefaultSavePath=/downloads\n\n[Preferences]\nWebUI\\Username=Morgan\n"), 0o644))
 	n.set(map[string]*string{
 		"active-cf-platform-mount": on(""), "mounted": on(""), "data/.cf-platform-active": on("x\n"),
 		"src/infra/single/compose.arr.yaml": on(""),
@@ -2203,7 +2203,7 @@ func TestMediaPlatformQbitStandby(t *testing.T) {
 		t.Fatalf("herstart zonder reden:\n%s", n.log())
 	}
 	// Een nieuwe login via de sync: stoppen (zonder de config te verliezen) en opnieuw starten.
-	must(t, os.WriteFile(conf, []byte(strings.Replace(lees(), "Username=Jonas", "Username=Ander", 1)), 0o644))
+	must(t, os.WriteFile(conf, []byte(strings.Replace(lees(), "Username=Morgan", "Username=Ander", 1)), 0o644))
 	if _, err := n.run("check"); err != nil {
 		t.Fatal(err)
 	}

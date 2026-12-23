@@ -12,7 +12,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/templates"
 )
 
-// Snapshot vóór Toepassen (Jonas 1/12, backlog 270): voor ClusterForge een
+// Snapshot vóór Toepassen: voor ClusterForge een
 // bestaande node van een recept wijzigt, neemt het een snapshot van zijn gast
 // in Proxmox, net als bij een update met snapshot (backlog 3). Zo kan elke
 // wijziging van een recept terug, ook een nieuwe versie die het recept zelf
@@ -37,7 +37,7 @@ type Dumper interface {
 }
 
 // SnapshotsKept is hoeveel snapshots van ClusterForge per gast blijven
-// staan; oudere ruimt Toepassen op (opdracht Jonas 7/12).
+// staan; oudere ruimt Toepassen op.
 const SnapshotsKept = 3
 
 // snapshotName volgt updates.SnapshotName, zodat de lijst één soort naam

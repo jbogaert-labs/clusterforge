@@ -54,7 +54,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, subjectType, su
 		return
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: subjectType, SubjectID: subject, Action: action, Payload: payload}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 }
 
@@ -538,7 +538,7 @@ func (s *Service) remember(ctx context.Context, c opnsense.Cluster, v View, errT
 		VALUES ($1, $2, now(), $3, $4, $5)
 		ON CONFLICT (firewall_key) DO UPDATE SET firewall = $2, checked_at = now(), pending = $3, per_cluster = $4, error = $5`,
 		c.Key, c.Name, v.Pending, per, errText); err != nil {
-		s.log.Warn("stand firewall-vereisten bewaren mislukt", "err", err)
+		s.log.Warn("saving the firewall requirements state failed", "err", err)
 	}
 }
 
@@ -607,7 +607,7 @@ func (s *Service) Loop(ctx context.Context) {
 func (s *Service) Tick(ctx context.Context) {
 	cs, err := s.opn.Clusters(ctx)
 	if err != nil {
-		s.log.Warn("firewall-vereisten: firewalls lezen mislukt", "err", err)
+		s.log.Warn("firewall requirements: reading firewalls failed", "err", err)
 		return
 	}
 	for _, c := range cs {

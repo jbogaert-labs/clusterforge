@@ -304,7 +304,7 @@ type Facts struct {
 	TrueNAS *TrueNASFacts `json:"truenas,omitempty"`
 	// Vanaf AIVSince.
 	//
-	// AIVerslag beschrijft AI-verslag (Jonas' OPNsense-analyse) op deze
+	// AIVerslag beschrijft AI-verslag (de eigen OPNsense-analyse) op deze
 	// machine; nil zonder.
 	AIVerslag *AIVFacts `json:"aiverslag,omitempty"`
 }

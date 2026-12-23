@@ -55,7 +55,7 @@ type ActionSpec struct {
 	// Commands: alleen als de instelling "AI mag commando's voorstellen"
 	// aan staat.
 	Commands bool
-	// Vangrails (Jonas 13/12, zie guard.go). Disruptive: de actie kan een
+	// Vangrails. Disruptive: de actie kan een
 	// dienst op een clusterlid even stilleggen; dan nooit als een ander lid
 	// van het cluster niet gezond is of er al een fix van de AI loopt, en
 	// eerst een snapshot. Rolling: de knop zelf werkt het cluster lid per

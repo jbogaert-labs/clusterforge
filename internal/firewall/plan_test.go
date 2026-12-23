@@ -27,7 +27,7 @@ func findEntry(p Plan, proto, port string) *Entry {
 	return nil
 }
 
-// De Authentik-node .243 van Jonas: etcd en Patroni alleen voor de andere
+// De Authentik-node .243 van Morgan: etcd en Patroni alleen voor de andere
 // nodes, VRRP van elk clusterlid in plaats van 192.168.0.0/24.
 func TestBuildAuthentik(t *testing.T) {
 	st := &protocol.FirewallStatus{Listeners: []protocol.FirewallListener{

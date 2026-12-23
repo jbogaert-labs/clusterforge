@@ -99,7 +99,7 @@ func (s *Service) runScheduled(ctx context.Context, row store.ListDueFailoverTes
 	if err != nil {
 		return false, err
 	}
-	s.log.Info("geplande failovertest gestart", "test", t.Name, "run", run.ID)
+	s.log.Info("scheduled failover test started", "test", t.Name, "run", run.ID)
 	return true, s.q.SetFailoverTestNextRun(ctx, store.SetFailoverTestNextRunParams{
 		ID: t.ID, Scheduled: true, NextRunAt: ptr(s.Window.Following(*t.NextRunAt, now)),
 	})

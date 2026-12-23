@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// ModLab (Jonas 13/12): één host, geen VIP, kopie vóór een versiewissel.
+// ModLab: één host, geen VIP, kopie vóór een versiewissel.
 
 func modlabContext(t *testing.T, input map[string]any) (*Template, Context) {
 	t.Helper()

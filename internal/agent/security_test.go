@@ -43,10 +43,10 @@ func TestAudit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\ntoor:x:0:0::/root:/bin/sh\nwww-data:x:33:33::/var/www:/usr/sbin/nologin\njonas:x:1000:1000::/home/jonas:/bin/bash\n", 0o644)
+	write("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\ntoor:x:0:0::/root:/bin/sh\nwww-data:x:33:33::/var/www:/usr/sbin/nologin\nmorgan:x:1000:1000::/home/morgan:/bin/bash\n", 0o644)
 	write("/etc/group", "root:x:0:\n", 0o644)
 	write("/etc/shadow", "root:$y$abc:1::::::\ngast::1::::::\n", 0o640)
-	write("/etc/sudoers.d/jonas", "jonas ALL=(ALL) NOPASSWD: ALL\n", 0o440)
+	write("/etc/sudoers.d/morgan", "morgan ALL=(ALL) NOPASSWD: ALL\n", 0o440)
 	write("/etc/open.conf", "x", 0o666)
 	write("/usr/bin/sudo", "", 0o755)
 	_ = os.Chmod(filepath.Join(root, "/usr/bin/sudo"), os.ModeSetuid|0o755)
@@ -79,7 +79,7 @@ func TestAudit(t *testing.T) {
 	if !slices.Equal(au.UID0, []string{"root", "toor"}) || !slices.Equal(au.EmptyPasswords, []string{"gast"}) {
 		t.Errorf("uid0 %v, leeg %v", au.UID0, au.EmptyPasswords)
 	}
-	if !slices.Equal(au.LoginUsers, []string{"root", "toor", "jonas"}) || !slices.Equal(au.SudoNopasswd, []string{"/etc/sudoers.d/jonas"}) {
+	if !slices.Equal(au.LoginUsers, []string{"root", "toor", "morgan"}) || !slices.Equal(au.SudoNopasswd, []string{"/etc/sudoers.d/morgan"}) {
 		t.Errorf("login %v, sudo %v", au.LoginUsers, au.SudoNopasswd)
 	}
 	if au.Files["/etc/shadow"].Mode != "0640" || !slices.Contains(au.WorldWritable, "/etc/open.conf") || !slices.Contains(au.SUID, "/usr/bin/sudo") {

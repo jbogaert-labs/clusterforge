@@ -51,7 +51,7 @@ func TestAuthentikTerugzetten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range []string{"CREATE TABLE gebruikers (naam text)", "INSERT INTO gebruikers VALUES ('jonas')"} {
+	for _, q := range []string{"CREATE TABLE gebruikers (naam text)", "INSERT INTO gebruikers VALUES ('morgan')"} {
 		if _, err := db.Exec(ctx, q); err != nil {
 			t.Fatal(err)
 		}

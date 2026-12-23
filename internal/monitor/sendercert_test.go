@@ -7,6 +7,8 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
+	"net"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -139,5 +141,63 @@ func TestSenderCertificates(t *testing.T) {
 	// A proxy certificate is no client certificate.
 	if _, err := pc.Verify(x509.VerifyOptions{Roots: roots, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err == nil {
 		t.Fatal("proxy certificate usable as client certificate")
+	}
+}
+
+// TestProxyCertNames checks that a proxy certificate only carries the names
+// and addresses the server knows for that proxy.
+func TestProxyCertNames(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, events.NewWriter(nil, nil), nil)
+	s.ev = nil
+	if _, err := pool.Exec(ctx, `INSERT INTO nodes (hostname, role, primary_ip) VALUES ('mon-01', 'monitor', '198.51.100.7')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO mon_proxies (name, hostname, address, networks)
+		VALUES ('mon-01', 'mon-01.example.com', 'http://203.0.113.9:9428', '{192.0.2.0/24}')`); err != nil {
+		t.Fatal(err)
+	}
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	der, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+		DNSNames: []string{"mon-01", "localhost", "MON-01.example.com", "bank.example.net", "clusterforge"},
+		IPAddresses: []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("198.51.100.7"), net.ParseIP("203.0.113.9"),
+			net.ParseIP("192.0.2.44"), net.ParseIP("198.51.100.8"), net.ParseIP("10.42.0.1")},
+	}, key)
+	rep := s.SignProxySenderCert(ctx, "mon-01", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der})))
+	if rep.Error != "" {
+		t.Fatal(rep.Error)
+	}
+	blk, _ := pem.Decode([]byte(rep.Cert))
+	c, err := x509.ParseCertificate(blk.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"mon-01", "localhost", "MON-01.example.com"}; !slices.Equal(c.DNSNames, want) {
+		t.Fatalf("names: %v", c.DNSNames)
+	}
+	var got []string
+	for _, ip := range c.IPAddresses {
+		got = append(got, ip.String())
+	}
+	if want := []string{"127.0.0.1", "198.51.100.7", "203.0.113.9", "192.0.2.44"}; !slices.Equal(got, want) {
+		t.Fatalf("addresses: %v", got)
+	}
+
+	// An unknown proxy only keeps its own name, localhost and loopback.
+	names, ips := s.proxyCertNames(ctx, "mon-09", []string{"mon-09", "mon-01", "localhost"}, []net.IP{net.ParseIP("::1"), net.ParseIP("198.51.100.7")})
+	if !slices.Equal(names, []string{"mon-09", "localhost"}) || len(ips) != 1 || !ips[0].IsLoopback() {
+		t.Fatalf("unknown proxy: %v %v", names, ips)
+	}
+}
+
+func TestAddressHost(t *testing.T) {
+	for in, want := range map[string]string{
+		"": "", "203.0.113.9": "203.0.113.9", "203.0.113.9:9428": "203.0.113.9", "http://mon.example.com:9428/x": "mon.example.com",
+		"[2001:db8::1]:80": "2001:db8::1", "mon.example.com": "mon.example.com",
+	} {
+		if got := addressHost(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
 	}
 }

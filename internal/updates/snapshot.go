@@ -11,7 +11,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 )
 
-// Update-venster met snapshot (backlog 3, idee van Jonas): vóór de update
+// Update-venster met snapshot (backlog 3): vóór de update
 // van een node neemt ClusterForge een snapshot van zijn gast in Proxmox
 // (CT of VM). Mislukt de update of komt de node niet gezond terug, dan
 // draait de taak die node terug naar de snapshot en start hem weer; de

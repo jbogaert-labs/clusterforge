@@ -3,6 +3,8 @@ package selfhost
 import (
 	"context"
 	"fmt"
+	"golang.org/x/mod/semver"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -153,26 +155,55 @@ func (s *Service) CheckStandbys(ctx context.Context) error {
 	// server draait er, dus zijn image is wat er draait.
 	if len(vip) != 1 || !imageRe.MatchString(vip[0].r.Image) {
 		if len(vip) != 1 {
-			s.log.Info("standby-images: geen eenduidige VIP-node; niets gelijkgezet", "vip_nodes", len(vip))
+			s.log.Info("standby images: no single VIP node; nothing aligned", "vip_nodes", len(vip))
 		}
 		return nil
 	}
 	want := vip[0].r.Image
-	behind := lagging(want, all)
+	// Never back: a node that was off during an update and then got the
+	// VIP first runs the older version; the others keep the newer one.
+	behind := slices.DeleteFunc(lagging(want, all), func(x standbyImage) bool {
+		if olderImage(want, x.Image) {
+			s.log.Warn("standby image is newer than that of the VIP node; not set back", "node", x.Hostname, "standby", x.Image, "vip", want)
+			return true
+		}
+		return false
+	})
 	if len(behind) == 0 {
 		return nil
 	}
 	if s.pool != nil {
 		if err := s.busy(ctx); err != nil {
-			s.log.Info("standby-images: bijwerken of verhuizen loopt; die zet de images zelf", "err", err)
+			s.log.Info("standby images: an update or move is running; it sets the images itself", "err", err)
 			return nil
 		}
 	}
 	for _, x := range behind {
-		s.log.Info("standby-image gelijkzetten met de VIP-node", "node", x.Hostname, "van", x.Image, "naar", want)
+		s.log.Info("aligning the standby image with the VIP node", "node", x.Hostname, "from", x.Image, "to", want)
 		s.alignImage(ctx, cluster, x.NodeID, x.Hostname, x.Image, want)
 	}
 	return nil
+}
+
+// olderImage says whether image a is an older release than b (both with a
+// version tag such as v0.22.0); false when either has no version.
+func olderImage(a, b string) bool {
+	va, vb := imageVersion(a), imageVersion(b)
+	return va != "" && vb != "" && semver.Compare(va, vb) < 0
+}
+
+// imageVersion gives the tag of an image as a semantic version ("v1.2.3"),
+// or "" when the tag is not one, such as a commit.
+func imageVersion(image string) string {
+	tag := image[strings.LastIndex(image, ":")+1:]
+	tag = strings.TrimSuffix(tag, "-scanner")
+	if !strings.HasPrefix(tag, "v") {
+		tag = "v" + tag
+	}
+	if !semver.IsValid(tag) {
+		return ""
+	}
+	return tag
 }
 
 // seenNode is een node met wat clusterforge-ctl.sh klaar erover zei.
@@ -268,7 +299,7 @@ func (s *Service) write(ctx context.Context, cluster uuid.UUID, action string, p
 	if err := s.ev.Write(context.WithoutCancel(ctx), nil, events.Event{
 		Actor: events.System(), SubjectType: "node", SubjectID: fmt.Sprint(payload["node_id"]), ClusterID: &cluster, Action: action, Payload: payload,
 	}); err != nil {
-		s.log.Warn("logboek schrijven mislukt", "err", err)
+		s.log.Warn("writing the audit log failed", "err", err)
 	}
 }
 

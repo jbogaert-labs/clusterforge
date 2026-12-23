@@ -1,9 +1,9 @@
 package databases
 
-// Verbindingen van PostgreSQL bewaken en zelf herstellen (backlog 368-369,
-// opdracht Jonas 1/12). Authentik 2025.10+ houdt per node ~100 idle
+// Verbindingen van PostgreSQL bewaken en zelf herstellen (backlog 368-369).
+// Authentik 2025.10+ houdt per node ~100 idle
 // verbindingen open; max_connections (300) liep vol en Authentik gaf fout
-// 500. Jonas loste het met de hand op met idle_session_timeout = 120s op
+// 500. De beheerder loste het met de hand op met idle_session_timeout = 120s op
 // de rol authentik. ClusterForge doet dat nu zelf, voor elke app met
 // PostgreSQL, met dezelfde stand als het MariaDB-zelfherstel (db_selfheal:
 // auto, notify, off):
@@ -212,7 +212,7 @@ func (s *Service) pgConnsDo(ctx context.Context, o pgConnsObs, a pgConnsAction) 
 		if err := s.Events.Write(ctx, nil, events.Event{
 			Actor: events.System(), SubjectType: "node", SubjectID: o.NodeID.String(), ClusterID: o.ClusterID, Action: action, Payload: p,
 		}); err != nil {
-			s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+			s.log.Warn("writing an event failed", "action", action, "err", err)
 		}
 	}
 	switch a.Kind {

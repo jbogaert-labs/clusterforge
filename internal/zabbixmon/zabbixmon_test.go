@@ -717,11 +717,11 @@ func TestAcknowledge(t *testing.T) {
 		t.Error("probleem zonder node is geen prod")
 	}
 	sev := 3
-	if err := s.Acknowledge(ctx, events.System(), "jonas", p, AckInput{Message: " schijf vergroot ", Close: true, Severity: &sev}); err != nil {
+	if err := s.Acknowledge(ctx, events.System(), "morgan", p, AckInput{Message: " schijf vergroot ", Close: true, Severity: &sev}); err != nil {
 		t.Fatal(err)
 	}
 	if got["action"].(float64) != ackAcknowledge|ackMessage|ackChangeSeverity|ackClose || got["severity"].(float64) != 3 ||
-		got["message"] != "schijf vergroot (via ClusterForge, jonas)" {
+		got["message"] != "schijf vergroot (via ClusterForge, morgan)" {
 		t.Errorf("parameters: %v", got)
 	}
 	if !s.snap.Problems[0].Acknowledged {
@@ -733,11 +733,11 @@ func TestAcknowledge(t *testing.T) {
 	}
 	// Dezelfde ernst: geen wijziging van de ernst.
 	same := 4
-	if err := s.Acknowledge(ctx, events.System(), "jonas", p, AckInput{Severity: &same}); err != nil || got["action"].(float64) != ackAcknowledge|ackMessage {
+	if err := s.Acknowledge(ctx, events.System(), "morgan", p, AckInput{Severity: &same}); err != nil || got["action"].(float64) != ackAcknowledge|ackMessage {
 		t.Errorf("zelfde ernst: %v %v", got, err)
 	}
 	var fe *FieldError
-	if err := s.Acknowledge(ctx, events.System(), "jonas", Problem{EventID: "666"}, AckInput{Close: true}); !errors.As(err, &fe) || !strings.Contains(fe.Msg, "handmatig sluiten") {
+	if err := s.Acknowledge(ctx, events.System(), "morgan", Problem{EventID: "666"}, AckInput{Close: true}); !errors.As(err, &fe) || !strings.Contains(fe.Msg, "handmatig sluiten") {
 		t.Errorf("niet te sluiten: %v", err)
 	}
 }
@@ -863,7 +863,7 @@ func TestSyncMaintenance(t *testing.T) {
 	}
 }
 
-// Jonas 1/12, punt 2: één key over alle hosts, voor een tabelpaneel.
+// één key over alle hosts, voor een tabelpaneel.
 func TestByKey(t *testing.T) {
 	now := time.Unix(1763350000, 0)
 	var got map[string]any

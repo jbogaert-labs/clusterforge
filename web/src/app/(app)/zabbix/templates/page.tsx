@@ -137,7 +137,7 @@ function PackCard({ p, isAdmin, onEdit }: { p: ZabbixTemplateEntry; isAdmin: boo
                   {!n.agent && n.server_files.length > 0 && <span className="text-xs text-slate-500">{tr("p.zabbix.templates.alleen_serverscripts")}</span>}
                   {n.applied_at && <span className="text-xs text-slate-500">{ago(n.applied_at)}</span>}
                   {n.job_id && (
-                    <Link href={`/jobs/detail?id=${n.job_id}`} className="text-xs text-brand-700 hover:underline dark:text-sky-300">
+                    <Link href={`/taken/detail?id=${n.job_id}`} className="text-xs text-brand-700 hover:underline dark:text-sky-300">
                       {tr("common.taak")}</Link>
                   )}
                   {n.error && n.pending && <span className="w-full text-xs break-words text-red-600 dark:text-red-400">{n.error}</span>}

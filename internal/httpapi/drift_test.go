@@ -69,7 +69,7 @@ func deployWebPVE(t *testing.T, e *testEnv, c *client) (*fleet, string, map[stri
 		"target": map[string]any{
 			"proxmox_id": conn.ID, "image_vmid": 9001, "network": "static",
 			"first_ip": "10.0.20.11/24", "gateway": "10.0.20.1", "dns": []string{"10.0.20.1"},
-			"ssh_keys": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGJvbmFzIGtleQ jonas@laptop",
+			"ssh_keys": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGJvbmFzIGtleQ morgan@laptop",
 		},
 		"server_url": e.srv.URL,
 	}, &res); s != http.StatusAccepted {

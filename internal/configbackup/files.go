@@ -1,6 +1,6 @@
 package configbackup
 
-// Configbestanden beheren (plugin configbestanden, Jonas 8/12), bovenop de
+// Configbestanden beheren (plugin configbestanden), bovenop de
 // config-back-up: per cluster en node de bestanden uit de laatste versie,
 // welke tussen de nodes verschillen, een bestand live lezen, zijn
 // geschiedenis over de versies, vergelijken (versies, live, tussen nodes)

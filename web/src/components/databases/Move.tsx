@@ -99,7 +99,7 @@ function isNextcloud(p: MigrationPlan) {
 
 const occ = "sudo -u www-data php occ";
 
-// prodSlug is de slug die Jonas intikt: die van het nieuwe cluster als dat
+// prodSlug is de slug die de beheerder intikt: die van het nieuwe cluster als dat
 // prod is, anders die van het oude; leeg als geen van beide prod is.
 function prodSlug(p: MigrationPlan, t: MigrationTarget | null) {
   if (t?.environment === "prod") return t.slug;
@@ -417,7 +417,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 
 const when = new Intl.DateTimeFormat(fmtLocale(), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 
-// Copied: de kopie staat klaar; Jonas wijst de app naar de nieuwe database
+// Copied: de kopie staat klaar; de beheerder wijst de app naar de nieuwe database
 // en schakelt over, of annuleert.
 function Copied({ p, r }: { p: MigrationPlan; r: MigrationRun }) {
   const isAdmin = useIsAdmin();

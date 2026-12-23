@@ -736,7 +736,7 @@ func TestNPMSecurity(t *testing.T) {
 		return string(out), err
 	}
 	conf := filepath.Join(custom, "http.conf")
-	own := "# eigen regel van Jonas\nmap $host $x { default 1; }\n"
+	own := "# eigen regel van Morgan\nmap $host $x { default 1; }\n"
 	if err := os.WriteFile(conf, []byte(own), 0o644); err != nil {
 		t.Fatal(err)
 	}

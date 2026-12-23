@@ -28,7 +28,7 @@ func TestProblemDetail(t *testing.T) {
 			return `[{"eventid":"500","objectid":"77","clock":"1764500000","name":"db1: Disk full","severity":"4","acknowledged":"1","suppressed":"0",
 				"opdata":"95 %","r_eventid":"501","tags":[{"tag":"scope","value":"capacity"}],"hosts":[{"hostid":"10","name":"db1"}],
 				"acknowledges":[
-					{"clock":"1764500600","message":"gesloten na opruimen","action":"5","username":"jonas","name":"Jonas","surname":"B"},
+					{"clock":"1764500600","message":"gesloten na opruimen","action":"5","username":"morgan","name":"Morgan","surname":"B"},
 					{"clock":"1764500300","message":"ik kijk","action":"10","old_severity":"4","new_severity":"3","username":"collega"}
 				]}]`
 		case "501":
@@ -52,7 +52,7 @@ func TestProblemDetail(t *testing.T) {
 	if d.Open || d.Resolved == nil || d.Resolved.Unix() != 1764500700 || d.Problem.Name != "db1: Disk full" || d.Problem.Hosts[0].Node != node {
 		t.Fatalf("detail: %+v", d)
 	}
-	if len(d.History) != 2 || d.History[0].User != "collega" || d.History[1].User != "Jonas B (jonas)" {
+	if len(d.History) != 2 || d.History[0].User != "collega" || d.History[1].User != "Morgan B (morgan)" {
 		t.Fatalf("geschiedenis: %+v", d.History)
 	}
 	if got := strings.Join(d.History[0].Actions, ", "); got != "bevestigd, ernst van hoog naar gemiddeld" {
@@ -90,13 +90,13 @@ func TestEscalate(t *testing.T) {
 		return &zabbixagent.Client{URL: srv.URL, Token: "t"}, srv.URL, nil
 	}
 	p := Problem{EventID: "801", Name: "Disk full", Severity: 4, Hosts: []HostRef{{Name: "db1", Node: &NodeLink{NodeID: nodeID, Hostname: "db1"}}}}
-	if err := s.Escalate(ctx, events.System(), "jonas", p, strings.Repeat("x", 501)); err == nil {
+	if err := s.Escalate(ctx, events.System(), "morgan", p, strings.Repeat("x", 501)); err == nil {
 		t.Fatal("te lange toelichting aanvaard")
 	}
-	if err := s.Escalate(ctx, events.System(), "jonas", p, " kan iemand kijken? "); err != nil {
+	if err := s.Escalate(ctx, events.System(), "morgan", p, " kan iemand kijken? "); err != nil {
 		t.Fatal(err)
 	}
-	if got["action"].(float64) != ackMessage || got["message"] != "Geëscaleerd via ClusterForge door jonas: kan iemand kijken?" {
+	if got["action"].(float64) != ackMessage || got["message"] != "Geëscaleerd via ClusterForge door morgan: kan iemand kijken?" {
 		t.Fatalf("parameters: %v", got)
 	}
 	var n int

@@ -106,7 +106,7 @@ stop_foreign() {
   done
 }
 
-# voor_update (backlog 277, Jonas 1/12): een nieuw image migreert de database
+# voor_update (backlog 277): een nieuw image migreert de database
 # bij de eerste start, en dat kan niet terug; een snapshot van één node draait
 # Patroni niet terug. Daarom eerst een dump van de database van het cluster
 # in $VOOR. Lukt de dump niet, dan haalt pull het nieuwe image niet en blijft

@@ -161,3 +161,112 @@ func TestSubnetRules(t *testing.T) {
 		t.Fatalf("host gone with the rule: %v", err)
 	}
 }
+
+// TestSubnetRuleOwnHostsOnly checks that a rule only switches hosts it
+// created itself, records every switch, and leaves a host alone once an
+// admin chose its state.
+func TestSubnetRuleOwnHostsOnly(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	s := NewService(pool, events.NewWriter(store.New(pool), log), log)
+	admin := events.Actor{Type: "user", ID: uuid.NewString()}
+
+	// A host that existed before the rule: the rule only links it.
+	pre, err := s.AddDevice(ctx, admin, DeviceInput{Name: "existing", Address: "192.0.2.50", Ping: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.SaveSubnetRule(ctx, admin, nil, SubnetRuleInput{Name: "own", CIDR: "192.0.2.0/24", AddHosts: true, DisableAfterDays: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := SubnetRun{}
+	if err := s.storeSubnetHits(ctx, r, []SubnetHit{{IP: "192.0.2.50", ICMP: true}, {IP: "192.0.2.51", ICMP: true}}, &run); err != nil {
+		t.Fatal(err)
+	}
+	if run.Added != 1 {
+		t.Fatalf("run: %+v", run)
+	}
+	var created uuid.UUID
+	if err := pool.QueryRow(ctx, `SELECT host_id FROM mon_subnet_found WHERE ip = '192.0.2.51' AND host_created`).Scan(&created); err != nil {
+		t.Fatal(err)
+	}
+	var linked bool
+	if err := pool.QueryRow(ctx, `SELECT host_created FROM mon_subnet_found WHERE ip = '192.0.2.50'`).Scan(&linked); err != nil || linked {
+		t.Fatalf("linked host marked as created: %v %v", linked, err)
+	}
+	switches := func() int {
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM events WHERE action = $1`, EventSubnetHostSwitched).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	enabled := func(id uuid.UUID) bool {
+		h, err := s.host(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h.Enabled
+	}
+
+	// Both addresses stay silent past the limit: only the own host goes off.
+	if err := s.storeSubnetHits(ctx, r, nil, &SubnetRun{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE mon_subnet_found SET last_seen = now() - interval '3 days'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.storeSubnetHits(ctx, r, nil, &SubnetRun{}); err != nil {
+		t.Fatal(err)
+	}
+	if enabled(created) || !enabled(pre.Host.ID) {
+		t.Fatalf("own on=%v, linked on=%v", enabled(created), enabled(pre.Host.ID))
+	}
+	if n := switches(); n != 1 {
+		t.Fatalf("switch events: %d", n)
+	}
+
+	// An admin switches the linked host off; it answers again and stays off.
+	off := false
+	if _, err := s.UpdateHost(ctx, admin, pre.Host.ID, HostInput{Name: "existing", Address: "192.0.2.50", Enabled: &off}); err != nil {
+		t.Fatal(err)
+	}
+	// The own host answers again: back on, with an event.
+	if err := s.storeSubnetHits(ctx, r, []SubnetHit{{IP: "192.0.2.50", ICMP: true}, {IP: "192.0.2.51", ICMP: true}}, &SubnetRun{}); err != nil {
+		t.Fatal(err)
+	}
+	if !enabled(created) || enabled(pre.Host.ID) {
+		t.Fatalf("after answer: own on=%v, linked on=%v", enabled(created), enabled(pre.Host.ID))
+	}
+	if n := switches(); n != 2 {
+		t.Fatalf("switch events: %d", n)
+	}
+
+	// The rule switches it off again, then an admin turns it on and off by
+	// hand: that choice holds when the address answers.
+	if _, err := pool.Exec(ctx, `UPDATE mon_subnet_found SET up = false, last_seen = now() - interval '3 days' WHERE ip = '192.0.2.51'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.storeSubnetHits(ctx, r, []SubnetHit{{IP: "192.0.2.50", ICMP: true}}, &SubnetRun{}); err != nil {
+		t.Fatal(err)
+	}
+	h, _ := s.host(ctx, created)
+	if h.Enabled {
+		t.Fatal("own host not switched off the second time")
+	}
+	on := true
+	if _, err := s.UpdateHost(ctx, admin, created, HostInput{Name: h.Name, Address: h.Address, Enabled: &on}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateHost(ctx, admin, created, HostInput{Name: h.Name, Address: h.Address, Enabled: &off}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.storeSubnetHits(ctx, r, []SubnetHit{{IP: "192.0.2.51", ICMP: true}}, &SubnetRun{}); err != nil {
+		t.Fatal(err)
+	}
+	if enabled(created) {
+		t.Fatal("rule switched on a host an admin switched off")
+	}
+}

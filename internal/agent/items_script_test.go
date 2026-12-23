@@ -70,25 +70,59 @@ func TestScriptItems(t *testing.T) {
 	}
 }
 
-// A normal script runs as nobody with limits; node gets no memory limit.
+// A normal script runs as its own user with limits; node gets no memory
+// limit; the arguments are not on the command line.
 func TestScriptArgv(t *testing.T) {
 	look := func(n string) (string, error) { return "/usr/bin/" + n, nil }
-	argv, err := scriptArgv("python3", 10, []string{"a"}, look)
-	if err != nil || strings.Join(argv, " ") != `/bin/sh -c ulimit -t 11 && ulimit -f 10240 && ulimit -v 1048576 && exec "$@" cf-script /usr/bin/python3 -I - a` {
+	argv, err := scriptArgv("python3", 10, 64, look)
+	if err != nil || strings.Join(argv, " ") != `/bin/sh -c ulimit -t 11 && ulimit -f 10240 && ulimit -u 64 && ulimit -v 1048576 && exec "$@" cf-script /usr/bin/python3 -I -` {
 		t.Fatalf("python3: %q %v", argv, err)
 	}
-	argv, _ = scriptArgv("node", 10, nil, look)
-	if strings.Contains(strings.Join(argv, " "), "ulimit -v") {
-		t.Fatalf("node with a memory limit: %q", argv)
+	argv, _ = scriptArgv("node", 10, 0, look)
+	if j := strings.Join(argv, " "); strings.Contains(j, "ulimit -v") || strings.Contains(j, "ulimit -u") {
+		t.Fatalf("node: %q", argv)
 	}
-	var user string
-	r := &itemReader{root: t.TempDir(), lookPath: look, runIn: func(_ context.Context, u string, _, _ []string, _ io.Reader, _ io.Writer) (int, error) {
-		user = u
-		return 0, nil
-	}}
-	sc := script("sh", "true\n")
+	var user, stdin string
+	var gotArgv []string
+	r := &itemReader{root: t.TempDir(), lookPath: look, ensureUser: func() bool { return true },
+		runIn: func(_ context.Context, u string, a, _ []string, in io.Reader, _ io.Writer) (int, error) {
+			b, _ := io.ReadAll(in)
+			user, gotArgv, stdin = u, a, string(b)
+			return 0, nil
+		}}
+	sc := script("sh", "#!/bin/sh\necho \"$1\"\n", "secret-arg")
 	sc.Privileged = false
-	if _, err := r.read(context.Background(), protocol.ItemQuery{Key: "cf.script[t]", Script: sc}); err != nil || user != "nobody" {
+	if _, err := r.read(context.Background(), protocol.ItemQuery{Key: "cf.script[t]", Script: sc}); err != nil || user != scriptUser {
 		t.Fatalf("user %q %v", user, err)
+	}
+	if strings.Contains(strings.Join(gotArgv, " "), "secret-arg") || !strings.Contains(strings.Join(gotArgv, " "), "ulimit -u 64") {
+		t.Fatalf("argv: %q", gotArgv)
+	}
+	if stdin != "set -- 'secret-arg'\necho \"$1\"\n" {
+		t.Fatalf("stdin: %q", stdin)
+	}
+	// Without the own user: nobody, and no process limit (other services
+	// share that user).
+	r.ensureUser = func() bool { return false }
+	if _, err := r.read(context.Background(), protocol.ItemQuery{Key: "cf.script[t]", Script: sc}); err != nil || user != "nobody" ||
+		strings.Contains(strings.Join(gotArgv, " "), "ulimit -u") {
+		t.Fatalf("fallback: %q %q %v", user, gotArgv, err)
+	}
+}
+
+// TestScriptStdin checks the argument line per interpreter.
+func TestScriptStdin(t *testing.T) {
+	for _, c := range []struct{ interp, content, want string }{
+		{"sh", "echo $1\n", "set -- 'it'\\''s' 'b'\necho $1\n"},
+		{"bash", "#!/bin/bash\necho $1\n", "set -- 'it'\\''s' 'b'\necho $1\n"},
+		{"python3", "print(1)\n", `import sys as _cf_sys; _cf_sys.argv[1:] = ["it's","b"]; del _cf_sys` + "\nprint(1)\n"},
+		{"node", "#!/usr/bin/env node", `process.argv.splice(2, process.argv.length, ...["it's","b"]);` + "\n"},
+	} {
+		if got := scriptStdin(c.interp, c.content, []string{"it's", "b"}); got != c.want {
+			t.Errorf("%s: %q", c.interp, got)
+		}
+	}
+	if got := scriptStdin("sh", "echo\n", nil); got != "echo\n" {
+		t.Errorf("no args: %q", got)
 	}
 }

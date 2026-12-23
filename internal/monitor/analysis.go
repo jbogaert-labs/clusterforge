@@ -264,6 +264,11 @@ func (s *Service) loadAnalysisSeries(ctx context.Context, sc *Scope, hostIDs []u
 
 // Analyze looks for anomalies and forecasts in the picked items.
 func (s *Service) Analyze(ctx context.Context, sc *Scope, in AnalysisInput) (AnalysisResult, error) {
+	release, err := heavyRead(ctx)
+	if err != nil {
+		return AnalysisResult{}, err
+	}
+	defer release()
 	if err := in.normalize(); err != nil {
 		return AnalysisResult{}, err
 	}
@@ -430,6 +435,11 @@ type CorrelationResult struct {
 // Correlate compares the changes of one item with those of the other
 // items, with a lag of up to three steps either way.
 func (s *Service) Correlate(ctx context.Context, sc *Scope, in CorrelationInput) (CorrelationResult, error) {
+	release, err := heavyRead(ctx)
+	if err != nil {
+		return CorrelationResult{}, err
+	}
+	defer release()
 	in.Key = strings.TrimSpace(in.Key)
 	if in.Range == "" {
 		in.Range = "7d"
@@ -520,6 +530,11 @@ var numberRe = regexp.MustCompile(`[0-9]+([.,][0-9]+)?`)
 // minutes of each other at least three times in the range, when at least
 // half of the openings of the first came with the second.
 func (s *Service) RelatedProblems(ctx context.Context, sc *Scope, rng string, windowMin int) ([]ProblemPair, error) {
+	release, err := heavyRead(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	if rng == "" {
 		rng = "30d"
 	}

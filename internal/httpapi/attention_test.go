@@ -9,9 +9,9 @@ import (
 
 func TestAttention(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleViewer)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleViewer)
 	c := e.client()
-	c.login("jonas", "een-lang-wachtwoord", "")
+	c.login("morgan", "een-lang-wachtwoord", "")
 
 	type att struct {
 		Items []struct {
@@ -107,9 +107,9 @@ func TestAttention(t *testing.T) {
 // apart bij "werkt met minder reserve".
 func TestAttentionCauses(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleViewer)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleViewer)
 	c := e.client()
-	c.login("jonas", "een-lang-wachtwoord", "")
+	c.login("morgan", "een-lang-wachtwoord", "")
 	ctx := context.Background()
 	if _, err := e.pool.Exec(ctx, `INSERT INTO clusters (slug, name, type, environment, status) VALUES
 		('web', 'Web', 'generic', 'lab', 'degraded'), ('db', 'DB', 'generic', 'lab', 'degraded')`); err != nil {

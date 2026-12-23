@@ -14,12 +14,12 @@ import (
 )
 
 func TestPush(t *testing.T) {
-	gh := ghfake.New("jonas", "docs", "tok")
+	gh := ghfake.New("morgan", "docs", "tok")
 	srv := httptest.NewServer(gh)
 	defer srv.Close()
 	ctx := context.Background()
 	at := time.Date(2026, 11, 3, 14, 5, 0, 0, time.UTC)
-	g, err := newGitHub(srv.URL, "jonas", "docs", "tok")
+	g, err := newGitHub(srv.URL, "morgan", "docs", "tok")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestPush(t *testing.T) {
 		t.Fatalf("lege repository: %v", err)
 	}
 
-	begin := gh.Commit("Begin", "Jonas", map[string]string{"README.md": "# Mijn documentatie\n", "notities.txt": "x\n"})
+	begin := gh.Commit("Begin", "Morgan", map[string]string{"README.md": "# Mijn documentatie\n", "notities.txt": "x\n"})
 	r, err := push(ctx, g, "main", "docs", want, at)
 	if err != nil || r.SHA == "" || len(r.Changes) != 2 || r.Changes[0].Kind != Added {
 		t.Fatalf("eerste publicatie: %+v %v", r, err)
@@ -52,7 +52,7 @@ func TestPush(t *testing.T) {
 
 	// Een eigen bestand in de map blijft, een document van een verdwenen
 	// cluster gaat weg, en alleen wat veranderde komt in de commit.
-	gh.Commit("Eigen notitie", "Jonas", map[string]string{"docs/eigen.md": "mijn tekst\n", "docs/clusters/oud/herstel.md": "# Oud\n"})
+	gh.Commit("Eigen notitie", "Morgan", map[string]string{"docs/eigen.md": "mijn tekst\n", "docs/clusters/oud/herstel.md": "# Oud\n"})
 	want["docs/clusters/web/netwerk.md"] = "# Netwerk\n\nVLAN 20\n"
 	r, err = push(ctx, g, "main", "docs", want, at)
 	if err != nil {
@@ -98,12 +98,12 @@ func TestPush(t *testing.T) {
 
 	// Een token zonder schrijfrecht, en een fout token.
 	gh.AddToken("alleen-lezen", false)
-	ro, _ := newGitHub(srv.URL, "jonas", "docs", "alleen-lezen")
+	ro, _ := newGitHub(srv.URL, "morgan", "docs", "alleen-lezen")
 	want["docs/README.md"] = "# Anders\n"
 	if _, err := push(ctx, ro, "main", "docs", want, at); err == nil || !strings.Contains(err.Error(), "mag niet schrijven") {
 		t.Fatalf("alleen lezen: %v", err)
 	}
-	bad, _ := newGitHub(srv.URL, "jonas", "docs", "fout")
+	bad, _ := newGitHub(srv.URL, "morgan", "docs", "fout")
 	if _, err := push(ctx, bad, "main", "docs", want, at); err == nil || !strings.Contains(err.Error(), "ongeldig of verlopen") {
 		t.Fatalf("fout token: %v", err)
 	}
@@ -120,8 +120,8 @@ func TestPush(t *testing.T) {
 
 	for _, call := range gh.Calls() {
 		if call.Method != http.MethodGet && call.Write && call.Status < 300 &&
-			!slices.Contains([]string{"/repos/jonas/docs/git/blobs", "/repos/jonas/docs/git/trees", "/repos/jonas/docs/git/commits",
-				"/repos/jonas/docs/git/refs/heads/main", "/repos/jonas/docs/git/refs"}, call.Path) {
+			!slices.Contains([]string{"/repos/morgan/docs/git/blobs", "/repos/morgan/docs/git/trees", "/repos/morgan/docs/git/commits",
+				"/repos/morgan/docs/git/refs/heads/main", "/repos/morgan/docs/git/refs"}, call.Path) {
 			t.Errorf("onverwachte schrijfactie: %+v", call)
 		}
 	}
@@ -153,17 +153,17 @@ func TestTargetInput(t *testing.T) {
 		path *string
 		want string
 	}{{nil, "docs"}, {str(""), ""}, {str("/"), ""}, {str(" wiki/clusterforge/ "), "wiki/clusterforge"}} {
-		got, err := TargetInput{Owner: "jonas", Name: "docs", Path: tc.path}.normalize()
+		got, err := TargetInput{Owner: "morgan", Name: "docs", Path: tc.path}.normalize()
 		if err != nil || got.path != tc.want || got.branch != "main" || got.api != "https://api.github.com" {
 			t.Errorf("%v: %+v %v", tc.path, got, err)
 		}
 	}
 	for _, p := range []string{"../x", "a/./b", "a b", "a//b"} {
-		if _, err := (TargetInput{Owner: "jonas", Name: "docs", Path: str(p)}).normalize(); err == nil {
+		if _, err := (TargetInput{Owner: "morgan", Name: "docs", Path: str(p)}).normalize(); err == nil {
 			t.Errorf("%q toegestaan", p)
 		}
 	}
-	if _, err := (TargetInput{Owner: "jonas", Name: "docs", APIURL: "http://192.0.2.1"}).normalize(); err == nil {
+	if _, err := (TargetInput{Owner: "morgan", Name: "docs", APIURL: "http://192.0.2.1"}).normalize(); err == nil {
 		t.Error("http naar een ander toestel toegestaan")
 	}
 }

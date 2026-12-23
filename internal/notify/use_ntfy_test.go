@@ -67,7 +67,7 @@ func TestUseNtfy(t *testing.T) {
 	for _, c := range st.Channels {
 		chans = append(chans, ChannelInput{ID: c.ID, Kind: c.Kind, Name: c.Name})
 	}
-	chans = append(chans, ChannelInput{Kind: "ntfy", Name: "ntfy.sh", URL: "https://ntfy.sh/jonas-alerts"})
+	chans = append(chans, ChannelInput{Kind: "ntfy", Name: "ntfy.sh", URL: "https://ntfy.sh/morgan-alerts"})
 	if _, err := s.Update(ctx, events.System(), nil, DefaultRules, chans, nil); err != nil {
 		t.Fatal(err)
 	}

@@ -115,7 +115,7 @@ func TestCronjobs(t *testing.T) {
 		t.Fatalf("kijker: %d", s)
 	}
 
-	// Jonas zet de sync op nc1 op elke 4 uur: een event.
+	// Morgan zet de sync op nc1 op elke 4 uur: een event.
 	if err := os.WriteFile(filepath.Join(roots["nc1"], "etc/cron.d/nextcloud-sync"), []byte("0 */4 * * * root rsync -a /var/www/data/ root@nc2:/var/www/data/\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

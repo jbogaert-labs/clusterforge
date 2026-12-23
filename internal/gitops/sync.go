@@ -147,7 +147,7 @@ func (s *Service) failed(ctx context.Context, repo store.GitRepo, err error) {
 	msg := err.Error()
 	now := time.Now()
 	if e := s.q.SetGitError(ctx, store.SetGitErrorParams{ID: repo.ID, LastError: msg, LastSyncAt: &now}); e != nil {
-		s.log.Warn("gitops: fout bewaren mislukt", "err", e)
+		s.log.Warn("gitops: saving the error failed", "err", e)
 		return
 	}
 	if repo.LastError == "" {

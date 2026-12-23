@@ -5,7 +5,7 @@ import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 import { tr, fmtLocale } from "@/lib/tr";
 
-// De AI met het lokale model (plugin ai, Jonas 7/12): de assistent bij Wat
+// De AI met het lokale model (plugin ai): de assistent bij Wat
 // moet ik doen, de AI-scan, de voorstellen en het auditlog. ClusterForge
 // werkt zonder: staat de plugin uit, dan bestaat dit allemaal niet.
 export type AiStatus = components["schemas"]["AiStatus"];
@@ -127,7 +127,7 @@ export function useStartAiScan() {
   });
 }
 
-// De AI-diagnose (plugin ai-diagnose, Jonas 13/12): alleen lezen,
+// De AI-diagnose (plugin ai-diagnose): alleen lezen,
 // bevindingen in vijf niveaus, per fix Ja of Nee.
 export function useAiDiagnoses(enabled = true) {
   return useQuery({
@@ -156,7 +156,7 @@ export function useSetKillSwitch() {
   });
 }
 
-// De AI-CVE-check (plugin ai-diagnose, Jonas 13/12): het advies bij de
+// De AI-CVE-check (plugin ai-diagnose): het advies bij de
 // open kwetsbaarheden en de knop Oplossen.
 export type AiCveNote = components["schemas"]["AiCveNote"];
 

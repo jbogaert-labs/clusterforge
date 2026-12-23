@@ -18,7 +18,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
-// TestDatabaseReapplyUnfinished speelt het zabbix-cluster van Jonas op 19
+// TestDatabaseReapplyUnfinished speelt het zabbix-cluster van Morgan op 19
 // oktober na: de uitrol van MariaDB Galera kwam op nc1 niet verder, omdat
 // apt op nc2 een kapotte pakketbron had. Zelfherstel meldt dat de uitrol
 // niet af is. Opnieuw toepassen herstart nc1 dan niet, want hij doet als
@@ -188,7 +188,7 @@ func TestDatabaseReapplyUnfinished(t *testing.T) {
 		t.Fatalf("na opnieuw toepassen: %v", m)
 	}
 
-	// Stopt nc1 toch (zoals bij Jonas om 22:26), dan staat zijn merkteken er
+	// Stopt nc1 toch (zoals bij Morgan om 22:26), dan staat zijn merkteken er
 	// nog. Met een database met tabellen begint Opnieuw toepassen het
 	// cluster niet opnieuw, en vraagt het om bevestiging via Zelfherstel.
 	g.restart("nc1", g.hosts["nc1"])

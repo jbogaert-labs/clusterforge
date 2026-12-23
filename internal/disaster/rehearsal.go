@@ -244,7 +244,7 @@ func (s *Service) RunScheduled(ctx context.Context, now time.Time) error {
 				return err
 			}
 		} else {
-			s.log.Info("geplande DR-repetitie gestart", "cluster", row.ClusterName, "scenario", sc.Name, "run", run.ID)
+			s.log.Info("scheduled DR rehearsal started", "cluster", row.ClusterName, "scenario", sc.Name, "run", run.ID)
 			busy = busy || run.Result == nil
 		}
 		if err := s.q.SetScenarioNextRun(ctx, store.SetScenarioNextRunParams{ID: sc.ID, NextRunAt: next}); err != nil {

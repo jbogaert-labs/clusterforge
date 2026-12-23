@@ -13,7 +13,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
-// ncConf is een keepalived.conf zoals Jonas hem met de hand schreef voor
+// ncConf is een keepalived.conf zoals Morgan hem met de hand schreef voor
 // Nextcloud, met het VIP .185.
 const ncConf = `global_defs {
    router_id nc1
@@ -313,7 +313,7 @@ func TestDBInclude(t *testing.T) {
 		t.Fatalf("tweede keer: %+v", res)
 	}
 
-	// Met de keepalived.conf van Jonas: alleen de include erbij, bovenaan,
+	// Met de keepalived.conf van Morgan: alleen de include erbij, bovenaan,
 	// en de VIP's van de app blijven.
 	writeMode(t, conf, ncConf, 0o640)
 	res = a.dbTrack(ctx, &protocol.DBTrackRequest{VIP: "10.0.20.190", Include: true, Apply: true})

@@ -9,7 +9,7 @@ import (
 )
 
 // Windows zijn de minuten van elk uur waarin ClusterForge de GPU mag
-// gebruiken (Jonas 7/12: de 3060 Ti is in tijdsloten verdeeld, :00-15
+// gebruiken (de 3060 Ti is in tijdsloten verdeeld, :00-15
 // AI-verslag, :20-35 upscaling, :45-60 pentest). Een venster loopt van From
 // tot To (exclusief), in minuten 0-60; 50-10 loopt over het uur heen. Geen
 // vensters betekent altijd.

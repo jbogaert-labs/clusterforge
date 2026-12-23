@@ -65,12 +65,12 @@ func TestDocsPublish(t *testing.T) {
 
 	// Eén nep-GitHub: GitOps leest main met een token dat alleen mag lezen,
 	// de documentatie schrijft met een eigen token.
-	gh := ghfake.New("jonas", "cf-config", "docs-token")
+	gh := ghfake.New("morgan", "cf-config", "docs-token")
 	gh.AddToken("gitops-token", false)
 	srv := httptest.NewServer(gh)
 	t.Cleanup(srv.Close)
-	gh.Commit("Begin", "Jonas", map[string]string{"README.md": "# Clusters\n"})
-	if s := c.do("PUT", "/api/v1/gitops/repo", map[string]any{"api_url": srv.URL, "repository": "jonas/cf-config", "token": "gitops-token"}, nil); s != http.StatusOK {
+	gh.Commit("Begin", "Morgan", map[string]string{"README.md": "# Clusters\n"})
+	if s := c.do("PUT", "/api/v1/gitops/repo", map[string]any{"api_url": srv.URL, "repository": "morgan/cf-config", "token": "gitops-token"}, nil); s != http.StatusOK {
 		t.Fatalf("GitOps koppelen: %d", s)
 	}
 	if err := e.git.Sync(ctx); err != nil {
@@ -89,7 +89,7 @@ func TestDocsPublish(t *testing.T) {
 
 	// Dezelfde repository en branch als GitOps, en een token dat alleen mag
 	// lezen, worden geweigerd.
-	in := map[string]any{"api_url": srv.URL, "repository": "https://github.com/Jonas/CF-config", "token": "docs-token"}
+	in := map[string]any{"api_url": srv.URL, "repository": "https://github.com/Morgan/CF-config", "token": "docs-token"}
 	for _, path := range []string{"/api/v1/docs/target/test", "/api/v1/docs/target"} {
 		method := map[bool]string{true: "POST", false: "PUT"}[strings.HasSuffix(path, "/test")]
 		if s := c.do(method, path, in, &ae); s != http.StatusBadRequest || !strings.Contains(ae.Message, "GitOps leest deze repository en branch") {
@@ -117,16 +117,16 @@ func TestDocsPublish(t *testing.T) {
 		t.Fatalf("testen: %d %+v", s, probe)
 	}
 
-	if s := c.do("PUT", "/api/v1/docs/target", in, &st); s != http.StatusOK || st.Target == nil || st.Target.Repository != "Jonas/CF-config" ||
+	if s := c.do("PUT", "/api/v1/docs/target", in, &st); s != http.StatusOK || st.Target == nil || st.Target.Repository != "Morgan/CF-config" ||
 		st.Target.Branch != "documentatie" || st.Target.Path != "docs" || !st.Target.Enabled || st.Target.LastCommit != nil || !st.Pending {
 		t.Fatalf("koppelen: %d %+v", s, st)
 	}
 	_, _, raw := c.get("/api/v1/docs/target")
-	if strings.Contains(raw, "docs-token") || !strings.Contains(raw, `"folder_url":"`+srv.URL+`/Jonas/CF-config/tree/documentatie/docs"`) {
+	if strings.Contains(raw, "docs-token") || !strings.Contains(raw, `"folder_url":"`+srv.URL+`/Morgan/CF-config/tree/documentatie/docs"`) {
 		t.Fatalf("status: %s", raw)
 	}
 	// GitOps mag op zijn beurt niet naar de branch van de documentatie.
-	gitIn := map[string]any{"api_url": srv.URL, "repository": "jonas/cf-config", "branch": "documentatie"}
+	gitIn := map[string]any{"api_url": srv.URL, "repository": "morgan/cf-config", "branch": "documentatie"}
 	if s := c.do("PUT", "/api/v1/gitops/repo", gitIn, &ae); s != http.StatusBadRequest || !strings.Contains(ae.Message, "documentatie-export") {
 		t.Fatalf("GitOps op de documentatiebranch: %d %+v", s, ae)
 	}
@@ -215,7 +215,7 @@ func TestDocsPublish(t *testing.T) {
 
 	// Een eigen bestand in de map blijft staan; een document van een
 	// cluster dat er niet meer is, gaat weg.
-	gh.CommitTo("documentatie", "Eigen notitie", "Jonas", map[string]string{"docs/eigen.md": "mijn tekst\n", "docs/clusters/oud/netwerk.md": "# Oud\n"})
+	gh.CommitTo("documentatie", "Eigen notitie", "Morgan", map[string]string{"docs/eigen.md": "mijn tekst\n", "docs/clusters/oud/netwerk.md": "# Oud\n"})
 	if s := c.do("POST", "/api/v1/docs/publish", nil, &pub); s != http.StatusOK || pub.Commit == nil || len(pub.Files) != 1 ||
 		pub.Files[0].Path != "docs/clusters/oud/netwerk.md" || pub.Files[0].Change != "deleted" {
 		t.Fatalf("opruimen: %d %+v", s, pub)
@@ -285,7 +285,7 @@ func TestDocsPublish(t *testing.T) {
 				t.Errorf("GitOps schreef: %+v", call)
 			}
 		case call.Token == "docs-token" && call.Method != http.MethodGet &&
-			!slices.Contains(allowed, strings.TrimPrefix(strings.ToLower(call.Path), "/repos/jonas/cf-config")):
+			!slices.Contains(allowed, strings.TrimPrefix(strings.ToLower(call.Path), "/repos/morgan/cf-config")):
 			t.Errorf("de export schreef buiten zijn branch: %+v", call)
 		}
 	}
@@ -312,10 +312,10 @@ func TestDocsPublish(t *testing.T) {
 	}
 	text := strings.Join(sums, "\n")
 	for _, want := range []string{
-		"Documentatie naar GitHub-repository Jonas/CF-config (branch documentatie, map docs)",
-		"Documentatie naar Jonas/CF-config geschreven: commit " + first.SHA[:7] + " met 8 bestanden (overzicht, web)",
-		"Documentatie naar Jonas/CF-config schrijven mislukt: GitHub antwoordt met 503",
-		"Documentatie naar Jonas/CF-config schrijven lukt weer",
+		"Documentatie naar GitHub-repository Morgan/CF-config (branch documentatie, map docs)",
+		"Documentatie naar Morgan/CF-config geschreven: commit " + first.SHA[:7] + " met 8 bestanden (overzicht, web)",
+		"Documentatie naar Morgan/CF-config schrijven mislukt: GitHub antwoordt met 503",
+		"Documentatie naar Morgan/CF-config schrijven lukt weer",
 		"Koppeling van de documentatie met GitHub gewijzigd: automatisch publiceren",
 	} {
 		if !strings.Contains(text, want) {

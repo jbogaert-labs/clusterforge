@@ -315,3 +315,16 @@ func (s *Server) TestPublishCssthema(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, out)
 }
+
+// ReachPublishHost tests the target of a host from every NPM node.
+func (s *Server) ReachPublishHost(w http.ResponseWriter, r *http.Request, hostId int) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	res, err := s.publish.ReachHost(r.Context(), hostId)
+	if err != nil {
+		s.publishError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}

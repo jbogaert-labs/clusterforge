@@ -1,5 +1,4 @@
-// Package aiops is de AI van ClusterForge met een lokaal model (plugin ai,
-// Jonas 7/12): een assistent bij "Wat moet ik doen" die vragen over
+// Package aiops is de AI van ClusterForge met een lokaal model (plugin ai): een assistent bij "Wat moet ik doen" die vragen over
 // ClusterForge beantwoordt en acties voorstelt, en een AI-scan die de hele
 // toestand leest, de impact inschat en fixes voorstelt.
 //

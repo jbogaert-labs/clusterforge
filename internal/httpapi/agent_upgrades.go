@@ -28,7 +28,7 @@ func (s *Server) writeAgentUpgrades(w http.ResponseWriter, r *http.Request, code
 }
 
 // StartAgentUpgrades werkt agents bij: per cluster één taak, één node
-// tegelijk. Prod vraagt geen code meer (fase 30, op vraag van Jonas): een
+// tegelijk. Prod vraagt geen code meer (fase 30, op vraag van de beheerder): een
 // agentupdate raakt de services niet en zet zichzelf terug als ze faalt.
 // Met all + include_prod starten de clusters buiten prod meteen en komen de
 // prodclusters in een rij, één voor één.

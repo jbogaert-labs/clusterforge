@@ -117,7 +117,7 @@ func (s *Server) kickZabbixTemplates() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		if err := s.zabbixPacks.Tick(ctx, false, ""); err != nil && !errors.Is(err, zabbixagent.ErrNotConfigured) {
-			s.log.Warn("ronde Zabbix-templates mislukt", "err", err)
+			s.log.Warn("Zabbix templates round failed", "err", err)
 		}
 	}()
 }

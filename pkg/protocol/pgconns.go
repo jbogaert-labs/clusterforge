@@ -1,7 +1,7 @@
 package protocol
 
-// Verbindingen van PostgreSQL bewaken en zelf herstellen (backlog 368-369,
-// opdracht Jonas 1/12): Authentik 2025.10+ houdt per node ~100 idle
+// Verbindingen van PostgreSQL bewaken en zelf herstellen (backlog 368-369):
+// Authentik 2025.10+ houdt per node ~100 idle
 // verbindingen open, max_connections (300) liep vol en Authentik gaf fout
 // 500. De agent leest de verbindingen per rol, breekt op verzoek idle
 // verbindingen af en zet idle_session_timeout op een rol. De server beslist

@@ -48,7 +48,7 @@ func TestJournalAptUpgrade(t *testing.T) {
 	j := testJournal(t, root, &now)
 	appendFile(t, root, "/var/log/apt/history.log", `
 Start-Date: 2026-10-10  14:02:11
-Commandline: apt-get install --only-upgrade nginx -o Acquire::http::Proxy=http://jonas:geheim@proxy:3128
+Commandline: apt-get install --only-upgrade nginx -o Acquire::http::Proxy=http://morgan:geheim@proxy:3128
 Upgrade: nginx:amd64 (1.26.0-1, 1.26.3-1), nginx-common:all (1.26.0-1, 1.26.3-1)
 End-Date: 2026-10-10  14:02:15
 `)
@@ -89,7 +89,7 @@ func TestJournalAptRunningAndDpkg(t *testing.T) {
 	now := time.Date(2026, 10, 10, 12, 5, 0, 0, time.UTC)
 	j := testJournal(t, root, &now)
 	appendFile(t, root, "/var/log/dpkg.log", "2026-10-10 13:00:00 install cf-tool:amd64 <none> 0.3\n")
-	appendFile(t, root, "/var/log/apt/history.log", "\nStart-Date: 2026-10-10  14:00:00\nCommandline: apt upgrade\nRequested-By: jonas (1000)\n")
+	appendFile(t, root, "/var/log/apt/history.log", "\nStart-Date: 2026-10-10  14:00:00\nCommandline: apt upgrade\nRequested-By: morgan (1000)\n")
 	appendFile(t, root, "/var/log/dpkg.log", "2026-10-10 14:00:01 upgrade curl:amd64 7.88.1-10 7.88.1-10+deb12u8\n")
 	if err := j.Collect(context.Background()); err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestJournalAptRunningAndDpkg(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = pending(j)
-	if len(got) != 2 || got[1].Subject != "curl" || got[1].By != "jonas" || got[1].Detail["via"] != "apt" {
+	if len(got) != 2 || got[1].Subject != "curl" || got[1].By != "morgan" || got[1].Detail["via"] != "apt" {
 		t.Fatalf("na de apt-run: %+v", got)
 	}
 }

@@ -87,7 +87,7 @@ func (s *Service) Loop(ctx context.Context) {
 		case errors.Is(err, zabbixagent.ErrNotConfigured):
 			wait = s.Every
 		default:
-			s.log.Warn("Zabbix-monitoring: ronde mislukt", "err", err)
+			s.log.Warn("Zabbix monitoring: round failed", "err", err)
 			wait = min(max(2*wait, s.Every), 5*time.Minute)
 		}
 	}
@@ -266,7 +266,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, action, subject
 		return
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: subjectType, SubjectID: subjectID, Action: action, Payload: payload}); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 

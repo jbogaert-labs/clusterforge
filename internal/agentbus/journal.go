@@ -39,7 +39,7 @@ func (b *Bus) onEvents(m *nats.Msg) {
 	}
 	nodeID, env, err := envelopeOf(m)
 	if err != nil {
-		b.log.Warn("ongeldig bericht op events", "subject", m.Subject, "err", err)
+		b.log.Warn("invalid message on events", "subject", m.Subject, "err", err)
 		reply(err)
 		return
 	}
@@ -55,7 +55,7 @@ func (b *Bus) onEvents(m *nats.Msg) {
 		}
 		err = b.handleChanges(ctx, nodeID, c, clockOffset(env.TS, received), received)
 		if err != nil {
-			b.log.Error("journaal verwerken mislukt", "node", nodeID, "err", err)
+			b.log.Error("processing the journal failed", "node", nodeID, "err", err)
 		}
 		reply(err)
 	case protocol.TypeConns:
@@ -65,23 +65,23 @@ func (b *Bus) onEvents(m *nats.Msg) {
 			return
 		}
 		if err := b.handleConns(ctx, nodeID, c, received); err != nil {
-			b.log.Warn("verbindingen verwerken mislukt", "node", nodeID, "err", err)
+			b.log.Warn("processing connections failed", "node", nodeID, "err", err)
 		}
 	case protocol.TypeCronRuns:
 		var c protocol.CronRuns
 		fn := b.cronRuns.Load()
 		if err := json.Unmarshal(env.Body, &c); err != nil || fn == nil {
-			b.log.Warn("ongeldige of onverwachte runs van cronjobs", "node", nodeID, "err", err)
+			b.log.Warn("invalid or unexpected cron job runs", "node", nodeID, "err", err)
 			reply(errors.New("niet verwerkt"))
 			return
 		}
 		err = (*fn)(ctx, nodeID, c)
 		if err != nil {
-			b.log.Error("runs van cronjobs verwerken mislukt", "node", nodeID, "err", err)
+			b.log.Error("processing cron job runs failed", "node", nodeID, "err", err)
 		}
 		reply(err)
 	default:
-		b.log.Warn("onbekend berichttype op events", "node", nodeID, "type", env.Type)
+		b.log.Warn("unknown message type on events", "node", nodeID, "type", env.Type)
 		reply(errors.New("onbekend berichttype"))
 	}
 }
@@ -291,7 +291,7 @@ func (b *Bus) noteReconnect(nodeID uuid.UUID, last time.Time) {
 		Detail: map[string]string{"until": now.UTC().Format(time.RFC3339), "seconds": strconv.Itoa(int(gap.Seconds()))},
 	}
 	if err := journal.Record(ctx, b.q, e); err != nil {
-		b.log.Warn("onderbreking in het journaal schrijven mislukt", "node", nodeID, "err", err)
+		b.log.Warn("writing an interruption to the journal failed", "node", nodeID, "err", err)
 	}
 }
 
@@ -366,6 +366,6 @@ func (b *Bus) recordCommand(ctx context.Context, nodeID uuid.UUID, cmd protocol.
 		*e = journal.Sanitize(*e)
 	}
 	if err := journal.Record(rctx, b.q, entries...); err != nil {
-		b.log.Warn("wijziging door ClusterForge in het journaal schrijven mislukt", "node", nodeID, "err", err)
+		b.log.Warn("writing a ClusterForge change to the journal failed", "node", nodeID, "err", err)
 	}
 }

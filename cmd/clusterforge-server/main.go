@@ -23,6 +23,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -135,6 +136,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/zabbixpacks"
 	"github.com/Jonasz1996/clusterforge/internal/zfsops"
 	"github.com/Jonasz1996/clusterforge/internal/zfstune"
+	"github.com/Jonasz1996/clusterforge/internal/zoneopt"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -296,7 +298,7 @@ func serve() error {
 		oidc.AllowInsecureIssuer = true
 		log.Warn("CF_OIDC_ALLOW_HTTP: an http:// SSO issuer is allowed; keys and tokens cross the network in clear text")
 	}
-	// Crashreporter (Jonas 19/12): fouten en panics uit het log, en een
+	// Crashreporter: fouten en panics uit het log, en een
 	// harde crash van de vorige keer, komen in Instellingen → Crashreporter.
 	// Ook slog.Default (taken loggen hun panics daarmee) gaat erlangs.
 	hostname, _ := os.Hostname()
@@ -304,7 +306,7 @@ func serve() error {
 	log = slog.New(crash.Handler(log.Handler()))
 	slog.SetDefault(log)
 	if err := crash.CaptureFatal(""); err != nil {
-		log.Warn("crashreporter: harde crashes opvangen lukt niet", "err", err)
+		log.Warn("crashreporter: cannot capture hard crashes", "err", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -324,14 +326,43 @@ func serve() error {
 	roMon := store.NewReadOnlyMonitor(pool, log)
 	roMon.Check(ctx)
 	if roMon.ReadOnly() {
-		log.Warn("de database laat alleen lezen toe: de server start in alleen-lezen; migraties volgen zodra de primary terug is")
-		roMon.OnWritable(func(ctx context.Context) {
-			if err := store.Migrate(ctx, pool); err != nil {
-				log.Error("migraties na alleen-lezen", "err", err)
+		log.Warn("the database is read-only: the server starts read-only; migrations follow once the primary is back")
+		var migrating atomic.Bool
+		roMon.OnWritable(func(context.Context) {
+			if migrating.Swap(true) {
+				return
 			}
+			// In the background, with the context of the server and new
+			// attempts: a migration can take longer than one check, and the
+			// database can turn read-only again in between.
+			go func() {
+				defer migrating.Store(false)
+				wait := 5 * time.Second
+				for attempt := 1; ; attempt++ {
+					err := migrateRetry(ctx, log, pool)
+					if err == nil {
+						log.Info("migrations after read-only done")
+						return
+					}
+					log.Error("migrations after read-only", "attempt", attempt, "err", err)
+					if attempt >= 10 {
+						return
+					}
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(wait):
+					}
+					wait = min(wait*2, dbRetryMax)
+				}
+			}()
 		})
 	} else if err := migrateRetry(ctx, log, pool); err != nil {
 		return err
+	} else if inDB, known, err := store.SchemaAhead(ctx, pool); err == nil && inDB > known {
+		// A newer server migrated this database: this one is older than its
+		// schema. It runs, but say so clearly.
+		log.Error("this server is older than the database schema: update it to the version of the other nodes", "schema", inDB, "known", known)
 	}
 	go roMon.Run(ctx, 5*time.Second)
 	crash.Attach(ctx, pool)
@@ -345,14 +376,14 @@ func serve() error {
 	}
 	authSvc.SetMaxAge(cfg.SessionMaxAge)
 	if n, err := q.CountUsers(ctx); err == nil && n == 0 {
-		log.Warn("er bestaan nog geen gebruikers; maak een beheerder aan met: clusterforge-server admin create -username <naam>")
+		log.Warn("no users exist yet; create an admin with: clusterforge-server admin create -username <name>")
 	}
 
 	var box *secrets.Box
 	if n, err := authSvc.HashCSRFTokens(ctx); err != nil {
-		log.Warn("CSRF-tokens van bestaande sessies", "err", err)
+		log.Warn("CSRF tokens of existing sessions", "err", err)
 	} else if n > 0 {
-		log.Info("CSRF-tokens van bestaande sessies staan nu als hash in de database", "count", n)
+		log.Info("CSRF tokens of existing sessions are now stored as hashes in the database", "count", n)
 	}
 	if cfg.MasterKey != nil {
 		if box, err = secrets.New(cfg.MasterKey); err != nil {
@@ -364,15 +395,15 @@ func serve() error {
 		if n, err := authSvc.SealTOTPSecrets(ctx); err != nil {
 			log.Warn("TOTP-geheimen versleutelen", "err", err)
 		} else if n > 0 {
-			log.Info("TOTP-geheimen versleuteld met de masterkey", "count", n)
+			log.Info("TOTP secrets encrypted with the master key", "count", n)
 		}
 	} else {
-		log.Warn("CF_MASTER_KEY is niet gezet; Proxmox koppelen kan pas met een masterkey")
+		log.Warn("CF_MASTER_KEY is not set; linking Proxmox needs a master key")
 	}
 
 	sealer := sealing.New(box)
 	if err := sealer.Begin(ctx, pool); err != nil {
-		log.Warn("versleutelen van geheimen in de database voorbereiden", "err", err)
+		log.Warn("preparing encryption of secrets in the database", "err", err)
 	}
 
 	eval := status.NewEvaluator(pool, ev, log)
@@ -381,7 +412,7 @@ func serve() error {
 	// VictoriaMetrics op de andere nodes.
 	ingest.SetMirrors(os.Getenv("CF_VICTORIAMETRICS_MIRRORS"))
 	if !ingest.Enabled() {
-		log.Warn("CF_VICTORIAMETRICS_URL is niet gezet; metrics van agents worden niet bewaard")
+		log.Warn("CF_VICTORIAMETRICS_URL is not set; agent metrics are not stored")
 	}
 	bus, err := agentbus.Start(ctx, cfg.NATSListen, pool, ev, log, agentbus.Hooks{
 		Metrics: func(ctx context.Context, nodeID uuid.UUID, m protocol.Metrics) error {
@@ -440,10 +471,10 @@ func serve() error {
 		upg.Signed = &m
 		log.Info("agents ondertekend, handtekening klopt", "version", m.Version, "protocol", m.Protocol, "binaries", len(m.SHA256))
 	case errors.Is(err, agentdist.ErrUnsigned):
-		log.Warn("agents niet ondertekend: install.sh controleert alleen de sha256 (zie docs: Ondertekende agents)")
+		log.Warn("agents are not signed: install.sh only checks the sha256 (see docs: Signed agents)")
 	default:
 		upg.SignErr = err
-		log.Error("handtekening van de agents klopt NIET; agents bijwerken staat uit", "err", err)
+		log.Error("agent signature does NOT match; agent updates are off", "err", err)
 	}
 	upg.Changed = eval.Kick
 	// Tussenfase: het adres voor agents en agents omzetten (protocol 47).
@@ -473,7 +504,7 @@ func serve() error {
 	self.Version, self.Image, self.Cluster, self.Advertise = version, os.Getenv("CF_IMAGE"), os.Getenv("CF_SELF_CLUSTER"), cfg.NATSAdvertise
 	self.MasterKey, self.VMURL = cfg.MasterKey, cfg.VictoriaMetricsURL
 	self.LoadSettings()
-	// Jonas 13/12: Instellingen → Over & updates (plugin over-updates).
+	// Instellingen → Over & updates (plugin over-updates).
 	abt := about.NewService(pool, ev, log, buildInfo())
 	abt.Build.Image = self.CurrentImage()
 	abt.Self = self
@@ -520,10 +551,11 @@ func serve() error {
 		mon.SetTrends(trendIngest.Write, metrics.NewClient(os.Getenv("CF_MON_TRENDS_URL")))
 	}
 	if err := mon.LoadProxyToken(ctx); err != nil {
-		log.Warn("monitoring: proxytoken lezen mislukt; proxies kunnen niet verbinden", "err", err)
+		log.Warn("monitoring: reading the proxy token failed; proxies cannot connect", "err", err)
 	}
 	bus.SetProxyAuth(mon.ProxyAuth)
 	bus.SetProxyKeyAuth(mon.ProxyKeyAuth)
+	bus.SetProxyKeyed(mon.KeyedProxies)
 	bus.SetProxyEnrollAuth(mon.ProxyEnrollAuth)
 	mon.SetDisconnectKey(bus.Disconnect)
 	mon.SetDisconnectShared(bus.DisconnectSharedProxies)
@@ -600,7 +632,7 @@ func serve() error {
 	tnSvc := truenas.NewService(pool, ev, log, runner, bus)
 	aivSvc := aiverslag.NewService(pool, ev, log, runner, bus)
 	aivSvc.Version = version
-	// Plugin ai (Jonas 7/12): de AI-assistent en de AI-scan met het lokale
+	// Plugin ai: de AI-assistent en de AI-scan met het lokale
 	// model op de AI-machine, standaard uit. ClusterForge hangt er nooit
 	// van af: zonder de plugin draait er niets van.
 	aiSvc := aiops.NewService(pool, ev, log)
@@ -626,6 +658,7 @@ func serve() error {
 	ntf := notify.NewService(pool, ev, log)
 	// Archief van het logboek: oude maanden gecomprimeerd, standaard uit.
 	arch := eventarchive.NewService(pool, ev, log)
+	jret := jobs.NewRetention(pool, ev, log)
 	// Backlog 75: hashketen over het logboek.
 	seal := eventseal.NewService(pool, log)
 	ntf.Box = box
@@ -750,6 +783,17 @@ func serve() error {
 	cfl.Enabled = func() bool { return plg.Enabled(cloudflare.Plugin) }
 	pub.DNS = cfl
 	csec.ExtraWhitelist = func(ctx context.Context, n crowdsec.Node) []string { return cfl.Whitelist(ctx, n.NodeID) }
+	// Zone optimisation (plugin zone-optimalisatie): read the zone's security
+	// settings, apply per item after approval, revert and verify publicly.
+	zop := zoneopt.NewService(pool, ev, log, box)
+	zop.Enabled = func() bool { return plg.Enabled(zoneopt.Plugin) }
+	csec.IsNPM = cfl.IsNPMNode
+	pub.Edge = func(ctx context.Context) (bool, string) {
+		if !plg.Enabled("crowdsec") {
+			return false, "plugin"
+		}
+		return csec.EdgeReady(ctx)
+	}
 	// LookForge pulls website files from approved directories (plugin
 	// lookforge).
 	lkf := lookforge.NewService(pool, ev, log, bus)
@@ -778,13 +822,13 @@ func serve() error {
 		return upd.WindowFor(ctx, h.ClusterID, h.Environment)
 	})
 	dnet.Pool = pool
-	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, Jonas 8/12):
+	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle):
 	// wekelijks een read-only volume.fsck en het journal van weed mount.
 	swc := seaweedcheck.NewService(pool, ev, log, &noderun.Runner{Bus: bus})
-	// ModLab op één host (plugin modlab, Jonas 13/12): de geheimen van de
+	// ModLab op één host (plugin modlab): de geheimen van de
 	// .env versleuteld, als secrets.env op de host.
 	mlab := modlab.NewService(pool, ev, log, box, bus)
-	// Lokale AI op één host (plugin lokale-ai, Jonas 13/12): de geheimen,
+	// Lokale AI op één host (plugin lokale-ai): de geheimen,
 	// in /etc/lokale-ai.env via lokale-ai-ctl.sh.
 	lai := lokaleai.NewService(pool, ev, log, box, bus)
 	// VIP van buiten bereikbaar (plugin vip-bereik, incident 13/12): GARP
@@ -842,15 +886,15 @@ func serve() error {
 	// Zelf samengestelde clusters (fase 9) staan als template in de
 	// database; ze komen in het register voor de controle hieronder.
 	if err := recipes.NewService(pool, ev).LoadBlueprints(ctx); err != nil {
-		log.Error("samengestelde templates laden mislukt", "err", err)
+		log.Error("loading composed templates failed", "err", err)
 	}
 	// Een cluster rendert alleen met de templateversie waarmee het is
 	// uitgerold; zit die niet in deze binary, dan moet de beheerder dat weten.
 	if missing, err := dep.MissingTemplates(ctx); err != nil {
-		log.Error("templateversies controleren mislukt", "err", err)
+		log.Error("checking template versions failed", "err", err)
 	} else {
 		for _, m := range missing {
-			log.Error("templateversie ontbreekt in deze server; zet de server terug op een versie die haar kent", "cluster", m)
+			log.Error("template version missing in this server; roll the server back to a version that knows it", "cluster", m)
 		}
 	}
 	bk := backups.NewService(pool, ev, log, pve)
@@ -869,7 +913,7 @@ func serve() error {
 		case j.ClusterID != nil:
 			for _, id := range append([]uuid.UUID{*j.ClusterID}, j.SlotClusters...) {
 				if err := drf.Kick(ctx, &id); err != nil {
-					log.Warn("driftcontrole na taak plannen mislukt", "job", j.ID, "err", err)
+					log.Warn("scheduling a drift check after a task failed", "job", j.ID, "err", err)
 				}
 			}
 		}
@@ -922,7 +966,7 @@ func serve() error {
 	ro.Changed = eval.Kick
 	ro.PVE = pvh
 	ro.Snaps = pvehost.UpdateSnapshots{S: pvh}
-	// Plugin veiligheidskopie (Jonas 7/12): Dump vooraf maakt de dumps van
+	// Plugin veiligheidskopie: Dump vooraf maakt de dumps van
 	// de databases van het cluster.
 	ro.Dumps = cmps
 	pcs := precopy.NewService(pool, log)
@@ -935,7 +979,7 @@ func serve() error {
 		}
 		syncs, err := dep.TemplateSyncs(ctx, *j.ClusterID)
 		if err != nil {
-			log.Error("syncs van de template lezen mislukt", "cluster", *j.ClusterID, "err", err)
+			log.Error("reading the template syncs failed", "cluster", *j.ClusterID, "err", err)
 			return
 		}
 		ts := make([]cronjobs.TemplateSync, len(syncs))
@@ -1004,10 +1048,10 @@ func serve() error {
 	dcs.Deploy, dcs.GitOps, dcs.Backups, dcs.Risk, dcs.Box, dcs.Events = dep, git, bk, rsk, box, ev
 	dcs.Components = cmps
 	dcs.Opts = docs.Opts{Usernames: cfg.DocsUsernames}
-	// Plugins (regel Jonas 6/12): de lus van een plugin die uit staat,
+	// Plugins: de lus van een plugin die uit staat,
 	// draait niet; aan- en uitzetten start of stopt hem meteen.
 	if err := plg.Load(ctx); err != nil {
-		log.Warn("plugins lezen mislukt; de standaard geldt", "err", err)
+		log.Warn("reading plugins failed; the default applies", "err", err)
 	}
 	goLoop(ctx, log, "plugins", plg.Run)
 	startLoop := func(c context.Context, name string, run func(context.Context)) { goLoop(c, log, name, run) }
@@ -1060,6 +1104,7 @@ func serve() error {
 	loop("publish", pub.Loop)
 	loop("notify", ntf.Loop)
 	loop("eventarchive", arch.Loop)
+	loop("jobretention", jret.Loop)
 	loop("eventseal", seal.Loop)
 	loop("publish-feeds", pub.FeedLoop)
 	loop("zabbixmon", zbm.Loop)
@@ -1090,6 +1135,7 @@ func serve() error {
 	loop("aiqueue", aiSvc.Loop)
 	loop("ollamatoegang", oac.Loop)
 	loop("cloudflare", cfl.Loop)
+	loop("zoneopt", zop.Loop)
 	loop("lookforge", lkf.Loop)
 	// Stond de plugin ollama-toegang uit terwijl de server niet draaide,
 	// dan kunnen er nog regels van hem staan.
@@ -1128,7 +1174,7 @@ func serve() error {
 		}
 	}()
 
-	log.Info("testvenster", "venster", cfg.TestWindow.String(), "tijdzone", time.Local.String())
+	log.Info("testvenster", "window", cfg.TestWindow.String(), "tijdzone", time.Local.String())
 
 	api := httpapi.New(httpapi.Deps{
 		Plugins:        plg,
@@ -1138,7 +1184,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Crash: crash, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, ZFSOps: zfsOps, DockerNet: dnet, SeaweedCheck: swc, ModLab: mlab, LokaleAI: lai, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, Monitor: mon, ZabbixMon: zbm, SOC: socs, Security: secs, SecUpdates: secu, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, LookForge: lkf, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Crash: crash, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, ZFSOps: zfsOps, DockerNet: dnet, SeaweedCheck: swc, ModLab: mlab, LokaleAI: lai, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Retention: jret, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, Monitor: mon, ZabbixMon: zbm, SOC: socs, Security: secs, SecUpdates: secu, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, ZoneOpt: zop, LookForge: lkf, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,
@@ -1153,7 +1199,7 @@ func serve() error {
 
 	errc := make(chan error, 2)
 	go func() {
-		log.Info("clusterforge-server gestart", "listen", cfg.Listen, "version", version)
+		log.Info("clusterforge-server started", "listen", cfg.Listen, "version", version)
 		errc <- srv.ListenAndServe()
 	}()
 	// The HTTPS listener (CF_TLS_LISTEN) serves the same handler with the
@@ -1170,7 +1216,7 @@ func serve() error {
 			TLSConfig:         &tls.Config{Certificates: []tls.Certificate{bus.Certificate()}, MinVersion: tls.VersionTLS12},
 		}
 		go func() {
-			log.Info("HTTPS gestart", "listen", cfg.TLSListen, "pin", "sha256//"+bus.WebPin())
+			log.Info("HTTPS started", "listen", cfg.TLSListen, "pin", "sha256//"+bus.WebPin())
 			errc <- tlsSrv.ListenAndServeTLS("", "")
 		}()
 	}
@@ -1265,14 +1311,14 @@ func openDBRetry(ctx context.Context, log *slog.Logger, url string) (*pgxpool.Po
 		pool, err := store.Open(ctx, url)
 		if err == nil {
 			if try > 1 {
-				log.Info("database weer bereikbaar", "pogingen", try)
+				log.Info("database weer bereikbaar", "attempts", try)
 			}
 			return pool, nil
 		}
 		if _, perr := pgxpool.ParseConfig(url); perr != nil {
 			return nil, err
 		}
-		log.Warn("database niet bereikbaar; opnieuw proberen", "poging", try, "over", wait.String(), "err", err)
+		log.Warn("database unreachable; retrying", "attempt", try, "over", wait.String(), "err", err)
 		select {
 		case <-ctx.Done():
 			return nil, err
@@ -1297,7 +1343,7 @@ func migrateRetry(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool) err
 		if perr == nil {
 			return err
 		}
-		log.Warn("migraties: database weg; opnieuw proberen", "over", wait.String(), "err", err)
+		log.Warn("migrations: database gone; retrying", "over", wait.String(), "err", err)
 		select {
 		case <-ctx.Done():
 			return err
@@ -1311,7 +1357,7 @@ func migrateRetry(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool) err
 func runLoop(ctx context.Context, log *slog.Logger, name string, run func(context.Context)) (panicked bool) {
 	defer func() {
 		if p := recover(); p != nil {
-			log.Error("panic in achtergrondlus; hij start opnieuw", "loop", name, "panic", p, "stack", string(debug.Stack()))
+			log.Error("panic in background loop; it restarts", "loop", name, "panic", p, "stack", string(debug.Stack()))
 			panicked = true
 		}
 	}()

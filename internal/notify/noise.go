@@ -12,7 +12,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 )
 
-// Jonas 1/12, punt 3: belangrijke meldingen mogen niet meer verzuipen onder
+// belangrijke meldingen mogen niet meer verzuipen onder
 // de ruis. Daarom:
 //
 //   - Kritiek gaat altijd eerst en altijd door: niet gebundeld, niet
@@ -153,7 +153,7 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 	}
 	for _, m := range loose {
 		if !s.allow() {
-			s.log.Warn("melding niet gestuurd: meer dan 30 in een uur", "title", m.Title)
+			s.log.Warn("notification not sent: more than 30 in an hour", "title", m.Title)
 			s.logOutcome(ctx, m, OutcomeLimited, 0)
 			continue
 		}
@@ -219,7 +219,7 @@ func (s *Service) sendAll(ctx context.Context, st Settings, sec map[string]Secre
 func (s *Service) sendTo(ctx context.Context, c Channel, sec map[string]Secret, m Message) {
 	err := s.send(ctx, c, sec[c.ID], m, false)
 	if err != nil {
-		s.log.Warn("melding sturen mislukt", "channel", c.Name, "err", err)
+		s.log.Warn("sending a notification failed", "channel", c.Name, "err", err)
 		s.keepForRetry(ctx, c, m)
 	}
 	if h := s.centralHook(); h != nil && m.Seq != "" {
@@ -268,7 +268,7 @@ func (s *Service) logOutcome(ctx context.Context, m Message, outcome string, cha
 	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO notify_log (ts, event, level, title, key, outcome, channels, ref) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 		s.Now(), m.Event, m.Level, title, msgKey(m), outcome, channels, m.Ref); err != nil {
-		s.log.Warn("meldingen: logboek van meldingen schrijven mislukt", "err", err)
+		s.log.Warn("notifications: writing the notification log failed", "err", err)
 	}
 }
 
@@ -280,10 +280,10 @@ func (s *Service) pruneLog(ctx context.Context) {
 	}
 	s.prunedAt = now
 	if _, err := s.pool.Exec(ctx, `DELETE FROM notify_log WHERE ts < $1`, now.Add(-logKeep)); err != nil {
-		s.log.Warn("meldingen: oude regels opruimen mislukt", "err", err)
+		s.log.Warn("notifications: cleaning up old rows failed", "err", err)
 	}
 	if _, err := s.pool.Exec(ctx, `DELETE FROM notify_deliveries WHERE ts < $1`, now.Add(-logKeep)); err != nil {
-		s.log.Warn("meldingen: oude afleveringen opruimen mislukt", "err", err)
+		s.log.Warn("notifications: cleaning up old deliveries failed", "err", err)
 	}
 }
 

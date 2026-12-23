@@ -31,7 +31,7 @@ func (s *Service) Usage(ctx context.Context) ([]StoreUsage, error) {
 		}
 		var list []Datastore
 		if err := s.GetInto(ctx, v.NodeID, "/status/datastore-usage", nil, &list); err != nil {
-			s.log.Warn("datastores van PBS lezen voor capaciteit", "pbs", v.Hostname, "err", err)
+			s.log.Warn("reading PBS datastores for capacity", "pbs", v.Hostname, "err", err)
 			continue
 		}
 		for _, d := range list {

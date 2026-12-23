@@ -239,7 +239,7 @@ func (s *Service) Save(ctx context.Context, now time.Time) error {
 	}
 	n, err := s.q.InsertRecoveryReport(ctx, store.InsertRecoveryReportParams{Month: dateOf(prev), Report: data, GeneratedAt: r.GeneratedAt})
 	if err == nil && n > 0 {
-		s.log.Info("rapport Herstelbaarheid bewaard", "maand", r.Month, "clusters", len(r.Clusters))
+		s.log.Info("rapport Herstelbaarheid bewaard", "month", r.Month, "clusters", len(r.Clusters))
 	}
 	return err
 }

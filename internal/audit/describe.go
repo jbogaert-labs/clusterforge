@@ -609,6 +609,11 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Probleemkoppeling voor %s verwijderd", str(p, "zabbix"))
 	case "monitor.subnet_host_added":
 		return fmt.Sprintf("%s uit subnetregel %s als host toegevoegd", str(p, "ip"), str(p, "rule"))
+	case "monitor.subnet_host_switched":
+		if b, _ := p["enabled"].(bool); b {
+			return fmt.Sprintf("Subnetregel %s zette host %s (%s) weer aan: het adres antwoordt opnieuw", str(p, "rule"), str(p, "name"), str(p, "ip"))
+		}
+		return fmt.Sprintf("Subnetregel %s zette host %s (%s) uit: %s dagen geen antwoord", str(p, "rule"), str(p, "name"), str(p, "ip"), num(p["days"]))
 	case "monitor.agent_key_created":
 		if h := str(p, "host"); h != "" {
 			return fmt.Sprintf("Nieuwe sleutel voor de monitoringagent van %s", h)
@@ -1294,6 +1299,14 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "IP-reeksen van Cloudflare gewijzigd"
 	case "cloudflare.realip_applied":
 		return "Echt bezoekers-IP achter Cloudflare toegepast op " + or(str(p, "node"), "?")
+	case "zoneopt.settings_changed":
+		return "Instellingen van zone-optimalisatie gewijzigd (zone " + or(str(p, "zone"), "leeg") + ")"
+	case "zoneopt.applied":
+		return "Zone " + or(str(p, "zone"), "?") + ": " + or(str(p, "item"), "?") + " van " + or(str(p, "from"), "leeg") + " naar " + or(str(p, "to"), "?") + " gezet"
+	case "zoneopt.reverted":
+		return "Zone " + or(str(p, "zone"), "?") + ": " + or(str(p, "item"), "?") + " teruggezet naar " + or(str(p, "to"), "leeg")
+	case "zoneopt.verify_failed":
+		return "Zone " + or(str(p, "zone"), "?") + ": controle van " + or(str(p, "item"), "?") + " mislukt: " + or(str(p, "detail"), "?")
 	case "lookforge.source_approved":
 		return "Webmap " + or(str(p, "path"), "?") + " op " + or(str(p, "node"), "?") + " goedgekeurd voor LookForge (" + or(str(p, "name"), "?") + ")"
 	case "lookforge.source_removed":

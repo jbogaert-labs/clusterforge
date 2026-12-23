@@ -267,7 +267,7 @@ func TestRustDeskTakeoverFailover(t *testing.T) {
 		t.Fatalf("peer: %q", got)
 	}
 	a.active, a.healthy = true, true
-	sqlite(t, a.base+"/api/rustdeskapi.db", "CREATE TABLE users (name TEXT); INSERT INTO users VALUES ('admin'),('jonas');")
+	sqlite(t, a.base+"/api/rustdeskapi.db", "CREATE TABLE users (name TEXT); INSERT INTO users VALUES ('admin'),('morgan');")
 
 	// Het wachtwoord van admin komt er na de opstarttijd één keer in.
 	if err := os.WriteFile(a.state+"/started", []byte("1"), 0o644); err != nil {
@@ -487,7 +487,7 @@ func TestMoonlightFollowsCopy(t *testing.T) {
 	b, bml := node(rd2, ml2, "rustdesk-failover")
 
 	write(t, map[string]string{a.base + "/data/id_ed25519": "PRIVE", a.base + "/data/id_ed25519.pub": "PUBLIEK=",
-		aml + "/server/data.json": `{"users":[{"name":"jonas"}],"hosts":[{"address":"192.0.2.101"}]}`})
+		aml + "/server/data.json": `{"users":[{"name":"morgan"}],"hosts":[{"address":"192.0.2.101"}]}`})
 	a.vip, a.active, a.healthy = true, true, true
 	if out, err := a.run("snapshot"); err != nil {
 		t.Fatalf("snapshot: %v %s", err, out)
@@ -502,7 +502,7 @@ func TestMoonlightFollowsCopy(t *testing.T) {
 	if out, err := a.run("snapshot"); err != nil {
 		t.Fatalf("snapshot met halve data.json: %v %s", err, out)
 	}
-	if got, _ := os.ReadFile(a.state + "/outgoing/moonlight/data.json"); !strings.Contains(string(got), "jonas") {
+	if got, _ := os.ReadFile(a.state + "/outgoing/moonlight/data.json"); !strings.Contains(string(got), "morgan") {
 		t.Fatalf("vorige kopie niet gehouden: %q", got)
 	}
 

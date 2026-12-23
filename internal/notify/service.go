@@ -79,7 +79,7 @@ type Rules struct {
 	// Link is het adres van ClusterForge, voor de link in een melding;
 	// leeg zonder link.
 	Link string `json:"link"`
-	// Bundle (Jonas 1/12, punt 3): komen er in één ronde meer dan
+	// Bundle: komen er in één ronde meer dan
 	// BundleAfter meldingen die niet kritiek zijn, dan gaan ze samen in één
 	// bericht. "" is aan (standaard), "off" stuurt ze los.
 	Bundle string `json:"bundle,omitempty"`
@@ -275,12 +275,12 @@ func (s *Service) send(ctx context.Context, c Channel, sec Secret, m Message, te
 		$2::jsonb || jsonb_build_object('fails', CASE WHEN ($2::jsonb->>'ok')::bool THEN 0
 			ELSE coalesce((channel_status->$1::text->>'fails')::int, 0) + 1 END)) WHERE id = 1`,
 		c.ID, b); uerr != nil {
-		s.log.Warn("meldingen: kanaalstatus bewaren", "err", uerr)
+		s.log.Warn("notifications: saving the channel state", "err", uerr)
 	}
 	// Backlog 233: elke aflevering, voor de tabel notify_channels.
 	if _, uerr := s.pool.Exec(ctx, `INSERT INTO notify_deliveries (ts, channel_id, channel, kind, event, ok, test, ref) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 		st.At, c.ID, c.Name, c.Kind, m.Event, err == nil, test, m.Ref); uerr != nil {
-		s.log.Warn("meldingen: aflevering bewaren", "err", uerr)
+		s.log.Warn("notifications: saving a delivery", "err", uerr)
 	}
 	return err
 }
@@ -327,7 +327,7 @@ type Service struct {
 	// Every is hoe vaak de lus kijkt.
 	Every time.Duration
 	// Muted zegt of een actie bij een uitgezette plugin hoort: daar gaat
-	// geen melding voor uit (regel Jonas 6/12). nil: alles meldt.
+	// geen melding voor uit. nil: alles meldt.
 	Muted func(action string) bool
 
 	// daily geeft de inhoud van het dagoverzicht; zie SetDaily.
@@ -631,7 +631,7 @@ func (s *Service) SendNow(ctx context.Context, actor events.Actor, kind string) 
 // certificaten.
 func (s *Service) Loop(ctx context.Context) {
 	if err := s.start(ctx); err != nil && ctx.Err() == nil {
-		s.log.Warn("meldingen: starten mislukt", "err", err)
+		s.log.Warn("notifications: starting failed", "err", err)
 	}
 	t := time.NewTicker(s.Every)
 	defer t.Stop()
@@ -642,7 +642,7 @@ func (s *Service) Loop(ctx context.Context) {
 		case <-t.C:
 		}
 		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("meldingen: ronde mislukt", "err", err)
+			s.log.Warn("notifications: round failed", "err", err)
 		}
 	}
 }
@@ -660,7 +660,7 @@ func (s *Service) Tick(ctx context.Context) error {
 	defer s.tick.Unlock()
 	if s.Due != nil {
 		if err := s.Due(ctx); err != nil {
-			s.log.Warn("herinneringen lezen mislukt", "err", err)
+			s.log.Warn("reading reminders failed", "err", err)
 		}
 	}
 	st, err := s.Settings(ctx)
@@ -668,7 +668,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		return err
 	}
 	if err := s.retry(ctx, st); err != nil {
-		s.log.Warn("meldingen: opnieuw sturen mislukt", "err", err)
+		s.log.Warn("notifications: resending failed", "err", err)
 	}
 	msgs, err := s.fromEvents(ctx, st)
 	if err != nil {
@@ -685,17 +685,17 @@ func (s *Service) Tick(ctx context.Context) error {
 			msgs = append(msgs, m)
 		}
 		if m, ok, err := s.dailyMessage(ctx, st); err != nil {
-			s.log.Warn("dagoverzicht maken mislukt", "err", err)
+			s.log.Warn("making the daily overview failed", "err", err)
 		} else if ok {
 			msgs = append(msgs, m)
 		}
 		if m, ok, err := s.weeklyMessage(ctx, st); err != nil {
-			s.log.Warn("weekrapport-melding maken mislukt", "err", err)
+			s.log.Warn("creating the weekly report notification failed", "err", err)
 		} else if ok {
 			msgs = append(msgs, m)
 		}
 		if m, ok, err := s.remindMessage(ctx, st); err != nil {
-			s.log.Warn("herinnering maken mislukt", "err", err)
+			s.log.Warn("creating a reminder failed", "err", err)
 		} else if ok {
 			msgs = append(msgs, m)
 		}
@@ -824,11 +824,11 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// Escaleren is een bewuste keuze van iemand: altijd een melding. Een
 	// login met het break-glass-account ook (backlog 327).
 	actions = append(actions, "zabbix.problem_escalated", "auth.break_glass_login")
-	// Een vastgelopen MariaDB (opdracht Jonas 1/12): elke ingreep en het
+	// Een vastgelopen MariaDB: elke ingreep en het
 	// alarm, altijd.
 	actions = append(actions, "cluster.database_stuck_killed", "cluster.database_stuck_restarted", "cluster.database_stuck_alarm")
 	// Een MariaDB die niet start en een dienst die langer dan een uur
-	// gefaald is (opdracht Jonas 6/12): altijd.
+	// gefaald is: altijd.
 	actions = append(actions, "cluster.database_start_fixed", "cluster.database_start_alarm",
 		"node.service_failed_long", "node.service_failed_recovered")
 	// Incident 9/12: ufw in een LXC kapot na een herstart van de host; de
@@ -857,8 +857,8 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// ntfy-gebruikers per relay-node gelijkgezet of verschillend (bug 13/12):
 	// altijd.
 	actions = append(actions, NtfyAuthActions...)
-	// Een nieuwe kritieke kwetsbaarheid volgens de AI-CVE-check (Jonas
-	// 13/12): altijd, één melding per bevinding.
+	// Een nieuwe kritieke kwetsbaarheid volgens de AI-CVE-check:
+	// altijd, één melding per bevinding.
 	actions = append(actions, "security.cve_critical")
 	if len(actions) == 0 {
 		return nil, nil
@@ -959,7 +959,7 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 		return mm, true
 	}
 	if strings.HasPrefix(e.Action, "seaweed.") {
-		// Plugin seaweed-controle (Jonas 8/12): kapotte bestanden in SeaweedFS.
+		// Plugin seaweed-controle: kapotte bestanden in SeaweedFS.
 		if mm, ok := seaweedMessage(e); ok {
 			mm.At, mm.Event, mm.Cluster, mm.Node = m.At, m.Event, m.Cluster, m.Node
 			if r.Link != "" {

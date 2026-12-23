@@ -38,6 +38,9 @@ const (
 	EventSubnetRuleSaved   = "monitor.subnet_rule_saved"
 	EventSubnetRuleDeleted = "monitor.subnet_rule_deleted"
 	EventSubnetHostAdded   = "monitor.subnet_host_added"
+	// EventSubnetHostSwitched records a rule switching one of its own hosts
+	// off (gone too long) or on again (answers again).
+	EventSubnetHostSwitched = "monitor.subnet_host_switched"
 )
 
 // SubnetHit is one address that answered a scan.
@@ -393,7 +396,7 @@ func (s *Service) runDueSubnets(ctx context.Context) {
 	for _, id := range ids {
 		wg.Go(func() {
 			if _, err := s.RunSubnetRule(ctx, id); err != nil && ctx.Err() == nil {
-				s.log.Warn("subnetontdekking mislukt", "rule", id, "err", err)
+				s.log.Warn("subnet discovery failed", "rule", id, "err", err)
 			}
 		})
 	}
@@ -530,14 +533,24 @@ func (s *Service) storeSubnetHits(ctx context.Context, r SubnetRule, hits []Subn
 		if r.AddHosts && hostID == nil {
 			added, err := s.addSubnetHost(ctx, r, foundID, h)
 			if err != nil {
-				s.log.Info("subnetontdekking: host toevoegen mislukt", "rule", r.Name, "ip", h.IP, "err", err)
+				s.log.Info("subnet discovery: adding a host failed", "rule", r.Name, "ip", h.IP, "err", err)
 			} else if added {
 				run.Added++
 			}
 		} else if hostID != nil {
-			// A host that comes back is switched on again.
-			_, _ = s.pool.Exec(ctx, `UPDATE mon_hosts SET enabled = true WHERE id = $1 AND NOT enabled
-				AND EXISTS (SELECT 1 FROM mon_subnet_rules WHERE id = $2 AND disable_after_days > 0)`, *hostID, r.ID)
+			// A host this rule created and switched off comes back on. Hosts
+			// it only linked, or that an admin switched off, stay as they are.
+			var name string
+			err := s.pool.QueryRow(ctx, `UPDATE mon_hosts h SET enabled = true FROM mon_subnet_found f
+				WHERE f.id = $1 AND f.host_id = h.id AND f.host_created AND f.disabled_by_rule AND NOT h.enabled
+				RETURNING h.name`, foundID).Scan(&name)
+			if err == nil {
+				_, _ = s.pool.Exec(ctx, `UPDATE mon_subnet_found SET disabled_by_rule = false WHERE id = $1`, foundID)
+				s.audit(ctx, subnetActor, "mon_host", *hostID, EventSubnetHostSwitched,
+					map[string]any{"rule": r.Name, "ip": h.IP, "name": name, "enabled": true})
+			} else if !errors.Is(err, pgx.ErrNoRows) {
+				s.log.Info("subnet discovery: switching a host back on failed", "rule", r.Name, "ip", h.IP, "err", err)
+			}
 		}
 	}
 	gone := make([]string, 0)
@@ -559,11 +572,50 @@ func (s *Service) storeSubnetHits(ctx context.Context, r SubnetRule, hits []Subn
 	}
 	run.Gone = len(gone)
 	if r.DisableAfterDays > 0 {
-		_, err = s.pool.Exec(ctx, `UPDATE mon_hosts h SET enabled = false FROM mon_subnet_found f
-			WHERE f.rule_id = $1 AND f.host_id = h.id AND NOT f.up AND f.last_seen < now() - make_interval(days => $2) AND h.enabled`,
-			r.ID, r.DisableAfterDays)
+		err = s.disableGoneHosts(ctx, r)
 	}
 	return err
+}
+
+// subnetActor is who a rule acts as in the audit log.
+var subnetActor = events.Actor{Type: "system", ID: "subnet-discovery"}
+
+// disableGoneHosts switches off the hosts this rule created whose address
+// has not answered for DisableAfterDays. Hosts the rule only linked to are
+// never touched, and every switch is recorded as an event.
+func (s *Service) disableGoneHosts(ctx context.Context, r SubnetRule) error {
+	rows, err := s.pool.Query(ctx, `WITH gone AS (
+			UPDATE mon_hosts h SET enabled = false FROM mon_subnet_found f
+			WHERE f.rule_id = $1 AND f.host_id = h.id AND f.host_created AND NOT f.up
+			  AND f.last_seen < now() - make_interval(days => $2) AND h.enabled
+			RETURNING h.id, h.name, f.id AS found_id, f.ip)
+		UPDATE mon_subnet_found f SET disabled_by_rule = true FROM gone WHERE f.id = gone.found_id
+		RETURNING gone.id, gone.name, gone.ip`, r.ID, r.DisableAfterDays)
+	if err != nil {
+		return err
+	}
+	type off struct {
+		id       uuid.UUID
+		name, ip string
+	}
+	var done []off
+	for rows.Next() {
+		var o off
+		if err := rows.Scan(&o.id, &o.name, &o.ip); err != nil {
+			rows.Close()
+			return err
+		}
+		done = append(done, o)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, o := range done {
+		s.audit(ctx, subnetActor, "mon_host", o.id, EventSubnetHostSwitched,
+			map[string]any{"rule": r.Name, "ip": o.ip, "name": o.name, "enabled": false, "days": r.DisableAfterDays})
+	}
+	return nil
 }
 
 // addSubnetHost adds a found address as a host, unless a host with that
@@ -591,7 +643,7 @@ func (s *Service) addSubnetHost(ctx context.Context, r SubnetRule, foundID uuid.
 		// when that does not work.
 		in.Ping = true
 	}
-	actor := events.Actor{Type: "system", ID: "subnet-discovery"}
+	actor := subnetActor
 	for i := 0; ; i++ {
 		d, err := s.AddDevice(ctx, actor, in)
 		if err != nil {
@@ -605,7 +657,7 @@ func (s *Service) addSubnetHost(ctx context.Context, r SubnetRule, foundID uuid.
 			}
 			return false, err
 		}
-		if _, err := s.pool.Exec(ctx, `UPDATE mon_subnet_found SET host_id = $2 WHERE id = $1`, foundID, d.Host.ID); err != nil {
+		if _, err := s.pool.Exec(ctx, `UPDATE mon_subnet_found SET host_id = $2, host_created = true WHERE id = $1`, foundID, d.Host.ID); err != nil {
 			return false, err
 		}
 		s.audit(ctx, actor, "mon_host", d.Host.ID, EventSubnetHostAdded, map[string]any{"rule": r.Name, "ip": h.IP, "name": d.Host.Name})

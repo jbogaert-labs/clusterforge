@@ -11,7 +11,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/lokaleai"
 )
 
-// Lokale AI op één host (plugin lokale-ai, Jonas 13/12): de geheimen, zoals
+// Lokale AI op één host (plugin lokale-ai): de geheimen, zoals
 // het OIDC client secret. De waarde gaat er alleen in; terug komen de naam
 // en de laatste 4 tekens. De pagina is web/src/app/(app)/apps/lokale-ai.
 

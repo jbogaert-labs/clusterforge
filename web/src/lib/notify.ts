@@ -43,7 +43,7 @@ export function useTestNotify() {
   });
 }
 
-// Jonas 1/12, punt 3: wat de meldingen deden en welke soorten het luidst zijn.
+// wat de meldingen deden en welke soorten het luidst zijn.
 export type NotifyNoise = components["schemas"]["NotifyNoise"];
 export type NotifyNoiseSource = components["schemas"]["NotifyNoiseSource"];
 

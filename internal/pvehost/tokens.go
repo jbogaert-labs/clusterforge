@@ -28,7 +28,7 @@ type NewToken struct {
 	Privsep bool
 }
 
-// CreatedToken is wat Jonas één keer te zien krijgt.
+// CreatedToken is wat de beheerder één keer te zien krijgt.
 type CreatedToken struct {
 	FullTokenID string `json:"full_tokenid"`
 	Value       string `json:"value"`

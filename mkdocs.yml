@@ -39,11 +39,13 @@ plugins:
             Clusters & HA: Clusters en HA
             Updating: Bijwerken
             Security: Beveiliging
+            Blocking behind a CDN: Blokkeren achter een CDN
             Agents: Agents
             FAQ: Veelgestelde vragen
             Privacy: Privacy
             Cluster contract: Clustercontract
             Monitoring data in BI tools: Monitoringgegevens in BI-tools
+            Zone optimisation: Zone-optimalisatie
             LookForge fetch API: LookForge-ophaal-API
 nav:
   - Home: index.md
@@ -53,6 +55,7 @@ nav:
   - Clusters & HA: ha.md
   - Updating: updating.md
   - Security: security.md
+  - Blocking behind a CDN: crowdsec-cdn.md
   - Agents: agents.md
   - ZFS actions API: zfs-actions.md
   - Cluster contract: cluster-contract.md
@@ -67,6 +70,7 @@ nav:
   - Switching over from Zabbix: monitoring-switchover.md
   - Watch from outside ClusterForge: monitoring-outside-watch.md
   - Monitoring your applications: monitoring-apps.md
+  - Zone optimisation: zone-optimization.md
   - FAQ: faq.md
   - Privacy: privacy.md
 # Internal working documents never go on the public site (and are kept out

@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// Lokale AI (Jonas 13/12): één host, geen VIP, install.sh van een vaste
+// Lokale AI: één host, geen VIP, install.sh van een vaste
 // release met --managed-by clusterforge, geheimen nooit op een
 // opdrachtregel of in een logboek, Ollama en Docker nooit herstarten.
 

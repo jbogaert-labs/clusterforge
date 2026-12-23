@@ -69,7 +69,7 @@ func TestEvaluateLevels(t *testing.T) {
 		{"intern op drie nodes is geen aanval", Inputs{Attackers: []Attacker{{IP: "192.168.10.5", Kind: KindInternal, Blocked: 900, Nodes: []string{"a", "b", "c"}}}}, LevelNormal, ""},
 		{"piek", Inputs{Attacks24h: 90, AttacksBaseline: 10}, LevelElevated, "spike"},
 		{"geen piek onder het minimum", Inputs{Attacks24h: SpikeMin - 1}, LevelNormal, ""},
-		{"tweestap uit", Inputs{AdminsWithoutTOTP: []string{"jonas"}}, LevelWatch, "totp"},
+		{"tweestap uit", Inputs{AdminsWithoutTOTP: []string{"morgan"}}, LevelWatch, "totp"},
 		{"ssh voor iedereen", Inputs{SSHFromAny: true}, LevelWatch, "ssh-any"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

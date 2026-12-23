@@ -141,7 +141,7 @@ func TestAnalyzerPackageUpgrade(t *testing.T) {
 	w := newWorld(t)
 	t0 := w.now.Add(-10 * time.Minute)
 	w.journal(w.web1, &w.web, t0.Add(-160*time.Second), journal.SourceAgent,
-		journal.Entry{Kind: journal.KindPackage, Subject: "nginx", Action: "upgrade", From: "1.26.0", To: "1.26.3", By: "jonas"})
+		journal.Entry{Kind: journal.KindPackage, Subject: "nginx", Action: "upgrade", From: "1.26.0", To: "1.26.3", By: "morgan"})
 	w.journal(w.web1, &w.web, t0.Add(-120*time.Second), journal.SourceAgent,
 		journal.Entry{Kind: journal.KindService, Subject: "nginx.service", Action: "failed", Detail: map[string]string{"result": "exit-code"}})
 	// Een login op een node die niets met het incident te maken heeft.
@@ -164,7 +164,7 @@ func TestAnalyzerPackageUpgrade(t *testing.T) {
 		!slices.Contains(top.Reasons, "nginx op web-01 faalde 40 s na deze update van nginx.") {
 		t.Fatalf("oorzaak = %+v", top)
 	}
-	want := "Waarschijnlijke oorzaak: nginx bijgewerkt van 1.26.0 naar 1.26.3 (jonas) op web-01, 40 s voor het eerste symptoom."
+	want := "Waarschijnlijke oorzaak: nginx bijgewerkt van 1.26.0 naar 1.26.3 (morgan) op web-01, 40 s voor het eerste symptoom."
 	if a.Conclusion != want || !a.MetricsUnknown {
 		t.Fatalf("conclusie = %q, metrics onbekend %v", a.Conclusion, a.MetricsUnknown)
 	}
@@ -197,7 +197,7 @@ func TestAnalyzerPackageUpgrade(t *testing.T) {
 	w.exec(`UPDATE incidents SET status = 'resolved', resolved_at = $2 WHERE id = $1`, id, w.now.Add(-2*time.Hour))
 	before, _ := w.analysis(id)
 	w.journal(w.web1, &w.web, t0.Add(-140*time.Second), journal.SourceAgent,
-		journal.Entry{Kind: journal.KindLogin, Subject: "jonas", Action: "login"})
+		journal.Entry{Kind: journal.KindLogin, Subject: "morgan", Action: "login"})
 	if err := an.RunOnce(w.ctx); err != nil {
 		t.Fatal(err)
 	}

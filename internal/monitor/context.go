@@ -263,9 +263,17 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 	if h.isCluster {
 		hist = func(string) ([]Sample, bool) { return nil, false }
 	} else {
-		hist = s.historyOf(h.id)
+		hist = r.cfg.itemHistory(h, s.historyOf(h.id))
 	}
 	macros := func(name, c string) (string, bool) { return r.cfg.macro(h, name, c) }
+	// After a maintenance window without data collection the host starts
+	// over: nodata() and windows count from its end, not from before.
+	started := r.started
+	s.eng.mu.Lock()
+	if t := s.eng.collectFrom[h.id]; t.After(started) {
+		started = t
+	}
+	s.eng.mu.Unlock()
 	// State per trigger name for dependencies, within this host.
 	state := map[string]bool{}
 	// Triggers without dependencies first, so a dependency is known.
@@ -283,7 +291,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		k := problemKey{t.id, h.id}
 		r.seen[k] = true
 		p, isOpen := r.open[k]
-		fired, last, known := t.expr.EvalEach(now, r.started, hist, st.each, macros)
+		fired, last, known := t.expr.EvalEach(now, started, hist, st.each, macros)
 		if !known {
 			state[t.name] = isOpen
 			if isOpen && h.isCluster {
@@ -298,6 +306,9 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 				delete(s.eng.closed, k)
 			}
 			s.eng.mu.Unlock()
+			if wasClosed && !fired {
+				s.clearClosed(ctx, k)
+			}
 			state[t.name] = false
 			if !fired || wasClosed {
 				continue
@@ -313,7 +324,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		// Open: does it recover?
 		recovered := !fired
 		if t.recovery != nil {
-			rec, _, ok := t.recovery.EvalEach(now, r.started, hist, st.each, macros)
+			rec, _, ok := t.recovery.EvalEach(now, started, hist, st.each, macros)
 			recovered = ok && rec
 		}
 		if recovered {
@@ -332,9 +343,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 			if err := s.closeProblem(ctx, p, h, fmt.Sprintf("vanzelf gesloten na %d dagen zonder verandering", r.set.AutocloseDays)); err != nil {
 				return err
 			}
-			s.eng.mu.Lock()
-			s.eng.closed[k] = true
-			s.eng.mu.Unlock()
+			s.markClosed(ctx, k)
 			continue
 		}
 		// Suppressed by a job, maintenance or a quiet window that is over,

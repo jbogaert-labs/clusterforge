@@ -208,7 +208,7 @@ func (s *Service) ProxyKeyAuth(nkey, connName, remote string) (string, bool) {
 		return name, true
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		s.log.Warn("monitoring: proxysleutel opzoeken mislukt", "err", err)
+		s.log.Warn("monitoring: looking up the proxy key failed", "err", err)
 		return "", false
 	}
 	name, ok := strings.CutPrefix(connName, "cf-monproxy ")
@@ -220,6 +220,24 @@ func (s *Service) ProxyKeyAuth(nkey, connName, remote string) (string, bool) {
 	}
 	s.notePending(ctx, name, nkey, remote)
 	return "", false
+}
+
+// KeyedProxies lists the proxies with an active own key. The NATS check
+// closes their subjects to the shared token.
+func (s *Service) KeyedProxies() []string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	rows, err := s.pool.Query(ctx, `SELECT name FROM mon_proxy_keys WHERE status = 'active' ORDER BY name`)
+	if err != nil {
+		s.log.Warn("monitoring: listing proxy keys failed", "err", err)
+		return nil
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		s.log.Warn("monitoring: listing proxy keys failed", "err", err)
+		return nil
+	}
+	return names
 }
 
 // notePending keeps an unknown key under a name that has no key yet. A key
@@ -235,7 +253,7 @@ func (s *Service) notePending(ctx context.Context, name, nkey, remote string) {
 		WHERE p.total < $4 AND p.here < $5
 		ON CONFLICT DO NOTHING`, name, nkey, host, maxPendingKeys, maxPendingPerAddress)
 	if err != nil {
-		s.log.Warn("monitoring: proxysleutel bewaren mislukt", "proxy", name, "err", err)
+		s.log.Warn("monitoring: saving the proxy key failed", "proxy", name, "err", err)
 		return
 	}
 	if tag.RowsAffected() > 0 {

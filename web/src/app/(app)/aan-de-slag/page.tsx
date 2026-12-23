@@ -296,7 +296,17 @@ function TaskCard({ task, defaultOpen }: { task: Task; defaultOpen: boolean }) {
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-base font-semibold">{task.title}</span>
             {checked.length > 0 && (
-              <Badge tone={allDone ? "green" : "amber"}>{allDone ? tr("p.aan_de_slag.klaar") : tr("p.aan_de_slag.van_gedaan", { done, count: checked.length })}</Badge>
+              <Badge tone={allDone ? "green" : "amber"}>
+                {/* Only the steps ClusterForge can check count; say so when
+                    others remain, so "3 of 3" does not read as all of them. */}
+                {allDone
+                  ? checked.length === task.steps.length
+                    ? tr("p.aan_de_slag.klaar")
+                    : tr("p.aan_de_slag.nagekeken_klaar")
+                  : checked.length === task.steps.length
+                    ? tr("p.aan_de_slag.van_gedaan", { done, count: checked.length })
+                    : tr("p.aan_de_slag.van_nagekeken", { done, count: checked.length })}
+              </Badge>
             )}
           </span>
           <span className="mt-0.5 block text-sm text-slate-500">{task.wanneer}</span>

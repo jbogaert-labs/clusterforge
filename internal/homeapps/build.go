@@ -48,7 +48,7 @@ type Cluster struct {
 	VIPOwner string
 }
 
-// Override is wat Jonas in de GUI bijstuurde; leeg = automatisch.
+// Override is wat de beheerder in de GUI bijstuurde; leeg = automatisch.
 type Override struct {
 	Hidden bool     `json:"hidden"`
 	Name   string   `json:"name,omitempty"`
@@ -88,7 +88,7 @@ type Input struct {
 	Decisions map[string]Decision
 }
 
-// Decision is wat Jonas bij een twijfelgeval koos.
+// Decision is wat de beheerder bij een twijfelgeval koos.
 type Decision struct {
 	Choice string
 	Name   string

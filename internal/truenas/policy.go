@@ -358,7 +358,7 @@ var (
 )
 
 // serviceControl: service.control(verb, dienst, opties) van 24.10+.
-// Stoppen van de middleware of ssh zou ClusterForge of Jonas buitensluiten;
+// Stoppen van de middleware of ssh zou ClusterForge of de beheerder buitensluiten;
 // middlewared is daarom geen dienst die hier mag.
 func serviceControl(a []json.RawMessage) (string, string, error) {
 	if len(a) < 2 || len(a) > 3 {

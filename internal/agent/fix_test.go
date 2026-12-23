@@ -26,9 +26,9 @@ func TestMergeConf(t *testing.T) {
 	if !strings.HasPrefix(got, "# Beheerd door ClusterForge") || !strings.Contains(got, "\nPermitRootLogin prohibit-password\nX11Forwarding no\n") {
 		t.Fatalf("nieuw bestand: %q", got)
 	}
-	in := "# eigen\npermitrootlogin yes\nAllowUsers jonas\nPermitRootLogin no\n"
+	in := "# eigen\npermitrootlogin yes\nAllowUsers morgan\nPermitRootLogin no\n"
 	got = mergeConf(in, []kv{{"PermitRootLogin", "prohibit-password"}}, false)
-	if got != "# eigen\nPermitRootLogin prohibit-password\nAllowUsers jonas\n" {
+	if got != "# eigen\nPermitRootLogin prohibit-password\nAllowUsers morgan\n" {
 		t.Fatalf("vervangen: %q", got)
 	}
 	got = mergeConf("net.ipv4.tcp_syncookies=0\n", []kv{{"net.ipv4.tcp_syncookies", "1"}, {"kernel.dmesg_restrict", "1"}}, true)
@@ -89,7 +89,7 @@ func fixAgent(t *testing.T) (*Agent, *fakeSys, string) {
 		}
 	}
 	write("/etc/ssh/sshd_config", "Include /etc/ssh/sshd_config.d/*.conf\nPermitRootLogin yes\n")
-	write("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\njonas:x:1000:1000::/home/jonas:/bin/bash\n")
+	write("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\nmorgan:x:1000:1000::/home/morgan:/bin/bash\n")
 	f := &fakeSys{sshdT: "permitrootlogin yes\nx11forwarding yes\npasswordauthentication yes\n", timer: "inactive"}
 	return &Agent{Root: root, Exec: f.exec}, f, root
 }

@@ -458,6 +458,12 @@ export const navGroups: NavGroup[] = [
               "cloudflare proxied oranje wolk dns record real ip cf-connecting-ip extern wan",
           },
           {
+            href: "/publicatie/zone-optimalisatie",
+            label: "Zone-optimalisatie",
+            keywords:
+              "zone dns cloudflare tls caa dmarc dnssec ssl strict hsts optimalisatie beveiliging",
+          },
+          {
             href: "/publicatie/logins",
             label: "Logins",
             keywords:

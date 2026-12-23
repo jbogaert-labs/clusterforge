@@ -119,7 +119,7 @@ function AutoToggle({ clusterId, a, admin }: { clusterId: string; a: HealAuto; a
   );
 }
 
-// StuckMode (opdracht Jonas 1/12): wat ClusterForge doet met een MariaDB
+// StuckMode: wat ClusterForge doet met een MariaDB
 // die vastloopt, zoals een mariadb-upgrade die op een metadata lock wacht.
 function StuckMode({ clusterId, admin }: { clusterId: string; admin: boolean }) {
   const qc = useQueryClient();

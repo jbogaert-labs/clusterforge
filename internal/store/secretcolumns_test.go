@@ -96,6 +96,8 @@ var knownColumns = map[string]string{
 	"zabbix_pack_hosts.pack_key":           "not a secret",
 	"zabbix_pack_nodes.pack_key":           "not a secret",
 	"zabbix_packs.key":                     "not a secret",
+	"zoneopt_settings.token_enc":           "sealed (secrets.Box)",
+	"zoneopt_settings.token_key_id":        "id of the master key",
 }
 
 // TestSecretColumns: nobody adds a column for a secret without saying how it

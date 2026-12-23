@@ -28,7 +28,7 @@ func TestDiscoverAndVerify(t *testing.T) {
 	}
 	base := func() map[string]any {
 		return map[string]any{
-			"iss": f.Issuer, "aud": "cf", "sub": "abc", "nonce": "n1", "preferred_username": "jonas",
+			"iss": f.Issuer, "aud": "cf", "sub": "abc", "nonce": "n1", "preferred_username": "morgan",
 			"groups": []string{"cf-admins"}, "amr": []string{"pwd", "mfa"},
 			"exp": time.Now().Add(time.Minute).Unix(), "iat": time.Now().Unix(),
 		}
@@ -37,7 +37,7 @@ func TestDiscoverAndVerify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cl.Subject != "abc" || cl.PreferredUsername != "jonas" || !cl.MFA() || len(cl.Groups) != 1 {
+	if cl.Subject != "abc" || cl.PreferredUsername != "morgan" || !cl.MFA() || len(cl.Groups) != 1 {
 		t.Fatalf("claims: %+v", cl)
 	}
 	cases := map[string]func(m map[string]any){

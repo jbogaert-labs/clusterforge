@@ -2,9 +2,11 @@ package monitor
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -476,5 +478,72 @@ define service {
 				t.Error("{$ROLE} became secret")
 			}
 		}
+	}
+}
+
+// TestNagiosBounds checks that a crafted configuration cannot keep the
+// server busy: shared templates resolve once, additive inheritance and
+// arguments cannot grow without end, and too many templates stop it.
+func TestNagiosBounds(t *testing.T) {
+	// 20 levels where every template uses the two of the level below:
+	// 2^20 paths without memoisation.
+	var b strings.Builder
+	for lvl := 0; lvl < 20; lvl++ {
+		for _, side := range []string{"a", "b"} {
+			fmt.Fprintf(&b, "define host {\n name t%d%s\n register 0\n", lvl, side)
+			if lvl > 0 {
+				fmt.Fprintf(&b, " use t%da,t%db\n", lvl-1, lvl-1)
+			}
+			b.WriteString(" check_interval 5\n}\n")
+		}
+	}
+	b.WriteString("define host {\n host_name h1\n address 192.0.2.1\n use t19a,t19b\n}\n")
+	start := time.Now()
+	cfg, err := parseNagios(b.String())
+	if err != nil || len(cfg.Hosts) != 1 || cfg.Hosts[0].get("check_interval") != "5" {
+		t.Fatalf("diamond: %v", err)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("diamond took %v", d)
+	}
+
+	// Additive inheritance that doubles at every level.
+	b.Reset()
+	b.WriteString("define host {\n name g0\n register 0\n hostgroups " + strings.Repeat("x", 2048) + "\n}\n")
+	for lvl := 1; lvl < 20; lvl++ {
+		fmt.Fprintf(&b, "define host {\n name g%d\n register 0\n use g%d\n hostgroups +%s\n}\n", lvl, lvl-1, strings.Repeat("y", 2048))
+	}
+	b.WriteString("define host {\n host_name h1\n use g19\n}\n")
+	if _, err := parseNagios(b.String()); err != nil {
+		t.Fatalf("20 x 2 KiB is allowed: %v", err)
+	}
+	b.WriteString("define host {\n name big\n register 0\n hostgroups " + strings.Repeat("z", 40<<10) + "\n}\n")
+	b.WriteString("define host {\n host_name h2\n use big\n hostgroups +" + strings.Repeat("z", 30<<10) + "\n}\n")
+	if _, err := parseNagios(b.String()); err == nil || !strings.Contains(err.Error(), "KiB") {
+		t.Fatalf("long field: %v", err)
+	}
+
+	// Too many templates in one use.
+	b.Reset()
+	uses := make([]string, 40)
+	for i := range uses {
+		uses[i] = fmt.Sprintf("u%d", i)
+	}
+	b.WriteString("define host {\n host_name h1\n use " + strings.Join(uses, ",") + "\n}\n")
+	if _, err := parseNagios(b.String()); err == nil {
+		t.Fatal("40 templates in use accepted")
+	}
+
+	// $ARG1$ many times with a long argument: no check instead of a huge line.
+	cmd := "check_x " + strings.Repeat("$ARG1$ ", 1000)
+	if c := resolveCheck("x!"+strings.Repeat("a", 1000), map[string]string{"x": cmd}); c.Plugin != "" {
+		t.Fatalf("huge line became %q", c.Plugin)
+	}
+	if c := resolveCheck("x!abc", map[string]string{"x": "check_x -H $HOSTADDRESS$ -w $ARG1$"}); c.Plugin != "check_x" {
+		t.Fatalf("normal check: %+v", c)
+	}
+
+	if _, err := parseNagios(strings.Repeat("#", maxNagBytes+1)); err == nil {
+		t.Fatal("oversized input accepted")
 	}
 }

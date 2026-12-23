@@ -11,7 +11,7 @@ import { jobLive, severities, severityOrder, severityTone, useAiDiagnoses, useAi
 import { useT } from "@/lib/i18n";
 import { useIsAdmin } from "@/lib/inventory";
 
-// De AI-diagnose (plugin ai-diagnose, Jonas 13/12): de AI leest de hele
+// De AI-diagnose (plugin ai-diagnose): de AI leest de hele
 // toestand (alleen lezen) en geeft bevindingen in vijf niveaus, elk met
 // oorzaak, impact en een fix met het exacte commando of de diff. Een fix
 // gebeurt pas na Ja, als gewone taak met snapshot vooraf en vangrails:

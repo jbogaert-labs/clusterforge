@@ -166,6 +166,11 @@ func (s *Service) BIQuery(ctx context.Context, set string, q *odata.Query, sc *S
 	if rows, ok := s.bi.get(key, now); ok {
 		return rows, nil
 	}
+	release, err := heavy.acquire(ctx, "bi:"+cacheKey)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	rows, err := s.BIRows(ctx, set, q, sc, now)
 	if err != nil {
 		return nil, err

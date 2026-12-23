@@ -14,7 +14,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/locale"
 )
 
-// Instellingen → Over & updates (plugin over-updates, Jonas 13/12) en de
+// Instellingen → Over & updates (plugin over-updates) en de
 // taal (meertaligheid, 13/12).
 
 func (s *Server) aboutReady(w http.ResponseWriter) bool {
@@ -163,7 +163,7 @@ func (s *Server) PutLocale(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.ev.Write(r.Context(), nil, events.Event{Actor: events.User(p.User.ID), SubjectType: "server", SubjectID: "clusterforge",
 		Action: "locale.default_changed", Payload: map[string]any{"default_locale": in.Default}}); err != nil {
-		s.log.Warn("logboek schrijven mislukt", "err", err)
+		s.log.Warn("writing the audit log failed", "err", err)
 	}
 	writeJSON(w, http.StatusOK, s.localeSettings(r.Context()))
 }

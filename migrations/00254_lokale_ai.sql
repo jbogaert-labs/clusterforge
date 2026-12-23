@@ -1,5 +1,5 @@
 -- +goose Up
--- Lokale AI (plugin lokale-ai, Jonas 13/12): de geheimen van Lokale AI (zoals
+-- Lokale AI (plugin lokale-ai): de geheimen van Lokale AI (zoals
 -- LAI_OIDC_CLIENT_SECRET), per cluster versleuteld met de masterkey.
 -- ClusterForge toont alleen de laatste 4 tekens en zet ze als
 -- /etc/cf-lokale-ai/secrets.env (0600) op de host; lokale-ai-ctl.sh zet ze in

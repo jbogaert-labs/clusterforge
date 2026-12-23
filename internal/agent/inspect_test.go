@@ -284,7 +284,7 @@ var sampleParams = map[string]map[string]any{
 	"keepalived-nginx": {"vip": "10.0.20.100", "vrid": 51},
 	"docker":           {},
 	"cron":             {"vip": "10.0.20.100", "vrid": 52},
-	"generic":          {"vip": "10.0.20.100", "vrid": 53, "image": "ghcr.io/jonas/app:1.4.2", "port": 8080, "container_port": 3000},
+	"generic":          {"vip": "10.0.20.100", "vrid": 53, "image": "ghcr.io/morgan/app:1.4.2", "port": 8080, "container_port": 3000},
 	"kubernetes":       {"vip": "10.0.20.100", "vrid": 54},
 	"zabbix":           {"vip": "10.0.20.100", "vrid": 55},
 	"media-platform": {"vip": "10.0.20.100", "vrid": 56, "auth_pass": "geheim12", "db_vip": "10.0.20.101",

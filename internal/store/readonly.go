@@ -74,15 +74,15 @@ func (m *ReadOnlyMonitor) OnWritable(f func(context.Context)) {
 func (m *ReadOnlyMonitor) MarkReadOnly() {
 	if m != nil && !m.ro.Swap(true) {
 		m.since.Store(time.Now().Unix())
-		m.log.Warn("database laat alleen lezen toe: ClusterForge weigert wijzigingen tot de primary terug is")
+		m.log.Warn("database is read-only: ClusterForge refuses changes until the primary is back")
 	}
 }
 
 const readOnlyQuery = `SELECT pg_is_in_recovery() OR current_setting('transaction_read_only') = 'on'`
 
 // Check kijkt nu of de database kan schrijven en past de stand aan.
-func (m *ReadOnlyMonitor) Check(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+func (m *ReadOnlyMonitor) Check(parent context.Context) {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 	var ro bool
 	if err := m.pool.QueryRow(ctx, readOnlyQuery).Scan(&ro); err != nil {
@@ -105,12 +105,14 @@ func (m *ReadOnlyMonitor) Check(ctx context.Context) {
 		return
 	}
 	if m.ro.Swap(false) {
-		m.log.Info("database kan weer schrijven: ClusterForge neemt wijzigingen weer aan", "na", time.Since(time.Unix(m.since.Load(), 0)).Round(time.Second).String())
+		m.log.Info("database can write again: ClusterForge accepts changes again", "na", time.Since(time.Unix(m.since.Load(), 0)).Round(time.Second).String())
 		m.mu.Lock()
 		fs := append([]func(context.Context){}, m.onWritable...)
 		m.mu.Unlock()
+		// The callbacks get the context of the caller, not the 5 seconds
+		// of this check: a migration can take longer.
 		for _, f := range fs {
-			f(ctx)
+			f(parent)
 		}
 	}
 }

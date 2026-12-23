@@ -71,9 +71,16 @@ type HostView struct {
 	Advanced      string `json:"advanced,omitempty"`
 	// Themed: het sjabloon staat in Advanced; CSS is het css-bestand dat
 	// het sjabloon zou gebruiken, CSSSet de eigen keuze ("-" = geen thema).
-	Themed bool   `json:"themed,omitempty"`
-	CSS    string `json:"css,omitempty"`
-	CSSSet string `json:"css_set,omitempty"`
+	Themed bool `json:"themed,omitempty"`
+	// EdgeBlock: the host blocks by real visitor address (CrowdSec).
+	EdgeBlock bool `json:"edge_block,omitempty"`
+	// Options are the NPM options ClusterForge set on the host; Manual the
+	// directives among them that the own Advanced sets by hand instead
+	// (name → value), which ClusterForge leaves alone.
+	Options *HostOptions      `json:"options,omitempty"`
+	Manual  map[string]string `json:"manual_options,omitempty"`
+	CSS     string            `json:"css,omitempty"`
+	CSSSet  string            `json:"css_set,omitempty"`
 	// Typo: verbeterde naam bij een tikfout in het domein.
 	Typo string `json:"typo,omitempty"`
 	// TypoDomains: alle namen met de tikfout rechtgezet (voor één klik).
@@ -468,7 +475,13 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 			Enabled: h.IsEnabled(), SSLForced: bool(h.SSLForced), Websockets: bool(h.AllowWebsocketUpgrade), CertID: h.CertID(),
 			HasAdvanced: strings.TrimSpace(h.AdvancedConfig) != "", AccessList: listByID[h.AccessListID], Problems: []Problem{},
 			HTTP2: bool(h.HTTP2Support), HSTS: bool(h.HSTSEnabled), BlockExploits: bool(h.BlockExploits),
-			Advanced: ownAdvanced(h.AdvancedConfig), Themed: themeBlock(h.AdvancedConfig) != "",
+			Advanced: ownAdvanced(h.AdvancedConfig), Themed: themeBlock(h.AdvancedConfig) != "", EdgeBlock: HasEdgeBlock(h.AdvancedConfig),
+		}
+		if o, b := optionsOf(h.AdvancedConfig); b != "" {
+			v.Options = &o
+		}
+		if m := manualOptions(h.AdvancedConfig); len(m) > 0 {
+			v.Manual = m
 		}
 		add := func(code, level, format string, args ...any) {
 			v.Problems = append(v.Problems, Problem{Code: code, Level: level, Text: fmt.Sprintf(format, args...)})

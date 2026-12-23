@@ -15,7 +15,7 @@ import { useIsAdmin } from "@/lib/inventory";
 import { jobActive, useJobs, type JobDetail } from "@/lib/proxmox";
 import { fmtLocale } from "@/lib/tr";
 
-// Instellingen → Over & updates (plugin over-updates, Jonas 13/12): de
+// Instellingen → Over & updates (plugin over-updates): de
 // versie, nieuwe releases met notes, bijwerken met één klik (back-up,
 // healthcheck, terugdraaien via de zelfupdate van fase 45), documentatie
 // en een bescheiden koffielink. Beheerd door ClusterForge (clustermodus):
@@ -74,7 +74,7 @@ function useWhen() {
 }
 
 // HeroCard: de huidige en de nieuwste versie naast elkaar, met de
-// sponsorknoppen (Jonas 19/12: self-update pagina).
+// sponsorknoppen.
 function HeroCard({ d, isAdmin }: { d: AboutStatus; isAdmin: boolean }) {
   const t = useT();
   const when = useWhen();
@@ -189,7 +189,7 @@ function useUpdateJob(startedId?: string) {
   return { id, job, listLoading: jobs.isLoading };
 }
 
-// LiveLogCard: de uitvoer van de update, live (Jonas 19/12).
+// LiveLogCard: de uitvoer van de update, live.
 function LiveLogCard({ startedId }: { startedId?: string }) {
   const t = useT();
   const when = useWhen();

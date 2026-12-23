@@ -7,7 +7,7 @@
 //   - Pakketten met een KEV-CVE (actief misbruikt) gaan meteen, hoogstens
 //     elke KEVEvery per groep; de rest in het updatevenster van het cluster
 //     (Updates → Automatisch), één keer per venster.
-//   - Proxmox-hosts doen nooit mee: die blijven bij Jonas en staan alleen
+//   - Proxmox-hosts doen nooit mee: die blijven bij de beheerder en staan alleen
 //     als voorstel op de pagina. OPNsense en TrueNAS ook niet.
 //   - Een cluster met automatisch bijwerken op "uit" doet niet mee.
 //   - Een agent zonder AptOnlySince zou alles bijwerken: de groep wacht.
@@ -263,7 +263,7 @@ func (s *Service) Plan(ctx context.Context) (Overview, error) {
 	members := map[string][]updates.Node{}
 	for _, n := range nodes {
 		if n.PVEHost {
-			// Proxmox-hosts: updates en herstarts blijven bij Jonas.
+			// Proxmox-hosts: updates en herstarts blijven bij de beheerder.
 			if w := work[n.NodeID]; w != nil {
 				g := Group{Key: "node:" + n.NodeID.String(), Name: n.Hostname, Nodes: []string{n.Hostname}, Packages: sorted(w.pkgs),
 					KEVPackages: sorted(w.kev), CVEs: w.cves, State: "voorstel",
@@ -448,7 +448,7 @@ ON CONFLICT (group_key) DO UPDATE SET started_at = excluded.started_at, job_id =
 				}
 				_ = s.ev.Write(ctx, nil, ev)
 			}
-			slog.Default().Info("beveiligingsupdates gestart", "groep", g.Name, "pakketten", len(g.Packages), "kev", len(g.KEVPackages), "job", id)
+			slog.Default().Info("beveiligingsupdates gestart", "group", g.Name, "packages", len(g.Packages), "kev", len(g.KEVPackages), "job", id)
 			return &id, record(&id, "")
 		}
 		if err == nil {
@@ -476,7 +476,7 @@ func (s *Service) startJobs(ctx context.Context, actor events.Actor, req updates
 	}
 	if len(started) == 0 && len(skipped) > 0 {
 		// Er loopt al een taak op het cluster: de volgende tik opnieuw.
-		slog.Default().Info("beveiligingsupdates wachten", "reden", strings.Join(skipped, "; "))
+		slog.Default().Info("beveiligingsupdates wachten", "reason", strings.Join(skipped, "; "))
 	}
 	out := make([]startedJob, 0, len(started))
 	for _, j := range started {

@@ -11,7 +11,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
-// Een tool uitzetten per cluster of per node (AIDE na 7/12, Jonas:
+// Een tool uitzetten per cluster of per node (AIDE na 7/12:
 // "desnoods uitzetten"). Staat een tool uit, dan weigert ClusterForge
 // installeren, draaien en de basislijn (ook geplande runs), vallen wachtende
 // acties weg en stopt een lopende run. Verwijderen kan altijd.

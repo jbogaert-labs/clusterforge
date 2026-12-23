@@ -65,6 +65,19 @@ export default function MonitorHostsPage() {
   } | null>(null);
   const [sender, setSender] = useState<MonHost | null>(null);
   const del = useMonMutation((id: string) => monApi.deleteHost(id));
+  // Hosts no template applies to: ClusterForge checks nothing on them.
+  const bare = (q.data ?? []).filter(
+    (h) => h.enabled && h.templates.length === 0,
+  );
+  const linkDefaults = useMonMutation(async () => {
+    const made = await monApi.linkDefaults();
+    toast(
+      made.length > 0
+        ? tr("p.monitor.link_defaults_done", { n: made.length })
+        : tr("p.monitor.link_defaults_none"),
+      "success",
+    );
+  });
   const setMode = useMonMutation((b: { h: MonHost; mode: string }) =>
     monApi.updateHost(b.h.id, {
       mode: b.mode as MonHost["mode"],
@@ -89,6 +102,38 @@ export default function MonitorHostsPage() {
           )
         }
       />
+      {bare.length > 0 && (
+        <Alert kind="info">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {bare.length === 1
+                ? tr("p.monitor.untemplated_one", { name: bare[0].name })
+                : tr("p.monitor.untemplated_many", {
+                    n: bare.length,
+                    names:
+                      bare
+                        .slice(0, 5)
+                        .map((h) => h.name)
+                        .join(", ") + (bare.length > 5 ? ", …" : ""),
+                  })}{" "}
+              {tr("p.monitor.untemplated_how")}
+            </span>
+            {admin && (
+              <Button
+                variant="secondary"
+                disabled={linkDefaults.isPending}
+                onClick={() =>
+                  linkDefaults.mutate(undefined, {
+                    onError: (err) => toast(err.message, "error"),
+                  })
+                }
+              >
+                {tr("p.monitor.link_defaults")}
+              </Button>
+            )}
+          </div>
+        </Alert>
+      )}
       <Card>
         <QueryState q={q}>
           {q.data && q.data.length === 0 ? (

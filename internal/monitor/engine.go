@@ -234,17 +234,26 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		return nil, err
 	}
 
-	rows, err = s.pool.Query(ctx, `SELECT template_id, host_id, cluster_id, role FROM mon_template_links`)
+	rows, err = s.pool.Query(ctx, `SELECT template_id, host_id, cluster_id, role, node_kind FROM mon_template_links`)
 	if err != nil {
 		return nil, err
 	}
+	type kindLink struct {
+		tpl  uuid.UUID
+		kind string
+	}
+	var byKind []kindLink
 	for rows.Next() {
 		var tpl uuid.UUID
 		var host, cluster *uuid.UUID
-		var role *string
-		if err := rows.Scan(&tpl, &host, &cluster, &role); err != nil {
+		var role, kind *string
+		if err := rows.Scan(&tpl, &host, &cluster, &role, &kind); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		if kind != nil {
+			byKind = append(byKind, kindLink{tpl, *kind})
+			continue
 		}
 		for _, h := range cfg.hosts {
 			if (host != nil && *host == h.id) ||
@@ -257,6 +266,21 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if len(byKind) > 0 {
+		// Links by kind come after the others, so a template linked to
+		// the host itself keeps its place in the order of the macros.
+		kinds, err := s.hostKinds(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, l := range byKind {
+			for _, h := range cfg.hosts {
+				if slices.Contains(kinds[h.id], l.kind) {
+					h.templates = appendUnique(h.templates, l.tpl)
+				}
+			}
+		}
 	}
 	cfg.addLinked()
 

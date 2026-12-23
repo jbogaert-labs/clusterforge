@@ -45,6 +45,7 @@ plugins:
             Privacy: Privacy
             Cluster contract: Clustercontract
             Monitoring data in BI tools: Monitoringgegevens in BI-tools
+            Monitoring templates: Monitoringtemplates
             Zone optimisation: Zone-optimalisatie
             LookForge fetch API: LookForge-ophaal-API
 nav:
@@ -59,6 +60,7 @@ nav:
   - Agents: agents.md
   - ZFS actions API: zfs-actions.md
   - Cluster contract: cluster-contract.md
+  - Monitoring templates: monitoring-templates.md
   - LookForge fetch API: lookforge-fetch.md
   - Compatible monitoring API: monitoring-api.md
   - Monitoring data in BI tools: monitoring-bi.md

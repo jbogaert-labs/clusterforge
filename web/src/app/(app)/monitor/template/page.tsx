@@ -34,6 +34,8 @@ import { useClusters, useIsAdmin } from "@/lib/inventory";
 import {
   macrosToText,
   monApi,
+  nodeKindLabel,
+  nodeKinds,
   severityLabel,
   tagsToText,
   textToMacros,
@@ -373,9 +375,11 @@ function TemplateView() {
                           ? tr("p.monitor.link_host")
                           : l.cluster_id
                             ? tr("p.monitor.link_cluster")
-                            : tr("p.monitor.link_role")}
+                            : l.node_kind
+                              ? tr("p.monitor.link_node_kind")
+                              : tr("p.monitor.link_role")}
                       </Badge>{" "}
-                      {l.target}
+                      {l.node_kind ? nodeKindLabel(l.node_kind) : l.target}
                     </span>
                     {admin && (
                       <Button
@@ -1101,7 +1105,9 @@ function LinkForm({
   tpl: MonTemplateDetail;
   onClose: () => void;
 }) {
-  const [kind, setKind] = useState<"cluster" | "role" | "host">("cluster");
+  const [kind, setKind] = useState<"cluster" | "role" | "host" | "node_kind">(
+    "cluster",
+  );
   const [value, setValue] = useState("");
   const clusters = useClusters();
   const hosts = useMonHosts();
@@ -1112,7 +1118,9 @@ function LinkForm({
         ? { cluster_id: value }
         : kind === "host"
           ? { host_id: value }
-          : { role: value.trim() },
+          : kind === "node_kind"
+            ? { node_kind: value as (typeof nodeKinds)[number] }
+            : { role: value.trim() },
     ),
   );
   const submit = (e: FormEvent) => {
@@ -1132,10 +1140,34 @@ function LinkForm({
             }}
           >
             <option value="cluster">{tr("p.monitor.link_cluster_long")}</option>
+            <option value="node_kind">
+              {tr("p.monitor.link_node_kind_long")}
+            </option>
             <option value="role">{tr("p.monitor.link_role_long")}</option>
             <option value="host">{tr("p.monitor.link_host_long")}</option>
           </Select>
         </Field>
+        {kind === "node_kind" && (
+          <Field
+            label={tr("p.monitor.link_node_kind")}
+            htmlFor="l-val"
+            hint={tr("p.monitor.node_kind_hint")}
+          >
+            <Select
+              id="l-val"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              required
+            >
+              <option value="">—</option>
+              {nodeKinds.map((k) => (
+                <option key={k} value={k}>
+                  {nodeKindLabel(k)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         {kind === "cluster" && (
           <Field label={tr("p.monitor.link_cluster")} htmlFor="l-val">
             <Select

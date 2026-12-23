@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.3"
+const shippedVersion = "4.4"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -567,7 +567,7 @@ func shippedTemplates() []shippedTemplate {
 			},
 		},
 		{
-			input: TemplateInput{Name: sm, Description: "De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, en hoe lang een ronde duurt. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan melden de nodes die de wacht houden en de dead man's switch op ntfy dat.",
+			input: TemplateInput{Name: sm, Description: "De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, hoe lang een ronde duurt en welke hosts geen template hebben. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan melden de nodes die de wacht houden en de dead man's switch op ntfy dat.",
 				Macros: []Macro{
 					m("{$CF.MON.DISK.FREE.MIN}", "5368709120", "Minimaal vrije schijf voor VictoriaMetrics en VictoriaLogs, in bytes (5 GiB)"),
 					m("{$CF.MON.NATS.PENDING.MAX}", "1000", "Wachtende NATS-berichten bij een proxy, 5 minuten lang"),
@@ -579,6 +579,8 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.mon.proxy.stat[vm_free]", "Vrije schijf VictoriaMetrics", "unsigned", "B", "5m"),
 				bi("cf.mon.proxy.stat[vl_free]", "Vrije schijf VictoriaLogs", "unsigned", "B", "5m"),
 				bi("cf.mon.engine.round", "Duur van een monitoringronde", "float", "s", "1m"),
+				bi("cf.mon.hosts.untemplated", "Hosts zonder template", "unsigned", "", "5m"),
+				bi("cf.mon.hosts.untemplated.list", "Hosts zonder template: de namen", "text", "", "5m"),
 			},
 			triggers: []TriggerInput{
 				trig("Monitoringproxy meldt zich niet", "max(/"+sm+"/cf.mon.proxy.alive,3m)=0", 3,
@@ -591,6 +593,8 @@ func shippedTemplates() []shippedTemplate {
 					"De proxy krijgt meer controles en logregels dan hij kan verwerken.", "Monitoringproxy meldt zich niet"),
 				trig("Monitoringronde te traag", "min(/"+sm+"/cf.mon.engine.round,5m)>{$CF.MON.ROUND.MAX}", 2,
 					"Rondes duren langer dan de pauze ertussen; alarmen komen later."),
+				trig("Hosts zonder template", "min(/"+sm+"/cf.mon.hosts.untemplated,30m)>0", 2,
+					"Op een of meer hosts is al een half uur geen enkele template van toepassing: ClusterForge controleert er niets. Het item met de namen zegt welke. Koppel een template aan de host, aan zijn cluster of aan zijn soort node; Monitoring → Hosts biedt de standaardtemplates aan."),
 			},
 		},
 	}, appTemplates(ln, db)...)
@@ -630,8 +634,22 @@ func (s *Service) EnsureShipped(ctx context.Context) error {
 		case source != "builtin" || version == shippedVersion:
 			continue
 		}
-		if _, err := s.writeImport(ctx, &p, id); err != nil {
+		created := id == uuid.Nil
+		if id, err = s.writeImport(ctx, &p, id); err != nil {
 			return err
+		}
+		if !created {
+			continue
+		}
+		// A template that is new here starts linked to its kind of node, so
+		// monitoring works without setting anything up. An installation
+		// that already had the template keeps the links it chose.
+		for _, k := range NodeKinds() {
+			if k.Template == t.input.Name {
+				if _, _, err := s.linkKind(ctx, id, k.Kind); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return nil

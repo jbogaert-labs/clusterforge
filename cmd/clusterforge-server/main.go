@@ -23,6 +23,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -324,13 +325,42 @@ func serve() error {
 	roMon.Check(ctx)
 	if roMon.ReadOnly() {
 		log.Warn("the database is read-only: the server starts read-only; migrations follow once the primary is back")
-		roMon.OnWritable(func(ctx context.Context) {
-			if err := store.Migrate(ctx, pool); err != nil {
-				log.Error("migrations after read-only", "err", err)
+		var migrating atomic.Bool
+		roMon.OnWritable(func(context.Context) {
+			if migrating.Swap(true) {
+				return
 			}
+			// In the background, with the context of the server and new
+			// attempts: a migration can take longer than one check, and the
+			// database can turn read-only again in between.
+			go func() {
+				defer migrating.Store(false)
+				wait := 5 * time.Second
+				for attempt := 1; ; attempt++ {
+					err := migrateRetry(ctx, log, pool)
+					if err == nil {
+						log.Info("migrations after read-only done")
+						return
+					}
+					log.Error("migrations after read-only", "attempt", attempt, "err", err)
+					if attempt >= 10 {
+						return
+					}
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(wait):
+					}
+					wait = min(wait*2, dbRetryMax)
+				}
+			}()
 		})
 	} else if err := migrateRetry(ctx, log, pool); err != nil {
 		return err
+	} else if inDB, known, err := store.SchemaAhead(ctx, pool); err == nil && inDB > known {
+		// A newer server migrated this database: this one is older than its
+		// schema. It runs, but say so clearly.
+		log.Error("this server is older than the database schema: update it to the version of the other nodes", "schema", inDB, "known", known)
 	}
 	go roMon.Run(ctx, 5*time.Second)
 	crash.Attach(ctx, pool)

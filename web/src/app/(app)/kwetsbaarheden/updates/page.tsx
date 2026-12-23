@@ -128,7 +128,7 @@ function GroupRow({ g, isAdmin }: { g: SecUpdateGroup; isAdmin: boolean }) {
   return (
     <tr>
       <td className={tdClass}>
-        <div className="font-medium">{g.cluster_id ? <Link href={`/clusters/${g.cluster_id}`}>{g.name}</Link> : g.name}</div>
+        <div className="font-medium">{g.cluster_id ? <Link href={`/clusters/detail?id=${g.cluster_id}`}>{g.name}</Link> : g.name}</div>
         <div className="text-xs text-slate-500">{g.nodes.join(", ")}</div>
       </td>
       <td className={tdClass}>
@@ -146,7 +146,7 @@ function GroupRow({ g, isAdmin }: { g: SecUpdateGroup; isAdmin: boolean }) {
             {g.last.job_id && (
               <>
                 {" "}
-                · <Link href={`/jobs/${g.last.job_id}`}>{tr("common.taak")}</Link>
+                · <Link href={`/taken/detail?id=${g.last.job_id}`}>{tr("common.taak")}</Link>
               </>
             )}
             {g.last.note && <div className="text-amber-600">{g.last.note}</div>}

@@ -49,6 +49,8 @@ const (
 type engineState struct {
 	mu      sync.Mutex
 	started time.Time
+	// round is the time of the current round: when an alert went out.
+	round time.Time
 	// history per host and key, newest first.
 	history map[uuid.UUID]map[string][]Sample
 	// silent is since when an item without any value gives errors.
@@ -60,6 +62,9 @@ type engineState struct {
 	// noData are the hosts in a maintenance window without data collection:
 	// their values are dropped.
 	noData map[uuid.UUID]bool
+	// collectFrom is, per host, the last round in such a window: for the
+	// host, windows and nodata() count from then on, as after a start.
+	collectFrom map[uuid.UUID]time.Time
 	// due is when an item should be read next.
 	due map[itemRef]time.Time
 	// closed are problems closed by hand while the trigger was still in
@@ -395,6 +400,16 @@ func (s *Service) RunEngine(ctx context.Context) {
 		s.eng.mu.Unlock()
 		t := time.NewTicker(Round)
 		for ctx.Err() == nil {
+			// The lock lives on one connection. When that connection is gone
+			// (a restart of PostgreSQL, a failover, a killed backend) the
+			// lock is gone too, and another node may run the engine: stop
+			// and take the lock again before the next round.
+			if !lockHeld(ctx, conn) {
+				if ctx.Err() == nil {
+					s.log.Warn("monitoring: engine lock lost; taking it again")
+				}
+				break
+			}
 			start := time.Now()
 			if err := s.Tick(ctx, start); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: round failed", "err", err)
@@ -436,6 +451,28 @@ func (s *Service) RunEngine(ctx context.Context) {
 	}
 }
 
+// lockHeld says whether conn still holds the advisory lock of the engine.
+func lockHeld(ctx context.Context, conn interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}) bool {
+	c, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var held bool
+	err := conn.QueryRow(c, `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted
+		AND pid = pg_backend_pid() AND objid = hashtext('cf-monitor-engine')::oid)`).Scan(&held)
+	return err == nil && held
+}
+
+// roundTime is the time of the current round, or now outside a round.
+func (s *Service) roundTime() time.Time {
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	if s.eng.round.IsZero() {
+		return time.Now()
+	}
+	return s.eng.round
+}
+
 func sleepCtx(ctx context.Context, d time.Duration) {
 	select {
 	case <-ctx.Done():
@@ -451,12 +488,18 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	}
 	s.eng.mu.Lock()
 	loaded := s.eng.groupsLoaded
-	s.eng.groupsLoaded = true
+	s.eng.round = now
 	s.eng.mu.Unlock()
 	if !loaded {
 		if err := s.loadGroups(ctx); err != nil {
 			return err
 		}
+		if err := s.loadClosed(ctx); err != nil {
+			return err
+		}
+		s.eng.mu.Lock()
+		s.eng.groupsLoaded = true
+		s.eng.mu.Unlock()
 	}
 	s.collectBuiltin(ctx, cfg, now)
 	s.collectAgent(ctx, cfg, now)
@@ -814,6 +857,60 @@ func (s *Service) historyOf(host uuid.UUID) History {
 	}
 }
 
+// itemHistory gives the history of the items of h for trigger evaluation.
+// An item that exists on the host but has no value since the start counts
+// as found with no samples, so nodata() fires for a target that was
+// already down when the server started or the item was added. Only a key
+// that is not an item of the host is not found.
+func (cfg *engConfig) itemHistory(h *engHost, base History) History {
+	items := cfg.hostItems(h)
+	return func(key string) ([]Sample, bool) {
+		if v, ok := base(key); ok {
+			return v, true
+		}
+		_, known := items.byKey[key]
+		return nil, known
+	}
+}
+
+// markClosed remembers that the problem of k was closed while its trigger
+// still fired, also in the database for a restart or another node.
+func (s *Service) markClosed(ctx context.Context, k problemKey) {
+	s.eng.mu.Lock()
+	s.eng.closed[k] = true
+	s.eng.mu.Unlock()
+	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_closed_triggers (trigger_id, subject_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+		k.trigger, k.host); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: saving a closed problem failed", "err", err)
+	}
+}
+
+// clearClosed forgets k once its trigger was OK.
+func (s *Service) clearClosed(ctx context.Context, k problemKey) {
+	if _, err := s.pool.Exec(ctx, `DELETE FROM mon_closed_triggers WHERE trigger_id = $1 AND subject_id = $2`, k.trigger, k.host); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: forgetting a closed problem failed", "err", err)
+	}
+}
+
+// loadClosed reads the closed problems back after a start.
+func (s *Service) loadClosed(ctx context.Context) error {
+	rows, err := s.pool.Query(ctx, `SELECT trigger_id, subject_id FROM mon_closed_triggers`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	for rows.Next() {
+		var k problemKey
+		if err := rows.Scan(&k.trigger, &k.host); err != nil {
+			return err
+		}
+		s.eng.closed[k] = true
+	}
+	return rows.Err()
+}
+
 // --- evaluating ----------------------------------------------------------------------
 
 type openProblem struct {
@@ -883,6 +980,12 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 	noData := noDataHosts(maint, cfg.hosts)
 	s.eng.mu.Lock()
 	s.eng.noData = noData
+	if s.eng.collectFrom == nil {
+		s.eng.collectFrom = map[uuid.UUID]time.Time{}
+	}
+	for id := range noData {
+		s.eng.collectFrom[id] = now
+	}
 	s.eng.mu.Unlock()
 	r := &evalRound{s: s, ctx: ctx, cfg: cfg, now: now, started: started, set: set, mutes: mutes, open: open,
 		seen: map[problemKey]bool{}, jobs: jobs, maint: maint, clusterOpen: map[uuid.UUID]map[uuid.UUID]string{}, quiet: map[string]*Expr{}}
@@ -1078,9 +1181,7 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 		return Problem{}, err
 	}
 	if close && trig != nil && host != nil {
-		s.eng.mu.Lock()
-		s.eng.closed[problemKey{*trig, *host}] = true
-		s.eng.mu.Unlock()
+		s.markClosed(ctx, problemKey{*trig, *host})
 	}
 	p, err := s.problem(ctx, id)
 	if err != nil {

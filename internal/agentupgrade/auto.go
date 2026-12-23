@@ -296,27 +296,24 @@ func (s *Service) SetNightOnly(ctx context.Context, actor events.Actor, userID *
 	return err
 }
 
-// Het nachtvenster voor vanzelf bijwerken, in de tijd van Brussel.
+// The night window for automatic updates, in the time zone of the server
+// (TZ, which the installer sets to the zone of the host).
 const (
 	NightStart = 2
 	NightEnd   = 5
 )
 
-func brussels() *time.Location {
-	if l, err := time.LoadLocation("Europe/Brussels"); err == nil {
-		return l
-	}
-	return time.Local
-}
+// zone is the time zone of the window; tests replace it.
+var zone = func() *time.Location { return time.Local }
 
 func inWindow(now time.Time) bool {
-	h := now.In(brussels()).Hour()
+	h := now.In(zone()).Hour()
 	return h >= NightStart && h < NightEnd
 }
 
 // nextWindow is het begin van het volgende nachtvenster (of nu, erin).
 func nextWindow(now time.Time) time.Time {
-	t := now.In(brussels())
+	t := now.In(zone())
 	if inWindow(now) {
 		return now
 	}

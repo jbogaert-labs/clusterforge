@@ -58,7 +58,7 @@ func TestServerDefaultIsSource(t *testing.T) {
 
 func TestTranslateMultiline(t *testing.T) {
 	log := "$ docker compose pull\nClusterForge: geen nieuw image voor web; de containers blijven draaien\nklaar"
-	want := "$ docker compose pull\nClusterForge: no new image for web; the containers keep running\nklaar"
+	want := "$ docker compose pull\nClusterForge: no new image for web; the containers keep running\ndone"
 	if got := Translate("en", log); got != want {
 		t.Errorf("joblog: %q", got)
 	}

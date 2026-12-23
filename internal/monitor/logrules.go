@@ -494,6 +494,8 @@ type LogLines struct {
 	Query  string              `json:"query"`
 	Lines  []map[string]string `json:"lines"`
 	Errors []string            `json:"errors"`
+	// NoStore: no proxy with log storage is reachable; the list is empty.
+	NoStore bool `json:"no_store,omitempty"`
 }
 
 // SearchLogs searches the stored logs of the nodes (not the firewall lines).
@@ -542,6 +544,10 @@ func (s *Service) SearchLogs(ctx context.Context, q LogSearch) (LogLines, error)
 	out.Query = strings.Join(parts, " ")
 	rows, errs, err := s.QueryLogs(ctx, LogQuery{Query: out.Query + " | sort by (_time desc) | limit " + strconv.Itoa(limit),
 		Start: out.From, End: out.To, Limit: limit})
+	if errors.Is(err, ErrNoLogStore) {
+		out.NoStore = true
+		return out, nil
+	}
 	if err != nil {
 		return out, err
 	}

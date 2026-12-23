@@ -47,8 +47,14 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := c.do("GET", "/api/v1/monitor/firewall-logs?src=a%20b", nil, &fwBad); s != http.StatusBadRequest || fwBad.Code != "invalid" {
 		t.Fatalf("firewall-logs bad src: %d %+v", s, fwBad)
 	}
-	if s := c.do("GET", "/api/v1/monitor/firewall-logs?window=1h", nil, &fwBad); s != http.StatusBadRequest {
-		t.Fatalf("firewall-logs without proxies: %d %+v", s, fwBad)
+	// Without a proxy with log storage the page gets an empty view that
+	// says so, not an error.
+	var fwEmpty struct {
+		NoStore bool             `json:"no_store"`
+		Lines   []map[string]any `json:"lines"`
+	}
+	if s := c.do("GET", "/api/v1/monitor/firewall-logs?window=1h", nil, &fwEmpty); s != http.StatusOK || !fwEmpty.NoStore || len(fwEmpty.Lines) != 0 {
+		t.Fatalf("firewall-logs without proxies: %d %+v", s, fwEmpty)
 	}
 
 	// Network discovery needs OPNsense too.

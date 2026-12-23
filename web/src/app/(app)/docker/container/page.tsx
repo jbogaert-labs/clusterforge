@@ -95,7 +95,7 @@ function ContainerDetail() {
           <span className="flex flex-wrap items-center gap-2">
             <Badge tone={stateTone(d.State.Status, status)}>{status ? "unhealthy" : (stateLabel[d.State.Status] ?? d.State.Status)}</Badge>
             <span>
-              {tr("common.op_3")}{" "}<Link href={`/nodes/${node}`} className="underline">{hostname || "node"}</Link>
+              {tr("common.op_3")}{" "}<Link href={`/nodes/detail?id=${node}`} className="underline">{hostname || "node"}</Link>
               {host?.cluster && <> · {host.cluster}</>}
             </span>
             {project &&

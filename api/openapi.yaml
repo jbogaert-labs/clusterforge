@@ -28388,6 +28388,7 @@ components:
         errors: { type: array, items: { type: string }, description: Proxies that did not answer }
         approx: { type: boolean, description: "More than one proxy receives syslog: the top lists add up each proxy's top 25" }
         receivers: { type: array, items: { $ref: "#/components/schemas/MonSyslogReceiver" } }
+        no_store: { type: boolean, description: "True when no monitoring proxy with log storage is reachable: the list is empty, not an error" }
     MonLogCount:
       type: object
       required: [value, count]
@@ -28514,6 +28515,7 @@ components:
           description: "Newest first: _time, _msg, host, app, level, node_id, cluster, role, source, rule"
           items: { type: object, additionalProperties: { type: string } }
         errors: { type: array, items: { type: string } }
+        no_store: { type: boolean, description: "True when no monitoring proxy with log storage is reachable: the list is empty, not an error" }
     MonLogRule:
       type: object
       required: [id, name, enabled, role, kind, source, levels, pattern, nodes, lines, errors]

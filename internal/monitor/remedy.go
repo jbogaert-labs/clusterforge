@@ -654,7 +654,7 @@ func (s *Service) remedyJob(ctx context.Context, j *jobs.Job) error {
 			}
 		}
 		spec := protocol.RunSpec{
-			ID: fmt.Sprintf("%s-%d-remedy", j.ID, j.Attempts), Kind: protocol.RunScript,
+			ID: remedyRunID(j.ID), Kind: protocol.RunScript,
 			Title:  fmt.Sprintf("%s (revisie %d) op %s, herstel voor %s", p.Command, p.Revision, p.Hostname, p.Problem),
 			Script: p.Script, User: p.RunAs, TimeoutSeconds: p.Timeout,
 		}
@@ -698,4 +698,11 @@ func (s *Service) remedyJob(ctx context.Context, j *jobs.Job) error {
 				"hostname": p.Hostname, "result": status, "error": reason, "auto": p.Auto, "snapshot": snapName, "job_id": j.ID.String()}})
 	}
 	return err
+}
+
+// remedyRunID names the run of a remedy on the node. It stays the same
+// when the task resumes after a restart of the server, so the server picks
+// up the run that is already going instead of running the command again.
+func remedyRunID(job uuid.UUID) string {
+	return job.String() + "-remedy"
 }

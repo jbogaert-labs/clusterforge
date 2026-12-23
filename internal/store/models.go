@@ -1977,6 +1977,7 @@ type MonActionRun struct {
 	LastSent     *time.Time
 	SentChannels []string
 	SentAll      bool
+	StartedAt    *time.Time
 }
 
 type MonAgentKey struct {
@@ -2017,6 +2018,12 @@ type MonBiExportFile struct {
 	Rows       int32
 	Size       int32
 	Content    []byte
+}
+
+type MonClosedTrigger struct {
+	TriggerID uuid.UUID
+	SubjectID uuid.UUID
+	ClosedAt  time.Time
 }
 
 type MonDashboard struct {

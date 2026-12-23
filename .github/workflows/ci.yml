@@ -42,7 +42,7 @@ jobs:
         # SQL, paths and test doubles; the bound may only go down.
         run: |
           { go run ./scripts/i18n/goextract internal; go run ./scripts/i18n/goextract cmd; } > "$RUNNER_TEMP/nl.jsonl"
-          python3 scripts/i18n/missing.py "$RUNNER_TEMP/nl.jsonl" --max 308 > "$RUNNER_TEMP/missing.txt"
+          python3 scripts/i18n/missing.py "$RUNNER_TEMP/nl.jsonl" --max 306 > "$RUNNER_TEMP/missing.txt"
       - run: go test -race -count=1 ./...
 
   database:

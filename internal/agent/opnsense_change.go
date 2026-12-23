@@ -411,7 +411,7 @@ func RollbackOPNChange(ctx context.Context, id string, log *slog.Logger) error {
 		return fmt.Errorf("wijziging %s is hier niet bekend", id)
 	}
 	if st.Status != "pending" {
-		log.Info("niets terug te draaien", "change", id, "status", st.Status)
+		log.Info("nothing to revert", "change", id, "status", st.Status)
 		return nil
 	}
 	var buf bytes.Buffer

@@ -177,7 +177,7 @@ func (s *Service) writeNodeEvent(ctx context.Context, node uuid.UUID, cluster *u
 	if err := s.Events.Write(ctx, nil, events.Event{
 		Actor: events.System(), SubjectType: "node", SubjectID: node.String(), ClusterID: cluster, Action: action, Payload: p,
 	}); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 

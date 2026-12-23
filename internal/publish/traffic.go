@@ -93,7 +93,7 @@ func (s *Service) saveFeed(ctx context.Context, source, cursor string, lines int
 			ok_at = CASE WHEN $3 = '' THEN now() ELSE publish_feed_state.ok_at END,
 			cursor = CASE WHEN $3 = '' THEN $2 ELSE publish_feed_state.cursor END,
 			error = $3, lines = publish_feed_state.lines + $4`, source, cursor, msg, lines); err != nil {
-		s.log.Warn("publicatie: stand van de feed bewaren", "source", source, "err", err)
+		s.log.Warn("publishing: saving the feed state", "source", source, "err", err)
 	}
 }
 
@@ -637,7 +637,7 @@ func (s *Service) Traffic(ctx context.Context, window string) (*TrafficView, err
 	// IP's: de drukste en de meest geweigerde, met de bans erbij.
 	bans, err := s.bans(ctx)
 	if err != nil {
-		s.log.Warn("publicatie: bans van CrowdSec lezen", "err", err)
+		s.log.Warn("publishing: reading CrowdSec bans", "err", err)
 	}
 	v.Compare.ActiveBans = len(bans)
 	failed := s.failedByIP(ctx, from)
@@ -913,7 +913,7 @@ func (s *Service) Logins(ctx context.Context, window string) (*LoginsView, error
 
 	bans, err := s.bans(ctx)
 	if err != nil {
-		s.log.Warn("publicatie: bans van CrowdSec lezen", "err", err)
+		s.log.Warn("publishing: reading CrowdSec bans", "err", err)
 	}
 	reqs := map[string]int{}
 	if r2, err := s.pool.Query(ctx, `SELECT ip, sum(requests) FROM publish_traffic_ips WHERE hour >= $1 GROUP BY ip`, from.Truncate(time.Hour)); err == nil {

@@ -276,7 +276,7 @@ func (s *Service) ReadConfigsAll(ctx context.Context) {
 			continue
 		}
 		if err := s.ReadConfigs(ctx, c.ID); err != nil && ctx.Err() == nil {
-			s.log.Warn("Proxmox-configuraties lezen mislukt", "proxmox", c.Name, "err", err)
+			s.log.Warn("reading Proxmox configurations failed", "proxmox", c.Name, "err", err)
 		}
 	}
 }
@@ -360,7 +360,7 @@ func (s *Service) readConfig(ctx context.Context, api API, connID uuid.UUID, g G
 		}
 		msg := limit(err.Error(), 500)
 		if err := s.q.SetGuestConfigError(ctx, store.SetGuestConfigErrorParams{ConnectionID: connID, Vmid: int32(g.VMID), Error: msg, ReadAt: now}); err != nil {
-			s.log.Warn("fout bij configuratie bewaren", "vmid", g.VMID, "err", err)
+			s.log.Warn("saving the configuration error", "vmid", g.VMID, "err", err)
 		}
 		return
 	}
@@ -378,7 +378,7 @@ func (s *Service) readConfig(ctx context.Context, api API, connID uuid.UUID, g G
 		Addresses: nonNil(cfg.Addresses), ReadAt: now,
 	})
 	if err != nil && ctx.Err() == nil {
-		s.log.Warn("configuratie bewaren mislukt", "vmid", g.VMID, "err", err)
+		s.log.Warn("saving the configuration failed", "vmid", g.VMID, "err", err)
 	}
 }
 

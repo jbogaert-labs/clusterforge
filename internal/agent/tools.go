@@ -217,7 +217,7 @@ func (a *Agent) aideWatch(ctx context.Context) {
 			_, _ = a.exec(ctx, "systemctl", props...)
 			if since, ok := a.unitAge(kv["ActiveEnterTimestampMonotonic"]); ok && since > limit {
 				if a.Log != nil {
-					a.Log.Warn("AIDE loopt te lang; gestopt", "duur", since.Round(time.Minute))
+					a.Log.Warn("AIDE loopt te lang; gestopt", "duration", since.Round(time.Minute))
 				}
 				_, _ = a.execTimeout(ctx, 2*time.Minute, "systemctl", "stop", unit)
 				if d, err := a.path(toolsDir + "/" + protocol.ToolAIDE); err == nil {

@@ -560,7 +560,7 @@ func (s *Service) saveCssthemaPage(ctx context.Context, t cssTarget, p CssthemaP
 			failing_since = CASE WHEN $8 = 'fout' THEN coalesce(publish_cssthema_pages.failing_since, now()) END
 		RETURNING coalesce((SELECT failing_since IS NOT NULL FROM old), false)`,
 		t.HostID, t.Domain, nodeID, t.Node, t.App, t.Version, p.Path, p.Status, clip(p.Detail, 500), p.SnapshotID, p.sha, sent, p.Page).Scan(&was); err != nil {
-		s.log.Warn("cssthema: stand bewaren", "host", t.Domain, "err", err)
+		s.log.Warn("cssthema: saving the state", "host", t.Domain, "err", err)
 		return
 	}
 	s.cssthemaTurned(ctx, t, p, was)
@@ -580,7 +580,7 @@ func (s *Service) cssthemaTurned(ctx context.Context, t cssTarget, p CssthemaPag
 		e.Payload["detail"] = clip(p.Detail, 200)
 	}
 	if err := s.ev.Write(ctx, nil, e); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", e.Action, "err", err)
+		s.log.Warn("writing an event failed", "action", e.Action, "err", err)
 	}
 }
 
@@ -990,7 +990,7 @@ func (s *Service) runCssJobs(ctx context.Context, base, key string, due []cssJob
 func (s *Service) saveCssthemaRound(ctx context.Context, r CssthemaRound) {
 	if _, err := s.pool.Exec(ctx, `UPDATE publish_cssthema SET last_round_at = $1, last_round_ms = $2, last_round = $3`,
 		r.At, r.Ms, r.Counts); err != nil {
-		s.log.Warn("cssthema: laatste ronde niet bewaard", "err", err)
+		s.log.Warn("cssthema: last round not saved", "err", err)
 	}
 }
 

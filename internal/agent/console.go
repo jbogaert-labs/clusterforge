@@ -73,7 +73,7 @@ func (a *Agent) openConsole(data []byte) protocol.ConsoleResponse {
 		return protocol.ConsoleResponse{Error: "console openen mislukt: " + err.Error()}
 	}
 	s.sub = sub
-	a.Log.Info("console geopend", "soort", req.Kind, "vmid", req.VMID)
+	a.Log.Info("console geopend", "kind", req.Kind, "vmid", req.VMID)
 	go s.pump()
 	go s.watch()
 	return protocol.ConsoleResponse{Password: pw}
@@ -299,7 +299,7 @@ func (s *consoleSession) close(reason string) {
 		_ = s.a.nc.Publish(s.out, append([]byte{protocol.FrameClose}, reason...))
 		s.a.consoles.Add(-1)
 		close(s.done)
-		s.a.Log.Info("console gesloten", "soort", s.req.Kind, "vmid", s.req.VMID)
+		s.a.Log.Info("console gesloten", "kind", s.req.Kind, "vmid", s.req.VMID)
 	})
 }
 

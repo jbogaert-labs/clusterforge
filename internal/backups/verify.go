@@ -781,7 +781,7 @@ func (v *verify) watch(ctx context.Context, st *jobs.Step) {
 				v.mu.Unlock()
 			}
 			if err == nil && n > 1 {
-				s.log.Warn("tweede agentverbinding tijdens een back-upcontrole; sandbox gaat hard uit", "node", v.run.Hostname, "connections", n)
+				s.log.Warn("second agent connection during a backup check; sandbox is powered off", "node", v.run.Hostname, "connections", n)
 				v.event(fmt.Sprintf("Tweede verbinding met de sleutel van %s; sandbox hard uitgezet", v.run.Hostname))
 				v.interrupt(errSecondConnection)
 				v.emergencyStop()
@@ -830,7 +830,7 @@ func (v *verify) emergencyStop() {
 		return
 	}
 	if _, err := vm.power(ctx, "stop"); err != nil {
-		v.s.log.Warn("sandbox hard uitzetten mislukt", "vmid", v.sb.Vmid, "err", err)
+		v.s.log.Warn("powering off the sandbox failed", "vmid", v.sb.Vmid, "err", err)
 	}
 }
 
@@ -1003,7 +1003,7 @@ func (s *Service) finishedEvent(ctx context.Context, run store.TestRun, def Defi
 		Actor: events.System(), SubjectType: "test_run", SubjectID: run.ID.String(), ClusterID: run.ClusterID,
 		Action: "backup.verify_finished", Payload: p,
 	}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 }
 

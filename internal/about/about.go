@@ -391,7 +391,7 @@ func (s *Service) canUpdate(ctx context.Context, out Status) (bool, string) {
 	}
 	ok, err := s.Self.HostReady(ctx)
 	if err != nil {
-		s.log.Warn("over-updates: host nakijken mislukt", "err", err)
+		s.log.Warn("over-updates: checking the host failed", "err", err)
 		return false, BlockedError
 	}
 	if !ok {
@@ -428,7 +428,7 @@ func (s *Service) notify(ctx context.Context, st Settings) {
 	if _, err := s.pool.Exec(ctx, `INSERT INTO about_settings (id, release_url, image_repo, docs_url, coffee_url, prereleases, notified_tag)
 		VALUES (true, $1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO UPDATE SET notified_tag = $6`,
 		st.ReleaseURL, st.ImageRepo, st.DocsURL, st.CoffeeURL, st.Prereleases, out.Latest.Tag); err != nil {
-		s.log.Warn("over-updates: melding bewaren mislukt", "err", err)
+		s.log.Warn("over-updates: saving the notification failed", "err", err)
 		return
 	}
 	s.event(ctx, events.System(), "about.release_available", map[string]any{"tag": out.Latest.Tag, "url": out.Latest.URL, "from_version": s.Build.Version})
@@ -445,7 +445,7 @@ func (s *Service) Loop(ctx context.Context) {
 		case <-t.C:
 		}
 		if err := s.Check(ctx); err != nil && ctx.Err() == nil {
-			s.log.Info("over-updates: releases niet opgehaald", "err", err)
+			s.log.Info("over-updates: releases not fetched", "err", err)
 		}
 		t.Reset(s.Every)
 	}
@@ -458,7 +458,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, action string, 
 	if err := s.ev.Write(context.WithoutCancel(ctx), nil, events.Event{
 		Actor: actor, SubjectType: "server", SubjectID: "clusterforge", Action: action, Payload: payload,
 	}); err != nil {
-		s.log.Warn("logboek schrijven mislukt", "err", err)
+		s.log.Warn("writing the audit log failed", "err", err)
 	}
 }
 

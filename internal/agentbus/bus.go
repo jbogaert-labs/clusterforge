@@ -124,7 +124,7 @@ func proxyEnrollPermissions(name string) *server.Permissions {
 func (b *Bus) DisconnectSharedProxies() {
 	conns, err := b.ns.Connz(&server.ConnzOptions{User: ProxyUser, Limit: 1000})
 	if err != nil {
-		b.log.Warn("NATS-verbindingen opzoeken mislukt", "err", err)
+		b.log.Warn("looking up NATS connections failed", "err", err)
 		return
 	}
 	for _, c := range conns.Conns {
@@ -262,7 +262,7 @@ func Start(ctx context.Context, listen string, pool *pgxpool.Pool, ev *events.Wr
 		b.Close()
 		return nil, err
 	}
-	log.Info("NATS gestart", "listen", ns.Addr().String(), "fingerprint", fingerprint)
+	log.Info("NATS started", "listen", ns.Addr().String(), "fingerprint", fingerprint)
 	return b, nil
 }
 
@@ -305,7 +305,7 @@ func (b *Bus) Port() int {
 func (b *Bus) Disconnect(nkeyPublic string) {
 	conns, err := b.ns.Connz(&server.ConnzOptions{User: nkeyPublic, Limit: 100})
 	if err != nil {
-		b.log.Warn("NATS-verbindingen opzoeken mislukt", "err", err)
+		b.log.Warn("looking up NATS connections failed", "err", err)
 		return
 	}
 	for _, c := range conns.Conns {
@@ -397,7 +397,7 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 				c.RegisterUser(&server.User{Username: "cfmon-enroll:" + name, Permissions: proxyEnrollPermissions(name)})
 				return true
 			}
-			b.log.Warn("monitoringproxy geweigerd voor inschrijving", "nkey", o.Nkey, "remote", remote)
+			b.log.Warn("monitoring proxy refused for enrollment", "nkey", o.Nkey, "remote", remote)
 			return false
 		}
 		if fn := b.proxyKeyAuth.Load(); fn != nil && strings.HasPrefix(o.Name, "cf-monproxy ") {
@@ -405,10 +405,10 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 				c.RegisterUser(&server.User{Username: "cfmon:" + name, Permissions: proxyKeyPermissions(name)})
 				return true
 			}
-			b.log.Warn("monitoringproxy geweigerd: onbekende, wachtende of ingetrokken sleutel", "nkey", o.Nkey, "remote", remote)
+			b.log.Warn("monitoring proxy refused: unknown, pending or revoked key", "nkey", o.Nkey, "remote", remote)
 			return false
 		}
-		b.log.Warn("agent geweigerd: onbekende of ingetrokken sleutel", "nkey", o.Nkey, "remote", remote)
+		b.log.Warn("agent refused: unknown or revoked key", "nkey", o.Nkey, "remote", remote)
 		return false
 	}
 	if b.secondDuringSandbox(ctx, agent.NodeID, o.Nkey, c.RemoteAddress()) {
@@ -416,7 +416,7 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 	}
 	if ra := c.RemoteAddress(); ra != nil {
 		if _, err := b.authedConnections(o.Nkey, ra.String()); err != nil {
-			b.log.Warn("NATS-verbindingen opzoeken mislukt", "err", err)
+			b.log.Warn("looking up NATS connections failed", "err", err)
 		}
 	}
 	last := b.lastHeartbeat(ctx, agent.NodeID)
@@ -432,7 +432,7 @@ func (b *Bus) Check(c server.ClientAuthentication) bool {
 func (b *Bus) secondDuringSandbox(ctx context.Context, nodeID uuid.UUID, nkey string, self net.Addr) bool {
 	conns, err := b.ns.Connz(&server.ConnzOptions{User: nkey, Limit: 100})
 	if err != nil {
-		b.log.Warn("NATS-verbindingen opzoeken mislukt", "err", err)
+		b.log.Warn("looking up NATS connections failed", "err", err)
 		return false
 	}
 	others := 0
@@ -449,7 +449,7 @@ func (b *Bus) secondDuringSandbox(ctx context.Context, nodeID uuid.UUID, nkey st
 	active, err := b.q.SandboxActiveForNode(ctx, &nodeID)
 	if err != nil {
 		// Bij twijfel weigeren: de agent probeert het straks opnieuw.
-		b.log.Warn("sandbox-register lezen mislukt; tweede verbinding geweigerd", "node", nodeID, "err", err)
+		b.log.Warn("reading the sandbox register failed; second connection refused", "node", nodeID, "err", err)
 		return true
 	}
 	if !active {
@@ -459,7 +459,7 @@ func (b *Bus) secondDuringSandbox(ctx context.Context, nodeID uuid.UUID, nkey st
 	if self != nil {
 		remote = self.String()
 	}
-	b.log.Warn("tweede agentverbinding geweigerd tijdens een back-upcontrole", "node", nodeID, "remote", remote)
+	b.log.Warn("second agent connection refused during a backup check", "node", nodeID, "remote", remote)
 	b.refusedEvent(nodeID, remote)
 	return true
 }
@@ -491,7 +491,7 @@ func (b *Bus) refusedEvent(nodeID uuid.UUID, remote string) {
 			e.Payload["hostname"] = n.Node.Hostname
 		}
 		if err := b.ev.Write(ctx, nil, e); err != nil {
-			b.log.Warn("event schrijven mislukt", "err", err)
+			b.log.Warn("writing an event failed", "err", err)
 		}
 	}()
 }

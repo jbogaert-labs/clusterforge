@@ -95,7 +95,7 @@ func (b *Bus) onHeartbeat(m *nats.Msg) {
 	// van zijn berichten weigert de bus.
 	b.noteProtocol(nodeID, hb.ProtocolVersion)
 	if err := b.handleHeartbeat(ctx, nodeID, hb, clockOffset(sent, received)); err != nil {
-		b.log.Error("heartbeat verwerken mislukt", "node", nodeID, "err", err)
+		b.log.Error("processing a heartbeat failed", "node", nodeID, "err", err)
 		return
 	}
 	b.changed()
@@ -147,7 +147,7 @@ func (b *Bus) handleHeartbeat(ctx context.Context, nodeID uuid.UUID, hb protocol
 	}
 	// Buiten de transactie: een fout hier mag de heartbeat niet terugdraaien.
 	if err := b.ufwRepairEvent(ctx, nodeID, hb.UFWRepair); err != nil {
-		b.log.Warn("ufw-herstel van de agent verwerken mislukt", "node", nodeID, "err", err)
+		b.log.Warn("processing the agent's ufw repair failed", "node", nodeID, "err", err)
 	}
 	return nil
 }
@@ -178,7 +178,7 @@ func (b *Bus) onFacts(m *nats.Msg) {
 	defer cancel()
 	err = b.handleFacts(ctx, nodeID, f)
 	if err != nil {
-		b.log.Error("facts verwerken mislukt", "node", nodeID, "err", err)
+		b.log.Error("processing facts failed", "node", nodeID, "err", err)
 	} else {
 		b.changed()
 	}
@@ -201,7 +201,7 @@ func (b *Bus) onMetrics(m *nats.Msg) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := b.hooks.Metrics(ctx, nodeID, batch); err != nil {
-		b.log.Warn("metrics verwerken mislukt", "node", nodeID, "err", err)
+		b.log.Warn("processing metrics failed", "node", nodeID, "err", err)
 	}
 }
 

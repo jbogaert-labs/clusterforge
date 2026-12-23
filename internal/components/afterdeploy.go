@@ -60,7 +60,7 @@ func (s *Service) deployFinished(ctx context.Context, j store.Job) {
 		return
 	}
 	if err != nil {
-		s.log.Error("database na de uitrol lezen mislukt", "cluster", *j.ClusterID, "err", err)
+		s.log.Error("reading the database after the rollout failed", "cluster", *j.ClusterID, "err", err)
 		return
 	}
 	actor := events.System()
@@ -71,14 +71,14 @@ func (s *Service) deployFinished(ctx context.Context, j store.Job) {
 	// de nodes van één rol; de proxy ernaast krijgt er geen.
 	only, roleOnly, err := s.dep.DatabaseNodes(j)
 	if err != nil {
-		s.log.Error("uitrol lezen voor de database mislukt", "cluster", *j.ClusterID, "err", err)
+		s.log.Error("reading the rollout for the database failed", "cluster", *j.ClusterID, "err", err)
 	}
 	if !roleOnly {
 		only = nil
 	}
 	vip, err := s.dep.DatabaseVIP(j)
 	if err != nil {
-		s.log.Error("VIP van de database lezen mislukt", "cluster", w.ClusterID, "err", err)
+		s.log.Error("reading the database VIP failed", "cluster", w.ClusterID, "err", err)
 	}
 	_, reason, hosts := s.addAfterDeploy(ctx, actor, w, only, s.dep.DatabaseSettings(j), vip, false)
 	if reason == "" {
@@ -92,7 +92,7 @@ func (s *Service) deployFinished(ctx context.Context, j store.Job) {
 		})
 	}
 	if err != nil {
-		s.log.Error("event schrijven mislukt", "action", "cluster.database_not_added", "err", err)
+		s.log.Error("writing an event failed", "action", "cluster.database_not_added", "err", err)
 	}
 }
 
@@ -211,7 +211,7 @@ func (s *Service) databaseBeforeCheck(ctx context.Context, j store.Job, logf fun
 		if reason != "" {
 			// De wens blijft voor als de uitrol opnieuw gaat.
 			if err := s.q.InsertDeployDatabase(ctx, store.InsertDeployDatabaseParams{ClusterID: w.ClusterID, Engine: w.Engine, JobID: w.JobID, RequestedBy: w.RequestedBy}); err != nil {
-				s.log.Error("wens van de database terugzetten mislukt", "cluster", clusterID, "err", err)
+				s.log.Error("restoring the database desired state failed", "cluster", clusterID, "err", err)
 			}
 			return fmt.Errorf("de database kan er niet bij (%s): %s", strings.Join(hosts, ", "), reason)
 		}
@@ -258,7 +258,7 @@ func (s *Service) databaseBeforeCheck(ctx context.Context, j store.Job, logf fun
 				ev.Payload = map[string]any{"steps": len(res), "error": err.Error()}
 			}
 			if werr := s.ev.Write(ctx, s.q, ev); werr != nil {
-				s.log.Error("event schrijven mislukt", "action", ev.Action, "err", werr)
+				s.log.Error("writing an event failed", "action", ev.Action, "err", werr)
 			}
 			if err != nil {
 				return fmt.Errorf("gebruikers van de database maken: %w", err)

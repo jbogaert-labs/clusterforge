@@ -75,7 +75,7 @@ func (s *Scheduler) Tick(ctx context.Context) {
 	conn, err := s.pool.Acquire(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
-			s.log.Error("planner: geen verbinding met de database", "err", err)
+			s.log.Error("scheduler: no database connection", "err", err)
 		}
 		return
 	}
@@ -83,7 +83,7 @@ func (s *Scheduler) Tick(ctx context.Context) {
 	var locked bool
 	if err := conn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", lockID).Scan(&locked); err != nil {
 		if ctx.Err() == nil {
-			s.log.Error("planner: slot nemen mislukt", "err", err)
+			s.log.Error("scheduler: taking the lock failed", "err", err)
 		}
 		return
 	}
@@ -98,13 +98,13 @@ func (s *Scheduler) Tick(ctx context.Context) {
 			// Het slot hoort bij de verbinding: gaat die zo terug in de pool,
 			// dan krijgt geen enkele volgende Tick het slot nog. Sluiten geeft
 			// het slot vrij; de pool maakt een nieuwe verbinding.
-			s.log.Error("planner: slot vrijgeven mislukt; verbinding wordt gesloten", "err", err)
+			s.log.Error("scheduler: releasing the lock failed; closing the connection", "err", err)
 			_ = conn.Conn().Close(uctx)
 		}
 	}()
 	for _, task := range s.tasks {
 		if err := task.Tick(ctx, s.Now()); err != nil && ctx.Err() == nil {
-			s.log.Error("planner: geplande runs starten mislukt", "task", task.Name, "err", err)
+			s.log.Error("scheduler: starting scheduled runs failed", "task", task.Name, "err", err)
 		}
 	}
 }

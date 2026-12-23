@@ -299,7 +299,7 @@ func (r *rehearsal) saveDefinition(ctx context.Context) {
 		err = r.s.q.SetTestRunDefinition(ctx, store.SetTestRunDefinitionParams{ID: r.run.ID, Definition: b})
 	}
 	if err != nil {
-		r.s.log.Warn("definitie van de DR-repetitie bewaren", "run", r.run.ID, "err", err)
+		r.s.log.Warn("saving the DR rehearsal definition", "run", r.run.ID, "err", err)
 	}
 }
 
@@ -1114,14 +1114,14 @@ func (r *rehearsal) abort(reason string) {
 	}
 	r.m.Aborted = reason
 	r.mu.Unlock()
-	s.log.Warn("DR-repetitie afgebroken; sandboxes gaan hard uit", "cluster", r.def.ClusterName, "reason", reason)
+	s.log.Warn("DR rehearsal aborted; sandboxes are powered off", "cluster", r.def.ClusterName, "reason", reason)
 	r.event("Afgebroken: " + reason + "; alle sandboxes hard uitgezet")
 	r.interrupt(errAborted)
 	r.emergencyStop()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := s.ev.Write(ctx, nil, rehearsalEvent(r.run, r.def, "dr.aborted", events.System(), map[string]any{"reason": reason})); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 }
 
@@ -1140,7 +1140,7 @@ func (r *rehearsal) emergencyStop() {
 				return
 			}
 			if _, err := vm.power(ctx, "stop"); err != nil {
-				r.s.log.Warn("sandbox hard uitzetten mislukt", "vmid", sb.Vmid, "err", err)
+				r.s.log.Warn("powering off the sandbox failed", "vmid", sb.Vmid, "err", err)
 			}
 		})
 	}
@@ -1374,7 +1374,7 @@ func (s *Service) rehearsalFinishedEvent(ctx context.Context, run store.TestRun,
 		extra["rpo_seconds"] = *m.RPOSeconds
 	}
 	if err := s.ev.Write(ctx, nil, rehearsalEvent(run, d, "dr.finished", events.System(), extra)); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 }
 

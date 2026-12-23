@@ -176,7 +176,7 @@ func (s *Server) ExportCrashReports(w http.ResponseWriter, r *http.Request, para
 func (s *Server) crashEvent(r *http.Request, actor events.Actor, action string, payload map[string]any) {
 	if err := s.ev.Write(r.Context(), nil, events.Event{Actor: actor, SubjectType: "server", SubjectID: "clusterforge",
 		Action: action, Payload: payload}); err != nil {
-		s.log.Warn("logboek schrijven mislukt", "err", err)
+		s.log.Warn("writing the audit log failed", "err", err)
 	}
 }
 

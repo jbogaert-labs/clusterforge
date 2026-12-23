@@ -448,7 +448,7 @@ ON CONFLICT (group_key) DO UPDATE SET started_at = excluded.started_at, job_id =
 				}
 				_ = s.ev.Write(ctx, nil, ev)
 			}
-			slog.Default().Info("beveiligingsupdates gestart", "groep", g.Name, "pakketten", len(g.Packages), "kev", len(g.KEVPackages), "job", id)
+			slog.Default().Info("beveiligingsupdates gestart", "group", g.Name, "packages", len(g.Packages), "kev", len(g.KEVPackages), "job", id)
 			return &id, record(&id, "")
 		}
 		if err == nil {
@@ -476,7 +476,7 @@ func (s *Service) startJobs(ctx context.Context, actor events.Actor, req updates
 	}
 	if len(started) == 0 && len(skipped) > 0 {
 		// Er loopt al een taak op het cluster: de volgende tik opnieuw.
-		slog.Default().Info("beveiligingsupdates wachten", "reden", strings.Join(skipped, "; "))
+		slog.Default().Info("beveiligingsupdates wachten", "reason", strings.Join(skipped, "; "))
 	}
 	out := make([]startedJob, 0, len(started))
 	for _, j := range started {

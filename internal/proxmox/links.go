@@ -17,7 +17,7 @@ import (
 // die niet meer kunnen, verdwijnen.
 func (s *Service) ProposeLinks(ctx context.Context) {
 	if err := s.proposeLinks(ctx); err != nil && ctx.Err() == nil {
-		s.log.Warn("koppelvoorstellen maken mislukt", "err", err)
+		s.log.Warn("creating link proposals failed", "err", err)
 	}
 }
 

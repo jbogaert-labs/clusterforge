@@ -403,7 +403,7 @@ func (s *Service) maybeBIExports(ctx context.Context, now time.Time) error {
 				return
 			}
 			if err := s.RunBIExport(ctx, id, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: BI-export mislukt", "export", id, "err", err)
+				s.log.Warn("monitoring: BI export failed", "export", id, "err", err)
 			}
 		}
 	}()

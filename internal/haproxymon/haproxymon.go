@@ -139,7 +139,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Collect(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("HAProxy-backends lezen mislukt", "err", err)
+			s.log.Warn("reading HAProxy backends failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -193,7 +193,7 @@ func (s *Service) Collect(ctx context.Context) error {
 		seen[n.id] = true
 		lines, err := s.read(ctx, n.id)
 		if err != nil {
-			s.log.Warn("HAProxy lezen mislukt", "node", n.hostname, "err", err)
+			s.log.Warn("reading HAProxy failed", "node", n.hostname, "err", err)
 			continue
 		}
 		probs, ok := Parse(lines)

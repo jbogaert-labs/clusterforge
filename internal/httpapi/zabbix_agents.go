@@ -80,7 +80,7 @@ func (s *Server) kickZabbixAgents() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		if err := s.zabbixAgents.Tick(ctx); err != nil {
-			s.log.Warn("Zabbix-agent-ronde mislukt", "err", err)
+			s.log.Warn("Zabbix agent round failed", "err", err)
 		}
 	}()
 }

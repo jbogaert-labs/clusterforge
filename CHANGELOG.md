@@ -43,6 +43,9 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **Monitoring: suppressions by a dependency, a mute or the host mode end.** A problem suppressed by one of these stayed suppressed after the dependency recovered, the mute ended or the host moved to ClusterForge; it now alerts as soon as the reason is gone.
+- **Notifications: no alerts lost in a storm.** A round read only the 100 newest events, so with grouping during a large outage some group alerts never arrived. Every event since the last round is now read.
+- **Monitoring: grouped problems escalate.** A problem on three or more hosts gave one group alert and then nothing: no next step, no reminder, and actions with a host or tag condition or a delayed first step were skipped. The group now follows every matching action like a single problem.
 - **PostgreSQL: `no pg_hba.conf entry for replication connection from host "::1"`.** The configuration of Patroni allows its own replication connection over 127.0.0.1 and ::1, and a test now keeps it that way. A cluster that was deployed before this rule existed gets it with *Apply again* on the database of the cluster; PostgreSQL does not restart for it.
 - **PostgreSQL: a replica that was off for too long comes back by itself.** When the primary has already removed the WAL a replica needs, it kept running without replicating, and with a single replica nobody noticed. ClusterForge now sees it, raises an alarm and rebuilds the replica after 10 minutes: never the leader, only with a healthy leader, and after a backup. Needs the agent update.
 - **Media platform: a paused film no longer stops behind Nginx Proxy Manager.** Every proxy host that points to a media cluster gets `send_timeout 4h;` in its own block in *Advanced*. Lines you added yourself stay, and your own `send_timeout` wins. New hosts get it at once, existing ones with the next change or through *Scan* on the Publishing page.

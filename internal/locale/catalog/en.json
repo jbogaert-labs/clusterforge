@@ -11478,5 +11478,12 @@
 "%s is no longer the break-glass account.\n": "%s is no longer the break-glass account.\n",
 "-role is admin or viewer": "-role is admin or viewer",
 "At the first sign-in, the user sets their own password and two-factor authentication. This password is not stored anywhere.": "At the first sign-in, the user sets their own password and two-factor authentication. This password is not stored anywhere.",
-"deze site gebruikt geen https": "this site does not use https"
+"deze site gebruikt geen https": "this site does not use https",
+"De veilige verhardingsregels (sysctl, bestandsrechten, SSH: root alleen met sleutel, moderne crypto, MaxAuthTries 3, X11 uit) per soort node (LXC, VM, Proxmox-host) of per cluster: als voorstel (standaard bij een nieuwe installatie) of automatisch, dan dwingt elke agent ze af en herstelt hij drift, ook op nieuwe nodes. SSH met terugdraaitimer en automatische controle (sshd -t, agent bereikbaar, poort 22). Wachtwoorden uitzetten is een aparte opt-in; OPNsense en TrueNAS nooit.": "The safe hardening rules (sysctl, file permissions, SSH: root only with a key, modern crypto, MaxAuthTries 3, X11 off) per kind of node (LXC, VM, Proxmox host) or per cluster: as a proposal (the default on a new installation) or automatic, in which case every agent enforces them and repairs drift, also on new nodes. SSH with a rollback timer and an automatic check (sshd -t, agent reachable, port 22). Turning off passwords is a separate opt-in; OPNsense and TrueNAS never.",
+"first_start: run en ready zijn verplicht": "first_start: run and ready are required",
+"first_start: within_minutes is 1 tot 120": "first_start: within_minutes is 1 to 120",
+"first_start: de commando's zijn vaste tekst, zonder {{ }}": "first_start: the commands are fixed text, without {{ }}",
+"Zet `MaxAuthTries 3`. %s": "Set `MaxAuthTries 3`. %s",
+"%s is verplicht": "%s is required",
+"%s geen tweestapsverificatie": "%s no two-step verification"
 }

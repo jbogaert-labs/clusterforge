@@ -140,7 +140,7 @@ func TestRestoreScripts(t *testing.T) {
 		"compose": "compose() { shift 3; c=$1; shift; if [ \"$c\" = psql ]; then psql \"$@\" -d \"$URL\"; else \"$c\" \"$@\"; fi; }\n" +
 			shellFuncs(t, "scripts/compose-update.sh", "pgq", "restore_db"),
 		"cluster": "dburl() { echo \"$URL\"; }\n" +
-			shellFuncs(t, "../templates/builtin/clusterforge/1.0.0/files/clusterforge-ctl.sh.tmpl", "pgbin", "pg", "dump_sql", "restore_db"),
+			shellFuncs(t, "../templates/builtin/clusterforge/1.0.0/files/clusterforge-ctl.sh.tmpl", "pgbin", "pg", "empty_sql", "dump_sql", "restore_db"),
 	} {
 		restore := func(dump string) error {
 			cmd := exec.Command("sh", "-c", script+"restore_db "+dump)
@@ -160,6 +160,55 @@ func TestRestoreScripts(t *testing.T) {
 		}
 		if v := e.version(); v != e.latest {
 			t.Fatalf("%s: at %d after a failed restore, want %d", name, v, e.latest)
+		}
+	}
+}
+
+// In a cluster the user is no superuser: it owns its database and tables,
+// but not what else is in there.
+func TestRestoreAsOrdinaryUser(t *testing.T) {
+	e := newRestoreEnv(t)
+	ctx := context.Background()
+	const name = "cf_restore_user"
+	exe := func(sql string) {
+		t.Helper()
+		if _, err := e.pool.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	drop := func() {
+		_, _ = e.pool.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+		_, _ = e.pool.Exec(ctx, "DROP ROLE IF EXISTS "+name)
+	}
+	drop()
+	t.Cleanup(drop)
+	exe("CREATE ROLE " + name + " LOGIN PASSWORD 'x'")
+	exe("CREATE DATABASE " + name + " OWNER " + name)
+	cfg := e.pool.Config()
+	cfg.ConnConfig.User, cfg.ConnConfig.Password, cfg.ConnConfig.Database = name, "x", name
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	url := fmt.Sprintf("postgres://%s:x@%s:%d/%s?sslmode=disable", name, cfg.ConnConfig.Host, cfg.ConnConfig.Port, name)
+	script := "dburl() { echo \"$URL\"; }\n" +
+		shellFuncs(t, "../templates/builtin/clusterforge/1.0.0/files/clusterforge-ctl.sh.tmpl", "pgbin", "pg", "empty_sql", "dump_sql", "restore_db")
+	for round := range 2 { // an empty database, then one with newer tables
+		cmd := exec.Command("sh", "-c", script+"restore_db "+e.dump)
+		cmd.Env = append(os.Environ(), "URL="+url)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("round %d: %v %s", round, err, out)
+		}
+		db.Reset()
+		var version int64
+		var rows int
+		if err := db.QueryRow(ctx, `SELECT (SELECT max(version_id) FROM goose_db_version WHERE is_applied),
+			(SELECT count(*) FROM clusters WHERE slug = 'before')`).Scan(&version, &rows); err != nil || version != oldSchema || rows != 1 {
+			t.Fatalf("round %d: at %d with %d rows (%v)", round, version, rows, err)
+		}
+		if err := store.Migrate(ctx, db); err != nil {
+			t.Fatalf("round %d: migrating: %v", round, err)
 		}
 	}
 }

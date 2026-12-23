@@ -83,7 +83,28 @@ const (
 	// opruimde, krijgt een replica niet meer: de ontvanger begint dan
 	// telkens opnieuw en komt niet verder.
 	PGReceiver = "SELECT CASE WHEN NOT pg_is_in_recovery() THEN '' ELSE coalesce((SELECT status FROM pg_stat_wal_receiver LIMIT 1), 'none') END"
-	PGMetrics  = "SELECT (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'), current_setting('max_connections'), " +
+	// PGOpenTransactions lists the open transactions PGActivity chooses
+	// from: when each started, its user, database, program, address, state
+	// and pid. A prepared transaction counts too, with its name as the
+	// program. Without the agent itself, the processes of PostgreSQL and a
+	// dump, which is one long transaction by design. The agent only runs it
+	// as a part of PGActivity.
+	PGOpenTransactions = "SELECT xact_start AS since, usename::text AS usename, datname::text AS datname, application_name AS app, " +
+		"coalesce(host(client_addr), '') AS addr, state, pid FROM pg_stat_activity " +
+		"WHERE xact_start IS NOT NULL AND backend_type = 'client backend' AND pid <> pg_backend_pid() " +
+		"AND application_name NOT IN ('pg_dump', 'pg_dumpall') " +
+		"UNION ALL SELECT prepared, owner::text, database::text, gid, '', 'prepared', 0 FROM pg_prepared_xacts"
+	// PGActivity is what the monitoring asks about the work in PostgreSQL,
+	// in one row: whether this is a replica, the open transaction that
+	// started first (its age in seconds and what PGOpenTransactions says
+	// about it), the deadlocks since the statistics were reset, and the age
+	// of the oldest transaction id that is not frozen yet.
+	PGActivity = "SELECT pg_is_in_recovery(), coalesce(t.age, 0), coalesce(t.usename, ''), coalesce(t.datname, ''), coalesce(t.app, ''), " +
+		"coalesce(t.addr, ''), coalesce(t.state, ''), coalesce(t.pid, 0), " +
+		"(SELECT coalesce(sum(deadlocks), 0) FROM pg_stat_database), (SELECT coalesce(max(age(datfrozenxid)), 0) FROM pg_database) " +
+		"FROM (SELECT 1) one LEFT JOIN LATERAL (SELECT greatest(extract(epoch FROM now() - x.since), 0)::bigint AS age, x.* FROM (" +
+		PGOpenTransactions + ") x ORDER BY x.since LIMIT 1) t ON true"
+	PGMetrics = "SELECT (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'), current_setting('max_connections'), " +
 		"coalesce(sum(xact_commit + xact_rollback), 0), coalesce(sum(blks_hit), 0), coalesce(sum(blks_read), 0), " +
 		"(SELECT setting::bigint * pg_size_bytes(unit) FROM pg_settings WHERE name = 'shared_buffers'), pg_is_in_recovery(), " +
 		"CASE WHEN NOT pg_is_in_recovery() THEN -1 WHEN pg_last_wal_receive_lsn() = pg_last_wal_replay_lsn() THEN 0 " +
@@ -95,7 +116,7 @@ const (
 var All = []string{
 	MariaVariables, MariaStatus, MariaPosition, MariaSource, MariaReplicas, MariaDatabases, MariaClients, MariaMetrics,
 	MariaUsers, MariaUserGrants, MariaSchemaGrants,
-	PGInfo, PGDatabases, PGTables, PGReplicas, PGSource, PGClients, PGMetrics, PGTimeline, PGReceiver,
+	PGInfo, PGDatabases, PGTables, PGReplicas, PGSource, PGClients, PGMetrics, PGTimeline, PGReceiver, PGActivity,
 	PGRoles, PGDatabaseGrants, PGDumpTables,
 }
 

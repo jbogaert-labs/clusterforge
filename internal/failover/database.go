@@ -428,7 +428,7 @@ func (r *testRun) stopWrites(w *WritePlan) {
 	ctx, cancel := context.WithTimeout(context.Background(), r.s.EmergencyTimeout)
 	defer cancel()
 	if _, err := r.s.probeRequest(ctx, w, protocol.DBProbeRequest{Action: protocol.DBProbeStop, Run: r.run.ID.String()}); err != nil {
-		r.s.log.Warn("schrijftest stoppen mislukt", "run", r.run.ID, "node", w.Prober.Hostname, "err", err)
+		r.s.log.Warn("stopping the write test failed", "run", r.run.ID, "node", w.Prober.Hostname, "err", err)
 	}
 }
 

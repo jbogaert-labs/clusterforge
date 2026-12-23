@@ -182,7 +182,7 @@ func (s *Service) RestartRecover(ctx context.Context, st *jobs.Step, id string, 
 		if err := s.ev.Write(ctx, nil, events.Event{
 			Actor: events.System(), SubjectType: "cluster", SubjectID: clusterID.String(), ClusterID: &clusterID, Action: action, Payload: payload,
 		}); err != nil {
-			s.log.Warn("event van de failovertest", "action", action, "err", err)
+			s.log.Warn("failover test event", "action", action, "err", err)
 		}
 	}
 	ev("cluster.database_recovering", map[string]any{"reason": "na het herstarten van alle nodes in een failovertest"})

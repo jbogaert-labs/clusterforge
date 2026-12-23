@@ -103,19 +103,19 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.SyncAll(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("databases lezen mislukt", "err", err)
+			s.log.Warn("reading databases failed", "err", err)
 		}
 		if err := s.CheckStuck(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("vastgelopen MariaDB bekijken mislukt", "err", err)
+			s.log.Warn("checking a stuck MariaDB failed", "err", err)
 		}
 		if err := s.CheckPGConns(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("verbindingen van PostgreSQL bekijken mislukt", "err", err)
+			s.log.Warn("checking PostgreSQL connections failed", "err", err)
 		}
 		if err := s.CheckPGOrphan(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("achtergebleven postmaster bekijken mislukt", "err", err)
+			s.log.Warn("checking a leftover postmaster failed", "err", err)
 		}
 		if err := s.CheckPGReplicas(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("replica's van Patroni bekijken mislukt", "err", err)
+			s.log.Warn("checking Patroni replicas failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -144,7 +144,7 @@ func (s *Service) SyncAll(ctx context.Context) error {
 		wg.Go(func() {
 			defer func() { <-sem }()
 			if err := s.syncNode(ctx, n); err != nil && ctx.Err() == nil {
-				s.log.Warn("databases van een node lezen mislukt", "node", n.Hostname, "err", err)
+				s.log.Warn("reading the databases of a node failed", "node", n.Hostname, "err", err)
 			}
 		})
 	}

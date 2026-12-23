@@ -54,7 +54,7 @@ func (h *Hub) Run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		h.log.Warn("luisteren naar events onderbroken", "err", err)
+		h.log.Warn("listening for events interrupted", "err", err)
 		select {
 		case <-ctx.Done():
 			return

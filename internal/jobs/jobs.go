@@ -147,7 +147,7 @@ func (r *Runner) notifyFinished(j store.Job) {
 			defer cancel()
 			defer func() {
 				if p := recover(); p != nil {
-					r.log.Error("panic na afloop van taak", "job", j.ID, "panic", p, "stack", string(debug.Stack()))
+					r.log.Error("panic after a task finished", "job", j.ID, "panic", p, "stack", string(debug.Stack()))
 				}
 			}()
 			fn(ctx, j)
@@ -480,7 +480,7 @@ func (r *Runner) requeueStale(ctx context.Context) {
 	ids, err := r.q.RequeueStaleJobs(ctx, store.RequeueStaleJobsParams{StaleSeconds: r.StaleAfter.Seconds(), Running: running})
 	if err != nil {
 		if ctx.Err() == nil {
-			r.log.Error("onderbroken taken opnieuw inplannen", "err", err)
+			r.log.Error("rescheduling interrupted tasks", "err", err)
 		}
 		return
 	}
@@ -511,7 +511,12 @@ func (r *Runner) runOne(ctx context.Context) bool {
 	if r.Paused != nil && r.Paused() {
 		return false
 	}
-	j, err := r.q.ClaimJob(ctx)
+	// The claim is not cut off when the server stops: a cancelled query can
+	// still commit on the database, and the task would then stay "running"
+	// without anyone running it until its heartbeat counts as stale.
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	j, err := r.q.ClaimJob(cctx)
+	cancel()
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false
 	}
@@ -520,8 +525,13 @@ func (r *Runner) runOne(ctx context.Context) bool {
 			return false
 		}
 		if ctx.Err() == nil {
-			r.log.Error("taak ophalen", "err", err)
+			r.log.Error("fetching a task", "err", err)
 		}
+		return false
+	}
+	if ctx.Err() != nil {
+		// The server stopped during the claim: give the task back at once.
+		r.unclaim(j)
 		return false
 	}
 	// Er kan meer werk liggen; een andere worker mag meekijken.
@@ -548,12 +558,19 @@ func (r *Runner) RunChild(id uuid.UUID) {
 	// Onder het slot, zodat Run niet al klaar is met wachten.
 	r.children.Add(1)
 	r.mu.Unlock()
-	j, err := r.q.ClaimJobByID(ctx, id)
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	j, err := r.q.ClaimJobByID(cctx, id)
+	cancel()
 	if err != nil {
 		r.children.Done()
 		if !errors.Is(err, pgx.ErrNoRows) && !store.IsReadOnly(err) && ctx.Err() == nil {
-			r.log.Error("kindtaak ophalen", "job", id, "err", err)
+			r.log.Error("fetching a child task", "job", id, "err", err)
 		}
+		return
+	}
+	if ctx.Err() != nil {
+		r.children.Done()
+		r.unclaim(j)
 		return
 	}
 	go func() {
@@ -604,7 +621,7 @@ func (r *Runner) execute(ctx context.Context, j store.Job) {
 	}
 	job := &Job{Job: j, r: r, steps: steps}
 	if j.Attempts > 1 {
-		log.Info("taak wordt hervat", "attempt", j.Attempts)
+		log.Info("task resumes", "attempt", j.Attempts)
 	}
 	err = safeRun(jctx, h, job)
 	cause := context.Cause(jctx)
@@ -620,7 +637,7 @@ func (r *Runner) execute(ctx context.Context, j store.Job) {
 	case errors.Is(err, ErrCanceled) || errors.Is(cause, ErrCanceled):
 		r.finish(j, store.JobStatusCanceled, "")
 	default:
-		log.Warn("taak mislukt", "err", err)
+		log.Warn("task failed", "err", err)
 		r.finish(j, store.JobStatusFailed, err.Error())
 	}
 }
@@ -667,10 +684,18 @@ func (r *Runner) heartbeat(ctx context.Context, j store.Job, cancel context.Canc
 			// Iemand anders heeft de taak overgenomen of afgerond.
 			cancel(errLost)
 		case err != nil:
-			r.log.Warn("heartbeat van taak", "job", j.ID, "err", err)
+			r.log.Warn("task heartbeat", "job", j.ID, "err", err)
 		case cancelRequested:
 			cancel(ErrCanceled)
 		}
+	}
+}
+
+func (r *Runner) unclaim(j store.Job) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := r.q.UnclaimJob(ctx, store.UnclaimJobParams{ID: j.ID, Attempts: j.Attempts}); err != nil {
+		r.log.Error("giving a task back to the queue", "job", j.ID, "err", err)
 	}
 }
 
@@ -678,7 +703,7 @@ func (r *Runner) requeue(j store.Job) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := r.q.RequeueJob(ctx, store.RequeueJobParams{ID: j.ID, Attempts: j.Attempts}); err != nil {
-		r.log.Error("taak terug in de wachtrij zetten", "job", j.ID, "err", err)
+		r.log.Error("putting a task back in the queue", "job", j.ID, "err", err)
 	}
 }
 

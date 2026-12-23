@@ -85,7 +85,7 @@ export default function DockerOverview() {
         <section key={g.key || "los"} className="space-y-3">
           <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold tracking-wide text-slate-500 uppercase">
             {g.key ? (
-              <Link href={`/clusters/${g.key}`} className="hover:underline">
+              <Link href={`/clusters/detail?id=${g.key}`} className="hover:underline">
                 {g.label}
               </Link>
             ) : (
@@ -124,7 +124,7 @@ function HostCard({ h, need }: { h: DockerHost; need: number }) {
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/nodes/${h.node_id}`} className="font-medium hover:underline">
+        <Link href={`/nodes/detail?id=${h.node_id}`} className="font-medium hover:underline">
           {h.hostname}
         </Link>
         {h.vip_holder && <Badge tone="blue">VIP</Badge>}

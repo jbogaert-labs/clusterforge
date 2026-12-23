@@ -349,6 +349,9 @@ func (s *Service) openPending(ctx context.Context, cfg *engConfig, open map[prob
 			// the group escalates and reminds like a single problem.
 			if g.lead == uuid.Nil && id != uuid.Nil {
 				g.lead = id
+				// The key follows from the lead, so it is the same after a
+				// restart (loadGroups) and the end of the group matches.
+				g.key = groupKey(tid, id)
 				s.eng.mu.Lock()
 				s.eng.groups[tid] = g
 				s.eng.mu.Unlock()
@@ -407,11 +410,14 @@ func (s *Service) loadGroups(ctx context.Context) error {
 			return err
 		}
 		if _, ok := s.eng.groups[id]; !ok {
-			s.eng.groups[id] = groupState{key: fmt.Sprintf("%s:%d", id, at.Unix()), name: groupName(&engTrigger{name: name}), severity: int(sev), lead: lead}
+			s.eng.groups[id] = groupState{key: groupKey(id, lead), name: groupName(&engTrigger{name: name}), severity: int(sev), lead: lead}
 		}
 	}
 	return rows.Err()
 }
+
+// groupKey identifies a group alert: its trigger and its lead problem.
+func groupKey(trigger, lead uuid.UUID) string { return trigger.String() + ":" + lead.String() }
 
 func (s *Service) groupEvent(ctx context.Context, action string, g groupState, count int, hosts []string, subjects []alertSubject) {
 	if s.ev == nil {
@@ -432,7 +438,7 @@ func (s *Service) groupEvent(ctx context.Context, action string, g groupState, c
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "mon_group", SubjectID: g.key,
 		ClusterID: g.cluster, Action: action, Payload: payload}); err != nil {
-		s.log.Warn("monitoring: event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("monitoring: writing an event failed", "action", action, "err", err)
 	}
 }
 

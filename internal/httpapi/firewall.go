@@ -35,7 +35,7 @@ func (s *Server) kickFirewall() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		defer cancel()
 		if err := s.firewall.Tick(ctx); err != nil {
-			s.log.Warn("firewallronde mislukt", "err", err)
+			s.log.Warn("firewall round failed", "err", err)
 		}
 	}()
 }

@@ -259,7 +259,11 @@ function MaintenanceModal({
   const [description, setDescription] = useState(maint?.description ?? "");
   const [since, setSince] = useState(toLocalInput(maint?.active_since));
   const [till, setTill] = useState(toLocalInput(maint?.active_till));
-  const [timezone, setTimezone] = useState(maint?.timezone ?? "");
+  // A new window starts with the time zone of this browser, so a daily
+  // 02:00 means 02:00 here, also when the server runs in UTC.
+  const [timezone, setTimezone] = useState(
+    maint ? maint.timezone : Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
   const [collect, setCollect] = useState(maint?.collect ?? true);
   const [clusterIds, setClusterIds] = useState<string[]>(
     maint?.cluster_ids ?? [],

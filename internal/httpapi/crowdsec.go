@@ -66,7 +66,7 @@ func (s *Server) kickCrowdSec() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		if err := s.crowdsec.Tick(ctx); err != nil {
-			s.log.Warn("CrowdSec-ronde mislukt", "err", err)
+			s.log.Warn("CrowdSec round failed", "err", err)
 		}
 	}()
 }

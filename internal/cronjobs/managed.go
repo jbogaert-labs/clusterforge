@@ -471,7 +471,7 @@ func (s *Service) applyClusters(ctx context.Context, ids ...uuid.UUID) {
 		}
 	}
 	if err := s.apply(ctx, set); err != nil && ctx.Err() == nil {
-		s.log.Warn("cronjobs op de nodes zetten mislukt", "err", err)
+		s.log.Warn("putting cron jobs on the nodes failed", "err", err)
 	}
 }
 

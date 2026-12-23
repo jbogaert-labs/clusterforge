@@ -96,7 +96,7 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Compute(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("health score rekenen mislukt", "err", err)
+			s.log.Warn("computing the health score failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -602,7 +602,7 @@ func (s *Service) Unaccept(ctx context.Context, actor events.Actor, id uuid.UUID
 // meteen ziet. Lukt dat niet, dan doet de volgende ronde het.
 func (s *Service) recompute(ctx context.Context) error {
 	if err := s.Compute(ctx); err != nil {
-		s.log.Warn("health score na acceptatie rekenen mislukt", "err", err)
+		s.log.Warn("computing the health score after acceptance failed", "err", err)
 	}
 	return nil
 }

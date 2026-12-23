@@ -75,7 +75,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, key string, nod
 		e.SubjectType, e.SubjectID = "node", nodeID.String()
 	}
 	if err := s.ev.Write(ctx, nil, e); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 
@@ -301,7 +301,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Tick(ctx, false, ""); err != nil && ctx.Err() == nil && !errors.Is(err, zabbixagent.ErrNotConfigured) {
-			s.log.Warn("ronde Zabbix-templates mislukt", "err", err)
+			s.log.Warn("Zabbix templates round failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():

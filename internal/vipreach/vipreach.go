@@ -304,7 +304,7 @@ func (s *Service) checkVIP(ctx context.Context, v VIP) {
 	}
 	in, err := s.inside(ctx, *v.Owner, v.Address, learned, garp)
 	if err != nil {
-		s.log.Warn("vip-bereik: controle op de houder", "vip", v.Address, "node", v.Hostname, "err", err)
+		s.log.Warn("vip-bereik: check on the holder", "vip", v.Address, "node", v.Hostname, "err", err)
 		return
 	}
 	s.mu.Lock()

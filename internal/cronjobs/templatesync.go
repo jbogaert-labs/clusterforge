@@ -39,12 +39,12 @@ func (s *Service) EnsureTemplateSyncs(ctx context.Context, clusterID uuid.UUID, 
 	}
 	c, err := s.q.GetCluster(ctx, clusterID)
 	if err != nil {
-		s.log.Error("cluster lezen voor de syncs van zijn template mislukt", "cluster", clusterID, "err", err)
+		s.log.Error("reading the cluster for the syncs of its template failed", "cluster", clusterID, "err", err)
 		return
 	}
 	jobs, err := s.q.ListCronJobs(ctx)
 	if err != nil {
-		s.log.Error("cronjobs lezen mislukt", "err", err)
+		s.log.Error("reading cron jobs failed", "err", err)
 		return
 	}
 	actor := events.System()
@@ -72,12 +72,12 @@ func (s *Service) EnsureTemplateSyncs(ctx context.Context, clusterID uuid.UUID, 
 		if err == nil {
 			continue
 		}
-		s.log.Warn("sync van de template niet gezet", "cluster", c.Name, "sync", ts.Name, "err", err)
+		s.log.Warn("template sync not set", "cluster", c.Name, "sync", ts.Name, "err", err)
 		if werr := s.ev.Write(ctx, s.q, events.Event{
 			Actor: actor, SubjectType: "cluster", SubjectID: c.ID.String(), ClusterID: &c.ID, Action: "cluster.sync_not_added",
 			Payload: map[string]any{"name": c.Name, "sync": ts.Name, "reason": err.Error()},
 		}); werr != nil {
-			s.log.Error("event schrijven mislukt", "action", "cluster.sync_not_added", "err", werr)
+			s.log.Error("writing an event failed", "action", "cluster.sync_not_added", "err", werr)
 		}
 	}
 }

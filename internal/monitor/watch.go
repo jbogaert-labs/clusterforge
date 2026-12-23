@@ -278,7 +278,7 @@ func (s *Service) SaveWatch(ctx context.Context, actor events.Actor, in WatchInp
 	}
 	s.auditName(ctx, actor, "mon_settings", watchKey, EventWatchSaved, map[string]any{"nodes": names, "after_minutes": in.AfterMinutes, "repeat_minutes": in.RepeatMinutes})
 	if err := s.SyncWatch(ctx); err != nil {
-		s.log.Warn("monitoring: wacht buiten ClusterForge bijwerken mislukt", "err", err)
+		s.log.Warn("monitoring: updating the outside watch failed", "err", err)
 	}
 	return s.Watch(ctx)
 }
@@ -355,7 +355,7 @@ func (s *Service) maybeSyncWatch(ctx context.Context, now time.Time) {
 	go func() {
 		defer s.watchBusy.Store(false)
 		if err := s.SyncWatch(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("monitoring: wacht buiten ClusterForge bijwerken mislukt", "err", err)
+			s.log.Warn("monitoring: updating the outside watch failed", "err", err)
 		}
 	}()
 }
@@ -373,7 +373,7 @@ func (s *Service) stopWatch(ctx context.Context) {
 	for _, n := range nodes {
 		c, cancel := context.WithTimeout(ctx, 5*time.Second)
 		if _, err := s.watchAsk(c, n.NodeID, protocol.WatchRequest{Op: protocol.WatchOpClear}); err != nil {
-			s.log.Warn("monitoring: wacht buiten ClusterForge stoppen mislukt", "node", n.Hostname, "err", err)
+			s.log.Warn("monitoring: stopping the outside watch failed", "node", n.Hostname, "err", err)
 		}
 		cancel()
 	}

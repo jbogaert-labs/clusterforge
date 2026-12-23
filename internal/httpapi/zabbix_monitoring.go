@@ -105,7 +105,7 @@ func (s *Server) kickZabbixMon() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		if err := s.zabbixMon.Tick(ctx); err != nil {
-			s.log.Debug("Zabbix-monitoringronde mislukt", "err", err)
+			s.log.Debug("Zabbix monitoring round failed", "err", err)
 		}
 	}()
 }

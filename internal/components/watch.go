@@ -67,13 +67,13 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.CheckAll(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("databases bewaken mislukt", "err", err)
+			s.log.Warn("monitoring databases failed", "err", err)
 		}
 		if err := s.RunBackups(ctx, s.Now()); err != nil && ctx.Err() == nil {
-			s.log.Warn("nachtelijke dumps plannen mislukt", "err", err)
+			s.log.Warn("scheduling nightly dumps failed", "err", err)
 		}
 		if err := s.RunRestoreTests(ctx, s.Now()); err != nil && ctx.Err() == nil {
-			s.log.Warn("proefterugzettingen plannen mislukt", "err", err)
+			s.log.Warn("scheduling trial restores failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -332,7 +332,7 @@ func (s *Service) autoRecover(ctx context.Context, w store.ListWatchedComponents
 		return nil
 	}
 	if err == nil {
-		s.log.Info("database vanzelf opnieuw starten", "cluster", w.ClusterName, "reason", reason)
+		s.log.Info("restarting the database automatically", "cluster", w.ClusterName, "reason", reason)
 	}
 	return err
 }

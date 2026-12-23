@@ -141,7 +141,7 @@ func (s *Service) writeEvent(ctx context.Context, e events.Event) {
 		return
 	}
 	if err := s.ev.Write(ctx, nil, e); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", e.Action, "err", err)
+		s.log.Warn("writing an event failed", "action", e.Action, "err", err)
 	}
 }
 

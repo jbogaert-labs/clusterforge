@@ -1470,7 +1470,7 @@ func (s *Service) finishTrial(ctx context.Context, j *jobs.Job, m store.DbMigrat
 	defer cancel()
 	row, ferr := s.q.FinishDBMigration(wctx, params)
 	if ferr != nil {
-		s.log.Error("proefverhuizing vastleggen mislukt", "job", j.ID, "err", ferr)
+		s.log.Error("recording the trial move failed", "job", j.ID, "err", ferr)
 		row = m
 	}
 	s.trialEvent(wctx, actorOf(j), row)
@@ -1497,7 +1497,7 @@ func (s *Service) trialEvent(ctx context.Context, actor events.Actor, m store.Db
 		})
 	}
 	if err != nil {
-		s.log.Error("event schrijven mislukt", "action", action, "err", err)
+		s.log.Error("writing an event failed", "action", action, "err", err)
 	}
 }
 
@@ -1505,6 +1505,6 @@ func (s *Service) trialEvent(ctx context.Context, actor events.Actor, m store.Db
 // als de taak nooit begon.
 func (s *Service) failMigrationsOf(ctx context.Context, j store.Job) {
 	if err := s.q.FailRunningDBMigrations(ctx, store.FailRunningDBMigrationsParams{JobID: &j.ID, Message: cmp.Or(j.Error, "de taak stopte")}); err != nil {
-		s.log.Error("proef van een gestopte taak afronden mislukt", "job", j.ID, "err", err)
+		s.log.Error("finishing the trial of a stopped task failed", "job", j.ID, "err", err)
 	}
 }

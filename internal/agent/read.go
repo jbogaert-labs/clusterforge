@@ -108,7 +108,9 @@ func (a *Agent) pathState(p string, hash bool) (protocol.PathState, error) {
 	st.Exists = true
 	st.Mode = fmt.Sprintf("%04o", fi.Mode().Perm())
 	st.ModTime = fi.ModTime().UTC()
-	if uid, gid, ok := fileOwner(fi); ok {
+	// In a sandbox without root rights owners cannot be set, so they are
+	// not reported either (empty = unknown, not drift).
+	if uid, gid, ok := fileOwner(fi); ok && !a.noOwners() {
 		st.Owner, st.Group = userNameOf(uid), groupNameOf(gid)
 	}
 	switch {

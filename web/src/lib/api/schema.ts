@@ -11646,6 +11646,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/publish/hosts/{hostId}/reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the target of a proxy host from every NPM node (admin)
+         * @description Every NPM node must reach the target, not only the node that runs NPM
+         *     now: after a failover another node proxies. Changes nothing.
+         */
+        post: operations["reachPublishHost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/publish/hosts/{hostId}/release": {
         parameters: {
             query?: never;
@@ -14273,6 +14296,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PublishReach: {
+            domain: string;
+            target: string;
+            /** @description Always TCP */
+            proto: string;
+            host: string;
+            port: number;
+            nodes: {
+                node: string;
+                address?: string;
+                /** @description This node runs NPM now */
+                active?: boolean;
+                ok: boolean;
+                status?: number;
+                error?: string;
+                /** @description Why this node was not tested */
+                skipped?: string;
+            }[];
+        };
         RunbookSteps: {
             /** Format: uuid */
             cluster_id: string;
@@ -48266,6 +48308,31 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    reachPublishHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection the host needs and what every NPM node saw */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishReach"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     releasePublishHost: {

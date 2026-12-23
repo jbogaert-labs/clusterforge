@@ -417,23 +417,38 @@ func (s *Service) routeFollowUp(ctx context.Context, id uuid.UUID, ack bool) rou
 	return r
 }
 
-// routeGroup routes a group alert (one alert for many hosts): it follows
-// the actions without host or tag conditions.
-func (s *Service) routeGroup(ctx context.Context, name string, severity int, cluster *uuid.UUID) route {
+// routeGroup routes a group alert (one alert for many hosts). An action
+// counts when it matches one of the problems of the group (subjects; for
+// the end of a group, the group itself). Its runs are kept on the lead
+// problem of the group, so a first step after some minutes, the next steps
+// and the reminders follow for the group as for a single problem.
+func (s *Service) routeGroup(ctx context.Context, g groupState, subjects []alertSubject) route {
 	acts, defined, err := s.activeActions(ctx)
 	if err != nil || !defined {
 		return route{notify: true, all: true}
 	}
+	if len(subjects) == 0 {
+		subjects = []alertSubject{{clusterID: g.cluster, name: g.name, severity: g.severity}}
+	}
 	var r route
 	for _, a := range acts {
-		if len(a.Conditions.Hosts) > 0 || len(a.Conditions.Tags) > 0 {
+		if !slices.ContainsFunc(subjects, a.matches) || len(a.Steps) == 0 {
 			continue
 		}
-		if len(a.Steps) == 0 || a.Steps[0].AfterMinutes != 0 {
-			continue
-		}
-		if a.matches(alertSubject{clusterID: cluster, name: name, severity: severity}) {
+		step, all, chans := -1, false, []string{}
+		var sent *time.Time
+		if a.Steps[0].AfterMinutes == 0 {
 			r.add(a.Steps[0].Channels)
+			step, all, chans = 0, len(a.Steps[0].Channels) == 0, a.Steps[0].Channels
+			now := time.Now().UTC()
+			sent = &now
+		}
+		if g.lead == uuid.Nil {
+			continue
+		}
+		if _, err := s.pool.Exec(ctx, `INSERT INTO mon_action_runs (problem_id, action_id, step, last_sent, sent_channels, sent_all)
+			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`, g.lead, a.ID, step, sent, chans, all); err != nil {
+			s.log.Warn("monitoring: actie bijhouden mislukt", "err", err)
 		}
 	}
 	return r
@@ -453,10 +468,10 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		byID[a.ID] = a
 	}
 	rows, err := s.pool.Query(ctx, `SELECT r.problem_id, r.action_id, r.step, r.last_sent, p.opened_at, p.name, p.severity, p.last_value,
-		p.host_id, coalesce(h.name, c.name, ''), p.cluster_id
+		p.host_id, coalesce(h.name, c.name, ''), p.cluster_id, p.suppressed
 		FROM mon_action_runs r JOIN mon_problems p ON p.id = r.problem_id
 		LEFT JOIN mon_hosts h ON h.id = p.host_id LEFT JOIN clusters c ON c.id = p.cluster_id
-		WHERE p.resolved_at IS NULL AND p.acknowledged_at IS NULL AND p.suppressed = ''`)
+		WHERE p.resolved_at IS NULL AND p.acknowledged_at IS NULL AND (p.suppressed = '' OR p.suppressed LIKE $1)`, groupedPrefix+"%")
 	if err != nil {
 		return err
 	}
@@ -474,9 +489,16 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		var d due
 		var step int
 		var last *time.Time
-		if err := rows.Scan(&d.problem, &d.action, &step, &last, &d.opened, &d.name, &d.severity, &d.val, &d.hostID, &d.host, &d.cluster); err != nil {
+		var supp string
+		if err := rows.Scan(&d.problem, &d.action, &step, &last, &d.opened, &d.name, &d.severity, &d.val, &d.hostID, &d.host, &d.cluster, &supp); err != nil {
 			rows.Close()
 			return err
+		}
+		// The lead problem of a group escalates for the whole group.
+		if g, ok := strings.CutPrefix(supp, groupedPrefix+": "); ok {
+			if i := strings.LastIndex(g, " op "); i > 0 {
+				d.name, d.host, d.hostID = g[:i], g[i+4:], nil
+			}
 		}
 		a, ok := byID[d.action]
 		if !ok {

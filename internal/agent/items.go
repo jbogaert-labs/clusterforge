@@ -134,6 +134,23 @@ type itemReader struct {
 	once   sync.Once
 	params []userParam
 	runAs  string
+
+	// docker holds the containers of this node for the items of one
+	// request (items_docker.go).
+	dockerOnce sync.Once
+	docker     []containerHealth
+	dockerErr  error
+
+	// pools holds the storage pools of this node for the items of one
+	// request, and poolLVs the logical volumes they were read from
+	// (items_pool.go).
+	poolOnce sync.Once
+	pools    []storagePool
+	poolLVs  []thinLV
+	poolErr  error
+	// poolSets holds the datasets per ZFS pool, read once per request.
+	poolMu   sync.Mutex
+	poolSets map[string]*zfsRead
 }
 
 // userParam is one UserParameter line.

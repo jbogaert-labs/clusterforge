@@ -174,7 +174,7 @@ func TestBuiltin(t *testing.T) {
 		{fwh, "opnsense.memory.pused", "25", ""},
 		{web, "pve.cluster.quorate", "1", ""},
 		{web, "pve.ha.problems", "1", ""},
-		{web, "pve.storage.discovery", `[{"{#NODE}":"pve1","{#SHARED}":"0","{#STORAGE}":"local-zfs","{#TYPE}":""}]`, ""},
+		{web, "pve.storage.discovery", `[{"{#FSNAME}":"","{#NODE}":"pve1","{#POOL}":"","{#PRIMARY}":"1","{#SHARED}":"0","{#STORAGE}":"local-zfs","{#TYPE}":""}]`, ""},
 		{fwh, "pve.cluster.quorate", "", "niet gevonden"},
 		{&engHost{name: "ups"}, "agent.ping", "", "geen ClusterForge-agent"},
 		{web, "cf.cert.days", "10", ""},

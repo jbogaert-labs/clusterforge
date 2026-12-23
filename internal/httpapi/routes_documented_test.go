@@ -102,4 +102,11 @@ var undocumentedRoutes = []string{
 	"GET /monitor/odata/{}/{}",
 	// The newest file of a scheduled BI export (scope monitor.bi).
 	"GET /monitor/bi-files/{}",
+	// The LookForge fetch API, behind a token with the scope
+	// lookforge.fetch; described in docs/lookforge-fetch.md.
+	"GET /lookforge/apps",
+	"POST /lookforge/apps/{}/fetch",
+	"GET /lookforge/fetches/{}",
+	"GET /lookforge/fetches/{}/bundle",
+	"DELETE /lookforge/fetches/{}",
 }

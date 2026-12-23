@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.6"
+const shippedVersion = "4.10"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -62,6 +62,21 @@ func shippedTemplates() []shippedTemplate {
 	const sm = "ClusterForge zelfbewaking"
 	const ct, vm, db, cfz = "ClusterForge LXC-container", "ClusterForge VM", "ClusterForge database", "ClusterForge zelf (HA)"
 	const base, icmp, snmp = linuxBase, TemplatePing, TemplateSNMP
+	no := false
+	// The storage of a Proxmox node. While the agent of the node reports
+	// the pool or the file system the storage is on, that rule alerts: it
+	// sees the same space and names what fills it.
+	storage := fill{
+		highName: "Opslag {#STORAGE} op {#NODE} bijna vol", slowName: "Opslag {#STORAGE} op {#NODE} loopt vol",
+		fastName: "Opslag {#STORAGE} op {#NODE} loopt snel vol", fullName: "Opslag {#STORAGE} op {#NODE} is vol",
+		item:     "/" + pv + "/pve.storage.pused[{#NODE},{#STORAGE}]",
+		highMark: "{$PVE.STORAGE.PUSED.MAX:\"{#STORAGE}\"}", fullMark: "{$PVE.STORAGE.PUSED.MAX.FULL:\"{#STORAGE}\"}",
+		fastTerm: "{$PVE.STORAGE.FULL.TIME.CRIT:\"{#STORAGE}\"}", slowTerm: "{$PVE.STORAGE.FULL.TIME.WARN:\"{#STORAGE}\"}",
+		holdHigh: "15m", holdFull: "5m", highSeverity: 4,
+		unless:   " and hasdata(/" + pv + "/cf.pool[{#POOL},pused],10m)=0 and hasdata(/" + pv + "/vfs.fs.size[{#FSNAME},pused],10m)=0",
+		depends:  []string{"Proxmox-node offline"},
+		highText: "Een volle opslag stopt back-ups en kan VM's en containers laten vastlopen.",
+	}
 	return append([]shippedTemplate{
 		linuxBaseTemplate(base),
 		icmpTemplate(icmp),
@@ -70,8 +85,8 @@ func shippedTemplates() []shippedTemplate {
 		etcdTemplate(),
 		{
 			input: TemplateInput{Name: ln, Linked: []string{base},
-				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, certificaten, controles van de apps, Compose-projecten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
-				Macros: []Macro{
+				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, opslagpools (ZFS en thin pools van LVM), temperatuur, back-ups en afwijkingen van het gewone niveau.",
+				Macros: append([]Macro{
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}"),
 					m("{$CF.UNIT.IGNORE}", "^(systemd-.*|getty@.*|serial-getty@.*|console-getty|container-getty@.*|emergency|rescue)\\.service$", "Ingeschakelde systemd-diensten die niet hoeven te draaien (reguliere expressie)"),
 					m("{$CF.SERVICE.IGNORE}", serviceIgnoreDefault, "Diensten die de dienstenontdekking overslaat (reguliere expressie)"),
@@ -82,10 +97,16 @@ func shippedTemplates() []shippedTemplate {
 					m("{$APT.AGE.MAX}", "72", "Uren zonder verse pakketlijst"),
 					m("{$CERT.DAYS.WARN}", "14", "Dagen tot een certificaat op de node verloopt: waarschuwing"),
 					m("{$CERT.DAYS.CRIT}", "3", "Dagen tot een certificaat op de node verloopt: hoog"),
-				}},
+					m("{$DOCKER.RESTARTS.MAX}", "3", "Automatische herstarts van containers in een kwartier"),
+					m("{$LOAD_AVG_PER_CPU.MAX.WARN}", "1.5", "Load per CPU, 5 minuten lang; een container ziet de load van zijn host en heeft deze regel niet"),
+					m("{$CLOCK.OFFSET.WARN}", "5", "Seconden die de klok van de node mag afwijken van die van ClusterForge, 10 minuten lang: waarschuwing"),
+					m("{$CLOCK.OFFSET.MAX}", "60", "Seconden die de klok van de node mag afwijken van die van ClusterForge, 5 minuten lang: gemiddeld"),
+				}, poolMacros()...)},
 			items: []ItemInput{
 				bi("agent.ping", "Agent bereikbaar", "unsigned", "", "30s"),
 				bi("agent.version", "Agentversie", "char", "", "1h"),
+				bi("cf.clock.offset", "Klok tegenover die van ClusterForge", "float", "s", "1m"),
+				bi("system.cpu.load[percpu,avg1]", "Load per CPU (1 minuut)", "float", "", "1m"),
 				bi("sensor.temp.max", "Hoogste temperatuur", "float", "°C", "1m"),
 				bi("sensor.temp.max.source", "Sensor met de hoogste temperatuur", "char", "", "1m"),
 				bi("cf.units.failed", "Gefaalde systemd-units", "unsigned", "", "1m"),
@@ -112,6 +133,14 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.app.checks.failed", "Mislukte controles van apps", "unsigned", "", "1m"),
 				bi("cf.docker.containers", "Docker-containers", "unsigned", "", "5m"),
 				bi("cf.docker.projects.down.list", "Compose-projecten die niet draaien", "text", "", "1m"),
+				{Key: "cf.docker.health[unhealthy]", Name: "Containers met een falende gezondheidscontrole", Type: "agent", ValueType: "unsigned", Delay: "1m"},
+				{Key: "cf.docker.health[unhealthy.list]", Name: "Containers met een falende gezondheidscontrole: welke", Type: "agent", ValueType: "text", Delay: "1m"},
+				{Key: "cf.docker.health[restarting]", Name: "Containers die Docker opnieuw probeert te starten", Type: "agent", ValueType: "unsigned", Delay: "1m"},
+				{Key: "cf.docker.health[restarting.list]", Name: "Containers die opnieuw starten: welke", Type: "agent", ValueType: "text", Delay: "1m"},
+				// A counter per container that starts again at 0 when the
+				// container is made anew: kept as the change.
+				{Key: "cf.docker.health[restarts]", Name: "Automatische herstarts van containers", Type: "agent", ValueType: "unsigned", Delay: "1m",
+					Preprocessing: []Step{{Type: "SIMPLE_CHANGE", Parameters: []string{}}}},
 			},
 			rules: []DiscoveryRuleInput{
 				{Key: "sensor.temp.discovery", Name: "Temperatuurchips", Type: "builtin", Delay: "1h", Lifetime: "7d",
@@ -159,6 +188,7 @@ func shippedTemplates() []shippedTemplate {
 						trig("{#UNIT.NAME} draait niet", "count(/"+ln+"/systemd.unit.info[{#UNIT.NAME},ActiveState],#2,\"regexp\",\"^(active|activating|reloading)$\")=0 and count(/"+ln+"/systemd.unit.info[{#UNIT.NAME},ActiveState],#2)=2 and last(/"+ln+"/systemd.unit.info[{#UNIT.NAME},Result])<>\"exec-condition\"", 3,
 							"De dienst staat aan bij het opstarten (enabled) maar draait al twee metingen na elkaar niet: gestopt, gecrasht of nooit gestart. Een dienst die zijn eigen startcontrole (ExecCondition) bewust tegenhoudt, zoals op een stand-by-node, telt niet. Hoort hij niet te draaien? Schakel hem uit (systemctl disable) of zet hem in {$CF.UNIT.IGNORE}.", "Agent meldt zich niet"),
 					}},
+				poolRule(ln),
 				{Key: "cf.vrrp.discovery", Name: "Keepalived-instanties", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					ItemPrototypes: []ItemInput{
 						{Key: "cf.keepalived.state[{#INSTANCE}]", Name: "Keepalived {#INSTANCE}: toestand", Type: "agent", ValueType: "char", Delay: "1m"},
@@ -184,6 +214,12 @@ func shippedTemplates() []shippedTemplate {
 					"ClusterForge meldt een node die niet antwoordt al zelf; deze trigger is informatief en dient als afhankelijkheid."),
 				trig("Gefaalde systemd-unit", "last(/"+ln+"/cf.units.failed)>0", 1,
 					"ClusterForge meldt gefaalde units al zelf; deze trigger is informatief."),
+				trig("Klok wijkt sterk af", "(min(/"+ln+"/cf.clock.offset,5m)>{$CLOCK.OFFSET.MAX} or max(/"+ln+"/cf.clock.offset,5m)<-{$CLOCK.OFFSET.MAX}) and count(/"+ln+"/cf.clock.offset,5m)>=3 and info(abs(last(/"+ln+"/cf.clock.offset)),\"s\")", 3,
+					"De klok van de node loopt al minuten meer dan een minuut voor of achter op die van ClusterForge. Inloggen met een code (TOTP), certificaten en de volgorde in logboeken gaan daardoor fout, en een databasecluster kan de node weigeren. Kijk naar de tijdsynchronisatie op de node: timedatectl en chronyc tracking. Het item ernaast zegt de richting: positief is voor. Wijken alle nodes evenveel af, dan loopt de klok van de ClusterForge-server zelf fout.", "Agent meldt zich niet"),
+				trig("Klok wijkt af", "(min(/"+ln+"/cf.clock.offset,10m)>{$CLOCK.OFFSET.WARN} or max(/"+ln+"/cf.clock.offset,10m)<-{$CLOCK.OFFSET.WARN}) and count(/"+ln+"/cf.clock.offset,10m)>=5 and info(abs(last(/"+ln+"/cf.clock.offset)),\"s\")", 2,
+					"De klok van de node loopt al 10 minuten enkele seconden voor of achter op die van ClusterForge: de tijdsynchronisatie werkt niet goed. Kijk op de node naar timedatectl en chronyc tracking. Het item ernaast zegt de richting: positief is voor. Een container deelt de klok van zijn host en heeft deze regel niet: de host meldt het.", "Klok wijkt sterk af", "Agent meldt zich niet"),
+				trig("Load hoog", "min(/"+ln+"/system.cpu.load[percpu,avg1],5m)>{$LOAD_AVG_PER_CPU.MAX.WARN}", 2,
+					"Er wachten al 5 minuten meer taken op CPU of schijf dan de machine cores heeft. Kijk welk proces rekent of op de schijf wacht (top, iotop). Op een Proxmox-host voelen alle containers en VM's het: kijk daar welke gast het meeste CPU gebruikt. Een container ziet de load van zijn host en heeft deze regel niet.", "Agent meldt zich niet"),
 				trig("Agentversie gewijzigd", "change(/"+ln+"/agent.version)=1", 1,
 					"De ClusterForge-agent op de node is bijgewerkt of teruggezet; informatief. Het probleem sluit bij de volgende meting met dezelfde versie."),
 				trig("Back-up te oud", "last(/"+ln+"/pve.backup.age)>{$BACKUP.AGE.MAX} or last(/"+ln+"/pve.backup.age)=-1", 2,
@@ -205,6 +241,10 @@ func shippedTemplates() []shippedTemplate {
 					"Processen hangen in de kernel (D-toestand), meestal door netwerkopslag die niet antwoordt.", "Agent meldt zich niet"),
 				trig("Koppelpunt antwoordt niet", "min(/"+ln+"/cf.stuck[mounts],5m)>0", 3,
 					"Een NFS-, CIFS- of FUSE-koppelpunt hangt.", "Agent meldt zich niet"),
+				trig("Container is niet gezond", "min(/"+ln+"/cf.docker.health[unhealthy],5m)>0", 3,
+					"Een container draait, maar zijn eigen gezondheidscontrole (healthcheck) faalt al 5 minuten. Het item ernaast noemt de containers; het logboek van de container zegt waarom.", "Agent meldt zich niet"),
+				trig("Container blijft herstarten", "min(/"+ln+"/cf.docker.health[restarting],3m)>0 or sum(/"+ln+"/cf.docker.health[restarts],15m)>={$DOCKER.RESTARTS.MAX}", 3,
+					"Docker start een container telkens opnieuw omdat hij meteen weer stopt. Het item ernaast noemt de containers en hoe vaak; het logboek van de container zegt waarom.", "Agent meldt zich niet"),
 				trig("Proces gestopt wegens geheugentekort (OOM)", "last(/"+ln+"/cf.oom.kills)>0", 3,
 					"De kernel stopte in het laatste uur een proces omdat het geheugen op was: dat van de node, of dat van een container of dienst met een eigen limiet. Het item ernaast zegt welk proces. Geef meer geheugen of zoek wat groeit. Het probleem sluit een uur na de laatste keer."),
 				trig("Certificaat op de node verloopt bijna", "last(/"+ln+"/cf.certs.local.days)>=0 and last(/"+ln+"/cf.certs.local.days)<{$CERT.DAYS.CRIT}", 4, ""),
@@ -214,7 +254,7 @@ func shippedTemplates() []shippedTemplate {
 		},
 		{
 			input: TemplateInput{Name: ct, Linked: []string{ln},
-				Description: "Een LXC-container op Proxmox met de ClusterForge-agent. Bovenop ClusterForge Linux-node: status, geheugen en CPU zoals Proxmox ze ziet, tegenover de limieten van de container. Load in een container is die van de Proxmox-host; die meldt ClusterForge Proxmox VE één keer per host.",
+				Description: "Een LXC-container op Proxmox met de ClusterForge-agent. Bovenop ClusterForge Linux-node: status, geheugen en CPU zoals Proxmox ze ziet, tegenover de limieten van de container. Load en klok in een container zijn die van de Proxmox-host: de host meldt ze zelf, één keer.",
 				Macros: []Macro{
 					m("{$GUEST.MEM.MAX}", "90", "Geheugen van de container tegenover zijn limiet in Proxmox, in procent"),
 					m("{$GUEST.CPU.MAX}", "90", "CPU van de container tegenover zijn limiet (cores) in Proxmox, in procent, 15 minuten lang"),
@@ -360,35 +400,45 @@ func shippedTemplates() []shippedTemplate {
 				Macros: []Macro{
 					m("{$PVE.CPU.MAX}", "90", "CPU-gebruik van de node in procent, 10 minuten lang"),
 					m("{$PVE.MEM.MAX}", "90", "Geheugengebruik van de node in procent, 10 minuten lang"),
-					m("{$LOAD_AVG_PER_CPU.MAX.WARN}", "1.5", "Load per CPU van de host, 5 minuten lang; containers delen deze load"),
 					m("{$PVE.SYNC.MAX}", "900", "Seconden zonder nieuwe gegevens van Proxmox"),
 					m("{$PVE.STORAGE.PUSED.MAX}", "90", "Bezetting van een opslag in procent; per opslag met een context"),
+					m("{$PVE.STORAGE.PUSED.MAX.FULL}", "98", "Bezetting van een opslag in procent waarbij ze als vol telt: ramp; per opslag met een context"),
+					m("{$PVE.STORAGE.FULL.TIME.CRIT}", "6h", "Loopt snel vol: in het tempo van het laatste half uur is de opslag binnen deze tijd vol (ramp); 0 zet de regel uit"),
+					m("{$PVE.STORAGE.FULL.TIME.WARN}", "1d", "Loopt vol: in het tempo van de laatste zes uur is de opslag binnen deze tijd vol (hoog); 0 zet de regel uit"),
 				}},
 			items: []ItemInput{
 				bi("pve.node.status", "Proxmox-node online", "unsigned", "", "1m"),
 				bi("pve.node.cpu", "CPU-gebruik Proxmox-node", "float", "%", "1m"),
 				bi("pve.node.mem.pused", "Geheugengebruik Proxmox-node", "float", "%", "1m"),
-				bi("system.cpu.load[percpu,avg1]", "Load per CPU (1 minuut)", "float", "", "1m"),
 				bi("pve.tasks.failed", "Mislukte Proxmox-taken (24 u)", "unsigned", "", "5m"),
 				bi("pve.sync.age", "Leeftijd Proxmox-gegevens", "unsigned", "s", "1m"),
 				bi("pve.cluster.quorate", "Proxmox-cluster heeft quorum", "unsigned", "", "1m"),
 				bi("pve.ha.problems", "HA-resources in fout", "unsigned", "", "1m"),
+				bi("pve.guests.count[io-error,internal-error]", "Gasten die stilstaan met een fout", "unsigned", "", "1m"),
+				bi("pve.guests.list[io-error,internal-error]", "Gasten die stilstaan met een fout (lijst)", "text", "", "1m"),
+				bi("pve.guests.count[paused]", "Gasten op pauze", "unsigned", "", "1m"),
+				bi("pve.guests.list[paused]", "Gasten op pauze (lijst)", "text", "", "1m"),
 			},
 			rules: []DiscoveryRuleInput{
-				{Key: "pve.storage.discovery", Name: "Opslag van de node", Type: "builtin", Delay: "1h", Lifetime: "7d",
+				{Key: "pve.storage.discovery", Name: "Opslag van de node", Type: "builtin", Delay: "10m", Lifetime: "7d",
+					Description: "Elke opslag die Proxmox op de node kent. Staat de opslag op een opslagpool of een bestandssysteem dat de agent van de node zelf meldt, dan zwijgen deze regels zolang die melding er is: dezelfde ruimte geeft één probleem.",
 					ItemPrototypes: []ItemInput{
-						bi("pve.storage.pused[{#NODE},{#STORAGE}]", "Opslag {#STORAGE}: bezetting", "float", "%", "5m"),
+						bi("pve.storage.pused[{#NODE},{#STORAGE}]", "Opslag {#STORAGE}: bezetting", "float", "%", "1m"),
 					},
-					TriggerPrototypes: []TriggerInput{
-						trig("Opslag {#STORAGE} op {#NODE} bijna vol", "min(/"+pv+"/pve.storage.pused[{#NODE},{#STORAGE}],15m)>{$PVE.STORAGE.PUSED.MAX:\"{#STORAGE}\"}", 3,
-							"Een volle opslag stopt back-ups en kan VM's en containers laten vastlopen.", "Proxmox-node offline"),
-					}},
+					Overrides: []LLDOverride{
+						{Name: "Een gedeelde opslag meldt op één node", Step: 1,
+							Filter:     LLDFilter{Conditions: []LLDCondition{{Macro: "{#PRIMARY}", Value: "^0$"}}},
+							Operations: []LLDOperation{{Object: "trigger_prototype", Operator: "LIKE", Value: "Opslag ", Enabled: &no}}},
+						{Name: "LVM zonder thin pool: toegewezen ruimte is geen volle schijf", Step: 2,
+							Filter: LLDFilter{Conditions: []LLDCondition{{Macro: "{#TYPE}", Value: "^lvm$"}}},
+							Operations: append(storage.ownSpaceOnly(),
+								LLDOperation{Object: "trigger_prototype", Operator: "EQUAL", Value: storage.highName, Severity: sev(3)})},
+					},
+					TriggerPrototypes: storage.triggers()},
 			},
 			triggers: []TriggerInput{
 				trig("Proxmox-node offline", "max(/"+pv+"/pve.node.status,3m)=0", 4, ""),
 				trig("Proxmox-node CPU hoog", "min(/"+pv+"/pve.node.cpu,10m)>{$PVE.CPU.MAX}", 2, "", "Proxmox-node offline"),
-				trig("Load hoog op de Proxmox-host", "min(/"+pv+"/system.cpu.load[percpu,avg1],5m)>{$LOAD_AVG_PER_CPU.MAX.WARN}", 2,
-					"Er wachten meer taken op CPU of schijf dan de host cores heeft; alle containers en VM's op de host voelen het. Zie welke gast het meeste CPU gebruikt.", "Proxmox-node offline"),
 				trig("Proxmox-node geheugen bijna vol", "min(/"+pv+"/pve.node.mem.pused,10m)>{$PVE.MEM.MAX}", 3, "", "Proxmox-node offline"),
 				trig("Mislukte Proxmox-taak", "last(/"+pv+"/pve.tasks.failed)>0", 2, "Een taak (back-up, migratie, ...) mislukte in de laatste 24 uur; zie Proxmox → Taken."),
 				trig("ClusterForge leest Proxmox niet meer", "last(/"+pv+"/pve.sync.age)>{$PVE.SYNC.MAX}", 3, ""),
@@ -396,6 +446,10 @@ func shippedTemplates() []shippedTemplate {
 					"Zonder quorum start of verplaatst het cluster geen gasten en is /etc/pve alleen-lezen.", "Proxmox-node offline"),
 				trig("HA-resource in fout", "last(/"+pv+"/pve.ha.problems)>0", 3,
 					"Een HA-resource staat in error, fence of recovery; zie Proxmox → Datacenter → HA.", "Proxmox-cluster zonder quorum"),
+				trig("Gast staat stil met een fout", "min(/"+pv+"/pve.guests.count[io-error,internal-error],2m)>0 and info(/"+pv+"/pve.guests.list[io-error,internal-error])", 4,
+					"Een VM is door QEMU stilgezet. Bij io-error kan ze niet meer naar haar schijf schrijven, bijna altijd omdat de opslag vol is: maak ruimte vrij en hervat de VM in Proxmox (Resume). De melding noemt de gasten. Dit ziet ook een VM zonder agent.", "Proxmox-node offline"),
+				trig("Gast staat op pauze", "min(/"+pv+"/pve.guests.count[paused],15m)>0 and info(/"+pv+"/pve.guests.list[paused])", 2,
+					"Een VM staat al een kwartier op pauze. Tijdens een back-up in de modus suspend is dat bedoeld; anders hervat je ze in Proxmox (Resume).", "Proxmox-node offline", "Gast staat stil met een fout"),
 			},
 		},
 		{

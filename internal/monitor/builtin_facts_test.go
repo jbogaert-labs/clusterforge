@@ -26,7 +26,7 @@ func TestFactItems(t *testing.T) {
 		Listeners:    []protocol.Listener{{Proto: "tcp", Port: 443}},
 		Faults:       []string{"a", "b"},
 		Certificates: []protocol.Certificate{{NotAfter: now.Add(10 * 24 * time.Hour)}, {NotAfter: now.Add(90 * 24 * time.Hour)}},
-		Filesystems:  []protocol.Filesystem{{Mount: "/", Type: "ext4", SizeBytes: 100, UsedBytes: 40}, {Mount: "/data", Type: "zfs", SizeBytes: 100, UsedBytes: 85}, {Mount: "/run", Type: "tmpfs", SizeBytes: 100, UsedBytes: 99}},
+		Filesystems:  []protocol.Filesystem{{Mount: "/", Type: "ext4", SizeBytes: 100, UsedBytes: 40}, {Mount: "/data", Device: "tank/data", Type: "zfs", SizeBytes: 100, UsedBytes: 85}, {Mount: "/run", Type: "tmpfs", SizeBytes: 100, UsedBytes: 99}},
 		Interfaces:   []protocol.Interface{{Name: "lo"}, {Name: "eth0", Kind: "physical", Addresses: []string{"192.0.2.21/24", "192.0.2.10/32"}}, {Name: "veth12ab", Kind: "veth"}, {Name: "br-3f2a", Kind: "bridge"}, {Name: "vmbr0", Kind: "bridge"}},
 		Apps:         []protocol.AppStatus{{App: "media", Version: "1.2.0", Checks: []protocol.AppCheck{{ID: "db", OK: true}, {ID: "disk", OK: false, Detail: "90%"}}}},
 	}
@@ -49,7 +49,7 @@ func TestFactItems(t *testing.T) {
 			t.Errorf("%s = %q (%v), want %q", key, got, err, want)
 		}
 	}
-	if v, err := r.value(h, "vfs.fs.discovery"); err != nil || v != `[{"{#FSDEVICE}":"","{#FSNAME}":"/","{#FSTYPE}":"ext4"},{"{#FSDEVICE}":"","{#FSNAME}":"/data","{#FSTYPE}":"zfs"}]` {
+	if v, err := r.value(h, "vfs.fs.discovery"); err != nil || v != `[{"{#FSDEVICE}":"","{#FSNAME}":"/","{#FSPOOL}":"","{#FSTYPE}":"ext4"},{"{#FSDEVICE}":"tank/data","{#FSNAME}":"/data","{#FSPOOL}":"tank","{#FSTYPE}":"zfs"}]` {
 		t.Errorf("fs discovery: %s %v", v, err)
 	}
 	if v, err := r.value(h, "net.if.discovery"); err != nil || v != `[{"{#IFKIND}":"physical","{#IFNAME}":"eth0"},{"{#IFKIND}":"bridge","{#IFNAME}":"vmbr0"}]` {

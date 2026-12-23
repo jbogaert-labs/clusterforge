@@ -46,7 +46,9 @@ plugins:
             Cluster contract: Clustercontract
             Monitoring data in BI tools: Monitoringgegevens in BI-tools
             Monitoring templates: Monitoringtemplates
+            Disk space monitoring: Schijfruimte bewaken
             Zone optimisation: Zone-optimalisatie
+            LookForge fetch API: LookForge-ophaal-API
 nav:
   - Home: index.md
   - Installation: install.md
@@ -60,12 +62,14 @@ nav:
   - ZFS actions API: zfs-actions.md
   - Cluster contract: cluster-contract.md
   - Monitoring templates: monitoring-templates.md
+  - LookForge fetch API: lookforge-fetch.md
   - Compatible monitoring API: monitoring-api.md
   - Monitoring data in BI tools: monitoring-bi.md
   - Monitoring scripts: monitoring-scripts.md
   - Windows monitoring agent: monitoring-windows.md
   - Discovery per subnet: monitoring-subnets.md
   - Monitoring data analysis: monitoring-analysis.md
+  - Disk space monitoring: monitoring-disks.md
   - 3D network map: monitoring-map3d.md
   - Switching over from Zabbix: monitoring-switchover.md
   - Watch from outside ClusterForge: monitoring-outside-watch.md

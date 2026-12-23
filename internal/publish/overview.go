@@ -72,6 +72,8 @@ type HostView struct {
 	// Themed: het sjabloon staat in Advanced; CSS is het css-bestand dat
 	// het sjabloon zou gebruiken, CSSSet de eigen keuze ("-" = geen thema).
 	Themed bool `json:"themed,omitempty"`
+	// EdgeBlock: the host blocks by real visitor address (CrowdSec).
+	EdgeBlock bool `json:"edge_block,omitempty"`
 	// Options are the NPM options ClusterForge set on the host; Manual the
 	// directives among them that the own Advanced sets by hand instead
 	// (name → value), which ClusterForge leaves alone.
@@ -473,7 +475,7 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 			Enabled: h.IsEnabled(), SSLForced: bool(h.SSLForced), Websockets: bool(h.AllowWebsocketUpgrade), CertID: h.CertID(),
 			HasAdvanced: strings.TrimSpace(h.AdvancedConfig) != "", AccessList: listByID[h.AccessListID], Problems: []Problem{},
 			HTTP2: bool(h.HTTP2Support), HSTS: bool(h.HSTSEnabled), BlockExploits: bool(h.BlockExploits),
-			Advanced: ownAdvanced(h.AdvancedConfig), Themed: themeBlock(h.AdvancedConfig) != "",
+			Advanced: ownAdvanced(h.AdvancedConfig), Themed: themeBlock(h.AdvancedConfig) != "", EdgeBlock: HasEdgeBlock(h.AdvancedConfig),
 		}
 		if o, b := optionsOf(h.AdvancedConfig); b != "" {
 			v.Options = &o

@@ -66,6 +66,9 @@ type Service struct {
 	// een ban nooit Cloudflare zelf en dus alle bezoekers raakt); nil =
 	// geen.
 	ExtraWhitelist func(ctx context.Context, n Node) []string
+	// IsNPM says whether Nginx Proxy Manager belongs on node n, for the
+	// block file by real visitor address (edge.go); nil = no node.
+	IsNPM func(ctx context.Context, node uuid.UUID) bool
 
 	// Brake stopt automatisch toepassen voor een node na herhaalde
 	// pogingen (testronde 30/11, punt 2); nil laat alles door.
@@ -80,6 +83,7 @@ type Service struct {
 	// al gegeven is (backlog 370).
 	silent map[string]bool
 
+	edgeMu   sync.Mutex
 	listMu   sync.Mutex
 	listKick chan struct{}
 	notifyMu sync.Mutex
@@ -432,6 +436,7 @@ func logPlan(st logger, plan Plan) {
 // gewijzigde plannen toe en deelt bans.
 func (s *Service) Loop(ctx context.Context) {
 	go s.ListLoop(ctx)
+	go s.EdgeLoop(ctx)
 	t := time.NewTicker(s.PollEvery)
 	defer t.Stop()
 	for {

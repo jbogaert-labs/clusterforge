@@ -132,7 +132,9 @@ func (p Plan) hash() string {
 	// v3 (7/12): de api_url van de bouncer volgt de poort van de lokale API
 	// (#665). Nodes die al toegepast waren, ook de Proxmox-hosts, kregen die
 	// fix nooit en hielden :8080; met v3 past elke node één keer opnieuw toe.
-	_, _ = fmt.Fprintf(h, "v3\nbouncer=%v\n", p.Bouncer)
+	// v4: the whitelist is also an allowlist in the local API, so it also
+	// holds for imported blocklists; every node applies once more.
+	_, _ = fmt.Fprintf(h, "v4\nbouncer=%v\n", p.Bouncer)
 	for _, c := range p.Collections {
 		_, _ = fmt.Fprintf(h, "col %s\n", c)
 	}

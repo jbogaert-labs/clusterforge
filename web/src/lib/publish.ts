@@ -103,6 +103,8 @@ export type PublishHost = {
   typo_domains?: string[];
   advanced_fix?: { old: string; new: string; why: string }[];
   themed?: boolean;
+  // The host blocks visitors with a CrowdSec ban by their real address.
+  edge_block?: boolean;
   // NPM options of ClusterForge, and those the own Advanced sets by hand.
   options?: PublishHostOptions;
   manual_options?: Record<string, string>;
@@ -258,7 +260,8 @@ export type PublishActionKind =
   | "ak_disable"
   | "restore_disabled"
   | "purge_disabled"
-  | "drop_fallback";
+  | "drop_fallback"
+  | "edge_block";
 
 export type PublishAction = {
   action: PublishActionKind;
@@ -277,6 +280,8 @@ export type PublishAction = {
   authentik_group?: string;
   confirm?: string;
   hosts?: number[];
+  // edge_block: on or off.
+  on?: boolean;
   net?: string;
   old_domain?: string;
   new_domain?: string;

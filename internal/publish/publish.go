@@ -77,6 +77,9 @@ type Service struct {
 	// DNS maakt of controleert het record van een naam voordat die in NPM
 	// komt (plugin cloudflare, 13/12); nil slaat dat over.
 	DNS DNS
+	// Edge says whether proxy hosts may block by real visitor address
+	// (plugin CrowdSec); nil means they may not.
+	Edge EdgeGate
 
 	mu       sync.Mutex
 	npmToken npmToken

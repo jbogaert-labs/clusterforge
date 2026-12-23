@@ -10595,6 +10595,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/crowdsec/edge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Blocking by real visitor address behind a CDN
+         * @description Whether the active bans of CrowdSec go to a block file that Nginx Proxy Manager reads on each of its nodes, and
+         *     the outcome per node. A proxy host can block with it once every running NPM node is ready (agent protocol 76).
+         */
+        get: operations["getCrowdSecEdge"];
+        /**
+         * Turn blocking by real visitor address on or off (admin)
+         * @description Off is the emergency switch: every NPM node empties its block file at once, so no proxy host blocks anything.
+         */
+        put: operations["setCrowdSecEdge"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pve-hosts": {
         parameters: {
             query?: never;
@@ -24449,6 +24474,35 @@ export interface components {
             results: {
                 [key: string]: string;
             };
+        };
+        CrowdSecEdgeInput: {
+            enabled: boolean;
+        };
+        CrowdSecEdge: {
+            enabled: boolean;
+            /** @description Every running NPM node defines the variable; proxy hosts may block. */
+            ready: boolean;
+            /** @description Why not ready: off, no_npm, agent_update or not_ready. */
+            reason?: string;
+            nodes: components["schemas"]["CrowdSecEdgeNode"][];
+        };
+        CrowdSecEdgeNode: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            online: boolean;
+            supported: boolean;
+            /** @description ok, waiting, skip (NPM does not run here), off, offline, agent_update, error or empty. */
+            state: string;
+            detail: string;
+            ready: boolean;
+            own: number;
+            lists: number;
+            dropped: number;
+            /** Format: date-time */
+            written_at?: string | null;
+            /** Format: date-time */
+            checked_at?: string | null;
         };
         CrowdSecConsoleOffInput: {
             on: boolean;
@@ -46643,6 +46697,54 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getCrowdSecEdge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrowdSecEdge"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setCrowdSecEdge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrowdSecEdgeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrowdSecEdge"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     listPveHosts: {

@@ -106,6 +106,8 @@ type Action struct {
 	AKSlug     string   `json:"ak_slug,omitempty"`
 	AKProvider int      `json:"ak_provider,omitempty"`
 	DisabledID string   `json:"disabled_id,omitempty"`
+	// On bij ActEdgeBlock: aan of uit.
+	On *bool `json:"on,omitempty"`
 }
 
 // Plan is wat een actie zou doen, voor het voorbeeldscherm en de taak.
@@ -683,6 +685,10 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 		if err := s.planThemeMany(ctx, st, npm, managed, a, &p); err != nil {
 			return Plan{}, err
 		}
+	case ActEdgeBlock:
+		if err := s.planEdgeBlock(ctx, npm, managed, a, &p); err != nil {
+			return Plan{}, err
+		}
 	case ActMoveAddress:
 		if err := s.planMoveAddress(ctx, st, npm, managed, a, &p); err != nil {
 			return Plan{}, err
@@ -713,6 +719,9 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 	if a.Action != ActRevert && a.Action != ActRestoreDisabled && a.Action != ActScan {
 		if err := s.addAppLines(ctx, byID, &p); err != nil {
 			return Plan{}, err
+		}
+		if a.Action != ActEdgeBlock {
+			keepEdge(byID, &p)
 		}
 	}
 	if a.Action != ActRevert && a.Action != ActRestoreDisabled && a.Action != ActOptions {
@@ -1170,7 +1179,7 @@ func (s *Service) runApply(ctx context.Context, j *jobs.Job) error {
 			return err
 		}
 	}
-	if p.Action.Action == ActScan || (p.Action.Action == ActRetargetMany || p.Action.Action == ActThemeMany || p.Action.Action == ActOptions || p.Action.Action == ActAKRepair || p.Action.Action == ActMoveAddress || p.Action.Action == ActDeleteDead) && len(p.Plan.Hosts) > 1 {
+	if p.Action.Action == ActScan || (p.Action.Action == ActRetargetMany || p.Action.Action == ActThemeMany || p.Action.Action == ActOptions || p.Action.Action == ActEdgeBlock || p.Action.Action == ActAKRepair || p.Action.Action == ActMoveAddress || p.Action.Action == ActDeleteDead) && len(p.Plan.Hosts) > 1 {
 		return s.runMany(ctx, j, st, node, snapshot, p)
 	}
 	for i := range p.Plan.Hosts {

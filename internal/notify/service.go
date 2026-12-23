@@ -792,7 +792,9 @@ func (s *Service) eventsSince(ctx context.Context, cursor, last int64, actions [
 // fromEvents leest de events na de cursor, verzet de cursor (wie dat eerst
 // doet, stuurt) en maakt er meldingen van.
 func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error) {
-	last, err := s.q.MaxEventID(ctx)
+	// Not simply the highest number: an event of a transaction that is still
+	// open can have a lower one and would be skipped for good.
+	last, err := events.Settled(ctx, s.pool, st.cursor)
 	if err != nil {
 		return nil, err
 	}

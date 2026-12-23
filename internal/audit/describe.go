@@ -194,7 +194,7 @@ var enrollReasons = map[string]string{
 	"too_old": "update agent: protocol te oud",
 }
 
-var specSources = map[string]string{"ui": "via de webinterface", "git": "uit Git"}
+var specSources = map[string]string{"ui": "via de webinterface", "git": "uit Git", "auto": "door ClusterForge zelf"}
 
 // commandText zegt in gewone woorden wat een commando naar een agent doet.
 func commandText(p map[string]any) string {

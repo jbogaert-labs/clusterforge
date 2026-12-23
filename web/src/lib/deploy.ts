@@ -64,6 +64,7 @@ export const specSources: Record<SpecRevision["source"], string> = {
   ui: "webinterface",
   api: "API",
   git: tr("common.git"),
+  auto: tr("l.deploy.clusterforge_zelf"),
 };
 
 export function useSpecHistory(clusterId: string, enabled = true) {

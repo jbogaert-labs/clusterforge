@@ -95,7 +95,10 @@ params:
       het net van Nginx Proxy Manager en dat van je pc (192.168.102.0/24,
       192.168.90.0/24). Verplicht bij een nieuw cluster: zonder weigert het
       dashboard elk verzoek ("not in TRUSTED_PROXIES"). Bij een overname komt
-      de waarde van de oude node.
+      de waarde van de oude node. Staat er een waarde, dan vult ClusterForge
+      het adres van elke node van Nginx Proxy Manager aan en houdt het die
+      bij; wat je zelf invult, blijft staan. De wijziging wacht op Toepassen.
+    fill: npm_nodes
     optional: true
     required_if: nieuw
     pattern: '[0-9A-Fa-f.:/,]{1,500}'

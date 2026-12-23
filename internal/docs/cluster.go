@@ -579,7 +579,7 @@ func appendNew(list []string, s string) []string {
 
 // --- Configuratie ---
 
-var revisionSources = map[string]string{"ui": "webinterface", "api": "API", "git": "Git"}
+var revisionSources = map[string]string{"ui": "webinterface", "api": "API", "git": "Git", "auto": "ClusterForge zelf"}
 
 func configuration(c *Cluster, o Opts) string {
 	d := &doc{}

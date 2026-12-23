@@ -14039,5 +14039,6 @@
   "p.monitor.watch_test_intro": "The node checks ClusterForge now and sends a test message by itself to every channel, the way it would send the alarm.",
   "p.monitor.watch_test_sees": "as seen from this node",
   "p.monitor.not_applicable": "does not apply: {why}",
-  "p.monitor.latest_counts": "{items} items, {errors} with an error, {na} do not apply"
+  "p.monitor.latest_counts": "{items} items, {errors} with an error, {na} do not apply",
+  "l.deploy.clusterforge_zelf": "ClusterForge itself"
 }

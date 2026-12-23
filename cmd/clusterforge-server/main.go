@@ -95,6 +95,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/netreqs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
+	"github.com/Jonasz1996/clusterforge/internal/npmfill"
 	"github.com/Jonasz1996/clusterforge/internal/oidc"
 	"github.com/Jonasz1996/clusterforge/internal/ollamaaccess"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
@@ -1034,6 +1035,11 @@ func serve() error {
 	loop("sched", sched.Run)
 	loop("dps", dps.Run)
 	loop("analyzer", analyzer.Run)
+	// The trusted proxies of apps follow the nodes of Nginx Proxy Manager
+	// (plugin publicatie).
+	npmFill := npmfill.New(pool, dep.Templates, git, log)
+	npmFill.Enabled = func() bool { return plg.Enabled("publicatie") }
+	loop("npmfill", npmFill.Run)
 	loop("rsk", rsk.Run)
 	loop("dcs", dcs.Run)
 	loop("kub", kub.Run)

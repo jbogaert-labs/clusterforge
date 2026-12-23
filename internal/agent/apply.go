@@ -353,6 +353,23 @@ func owner(name, group string) (uid, gid int, err error) {
 	return uid, gid, nil
 }
 
+// chown gives path the requested owner. The agent runs as root; only in a
+// sandbox (Root set, as in the tests) without root rights is a refusal
+// ignored, because the owner cannot be set there at all.
+func (a *Agent) chown(path string, uid, gid int) error {
+	if uid < 0 && gid < 0 {
+		return nil
+	}
+	err := os.Chown(path, uid, gid)
+	if err != nil && a.noOwners() && errors.Is(err, fs.ErrPermission) {
+		return nil
+	}
+	return err
+}
+
+// noOwners: a sandbox without root rights, where owners cannot be set.
+func (a *Agent) noOwners() bool { return a.Root != "" && os.Geteuid() != 0 }
+
 // ownedBy is true als het bestand al de gevraagde eigenaar heeft.
 func ownedBy(fi fs.FileInfo, uid, gid int) bool {
 	u, g, ok := fileOwner(fi)
@@ -399,7 +416,7 @@ func (a *Agent) applyFile(ctx context.Context, f *protocol.FileStep) (bool, []st
 		if err != nil {
 			return false, nil, err
 		}
-		if bytes.Equal(old, content) && fi.Mode().Perm() == mode.Perm() && ownedBy(fi, uid, gid) {
+		if bytes.Equal(old, content) && fi.Mode().Perm() == mode.Perm() && (ownedBy(fi, uid, gid) || a.noOwners()) {
 			return false, []string{f.Path + ": ongewijzigd"}, nil
 		}
 	} else if !errors.Is(rerr, fs.ErrNotExist) {
@@ -411,10 +428,8 @@ func (a *Agent) applyFile(ctx context.Context, f *protocol.FileStep) (bool, []st
 	if err := writeFileAtomic(path, content, mode); err != nil {
 		return false, nil, err
 	}
-	if uid >= 0 || gid >= 0 {
-		if err := os.Chown(path, uid, gid); err != nil {
-			return false, nil, err
-		}
+	if err := a.chown(path, uid, gid); err != nil {
+		return false, nil, err
 	}
 	verb := "bijgewerkt"
 	if rerr != nil {
@@ -537,7 +552,7 @@ func (a *Agent) applyDirectory(d *protocol.DirectoryStep) (bool, []string, error
 	switch {
 	case err == nil && !fi.IsDir():
 		return false, nil, fmt.Errorf("%s bestaat al en is geen map", d.Path)
-	case err == nil && fi.Mode().Perm() == mode.Perm() && ownedBy(fi, uid, gid):
+	case err == nil && fi.Mode().Perm() == mode.Perm() && (ownedBy(fi, uid, gid) || a.noOwners()):
 		return false, []string{d.Path + ": ongewijzigd"}, nil
 	case err != nil && !errors.Is(err, fs.ErrNotExist):
 		return false, nil, err
@@ -552,10 +567,8 @@ func (a *Agent) applyDirectory(d *protocol.DirectoryStep) (bool, []string, error
 	if err := os.Chmod(path, mode); err != nil {
 		return false, nil, err
 	}
-	if uid >= 0 || gid >= 0 {
-		if err := os.Chown(path, uid, gid); err != nil {
-			return false, nil, err
-		}
+	if err := a.chown(path, uid, gid); err != nil {
+		return false, nil, err
 	}
 	return true, []string{d.Path + ": " + verb}, nil
 }

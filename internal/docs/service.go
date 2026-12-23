@@ -262,9 +262,16 @@ func (s *Service) poll(ctx context.Context, now time.Time) error {
 	after := s.cursor
 	s.mu.Unlock()
 	rows, err := s.q.ListDocEvents(ctx, store.ListDocEventsParams{After: after, Lim: eventBatch})
+	if err != nil || len(rows) == 0 {
+		return err
+	}
+	// An event of a transaction that is still open can have a lower number
+	// than these: leave what comes after it for the next round.
+	settled, err := events.Settled(ctx, s.pool, after)
 	if err != nil {
 		return err
 	}
+	rows = slices.DeleteFunc(rows, func(e store.ListDocEventsRow) bool { return e.ID > settled })
 	if len(rows) == 0 {
 		return nil
 	}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // Step 8 of the monitoring plan: cluster triggers and suppression with the
@@ -78,6 +79,8 @@ type evalRound struct {
 	mutes   muteSet
 	open    map[problemKey]openProblem
 	seen    map[problemKey]bool
+	// closed: problems closed while their trigger still fired.
+	closed  map[problemKey]bool
 	pending []pendingOpen
 	// jobs: running job title per node and per cluster.
 	jobs map[uuid.UUID]string
@@ -264,7 +267,16 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 	if h.isCluster {
 		hist = func(string) ([]Sample, bool) { return nil, false }
 	} else {
-		hist = r.cfg.itemHistory(h, s.historyOf(h.id))
+		hist = s.itemHistory(r.cfg, h)
+	}
+	// notHere: the last expression has a nodata() on an item that does not
+	// apply to this host.
+	notHere := false
+	na := func(key string) bool {
+		s.eng.mu.Lock()
+		defer s.eng.mu.Unlock()
+		notHere = notHere || s.eng.na[itemRef{h.id, key}]
+		return s.eng.na[itemRef{h.id, key}]
 	}
 	macros := func(name, c string) (string, bool) { return r.cfg.macro(h, name, c) }
 	// After a maintenance window without data collection the host starts
@@ -292,7 +304,17 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		k := problemKey{t.id, h.id}
 		r.seen[k] = true
 		p, isOpen := r.open[k]
-		fired, last, known := t.expr.EvalEach(now, started, hist, st.each, macros)
+		notHere = false
+		fired, last, known := t.expr.EvalEach(now, started, hist, st.each, na, macros)
+		if !known && isOpen && notHere {
+			// It alerted about missing data before the item turned out not to
+			// apply; nothing else would ever close it.
+			if err := s.resolveProblem(ctx, p, h, "item niet van toepassing"); err != nil {
+				return err
+			}
+			state[t.name] = false
+			continue
+		}
 		if !known {
 			state[t.name] = isOpen
 			if isOpen && h.isCluster {
@@ -301,12 +323,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 			continue
 		}
 		if !isOpen {
-			s.eng.mu.Lock()
-			wasClosed := s.eng.closed[k]
-			if !fired {
-				delete(s.eng.closed, k)
-			}
-			s.eng.mu.Unlock()
+			wasClosed := r.closed[k]
 			if wasClosed && !fired {
 				s.clearClosed(ctx, k)
 			}
@@ -325,7 +342,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		// Open: does it recover?
 		recovered := !fired
 		if t.recovery != nil {
-			rec, _, ok := t.recovery.EvalEach(now, started, hist, st.each, macros)
+			rec, _, ok := t.recovery.EvalEach(now, started, hist, st.each, na, macros)
 			recovered = ok && rec
 		}
 		if recovered {
@@ -341,10 +358,12 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		}
 		// Open and unchanged for too long: close it, with the reason.
 		if r.set.AutocloseDays > 0 && now.Sub(p.valueChanged) > time.Duration(r.set.AutocloseDays)*24*time.Hour {
+			if err := markClosed(ctx, s.pool, k); err != nil {
+				return err
+			}
 			if err := s.closeProblem(ctx, p, h, fmt.Sprintf("vanzelf gesloten na %d dagen zonder verandering", r.set.AutocloseDays)); err != nil {
 				return err
 			}
-			s.markClosed(ctx, k)
 			continue
 		}
 		// Suppressed by a job, maintenance or a quiet window that is over,
@@ -457,13 +476,14 @@ func (r *evalRound) coveringCluster(h *engHost, t *engTrigger) string {
 // unsuppress lifts a suppression whose context is over and alerts. why is
 // the text of the alert; "" gives "nog steeds na" and the context.
 func (s *Service) unsuppress(ctx context.Context, p openProblem, h *engHost, last, why string) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE mon_problems SET suppressed = '' WHERE id = $1 AND resolved_at IS NULL`, p.id)
-	if err != nil || tag.RowsAffected() == 0 {
-		return err
-	}
 	if why == "" {
 		why = "nog steeds na " + strings.TrimSpace(p.suppressed[strings.Index(p.suppressed, ":")+1:])
 	}
-	s.problemEvent(ctx, EventProblemOpened, p.id, h, p.name, p.severity, last, "", why)
-	return nil
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE mon_problems SET suppressed = '' WHERE id = $1 AND resolved_at IS NULL`, p.id)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		return s.problemEvent(ctx, tx, EventProblemOpened, p.id, h, p.name, p.severity, last, "", why)
+	})
 }

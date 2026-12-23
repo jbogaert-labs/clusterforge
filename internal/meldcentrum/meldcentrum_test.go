@@ -388,6 +388,19 @@ func TestCentral(t *testing.T) {
 		mon("monitor.alert_test", "Testalarm: ClusterForge Monitoring")
 	}
 
+	// A message whose first try stopped after its problem was recorded goes
+	// out again; an ordinary repeat does not.
+	half := notify.Message{Event: "monitor.problem_opened", Key: "monitor:p2", Resolvable: true, Title: "db-1: half", Level: "critical", At: clock}
+	for _, end := range []bool{false, true} {
+		half.Resolve = end
+		for i, want := range []int{1, 0, 1} {
+			half.Redelivered = i == 2
+			if keep, _ := mc.Prepare(ctx, []notify.Message{half}); len(keep) != want {
+				t.Errorf("end %v, try %d: %d kept, want %d", end, i, len(keep), want)
+			}
+		}
+	}
+
 	// 7. Plugin uit: zoals voorheen (geen ID, eigen topic, niveau bepaalt).
 	on.Store(false)
 	write("cluster.database_stuck_alarm", db, map[string]any{"hostname": "db2", "reason": "x"})

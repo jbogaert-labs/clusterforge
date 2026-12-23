@@ -5,6 +5,20 @@
 -- form of the id, and the overview looks up the latest events per action and
 -- the queued, running and failed jobs; none of that had an index.
 -- CONCURRENTLY does not block writing events or jobs while the index is built.
+-- An interrupted CONCURRENTLY build leaves an invalid index behind that
+-- IF NOT EXISTS would accept on the next attempt: drop it first.
+-- +goose StatementBegin
+DO $$
+DECLARE idx regclass;
+BEGIN
+    FOR idx IN SELECT i.indexrelid::regclass FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+        WHERE NOT i.indisvalid AND c.relnamespace = current_schema()::regnamespace AND c.relname IN
+            ('jobs_id_text_idx', 'events_action_ts_idx', 'events_node_lifecycle_idx', 'jobs_active_kind_idx', 'jobs_failed_idx') LOOP
+        EXECUTE format('DROP INDEX %s', idx);
+    END LOOP;
+END
+$$;
+-- +goose StatementEnd
 CREATE INDEX CONCURRENTLY IF NOT EXISTS jobs_id_text_idx ON jobs ((id::text));
 CREATE INDEX CONCURRENTLY IF NOT EXISTS events_action_ts_idx ON events (action, ts DESC);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS events_node_lifecycle_idx ON events (subject_id, ts DESC)

@@ -11047,6 +11047,7 @@
 "taak bezig: ": "task running: ",
 "afhankelijk van ": "depends on ",
 "%snode wordt leeggemaakt": "%snode is being drained",
+"item niet van toepassing": "item does not apply",
 "trigger geldt niet meer": "trigger no longer applies",
 "trigger verwijderd": "trigger deleted",
 "aanhalingsteken niet gesloten": "quotation mark not closed",

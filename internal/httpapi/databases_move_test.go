@@ -487,11 +487,11 @@ func sortedCopy(v []string) []string {
 	return out
 }
 
-// TestDatabaseMoveDowngrade: Jonas' oude Galera draait MariaDB 12.2 van
+// TestDatabaseMoveDowngrade: Morgans oude Galera draait MariaDB 12.2 van
 // MariaDB.org, de nieuwe op nc1 tot nc3 de 11.8 van Debian 13. De proef mag,
 // met een waarschuwing; de verhuizing pas na een geslaagde proef met
 // dezelfde versies. Een fout bij de import maakt de proef rood. Zoals bij
-// Jonas luistert MariaDB op 3307, achter een HAProxy op 3306: de
+// Morgan luistert MariaDB op 3307, achter een HAProxy op 3306: de
 // verhuizing leest rechtstreeks van 3307.
 func TestDatabaseMoveDowngrade(t *testing.T) {
 	lab := newGaleraLab(t)

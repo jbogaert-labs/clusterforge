@@ -489,7 +489,7 @@ func (s *Service) Start(ctx context.Context, actor events.Actor, req Request) (s
 	if err := s.ev.Write(ctx, nil, events.Event{
 		Actor: actor, SubjectType: "node", SubjectID: req.NodeID.String(), Action: "pvehost.action_requested", Payload: payload,
 	}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 	s.jobs.Kick()
 	return j, nil

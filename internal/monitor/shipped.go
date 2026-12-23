@@ -16,7 +16,16 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.1"
+const shippedVersion = "4.6"
+
+// serviceIgnoreDefault are the services the port discovery skips by
+// default. Besides system services that hold no fixed port, these open
+// ports that come and go: pvestatd (RPC clients towards NFS storage),
+// docker and containerd (the published ports of containers, which the
+// Compose checks already watch) and cf-agent (commands the agent runs sit
+// in its cgroup). That they still run is watched by the discovery of
+// enabled systemd services and by "Agent meldt zich niet".
+const serviceIgnoreDefault = "^(rpcbind|rpc-statd|systemd-.*|chronyd|chrony|avahi-daemon|cups|cups-browsed|pvestatd|docker|containerd|cf-agent)$"
 
 type shippedTemplate struct {
 	input    TemplateInput
@@ -58,13 +67,14 @@ func shippedTemplates() []shippedTemplate {
 		icmpTemplate(icmp),
 		snmpTemplate(snmp),
 		windowsTemplate(TemplateWindows),
+		etcdTemplate(),
 		{
 			input: TemplateInput{Name: ln, Linked: []string{base},
 				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, certificaten, controles van de apps, Compose-projecten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
 				Macros: []Macro{
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}"),
 					m("{$CF.UNIT.IGNORE}", "^(systemd-.*|getty@.*|serial-getty@.*|console-getty|container-getty@.*|emergency|rescue)\\.service$", "Ingeschakelde systemd-diensten die niet hoeven te draaien (reguliere expressie)"),
-					m("{$CF.SERVICE.IGNORE}", "^(rpcbind|rpc-statd|systemd-.*|chronyd|chrony|avahi-daemon|cups|cups-browsed)$", "Diensten die de dienstenontdekking overslaat (reguliere expressie)"),
+					m("{$CF.SERVICE.IGNORE}", serviceIgnoreDefault, "Diensten die de dienstenontdekking overslaat (reguliere expressie)"),
 					m("{$BACKUP.AGE.MAX}", "36", "Uren zonder back-up van de gast"),
 					m("{$VFS.FS.FULL.DAYS.MIN}", "14", "Dagen tot / vol is in het tempo van de laatste 3 dagen"),
 					m("{$BASELINE.DEV.MAX}", "4", "Standaardafwijkingen boven het gewone niveau voor dit tijdstip"),
@@ -93,6 +103,8 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.faults.list", "Fouten volgens de agent (lijst)", "text", "", "1m"),
 				bi("cf.stuck[processes]", "Vastgelopen processen", "unsigned", "", "1m"),
 				bi("cf.stuck[mounts]", "Koppelpunten die niet antwoorden", "unsigned", "", "1m"),
+				bi("cf.oom.kills", "Processen gestopt wegens geheugentekort, laatste uur", "unsigned", "", "1m"),
+				bi("cf.oom.list", "Processen gestopt wegens geheugentekort: welke", "text", "", "1m"),
 				bi("cf.certs.local.days", "Dagen tot het eerste certificaat op de node verloopt", "float", "d", "1h"),
 				bi("cf.fs.pused.max", "Bezetting volste bestandssysteem", "float", "%", "5m"),
 				bi("cf.fs.pused.max.name", "Volste bestandssysteem", "char", "", "5m"),
@@ -193,6 +205,8 @@ func shippedTemplates() []shippedTemplate {
 					"Processen hangen in de kernel (D-toestand), meestal door netwerkopslag die niet antwoordt.", "Agent meldt zich niet"),
 				trig("Koppelpunt antwoordt niet", "min(/"+ln+"/cf.stuck[mounts],5m)>0", 3,
 					"Een NFS-, CIFS- of FUSE-koppelpunt hangt.", "Agent meldt zich niet"),
+				trig("Proces gestopt wegens geheugentekort (OOM)", "last(/"+ln+"/cf.oom.kills)>0", 3,
+					"De kernel stopte in het laatste uur een proces omdat het geheugen op was: dat van de node, of dat van een container of dienst met een eigen limiet. Het item ernaast zegt welk proces. Geef meer geheugen of zoek wat groeit. Het probleem sluit een uur na de laatste keer."),
 				trig("Certificaat op de node verloopt bijna", "last(/"+ln+"/cf.certs.local.days)>=0 and last(/"+ln+"/cf.certs.local.days)<{$CERT.DAYS.CRIT}", 4, ""),
 				trig("Certificaat op de node verloopt binnenkort", "last(/"+ln+"/cf.certs.local.days)>=0 and last(/"+ln+"/cf.certs.local.days)<{$CERT.DAYS.WARN}", 2, "",
 					"Certificaat op de node verloopt bijna"),
@@ -242,8 +256,8 @@ func shippedTemplates() []shippedTemplate {
 			},
 		},
 		{
-			input: TemplateInput{Name: db,
-				Description: "PostgreSQL (Patroni) of MariaDB (Galera) op een node met de ClusterForge-agent, uit de metingen die de agent al stuurt. Koppel aan de databasenodes of hun rol; de clustertriggers kijken over alle nodes van het cluster.",
+			input: TemplateInput{Name: db, Linked: []string{TemplateEtcd},
+				Description: "PostgreSQL (Patroni) of MariaDB (Galera) op een node met de ClusterForge-agent, uit de metingen die de agent al stuurt. Koppel aan de databasenodes of hun rol; de clustertriggers kijken over alle nodes van het cluster. Brengt ClusterForge etcd mee, voor de etcd van Patroni.",
 				Macros: []Macro{
 					m("{$DB.CONN.PUSED.MAX}", "80", "Open verbindingen in procent van max_connections, 5 minuten lang"),
 					m("{$DB.LAG.MAX}", "30", "Seconden dat een replica achter mag lopen, 5 minuten lang"),
@@ -558,7 +572,7 @@ func shippedTemplates() []shippedTemplate {
 			},
 		},
 		{
-			input: TemplateInput{Name: sm, Description: "De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, en hoe lang een ronde duurt. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan melden de nodes die de wacht houden en de dead man's switch op ntfy dat.",
+			input: TemplateInput{Name: sm, Description: "De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, hoe lang een ronde duurt en welke hosts geen template hebben. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan melden de nodes die de wacht houden en de dead man's switch op ntfy dat.",
 				Macros: []Macro{
 					m("{$CF.MON.DISK.FREE.MIN}", "5368709120", "Minimaal vrije schijf voor VictoriaMetrics en VictoriaLogs, in bytes (5 GiB)"),
 					m("{$CF.MON.NATS.PENDING.MAX}", "1000", "Wachtende NATS-berichten bij een proxy, 5 minuten lang"),
@@ -570,6 +584,8 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.mon.proxy.stat[vm_free]", "Vrije schijf VictoriaMetrics", "unsigned", "B", "5m"),
 				bi("cf.mon.proxy.stat[vl_free]", "Vrije schijf VictoriaLogs", "unsigned", "B", "5m"),
 				bi("cf.mon.engine.round", "Duur van een monitoringronde", "float", "s", "1m"),
+				bi("cf.mon.hosts.untemplated", "Hosts zonder template", "unsigned", "", "5m"),
+				bi("cf.mon.hosts.untemplated.list", "Hosts zonder template: de namen", "text", "", "5m"),
 			},
 			triggers: []TriggerInput{
 				trig("Monitoringproxy meldt zich niet", "max(/"+sm+"/cf.mon.proxy.alive,3m)=0", 3,
@@ -582,6 +598,8 @@ func shippedTemplates() []shippedTemplate {
 					"De proxy krijgt meer controles en logregels dan hij kan verwerken.", "Monitoringproxy meldt zich niet"),
 				trig("Monitoringronde te traag", "min(/"+sm+"/cf.mon.engine.round,5m)>{$CF.MON.ROUND.MAX}", 2,
 					"Rondes duren langer dan de pauze ertussen; alarmen komen later."),
+				trig("Hosts zonder template", "min(/"+sm+"/cf.mon.hosts.untemplated,30m)>0", 2,
+					"Op een of meer hosts is al een half uur geen enkele template van toepassing: ClusterForge controleert er niets. Het item met de namen zegt welke. Koppel een template aan de host, aan zijn cluster of aan zijn soort node; Monitoring → Hosts biedt de standaardtemplates aan."),
 			},
 		},
 	}, appTemplates(ln, db)...)
@@ -621,8 +639,22 @@ func (s *Service) EnsureShipped(ctx context.Context) error {
 		case source != "builtin" || version == shippedVersion:
 			continue
 		}
-		if _, err := s.writeImport(ctx, &p, id); err != nil {
+		created := id == uuid.Nil
+		if id, err = s.writeImport(ctx, &p, id); err != nil {
 			return err
+		}
+		if !created {
+			continue
+		}
+		// A template that is new here starts linked to its kind of node, so
+		// monitoring works without setting anything up. An installation
+		// that already had the template keeps the links it chose.
+		for _, k := range NodeKinds() {
+			if k.Template == t.input.Name {
+				if _, _, err := s.linkKind(ctx, id, k.Kind); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return nil

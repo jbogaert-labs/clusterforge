@@ -1323,7 +1323,7 @@ function LogsModal({
           <p className="text-sm text-slate-500">{tr("common.laden")}</p>
         ) : (
           <pre className="max-h-[60vh] overflow-auto rounded bg-slate-950 p-3 text-xs whitespace-pre-wrap text-slate-100">
-            {text || "(leeg)"}
+            {text || tr("p.logs.leeg")}
           </pre>
         )}
       </div>

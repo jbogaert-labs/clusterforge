@@ -89,7 +89,7 @@ func (s *Service) writeProblem(ctx context.Context, action string, p loggedProbl
 		}
 		e := events.Event{Actor: events.System(), SubjectType: "node", SubjectID: n.NodeID.String(), ClusterID: n.ClusterID, Action: action, Payload: payload}
 		if err := s.ev.Write(ctx, nil, e); err != nil {
-			s.log.Warn("Zabbix-probleem naar het logboek mislukt", "eventid", p.EventID, "err", err)
+			s.log.Warn("writing the Zabbix problem to the audit log failed", "eventid", p.EventID, "err", err)
 		}
 	}
 }

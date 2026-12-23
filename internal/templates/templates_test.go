@@ -313,7 +313,7 @@ func TestRenderCron(t *testing.T) {
 func TestRenderGeneric(t *testing.T) {
 	tpl, _ := Latest("generic")
 	steps, c := render(t, tpl, map[string]any{
-		"vip": "10.0.30.100", "vrid": 62, "auth_pass": "geheim12", "image": "ghcr.io/jonas/app:1.4.2", "port": 8080, "container_port": 3000,
+		"vip": "10.0.30.100", "vrid": 62, "auth_pass": "geheim12", "image": "ghcr.io/morgan/app:1.4.2", "port": 8080, "container_port": 3000,
 		"health_path": "/health",
 	})
 	if got := titles(steps); got != "pakketten: docker.io, keepalived, iputils-arping; bestand /etc/docker/daemon.json; Docker: registry-mirror mirror.gcr.io; service docker; map /etc/cf-app; "+
@@ -324,8 +324,8 @@ func TestRenderGeneric(t *testing.T) {
 	unit := steps[5]
 	for _, want := range []string{
 		"Requires=docker.service",
-		"ExecStartPre=-/usr/bin/docker pull ghcr.io/jonas/app:1.4.2\n",
-		"ExecStart=/usr/bin/docker run --rm --name cf-app --env-file /etc/cf-app/app.env -p 8080:3000 ghcr.io/jonas/app:1.4.2\n",
+		"ExecStartPre=-/usr/bin/docker pull ghcr.io/morgan/app:1.4.2\n",
+		"ExecStart=/usr/bin/docker run --rm --name cf-app --env-file /etc/cf-app/app.env -p 8080:3000 ghcr.io/morgan/app:1.4.2\n",
 		"Restart=always",
 		"WantedBy=multi-user.target",
 	} {
@@ -379,7 +379,7 @@ func TestRenderGeneric(t *testing.T) {
 			t.Errorf("%v aanvaard: %v", bad, err)
 		}
 	}
-	for _, good := range []string{"nginx", "registry.local:5000/team/app:v2", "ghcr.io/jonas/app@sha256:" + strings.Repeat("ab", 32)} {
+	for _, good := range []string{"nginx", "registry.local:5000/team/app:v2", "ghcr.io/morgan/app@sha256:" + strings.Repeat("ab", 32)} {
 		if _, err := tpl.Validate(map[string]any{"vip": "10.0.30.100", "image": good}); err != nil {
 			t.Errorf("%s geweigerd: %v", good, err)
 		}

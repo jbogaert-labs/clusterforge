@@ -105,7 +105,7 @@ func (p migrationPlanView) finding(code string) string {
 }
 
 // TestDatabaseMigrationTrial is de acceptatie van mijlpaal 8 van fase 5:
-// Jonas' oude databaseserver db1 met MariaDB 10.11 en de database van
+// Morgans oude databaseserver db1 met MariaDB 10.11 en de database van
 // Nextcloud, en het nieuwe Galera-cluster op nc1 tot nc3. Het plan toont
 // grootte, versies, wie de database gebruikt en wat Galera anders doet; de
 // proef haalt een kopie op terwijl de app doorwerkt, telt, meet en ruimt

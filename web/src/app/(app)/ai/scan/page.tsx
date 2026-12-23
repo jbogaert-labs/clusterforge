@@ -12,7 +12,7 @@ import { auditTimeFmt } from "@/lib/audit";
 import { useIsAdmin } from "@/lib/inventory";
 import { tr } from "@/lib/tr";
 
-// De AI-scan (plugin ai, Jonas 7/12): het lokale model leest de hele
+// De AI-scan (plugin ai): het lokale model leest de hele
 // toestand van ClusterForge (clusters, agents, alarmen, logs, versies),
 // weegt de impact en stelt fixes voor. Een fix gebeurt pas als een
 // beheerder ze bevestigt.

@@ -123,6 +123,9 @@ type itemReader struct {
 	// runArgvEnvIn. lookPath finds an interpreter; nil is exec.LookPath.
 	runIn    func(ctx context.Context, user string, argv, env []string, stdin io.Reader, out io.Writer) (int, error)
 	lookPath func(string) (string, error)
+	// ensureUser makes the script user when it is missing and reports
+	// whether it is there; nil is ensureScriptUser.
+	ensureUser func() bool
 
 	// seaweed keeps the last round trip through the storage between
 	// requests.

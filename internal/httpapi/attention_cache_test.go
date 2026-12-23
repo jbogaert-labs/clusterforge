@@ -81,9 +81,9 @@ func TestAttentionTimer(t *testing.T) {
 func TestAttentionCached(t *testing.T) {
 	e := newTestEnv(t)
 	e.api.attnTTL = time.Minute
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleViewer)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleViewer)
 	c := e.client()
-	c.login("jonas", "een-lang-wachtwoord", "")
+	c.login("morgan", "een-lang-wachtwoord", "")
 
 	ids := func() map[string]bool {
 		var a struct {

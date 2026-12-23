@@ -344,6 +344,181 @@ func TestServiceFlow(t *testing.T) {
 	if n, _ := s.Node(ctx, b); n.ApplyRunning || !n.Pending {
 		t.Errorf("niet beheerde node: %+v", n)
 	}
+
+	// Remove: the removal script runs, the templates per application are
+	// forgotten and automatic apply leaves the node alone from then on.
+	if _, err := pool.Exec(ctx, `INSERT INTO zabbix_packs (key) VALUES ('media')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO zabbix_pack_nodes (pack_key, node_id, agent) VALUES ('media', $1, true)`, a); err != nil {
+		t.Fatal(err)
+	}
+	wait(a) // the new host metadata is still being applied there
+	if _, err := s.Remove(ctx, events.System(), a); err != nil {
+		t.Fatal(err)
+	}
+	deadline = time.Now().Add(10 * time.Second)
+	var na2 Node
+	for {
+		na2, _ = s.Node(ctx, a)
+		if na2.RemovedAt != nil && !na2.RemoveRunning {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("niet verwijderd: %+v", na2)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	bus.mu.Lock()
+	removeScript := bus.scripts[a]
+	bus.mu.Unlock()
+	if removeScript != RemoveScript() {
+		t.Error("the removal ran another script")
+	}
+	if na2.Managed || na2.AppliedAt != nil || na2.Pending || !na2.RemoveRequested || na2.RemoveError != "" {
+		t.Errorf("after removal: %+v", na2)
+	}
+	var packRows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM zabbix_pack_nodes WHERE node_id = $1`, a).Scan(&packRows); err != nil || packRows != 0 {
+		t.Errorf("template rows left: %d %v", packRows, err)
+	}
+	// Automatic apply, also with everything changed, never puts it back.
+	if _, err := s.Rotate(ctx, events.System(), a); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := s.Node(ctx, a); n.ApplyRunning || n.Pending {
+		t.Errorf("automatic apply after removal: %+v", n)
+	}
+	if _, err := s.Apply(ctx, events.System(), a); err == nil {
+		t.Error("a system apply undid the removal")
+	}
+	// Applying by hand puts the agent back.
+	var user uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash, role) VALUES ('jonas', 'x', 'admin') RETURNING id`).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(ctx, events.User(user), a); err != nil {
+		t.Fatal(err)
+	}
+	if n := wait(a); n.RemoveRequested || !n.Managed {
+		t.Errorf("after applying by hand: %+v", n)
+	}
+}
+
+// TestRemoveScript runs the removal script against a fake root with stub
+// commands: on a plain node everything of Zabbix goes, on a node with a
+// Zabbix server only the agent.
+func TestRemoveScript(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("geen bash")
+	}
+	stubs := map[string]string{
+		"systemctl": `echo "systemctl $*" >> "$ROOT/log"; [ "$1" != is-active ]`,
+		"apt-get": `echo "apt-get $*" >> "$ROOT/log"
+if [ "$1" = purge ]; then
+  for p in "$@"; do grep -v "^$p " "$ROOT/dpkg" > "$ROOT/dpkg.new" || true; mv "$ROOT/dpkg.new" "$ROOT/dpkg"; done
+fi`,
+		"dpkg-query": `fmt=""; pats=()
+for a in "$@"; do case "$a" in -W) ;; -f=*) fmt="$a" ;; *) pats+=("$a") ;; esac; done
+while read -r pkg st; do
+  for p in "${pats[@]}"; do
+    if [[ $pkg == $p ]]; then
+      if [[ $fmt == *Package* ]]; then echo "$pkg $st"; else echo "$st"; fi
+    fi
+  done
+done < "$ROOT/dpkg"`,
+		"id":       `[ -e "$ROOT/user" ] || exit 1; if [ "$1" = -nG ]; then cat "$ROOT/user"; fi`,
+		"gpasswd":  `echo "gpasswd $*" >> "$ROOT/log"; echo zabbix > "$ROOT/user"`,
+		"userdel":  `echo "userdel $*" >> "$ROOT/log"; rm -f "$ROOT/user"`,
+		"groupdel": `echo "groupdel $*" >> "$ROOT/log"`,
+		"pgrep":    `exit 1`,
+		"getent":   `exit 1`,
+	}
+	for name, tc := range map[string]struct {
+		dpkg       string
+		keepServer bool
+	}{
+		"plain node":    {dpkg: "zabbix-agent2 ii\nzabbix-agent2-plugin-postgresql ii\nzabbix-release ii\nnginx ii\n"},
+		"zabbix server": {dpkg: "zabbix-agent2 ii\nzabbix-server-pgsql ii\nzabbix-release ii\n", keepServer: true},
+	} {
+		root := t.TempDir()
+		bin := filepath.Join(root, "bin")
+		for _, d := range []string{"bin", "etc/systemd/system", "etc/zabbix/zabbix_agent2.d", "etc/zabbix/scripts/media", "etc/zabbix/cf-zbx",
+			"var/lib/clusterforge-zbx/stage", "etc/apt/sources.list.d", "etc/apt/trusted.gpg.d"} {
+			if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for f, c := range map[string]string{
+			"etc/systemd/system/cf-zbx-media.timer": "", "etc/systemd/system/cf-zbx-media.service": "",
+			"etc/systemd/system/clusterforge-zbx.timer": "", "etc/systemd/system/nginx.service": "",
+			"etc/zabbix/zabbix_agent2.conf": "", "etc/zabbix/zabbix_agent2.psk": "", "etc/zabbix/zabbix_server.conf": "",
+			"etc/apt/sources.list.d/zabbix.list": "", "etc/apt/sources.list.d/debian.sources": "",
+			"etc/apt/trusted.gpg.d/zabbix-official-repo.gpg": "", "user": "zabbix docker",
+		} {
+			if err := os.WriteFile(filepath.Join(root, f), []byte(c), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(root, "dpkg"), []byte(strings.ReplaceAll(tc.dpkg, `\n`, "\n")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for n, body := range stubs {
+			if err := os.WriteFile(filepath.Join(bin, n), []byte("#!/bin/bash\n"+body+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		script := RemoveScript()
+		for _, dir := range []string{"/etc/", "/var/", "/usr/share/", "/run/"} {
+			script = strings.ReplaceAll(script, " "+dir, " "+root+dir)
+			script = strings.ReplaceAll(script, "\""+dir, "\""+root+dir)
+			script = strings.ReplaceAll(script, "("+dir, "("+root+dir)
+		}
+		f := filepath.Join(root, "remove.sh")
+		if err := os.WriteFile(f, []byte(script), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("bash", f)
+		cmd.Env = append(os.Environ(), "ROOT="+root, "PATH="+bin+":"+os.Getenv("PATH"))
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", name, err, out)
+		}
+		exists := func(p string) bool { _, err := os.Stat(filepath.Join(root, p)); return err == nil }
+		logb, _ := os.ReadFile(filepath.Join(root, "log"))
+		log := string(logb)
+		for _, gone := range []string{"etc/systemd/system/cf-zbx-media.timer", "etc/systemd/system/cf-zbx-media.service",
+			"etc/systemd/system/clusterforge-zbx.timer", "etc/zabbix/scripts", "etc/zabbix/cf-zbx", "var/lib/clusterforge-zbx",
+			"etc/zabbix/zabbix_agent2.conf", "etc/zabbix/zabbix_agent2.psk"} {
+			if exists(gone) {
+				t.Errorf("%s: %s still there", name, gone)
+			}
+		}
+		if !exists("etc/systemd/system/nginx.service") || !exists("etc/apt/sources.list.d/debian.sources") {
+			t.Errorf("%s: removed something that is not Zabbix", name)
+		}
+		if !strings.Contains(log, "systemctl disable --now cf-zbx-media.timer") || !strings.Contains(log, "systemctl disable --now zabbix-agent2") ||
+			!strings.Contains(log, "gpasswd -d zabbix docker") {
+			t.Errorf("%s: log\n%s", name, log)
+		}
+		if tc.keepServer {
+			if !exists("etc/zabbix/zabbix_server.conf") || !exists("etc/apt/sources.list.d/zabbix.list") || strings.Contains(log, "userdel") ||
+				strings.Contains(log, "zabbix-release") || !strings.Contains(log, "apt-get purge -y -o DPkg::Lock::Timeout=600 zabbix-agent2\n") {
+				t.Errorf("%s: server parts touched\n%s\n%s", name, log, out)
+			}
+			continue
+		}
+		if exists("etc/zabbix") || exists("etc/apt/sources.list.d/zabbix.list") || exists("etc/apt/trusted.gpg.d/zabbix-official-repo.gpg") || exists("user") {
+			t.Errorf("%s: Zabbix left behind\n%s", name, out)
+		}
+		if !strings.Contains(log, "apt-get purge -y -o DPkg::Lock::Timeout=600 zabbix-agent2 zabbix-agent2-plugin-postgresql zabbix-release") ||
+			strings.Contains(log, "nginx") {
+			t.Errorf("%s: purge\n%s", name, log)
+		}
+	}
 }
 
 // Het script leest /etc/os-release, dat zelf VERSION zet ("13 (trixie)"):

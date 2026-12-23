@@ -10,7 +10,7 @@ import { useLocale, useT, tr } from "@/lib/i18n";
 import { call } from "@/lib/replace";
 import { fmtLocale } from "@/lib/tr";
 
-// ModLab op één host (plugin modlab, Jonas 13/12): per ModLab-cluster de
+// ModLab op één host (plugin modlab): per ModLab-cluster de
 // geheimen van de .env. Een waarde gaat er alleen in: terug komen de naam en
 // de laatste 4 tekens. Volgt internal/modlab.
 

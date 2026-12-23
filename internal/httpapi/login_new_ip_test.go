@@ -128,8 +128,8 @@ func TestWeekReportLoginBlocks(t *testing.T) {
 	e, _ := adminClient(t)
 	ctx := context.Background()
 	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload) VALUES
-		('system', 'auth', 'login', 'auth.login_blocked', '{"kind": "user", "key": "jonas"}'),
-		('system', 'auth', 'login', 'auth.login_blocked', '{"kind": "user", "key": "jonas"}'),
+		('system', 'auth', 'login', 'auth.login_blocked', '{"kind": "user", "key": "morgan"}'),
+		('system', 'auth', 'login', 'auth.login_blocked', '{"kind": "user", "key": "morgan"}'),
 		('system', 'auth', 'login', 'auth.login_blocked', '{"kind": "ip", "key": "203.0.113.9"}')`); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestWeekReportLoginBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := out.LoginBlocks
-	if b.Total != 3 || b.ByUser != 2 || b.ByIP != 1 || len(b.Top) != 2 || b.Top[0].Key != "jonas" || b.Top[0].Count != 2 {
+	if b.Total != 3 || b.ByUser != 2 || b.ByIP != 1 || len(b.Top) != 2 || b.Top[0].Key != "morgan" || b.Top[0].Count != 2 {
 		t.Fatalf("%+v", b)
 	}
 	csv := string(weekReportCSV(out, time.Local))

@@ -6,7 +6,7 @@ import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { tr, fmtLocale } from "@/lib/tr";
 
-// Plugin veiligheidskopie (Jonas 7/12): bij Bijwerken de vinkjes Snapshot
+// Plugin veiligheidskopie: bij Bijwerken de vinkjes Snapshot
 // vooraf en Dump vooraf, standaard aan bij een update die de database kan
 // migreren, en de kopieën die eerder genomen zijn met hoe je terugzet.
 

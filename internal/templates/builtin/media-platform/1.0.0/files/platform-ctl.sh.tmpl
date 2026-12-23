@@ -313,9 +313,22 @@ limits_note() {
 # Virusscan (platform-plugin virusscan, docs/virusscan.md): clamd van Debian op elke node,
 # met VIRUSSCAN=aan in platform.env. Alleen bereikbaar voor de containers: TCP 3310 op lo en
 # op docker0, waar de app hem vindt als "clamav" (extra_hosts host-gateway in
-# platform-cluster.yaml). Geheugen begrensd op 1,5 GB (de definities nemen ±1 GB).
+# platform-cluster.yaml).
+# - Debian start clamd via clamav-daemon.socket: de poorten staan daarom in een
+#   drop-in van de socket, met het adres dat docker0 nu echt heeft (niet altijd
+#   het standaardadres van Docker). De timer cf-clamd-volg kijkt elke 5 minuten of dat adres
+#   veranderde en zet de socket dan opnieuw (virusscan --volg).
+# - Geheugen: de definities nemen ±1 GB, maar bij het herladen houdt clamd de
+#   oude en de nieuwe even samen vast (gemeten 2,0 GB). Met 1,5 GB werd clamd
+#   daar afgeschoten; nu 3 GB, en valt hij toch uit, dan start systemd hem
+#   opnieuw (Restart=on-failure).
+# - Handmatige drop-ins van vóór deze versie (zz-geheugen-herladen.conf,
+#   zz-docker-adres.conf) gaan weg zodra ClusterForge hetzelfde zelf goed zet.
 CLAMD_CONF=/etc/clamav/clamd.conf
 CLAMD_UNIT=/etc/systemd/system/clamav-daemon.service.d/clusterforge.conf
+CLAMD_SOCK=/etc/systemd/system/clamav-daemon.socket.d/clusterforge-tcp.conf
+CLAMD_OUD="/etc/systemd/system/clamav-daemon.service.d/zz-geheugen-herladen.conf /etc/systemd/system/clamav-daemon.socket.d/zz-docker-adres.conf"
+CLAMD_DEFS=/var/lib/clamav
 virusscan_on() { [ "$(env_get VIRUSSCAN)" = aan ]; }
 docker0_ip() { ip -4 -o addr show docker0 2>/dev/null | awk '{ sub(/\/.*/, "", $4); print $4; exit }'; }
 clamd_regels() {
@@ -326,21 +339,86 @@ clamd_regels() {
   echo "MaxFileSize 110M"
   echo "MaxScanSize 400M"
 }
-clamd_unit() { printf '[Service]\nMemoryMax=1536M\nMemorySwapMax=0\n'; }
+clamd_unit() { printf '[Service]\nMemoryMax=3G\nMemorySwapMax=0\nRestart=on-failure\nRestartSec=10s\n'; }
+# clamd_socket: een lege ListenStream= wist alle eerdere poorten, ook die van
+# een oudere drop-in met een vast docker0-adres; daarom staat de Unix-socket
+# van Debian er opnieuw bij. FreeBind laat de socket ook starten als docker0
+# er bij het opstarten nog niet is.
+clamd_socket() {
+  printf '[Socket]\nListenStream=\nListenStream=/run/clamav/clamd.ctl\nListenStream=127.0.0.1:3310\n'
+  if [ -n "$(docker0_ip)" ]; then printf 'ListenStream=%s:3310\n' "$(docker0_ip)"; fi
+  printf 'FreeBind=true\n'
+}
+# clamd_goed: de drop-ins en clamd.conf staan zoals ClusterForge ze wil.
+clamd_goed() {
+  [ -f "$CLAMD_CONF" ] && [ "$(cat "$CLAMD_UNIT" 2>/dev/null)" = "$(clamd_unit)" ] &&
+    [ "$(cat "$CLAMD_SOCK" 2>/dev/null)" = "$(clamd_socket)" ] || return 1
+  clamd_regels | while read -r regel; do grep -qxF "$regel" "$CLAMD_CONF" || exit 1; done
+}
+clamd_oud_weg() { for f in $CLAMD_OUD; do [ -e "$f" ] && return 1; done; return 0; }
+# clamd_ping <adres>: clamd antwoordt PONG op zPING (10 s).
+clamd_ping() {
+  command -v bash >/dev/null 2>&1 || return 1
+  timeout 10 bash -c 'exec 3<>"/dev/tcp/$1/3310" && printf "zPING\0" >&3 && IFS= read -r -d "" r <&3 && [ "$r" = PONG ]' _ "$1" 2>/dev/null
+}
+# clamd_zet schrijft drop-ins en clamd.conf; geeft 0 als er iets veranderde.
+clamd_zet() {
+  oud_unit=$(cat "$CLAMD_UNIT" 2>/dev/null); oud_sock=$(cat "$CLAMD_SOCK" 2>/dev/null); oud_conf=$(cat "$CLAMD_CONF" 2>/dev/null)
+  mkdir -p "$(dirname "$CLAMD_UNIT")" "$(dirname "$CLAMD_SOCK")"
+  clamd_unit > "$CLAMD_UNIT"
+  clamd_socket > "$CLAMD_SOCK"
+  tmp=$(mktemp) || fail "tijdelijk bestand"
+  grep -vE '^(TCPSocket|TCPAddr|StreamMaxLength|MaxFileSize|MaxScanSize)[[:space:]]' "$CLAMD_CONF" > "$tmp" 2>/dev/null || true
+  clamd_regels >> "$tmp"
+  install -m 0644 "$tmp" "$CLAMD_CONF" && rm -f "$tmp"
+  veranderd=1
+  [ "$oud_unit" = "$(cat "$CLAMD_UNIT")" ] && [ "$oud_sock" = "$(cat "$CLAMD_SOCK")" ] && [ "$oud_conf" = "$(cat "$CLAMD_CONF")" ] || veranderd=0
+  # De handmatige drop-ins pas weg nu de eigen instellingen er staan.
+  if clamd_goed; then
+    for f in $CLAMD_OUD; do
+      if [ -e "$f" ]; then rm -f "$f"; echo "Virusscan: handmatige drop-in $f weg (ClusterForge zet dit nu zelf)"; veranderd=0; fi
+    done
+  fi
+  return $veranderd
+}
+# clamd_herstart: socket en daemon opnieuw, zodat de nieuwe poorten en grenzen
+# gelden. Eerst de daemon stoppen: die houdt de oude poorten vast.
+clamd_herstart() {
+  systemctl daemon-reload
+  if ls "$CLAMD_DEFS"/*.c[lv]d >/dev/null 2>&1; then
+    systemctl stop clamav-daemon.service >/dev/null 2>&1 || true
+    systemctl restart clamav-daemon.socket || echo "Let op: clamav-daemon.socket start niet (journalctl -u clamav-daemon.socket)" >&2
+    systemctl start clamav-daemon.service || echo "Let op: clamav-daemon start niet (journalctl -u clamav-daemon)" >&2
+  else
+    systemctl restart clamav-daemon.socket >/dev/null 2>&1 || true
+    echo "Virusscan: clamd start zodra freshclam de definities heeft (enkele minuten)"
+  fi
+}
 virusscan() {
   if [ "${1:-}" = --check ]; then
     if ! virusscan_on; then
       ! systemctl is-enabled --quiet clamav-daemon 2>/dev/null
       return $?
     fi
-    [ -f "$CLAMD_CONF" ] && [ "$(cat "$CLAMD_UNIT" 2>/dev/null)" = "$(clamd_unit)" ] || return 1
-    clamd_regels | while read -r regel; do grep -qxF "$regel" "$CLAMD_CONF" || exit 1; done || return 1
-    systemctl is-enabled --quiet clamav-daemon && systemctl is-enabled --quiet clamav-freshclam
+    clamd_goed && clamd_oud_weg || return 1
+    systemctl is-enabled --quiet clamav-daemon && systemctl is-enabled --quiet clamav-freshclam &&
+      systemctl is-enabled --quiet cf-clamd-volg.timer
     return $?
+  fi
+  if [ "${1:-}" = --volg ]; then
+    # Van de timer cf-clamd-volg: alleen iets doen als docker0 (of iets
+    # anders) veranderde.
+    virusscan_on || return 0
+    command -v clamd >/dev/null 2>&1 || return 0
+    if clamd_zet; then
+      echo "Virusscan: instellingen bijgewerkt (docker0 $(docker0_ip || true)); clamd opnieuw"
+      clamd_herstart
+    fi
+    return 0
   fi
   if ! virusscan_on; then
     # Uit: stoppen, niets wissen (de definities blijven voor een volgende keer).
-    for u in clamav-daemon clamav-freshclam; do
+    for u in clamav-daemon clamav-freshclam cf-clamd-volg.timer; do
       systemctl disable --now "$u" >/dev/null 2>&1 || true
     done
     echo "Virusscan: uit"
@@ -349,21 +427,12 @@ virusscan() {
   if ! command -v clamd >/dev/null 2>&1; then
     DEBIAN_FRONTEND=noninteractive apt-get install -y clamav-daemon clamav-freshclam || fail "clamav-daemon installeren"
   fi
-  mkdir -p "$(dirname "$CLAMD_UNIT")"
-  clamd_unit > "$CLAMD_UNIT"
-  tmp=$(mktemp) || fail "tijdelijk bestand"
-  grep -vE '^(TCPSocket|TCPAddr|StreamMaxLength|MaxFileSize|MaxScanSize)[[:space:]]' "$CLAMD_CONF" > "$tmp" || true
-  clamd_regels >> "$tmp"
-  install -m 0644 "$tmp" "$CLAMD_CONF" && rm -f "$tmp"
+  clamd_zet || true
   systemctl daemon-reload
   systemctl enable --now clamav-freshclam || fail "clamav-freshclam starten"
   systemctl enable clamav-daemon || fail "clamav-daemon aanzetten"
-  # Zonder definities start clamd niet; freshclam haalt ze nu op en clamd volgt dan.
-  if ls /var/lib/clamav/*.c[lv]d >/dev/null 2>&1; then
-    systemctl restart clamav-daemon || echo "Let op: clamav-daemon start niet (journalctl -u clamav-daemon)" >&2
-  else
-    echo "Virusscan: clamd start zodra freshclam de definities heeft (enkele minuten)"
-  fi
+  systemctl enable --now cf-clamd-volg.timer || echo "Let op: cf-clamd-volg.timer start niet" >&2
+  clamd_herstart
   echo "Virusscan: aan (clamd op poort 3310, voor de app als clamav)"
 }
 # De printserver (plugin printserver, 13/12): het image cf-printserver:local uit
@@ -849,7 +918,7 @@ turn_koppel() {
 
 # De browser (8/12, browser-ctl.sh): eigen adres, adres van de container,
 # gebruiker en wachtwoord in de plugin Browser (Chromium) van het platform
-# (setting 'plugins', chromium.options). Aan of uit zetten doet Jonas daar
+# (setting 'plugins', chromium.options). Aan of uit zetten doet de beheerder daar
 # zelf; de andere instellingen blijven.
 browser_koppel() {
   benv=/etc/clusterforge/browser.env
@@ -2163,6 +2232,18 @@ status() {
     av=$(curl -fsS --max-time 3 "$au/api/version" 2>/dev/null | sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p')
     chk ollama "Ollama voor de AI-assistent" "$([ -n "$av" ] && echo 1 || echo 0)" amber \
       "$([ -n "$av" ] && echo "$au bereikbaar (versie $av)" || echo "$au niet bereikbaar vanaf deze node: Ollama luistert niet op het netwerk, of een firewall (ClusterForge, Firewall, Toegang tot Ollama)")"
+  fi
+  # Virusscan: clamd moet op elke node antwoorden (de app kan overal draaien).
+  if virusscan_on; then
+    if ! ls "$CLAMD_DEFS"/*.c[lv]d >/dev/null 2>&1; then
+      chk clamd "Virusscan (clamd)" 0 amber "nog geen definities: freshclam haalt ze op"
+    elif ! clamd_ping 127.0.0.1; then
+      chk clamd "Virusscan (clamd)" 0 red "clamd antwoordt niet op 127.0.0.1:3310 ($(systemctl is-active clamav-daemon 2>/dev/null)); uploads worden niet gescand (journalctl -u clamav-daemon)"
+    elif d0=$(docker0_ip) && [ -n "$d0" ] && ! clamd_ping "$d0"; then
+      chk clamd "Virusscan (clamd)" 0 red "clamd antwoordt niet op docker0 ($d0:3310), dus niet voor de app; platform-ctl.sh virusscan --volg"
+    else
+      chk clamd "Virusscan (clamd)" 1 red "antwoordt"
+    fi
   fi
   sw=0; systemctl is-active --quiet cf-seaweedfs && sw=1
   chk seaweedfs "SeaweedFS (master, volume, filer)" "$sw" red "$(systemctl is-active cf-seaweedfs 2>/dev/null)"

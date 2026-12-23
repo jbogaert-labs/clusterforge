@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // Step 8 of the monitoring plan: cluster triggers and suppression with the
@@ -78,13 +79,16 @@ type evalRound struct {
 	mutes   muteSet
 	open    map[problemKey]openProblem
 	seen    map[problemKey]bool
+	// closed: problems closed while their trigger still fired.
+	closed  map[problemKey]bool
 	pending []pendingOpen
 	// jobs: running job title per node and per cluster.
 	jobs map[uuid.UUID]string
 	// maint: the maintenance windows that are on.
 	maint []Maintenance
-	// clusterOpen: per cluster, per template, the open cluster problem.
-	clusterOpen map[uuid.UUID]map[uuid.UUID]string
+	// clusterOpen: per cluster, per template, the most severe open cluster
+	// problem.
+	clusterOpen map[uuid.UUID]map[uuid.UUID]clusterProblem
 	quiet       map[string]*Expr
 	clusters    []clusterSubject
 	clustersSet bool
@@ -263,9 +267,26 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 	if h.isCluster {
 		hist = func(string) ([]Sample, bool) { return nil, false }
 	} else {
-		hist = s.historyOf(h.id)
+		hist = s.itemHistory(r.cfg, h)
+	}
+	// notHere: the last expression has a nodata() on an item that does not
+	// apply to this host.
+	notHere := false
+	na := func(key string) bool {
+		s.eng.mu.Lock()
+		defer s.eng.mu.Unlock()
+		notHere = notHere || s.eng.na[itemRef{h.id, key}]
+		return s.eng.na[itemRef{h.id, key}]
 	}
 	macros := func(name, c string) (string, bool) { return r.cfg.macro(h, name, c) }
+	// After a maintenance window without data collection the host starts
+	// over: nodata() and windows count from its end, not from before.
+	started := r.started
+	s.eng.mu.Lock()
+	if t := s.eng.collectFrom[h.id]; t.After(started) {
+		started = t
+	}
+	s.eng.mu.Unlock()
 	// State per trigger name for dependencies, within this host.
 	state := map[string]bool{}
 	// Triggers without dependencies first, so a dependency is known.
@@ -283,21 +304,29 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		k := problemKey{t.id, h.id}
 		r.seen[k] = true
 		p, isOpen := r.open[k]
-		fired, last, known := t.expr.EvalEach(now, r.started, hist, st.each, macros)
+		notHere = false
+		fired, last, known := t.expr.EvalEach(now, started, hist, st.each, na, macros)
+		if !known && isOpen && notHere {
+			// It alerted about missing data before the item turned out not to
+			// apply; nothing else would ever close it.
+			if err := s.resolveProblem(ctx, p, h, "item niet van toepassing"); err != nil {
+				return err
+			}
+			state[t.name] = false
+			continue
+		}
 		if !known {
 			state[t.name] = isOpen
 			if isOpen && h.isCluster {
-				r.markCluster(h, t, p.name)
+				r.markCluster(h, t, p.name, p.severity)
 			}
 			continue
 		}
 		if !isOpen {
-			s.eng.mu.Lock()
-			wasClosed := s.eng.closed[k]
-			if !fired {
-				delete(s.eng.closed, k)
+			wasClosed := r.closed[k]
+			if wasClosed && !fired {
+				s.clearClosed(ctx, k)
 			}
-			s.eng.mu.Unlock()
 			state[t.name] = false
 			if !fired || wasClosed {
 				continue
@@ -306,14 +335,14 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 			r.pending = append(r.pending, pendingOpen{h: h, t: t, severity: r.severity(h, t), last: last, suppressed: suppressed})
 			state[t.name] = true
 			if h.isCluster {
-				r.markCluster(h, t, problemName(r.cfg, h, t))
+				r.markCluster(h, t, problemName(r.cfg, h, t), r.severity(h, t))
 			}
 			continue
 		}
 		// Open: does it recover?
 		recovered := !fired
 		if t.recovery != nil {
-			rec, _, ok := t.recovery.EvalEach(now, r.started, hist, st.each, macros)
+			rec, _, ok := t.recovery.EvalEach(now, started, hist, st.each, na, macros)
 			recovered = ok && rec
 		}
 		if recovered {
@@ -325,16 +354,16 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		}
 		state[t.name] = true
 		if h.isCluster {
-			r.markCluster(h, t, p.name)
+			r.markCluster(h, t, p.name, p.severity)
 		}
 		// Open and unchanged for too long: close it, with the reason.
 		if r.set.AutocloseDays > 0 && now.Sub(p.valueChanged) > time.Duration(r.set.AutocloseDays)*24*time.Hour {
+			if err := markClosed(ctx, s.pool, k); err != nil {
+				return err
+			}
 			if err := s.closeProblem(ctx, p, h, fmt.Sprintf("vanzelf gesloten na %d dagen zonder verandering", r.set.AutocloseDays)); err != nil {
 				return err
 			}
-			s.eng.mu.Lock()
-			s.eng.closed[k] = true
-			s.eng.mu.Unlock()
 			continue
 		}
 		// Suppressed by a job, maintenance or a quiet window that is over,
@@ -370,10 +399,8 @@ func (r *evalRound) suppression(h *engHost, t *engTrigger, state map[string]bool
 	if why := reason(); why != "" {
 		return why
 	}
-	if !h.isCluster && h.clusterID != nil && t.templateID != nil {
-		if name := r.clusterOpen[*h.clusterID][*t.templateID]; name != "" {
-			return suppressCluster + name
-		}
+	if name := r.coveringCluster(h, t); name != "" {
+		return suppressCluster + name
 	}
 	if why := r.mutes.reason(t.id, h); why != "" {
 		return why
@@ -404,35 +431,59 @@ func liftable(suppressed string) string {
 // stillSuppressed says whether the context of a suppression still holds.
 func (r *evalRound) stillSuppressed(h *engHost, t *engTrigger, suppressed, reason string) bool {
 	if strings.HasPrefix(suppressed, suppressCluster) {
-		return h.clusterID != nil && t.templateID != nil && r.clusterOpen[*h.clusterID][*t.templateID] != ""
+		return r.coveringCluster(h, t) != ""
 	}
 	return reason != ""
 }
 
-func (r *evalRound) markCluster(h *engHost, t *engTrigger, name string) {
+// clusterProblem is an open cluster problem that may stand in for the
+// node problems of the same template.
+type clusterProblem struct {
+	name     string
+	severity int
+}
+
+func (r *evalRound) markCluster(h *engHost, t *engTrigger, name string, severity int) {
 	if t.templateID == nil {
 		return
 	}
 	m := r.clusterOpen[h.id]
 	if m == nil {
-		m = map[uuid.UUID]string{}
+		m = map[uuid.UUID]clusterProblem{}
 		r.clusterOpen[h.id] = m
 	}
-	if m[*t.templateID] == "" {
-		m[*t.templateID] = name
+	if cur, ok := m[*t.templateID]; !ok || severity > cur.severity {
+		m[*t.templateID] = clusterProblem{name: name, severity: severity}
 	}
+}
+
+// coveringCluster gives the name of the open cluster problem that stands in
+// for a problem of t on node h, or "". A cluster problem only stands in for
+// node problems that are at most as severe: a warning such as "back-ups too
+// old" must not silence a high node problem of the same template. Explicit
+// dependencies (t.dependsOn) are handled apart and always suppress.
+func (r *evalRound) coveringCluster(h *engHost, t *engTrigger) string {
+	if h.isCluster || h.clusterID == nil || t.templateID == nil {
+		return ""
+	}
+	cp, ok := r.clusterOpen[*h.clusterID][*t.templateID]
+	if !ok || cp.severity < r.severity(h, t) {
+		return ""
+	}
+	return cp.name
 }
 
 // unsuppress lifts a suppression whose context is over and alerts. why is
 // the text of the alert; "" gives "nog steeds na" and the context.
 func (s *Service) unsuppress(ctx context.Context, p openProblem, h *engHost, last, why string) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE mon_problems SET suppressed = '' WHERE id = $1 AND resolved_at IS NULL`, p.id)
-	if err != nil || tag.RowsAffected() == 0 {
-		return err
-	}
 	if why == "" {
 		why = "nog steeds na " + strings.TrimSpace(p.suppressed[strings.Index(p.suppressed, ":")+1:])
 	}
-	s.problemEvent(ctx, EventProblemOpened, p.id, h, p.name, p.severity, last, "", why)
-	return nil
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE mon_problems SET suppressed = '' WHERE id = $1 AND resolved_at IS NULL`, p.id)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		return s.problemEvent(ctx, tx, EventProblemOpened, p.id, h, p.name, p.severity, last, "", why)
+	})
 }

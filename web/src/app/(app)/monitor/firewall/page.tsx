@@ -159,6 +159,9 @@ export default function MonitorFirewallPage() {
       <QueryState q={q}>
         {v && (
           <>
+            {v.no_store && (
+              <Alert kind="info">{tr("p.monitor.logs_no_store")}</Alert>
+            )}
             {v.errors.length > 0 && (
               <Alert>
                 {tr("p.monitor.fw_proxy_errors")} {v.errors.join("; ")}

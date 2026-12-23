@@ -1,0 +1,49 @@
+# Monitoringtemplates
+
+ClusterForge levert monitoringtemplates mee voor wat het uitrolt en beheert. Een template meet pas iets als hij op een host van toepassing is.
+
+## Waar een template voor geldt
+
+Met **Koppelen** op een template geldt hij voor een van deze:
+
+| Koppelen aan | Geldt voor |
+| --- | --- |
+| Alle nodes van een soort | elke node van die soort, ook een die later bijkomt |
+| Alle nodes van een cluster | de nodes van één cluster |
+| Alle nodes met een rol | de nodes met die rol in hun cluster, zoals `galera` |
+| Eén host | alleen die host |
+
+Een host krijgt elke template die op een van deze manieren voor hem geldt.
+
+## Soorten nodes
+
+ClusterForge leest de soort van een node uit wat zijn agent meldt.
+
+| Soort | Meegeleverde template |
+| --- | --- |
+| LXC-container | *ClusterForge LXC-container* |
+| Virtuele machine | *ClusterForge VM* |
+| Linux op eigen hardware | *ClusterForge Linux-node* |
+| Proxmox-host | *ClusterForge Proxmox VE* |
+| Proxmox Backup Server | *ClusterForge PBS* |
+| OPNsense-firewall | *ClusterForge OPNsense* |
+| TrueNAS-server | geen |
+
+Een node kan meer dan één soort hebben: een Proxmox Backup Server in een container is beide. Een node waarvan de agent zich nog niet gemeld heeft, heeft geen soort, en een apparaat zonder agent ook niet.
+
+Een nieuwe installatie koppelt deze templates vanzelf aan hun soort, zodat elke node van bij het begin bewaakt wordt. Een installatie die de templates al had, houdt haar eigen koppelingen. Daar voegt **Standaardtemplates koppelen** op *Monitoring → Hosts* de ontbrekende koppelingen in één stap toe. Haal een koppeling weg op de template als je zelf wilt kiezen.
+
+## Hosts zonder template
+
+Op een host waarvoor geen enkele template geldt, controleert ClusterForge niets.
+
+- *Monitoring → Hosts* noemt deze hosts bovenaan de pagina.
+- De template *ClusterForge zelfbewaking* geeft na een half uur de waarschuwing *Hosts zonder template*. Het item ernaast geeft de namen. In een cluster van ClusterForge-nodes meldt alleen de node met de hoofd-VIP dit, zodat het probleem één keer verschijnt.
+
+## API
+
+| Aanroep | Doet |
+| --- | --- |
+| `POST /api/v1/monitor/templates/{id}/links` met `{"node_kind": "lxc"}` | koppelt een template aan een soort: `lxc`, `vm`, `physical`, `proxmox`, `pbs`, `opnsense` of `truenas` |
+| `POST /api/v1/monitor/default-links` | koppelt de meegeleverde templates aan hun soort waar die koppeling ontbreekt; geeft de gemaakte koppelingen terug |
+| `GET /api/v1/monitor/hosts` | elke host met de templates die voor hem gelden |

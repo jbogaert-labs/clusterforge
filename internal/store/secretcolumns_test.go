@@ -48,6 +48,7 @@ var knownColumns = map[string]string{
 	"lokaleai_secrets.value_enc":           "sealed (secrets.Box)",
 	"modlab_secrets.value_enc":             "sealed (secrets.Box)",
 	"mon_discovery_rules.key":              "not a secret",
+	"mon_groups.key":                       "not a secret",
 	"mon_discovery_rules.master_key":       "not a secret",
 	"mon_discovery_rules.params":           "sealed (cfbox1:)",
 	"mon_hosts.macros":                     "sealed (cfbox1:)",
@@ -95,6 +96,8 @@ var knownColumns = map[string]string{
 	"zabbix_pack_hosts.pack_key":           "not a secret",
 	"zabbix_pack_nodes.pack_key":           "not a secret",
 	"zabbix_packs.key":                     "not a secret",
+	"zoneopt_settings.token_enc":           "sealed (secrets.Box)",
+	"zoneopt_settings.token_key_id":        "id of the master key",
 }
 
 // TestSecretColumns: nobody adds a column for a secret without saying how it

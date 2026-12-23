@@ -96,6 +96,15 @@ func (a *Agent) handleCrowdSec(data []byte) protocol.CrowdSecResponse {
 			return protocol.CrowdSecResponse{Error: err.Error()}
 		}
 		return protocol.CrowdSecResponse{Count: 1}
+	case protocol.CrowdSecOpEdge:
+		if req.Edge == nil {
+			return protocol.CrowdSecResponse{Error: "edge without settings"}
+		}
+		if !a.crowdSecInstalled() && !req.Edge.Off {
+			return protocol.CrowdSecResponse{Error: "CrowdSec staat niet op deze node"}
+		}
+		r := a.crowdSecEdge(ctx, *req.Edge)
+		return protocol.CrowdSecResponse{Edge: &r}
 	case protocol.CrowdSecOpListImport, protocol.CrowdSecOpListDrop, protocol.CrowdSecOpConsoleOff:
 		if !a.crowdSecInstalled() {
 			return protocol.CrowdSecResponse{Error: "CrowdSec staat niet op deze node"}

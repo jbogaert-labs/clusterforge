@@ -258,7 +258,7 @@ func (s *Service) RunBootstrap(ctx context.Context, dir string) {
 	for {
 		if s.enabled == nil || s.enabled() {
 			if err := s.BootstrapOnce(ctx, dir); err != nil {
-				s.log.Warn("monitoring: inschrijving van de lokale proxy voorbereiden mislukt", "dir", dir, "err", err)
+				s.log.Warn("monitoring: preparing the local proxy enrollment failed", "dir", dir, "err", err)
 			}
 		}
 		select {

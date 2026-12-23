@@ -1022,6 +1022,18 @@ type CrowdsecDecision struct {
 	FirstSeen  time.Time
 }
 
+type CrowdsecEdgeNode struct {
+	NodeID    uuid.UUID
+	State     string
+	Detail    string
+	Ready     bool
+	Own       int32
+	Lists     int32
+	Dropped   int32
+	WrittenAt *time.Time
+	CheckedAt time.Time
+}
+
 type CrowdsecList struct {
 	ID             uuid.UUID
 	Slug           string
@@ -1128,6 +1140,7 @@ type CrowdsecSetting struct {
 	NotifyEnc      []byte
 	NotifyKeyID    string
 	ConsoleOff     bool
+	EdgeEnabled    bool
 }
 
 type CrowdsecShared struct {
@@ -1766,6 +1779,20 @@ type Job struct {
 	GatesSkippedAt  *time.Time
 }
 
+type JobRetentionSetting struct {
+	ID                 int32
+	KeepDays           int32
+	StartAfter         time.Time
+	LastRunAt          *time.Time
+	LastRemoved        int64
+	UpdatedAt          time.Time
+	UpdatedBy          *uuid.UUID
+	HistoryKeepDays    int32
+	HistoryStartAfter  time.Time
+	HistoryLastRunAt   *time.Time
+	HistoryLastRemoved int64
+}
+
 type JobStep struct {
 	JobID      uuid.UUID
 	Seq        int32
@@ -1977,6 +2004,7 @@ type MonActionRun struct {
 	LastSent     *time.Time
 	SentChannels []string
 	SentAll      bool
+	StartedAt    *time.Time
 }
 
 type MonAgentKey struct {
@@ -2019,6 +2047,12 @@ type MonBiExportFile struct {
 	Content    []byte
 }
 
+type MonClosedTrigger struct {
+	TriggerID uuid.UUID
+	SubjectID uuid.UUID
+	ClosedAt  time.Time
+}
+
 type MonDashboard struct {
 	ID          uuid.UUID
 	Name        string
@@ -2059,6 +2093,25 @@ type MonDiscoveryState struct {
 	RanAt    time.Time
 	Error    string
 	Entities int32
+}
+
+type MonGroup struct {
+	TriggerID uuid.UUID
+	Key       string
+	Name      string
+	Severity  int16
+	ClusterID *uuid.UUID
+	OpenedAt  time.Time
+}
+
+type MonGroupRun struct {
+	TriggerID    uuid.UUID
+	ActionID     uuid.UUID
+	Step         int32
+	LastSent     *time.Time
+	SentChannels []string
+	SentAll      bool
+	StartedAt    time.Time
 }
 
 type MonHost struct {
@@ -2369,19 +2422,21 @@ type MonSshHostKey struct {
 }
 
 type MonSubnetFound struct {
-	ID        uuid.UUID
-	RuleID    uuid.UUID
-	Ip        string
-	Dns       string
-	Icmp      bool
-	Ports     []int32
-	SnmpName  string
-	SnmpDescr string
-	SnmpOid   string
-	FirstSeen time.Time
-	LastSeen  time.Time
-	Up        bool
-	HostID    *uuid.UUID
+	ID             uuid.UUID
+	RuleID         uuid.UUID
+	Ip             string
+	Dns            string
+	Icmp           bool
+	Ports          []int32
+	SnmpName       string
+	SnmpDescr      string
+	SnmpOid        string
+	FirstSeen      time.Time
+	LastSeen       time.Time
+	Up             bool
+	HostID         *uuid.UUID
+	HostCreated    bool
+	DisabledByRule bool
 }
 
 type MonSubnetRule struct {
@@ -2630,6 +2685,14 @@ type NotifyLog struct {
 	Outcome  string
 	Channels int32
 	Ref      string
+}
+
+type NotifyOutbox struct {
+	ID        int64
+	Ref       string
+	Message   []byte
+	ClaimedAt *time.Time
+	CreatedAt time.Time
 }
 
 type NotifyProblem struct {
@@ -3715,6 +3778,14 @@ type ZabbixAgentNode struct {
 	ApplyFailures   int32
 }
 
+type ZabbixAgentRemoval struct {
+	NodeID      uuid.UUID
+	JobID       *uuid.UUID
+	RequestedAt time.Time
+	RemovedAt   *time.Time
+	Error       string
+}
+
 type ZabbixAgentSetting struct {
 	ID             bool
 	AutoApply      bool
@@ -3835,4 +3906,39 @@ type ZfsHostTuning struct {
 	DnodeLimitPercent int32
 	UpdatedBy         *uuid.UUID
 	UpdatedAt         time.Time
+}
+
+type ZoneoptChange struct {
+	ID           uuid.UUID
+	Provider     string
+	Zone         string
+	Item         string
+	CurrentValue string
+	NewValue     string
+	Before       []byte
+	After        []byte
+	AppliedAt    time.Time
+	AppliedBy    *uuid.UUID
+	VerifyState  string
+	VerifyDetail []string
+	VerifiedAt   *time.Time
+	RevertedAt   *time.Time
+	RevertedBy   *uuid.UUID
+}
+
+type ZoneoptSetting struct {
+	ID          bool
+	Provider    string
+	Zone        string
+	TokenEnc    []byte
+	TokenKeyID  string
+	ZoneID      string
+	CaaIssuers  []string
+	DmarcReport string
+	Scan        []byte
+	ScanZone    string
+	ScanError   string
+	ScannedAt   *time.Time
+	UpdatedAt   time.Time
+	UpdatedBy   *uuid.UUID
 }

@@ -46,6 +46,7 @@ import {
   useMonHosts,
   useMonMutation,
 } from "@/lib/monitor";
+import { copyText } from "@/lib/clipboard";
 import { fmtLocale, tr } from "@/lib/tr";
 
 // Dashboards of the monitoring plugin. Panels sit on a 12-column grid and
@@ -175,12 +176,7 @@ function Dashboards() {
   const share = async () => {
     if (!current) return;
     const url = `${location.origin}${viewURL(path, current.id, window, values, false)}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      toast(tr("p.monitor.dash2_link_copied"), "success");
-    } catch {
-      toast(url, "info");
-    }
+    if (!(await copyText(url, tr("p.monitor.dash2_link_copied")))) toast(url, "info");
   };
 
   const titleOf = (w: MonWidget, vals: VarValues) =>

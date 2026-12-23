@@ -35,7 +35,7 @@ const (
 	// SubjectUnit is een systemd-unit in een herstartlus (testlijst 2, 2.8).
 	SubjectUnit = "unit"
 	// SubjectDBStuck is een vastgelopen MariaDB waar ClusterForge niet meer
-	// ingrijpt (opdracht Jonas 1/12); het kenmerk is de node.
+	// ingrijpt; het kenmerk is de node.
 	SubjectDBStuck = "db_stuck"
 )
 

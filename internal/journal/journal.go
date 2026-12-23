@@ -140,7 +140,7 @@ func clean(s string, n int) string {
 
 var urlCreds = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://)[^\s/@:]+(:[^\s/@]*)?@`)
 
-// stripURLPassword maakt van http://jonas:geheim@host weer http://host.
+// stripURLPassword maakt van http://user:geheim@host weer http://host.
 func stripURLPassword(s string) string {
 	if !strings.Contains(s, "@") || !strings.Contains(s, "://") {
 		return s
@@ -224,6 +224,10 @@ func Describe(e Entry, redact bool) string {
 		}
 		return s
 	case KindOOM:
+		// On a Proxmox host the kill can be in a guest: say which one.
+		if g := e.Detail["guest"]; g != "" {
+			return fmt.Sprintf("%s gestopt door geheugentekort (OOM-killer) in gast %s", e.Subject, g)
+		}
 		return e.Subject + " gestopt door geheugentekort (OOM-killer)"
 	case KindVM:
 		return describeVM(e)

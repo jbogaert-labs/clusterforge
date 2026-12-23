@@ -28,7 +28,7 @@ const (
 )
 
 // severities in volgorde van ernst (de scan); de diagnose heeft er vijf,
-// met info (Jonas 13/12: "5 categorieën licht zwaar").
+// met info.
 var severities = []string{"kritiek", "hoog", "middel", "laag"}
 
 // Severities5 zijn de ernstniveaus van de diagnose, ernstigste eerst.

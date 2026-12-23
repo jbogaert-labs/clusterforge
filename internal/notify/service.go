@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/audit"
@@ -79,7 +80,7 @@ type Rules struct {
 	// Link is het adres van ClusterForge, voor de link in een melding;
 	// leeg zonder link.
 	Link string `json:"link"`
-	// Bundle (Jonas 1/12, punt 3): komen er in één ronde meer dan
+	// Bundle: komen er in één ronde meer dan
 	// BundleAfter meldingen die niet kritiek zijn, dan gaan ze samen in één
 	// bericht. "" is aan (standaard), "off" stuurt ze los.
 	Bundle string `json:"bundle,omitempty"`
@@ -275,12 +276,12 @@ func (s *Service) send(ctx context.Context, c Channel, sec Secret, m Message, te
 		$2::jsonb || jsonb_build_object('fails', CASE WHEN ($2::jsonb->>'ok')::bool THEN 0
 			ELSE coalesce((channel_status->$1::text->>'fails')::int, 0) + 1 END)) WHERE id = 1`,
 		c.ID, b); uerr != nil {
-		s.log.Warn("meldingen: kanaalstatus bewaren", "err", uerr)
+		s.log.Warn("notifications: saving the channel state", "err", uerr)
 	}
 	// Backlog 233: elke aflevering, voor de tabel notify_channels.
 	if _, uerr := s.pool.Exec(ctx, `INSERT INTO notify_deliveries (ts, channel_id, channel, kind, event, ok, test, ref) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 		st.At, c.ID, c.Name, c.Kind, m.Event, err == nil, test, m.Ref); uerr != nil {
-		s.log.Warn("meldingen: aflevering bewaren", "err", uerr)
+		s.log.Warn("notifications: saving a delivery", "err", uerr)
 	}
 	return err
 }
@@ -327,7 +328,7 @@ type Service struct {
 	// Every is hoe vaak de lus kijkt.
 	Every time.Duration
 	// Muted zegt of een actie bij een uitgezette plugin hoort: daar gaat
-	// geen melding voor uit (regel Jonas 6/12). nil: alles meldt.
+	// geen melding voor uit. nil: alles meldt.
 	Muted func(action string) bool
 
 	// daily geeft de inhoud van het dagoverzicht; zie SetDaily.
@@ -352,6 +353,11 @@ type Service struct {
 	tick sync.Mutex
 	// prunedAt: wanneer notify_log laatst opgeruimd werd.
 	prunedAt time.Time
+	// handled are outbox rows still to delete; unsaved are those with a
+	// channel that failed and could not be kept for another try. Both under
+	// tick (outbox.go).
+	handled []int64
+	unsaved map[int64]bool
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Service {
@@ -631,7 +637,7 @@ func (s *Service) SendNow(ctx context.Context, actor events.Actor, kind string) 
 // certificaten.
 func (s *Service) Loop(ctx context.Context) {
 	if err := s.start(ctx); err != nil && ctx.Err() == nil {
-		s.log.Warn("meldingen: starten mislukt", "err", err)
+		s.log.Warn("notifications: starting failed", "err", err)
 	}
 	t := time.NewTicker(s.Every)
 	defer t.Stop()
@@ -642,7 +648,7 @@ func (s *Service) Loop(ctx context.Context) {
 		case <-t.C:
 		}
 		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("meldingen: ronde mislukt", "err", err)
+			s.log.Warn("notifications: round failed", "err", err)
 		}
 	}
 }
@@ -660,7 +666,7 @@ func (s *Service) Tick(ctx context.Context) error {
 	defer s.tick.Unlock()
 	if s.Due != nil {
 		if err := s.Due(ctx); err != nil {
-			s.log.Warn("herinneringen lezen mislukt", "err", err)
+			s.log.Warn("reading reminders failed", "err", err)
 		}
 	}
 	st, err := s.Settings(ctx)
@@ -668,53 +674,59 @@ func (s *Service) Tick(ctx context.Context) error {
 		return err
 	}
 	if err := s.retry(ctx, st); err != nil {
-		s.log.Warn("meldingen: opnieuw sturen mislukt", "err", err)
+		s.log.Warn("notifications: resending failed", "err", err)
 	}
-	msgs, err := s.fromEvents(ctx, st)
-	if err != nil {
-		return err
-	}
+	// An error in one source does not hold up the messages of the others.
+	errs := []error{s.fromEvents(ctx, st)}
+	// msgs are the messages that could not be saved in the outbox first.
+	var msgs []Message
 	// De dagelijkse meldingen en de herinnering zetten bij het maken meteen
 	// een merkteken (verstuurd vandaag, herinnerd). In de stille uren worden
 	// ze niet gestuurd, dus maken we ze dan ook niet: anders gaan ze
 	// verloren. Na de stille uren komen ze alsnog (backlog 65).
 	if !s.quiet(st.Rules) {
 		if m, ok, err := s.certMessage(ctx, st); err != nil {
-			return err
+			errs = append(errs, err)
 		} else if ok {
-			msgs = append(msgs, m)
+			msgs = append(msgs, s.queued(ctx, []Message{m})...)
 		}
 		if m, ok, err := s.dailyMessage(ctx, st); err != nil {
-			s.log.Warn("dagoverzicht maken mislukt", "err", err)
+			s.log.Warn("making the daily overview failed", "err", err)
 		} else if ok {
-			msgs = append(msgs, m)
+			msgs = append(msgs, s.queued(ctx, []Message{m})...)
 		}
 		if m, ok, err := s.weeklyMessage(ctx, st); err != nil {
-			s.log.Warn("weekrapport-melding maken mislukt", "err", err)
+			s.log.Warn("creating the weekly report notification failed", "err", err)
 		} else if ok {
-			msgs = append(msgs, m)
+			msgs = append(msgs, s.queued(ctx, []Message{m})...)
 		}
 		if m, ok, err := s.remindMessage(ctx, st); err != nil {
-			s.log.Warn("herinnering maken mislukt", "err", err)
+			s.log.Warn("creating a reminder failed", "err", err)
 		} else if ok {
-			msgs = append(msgs, m)
+			msgs = append(msgs, s.queued(ctx, []Message{m})...)
 		}
 	}
 	down, err := s.downMessages(ctx, st)
-	if err != nil {
-		return err
-	}
-	msgs = append(msgs, down...)
+	errs = append(errs, err)
+	msgs = append(msgs, s.queued(ctx, down)...)
 	s.pruneLog(ctx)
-	if len(msgs) == 0 || len(st.Channels) == 0 {
-		return nil
+	if len(st.Channels) == 0 {
+		// Nobody to tell; a channel added later starts with what is new.
+		_, err := s.pool.Exec(ctx, `DELETE FROM notify_outbox`)
+		return errors.Join(append(errs, err)...)
 	}
 	sec, err := s.secrets(st)
 	if err != nil {
-		return err
+		return errors.Join(append(errs, err)...)
 	}
-	s.deliver(ctx, st, sec, msgs)
-	return nil
+	waiting, err := s.claim(ctx)
+	errs = append(errs, err)
+	if msgs = append(waiting, msgs...); len(msgs) > 0 {
+		stop := s.keepClaim(ctx, msgs)
+		s.deliver(ctx, st, sec, msgs)
+		stop()
+	}
+	return errors.Join(errs...)
 }
 
 // quiet zegt of het nu in de stille uren valt.
@@ -789,26 +801,35 @@ func (s *Service) eventsSince(ctx context.Context, cursor, last int64, actions [
 	}
 }
 
-// fromEvents leest de events na de cursor, verzet de cursor (wie dat eerst
-// doet, stuurt) en maakt er meldingen van.
-func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error) {
-	last, err := s.q.MaxEventID(ctx)
-	if err != nil {
-		return nil, err
+// fromEvents reads the events after the cursor and saves their messages in
+// the outbox, in one transaction with the new cursor: a round that fails
+// anywhere before that reads them again. With two servers the one that
+// moves the cursor first wins.
+func (s *Service) fromEvents(ctx context.Context, st Settings) error {
+	// Not simply the highest number: an event of a transaction that is still
+	// open can have a lower one and would be skipped for good.
+	last, err := events.Settled(ctx, s.pool, st.cursor)
+	if err != nil || last <= st.cursor {
+		return err
 	}
-	if last <= st.cursor {
-		return nil, nil
+	var out []Message
+	if len(st.Channels) > 0 {
+		if out, err = s.eventMessages(ctx, st, last); err != nil {
+			return err
+		}
 	}
-	tag, err := s.pool.Exec(ctx, `UPDATE notify_settings SET cursor = $1 WHERE id = 1 AND cursor = $2`, last, st.cursor)
-	if err != nil {
-		return nil, err
-	}
-	if tag.RowsAffected() == 0 {
-		return nil, nil
-	}
-	if len(st.Channels) == 0 {
-		return nil, nil
-	}
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE notify_settings SET cursor = $1 WHERE id = 1 AND cursor = $2`, last, st.cursor)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		return queue(ctx, tx, out)
+	})
+}
+
+// eventMessages makes the messages of the events after the cursor up to
+// and with last.
+func (s *Service) eventMessages(ctx context.Context, st Settings, last int64) ([]Message, error) {
 	var actions []string
 	if st.Rules.Incidents != IncidentsOff {
 		actions = append(actions, incidentActions...)
@@ -824,11 +845,11 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// Escaleren is een bewuste keuze van iemand: altijd een melding. Een
 	// login met het break-glass-account ook (backlog 327).
 	actions = append(actions, "zabbix.problem_escalated", "auth.break_glass_login")
-	// Een vastgelopen MariaDB (opdracht Jonas 1/12): elke ingreep en het
+	// Een vastgelopen MariaDB: elke ingreep en het
 	// alarm, altijd.
 	actions = append(actions, "cluster.database_stuck_killed", "cluster.database_stuck_restarted", "cluster.database_stuck_alarm")
 	// Een MariaDB die niet start en een dienst die langer dan een uur
-	// gefaald is (opdracht Jonas 6/12): altijd.
+	// gefaald is: altijd.
 	actions = append(actions, "cluster.database_start_fixed", "cluster.database_start_alarm",
 		"node.service_failed_long", "node.service_failed_recovered")
 	// Incident 9/12: ufw in een LXC kapot na een herstart van de host; de
@@ -857,8 +878,10 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// ntfy-gebruikers per relay-node gelijkgezet of verschillend (bug 13/12):
 	// altijd.
 	actions = append(actions, NtfyAuthActions...)
-	// Een nieuwe kritieke kwetsbaarheid volgens de AI-CVE-check (Jonas
-	// 13/12): altijd, één melding per bevinding.
+	// An older server on a database that a newer one migrated: always.
+	actions = append(actions, "clusterforge.server_behind")
+	// Een nieuwe kritieke kwetsbaarheid volgens de AI-CVE-check:
+	// altijd, één melding per bevinding.
 	actions = append(actions, "security.cve_critical")
 	if len(actions) == 0 {
 		return nil, nil
@@ -959,7 +982,7 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 		return mm, true
 	}
 	if strings.HasPrefix(e.Action, "seaweed.") {
-		// Plugin seaweed-controle (Jonas 8/12): kapotte bestanden in SeaweedFS.
+		// Plugin seaweed-controle: kapotte bestanden in SeaweedFS.
 		if mm, ok := seaweedMessage(e); ok {
 			mm.At, mm.Event, mm.Cluster, mm.Node = m.At, m.Event, m.Cluster, m.Node
 			if r.Link != "" {
@@ -1177,6 +1200,16 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 		}
 		if r.Link != "" {
 			m.Link = r.Link + "/logboek"
+		}
+		return m, true
+	}
+	if e.Action == "clusterforge.server_behind" {
+		version, _ := e.Payload["version"].(string)
+		m.Title = "ClusterForge-server is ouder dan zijn database"
+		m.Body = "De server draait versie " + version + ", maar een nieuwere server heeft de database al bijgewerkt. Werk deze node bij naar de versie van de andere nodes, of laat een bijgewerkte node overnemen."
+		m.Level, m.Tags = "critical", []string{"rotating_light"}
+		if r.Link != "" {
+			m.Link = r.Link + "/instellingen/over"
 		}
 		return m, true
 	}

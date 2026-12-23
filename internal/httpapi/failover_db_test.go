@@ -367,7 +367,7 @@ func TestFailoverDatabaseGalera(t *testing.T) {
 	backOnNC1("na de test")
 
 	// De database van de schrijftest staat niet tussen de databases van
-	// Jonas, en cf_probe is een gebruiker van ClusterForge.
+	// Morgan, en cf_probe is een gebruiker van ClusterForge.
 	var dbl componentDatabasesView
 	var comps list[componentView]
 	c.do("GET", compBase, nil, &comps)

@@ -12,9 +12,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/nats-io/nats.go"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
 // The engine is the heart of the plugin. Every Round it
@@ -49,6 +51,8 @@ const (
 type engineState struct {
 	mu      sync.Mutex
 	started time.Time
+	// round is the time of the current round: when an alert went out.
+	round time.Time
 	// history per host and key, newest first.
 	history map[uuid.UUID]map[string][]Sample
 	// silent is since when an item without any value gives errors.
@@ -60,17 +64,17 @@ type engineState struct {
 	// noData are the hosts in a maintenance window without data collection:
 	// their values are dropped.
 	noData map[uuid.UUID]bool
+	// collectFrom is, per host, the last round in such a window: for the
+	// host, windows and nodata() count from then on, as after a start.
+	collectFrom map[uuid.UUID]time.Time
+	// itemSince is when the engine first saw an item on a host; na are the
+	// items that do not apply to their host.
+	itemSince map[itemRef]time.Time
+	na        map[itemRef]bool
 	// due is when an item should be read next.
 	due map[itemRef]time.Time
-	// closed are problems closed by hand while the trigger was still in
-	// problem: they open again only after the trigger was OK once.
-	closed map[problemKey]bool
-	// groups are the open group alerts per trigger; groupsLoaded says they
-	// were read back after a start.
-	groups map[uuid.UUID]groupState
 	// prunedAt is when pruneValues last ran.
-	prunedAt     time.Time
-	groupsLoaded bool
+	prunedAt time.Time
 	// pp is what the change and throttling preprocessing steps remember.
 	pp map[ppKey]*ppState
 	// lldSent are the discovery values the monitoring agent sent, per host
@@ -230,17 +234,26 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		return nil, err
 	}
 
-	rows, err = s.pool.Query(ctx, `SELECT template_id, host_id, cluster_id, role FROM mon_template_links`)
+	rows, err = s.pool.Query(ctx, `SELECT template_id, host_id, cluster_id, role, node_kind FROM mon_template_links`)
 	if err != nil {
 		return nil, err
 	}
+	type kindLink struct {
+		tpl  uuid.UUID
+		kind string
+	}
+	var byKind []kindLink
 	for rows.Next() {
 		var tpl uuid.UUID
 		var host, cluster *uuid.UUID
-		var role *string
-		if err := rows.Scan(&tpl, &host, &cluster, &role); err != nil {
+		var role, kind *string
+		if err := rows.Scan(&tpl, &host, &cluster, &role, &kind); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		if kind != nil {
+			byKind = append(byKind, kindLink{tpl, *kind})
+			continue
 		}
 		for _, h := range cfg.hosts {
 			if (host != nil && *host == h.id) ||
@@ -253,6 +266,21 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if len(byKind) > 0 {
+		// Links by kind come after the others, so a template linked to
+		// the host itself keeps its place in the order of the macros.
+		kinds, err := s.hostKinds(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, l := range byKind {
+			for _, h := range cfg.hosts {
+				if slices.Contains(kinds[h.id], l.kind) {
+					h.templates = appendUnique(h.templates, l.tpl)
+				}
+			}
+		}
 	}
 	cfg.addLinked()
 
@@ -294,12 +322,12 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		t.exprSrc, t.recoverySrc = expr, rec
 		unjs(deps, &t.dependsOn)
 		if t.expr, err = ParseExpression(expr); err != nil {
-			s.log.Warn("monitoring: trigger overgeslagen", "trigger", t.name, "err", err)
+			s.log.Warn("monitoring: trigger skipped", "trigger", t.name, "err", err)
 			continue
 		}
 		if strings.TrimSpace(rec) != "" {
 			if t.recovery, err = ParseExpression(rec); err != nil {
-				s.log.Warn("monitoring: herstelexpressie overgeslagen", "trigger", t.name, "err", err)
+				s.log.Warn("monitoring: recovery expression skipped", "trigger", t.name, "err", err)
 			}
 		}
 		cfg.triggers = append(cfg.triggers, t)
@@ -386,7 +414,7 @@ func (s *Service) RunEngine(ctx context.Context) {
 			sleepCtx(ctx, 30*time.Second)
 			continue
 		}
-		s.log.Info("monitoring: engine gestart")
+		s.log.Info("monitoring: engine started")
 		if err := s.EnsureShipped(ctx); err != nil {
 			s.log.Warn("monitoring: meegeleverde templates", "err", err)
 		}
@@ -395,28 +423,38 @@ func (s *Service) RunEngine(ctx context.Context) {
 		s.eng.mu.Unlock()
 		t := time.NewTicker(Round)
 		for ctx.Err() == nil {
+			// The lock lives on one connection. When that connection is gone
+			// (a restart of PostgreSQL, a failover, a killed backend) the
+			// lock is gone too, and another node may run the engine: stop
+			// and take the lock again before the next round.
+			if !lockHeld(ctx, conn) {
+				if ctx.Err() == nil {
+					s.log.Warn("monitoring: engine lock lost; taking it again")
+				}
+				break
+			}
 			start := time.Now()
 			if err := s.Tick(ctx, start); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: ronde mislukt", "err", err)
+				s.log.Warn("monitoring: round failed", "err", err)
 			} else if err == nil {
 				// Only a round that worked keeps the dead man's switch quiet.
 				s.roundDone(ctx, start, time.Now())
 			}
 			s.maybeSyncWatch(ctx, time.Now())
 			if err := s.maybeNoiseReport(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: ruisrapport mislukt", "err", err)
+				s.log.Warn("monitoring: noise report failed", "err", err)
 			}
 			if err := s.maybeReports(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: rapport versturen mislukt", "err", err)
+				s.log.Warn("monitoring: sending the report failed", "err", err)
 			}
 			if err := s.AutoRemedies(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: automatisch herstel mislukt", "err", err)
+				s.log.Warn("monitoring: automatic remedy failed", "err", err)
 			}
 			if err := s.maybeTrends(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: trends bijwerken mislukt", "err", err)
+				s.log.Warn("monitoring: updating trends failed", "err", err)
 			}
 			if err := s.maybeBIExports(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("monitoring: BI-exports plannen mislukt", "err", err)
+				s.log.Warn("monitoring: scheduling BI exports failed", "err", err)
 			}
 			select {
 			case <-ctx.Done():
@@ -436,6 +474,28 @@ func (s *Service) RunEngine(ctx context.Context) {
 	}
 }
 
+// lockHeld says whether conn still holds the advisory lock of the engine.
+func lockHeld(ctx context.Context, conn interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}) bool {
+	c, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var held bool
+	err := conn.QueryRow(c, `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted
+		AND pid = pg_backend_pid() AND objid = hashtext('cf-monitor-engine')::oid)`).Scan(&held)
+	return err == nil && held
+}
+
+// roundTime is the time of the current round, or now outside a round.
+func (s *Service) roundTime() time.Time {
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	if s.eng.round.IsZero() {
+		return time.Now()
+	}
+	return s.eng.round
+}
+
 func sleepCtx(ctx context.Context, d time.Duration) {
 	select {
 	case <-ctx.Done():
@@ -450,28 +510,24 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 		return err
 	}
 	s.eng.mu.Lock()
-	loaded := s.eng.groupsLoaded
-	s.eng.groupsLoaded = true
+	s.eng.round = now
 	s.eng.mu.Unlock()
-	if !loaded {
-		if err := s.loadGroups(ctx); err != nil {
-			return err
-		}
+	for _, collect := range []func(context.Context, *engConfig, time.Time){
+		s.collectBuiltin, s.collectAgent, s.collect, s.collectProxmoxAPI, s.collectCalculated,
+	} {
+		bctx, save := s.batchValues(ctx)
+		collect(bctx, cfg, now)
+		save()
 	}
-	s.collectBuiltin(ctx, cfg, now)
-	s.collectAgent(ctx, cfg, now)
-	s.collect(ctx, cfg, now)
-	s.collectProxmoxAPI(ctx, cfg, now)
-	s.collectCalculated(ctx, cfg, now)
 	s.collectDiscovery(ctx, cfg, now)
 	if err := s.evaluate(ctx, cfg, now); err != nil {
 		return err
 	}
 	if err := s.escalate(ctx, now); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: escalatie mislukt", "err", err)
+		s.log.Warn("monitoring: escalation failed", "err", err)
 	}
 	if err := s.pruneValues(ctx, cfg, now); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: oude waarden opruimen mislukt", "err", err)
+		s.log.Warn("monitoring: cleaning up old values failed", "err", err)
 	}
 	return nil
 }
@@ -752,6 +808,9 @@ func (s *Service) Record(ctx context.Context, host uuid.UUID, key string, at tim
 	if drop {
 		return
 	}
+	s.eng.mu.Lock()
+	delete(s.eng.na, itemRef{host, key})
+	s.eng.mu.Unlock()
 	if errText == "" {
 		s.eng.mu.Lock()
 		m := s.eng.history[host]
@@ -775,26 +834,16 @@ func (s *Service) Record(ctx context.Context, host uuid.UUID, key string, at tim
 		}
 		s.eng.mu.Unlock()
 	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_item_values (host_id, key, value, clock, error) VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (host_id, key) DO UPDATE SET
-			value = CASE WHEN EXCLUDED.error = '' THEN EXCLUDED.value ELSE mon_item_values.value END,
-			clock = CASE WHEN EXCLUDED.error = '' THEN EXCLUDED.clock ELSE mon_item_values.clock END,
-			error = EXCLUDED.error, not_applicable = '', checked_at = now()`,
-		host, key, value, at, errText); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: waarde bewaren mislukt", "key", key, "err", err)
-	}
+	s.keepValue(ctx, itemValue{ref: itemRef{host, key}, value: value, at: at, err: errText})
 }
 
 // recordNA keeps that an item does not apply to a host: no value, no error.
 func (s *Service) recordNA(ctx context.Context, host uuid.UUID, key string, at time.Time, why string) {
 	s.eng.mu.Lock()
 	delete(s.eng.silent, itemRef{host, key})
+	s.eng.na[itemRef{host, key}] = true
 	s.eng.mu.Unlock()
-	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_item_values (host_id, key, value, clock, error, not_applicable) VALUES ($1, $2, '', $3, '', $4)
-		ON CONFLICT (host_id, key) DO UPDATE SET value = '', error = '', not_applicable = EXCLUDED.not_applicable, checked_at = now()`,
-		host, key, at, why); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: waarde bewaren mislukt", "key", key, "err", err)
-	}
+	s.keepValue(ctx, itemValue{ref: itemRef{host, key}, at: at, na: why})
 }
 
 func (s *Service) historyOf(host uuid.UUID) History {
@@ -812,6 +861,93 @@ func (s *Service) historyOf(host uuid.UUID) History {
 		}
 		return v, ok
 	}
+}
+
+// itemHistory gives the history of the items of h for trigger evaluation.
+// An item that exists on the host but never had a value counts as silent
+// since the engine first saw it there, so nodata() also fires for a target
+// that was already down when the server started, and not at once for a new
+// host or item. Only a key that is not an item of the host is not found.
+func (s *Service) itemHistory(cfg *engConfig, h *engHost) History {
+	base, items := s.historyOf(h.id), cfg.hostItems(h)
+	return func(key string) ([]Sample, bool) {
+		v, ok := base(key)
+		if _, known := items.byKey[key]; !known || len(v) > 0 && !v[0].silent() {
+			return v, ok
+		}
+		s.eng.mu.Lock()
+		defer s.eng.mu.Unlock()
+		return []Sample{{At: s.eng.itemSince[itemRef{h.id, key}], Value: silentValue}}, true
+	}
+}
+
+// noteItems remembers since when each host has each item. What is there in
+// the first round counts from the start of the engine.
+func (s *Service) noteItems(cfg *engConfig, now, started time.Time) {
+	s.eng.mu.Lock()
+	old := s.eng.itemSince
+	s.eng.mu.Unlock()
+	if old == nil {
+		now = started
+	}
+	since, hosts := map[itemRef]time.Time{}, map[uuid.UUID]bool{}
+	for _, h := range cfg.hosts {
+		hosts[h.id] = true
+		for key := range cfg.hostItems(h).byKey {
+			ref := itemRef{h.id, key}
+			since[ref] = now
+			if t, ok := old[ref]; ok {
+				since[ref] = t
+			}
+		}
+	}
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	s.eng.itemSince = since
+	for ref := range old {
+		if _, ok := since[ref]; !ok {
+			delete(s.eng.na, ref)
+		}
+		// A host that is turned off starts over when it comes back.
+		if !hosts[ref.host] {
+			delete(s.eng.history, ref.host)
+		}
+	}
+}
+
+// markClosed remembers that the problem of k was closed while its trigger
+// still fired: it opens again only after the trigger was OK once.
+func markClosed(ctx context.Context, db interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, k problemKey) error {
+	_, err := db.Exec(ctx, `INSERT INTO mon_closed_triggers (trigger_id, subject_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, k.trigger, k.host)
+	return err
+}
+
+// clearClosed forgets k once its trigger was OK.
+func (s *Service) clearClosed(ctx context.Context, k problemKey) {
+	if _, err := s.pool.Exec(ctx, `DELETE FROM mon_closed_triggers WHERE trigger_id = $1 AND subject_id = $2`, k.trigger, k.host); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: forgetting a closed problem failed", "err", err)
+	}
+}
+
+// closedTriggers reads the closed problems. Every round, because a problem
+// can be closed through a server that does not run the engine.
+func (s *Service) closedTriggers(ctx context.Context) (map[problemKey]bool, error) {
+	rows, err := s.pool.Query(ctx, `SELECT trigger_id, subject_id FROM mon_closed_triggers`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[problemKey]bool{}
+	for rows.Next() {
+		var k problemKey
+		if err := rows.Scan(&k.trigger, &k.host); err != nil {
+			return nil, err
+		}
+		out[k] = true
+	}
+	return out, rows.Err()
 }
 
 // --- evaluating ----------------------------------------------------------------------
@@ -864,6 +1000,13 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 	if started.IsZero() {
 		started = now
 	}
+	s.noteItems(cfg, now, started)
+	// After the open problems: closing one and remembering that is one
+	// transaction, so a problem that is no longer open is known here.
+	closed, err := s.closedTriggers(ctx)
+	if err != nil {
+		return err
+	}
 	set, err := s.Settings(ctx)
 	if err != nil {
 		return err
@@ -883,9 +1026,15 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 	noData := noDataHosts(maint, cfg.hosts)
 	s.eng.mu.Lock()
 	s.eng.noData = noData
+	if s.eng.collectFrom == nil {
+		s.eng.collectFrom = map[uuid.UUID]time.Time{}
+	}
+	for id := range noData {
+		s.eng.collectFrom[id] = now
+	}
 	s.eng.mu.Unlock()
-	r := &evalRound{s: s, ctx: ctx, cfg: cfg, now: now, started: started, set: set, mutes: mutes, open: open,
-		seen: map[problemKey]bool{}, jobs: jobs, maint: maint, clusterOpen: map[uuid.UUID]map[uuid.UUID]string{}, quiet: map[string]*Expr{}}
+	r := &evalRound{s: s, ctx: ctx, cfg: cfg, now: now, started: started, set: set, mutes: mutes, open: open, closed: closed,
+		seen: map[problemKey]bool{}, jobs: jobs, maint: maint, clusterOpen: map[uuid.UUID]map[uuid.UUID]clusterProblem{}, quiet: map[string]*Expr{}}
 	// Cluster triggers first: an open cluster problem stands in for the
 	// node problems of the same template below it.
 	for _, c := range r.clusterSubjects() {
@@ -967,16 +1116,22 @@ func (s *Service) openProblem(ctx context.Context, cfg *engConfig, h *engHost, t
 	if !h.isCluster {
 		host = &h.id
 	}
-	err := s.pool.QueryRow(ctx, `INSERT INTO mon_problems (trigger_id, host_id, cluster_id, name, severity, suppressed, last_value, value_changed_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		ON CONFLICT DO NOTHING RETURNING id`, t.id, host, h.clusterID, name, severity, suppressed, last, now).Scan(&id)
+	// The problem and its event are saved together: a problem without an
+	// event would stay open without ever giving an alert.
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `INSERT INTO mon_problems (trigger_id, host_id, cluster_id, name, severity, suppressed, last_value, value_changed_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			ON CONFLICT DO NOTHING RETURNING id`, t.id, host, h.clusterID, name, severity, suppressed, last, now).Scan(&id); err != nil {
+			return err
+		}
+		return s.problemEvent(ctx, tx, EventProblemOpened, id, h, name, severity, last, suppressed, "")
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, nil
 	}
 	if err != nil {
 		return uuid.Nil, err
 	}
-	s.problemEvent(ctx, EventProblemOpened, id, h, name, severity, last, suppressed, "")
 	return id, nil
 }
 
@@ -990,22 +1145,28 @@ func (s *Service) closeProblem(ctx context.Context, p openProblem, h *engHost, w
 }
 
 func (s *Service) endProblem(ctx context.Context, p openProblem, h *engHost, why, closedReason string) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE mon_problems SET resolved_at = now(), closed_reason = $2 WHERE id = $1 AND resolved_at IS NULL`, p.id, closedReason)
-	if err != nil || tag.RowsAffected() == 0 {
-		return err
-	}
-	var supp string
-	_ = s.pool.QueryRow(ctx, `SELECT suppressed FROM mon_problems WHERE id = $1`, p.id).Scan(&supp)
 	if h == nil {
 		h = &engHost{id: p.subject}
 	}
-	s.problemEvent(ctx, EventProblemResolved, p.id, h, p.name, p.severity, "", supp, why)
-	return nil
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var supp string
+		err := tx.QueryRow(ctx, `UPDATE mon_problems SET resolved_at = now(), closed_reason = $2 WHERE id = $1 AND resolved_at IS NULL
+			RETURNING suppressed`, p.id, closedReason).Scan(&supp)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return s.problemEvent(ctx, tx, EventProblemResolved, p.id, h, p.name, p.severity, "", supp, why)
+	})
 }
 
-func (s *Service) problemEvent(ctx context.Context, action string, id uuid.UUID, h *engHost, name string, severity int, last, suppressed, why string) {
+// problemEvent writes the event of a change to a problem in the
+// transaction of that change.
+func (s *Service) problemEvent(ctx context.Context, tx pgx.Tx, action string, id uuid.UUID, h *engHost, name string, severity int, last, suppressed, why string) error {
 	if s.ev == nil {
-		return
+		return nil
 	}
 	payload := map[string]any{
 		"problem_id": id.String(), "name": name, "severity": severity, "host": h.name,
@@ -1020,9 +1181,9 @@ func (s *Service) problemEvent(ctx context.Context, action string, id uuid.UUID,
 			if !h.isCluster {
 				sub.host = &h.id
 			}
-			r = s.routeOpened(ctx, id, sub)
+			r = s.routeOpened(ctx, tx, id, sub)
 		default:
-			r = s.routeFollowUp(ctx, id, false)
+			r = s.routeFollowUp(ctx, tx, id, false)
 		}
 		r.apply(payload)
 	} else {
@@ -1043,10 +1204,8 @@ func (s *Service) problemEvent(ctx context.Context, action string, id uuid.UUID,
 	if why != "" {
 		payload["reason"] = why
 	}
-	if err := s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "mon_problem", SubjectID: id.String(),
-		ClusterID: h.clusterID, Action: action, Payload: payload}); err != nil {
-		s.log.Warn("monitoring: event schrijven mislukt", "action", action, "err", err)
-	}
+	return s.ev.Write(ctx, store.New(tx), events.Event{Actor: events.System(), SubjectType: "mon_problem", SubjectID: id.String(),
+		ClusterID: h.clusterID, Action: action, Payload: payload})
 }
 
 // AckProblem acknowledges a problem with an optional message, and closes
@@ -1072,15 +1231,18 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 		return Problem{}, invalid("bericht te lang (hoogstens 2000 tekens)")
 	}
 	comment := ProblemComment{At: time.Now().UTC(), User: userName, Message: message, Closed: close}
-	if _, err := s.pool.Exec(ctx, `UPDATE mon_problems SET acknowledged_at = coalesce(acknowledged_at, now()), acknowledged_by = coalesce(acknowledged_by, $2),
+	if err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE mon_problems SET acknowledged_at = coalesce(acknowledged_at, now()), acknowledged_by = coalesce(acknowledged_by, $2),
 		comments = comments || jsonb_build_array($3::jsonb),
 		resolved_at = CASE WHEN $4 THEN now() ELSE resolved_at END WHERE id = $1`, id, userID, js(comment), close); err != nil {
+			return err
+		}
+		if close && trig != nil && host != nil {
+			return markClosed(ctx, tx, problemKey{*trig, *host})
+		}
+		return nil
+	}); err != nil {
 		return Problem{}, err
-	}
-	if close && trig != nil && host != nil {
-		s.eng.mu.Lock()
-		s.eng.closed[problemKey{*trig, *host}] = true
-		s.eng.mu.Unlock()
 	}
 	p, err := s.problem(ctx, id)
 	if err != nil {
@@ -1092,7 +1254,7 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 		payload["host"] = p.ClusterName
 	}
 	if p.Suppressed == "" && notifies(p.Severity, "") {
-		s.routeFollowUp(ctx, id, true).apply(payload)
+		s.routeFollowUp(ctx, s.pool, id, true).apply(payload)
 	}
 	s.audit(ctx, actor, "mon_problem", id, EventProblemAcked, payload)
 	return p, nil

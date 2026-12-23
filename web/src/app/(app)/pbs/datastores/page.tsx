@@ -148,7 +148,7 @@ function DatastoresView({ srv }: { srv: PbsServer }) {
                             )}
                           </td>
                           <td className={cx(tdClass, "hidden font-mono text-xs md:table-cell")}>{c.path}</td>
-                          <td className={cx(tdClass, "hidden font-mono text-xs sm:table-cell")}>{c["gc-schedule"] || <span className="text-amber-600">{tr("common.geen_2")}</span>}</td>
+                          <td className={cx(tdClass, "hidden font-mono text-xs sm:table-cell")}>{c["gc-schedule"] || <span className="text-amber-700 dark:text-amber-400">{tr("common.geen_2")}</span>}</td>
                           <td className={cx(tdClass, "hidden whitespace-nowrap lg:table-cell")}>
                             {gc?.["last-run-state"] ? (
                               <Badge tone={gc["last-run-state"] === "OK" ? "green" : "red"}>{gc["last-run-state"].slice(0, 30)}</Badge>

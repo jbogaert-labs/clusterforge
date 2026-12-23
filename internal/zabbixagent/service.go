@@ -89,6 +89,7 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, runner *jobs.Runner, bus 
 	if runner != nil {
 		runner.Register(Kind, s.apply)
 		runner.OnFinished(Kind, s.finished)
+		runner.Register(RemoveKind, s.remove)
 	}
 	return s
 }
@@ -118,7 +119,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, n *Node, action
 		e.Payload["hostname"] = n.Hostname
 	}
 	if err := s.ev.Write(ctx, nil, e); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 
@@ -388,8 +389,11 @@ func (s *Service) Apply(ctx context.Context, actor events.Actor, id uuid.UUID) (
 		return uuid.Nil, &FieldError{n.Hostname + ": " + n.Unsupported}
 	case !n.Online:
 		return uuid.Nil, &FieldError{n.Hostname + " is offline"}
-	case n.ApplyRunning:
+	case n.ApplyRunning || n.RemoveRunning:
 		return uuid.Nil, &FieldError{"op " + n.Hostname + " loopt al een Zabbix-agent-taak"}
+	case n.RemoveRequested && actor.Type == events.System().Type:
+		// Automatic apply never undoes a removal; applying by hand does.
+		return uuid.Nil, &FieldError{"de Zabbix-agent is van " + n.Hostname + " verwijderd"}
 	}
 	if err := n.Config(set).Validate(); err != nil {
 		return uuid.Nil, &FieldError{err.Error()}
@@ -399,6 +403,11 @@ func (s *Service) Apply(ctx context.Context, actor events.Actor, id uuid.UUID) (
 			return uuid.Nil, ErrNoMasterKey
 		}
 		if err := s.enable(ctx, n); err != nil {
+			return uuid.Nil, err
+		}
+	}
+	if n.RemoveRequested {
+		if _, err := s.pool.Exec(ctx, `DELETE FROM zabbix_agent_removals WHERE node_id = $1`, n.NodeID); err != nil {
 			return uuid.Nil, err
 		}
 	}
@@ -475,7 +484,7 @@ func (s *Service) finished(ctx context.Context, j store.Job) {
 			apply_failures = 0 WHERE node_id = $1`, n.NodeID, n.Config(set).Hash())
 	}
 	if err != nil {
-		s.log.Warn("annuleren van Zabbix-agent toepassen onthouden mislukt", "node", n.Hostname, "err", err)
+		s.log.Warn("recording the cancellation of the Zabbix agent apply failed", "node", n.Hostname, "err", err)
 	}
 }
 
@@ -596,7 +605,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("Zabbix-agent-ronde mislukt", "err", err)
+			s.log.Warn("Zabbix agent round failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -627,7 +636,7 @@ func (s *Service) Tick(ctx context.Context) error {
 	if now.Sub(s.lastProxy) >= ProxyEvery {
 		s.lastProxy = now
 		if err := s.assignProxies(ctx, set, nodes); err != nil {
-			s.log.Warn("Zabbix-proxytoewijzing mislukt", "err", err)
+			s.log.Warn("Zabbix proxy assignment failed", "err", err)
 		}
 	}
 	busy := 0
@@ -640,7 +649,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		if busy >= MaxAutoJobs {
 			break
 		}
-		if !n.Online || !n.Supported || (n.Prod() && !set.AutoProd) || n.ApplyRunning {
+		if !n.Online || !n.Supported || (n.Prod() && !set.AutoProd) || n.ApplyRunning || n.RemoveRequested {
 			continue
 		}
 		if n.Enabled && !n.Managed {
@@ -661,7 +670,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			}
 		}
 		if _, err := s.Apply(ctx, events.System(), n.NodeID); err != nil {
-			s.log.Warn("Zabbix-agent automatisch toepassen mislukt", "node", n.Hostname, "err", err)
+			s.log.Warn("applying the Zabbix agent automatically failed", "node", n.Hostname, "err", err)
 			continue
 		}
 		busy++
@@ -707,7 +716,7 @@ func (s *Service) assignProxies(ctx context.Context, set Settings, nodes []Node)
 		if err := api.SetProxy(ctx, id, p.ID); err != nil {
 			return err
 		}
-		s.log.Info("Zabbix-host naar proxy verplaatst", "host", names[id], "proxy", p.Name)
+		s.log.Info("Zabbix host moved to proxy", "host", names[id], "proxy", p.Name)
 		if s.ev == nil {
 			continue
 		}

@@ -15,6 +15,7 @@ The cluster templates bring *ClusterForge Linux-node* and *ClusterForge database
 
 - **No node answers healthy.** The application cannot be reached. This is the most severe alarm.
 - **Not running on the node with the VIP**, for the API or the worker. A standby node may stand still.
+- **The worker runs where it should not**: on a node without the VIP for five minutes, or on more than one node at once, which makes background tasks run twice. A failover in progress does not count.
 - **Runs, but does not answer healthy** on one node for five minutes.
 - **Backup failed**, or **no backup in the last 26 hours** on any node. A node that skips the backup on purpose because it is a standby does not count. Change the limit with the macro `{$APP.BACKUP.AGE.MAX}`, in seconds.
 

@@ -95,7 +95,7 @@ func (s *Service) ScriptRepairLoop(ctx context.Context) {
 		case <-t.C:
 		}
 		if err := s.RepairScripts(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("beheerde scripts bijwerken mislukt", "err", err)
+			s.log.Warn("updating managed scripts failed", "err", err)
 		}
 	}
 }
@@ -127,7 +127,7 @@ func (s *Service) RepairScripts(ctx context.Context) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			s.log.Info("beheerde scripts nu niet bij te werken", "cluster", id, "reden", err)
+			s.log.Info("managed scripts cannot be updated now", "cluster", id, "reason", err)
 		}
 	}
 	return nil

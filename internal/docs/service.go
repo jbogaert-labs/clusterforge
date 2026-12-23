@@ -122,7 +122,7 @@ func (s *Service) Kick() {
 func (s *Service) Run(ctx context.Context) {
 	cursor, err := s.q.MaxEventID(ctx)
 	if err != nil && ctx.Err() == nil {
-		s.log.Warn("documentatie: events lezen mislukt", "err", err)
+		s.log.Warn("documentation: reading events failed", "err", err)
 	}
 	s.mu.Lock()
 	s.cursor = cursor
@@ -133,7 +133,7 @@ func (s *Service) Run(ctx context.Context) {
 	case <-time.After(s.Warmup):
 	}
 	if _, err := s.GenerateAll(ctx, CauseStart); err != nil && ctx.Err() == nil {
-		s.log.Warn("documentatie schrijven mislukt", "err", err)
+		s.log.Warn("writing documentation failed", "err", err)
 	}
 	s.markNight(s.Now())
 	// Bij de start vergelijkt de export Git met de documentatie, ook als er
@@ -150,7 +150,7 @@ func (s *Service) Run(ctx context.Context) {
 		case <-s.kick:
 		}
 		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("documentatie bijwerken mislukt", "err", err)
+			s.log.Warn("updating documentation failed", "err", err)
 		}
 	}
 }
@@ -262,9 +262,16 @@ func (s *Service) poll(ctx context.Context, now time.Time) error {
 	after := s.cursor
 	s.mu.Unlock()
 	rows, err := s.q.ListDocEvents(ctx, store.ListDocEventsParams{After: after, Lim: eventBatch})
+	if err != nil || len(rows) == 0 {
+		return err
+	}
+	// An event of a transaction that is still open can have a lower number
+	// than these: leave what comes after it for the next round.
+	settled, err := events.Settled(ctx, s.pool, after)
 	if err != nil {
 		return err
 	}
+	rows = slices.DeleteFunc(rows, func(e store.ListDocEventsRow) bool { return e.ID > settled })
 	if len(rows) == 0 {
 		return nil
 	}

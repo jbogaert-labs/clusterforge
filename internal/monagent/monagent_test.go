@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -22,12 +22,10 @@ import (
 
 func approved(interp, content string, args ...string) *protocol.ItemScript {
 	sum := sha256.Sum256([]byte(content))
-	// The first PowerShell start on a fresh CI machine can take longer than
-	// 5 s; the tests are about the runner, not about that start.
-	timeout := 5
-	if interp == "powershell" {
-		timeout = 30
-	}
+	// The first start of an interpreter (PowerShell, Node.js) on a busy CI
+	// machine can take longer than 5 s; the tests are about the runner, not
+	// about that start. The timeout test sets its own limit.
+	timeout := 30
 	return &protocol.ItemScript{Name: "t", Interpreter: interp, Content: content, SHA256: hex.EncodeToString(sum[:]), Args: args, Timeout: timeout}
 }
 
@@ -88,13 +86,15 @@ func TestScriptRunner(t *testing.T) {
 	if _, err := r.run(ctx, slow); err == nil || !strings.Contains(err.Error(), "within 1 s") || time.Since(start) > 10*time.Second {
 		t.Fatalf("timeout: %v after %v", err, time.Since(start))
 	}
-	if _, err := exec.LookPath("python3"); err == nil {
+	// Only where the runner itself finds the interpreter (on Windows only at
+	// fixed paths, not from PATH).
+	if _, err := r.interpreter("python3"); err == nil {
 		v, err := r.run(ctx, approved("python3", "import sys, json\nprint(json.dumps({'arg': sys.argv[1], 'é': 1}))", "x"))
 		if err != nil || v != `{"arg": "x", "\u00e9": 1}` {
 			t.Fatalf("python: %q %v", v, err)
 		}
 	}
-	if _, err := exec.LookPath("node"); err == nil {
+	if _, err := r.interpreter("node"); err == nil {
 		v, err := r.run(ctx, approved("node", "console.log(process.argv.slice(2).join('+'))", "1", "2"))
 		if err != nil || v != "1+2" {
 			t.Fatalf("node: %q %v", v, err)
@@ -229,5 +229,49 @@ func TestReaderKeys(t *testing.T) {
 	}
 	if v, _ := r.Read(ctx, protocol.MonAgentItem{Key: "agent.ping"}); v != "1" {
 		t.Fatalf("ping %q", v)
+	}
+}
+
+// A script runs in its own directory, which is also its temporary directory.
+func TestScriptWorkDir(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("covered by the Windows smoke test")
+	}
+	dir := t.TempDir()
+	r := newScriptRunner()
+	r.workDir = func() (string, error) { return dir, nil }
+	v, err := r.run(context.Background(), approved("sh", `echo "$(pwd) $TMPDIR $TEMP"`))
+	if want := dir + " " + dir + " " + dir; err != nil || v != want {
+		t.Fatalf("work dir: %q %v", v, err)
+	}
+	r.workDir = func() (string, error) { return "", errors.New("no rights") }
+	if _, err := r.run(context.Background(), approved("sh", "true")); err == nil || !strings.Contains(err.Error(), "script directory") {
+		t.Fatalf("without a directory: %v", err)
+	}
+}
+
+// lookFixed takes the newest version for a pattern.
+func TestLookFixed(t *testing.T) {
+	dir := t.TempDir()
+	for _, v := range []string{"Python39", "Python313", "Python312"} {
+		if err := os.MkdirAll(filepath.Join(dir, v), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, v, "python.exe"), nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "Python314", "python.exe"), 0o755); err != nil { // a directory, not a file
+		t.Fatal(err)
+	}
+	got, err := lookFixed(filepath.Join(dir, "Python3*", "python.exe"))
+	if err != nil || got != filepath.Join(dir, "Python313", "python.exe") {
+		t.Fatalf("newest: %q %v", got, err)
+	}
+	if _, err := lookFixed(filepath.Join(dir, "nodejs", "node.exe")); err == nil {
+		t.Fatal("found a missing file")
+	}
+	if got, err := lookFixed(filepath.Join(dir, "Python39", "python.exe")); err != nil || got == "" {
+		t.Fatalf("plain path: %q %v", got, err)
 	}
 }

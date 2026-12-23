@@ -240,7 +240,7 @@ func TestHomeAssistantFailover(t *testing.T) {
 	a.sql("zigbee.db", "PRAGMA journal_mode=WAL; CREATE TABLE devices (ieee TEXT); INSERT INTO devices VALUES ('00:11:22');")
 	write(t, map[string]string{
 		a.base + "/config/.storage/core.config_entries": `{"data":{"entries":[]}}`,
-		a.base + "/config/.storage/auth":                `{"users":["jonas"]}`,
+		a.base + "/config/.storage/auth":                `{"users":["morgan"]}`,
 		a.base + "/config/home-assistant.log":           "veel regels",
 		a.base + "/config/home-assistant_v2.db":         "oude recorder",
 		a.base + "/config/backups/groot.tar":            "back-up",
@@ -277,7 +277,7 @@ func TestHomeAssistantFailover(t *testing.T) {
 	if got := b.sql("zigbee.db", "SELECT ieee FROM devices;"); got != "00:11:22" {
 		t.Errorf("zigbee.db na failover: %q", got)
 	}
-	if d, _ := os.ReadFile(b.base + "/config/.storage/auth"); string(d) != `{"users":["jonas"]}` {
+	if d, _ := os.ReadFile(b.base + "/config/.storage/auth"); string(d) != `{"users":["morgan"]}` {
 		t.Errorf(".storage na failover: %q", d)
 	}
 	if d, _ := os.ReadFile(b.base + "/config/backups/eigen.tar"); string(d) != "blijft" {

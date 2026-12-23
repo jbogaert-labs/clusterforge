@@ -438,7 +438,7 @@ func (b *buckets) result() ([]int64, []*float64, []*float64, []*float64) {
 	return ts, lo, avg, hi
 }
 
-// ByKey (Jonas 1/12, punt 2) geeft voor één item-key de laatste waarde op
+// ByKey geeft voor één item-key de laatste waarde op
 // elke host die ClusterForge kent, gesorteerd op waarde (desc: de hoogste
 // eerst), hoogstens limit. Alleen getallen; een host waar het item niet
 // werkt, valt weg. 30 s gecachet.

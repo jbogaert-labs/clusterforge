@@ -53,13 +53,13 @@ func (s *Service) save(ctx context.Context, snap *Snapshot, now time.Time) {
 			warning = excluded.warning, info = excluded.info, hosts = excluded.hosts, hosts_down = excluded.hosts_down,
 			hosts_unknown = excluded.hosts_unknown, nvps = excluded.nvps, queue = excluded.queue`,
 		slot, c.Disaster, c.High, c.Average, c.Warning, c.Info, c.Hosts, c.HostsDown, c.HostsUnknown, nvps, queue); err != nil {
-		s.log.Warn("Zabbix-momentopname bewaren mislukt", "err", err)
+		s.log.Warn("saving the Zabbix snapshot failed", "err", err)
 		return
 	}
 	if now.Sub(s.lastSaved) > time.Hour {
 		s.lastSaved = now
 		if _, err := s.pool.Exec(ctx, `DELETE FROM zabbix_snapshots WHERE at < $1`, now.Add(-SnapshotKeep)); err != nil {
-			s.log.Warn("oude Zabbix-momentopnames wissen mislukt", "err", err)
+			s.log.Warn("deleting old Zabbix snapshots failed", "err", err)
 		}
 	}
 }

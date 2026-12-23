@@ -95,7 +95,7 @@ function RecentLine({ recent }: { recent?: Recent }) {
       {recent.map((d, i) => (
         <span
           key={i}
-          title={`${new Date(d.at).toLocaleString(fmtLocale())}: ${d.test ? "test" : d.event || "overzicht"}, ${d.ok ? "aangekomen" : "mislukt"}`}
+          title={`${new Date(d.at).toLocaleString(fmtLocale())}: ${d.test ? "test" : d.event || tr("p.opnsense.ha.overzicht")}, ${d.ok ? tr("c.settings.notifycard.aangekomen") : tr("common.mislukt")}`}
           className={`inline-block h-2.5 w-2.5 rounded-full ${d.ok ? "bg-emerald-500" : "bg-red-500"}`}
         />
       ))}
@@ -806,7 +806,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
   );
 }
 
-// Jonas 1/12, punt 3: wat de meldingen van de laatste week deden, en welke
+// wat de meldingen van de laatste week deden, en welke
 // soorten het luidst waren. Een soort dempen kan, met bevestiging; kritieke
 // meldingen komen dan toch.
 const outcomeLabel: Record<string, string> = {

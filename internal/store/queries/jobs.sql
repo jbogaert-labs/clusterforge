@@ -37,6 +37,14 @@ WHERE id = (
 )
 RETURNING *;
 
+-- name: UnclaimJob :exec
+-- Undoes a claim that came in as the server stopped: the task waits again
+-- as if it was never taken, so the attempt does not count.
+UPDATE jobs
+SET status = 'queued', attempts = attempts - 1,
+    started_at = CASE WHEN attempts = 1 THEN NULL ELSE started_at END
+WHERE id = @id AND attempts = @attempts AND status = 'running';
+
 -- name: JobHeartbeat :one
 -- attempts is het slot: een poging die is overgenomen, ziet geen rij meer.
 UPDATE jobs SET heartbeat_at = now() WHERE id = @id AND attempts = @attempts AND status = 'running' RETURNING cancel_requested;
@@ -92,8 +100,9 @@ LIMIT @max_rows;
 -- name: ListJobSteps :many
 SELECT * FROM job_steps WHERE job_id = $1 ORDER BY seq;
 
--- name: SaveJobStep :exec
--- Alleen de poging die de taak nog heeft, schrijft zijn stappen weg.
+-- name: SaveJobStep :execrows
+-- Alleen de poging die de taak nog heeft, schrijft zijn stappen weg; geen rij
+-- betekent dat een andere poging hem heeft.
 INSERT INTO job_steps (job_id, seq, name, status, finished_at, state, log, error)
 SELECT @job_id, @seq, @name, @status, @finished_at, @state, @log, @error
 WHERE EXISTS (SELECT 1 FROM jobs WHERE id = @job_id AND attempts = @attempts)

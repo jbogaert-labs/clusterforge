@@ -406,3 +406,52 @@ func TestWebRestore(t *testing.T) {
 		t.Fatalf("foute login: %v", err)
 	}
 }
+
+// busyBus takes the free connection of the pool while a backup runs, as
+// other work on the server does.
+type busyBus struct {
+	*fakeBus
+	during func()
+}
+
+func (b *busyBus) ConfigBackup(ctx context.Context, node uuid.UUID, req protocol.ConfigBackupRequest) (protocol.ConfigBackupResponse, error) {
+	b.during()
+	return b.fakeBus.ConfigBackup(ctx, node, req)
+}
+
+// The lock of the scheduled backup is gone after the round, whatever else
+// uses the pool; or no server would make a scheduled backup any more.
+func TestTickReleasesLock(t *testing.T) {
+	bus := &busyBus{fakeBus: &fakeBus{files: map[string]string{"/etc/network/interfaces": "x\n"}}}
+	s, _ := newTestService(t, bus)
+	ctx := context.Background()
+	locks := func() (n int) {
+		t.Helper()
+		if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted
+			AND objid::bigint = hashtext('configbackup')::bigint & 4294967295
+			AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	calls, held := 0, 0
+	bus.during = func() {
+		calls++
+		held = locks()
+		for range 2 {
+			c, err := s.pool.Acquire(ctx)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			t.Cleanup(c.Release)
+		}
+	}
+	s.tick(ctx)
+	if calls == 0 || held != 1 {
+		t.Fatalf("%d calls to the node, %d locks during the backup", calls, held)
+	}
+	if n := locks(); n != 0 {
+		t.Fatalf("%d locks left after the round", n)
+	}
+}

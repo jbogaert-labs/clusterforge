@@ -78,7 +78,13 @@ func appTemplate(a appSpec, ln, db string) shippedTemplate {
 		w := "cf.service.active[" + a.worker + "]"
 		t.items = append(t.items, bi(w, a.app+": worker draait", "unsigned", "", "1m"))
 		t.triggers = append(t.triggers, trig("De worker van "+a.app+" draait niet", "max("+k(w)+",5m)=0 and min("+k("cf.vip.main")+",5m)=1", 3,
-			"De worker hoort op de node met de hoofd-VIP te draaien; achtergrondtaken blijven liggen.", a.app+" draait niet op de node met de VIP"))
+			"De worker hoort op de node met de hoofd-VIP te draaien; achtergrondtaken blijven liggen.", a.app+" draait niet op de node met de VIP"),
+			// A worker that keeps running after the VIP left: five minutes
+			// is longer than a failover takes.
+			trig("De worker van "+a.app+" draait op een node zonder de VIP", "min("+k(w)+",5m)=1 and max("+k("cf.vip.main")+",5m)=0 and count("+k(w)+",5m)>=3", 3,
+				"De worker hoort alleen op de node met de hoofd-VIP te draaien. Hier draait hij al 5 minuten zonder de VIP; draait hij ook op de node met de VIP, dan lopen achtergrondtaken dubbel."),
+			TriggerInput{Name: "De worker van " + a.app + " draait op meer dan één node", Expression: "sum(min_foreach(" + k(w) + ",5m))>1",
+				Severity: sev(4), Scope: "cluster", Description: "De worker draait al 5 minuten op meer dan één node tegelijk: achtergrondtaken lopen dubbel, zoals mails of verwerkingen. Stop hem op de nodes zonder de hoofd-VIP."})
 	}
 	if a.backupUnit != "" {
 		res, age := "systemd.unit.info["+a.backupUnit+",Result]", "cf.file.age["+a.backups+"]"

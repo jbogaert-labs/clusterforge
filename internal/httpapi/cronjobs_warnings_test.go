@@ -98,7 +98,7 @@ type cronJobView struct {
 }
 
 // TestCronjobsWarnings is de acceptatie van mijlpaal 2 van fase 6: de oude
-// Galera-cron van Jonas naast het onderdeel Database krijgt een rode
+// Galera-cron van Morgan naast het onderdeel Database krijgt een rode
 // waarschuwing, een job die op een node anders staat toont het verschil,
 // een mislukte job geeft een event en een incident tot hij weer lukt, en
 // een beheerder zet met één knop de exitcodes van cron aan.

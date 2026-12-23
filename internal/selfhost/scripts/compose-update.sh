@@ -91,7 +91,44 @@ if [ "${DRY:-0}" = 1 ]; then
 fi
 
 pgq() { compose exec -T postgres psql -X -q -At -U clusterforge -d "$1" -v ON_ERROR_STOP=1 -c "$2"; }
+# pgin runs the SQL on its input.
+pgin() { compose exec -T postgres psql -X -q -At -U clusterforge -d clusterforge -v ON_ERROR_STOP=1; }
 schema() { pgq clusterforge "SELECT coalesce(max(version_id), 0) FROM goose_db_version WHERE is_applied" 2>/dev/null | tr -d '[:space:]'; }
+
+# aside_sql puts the current tables aside: dropping them in the transaction of
+# the restore takes more locks than PostgreSQL has room for by default.
+aside_sql() {
+  cat <<'SQL'
+ALTER SCHEMA public RENAME TO clusterforge_voor_terugzetten;
+CREATE SCHEMA public;
+SQL
+}
+
+# drop_aside_sql removes what aside_sql put aside, each table on its own.
+drop_aside_sql() {
+  cat <<'SQL'
+SET client_min_messages = warning;
+SELECT format('DROP TABLE IF EXISTS %s CASCADE', c.oid::regclass) FROM pg_class c
+WHERE c.relnamespace = to_regnamespace('clusterforge_voor_terugzetten') AND c.relkind IN ('r', 'p') ORDER BY c.oid
+\gexec
+DROP SCHEMA IF EXISTS clusterforge_voor_terugzetten CASCADE;
+SQL
+}
+
+# restore_db puts dump $1 back in one transaction: the current tables go and
+# those of the dump come, or nothing changes. The COMMIT only follows when
+# pg_restore read the whole dump.
+restore_db() {
+  pgq clusterforge "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()" >/dev/null
+  drop_aside_sql | pgin >/dev/null || return 1
+  out=$({
+    echo 'SET client_min_messages = warning; BEGIN;'
+    aside_sql
+    compose exec -T postgres pg_restore --no-owner -f - < "$1" && printf '%s\n' 'COMMIT;' '\echo restored'
+  } | pgin)
+  [ "$(echo "$out" | tail -n 1)" = restored ] || return 1
+  drop_aside_sql | pgin >/dev/null || echo "WAARSCHUWING: de oude tabellen opruimen mislukte; dat gebeurt bij de volgende keer terugzetten" >&2
+}
 
 say "Back-up van de database en .env"
 mkdir -p "$BACKUPS" && chmod 0700 "$BACKUPS" || fail "map $BACKUPS"
@@ -223,11 +260,8 @@ if [ -n "$SCHEMA_BEFORE" ] && [ "$SCHEMA_NOW" != "$SCHEMA_BEFORE" ]; then
   echo "  de nieuwe versie voerde migraties uit ($SCHEMA_BEFORE → $SCHEMA_NOW): database terugzetten uit $DUMP"
   compose stop server >/dev/null 2>&1
   has_service scanner && compose stop scanner >/dev/null 2>&1
-  pgq postgres "DROP DATABASE IF EXISTS clusterforge WITH (FORCE)" >/dev/null &&
-    pgq postgres "CREATE DATABASE clusterforge OWNER clusterforge" >/dev/null ||
-    fail "database leegmaken mislukte; zet hem met de hand terug: docker compose exec -T postgres pg_restore -U clusterforge -d clusterforge < $DUMP"
-  compose exec -T postgres pg_restore -U clusterforge -d clusterforge --no-owner < "$DUMP" ||
-    warn "pg_restore meldde fouten; kijk na of ClusterForge alles terug heeft"
+  restore_db "$DUMP" ||
+    warn "terugzetten mislukte; de database is nog volledig, op versie $SCHEMA_NOW van de nieuwe versie, en de vorige versie start daarop. Zet $DUMP zelf terug volgens docs/backup.md"
 fi
 compose up -d --no-build || warn "docker compose up met de vorige versie faalde"
 OLDID=

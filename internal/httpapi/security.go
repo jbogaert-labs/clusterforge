@@ -80,7 +80,7 @@ func (s *Server) RefreshSecurity(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 		defer cancel()
 		if err := s.security.Tick(ctx); err != nil {
-			s.log.Warn("beveiligingsronde mislukt", "err", err)
+			s.log.Warn("security round failed", "err", err)
 		}
 	}()
 	w.WriteHeader(http.StatusAccepted)
@@ -532,6 +532,7 @@ func (s *Server) ImportSecurityScan(w http.ResponseWriter, r *http.Request) {
 	if !ok || !s.securityReady(w) {
 		return
 	}
+	allowSlowUpload(w)
 	var in gen.SecurityImportInput
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, security.MaxImportBytes))
 	dec.DisallowUnknownFields()
@@ -823,6 +824,7 @@ func (s *Server) importNmap(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	allowSlowUpload(w)
 	r.Body = http.MaxBytesReader(w, r.Body, security.MaxImportBytes)
 	var files []security.ImportFile
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {

@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -48,7 +49,7 @@ func TestJournalAptUpgrade(t *testing.T) {
 	j := testJournal(t, root, &now)
 	appendFile(t, root, "/var/log/apt/history.log", `
 Start-Date: 2026-10-10  14:02:11
-Commandline: apt-get install --only-upgrade nginx -o Acquire::http::Proxy=http://jonas:geheim@proxy:3128
+Commandline: apt-get install --only-upgrade nginx -o Acquire::http::Proxy=http://morgan:geheim@proxy:3128
 Upgrade: nginx:amd64 (1.26.0-1, 1.26.3-1), nginx-common:all (1.26.0-1, 1.26.3-1)
 End-Date: 2026-10-10  14:02:15
 `)
@@ -89,7 +90,7 @@ func TestJournalAptRunningAndDpkg(t *testing.T) {
 	now := time.Date(2026, 10, 10, 12, 5, 0, 0, time.UTC)
 	j := testJournal(t, root, &now)
 	appendFile(t, root, "/var/log/dpkg.log", "2026-10-10 13:00:00 install cf-tool:amd64 <none> 0.3\n")
-	appendFile(t, root, "/var/log/apt/history.log", "\nStart-Date: 2026-10-10  14:00:00\nCommandline: apt upgrade\nRequested-By: jonas (1000)\n")
+	appendFile(t, root, "/var/log/apt/history.log", "\nStart-Date: 2026-10-10  14:00:00\nCommandline: apt upgrade\nRequested-By: morgan (1000)\n")
 	appendFile(t, root, "/var/log/dpkg.log", "2026-10-10 14:00:01 upgrade curl:amd64 7.88.1-10 7.88.1-10+deb12u8\n")
 	if err := j.Collect(context.Background()); err != nil {
 		t.Fatal(err)
@@ -103,7 +104,7 @@ func TestJournalAptRunningAndDpkg(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = pending(j)
-	if len(got) != 2 || got[1].Subject != "curl" || got[1].By != "jonas" || got[1].Detail["via"] != "apt" {
+	if len(got) != 2 || got[1].Subject != "curl" || got[1].By != "morgan" || got[1].Detail["via"] != "apt" {
 		t.Fatalf("na de apt-run: %+v", got)
 	}
 }
@@ -298,6 +299,35 @@ func TestParseJournalctl(t *testing.T) {
 	}
 	if got[1].Kind != "oom" || got[1].Subject != "mysqld" || got[1].TS.Unix() != 1760090500 {
 		t.Fatalf("oom: %+v", got[1])
+	}
+	if len(got[1].Detail) != 0 {
+		t.Fatalf("oom without a context line: %+v", got[1])
+	}
+}
+
+// The line before an OOM kill says which limit was hit and where the
+// process ran: in a guest of Proxmox, in a service, or on the node itself.
+func TestParseJournalctlOOMContext(t *testing.T) {
+	out := "1760090500.100000 pve1 kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=ns,mems_allowed=0,oom_memcg=/lxc/105,task_memcg=/lxc/105/ns/system.slice/mariadb.service,task=mariadbd,pid=4321,uid=100999\n" +
+		"1760090500.200000 pve1 kernel: Memory cgroup out of memory: Killed process 4321 (mariadbd) total-vm:123kB, anon-rss:99kB\n" +
+		"1760090600.100000 pve1 kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/qemu.slice/210.scope,task=kvm,pid=777,uid=0\n" +
+		"1760090600.200000 pve1 kernel: Out of memory: Killed process 777 (kvm) total-vm:123kB\n" +
+		"1760090700.100000 pve1 kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=/,mems_allowed=0,oom_memcg=/system.slice/clamav-daemon.service,task_memcg=/system.slice/clamav-daemon.service,task=clamd,pid=888,uid=110\n" +
+		"1760090700.200000 pve1 kernel: Memory cgroup out of memory: Killed process 888 (clamd) total-vm:123kB\n" +
+		"1760090800.200000 pve1 kernel: Out of memory: Killed process 999 (java) total-vm:123kB\n"
+	got := parseJournalctl([]byte(out))
+	if len(got) != 4 {
+		t.Fatalf("changes: %+v", got)
+	}
+	for i, want := range []map[string]string{
+		{"limit": "cgroup", "guest": "105", "unit": "mariadb.service"},
+		{"limit": "node", "guest": "210", "unit": "210.scope"},
+		{"limit": "cgroup", "unit": "clamav-daemon.service"},
+		nil,
+	} {
+		if got[i].Kind != "oom" || !maps.Equal(got[i].Detail, want) {
+			t.Errorf("kill %d (%s): %+v, want %+v", i, got[i].Subject, got[i].Detail, want)
+		}
 	}
 }
 

@@ -81,6 +81,50 @@ func TestShippedAppTriggers(t *testing.T) {
 	}
 }
 
+// The worker belongs on the node with the main VIP alone. One that keeps
+// running after the VIP left, or on two nodes at once, is a problem; a
+// failover in progress is not.
+func TestShippedWorkerPlacement(t *testing.T) {
+	now := time.Now()
+	s := func(v ...string) []Sample { return series(now, time.Minute, v...) }
+	on, off := s("1", "1", "1", "1", "1", "1"), s("0", "0", "0", "0", "0", "0")
+	started, stopped := s("1", "1", "0", "0", "0", "0"), s("0", "0", "1", "1", "1", "1")
+	const (
+		worker, vip = "cf.service.active[cf-homepage-worker]", "cf.vip.main"
+		stray       = "De worker van Homepage draait op een node zonder de VIP"
+		double      = "De worker van Homepage draait op meer dan één node"
+	)
+	for _, c := range []struct {
+		name, trigger string
+		host          map[string][]Sample
+		each          map[string][][]Sample
+		want          bool
+	}{
+		{"worker on the VIP node", stray, map[string][]Sample{worker: on, vip: on}, nil, false},
+		{"worker left behind", stray, map[string][]Sample{worker: on, vip: off}, nil, true},
+		{"the VIP left two minutes ago", stray, map[string][]Sample{worker: on, vip: stopped}, nil, false},
+		{"standby", stray, map[string][]Sample{worker: off, vip: off}, nil, false},
+		{"first value", stray, map[string][]Sample{worker: s("1"), vip: s("0")}, nil, false},
+		{"one worker", double, nil, map[string][][]Sample{worker: {on, off, off}}, false},
+		{"two workers", double, nil, map[string][][]Sample{worker: {on, on, off}}, true},
+		{"worker moves in a failover", double, nil, map[string][][]Sample{worker: {stopped, started, off}}, false},
+		{"second worker for two minutes", double, nil, map[string][][]Sample{worker: {on, started, off}}, false},
+	} {
+		got, ok := evalTrigger(t, TemplateHomepage, shippedTrigger(t, TemplateHomepage, c.trigger), now, c.host, c.each)
+		if !ok || got != c.want {
+			t.Errorf("%s: got %v (known %v), want %v", c.name, got, ok, c.want)
+		}
+	}
+	// An application without a worker has neither rule.
+	for _, st := range appTemplates("ClusterForge Linux-node", "ClusterForge database") {
+		for _, tr := range st.triggers {
+			if st.input.Name == TemplateVaultX && strings.Contains(tr.Name, "worker") {
+				t.Errorf("%s has %q", st.input.Name, tr.Name)
+			}
+		}
+	}
+}
+
 // The dump items look at the cluster of the host, and the VIP item compares
 // the leader with the node that carries the VIP.
 func TestDBClusterItems(t *testing.T) {

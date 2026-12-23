@@ -134,7 +134,7 @@ func TestSyncAuthIncident(t *testing.T) {
 	manual := `
 INSERT INTO user_token VALUES ('u_11', 'tk_mediamanual00000000000000wxyz', 'media', 1700000000, '192.168.10.5', 0, 0);
 INSERT INTO user VALUES ('u_1x', NULL, 'gsm', '$2a$10$gsmhash', 'user', '{}', 'st_x', 0, 1, NULL);
-INSERT INTO user_token VALUES ('u_1x', 'tk_gsmmanual0000000000000000abcd', 'gsm van Jonas', 0, '0.0.0.0', 0, 0);
+INSERT INTO user_token VALUES ('u_1x', 'tk_gsmmanual0000000000000000abcd', 'gsm van Morgan', 0, '0.0.0.0', 0, 0);
 INSERT INTO user_access VALUES ('u_1x', 'media', 1, 0, NULL, 0);
 INSERT INTO user_access VALUES ('u_everyone', 'publiek', 1, 0, NULL, 0);
 `

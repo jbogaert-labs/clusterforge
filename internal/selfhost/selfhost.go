@@ -42,6 +42,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -113,6 +114,8 @@ type WebChecker interface {
 // Service doet het bijwerken en verhuizen.
 type Service struct {
 	standby standbyWatch
+	// behind is the last check of the schema (schema.go).
+	behind atomic.Pointer[Behind]
 	// served counts the export parts that a move handed out in full and
 	// serving the ones going out now. Each part goes out once, except the
 	// settings with the master key: once per node of the new cluster
@@ -701,7 +704,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, action string, 
 	if err := s.ev.Write(context.WithoutCancel(ctx), nil, events.Event{
 		Actor: actor, SubjectType: "server", SubjectID: "clusterforge", Action: action, Payload: payload,
 	}); err != nil {
-		s.log.Warn("logboek schrijven mislukt", "err", err)
+		s.log.Warn("writing the audit log failed", "err", err)
 	}
 }
 
@@ -1622,7 +1625,7 @@ func (s *Service) ServeExport(w http.ResponseWriter, r *http.Request, token, wha
 	}
 	ok, done := s.claimPart(job, what)
 	if !ok {
-		s.log.Warn("verhuizing: export al opgehaald; tweede poging geweigerd", "what", what, "from", r.RemoteAddr, "job", job)
+		s.log.Warn("move: export already fetched; second attempt refused", "what", what, "from", r.RemoteAddr, "job", job)
 		http.Error(w, "dit deel van de verhuizing is al opgehaald; start de verhuizing opnieuw", http.StatusGone)
 		return
 	}

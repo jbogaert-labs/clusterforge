@@ -66,7 +66,7 @@ func fixture(t *testing.T) (*Service, *pgxpool.Pool, *fakeBus, uuid.UUID, uuid.U
 	if err := pool.QueryRow(ctx, `INSERT INTO nodes (hostname, cluster_id) VALUES ('ai-machine', $1) RETURNING id`, cl).Scan(&node); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash, role) VALUES ('jonas', 'x', 'admin') RETURNING id`).Scan(&user); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash, role) VALUES ('morgan', 'x', 'admin') RETURNING id`).Scan(&user); err != nil {
 		t.Fatal(err)
 	}
 	return s, pool, bus, cl, user
@@ -101,7 +101,7 @@ func TestSecrets(t *testing.T) {
 	if h.Ref != "0.2.3" || h.Template != "lokale-ai" || h.Hostname != "ai-machine" || !h.InSync || h.PushedAt == nil || h.PushError != "" || len(h.Secrets) != 2 {
 		t.Fatalf("host: %+v", h)
 	}
-	if h.Secrets[0].Name != "LAI_EXTRA_KEY" || h.Secrets[0].Last4 != "ABCD" || h.Secrets[1].Last4 != "9876" || h.Secrets[0].UpdatedBy != "jonas" {
+	if h.Secrets[0].Name != "LAI_EXTRA_KEY" || h.Secrets[0].Last4 != "ABCD" || h.Secrets[1].Last4 != "9876" || h.Secrets[0].UpdatedBy != "morgan" {
 		t.Fatalf("geheimen: %+v", h.Secrets)
 	}
 

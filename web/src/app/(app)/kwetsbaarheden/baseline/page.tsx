@@ -18,7 +18,7 @@ import {
 } from "@/lib/security";
 import { tr, fmtLocale } from "@/lib/tr";
 
-// Verharding-baseline (plugin, Jonas 13/12): de veilige regels uit
+// Verharding-baseline (plugin): de veilige regels uit
 // Verharding standaard op elke node, ook op nieuwe, zonder per node aan te
 // vinken. ClusterForge herstelt drift; SSH met terugdraaitimer en een
 // automatische controle in plaats van bevestigen.
@@ -107,7 +107,7 @@ function Summary({ nodes }: { nodes: BaselineNode[] }) {
 }
 
 function Tile({ label, value, tone }: { label: string; value: string | number; tone?: "red" | "amber" | "green" }) {
-  const color = tone === "red" ? "text-red-600" : tone === "amber" ? "text-amber-600" : tone === "green" ? "text-green-600" : "";
+  const color = tone === "red" ? "text-red-600" : tone === "amber" ? "text-amber-700 dark:text-amber-400" : tone === "green" ? "text-green-700 dark:text-green-400" : "";
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
@@ -295,7 +295,7 @@ function Nodes({ nodes }: { nodes: BaselineNode[] }) {
               {shown.map((n) => (
                 <tr key={n.node_id}>
                   <td className={tdClass}>
-                    <Link href={`/nodes/${n.node_id}`} className="font-medium hover:underline">
+                    <Link href={`/nodes/detail?id=${n.node_id}`} className="font-medium hover:underline">
                       {n.hostname}
                     </Link>
                     {n.cluster_name && <div className="text-xs text-slate-500">{n.cluster_name}</div>}

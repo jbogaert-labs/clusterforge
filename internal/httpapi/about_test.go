@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-// Over & updates en de taal (Jonas 13/12).
+// Over & updates en de taal.
 func TestAboutAndLocale(t *testing.T) {
 	e, c := adminClient(t)
 	var st struct {

@@ -1,0 +1,10 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}).
+# De virusscan volgt het adres van docker0: verandert het, dan luistert clamd
+# daar opnieuw (platform-ctl.sh virusscan --volg). Zonder virusscan doet hij niets.
+[Unit]
+Description=Virusscan (clamd) volgt het adres van docker0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/clusterforge/platform-ctl.sh virusscan --volg
+TimeoutStartSec=300

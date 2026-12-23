@@ -76,7 +76,8 @@ export function ProxyKeysCard() {
         </Button>
       </div>
       {shared && sec.data && (
-        <div className="mb-4">
+        <div className="mb-4 space-y-2">
+          <Alert kind="error">{tr("p.monitor.proxy_shared_risk")}</Alert>
           {(sec.data.without_key ?? []).length === 0 ? (
             <Alert kind="info">{tr("p.monitor.proxy_shared_ready")}</Alert>
           ) : (

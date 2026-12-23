@@ -845,6 +845,13 @@ roles:
           path: /etc/clusterforge/platform-cluster.yaml
           template: platform-cluster.yaml.tmpl
       # Virusscan (plugin virusscan): clamd op elke node, alleen met de parameter.
+      # De timer cf-clamd-volg houdt de poort op docker0 bij het echte adres.
+      - file:
+          path: /etc/systemd/system/cf-clamd-volg.service
+          template: cf-clamd-volg.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-clamd-volg.timer
+          template: cf-clamd-volg.timer.tmpl
       - command:
           title: virusscan (ClamAV)
           run: /usr/local/lib/clusterforge/platform-ctl.sh virusscan

@@ -16,6 +16,7 @@ De meeste instellingen staan in de webinterface (Instellingen). De server zelf s
 | `CF_NATS_BIND` / `CF_NATS_ADVERTISE` | `0.0.0.0` / — | Waar agents NATS bereiken (poort 4222) |
 | `CF_SESSION_TTL` / `CF_SESSION_MAX_AGE` | `12h` / `720h` | Hoe lang sessies gelden |
 | `CF_TEST_WINDOW` | `zo 03:00-05:00` | Venster voor geplande failover- en back-uptests |
+| `CF_BACKUP_KEEP` / `CF_BACKUP_DIR` | `7` / `./backups` | Nachtelijke dumps van de database met Docker Compose: hoeveel er blijven (`0` maakt er geen) en waar |
 | `CF_VM_RETENTION` | `90d` | Hoe lang metrics bewaard blijven |
 | `CF_DEFAULT_LANGUAGE` | `en` | Standaardtaal van de webinterface (`en`, `nl`) |
 | `CF_RELEASES_URL` | — | Waar nieuwe releases staan (`https://github.com/jbogaert-labs/clusterforge`); leeg = nooit kijken |

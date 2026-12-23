@@ -131,7 +131,7 @@ func cronjobs(c *Cluster, _ Opts) string {
 		d.p("ClusterForge vond op de nodes van dit cluster geen andere cronjobs of timers.")
 	} else {
 		found := slices.Clone(cr.Found)
-		// Eerst wat Jonas zelf maakte, dan wat met een pakket meekwam.
+		// Eerst wat de beheerder zelf maakte, dan wat met een pakket meekwam.
 		slices.SortStableFunc(found, func(a, b CronFound) int { return cmp.Compare(len(a.Package), len(b.Package)) })
 		var rows [][]string
 		for i, f := range found {

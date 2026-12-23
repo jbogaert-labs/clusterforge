@@ -284,3 +284,28 @@ export function everyLabel(m: number) {
   if (m % 60 === 0) return m === 60 ? tr("l.crowdsec.elk_uur") : tr("l.crowdsec.elke_uur", { v: m / 60 });
   return tr("l.crowdsec.elke_minuten", { m });
 }
+
+export type CrowdSecEdge = components["schemas"]["CrowdSecEdge"];
+export type CrowdSecEdgeNode = components["schemas"]["CrowdSecEdgeNode"];
+
+const edgeKey = ["crowdsec", "edge"];
+
+/** Blocking by real visitor address: state per NPM node. */
+export function useCrowdSecEdge() {
+  return useQuery({
+    queryKey: edgeKey,
+    queryFn: async () => unwrap(await api.GET("/crowdsec/edge")),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useSetCrowdSecEdge() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (enabled: boolean) => unwrap(await api.PUT("/crowdsec/edge", { body: { enabled } })),
+    onSuccess: (data) => {
+      qc.setQueryData(edgeKey, data);
+      void qc.invalidateQueries({ queryKey: ["publish"] });
+    },
+  });
+}

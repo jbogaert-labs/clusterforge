@@ -136,7 +136,7 @@ func (s *Service) Issue(ctx context.Context, c store.Cluster, in AccessInput) (I
 		if errors.As(err, &ue) && (ue.TooOld || ue.NoAgent) || s.removeAccount(cctx, c.ID, id, account) {
 			_ = s.q.DeleteKubeAccess(cctx, id)
 		} else if _, rerr := s.q.RevokeKubeAccess(cctx, store.RevokeKubeAccessParams{ID: id, RevokeReason: "uitgeven mislukt"}); rerr != nil {
-			s.log.Warn("mislukte kubeconfig intrekken mislukt", "id", id, "err", rerr)
+			s.log.Warn("revoking a failed kubeconfig failed", "id", id, "err", rerr)
 		}
 		return Issued{}, err
 	}
@@ -288,12 +288,12 @@ func (s *Service) removeAccount(ctx context.Context, clusterID, id uuid.UUID, ac
 	_, err := s.send(ctx, clusterID, protocol.KubeRequest{Op: protocol.KubeToken, Token: &protocol.KubeTokenRequest{Account: account, Revoke: true}})
 	if err != nil {
 		if serr := s.q.SetKubeAccessRemoveError(ctx, store.SetKubeAccessRemoveErrorParams{ID: id, RemoveError: clip(err.Error(), 300)}); serr != nil {
-			s.log.Warn("fout bij intrekken bewaren mislukt", "id", id, "err", serr)
+			s.log.Warn("saving the revoke error failed", "id", id, "err", serr)
 		}
 		return false
 	}
 	if err := s.q.SetKubeAccessRemoved(ctx, id); err != nil {
-		s.log.Warn("ingetrokken kubeconfig bewaren mislukt", "id", id, "err", err)
+		s.log.Warn("saving the revoked kubeconfig failed", "id", id, "err", err)
 	}
 	return true
 }
@@ -305,13 +305,13 @@ func (s *Service) removeAccount(ctx context.Context, clusterID, id uuid.UUID, ac
 func (s *Service) cleanAccess(ctx context.Context, clusterID uuid.UUID) {
 	rows, err := s.q.ListKubeAccessToRemove(ctx, clusterID)
 	if err != nil {
-		s.log.Warn("kubeconfigs om in te trekken lezen mislukt", "cluster", clusterID, "err", err)
+		s.log.Warn("reading kubeconfigs to revoke failed", "cluster", clusterID, "err", err)
 		return
 	}
 	for _, r := range rows {
 		if r.Reason != "" {
 			if _, err := s.Revoke(ctx, events.System(), nil, r.ID, r.Reason); err != nil {
-				s.log.Warn("kubeconfig intrekken mislukt", "id", r.ID, "err", err)
+				s.log.Warn("revoking a kubeconfig failed", "id", r.ID, "err", err)
 			}
 			continue
 		}

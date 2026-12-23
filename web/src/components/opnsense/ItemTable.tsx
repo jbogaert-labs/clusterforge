@@ -111,7 +111,7 @@ export function ItemTable({ n, s, admin, onChange }: { n: OpnFirewall; s: ItemSp
                                 onClick={() =>
                                   onChange({
                                     calls: [{ path: `${s.base}/toggle${s.x}/${r.uuid}/${on(r) ? 0 : 1}` }],
-                                    before: say(`${name(r)} ${on(r) ? "uitzetten" : "aanzetten"}.`),
+                                    before: say(`${name(r)} ${on(r) ? tr("common.uitzetten_2") : tr("common.aanzetten_2")}.`),
                                   })
                                 }
                               >

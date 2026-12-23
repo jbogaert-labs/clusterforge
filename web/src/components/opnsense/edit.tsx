@@ -130,8 +130,8 @@ export function ChangedList({ changed }: { changed: Changed }) {
         {changed.map((c) => (
           <tr key={c.key}>
             <td className="py-0.5 pr-3 text-slate-500">{c.label}</td>
-            <td className="py-0.5 pr-2 font-mono break-all text-red-700 line-through dark:text-red-400">{c.from || "(leeg)"}</td>
-            <td className="py-0.5 font-mono break-all text-green-700 dark:text-green-400">{c.to || "(leeg)"}</td>
+            <td className="py-0.5 pr-2 font-mono break-all text-red-700 line-through dark:text-red-400">{c.from || tr("p.logs.leeg")}</td>
+            <td className="py-0.5 font-mono break-all text-green-700 dark:text-green-400">{c.to || tr("p.logs.leeg")}</td>
           </tr>
         ))}
       </tbody>

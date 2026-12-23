@@ -125,7 +125,7 @@ func (s *Service) discover(ctx context.Context) error {
 					}
 					svc, err := s.proposeExternal(ctx, tx, g, sn)
 					if err != nil {
-						s.log.Warn("externe dienst voorstellen mislukt", "address", k, "err", err)
+						s.log.Warn("proposing an external service failed", "address", k, "err", err)
 						continue
 					}
 					newExternal++
@@ -137,7 +137,7 @@ func (s *Service) discover(ctx context.Context) error {
 				continue
 			}
 			if err := s.proposeDependency(ctx, tx, g, sn, *to); err != nil {
-				s.log.Warn("afhankelijkheid voorstellen mislukt", "from", sn.From.Name, "to", to.Name, "err", err)
+				s.log.Warn("proposing a dependency failed", "from", sn.From.Name, "to", to.Name, "err", err)
 				continue
 			}
 			exists[[2]uuid.UUID{sn.From.ID, to.ID}] = true

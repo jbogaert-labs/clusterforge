@@ -90,7 +90,7 @@ func (s *Server) attentionShared(ctx context.Context) ([]gen.AttentionItem, erro
 }
 
 // withoutOffPlugins laat de regels weg die naar een pagina van een
-// uitgezette plugin wijzen: die vraagt geen aandacht (regel Jonas 6/12).
+// uitgezette plugin wijzen: die vraagt geen aandacht.
 func (s *Server) withoutOffPlugins(items []gen.AttentionItem) []gen.AttentionItem {
 	if s.plugins == nil {
 		return items

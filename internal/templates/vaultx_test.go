@@ -536,7 +536,7 @@ func TestVaultXOvernemen(t *testing.T) {
 		t.Fatalf("backup: %v\n%s", err, out)
 	}
 
-	// Jonas 1/12: back-up vóór een nieuwe versie, en terugzetten.
+	// back-up vóór een nieuwe versie, en terugzetten.
 	if out, err := n.run("voor-update"); err != nil || !strings.Contains(out, "back-up klaar") {
 		t.Fatalf("voor-update: %v\n%s", err, out)
 	}
@@ -583,7 +583,7 @@ func TestVaultXBronSleutel(t *testing.T) {
 	dir := t.TempDir()
 	bron := filepath.Join(dir, "cf-vaultx-bron")
 	auth := filepath.Join(dir, "ssh", "authorized_keys")
-	write(t, map[string]string{bron: files[vxBron], auth: "ssh-ed25519 AAAAbestaand jonas@pc\n"})
+	write(t, map[string]string{bron: files[vxBron], auth: "ssh-ed25519 AAAAbestaand morgan@pc\n"})
 	run := func(sshCmd string, args ...string) (string, error) {
 		cmd := exec.Command("/bin/sh", append([]string{bron}, args...)...)
 		cmd.Env = append(os.Environ(), "CF_VXB_AUTH="+auth, "SSH_ORIGINAL_COMMAND="+sshCmd)
@@ -603,7 +603,7 @@ func TestVaultXBronSleutel(t *testing.T) {
 		}
 	}
 	b, _ := os.ReadFile(auth)
-	if strings.Count(string(b), "cf-vaultx-bron\n") != 1 || !strings.Contains(string(b), "jonas@pc") {
+	if strings.Count(string(b), "cf-vaultx-bron\n") != 1 || !strings.Contains(string(b), "morgan@pc") {
 		t.Errorf("authorized_keys:\n%s", b)
 	}
 	if out, err := run("rm -rf /"); err == nil || !strings.Contains(out, "onbekende opdracht") {
@@ -613,7 +613,7 @@ func TestVaultXBronSleutel(t *testing.T) {
 		t.Fatalf("opruimen: %v %s", err, out)
 	}
 	b, _ = os.ReadFile(auth)
-	if strings.Contains(string(b), "cf-vaultx-bron") || !strings.Contains(string(b), "jonas@pc") {
+	if strings.Contains(string(b), "cf-vaultx-bron") || !strings.Contains(string(b), "morgan@pc") {
 		t.Errorf("na opruimen:\n%s", b)
 	}
 }

@@ -22,7 +22,8 @@ func TestAuditArchive(t *testing.T) {
 		Events     int64 `json:"events"`
 		Months     []any `json:"months"`
 	}
-	if s := c.do("GET", "/api/v1/audit/archive", nil, &a); s != http.StatusOK || a.KeepMonths != 0 || a.MinMonths != 12 || a.Months == nil {
+	// A new installation archives after 12 months.
+	if s := c.do("GET", "/api/v1/audit/archive", nil, &a); s != http.StatusOK || a.KeepMonths != 12 || a.MinMonths != 12 || a.Months == nil {
 		t.Fatalf("standaard: %d %+v", s, a)
 	}
 	if s := viewer.do("GET", "/api/v1/audit/archive", nil, nil); s != http.StatusForbidden {

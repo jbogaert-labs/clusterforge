@@ -136,8 +136,8 @@ func (s *Service) DeleteUpdateSnapshot(ctx context.Context, actor events.Actor, 
 	return j, s.q.SetUpdateSnapshotDeleted(ctx, store.SetUpdateSnapshotDeletedParams{ID: id, DeletedBy: user})
 }
 
-// StartSnapshotRollback zet een update-snapshot met de hand terug (Jonas
-// 1/12, backlog 270): de gast gaat terug naar de snapshot en start weer. De
+// StartSnapshotRollback zet een update-snapshot met de hand terug
+// (backlog 270): de gast gaat terug naar de snapshot en start weer. De
 // bevestiging vraagt het scherm; de snapshot blijft staan.
 func (s *Service) StartSnapshotRollback(ctx context.Context, actor events.Actor, id uuid.UUID) (store.Job, error) {
 	sn, err := s.q.GetUpdateSnapshot(ctx, id)
@@ -181,7 +181,7 @@ func (s *Service) StartSnapshotRollback(ctx context.Context, actor events.Actor,
 }
 
 // Prune ruimt oude snapshots van ClusterForge (cfupd…) van de gast achter een
-// node op en houdt de nieuwste keep (opdracht Jonas 7/12: CT 148 had er 12
+// node op en houdt de nieuwste keep (CT 148 had er 12
 // sinds 1/12, plus een half-afgebroken). Eén voor één, via de agent op de
 // host; een snapshot die al weg is, telt als opgeruimd. Geeft hoeveel er weg
 // zijn.

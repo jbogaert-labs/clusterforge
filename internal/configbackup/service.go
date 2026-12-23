@@ -1,4 +1,4 @@
-// Package configbackup is de plugin config-back-up (Jonas 8/12): de
+// Package configbackup is de plugin config-back-up: de
 // configuratie van de nodes via de agent (op een Proxmox-host /etc/pve,
 // /etc/network/interfaces en zo verder) en van OPNsense-firewalls via de
 // API, met versies, verschil, vastzetten en terugzetten. De inhoud staat
@@ -154,7 +154,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, subjectType, su
 		return
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: subjectType, SubjectID: subject, Action: action, Payload: payload}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 }
 
@@ -463,7 +463,7 @@ func (s *Service) store(ctx context.Context, nodeID, opnID *uuid.UUID, reason, f
 		return Version{}, false, err
 	}
 	if err := s.prune(ctx, nodeID, opnID); err != nil {
-		s.log.Warn("config-back-up: oude versies opruimen mislukt", "err", err)
+		s.log.Warn("config backup: cleaning up old versions failed", "err", err)
 	}
 	v, err := s.Version(ctx, id)
 	return v, true, err
@@ -560,7 +560,7 @@ func (s *Service) markTried(ctx context.Context, table, col string, id uuid.UUID
 			failures = CASE WHEN $2 = '' THEN 0 ELSE failures + 1 END WHERE id = $1 RETURNING failures`
 	}
 	if e := s.pool.QueryRow(ctx, q, id, msg).Scan(&failures); e != nil {
-		s.log.Warn("config-back-up: stand bewaren mislukt", "err", e)
+		s.log.Warn("config backup: saving the state failed", "err", e)
 		return
 	}
 	if err != nil && failures == 1 {
@@ -615,18 +615,29 @@ func (s *Service) tick(ctx context.Context) {
 	if err != nil || st.EveryHours == 0 {
 		return
 	}
-	// Eén server tegelijk (CF-HA): een advisory lock.
+	// Eén server tegelijk (CF-HA): een advisory lock. The lock belongs to the
+	// connection that took it, so that one is held until the lock is released.
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return
+	}
+	defer conn.Release()
 	var got bool
-	if err := s.pool.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtext('configbackup'))`).Scan(&got); err != nil || !got {
+	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtext('configbackup'))`).Scan(&got); err != nil || !got {
 		return
 	}
 	defer func() {
-		_, _ = s.pool.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtext('configbackup'))`)
+		uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if _, err := conn.Exec(uctx, `SELECT pg_advisory_unlock(hashtext('configbackup'))`); err != nil {
+			// Still locked: closing the connection lets go of it.
+			_ = conn.Conn().Close(uctx)
+		}
 	}()
 	now := s.Now()
 	nodes, err := s.Nodes(ctx)
 	if err != nil {
-		s.log.Warn("config-back-up: nodes lezen mislukt", "err", err)
+		s.log.Warn("config backup: reading nodes failed", "err", err)
 		return
 	}
 	for _, n := range nodes {
@@ -637,7 +648,7 @@ func (s *Service) tick(ctx context.Context) {
 			continue
 		}
 		if _, _, err := s.BackupNode(ctx, events.System(), n.ID, "gepland"); err != nil {
-			s.log.Warn("config-back-up mislukt", "node", n.Hostname, "err", err)
+			s.log.Warn("config backup failed", "node", n.Hostname, "err", err)
 		}
 	}
 	fws, err := s.Firewalls(ctx)
@@ -649,7 +660,7 @@ func (s *Service) tick(ctx context.Context) {
 			continue
 		}
 		if _, _, err := s.BackupOPN(ctx, events.System(), f.ID, "gepland"); err != nil {
-			s.log.Warn("OPNsense-config-back-up mislukt", "firewall", f.Name, "err", err)
+			s.log.Warn("OPNsense config backup failed", "firewall", f.Name, "err", err)
 		}
 	}
 }

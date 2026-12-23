@@ -124,6 +124,9 @@ func (s *Server) odataFail(w http.ResponseWriter, r *http.Request, err error) {
 		odataError(w, oe.Status, code, oe.Msg)
 	case errors.As(err, &be):
 		odataError(w, http.StatusBadRequest, "BadRequest", be.Msg)
+	case errors.Is(err, monitor.ErrBusy):
+		w.Header().Set("Retry-After", "10")
+		odataError(w, http.StatusTooManyRequests, "TooManyRequests", "too many requests at once; try again shortly")
 	default:
 		s.log.ErrorContext(r.Context(), "monitoring OData feed", "path", r.URL.Path, "err", err)
 		odataError(w, http.StatusInternalServerError, "InternalError", "internal error")

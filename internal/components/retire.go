@@ -4,7 +4,7 @@ package components
 //
 // Een verhuisde database blijft op de oude server staan, op slot. Is er
 // zeven dagen niemand van buiten de databasenode meer mee verbonden
-// geweest, dan kan Jonas haar afbouwen: een laatste dump op een node van de
+// geweest, dan kan de beheerder haar afbouwen: een laatste dump op een node van de
 // oude server, die blijft staan tot hij hem weghaalt, en daarna de database
 // en de gebruikers van de app weghalen. Een gebruiker die ook rechten op een
 // andere database heeft, of er de laatste dertig dagen een andere
@@ -13,7 +13,7 @@ package components
 // Het overzicht zegt per oude server welke verhuisde databases op afbouwen
 // wachten, of er nog een database van een app op staat, en welke
 // firewallregel van een app naar de oude server niet meer gebruikt wordt.
-// De CT's of VM's weghalen doet Jonas zelf; ClusterForge verwijdert geen
+// De CT's of VM's weghalen doet de beheerder zelf; ClusterForge verwijdert geen
 // nodes en beheert de firewall niet.
 
 import (
@@ -396,7 +396,7 @@ func retireTitle(database, source string) string {
 }
 
 // RetireProd zegt of het afbouwen een prodcluster raakt, en welke slug
-// Jonas dan intikt: die van het cluster van de app, anders die van het
+// De beheerder dan intikt: die van het cluster van de app, anders die van het
 // oude cluster.
 func (s *Service) RetireProd(ctx context.Context, id uuid.UUID) (bool, string, error) {
 	row, err := s.GetMigration(ctx, id)
@@ -1001,7 +1001,7 @@ func (s *Service) retireLeft(ctx context.Context, route *retireRoute, left *reti
 }
 
 // finishRetire legt de uitkomst vast. Mislukt het, dan blijft de reden bij
-// de verhuizing en kan Jonas het opnieuw proberen.
+// de verhuizing en kan de beheerder het opnieuw proberen.
 func (s *Service) finishRetire(ctx context.Context, j *jobs.Job, m store.DbMigration, res *retireResult, err error) error {
 	wctx, cancel := jobs.Detach(ctx)
 	defer cancel()
@@ -1011,7 +1011,7 @@ func (s *Service) finishRetire(ctx context.Context, j *jobs.Job, m store.DbMigra
 			msg += fmt.Sprintf("\nDe laatste dump staat op %s: %s.", res.route.Source.Hostname, dumpPath(m.Database, res.dump.File))
 		}
 		if ferr := s.q.FailDBMigrationRetire(wctx, store.FailDBMigrationRetireParams{RetireJobID: &j.ID, RetireMessage: msg}); ferr != nil {
-			s.log.Error("afbouwen vastleggen mislukt", "job", j.ID, "err", ferr)
+			s.log.Error("recording the teardown failed", "job", j.ID, "err", ferr)
 		}
 		return err
 	}
@@ -1050,7 +1050,7 @@ func (s *Service) finishRetire(ctx context.Context, j *jobs.Job, m store.DbMigra
 	now := s.Now()
 	row, ferr := s.q.RetireDBMigration(wctx, store.RetireDBMigrationParams{ID: m.ID, RetiredAt: &now, RetireMessage: strings.Join(lines, "\n")})
 	if ferr != nil {
-		s.log.Error("afbouwen vastleggen mislukt", "job", j.ID, "err", ferr)
+		s.log.Error("recording the teardown failed", "job", j.ID, "err", ferr)
 		return ferr
 	}
 	s.moveEvent(wctx, actorOf(j), "cluster.database_retired", row, map[string]any{
@@ -1071,6 +1071,6 @@ func (s *Service) failRetireOf(ctx context.Context, j store.Job) {
 	}
 	if err := s.q.FailDBMigrationRetire(ctx, store.FailDBMigrationRetireParams{RetireJobID: &j.ID,
 		RetireMessage: upperFirst(cmp.Or(j.Error, "de taak stopte")) + "."}); err != nil {
-		s.log.Error("afbouwen van een gestopte taak vastleggen mislukt", "job", j.ID, "err", err)
+		s.log.Error("recording the teardown of a stopped task failed", "job", j.ID, "err", err)
 	}
 }

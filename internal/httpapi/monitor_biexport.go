@@ -115,6 +115,7 @@ func (s *Server) sendBIFile(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	if format == "parquet" {
 		ctype = "application/vnd.apache.parquet"
 	}
+	allowSlowDownload(w)
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	w.Header().Set("Cache-Control", "no-store")

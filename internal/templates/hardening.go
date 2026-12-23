@@ -1,6 +1,6 @@
 package templates
 
-// Verharding in de templates (Jonas 13/12, hardening-baseline punt 3).
+// Verharding in de templates.
 // Elke rol van elk template krijgt als laatste stap HardeningStep: wat het
 // hardening-rapport per node vond en wat een template zelf moet goedzetten.
 // De sysctl-, SSH- en rechtenregels doet de plugin verharding-baseline op

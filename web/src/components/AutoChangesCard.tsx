@@ -131,7 +131,7 @@ function StopRow({ st }: { st: AutoStop }) {
           </button>
         )}
       </span>
-      {err && <span className="w-full text-xs text-red-700">{err}</span>}
+      {err && <span className="w-full text-xs text-red-700 dark:text-red-400">{err}</span>}
     </li>
   );
 }

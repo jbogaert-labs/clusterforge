@@ -33,7 +33,7 @@ type AutoRules struct {
 	MaxHours      int  `json:"max_hours"`
 }
 
-// DefaultAutoRules: aan, want Jonas wil over alle nodes heen blokkeren.
+// DefaultAutoRules: aan, want de beheerder wil over alle nodes heen blokkeren.
 var DefaultAutoRules = AutoRules{Enabled: true, MultiNodes: 2, MultiWindowMinutes: 60, RepeatAlerts: 3, RepeatWindowHours: 24,
 	DurationHours: 168, Escalate: true, MaxHours: 2160}
 

@@ -138,6 +138,8 @@ func (s *Service) IngestTrap(ctx context.Context, b TrapBatch) (TrapResult, erro
 			res.Errors = append(res.Errors, v.Host+" "+v.Key+": "+why)
 		}
 	}
+	ctx, save := s.batchValues(ctx)
+	defer save()
 	for _, v := range b.Values {
 		h := byName[strings.ToLower(strings.TrimSpace(v.Host))]
 		if h == nil {

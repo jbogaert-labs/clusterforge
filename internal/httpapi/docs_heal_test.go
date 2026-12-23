@@ -12,7 +12,7 @@ import (
 )
 
 // TestHealDocs is de acceptatie van de sectie Zelfherstel in het hoofdstuk
-// Herstel (mijlpaal 5 van fase 7): na Nu herstellen op Jonas' storing staat
+// Herstel (mijlpaal 5 van fase 7): na Nu herstellen op Morgans storing staat
 // het herstel in de documentatie, met wat er mis was, wie het vroeg, wat
 // Zelfherstel deed en de uitkomst. Opnieuw schrijven verandert niets.
 func TestHealDocs(t *testing.T) {

@@ -36,7 +36,7 @@ export function PageHelpBox({ pathname }: { pathname: string }) {
             </ul>
           )}
           {help.termen && help.termen.length > 0 && (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               {tr("c.help.pagehelpbox.woorden")}{" "}
               {help.termen.map((t, i) => (
                 <span key={t}>
@@ -51,10 +51,10 @@ export function PageHelpBox({ pathname }: { pathname: string }) {
           )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1 text-xs">
-          <button type="button" onClick={() => closeHelp(pathname)} className="rounded px-1.5 py-0.5 text-slate-500 hover:bg-white/60 dark:hover:bg-slate-800" aria-label={tr("c.help.pagehelpbox.uitleg_sluiten")} title={tr("c.help.pagehelpbox.sluiten_de_knop_bovenaan_brengt")}>
+          <button type="button" onClick={() => closeHelp(pathname)} className="rounded px-1.5 py-0.5 text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800" aria-label={tr("c.help.pagehelpbox.uitleg_sluiten")} title={tr("c.help.pagehelpbox.sluiten_de_knop_bovenaan_brengt")}>
             ×
           </button>
-          <button type="button" onClick={() => setOn(false)} className="whitespace-nowrap text-slate-500 underline-offset-2 hover:underline">
+          <button type="button" onClick={() => setOn(false)} className="whitespace-nowrap text-slate-600 dark:text-slate-400 underline-offset-2 hover:underline">
             {tr("c.help.pagehelpbox.overal_uit")}</button>
         </div>
       </div>

@@ -19,7 +19,7 @@ EnvironmentFile=-/etc/cf-cssthema/cssthema.env
 # Migraties draaien onder een advisory lock (migrations/env.py van
 # cssthema): nooit twee nodes tegelijk.
 ExecStartPre=/usr/local/lib/cssthema/venv/bin/alembic upgrade head
-# Jonas 1/12: na elke (her)start van de api start de worker mee op de
+# na elke (her)start van de api start de worker mee op de
 # VIP-node; elders doet worker-start niets.
 ExecStartPost=+/usr/local/lib/clusterforge/cssthema-ctl.sh worker-start
 ExecStart=/usr/local/lib/cssthema/venv/bin/uvicorn cssthema.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log

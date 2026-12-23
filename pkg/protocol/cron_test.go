@@ -8,7 +8,7 @@ func TestMaskSecrets(t *testing.T) {
 		"mariadb-dump -p'Ge heim' db":                        "mariadb-dump -p'***' db",
 		"rsync -pav /a/ nc2:/a/":                             "rsync -pav /a/ nc2:/a/",
 		"PGPASSWORD=s3cr3t pg_dump -h db app":                "PGPASSWORD=*** pg_dump -h db app",
-		"curl -s https://jonas:hunter2@example.org/hook":     "curl -s https://jonas:***@example.org/hook",
+		"curl -s https://morgan:hunter2@example.org/hook":    "curl -s https://morgan:***@example.org/hook",
 		"curl -H 'Authorization: Bearer abc.def' https://x":  "curl -H 'Authorization: Bearer ***' https://x",
 		"/usr/local/bin/backup --password=abc --target /mnt": "/usr/local/bin/backup --password=*** --target /mnt",
 		"restic --password-file /root/.restic backup /srv":   "restic --password-file /root/.restic backup /srv",

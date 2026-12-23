@@ -17,7 +17,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store/storetest"
 )
 
-// Jonas 1/12, punt 3: kritiek gaat eerst en los; veel andere meldingen in
+// kritiek gaat eerst en los; veel andere meldingen in
 // één ronde worden één bericht; dezelfde binnen het uur niet opnieuw; een
 // gedempte soort komt niet; Noise toont het.
 func TestNoise(t *testing.T) {

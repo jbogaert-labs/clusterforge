@@ -1,4 +1,4 @@
-// Package modlab is de plugin ModLab (Jonas 13/12): ModLab (repo
+// Package modlab is de plugin ModLab: ModLab (repo
 // game-modding) op één standalone host, met de template modlab. Dit pakket
 // beheert de geheimen uit de .env van ModLab, zoals FREESOUND_API_KEY of het
 // SMB-wachtwoord naar de game-pc:
@@ -290,7 +290,7 @@ func (s *Service) pushLogged(ctx context.Context, clusterID uuid.UUID) {
 	pctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	if err := s.Push(pctx, clusterID); err != nil {
-		s.log.Warn("modlab: geheimen nog niet op de host", "cluster", clusterID, "err", err)
+		s.log.Warn("modlab: secrets not on the host yet", "cluster", clusterID, "err", err)
 	}
 }
 
@@ -420,7 +420,7 @@ func (s *Service) Sync(ctx context.Context) {
 		SELECT DISTINCT c.id FROM clusters c JOIN nodes n ON n.cluster_id = c.id
 		WHERE c.template_name = $1 AND n.status <> 'down'`, Template)
 	if err != nil {
-		s.log.Warn("modlab: clusters lezen", "err", err)
+		s.log.Warn("modlab: reading clusters", "err", err)
 		return
 	}
 	var ids []uuid.UUID
@@ -431,14 +431,14 @@ func (s *Service) Sync(ctx context.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		s.log.Warn("modlab: clusters lezen", "err", err)
+		s.log.Warn("modlab: reading clusters", "err", err)
 		return
 	}
 	rows.Close()
 	for _, id := range ids {
 		pctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 		if err := s.Push(pctx, id); err != nil {
-			s.log.Info("modlab: geheimen niet op de host gezet", "cluster", id, "err", err)
+			s.log.Info("modlab: secrets not put on the host", "cluster", id, "err", err)
 		}
 		cancel()
 	}

@@ -102,6 +102,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/zabbixpacks"
 	"github.com/Jonasz1996/clusterforge/internal/zfsops"
 	"github.com/Jonasz1996/clusterforge/internal/zfstune"
+	"github.com/Jonasz1996/clusterforge/internal/zoneopt"
 )
 
 type Server struct {
@@ -162,12 +163,14 @@ type Server struct {
 	modlab       *modlab.Service
 	lokaleai     *lokaleai.Service
 	cloudflare   *cloudflare.Service
+	zoneopt      *zoneopt.Service
 	netreqs      *netreqs.Service
 	configBackup *configbackup.Service
 	updates      *updates.Service
 	crowdsec     *crowdsec.Service
 	notify       *notify.Service
 	archive      *eventarchive.Service
+	retention    *jobs.Retention
 	seal         *eventseal.Service
 	disk         *diskwatch.Service
 	upkeep       *upkeep.Service
@@ -348,6 +351,8 @@ type Deps struct {
 	LokaleAI *lokaleai.Service
 	// Cloudflare: extern publiceren via Cloudflare (plugin cloudflare, 13/12).
 	Cloudflare *cloudflare.Service
+	// ZoneOpt: zone optimisation at the DNS provider (plugin zone-optimalisatie).
+	ZoneOpt *zoneopt.Service
 	// NetReqs: de firewall-vereisten per rol (plugin firewallvereisten, 7/12).
 	NetReqs *netreqs.Service
 	// ConfigBackup: config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
@@ -362,6 +367,8 @@ type Deps struct {
 	Notify *notify.Service
 	// Archive archiveert oude maanden van het logboek; nil zet het uit.
 	Archive *eventarchive.Service
+	// Retention removes old finished tasks; nil makes one (tests).
+	Retention *jobs.Retention
 	// Seal legt de hashketen over het logboek (backlog 75); nil zet het uit.
 	Seal *eventseal.Service
 	// Disk bewaakt de schijfruimte en ruimt veilig op (fase 41).
@@ -479,6 +486,7 @@ func New(d Deps) *Server {
 		modlab:       d.ModLab,
 		lokaleai:     d.LokaleAI,
 		cloudflare:   d.Cloudflare,
+		zoneopt:      d.ZoneOpt,
 		netreqs:      d.NetReqs,
 		configBackup: d.ConfigBackup,
 		updates:      d.Updates,
@@ -547,6 +555,10 @@ func New(d Deps) *Server {
 		ollamaAccess:    d.OllamaAccess,
 	}
 	s.resources = resources.NewService(d.Pool, ev)
+	s.retention = d.Retention
+	if s.retention == nil {
+		s.retention = jobs.NewRetention(d.Pool, ev, d.Log)
+	}
 	s.resources.Metrics = s.metrics
 	if d.PVEHosts != nil {
 		s.resources.PVE = d.PVEHosts
@@ -623,7 +635,7 @@ func (s *Server) Handler() http.Handler {
 		// 'pentest' is verplicht (allowUnscoped=false): zo kan geen enkel
 		// ongescoped of dashboard-token de inventaris lezen.
 		api.With(s.requireAPIToken, s.requireScope("pentest", false)).Get("/pentest/nodes", s.pentestNodesAPI)
-		// Jonas 13/12: de pentest-interface stuurt zijn bevindingen met
+		// de pentest-interface stuurt zijn bevindingen met
 		// hetzelfde soort token (scope pentest, nu ook schrijven, alleen
 		// dit endpoint); de AI-CVE-check weegt ze mee.
 		api.With(s.apiToken(true), s.requireScope("pentest", false)).Post("/pentest/findings", s.pentestFindingsAPI)
@@ -653,7 +665,7 @@ func (s *Server) Handler() http.Handler {
 		api.Get("/monitor/odata/{set}/{op}", s.monitorOData)
 		api.Get("/monitor/bi-files/{exportId}", s.monitorBIFile)
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
-		// Jonas 1/12, punt 1: dezelfde scope geeft de geschiedenis als
+		// dezelfde scope geeft de geschiedenis als
 		// tabellen voor Power BI of Excel.
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/data", s.dataIndex)
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/data/{set}", s.dataSetHandler)

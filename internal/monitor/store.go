@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"sort"
 	"sync/atomic"
 	"time"
@@ -71,6 +72,8 @@ type Service struct {
 	opnAPI OPNsenseAPIFunc
 	// bi caches the rows of the BI feed between its pages (bi.go).
 	bi biCache
+	// kinds caches the kinds of the nodes for links by kind (kinds.go).
+	kinds kindCache
 }
 
 // NewService makes the service; ev may be nil in tests.
@@ -79,8 +82,7 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Servic
 		log = slog.Default()
 	}
 	return &Service{pool: pool, ev: ev, log: log, eng: engineState{
-		history: map[uuid.UUID]map[string][]Sample{}, silent: map[itemRef]time.Time{}, due: map[itemRef]time.Time{}, closed: map[problemKey]bool{},
-		groups: map[uuid.UUID]groupState{},
+		history: map[uuid.UUID]map[string][]Sample{}, silent: map[itemRef]time.Time{}, na: map[itemRef]bool{}, due: map[itemRef]time.Time{},
 	}}
 }
 
@@ -513,12 +515,12 @@ func (s *Service) DeleteTrigger(ctx context.Context, actor events.Actor, id uuid
 // --- Links -------------------------------------------------------------------
 
 func (s *Service) links(ctx context.Context, templateID uuid.UUID) ([]Link, error) {
-	rows, err := s.pool.Query(ctx, `SELECT l.id, l.template_id, l.host_id, l.cluster_id, l.role,
-		coalesce(h.name, c.name, l.role, '')
+	rows, err := s.pool.Query(ctx, `SELECT l.id, l.template_id, l.host_id, l.cluster_id, l.role, l.node_kind,
+		coalesce(h.name, c.name, l.role, l.node_kind, '')
 		FROM mon_template_links l
 		LEFT JOIN mon_hosts h ON h.id = l.host_id
 		LEFT JOIN clusters c ON c.id = l.cluster_id
-		WHERE l.template_id = $1 ORDER BY 6`, templateID)
+		WHERE l.template_id = $1 ORDER BY 7`, templateID)
 	if err != nil {
 		return nil, err
 	}
@@ -526,34 +528,45 @@ func (s *Service) links(ctx context.Context, templateID uuid.UUID) ([]Link, erro
 	out := []Link{}
 	for rows.Next() {
 		var l Link
-		if err := rows.Scan(&l.ID, &l.TemplateID, &l.HostID, &l.ClusterID, &l.Role, &l.Target); err != nil {
+		if err := rows.Scan(&l.ID, &l.TemplateID, &l.HostID, &l.ClusterID, &l.Role, &l.NodeKind, &l.Target); err != nil {
 			return nil, err
+		}
+		if l.NodeKind != nil {
+			l.Target = kindName(*l.NodeKind)
 		}
 		out = append(out, l)
 	}
 	return out, rows.Err()
 }
 
-// CreateLink applies a template to a host, a cluster or a role.
+// CreateLink applies a template to a host, a cluster, a role or a kind of
+// node.
 func (s *Service) CreateLink(ctx context.Context, actor events.Actor, templateID uuid.UUID, in LinkInput) (Link, error) {
 	n := 0
-	for _, set := range []bool{in.HostID != nil, in.ClusterID != nil, in.Role != nil && *in.Role != ""} {
+	for _, set := range []bool{in.HostID != nil, in.ClusterID != nil, in.Role != nil && *in.Role != "", in.NodeKind != nil && *in.NodeKind != ""} {
 		if set {
 			n++
 		}
 	}
 	if n != 1 {
-		return Link{}, invalid("kies precies één: een host, een cluster of een rol")
+		return Link{}, invalid("kies precies één: een host, een cluster, een rol of een soort node")
 	}
 	if in.Role != nil && *in.Role == "" {
 		in.Role = nil
 	}
+	if in.NodeKind != nil && *in.NodeKind == "" {
+		in.NodeKind = nil
+	}
+	if in.NodeKind != nil && !slices.ContainsFunc(NodeKinds(), func(k NodeKind) bool { return k.Kind == *in.NodeKind }) {
+		return Link{}, invalid("onbekende soort node %q", *in.NodeKind)
+	}
 	var id uuid.UUID
-	err := s.pool.QueryRow(ctx, `INSERT INTO mon_template_links (template_id, host_id, cluster_id, role) VALUES ($1, $2, $3, $4) RETURNING id`,
-		templateID, in.HostID, in.ClusterID, in.Role).Scan(&id)
+	err := s.pool.QueryRow(ctx, `INSERT INTO mon_template_links (template_id, host_id, cluster_id, role, node_kind) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+		templateID, in.HostID, in.ClusterID, in.Role, in.NodeKind).Scan(&id)
 	if err != nil {
 		return Link{}, dbErr(err)
 	}
+	s.forgetKinds()
 	ls, err := s.links(ctx, templateID)
 	if err != nil {
 		return Link{}, err
@@ -643,7 +656,7 @@ func (s *Service) ListHosts(ctx context.Context) ([]Host, error) {
 }
 
 // appliedTemplates gives per host the names of the templates that apply:
-// linked to the host, to its cluster, or to the role of its node.
+// linked to the host, to its cluster, to the role of its node or to its kind.
 func (s *Service) appliedTemplates(ctx context.Context) (map[uuid.UUID][]string, error) {
 	rows, err := s.pool.Query(ctx, `SELECT DISTINCT h.id, t.name
 		FROM mon_hosts h
@@ -665,8 +678,50 @@ func (s *Service) appliedTemplates(ctx context.Context) (map[uuid.UUID][]string,
 		}
 		out[id] = append(out[id], name)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	byKind, err := s.kindTemplates(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(byKind) > 0 {
+		kinds, err := s.hostKinds(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for id, ks := range kinds {
+			for _, k := range ks {
+				for _, name := range byKind[k] {
+					if !slices.Contains(out[id], name) {
+						out[id] = append(out[id], name)
+					}
+				}
+			}
+		}
+	}
 	for _, v := range out {
 		sort.Strings(v)
+	}
+	return out, nil
+}
+
+// kindTemplates gives per kind of node the names of the templates linked
+// to it.
+func (s *Service) kindTemplates(ctx context.Context) (map[string][]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT l.node_kind, t.name FROM mon_template_links l
+		JOIN mon_templates t ON t.id = l.template_id WHERE l.node_kind IS NOT NULL`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var kind, name string
+		if err := rows.Scan(&kind, &name); err != nil {
+			return nil, err
+		}
+		out[kind] = append(out[kind], name)
 	}
 	return out, rows.Err()
 }
@@ -722,6 +777,10 @@ func (s *Service) UpdateHost(ctx context.Context, actor events.Actor, id uuid.UU
 	if _, err := s.pool.Exec(ctx, `UPDATE mon_hosts SET name = $2, address = $3, mode = $4, macros = $5, tags = $6, enabled = $7 WHERE id = $1`,
 		id, in.Name, in.Address, in.Mode, jsMacros(in.Macros), js(in.Tags), enabled); err != nil {
 		return old, dbErr(err)
+	}
+	if enabled != old.Enabled {
+		// An admin chose the state: a subnet rule no longer switches it back.
+		_, _ = s.pool.Exec(ctx, `UPDATE mon_subnet_found SET disabled_by_rule = false WHERE host_id = $1`, id)
 	}
 	payload := map[string]any{"name": in.Name}
 	if old.Mode != in.Mode {

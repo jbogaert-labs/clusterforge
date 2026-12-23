@@ -282,6 +282,7 @@ function NodesCard({
 }) {
   const act = useZabbixAgentNodes();
   const [selected, setSelected] = useState<string[]>([]);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const groups = useMemo(() => {
     const m = new Map<string, ZabbixAgentNode[]>();
     for (const n of nodes) {
@@ -301,7 +302,12 @@ function NodesCard({
         action,
         ...(all ? { all: true } : { node_ids: selected }),
       },
-      { onSuccess: () => setSelected([]) },
+      {
+        onSuccess: () => {
+          setSelected([]);
+          setConfirmRemove(false);
+        },
+      },
     );
   };
 
@@ -388,6 +394,18 @@ function NodesCard({
                             {n.apply_error}
                           </span>
                         )}
+                        {n.remove_error && n.remove_requested && !n.removed_at && (
+                          <span className="mt-1 block text-slate-500">
+                            {n.remove_error}
+                          </span>
+                        )}
+                        {n.remove_job_id && n.remove_requested && (
+                          <Link
+                            href={`/taken/detail?id=${n.remove_job_id}`}
+                            className="mt-1 block underline"
+                          >
+                            {tr("p.zabbix.laatste_verwijdertaak")}</Link>
+                        )}
                         {n.auto_paused && (
                           <span className="mt-1 block text-amber-700 dark:text-amber-400">
                             {tr("p.zabbix.automatisch_opnieuw_proberen_staat_stil")}
@@ -464,6 +482,12 @@ function NodesCard({
                     onClick={() => run("unmanage")}
                   >
                     {tr("p.zabbix.niet_meer_beheren")}</Button>
+                  <Button
+                    variant="danger"
+                    disabled={act.isPending}
+                    onClick={() => setConfirmRemove(true)}
+                  >
+                    {tr("p.zabbix.agent_verwijderen", { count: selected.length })}</Button>
                 </>
               ) : (
                 <Button
@@ -473,6 +497,25 @@ function NodesCard({
                   {tr("p.zabbix.op_alle_nodes_toepassen")}</Button>
               )}
             </div>
+            {confirmRemove && selected.length > 0 && (
+              <Alert>
+                <span className="block">
+                  {tr("p.zabbix.verwijderen_bevestigen", { count: selected.length })}</span>
+                <span className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    variant="danger"
+                    disabled={act.isPending}
+                    onClick={() => run("remove")}
+                  >
+                    {tr("p.zabbix.ja_verwijderen")}</Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setConfirmRemove(false)}
+                  >
+                    {tr("common.annuleren")}</Button>
+                </span>
+              </Alert>
+            )}
             <p className="text-slate-500">
               {tr("p.zabbix.toepassen_installeert_zabbix_agent2_zet")}</p>
             {act.isError && <Alert>{errText(act.error)}</Alert>}

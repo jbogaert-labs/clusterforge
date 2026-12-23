@@ -75,7 +75,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, key string, nod
 		e.SubjectType, e.SubjectID = "node", nodeID.String()
 	}
 	if err := s.ev.Write(ctx, nil, e); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 
@@ -107,7 +107,12 @@ func (s *Service) world(ctx context.Context) (world, error) {
 }
 
 // hasAgent: zabbix-agent2 staat op de node (door ClusterForge of zelf).
+// A node from which the agent is (being) removed has none: its templates
+// go with the agent.
 func hasAgent(n zabbixagent.Node) bool {
+	if n.RemoveRequested {
+		return false
+	}
 	return n.AppliedAt != nil || n.AgentService == "active"
 }
 
@@ -301,7 +306,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Tick(ctx, false, ""); err != nil && ctx.Err() == nil && !errors.Is(err, zabbixagent.ErrNotConfigured) {
-			s.log.Warn("ronde Zabbix-templates mislukt", "err", err)
+			s.log.Warn("Zabbix templates round failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -383,6 +388,10 @@ func (s *Service) Tick(ctx context.Context, force bool, only string) error {
 				continue
 			}
 			n, ok := byID[id]
+			if ok && n.RemoveRequested {
+				// The removal of the agent takes the files of every template.
+				continue
+			}
 			if !ok || !n.Online {
 				if !ok {
 					// Node zonder agent: niets meer weg te halen.

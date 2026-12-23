@@ -668,7 +668,7 @@ function AutoImport() {
                 )}
                 <span className="text-slate-500">
                   {tr("p.kwetsbaarheden.scans.imports", { imports: t.imports })}{t.last_used_at ? tr("p.kwetsbaarheden.scans.laatst_vanaf", { v: new Date(t.last_used_at).toLocaleString(fmtLocale()), last_used_ip: t.last_used_ip }) : tr("p.kwetsbaarheden.scans.nog_niet_gebruikt")}
-                  {t.rotated_at && `, vernieuwd ${new Date(t.rotated_at).toLocaleDateString(fmtLocale())}`}
+                  {t.rotated_at && ", " + tr("p.kwetsbaarheden.scans.renewed_on", { date: new Date(t.rotated_at).toLocaleDateString(fmtLocale()) })}
                 </span>
                 {!!t.limited_24h && (
                   <span title={tr("p.kwetsbaarheden.scans.zoveel_aanvragen_kregen_de_voorbije")}>

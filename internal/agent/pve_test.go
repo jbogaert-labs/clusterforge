@@ -253,7 +253,7 @@ func TestPVECreateCT(t *testing.T) {
 		Hostname: "db-01", OSTemplate: "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst",
 		Cores: 2, MemoryMiB: 2048, SwapMiB: 512, Storage: "local-lvm", DiskGiB: 16, Bridge: "vmbr0", VLAN: 20,
 		Address: "10.0.20.21/24", Gateway: "10.0.20.1", DNS: []string{"10.0.20.1"},
-		SSHKeys: []string{"ssh-ed25519 AAAAC3Nza jonas@pc"}, HostKeys: true, Nesting: true, Keyctl: true, OnBoot: true,
+		SSHKeys: []string{"ssh-ed25519 AAAAC3Nza morgan@pc"}, HostKeys: true, Nesting: true, Keyctl: true, OnBoot: true,
 		Tags: []string{"clusterforge", "db"}, Description: "Beheerd door ClusterForge",
 	}
 	h := &fakeHost{}
@@ -273,7 +273,7 @@ func TestPVECreateCT(t *testing.T) {
 		t.Fatalf("commando\n%s\nwil\n%s", got[0], want)
 	}
 	keys, _ := os.ReadFile(keysFile)
-	if !strings.Contains(string(keys), "jonas@pc") || !strings.Contains(string(keys), "root@pve1") {
+	if !strings.Contains(string(keys), "morgan@pc") || !strings.Contains(string(keys), "root@pve1") {
 		t.Fatalf("sleutels = %q", keys)
 	}
 

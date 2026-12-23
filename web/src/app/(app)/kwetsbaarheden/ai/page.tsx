@@ -21,7 +21,7 @@ import {
 import { useT } from "@/lib/i18n";
 import { useIsAdmin } from "@/lib/inventory";
 
-// AI-advies (plugin ai-diagnose, Jonas 13/12): elke nacht weegt de lokale
+// AI-advies (plugin ai-diagnose): elke nacht weegt de lokale
 // AI de open kwetsbaarheden (apt, images, app-mappen, pentest, netwerkscan):
 // uitbuitbaar in deze opstelling, prioriteit en een fix. Oplossen maakt een
 // gewone update die pas na Ja start: rolling per cluster, snapshot vooraf.

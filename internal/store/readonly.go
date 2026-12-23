@@ -74,15 +74,50 @@ func (m *ReadOnlyMonitor) OnWritable(f func(context.Context)) {
 func (m *ReadOnlyMonitor) MarkReadOnly() {
 	if m != nil && !m.ro.Swap(true) {
 		m.since.Store(time.Now().Unix())
-		m.log.Warn("database laat alleen lezen toe: ClusterForge weigert wijzigingen tot de primary terug is")
+		m.log.Warn("database is read-only: ClusterForge refuses changes until the primary is back")
+	}
+}
+
+// writableSince is when the pool last saw a connection to a database that can
+// write. A connection that was opened before that and only reads hangs on
+// the replica of a takeover that is over.
+type writableSince struct{ at atomic.Int64 }
+
+func (w *writableSince) mark() { w.at.Store(time.Now().UnixNano()) }
+
+// readOnlyConn is the key in the custom data of a connection for when it was
+// opened, when it only reads.
+const readOnlyConn = "cf.read_only_since"
+
+// watchReadOnly notes for every new connection whether it can write, and
+// drops one that cannot as soon as another one can: the pool then opens a
+// new connection, first to the address of the primary. Without this, part of
+// the pool kept reading old data from the replica after a takeover.
+func watchReadOnly(cfg *pgxpool.Config) {
+	w := &writableSince{}
+	cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
+		var ro bool
+		if err := c.QueryRow(ctx, readOnlyQuery).Scan(&ro); err != nil {
+			return err
+		}
+		if ro {
+			c.PgConn().CustomData()[readOnlyConn] = time.Now().UnixNano()
+		} else {
+			w.mark()
+		}
+		return nil
+	}
+	cfg.PrepareConn = func(_ context.Context, c *pgx.Conn) (bool, error) {
+		opened, ro := c.PgConn().CustomData()[readOnlyConn].(int64)
+		return !ro || w.at.Load() <= opened, nil
 	}
 }
 
 const readOnlyQuery = `SELECT pg_is_in_recovery() OR current_setting('transaction_read_only') = 'on'`
 
 // Check kijkt nu of de database kan schrijven en past de stand aan.
-func (m *ReadOnlyMonitor) Check(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+func (m *ReadOnlyMonitor) Check(parent context.Context) {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 	var ro bool
 	if err := m.pool.QueryRow(ctx, readOnlyQuery).Scan(&ro); err != nil {
@@ -105,12 +140,14 @@ func (m *ReadOnlyMonitor) Check(ctx context.Context) {
 		return
 	}
 	if m.ro.Swap(false) {
-		m.log.Info("database kan weer schrijven: ClusterForge neemt wijzigingen weer aan", "na", time.Since(time.Unix(m.since.Load(), 0)).Round(time.Second).String())
+		m.log.Info("database can write again: ClusterForge accepts changes again", "na", time.Since(time.Unix(m.since.Load(), 0)).Round(time.Second).String())
 		m.mu.Lock()
 		fs := append([]func(context.Context){}, m.onWritable...)
 		m.mu.Unlock()
+		// The callbacks get the context of the caller, not the 5 seconds
+		// of this check: a migration can take longer.
 		for _, f := range fs {
-			f(ctx)
+			f(parent)
 		}
 	}
 }

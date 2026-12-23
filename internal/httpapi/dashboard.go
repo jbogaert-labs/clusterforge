@@ -89,6 +89,12 @@ func (s *Server) ListApiTokens(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "base_path": dashboardBase})
 }
 
+// apiTokenRepeat: the same token (name, clusters, scopes) by the same user
+// within this time is a repeated request, not a second token.
+const apiTokenRepeat = 10 * time.Second
+
+var errTokenRepeat = errors.New("token just created")
+
 func (s *Server) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
@@ -162,6 +168,22 @@ func (s *Server) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 	var t store.ApiToken
 	err = pgx.BeginFunc(r.Context(), s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
+		// A double click (or a repeated Enter) sends the same request
+		// several times. One request per user at a time, and the same name,
+		// clusters and scopes again within a few seconds is that double
+		// click: refused.
+		if _, err := tx.Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtext('api_token.create:' || $1::text))`, p.User.ID); err != nil {
+			return err
+		}
+		var dup bool
+		if err := tx.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM api_tokens WHERE created_by = $1 AND name = $2
+			AND cluster_ids = $4::uuid[] AND scopes = $5::text[] AND created_at > now() - make_interval(secs => $3))`,
+			p.User.ID, name, apiTokenRepeat.Seconds(), clusterIDs, scopes).Scan(&dup); err != nil {
+			return err
+		}
+		if dup {
+			return errTokenRepeat
+		}
 		var err error
 		t, err = q.CreateAPIToken(r.Context(), store.CreateAPITokenParams{
 			Name: name, TokenHash: hashAPIToken(token), Prefix: token[:len(apiTokenPrefix)+6],
@@ -176,6 +198,10 @@ func (s *Server) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 			Payload: map[string]any{"name": t.Name, "prefix": t.Prefix, "cluster_ids": t.ClusterIds, "scopes": t.Scopes, "expires_at": t.ExpiresAt},
 		})
 	})
+	if errors.Is(err, errTokenRepeat) {
+		writeError(w, http.StatusConflict, "conflict", "er is net al een token met deze naam gemaakt; vernieuw de lijst")
+		return
+	}
 	if err != nil {
 		s.internalError(w, r, err)
 		return

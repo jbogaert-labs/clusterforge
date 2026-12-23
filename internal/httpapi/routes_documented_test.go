@@ -81,7 +81,7 @@ var undocumentedRoutes = []string{
 	"GET /metrics",
 	"GET /pentest/nodes",
 	"POST /pentest/findings",
-	// Jonas 1/12: data voor Power BI, met hetzelfde token als /metrics.
+	// data voor Power BI, met hetzelfde token als /metrics.
 	"GET /data",
 	"GET /data/{}",
 	// ZFS actions for the disk management of media, behind a token with

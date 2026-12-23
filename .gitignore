@@ -14,3 +14,8 @@ website/site/
 # Signing keys never in the repo
 *.key
 cf-agent.pub
+__pycache__/
+*.pyc
+
+# Built Windows agent
+/cf-monagent.exe

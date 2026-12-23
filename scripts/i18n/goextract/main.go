@@ -96,8 +96,13 @@ func markDone(e ast.Expr, done map[ast.Node]bool) {
 	})
 }
 
+// sqlCond is a lone SQL condition, such as status <> 'bezig' or
+// resolved_at IS NOT NULL: a value or keyword of the database that happens to
+// read as Dutch, not a text for a person.
+var sqlCond = regexp.MustCompile(`^[a-z_][a-z0-9_.]* ((=|<>|!=) '[^']*'|IS (NOT )?NULL)$`)
+
 func skip(s string) bool {
-	if len(s) > 4000 || !nl.MatchString(s) {
+	if len(s) > 4000 || !nl.MatchString(s) || sqlCond.MatchString(s) {
 		return true
 	}
 	u := strings.ToUpper(s)

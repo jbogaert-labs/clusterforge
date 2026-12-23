@@ -228,11 +228,11 @@ func TestGitOpsReadValidatePlan(t *testing.T) {
 	}
 
 	// De nep-GitHub met één commit zonder clusters.
-	gh := ghfake.New("jonas", "cf-config", "github_pat_test")
+	gh := ghfake.New("morgan", "cf-config", "github_pat_test")
 	ghsrv := httptest.NewServer(gh)
 	t.Cleanup(ghsrv.Close)
-	gh.Commit("Begin", "Jonas", map[string]string{"README.md": "# Clusters\n"})
-	in := map[string]any{"api_url": ghsrv.URL, "repository": "https://github.com/jonas/cf-config.git", "token": "fout"}
+	gh.Commit("Begin", "Morgan", map[string]string{"README.md": "# Clusters\n"})
+	in := map[string]any{"api_url": ghsrv.URL, "repository": "https://github.com/morgan/cf-config.git", "token": "fout"}
 	if s := v.do("PUT", "/api/v1/gitops/repo", in, nil); s != http.StatusForbidden {
 		t.Fatalf("viewer koppelt: %d", s)
 	}
@@ -251,12 +251,12 @@ func TestGitOpsReadValidatePlan(t *testing.T) {
 	if st := (gitStatus{}); c.do("GET", "/api/v1/gitops/repo", nil, &st) != 200 || st.Repo != nil {
 		t.Fatalf("test sloeg op: %+v", st)
 	}
-	if s := c.do("PUT", "/api/v1/gitops/repo", in, &st); s != 200 || st.Repo == nil || st.Repo.Repository != "jonas/cf-config" ||
+	if s := c.do("PUT", "/api/v1/gitops/repo", in, &st); s != 200 || st.Repo == nil || st.Repo.Repository != "morgan/cf-config" ||
 		st.Repo.Branch != "main" || st.Repo.Path != "clusters" {
 		t.Fatalf("koppelen: %d %+v", s, st)
 	}
 	// Het opgeslagen token gaat niet naar een ander adres.
-	other := map[string]any{"api_url": "https://elders.example", "repository": "https://github.com/jonas/cf-config.git"}
+	other := map[string]any{"api_url": "https://elders.example", "repository": "https://github.com/morgan/cf-config.git"}
 	if s := c.do("POST", "/api/v1/gitops/repo/probe", other, &ae); s != 400 || !strings.Contains(ae.Message, "opnieuw in") {
 		t.Fatalf("opgeslagen token naar ander adres: %d %+v", s, ae)
 	}
@@ -293,7 +293,7 @@ params:
 `
 	secret := strings.NewReplacer("name: Web\n", "name: Lab\n", "slug: web", "slug: lab", "environment: prod", "environment: lab",
 		"vip: 10.0.20.100", "vip: 10.0.40.100\n  auth_pass: geheim12").Replace(export)
-	sha := gh.Commit("Clusters toevoegen", "Jonas", map[string]string{
+	sha := gh.Commit("Clusters toevoegen", "Morgan", map[string]string{
 		"clusters/web/cluster.yaml": renamed, "clusters/db/cluster.yaml": invalid, "clusters/lab/cluster.yaml": secret,
 		"clusters/notities.md": "geen cluster",
 	})
@@ -306,7 +306,7 @@ params:
 		t.Fatalf("bestanden: %+v", fs)
 	}
 	if f := fs["clusters/web/cluster.yaml"]; f.State != "unlinked" || f.ClusterID == nil || *f.ClusterID != clusterID ||
-		!strings.HasSuffix(f.URL, "/jonas/cf-config/blob/main/clusters/web/cluster.yaml") {
+		!strings.HasSuffix(f.URL, "/morgan/cf-config/blob/main/clusters/web/cluster.yaml") {
 		t.Fatalf("web: %+v", f)
 	}
 	db := fs["clusters/db/cluster.yaml"]
@@ -342,7 +342,7 @@ params:
 		!strings.Contains(mismatch.Diff, "-  name: Web\n") || !strings.Contains(mismatch.Diff, "+  name: Website\n") {
 		t.Fatalf("koppelen met ander bestand: %d %+v", s, mismatch)
 	}
-	sha = gh.Commit("Webcluster uit ClusterForge", "Jonas", map[string]string{"clusters/web/cluster.yaml": export})
+	sha = gh.Commit("Webcluster uit ClusterForge", "Morgan", map[string]string{"clusters/web/cluster.yaml": export})
 	waitHead(sha)
 	var cl struct {
 		Name       string `json:"name"`
@@ -351,7 +351,7 @@ params:
 		Revision   int    `json:"spec_revision"`
 	}
 	if s := c.do("POST", "/api/v1/clusters/"+clusterID+"/git/link", nil, &cl); s != 200 || !cl.GitManaged ||
-		!strings.HasSuffix(cl.GitRepoURL, "/jonas/cf-config/blob/main/clusters/web/cluster.yaml") {
+		!strings.HasSuffix(cl.GitRepoURL, "/morgan/cf-config/blob/main/clusters/web/cluster.yaml") {
 		t.Fatalf("koppelen: %d %+v", s, cl)
 	}
 	revision := cl.Revision
@@ -378,7 +378,7 @@ params:
 
 	// Een andere naam geeft een plan: index.html op beide nodes, de
 	// VIP-eigenaar als laatste, en de afwijking op web-01.
-	sha = gh.CommitVerified("Webcluster heet voortaan Website", "Jonas", map[string]string{"clusters/web/cluster.yaml": renamed})
+	sha = gh.CommitVerified("Webcluster heet voortaan Website", "Morgan", map[string]string{"clusters/web/cluster.yaml": renamed})
 	waitHead(sha)
 	var ch gitChange
 	eventually(t, "plan", func() bool {
@@ -388,7 +388,7 @@ params:
 		}
 		return len(cs) == 1
 	})
-	if ch.Kind != "update" || ch.ClusterName != "Web" || ch.Commit.SHA != sha || !ch.Commit.Verified || ch.Commit.Author != "Jonas" ||
+	if ch.Kind != "update" || ch.ClusterName != "Web" || ch.Commit.SHA != sha || !ch.Commit.Verified || ch.Commit.Author != "Morgan" ||
 		!strings.Contains(ch.Summary, "name van Web naar Website") || !strings.Contains(ch.Summary, "index.html op 2 nodes") {
 		t.Fatalf("wijziging: %+v", ch)
 	}
@@ -416,7 +416,7 @@ params:
 	}
 
 	// Een nieuwere commit vervangt het plan.
-	sha = gh.Commit("Toch Webcluster", "Jonas", map[string]string{
+	sha = gh.Commit("Toch Webcluster", "Morgan", map[string]string{
 		"clusters/web/cluster.yaml": strings.Replace(export, "name: Web\n", "name: Webcluster\n", 1),
 	})
 	waitHead(sha)
@@ -483,11 +483,11 @@ params:
 	reqs := gh.Requests()
 	notModified, blobs := 0, map[string]int{}
 	for _, r := range reqs {
-		if strings.HasPrefix(r, "GET /repos/jonas/cf-config/commits/main ") && strings.HasSuffix(r, " 304") {
+		if strings.HasPrefix(r, "GET /repos/morgan/cf-config/commits/main ") && strings.HasSuffix(r, " 304") {
 			notModified++
 		}
 		if strings.Contains(r, "/git/blobs/") {
-			blobs[strings.TrimPrefix(strings.Fields(r)[1], "/repos/jonas/cf-config/git/blobs/")]++
+			blobs[strings.TrimPrefix(strings.Fields(r)[1], "/repos/morgan/cf-config/git/blobs/")]++
 		}
 	}
 	if notModified == 0 {

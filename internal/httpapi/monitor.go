@@ -34,6 +34,9 @@ func (s *Server) monitorError(w http.ResponseWriter, r *http.Request, err error)
 		writeError(w, http.StatusConflict, "busy", err.Error())
 	case errors.Is(err, monitor.ErrBuiltin):
 		writeError(w, http.StatusConflict, "builtin", err.Error())
+	case errors.Is(err, monitor.ErrBusy):
+		w.Header().Set("Retry-After", "10")
+		writeError(w, http.StatusTooManyRequests, "busy", "er lopen al te veel zware opvragingen tegelijk; probeer het zo opnieuw")
 	default:
 		s.internalError(w, r, err)
 	}
@@ -282,6 +285,16 @@ func (s *Server) CreateMonitorLink(w http.ResponseWriter, r *http.Request, templ
 	s.monitorWrite(w, r, http.StatusCreated, v, err)
 }
 
+// LinkMonitorDefaults links the shipped templates to their kind of node.
+func (s *Server) LinkMonitorDefaults(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.monitorAdmin(w, r)
+	if !ok {
+		return
+	}
+	v, err := s.monitor.LinkDefaults(r.Context(), actor)
+	s.monitorWrite(w, r, http.StatusOK, v, err)
+}
+
 func (s *Server) DeleteMonitorLink(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	actor, ok := s.monitorAdmin(w, r)
 	if !ok {
@@ -489,6 +502,7 @@ func (s *Server) ImportMonitorTemplates(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	allowSlowUpload(w)
 	var in monitor.ImportInput
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxImportBody))
 	dec.DisallowUnknownFields()

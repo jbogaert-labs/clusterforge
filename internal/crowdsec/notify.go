@@ -200,19 +200,19 @@ func (s *Service) notify(ctx context.Context, title, body, level string) {
 	}
 	if n >= 30 {
 		s.notifyMu.Unlock()
-		s.log.Warn("melding niet gestuurd: meer dan 30 in een uur", "title", title)
+		s.log.Warn("notification not sent: more than 30 in an hour", "title", title)
 		return
 	}
 	s.notified[fmt.Sprintf("sent:%d", now.UnixNano())] = now
 	s.notifyMu.Unlock()
 	sec, err := s.channelSecrets(set)
 	if err != nil {
-		s.log.Warn("melding niet gestuurd", "err", err)
+		s.log.Warn("notification not sent", "err", err)
 		return
 	}
 	for _, c := range set.Notify.Channels {
 		if err := s.send(ctx, c, sec[c.ID], title, body, level); err != nil {
-			s.log.Warn("melding sturen mislukt", "channel", c.Name, "err", err)
+			s.log.Warn("sending a notification failed", "channel", c.Name, "err", err)
 		}
 	}
 }

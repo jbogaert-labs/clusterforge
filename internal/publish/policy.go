@@ -112,7 +112,7 @@ func applyPolicies(services []ServiceRow, pols map[string]Policy, st Settings) {
 
 // defaultName is de volledige naam bij publiceren: testclusters krijgen een
 // eigen subdomein (app.test.jbogaert.be), zodat test en productie nooit om
-// dezelfde naam vechten tot Jonas bewust verhuist.
+// dezelfde naam vechten tot de beheerder bewust verhuist.
 func defaultName(r ServiceRow, domain string) string {
 	if r.Label == "" || domain == "" {
 		return ""
@@ -523,7 +523,7 @@ func (s *Service) extrasFor(ctx context.Context, domain string) ([]string, *Fall
 			fb.Scheme = *fs
 		}
 	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		s.log.Warn("publicatie: terugval lezen", "domain", domain, "err", err)
+		s.log.Warn("publishing: reading the fallback", "domain", domain, "err", err)
 	}
 	return paths, fb
 }

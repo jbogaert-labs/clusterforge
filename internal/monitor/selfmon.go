@@ -46,7 +46,7 @@ func (s *Service) stopHeartbeat(ctx context.Context) {
 		return
 	}
 	if err := s.cancelHeartbeat(ctx, HeartbeatSeq); err != nil {
-		s.log.Warn("monitoring: dead man's switch intrekken mislukt", "err", err)
+		s.log.Warn("monitoring: revoking the dead man's switch failed", "err", err)
 	}
 }
 
@@ -102,7 +102,7 @@ func (s *Service) roundDone(ctx context.Context, start, end time.Time) {
 	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ($1, $2)
 		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, engineHealthKey, js(h)); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: enginestatus bewaren mislukt", "err", err)
+		s.log.Warn("monitoring: saving the engine state failed", "err", err)
 	}
 }
 
@@ -219,8 +219,37 @@ func engineRound(r *builtinRun, _ *engHost, _ []string) (string, error) {
 	return strconv.FormatFloat(d.Seconds(), 'f', 2, 64), nil
 }
 
+// withoutTemplate gives the hosts no template applies to, for the host that
+// reports them. In a cluster only the node with the main VIP reports, so
+// the problem shows once and not on every ClusterForge node.
+func (r *builtinRun) withoutTemplate(h *engHost) ([]string, error) {
+	if h.nodeID != nil && h.clusterID != nil {
+		if main, err := r.holdsMain(h); err == nil && !main {
+			return nil, nil
+		}
+	}
+	cfg := r.cfg
+	if cfg == nil {
+		var err error
+		if cfg, err = r.s.loadConfig(r.ctx); err != nil {
+			return nil, err
+		}
+	}
+	return untemplated(cfg), nil
+}
+
 func init() {
 	const g = "zelfbewaking"
+	addBuiltin("cf.mon.hosts.untemplated", "cf.mon.hosts.untemplated", g, "Aantal hosts waarop geen enkele template van toepassing is, zodat ClusterForge er niets controleert. In een cluster telt alleen de node met de hoofd-VIP; de andere geven 0, zodat het probleem één keer verschijnt", "", "unsigned",
+		func(r *builtinRun, h *engHost, _ []string) (string, error) {
+			names, err := r.withoutTemplate(h)
+			return itoa(len(names)), err
+		})
+	addBuiltin("cf.mon.hosts.untemplated.list", "cf.mon.hosts.untemplated.list", g, "De namen van de hosts zonder template, hooguit twintig en dan hoeveel er nog zijn", "", "text",
+		func(r *builtinRun, h *engHost, _ []string) (string, error) {
+			names, err := r.withoutTemplate(h)
+			return untemplatedList(names, 20), err
+		})
 	addBuiltin("cf.mon.proxy.alive", "cf.mon.proxy.alive", g, "1 als de monitoringproxy op deze host zich meldt, anders 0", "", "unsigned", proxyAlive)
 	addBuiltin("cf.mon.proxy.stat", "cf.mon.proxy.stat[<nats_pending|checks|failures|syslog_dropped|vm_free|vm_data|vl_free|vl_data>]", g,
 		"Een teller van de monitoringproxy op deze host: wachtende NATS-berichten, controles, mislukte controles, weggegooide syslogregels, of vrije schijf en data van VictoriaMetrics en VictoriaLogs naast de proxy (bytes)", "", "unsigned", proxyStat)

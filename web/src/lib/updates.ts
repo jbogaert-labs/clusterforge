@@ -169,7 +169,7 @@ export function useUpdateAll() {
   });
 }
 
-// Het Zabbix-voorbeeld van Jonas: de database omzetten na een grote versie,
+// Het Zabbix-voorbeeld van de beheerder: de database omzetten na een grote versie,
 // met een eigen configuratie zonder HA en zonder de socket van de dienst.
 export const zabbixExample = `#!/bin/sh
 set -e

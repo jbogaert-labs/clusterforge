@@ -1,6 +1,6 @@
 package heal
 
-// De taak heal.run voert een herstelplan uit dat Jonas bevestigde, of dat
+// De taak heal.run voert een herstelplan uit dat de beheerder bevestigde, of dat
 // vanzelf mocht. Ze doet alleen wat in het plan staat, en kijkt bij elke
 // stap opnieuw: zit er intussen een node in een Primary component, dan
 // begint ze het cluster niet opnieuw maar laat ze de rest daar aansluiten.
@@ -40,7 +40,7 @@ type ConflictError struct{ Msg string }
 
 func (e *ConflictError) Error() string { return e.Msg }
 
-// ErrStale: het plan is veranderd sinds Jonas het zag.
+// ErrStale: het plan is veranderd sinds de beheerder het zag.
 var ErrStale = errors.New("het plan is veranderd sinds je het bekeek; bekijk het opnieuw")
 
 // runParams gaan mee met de taak: het plan zoals het bevestigd werd.

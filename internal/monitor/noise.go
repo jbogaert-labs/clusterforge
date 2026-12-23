@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
 // Noise management (phase 1 PR 5). Zabbix sent the same complaint 58
@@ -262,14 +264,24 @@ type pendingOpen struct {
 	suppressed string
 }
 
-// groupState is a group alert that is still open.
+// groupState is a group alert that is still open (mon_groups). It lives in
+// the database only, so a restart or another node goes on with it.
 type groupState struct {
+	trigger uuid.UUID
+	// key names the group in its events, from the alert to the end.
 	key      string
 	name     string
 	severity int
 	cluster  *uuid.UUID
-	// lead is the problem that carries the alert actions of the group.
-	lead uuid.UUID
+	opened   time.Time
+}
+
+const groupCols = `g.trigger_id, g.key, g.name, g.severity, g.cluster_id, g.opened_at`
+
+func scanGroup(row pgx.Row, more ...any) (groupState, error) {
+	var g groupState
+	err := row.Scan(append([]any{&g.trigger, &g.key, &g.name, &g.severity, &g.cluster, &g.opened}, more...)...)
+	return g, err
 }
 
 // groupName is the trigger name without the host in it.
@@ -307,13 +319,18 @@ func (s *Service) openPending(ctx context.Context, cfg *engConfig, open map[prob
 		}
 		byTrigger[p.t.id] = append(byTrigger[p.t.id], p)
 	}
+	if len(order) == 0 {
+		return nil
+	}
+	groups, err := s.groups(ctx, `true`)
+	if err != nil {
+		return err
+	}
 	for _, tid := range order {
 		list := byTrigger[tid]
 		total := len(alerting[tid]) + len(list)
-		s.eng.mu.Lock()
-		g, active := s.eng.groups[tid]
-		s.eng.mu.Unlock()
-		if !active && (set.GroupThreshold == 0 || total < set.GroupThreshold) {
+		i := slices.IndexFunc(groups, func(g groupState) bool { return g.trigger == tid })
+		if i < 0 && (set.GroupThreshold == 0 || total < set.GroupThreshold) {
 			for _, p := range list {
 				if _, err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, "", now); err != nil {
 					return err
@@ -321,119 +338,124 @@ func (s *Service) openPending(ctx context.Context, cfg *engConfig, open map[prob
 			}
 			continue
 		}
-		t := list[0].t
-		var hosts []string
-		for _, p := range list {
-			hosts = append(hosts, p.h.name)
-		}
-		sort.Strings(hosts)
-		if !active {
-			g = groupState{key: fmt.Sprintf("%s:%d", tid, now.Unix()), name: groupName(t), severity: t.severity, cluster: list[0].h.clusterID}
+		var g groupState
+		if i >= 0 {
+			g = groups[i]
+		} else {
+			t := list[0].t
+			g = groupState{trigger: tid, key: tid.String() + ":" + uuid.NewString(), name: groupName(t), severity: t.severity,
+				cluster: list[0].h.clusterID, opened: now}
 			for _, p := range list[1:] {
 				if g.cluster != nil && (p.h.clusterID == nil || *p.h.clusterID != *g.cluster) {
 					g.cluster = nil
 				}
 			}
-			s.eng.mu.Lock()
-			s.eng.groups[tid] = g
-			s.eng.mu.Unlock()
 		}
-		supp := fmt.Sprintf("%s: %s op %d hosts", groupedPrefix, g.name, total)
+		var hosts []string
 		subjects := make([]alertSubject, 0, len(list))
 		for _, p := range list {
-			id, err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, supp, now)
-			if err != nil {
+			hosts = append(hosts, p.h.name)
+			sub := alertSubject{clusterID: p.h.clusterID, tags: p.h.allTags(), name: g.name, severity: p.severity}
+			if !p.h.isCluster {
+				sub.host = &p.h.id
+			}
+			subjects = append(subjects, sub)
+		}
+		sort.Strings(hosts)
+		// The alert first: when opening the problems fails halfway, the next
+		// round alerts about the rest again instead of never.
+		if err := s.alertGroup(ctx, g, total, hosts, subjects, now); err != nil {
+			return err
+		}
+		supp := fmt.Sprintf("%s: %s op %d hosts", groupedPrefix, g.name, total)
+		for _, p := range list {
+			if _, err := s.openProblem(ctx, cfg, p.h, p.t, p.severity, p.last, supp, now); err != nil {
 				return err
 			}
-			// The first problem of the group carries its alert actions, so
-			// the group escalates and reminds like a single problem.
-			if g.lead == uuid.Nil && id != uuid.Nil {
-				g.lead = id
-				s.eng.mu.Lock()
-				s.eng.groups[tid] = g
-				s.eng.mu.Unlock()
-			}
-			subjects = append(subjects, alertSubject{host: &p.h.id, clusterID: p.h.clusterID, tags: p.h.allTags(), name: g.name, severity: p.severity})
 		}
-		s.groupEvent(ctx, EventProblemGrouped, g, total, hosts, subjects)
 	}
 	return nil
+}
+
+// groups gives the open groups that match where.
+func (s *Service) groups(ctx context.Context, where string) ([]groupState, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+groupCols+` FROM mon_groups g WHERE `+where)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []groupState
+	for rows.Next() {
+		g, err := scanGroup(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
+// alertGroup keeps the group and where it is in the alert actions, and
+// writes its alert, all in one transaction.
+func (s *Service) alertGroup(ctx context.Context, g groupState, count int, hosts []string, subjects []alertSubject, now time.Time) error {
+	payload := map[string]any{"notify": false, "count": count, "hosts": hosts}
+	var runs []groupRun
+	if notifies(g.severity, "") {
+		var r route
+		r, runs = s.routeGroup(ctx, subjects)
+		r.apply(payload)
+	}
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO mon_groups (trigger_id, key, name, severity, cluster_id, opened_at) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+			g.trigger, g.key, g.name, g.severity, g.cluster, g.opened); err != nil {
+			return err
+		}
+		for _, r := range runs {
+			var sent *time.Time
+			if r.step >= 0 {
+				sent = &now
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO mon_group_runs (trigger_id, action_id, step, last_sent, sent_channels, sent_all, started_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`, g.trigger, r.action, r.step, sent, r.channels, r.all, now); err != nil {
+				return err
+			}
+		}
+		return s.groupEvent(ctx, tx, EventProblemGrouped, g, payload)
+	})
 }
 
 // endGroups closes the group alerts whose trigger has no open problem left.
+// The end goes to the channels that heard about the group.
 func (s *Service) endGroups(ctx context.Context) error {
-	s.eng.mu.Lock()
-	ids := make([]uuid.UUID, 0, len(s.eng.groups))
-	for id := range s.eng.groups {
-		ids = append(ids, id)
+	groups, err := s.groups(ctx, `NOT EXISTS (SELECT 1 FROM mon_problems p WHERE p.trigger_id = g.trigger_id AND p.resolved_at IS NULL)`)
+	if err != nil {
+		return err
 	}
-	s.eng.mu.Unlock()
-	for _, id := range ids {
-		var n int
-		if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM mon_problems WHERE trigger_id = $1 AND resolved_at IS NULL`, id).Scan(&n); err != nil {
+	for _, g := range groups {
+		payload := map[string]any{"notify": false}
+		if notifies(g.severity, "") {
+			s.routeGroupEnd(ctx, g).apply(payload)
+		}
+		if err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			tag, err := tx.Exec(ctx, `DELETE FROM mon_groups WHERE trigger_id = $1 AND key = $2`, g.trigger, g.key)
+			if err != nil || tag.RowsAffected() == 0 {
+				return err
+			}
+			return s.groupEvent(ctx, tx, EventGroupResolved, g, payload)
+		}); err != nil {
 			return err
 		}
-		if n > 0 {
-			continue
-		}
-		s.eng.mu.Lock()
-		g := s.eng.groups[id]
-		delete(s.eng.groups, id)
-		s.eng.mu.Unlock()
-		s.groupEvent(ctx, EventGroupResolved, g, 0, nil, nil)
 	}
 	return nil
 }
 
-// loadGroups finds the groups that were open before a restart.
-func (s *Service) loadGroups(ctx context.Context) error {
-	rows, err := s.pool.Query(ctx, `SELECT DISTINCT ON (p.trigger_id) p.trigger_id, t.name, p.severity, p.opened_at, p.id
-		FROM mon_problems p JOIN mon_triggers t ON t.id = p.trigger_id
-		WHERE p.resolved_at IS NULL AND p.suppressed LIKE $1
-		ORDER BY p.trigger_id, EXISTS (SELECT 1 FROM mon_action_runs r WHERE r.problem_id = p.id) DESC, p.opened_at`, groupedPrefix+"%")
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	s.eng.mu.Lock()
-	defer s.eng.mu.Unlock()
-	for rows.Next() {
-		var id uuid.UUID
-		var name string
-		var sev int16
-		var at time.Time
-		var lead uuid.UUID
-		if err := rows.Scan(&id, &name, &sev, &at, &lead); err != nil {
-			return err
-		}
-		if _, ok := s.eng.groups[id]; !ok {
-			s.eng.groups[id] = groupState{key: fmt.Sprintf("%s:%d", id, at.Unix()), name: groupName(&engTrigger{name: name}), severity: int(sev), lead: lead}
-		}
-	}
-	return rows.Err()
-}
-
-func (s *Service) groupEvent(ctx context.Context, action string, g groupState, count int, hosts []string, subjects []alertSubject) {
+func (s *Service) groupEvent(ctx context.Context, tx pgx.Tx, action string, g groupState, payload map[string]any) error {
 	if s.ev == nil {
-		return
+		return nil
 	}
-	payload := map[string]any{"group": g.key, "name": g.name, "severity": g.severity}
-	if notifies(g.severity, "") {
-		if action != EventProblemGrouped {
-			g.lead = uuid.Nil // the end of a group starts no runs
-		}
-		s.routeGroup(ctx, g, subjects).apply(payload)
-	} else {
-		payload["notify"] = false
-	}
-	if action == EventProblemGrouped {
-		payload["count"] = count
-		payload["hosts"] = hosts
-	}
-	if err := s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "mon_group", SubjectID: g.key,
-		ClusterID: g.cluster, Action: action, Payload: payload}); err != nil {
-		s.log.Warn("monitoring: event schrijven mislukt", "action", action, "err", err)
-	}
+	payload["group"], payload["name"], payload["severity"] = g.key, g.name, g.severity
+	return s.ev.Write(ctx, store.New(tx), events.Event{Actor: events.System(), SubjectType: "mon_group", SubjectID: g.key,
+		ClusterID: g.cluster, Action: action, Payload: payload})
 }
 
 // --- noise report --------------------------------------------------------------------

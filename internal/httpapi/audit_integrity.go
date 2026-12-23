@@ -55,6 +55,7 @@ func (s *Server) GetAuditSeals(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "de hashketen staat niet aan op deze server")
 		return
 	}
+	allowSlowDownload(w)
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="clusterforge-zegels-%s.csv"`, time.Now().Format("2006-01-02")))
 	w.Header().Set("Cache-Control", "no-store")

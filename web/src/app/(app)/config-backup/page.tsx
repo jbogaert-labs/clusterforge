@@ -101,7 +101,7 @@ function NodesCard({ nodes, admin, onPick }: { nodes: CbNode[]; admin: boolean; 
                       {n.hostname}
                     </Link>
                     {n.cluster && <span className="ml-1 text-xs text-slate-500">{n.cluster}</span>}
-                    {!n.enabled && <span className="ml-1 text-xs text-amber-600">{tr("common.uit")}</span>}
+                    {!n.enabled && <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">{tr("common.uit")}</span>}
                   </td>
                   <td className="pr-3">{kindLabel[n.kind]}</td>
                   <td className="pr-3">{ago(n.last_at)}</td>
@@ -202,7 +202,7 @@ function FirewallsCard({ firewalls, admin, onPick }: { firewalls: CbFirewall[]; 
               <tr key={f.id} className="border-t border-slate-100 dark:border-slate-800">
                 <td className="py-1.5 pr-3 font-medium">
                   {f.name}
-                  {!f.enabled && <span className="ml-1 text-xs text-amber-600">{tr("common.uit")}</span>}
+                  {!f.enabled && <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">{tr("common.uit")}</span>}
                 </td>
                 <td className="pr-3 text-xs text-slate-500">{f.url}</td>
                 <td className="pr-3">{ago(f.last_at)}</td>
@@ -392,7 +392,7 @@ function VersionsCard({ t, admin, onClose }: { t: CbTarget; admin: boolean; onCl
                     </>
                   ) : (
                     <>
-                      {tr("p.config_backup.bestanden_kib", { files: v.files, Math: Math.round(v.size / 1024) })}{!!v.manifest.skipped?.length && <div className="text-amber-600">{tr("p.config_backup.overgeslagen", { count: v.manifest.skipped.length })}</div>}
+                      {tr("p.config_backup.bestanden_kib", { files: v.files, Math: Math.round(v.size / 1024) })}{!!v.manifest.skipped?.length && <div className="text-amber-700 dark:text-amber-400">{tr("p.config_backup.overgeslagen", { count: v.manifest.skipped.length })}</div>}
                     </>
                   )}
                 </td>
@@ -524,7 +524,7 @@ function RestoreDialog({ v, onClose }: { v: CbVersion; onClose: () => void }) {
     <Modal title={tr("p.config_backup.terugzetten_versie_van", { when: when(v.taken_at) })} onClose={onClose} wide>
       {result ? (
         <div className="space-y-3 text-sm">
-          <Alert kind="success">{result.message || "Teruggezet."}</Alert>
+          <Alert kind="success">{result.message || tr("p.config_backup.restored")}</Alert>
           {result.before && <p>{tr("p.config_backup.de_stand_van_vlak_ervoor", { when: when(result.before.taken_at) })}</p>}
           {result.restored?.map((r) => (
             <p key={r.path} className="font-mono text-xs">
@@ -550,7 +550,7 @@ function RestoreDialog({ v, onClose }: { v: CbVersion; onClose: () => void }) {
                         onChange={(e) => setPicked(e.target.checked ? [...picked, f.path] : picked.filter((p) => p !== f.path))}
                       />
                       {f.path}
-                      {f.secret && <span className="text-amber-600">{tr("p.config_backup.geheim_2")}</span>}
+                      {f.secret && <span className="text-amber-700 dark:text-amber-400">{tr("p.config_backup.geheim_2")}</span>}
                     </label>
                   ))}
                 </div>

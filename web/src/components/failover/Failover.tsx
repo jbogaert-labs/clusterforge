@@ -338,7 +338,7 @@ export function Checks({ checks }: { checks: TestRunCheck[] }) {
         <li key={`${c.name}-${i}`} className="flex gap-2">
           <span
             aria-label={c.ok ? tr("c.failover.failover.in_orde") : c.warning ? tr("c.failover.failover.waarschuwing") : tr("common.mislukt")}
-            className={cx("w-3 shrink-0 text-center", c.ok ? "text-emerald-600" : c.warning ? "text-amber-600" : "text-red-600")}
+            className={cx("w-3 shrink-0 text-center", c.ok ? "text-emerald-700 dark:text-emerald-400" : c.warning ? "text-amber-700 dark:text-amber-400" : "text-red-600")}
           >
             {c.ok ? "✓" : c.warning ? "!" : "✗"}
           </span>

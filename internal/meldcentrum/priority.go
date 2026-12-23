@@ -6,7 +6,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/notify"
 )
 
-// De vaste prioriteitentabel (plan Jonas 8/12), dezelfde voor alle apps:
+// De vaste prioriteitentabel dezelfde voor alle apps:
 //
 //	5 dienst plat of dataverlies (ook 's nachts met geluid)
 //	4 degraded of back-up mislukt
@@ -60,6 +60,7 @@ var eventPriority = map[string]int{
 	EventNtfyDown:                            PrioDown,
 	"cluster.database_replica_alarm":         PrioDegraded,
 	"cluster.database_replica_reinit_failed": PrioDegraded,
+	"clusterforge.server_behind":             PrioDegraded,
 	"clusterforge.standby_not_ready":         PrioDegraded,
 	"clusterforge.standby_image_failed":      PrioDegraded,
 	"zfs.arc_prune_alarm":                    PrioDegraded,

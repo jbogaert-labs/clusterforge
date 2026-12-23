@@ -1,7 +1,7 @@
 package databases
 
-// Replica's van Patroni bewaken en zelf opnieuw opbouwen (incident 6/12,
-// akkoord Jonas 7/12 00:12). clusterforge-01 stond op tijdlijn 2 met ~30 GB
+// Replica's van Patroni bewaken en zelf opnieuw opbouwen (incident 6/12).
+// clusterforge-01 stond op tijdlijn 2 met ~30 GB
 // achterstand (de WAL was al weg) en clusterforge-03 op een afgesplitste
 // tijdlijn: geen van beide repliceerde nog, dus de database had feitelijk
 // geen HA meer, zonder dat iemand het zag.
@@ -19,7 +19,7 @@ package databases
 // De gegevens komen uit db_servers (de status die de agents elke minuut
 // sturen), dus er is geen nieuwere agent voor nodig.
 //
-// Aanvulling 7/12 (Jonas): authentik-extern-3 (6,4 GB achter, slot
+// Aanvulling 7/12: authentik-extern-3 (6,4 GB achter, slot
 // inactief) en jbogaerthomepage2 (2,3 GB) bleven "running" zonder ooit
 // "streaming" te worden, terwijl de primary de WAL voor hun slot vasthield.
 //   - Een replica die "running" zegt terwijl een andere replica van dezelfde
@@ -291,7 +291,7 @@ func (s *Service) pgReplicaDo(ctx context.Context, a pgReplicaAction) {
 			if err != nil {
 				// Er loopt al iets op het cluster (of geen onderdeel):
 				// volgende ronde opnieuw, zonder wachttijd te verbruiken.
-				s.log.Info("replica nog niet opnieuw opgebouwd", "node", m.Hostname, "reason", err)
+				s.log.Info("replica not rebuilt yet", "node", m.Hostname, "reason", err)
 				s.pgr.mu.Lock()
 				s.pgr.retry(a.key, m.NodeID)
 				s.pgr.mu.Unlock()

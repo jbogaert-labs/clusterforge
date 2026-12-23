@@ -24,7 +24,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
-// De AI-API (Jonas 7/12: "clusterforge api zal daarvoor serieus moeten
+// De AI-API ("clusterforge api zal daarvoor serieus moeten
 // uitgebreid worden"): een AI buiten ClusterForge leest alles en stelt
 // acties voor, met een API-token (cfa_) met de scopes ai.read, ai.logs en
 // ai.propose. Lezen gebeurt als alleen-lezen gebruiker en zonder geheimen;
@@ -306,7 +306,7 @@ var aiReadAllow = []string{
 	"replacements", "reports", "resources", "risk", "runbook-steps", "seaweed-check", "security", "self-location",
 	"service-down", "services", "settings", "soc", "stacks", "templates", "test-runs", "truenas", "update-snapshots",
 	"updates", "upkeep", "vip-advice", "vips", "week", "week-report", "zabbix", "zabbix-agents", "zabbix-problem",
-	"zabbix-templates", "zfs",
+	"zabbix-templates", "zfs", "zoneopt",
 }
 
 // aiReadDeny zijn de delen van de API die de AI niet leest: wie er

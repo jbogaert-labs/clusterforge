@@ -6,9 +6,6 @@ features ship as a plugin (on/off, nothing in the core when off).
 
 Priority: **H** high, **M** medium, **L** low.
 
-Week of 21 December: no new features, only improving existing code, bugs,
-security and thorough testing.
-
 ## Open
 
 | # | Item | Kind | Prio | Why |

@@ -26,7 +26,7 @@ func TestBrake(t *testing.T) {
 	if err := pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('pikaosz4') RETURNING id`).Scan(&node); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash, role) VALUES ('jonas', 'x', 'admin') RETURNING id`).Scan(&user); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash, role) VALUES ('morgan', 'x', 'admin') RETURNING id`).Scan(&user); err != nil {
 		t.Fatal(err)
 	}
 	job := func(status string, by *uuid.UUID, ago time.Duration) {

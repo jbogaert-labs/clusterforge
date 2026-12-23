@@ -716,7 +716,7 @@ function TemplatesCard({
               </QueryState>
             </>
           )}
-          {stores.length === 0 && <p className="text-xs text-amber-700">{tr("p.proxmox.hosts.geen_storage_met_inhoud_vztmpl")}</p>}
+          {stores.length === 0 && <p className="text-xs text-amber-700 dark:text-amber-400">{tr("p.proxmox.hosts.geen_storage_met_inhoud_vztmpl")}</p>}
         </div>
       )}
     </Card>

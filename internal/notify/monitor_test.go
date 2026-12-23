@@ -59,7 +59,7 @@ func TestMonitorActionMessages(t *testing.T) {
 		t.Fatalf("an escalation belongs to its problem: %q %v", k, m.Again)
 	}
 	e = audit.Entry{Action: "monitor.problem_acked", Payload: map[string]any{
-		"name": "db down", "host": "db-1", "severity": float64(4), "notify": true, "by": "jonas",
+		"name": "db down", "host": "db-1", "severity": float64(4), "notify": true, "by": "morgan",
 	}}
 	if m, ok := monitorMessage(e); !ok || m.Level != "info" || m.Channels != nil {
 		t.Fatalf("acked: %+v %v", m, ok)
@@ -104,5 +104,23 @@ func TestMonitorAlertTestMessage(t *testing.T) {
 	}}
 	if m, _ := monitorMessage(p); m.Ref != "p9" {
 		t.Fatalf("problem ref: %q", m.Ref)
+	}
+}
+
+// The escalation of a group belongs to the alert of the group, so the end
+// of the group also ends it.
+func TestGroupEscalationKey(t *testing.T) {
+	keys := map[string]bool{}
+	for _, action := range []string{"monitor.problem_grouped", "monitor.problem_escalated", "monitor.group_resolved"} {
+		e := audit.Entry{Action: action, Payload: map[string]any{"group": "g1", "name": "no ping", "host": "3 hosts", "severity": 4.0, "notify": true}}
+		key, _, _ := ProblemKey(e)
+		m, ok := monitorMessage(e)
+		if !ok || m.Ref != "group:g1" {
+			t.Errorf("%s: ref %q", action, m.Ref)
+		}
+		keys[key] = true
+	}
+	if len(keys) != 1 {
+		t.Errorf("keys: %v", keys)
 	}
 }

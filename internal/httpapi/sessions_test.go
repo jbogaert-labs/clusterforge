@@ -10,12 +10,12 @@ import (
 
 func TestMySessions(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	e.createUser("ander", "een-lang-wachtwoord", store.UserRoleViewer)
 	a, b, c, x := e.client(), e.client(), e.client(), e.client()
-	a.login("jonas", "een-lang-wachtwoord", "")
-	b.login("jonas", "een-lang-wachtwoord", "")
-	c.login("jonas", "een-lang-wachtwoord", "")
+	a.login("morgan", "een-lang-wachtwoord", "")
+	b.login("morgan", "een-lang-wachtwoord", "")
+	c.login("morgan", "een-lang-wachtwoord", "")
 	x.login("ander", "een-lang-wachtwoord", "")
 
 	type list struct {
@@ -74,9 +74,9 @@ func TestSessionMaxAge(t *testing.T) {
 	e := newTestEnv(t)
 	e.auth.SetMaxAge(30 * 24 * time.Hour)
 	t.Cleanup(func() { e.auth.SetMaxAge(0) })
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	a := e.client()
-	a.login("jonas", "een-lang-wachtwoord", "")
+	a.login("morgan", "een-lang-wachtwoord", "")
 	if s := a.do("GET", "/api/v1/auth/me", nil, nil); s != 200 {
 		t.Fatalf("verse sessie: %d", s)
 	}
@@ -89,7 +89,7 @@ func TestSessionMaxAge(t *testing.T) {
 	}
 	// Bijna 30 dagen oud: verlengen gaat niet voorbij de grens.
 	b := e.client()
-	b.login("jonas", "een-lang-wachtwoord", "")
+	b.login("morgan", "een-lang-wachtwoord", "")
 	if _, err := e.pool.Exec(context.Background(), `UPDATE sessions SET created_at = now() - interval '30 days' + interval '10 minutes', last_seen_at = now() - interval '2 minutes'`); err != nil {
 		t.Fatal(err)
 	}

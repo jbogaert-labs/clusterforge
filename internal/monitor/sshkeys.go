@@ -90,7 +90,7 @@ func (s *Service) noteHostKey(ctx context.Context, target, fp, proxy string) {
 		_, _ = s.pool.Exec(ctx, `INSERT INTO mon_ssh_host_keys (target, fingerprint, seen_by, trusted_by)
 			VALUES ($1, $2, $3, 'first contact') ON CONFLICT (target) DO NOTHING`, target, fp, proxy)
 	case err != nil:
-		s.log.Warn("monitoring: SSH-sleutel opzoeken mislukt", "target", target, "err", err)
+		s.log.Warn("monitoring: looking up the SSH key failed", "target", target, "err", err)
 	case cur == fp:
 		_, _ = s.pool.Exec(ctx, `UPDATE mon_ssh_host_keys SET last_seen = now(), seen_by = $2 WHERE target = $1`, target, proxy)
 	case changed != fp:

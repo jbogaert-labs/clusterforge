@@ -125,7 +125,7 @@ func TestValidURLAndHostPort(t *testing.T) {
 	}
 }
 
-// TestOllamaPaths bewaakt Jonas' regel van 7/12: ClusterForge beheert
+// TestOllamaPaths bewaakt Morgans regel van 7/12: ClusterForge beheert
 // Ollama niet en laadt geen ander model. De client gebruikt alleen lezen en
 // /api/chat; nergens in het pakket staat een pad om te halen, te maken,
 // te kopiëren of te verwijderen.

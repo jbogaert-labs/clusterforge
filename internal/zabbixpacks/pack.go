@@ -415,7 +415,7 @@ func Builtin() []Pack {
 }
 
 // appPack bouwt een ingebouwd pakket voor een app-cluster met de vaste
-// indeling van Jonas' templates: builtin/<key>/{template.yaml,
+// indeling van de eigen templates: builtin/<key>/{template.yaml,
 // userparameter_<key>.conf,<key>-zbx-collect.py}, templates "<Naam> node by
 // Zabbix agent" en "<Naam> cluster", macro's {$<PRE>.*} en hostgroep <groep>
 // (die gebruiken de berekende items van de clustertemplate).

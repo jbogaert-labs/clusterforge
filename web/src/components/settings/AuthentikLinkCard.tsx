@@ -9,7 +9,7 @@ import { api, ApiError, unwrap } from "@/lib/api/client";
 import { meQueryKey, useMe } from "@/lib/auth";
 import { tr } from "@/lib/tr";
 
-// AuthentikLinkCard (backlog 288, SSO-principe van Jonas): je eigen account
+// AuthentikLinkCard (backlog 288, SSO-principe van de beheerder): je eigen account
 // koppel je zelf aan Authentik; ClusterForge koppelt nooit vanzelf. Lokaal
 // aanmelden blijft altijd werken.
 export function AuthentikLinkCard() {

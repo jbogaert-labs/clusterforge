@@ -18,7 +18,7 @@ import (
 )
 
 // Baseline is de gewenste staat van een cluster zonder template: per node
-// wat er stond toen Jonas de baseline vastlegde. Van een bestand staan
+// wat er stond toen de beheerder de baseline vastlegde. Van een bestand staan
 // alleen grootte, rechten, eigenaar en een HMAC van de inhoud erin.
 type Baseline struct {
 	Kind  string        `json:"kind"`
@@ -81,7 +81,7 @@ func (b *Baseline) Node(id uuid.UUID) (BaseNode, bool) {
 	return b.Nodes[i], true
 }
 
-// Limieten voor wat Jonas per baseline kiest.
+// Limieten voor wat de beheerder per baseline kiest.
 const (
 	maxItems   = 50
 	maxPathLen = 1024

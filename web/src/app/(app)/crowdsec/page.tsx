@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { NodeDialog } from "@/components/crowdsec/CrowdSecNodeCard";
 import { BlocklistsTab } from "@/components/crowdsec/Blocklists";
+import { EdgeBlock } from "@/components/crowdsec/Edge";
 import { ConsoleOff, NotifyTab } from "@/components/crowdsec/Notify";
 import { Modal } from "@/components/Modal";
 import { ago, tableClass, tdClass, thClass } from "@/components/inventory/bits";
@@ -80,6 +81,7 @@ function CrowdSec() {
       {data.data && tab === "nodes" && <NodesTab o={data.data} isAdmin={isAdmin} />}
       {data.data && tab === "profielen" && <ProfilesTab o={data.data} />}
       {data.data && tab === "instellingen" && <SettingsTab o={data.data} isAdmin={isAdmin} />}
+      {data.data && tab === "instellingen" && <EdgeBlock isAdmin={isAdmin} />}
     </div>
   );
 }

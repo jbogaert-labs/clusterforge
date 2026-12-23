@@ -80,7 +80,7 @@ func (s *Server) kickZabbixAgents() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		if err := s.zabbixAgents.Tick(ctx); err != nil {
-			s.log.Warn("Zabbix-agent-ronde mislukt", "err", err)
+			s.log.Warn("Zabbix agent round failed", "err", err)
 		}
 	}()
 }
@@ -107,7 +107,7 @@ func (s *Server) SetZabbixAgentNodes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !in.Action.Valid() {
-		writeError(w, http.StatusBadRequest, "invalid", "action is manage, unmanage, apply of rotate")
+		writeError(w, http.StatusBadRequest, "invalid", "action is manage, unmanage, apply, rotate of remove")
 		return
 	}
 	ctx := r.Context()
@@ -136,6 +136,8 @@ func (s *Server) SetZabbixAgentNodes(w http.ResponseWriter, r *http.Request) {
 			continue
 		case all && in.Action == gen.ZabbixAgentNodesInputActionRotate && !n.Enabled:
 			continue
+		case all && in.Action == gen.ZabbixAgentNodesInputActionRemove && ((n.RemovedAt != nil && n.AgentService == "") || (!n.Enabled && n.AgentService == "")):
+			continue
 		}
 		chosen = append(chosen, n)
 	}
@@ -162,6 +164,20 @@ func (s *Server) SetZabbixAgentNodes(w http.ResponseWriter, r *http.Request) {
 		if err := s.zabbixAgents.Disable(ctx, actor, ids); err != nil {
 			s.zabbixAgentError(w, r, err)
 			return
+		}
+	case gen.ZabbixAgentNodesInputActionRemove:
+		for _, n := range chosen {
+			id, err := s.zabbixAgents.Remove(ctx, actor, n.NodeID)
+			var fe *zabbixagent.FieldError
+			switch {
+			case errors.As(err, &fe):
+				out.Skipped = append(out.Skipped, n.Hostname+": "+fe.Msg)
+			case err != nil:
+				s.internalError(w, r, err)
+				return
+			default:
+				out.Jobs = append(out.Jobs, id)
+			}
 		}
 	default:
 		for _, n := range chosen {

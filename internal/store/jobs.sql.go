@@ -532,7 +532,7 @@ func (q *Queries) RequeueStaleJobs(ctx context.Context, arg RequeueStaleJobsPara
 	return items, nil
 }
 
-const saveJobStep = `-- name: SaveJobStep :exec
+const saveJobStep = `-- name: SaveJobStep :execrows
 INSERT INTO job_steps (job_id, seq, name, status, finished_at, state, log, error)
 SELECT $1, $2, $3, $4, $5, $6, $7, $8
 WHERE EXISTS (SELECT 1 FROM jobs WHERE id = $1 AND attempts = $9)
@@ -553,9 +553,10 @@ type SaveJobStepParams struct {
 	Attempts   int32
 }
 
-// Alleen de poging die de taak nog heeft, schrijft zijn stappen weg.
-func (q *Queries) SaveJobStep(ctx context.Context, arg SaveJobStepParams) error {
-	_, err := q.db.Exec(ctx, saveJobStep,
+// Alleen de poging die de taak nog heeft, schrijft zijn stappen weg; geen rij
+// betekent dat een andere poging hem heeft.
+func (q *Queries) SaveJobStep(ctx context.Context, arg SaveJobStepParams) (int64, error) {
+	result, err := q.db.Exec(ctx, saveJobStep,
 		arg.JobID,
 		arg.Seq,
 		arg.Name,
@@ -566,7 +567,10 @@ func (q *Queries) SaveJobStep(ctx context.Context, arg SaveJobStepParams) error 
 		arg.Error,
 		arg.Attempts,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const skipJobGates = `-- name: SkipJobGates :one
@@ -608,4 +612,23 @@ func (q *Queries) SkipJobGates(ctx context.Context, arg SkipJobGatesParams) (Job
 		&i.GatesSkippedAt,
 	)
 	return i, err
+}
+
+const unclaimJob = `-- name: UnclaimJob :exec
+UPDATE jobs
+SET status = 'queued', attempts = attempts - 1,
+    started_at = CASE WHEN attempts = 1 THEN NULL ELSE started_at END
+WHERE id = $1 AND attempts = $2 AND status = 'running'
+`
+
+type UnclaimJobParams struct {
+	ID       uuid.UUID
+	Attempts int32
+}
+
+// Undoes a claim that came in as the server stopped: the task waits again
+// as if it was never taken, so the attempt does not count.
+func (q *Queries) UnclaimJob(ctx context.Context, arg UnclaimJobParams) error {
+	_, err := q.db.Exec(ctx, unclaimJob, arg.ID, arg.Attempts)
+	return err
 }

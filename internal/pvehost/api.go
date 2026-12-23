@@ -281,9 +281,9 @@ func (s *Service) Get(ctx context.Context, dcID, path string, params map[string]
 				res, err := s.bus.PVE(ctx, h.NodeID, req)
 				switch {
 				case err != nil:
-					s.log.Debug("Proxmox-lijst verversen mislukt", "path", path, "err", err)
+					s.log.Debug("refreshing the Proxmox list failed", "path", path, "err", err)
 				case res.Error != "":
-					s.log.Debug("Proxmox-lijst verversen mislukt", "path", path, "err", res.Error)
+					s.log.Debug("refreshing the Proxmox list failed", "path", path, "err", res.Error)
 				default:
 					s.cache.putIf(gen, key, res.Data)
 				}
@@ -361,7 +361,7 @@ type Call struct {
 	Method     string            `json:"method"`
 	Path       string            `json:"path"`
 	Params     map[string]string `json:"params"`
-	// Confirm is wat Jonas overtikte bij een gevaarlijke aanroep.
+	// Confirm is wat de beheerder overtikte bij een gevaarlijke aanroep.
 	Confirm string `json:"confirm"`
 }
 
@@ -473,7 +473,7 @@ func (s *Service) audit(ctx context.Context, actor events.Actor, h Host, action 
 	if err := s.ev.Write(ctx, nil, events.Event{
 		Actor: actor, SubjectType: "node", SubjectID: h.NodeID.String(), Action: action, Payload: payload,
 	}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 }
 

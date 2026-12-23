@@ -66,7 +66,7 @@ func (s *Server) kickCrowdSec() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		if err := s.crowdsec.Tick(ctx); err != nil {
-			s.log.Warn("CrowdSec-ronde mislukt", "err", err)
+			s.log.Warn("CrowdSec round failed", "err", err)
 		}
 	}()
 }
@@ -584,4 +584,31 @@ func (s *Server) SetCrowdSecConsoleOff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, set)
+}
+
+func (s *Server) GetCrowdSecEdge(w http.ResponseWriter, r *http.Request) {
+	v, err := s.crowdsec.Edge(r.Context())
+	if err != nil {
+		s.crowdSecError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+func (s *Server) SetCrowdSecEdge(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.CrowdSecEdgeInput
+	if !decode(w, r, &in) {
+		return
+	}
+	uid := p.User.ID
+	v, err := s.crowdsec.SetEdge(r.Context(), events.User(p.User.ID), &uid, in.Enabled)
+	if err != nil {
+		s.crowdSecError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
 }

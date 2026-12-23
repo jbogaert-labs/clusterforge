@@ -1,5 +1,6 @@
 "use client";
 
+import { useDialogFocus } from "@/components/Modal";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "@/components/ui";
@@ -58,6 +59,7 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
   const clusters = useClusters();
   const nodes = useNodes();
   const pluginOff = usePluginOff();
+  const box = useDialogFocus(onClose);
 
   // De palette wordt pas getekend als ze opent, dus begint ze altijd leeg.
   useEffect(() => {
@@ -131,10 +133,12 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
       }}
     >
       <div
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={tr("common.zoeken")}
-        className="w-full max-w-xl overflow-hidden rounded-lg bg-white shadow-2xl dark:bg-slate-900"
+        className="w-full max-w-xl overflow-hidden rounded-lg bg-white shadow-2xl outline-none dark:bg-slate-900"
       >
         <input
           ref={inputRef}
@@ -153,8 +157,6 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
             } else if (e.key === "Enter") {
               e.preventDefault();
               go(hits[sel]);
-            } else if (e.key === "Escape") {
-              onClose();
             }
           }}
           placeholder={tr("c.shell.commandpalette.zoek_een_pagina_cluster_node")}

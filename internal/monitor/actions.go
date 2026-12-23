@@ -3,6 +3,7 @@ package monitor
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
 // Alert actions decide where the alerts of problems go, like the actions
@@ -147,7 +149,8 @@ func dedupStrings(in []string) []string {
 }
 
 const actionSelect = `SELECT a.id, a.name, a.enabled, a.position, a.conditions, a.steps, a.on_recovery, a.on_ack, a.created_at, a.updated_at,
-	(SELECT count(*) FROM mon_action_runs r JOIN mon_problems p ON p.id = r.problem_id WHERE r.action_id = a.id AND p.resolved_at IS NULL)
+	(SELECT count(*) FROM mon_action_runs r JOIN mon_problems p ON p.id = r.problem_id WHERE r.action_id = a.id AND p.resolved_at IS NULL) +
+		(SELECT count(*) FROM mon_group_runs r WHERE r.action_id = a.id)
 	FROM mon_actions a`
 
 func scanAction(row pgx.Row) (Action, error) {
@@ -352,10 +355,10 @@ func (r route) apply(payload map[string]any) {
 
 // routeOpened matches a new problem against the actions, records where it
 // is in each and gives where the first alert goes.
-func (s *Service) routeOpened(ctx context.Context, id uuid.UUID, sub alertSubject) route {
+func (s *Service) routeOpened(ctx context.Context, db store.DBTX, id uuid.UUID, sub alertSubject) route {
 	acts, defined, err := s.activeActions(ctx)
 	if err != nil {
-		s.log.Warn("monitoring: acties lezen mislukt", "err", err)
+		s.log.Warn("monitoring: reading actions failed", "err", err)
 		return route{notify: true, all: true}
 	}
 	if !defined {
@@ -374,9 +377,9 @@ func (s *Service) routeOpened(ctx context.Context, id uuid.UUID, sub alertSubjec
 			now := time.Now().UTC()
 			sent = &now
 		}
-		if _, err := s.pool.Exec(ctx, `INSERT INTO mon_action_runs (problem_id, action_id, step, last_sent, sent_channels, sent_all)
-			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`, id, a.ID, step, sent, chans, all); err != nil {
-			s.log.Warn("monitoring: actie bijhouden mislukt", "err", err)
+		if _, err := db.Exec(ctx, `INSERT INTO mon_action_runs (problem_id, action_id, step, last_sent, sent_channels, sent_all, started_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`, id, a.ID, step, sent, chans, all, s.roundTime()); err != nil {
+			s.log.Warn("monitoring: tracking an action failed", "err", err)
 		}
 	}
 	return r
@@ -385,7 +388,7 @@ func (s *Service) routeOpened(ctx context.Context, id uuid.UUID, sub alertSubjec
 // routeFollowUp gives where the message about the end (or the
 // acknowledgement) of a problem goes: the channels that heard about it,
 // from the actions that want it.
-func (s *Service) routeFollowUp(ctx context.Context, id uuid.UUID, ack bool) route {
+func (s *Service) routeFollowUp(ctx context.Context, db store.DBTX, id uuid.UUID, ack bool) route {
 	_, defined, err := s.activeActions(ctx)
 	if err != nil || !defined {
 		return route{notify: !ack, all: true}
@@ -394,10 +397,15 @@ func (s *Service) routeFollowUp(ctx context.Context, id uuid.UUID, ack bool) rou
 	if ack {
 		col = "a.on_ack"
 	}
-	rows, err := s.pool.Query(ctx, `SELECT r.sent_all, r.sent_channels FROM mon_action_runs r JOIN mon_actions a ON a.id = r.action_id
+	return s.heardBy(ctx, db, `SELECT r.sent_all, r.sent_channels FROM mon_action_runs r JOIN mon_actions a ON a.id = r.action_id
 		WHERE r.problem_id = $1 AND r.step >= 0 AND a.enabled AND `+col, id)
+}
+
+// heardBy adds up the channels of the action runs in query.
+func (s *Service) heardBy(ctx context.Context, db store.DBTX, query string, id uuid.UUID) route {
+	rows, err := db.Query(ctx, query, id)
 	if err != nil {
-		s.log.Warn("monitoring: acties lezen mislukt", "err", err)
+		s.log.Warn("monitoring: reading actions failed", "err", err)
 		return route{}
 	}
 	defer rows.Close()
@@ -417,41 +425,50 @@ func (s *Service) routeFollowUp(ctx context.Context, id uuid.UUID, ack bool) rou
 	return r
 }
 
+// groupRun is where a group alert starts in one action.
+type groupRun struct {
+	action   uuid.UUID
+	step     int
+	all      bool
+	channels []string
+}
+
 // routeGroup routes a group alert (one alert for many hosts). An action
-// counts when it matches one of the problems of the group (subjects; for
-// the end of a group, the group itself). Its runs are kept on the lead
-// problem of the group, so a first step after some minutes, the next steps
-// and the reminders follow for the group as for a single problem.
-func (s *Service) routeGroup(ctx context.Context, g groupState, subjects []alertSubject) route {
+// counts when it matches one of the problems of the group. Its runs are
+// kept with the group, so a first step after some minutes, the next steps
+// and the reminders follow for the group as for a single problem, whichever
+// host recovers first.
+func (s *Service) routeGroup(ctx context.Context, subjects []alertSubject) (route, []groupRun) {
 	acts, defined, err := s.activeActions(ctx)
 	if err != nil || !defined {
-		return route{notify: true, all: true}
-	}
-	if len(subjects) == 0 {
-		subjects = []alertSubject{{clusterID: g.cluster, name: g.name, severity: g.severity}}
+		return route{notify: true, all: true}, nil
 	}
 	var r route
+	var runs []groupRun
 	for _, a := range acts {
 		if !slices.ContainsFunc(subjects, a.matches) || len(a.Steps) == 0 {
 			continue
 		}
-		step, all, chans := -1, false, []string{}
-		var sent *time.Time
+		run := groupRun{action: a.ID, step: -1, channels: []string{}}
 		if a.Steps[0].AfterMinutes == 0 {
 			r.add(a.Steps[0].Channels)
-			step, all, chans = 0, len(a.Steps[0].Channels) == 0, a.Steps[0].Channels
-			now := time.Now().UTC()
-			sent = &now
+			run.step, run.all = 0, len(a.Steps[0].Channels) == 0
+			run.channels = append(run.channels, a.Steps[0].Channels...)
 		}
-		if g.lead == uuid.Nil {
-			continue
-		}
-		if _, err := s.pool.Exec(ctx, `INSERT INTO mon_action_runs (problem_id, action_id, step, last_sent, sent_channels, sent_all)
-			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`, g.lead, a.ID, step, sent, chans, all); err != nil {
-			s.log.Warn("monitoring: actie bijhouden mislukt", "err", err)
-		}
+		runs = append(runs, run)
 	}
-	return r
+	return r, runs
+}
+
+// routeGroupEnd gives where the message about the end of a group goes: every
+// channel that heard about it in any step, from the actions that want it.
+func (s *Service) routeGroupEnd(ctx context.Context, g groupState) route {
+	_, defined, err := s.activeActions(ctx)
+	if err != nil || !defined {
+		return route{notify: true, all: true}
+	}
+	return s.heardBy(ctx, s.pool, `SELECT r.sent_all, r.sent_channels FROM mon_group_runs r JOIN mon_actions a ON a.id = r.action_id
+		WHERE r.trigger_id = $1 AND r.step >= 0 AND a.enabled AND a.on_recovery`, g.trigger)
 }
 
 // --- escalation --------------------------------------------------------------------
@@ -467,54 +484,84 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 	for _, a := range acts {
 		byID[a.ID] = a
 	}
-	rows, err := s.pool.Query(ctx, `SELECT r.problem_id, r.action_id, r.step, r.last_sent, p.opened_at, p.name, p.severity, p.last_value,
-		p.host_id, coalesce(h.name, c.name, ''), p.cluster_id, p.suppressed
-		FROM mon_action_runs r JOIN mon_problems p ON p.id = r.problem_id
-		LEFT JOIN mon_hosts h ON h.id = p.host_id LEFT JOIN clusters c ON c.id = p.cluster_id
-		WHERE p.resolved_at IS NULL AND p.acknowledged_at IS NULL AND (p.suppressed = '' OR p.suppressed LIKE $1)`, groupedPrefix+"%")
-	if err != nil {
-		return err
-	}
 	type due struct {
 		problem, action uuid.UUID
+		// group is set for a group alert; problem is then empty.
+		group           *groupState
 		step            int
 		reminder        bool
-		opened          time.Time
+		opened, alerted time.Time
 		name, host, val string
 		severity        int
 		hostID, cluster *uuid.UUID
 	}
 	var list []due
-	for rows.Next() {
-		var d due
-		var step int
-		var last *time.Time
-		var supp string
-		if err := rows.Scan(&d.problem, &d.action, &step, &last, &d.opened, &d.name, &d.severity, &d.val, &d.hostID, &d.host, &d.cluster, &supp); err != nil {
-			rows.Close()
-			return err
-		}
-		// The lead problem of a group escalates for the whole group.
-		if g, ok := strings.CutPrefix(supp, groupedPrefix+": "); ok {
-			if i := strings.LastIndex(g, " op "); i > 0 {
-				d.name, d.host, d.hostID = g[:i], g[i+4:], nil
-			}
-		}
+	// add keeps d when its next step or a reminder is due. The steps count
+	// from the first alert, which for a problem that was suppressed first
+	// is later than its opening.
+	add := func(d due, step int, last *time.Time) {
 		a, ok := byID[d.action]
 		if !ok {
-			continue
+			return
 		}
-		age := now.Sub(d.opened)
 		switch {
-		case step+1 < len(a.Steps) && age >= time.Duration(a.Steps[step+1].AfterMinutes)*time.Minute:
+		case step+1 < len(a.Steps) && now.Sub(d.alerted) >= time.Duration(a.Steps[step+1].AfterMinutes)*time.Minute:
 			d.step = step + 1
 		case step >= 0 && step < len(a.Steps) && a.Steps[step].RepeatMinutes > 0 && last != nil &&
 			now.Sub(*last) >= time.Duration(a.Steps[step].RepeatMinutes)*time.Minute:
 			d.step, d.reminder = step, true
 		default:
-			continue
+			return
 		}
 		list = append(list, d)
+	}
+	rows, err := s.pool.Query(ctx, `SELECT r.problem_id, r.action_id, r.step, r.last_sent, coalesce(r.started_at, p.opened_at), p.opened_at, p.name, p.severity, p.last_value,
+		p.host_id, coalesce(h.name, c.name, ''), p.cluster_id
+		FROM mon_action_runs r JOIN mon_problems p ON p.id = r.problem_id
+		LEFT JOIN mon_hosts h ON h.id = p.host_id LEFT JOIN clusters c ON c.id = p.cluster_id
+		WHERE p.resolved_at IS NULL AND p.acknowledged_at IS NULL AND p.suppressed = ''`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var d due
+		var step int
+		var last *time.Time
+		if err := rows.Scan(&d.problem, &d.action, &step, &last, &d.alerted, &d.opened, &d.name, &d.severity, &d.val, &d.hostID, &d.host, &d.cluster); err != nil {
+			rows.Close()
+			return err
+		}
+		add(d, step, last)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	// A group goes on as long as one of its problems is open and nobody
+	// acknowledged that one.
+	rows, err = s.pool.Query(ctx, `SELECT `+groupCols+`, r.action_id, r.step, r.last_sent, r.started_at, o.n, o.host
+		FROM mon_group_runs r JOIN mon_groups g ON g.trigger_id = r.trigger_id
+		CROSS JOIN LATERAL (SELECT count(*) AS n, coalesce(min(coalesce(h.name, c.name)), '') AS host FROM mon_problems p
+			LEFT JOIN mon_hosts h ON h.id = p.host_id LEFT JOIN clusters c ON c.id = p.cluster_id
+			WHERE p.trigger_id = g.trigger_id AND p.resolved_at IS NULL AND p.acknowledged_at IS NULL AND p.suppressed LIKE $1) o
+		WHERE o.n > 0`, groupedPrefix+"%")
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var d due
+		var step, n int
+		var last *time.Time
+		g, err := scanGroup(rows, &d.action, &step, &last, &d.alerted, &n, &d.host)
+		if err != nil {
+			rows.Close()
+			return err
+		}
+		d.group, d.opened, d.name, d.severity, d.cluster = &g, g.opened, g.name, g.severity, g.cluster
+		if n > 1 {
+			d.host = fmt.Sprintf("%d hosts", n)
+		}
+		add(d, step, last)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -524,26 +571,36 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		st := byID[d.action].Steps[d.step]
 		var r route
 		r.add(st.Channels)
-		if _, err := s.pool.Exec(ctx, `UPDATE mon_action_runs SET step = $3, last_sent = $4,
-			sent_channels = ARRAY(SELECT DISTINCT unnest(sent_channels || $5::text[])), sent_all = sent_all OR $6
-			WHERE problem_id = $1 AND action_id = $2`, d.problem, d.action, d.step, now, st.Channels, r.all); err != nil {
-			return err
-		}
-		if s.ev == nil {
-			continue
-		}
-		payload := map[string]any{"problem_id": d.problem.String(), "name": d.name, "severity": d.severity, "host": d.host,
+		payload := map[string]any{"name": d.name, "severity": d.severity, "host": d.host,
 			"step": d.step + 1, "minutes": int(now.Sub(d.opened).Minutes()), "reminder": d.reminder, "action": byID[d.action].Name}
+		r.apply(payload)
+		e := events.Event{Actor: events.System(), ClusterID: d.cluster, Action: EventProblemEscalated, Payload: payload}
+		table, id := `mon_action_runs SET step = $3, last_sent = $4,
+			sent_channels = ARRAY(SELECT DISTINCT unnest(sent_channels || $5::text[])), sent_all = sent_all OR $6 WHERE problem_id`, d.problem
+		if d.group != nil {
+			table, id = strings.NewReplacer("mon_action_runs", "mon_group_runs", "problem_id", "trigger_id").Replace(table), d.group.trigger
+			// The key of the group, so the message belongs to its alert.
+			payload["group"] = d.group.key
+			e.SubjectType, e.SubjectID = "mon_group", d.group.key
+		} else {
+			payload["problem_id"] = d.problem.String()
+			e.SubjectType, e.SubjectID = "mon_problem", d.problem.String()
+		}
 		if d.hostID != nil {
 			payload["host_id"] = d.hostID.String()
 		}
 		if d.val != "" {
 			payload["value"] = d.val
 		}
-		r.apply(payload)
-		if err := s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "mon_problem", SubjectID: d.problem.String(),
-			ClusterID: d.cluster, Action: EventProblemEscalated, Payload: payload}); err != nil {
-			s.log.Warn("monitoring: event schrijven mislukt", "action", EventProblemEscalated, "err", err)
+		// The step and its message together: a step that is kept without a
+		// message would never be sent.
+		if err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `UPDATE `+table+` = $1 AND action_id = $2`, id, d.action, d.step, now, st.Channels, r.all); err != nil || s.ev == nil {
+				return err
+			}
+			return s.ev.Write(ctx, store.New(tx), e)
+		}); err != nil {
+			return err
 		}
 	}
 	return nil

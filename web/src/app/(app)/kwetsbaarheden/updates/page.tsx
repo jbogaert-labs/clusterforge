@@ -7,7 +7,7 @@ import { useIsAdmin } from "@/lib/inventory";
 import { useRunSecUpdates, useSaveSecUpdates, useSecUpdates, type SecUpdateGroup, type SecUpdatesOverview } from "@/lib/security";
 import { tr } from "@/lib/tr";
 
-// Beveiligingsupdates (plugin, Jonas 13/12): per cluster een automatische
+// Beveiligingsupdates (plugin): per cluster een automatische
 // rolling-ronde met alleen de pakketten die een open, oplosbare CVE dichten.
 // KEV-pakketten meteen, de rest in het updatevenster; Proxmox-hosts alleen
 // als voorstel.
@@ -128,7 +128,7 @@ function GroupRow({ g, isAdmin }: { g: SecUpdateGroup; isAdmin: boolean }) {
   return (
     <tr>
       <td className={tdClass}>
-        <div className="font-medium">{g.cluster_id ? <Link href={`/clusters/${g.cluster_id}`}>{g.name}</Link> : g.name}</div>
+        <div className="font-medium">{g.cluster_id ? <Link href={`/clusters/detail?id=${g.cluster_id}`}>{g.name}</Link> : g.name}</div>
         <div className="text-xs text-slate-500">{g.nodes.join(", ")}</div>
       </td>
       <td className={tdClass}>
@@ -146,10 +146,10 @@ function GroupRow({ g, isAdmin }: { g: SecUpdateGroup; isAdmin: boolean }) {
             {g.last.job_id && (
               <>
                 {" "}
-                · <Link href={`/jobs/${g.last.job_id}`}>{tr("common.taak")}</Link>
+                · <Link href={`/taken/detail?id=${g.last.job_id}`}>{tr("common.taak")}</Link>
               </>
             )}
-            {g.last.note && <div className="text-amber-600">{g.last.note}</div>}
+            {g.last.note && <div className="text-amber-700 dark:text-amber-400">{g.last.note}</div>}
           </div>
         ) : (
           <span className="text-xs text-slate-500">{tr("common.nog_geen")}</span>

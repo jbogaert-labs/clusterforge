@@ -25,7 +25,7 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Resolve(ctx); err != nil && ctx.Err() == nil {
-			s.log.Error("diensten voorstellen mislukt", "err", err)
+			s.log.Error("proposing services failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -92,7 +92,7 @@ func (s *Service) Resolve(ctx context.Context) error {
 		}
 		slices.SortFunc(props, func(a, b proposal) int { return strings.Compare(a.unit, b.unit) })
 		if err := s.resolveCluster(ctx, c, props, now); err != nil {
-			s.log.Error("voorstellen voor cluster mislukt", "cluster", c.Name, "err", err)
+			s.log.Error("proposals for a cluster failed", "cluster", c.Name, "err", err)
 		}
 	}
 	// Daarna de afhankelijkheden uit de verbindingen, zodat een dienst die
@@ -132,7 +132,7 @@ func (s *Service) resolveCluster(ctx context.Context, c store.ListDepClustersRow
 				continue
 			}
 			if err := s.propose(ctx, tx, c, p, now); err != nil {
-				s.log.Warn("dienst voorstellen mislukt", "cluster", c.Name, "unit", p.unit, "err", err)
+				s.log.Warn("proposing a service failed", "cluster", c.Name, "unit", p.unit, "err", err)
 			}
 		}
 		return nil

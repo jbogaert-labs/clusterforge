@@ -290,7 +290,7 @@ func TestAvailability(t *testing.T) {
 func TestAcceptance(t *testing.T) {
 	in := healthy()
 	in.Nodes[1].Host = "pve1"
-	acc := map[Key]Acceptance{{"redundancy.same_host", "cluster", in.ID}: {Reason: "Eén host is genoeg", By: "jonas"}}
+	acc := map[Key]Acceptance{{"redundancy.same_host", "cluster", in.ID}: {Reason: "Eén host is genoeg", By: "morgan"}}
 	r := Score(in, acc, now)
 	f := find(t, r, "redundancy.same_host")
 	if f.Accepted == nil || f.Points != 0 || f.Gain != 0 || *card(r, Redundancy).Score != 100 || *r.Score != 100 {
@@ -386,7 +386,7 @@ func TestSingleNodeAndVIPHost(t *testing.T) {
 
 func TestPlatformAndFleet(t *testing.T) {
 	pc := PlatformCard(PlatformInput{
-		AdminsWithoutTOTP: []UserInput{{ID: uuid.New(), Username: "jonas"}},
+		AdminsWithoutTOTP: []UserInput{{ID: uuid.New(), Username: "morgan"}},
 		Proxmox: []ProxmoxInput{
 			{ID: uuid.New(), Name: "pve", LastSyncAt: ago(time.Minute), CertNotAfter: ago(-12 * day)},
 			{ID: uuid.New(), Name: "lab", LastError: "geen verbinding", CreatedAt: now.Add(-day)},
@@ -395,7 +395,7 @@ func TestPlatformAndFleet(t *testing.T) {
 	if pc.Score == nil || *pc.Score != 50 || len(pc.Findings) != 3 {
 		t.Fatalf("platform: %+v", pc)
 	}
-	if pc.Findings[0].Text != "Beheerder jonas heeft geen tweestapsverificatie" && pc.Findings[1].Text != "Beheerder jonas heeft geen tweestapsverificatie" {
+	if pc.Findings[0].Text != "Beheerder morgan heeft geen tweestapsverificatie" && pc.Findings[1].Text != "Beheerder morgan heeft geen tweestapsverificatie" {
 		t.Errorf("platform: %+v", pc.Findings)
 	}
 
@@ -502,7 +502,7 @@ func kubeHealthy() ClusterInput {
 			{Name: "shop-server-03", Server: true, Ready: true}, {Name: "shop-worker-01", Ready: true},
 		},
 		Apps: []KubeAppInput{
-			{ID: uuid.New(), Namespace: "shop", Kind: "Deployment", Name: "web", Desired: 2, Images: []string{"ghcr.io/jonas/web:1.4.3"}},
+			{ID: uuid.New(), Namespace: "shop", Kind: "Deployment", Name: "web", Desired: 2, Images: []string{"ghcr.io/morgan/web:1.4.3"}},
 			{ID: uuid.New(), Namespace: "kube-system", Kind: "Deployment", Name: "coredns", System: true, Desired: 1,
 				Images: []string{"rancher/mirrored-coredns-coredns:1.12.3"}, NoMemoryLimit: []string{"coredns"}},
 		},

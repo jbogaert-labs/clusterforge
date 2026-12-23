@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Tile, TileGrid, ViewToggle, openTileOf } from "@/components/Tiles";
 import QRCode from "qrcode";
+import { TotpKey } from "@/components/auth/TotpKey";
 import { useState, type FormEvent } from "react";
 import { AssistantSettingsCard } from "@/components/assistant/AssistantSettings";
 import { AgentUpgradeSettingsCard } from "@/components/inventory/AgentUpgrades";
@@ -20,6 +21,7 @@ import { PublishSettingsCard } from "@/components/settings/PublishSettingsCard";
 import { DiskWatchSettingsCard } from "@/components/settings/DiskWatchSettingsCard";
 import { NotifyCard } from "@/components/settings/NotifyCard";
 import { SyslogCard } from "@/components/settings/SyslogCard";
+import { StorageCard } from "@/components/settings/StorageCard";
 import { LoginBlocksCard } from "@/components/settings/LoginBlocksCard";
 import { SelfHostCard } from "@/components/settings/SelfHostCard";
 import { SlowRoutesCard } from "@/components/settings/SlowRoutesCard";
@@ -173,6 +175,13 @@ export default function SettingsPage() {
             </div>
           </Tile>
         )}
+        {isAdmin && (
+          <Tile>
+            <div id="opslag" className="scroll-mt-20">
+              <StorageCard />
+            </div>
+          </Tile>
+        )}
         <Tile>
           <div id="schijfbewaking" className="scroll-mt-20">
             <DiskWatchSettingsCard isAdmin={isAdmin} />
@@ -248,7 +257,7 @@ function errorText(err: unknown): string {
 function TotpCard() {
   const me = useMe();
   const qc = useQueryClient();
-  const [setup, setSetup] = useState<{ secret: string; qr: string } | null>(null);
+  const [setup, setSetup] = useState<{ secret: string; qr: string; url: string } | null>(null);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -262,7 +271,7 @@ function TotpCard() {
     setBusy(true);
     try {
       const res = unwrap(await api.POST("/auth/totp/setup"));
-      setSetup({ secret: res.secret, qr: await QRCode.toDataURL(res.otpauth_url, { margin: 1, width: 192 }) });
+      setSetup({ secret: res.secret, qr: await QRCode.toDataURL(res.otpauth_url, { margin: 1, width: 192 }), url: res.otpauth_url });
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -324,9 +333,7 @@ function TotpCard() {
               <img src={setup.qr} alt={tr("p.instellingen.qr_code_voor_je_authenticator")} className="h-48 w-48 rounded bg-white p-1" />
               <div className="space-y-2 text-sm">
                 <p>{tr("p.instellingen.scan_de_qr_code_of")}</p>
-                <code className="block break-all rounded bg-slate-100 px-2 py-1 font-mono text-xs dark:bg-slate-800">
-                  {setup.secret}
-                </code>
+                <TotpKey secret={setup.secret} url={setup.url} />
               </div>
             </div>
             <div className="max-w-48">

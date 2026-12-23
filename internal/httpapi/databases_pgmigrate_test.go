@@ -189,7 +189,7 @@ func TestDatabaseMigrationPostgres(t *testing.T) {
 		}
 	}
 
-	// Jonas zet de regel in pg_hba.conf en installeert postgis op de nodes.
+	// Morgan zet de regel in pg_hba.conf en installeert postgis op de nodes.
 	db1.Locked(func() { db1.Postgres.HBADeny = nil })
 	for _, h := range g.hosts {
 		h.Locked(func() { h.Postgres.Available = []string{"pg_trgm", "pgcrypto", "plpgsql", "postgis"} })

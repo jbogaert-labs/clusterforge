@@ -223,8 +223,8 @@ func (s *Server) ImportConfigBackupFirewall(w http.ResponseWriter, r *http.Reque
 		Data           string `json:"data"`
 		ExportPassword string `json:"export_password"`
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 60<<20)
-	if !decode(w, r, &in) {
+	allowSlowUpload(w)
+	if !decodeMax(w, r, &in, 60<<20) {
 		return
 	}
 	if strings.TrimSpace(in.Data) == "" {
@@ -326,6 +326,7 @@ func (s *Server) DownloadConfigBackupVersion(w http.ResponseWriter, r *http.Requ
 		s.cbError(w, r, err)
 		return
 	}
+	allowSlowDownload(w)
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	w.Header().Set("Cache-Control", "no-store")
@@ -450,8 +451,8 @@ func (s *Server) WriteConfigFile(w http.ResponseWriter, r *http.Request, nodeId 
 		configbackup.WriteInput
 		opnConfirmInput
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
-	if !decode(w, r, &in) {
+	allowSlowUpload(w)
+	if !decodeMax(w, r, &in, 4<<20) {
 		return
 	}
 	if !s.cbConfirm(w, r, p, in.Password, in.TotpCode, "configfile_write") {

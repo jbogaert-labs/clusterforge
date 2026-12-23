@@ -599,20 +599,20 @@ func TestHealth(t *testing.T) {
 
 func TestLoginLogoutFlow(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	c := e.client()
 
 	if s := c.do("GET", "/api/v1/auth/me", nil, nil); s != http.StatusUnauthorized {
 		t.Fatalf("me zonder sessie: %d", s)
 	}
-	if s, _, er := c.login("jonas", "verkeerd-wachtwoord", ""); s != 401 || er.Code != "invalid_credentials" {
+	if s, _, er := c.login("morgan", "verkeerd-wachtwoord", ""); s != 401 || er.Code != "invalid_credentials" {
 		t.Fatalf("fout wachtwoord: %d %s", s, er.Code)
 	}
 	if s, _, er := c.login("niemand", "een-lang-wachtwoord", ""); s != 401 || er.Code != "invalid_credentials" {
 		t.Fatalf("onbekende gebruiker: %d %s", s, er.Code)
 	}
-	s, m, _ := c.login("JONAS", "een-lang-wachtwoord", "")
-	if s != 200 || m.User.Username != "jonas" || m.CsrfToken == "" {
+	s, m, _ := c.login("MORGAN", "een-lang-wachtwoord", "")
+	if s != 200 || m.User.Username != "morgan" || m.CsrfToken == "" {
 		t.Fatalf("login: %d %+v", s, m)
 	}
 	var got me
@@ -638,9 +638,9 @@ func TestLoginLogoutFlow(t *testing.T) {
 
 func TestTOTPFlow(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	c := e.client()
-	if s, _, _ := c.login("jonas", "een-lang-wachtwoord", ""); s != 200 {
+	if s, _, _ := c.login("morgan", "een-lang-wachtwoord", ""); s != 200 {
 		t.Fatalf("login: %d", s)
 	}
 	var setup struct {
@@ -669,20 +669,20 @@ func TestTOTPFlow(t *testing.T) {
 	}
 
 	c2 := e.client()
-	if s, _, er := c2.login("jonas", "een-lang-wachtwoord", ""); s != 401 || er.Code != "totp_required" {
+	if s, _, er := c2.login("morgan", "een-lang-wachtwoord", ""); s != 401 || er.Code != "totp_required" {
 		t.Fatalf("login zonder code: %d %s", s, er.Code)
 	}
-	if s, _, er := c2.login("jonas", "een-lang-wachtwoord", "123456"); s != 401 || er.Code != "invalid_totp" {
+	if s, _, er := c2.login("morgan", "een-lang-wachtwoord", "123456"); s != 401 || er.Code != "invalid_totp" {
 		t.Fatalf("login met foute code: %d %s", s, er.Code)
 	}
-	if s, _, er := c2.login("jonas", "een-lang-wachtwoord", code); s != 401 || er.Code != "invalid_totp" {
+	if s, _, er := c2.login("morgan", "een-lang-wachtwoord", code); s != 401 || er.Code != "invalid_totp" {
 		t.Fatalf("hergebruik van de activatiecode: %d %s", s, er.Code)
 	}
 	code, _ = totp.GenerateCode(setup.Secret, now)
-	if s, m, _ := c2.login("jonas", "een-lang-wachtwoord", code); s != 200 || !m.User.TotpEnabled {
+	if s, m, _ := c2.login("morgan", "een-lang-wachtwoord", code); s != 200 || !m.User.TotpEnabled {
 		t.Fatalf("login met code: %d %+v", s, m)
 	}
-	if s, _, er := e.client().login("jonas", "een-lang-wachtwoord", code); s != 401 || er.Code != "invalid_totp" {
+	if s, _, er := e.client().login("morgan", "een-lang-wachtwoord", code); s != 401 || er.Code != "invalid_totp" {
 		t.Fatalf("dezelfde code twee keer: %d %s", s, er.Code)
 	}
 	code, _ = totp.GenerateCode(setup.Secret, now.Add(30*time.Second))
@@ -693,17 +693,17 @@ func TestTOTPFlow(t *testing.T) {
 	if s := c2.do("POST", "/api/v1/auth/totp/disable", map[string]string{"password": "een-lang-wachtwoord", "code": code}, nil); s != 204 {
 		t.Fatalf("disable: %d", s)
 	}
-	if s, _, _ := e.client().login("jonas", "een-lang-wachtwoord", ""); s != 200 {
+	if s, _, _ := e.client().login("morgan", "een-lang-wachtwoord", ""); s != 200 {
 		t.Fatalf("login na disable: %d", s)
 	}
 }
 
 func TestChangePasswordEndsOtherSessions(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	a, b := e.client(), e.client()
-	a.login("jonas", "een-lang-wachtwoord", "")
-	b.login("jonas", "een-lang-wachtwoord", "")
+	a.login("morgan", "een-lang-wachtwoord", "")
+	b.login("morgan", "een-lang-wachtwoord", "")
 
 	var er apiErr
 	if s := a.do("POST", "/api/v1/auth/password", map[string]string{"current_password": "een-lang-wachtwoord", "new_password": "kort"}, &er); s != 400 || er.Code != "validation" {
@@ -718,14 +718,14 @@ func TestChangePasswordEndsOtherSessions(t *testing.T) {
 	if s := b.do("GET", "/api/v1/auth/me", nil, nil); s != 401 {
 		t.Fatalf("andere sessie na wijziging: %d", s)
 	}
-	if s, _, _ := e.client().login("jonas", "nog-een-lang-wachtwoord", ""); s != 200 {
+	if s, _, _ := e.client().login("morgan", "nog-een-lang-wachtwoord", ""); s != 200 {
 		t.Fatalf("login met nieuw wachtwoord: %d", s)
 	}
 }
 
 func TestEventsAdminOnly(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)
 
 	v := e.client()
@@ -735,7 +735,7 @@ func TestEventsAdminOnly(t *testing.T) {
 	}
 
 	a := e.client()
-	a.login("jonas", "een-lang-wachtwoord", "")
+	a.login("morgan", "een-lang-wachtwoord", "")
 	var res struct {
 		Items []struct {
 			Action string `json:"action"`

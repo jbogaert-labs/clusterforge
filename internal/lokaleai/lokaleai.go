@@ -1,4 +1,4 @@
-// Package lokaleai is de plugin Lokale AI (Jonas 13/12): Lokale AI (repo
+// Package lokaleai is de plugin Lokale AI: Lokale AI (repo
 // lokale-ai, de webinterface van de lokale AI-machine) op één standalone
 // host, met de template lokale-ai, of naast ModLab op dezelfde host (template
 // modlab 1.1.0+ met de parameter lokale_ai). Dit pakket beheert de geheimen
@@ -300,7 +300,7 @@ func (s *Service) pushLogged(ctx context.Context, clusterID uuid.UUID) {
 	pctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	if err := s.Push(pctx, clusterID); err != nil {
-		s.log.Warn("lokale-ai: geheimen nog niet op de host", "cluster", clusterID, "err", err)
+		s.log.Warn("lokale-ai: secrets not on the host yet", "cluster", clusterID, "err", err)
 	}
 }
 
@@ -431,7 +431,7 @@ func (s *Service) Sync(ctx context.Context) {
 		SELECT DISTINCT c.id FROM clusters c JOIN nodes n ON n.cluster_id = c.id
 		WHERE `+clusterWhere+` AND n.status <> 'down'`)
 	if err != nil {
-		s.log.Warn("lokale-ai: clusters lezen", "err", err)
+		s.log.Warn("lokale-ai: reading clusters", "err", err)
 		return
 	}
 	var ids []uuid.UUID
@@ -442,14 +442,14 @@ func (s *Service) Sync(ctx context.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		s.log.Warn("lokale-ai: clusters lezen", "err", err)
+		s.log.Warn("lokale-ai: reading clusters", "err", err)
 		return
 	}
 	rows.Close()
 	for _, id := range ids {
 		pctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 		if err := s.Push(pctx, id); err != nil {
-			s.log.Info("lokale-ai: geheimen niet op de host gezet", "cluster", id, "err", err)
+			s.log.Info("lokale-ai: secrets not put on the host", "cluster", id, "err", err)
 		}
 		cancel()
 	}

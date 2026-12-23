@@ -71,7 +71,7 @@ const dbUnitsCall = "systemctl show --property=Id,LoadState,ActiveState,UnitFile
 // na een volledige uitval begint ClusterForge de Galera-database van
 // Nextcloud vanzelf opnieuw op de node met de nieuwste data, maar alleen als
 // alle nodes er zijn en MariaDB nergens meer draait of start. Ontbreekt er
-// een, dan wacht het, en kan Jonas zelf opnieuw starten zonder die node.
+// een, dan wacht het, en kan Morgan zelf opnieuw starten zonder die node.
 func TestClusterComponentRecover(t *testing.T) {
 	lab := newGaleraLab(t)
 	e, c, g, base, cid := lab.e, lab.c, lab.g, lab.base, lab.cid

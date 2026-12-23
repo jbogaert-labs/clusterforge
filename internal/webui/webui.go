@@ -6,7 +6,9 @@ package webui
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"io"
 	"io/fs"
 	"mime"
@@ -46,6 +48,7 @@ func handler(sub fs.FS) http.Handler {
 	notFound, _ := fs.ReadFile(sub, "404.html")
 	policies := pagePolicies(sub)
 	gz := &gzipCache{fsys: sub}
+	tags := &tagCache{fsys: sub}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -68,14 +71,20 @@ func handler(sub fs.FS) http.Handler {
 		if csp, ok := policies[p]; ok {
 			w.Header().Set("Content-Security-Policy", csp)
 		}
+		// Embedded files have no time, so a content hash tells the browser
+		// that the page it has is still the current one.
+		tag := tags.get(p)
 		if compressible(p) {
 			w.Header().Add("Vary", "Accept-Encoding")
 			if acceptsGzip(r) {
 				if b, ok := gz.get(p); ok {
-					serveGzip(w, r, p, b)
+					serveGzip(w, r, p, tag, b)
 					return
 				}
 			}
+		}
+		if tag != "" {
+			w.Header().Set("ETag", `"`+tag+`"`)
 		}
 		serveFile(w, r, sub, p)
 	})
@@ -152,6 +161,37 @@ func (c *gzipCache) get(name string) ([]byte, bool) {
 	return buf.Bytes(), true
 }
 
+// tagCache keeps a hash of the content of each file, made once on first use.
+type tagCache struct {
+	fsys fs.FS
+	tags sync.Map
+}
+
+func (c *tagCache) get(name string) string {
+	if t, ok := c.tags.Load(name); ok {
+		return t.(string)
+	}
+	raw, err := fs.ReadFile(c.fsys, name)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(raw)
+	t := hex.EncodeToString(sum[:12])
+	c.tags.Store(name, t)
+	return t
+}
+
+// matches reads If-None-Match. A proxy may have made the tag weak (W/).
+func matches(header, etag string) bool {
+	for _, t := range strings.Split(header, ",") {
+		t = strings.TrimSpace(t)
+		if t == "*" || strings.TrimPrefix(t, "W/") == etag {
+			return true
+		}
+	}
+	return false
+}
+
 // minGzip: smaller files are not worth compressing.
 const minGzip = 1024
 
@@ -179,12 +219,20 @@ func acceptsGzip(r *http.Request) bool {
 
 // serveGzip sends the compressed form of name, without range support (a
 // range of a gzip stream is not useful to a browser).
-func serveGzip(w http.ResponseWriter, r *http.Request, name string, b []byte) {
+func serveGzip(w http.ResponseWriter, r *http.Request, name, tag string, b []byte) {
 	ct := mime.TypeByExtension(path.Ext(name))
 	if ct == "" {
 		ct = "application/octet-stream"
 	}
 	h := w.Header()
+	if tag != "" {
+		etag := `"` + tag + `-gz"`
+		h.Set("ETag", etag)
+		if matches(r.Header.Get("If-None-Match"), etag) {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+	}
 	h.Set("Content-Type", ct)
 	h.Set("Content-Encoding", "gzip")
 	h.Set("Content-Length", strconv.Itoa(len(b)))

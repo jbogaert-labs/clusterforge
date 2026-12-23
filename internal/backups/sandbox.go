@@ -342,7 +342,7 @@ func (s *Service) setSandboxState(ctx context.Context, sb store.BackupSandbox, s
 		return s.sandboxEvent(ctx, q, out, action, actor, map[string]any{"error": msg})
 	})
 	if err != nil {
-		s.log.Error("stand van sandbox bewaren", "sandbox", sb.ID, "state", state, "err", err)
+		s.log.Error("saving the sandbox state", "sandbox", sb.ID, "state", state, "err", err)
 	}
 	s.Kick()
 	return out, err
@@ -412,7 +412,7 @@ func (s *Service) Clean(ctx context.Context) {
 	rows, err := s.q.ListLiveSandboxes(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
-			s.log.Error("sandboxes lezen", "err", err)
+			s.log.Error("reading sandboxes", "err", err)
 		}
 		return
 	}
@@ -429,9 +429,9 @@ func (s *Service) Clean(ctx context.Context) {
 		cancel()
 		switch {
 		case errors.Is(err, errLocked):
-			s.log.Info("sandbox nog vergrendeld; volgende ronde opnieuw", "vmid", sb.Vmid)
+			s.log.Info("sandbox still locked; retrying next round", "vmid", sb.Vmid)
 		case err != nil && ctx.Err() == nil:
-			s.log.Warn("sandbox opruimen mislukt", "vmid", sb.Vmid, "err", err)
+			s.log.Warn("cleaning up the sandbox failed", "vmid", sb.Vmid, "err", err)
 		}
 	}
 }

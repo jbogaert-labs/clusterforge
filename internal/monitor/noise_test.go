@@ -120,10 +120,10 @@ func TestNoise(t *testing.T) {
 	}
 
 	// Mute n1 until tomorrow: its problem is recorded without alert.
-	if _, err := s.CreateMute(ctx, admin, "jonas", MuteInput{Until: time.Now().Add(-time.Hour)}); err == nil {
+	if _, err := s.CreateMute(ctx, admin, "morgan", MuteInput{Until: time.Now().Add(-time.Hour)}); err == nil {
 		t.Fatal("mute without target accepted")
 	}
-	m, err := s.CreateMute(ctx, admin, "jonas", MuteInput{HostID: &hosts[0].ID, TriggerID: &trig.ID, Until: time.Now().Add(24 * time.Hour), Reason: "update loopt"})
+	m, err := s.CreateMute(ctx, admin, "morgan", MuteInput{HostID: &hosts[0].ID, TriggerID: &trig.ID, Until: time.Now().Add(24 * time.Hour), Reason: "update loopt"})
 	if err != nil || m.HostName != "n1" {
 		t.Fatalf("mute: %+v %v", m, err)
 	}

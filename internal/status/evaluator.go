@@ -73,7 +73,7 @@ func (e *Evaluator) Run(ctx context.Context) {
 	for {
 		start := time.Now()
 		if err := e.Evaluate(ctx); err != nil && ctx.Err() == nil {
-			e.log.Error("status berekenen mislukt", "err", err)
+			e.log.Error("computing the status failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -107,7 +107,7 @@ func (e *Evaluator) Evaluate(ctx context.Context) error {
 	}
 	if e.After != nil {
 		if err := e.After(ctx); err != nil && ctx.Err() == nil {
-			e.log.Error("diensten en incidenten berekenen mislukt", "err", err)
+			e.log.Error("computing services and incidents failed", "err", err)
 		}
 	}
 	return nil

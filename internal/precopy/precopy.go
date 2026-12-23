@@ -1,5 +1,5 @@
-// Package precopy is de plugin "Veiligheidskopie vóór een update" (idee
-// Jonas 7/12, groen licht 8/12). Vóór een update die een databasemigratie
+// Package precopy is de plugin "Veiligheidskopie vóór een update".
+// Vóór een update die een databasemigratie
 // kan bevatten, neemt ClusterForge een terugvalpunt:
 //
 //   - een dump (pg_dump of mariadb-dump) van elke database van het cluster,
@@ -48,7 +48,7 @@ import (
 const Plugin = "veiligheidskopie"
 
 // DumpLimit: boven deze grootte staat "Dump vooraf" standaard uit en is de
-// snapshot het terugvalpunt (Jonas 7/12: ~5 GB).
+// snapshot het terugvalpunt.
 const DumpLimit int64 = 5 << 30
 
 // SnapshotKeepDays is hoe lang een snapshot van ClusterForge (cfupd…)
@@ -214,7 +214,7 @@ func (s *Service) ForApply(on func() bool) func(ctx context.Context, clusterID u
 		}
 		a, err := s.Assess(ctx, clusterID, ChangeOf(plan, tpl))
 		if err != nil {
-			s.log.Warn("veiligheidskopie: advies mislukt; de update volgt het cluster", "cluster", clusterID, "err", err)
+			s.log.Warn("safety copy: advice failed; the update follows the cluster", "cluster", clusterID, "err", err)
 			return nil, false
 		}
 		if !a.Migration {
@@ -312,7 +312,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if n, err := s.Prune(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("oude snapshots opruimen mislukt", "err", err, "weg", n)
+			s.log.Warn("cleaning up old snapshots failed", "err", err, "removed", n)
 		}
 		select {
 		case <-ctx.Done():

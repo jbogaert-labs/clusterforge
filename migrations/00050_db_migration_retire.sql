@@ -1,7 +1,7 @@
 -- +goose Up
 -- Het oude cluster afbouwen (fase 5, mijlpaal 14). Een verhuisde database
 -- blijft op de oude server staan, op slot. Afbouwen maakt daar een laatste
--- dump, die blijft staan tot Jonas hem weghaalt, en haalt de database en
+-- dump, die blijft staan tot de beheerder hem weghaalt, en haalt de database en
 -- haar gebruikers weg. De verhuizing onthoudt de taak, waar de dump staat
 -- en wanneer het klaar was.
 ALTER TABLE db_migrations

@@ -90,7 +90,7 @@ func (s *Service) Approve(ctx context.Context, actor events.Actor, id uuid.UUID)
 	// vervalt deze wijziging. Is GitHub onbereikbaar, dan geldt de laatste
 	// stand; de fout staat bij de koppeling.
 	if err := s.Sync(ctx); err != nil {
-		s.log.Debug("gitops: synchroniseren voor goedkeuren mislukt", "err", err)
+		s.log.Debug("gitops: sync before approval failed", "err", err)
 	}
 	row, err := s.q.GetGitChange(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -690,7 +690,7 @@ func (s *Service) finished(ctx context.Context, j store.Job) {
 		return s.writeChange(ctx, q, events.System(), ch, "gitops.change_"+status, payload)
 	})
 	if err != nil {
-		s.log.Warn("gitops: wijziging afronden mislukt", "job", j.ID, "err", err)
+		s.log.Warn("gitops: finishing the change failed", "job", j.ID, "err", err)
 	}
 	s.Kick(false)
 }

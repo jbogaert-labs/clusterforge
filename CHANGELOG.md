@@ -12,6 +12,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Added
 
+- **Monitoring: a worker that runs where it should not.** The templates *ClusterForge homepage* and *ClusterForge cssthema* raise a problem when the worker keeps running on a node without the main VIP for five minutes, and a high cluster problem when it runs on more than one node at once, which makes background tasks run twice. A failover in progress does not count (shipped templates 4.3).
 - Settings → Storage: closed problems and incidents, and finished scans, tests and changes, are removed after 365 days (adjustable, 0 keeps everything). An existing installation starts 14 days after the update. The page also says when the audit log is not archived
 - **Nightly database dump with Docker Compose.** A small extra container makes a dump every night in `./backups` and keeps the last seven (`CF_BACKUP_KEEP`, `0` turns it off). Copy them and `.env` to another machine.
 - **Restoring ClusterForge as its own cluster.** `clusterforge-ctl.sh terugzetten <dump>` on the VIP node puts a dump back, and the backup manual describes going back to a dump and rebuilding a lost cluster.

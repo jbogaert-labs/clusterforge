@@ -133,7 +133,12 @@ func TestRemedies(t *testing.T) {
 		deadline := time.Now().Add(15 * time.Second)
 		for time.Now().Before(deadline) {
 			var n int
-			_ = pool.QueryRow(ctx, `SELECT count(*) FROM mon_remedy_runs WHERE status = 'running'`).Scan(&n)
+			// The run is done just before its task lets go of the cluster.
+			err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM mon_remedy_runs WHERE status = 'running')
+				+ (SELECT count(*) FROM jobs WHERE status IN ('queued', 'running'))`).Scan(&n)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if n == 0 {
 				return
 			}

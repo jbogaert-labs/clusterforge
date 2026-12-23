@@ -845,7 +845,7 @@ function AgentKeyModal({
   const create = useMonMutation(() => monApi.createAgentKey(host.id));
   const revoke = useMonMutation(() => monApi.deleteAgentKey(host.id));
   const k = q.data?.key ?? null;
-  const cmd = made ? monAgentCommand(made.key) : "";
+  const cmd = made ? monAgentCommand() : "";
   return (
     <Modal
       title={tr("p.monitor.win_agent_title", { name: host.name })}
@@ -864,9 +864,22 @@ function AgentKeyModal({
             <pre className="whitespace-pre-wrap break-all rounded-md bg-slate-100 p-3 text-xs dark:bg-slate-800">
               {cmd}
             </pre>
-            <div className="flex items-center gap-2">
-              <Button type="button" onClick={() => void copyText(cmd)}>
-                {tr("p.monitor.win_agent_copy")}
+            <Button type="button" onClick={() => void copyText(cmd)}>
+              {tr("p.monitor.win_agent_copy")}
+            </Button>
+            <p className="text-sm font-medium">
+              {tr("p.monitor.win_agent_paste_key")}
+            </p>
+            <pre className="whitespace-pre-wrap break-all rounded-md bg-slate-100 p-3 text-xs dark:bg-slate-800">
+              {made.key}
+            </pre>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void copyText(made.key)}
+              >
+                {tr("p.monitor.win_agent_copy_key")}
               </Button>
               <span className="text-xs text-slate-500">
                 {tr("p.monitor.win_agent_once")}

@@ -118,7 +118,7 @@ params:
       Zoals https://zabbix.jouwdomein.be (zonder / op het einde), gepubliceerd via Nginx Proxy Manager
       met een certificaat. Ingevuld stuurt de webinterface elke browser die
       rechtstreeks via http komt daarheen, zodat inloggen nooit zonder TLS
-      gaat (pentest 13/12). De API (api_jsonrpc.php) en /cf-health blijven via
+      gaat. De API (api_jsonrpc.php) en /cf-health blijven via
       http voor ClusterForge. Leeg = geen doorsturen, zoals vroeger.
     optional: true
     pattern: 'https://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?'

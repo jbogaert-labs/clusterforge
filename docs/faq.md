@@ -18,5 +18,8 @@ Yes, Settings → Plugins. Nothing of a switched-off plugin runs.
 **Which languages are available?**
 English and Dutch. Adding a language is adding a translation file (`web/src/locales/<code>.json`); contributions are welcome.
 
+**Which outside hosts does it contact?**
+Only those of features you use, such as the daily vulnerability feeds or Cloudflare with an API token. [Privacy](privacy.md) lists every host, when it is contacted and how to stop it.
+
 **Does it phone home?**
 No. See [Privacy](privacy.md).

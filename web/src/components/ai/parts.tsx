@@ -37,6 +37,9 @@ export function AiStatusBar({ s }: { s: AiStatus }) {
         )}
       </div>
       {!g.ok && g.why && <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{tr("c.ai.parts.waarom", { why: g.why })}</p>}
+      {/* The GPU window only means something when a local model answers:
+          not for the cloud API, and not before Ollama is reachable. */}
+      {st.provider !== "anthropic" && g.reachable && (
       <p className="mt-1 text-xs text-slate-500">
         {tr("c.ai.parts.gpu_venster", { windows_label: st.windows_label })}{g.window_open
           ? g.closes_at
@@ -53,6 +56,7 @@ export function AiStatusBar({ s }: { s: AiStatus }) {
             ? tr("c.ai.parts.de_gpu_is_leeg")
             : ""}
       </p>
+      )}
     </div>
   );
 }

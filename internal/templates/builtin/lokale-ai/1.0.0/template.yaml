@@ -1,8 +1,8 @@
 name: lokale-ai
 version: 1.0.0
-title: Lokale AI (één host)
+title: HomeNeuron (één host)
 description: >-
-  Lokale AI, de webinterface voor de lokale AI-machine (repo lokale-ai), op
+  HomeNeuron, de webinterface voor de lokale AI-machine (repo lokale-ai), op
   één standalone host: geen cluster en geen VIP, want de app gebruikt SQLite
   en praat met Ollama en de GPU op dezelfde host. ClusterForge installeert en
   werkt bij met deploy/install.sh van een vaste release (sha256
@@ -75,7 +75,7 @@ params:
   - name: lai_public_url
     type: string
     label: Publieke URL
-    help: LAI_PUBLIC_URL, zoals https://lokaleai.jbogaert.be. Leeg laat de waarde op de host staan.
+    help: LAI_PUBLIC_URL, zoals https://ai.voorbeeld.be. Leeg laat de waarde op de host staan.
     optional: true
     pattern: 'https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?'
   - name: lai_secure_cookies
@@ -87,7 +87,7 @@ params:
     type: string
     label: OIDC-issuer
     help: >-
-      LAI_OIDC_ISSUER, zoals https://auth.jbogaert.be/application/o/lokale-ai/.
+      LAI_OIDC_ISSUER, zoals https://auth.voorbeeld.be/application/o/lokale-ai/.
       Lokale login blijft altijd werken; SSO koppelt alleen aan een bestaand
       account. Het client secret (alleen voor een confidential client) zet je
       als geheim LAI_OIDC_CLIENT_SECRET bij Apps → Lokale AI.

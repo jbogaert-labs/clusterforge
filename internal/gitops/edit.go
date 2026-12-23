@@ -36,6 +36,9 @@ type Edit struct {
 	// Offline: wat er gebeurt met een node waarvan de agent niet verbonden
 	// is: leeg (dan kan het plan niet), start of skip.
 	Offline string
+	// AcceptMovedTags confirms release tags that now point to another
+	// commit than at the previous apply (security review CF-31).
+	AcceptMovedTags bool
 }
 
 // EditForm is wat de webinterface toont om de spec te wijzigen.
@@ -79,6 +82,11 @@ type EditPlan struct {
 	// verbonden is; het plan toont ze meteen, met de keuze Eerst starten
 	// of Overslaan.
 	Offline []rollout.OfflineNode
+	// MovedTags are release tags that now point to another commit than at
+	// the previous apply; without AcceptMovedTags the plan is blocked.
+	MovedTags []MovedTag
+
+	releases []releaseCommit
 }
 
 // Applied is de uitkomst van een wijziging: de nieuwe revisie en, als er op
@@ -193,6 +201,13 @@ func (s *Service) editPlanOf(ctx context.Context, c store.Cluster, cl *Cluster, 
 		ep.Blocked = "Nodes toevoegen kan alleen bij een cluster met vaste adressen. Met DHCP is het adres van een nieuwe node pas bekend als zijn VM draait, " +
 			"en daarmee wat er op de andere nodes verandert; dat moet je zien voor je toepast."
 	}
+	ep.releases, ep.MovedTags, err = s.releaseTags(ctx, c.ID, pd.newTpl, pd.next.Params)
+	if err != nil {
+		return EditPlan{}, err
+	}
+	if len(ep.MovedTags) > 0 && !pd.acceptMoved && ep.Blocked == "" {
+		ep.BlockedCode, ep.Blocked = "tag_moved", movedTagsMsg(ep.MovedTags)
+	}
 	// Een node die uit staat: meteen in het plan, niet pas bij Toepassen.
 	var off []rollout.OfflineNode
 	if s.ro != nil {
@@ -294,6 +309,9 @@ func (s *Service) ApplyEdit(ctx context.Context, actor events.Actor, clusterID u
 		if err := s.specChanged(ctx, q, actor, c.ID, c.Name, out.Revision, c.SpecRevision, pd.next, src); err != nil {
 			return err
 		}
+		if err := s.recordReleaseTags(ctx, tx, actor, c.ID, ep.releases, ep.MovedTags); err != nil {
+			return err
+		}
 		if rp == nil {
 			return q.SetAppliedRevision(ctx, store.SetAppliedRevisionParams{ID: c.ID, Revision: out.Revision})
 		}
@@ -334,6 +352,7 @@ func (s *Service) planEdit(ctx context.Context, cl *Cluster, e Edit) (*planned, 
 	}
 	if pd != nil {
 		pd.offline = e.Offline
+		pd.acceptMoved = e.AcceptMovedTags
 	}
 	// Zelfde specificatie: alleen zinvol als er op een node iets anders
 	// staat dan de template, zoals na een update van ClusterForge met een

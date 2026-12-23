@@ -25,7 +25,9 @@
   $GhRepo = 'jbogaert-labs/clusterforge'
   $ImageRepo = if ($env:CF_IMAGE_REPO) { $env:CF_IMAGE_REPO } else { 'ghcr.io/jbogaert-labs/clusterforge-server' }
   $Docs = 'https://docs.jbogaert.be/clusterforge/'
-  $ComposeUrl = if ($env:CF_COMPOSE_URL) { $env:CF_COMPOSE_URL } else { "https://raw.githubusercontent.com/$GhRepo/main/compose.yaml" }
+  # compose.yaml comes from the tag of the version that is installed, never
+  # from main (ReleaseTag below). CF_COMPOSE_URL overrides it.
+  $ComposeUrl = $env:CF_COMPOSE_URL
   $Dir = if ($env:CF_DIR) { $env:CF_DIR } else { Join-Path $env:USERPROFILE $App }
 
   # ClusterForge needs ~1 GB itself (measured 14/12: ~410 MB at rest); Docker Desktop
@@ -67,6 +69,18 @@
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     try { $rng.GetBytes($b) } finally { $rng.Dispose() }
     return -join ($b | ForEach-Object { $_.ToString('x2') })
+  }
+
+  # ReleaseTag is the git tag of the version to install: the given version,
+  # or the latest release.
+  function ReleaseTag($v) {
+    if (-not $v -or $v -eq 'latest') {
+      try { $v = (Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$GhRepo/releases/latest").tag_name }
+      catch { Fail 'could not look up the latest release on api.github.com; set CF_VERSION to vX.Y.Z and try again' }
+    }
+    if (-not $v.StartsWith('v')) { $v = "v$v" }
+    if ($v -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$') { Fail "$v is not a release version (vX.Y.Z)" }
+    return $v
   }
 
   function EnvValue($name) {
@@ -140,7 +154,15 @@
   $fresh = -not (Test-Path $envFile)
   if (-not $fresh) { Say "Existing install in ${Dir}: updating (your .env stays as it is)" }
 
-  Say 'Downloading compose.yaml'
+  if (-not $ComposeUrl) {
+    $want = $env:CF_VERSION
+    if (-not $fresh) {
+      $pinned = EnvValue 'CF_IMAGE'
+      $want = if ($pinned -and -not $pinned.EndsWith(':latest')) { $pinned.Substring($pinned.LastIndexOf(':') + 1) } else { '' }
+    }
+    $ComposeUrl = "https://raw.githubusercontent.com/$GhRepo/$(ReleaseTag $want)/compose.yaml"
+  }
+  Say "Downloading compose.yaml ($ComposeUrl)"
   New-Item -ItemType Directory -Force -Path $Dir | Out-Null
   $composeFile = Join-Path $Dir 'compose.yaml'
   $tmp = "$composeFile.new"
@@ -197,6 +219,14 @@
   # --- Start --------------------------------------------------------------
   Say 'Pulling images'
   DcOk pull
+  # Note the digest of the server image that now runs.
+  $img = EnvValue 'CF_IMAGE'
+  if (-not $img) { $img = "${ImageRepo}:latest" }
+  $dg = (& docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' $img 2>$null) | Where-Object { $_ -like "$($img.Substring(0, $img.LastIndexOf(':')))@sha256:*" } | Select-Object -First 1
+  if ($dg) {
+    Add-Content -Path (Join-Path $Dir 'image-digests') -Value "$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) $img $dg"
+    Ok "image $dg"
+  }
   Say 'Starting ClusterForge'
   DcOk up -d --remove-orphans
 

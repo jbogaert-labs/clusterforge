@@ -4,7 +4,9 @@ Elke node draait een kleine `cf-agent`. Deze pagina gaat over installeren, hoe r
 
 ## Installeren op een node
 
-Maak in ClusterForge een aanmeldtoken (Nodes → Node toevoegen). Het venster toont het exacte commando voor je server. Wil je installeren met een script van GitHub in plaats van van je server (aanbevolen als je de release zelf wilt nakijken):
+Een node heeft 64-bit Linux met systemd nodig (amd64 of arm64), of FreeBSD of TrueNAS, plus `curl` en rootrechten. Op een minimale Debian voer je eerst `apt install curl` uit; als root laat je `sudo` weg.
+
+Maak in ClusterForge een aanmeldtoken (Nodes → Agent installeren). Het venster toont het exacte commando voor je server. Wil je installeren met een script van GitHub in plaats van van je server (aanbevolen als je de release zelf wilt nakijken):
 
 ```sh
 curl -fsSLO https://github.com/jbogaert-labs/clusterforge/releases/download/vX.Y.Z/agent.sh
@@ -37,6 +39,8 @@ curl -fsSL -k --pinnedpubkey sha256//PIN https://192.0.2.10:8443/install/agent.s
   | sudo sh -s -- --server https://192.0.2.10:8443 --fingerprint sha256//PIN --token cfe_...
 ```
 
+Bij een **nieuwe installatie** is dit HTTPS-adres de standaard: het installatiescript zet `CF_NATS_ADVERTISE` op het adres van de machine, zodat nieuwe nodes, Proxmox-bootstraps en uitrollen zich over HTTPS aanmelden met de sleutel vastgezet. Installaties van vroeger houden gewoon HTTP als standaard tot je hier een HTTPS-adres instelt; poort 8080 blijft beschikbaar voor een reverse proxy. ClusterForge naar een eigen cluster verhuizen vraagt een HTTPS-adres voor agents, omdat de verhuizing de hoofdsleutel en de database doorgeeft; daarna gaan de agents naar de HTTPS-poort van het cluster zodra die met dezelfde sleutel antwoordt, anders blijven ze op HTTP.
+
 `-k` slaat alleen de controle tegen publieke autoriteiten over: curl weigert nog altijd elke andere sleutel. Bestaande agents zet je op dezelfde pagina om naar het HTTPS-adres; dat vraagt agentprotocol 73 of nieuwer, dus werk oudere agents eerst bij. Over gewoon `http://` gaan aanmeldtokens en gedownloade agents onbeschermd over het netwerk.
 
 De handtekening wordt gecontroleerd met `minisign` als dat er is, anders met `openssl` 3 (Debian 12+, Ubuntu 22.04+). Op Debian 11 eerst `apt install minisign`.
@@ -45,7 +49,39 @@ Een server die zonder sleutel gebouwd is (eigen build), biedt niet-ondertekende 
 
 ### Een node opnieuw aanmelden
 
-Een algemeen aanmeldtoken (Nodes → Node toevoegen) meldt alleen nieuwe nodes aan, of nodes zonder actieve agent. Wil je een node die nog een agent heeft opnieuw aanmelden, bijvoorbeeld na het herinstalleren van de machine, maak dan een token voor die node: Nodes → de node → Agent installeren. Een algemeen token met de hostname van zo'n node wordt geweigerd.
+Een algemeen aanmeldtoken (Nodes → Agent installeren) meldt alleen nieuwe nodes aan, of nodes zonder actieve agent. Wil je een node die nog een agent heeft opnieuw aanmelden, bijvoorbeeld na het herinstalleren van de machine, maak dan een token voor die node: Nodes → de node → Agent installeren. Een algemeen token met de hostname van zo'n node wordt geweigerd.
+
+## Wat de agent op een node verandert
+
+De installatie zet `/usr/local/bin/cf-agent`, de instellingen in `/etc/clusterforge/`, de toestand in `/var/lib/clusterforge/` en de systemd-unit `cf-agent.service`. Daarna meldt de agent zich aan, stuurt hij metingen en voert hij uit wat je in de webinterface start.
+
+Bij een **nieuwe installatie** verandert er verder niets vanzelf op een node:
+
+| Wat | Standaard | Waar je het aanpast |
+| --- | --- | --- |
+| Verhardingsbaseline: sysctl, bestandsrechten, SSH (root alleen met sleutel, MaxAuthTries, X11 uit, moderne versleuteling) | Voorstel: te zien bij Kwetsbaarheden → Baseline en Verharding; er gebeurt niets tot je een bevinding zelf oplost of het profiel op automatisch zet | Kwetsbaarheden → Baseline: zet een profiel (LXC, VM, Proxmox-host of één cluster) op *Automatisch*, *Voorstel* of *Uit* |
+| Docker-subnetten: `default-address-pools` en een registry-mirror in `/etc/docker/daemon.json`, bridges weg uit het 192.168-bereik | Plugin uit; aan alleen als voorstel | Instellingen → Plugins, daarna Docker → Subnetten: *Automatisch aanzetten* of *Terug naar voorstellen* |
+| Beveiligingsupdates: rolling `apt`-rondes voor pakketten met een oplosbare CVE | Plugin uit | Instellingen → Plugins |
+
+Staat een baselineprofiel op *Automatisch*, dan passen de agents het binnen ongeveer vijf minuten toe en herstellen ze elk uur afwijkingen. SSH-wijzigingen krijgen een terugdraaitimer en een controle dat de agent en poort 22 nog antwoorden. `PermitRootLogin prohibit-password` komt er alleen als root een `authorized_keys` heeft, zodat wie als root met een wachtwoord inlogt nooit buitengesloten raakt; wachtwoorden helemaal uitzetten is een aparte keuze die een sleutel voor root of voor een gebruiker met login-shell vraagt.
+
+Installaties van vóór deze standaard houden wat ze hadden (automatische baseline voor LXC en VM, automatische Docker-subnetten, dezelfde plugins aan). Uitzetten doe je op dezelfde plaatsen.
+
+## Verwijderen
+
+Verwijder de agent van een node met hetzelfde script, als root:
+
+```sh
+sudo sh agent.sh --uninstall
+```
+
+Haal `agent.sh` van je server (`https://<server>/install/agent.sh`) of uit een release. Het stopt en verwijdert `cf-agent.service` en `cf-agent-fault-clear.service`, `/usr/local/bin/cf-agent` en `/etc/clusterforge/` (met de aanmelding).
+
+Wat blijft:
+
+- `/var/lib/clusterforge/`: kopieën van bestanden die de agent wijzigde (SSH, firewall, Docker), zodat je ze nog met de hand kunt terugzetten. Verwijder de map als je ze niet meer nodig hebt.
+- Wat ClusterForge veranderde: geïnstalleerde pakketten, firewallregels, verhardingsinstellingen en apps blijven draaien.
+- De node in ClusterForge: verwijder hem onder Nodes, of meld hem later opnieuw aan.
 
 ## Ondertekende releases
 

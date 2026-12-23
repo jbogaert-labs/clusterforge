@@ -14,6 +14,10 @@ Report it privately through GitHub: **Security → Report a vulnerability** on t
 
 You get an acknowledgement within **7 days**. We aim to ship a fix for confirmed high and critical issues within **30 days**, and we credit you in the release notes unless you prefer otherwise.
 
+## Audit status
+
+The code has been through a separate AI-assisted security review, and its findings are tracked in the [changelog](CHANGELOG.md). No human third party has audited this project yet.
+
 ## Supported versions
 
 Only the latest release receives security fixes before 1.0. After 1.0, the latest minor version of the current major version is supported.

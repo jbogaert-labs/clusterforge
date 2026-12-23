@@ -1,12 +1,14 @@
 package templates
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -23,6 +25,21 @@ type ReleaseFinder interface {
 // Releases zet latest om in de nieuwste release (Param.Release). De server
 // zet hier GitHubReleases; zonder (nil, zoals in tests) blijft latest staan.
 var Releases ReleaseFinder
+
+// CommitFinder resolves a release tag to the commit it points to now.
+type CommitFinder interface {
+	// TagCommit gives the full commit SHA that tag of repo (owner/name)
+	// points to; an annotated tag is peeled to its commit.
+	TagCommit(ctx context.Context, repo, tag string) (string, error)
+}
+
+// Commits resolves release tags for the moved-tag check (security review
+// CF-31). The server sets GitHubReleases; nil (tests) skips the check.
+var Commits CommitFinder
+
+// IsReleaseTag says whether s is a plain version tag such as v1.2.3: only
+// those are expected never to move.
+func IsReleaseTag(s string) bool { return releaseTagRe.MatchString(s) }
 
 // releaseTagRe is een gewone versietag, zoals v0.9.3 of 1.6.0: niets dat
 // in een script of als git-ref iets anders kan betekenen.
@@ -61,6 +78,44 @@ type GitHubReleases struct {
 
 	mu    sync.Mutex
 	cache map[string]cachedRelease
+}
+
+var shaRe = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// TagCommit asks /repos/<repo>/commits/<tag> for the SHA of the commit. It
+// is not cached: a moved tag must be seen at the next apply.
+func (g *GitHubReleases) TagCommit(ctx context.Context, repo, tag string) (string, error) {
+	if !releaseRepoRe.MatchString(repo) || !releaseTagRe.MatchString(tag) {
+		return "", fmt.Errorf("invalid repo %q or tag %q", repo, tag)
+	}
+	api := cmp.Or(strings.TrimRight(g.APIURL, "/"), "https://api.github.com")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, api+"/repos/"+repo+"/commits/"+url.PathEscape(tag), nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Accept", "application/vnd.github.sha")
+	req.Header.Set("User-Agent", "ClusterForge")
+	client := g.Client
+	if client == nil {
+		client = &http.Client{Timeout: releaseTimeout}
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if err != nil {
+		return "", err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("GitHub answered %s", resp.Status)
+	}
+	sha := strings.TrimSpace(string(body))
+	if !shaRe.MatchString(sha) {
+		return "", errors.New("unexpected answer from GitHub")
+	}
+	return sha, nil
 }
 
 type cachedRelease struct {

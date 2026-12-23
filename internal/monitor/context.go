@@ -289,8 +289,8 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 	s.eng.mu.Unlock()
 	// State per trigger name for dependencies, within this host.
 	state := map[string]bool{}
-	// Triggers without dependencies first, so a dependency is known.
-	sort.SliceStable(list, func(i, j int) bool { return len(list[i].t.dependsOn) < len(list[j].t.dependsOn) })
+	// A trigger after the triggers it depends on, so their state is known.
+	list = dependencyOrder(list)
 	why := ""
 	whyDone := false
 	reason := func() string {
@@ -388,9 +388,19 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		}
 		// Suppressed by a dependency, a mute or the host mode Zabbix: lifted
 		// as soon as that reason is gone, so the problem alerts after all.
-		if why := liftable(p.suppressed); why != "" && r.suppression(h, t, state, reason) == "" {
-			if err := s.unsuppress(ctx, p, h, last, why); err != nil {
-				return err
+		if why := liftable(p.suppressed); why != "" {
+			switch still := r.suppression(h, t, state, reason); {
+			case still == "":
+				if err := s.unsuppress(ctx, p, h, last, why); err != nil {
+					return err
+				}
+			case strings.HasPrefix(p.suppressed, suppressDepends) && strings.HasPrefix(still, suppressDepends) && !r.waitsFor(h, t, state, p.suppressed):
+				// The problem it waited for recovered and another one it
+				// depends on is open: it keeps waiting, and says for which.
+				// While the one it names is open the text stays as it is.
+				if _, err := s.pool.Exec(ctx, `UPDATE mon_problems SET suppressed = $2 WHERE id = $1 AND resolved_at IS NULL`, p.id, still); err != nil {
+					return err
+				}
 			}
 		}
 		if last != "" {
@@ -399,6 +409,47 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		}
 	}
 	return nil
+}
+
+// dependencyOrder puts every trigger after the triggers it depends on, by
+// name within this host. Triggers without dependencies come first and the
+// rest keeps its order where nothing says otherwise. Counting dependencies
+// is not enough for that: a trigger that waits for one other trigger, which
+// itself waits for a third, has as many as the one it waits for. A cycle
+// has no such order: it is cut where it closes.
+func dependencyOrder(list []subjectTrigger) []subjectTrigger {
+	byName := map[string][]int{}
+	for i, st := range list {
+		byName[st.t.name] = append(byName[st.t.name], i)
+	}
+	order := make([]int, len(list))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(i, j int) bool {
+		return len(list[order[i]].t.dependsOn) < len(list[order[j]].t.dependsOn)
+	})
+	out := make([]subjectTrigger, 0, len(list))
+	const visiting, done = 1, 2
+	seen := make([]uint8, len(list))
+	var place func(i int)
+	place = func(i int) {
+		if seen[i] != 0 {
+			return
+		}
+		seen[i] = visiting
+		for _, d := range list[i].t.dependsOn {
+			for _, j := range byName[d] {
+				place(j)
+			}
+		}
+		seen[i] = done
+		out = append(out, list[i])
+	}
+	for _, i := range order {
+		place(i)
+	}
+	return out
 }
 
 // suppression gives why a problem of t on h that opens now is suppressed,
@@ -424,6 +475,17 @@ func (r *evalRound) suppression(h *engHost, t *engTrigger, state map[string]bool
 		}
 	}
 	return ""
+}
+
+// waitsFor says whether the problem a dependency suppression names is still
+// open: the problem of t on h goes on waiting for that one.
+func (r *evalRound) waitsFor(h *engHost, t *engTrigger, state map[string]bool, suppressed string) bool {
+	for _, d := range t.dependsOn {
+		if state[d] && suppressDepends+problemName(r.cfg, h, &engTrigger{name: d}) == suppressed {
+			return true
+		}
+	}
+	return false
 }
 
 // liftable says whether a suppression is one that suppression() decides

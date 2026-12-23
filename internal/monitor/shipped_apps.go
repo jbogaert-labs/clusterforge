@@ -30,19 +30,107 @@ type appSpec struct {
 	// backupUnit makes the nightly backup and backups matches its files;
 	// empty when ClusterForge itself makes the dumps.
 	backupUnit, backups string
+	// parts are what the health answer says about itself.
+	parts []healthPart
+	// checksKey and checksPath are an item with every check of the health
+	// answer, for an answer that keeps them in one place. The rule on the
+	// answer as a whole shows it: it names a check no rule knows.
+	checksKey, checksPath string
+}
+
+// healthPart is one thing the health answer of an application says about
+// itself, such as its database or its migrations. It becomes an item made
+// from the answer and a rule that names the part, so that the alert says
+// what is wrong and not only that the answer is not healthy.
+type healthPart struct {
+	// key is the key of the item, path where the value stands in the
+	// answer (JSONPath).
+	key, path string
+	// item and rule are the names of the item and of the rule.
+	item, rule string
+	// good matches a value that is fine, whatever its case. A part the
+	// answer does not have gives an empty value, which says nothing.
+	good string
+	// window is how long the part has to be wrong and least how many
+	// values there have to be in it; severity is that of the rule.
+	window   string
+	least    int
+	severity int
+	desc     string
+	// cause marks a part that explains an unhealthy answer, such as the
+	// database: the rule on the answer itself waits behind it. last is the
+	// rule that only speaks when no cause does: it waits behind the causes,
+	// and the rule on the answer waits behind it.
+	cause, last bool
+}
+
+// vipPort is where an application answers on the VIP of its cluster: the
+// port its users, or the proxy in front of them, come in on.
+const vipPort = "80"
+
+// vipAnswers are the answers through the VIP that show the application is
+// reachable there. A redirect or a refusal counts: the web server on the
+// VIP answered. No answer (0) and an error of the server (5xx) do not.
+const vipAnswers = "200-499"
+
+// healthWindow is how long a part of the health answer has to be wrong: as
+// long as the answer itself has to be unhealthy, so that a failure of the
+// whole cluster opens its one cluster problem and not a problem per node
+// first.
+const healthWindow = "5m"
+
+func databasePart(key, path, good, app string) healthPart {
+	return healthPart{key: key, path: path, good: good, window: healthWindow, least: 3, severity: 3, cause: true,
+		item: app + ": database volgens de gezondheidscontrole", rule: app + " bereikt zijn database niet",
+		desc: "De gezondheidscontrole van " + app + " op deze node meldt al 5 minuten dat de database niet in orde is. De waarde is wat ze meldt. Kijk eerst naar de problemen van de database zelf: antwoordt ze, en staat haar VIP bij de leider? Is de database in orde, dan bereikt deze node haar niet: het netwerk, de firewall of het wachtwoord."}
+}
+
+func statusPart(key, path, good, app string) healthPart {
+	return healthPart{key: key, path: path, good: good, window: healthWindow, least: 3, severity: 3, last: true,
+		item: app + ": stand volgens de gezondheidscontrole", rule: "De gezondheidscontrole van " + app + " meldt een fout",
+		desc: "De gezondheidscontrole van " + app + " op deze node meldt al 5 minuten zelf dat er iets mis is, en geen van de regels over een onderdeel van dat antwoord zegt wat. De waarde is de stand die ze meldt, met daarachter haar controles als het antwoord die apart noemt. Het item met de inhoud van het gezondheidsantwoord toont alles wat ze zegt."}
 }
 
 func appTemplates(ln, db string) []shippedTemplate {
 	var out []shippedTemplate
 	for _, a := range []appSpec{
 		{template: TemplateHomepage, app: "Homepage", unit: "cf-homepage-api", everyNode: true, worker: "cf-homepage-worker", port: 80, path: "/api/healthz",
-			backupUnit: "cf-homepage-backup.service", backups: "/var/backups/homepage/homepage-*.dump"},
+			backupUnit: "cf-homepage-backup.service", backups: "/var/backups/homepage/homepage-*.dump",
+			parts: []healthPart{
+				{key: "homepage.health.restart", path: "$.herstart", good: "false", window: "15m", least: 12, severity: 2,
+					item: "Homepage: herstart nodig volgens de gezondheidscontrole", rule: "Homepage vraagt een herstart",
+					desc: "De API van Homepage op deze node meldt al een kwartier dat ze een herstart nodig heeft: er staat een nieuwe versie klaar terwijl de oude nog draait. Herstart cf-homepage-api op deze node; bij een update via ClusterForge gebeurt dat vanzelf, dus kijk dan of die update afgewerkt is."},
+				statusPart("homepage.health.ok", "$.ok", "true", "Homepage"),
+			}},
 		{template: TemplateVaultX, app: "Vault-X", unit: "cf-vaultx", everyNode: true, port: 8000, path: "/health/ready",
-			backupUnit: "cf-vaultx-backup.service", backups: "/var/backups/cf-vaultx/vaultx-*.dump"},
+			backupUnit: "cf-vaultx-backup.service", backups: "/var/backups/cf-vaultx/vaultx-*.dump",
+			parts: []healthPart{
+				databasePart("vaultx.health.database", "$.database", "up|ok", "Vault-X"),
+				{key: "vaultx.health.migrations", path: "$.migrations", good: "ok", window: healthWindow, least: 3, severity: 3, cause: true,
+					item: "Vault-X: migraties volgens de gezondheidscontrole", rule: "De migraties van Vault-X zijn niet in orde",
+					desc: "De gezondheidscontrole van Vault-X op deze node meldt al 5 minuten dat de migraties niet in orde zijn: het schema van de database hoort bij een andere versie dan de code die draait, bijvoorbeeld na een update die halverwege stopte. De waarde is wat ze meldt. De migraties draaien bij de start van cf-vaultx; het logboek van die dienst zegt wat er misging."},
+				statusPart("vaultx.health.status", "$.status", "ok", "Vault-X"),
+			}},
 		{template: TemplateCssthema, app: "cssthema", unit: "cf-cssthema-api", everyNode: true, worker: "cf-cssthema-worker", port: 80, path: "/readyz",
-			backupUnit: "cf-cssthema-backup.service", backups: "/var/backups/cf-cssthema/cssthema-*/database.dump"},
+			backupUnit: "cf-cssthema-backup.service", backups: "/var/backups/cf-cssthema/cssthema-*/database.dump",
+			checksKey: "cssthema.health.checks", checksPath: "$.checks",
+			parts: []healthPart{
+				databasePart("cssthema.health.database", "$.checks.database", "ok", "cssthema"),
+				{key: "cssthema.health.redis", path: "$.checks.redis", good: "ok", window: healthWindow, least: 3, severity: 3, cause: true,
+					item: "cssthema: Redis volgens de gezondheidscontrole", rule: "cssthema bereikt Redis niet",
+					desc: "De gezondheidscontrole van cssthema op deze node meldt al 5 minuten dat Redis niet in orde is. De waarde is wat ze meldt. Redis draait op de node zelf: kijk of redis-server draait; het logboek van cf-cssthema-api zegt meer."},
+				statusPart("cssthema.health.status", "$.status", "ok", "cssthema"),
+			}},
 		{template: TemplateMedia, app: "Media", unit: "cf-platform", port: 80, path: "/health/ready",
-			intro: " De opslag (SeaweedFS) en de controles die het platform zelf doet, zitten in de template ClusterForge Linux-node."},
+			intro:     " De opslag (SeaweedFS) en de controles die het platform zelf doet, zitten in de template ClusterForge Linux-node.",
+			checksKey: "media.health.checks", checksPath: "$.checks",
+			parts: []healthPart{
+				databasePart("media.health.database", "$.checks.database", "ok", "Media"),
+				{key: "media.health.data", path: "$.checks.data", good: "ok", window: healthWindow, least: 3, severity: 3, cause: true,
+					item: "Media: gedeelde opslag volgens de gezondheidscontrole", rule: "Media bereikt de gedeelde opslag niet",
+					desc: "De gezondheidscontrole van het mediaplatform op deze node meldt al 5 minuten dat het de map met de bestanden niet kan lezen: de koppeling met SeaweedFS. De waarde is wat ze meldt; geen antwoord is een koppeling die hangt, een fout met een nummer een koppeling die weg is. De controles van het platform op deze node (bestanden gemount, SeaweedFS) zeggen meer."},
+				statusPart("media.health.status", "$.status", "ok", "Media"),
+			}},
 	} {
 		out = append(out, appTemplate(a, ln, db))
 	}
@@ -53,22 +141,86 @@ func appTemplate(a appSpec, ln, db string) shippedTemplate {
 	k := func(key string) string { return "/" + a.template + "/" + key }
 	active := "cf.service.active[" + a.unit + "]"
 	health := "cf.http.local[" + strconv.Itoa(a.port) + "," + a.path + "]"
+	body := "cf.http.local.body[" + strconv.Itoa(a.port) + "," + a.path + ",any]"
+	viaVIP := "cf.http.vip[" + ClusterVIPMacro + "," + vipPort + "," + a.path + "]"
+	// answered counts the nodes that got an answer through the VIP in the
+	// last three minutes. Counting nodes is never unknown, also when no
+	// node has a value: the rule then decides, and closes what was open.
+	answered := "count(count_foreach(" + k(viaVIP) + ",3m,\"in\",\"" + vipAnswers + "\"),\"gt\",0)"
+	// The rule on the answer itself waits behind the rules that say what
+	// is wrong with it: causes are the parts that explain it.
+	var causes []string
+	unhealthyAfter := []string{a.app + " draait niet op de node met de VIP"}
+	for _, p := range a.parts {
+		if p.cause {
+			causes = append(causes, p.rule)
+		}
+		if p.cause || p.last {
+			unhealthyAfter = append(unhealthyAfter, p.rule)
+		}
+	}
 	t := shippedTemplate{
 		input: TemplateInput{Name: a.template, Linked: []string{ln, db},
-			Description: a.app + " op de nodes van zijn HA-cluster: de dienst, het antwoord van de gezondheidscontrole en de back-up, met clustertriggers over alle nodes. Koppel aan het cluster; brengt ClusterForge Linux-node en ClusterForge database mee." + a.intro},
+			Description: a.app + " op de nodes van zijn HA-cluster: de dienst, het antwoord van de gezondheidscontrole met wat ze zelf over haar onderdelen zegt, het antwoord via de VIP en de back-up, met clustertriggers over alle nodes. Koppel aan het cluster; brengt ClusterForge Linux-node en ClusterForge database mee." + a.intro},
 		items: []ItemInput{
 			bi(active, a.app+": API draait", "unsigned", "", "1m"),
 			bi("cf.vip.main", "Draagt de hoofd-VIP", "unsigned", "", "30s"),
 			{Key: health, Name: a.app + ": antwoord van de gezondheidscontrole", Type: "agent", ValueType: "unsigned", Delay: "1m"},
+			{Key: body, Name: a.app + ": inhoud van het gezondheidsantwoord", Type: "agent", ValueType: "text", Delay: "1m"},
+			{Key: viaVIP, Name: a.app + ": antwoord via de VIP", Type: "agent", ValueType: "unsigned", Delay: "1m"},
 		},
 		triggers: []TriggerInput{
 			trig(a.app+" draait niet op de node met de VIP", "max("+k(active)+",3m)=0 and min("+k("cf.vip.main")+",3m)=1", 4,
 				"De dienst "+a.unit+" staat stil op de node waar de gebruikers uitkomen.", "Agent meldt zich niet"),
 			trig(a.app+" antwoordt niet gezond op deze node", "count("+k(health)+",5m,\"eq\",\"200\")=0 and count("+k(health)+",5m)>=3 and min("+k(active)+",5m)=1", 3,
-				"De dienst draait, maar "+a.path+" geeft al 5 minuten geen 200: 0 is geen antwoord, 503 meestal een database of worker die niet meedoet.", a.app+" draait niet op de node met de VIP"),
+				"De dienst draait, maar "+a.path+" geeft al 5 minuten geen 200: 0 is geen antwoord, 503 meestal een database of worker die niet meedoet. Zegt het antwoord zelf wat er mis is, dan meldt de regel over dat onderdeel het en zwijgt deze.", unhealthyAfter...),
 			{Name: a.app + " antwoordt op geen enkele node gezond", Expression: "sum(count_foreach(" + k(health) + ",5m,\"eq\",\"200\"))=0 and sum(count_foreach(" + k(health) + ",5m))>=3",
 				Severity: sev(5), Scope: "cluster", Description: a.app + " is onbereikbaar: geen node van het cluster geeft een goed antwoord op " + a.path + "."},
+			// Through the VIP: no node gets an answer there, while a node
+			// does answer healthy on its own address; without such a node
+			// the rule above says it. That node is looked for in a shorter
+			// period than the silence of the VIP, so that an application
+			// that fails everywhere at once never opens this rule first,
+			// however the two items are spread over the minute. Any answer
+			// of the web server counts, also a redirect or a refusal: what
+			// the application says is judged on the node itself. Once open
+			// it stays open until a node gets an answer again or no node
+			// asks any more, so that it does not close when the last
+			// healthy node fails too. "No node asks any more" is a sum,
+			// which is unknown as long as no node has a full period of
+			// history: right after a start of the server nobody asked as
+			// far as the engine knows, and that must not close a problem.
+			{Name: a.app + " is via de VIP niet bereikbaar",
+				Expression:         answered + "=0 and count(count_foreach(" + k(viaVIP) + ",3m),\"ge\",2)>0 and count(count_foreach(" + k(health) + ",2m,\"eq\",\"200\"),\"gt\",0)>0",
+				RecoveryExpression: answered + ">0 or sum(count_foreach(" + k(viaVIP) + ",3m))=0",
+				Severity:           sev(5), Scope: "cluster",
+				Description: "Geen node van het cluster krijgt al 3 minuten een antwoord op " + a.path + " via de VIP van het cluster (poort " + vipPort + "), terwijl minstens één node op zijn eigen adres gezond antwoordt. Gebruikers komen dus nergens uit: de VIP staat op geen enkele node, de webserver luistert niet op de VIP, of de node met de VIP is zelf niet gezond en geeft hem niet af. Het item \"" + a.app + ": antwoord via de VIP\" toont per node wat hij kreeg: 0 is geen antwoord, 502 of 503 een dienst die niet meedoet. Kijk naar keepalived en naar de problemen van de node met de VIP. De nodes vragen het zelf; of de VIP ook van buiten het cluster bereikbaar is, bewaakt de plug-in \"VIP van buiten bereikbaar\"."},
 		},
+	}
+	// What the answer says about its parts: every part is an item made
+	// from the answer and a rule of its own.
+	//
+	// fromAnswer is an item made from the answer. A part the answer does
+	// not have, or an answer that is not JSON, gives an empty value and no
+	// error: the rules on the answer itself say that something is wrong.
+	fromAnswer := func(key, name, path string) ItemInput {
+		return ItemInput{Key: key, Name: name, Type: "dependent", MasterKey: body, ValueType: "char",
+			Preprocessing: []Step{{Type: "JSONPATH", Parameters: []string{path}, ErrorHandler: "CUSTOM_VALUE"}}}
+	}
+	if a.checksKey != "" {
+		t.items = append(t.items, fromAnswer(a.checksKey, a.app+": alle controles van de gezondheidscontrole", a.checksPath))
+	}
+	for _, p := range a.parts {
+		t.items = append(t.items, fromAnswer(p.key, p.item, p.path))
+		expr := "count(" + k(p.key) + "," + p.window + ",\"iregexp\",\"^(" + p.good + "|)$\")=0 and count(" + k(p.key) + "," + p.window + ")>=" + strconv.Itoa(p.least) + " and info(" + k(p.key) + ")"
+		var after []string
+		if p.last {
+			after = causes
+			if a.checksKey != "" {
+				expr += " and info(" + k(a.checksKey) + ")"
+			}
+		}
+		t.triggers = append(t.triggers, trig(p.rule, expr, p.severity, p.desc, after...))
 	}
 	if a.everyNode {
 		t.triggers = append(t.triggers, TriggerInput{Name: a.app + " draait op minder dan twee nodes", Expression: "sum(last_foreach(" + k(active) + "))<2 and count(last_foreach(" + k(active) + "))>1",

@@ -30,15 +30,17 @@ import (
 
 // Template is een geladen clustertemplate.
 type Template struct {
-	Name        string        `yaml:"name"`
-	Version     string        `yaml:"version"`
-	Title       string        `yaml:"title"`
-	Description string        `yaml:"description"`
-	ClusterType string        `yaml:"cluster_type"`
-	Params      []Param       `yaml:"params"`
-	Roles       []Role        `yaml:"roles"`
-	Checks      []any         `yaml:"checks"`
-	Services    []ServiceSpec `yaml:"services"`
+	Name        string  `yaml:"name"`
+	Version     string  `yaml:"version"`
+	Title       string  `yaml:"title"`
+	Description string  `yaml:"description"`
+	ClusterType string  `yaml:"cluster_type"`
+	Params      []Param `yaml:"params"`
+	// English holds the English texts from <name>/en.yaml; see Text.
+	English  *English      `yaml:"-"`
+	Roles    []Role        `yaml:"roles"`
+	Checks   []any         `yaml:"checks"`
+	Services []ServiceSpec `yaml:"services"`
 	// Failback zegt dat het VIP terugkeert naar de node met de hoogste
 	// prioriteit zodra die weer gezond is (keepalived met preempt). Een
 	// failovertest verwacht dat dan standaard.

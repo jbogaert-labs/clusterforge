@@ -772,6 +772,7 @@ func serve() error {
 	dnet := dockernet.NewService(ev, log, &noderun.Runner{Bus: bus}, dkr, func(ctx context.Context, h dockerhost.Host) planner.Window {
 		return upd.WindowFor(ctx, h.ClusterID, h.Environment)
 	})
+	dnet.Pool = pool
 	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, Jonas 8/12):
 	// wekelijks een read-only volume.fsck en het journal van weed mount.
 	swc := seaweedcheck.NewService(pool, ev, log, &noderun.Runner{Bus: bus})

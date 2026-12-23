@@ -100,13 +100,13 @@ function HostUpdatesView({ dc }: { dc: Datacenter }) {
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>
+                  <th className={`${thClass} relative`}>
                     <span className="sr-only">{tr("common.kiezen")}</span>
                   </th>
                   <th className={thClass}>{tr("common.host")}</th>
                   <th className={thClass}>{tr("common.updates")}</th>
                   <th className={thClass}>{tr("p.proxmox.host_updates.herstart")}</th>
-                  <th className={thClass}>
+                  <th className={`${thClass} relative`}>
                     <span className="sr-only">{tr("common.acties")}</span>
                   </th>
                 </tr>

@@ -38,7 +38,7 @@ func (s *Server) ListTemplates(w http.ResponseWriter, r *http.Request) {
 		if s.plugins.Off(plugins.TemplateOwner(t.Name)) {
 			continue
 		}
-		items = append(items, toAPITemplate(t))
+		items = append(items, toAPITemplate(t, requestLang(r)))
 	}
 	writeJSON(w, http.StatusOK, list[gen.Template]{items})
 }
@@ -76,9 +76,12 @@ func nilIfEmpty(s string) any {
 	return s
 }
 
-func toAPITemplate(t *templates.Template) gen.Template {
+// toAPITemplate gives the template with its texts in lang (the template's own
+// English texts for en; see templates.Template.Text).
+func toAPITemplate(t *templates.Template, lang string) gen.Template {
+	title, description, params := t.Text(lang)
 	out := gen.Template{
-		Name: t.Name, Version: t.Version, Title: t.Title, Description: strings.TrimSpace(t.Description),
+		Name: t.Name, Version: t.Version, Title: title, Description: strings.TrimSpace(description),
 		ClusterType: gen.ClusterType(t.ClusterType), Params: []gen.TemplateParam{}, Roles: []gen.TemplateRole{},
 		Services: []gen.TemplateService{},
 	}
@@ -86,7 +89,7 @@ func toAPITemplate(t *templates.Template) gen.Template {
 	if d := t.Database; d != nil {
 		out.Database = nullable.NewNullableWithValue(gen.TemplateDatabase{Engine: d.Engine, Role: d.Role})
 	}
-	for _, p := range t.Params {
+	for _, p := range params {
 		out.Params = append(out.Params, toAPIParam(p))
 	}
 	for _, role := range t.Roles {

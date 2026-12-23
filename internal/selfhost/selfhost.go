@@ -1256,7 +1256,7 @@ func (s *Service) stopOld(ctx context.Context, j *jobs.Job, st *jobs.Step, host 
 			}
 		}
 		if s.Now().After(deadline) {
-			return errors.New("de agent van de oude server is na 10 minuten nog niet verbonden; de oude server draait nog. Stop hem met de hand (op de host: systemctl stop clusterforge of docker compose down in /opt/clusterforge/deploy), anders draaien er twee servers")
+			return errors.New("de agent van de oude server is na 10 minuten nog niet verbonden; de oude server draait nog. Stop hem met de hand (op de host: systemctl stop clusterforge of docker compose down in /opt/clusterforge), anders draaien er twee servers")
 		}
 		st.Logf("de agent van de oude server is (nog) niet verbonden; over 20 s opnieuw")
 		_ = st.Flush(ctx)

@@ -41,11 +41,12 @@ DOCS=https://docs.jbogaert.be/clusterforge/
 COMPOSE_URL=${CF_COMPOSE_URL:-}
 DIR=${CF_DIR:-/opt/$APP}
 
-# Measured 14/12: ~410 MB RAM and 1.1 GB disk (+ images) at rest; core-only values.
+# Measured on a fresh install: ~480 MB RAM after 10 minutes, ~670 MB with data,
+# 1.1 GB disk (+ images); core-only values.
 # Keep these in step with the requirements table in README.md and docs/install(.nl).md.
 MIN_CPU=2
 REC_CPU=2
-MIN_RAM_MB=1024
+MIN_RAM_MB=1536
 REC_RAM_MB=2048
 MIN_DISK_GB=10
 REC_DISK_GB=20
@@ -121,7 +122,12 @@ check_system() {
   ram_mb=$(awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' /proc/meminfo)
   # The kernel keeps part of the memory for itself: a "2 GB" machine reports a bit less.
   if [ "$ram_mb" -lt $((MIN_RAM_MB * 9 / 10)) ]; then
-    below_min "$ram_mb MB RAM, at least $((MIN_RAM_MB / 1024)) GB needed"
+    if [ -e "$DIR/.env" ]; then
+      # An existing install keeps running on what it has: warn, never block an update.
+      warn "$ram_mb MB RAM; at least $MIN_RAM_MB MB is advised"
+    else
+      below_min "$ram_mb MB RAM, at least $MIN_RAM_MB MB needed"
+    fi
   elif [ "$ram_mb" -lt $((REC_RAM_MB * 9 / 10)) ]; then
     warn "$ram_mb MB RAM; $((REC_RAM_MB / 1024)) GB recommended"
   else

@@ -169,7 +169,7 @@ function ClustersInner() {
                     <th className={`${thClass} text-right`}>{tr("common.nodes")}</th>
                     <th className={`${thClass} text-right`}>{tr("common.vip_s")}</th>
                     <th className={thClass}>{tr("p.clusters.tags")}</th>
-                    <th className={thClass}>
+                    <th className={`${thClass} relative`}>
                       <span className="sr-only">{tr("c.list.acties")}</span>
                     </th>
                   </tr>

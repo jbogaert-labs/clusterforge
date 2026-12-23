@@ -82,7 +82,7 @@ function ReplicationView({ dc }: { dc: Datacenter }) {
                     <th className={thClass}>{tr("common.laatste")}</th>
                     <th className={thClass}>{tr("common.volgende")}</th>
                     <th className={thClass}>{tr("common.status")}</th>
-                    <th className={thClass}>
+                    <th className={`${thClass} relative`}>
                       <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>

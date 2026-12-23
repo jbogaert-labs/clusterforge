@@ -129,7 +129,7 @@ params:
     type: string
     label: Domotica-net
     help: >-
-      Het net met je domotica-apparaten (zoals 192.168.30.0/24) waar Home
+      Het net met je domotica-apparaten (zoals 192.168.1.0/24) waar Home
       Assistant alles naartoe mag; alleen voor de firewallvereisten. Leeg =
       geen regel.
     optional: true

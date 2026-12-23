@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -83,13 +82,15 @@ func TestScriptRunner(t *testing.T) {
 	if _, err := r.run(ctx, slow); err == nil || !strings.Contains(err.Error(), "within 1 s") || time.Since(start) > 10*time.Second {
 		t.Fatalf("timeout: %v after %v", err, time.Since(start))
 	}
-	if _, err := exec.LookPath("python3"); err == nil {
+	// Only where the runner itself finds the interpreter (on Windows only at
+	// fixed paths, not from PATH).
+	if _, err := r.interpreter("python3"); err == nil {
 		v, err := r.run(ctx, approved("python3", "import sys, json\nprint(json.dumps({'arg': sys.argv[1], 'é': 1}))", "x"))
 		if err != nil || v != `{"arg": "x", "\u00e9": 1}` {
 			t.Fatalf("python: %q %v", v, err)
 		}
 	}
-	if _, err := exec.LookPath("node"); err == nil {
+	if _, err := r.interpreter("node"); err == nil {
 		v, err := r.run(ctx, approved("node", "console.log(process.argv.slice(2).join('+'))", "1", "2"))
 		if err != nil || v != "1+2" {
 			t.Fatalf("node: %q %v", v, err)

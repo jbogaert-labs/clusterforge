@@ -16,12 +16,13 @@ var retryAfter = []time.Duration{time.Minute, 2 * time.Minute, 5 * time.Minute, 
 // retryBatch is how many messages one round sends again.
 const retryBatch = 20
 
-// keepForRetry stores a message a channel did not accept.
-func (s *Service) keepForRetry(ctx context.Context, c Channel, m Message) {
+// keepForRetry stores a message a channel did not accept; false when that
+// failed.
+func (s *Service) keepForRetry(ctx context.Context, c Channel, m Message) bool {
 	// The central notifications report their own ntfy trouble by mail, and
 	// a test shows its result right away.
 	if strings.HasPrefix(m.Event, "central.") || m.Event == "test" || m.Event == "monitor.alert_test" {
-		return
+		return true
 	}
 	b, err := json.Marshal(m)
 	if err == nil {
@@ -32,6 +33,7 @@ func (s *Service) keepForRetry(ctx context.Context, c Channel, m Message) {
 	if err != nil {
 		s.log.Warn("notifications: saving a failed notification", "err", err)
 	}
+	return err == nil
 }
 
 // retryRef names the problem a stored message is about.

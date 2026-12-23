@@ -2683,6 +2683,14 @@ type NotifyLog struct {
 	Ref      string
 }
 
+type NotifyOutbox struct {
+	ID        int64
+	Ref       string
+	Message   []byte
+	ClaimedAt *time.Time
+	CreatedAt time.Time
+}
+
 type NotifyProblem struct {
 	Key        string
 	ID         string
@@ -3764,6 +3772,14 @@ type ZabbixAgentNode struct {
 	CreatedAt       time.Time
 	ApplyFailedHash string
 	ApplyFailures   int32
+}
+
+type ZabbixAgentRemoval struct {
+	NodeID      uuid.UUID
+	JobID       *uuid.UUID
+	RequestedAt time.Time
+	RemovedAt   *time.Time
+	Error       string
 }
 
 type ZabbixAgentSetting struct {

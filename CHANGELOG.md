@@ -55,6 +55,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- Monitoring: the values of a round are saved together instead of one by one, which means far fewer writes to the database
 - Audit log: sealing new events no longer reads the whole log every time
 - Config backups: the lock of the scheduled backup is always released, so scheduled backups cannot stop until a restart
 - Tasks: a task step that was done while the database did not answer no longer runs a second time; its result is saved once the database is back

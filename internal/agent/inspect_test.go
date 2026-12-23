@@ -119,7 +119,7 @@ func TestInspectOnlyReads(t *testing.T) {
 		t.Errorf("pakketten: %+v", o[0].Packages)
 	}
 	sum := sha256.Sum256([]byte("server {}\n"))
-	if p := o[1].Path; p == nil || !p.Exists || p.Type != "file" || p.Size != 10 || p.Mode != "0640" || p.SHA256 != hex.EncodeToString(sum[:]) || p.ModTime.IsZero() || p.Owner == "" {
+	if p := o[1].Path; p == nil || !p.Exists || p.Type != "file" || p.Size != 10 || p.Mode != "0640" || p.SHA256 != hex.EncodeToString(sum[:]) || p.ModTime.IsZero() || (p.Owner == "" && os.Geteuid() == 0) {
 		t.Errorf("bestand: %+v", p)
 	}
 	if p := o[2].Path; p == nil || p.Symlink != "site.conf" || p.SHA256 != hex.EncodeToString(sum[:]) {

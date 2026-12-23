@@ -160,6 +160,16 @@ type itemReader struct {
 	// poolSets holds the datasets per ZFS pool, read once per request.
 	poolMu   sync.Mutex
 	poolSets map[string]*zfsRead
+
+	// gpus holds the graphics cards this node sees for the items of one
+	// request, gpuWhy what nvidia-smi said about the ones it does not list,
+	// and gpuProcs the programs that compute on them (items_gpu.go).
+	gpuOnce     sync.Once
+	gpus        []gpuCard
+	gpuWhy      string
+	gpuProcOnce sync.Once
+	gpuProcs    []gpuProcess
+	gpuProcErr  error
 }
 
 // userParam is one UserParameter line.

@@ -1155,6 +1155,15 @@ func (s *Service) openProblem(ctx context.Context, cfg *engConfig, h *engHost, t
 		}
 		return s.problemEvent(ctx, tx, EventProblemOpened, id, h, name, severity, last, suppressed, "")
 	})
+	// The trigger or the host can be gone since this round read its
+	// configuration: the discovery removed what was lost for too long, or
+	// someone deleted it. Nothing is left to raise a problem about, and the
+	// rest of the round goes on.
+	var gone *pgconn.PgError
+	if errors.As(err, &gone) && gone.Code == "23503" {
+		s.log.Debug("monitoring: no problem opened, its trigger or host is gone", "trigger", t.name, "host", h.name)
+		return uuid.Nil, nil
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, nil
 	}

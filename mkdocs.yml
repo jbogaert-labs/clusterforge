@@ -48,6 +48,7 @@ plugins:
             Monitoring templates: Monitoringtemplates
             Disk space monitoring: Schijfruimte bewaken
             Database monitoring: Databases bewaken
+            Graphics card monitoring: Grafische kaarten bewaken
             Zone optimisation: Zone-optimalisatie
             LookForge fetch API: LookForge-ophaal-API
 nav:
@@ -72,6 +73,7 @@ nav:
   - Monitoring data analysis: monitoring-analysis.md
   - Disk space monitoring: monitoring-disks.md
   - Database monitoring: monitoring-databases.md
+  - Graphics card monitoring: monitoring-gpu.md
   - 3D network map: monitoring-map3d.md
   - Switching over from Zabbix: monitoring-switchover.md
   - Watch from outside ClusterForge: monitoring-outside-watch.md

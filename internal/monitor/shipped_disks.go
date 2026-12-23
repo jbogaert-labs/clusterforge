@@ -29,6 +29,8 @@ type fill struct {
 	// another rule reports the same space, written as " and ..."; "" for
 	// none.
 	unless string
+	// highUnless is such a condition for "bijna vol" alone.
+	highUnless string
 	// detail are references of items the alert shows after the level.
 	detail []string
 	// depends are the triggers every rule depends on.
@@ -71,7 +73,7 @@ func (f fill) triggers() []TriggerInput {
 		trig(f.fullName, "min("+f.item+","+f.holdFull+")>="+f.fullMark+f.unless+shown, 5, fillFullText, f.depends...),
 		pace(f.fastName, "30m", "1h", f.fastTerm, fillFastText, 5, f.fullName),
 		pace(f.slowName, "6h", "6h", f.slowTerm, fillSlowText, 4, f.fastName, f.fullName),
-		trig(f.highName, "min("+f.item+","+f.holdHigh+")>"+f.highMark+f.unless+shown, f.highSeverity, f.highText, append(append([]string{}, f.depends...), f.slowName, f.fastName, f.fullName)...),
+		trig(f.highName, "min("+f.item+","+f.holdHigh+")>"+f.highMark+f.unless+f.highUnless+shown, f.highSeverity, f.highText, append(append([]string{}, f.depends...), f.slowName, f.fastName, f.fullName)...),
 	}
 }
 
@@ -94,4 +96,89 @@ func (f fill) ownSpaceOnly() []LLDOperation {
 // container is the disk of that container, with its own quota.
 func poolSpace(fsType string, container bool) bool {
 	return fsType == "zfs" && !container
+}
+
+// Macros of the storage pools, for the template that discovers them.
+func poolMacros() []Macro {
+	return []Macro{
+		m("{$POOL.PUSED.MAX}", "90", "Bezetting van een opslagpool in procent: hoog; per pool met een context, zoals {$POOL.PUSED.MAX:\"rpool\"}"),
+		m("{$POOL.PUSED.MAX.FULL}", "98", "Bezetting van een opslagpool in procent waarbij ze als vol telt: ramp"),
+		m("{$POOL.FULL.TIME.CRIT}", "6h", "Loopt snel vol: in het tempo van het laatste half uur is de opslagpool binnen deze tijd vol (ramp); 0 zet de regel uit"),
+		m("{$POOL.FULL.TIME.WARN}", "1d", "Loopt vol: in het tempo van de laatste zes uur is de opslagpool binnen deze tijd vol (hoog); 0 zet de regel uit"),
+		m("{$POOL.META.PUSED.MAX}", "80", "Metadata van een thin pool in gebruik, in procent: hoog"),
+		m("{$POOL.META.PUSED.MAX.FULL}", "95", "Metadata van een thin pool in gebruik, in procent: ramp"),
+		m("{$POOL.SNAPSHOTS.PUSED.MAX}", "30", "Deel van een ZFS-pool dat alleen nog door snapshots vastgehouden wordt, in procent: waarschuwing"),
+	}
+}
+
+// poolRule is the discovery of the storage pools of a node, as its agent
+// reports them: ZFS pools and the thin pools of LVM. A pool gets the same
+// four steps as a file system, and its alert names the largest volumes
+// and what the snapshots hold. tpl is the template the rule is part of.
+func poolRule(tpl string) DiscoveryRuleInput {
+	key := func(what string) string { return "cf.pool[{#POOL}," + what + "]" }
+	k := func(what string) string { return "/" + tpl + "/" + key(what) }
+	item := func(what, name, valueType, units, delay string) ItemInput {
+		return ItemInput{Key: key(what), Name: name, Type: "agent", ValueType: valueType, Units: units, Delay: delay}
+	}
+	pool := fill{
+		highName: "Opslagpool {#POOL} bijna vol", slowName: "Opslagpool {#POOL} loopt vol",
+		fastName: "Opslagpool {#POOL} loopt snel vol", fullName: "Opslagpool {#POOL} is vol",
+		item:     k("pused"),
+		highMark: "{$POOL.PUSED.MAX:\"{#POOL}\"}", fullMark: "{$POOL.PUSED.MAX.FULL:\"{#POOL}\"}",
+		fastTerm: "{$POOL.FULL.TIME.CRIT:\"{#POOL}\"}", slowTerm: "{$POOL.FULL.TIME.WARN:\"{#POOL}\"}",
+		holdHigh: "5m", holdFull: "3m", highSeverity: 4,
+		detail:   []string{k("detail")},
+		highText: "De opslagpool is bijna vol. De melding noemt de grootste volumes en wat de snapshots vasthouden: een oude snapshot weghalen maakt meestal het snelst ruimte. ZFS wordt ook trager naarmate een pool voller raakt.",
+	}
+	const (
+		metaHigh = "Opslagpool {#POOL}: metadata bijna vol"
+		metaFull = "Opslagpool {#POOL}: metadata is vol"
+		degraded = "Opslagpool {#POOL} is gedegradeerd"
+		failed   = "Opslagpool {#POOL} is uitgevallen"
+		snapshot = "Opslagpool {#POOL}: snapshots houden veel ruimte vast"
+	)
+	no := false
+	leaveOut := func(object string, names ...string) []LLDOperation {
+		var ops []LLDOperation
+		for _, name := range names {
+			ops = append(ops, LLDOperation{Object: object, Operator: "EQUAL", Value: name, Discover: &no})
+		}
+		return ops
+	}
+	meta := item("meta", "Opslagpool {#POOL}: metadata in gebruik", "float", "%", "5m")
+	health := item("health", "Opslagpool {#POOL}: toestand", "char", "", "5m")
+	snapshots := item("snapshots", "Opslagpool {#POOL}: ruimte die alleen snapshots vasthouden", "unsigned", "B", "10m")
+	return DiscoveryRuleInput{Key: "cf.pool.discovery", Name: "Opslagpools", Type: "agent", Delay: "1h", Lifetime: "7d",
+		Description: "De ZFS-pools en de thin pools van LVM op de node, zoals de agent ze meldt. Een pool loopt vol op manieren die df niet toont: snapshots, thin volumes die groeien, metadata. In een container zijn er geen pools: die zijn van de host.",
+		ItemPrototypes: []ItemInput{
+			item("pused", "Opslagpool {#POOL}: bezetting", "float", "%", "1m"),
+			item("size", "Opslagpool {#POOL}: grootte", "unsigned", "B", "1h"),
+			item("free", "Opslagpool {#POOL}: vrij", "unsigned", "B", "5m"),
+			meta, health, snapshots,
+			item("detail", "Opslagpool {#POOL}: grootste volumes en snapshots", "text", "", "10m"),
+		},
+		Overrides: []LLDOverride{
+			{Name: "Een ZFS-pool heeft geen aparte metadata", Step: 1,
+				Filter: LLDFilter{Conditions: []LLDCondition{{Macro: "{#POOLTYPE}", Value: "^zfs$"}}},
+				Operations: append(leaveOut("item_prototype", meta.Name),
+					leaveOut("trigger_prototype", metaHigh, metaFull)...)},
+			{Name: "Een thin pool heeft geen toestand en telt snapshots niet apart", Step: 2,
+				Filter: LLDFilter{Conditions: []LLDCondition{{Macro: "{#POOLTYPE}", Value: "^lvmthin$"}}},
+				Operations: append(leaveOut("item_prototype", health.Name, snapshots.Name),
+					leaveOut("trigger_prototype", degraded, failed, snapshot)...)},
+		},
+		TriggerPrototypes: append(pool.triggers(),
+			trig(metaFull, "min("+k("meta")+",3m)>={$POOL.META.PUSED.MAX.FULL:\"{#POOL}\"} and info("+k("meta")+")", 5,
+				"De metadata van de thin pool is zo goed als vol. Is ze vol, dan weigert de pool elke schrijfactie en kunnen de volumes erop beschadigd raken, ook al is er nog ruimte voor data. Vergroot ze meteen: lvextend --poolmetadatasize +1G <vg>/<pool>."),
+			trig(metaHigh, "min("+k("meta")+",5m)>{$POOL.META.PUSED.MAX:\"{#POOL}\"} and info("+k("meta")+")", 4,
+				"De metadata van een thin pool groeit met elk volume en elke snapshot, los van de ruimte voor data. Vergroot ze voor ze vol is: lvextend --poolmetadatasize +1G <vg>/<pool>.", metaFull),
+			trig(failed, "find("+k("health")+",,\"regexp\",\"^(FAULTED|UNAVAIL|SUSPENDED|REMOVED|OFFLINE)$\")=1 and info("+k("health")+")", 5,
+				"De ZFS-pool is niet meer bruikbaar: te veel schijven vielen uit, of de pool is stilgezet na schrijffouten. Wat erop staat is onbereikbaar tot de schijven terug zijn (zpool status, zpool clear)."),
+			trig(degraded, "find("+k("health")+",,\"regexp\",\"^DEGRADED$\")=1 and info("+k("health")+")", 4,
+				"Een schijf van de ZFS-pool is uitgevallen of geeft fouten. De pool werkt door op de schijven die overblijven, zonder reserve: nog een uitval kan de gegevens kosten. Vervang de schijf (zpool status toont welke).", failed),
+			trig(snapshot, "100*last("+k("snapshots")+")/last("+k("size")+")>{$POOL.SNAPSHOTS.PUSED.MAX:\"{#POOL}\"} and info("+k("snapshots")+") and info("+k("detail")+")", 2,
+				"Een groot deel van de pool wordt alleen nog door snapshots vastgehouden: gegevens die intussen gewijzigd of gewist zijn. De melding noemt de volumes waar het om gaat, met het aantal snapshots en de leeftijd van de oudste. ClusterForge wist zelf niets.",
+				pool.highName, pool.slowName, pool.fastName, pool.fullName),
+		)}
 }

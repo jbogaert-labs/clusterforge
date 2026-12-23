@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.8"
+const shippedVersion = "4.9"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -85,8 +85,8 @@ func shippedTemplates() []shippedTemplate {
 		etcdTemplate(),
 		{
 			input: TemplateInput{Name: ln, Linked: []string{base},
-				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
-				Macros: []Macro{
+				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, opslagpools (ZFS en thin pools van LVM), temperatuur, back-ups en afwijkingen van het gewone niveau.",
+				Macros: append([]Macro{
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}"),
 					m("{$CF.UNIT.IGNORE}", "^(systemd-.*|getty@.*|serial-getty@.*|console-getty|container-getty@.*|emergency|rescue)\\.service$", "Ingeschakelde systemd-diensten die niet hoeven te draaien (reguliere expressie)"),
 					m("{$CF.SERVICE.IGNORE}", serviceIgnoreDefault, "Diensten die de dienstenontdekking overslaat (reguliere expressie)"),
@@ -98,7 +98,7 @@ func shippedTemplates() []shippedTemplate {
 					m("{$CERT.DAYS.WARN}", "14", "Dagen tot een certificaat op de node verloopt: waarschuwing"),
 					m("{$CERT.DAYS.CRIT}", "3", "Dagen tot een certificaat op de node verloopt: hoog"),
 					m("{$DOCKER.RESTARTS.MAX}", "3", "Automatische herstarts van containers in een kwartier"),
-				}},
+				}, poolMacros()...)},
 			items: []ItemInput{
 				bi("agent.ping", "Agent bereikbaar", "unsigned", "", "30s"),
 				bi("agent.version", "Agentversie", "char", "", "1h"),
@@ -183,6 +183,7 @@ func shippedTemplates() []shippedTemplate {
 						trig("{#UNIT.NAME} draait niet", "count(/"+ln+"/systemd.unit.info[{#UNIT.NAME},ActiveState],#2,\"regexp\",\"^(active|activating|reloading)$\")=0 and count(/"+ln+"/systemd.unit.info[{#UNIT.NAME},ActiveState],#2)=2 and last(/"+ln+"/systemd.unit.info[{#UNIT.NAME},Result])<>\"exec-condition\"", 3,
 							"De dienst staat aan bij het opstarten (enabled) maar draait al twee metingen na elkaar niet: gestopt, gecrasht of nooit gestart. Een dienst die zijn eigen startcontrole (ExecCondition) bewust tegenhoudt, zoals op een stand-by-node, telt niet. Hoort hij niet te draaien? Schakel hem uit (systemctl disable) of zet hem in {$CF.UNIT.IGNORE}.", "Agent meldt zich niet"),
 					}},
+				poolRule(ln),
 				{Key: "cf.vrrp.discovery", Name: "Keepalived-instanties", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					ItemPrototypes: []ItemInput{
 						{Key: "cf.keepalived.state[{#INSTANCE}]", Name: "Keepalived {#INSTANCE}: toestand", Type: "agent", ValueType: "char", Delay: "1m"},

@@ -107,7 +107,7 @@ func (s *Server) SetZabbixAgentNodes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !in.Action.Valid() {
-		writeError(w, http.StatusBadRequest, "invalid", "action is manage, unmanage, apply, rotate of remove")
+		writeError(w, http.StatusBadRequest, "invalid", "action is manage, unmanage, apply, rotate or remove")
 		return
 	}
 	ctx := r.Context()

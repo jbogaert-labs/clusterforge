@@ -45,6 +45,8 @@ func (s *Service) collectAgent(ctx context.Context, cfg *engConfig, now time.Tim
 		query string // with the macros filled in
 	}
 	perNode := map[uuid.UUID][]job{}
+	// noVIP: items about the VIP of a cluster that has none.
+	var noVIP []job
 	s.eng.mu.Lock()
 	for _, h := range cfg.hosts {
 		if h.nodeID == nil || h.mode == "zabbix" || h.isCluster {
@@ -59,10 +61,18 @@ func (s *Service) collectAgent(ctx context.Context, cfg *engConfig, now time.Tim
 				continue
 			}
 			s.eng.due[ref] = now.Add(cfg.delay(h, it.delay))
-			perNode[*h.nodeID] = append(perNode[*h.nodeID], job{h, it.key, cfg.expandKey(h, it.key)})
+			query := cfg.expandKey(h, it.key)
+			if needsClusterVIP(query) {
+				noVIP = append(noVIP, job{h, it.key, query})
+				continue
+			}
+			perNode[*h.nodeID] = append(perNode[*h.nodeID], job{h, it.key, query})
 		}
 	}
 	s.eng.mu.Unlock()
+	for _, j := range noVIP {
+		s.ingestNA(ctx, cfg, j.h, j.key, noClusterVIP, now, 0)
+	}
 	if len(perNode) == 0 {
 		return
 	}

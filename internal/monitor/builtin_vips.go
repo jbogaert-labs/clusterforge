@@ -39,10 +39,7 @@ func (r *builtinRun) clusterVIPs(clusterID uuid.UUID) (*clusterVIPs, error) {
 		FROM clusters c WHERE c.id = $1`, clusterID).Scan(&param, &addrs); err != nil {
 		return nil, err
 	}
-	c.main = vipAddr(param)
-	if c.main == "" && len(addrs) == 1 {
-		c.main = vipAddr(addrs[0])
-	}
+	c.main = mainVIP(param, addrs)
 	rows, err := r.s.pool.Query(r.ctx, `SELECT id FROM nodes WHERE cluster_id = $1 AND lifecycle = 'active' ORDER BY id`, clusterID)
 	if err != nil {
 		return nil, err
@@ -66,6 +63,19 @@ func (r *builtinRun) clusterVIPs(clusterID uuid.UUID) (*clusterVIPs, error) {
 	r.vipCache[clusterID] = c
 	r.mu.Unlock()
 	return c, nil
+}
+
+// mainVIP gives the VIP a cluster is reached on: the template parameter
+// vip, or else the only VIP the cluster has. A cluster with several VIPs
+// and no such parameter has no main one.
+func mainVIP(param string, addrs []string) string {
+	if a := vipAddr(param); a != "" {
+		return a
+	}
+	if len(addrs) == 1 {
+		return vipAddr(addrs[0])
+	}
+	return ""
 }
 
 // vipAddr gives the address of a VIP as keepalived or the inventory writes

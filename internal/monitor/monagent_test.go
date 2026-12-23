@@ -64,6 +64,11 @@ func TestMonAgent(t *testing.T) {
 	if _, err := s.CreateItem(ctx, admin, tpl.ID, ItemInput{Key: `cf.script[backup-age,"D:\Backup"]`, Name: "Back-up", Type: "agent", ValueType: "char", Delay: "5m"}); err != nil {
 		t.Fatal(err)
 	}
+	// An item that asks the VIP of a cluster: this machine is in none.
+	const throughVIP = "cf.http.vip[" + ClusterVIPMacro + ",80,/]"
+	if _, err := s.CreateItem(ctx, admin, tpl.ID, ItemInput{Key: throughVIP, Name: "Via de VIP", Type: "agent", ValueType: "unsigned", Delay: "1m"}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.CreateLink(ctx, admin, tpl.ID, LinkInput{HostID: &dev.Host.ID}); err != nil {
 		t.Fatal(err)
 	}
@@ -75,6 +80,13 @@ func TestMonAgent(t *testing.T) {
 	byID := map[string]protocol.MonAgentItem{}
 	for _, it := range cfg.Items {
 		byID[it.ID] = it
+	}
+	if _, ok := byID[throughVIP]; ok {
+		t.Fatal("an item without a VIP to ask went to the agent")
+	}
+	var na, itemErr string
+	if err := pool.QueryRow(ctx, `SELECT not_applicable, error FROM mon_item_values WHERE host_id = $1 AND key = $2`, host, throughVIP).Scan(&na, &itemErr); err != nil || na != noClusterVIP || itemErr != "" {
+		t.Fatalf("item without a VIP: not applicable %q, error %q, %v", na, itemErr, err)
 	}
 	if cfg.Host != "pc-01" || cfg.Refresh != monAgentRefresh {
 		t.Fatalf("config: %+v", cfg)

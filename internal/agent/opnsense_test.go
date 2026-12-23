@@ -212,14 +212,20 @@ func TestBSDMetrics(t *testing.T) {
 }
 
 func TestParseMountP(t *testing.T) {
-	out := "zroot/ROOT/default\t/\tzfs\trw\t0 0\nzroot/tmp\t/tmp\tzfs\trw\t0 0\nzroot\t/zroot\tzfs\trw\t0 0\ndevfs\t/dev\tdevfs\trw\t0 0\n/dev/gpt/data\t/data\tufs\trw\t2 2\ntank/backup\t/tank\tzfs\trw\t0 0\n"
+	out := "zroot/ROOT/default\t/\tzfs\trw\t0 0\nzroot/tmp\t/tmp\tzfs\trw\t0 0\nzroot\t/zroot\tzfs\trw\t0 0\ndevfs\t/dev\tdevfs\trw\t0 0\n/dev/gpt/data\t/data\tufs\tro,noatime\t2 2\ntank/backup\t/tank\tzfs\trw,noatime\t0 0\n"
 	ms := parseMountP([]byte(out))
 	var paths []string
+	var readonly []bool
 	for _, m := range ms {
 		paths = append(paths, m.path)
+		readonly = append(readonly, m.readonly)
 	}
 	if !slices.Equal(paths, []string{"/", "/data", "/tank"}) {
 		t.Fatalf("mounts %v", paths)
+	}
+	// Only /data is mounted read-only.
+	if !slices.Equal(readonly, []bool{false, true, false}) {
+		t.Fatalf("read-only %v", readonly)
 	}
 }
 

@@ -12,6 +12,7 @@ func linuxBaseTemplate(name string) shippedTemplate {
 		speedItem  = "{#IFNAME}: snelheid van de link"
 		linkDown   = "{#IFNAME}: geen link meer"
 		linkSlower = "{#IFNAME}: lagere snelheid dan voorheen"
+		readOnly   = "cf.fs.readonly[{#FSNAME}]"
 	)
 	link, speed := k("cf.net.link[{#IFNAME},state]"), k("cf.net.link[{#IFNAME},speed]")
 	disk := fill{
@@ -42,6 +43,7 @@ func linuxBaseTemplate(name string) shippedTemplate {
 				m("{$VFS.FS.FULL.TIME.WARN}", "1d", "Loopt vol: in het tempo van de laatste zes uur is het bestandssysteem binnen deze tijd vol (hoog); 0 zet de regel uit"),
 				m("{$VFS.FS.INODE.PFREE.MIN.WARN}", "20", "Vrije inodes in procent: waarschuwing"),
 				m("{$VFS.FS.INODE.PFREE.MIN.CRIT}", "10", "Vrije inodes in procent: hoog"),
+				m("{$VFS.FS.READONLY.CONTROL}", "1", "1 meldt een bestandssysteem dat alleen-lezen werd; 0 zet dat uit, per koppelpunt met een context"),
 				m("{$VFS.DEV.UTIL.MAX}", "95", "I/O-bezetting van de drukste schijf in procent, 15 minuten lang"),
 				m("{$IF.ERRORS.WARN}", "2", "Fouten per seconde op een netwerkinterface, 5 minuten lang"),
 				m("{$IF.LINK.CONTROL}", "1", "1 meldt een netwerkkaart of bond die zijn link verliest; 0 zet dat uit, per interface met een context"),
@@ -73,6 +75,7 @@ func linuxBaseTemplate(name string) shippedTemplate {
 					bi("vfs.fs.size[{#FSNAME},total]", "{#FSNAME}: grootte", "unsigned", "B", "1h"),
 					bi("vfs.fs.size[{#FSNAME},free]", "{#FSNAME}: vrij", "unsigned", "B", "1m"),
 					bi("vfs.fs.inode[{#FSNAME},pfree]", "{#FSNAME}: vrije inodes", "float", "%", "5m"),
+					bi(readOnly, "{#FSNAME}: alleen-lezen", "unsigned", "", "1m"),
 				},
 				Overrides: []LLDOverride{{
 					Name: "Ruimte van een opslagpool", Step: 1,
@@ -86,6 +89,12 @@ func linuxBaseTemplate(name string) shippedTemplate {
 						"Er kunnen geen bestanden meer bij, ook al is er nog ruimte. Meestal heel veel kleine bestanden (cache, sessies, mail)."),
 					trig("{#FSNAME}: weinig inodes vrij", "max("+k("vfs.fs.inode[{#FSNAME},pfree]")+",5m)<{$VFS.FS.INODE.PFREE.MIN.WARN:\"{#FSNAME}\"}", 2, "",
 						"{#FSNAME}: bijna geen inodes meer"),
+					// The item says 2 for a day; the problem stays until
+					// the file system can be written again.
+					TriggerInput{Name: "{#FSNAME}: alleen-lezen geworden", Severity: sev(4), ManualClose: true, DependsOn: []string{},
+						Expression:         "{$VFS.FS.READONLY.CONTROL:\"{#FSNAME}\"}=1 and last(" + k(readOnly) + ")=2",
+						RecoveryExpression: "last(" + k(readOnly) + ")=0 or {$VFS.FS.READONLY.CONTROL:\"{#FSNAME}\"}=0",
+						Description:        "Het bestandssysteem was schrijfbaar en is nu alleen-lezen gekoppeld: wat erop draait kan niets meer wegschrijven. Meestal deed de kernel dat zelf na een fout op de schijf of op de opslag eronder. Kijk in het kernel-logboek (in een container: dat van de host) en naar de schijf; daarna volgt een controle van het bestandssysteem en opnieuw koppelen of herstarten. Een bestandssysteem dat al alleen-lezen was toen ClusterForge het voor het eerst zag, geeft geen probleem. Bewust zo gezet? Sluit het probleem met de hand, of zet {$VFS.FS.READONLY.CONTROL:\"{#FSNAME}\"} op 0."},
 				)},
 			{Key: "net.if.discovery", Name: "Netwerkinterfaces", Type: "builtin", Delay: "1h", Lifetime: "7d",
 				Description: "Zonder loopback, de veth-kant van containers en Docker-bruggen. De link zelf bewaakt ClusterForge alleen van een netwerkkaart en van een bond: een brug, een VLAN of een tunnel volgt de kaart eronder, en de interface van een container is een kant van de brug op zijn host.",

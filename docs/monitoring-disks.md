@@ -80,6 +80,17 @@ When a storage is full, QEMU stops a VM that cannot write to its disk: the VM st
 
 The alert names the guests (`101 (win11): io-error`). After making room, resume the VM in Proxmox.
 
+## A file system that became read-only
+
+After an error on a disk the kernel mounts the file system read-only to protect it. Nothing stops at once: services fail later, when they try to write. The agent reports with every file system how it is mounted, and the template *ClusterForge Linux-basis* raises *alleen-lezen geworden* (became read-only, high) for a file system that was writable and no longer is.
+
+- A file system that has been read-only for as long as ClusterForge measures it gives no problem: a mount that was made that way, a read-only ZFS dataset, a snapshot.
+- The problem stays until the file system can be written again or is no longer mounted. It does not close by itself while the file system is read-only.
+- Whether the file system was writable before is read from its measurements of the last 24 hours, not from what the server remembers. A fault during an update or a failover of ClusterForge is reported all the same.
+- Mounting a file system read-only on purpose raises the same problem. Close it by hand, or set `{$VFS.FS.READONLY.CONTROL:"/data"}` to `0` for that mount point.
+
+Two faults do not show this way. An XFS file system that shut down after an error stays mounted as writable and answers every write with an error. A ZFS pool that is suspended does not change its mounts; the state of the pool reports that one (see [Storage pools](#storage-pools)).
+
 ## Thresholds
 
 All thresholds are macros of the template. Change one for a single disk with a macro context on the host or the template, such as `{$VFS.FS.PUSED.MAX.FULL:"/mnt/media"}` = `99.5`.
@@ -91,6 +102,7 @@ All thresholds are macros of the template. Change one for a single disk with a m
 | `{$VFS.FS.PUSED.MAX.FULL}` | 98 | File system: full |
 | `{$VFS.FS.FULL.TIME.CRIT}` | 6h | File system: term of *loopt snel vol*; `0` turns the rule off |
 | `{$VFS.FS.FULL.TIME.WARN}` | 1d | File system: term of *loopt vol*; `0` turns the rule off |
+| `{$VFS.FS.READONLY.CONTROL}` | 1 | File system: `0` turns *alleen-lezen geworden* off |
 | `{$POOL.PUSED.MAX}` | 90 | Storage pool: almost full |
 | `{$POOL.PUSED.MAX.FULL}` | 98 | Storage pool: full |
 | `{$POOL.FULL.TIME.CRIT}` | 6h | Storage pool: term of *loopt snel vol*; `0` turns the rule off |
@@ -110,6 +122,7 @@ The context of a file system is its mount point, that of a storage pool and of a
 | Key | Value |
 | --- | --- |
 | `vfs.fs.size[<mount>,pused]` | Usage of a file system in percent, as `df` shows it |
+| `cf.fs.readonly[<mount>]` | How a file system is mounted: 0 writable, 1 read-only, 2 read-only while it still was writable in the last 24 hours |
 | `cf.pool.discovery` | The storage pools of the node: `{#POOL}` and `{#POOLTYPE}` (`zfs` or `lvmthin`) |
 | `cf.pool[<pool>,pused]` | Usage of a storage pool in percent |
 | `cf.pool[<pool>,size]`, `cf.pool[<pool>,free]` | Its size and its free space in bytes |
@@ -121,6 +134,6 @@ The context of a file system is its mount point, that of a storage pool and of a
 | `pve.guests.count[<state>,...]` | Number of guests of the Proxmox node in one of these states |
 | `pve.guests.list[<state>,...]` | Those guests: VMID, name and state |
 
-The `cf.pool` items are read by the agent of the node and need an agent of this version; on an older agent the discovery reports that it asks for a newer one and the other rules keep working. The discovery of the file systems gives `{#FSPOOL}` next to `{#FSNAME}`, `{#FSTYPE}` and `{#FSDEVICE}`: the storage pool of a ZFS dataset on the node that holds the pool, empty otherwise.
+The `cf.pool` items are read by the agent of the node and need an agent of this version; on an older agent the discovery reports that it asks for a newer one and the other rules keep working. `cf.fs.readonly` needs an agent that reports how a file system is mounted; on an older agent the item shows *does not apply* until the agent is updated. The discovery of the file systems gives `{#FSPOOL}` next to `{#FSNAME}`, `{#FSTYPE}` and `{#FSDEVICE}`: the storage pool of a ZFS dataset on the node that holds the pool, empty otherwise.
 
 The discovery of the storage gives, next to `{#NODE}`, `{#STORAGE}`, `{#TYPE}` and `{#SHARED}`: `{#PRIMARY}` (1 on the node that reports a shared storage), and `{#POOL}` and `{#FSNAME}` (the storage pool or the file system the storage is on, from the storage configuration of Proxmox and the file systems of the node).

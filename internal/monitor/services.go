@@ -308,6 +308,13 @@ func (s *Service) newServiceEval(ctx context.Context, list []MonService, from, t
 		return nil, err
 	}
 	for _, p := range probs {
+		// An alarm of ClusterForge itself that nothing ends (a disk fault,
+		// a VIP that moved too often) says that something happened, not
+		// for how long: it stays open until a person closes it, and that
+		// time is no downtime.
+		if p.noEnd {
+			continue
+		}
 		st, en := p.OpenedAt, to
 		if p.ResolvedAt != nil && p.ResolvedAt.Before(en) {
 			en = *p.ResolvedAt

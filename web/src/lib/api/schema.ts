@@ -2847,7 +2847,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring) */
+        /** Acknowledge a problem with an optional message, and close it when its trigger allows that or when it has no trigger (source core) (admin, plugin monitoring) */
         post: operations["ackMonitorProblem"];
         delete?: never;
         options?: never;
@@ -27775,6 +27775,8 @@ export interface components {
             /** @description Tags of the host with role */
             tags: components["schemas"]["MonTag"][];
             last_value: string;
+            /** @description Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true) */
+            source: string;
         };
         SeaweedFsckStarted: {
             /** Format: uuid */

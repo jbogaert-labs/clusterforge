@@ -66,10 +66,16 @@ func monitorMessage(e audit.Entry) (Message, bool) {
 	case "monitor.problem_acked":
 		m.Title = fmt.Sprintf("Bevestigd: %s: %s", host, name)
 		m.Body = fmt.Sprintf("%s bevestigde het probleem op %s.", str("by"), host)
+		m.Level, m.Tags, m.Priority = "info", []string{"eyes"}, 0
+		// Closed by hand: the problem is over for everyone who heard of it.
+		if closed, _ := e.Payload["closed"].(bool); closed {
+			m.Title = fmt.Sprintf("Gesloten: %s: %s", host, name)
+			m.Body = fmt.Sprintf("%s sloot het probleem op %s met de hand.", str("by"), host)
+			m.Tags = []string{"white_check_mark"}
+		}
 		if v := str("message"); v != "" {
 			m.Body += " " + v
 		}
-		m.Level, m.Tags, m.Priority = "info", []string{"eyes"}, 0
 	case "monitor.problem_resolved":
 		m.Title = fmt.Sprintf("Opgelost: %s: %s", host, name)
 		m.Body = fmt.Sprintf("Het probleem op %s is voorbij.", host)

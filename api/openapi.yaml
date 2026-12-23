@@ -3189,7 +3189,7 @@ paths:
       - { name: problemId, in: path, required: true, schema: { type: string, format: uuid } }
     post:
       operationId: ackMonitorProblem
-      summary: Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring)
+      summary: Acknowledge a problem with an optional message, and close it when its trigger allows that or when it has no trigger (source core) (admin, plugin monitoring)
       requestBody:
         required: true
         content:
@@ -29153,7 +29153,7 @@ components:
         avg_minutes: { type: number }
     MonProblem:
       type: object
-      required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, acknowledged_by, suppressed, last_value, manual_close, comments, tags]
+      required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, acknowledged_by, suppressed, last_value, manual_close, comments, tags, source]
       properties:
         id: { type: string, format: uuid }
         trigger_id: { type: string, format: uuid, nullable: true }
@@ -29172,6 +29172,7 @@ components:
         comments: { type: array, items: { $ref: "#/components/schemas/MonProblemComment" } }
         tags: { type: array, items: { $ref: "#/components/schemas/MonTag" }, description: Tags of the host with role, cluster and environment }
         last_value: { type: string }
+        source: { type: string, description: "Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true)" }
     SeaweedFsckStarted:
       type: object
       required: [id]

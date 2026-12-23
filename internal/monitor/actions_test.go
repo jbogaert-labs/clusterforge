@@ -87,7 +87,7 @@ func TestActions(t *testing.T) {
 		channels []string
 	}
 	last := func(action string) (ev, int) {
-		rows, err := pool.Query(ctx, `SELECT coalesce((payload->>'notify')::boolean, false), coalesce(payload->'channels', '[]'::jsonb)
+		rows, err := pool.Query(ctx, `SELECT coalesce((payload->>'notify')::boolean, false), coalesce(payload->'channels', '[]'::jsonb), payload ? 'alert_key'
 			FROM events WHERE action = $1 ORDER BY ts`, action)
 		if err != nil {
 			t.Fatal(err)
@@ -97,8 +97,14 @@ func TestActions(t *testing.T) {
 		n := 0
 		for rows.Next() {
 			var chans []string
-			if err := rows.Scan(&out.notify, &chans); err != nil {
+			var keyed bool
+			if err := rows.Scan(&out.notify, &chans, &keyed); err != nil {
 				t.Fatal(err)
+			}
+			// Only a problem that an alert of ClusterForge itself opened
+			// carries the key of that alert.
+			if keyed {
+				t.Fatalf("%s of a problem of the engine carries an alert_key", action)
 			}
 			out.channels = chans
 			n++
@@ -147,6 +153,15 @@ func TestActions(t *testing.T) {
 	}
 	if e, n := last(EventProblemAcked); n != 1 || !e.notify || !sameSet(e.channels, []string{"phone", "mail"}) {
 		t.Fatalf("ack: %+v %d", e, n)
+	}
+	// Every message about the problem names it, so that the notifications
+	// file the acknowledgement under the alert it answers.
+	for _, action := range []string{EventProblemOpened, EventProblemEscalated, EventProblemAcked} {
+		var named, all int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE payload->>'problem_id' = $2), count(*) FROM events WHERE action = $1 AND payload->>'name' = 'db-1 down'`,
+			action, probID.String()).Scan(&named, &all); err != nil || all == 0 || named != all {
+			t.Fatalf("%s: %d of %d events name the problem (%v)", action, named, all, err)
+		}
 	}
 	step(10*time.Minute, "0")
 	if _, n := last(EventProblemEscalated); n != 2 {

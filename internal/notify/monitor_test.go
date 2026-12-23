@@ -64,6 +64,25 @@ func TestMonitorActionMessages(t *testing.T) {
 	if m, ok := monitorMessage(e); !ok || m.Level != "info" || m.Channels != nil {
 		t.Fatalf("acked: %+v %v", m, ok)
 	}
+	if k, _, resolve := ProblemKey(e); k != "monitor:" || resolve {
+		t.Fatalf("an acknowledgement does not end the problem: %q %v", k, resolve)
+	}
+	// Closed by hand: the problem is over, in words too.
+	e.Payload["closed"], e.Payload["message"], e.Payload["problem_id"] = true, "schijf vervangen", "p1"
+	if m, ok := monitorMessage(e); !ok || m.Title != "Gesloten: db-1: db down" || m.Body != "morgan sloot het probleem op db-1 met de hand. schijf vervangen" || m.Level != "info" {
+		t.Fatalf("closed by hand: %+v %v", m, ok)
+	}
+	if k, _, resolve := ProblemKey(e); k != "monitor:p1" || !resolve {
+		t.Fatalf("closing by hand ends the problem: %q %v", k, resolve)
+	}
+	// A problem that an alert of ClusterForge itself opened: what the
+	// monitoring says about it belongs to that alert.
+	for action, over := range map[string]bool{"monitor.problem_escalated": false, "monitor.problem_acked": true, "monitor.problem_resolved": true} {
+		e := audit.Entry{Action: action, Payload: map[string]any{"problem_id": "p1", "alert_key": "unit:n1:nginx.service", "closed": true}}
+		if k, resolvable, resolve := ProblemKey(e); k != "unit:n1:nginx.service" || !resolvable || resolve != over {
+			t.Fatalf("%s of a problem of ClusterForge itself: %q %v %v", action, k, resolvable, resolve)
+		}
+	}
 }
 
 func TestMonitorReportMessage(t *testing.T) {

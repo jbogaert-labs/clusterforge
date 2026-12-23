@@ -122,9 +122,20 @@ func ProblemKey(e audit.Entry) (key string, resolvable, resolve bool) {
 		if g := str("group"); g != "" {
 			return "monitorgroup:" + g, true, false
 		}
+		// A reminder about a problem that an alert of ClusterForge itself
+		// opened (plugin kernproblemen) belongs to that alert.
+		if k := str("alert_key"); k != "" {
+			return k, true, false
+		}
 		return "monitor:" + str("problem_id"), true, false
 	case "monitor.problem_opened", "monitor.problem_acked", "monitor.problem_resolved":
-		return "monitor:" + str("problem_id"), true, e.Action == "monitor.problem_resolved"
+		// A person who closes the problem by hand ends it too.
+		closed, _ := e.Payload["closed"].(bool)
+		over := e.Action == "monitor.problem_resolved" || e.Action == "monitor.problem_acked" && closed
+		if k := str("alert_key"); k != "" {
+			return k, true, over
+		}
+		return "monitor:" + str("problem_id"), true, over
 	case "monitor.problem_grouped", "monitor.group_resolved":
 		return "monitorgroup:" + str("group"), true, e.Action == "monitor.group_resolved"
 	case "seaweed.fsck_lost", "seaweed.fsck_lost_resolved":

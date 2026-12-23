@@ -458,6 +458,9 @@ func (s *Service) RunEngine(ctx context.Context) {
 			if err := s.AutoRemedies(ctx, time.Now()); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: automatic remedy failed", "err", err)
 			}
+			if err := s.CoreRound(ctx, time.Now()); err != nil && ctx.Err() == nil {
+				s.log.Warn("monitoring: following the alerts of ClusterForge failed", "err", err)
+			}
 			if err := s.maybeTrends(ctx, time.Now()); err != nil && ctx.Err() == nil {
 				s.log.Warn("monitoring: updating trends failed", "err", err)
 			}
@@ -995,7 +998,7 @@ type openProblem struct {
 
 func (s *Service) openProblems(ctx context.Context) (map[problemKey]openProblem, []openProblem, error) {
 	rows, err := s.pool.Query(ctx, `SELECT id, trigger_id, host_id, coalesce(host_id, cluster_id), name, severity, suppressed, value_changed_at
-		FROM mon_problems WHERE resolved_at IS NULL AND (host_id IS NOT NULL OR cluster_id IS NOT NULL)`)
+		FROM mon_problems WHERE resolved_at IS NULL AND (host_id IS NOT NULL OR cluster_id IS NOT NULL) AND source = ''`)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1253,7 +1256,10 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 	var host *uuid.UUID
 	var manual bool
 	var resolved *time.Time
-	err := s.pool.QueryRow(ctx, `SELECT p.trigger_id, coalesce(p.host_id, p.cluster_id), coalesce(t.manual_close, false), p.resolved_at
+	// A problem from outside the engine can always be closed by hand: the
+	// list mirrors its source, and an end that never came must not keep
+	// it open for good.
+	err := s.pool.QueryRow(ctx, `SELECT p.trigger_id, coalesce(p.host_id, p.cluster_id), coalesce(t.manual_close, p.source <> ''), p.resolved_at
 		FROM mon_problems p LEFT JOIN mon_triggers t ON t.id = p.trigger_id WHERE p.id = $1`, id).Scan(&trig, &host, &manual, &resolved)
 	if err != nil {
 		return Problem{}, dbErr(err)
@@ -1286,11 +1292,17 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 	if err != nil {
 		return p, err
 	}
-	payload := map[string]any{"message": message, "closed": close, "name": p.Name, "severity": p.Severity,
+	// problem_id ties the message to the alert it follows: without it the
+	// notifications cannot tell which problem was acknowledged.
+	payload := map[string]any{"problem_id": id.String(), "message": message, "closed": close, "name": p.Name, "severity": p.Severity,
 		"host": p.HostName, "by": userName}
 	if p.HostName == "" {
 		payload["host"] = p.ClusterName
 	}
+	if payload["host"] == "" {
+		payload["host"] = ownName
+	}
+	joinAlert(payload, p.Source, p.sourceKey)
 	if p.Suppressed == "" && notifies(p.Severity, "") {
 		s.routeFollowUp(ctx, s.pool, id, true).apply(payload)
 	}

@@ -304,11 +304,19 @@ type Problem struct {
 	AcknowledgedBy string     `json:"acknowledged_by"`
 	Suppressed     string     `json:"suppressed"`
 	LastValue      string     `json:"last_value"`
-	// ManualClose says the trigger allows closing the problem by hand.
+	// ManualClose says the trigger allows closing the problem by hand; a
+	// problem without a trigger of its own (Source) always can be.
 	ManualClose bool             `json:"manual_close"`
 	Comments    []ProblemComment `json:"comments"`
 	// Tags are those of the host with role, cluster and environment.
 	Tags []Tag `json:"tags"`
+	// Source is empty for a problem of a trigger, and "core" for one that
+	// an alert of ClusterForge itself opened (plugin kernproblemen).
+	Source string `json:"source"`
+	// noEnd: an alarm of a source that never says it is over; sourceKey is
+	// the key of the problem at its source.
+	noEnd     bool
+	sourceKey string
 }
 
 // ProblemComment is a message added when acknowledging a problem.

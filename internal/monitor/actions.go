@@ -416,11 +416,14 @@ func (s *Service) heardBy(ctx context.Context, db store.DBTX, query string, id u
 		if err := rows.Scan(&all, &chans); err != nil {
 			return route{}
 		}
-		if all {
+		switch {
+		case all:
 			r.add(nil)
-		} else {
+		case len(chans) > 0:
 			r.add(chans)
 		}
+		// No channel at all: the first alert did not come from this action
+		// (the source of an external problem sent it), so nobody heard.
 	}
 	return r
 }
@@ -494,6 +497,8 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		name, host, val string
 		severity        int
 		hostID, cluster *uuid.UUID
+		// source and key of a problem from outside the engine.
+		source, key string
 	}
 	var list []due
 	// add keeps d when its next step or a reminder is due. The steps count
@@ -516,10 +521,10 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		list = append(list, d)
 	}
 	rows, err := s.pool.Query(ctx, `SELECT r.problem_id, r.action_id, r.step, r.last_sent, coalesce(r.started_at, p.opened_at), p.opened_at, p.name, p.severity, p.last_value,
-		p.host_id, coalesce(h.name, c.name, ''), p.cluster_id
+		p.host_id, coalesce(h.name, c.name, $1), p.cluster_id, p.source, p.source_key
 		FROM mon_action_runs r JOIN mon_problems p ON p.id = r.problem_id
 		LEFT JOIN mon_hosts h ON h.id = p.host_id LEFT JOIN clusters c ON c.id = p.cluster_id
-		WHERE p.resolved_at IS NULL AND p.acknowledged_at IS NULL AND p.suppressed = ''`)
+		WHERE p.resolved_at IS NULL AND p.acknowledged_at IS NULL AND p.suppressed = ''`, ownName)
 	if err != nil {
 		return err
 	}
@@ -527,7 +532,7 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		var d due
 		var step int
 		var last *time.Time
-		if err := rows.Scan(&d.problem, &d.action, &step, &last, &d.alerted, &d.opened, &d.name, &d.severity, &d.val, &d.hostID, &d.host, &d.cluster); err != nil {
+		if err := rows.Scan(&d.problem, &d.action, &step, &last, &d.alerted, &d.opened, &d.name, &d.severity, &d.val, &d.hostID, &d.host, &d.cluster, &d.source, &d.key); err != nil {
 			rows.Close()
 			return err
 		}
@@ -585,6 +590,7 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		} else {
 			payload["problem_id"] = d.problem.String()
 			e.SubjectType, e.SubjectID = "mon_problem", d.problem.String()
+			joinAlert(payload, d.source, d.key)
 		}
 		if d.hostID != nil {
 			payload["host_id"] = d.hostID.String()

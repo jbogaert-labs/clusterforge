@@ -67,6 +67,10 @@ type engineState struct {
 	// collectFrom is, per host, the last round in such a window: for the
 	// host, windows and nodata() count from then on, as after a start.
 	collectFrom map[uuid.UUID]time.Time
+	// itemSince is when the engine first saw an item on a host; na are the
+	// items that do not apply to their host.
+	itemSince map[itemRef]time.Time
+	na        map[itemRef]bool
 	// due is when an item should be read next.
 	due map[itemRef]time.Time
 	// prunedAt is when pruneValues last ran.
@@ -778,6 +782,9 @@ func (s *Service) Record(ctx context.Context, host uuid.UUID, key string, at tim
 	if drop {
 		return
 	}
+	s.eng.mu.Lock()
+	delete(s.eng.na, itemRef{host, key})
+	s.eng.mu.Unlock()
 	if errText == "" {
 		s.eng.mu.Lock()
 		m := s.eng.history[host]
@@ -815,6 +822,7 @@ func (s *Service) Record(ctx context.Context, host uuid.UUID, key string, at tim
 func (s *Service) recordNA(ctx context.Context, host uuid.UUID, key string, at time.Time, why string) {
 	s.eng.mu.Lock()
 	delete(s.eng.silent, itemRef{host, key})
+	s.eng.na[itemRef{host, key}] = true
 	s.eng.mu.Unlock()
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_item_values (host_id, key, value, clock, error, not_applicable) VALUES ($1, $2, '', $3, '', $4)
 		ON CONFLICT (host_id, key) DO UPDATE SET value = '', error = '', not_applicable = EXCLUDED.not_applicable, checked_at = now()`,
@@ -841,18 +849,54 @@ func (s *Service) historyOf(host uuid.UUID) History {
 }
 
 // itemHistory gives the history of the items of h for trigger evaluation.
-// An item that exists on the host but has no value since the start counts
-// as found with no samples, so nodata() fires for a target that was
-// already down when the server started or the item was added. Only a key
-// that is not an item of the host is not found.
-func (cfg *engConfig) itemHistory(h *engHost, base History) History {
-	items := cfg.hostItems(h)
+// An item that exists on the host but never had a value counts as silent
+// since the engine first saw it there, so nodata() also fires for a target
+// that was already down when the server started, and not at once for a new
+// host or item. Only a key that is not an item of the host is not found.
+func (s *Service) itemHistory(cfg *engConfig, h *engHost) History {
+	base, items := s.historyOf(h.id), cfg.hostItems(h)
 	return func(key string) ([]Sample, bool) {
-		if v, ok := base(key); ok {
-			return v, true
+		v, ok := base(key)
+		if _, known := items.byKey[key]; !known || len(v) > 0 && !v[0].silent() {
+			return v, ok
 		}
-		_, known := items.byKey[key]
-		return nil, known
+		s.eng.mu.Lock()
+		defer s.eng.mu.Unlock()
+		return []Sample{{At: s.eng.itemSince[itemRef{h.id, key}], Value: silentValue}}, true
+	}
+}
+
+// noteItems remembers since when each host has each item. What is there in
+// the first round counts from the start of the engine.
+func (s *Service) noteItems(cfg *engConfig, now, started time.Time) {
+	s.eng.mu.Lock()
+	old := s.eng.itemSince
+	s.eng.mu.Unlock()
+	if old == nil {
+		now = started
+	}
+	since, hosts := map[itemRef]time.Time{}, map[uuid.UUID]bool{}
+	for _, h := range cfg.hosts {
+		hosts[h.id] = true
+		for key := range cfg.hostItems(h).byKey {
+			ref := itemRef{h.id, key}
+			since[ref] = now
+			if t, ok := old[ref]; ok {
+				since[ref] = t
+			}
+		}
+	}
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	s.eng.itemSince = since
+	for ref := range old {
+		if _, ok := since[ref]; !ok {
+			delete(s.eng.na, ref)
+		}
+		// A host that is turned off starts over when it comes back.
+		if !hosts[ref.host] {
+			delete(s.eng.history, ref.host)
+		}
 	}
 }
 
@@ -941,6 +985,7 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 	if started.IsZero() {
 		started = now
 	}
+	s.noteItems(cfg, now, started)
 	// After the open problems: closing one and remembering that is one
 	// transaction, so a problem that is no longer open is known here.
 	closed, err := s.closedTriggers(ctx)

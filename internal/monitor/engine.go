@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/nats-io/nats.go"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
@@ -67,15 +68,8 @@ type engineState struct {
 	collectFrom map[uuid.UUID]time.Time
 	// due is when an item should be read next.
 	due map[itemRef]time.Time
-	// closed are problems closed by hand while the trigger was still in
-	// problem: they open again only after the trigger was OK once.
-	closed map[problemKey]bool
-	// groups are the open group alerts per trigger; groupsLoaded says they
-	// were read back after a start.
-	groups map[uuid.UUID]groupState
 	// prunedAt is when pruneValues last ran.
-	prunedAt     time.Time
-	groupsLoaded bool
+	prunedAt time.Time
 	// pp is what the change and throttling preprocessing steps remember.
 	pp map[ppKey]*ppState
 	// lldSent are the discovery values the monitoring agent sent, per host
@@ -487,20 +481,8 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 		return err
 	}
 	s.eng.mu.Lock()
-	loaded := s.eng.groupsLoaded
 	s.eng.round = now
 	s.eng.mu.Unlock()
-	if !loaded {
-		if err := s.loadGroups(ctx); err != nil {
-			return err
-		}
-		if err := s.loadClosed(ctx); err != nil {
-			return err
-		}
-		s.eng.mu.Lock()
-		s.eng.groupsLoaded = true
-		s.eng.mu.Unlock()
-	}
 	s.collectBuiltin(ctx, cfg, now)
 	s.collectAgent(ctx, cfg, now)
 	s.collect(ctx, cfg, now)
@@ -874,15 +856,12 @@ func (cfg *engConfig) itemHistory(h *engHost, base History) History {
 }
 
 // markClosed remembers that the problem of k was closed while its trigger
-// still fired, also in the database for a restart or another node.
-func (s *Service) markClosed(ctx context.Context, k problemKey) {
-	s.eng.mu.Lock()
-	s.eng.closed[k] = true
-	s.eng.mu.Unlock()
-	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_closed_triggers (trigger_id, subject_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-		k.trigger, k.host); err != nil && ctx.Err() == nil {
-		s.log.Warn("monitoring: saving a closed problem failed", "err", err)
-	}
+// still fired: it opens again only after the trigger was OK once.
+func markClosed(ctx context.Context, db interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, k problemKey) error {
+	_, err := db.Exec(ctx, `INSERT INTO mon_closed_triggers (trigger_id, subject_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, k.trigger, k.host)
+	return err
 }
 
 // clearClosed forgets k once its trigger was OK.
@@ -892,23 +871,23 @@ func (s *Service) clearClosed(ctx context.Context, k problemKey) {
 	}
 }
 
-// loadClosed reads the closed problems back after a start.
-func (s *Service) loadClosed(ctx context.Context) error {
+// closedTriggers reads the closed problems. Every round, because a problem
+// can be closed through a server that does not run the engine.
+func (s *Service) closedTriggers(ctx context.Context) (map[problemKey]bool, error) {
 	rows, err := s.pool.Query(ctx, `SELECT trigger_id, subject_id FROM mon_closed_triggers`)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer rows.Close()
-	s.eng.mu.Lock()
-	defer s.eng.mu.Unlock()
+	out := map[problemKey]bool{}
 	for rows.Next() {
 		var k problemKey
 		if err := rows.Scan(&k.trigger, &k.host); err != nil {
-			return err
+			return nil, err
 		}
-		s.eng.closed[k] = true
+		out[k] = true
 	}
-	return rows.Err()
+	return out, rows.Err()
 }
 
 // --- evaluating ----------------------------------------------------------------------
@@ -961,6 +940,12 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 	if started.IsZero() {
 		started = now
 	}
+	// After the open problems: closing one and remembering that is one
+	// transaction, so a problem that is no longer open is known here.
+	closed, err := s.closedTriggers(ctx)
+	if err != nil {
+		return err
+	}
 	set, err := s.Settings(ctx)
 	if err != nil {
 		return err
@@ -987,7 +972,7 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 		s.eng.collectFrom[id] = now
 	}
 	s.eng.mu.Unlock()
-	r := &evalRound{s: s, ctx: ctx, cfg: cfg, now: now, started: started, set: set, mutes: mutes, open: open,
+	r := &evalRound{s: s, ctx: ctx, cfg: cfg, now: now, started: started, set: set, mutes: mutes, open: open, closed: closed,
 		seen: map[problemKey]bool{}, jobs: jobs, maint: maint, clusterOpen: map[uuid.UUID]map[uuid.UUID]clusterProblem{}, quiet: map[string]*Expr{}}
 	// Cluster triggers first: an open cluster problem stands in for the
 	// node problems of the same template below it.
@@ -1175,13 +1160,18 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 		return Problem{}, invalid("bericht te lang (hoogstens 2000 tekens)")
 	}
 	comment := ProblemComment{At: time.Now().UTC(), User: userName, Message: message, Closed: close}
-	if _, err := s.pool.Exec(ctx, `UPDATE mon_problems SET acknowledged_at = coalesce(acknowledged_at, now()), acknowledged_by = coalesce(acknowledged_by, $2),
+	if err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE mon_problems SET acknowledged_at = coalesce(acknowledged_at, now()), acknowledged_by = coalesce(acknowledged_by, $2),
 		comments = comments || jsonb_build_array($3::jsonb),
 		resolved_at = CASE WHEN $4 THEN now() ELSE resolved_at END WHERE id = $1`, id, userID, js(comment), close); err != nil {
+			return err
+		}
+		if close && trig != nil && host != nil {
+			return markClosed(ctx, tx, problemKey{*trig, *host})
+		}
+		return nil
+	}); err != nil {
 		return Problem{}, err
-	}
-	if close && trig != nil && host != nil {
-		s.markClosed(ctx, problemKey{*trig, *host})
 	}
 	p, err := s.problem(ctx, id)
 	if err != nil {

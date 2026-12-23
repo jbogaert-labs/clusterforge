@@ -116,7 +116,7 @@ export function RepoForm({
           <p className="text-slate-600 dark:text-slate-400">
             {probe.data.files.length === 0
               ? tr("c.gitops.repoform.nog_geen_clusterbestanden_onder", { path: path || "clusters" })
-              : `${probe.data.files.length} ${probe.data.files.length === 1 ? "clusterbestand" : "clusterbestanden"}: ${probe.data.files.join(", ")}`}
+              : tr(probe.data.files.length === 1 ? "c.gitops.repoform.one_file" : "c.gitops.repoform.n_files", { n: probe.data.files.length, files: probe.data.files.join(", ") })}
           </p>
         </div>
       )}

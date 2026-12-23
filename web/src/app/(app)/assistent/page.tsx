@@ -136,7 +136,7 @@ function UsageLine({ usage, isAdmin }: { usage: NonNullable<ReturnType<typeof us
             {usage.users
               .map(
                 (u) =>
-                  `${u.username || "verwijderd"}: ${u.questions} ${u.questions === 1 ? "vraag" : "vragen"}, ${dollars(u.cost_usd)}`,
+                  `${u.username || tr("c.audit.integritybutton.verwijderd")}: ${tr(u.questions === 1 ? "p.assistent.one_question" : "p.assistent.n_questions", { n: u.questions })}, ${dollars(u.cost_usd)}`,
               )
               .join(" · ")}
           </span>
@@ -169,7 +169,7 @@ function ConversationList({ items, selected, showUser }: { items: Conversation[]
           >
             <span className="line-clamp-2 font-medium">{c.title || tr("p.assistent.nieuw_gesprek")}</span>
             <span className="mt-0.5 block text-xs text-slate-500">
-              {showUser && `${c.username || "automatisch"} · `}
+              {showUser && `${c.username || tr("common.automatisch")} · `}
               {ago(c.updated_at)}
               {c.cost_usd > 0 && ` · ${dollars(c.cost_usd)}`}
             </span>

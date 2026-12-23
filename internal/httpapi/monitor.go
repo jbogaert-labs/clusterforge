@@ -492,6 +492,7 @@ func (s *Server) ImportMonitorTemplates(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	allowSlowUpload(w)
 	var in monitor.ImportInput
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxImportBody))
 	dec.DisallowUnknownFields()

@@ -2,9 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { toast } from "@/components/Toast";
 import { Button, Card, PageHeader, Select } from "@/components/ui";
-import { copyText } from "@/lib/clipboard";
 import {
   downloadPromAlerts,
   promAlertGroup,
@@ -12,6 +10,7 @@ import {
   promAlerts,
   promAlertsYAML,
 } from "@/lib/promAlerts";
+import { copyText } from "@/lib/clipboard";
 import { tr } from "@/lib/tr";
 
 // Backlog 28: de API-handleiding in de app. Het pentestproject en aiverslag
@@ -248,9 +247,7 @@ function Code({ ex, lang }: { ex: Example; lang: Lang }) {
         type="button"
         className="absolute right-2 top-2 rounded bg-slate-700 px-2 py-0.5 text-xs text-slate-100 hover:bg-slate-600 print:hidden"
         onClick={() => {
-          void navigator.clipboard
-            ?.writeText(text)
-            .then(() => toast("Gekopieerd."));
+          void copyText(text);
         }}
       >
         {tr("common.kopieren")}</button>
@@ -455,7 +452,7 @@ export default function ApiGuidePage() {
             ]}
           />
           <div>
-            <h3 className="mb-1 font-medium">nmap-rapport sturen</h3>
+            <h3 className="mb-1 font-medium">{tr("p.instellingen.api.send_nmap")}</h3>
             <Code ex={ex.importNmap} lang={lang} />
             <p className="mt-1 text-xs text-slate-500">
               {tr("p.instellingen.api.antwoord_201")}{" "}

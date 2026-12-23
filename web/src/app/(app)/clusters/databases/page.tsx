@@ -163,7 +163,7 @@ function Lists({ c, comp, isAdmin }: { c: ClusterDetail; comp: ClusterComponent;
                         </td>
                         {isAdmin && (
                           <td className={tdClass + " text-right"}>
-                            <Button variant="ghost" className="text-red-700" onClick={() => setDialog({ kind: "drop-db", db })}>
+                            <Button variant="ghost" className="text-red-700 dark:text-red-400" onClick={() => setDialog({ kind: "drop-db", db })}>
                               {tr("common.weghalen")}</Button>
                           </td>
                         )}
@@ -210,7 +210,7 @@ function Lists({ c, comp, isAdmin }: { c: ClusterDetail; comp: ClusterComponent;
                                 {tr("p.clusters.databases.nieuw_wachtwoord")}</Button>
                               <Button
                                 variant="ghost"
-                                className="text-red-700"
+                                className="text-red-700 dark:text-red-400"
                                 onClick={() => setDialog({ kind: "drop-user", user: u })}
                               >
                                 {tr("common.weghalen")}</Button>

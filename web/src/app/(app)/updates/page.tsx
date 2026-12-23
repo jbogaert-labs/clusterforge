@@ -636,7 +636,7 @@ function ProjectDialog({
                   <td className="py-1 pr-2">
                     <Badge tone={s.state === "running" && s.health !== "unhealthy" ? "green" : "red"}>{s.state}</Badge>
                     {s.health && <span className="ml-1 text-slate-500">{s.health}</span>}
-                    {s.restarts > 0 && <span className="ml-1 text-amber-700">{tr("p.updates.herstart_2", { restarts: s.restarts })}</span>}
+                    {s.restarts > 0 && <span className="ml-1 text-amber-700 dark:text-amber-400">{tr("p.updates.herstart_2", { restarts: s.restarts })}</span>}
                   </td>
                   <td className="py-1 font-mono break-all text-slate-600 dark:text-slate-400">{s.mounts.join(" ")}</td>
                 </tr>

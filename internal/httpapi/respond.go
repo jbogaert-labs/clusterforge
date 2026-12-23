@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 )
@@ -25,7 +26,12 @@ func writeError(w http.ResponseWriter, status int, code, msg string) {
 
 // decode leest een JSON-body met een maximale grootte en zonder onbekende velden.
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	return decodeMax(w, r, v, maxBodyBytes)
+}
+
+// decodeMax is decode with its own size limit, for requests that carry a file.
+func decodeMax(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "ongeldige JSON: "+err.Error())
@@ -42,6 +48,25 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		return false
 	}
 	return true
+}
+
+// transferTime is how long one large upload or download may take in total. The
+// server's own limits (30 s to read, 60 s to write) are too short for tens of
+// megabytes over a slow line.
+const transferTime = 15 * time.Minute
+
+// allowSlowUpload gives this request transferTime to send its body. Call it
+// after the caller is known, so that a stranger cannot hold a connection open.
+func allowSlowUpload(w http.ResponseWriter) {
+	rc := http.NewResponseController(w)
+	end := time.Now().Add(transferTime)
+	_ = rc.SetReadDeadline(end)
+	_ = rc.SetWriteDeadline(end.Add(time.Minute))
+}
+
+// allowSlowDownload gives this response transferTime to reach the client.
+func allowSlowDownload(w http.ResponseWriter) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(transferTime))
 }
 
 // hasNUL reports whether any string in v contains a NUL character.

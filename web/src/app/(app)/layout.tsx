@@ -109,7 +109,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <button
       type="button"
       onClick={() => setSearchOpen(true)}
-      aria-label={t("shell.searchLabel")}
+      aria-label={`${t("shell.search")} Ctrl K`}
+      aria-keyshortcuts="Control+K"
       className="flex min-w-0 items-center gap-2 rounded-md p-1.5 text-sm text-slate-500 hover:bg-slate-100 sm:border sm:border-slate-300 sm:bg-white sm:px-3 sm:hover:border-slate-400 sm:hover:bg-white dark:hover:bg-slate-800 sm:dark:border-slate-700 sm:dark:bg-slate-900 sm:dark:hover:border-slate-500"
     >
       <SearchIcon />

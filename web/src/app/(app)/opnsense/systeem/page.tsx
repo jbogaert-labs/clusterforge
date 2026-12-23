@@ -86,7 +86,7 @@ function System({ c }: { c: OpnCluster }) {
               {pending.edits.map((e, i) => (
                 <li key={i}>
                   {e.section === "interfaces" ? `${e.key}: ` : ""}
-                  {e.field} {e.delete ? tr("common.weghalen_2") : `= ${e.value || "(leeg)"}`}
+                  {e.field} {e.delete ? tr("common.weghalen_2") : `= ${e.value || tr("p.logs.leeg")}`}
                 </li>
               ))}
             </ul>

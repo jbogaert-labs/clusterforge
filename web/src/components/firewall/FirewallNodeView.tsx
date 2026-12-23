@@ -190,7 +190,7 @@ export function NodeActions({ n, onMsg, compact }: { n: FirewallNode; onMsg: (m:
           >
             {tr("c.firewall.firewallnodeview.toepassen")}</Button>
           {n.status?.pending && (
-            <Button variant="danger" disabled={rollback.isPending} onClick={() => rollback.mutate(n.node_id, { onSuccess: () => onMsg("Teruggedraaid."), onError: onErr })}>
+            <Button variant="danger" disabled={rollback.isPending} onClick={() => rollback.mutate(n.node_id, { onSuccess: () => onMsg(tr("c.firewall.firewallnodeview.rolled_back")), onError: onErr })}>
               {tr("c.firewall.firewallnodeview.terugdraaien")}</Button>
           )}
           {!compact && n.status?.active && (

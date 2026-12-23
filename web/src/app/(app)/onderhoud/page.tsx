@@ -179,7 +179,7 @@ function GroupRow({ s, onOpen, onEdit }: { s: UpkeepScope; onOpen: () => void; o
 
 function roleText(n: UpkeepNode) {
   const parts: string[] = [];
-  if (n.vip_holder) parts.push("VIP-houder");
+  if (n.vip_holder) parts.push(tr("p.onderhoud.vip_holder"));
   if (n.db_engine) parts.push(`${engineNames[n.db_engine] ?? n.db_engine} ${n.db_role ?? ""}`.trim());
   return parts.join(" · ");
 }
@@ -307,7 +307,7 @@ function History() {
         {h.data ? tr("p.onderhoud.beurten_bewaard_samen_vrijgemaakt", { length: h.data.results.length, v: human(freed) }) : tr("common.laden")}
       </p>
       <div className="mb-3 flex items-center gap-2 text-sm">
-        <Select value={mode} onChange={(e) => setMode(e.target.value)} className="max-w-xs">
+        <Select aria-label={tr("common.soort")} value={mode} onChange={(e) => setMode(e.target.value)} className="max-w-xs">
           <option value="">{tr("p.onderhoud.alles")}</option>
           <option value="run">{tr("p.onderhoud.beurten")}</option>
           <option value="urgent">{tr("p.onderhoud.spoed_schijf_vol_2")}</option>
@@ -461,7 +461,7 @@ function PolicyDialog({ s, defaults, onClose }: { s: UpkeepScope; defaults: Upke
     <Modal title={tr("p.onderhoud.onderhoud_2", { name: s.name })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         {cluster && (
-          <Select value={mode} onChange={(e) => setMode(e.target.value as UpkeepScope["mode"])}>
+          <Select aria-label={tr("common.modus")} value={mode} onChange={(e) => setMode(e.target.value as UpkeepScope["mode"])}>
             <option value="inherit">{tr("p.onderhoud.zoals_de_omgeving_2")}{s.environment})</option>
             <option value="own">{tr("p.onderhoud.eigen_beleid_2")}</option>
             <option value="off">{tr("p.onderhoud.uit_nooit_vanzelf")}</option>

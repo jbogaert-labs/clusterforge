@@ -275,7 +275,7 @@ function FixOutcomes({ run, o }: { run: FixRun; o: HardeningOverview }) {
       {run.error && <p className="text-red-600">{run.error}</p>}
       {run.outcomes.map((x) => (
         <div key={x.rule} className="flex items-start gap-2">
-          <span className={cx("w-4 shrink-0 text-center font-bold", x.ok ? "text-emerald-600" : "text-red-600")}>{x.ok ? "✓" : "✗"}</span>
+          <span className={cx("w-4 shrink-0 text-center font-bold", x.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600")}>{x.ok ? "✓" : "✗"}</span>
           <span>
             <span className="font-medium">{title.get(x.rule) ?? x.rule}</span>
             {x.changed && x.changed.length > 0 && <span className="block text-xs text-slate-500">{x.changed.join(" · ")}</span>}
@@ -352,7 +352,7 @@ function FixHistory({ o }: { o: HardeningOverview }) {
                       const out = r.outcomes.find((x) => x.rule === id);
                       return (
                         <li key={id}>
-                          <span className={cx(out?.ok ? "text-emerald-600" : "text-red-600")}>{out?.ok ? "✓" : "✗"}</span> {title.get(id) ?? id}
+                          <span className={cx(out?.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600")}>{out?.ok ? "✓" : "✗"}</span> {title.get(id) ?? id}
                           {out?.error && <span className="block text-xs text-red-600">{out.error}</span>}
                         </li>
                       );
@@ -401,7 +401,7 @@ function Checks({
                       <span
                         className={cx(
                           "w-4 shrink-0 text-center font-bold",
-                          x.result === "ok" && "text-emerald-600",
+                          x.result === "ok" && "text-emerald-700 dark:text-emerald-400",
                           x.result === "fout" && "text-red-600",
                           x.result === "nvt" && "text-slate-500 dark:text-slate-400",
                         )}
@@ -502,7 +502,7 @@ function RulesTab({ o }: { o: HardeningOverview }) {
                 </td>
                 <td className={tdClass}>
                   {failing.length === 0 ? (
-                    <span className="text-emerald-600">{checked > 0 ? tr("p.kwetsbaarheden.verharding.nergens") : "–"}</span>
+                    <span className="text-emerald-700 dark:text-emerald-400">{checked > 0 ? tr("p.kwetsbaarheden.verharding.nergens") : "–"}</span>
                   ) : (
                     <span>
                       {failing.length}/{checked}: {failing.map((n) => n.hostname).join(", ")}

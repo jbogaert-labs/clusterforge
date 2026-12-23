@@ -338,7 +338,7 @@ func (s *Server) StartOidcLogin(w http.ResponseWriter, r *http.Request, params g
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: oidcCookie, Value: browser, Path: oidcCookiePath, MaxAge: int(oidcStateTTL.Seconds()),
-		HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, Secure: s.secureCookie(r), SameSite: http.SameSiteLaxMode,
 	})
 	http.Redirect(w, r, prov.AuthorizeURL(oidc.AuthRequest{
 		ClientID: o.ClientID, RedirectURL: redirect, State: state, Nonce: nonce, Verifier: verifier, Reauth: mode == "reauth",
@@ -361,7 +361,7 @@ func (s *Server) OidcCallback(w http.ResponseWriter, r *http.Request, params gen
 	err := s.pool.QueryRow(ctx, `DELETE FROM oidc_login_states WHERE state_hash = $1
 		RETURNING browser_hash, nonce, verifier, mode, return_to, redirect_url, session_id, created_at`,
 		hashBytes(deref(params.State))).Scan(&browserHash, &st.nonce, &st.verifier, &st.mode, &st.returnTo, &st.redirect, &st.sessionID, &st.created)
-	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: oidcCookiePath, MaxAge: -1, HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: oidcCookiePath, MaxAge: -1, HttpOnly: true, Secure: s.secureCookie(r), SameSite: http.SameSiteLaxMode})
 	if errors.Is(err, pgx.ErrNoRows) {
 		oidcFail(w, r, "login", "deze aanmelding is onbekend of al gebruikt; probeer opnieuw")
 		return

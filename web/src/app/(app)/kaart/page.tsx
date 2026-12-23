@@ -371,7 +371,7 @@ function ItemPanel({
             {it.environment && <EnvBadge env={it.environment} />}
             <span className="text-slate-500">
               {it.kind === "guest" ? (it.facts.find((f) => f.label === "Soort")?.value ?? "VM") : kindLabels[it.kind]}
-              {parent && ` op ${parent.name}`}
+              {parent && " " + tr("p.kaart.on_parent", { name: parent.name })}
             </span>
           </div>
         </div>

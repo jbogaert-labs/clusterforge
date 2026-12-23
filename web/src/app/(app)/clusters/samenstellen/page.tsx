@@ -384,7 +384,7 @@ function RoleRow({
         )}
       </div>
       {missing.length > 0 && (
-        <p className="mt-1 text-xs text-amber-600">
+        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
           {tr("p.clusters.samenstellen.vraagt", { recipe: role.recipe })}{" "}{missing.map((n) => needLabel(n)).join(tr("common.en"))}{tr("p.clusters.samenstellen.zet_het_aan_onder_clusterservices")}</p>
       )}
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}

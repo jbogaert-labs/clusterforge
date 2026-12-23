@@ -366,7 +366,7 @@ const bigTones: Record<string, string> = {
 };
 
 export function BigResult({ run }: { run: TestRun }) {
-  const r = run.result ? runResults[run.result] : { label: run.job_status === "queued" ? "WACHT" : "LOOPT", tone: "blue" };
+  const r = run.result ? runResults[run.result] : { label: run.job_status === "queued" ? tr("c.backups.verify.big_waiting") : tr("c.backups.verify.big_running"), tone: "blue" };
   return (
     <span className={cx("inline-flex rounded-md px-4 py-2 text-lg font-semibold tracking-wide", bigTones[r.tone])}>{r.label}</span>
   );

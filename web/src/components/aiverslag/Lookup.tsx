@@ -152,7 +152,7 @@ function LookupBody({ d }: { d: Lookup }) {
         <p className="text-slate-600 dark:text-slate-400">
           {tr("c.aiverslag.lookup.opgevraagd_in_het_netwerk", { n: d.gezien.n ?? 0, aivDate: aivDate(d.gezien.eerst), aivDate2: aivDate(d.gezien.laatst) })}{d.gezien.blok ? tr("c.aiverslag.lookup.geblokkeerd", { count: d.gezien.blok }) : ""}
           {(d.gezien.toestellen ?? []).length > 0
-            ? ` door ${d.gezien.toestellen!.join(", ")}`
+            ? " " + tr("c.aiverslag.lookup.by_devices", { list: d.gezien.toestellen!.join(", ") })
             : ""}
         </p>
       )}

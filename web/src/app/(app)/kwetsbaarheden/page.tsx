@@ -229,7 +229,7 @@ function FindingsTab({ o, isAdmin, initialNode }: { o: SecurityOverview; isAdmin
             <span>
               {list.length} {list.length === 1 ? tr("p.kwetsbaarheden.bevinding") : "bevindingen"}
               {findings.data && list.length < findings.data.length ? tr("p.kwetsbaarheden.van", { length: findings.data.length }) : ""}
-              {grouped && ` in ${groups.length} ${groups.length === 1 ? "pakket" : "pakketten"}`}
+              {grouped && ` in ${tr(groups.length === 1 ? "common.f.one_package" : "common.f.n_packages", { n: groups.length })}`}
             </span>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={grouped} onChange={(e) => setGrouped(e.target.checked)} /> {" "}{tr("p.kwetsbaarheden.per_pakket_samenvoegen")}</label>

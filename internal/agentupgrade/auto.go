@@ -36,7 +36,7 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.AutoRun(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("agents vanzelf bijwerken mislukt", "err", err)
+			s.log.Warn("updating agents automatically failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -83,7 +83,7 @@ func (s *Service) AutoRun(ctx context.Context) error {
 		s.log.Info("agents vanzelf bijwerken", "job", j.ID, "title", j.Title)
 	}
 	for _, why := range skipped {
-		s.log.Debug("agents vanzelf bijwerken overgeslagen", "why", why)
+		s.log.Debug("automatic agent update skipped", "why", why)
 	}
 	if _, ok := err.(*ConflictError); ok {
 		return nil

@@ -324,7 +324,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, p Prepared, ext
 	if err := s.ev.Write(ctx, nil, events.Event{
 		Actor: actor, SubjectType: "node", SubjectID: p.Instance.NodeID.String(), Action: "aiverslag.call_requested", Payload: payload,
 	}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 }
 

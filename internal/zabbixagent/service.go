@@ -118,7 +118,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, n *Node, action
 		e.Payload["hostname"] = n.Hostname
 	}
 	if err := s.ev.Write(ctx, nil, e); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 
@@ -475,7 +475,7 @@ func (s *Service) finished(ctx context.Context, j store.Job) {
 			apply_failures = 0 WHERE node_id = $1`, n.NodeID, n.Config(set).Hash())
 	}
 	if err != nil {
-		s.log.Warn("annuleren van Zabbix-agent toepassen onthouden mislukt", "node", n.Hostname, "err", err)
+		s.log.Warn("recording the cancellation of the Zabbix agent apply failed", "node", n.Hostname, "err", err)
 	}
 }
 
@@ -596,7 +596,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("Zabbix-agent-ronde mislukt", "err", err)
+			s.log.Warn("Zabbix agent round failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -627,7 +627,7 @@ func (s *Service) Tick(ctx context.Context) error {
 	if now.Sub(s.lastProxy) >= ProxyEvery {
 		s.lastProxy = now
 		if err := s.assignProxies(ctx, set, nodes); err != nil {
-			s.log.Warn("Zabbix-proxytoewijzing mislukt", "err", err)
+			s.log.Warn("Zabbix proxy assignment failed", "err", err)
 		}
 	}
 	busy := 0
@@ -661,7 +661,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			}
 		}
 		if _, err := s.Apply(ctx, events.System(), n.NodeID); err != nil {
-			s.log.Warn("Zabbix-agent automatisch toepassen mislukt", "node", n.Hostname, "err", err)
+			s.log.Warn("applying the Zabbix agent automatically failed", "node", n.Hostname, "err", err)
 			continue
 		}
 		busy++
@@ -707,7 +707,7 @@ func (s *Service) assignProxies(ctx context.Context, set Settings, nodes []Node)
 		if err := api.SetProxy(ctx, id, p.ID); err != nil {
 			return err
 		}
-		s.log.Info("Zabbix-host naar proxy verplaatst", "host", names[id], "proxy", p.Name)
+		s.log.Info("Zabbix host moved to proxy", "host", names[id], "proxy", p.Name)
 		if s.ev == nil {
 			continue
 		}

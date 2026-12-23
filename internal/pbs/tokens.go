@@ -88,7 +88,7 @@ func (s *Service) CreateToken(ctx context.Context, actor events.Actor, id uuid.U
 		Actor: actor, SubjectType: "node", SubjectID: id.String(), Action: "pbs.token_created",
 		Payload: map[string]any{"token": full, "regenerate": t.Regenerate, "expire": t.Expire},
 	}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 	return CreatedToken{FullTokenID: full, Value: firstNonEmpty(out.Value, out.Secret)}, nil
 }

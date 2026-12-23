@@ -165,7 +165,7 @@ func (s *Service) Link(ctx context.Context, actor events.Actor, id uuid.UUID, in
 		Actor: actor, SubjectType: "node", SubjectID: id.String(), Action: "pbs.linked",
 		Payload: map[string]any{"link": json.RawMessage(shown), "job_id": j.ID.String()},
 	}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 	return j, nil
 }

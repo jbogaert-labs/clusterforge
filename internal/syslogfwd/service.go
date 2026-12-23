@@ -226,7 +226,7 @@ func (s *Service) Loop(ctx context.Context) {
 		case <-t.C:
 		}
 		if _, err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("logboek naar syslog sturen", "err", err)
+			s.log.Warn("sending the audit log to syslog", "err", err)
 		}
 	}
 }

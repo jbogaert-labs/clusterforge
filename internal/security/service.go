@@ -107,7 +107,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, subjectType, su
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: subjectType, SubjectID: subjectID, ClusterID: cluster,
 		Action: action, Payload: payload}); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 
@@ -118,7 +118,7 @@ func (s *Service) Loop(ctx context.Context) {
 	s.base = ctx
 	s.mu.Unlock()
 	if err := s.failStaleRuns(ctx); err != nil && ctx.Err() == nil {
-		s.log.Warn("oude scans afsluiten mislukt", "err", err)
+		s.log.Warn("closing old scans failed", "err", err)
 	}
 	select {
 	case <-ctx.Done():
@@ -129,7 +129,7 @@ func (s *Service) Loop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("beveiligingsronde mislukt", "err", err)
+			s.log.Warn("security round failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -204,7 +204,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			return err
 		}
 		if err != nil {
-			s.log.Warn("CISA KEV ophalen mislukt", "err", err)
+			s.log.Warn("fetching CISA KEV failed", "err", err)
 		} else if n >= 0 {
 			changed = true
 		}
@@ -219,7 +219,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			return err
 		}
 		if err != nil {
-			s.log.Warn("Debian Security Tracker ophalen mislukt", "err", err)
+			s.log.Warn("fetching the Debian Security Tracker failed", "err", err)
 		} else if n >= 0 {
 			changed = true
 		}
@@ -239,7 +239,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			continue
 		}
 		if err := s.harden(ctx, n); err != nil {
-			s.log.Debug("verharding uitlezen mislukt", "node", n.Hostname, "err", err)
+			s.log.Debug("reading hardening failed", "node", n.Hostname, "err", err)
 		}
 	}
 	for _, n := range nodes {
@@ -256,7 +256,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			}
 		}
 		if err := s.collect(ctx, n); err != nil {
-			s.log.Debug("pakketlijst ophalen mislukt", "node", n.Hostname, "err", err)
+			s.log.Debug("fetching the package list failed", "node", n.Hostname, "err", err)
 			continue
 		}
 		if !changed {
@@ -276,13 +276,13 @@ func (s *Service) Tick(ctx context.Context) error {
 		}
 	}
 	if err := s.scheduleScans(ctx); err != nil {
-		s.log.Warn("geplande scans starten mislukt", "err", err)
+		s.log.Warn("starting scheduled scans failed", "err", err)
 	}
 	if err := s.tickTools(ctx, nodes); err != nil {
-		s.log.Warn("tools bijwerken mislukt", "err", err)
+		s.log.Warn("updating tools failed", "err", err)
 	}
 	if err := s.checkContracts(ctx, nodes); err != nil {
-		s.log.Warn("clustercontract nakijken mislukt", "err", err)
+		s.log.Warn("checking the cluster contract failed", "err", err)
 	}
 	_, err = s.pool.Exec(ctx, `UPDATE security_findings SET status = 'open', accepted_until = NULL
 WHERE status = 'aanvaard' AND accepted_until IS NOT NULL AND accepted_until < $1`, now)

@@ -758,7 +758,7 @@ func (s *Service) listEvent(ctx context.Context, actor events.Actor, l List, act
 	payload["list"], payload["name"] = l.Slug, l.Name
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "crowdsec", SubjectID: "list:" + l.Slug,
 		Action: action, Payload: payload}); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }
 

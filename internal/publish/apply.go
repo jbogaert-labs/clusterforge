@@ -1622,11 +1622,11 @@ func (s *Service) rollback(ctx context.Context, step *jobs.Step, st Settings, no
 // remember werkt publish_hosts bij na een geslaagde wijziging.
 func (s *Service) remember(ctx context.Context, j *jobs.Job, st Settings, node nodeRow, a Action, hostID int, created bool, ph *PlannedHost, ak akCreated) error {
 	if err := s.recordChange(ctx, j, a, hostID, created, ph); err != nil {
-		s.log.Warn("publicatie: wijziging niet onthouden", "host", hostID, "err", err)
+		s.log.Warn("publishing: change not recorded", "host", hostID, "err", err)
 	}
 	if ph.Owner != nil {
 		if err := s.saveOwner(ctx, ph.Domain, *ph.Owner, j.RequestedBy); err != nil {
-			s.log.Warn("publicatie: eigenaar niet onthouden", "domain", ph.Domain, "err", err)
+			s.log.Warn("publishing: owner not recorded", "domain", ph.Domain, "err", err)
 		}
 	}
 	if ph.Delete {

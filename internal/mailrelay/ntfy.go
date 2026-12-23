@@ -292,7 +292,7 @@ func (s *Service) relays(ctx context.Context) ([]relay, error) {
 		}
 		sec, err := s.Specs.OpenSecrets(ctx, x.id, []string{"ntfy_token"})
 		if err != nil {
-			s.log.Warn("ntfy-token lezen", "cluster", x.name, "err", err)
+			s.log.Warn("reading the ntfy token", "cluster", x.name, "err", err)
 			continue
 		}
 		out = append(out, relay{cluster: x.id, name: x.name, info: info, secret: sec["ntfy_token"]})
@@ -411,7 +411,7 @@ func (s *Service) WatchEnv(ctx context.Context) {
 		}
 		for _, r := range res {
 			if r.State == "nieuw" {
-				s.log.Info("ntfy-gegevens gezet", "cluster", r.Cluster, "node", r.Hostname, "app", r.App)
+				s.log.Info("ntfy credentials set", "cluster", r.Cluster, "node", r.Hostname, "app", r.App)
 			}
 		}
 		t.Reset(15 * time.Minute)

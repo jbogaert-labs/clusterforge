@@ -88,7 +88,7 @@ func (s *Service) backupNode(ctx context.Context, id uuid.UUID, reason string) (
 		return "", err
 	}
 	if err := s.q.PruneOpnsenseBackups(ctx, store.PruneOpnsenseBackupsParams{NodeID: id, Limit: KeepBackups}); err != nil {
-		s.log.Warn("oude OPNsense-back-ups opruimen mislukt", "err", err)
+		s.log.Warn("cleaning up old OPNsense backups failed", "err", err)
 	}
 	return "nieuw", nil
 }
@@ -224,7 +224,7 @@ func (s *Service) dailyBackups(ctx context.Context) {
 	}
 	fws, err := s.Firewalls(ctx)
 	if err != nil {
-		s.log.Warn("OPNsense-back-ups: firewalls lezen mislukt", "err", err)
+		s.log.Warn("OPNsense backups: reading firewalls failed", "err", err)
 		return
 	}
 	for _, f := range fws {
@@ -236,7 +236,7 @@ func (s *Service) dailyBackups(ctx context.Context) {
 			continue
 		}
 		if _, err := s.backupNode(ctx, f.NodeID, "dagelijks"); err != nil {
-			s.log.Warn("OPNsense-back-up mislukt", "firewall", f.Hostname, "err", err)
+			s.log.Warn("OPNsense backup failed", "firewall", f.Hostname, "err", err)
 		}
 	}
 }

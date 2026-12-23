@@ -74,7 +74,7 @@ func (m *ReadOnlyMonitor) OnWritable(f func(context.Context)) {
 func (m *ReadOnlyMonitor) MarkReadOnly() {
 	if m != nil && !m.ro.Swap(true) {
 		m.since.Store(time.Now().Unix())
-		m.log.Warn("database laat alleen lezen toe: ClusterForge weigert wijzigingen tot de primary terug is")
+		m.log.Warn("database is read-only: ClusterForge refuses changes until the primary is back")
 	}
 }
 
@@ -105,7 +105,7 @@ func (m *ReadOnlyMonitor) Check(parent context.Context) {
 		return
 	}
 	if m.ro.Swap(false) {
-		m.log.Info("database kan weer schrijven: ClusterForge neemt wijzigingen weer aan", "na", time.Since(time.Unix(m.since.Load(), 0)).Round(time.Second).String())
+		m.log.Info("database can write again: ClusterForge accepts changes again", "na", time.Since(time.Unix(m.since.Load(), 0)).Round(time.Second).String())
 		m.mu.Lock()
 		fs := append([]func(context.Context){}, m.onWritable...)
 		m.mu.Unlock()

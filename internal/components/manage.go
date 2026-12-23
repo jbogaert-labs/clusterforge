@@ -908,6 +908,6 @@ func (s *Service) autoReinitEvent(ctx context.Context, j *jobs.Job, comp store.C
 	if err := s.ev.Write(ctx, s.q, events.Event{
 		Actor: events.System(), SubjectType: "node", SubjectID: n.NodeID.String(), ClusterID: &comp.ClusterID, Action: action, Payload: p,
 	}); err != nil {
-		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+		s.log.Warn("writing an event failed", "action", action, "err", err)
 	}
 }

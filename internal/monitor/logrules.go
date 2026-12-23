@@ -295,7 +295,7 @@ func (s *Service) RunLogCollector(ctx context.Context) {
 		t := time.NewTicker(LogCollectEvery)
 		for ctx.Err() == nil {
 			if _, err := s.CollectLogs(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.log.Warn("logs verzamelen mislukt", "err", err)
+				s.log.Warn("collecting logs failed", "err", err)
 			}
 			select {
 			case <-ctx.Done():

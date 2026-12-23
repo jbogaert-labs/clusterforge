@@ -68,7 +68,7 @@ func (b *Bus) noteProtocol(nodeID uuid.UUID, p int) {
 		return
 	}
 	msg := protocol.TooOldMessage(p, want)
-	b.log.Warn("agent te oud, geweigerd", "node", nodeID, "protocol", p, "min", want)
+	b.log.Warn("agent too old, refused", "node", nodeID, "protocol", p, "min", want)
 	if b.ev == nil {
 		return
 	}
@@ -84,7 +84,7 @@ func (b *Bus) noteProtocol(nodeID uuid.UUID, p int) {
 			e.Payload["hostname"] = n.Node.Hostname
 		}
 		if err := b.ev.Write(ctx, nil, e); err != nil {
-			b.log.Warn("event schrijven mislukt", "err", err)
+			b.log.Warn("writing an event failed", "err", err)
 		}
 	}()
 }

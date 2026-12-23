@@ -422,7 +422,7 @@ func (s *Service) collectDiscovery(ctx context.Context, cfg *engConfig, now time
 				wait = time.Minute
 			}
 			s.retryWithin(itemRef{j.h.id, lldDueKey(j.r.ID)}, now, wait)
-			s.log.Debug("monitoring: ontdekking mislukt", "rule", j.r.Key, "host", j.h.name, "err", err)
+			s.log.Debug("monitoring: discovery failed", "rule", j.r.Key, "host", j.h.name, "err", err)
 		}
 		_, _ = s.pool.Exec(ctx, `INSERT INTO mon_discovery_state (rule_id, host_id, ran_at, error, entities) VALUES ($1, $2, $3, $4, $5)
 			ON CONFLICT (rule_id, host_id) DO UPDATE SET ran_at = $3, error = $4, entities = CASE WHEN $4 = '' THEN $5 ELSE mon_discovery_state.entities END`,

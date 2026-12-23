@@ -155,7 +155,7 @@ func (s *Service) CheckStandbys(ctx context.Context) error {
 	// server draait er, dus zijn image is wat er draait.
 	if len(vip) != 1 || !imageRe.MatchString(vip[0].r.Image) {
 		if len(vip) != 1 {
-			s.log.Info("standby-images: geen eenduidige VIP-node; niets gelijkgezet", "vip_nodes", len(vip))
+			s.log.Info("standby images: no single VIP node; nothing aligned", "vip_nodes", len(vip))
 		}
 		return nil
 	}
@@ -164,7 +164,7 @@ func (s *Service) CheckStandbys(ctx context.Context) error {
 	// VIP first runs the older version; the others keep the newer one.
 	behind := slices.DeleteFunc(lagging(want, all), func(x standbyImage) bool {
 		if olderImage(want, x.Image) {
-			s.log.Warn("standby-image is nieuwer dan dat van de VIP-node; niet teruggezet", "node", x.Hostname, "standby", x.Image, "vip", want)
+			s.log.Warn("standby image is newer than that of the VIP node; not set back", "node", x.Hostname, "standby", x.Image, "vip", want)
 			return true
 		}
 		return false
@@ -174,12 +174,12 @@ func (s *Service) CheckStandbys(ctx context.Context) error {
 	}
 	if s.pool != nil {
 		if err := s.busy(ctx); err != nil {
-			s.log.Info("standby-images: bijwerken of verhuizen loopt; die zet de images zelf", "err", err)
+			s.log.Info("standby images: an update or move is running; it sets the images itself", "err", err)
 			return nil
 		}
 	}
 	for _, x := range behind {
-		s.log.Info("standby-image gelijkzetten met de VIP-node", "node", x.Hostname, "van", x.Image, "naar", want)
+		s.log.Info("aligning the standby image with the VIP node", "node", x.Hostname, "from", x.Image, "to", want)
 		s.alignImage(ctx, cluster, x.NodeID, x.Hostname, x.Image, want)
 	}
 	return nil
@@ -299,7 +299,7 @@ func (s *Service) write(ctx context.Context, cluster uuid.UUID, action string, p
 	if err := s.ev.Write(context.WithoutCancel(ctx), nil, events.Event{
 		Actor: events.System(), SubjectType: "node", SubjectID: fmt.Sprint(payload["node_id"]), ClusterID: &cluster, Action: action, Payload: payload,
 	}); err != nil {
-		s.log.Warn("logboek schrijven mislukt", "err", err)
+		s.log.Warn("writing the audit log failed", "err", err)
 	}
 }
 

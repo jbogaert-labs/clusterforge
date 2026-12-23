@@ -245,7 +245,7 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 		r := newReceiver(p)
 		if err := r.listen(ctx, opt.SyslogAddr); err != nil {
 			// Without syslog the checks still run.
-			log.Warn("monproxy: syslog niet gestart", "err", err)
+			log.Warn("monproxy: syslog not started", "err", err)
 		} else {
 			p.syslog = r
 		}
@@ -260,7 +260,7 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 			go maintainSenderTLS(ctx, nc, opt.Name, opt.StateDir, tlsc, log)
 		}
 		if _, err := listenSender(ctx, opt.SenderAddr, natsHandIn(nc, opt.Name), st, tlsc); err != nil {
-			log.Warn("monproxy: sender-ontvanger niet gestart", "err", err)
+			log.Warn("monproxy: sender receiver not started", "err", err)
 		} else {
 			p.sender = st
 		}
@@ -268,12 +268,12 @@ func Run(ctx context.Context, opt Options, log *slog.Logger) error {
 	if opt.SNMPTrapAddr != "" {
 		st := &trapStats{}
 		if _, err := listenSNMPTraps(ctx, opt.SNMPTrapAddr, opt.SNMPTrapCommunities, natsHandIn(nc, opt.Name), st); err != nil {
-			log.Warn("monproxy: SNMP-trapontvanger niet gestart", "err", err)
+			log.Warn("monproxy: SNMP trap receiver not started", "err", err)
 		} else {
 			p.traps = st
 		}
 	}
-	log.Info("monproxy gestart", "own_key", keyMode, "syslog", opt.SyslogAddr, "sender", opt.SenderAddr, "snmptrap", opt.SNMPTrapAddr, "name", opt.Name, "nats", opt.NATSURL, "logs", opt.LogsURL)
+	log.Info("monproxy started", "own_key", keyMode, "syslog", opt.SyslogAddr, "sender", opt.SenderAddr, "snmptrap", opt.SNMPTrapAddr, "name", opt.Name, "nats", opt.NATSURL, "logs", opt.LogsURL)
 	t := time.NewTicker(monitor.HelloEvery)
 	defer t.Stop()
 	for {
@@ -317,7 +317,7 @@ func (p *Proxy) hello(ctx context.Context, nc *nats.Conn) {
 	h.Stats.MetricsDisk = p.diskStats(ctx, p.opt.VMURL, "vm")
 	data, _ := json.Marshal(h)
 	if err := nc.Publish(monitor.SubjectProxyHello(p.opt.Name), data); err != nil {
-		p.log.Warn("monproxy: hello mislukt", "err", err)
+		p.log.Warn("monproxy: hello failed", "err", err)
 	}
 }
 

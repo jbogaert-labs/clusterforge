@@ -983,7 +983,7 @@ func (s *Service) AutoLoop(ctx context.Context) {
 func (s *Service) RunAuto(ctx context.Context) {
 	cs, err := s.Clusters(ctx)
 	if err != nil {
-		s.log.Warn("automatisch OPNsense-beheer: clusters lezen mislukt", "err", err)
+		s.log.Warn("automatic OPNsense management: reading clusters failed", "err", err)
 		return
 	}
 	for _, c := range cs {

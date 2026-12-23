@@ -437,7 +437,7 @@ func (s *Service) Loop(ctx context.Context) {
 func (s *Service) Refresh(ctx context.Context) {
 	hosts, err := s.Hosts(ctx)
 	if err != nil {
-		s.log.Warn("Docker-nodes lezen mislukt", "err", err)
+		s.log.Warn("reading Docker nodes failed", "err", err)
 		return
 	}
 	var wg sync.WaitGroup
@@ -458,7 +458,7 @@ func (s *Service) Refresh(ctx context.Context) {
 			}
 			data, _ := json.Marshal(sum)
 			if err := s.q.UpsertDockerHost(ctx, store.UpsertDockerHostParams{NodeID: h.NodeID, Summary: data, Error: msg}); err != nil {
-				s.log.Warn("Docker-samenvatting bewaren mislukt", "node", h.Hostname, "err", err)
+				s.log.Warn("saving the Docker summary failed", "node", h.Hostname, "err", err)
 			}
 		}(h)
 	}

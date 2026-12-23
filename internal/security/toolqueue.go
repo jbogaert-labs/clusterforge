@@ -74,7 +74,7 @@ WHERE tool_queue.started_at IS NULL`, n.NodeID, tool, action, user); err != nil 
 	}
 	s.event(ctx, actor, "node", n.NodeID.String(), n.ClusterID, "security.tool_queued", map[string]any{"hostname": n.Hostname, "tool": tool, "action": action})
 	if err := s.dispatchTools(ctx); err != nil {
-		s.log.Warn("wachtrij van de tools", "err", err)
+		s.log.Warn("tools queue", "err", err)
 	}
 	return nil
 }
@@ -320,7 +320,7 @@ func (s *Service) dispatchTools(ctx context.Context) error {
 			// Telt bij de volgende ronde als lopend.
 			_, _ = s.pool.Exec(ctx, `UPDATE tool_queue SET started_at = now() WHERE node_id = $1 AND tool = $2`, r.node, r.tool)
 		case err != nil:
-			s.log.Warn("tool uit de wachtrij starten mislukt", "node", r.hostname, "tool", r.tool, "action", r.action, "err", err)
+			s.log.Warn("starting a queued tool failed", "node", r.hostname, "tool", r.tool, "action", r.action, "err", err)
 			_, _ = s.pool.Exec(ctx, `DELETE FROM tool_queue WHERE node_id = $1 AND tool = $2`, r.node, r.tool)
 			s.event(ctx, events.System(), "node", r.node.String(), r.cluster, "security.tool_failed", map[string]any{"hostname": r.hostname, "tool": r.tool, "action": r.action, "error": err.Error()})
 		default:

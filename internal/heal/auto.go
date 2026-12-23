@@ -131,11 +131,11 @@ func (s *Service) AutoRun(ctx context.Context) error {
 		switch {
 		case errors.As(err, &ce):
 			// Er loopt al een taak op het cluster; de volgende ronde weer.
-			s.log.Info("zelfherstel: vanzelf herstellen wacht", "cluster", r.ClusterName, "reden", ce.Msg)
+			s.log.Info("self-healing: automatic recovery waiting", "cluster", r.ClusterName, "reason", ce.Msg)
 		case err != nil:
 			errs = append(errs, err)
 		default:
-			s.log.Info("zelfherstel: vanzelf herstellen gestart", "cluster", r.ClusterName, "engine", r.Engine)
+			s.log.Info("self-healing: automatic recovery started", "cluster", r.ClusterName, "engine", r.Engine)
 		}
 	}
 	return errors.Join(errs...)
@@ -177,7 +177,7 @@ func (s *Service) autoPause(ctx context.Context, r Report) (bool, error) {
 	if err != nil || n == 0 {
 		return true, err
 	}
-	s.log.Warn("zelfherstel: vanzelf herstellen gepauzeerd", "cluster", r.ClusterName, "reden", reason)
+	s.log.Warn("zelfherstel: vanzelf herstellen gepauzeerd", "cluster", r.ClusterName, "reason", reason)
 	return true, s.ev.Write(ctx, nil, events.Event{
 		Actor: events.System(), SubjectType: "cluster", SubjectID: r.ClusterID.String(), ClusterID: r.ClusterID,
 		Action: "cluster.heal_auto_paused", Payload: map[string]any{"name": r.ClusterName, "reason": reason, "job_id": runs[0].ID},

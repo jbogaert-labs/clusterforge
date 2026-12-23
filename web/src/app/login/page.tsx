@@ -1,5 +1,6 @@
 "use client";
 
+import { logoURL, useBranding } from "@/lib/branding";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -106,7 +107,7 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <title>{`${t("login.title")} · ClusterForge`}</title>
-      <div className="w-full max-w-sm">
+      <div className="cf-panel cf-login w-full max-w-sm">
         <div className="mb-8 text-center">
           <Logo />
           <h1 className="mt-3 text-xl font-semibold">{t("login.heading")}</h1>
@@ -249,6 +250,12 @@ export default function LoginPage() {
 }
 
 function Logo() {
+  // The logo of the house style, when there is one.
+  const src = logoURL(useBranding().data);
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element -- static export, served by the server itself
+    return <img src={src} alt="" className="mx-auto h-16 w-auto max-w-56 object-contain" />;
+  }
   return (
     <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 text-white">
       <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>

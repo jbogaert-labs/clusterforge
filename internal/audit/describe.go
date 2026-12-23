@@ -1319,6 +1319,20 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Nieuwe release van ClusterForge beschikbaar: " + or(str(p, "tag"), "?") + " (nu " + or(str(p, "from_version"), "?") + ")"
 	case "about.settings_changed":
 		return "Instellingen van Over & updates gewijzigd (release-URL " + or(str(p, "release_url"), "leeg") + ")"
+	case "branding.changed":
+		switch w := str(p, "what"); {
+		case p["reset"] == true && w == "accent":
+			return "Accentkleur van de huisstijl teruggezet naar de standaard"
+		case p["reset"] == true && w == "logo":
+			return "Logo van de huisstijl verwijderd"
+		case p["reset"] == true && w == "background":
+			return "Achtergrond van de huisstijl verwijderd"
+		case w == "logo":
+			return "Nieuw logo voor de huisstijl (" + or(str(p, "type"), "?") + ")"
+		case w == "background":
+			return "Nieuwe achtergrond voor de huisstijl (" + or(str(p, "type"), "?") + ")"
+		}
+		return "Huisstijl gewijzigd: accentkleur " + or(str(p, "accent"), "standaard")
 	case "crashreport.settings_changed":
 		if b, ok := p["enabled"].(bool); ok && !b {
 			return "Crashreporter uitgezet"

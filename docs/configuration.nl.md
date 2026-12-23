@@ -33,3 +33,15 @@ Instellingen → Plugins zet functies aan en uit. Een plugin die uit staat, draa
 ## Taal
 
 Instellingen → Taal: elke gebruiker kiest zijn eigen taal; beheerders kiezen de standaard voor de installatie en de loginpagina.
+
+## Huisstijl
+
+Instellingen → Huisstijl (beheerders): een accentkleur, een logo en een achtergrond voor iedereen, ook op de aanmeldpagina. Zonder keuze ziet ClusterForge eruit zoals altijd, ook na een update.
+
+- **Accentkleur**: kies ze met de kleurkiezer of typ ze als `#rrggbb`; de pagina toont ze meteen en *Bewaren* houdt ze bij. Tekst op een knop wordt bijna zwart of wit volgens de WCAG-luminantie (grens 0,179). Links, randen en focusringen worden in de lichte modus donkerder en in de donkere modus lichter tot ze een contrast van minstens 4,5:1 hebben, zodat elke kleur leesbaar blijft.
+- **Logo**: in de bovenbalk, het menu en op de aanmeldpagina.
+- **Achtergrond**: vult het scherm; de inhoud staat op een paneel in de kleur van het thema (90% dekkend, 12 px vervaging) en de bovenbalk is 82% dekkend. Met een schakelaar zet je ze uit zonder de foto te verliezen.
+- **Uploads**: PNG, JPEG of WebP, tot 1 MB voor het logo en 5 MB voor de achtergrond. De server controleert het type aan de eerste bytes en weigert al de rest, ook SVG, want daar kan script in zitten.
+- Alles staat in de database, zodat elke node van een ClusterForge-cluster hetzelfde toont en een back-up het meeneemt. Elk onderdeel heeft een eigen knop om terug te gaan naar de standaard; elke wijziging staat in het logboek.
+
+Licht, donker of zoals het systeem blijft de keuze van elke gebruiker zelf, bij Instellingen → Weergave.

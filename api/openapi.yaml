@@ -5337,6 +5337,82 @@ paths:
               schema: { $ref: "#/components/schemas/AboutStatus" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /branding:
+    get:
+      operationId: getBranding
+      summary: The house style (accent colour, logo, background) - public, the sign-in page uses it too
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Branding" }
+    put:
+      operationId: putBranding
+      summary: Set the accent colour and switch the background on or off (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrandingSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Branding" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /branding/palette:
+    get:
+      operationId: getBrandingPalette
+      summary: The shades for an accent colour, to preview it before saving (admin)
+      parameters:
+        - { name: accent, in: query, required: true, schema: { type: string }, description: "#rrggbb" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandingPalette" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /branding/{part}:
+    parameters:
+      - { name: part, in: path, required: true, schema: { type: string, enum: [accent, logo, background] } }
+    put:
+      operationId: uploadBrandingImage
+      summary: "Upload the logo (up to 1 MB) or the background (up to 5 MB): PNG, JPEG or WebP, checked by its first bytes; SVG is refused (admin). The images themselves are served at /branding/logo and /branding/background."
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Branding" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: resetBranding
+      summary: Put the accent colour, the logo or the background back to the default (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Branding" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /crash-reports:
     get:
       operationId: getCrashReports
@@ -20679,6 +20755,32 @@ components:
         coffee_url: { type: string }
         prereleases: { type: boolean }
         updated_at: { type: string, format: date-time }
+    Branding:
+      type: object
+      required: [accent, palette, logo, background, background_on, version]
+      properties:
+        accent: { type: string, nullable: true, description: "#rrggbb, or null for the default colour" }
+        palette: { allOf: [{ $ref: "#/components/schemas/BrandingPalette" }], nullable: true }
+        logo: { type: boolean, description: A logo is uploaded }
+        background: { type: boolean, description: A background is uploaded (shown only when background_on) }
+        background_on: { type: boolean }
+        version: { type: string, description: Changes with every change; add it to the image addresses }
+        updated_at: { type: string, format: date-time, nullable: true }
+    BrandingSettings:
+      type: object
+      required: [accent, background_on]
+      properties:
+        accent: { type: string, description: "#rrggbb; empty = the default colour" }
+        background_on: { type: boolean }
+    BrandingPalette:
+      type: object
+      required: [accent, on_accent, accent_hover, light, dark]
+      properties:
+        accent: { type: string }
+        on_accent: { type: string, description: Text on the accent colour, near black or white by WCAG luminance }
+        accent_hover: { type: string }
+        light: { type: object, additionalProperties: { type: string }, description: "Shades 50-950 and selection for light mode; 500-700 have a contrast of at least 4.5:1" }
+        dark: { type: object, additionalProperties: { type: string }, description: "Shades for dark mode; 300-700 have a contrast of at least 4.5:1" }
     AboutRelease:
       type: object
       required: [tag, name, notes, url, published_at, prerelease, branch, newer]

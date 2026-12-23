@@ -30,10 +30,11 @@ import { AuthentikLinkCard } from "@/components/settings/AuthentikLinkCard";
 import { AccountsCard } from "@/components/settings/AccountsCard";
 import { PluginsCard } from "@/components/settings/PluginsCard";
 import { LanguageCard } from "@/components/settings/LanguageCard";
+import { BrandingCard } from "@/components/settings/BrandingCard";
 import { usePluginOff } from "@/lib/plugins";
 import { tr } from "@/lib/tr";
 
-const sections: { id: string; label: string }[] = [
+const sections: { id: string; label: string; admin?: boolean }[] = [
   { id: "tweestap", label: tr("p.instellingen.tweestapsverificatie") },
   { id: "prod-2fa", label: tr("p.instellingen.prodacties") },
   { id: "authentik", label: tr("p.instellingen.inloggen_via_authentik") },
@@ -43,6 +44,7 @@ const sections: { id: string; label: string }[] = [
   { id: "sessies", label: tr("common.sessies") },
   { id: "taal", label: tr("p.instellingen.taal_language") },
   { id: "weergave", label: tr("p.instellingen.weergave") },
+  { id: "huisstijl", label: tr("p.instellingen.huisstijl"), admin: true },
   { id: "assistent", label: tr("common.assistent") },
   { id: "documentatie-github", label: tr("p.instellingen.documentatie_naar_github") },
   { id: "plugins", label: tr("p.instellingen.plugins") },
@@ -62,7 +64,7 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <PageHeader title={tr("common.instellingen")} description={tr("p.instellingen.je_eigen_account_bovenaan_daaronder")} />
       <nav aria-label={tr("p.instellingen.onderdelen")} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        {sections.map((s) => (
+        {sections.filter((s) => isAdmin || !s.admin).map((s) => (
           <a key={s.id} href={`#${s.id}`} onClick={(e) => openTileOf(e, s.id)} className="text-brand-700 hover:underline dark:text-sky-300">
             {s.label}
           </a>
@@ -128,6 +130,13 @@ export default function SettingsPage() {
             <AppearanceCard />
           </div>
         </Tile>
+        {isAdmin && (
+          <Tile wide>
+            <div id="huisstijl" className="scroll-mt-20">
+              <BrandingCard />
+            </div>
+          </Tile>
+        )}
         <Tile>
           <div id="assistent" className="scroll-mt-20">
             <AssistantSettingsCard isAdmin={isAdmin} />

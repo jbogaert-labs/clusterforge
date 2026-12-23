@@ -199,7 +199,7 @@ func TestDatabaseConsoleGalera(t *testing.T) {
 
 	// Schrijven: nc1 voert uit, nc2 en nc3 bevestigen dezelfde transactie,
 	// en het logboek kent de query.
-	v = runConsole(t, c, with("sql", "UPDATE oc_users SET displayname = 'Morgans WHERE uid = 'morgan'", "write", true))
+	v = runConsole(t, c, with("sql", "UPDATE oc_users SET displayname = 'Morgan' WHERE uid = 'morgan'", "write", true))
 	if v.State != "done" || v.Results[0].Affected != 2 {
 		t.Fatalf("schrijven: %+v", v)
 	}

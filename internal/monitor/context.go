@@ -78,6 +78,8 @@ type evalRound struct {
 	mutes   muteSet
 	open    map[problemKey]openProblem
 	seen    map[problemKey]bool
+	// closed: problems closed while their trigger still fired.
+	closed  map[problemKey]bool
 	pending []pendingOpen
 	// jobs: running job title per node and per cluster.
 	jobs map[uuid.UUID]string
@@ -301,12 +303,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 			continue
 		}
 		if !isOpen {
-			s.eng.mu.Lock()
-			wasClosed := s.eng.closed[k]
-			if !fired {
-				delete(s.eng.closed, k)
-			}
-			s.eng.mu.Unlock()
+			wasClosed := r.closed[k]
 			if wasClosed && !fired {
 				s.clearClosed(ctx, k)
 			}
@@ -341,10 +338,12 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		}
 		// Open and unchanged for too long: close it, with the reason.
 		if r.set.AutocloseDays > 0 && now.Sub(p.valueChanged) > time.Duration(r.set.AutocloseDays)*24*time.Hour {
+			if err := markClosed(ctx, s.pool, k); err != nil {
+				return err
+			}
 			if err := s.closeProblem(ctx, p, h, fmt.Sprintf("vanzelf gesloten na %d dagen zonder verandering", r.set.AutocloseDays)); err != nil {
 				return err
 			}
-			s.markClosed(ctx, k)
 			continue
 		}
 		// Suppressed by a job, maintenance or a quiet window that is over,

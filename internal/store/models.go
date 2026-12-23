@@ -2091,6 +2091,25 @@ type MonDiscoveryState struct {
 	Entities int32
 }
 
+type MonGroup struct {
+	TriggerID uuid.UUID
+	Key       string
+	Name      string
+	Severity  int16
+	ClusterID *uuid.UUID
+	OpenedAt  time.Time
+}
+
+type MonGroupRun struct {
+	TriggerID    uuid.UUID
+	ActionID     uuid.UUID
+	Step         int32
+	LastSent     *time.Time
+	SentChannels []string
+	SentAll      bool
+	StartedAt    time.Time
+}
+
 type MonHost struct {
 	ID            uuid.UUID
 	NodeID        *uuid.UUID
@@ -2399,19 +2418,21 @@ type MonSshHostKey struct {
 }
 
 type MonSubnetFound struct {
-	ID        uuid.UUID
-	RuleID    uuid.UUID
-	Ip        string
-	Dns       string
-	Icmp      bool
-	Ports     []int32
-	SnmpName  string
-	SnmpDescr string
-	SnmpOid   string
-	FirstSeen time.Time
-	LastSeen  time.Time
-	Up        bool
-	HostID    *uuid.UUID
+	ID             uuid.UUID
+	RuleID         uuid.UUID
+	Ip             string
+	Dns            string
+	Icmp           bool
+	Ports          []int32
+	SnmpName       string
+	SnmpDescr      string
+	SnmpOid        string
+	FirstSeen      time.Time
+	LastSeen       time.Time
+	Up             bool
+	HostID         *uuid.UUID
+	HostCreated    bool
+	DisabledByRule bool
 }
 
 type MonSubnetRule struct {
@@ -3865,4 +3886,39 @@ type ZfsHostTuning struct {
 	DnodeLimitPercent int32
 	UpdatedBy         *uuid.UUID
 	UpdatedAt         time.Time
+}
+
+type ZoneoptChange struct {
+	ID           uuid.UUID
+	Provider     string
+	Zone         string
+	Item         string
+	CurrentValue string
+	NewValue     string
+	Before       []byte
+	After        []byte
+	AppliedAt    time.Time
+	AppliedBy    *uuid.UUID
+	VerifyState  string
+	VerifyDetail []string
+	VerifiedAt   *time.Time
+	RevertedAt   *time.Time
+	RevertedBy   *uuid.UUID
+}
+
+type ZoneoptSetting struct {
+	ID          bool
+	Provider    string
+	Zone        string
+	TokenEnc    []byte
+	TokenKeyID  string
+	ZoneID      string
+	CaaIssuers  []string
+	DmarcReport string
+	Scan        []byte
+	ScanZone    string
+	ScanError   string
+	ScannedAt   *time.Time
+	UpdatedAt   time.Time
+	UpdatedBy   *uuid.UUID
 }

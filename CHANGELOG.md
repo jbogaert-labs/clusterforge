@@ -52,6 +52,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ### Fixed
 
+- **Notifications: none lost when events are saved out of order.** An event of a slower transaction could become visible after a round had already passed its number, and then never gave a notification. A round now stops before such an event and picks it up when it is saved. The documentation reads events the same way.
 - **Tasks: none left running without an owner after a restart.** A task claimed just as the server stopped could stay "running" until it counted as stale after the next start, and then counted as an interruption. Such a claim is now undone at once, so the task simply waits for the next start.
 - **Monitoring: a problem closed by hand stays closed after a restart.** The list of problems closed while their trigger still fired was kept only in memory, so a restart or update opened them again. It is now kept in the database (migration `mon_closed_triggers`). The key of a group alert is the same after a restart, and group alerts are read back before the first round.
 - **Monitoring: windows of `count`, `avg`, `min`, `max` and `sum` after a restart.** Right after a start the window held only the few values seen since then, so `count(...,10m)<5` could fire at once. Such a function is now unknown until its window has passed since the start.

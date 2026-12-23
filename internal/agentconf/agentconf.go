@@ -694,7 +694,7 @@ func (s *Service) failed(ctx context.Context, j *jobs.Job, r store.ListReconfigu
 		Actor: actor, SubjectType: "node", SubjectID: r.ID.String(), ClusterID: r.ClusterID, Action: "node.agent_reconfigure_failed",
 		Payload: map[string]any{"hostname": r.Hostname, "error": msg, "job_id": j.ID},
 	}); err != nil {
-		s.log.Warn("logboek schrijven mislukt", "err", err)
+		s.log.Warn("writing the audit log failed", "err", err)
 	}
 	if s.Changed != nil {
 		s.Changed()

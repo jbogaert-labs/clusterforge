@@ -81,7 +81,7 @@ func (s *Service) runScheduled(ctx context.Context, row store.ListDueBackupVerif
 		if err != nil {
 			return false, err
 		}
-		s.log.Info("geplande back-upcontrole gestart", "cluster", row.ClusterName, "node", n.Hostname, "run", run.ID)
+		s.log.Info("scheduled backup check started", "cluster", row.ClusterName, "node", n.Hostname, "run", run.ID)
 		next := s.Window.Following(*row.NextRunAt, now)
 		return true, s.q.SetBackupVerifyNextRun(ctx, store.SetBackupVerifyNextRunParams{ClusterID: row.ClusterID, NextRunAt: &next})
 	}

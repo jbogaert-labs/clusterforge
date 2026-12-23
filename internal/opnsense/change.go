@@ -369,7 +369,7 @@ func (s *Service) event(ctx context.Context, actor events.Actor, node uuid.UUID,
 		return
 	}
 	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "node", SubjectID: node.String(), Action: action, Payload: payload}); err != nil {
-		s.log.Warn("event schrijven mislukt", "err", err)
+		s.log.Warn("writing an event failed", "err", err)
 	}
 }
 

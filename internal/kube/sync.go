@@ -31,7 +31,7 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.SyncAll(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("Kubernetes-clusters samenvatten mislukt", "err", err)
+			s.log.Warn("summarising Kubernetes clusters failed", "err", err)
 		}
 		s.prune(ctx)
 		select {
@@ -50,7 +50,7 @@ func (s *Service) prune(ctx context.Context) {
 	}
 	s.prunedAt = now
 	if _, err := s.q.PruneKubeEvents(ctx, now.Add(-EventRetention)); err != nil && ctx.Err() == nil {
-		s.log.Warn("oude Kubernetes-waarschuwingen opruimen mislukt", "err", err)
+		s.log.Warn("cleaning up old Kubernetes warnings failed", "err", err)
 	}
 }
 
@@ -135,7 +135,7 @@ func (s *Service) sync(ctx context.Context, clusterID uuid.UUID) error {
 		return err
 	}
 	if werr != nil {
-		s.log.Warn("Kubernetes-waarschuwingen lezen mislukt", "cluster", clusterID, "err", werr)
+		s.log.Warn("reading Kubernetes warnings failed", "cluster", clusterID, "err", werr)
 	}
 	links, err := s.Links(ctx, clusterID, nodes)
 	if err != nil {
@@ -196,7 +196,7 @@ func (s *Service) sync(ctx context.Context, clusterID uuid.UUID) error {
 	}
 	if len(usage) > 0 {
 		if err := s.Metrics.IngestKube(ctx, clusterID, usage, s.Now()); err != nil {
-			s.log.Warn("Kubernetes-metrics wegschrijven mislukt", "cluster", clusterID, "err", err)
+			s.log.Warn("writing Kubernetes metrics failed", "cluster", clusterID, "err", err)
 		}
 	}
 	s.cleanAccess(ctx, clusterID)
@@ -224,7 +224,7 @@ func (s *Service) usage(ctx context.Context, clusterID uuid.UUID, pods []Pod, li
 	}
 	samples, err := s.usageSamples(ctx, clusterID, pods, links)
 	if err != nil {
-		s.log.Warn("CPU en geheugen uit metrics-server lezen mislukt", "cluster", clusterID, "err", err)
+		s.log.Warn("reading CPU and memory from metrics-server failed", "cluster", clusterID, "err", err)
 		return nil
 	}
 	return samples

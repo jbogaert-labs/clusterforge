@@ -174,7 +174,7 @@ func (p *Proxy) signIn(ctx context.Context) (nats.Option, bool, *tls.Config, err
 	opt := p.opt
 	kp, err := loadIdentity(opt.StateDir)
 	if err != nil {
-		p.log.Warn("monproxy: geen eigen sleutel; alleen het gedeelde token", "err", err)
+		p.log.Warn("monproxy: no own key; shared token only", "err", err)
 		kp = nil
 	}
 	wait := func(d time.Duration) bool {
@@ -197,15 +197,15 @@ func (p *Proxy) signIn(ctx context.Context) (nats.Option, bool, *tls.Config, err
 					cert = dbCert
 				}
 				if err := saveCert(opt.StateDir, dbCert); err != nil {
-					p.log.Warn("monproxy: NATS-certificaat bewaren mislukt", "err", err)
+					p.log.Warn("monproxy: saving the NATS certificate failed", "err", err)
 				}
 			case cert == nil:
-				p.log.Warn("monproxy: database nog niet bereikbaar", "err", err)
+				p.log.Warn("monproxy: database not reachable yet", "err", err)
 			}
 		}
 		if cert == nil {
 			if opt.DatabaseURL == "" {
-				p.log.Warn("monproxy: nog geen NATS-certificaat; de server op deze node legt het in de statusmap (CF_MON_BOOTSTRAP_DIR), of zet CF_MON_NATS_CERT_FILE", "dir", opt.StateDir)
+				p.log.Warn("monproxy: no NATS certificate yet; the server on this node puts it in the state directory (CF_MON_BOOTSTRAP_DIR), or set CF_MON_NATS_CERT_FILE", "dir", opt.StateDir)
 			}
 			if !wait(10 * time.Second) {
 				return nil, false, nil, nil
@@ -232,7 +232,7 @@ func (p *Proxy) signIn(ctx context.Context) (nats.Option, bool, *tls.Config, err
 			return keyOpt, true, tlsConf, nil
 		}
 		if !errors.Is(err, nats.ErrAuthorization) {
-			p.log.Warn("monproxy: NATS nog niet bereikbaar", "err", err)
+			p.log.Warn("monproxy: NATS not reachable yet", "err", err)
 			if !wait(10 * time.Second) {
 				return nil, false, nil, nil
 			}
@@ -241,7 +241,7 @@ func (p *Proxy) signIn(ctx context.Context) (nats.Option, bool, *tls.Config, err
 		if code := readEnrollCode(opt.StateDir); code != "" {
 			res, err := p.enrollWithCode(ctx, code, tlsConf, kp)
 			if err == nil && res.Status == "active" {
-				p.log.Info("monproxy: eigen sleutel geregistreerd met de inschrijfcode", "nkey", pub)
+				p.log.Info("monproxy: own key registered with the enrollment code", "nkey", pub)
 				if err := p.probe(keyOpt, tlsConf); err == nil {
 					markEnrolled(opt.StateDir, opt.Name)
 					return keyOpt, true, tlsConf, nil
@@ -254,10 +254,10 @@ func (p *Proxy) signIn(ctx context.Context) (nats.Option, bool, *tls.Config, err
 					_ = os.Remove(filepath.Join(opt.StateDir, codeFile))
 				}
 			}
-			p.log.Warn("monproxy: inschrijven met de code lukte niet", "nkey", pub, "err", err)
+			p.log.Warn("monproxy: enrolling with the code failed", "nkey", pub, "err", err)
 		}
 		if token == "" {
-			p.log.Warn("monproxy: de server kent deze sleutel nog niet; keur hem goed onder Monitoring → Proxy's", "nkey", pub)
+			p.log.Warn("monproxy: the server does not know this key yet; approve it under Monitoring → Proxies", "nkey", pub)
 			if !wait(30 * time.Second) {
 				return nil, false, nil, nil
 			}
@@ -274,7 +274,7 @@ func (p *Proxy) signIn(ctx context.Context) (nats.Option, bool, *tls.Config, err
 		if err == nil && res.Error != "" {
 			err = errors.New(res.Error)
 		}
-		p.log.Warn("monproxy: eigen sleutel nog niet actief; verder met het gedeelde token", "nkey", pub, "err", err)
+		p.log.Warn("monproxy: own key not active yet; continuing with the shared token", "nkey", pub, "err", err)
 		return nats.Token(token), false, tlsConf, nil
 	}
 }

@@ -230,7 +230,7 @@ func (s *Service) StartInstall(ctx context.Context, actor events.Actor, id uuid.
 			Actor: actor, SubjectType: "node", SubjectID: id.String(), Action: "aiverslag.ext_install_requested",
 			Payload: map[string]any{"host": v.Hostname, "ext": ExtName, "version": ExtVersion(), "job_id": j.ID.String()},
 		}); err != nil {
-			s.log.Warn("event schrijven mislukt", "err", err)
+			s.log.Warn("writing an event failed", "err", err)
 		}
 	}
 	s.jobs.Kick()

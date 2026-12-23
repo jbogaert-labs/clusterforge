@@ -316,7 +316,7 @@ func (s *Server) buildHomeApps(ctx context.Context) (homeAppsSet, error) {
 	}
 	res := homeapps.Build(in)
 	if err := st.Save(ctx, now, res); err != nil {
-		s.log.Warn("homepage-API: apps bewaren", "err", err)
+		s.log.Warn("homepage API: saving apps", "err", err)
 	}
 	protoByNode := map[uuid.UUID]int{}
 	if rows, err := s.pool.Query(ctx, `SELECT node_id, protocol_version FROM agents WHERE revoked_at IS NULL AND node_id IS NOT NULL`); err == nil {

@@ -129,9 +129,9 @@ func (s *Service) syncInventory(ctx context.Context, clusterID uuid.UUID) {
 	inv, err := s.ReadInventory(ctx, clusterID)
 	if err != nil {
 		if serr := s.q.SetKubeInventoryError(ctx, store.SetKubeInventoryErrorParams{ClusterID: clusterID, InventoryError: clip(err.Error(), 300)}); serr != nil {
-			s.log.Warn("fout van de inventaris bewaren mislukt", "cluster", clusterID, "err", serr)
+			s.log.Warn("saving the inventory error failed", "cluster", clusterID, "err", serr)
 		}
-		s.log.Warn("namespaces, webadressen en opslag lezen mislukt", "cluster", clusterID, "err", err)
+		s.log.Warn("reading namespaces, web addresses and storage failed", "cluster", clusterID, "err", err)
 		return
 	}
 	data, err := json.Marshal(inv)
@@ -139,6 +139,6 @@ func (s *Service) syncInventory(ctx context.Context, clusterID uuid.UUID) {
 		err = s.q.SetKubeInventory(ctx, store.SetKubeInventoryParams{ClusterID: clusterID, Inventory: data})
 	}
 	if err != nil {
-		s.log.Warn("inventaris bewaren mislukt", "cluster", clusterID, "err", err)
+		s.log.Warn("saving the inventory failed", "cluster", clusterID, "err", err)
 	}
 }

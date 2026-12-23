@@ -523,7 +523,7 @@ func (s *Service) extrasFor(ctx context.Context, domain string) ([]string, *Fall
 			fb.Scheme = *fs
 		}
 	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		s.log.Warn("publicatie: terugval lezen", "domain", domain, "err", err)
+		s.log.Warn("publishing: reading the fallback", "domain", domain, "err", err)
 	}
 	return paths, fb
 }

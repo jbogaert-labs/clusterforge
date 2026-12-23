@@ -355,7 +355,7 @@ func (r route) apply(payload map[string]any) {
 func (s *Service) routeOpened(ctx context.Context, id uuid.UUID, sub alertSubject) route {
 	acts, defined, err := s.activeActions(ctx)
 	if err != nil {
-		s.log.Warn("monitoring: acties lezen mislukt", "err", err)
+		s.log.Warn("monitoring: reading actions failed", "err", err)
 		return route{notify: true, all: true}
 	}
 	if !defined {
@@ -376,7 +376,7 @@ func (s *Service) routeOpened(ctx context.Context, id uuid.UUID, sub alertSubjec
 		}
 		if _, err := s.pool.Exec(ctx, `INSERT INTO mon_action_runs (problem_id, action_id, step, last_sent, sent_channels, sent_all)
 			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`, id, a.ID, step, sent, chans, all); err != nil {
-			s.log.Warn("monitoring: actie bijhouden mislukt", "err", err)
+			s.log.Warn("monitoring: tracking an action failed", "err", err)
 		}
 	}
 	return r
@@ -397,7 +397,7 @@ func (s *Service) routeFollowUp(ctx context.Context, id uuid.UUID, ack bool) rou
 	rows, err := s.pool.Query(ctx, `SELECT r.sent_all, r.sent_channels FROM mon_action_runs r JOIN mon_actions a ON a.id = r.action_id
 		WHERE r.problem_id = $1 AND r.step >= 0 AND a.enabled AND `+col, id)
 	if err != nil {
-		s.log.Warn("monitoring: acties lezen mislukt", "err", err)
+		s.log.Warn("monitoring: reading actions failed", "err", err)
 		return route{}
 	}
 	defer rows.Close()
@@ -543,7 +543,7 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		r.apply(payload)
 		if err := s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "mon_problem", SubjectID: d.problem.String(),
 			ClusterID: d.cluster, Action: EventProblemEscalated, Payload: payload}); err != nil {
-			s.log.Warn("monitoring: event schrijven mislukt", "action", EventProblemEscalated, "err", err)
+			s.log.Warn("monitoring: writing an event failed", "action", EventProblemEscalated, "err", err)
 		}
 	}
 	return nil

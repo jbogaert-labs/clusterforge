@@ -373,7 +373,7 @@ func (s *Service) RunBackups(ctx context.Context, now time.Time) error {
 		_, err := s.enqueueDump(ctx, events.System(), r.ClusterID, r.ID, dumpParams{ComponentID: r.ID, Trigger: TriggerSchedule})
 		var ce *ConflictError
 		if errors.As(err, &ce) {
-			s.log.Warn("nachtelijke dump overgeslagen", "cluster", r.ClusterName, "reason", ce.Msg)
+			s.log.Warn("nightly dump skipped", "cluster", r.ClusterName, "reason", ce.Msg)
 			continue
 		}
 		if err != nil {
@@ -845,7 +845,7 @@ func (s *Service) dumpEvent(ctx context.Context, comp store.ClusterComponent, d 
 	}[d.Status]
 	c, err := s.q.GetCluster(ctx, comp.ClusterID)
 	if err != nil {
-		s.log.Error("event schrijven mislukt", "action", action, "err", err)
+		s.log.Error("writing an event failed", "action", action, "err", err)
 		return
 	}
 	actor := events.System()
@@ -860,7 +860,7 @@ func (s *Service) dumpEvent(ctx context.Context, comp store.ClusterComponent, d 
 		},
 	})
 	if err != nil {
-		s.log.Error("event schrijven mislukt", "action", action, "err", err)
+		s.log.Error("writing an event failed", "action", action, "err", err)
 	}
 }
 
@@ -955,7 +955,7 @@ func (s *Service) agentProtocols(ctx context.Context, clusterID uuid.UUID) (map[
 // kan de dump nog afmaken; de volgende keer opruimen ziet hem dan.
 func (s *Service) failDumpsOf(ctx context.Context, j store.Job) {
 	if err := s.q.FailRunningDBDumps(ctx, store.FailRunningDBDumpsParams{JobID: &j.ID, Message: "de taak stopte: " + j.Error}); err != nil {
-		s.log.Error("dumps van een gestopte taak afronden mislukt", "job", j.ID, "err", err)
+		s.log.Error("finishing the dumps of a stopped task failed", "job", j.ID, "err", err)
 	}
 }
 
@@ -1157,7 +1157,7 @@ func (s *Service) restoreEvent(ctx context.Context, j *jobs.Job, comp store.Clus
 		})
 	}
 	if err != nil {
-		s.log.Error("event schrijven mislukt", "action", action, "err", err)
+		s.log.Error("writing an event failed", "action", action, "err", err)
 	}
 	if s.DBChanged != nil {
 		s.DBChanged()

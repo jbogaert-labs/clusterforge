@@ -245,7 +245,7 @@ func (f *Faults) applyLater(a activeFault) {
 		_ = f.save(ff)
 		return
 	}
-	f.logger().Warn("storing aangezet", "id", a.ID, "kind", a.Kind, "interface", a.Interface, "tot", a.HardUntil)
+	f.logger().Warn("storing aangezet", "id", a.ID, "kind", a.Kind, "interface", a.Interface, "until", a.HardUntil)
 }
 
 // validate controleert een storing tegen de vaste grenzen en de storingen

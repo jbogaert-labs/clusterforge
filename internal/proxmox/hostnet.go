@@ -136,7 +136,7 @@ func (s *Service) ReadNetworksAll(ctx context.Context) {
 			continue
 		}
 		if err := s.ReadNetworks(ctx, c.ID); err != nil && ctx.Err() == nil {
-			s.log.Warn("netwerk van Proxmox-hosts lezen mislukt", "proxmox", c.Name, "err", err)
+			s.log.Warn("reading the network of Proxmox hosts failed", "proxmox", c.Name, "err", err)
 		}
 	}
 }
@@ -196,7 +196,7 @@ func (s *Service) readNetwork(ctx context.Context, api API, connID uuid.UUID, ho
 		}
 		err := s.q.SetHostNetworkRead(ctx, store.SetHostNetworkReadParams{ConnectionID: connID, PveNode: host, ReadAt: now, Error: limit(err.Error(), 500)})
 		if err != nil {
-			s.log.Warn("fout bij netwerk van host bewaren", "host", host, "err", err)
+			s.log.Warn("saving the host network error", "host", host, "err", err)
 		}
 		return
 	}
@@ -219,7 +219,7 @@ func (s *Service) readNetwork(ctx context.Context, api API, connID uuid.UUID, ho
 		return q.SetHostNetworkRead(ctx, store.SetHostNetworkReadParams{ConnectionID: connID, PveNode: host, ReadAt: now, Error: ""})
 	})
 	if err != nil && ctx.Err() == nil {
-		s.log.Warn("netwerk van host bewaren mislukt", "host", host, "err", err)
+		s.log.Warn("saving the host network failed", "host", host, "err", err)
 	}
 }
 

@@ -96,6 +96,8 @@ func markDone(e ast.Expr, done map[ast.Node]bool) {
 	})
 }
 
+var sqlCond = regexp.MustCompile(`^[a-z_]+(\.[a-z_]+)? (=|<>|!=|IS NOT NULL$|IS NULL$|IN \(|NOT IN \()`)
+
 func skip(s string) bool {
 	if len(s) > 4000 || !nl.MatchString(s) {
 		return true
@@ -105,6 +107,11 @@ func skip(s string) bool {
 		if strings.Contains(u, k) && strings.Contains(s, " ") && (strings.Contains(s, "$1") || strings.Contains(u, "FROM ") || strings.Contains(u, "SET ")) {
 			return true
 		}
+	}
+	// A loose SQL condition, such as "status <> 'bezig'" or
+	// "resolved_at IS NOT NULL": a column, an operator and a value.
+	if sqlCond.MatchString(s) {
+		return true
 	}
 	if strings.Contains(s, "\n") && (strings.Contains(s, "#!/") || strings.Contains(s, "set -e") || strings.Count(s, "\n") > 6) {
 		return true

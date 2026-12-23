@@ -115,8 +115,10 @@ func TestProxyEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	go func() { _ = Run(ctx, opt, log) }()
-	// Wait until the proxy said hello and got the host.
-	deadline := time.Now().Add(15 * time.Second)
+	// Wait until the proxy said hello and got the host. The monitoring
+	// service subscribes in its own goroutine, so the first hello can come
+	// before it listens; the next one follows HelloEvery later.
+	deadline := time.Now().Add(2*monitor.HelloEvery + 5*time.Second)
 	for {
 		hosts, err := mon.ListHosts(ctx)
 		if err != nil {

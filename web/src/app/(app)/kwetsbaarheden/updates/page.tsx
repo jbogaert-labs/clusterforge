@@ -7,7 +7,7 @@ import { useIsAdmin } from "@/lib/inventory";
 import { useRunSecUpdates, useSaveSecUpdates, useSecUpdates, type SecUpdateGroup, type SecUpdatesOverview } from "@/lib/security";
 import { tr } from "@/lib/tr";
 
-// Beveiligingsupdates (plugin, Jonas 13/12): per cluster een automatische
+// Beveiligingsupdates (plugin): per cluster een automatische
 // rolling-ronde met alleen de pakketten die een open, oplosbare CVE dichten.
 // KEV-pakketten meteen, de rest in het updatevenster; Proxmox-hosts alleen
 // als voorstel.

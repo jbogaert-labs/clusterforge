@@ -19,7 +19,7 @@ import (
 func TestLockoutCommand(t *testing.T) {
 	bad := []string{
 		"ufw allow 22", "iptables -F", "nft flush ruleset", "systemctl restart sshd", "systemctl stop ssh.socket",
-		"sed -i 's/yes/no/' /etc/ssh/sshd_config", "echo key >> /root/.ssh/authorized_keys", "passwd root", "usermod -L jonas",
+		"sed -i 's/yes/no/' /etc/ssh/sshd_config", "echo key >> /root/.ssh/authorized_keys", "passwd root", "usermod -L morgan",
 		"ip link set eth0 down", "ifdown eth0", "systemctl stop cf-agent", "reboot", "shutdown -h now", "mkfs.ext4 /dev/sdb",
 		"dd if=/dev/zero of=/dev/sda bs=1M", "rm -rf /", "pct stop 151", "zfs destroy rpool/data", "keepalived -t && systemctl stop keepalived",
 		"cat x > /etc/network/interfaces", "cscli decisions add -i 1.2.3.4",

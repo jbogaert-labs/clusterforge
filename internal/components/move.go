@@ -2,7 +2,7 @@ package components
 
 // De echte verhuizing van een database (fase 5, mijlpaal 9).
 //
-// Jonas zet de app in onderhoud en start de verhuizing. De taak kijkt of
+// De beheerder zet de app in onderhoud en start de verhuizing. De taak kijkt of
 // er nog iemand met de oude database verbonden is, maakt de gebruikers van
 // de app op het nieuwe cluster met dezelfde hash als op de oude server,
 // laat de nieuwe node de dump ophalen en importeren in de echte naam, en
@@ -10,7 +10,7 @@ package components
 // af, dan gaan de nieuwe database en de nieuwe gebruikers weer weg en
 // staat de app nog op de oude, zonder verlies.
 //
-// Daarna wacht de verhuizing (stage copied) tot Jonas de app naar het
+// Daarna wacht de verhuizing (stage copied) tot de beheerder de app naar het
 // nieuwe adres wijst en 'De app draait op de nieuwe database' kiest.
 // ClusterForge kijkt dan of niemand meer met de oude database verbonden is
 // en de app wel met de nieuwe, en zet de oude op slot: de gebruikers van
@@ -279,7 +279,7 @@ func moveTitle(database, source, cluster string) string {
 }
 
 // MoveProd zegt of een verhuizing een prodcluster raakt, en welke slug
-// Jonas dan intikt: die van het nieuwe cluster, anders die van het oude.
+// De beheerder dan intikt: die van het nieuwe cluster, anders die van het oude.
 func (s *Service) MoveProd(ctx context.Context, source string, componentID uuid.UUID) (bool, string, error) {
 	r, err := s.q.GetClusterComponent(ctx, componentID)
 	if errors.Is(err, pgx.ErrNoRows) {

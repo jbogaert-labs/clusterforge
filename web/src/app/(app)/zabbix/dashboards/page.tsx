@@ -50,7 +50,7 @@ function Dashboards() {
   const d: string = own ? own.id : fixed ?? (boards.isLoading ? raw : "infra");
   const v = params.get("venster");
   const win: ZabbixWindow = v === "7d" || v === "30d" ? v : "24h";
-  // Jonas 1/12, punt 2: de gekozen host en één venster voor alle grafieken
+  // de gekozen host en één venster voor alle grafieken
   // van een eigen dashboard staan in het adres, zodat je een link kunt delen.
   const host = params.get("host") ?? "";
   const br = params.get("bereik") ?? "";

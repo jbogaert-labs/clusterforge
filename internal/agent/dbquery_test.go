@@ -47,7 +47,7 @@ func TestDBQueryMariaRead(t *testing.T) {
 	var got agenttest.Query
 	h.Query = func(q agenttest.Query) agenttest.QueryResult {
 		got = q
-		one, name, amp := "1", "Jonas", "a<b & \"c\""
+		one, name, amp := "1", "Morgan", "a<b & \"c\""
 		return agenttest.QueryResult{Columns: []string{"id", "naam", "notitie"}, Rows: [][]*string{{&one, &name, nil}, {&one, &amp, &name}}, Affected: -1}
 	}
 	res := dbRequest(t, a, protocol.DBRequest{Op: protocol.DBQuery, Query: &protocol.DBQueryRequest{Database: "nextcloud", SQL: "SELECT * FROM oc_users\n"}})

@@ -18,7 +18,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
 )
 
-// Wekelijks rapport (backlog 2, idee van Jonas): uptime, updates, back-ups
+// Wekelijks rapport (backlog 2): uptime, updates, back-ups
 // en schijven van één week (maandag tot maandag) op één afdrukbare pagina.
 // "Deze week" op de startpagina is een werklijst van wat openstaat; dit
 // rapport zegt in cijfers hoe de week verliep. Alleen lezen.

@@ -534,7 +534,7 @@ func promOPNsenseFrom(m *promWriter, cs []opnsense.Cluster) {
 		})
 }
 
-// promFlows (Jonas 1/12, punt 1) telt het verkeer door de firewalls in het
+// promFlows telt het verkeer door de firewalls in het
 // laatste volle uur en het lopende, per firewallcluster en actie.
 func (s *Server) promFlows(ctx context.Context, m *promWriter) {
 	if s.opnsense == nil {

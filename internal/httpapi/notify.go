@@ -236,8 +236,7 @@ func bundleRule(b *gen.NotifyRulesBundle) string {
 	return ""
 }
 
-// GetNotifyNoise geeft wat de meldingen de laatste dagen deden (Jonas
-// 1/12, punt 3).
+// GetNotifyNoise geeft wat de meldingen de laatste dagen deden.
 func (s *Server) GetNotifyNoise(w http.ResponseWriter, r *http.Request, params gen.GetNotifyNoiseParams) {
 	if s.notifyOff(w) {
 		return

@@ -4,7 +4,7 @@ import { Alert, Card, Field, Select } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { languageNames, usePublicLocale, useSetDefaultLocale, useSetMyLocale, useT, tr } from "@/lib/i18n";
 
-// Taal (meertaligheid, Jonas 13/12): je eigen taal en, voor beheerders, de
+// Taal (meertaligheid): je eigen taal en, voor beheerders, de
 // standaardtaal van de installatie.
 export function LanguageCard({ isAdmin }: { isAdmin: boolean }) {
   const t = useT();

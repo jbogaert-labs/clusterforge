@@ -1,5 +1,5 @@
 -- +goose Up
--- Plugin ai (Jonas 7/12): een AI-assistent bij "Wat moet ik doen" en een
+-- Plugin ai: een AI-assistent bij "Wat moet ik doen" en een
 -- AI-scan met het lokale model (Ollama, Qwen) op de AI-machine. Het model
 -- leest ClusterForge via vaste tools en stelt acties voor; elke actie wacht
 -- op een bevestiging van een beheerder. Alles wat de AI leest, voorstelt of
@@ -150,7 +150,7 @@ CREATE TABLE ai_audit (
 );
 CREATE INDEX ai_audit_at_idx ON ai_audit (at DESC);
 
--- Plugin ollama-toegang (Jonas 7/12): de nodes van het mediacluster (en
+-- Plugin ollama-toegang: de nodes van het mediacluster (en
 -- ClusterForge zelf, met de plugin ai) mogen naar Ollama op de AI-machine:
 -- alleen de Ollama-poort, alleen vanaf die nodes. ClusterForge houdt daarvoor
 -- eigen firewallregels bij op de AI-machine (als die een node is, met

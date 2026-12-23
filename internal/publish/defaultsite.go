@@ -13,7 +13,7 @@ import (
 // naam opvraagt, kreeg de "Congratulations"-pagina van NPM, zonder https,
 // zonder clickjacking-header, CSP, nosniff of Referrer-Policy. Met "444"
 // sluit nginx zo'n verbinding zonder antwoord, op 80 en op 443. Een eigen
-// keuze van Jonas (redirect of eigen html) blijft staan; alleen de
+// keuze van de beheerder (redirect of eigen html) blijft staan; alleen de
 // standaardpagina's van NPM worden 444.
 
 // DefaultSite is wat NPM toont voor een onbekende host.

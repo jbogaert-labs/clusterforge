@@ -30,7 +30,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
-// De AI met het lokale model (plugin ai, Jonas 7/12): vraag → lezen →
+// De AI met het lokale model (plugin ai): vraag → lezen →
 // voorstel → bevestigen → uitvoeren, de scan, de AI-API met scopes en de
 // toegang tot Ollama. Ollama zelf is nagespeeld; de test bewaakt dat
 // ClusterForge er alleen leest en vragen stelt.
@@ -107,7 +107,7 @@ func (f *aiOllama) requests() ([]string, []aiops.ChatRequest) {
 
 // checkOnlyAllowed: ClusterForge leest Ollama alleen en stelt vragen met
 // het ingestelde model; het haalt, laadt of verwijdert nooit een model
-// (Jonas 7/12: "geen ander model laten inladen").
+// .
 func (f *aiOllama) checkOnlyAllowed(t *testing.T) {
 	t.Helper()
 	paths, chats := f.requests()
@@ -217,7 +217,7 @@ type aiErr struct {
 	Message string `json:"message"`
 }
 
-// TestAIPluginOff: de plugin ai staat standaard uit (Jonas 7/12). Dan
+// TestAIPluginOff: de plugin ai staat standaard uit. Dan
 // bestaan de AI-endpoints en de AI-API niet; ClusterForge werkt gewoon.
 func TestAIPluginOff(t *testing.T) {
 	e, c := adminClient(t)

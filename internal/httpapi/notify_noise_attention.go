@@ -11,7 +11,7 @@ import (
 // noiseAttentionMin: zoveel meldingen van één soort per dag is ruis.
 const noiseAttentionMin = 50
 
-// notifyNoiseAttention (backlog 200, verder op Jonas' punt 3 van 1/12): één
+// notifyNoiseAttention (backlog 200, verder op de eigen punt 3 van 1/12): één
 // soort melding kwam de laatste 24 uur meer dan noiseAttentionMin keer.
 // Gedempte soorten en wat niet gedempt kan worden, tellen niet.
 func (s *Server) notifyNoiseAttention(ctx context.Context) []gen.AttentionItem {

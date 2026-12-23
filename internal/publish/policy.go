@@ -112,7 +112,7 @@ func applyPolicies(services []ServiceRow, pols map[string]Policy, st Settings) {
 
 // defaultName is de volledige naam bij publiceren: testclusters krijgen een
 // eigen subdomein (app.test.jbogaert.be), zodat test en productie nooit om
-// dezelfde naam vechten tot Jonas bewust verhuist.
+// dezelfde naam vechten tot de beheerder bewust verhuist.
 func defaultName(r ServiceRow, domain string) string {
 	if r.Label == "" || domain == "" {
 		return ""

@@ -12,8 +12,8 @@ import (
 	"unicode"
 )
 
-// Vertaalcatalogus voor de teksten van de server (meertaligheid, Jonas
-// 14/12). De bron blijft Nederlands in de code; catalog/<taal>.json zet
+// Vertaalcatalogus voor de teksten van de server (meertaligheid).
+// De bron blijft Nederlands in de code; catalog/<taal>.json zet
 // elke Nederlandse tekst om, met dezelfde fmt-plaatshouders (%s, %d, %v
 // …). Een tekst met plaatshouders wordt een patroon: "Dienst %s plat"
 // vertaalt ook "Dienst web plat". Wat de catalogus niet kent, blijft

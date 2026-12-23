@@ -13,9 +13,9 @@ import (
 func TestOIDCLogout(t *testing.T) {
 	e := newTestEnv(t)
 	f := oidctest.New(t, "clusterforge", "geheim")
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleAdmin)
 	admin := e.client()
-	admin.login("jonas", "een-lang-wachtwoord", "")
+	admin.login("morgan", "een-lang-wachtwoord", "")
 	settings := map[string]any{
 		"enabled": true, "issuer": f.Issuer, "client_id": "clusterforge", "client_secret": "geheim",
 		"redirect_url": "", "button_label": "", "admin_group": "", "viewer_group": "",
@@ -31,10 +31,10 @@ func TestOIDCLogout(t *testing.T) {
 	type out struct {
 		EndSessionURL string `json:"end_session_url"`
 	}
-	oidcLinkLocal(t, e, f, "jonas", "een-lang-wachtwoord", map[string]any{"sub": "s-jonas", "preferred_username": "jonas"})
+	oidcLinkLocal(t, e, f, "morgan", "een-lang-wachtwoord", map[string]any{"sub": "s-morgan", "preferred_username": "morgan"})
 	login := func() *client {
 		b := e.browser()
-		oidcLogin(t, b, f, "/api/v1/auth/oidc/start", map[string]any{"sub": "s-jonas", "preferred_username": "jonas"})
+		oidcLogin(t, b, f, "/api/v1/auth/oidc/start", map[string]any{"sub": "s-morgan", "preferred_username": "morgan"})
 		var m oidcMe
 		if s := b.do("GET", "/api/v1/auth/me", nil, &m); s != 200 || m.AuthMethod != "oidc" {
 			t.Fatalf("me: %d %+v", s, m)
@@ -59,7 +59,7 @@ func TestOIDCLogout(t *testing.T) {
 
 	// Uitgezet: geen adres, de rest van de instellingen blijft.
 	admin = e.client()
-	admin.login("jonas", "een-lang-wachtwoord", "")
+	admin.login("morgan", "een-lang-wachtwoord", "")
 	settings["logout_at_provider"] = false
 	delete(settings, "client_secret")
 	if s := admin.do("PUT", "/api/v1/security/oidc", settings, &got); s != 200 || got.LogoutAtProvider {

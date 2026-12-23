@@ -12,9 +12,9 @@ import (
 // blokken; wat ouder is dan een week valt weg, tenzij het nog openstaat.
 func TestWeek(t *testing.T) {
 	e := newTestEnv(t)
-	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleViewer)
+	e.createUser("morgan", "een-lang-wachtwoord", store.UserRoleViewer)
 	c := e.client()
-	c.login("jonas", "een-lang-wachtwoord", "")
+	c.login("morgan", "een-lang-wachtwoord", "")
 	ctx := context.Background()
 
 	exec := func(sql string) {

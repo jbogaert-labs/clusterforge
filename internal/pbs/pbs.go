@@ -247,7 +247,7 @@ type Call struct {
 	Method string            `json:"method"`
 	Path   string            `json:"path"`
 	Params map[string]string `json:"params"`
-	// Confirm is wat Jonas overtikte bij een gevaarlijke aanroep.
+	// Confirm is wat de beheerder overtikte bij een gevaarlijke aanroep.
 	Confirm string `json:"confirm"`
 }
 

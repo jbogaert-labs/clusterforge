@@ -1,4 +1,4 @@
-// Package crashreport is de crashreporter (Jonas 19/12, Instellingen →
+// Package crashreport is de crashreporter (Instellingen →
 // Crashreporter). Hij vangt fouten en panics van de server op:
 //
 //   - een slog.Handler rond de gewone logger bewaart elke regel vanaf het

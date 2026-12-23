@@ -1,6 +1,6 @@
 package agent
 
-// Een vastgelopen MariaDB (protocol.DBStuck, opdracht Jonas 1/12). De agent
+// Een vastgelopen MariaDB (protocol.DBStuck). De agent
 // leest de toestand van Galera en de processlist, en doet op verzoek van de
 // server één ingreep: een query afbreken, MariaDB herstarten,
 // mariadb-upgrade draaien, of de automatische mariadb-upgrade bij het

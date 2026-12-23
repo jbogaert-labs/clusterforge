@@ -16,7 +16,7 @@ import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
 import { tr, fmtLocale } from "@/lib/tr";
 
-// Plugin seaweed-controle (Jonas 8/12): 32 bestanden in het media-SeaweedFS
+// Plugin seaweed-controle: 32 bestanden in het media-SeaweedFS
 // misten chunks op alle kopieën. Elke week een read-only volume.fsck per
 // cluster en elke 5 min het journal van weed mount. Volgt
 // internal/seaweedcheck; ClusterForge wist of herstelt nooit zelf iets.

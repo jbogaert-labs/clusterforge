@@ -116,7 +116,7 @@ func TestDeployZabbix(t *testing.T) {
 }
 
 // TestDeployZabbixExisting: Zabbix op bestaande nodes, zoals CT's waarop
-// Jonas zelf de agent installeerde. Er komen geen VM's; de nodes krijgen
+// Morgan zelf de agent installeerde. Er komen geen VM's; de nodes krijgen
 // hun rol en het nieuwe cluster, en de database komt op de drie servers.
 func TestDeployZabbixExisting(t *testing.T) {
 	e, c := adminClient(t)

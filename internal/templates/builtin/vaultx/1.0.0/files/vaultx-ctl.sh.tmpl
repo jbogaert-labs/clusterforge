@@ -593,7 +593,7 @@ backup() {
   dump ""
 }
 # dump: de database (via het db-VIP, dus vanaf elke node), de instellingen
-# en de commit. $1 komt achter de naam: -voor-update (Jonas 1/12).
+# en de commit. $1 komt achter de naam: -voor-update.
 dump() {
   mkdir -p "$BACKUPS" && chmod 0700 "$BACKUPS" || fail "map $BACKUPS"
   t=$(date +%Y%m%d-%H%M%S)$1
@@ -611,7 +611,7 @@ dump() {
   echo "back-up klaar: $f"
 }
 
-# voor_update: de back-up vóór een nieuwe versie (Jonas 1/12). Elke node
+# voor_update: de back-up vóór een nieuwe versie. Elke node
 # maakt er een voor hij bouwt; lukt ze niet, dan bouwt de node niet.
 voor_update() {
   [ -n "$(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null)" ] || { echo "Nog niets gebouwd; geen back-up nodig."; return 0; }
@@ -684,7 +684,7 @@ bouwen() {
     fail "de oude VaultX draait hier op $prev; zet Versie van VaultX op die commit (andere code komt na de overname)"
   fi
   say "Versie $VERSION = $commit"
-  # Jonas 1/12: een nieuwe versie pas na een geslaagde back-up.
+  # een nieuwe versie pas na een geslaagde back-up.
   if [ -n "$prev" ] && [ "$prev" != "$commit" ]; then
     voor_update
   fi

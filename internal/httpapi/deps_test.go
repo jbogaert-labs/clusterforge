@@ -158,7 +158,7 @@ func (v impactView) lines() string {
 	return strings.Join(out, "\n")
 }
 
-// TestDependencies is de acceptatie van mijlpaal 9: Jonas koppelt web-prod
+// TestDependencies is de acceptatie van mijlpaal 9: Morgan koppelt web-prod
 // aan mariadb in db-prod, impact op mariadb noemt web-prod met het pad, en
 // stopt mariadb op alle db-nodes, dan wordt de dienst rood en krijgt
 // web-prod een rode rand.

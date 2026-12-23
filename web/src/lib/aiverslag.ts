@@ -5,7 +5,7 @@ import { ApiError, getCsrfToken, apiFetch } from "./api/client";
 import type { Job } from "./proxmox";
 import { tr, fmtLocale } from "@/lib/tr";
 
-// Fase 38: AI-verslag (Jonas' AI-analyse van zijn OPNsense-netwerk) via de
+// Fase 38: AI-verslag (de eigen AI-analyse van zijn OPNsense-netwerk) via de
 // agent op de machine van AI-verslag. De agent koppelt zichzelf daar als app
 // "ClusterForge"; lezen gaat langs /aiverslag/{node}/api, schrijven langs
 // /aiverslag/{node}/call (een taak, of meteen voor een vraag of "gezien").

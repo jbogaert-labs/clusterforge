@@ -1,5 +1,5 @@
-// Package precopy is de plugin "Veiligheidskopie vóór een update" (idee
-// Jonas 7/12, groen licht 8/12). Vóór een update die een databasemigratie
+// Package precopy is de plugin "Veiligheidskopie vóór een update".
+// Vóór een update die een databasemigratie
 // kan bevatten, neemt ClusterForge een terugvalpunt:
 //
 //   - een dump (pg_dump of mariadb-dump) van elke database van het cluster,
@@ -48,7 +48,7 @@ import (
 const Plugin = "veiligheidskopie"
 
 // DumpLimit: boven deze grootte staat "Dump vooraf" standaard uit en is de
-// snapshot het terugvalpunt (Jonas 7/12: ~5 GB).
+// snapshot het terugvalpunt.
 const DumpLimit int64 = 5 << 30
 
 // SnapshotKeepDays is hoe lang een snapshot van ClusterForge (cfupd…)

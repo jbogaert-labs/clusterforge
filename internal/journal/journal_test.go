@@ -85,14 +85,14 @@ func TestDuration(t *testing.T) {
 
 func TestSanitize(t *testing.T) {
 	e := Sanitize(Entry{
-		Subject: "deb https://jonas:geheim@apt.example/debian\x1b[31m",
+		Subject: "deb https://morgan:geheim@apt.example/debian\x1b[31m",
 		Action:  "install",
 		To:      strings.Repeat("é", 300),
 		Detail: map[string]string{
 			"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "f": "6", "g": "7", "h": "8", "i": "9", "j": "10",
 		},
 	})
-	if strings.Contains(e.Subject, "geheim") || strings.Contains(e.Subject, "jonas") || strings.ContainsRune(e.Subject, 0x1b) {
+	if strings.Contains(e.Subject, "geheim") || strings.Contains(e.Subject, "morgan") || strings.ContainsRune(e.Subject, 0x1b) {
 		t.Errorf("subject: %q", e.Subject)
 	}
 	if !strings.Contains(e.Subject, "https://apt.example/debian") {

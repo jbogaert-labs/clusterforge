@@ -296,7 +296,7 @@ func serve() error {
 		oidc.AllowInsecureIssuer = true
 		log.Warn("CF_OIDC_ALLOW_HTTP: an http:// SSO issuer is allowed; keys and tokens cross the network in clear text")
 	}
-	// Crashreporter (Jonas 19/12): fouten en panics uit het log, en een
+	// Crashreporter: fouten en panics uit het log, en een
 	// harde crash van de vorige keer, komen in Instellingen → Crashreporter.
 	// Ook slog.Default (taken loggen hun panics daarmee) gaat erlangs.
 	hostname, _ := os.Hostname()
@@ -502,7 +502,7 @@ func serve() error {
 	self.Version, self.Image, self.Cluster, self.Advertise = version, os.Getenv("CF_IMAGE"), os.Getenv("CF_SELF_CLUSTER"), cfg.NATSAdvertise
 	self.MasterKey, self.VMURL = cfg.MasterKey, cfg.VictoriaMetricsURL
 	self.LoadSettings()
-	// Jonas 13/12: Instellingen → Over & updates (plugin over-updates).
+	// Instellingen → Over & updates (plugin over-updates).
 	abt := about.NewService(pool, ev, log, buildInfo())
 	abt.Build.Image = self.CurrentImage()
 	abt.Self = self
@@ -629,7 +629,7 @@ func serve() error {
 	tnSvc := truenas.NewService(pool, ev, log, runner, bus)
 	aivSvc := aiverslag.NewService(pool, ev, log, runner, bus)
 	aivSvc.Version = version
-	// Plugin ai (Jonas 7/12): de AI-assistent en de AI-scan met het lokale
+	// Plugin ai: de AI-assistent en de AI-scan met het lokale
 	// model op de AI-machine, standaard uit. ClusterForge hangt er nooit
 	// van af: zonder de plugin draait er niets van.
 	aiSvc := aiops.NewService(pool, ev, log)
@@ -655,6 +655,7 @@ func serve() error {
 	ntf := notify.NewService(pool, ev, log)
 	// Archief van het logboek: oude maanden gecomprimeerd, standaard uit.
 	arch := eventarchive.NewService(pool, ev, log)
+	jret := jobs.NewRetention(pool, ev, log)
 	// Backlog 75: hashketen over het logboek.
 	seal := eventseal.NewService(pool, log)
 	ntf.Box = box
@@ -810,13 +811,13 @@ func serve() error {
 		return upd.WindowFor(ctx, h.ClusterID, h.Environment)
 	})
 	dnet.Pool = pool
-	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, Jonas 8/12):
+	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle):
 	// wekelijks een read-only volume.fsck en het journal van weed mount.
 	swc := seaweedcheck.NewService(pool, ev, log, &noderun.Runner{Bus: bus})
-	// ModLab op één host (plugin modlab, Jonas 13/12): de geheimen van de
+	// ModLab op één host (plugin modlab): de geheimen van de
 	// .env versleuteld, als secrets.env op de host.
 	mlab := modlab.NewService(pool, ev, log, box, bus)
-	// Lokale AI op één host (plugin lokale-ai, Jonas 13/12): de geheimen,
+	// Lokale AI op één host (plugin lokale-ai): de geheimen,
 	// in /etc/lokale-ai.env via lokale-ai-ctl.sh.
 	lai := lokaleai.NewService(pool, ev, log, box, bus)
 	// VIP van buiten bereikbaar (plugin vip-bereik, incident 13/12): GARP
@@ -954,7 +955,7 @@ func serve() error {
 	ro.Changed = eval.Kick
 	ro.PVE = pvh
 	ro.Snaps = pvehost.UpdateSnapshots{S: pvh}
-	// Plugin veiligheidskopie (Jonas 7/12): Dump vooraf maakt de dumps van
+	// Plugin veiligheidskopie: Dump vooraf maakt de dumps van
 	// de databases van het cluster.
 	ro.Dumps = cmps
 	pcs := precopy.NewService(pool, log)
@@ -1036,7 +1037,7 @@ func serve() error {
 	dcs.Deploy, dcs.GitOps, dcs.Backups, dcs.Risk, dcs.Box, dcs.Events = dep, git, bk, rsk, box, ev
 	dcs.Components = cmps
 	dcs.Opts = docs.Opts{Usernames: cfg.DocsUsernames}
-	// Plugins (regel Jonas 6/12): de lus van een plugin die uit staat,
+	// Plugins: de lus van een plugin die uit staat,
 	// draait niet; aan- en uitzetten start of stopt hem meteen.
 	if err := plg.Load(ctx); err != nil {
 		log.Warn("reading plugins failed; the default applies", "err", err)
@@ -1092,6 +1093,7 @@ func serve() error {
 	loop("publish", pub.Loop)
 	loop("notify", ntf.Loop)
 	loop("eventarchive", arch.Loop)
+	loop("jobretention", jret.Loop)
 	loop("eventseal", seal.Loop)
 	loop("publish-feeds", pub.FeedLoop)
 	loop("zabbixmon", zbm.Loop)
@@ -1169,7 +1171,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Crash: crash, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, ZFSOps: zfsOps, DockerNet: dnet, SeaweedCheck: swc, ModLab: mlab, LokaleAI: lai, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, Monitor: mon, ZabbixMon: zbm, SOC: socs, Security: secs, SecUpdates: secu, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Crash: crash, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, ZFSOps: zfsOps, DockerNet: dnet, SeaweedCheck: swc, ModLab: mlab, LokaleAI: lai, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Retention: jret, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, Monitor: mon, ZabbixMon: zbm, SOC: socs, Security: secs, SecUpdates: secu, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,

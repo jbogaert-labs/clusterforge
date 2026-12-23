@@ -87,7 +87,7 @@ func TestHandleChanges(t *testing.T) {
 		{TS: nodeTime.Add(5 * time.Hour), Kind: protocol.ChangeLogin, Subject: "root", Action: "login",
 			Detail: map[string]string{"ip": "10.0.0.5", "method": "publickey"}},
 		{TS: nodeTime.Add(-time.Minute), Kind: protocol.ChangeFile, Subject: "/etc/apt/sources.list\x1b",
-			Action: "modified", By: "deb https://jonas:geheim@apt.example/"},
+			Action: "modified", By: "deb https://morgan:geheim@apt.example/"},
 	}}
 	if err := b.handleChanges(ctx, node.ID, c, offset, received); err != nil {
 		t.Fatal(err)
@@ -122,7 +122,7 @@ func TestHandleChanges(t *testing.T) {
 	// Met CF_JOURNAL_SSH_LOGINS=false komen er geen logins meer bij.
 	b.SetJournalLogins(false)
 	c = protocol.Changes{Entries: []protocol.Change{
-		{TS: nodeTime.Add(-time.Minute), Kind: protocol.ChangeLogin, Subject: "jonas", Action: "login"},
+		{TS: nodeTime.Add(-time.Minute), Kind: protocol.ChangeLogin, Subject: "morgan", Action: "login"},
 		{TS: nodeTime.Add(-time.Minute), Kind: protocol.ChangeBoot, Subject: "boot", Action: "boot"},
 	}}
 	if err := b.handleChanges(ctx, node.ID, c, offset, received); err != nil {
@@ -132,7 +132,7 @@ func TestHandleChanges(t *testing.T) {
 	for _, r := range changesOf(t, b, node.ID) {
 		keys = append(keys, r.Kind+":"+r.Subject)
 	}
-	if slices.Contains(keys, "login:jonas") || !slices.Contains(keys, "boot:boot") {
+	if slices.Contains(keys, "login:morgan") || !slices.Contains(keys, "boot:boot") {
 		t.Fatalf("zonder logins: %v", keys)
 	}
 }

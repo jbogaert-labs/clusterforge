@@ -24029,6 +24029,34 @@ type StackUpdateInputPlacement string
 // yet.
 type Status string
 
+// Storage defines model for Storage.
+type Storage struct {
+	DatabaseBytes int64 `json:"database_bytes"`
+	Jobs          struct {
+		// Due Finished tasks the next round would remove.
+		Due         int64                        `json:"due"`
+		KeepDays    int                          `json:"keep_days"`
+		LastRemoved int64                        `json:"last_removed"`
+		LastRunAt   nullable.Nullable[time.Time] `json:"last_run_at,omitempty"`
+
+		// StartAfter No cleanup before this time (on an updated installation, 14 days after the update).
+		StartAfter time.Time `json:"start_after"`
+	} `json:"jobs"`
+	Tables []struct {
+		Bytes int64  `json:"bytes"`
+		Name  string `json:"name"`
+
+		// Rows Estimate from the statistics
+		Rows int64 `json:"rows"`
+	} `json:"tables"`
+}
+
+// StorageInput defines model for StorageInput.
+type StorageInput struct {
+	// KeepDays Days a finished task is kept; 0 keeps every task, otherwise 7 to 3650.
+	KeepDays int `json:"keep_days"`
+}
+
 // StuckFacts Processes in D state and FUSE mounts that do not answer; see pkg/protocol.
 type StuckFacts struct {
 	At     time.Time `json:"at"`
@@ -28620,6 +28648,9 @@ type CreateServiceJSONRequestBody = ServiceInput
 // UpdateServiceJSONRequestBody defines body for UpdateService for application/json ContentType.
 type UpdateServiceJSONRequestBody = ServicePatch
 
+// SetStorageJSONRequestBody defines body for SetStorage for application/json ContentType.
+type SetStorageJSONRequestBody = StorageInput
+
 // PutSyslogJSONRequestBody defines body for PutSyslog for application/json ContentType.
 type PutSyslogJSONRequestBody = SyslogSettings
 
@@ -31157,6 +31188,12 @@ type ServerInterface interface {
 	// UpdateService Change a service, or confirm, ignore or reset a proposal (admin)
 	// (PATCH /services/{serviceId})
 	UpdateService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID)
+	// GetStorage Database size, largest tables and how long finished tasks are kept (admin)
+	// (GET /settings/storage)
+	GetStorage(w http.ResponseWriter, r *http.Request)
+	// SetStorage Set how long finished tasks are kept (admin)
+	// (PUT /settings/storage)
+	SetStorage(w http.ResponseWriter, r *http.Request)
 	// GetSyslog Audit log to syslog, settings and state
 	// (GET /settings/syslog)
 	GetSyslog(w http.ResponseWriter, r *http.Request)
@@ -36284,6 +36321,18 @@ func (_ Unimplemented) DeleteService(w http.ResponseWriter, r *http.Request, ser
 // UpdateService Change a service, or confirm, ignore or reset a proposal (admin)
 // (PATCH /services/{serviceId})
 func (_ Unimplemented) UpdateService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetStorage Database size, largest tables and how long finished tasks are kept (admin)
+// (GET /settings/storage)
+func (_ Unimplemented) GetStorage(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetStorage Set how long finished tasks are kept (admin)
+// (PUT /settings/storage)
+func (_ Unimplemented) SetStorage(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -57374,6 +57423,34 @@ func (siw *ServerInterfaceWrapper) UpdateService(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetStorage operation middleware
+func (siw *ServerInterfaceWrapper) GetStorage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStorage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetStorage operation middleware
+func (siw *ServerInterfaceWrapper) SetStorage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetStorage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSyslog operation middleware
 func (siw *ServerInterfaceWrapper) GetSyslog(w http.ResponseWriter, r *http.Request) {
 
@@ -59325,6 +59402,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/notify/send-now", wrapper.SendNotifyNow)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/storage", wrapper.GetStorage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/settings/storage", wrapper.SetStorage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/settings/syslog", wrapper.GetSyslog)

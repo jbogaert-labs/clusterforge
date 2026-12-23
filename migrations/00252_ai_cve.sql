@@ -1,5 +1,5 @@
 -- +goose Up
--- AI-CVE-check (plugin ai-diagnose, Jonas 13/12): elke nacht weegt de AI
+-- AI-CVE-check (plugin ai-diagnose): elke nacht weegt de AI
 -- de open kwetsbaarheden (apt, images, app-mappen, pentest, netwerkscan):
 -- uitbuitbaar in deze opstelling, prioriteit in vijf niveaus en een
 -- fixvoorstel. Een fix gebeurt pas na een klik op Oplossen.

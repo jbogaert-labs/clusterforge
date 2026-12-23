@@ -1029,6 +1029,35 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /settings/storage:
+    get:
+      operationId: getStorage
+      summary: Database size, largest tables and how long finished tasks are kept (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Storage" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setStorage
+      summary: Set how long finished tasks are kept (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StorageInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Storage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /settings/syslog:
     get:
       operationId: getSyslog
@@ -7213,6 +7242,11 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+        "409":
+          description: The same user created a token with this name a few seconds ago (a repeated request).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api-tokens/{tokenId}:
     parameters:
       - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -26705,6 +26739,42 @@ components:
         tls: { type: boolean }
         ca_pem: { type: string, description: "Own CA for TLS (PEM), empty = the system CAs" }
         facility: { type: integer, minimum: 0, maximum: 23 }
+    StorageInput:
+      type: object
+      required: [keep_days]
+      properties:
+        keep_days:
+          type: integer
+          description: Days a finished task is kept; 0 keeps every task, otherwise 7 to 3650.
+    Storage:
+      type: object
+      required: [database_bytes, tables, jobs]
+      properties:
+        database_bytes: { type: integer, format: int64 }
+        tables:
+          type: array
+          items:
+            type: object
+            required: [name, bytes, rows]
+            properties:
+              name: { type: string }
+              bytes: { type: integer, format: int64 }
+              rows: { type: integer, format: int64, description: Estimate from the statistics }
+        jobs:
+          type: object
+          required: [keep_days, start_after, last_removed, due]
+          properties:
+            keep_days: { type: integer }
+            start_after:
+              type: string
+              format: date-time
+              description: No cleanup before this time (on an updated installation, 14 days after the update).
+            last_run_at: { type: string, format: date-time, nullable: true }
+            last_removed: { type: integer, format: int64 }
+            due:
+              type: integer
+              format: int64
+              description: Finished tasks the next round would remove.
     SyslogState:
       allOf:
         - { $ref: "#/components/schemas/SyslogSettings" }

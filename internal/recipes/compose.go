@@ -93,7 +93,7 @@ func RecipeKey(name, version string) string { return name + "@" + version }
 type Composed struct {
 	YAML     []byte
 	Template *templates.Template
-	// Warnings zijn dingen die Jonas moet weten, zonder dat ze iets
+	// Warnings zijn dingen die de beheerder moet weten, zonder dat ze iets
 	// tegenhouden.
 	Warnings []string
 }

@@ -8,7 +8,7 @@ import (
 )
 
 // FlowExport is één stroom in één uur, met namen, voor de data-export
-// (Jonas 1/12, punt 1: inzicht in data en flows, zoals Power BI).
+// .
 type FlowExport struct {
 	Hour      time.Time
 	Firewall  string

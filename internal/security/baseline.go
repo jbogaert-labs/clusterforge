@@ -17,7 +17,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
-// Baseline (plugin verharding-baseline, Jonas 13/12: "kan je dat laten
+// Baseline (plugin verharding-baseline: "kan je dat laten
 // fixen door clusterforge? default door alle agents"). De veilige regels
 // uit Kwetsbaarheden → Verharding (protocol.FixableRules) worden op elke
 // node standaard afgedwongen en bewaakt, ook op nieuwe nodes, zonder per

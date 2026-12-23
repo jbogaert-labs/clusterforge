@@ -9,7 +9,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/ollamaaccess"
 )
 
-// Toegang tot Ollama (plugin ollama-toegang, Jonas 7/12): de media-nodes en
+// Toegang tot Ollama (plugin ollama-toegang): de media-nodes en
 // ClusterForge mogen naar de Ollama-poort van de AI-machine, de rest niet.
 // ClusterForge zet daarvoor alleen eigen firewallregels; Ollama zelf beheert
 // het niet.

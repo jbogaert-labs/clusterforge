@@ -7,7 +7,7 @@ import (
 )
 
 // TestRunbook: het draaiboek van een template wordt gelezen en
-// gecontroleerd, en de ingebouwde templates die Jonas gebruikt hebben er een.
+// gecontroleerd, en de ingebouwde templates die Morgan gebruikt hebben er een.
 func TestRunbook(t *testing.T) {
 	base := versionYAML("1.0.0", "80")
 	ok := base + `runbook:

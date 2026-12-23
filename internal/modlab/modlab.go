@@ -1,4 +1,4 @@
-// Package modlab is de plugin ModLab (Jonas 13/12): ModLab (repo
+// Package modlab is de plugin ModLab: ModLab (repo
 // game-modding) op één standalone host, met de template modlab. Dit pakket
 // beheert de geheimen uit de .env van ModLab, zoals FREESOUND_API_KEY of het
 // SMB-wachtwoord naar de game-pc:

@@ -79,7 +79,7 @@ type Rules struct {
 	// Link is het adres van ClusterForge, voor de link in een melding;
 	// leeg zonder link.
 	Link string `json:"link"`
-	// Bundle (Jonas 1/12, punt 3): komen er in één ronde meer dan
+	// Bundle: komen er in één ronde meer dan
 	// BundleAfter meldingen die niet kritiek zijn, dan gaan ze samen in één
 	// bericht. "" is aan (standaard), "off" stuurt ze los.
 	Bundle string `json:"bundle,omitempty"`
@@ -327,7 +327,7 @@ type Service struct {
 	// Every is hoe vaak de lus kijkt.
 	Every time.Duration
 	// Muted zegt of een actie bij een uitgezette plugin hoort: daar gaat
-	// geen melding voor uit (regel Jonas 6/12). nil: alles meldt.
+	// geen melding voor uit. nil: alles meldt.
 	Muted func(action string) bool
 
 	// daily geeft de inhoud van het dagoverzicht; zie SetDaily.
@@ -824,11 +824,11 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// Escaleren is een bewuste keuze van iemand: altijd een melding. Een
 	// login met het break-glass-account ook (backlog 327).
 	actions = append(actions, "zabbix.problem_escalated", "auth.break_glass_login")
-	// Een vastgelopen MariaDB (opdracht Jonas 1/12): elke ingreep en het
+	// Een vastgelopen MariaDB: elke ingreep en het
 	// alarm, altijd.
 	actions = append(actions, "cluster.database_stuck_killed", "cluster.database_stuck_restarted", "cluster.database_stuck_alarm")
 	// Een MariaDB die niet start en een dienst die langer dan een uur
-	// gefaald is (opdracht Jonas 6/12): altijd.
+	// gefaald is: altijd.
 	actions = append(actions, "cluster.database_start_fixed", "cluster.database_start_alarm",
 		"node.service_failed_long", "node.service_failed_recovered")
 	// Incident 9/12: ufw in een LXC kapot na een herstart van de host; de
@@ -857,8 +857,8 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// ntfy-gebruikers per relay-node gelijkgezet of verschillend (bug 13/12):
 	// altijd.
 	actions = append(actions, NtfyAuthActions...)
-	// Een nieuwe kritieke kwetsbaarheid volgens de AI-CVE-check (Jonas
-	// 13/12): altijd, één melding per bevinding.
+	// Een nieuwe kritieke kwetsbaarheid volgens de AI-CVE-check:
+	// altijd, één melding per bevinding.
 	actions = append(actions, "security.cve_critical")
 	if len(actions) == 0 {
 		return nil, nil
@@ -959,7 +959,7 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 		return mm, true
 	}
 	if strings.HasPrefix(e.Action, "seaweed.") {
-		// Plugin seaweed-controle (Jonas 8/12): kapotte bestanden in SeaweedFS.
+		// Plugin seaweed-controle: kapotte bestanden in SeaweedFS.
 		if mm, ok := seaweedMessage(e); ok {
 			mm.At, mm.Event, mm.Cluster, mm.Node = m.At, m.Event, m.Cluster, m.Node
 			if r.Link != "" {

@@ -16,7 +16,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/security"
 )
 
-// De AI-CVE-check (plugin ai-diagnose, Jonas 13/12): het advies per
+// De AI-CVE-check (plugin ai-diagnose): het advies per
 // kwetsbaarheid en de knop Oplossen. Het werk zit in internal/aiops/cve.go.
 
 func (s *Server) ListAiCve(w http.ResponseWriter, r *http.Request) {

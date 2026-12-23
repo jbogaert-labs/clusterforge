@@ -68,6 +68,7 @@ curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash
 The script checks your system, offers to install Docker, creates a `.env` with random secrets and starts ClusterForge.
 Running the same command again updates it; your `.env` is never overwritten.
 It then asks for the first admin account (which sets up two-factor authentication at its first sign-in) and prints the URL to open.
+Locked out later? `clusterforge-server user reset` gives a temporary password; see [First login](https://docs.jbogaert.be/clusterforge/install/#locked-out).
 
 On a minimal Debian, run `apt install curl` first; as root, leave out `sudo` in the commands of this page and the docs.
 

@@ -501,7 +501,7 @@ func latestByVM(ctx context.Context, q *store.Queries) (map[key]store.ProxmoxBac
 
 // DefaultMaxAgeHours is de maximale leeftijd zonder eigen beleid: acht
 // dagen, past bij een wekelijkse back-upjob met een dag speling (bug 13/12:
-// Jonas' back-ups zijn wekelijks, 30 uur gaf elke back-up als verouderd).
+// de eigen back-ups zijn wekelijks, 30 uur gaf elke back-up als verouderd).
 // Een cluster met dagelijkse back-ups zet een eigen beleid.
 const DefaultMaxAgeHours = 192
 

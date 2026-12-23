@@ -16,7 +16,7 @@ package components
 // dan de helft kleiner dan de vorige goede, of mist er een tabel, dan is
 // hij verdacht: hij blijft staan, maar telt niet als nieuwste goede.
 // Terugzetten gaat in een nieuwe database naast de bestaande,
-// <naam>_herstel_<datum>, zodat Jonas eerst kan kijken. Bij PostgreSQL
+// <naam>_herstel_<datum>, zodat de beheerder eerst kan kijken. Bij PostgreSQL
 // staat de dump niet altijd op de primary, waar terugzetten moet; dan
 // maakt ClusterForge op de primary een tijdelijke beheerder, waarmee de
 // agent met de dump over het netwerk terugzet, en haalt hem daarna weg.
@@ -51,10 +51,10 @@ const (
 	TriggerSchedule = "schedule"
 	TriggerManual   = "manual"
 	// TriggerReinit: de back-up vooraf als ClusterForge een replica van
-	// Patroni vanzelf opnieuw opbouwt (opdracht Jonas 7/12).
+	// Patroni vanzelf opnieuw opbouwt.
 	TriggerReinit = "reinit"
 	// TriggerPreUpdate: de dump vooraf bij een update met een mogelijke
-	// databasemigratie (plugin veiligheidskopie, Jonas 7/12).
+	// databasemigratie (plugin veiligheidskopie).
 	TriggerPreUpdate = "preupdate"
 	// DumpStaleAfter: zonder goede dump van de laatste 26 uur staat een
 	// database bij Back-ups als te oud; een nacht plus marge.

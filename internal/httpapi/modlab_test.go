@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestModLabPlugin (Jonas 13/12): de plugin modlab staat standaard uit.
+// TestModLabPlugin: de plugin modlab staat standaard uit.
 // Dan is de template weg uit de lijst, weigert een uitrol ermee en bestaat
 // de API niet. Aan: de template staat erbij en een geheim komt nooit terug,
 // alleen de laatste 4 tekens.

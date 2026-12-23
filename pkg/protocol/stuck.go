@@ -2,7 +2,7 @@ package protocol
 
 import "time"
 
-// Vastgelopen MariaDB (opdracht Jonas 1/12): de agent leest de toestand
+// Vastgelopen MariaDB: de agent leest de toestand
 // van Galera en de processlist, breekt op verzoek één query af (met
 // wsrep_on=OFF voor die sessie, anders geeft KILL ERROR 1047), herstart
 // MariaDB, draait mariadb-upgrade met een timeout, en zet de automatische

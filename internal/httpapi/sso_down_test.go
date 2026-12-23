@@ -11,7 +11,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
-// Backlog 330 (SSO-principe van Jonas, 1/12): Authentik is een toevoeging.
+// Backlog 330 (SSO-principe van Morgan, 1/12): Authentik is een toevoeging.
 // Ligt Authentik plat, dan werkt de lokale login gewoon, ook voor een
 // break-glass-account, en de loginpagina blijft laden.
 func TestLocalLoginWhenAuthentikDown(t *testing.T) {

@@ -16,7 +16,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 )
 
-// Fase 49: Scannen. Alleen als Jonas op Scannen klikt leest ClusterForge
+// Fase 49: Scannen. Alleen als de beheerder op Scannen klikt leest ClusterForge
 // NPM, Authentik en de doelen opnieuw en maakt het één plan in drie soorten:
 // toevoegen (een webdienst zonder host), bijwerken (forward auth ontbreekt,
 // verkeerd outpost-adres, verkeerd doel, verhuizen naar een andere cluster)

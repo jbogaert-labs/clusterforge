@@ -14,11 +14,11 @@ import (
 func TestAccountName(t *testing.T) {
 	id := uuid.MustParse("1a2b3c4d-0000-4000-8000-000000000000")
 	for in, want := range map[string]string{
-		"jonas":         "cf-jonas-1a2b3c",
-		"Jonas.Bogaert": "cf-jonas-bogaert-1a2b3c",
-		"__beheer__":    "cf-beheer-1a2b3c",
-		"élodie":        "cf-lodie-1a2b3c",
-		"!!!":           "cf-gebruiker-1a2b3c",
+		"morgan":         "cf-morgan-1a2b3c",
+		"Morgan.Bogaert": "cf-morgan-bogaert-1a2b3c",
+		"__beheer__":     "cf-beheer-1a2b3c",
+		"élodie":         "cf-lodie-1a2b3c",
+		"!!!":            "cf-gebruiker-1a2b3c",
 		"een-heel-lange-naam-die-nooit-ophoudt-en-maar-doorgaat": "cf-een-heel-lange-naam-die-nooit-ophoudt-en-1a2b3c",
 	} {
 		got := AccountName(in, id)
@@ -52,7 +52,7 @@ func TestValidateAccess(t *testing.T) {
 // betekent.
 func TestKubeconfig(t *testing.T) {
 	ca := []byte("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")
-	out := Kubeconfig("https://[fd00::10]:6443", ca, "leren", `jonas: "x"@leren`, "abc.def")
+	out := Kubeconfig("https://[fd00::10]:6443", ca, "leren", `morgan: "x"@leren`, "abc.def")
 	var kc struct {
 		Clusters []struct {
 			Name    string `yaml:"name"`
@@ -73,7 +73,7 @@ func TestKubeconfig(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	ca2, _ := base64.StdEncoding.DecodeString(kc.Clusters[0].Cluster.CA)
-	if kc.Clusters[0].Cluster.Server != "https://[fd00::10]:6443" || string(ca2) != string(ca) || kc.Users[0].Name != `jonas: "x"@leren` ||
+	if kc.Clusters[0].Cluster.Server != "https://[fd00::10]:6443" || string(ca2) != string(ca) || kc.Users[0].Name != `morgan: "x"@leren` ||
 		kc.Users[0].User.Token != "abc.def" || kc.Current != "leren" {
 		t.Fatalf("kubeconfig: %+v", kc)
 	}

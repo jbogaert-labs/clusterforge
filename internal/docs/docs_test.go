@@ -57,7 +57,7 @@ func fleet() Fleet {
 					Content: "vrrp_instance VI_1 {\n  auth_pass [geheim]\n  ```\n}\n"}}}},
 			YAML:     &File{Name: "cluster.yaml", Path: "clusters/web/cluster.yaml", Content: "name: Web\n"},
 			Revision: 3, Applied: 3,
-			Revisions: []Revision{{Revision: 3, Source: "ui", At: at, By: "jonas", Template: "keepalived-nginx 1.2.0", Changes: []Change{{Label: "Nodes", From: "1", To: "2"}}}},
+			Revisions: []Revision{{Revision: 3, Source: "ui", At: at, By: "morgan", Template: "keepalived-nginx 1.2.0", Changes: []Change{{Label: "Nodes", From: "1", To: "2"}}}},
 			Backup:    BackupPolicy{MaxAgeHours: 30, Default: true, VerifyEnabled: true, Window: "zondag 03:00-05:00"},
 			Failover: []FailoverTest{{Name: "VIP overname", Description: "Stopt keepalived op de master", VIP: "10.0.20.100", MaxTakeoverSeconds: 5, ExpectFailback: true, Scheduled: true,
 				Last: &TestRun{Result: "pass", Summary: "Overname in 2,1 s", At: at, TakeoverMS: ptr(int64(2100)), DowntimeMS: ptr(int64(1800)), TakeoverNode: "web-02", ReturnedTo: "web-01"}}},
@@ -98,7 +98,7 @@ func TestRenderContent(t *testing.T) {
 		KindOverview:      {"# ClusterForge: overzicht", "[Web \\*front\\* \\<b\\>](clusters/web/architectuur.md)", "```mermaid", "pve1"},
 		KindArchitecture:  {"# Web \\*front\\* \\<b\\>: architectuur", "[Overzicht](../../README.md)", "web-01", "10.0.20.100", "nginx"},
 		KindNetwork:       {"```mermaid", "flowchart", "10.0.20.11", "vmbr0"},
-		KindConfiguration: {"`[geheim]`", "/etc/keepalived/keepalived.conf", "````", "jonas"},
+		KindConfiguration: {"`[geheim]`", "/etc/keepalived/keepalived.conf", "````", "morgan"},
 		KindRecovery:      {"VIP overname", "geslaagd", "host pve1 (Thuislab)"},
 		KindRunbooks:      {"systemctl stop keepalived", "qmrestore pbs:backup/vm/1 201", "## Dienst plat", "qm unlock 201", "Clusterleden gespreid plannen", "## Spelmodus", "## Vastzittende processen", "## SSD-slijtage"},
 	} {
@@ -116,7 +116,7 @@ func TestRenderContent(t *testing.T) {
 	}
 	// Zonder gebruikersnamen staat de gebruiker er niet in.
 	for _, r := range Render(fleet(), Opts{Loc: time.UTC}) {
-		if strings.Contains(r.Content, "jonas") {
+		if strings.Contains(r.Content, "morgan") {
 			t.Errorf("%s noemt de gebruiker terwijl dat uit staat", r.Kind)
 		}
 	}
@@ -256,12 +256,12 @@ func TestSummaryInArchitecture(t *testing.T) {
 	f := fleet()
 	f.Clusters[0].Summary = &Summary{
 		Text: SummaryText("Web is de website.\n\n- Twee nodes op twee hosts."), Model: "claude-sonnet-5-5",
-		At: time.Date(2026, 10, 11, 9, 0, 0, 0, time.UTC), By: "jonas",
+		At: time.Date(2026, 10, 11, 9, 0, 0, 0, time.UTC), By: "morgan",
 	}
 	o := Opts{Loc: time.UTC, Usernames: true}
 	arch := Chapter(&f.Clusters[0], KindArchitecture, o)
 	want := "## In het kort\n\nWeb is de website.\n\n- Twee nodes op twee hosts.\n\n" +
-		"*Samengevat door de assistent (Claude Sonnet 5.5) op 11 oktober 2026, op verzoek van jonas. Bij twijfel gelden de hoofdstukken zelf.*\n\n" +
+		"*Samengevat door de assistent (Claude Sonnet 5.5) op 11 oktober 2026, op verzoek van morgan. Bij twijfel gelden de hoofdstukken zelf.*\n\n" +
 		"## Wat het doet"
 	if !strings.Contains(arch, want) {
 		t.Fatalf("architectuur:\n%s", arch)
@@ -269,7 +269,7 @@ func TestSummaryInArchitecture(t *testing.T) {
 	if strings.Index(arch, "| **Omgeving**") > strings.Index(arch, "## In het kort") {
 		t.Error("de samenvatting staat voor de feiten")
 	}
-	if got := Chapter(&f.Clusters[0], KindArchitecture, Opts{Loc: time.UTC}); strings.Contains(got, "jonas") {
+	if got := Chapter(&f.Clusters[0], KindArchitecture, Opts{Loc: time.UTC}); strings.Contains(got, "morgan") {
 		t.Error("zonder gebruikersnamen noemt de samenvatting wie haar vroeg")
 	}
 	// Bij een nieuwe samenvatting leest de assistent zijn vorige niet.
@@ -545,7 +545,7 @@ func TestCronjobsChapter(t *testing.T) {
 			t.Errorf("mist %q in:\n%s", want, md)
 		}
 	}
-	// Eerst wat Jonas zelf maakte.
+	// Eerst wat Morgan zelf maakte.
 	if strings.Index(md, "rsync -a") > strings.Index(md, "sessionclean") {
 		t.Error("de job uit een pakket staat voor de eigen job")
 	}
@@ -563,10 +563,10 @@ func TestRecoveryHeal(t *testing.T) {
 		Auto: HealAuto{Allowed: true, Enabled: true},
 		Runs: []HealRun{
 			{At: at, What: "MariaDB van Nextcloud", Auto: true, Problems: []string{"MariaDB staat stil op nc2"}, Steps: []string{"Op nc2 MariaDB starten."}, Result: "done"},
-			{At: at.Add(time.Hour), What: "MariaDB van Nextcloud", By: "jonas", Nodes: []string{"nc1", "nc2"}, Result: "failed", Error: "nc2: start | mislukt *"},
+			{At: at.Add(time.Hour), What: "MariaDB van Nextcloud", By: "morgan", Nodes: []string{"nc1", "nc2"}, Result: "failed", Error: "nc2: start | mislukt *"},
 			{At: at.Add(2 * time.Hour), What: "PostgreSQL van Nextcloud", Auto: true},
 		},
-		Changes: []HealChange{{At: at.Add(-time.Hour), Kind: "on", By: "jonas"}, {At: at.Add(3 * time.Hour), Kind: "paused", Reason: "3 pogingen op rij mislukten"}},
+		Changes: []HealChange{{At: at.Add(-time.Hour), Kind: "on", By: "morgan"}, {At: at.Add(3 * time.Hour), Kind: "paused", Reason: "3 pogingen op rij mislukten"}},
 	}
 	md := recovery(&c, Opts{Loc: time.UTC, Usernames: true})
 	for _, want := range []string{
@@ -575,10 +575,10 @@ func TestRecoveryHeal(t *testing.T) {
 		"Een onderdeel Database dat ClusterForge uitrolde, herstelt Zelfherstel niet zelf",
 		"| Wanneer | Database | Wat er mis was | Wat Zelfherstel deed | Uitkomst |",
 		"| 3 november 2026 om 14:05 | MariaDB van Nextcloud | MariaDB staat stil op nc2 | vanzelf: Op nc2 MariaDB starten. | gelukt |",
-		`| 3 november 2026 om 15:05 | MariaDB van Nextcloud | – | met de hand door jonas, op nc1 en nc2 | mislukt: nc2: start \| mislukt \* |`,
+		`| 3 november 2026 om 15:05 | MariaDB van Nextcloud | – | met de hand door morgan, op nc1 en nc2 | mislukt: nc2: start \| mislukt \* |`,
 		"| 3 november 2026 om 16:05 | PostgreSQL van Nextcloud | – | vanzelf | bezig |",
 		"- Op 3 november 2026 om 17:05 gepauzeerd: 3 pogingen op rij mislukten.",
-		"- Op 3 november 2026 om 13:05 aangezet door jonas.",
+		"- Op 3 november 2026 om 13:05 aangezet door morgan.",
 		"Wat Zelfherstel nu ziet en zou doen, zie je in ClusterForge bij Databases, onder Zelfherstel bij de database.",
 	} {
 		if !strings.Contains(md, want) {
@@ -602,7 +602,7 @@ func TestRecoveryHeal(t *testing.T) {
 		t.Errorf("database linkt niet naar Zelfherstel:\n%s", db)
 	}
 	// Zonder gebruikersnamen staat niet wie het vroeg.
-	if md := recovery(&c, Opts{Loc: time.UTC}); strings.Contains(md, "jonas") || !strings.Contains(md, "| met de hand, op nc1 en nc2 |") || !strings.Contains(md, "- Op 3 november 2026 om 13:05 aangezet.") {
+	if md := recovery(&c, Opts{Loc: time.UTC}); strings.Contains(md, "morgan") || !strings.Contains(md, "| met de hand, op nc1 en nc2 |") || !strings.Contains(md, "- Op 3 november 2026 om 13:05 aangezet.") {
 		t.Errorf("zonder gebruikersnamen:\n%s", md)
 	}
 
@@ -651,16 +651,16 @@ func TestHealOf(t *testing.T) {
 		healEvents: []store.ListDocHealEventsRow{
 			// De start viel voor de laatste dertig dagen.
 			ev(1, id, "cluster.heal_done", "job-0", "", `{"job_id":"job-0","title":"Zelfherstel (vanzelf): MariaDB van Nextcloud","what":"MariaDB van Nextcloud","auto":true,"reason":"MariaDB staat stil op nc2; MariaDB staat stil op nc2"}`),
-			ev(2, id, "cluster.heal_started", "job-1", "jonas", `{"job_id":"job-1","what":"MariaDB van Nextcloud","auto":false,"steps":["Op nc2 MariaDB starten."],"nodes":["nc2"],"problems":["MariaDB staat stil op nc2"]}`),
+			ev(2, id, "cluster.heal_started", "job-1", "morgan", `{"job_id":"job-1","what":"MariaDB van Nextcloud","auto":false,"steps":["Op nc2 MariaDB starten."],"nodes":["nc2"],"problems":["MariaDB staat stil op nc2"]}`),
 			ev(3, other, "cluster.heal_started", "job-2", "", `{"job_id":"job-2","what":"MariaDB van Web"}`),
-			ev(4, id, "cluster.heal_failed", "job-1", "jonas", `{"job_id":"job-1","what":"MariaDB van Nextcloud","error":"nc2 start niet"}`),
+			ev(4, id, "cluster.heal_failed", "job-1", "morgan", `{"job_id":"job-1","what":"MariaDB van Nextcloud","error":"nc2 start niet"}`),
 			ev(5, id, "cluster.heal_auto_paused", "job-1", "", `{"name":"Nextcloud","reason":"3 pogingen op rij mislukten","job_id":"job-1"}`),
-			ev(6, id, "cluster.heal_auto_changed", "", "jonas", `{"name":"Nextcloud","enabled":true}`),
+			ev(6, id, "cluster.heal_auto_changed", "", "morgan", `{"name":"Nextcloud","enabled":true}`),
 			ev(7, id, "cluster.heal_started", "job-3", "", `{"job_id":"job-3","what":"PostgreSQL van Nextcloud","auto":true,"reason":"PostgreSQL staat stil op nc1","problems":[]}`),
 			// Geannuleerd in de wachtrij en opgegeven door de runner: geen
 			// einde in het logboek, wel in de taak.
-			ev(8, id, "cluster.heal_started", "job-4", "jonas", `{"job_id":"job-4","what":"MariaDB van Nextcloud"}`),
-			ev(9, id, "cluster.heal_started", "job-5", "jonas", `{"job_id":"job-5","what":"MariaDB van Nextcloud"}`),
+			ev(8, id, "cluster.heal_started", "job-4", "morgan", `{"job_id":"job-4","what":"MariaDB van Nextcloud"}`),
+			ev(9, id, "cluster.heal_started", "job-5", "morgan", `{"job_id":"job-5","what":"MariaDB van Nextcloud"}`),
 		},
 	}
 	w.healEvents[2].JobStatus = "running"
@@ -676,7 +676,7 @@ func TestHealOf(t *testing.T) {
 	if r := h.Runs[0]; r.JobID != "job-0" || !r.At.Equal(at.Add(time.Minute)) || !r.Auto || r.Result != "done" || strings.Join(r.Problems, "|") != "MariaDB staat stil op nc2" {
 		t.Errorf("alleen het einde: %+v", r)
 	}
-	if r := h.Runs[1]; r.JobID != "job-1" || !r.At.Equal(at.Add(2*time.Minute)) || r.Auto || r.By != "jonas" || r.Result != "failed" || r.Error != "nc2 start niet" ||
+	if r := h.Runs[1]; r.JobID != "job-1" || !r.At.Equal(at.Add(2*time.Minute)) || r.Auto || r.By != "morgan" || r.Result != "failed" || r.Error != "nc2 start niet" ||
 		strings.Join(r.Problems, "|") != "MariaDB staat stil op nc2" || strings.Join(r.Steps, "|") != "Op nc2 MariaDB starten." || strings.Join(r.Nodes, "|") != "nc2" {
 		t.Errorf("mislukt: %+v", r)
 	}
@@ -690,7 +690,7 @@ func TestHealOf(t *testing.T) {
 		t.Errorf("opgegeven: %+v", r)
 	}
 	if len(h.Changes) != 2 || h.Changes[0] != (HealChange{At: at.Add(5 * time.Minute), Kind: "paused", Reason: "3 pogingen op rij mislukten"}) ||
-		h.Changes[1] != (HealChange{At: at.Add(6 * time.Minute), Kind: "on", By: "jonas"}) {
+		h.Changes[1] != (HealChange{At: at.Add(6 * time.Minute), Kind: "on", By: "morgan"}) {
 		t.Errorf("wijzigingen: %+v", h.Changes)
 	}
 	if h := healOf(w, store.ListDocClustersRow{ID: id, Environment: "prod", HasDatabase: true}); h.Auto.Allowed {

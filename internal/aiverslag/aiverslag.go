@@ -1,4 +1,4 @@
-// Package aiverslag koppelt ClusterForge met AI-verslag, Jonas' AI-analyse
+// Package aiverslag koppelt ClusterForge met AI-verslag, de eigen AI-analyse
 // van zijn OPNsense-netwerk (fase 38). De cf-agent op de machine van
 // AI-verslag koppelt zichzelf lokaal als app en geeft de API door: lezen
 // rechtstreeks (aiv_get, korte cache), schrijven als taak met de run-actie
@@ -235,7 +235,7 @@ func (s *Service) get(ctx context.Context, id uuid.UUID, path string, params map
 type Call struct {
 	Path string          `json:"path"`
 	Body json.RawMessage `json:"body,omitempty"`
-	// Confirm is wat Jonas overtikte bij een aanroep die dat vraagt.
+	// Confirm is wat de beheerder overtikte bij een aanroep die dat vraagt.
 	Confirm string `json:"confirm,omitempty"`
 }
 

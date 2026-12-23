@@ -1,6 +1,6 @@
 package components
 
-// Databasebeheer (plugin databasebeheer, Jonas 19/12): een eigen query in
+// Databasebeheer (plugin databasebeheer): een eigen query in
 // de database van een cluster, met de agents van alle datanodes erbij.
 //
 //  1. Afspraak: elke agent zegt hoe zijn database ervoor staat (Galera:

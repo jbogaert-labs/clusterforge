@@ -18,7 +18,7 @@ import {
 } from "@/lib/security";
 import { tr, fmtLocale } from "@/lib/tr";
 
-// Verharding-baseline (plugin, Jonas 13/12): de veilige regels uit
+// Verharding-baseline (plugin): de veilige regels uit
 // Verharding standaard op elke node, ook op nieuwe, zonder per node aan te
 // vinken. ClusterForge herstelt drift; SSH met terugdraaitimer en een
 // automatische controle in plaats van bevestigen.

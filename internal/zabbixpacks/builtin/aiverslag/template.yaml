@@ -800,7 +800,7 @@ zabbix_export:
         tags:
         - tag: scope
           value: availability
-        description: 'nvidia-smi faalt: de 3060 Ti is weggevallen (zoals Xid 79 op 25/11) of de passthrough is weg. Kijk op I9: dmesg | grep -i xid. Herstel vraagt meestal een herstart van I9 (Jonas).'
+        description: 'nvidia-smi faalt: de 3060 Ti is weggevallen (zoals Xid 79 op 25/11) of de passthrough is weg. Kijk op I9: dmesg | grep -i xid. Herstel vraagt meestal een herstart van I9.'
         dependencies:
         - name: 'aiverslag: geen verse statusgegevens (collector/agent ligt stil of CT 151 staat uit)'
           expression: nodata(/aiverslag by Zabbix agent/aiverslag.status,5m)=1 or last(/aiverslag by Zabbix agent/aiverslag.status.age)>{$AIV.STATUS.MAXAGE}
@@ -1048,7 +1048,7 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-    description: CT 151 staat op I9; als Jonas gamet kan die bewust uit staan. systemctl status aiverslag-zbx.timer.
+    description: CT 151 staat op I9; als de beheerder gamet kan die bewust uit staan. systemctl status aiverslag-zbx.timer.
   - uuid: a6f1670a5d744cef9e081fad7bd48c99
     expression: max(/aiverslag by Zabbix agent/aiverslag.ollama.models,10m)=0 and min(/aiverslag by Zabbix agent/aiverslag.ollama.ok,10m)=1
     name: 'aiverslag: Ollama heeft geen modellen'

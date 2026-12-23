@@ -99,6 +99,12 @@ var (
 	poolSlow  = 6 * time.Second
 )
 
+// commandSilent is the error of a command that did not answer within its
+// time, or that still runs from an earlier request.
+type commandSilent string
+
+func (e commandSilent) Error() string { return string(e) }
+
 // poolCall is one run of a command of the pool items. Requests that ask
 // for the same command while it runs share its answer.
 type poolCall struct {
@@ -123,7 +129,7 @@ func (r *itemReader) poolExec(ctx context.Context, limit time.Duration, name str
 	call := poolCalls.run[line]
 	if call != nil && time.Since(call.started) >= limit {
 		poolCalls.Unlock()
-		return nil, errors.New(name + " hangt: de vorige aanroep loopt nog")
+		return nil, commandSilent(name + " hangt: de vorige aanroep loopt nog")
 	}
 	if call == nil {
 		call = &poolCall{started: time.Now(), done: make(chan struct{})}
@@ -155,7 +161,7 @@ func (r *itemReader) poolExec(ctx context.Context, limit time.Duration, name str
 	case <-call.done:
 		return call.out, call.err
 	default:
-		return nil, errors.New(name + " antwoordt niet binnen " + limit.String())
+		return nil, commandSilent(name + " antwoordt niet binnen " + limit.String())
 	}
 }
 

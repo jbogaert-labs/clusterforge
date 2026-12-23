@@ -41,6 +41,7 @@ const (
 
 // containerHealth is what the items read from docker inspect.
 type containerHealth struct {
+	ID    string `json:"Id"`
 	Name  string `json:"Name"`
 	State struct {
 		Status    string    `json:"Status"`

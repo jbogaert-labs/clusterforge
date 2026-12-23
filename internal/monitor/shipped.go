@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.15"
+const shippedVersion = "4.16"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -86,8 +86,8 @@ func shippedTemplates() []shippedTemplate {
 		etcdTemplate(),
 		{
 			input: TemplateInput{Name: ln, Linked: []string{base},
-				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, opslagpools (ZFS en thin pools van LVM), temperatuur, back-ups en afwijkingen van het gewone niveau.",
-				Macros: append([]Macro{
+				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, opslagpools (ZFS en thin pools van LVM), grafische kaarten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
+				Macros: append(append([]Macro{
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}"),
 					m("{$CF.UNIT.IGNORE}", "^(systemd-.*|getty@.*|serial-getty@.*|console-getty|container-getty@.*|emergency|rescue)\\.service$", "Ingeschakelde systemd-diensten die niet hoeven te draaien (reguliere expressie)"),
 					m("{$CF.SERVICE.IGNORE}", serviceIgnoreDefault, "Diensten die de dienstenontdekking overslaat (reguliere expressie)"),
@@ -103,7 +103,7 @@ func shippedTemplates() []shippedTemplate {
 					m("{$LOAD_AVG_PER_CPU.MAX.WARN}", "1.5", "Load per CPU, 5 minuten lang; een container ziet de load van zijn host en heeft deze regel niet"),
 					m("{$CLOCK.OFFSET.WARN}", "5", "Seconden die de klok van de node mag afwijken van die van ClusterForge, 10 minuten lang: waarschuwing"),
 					m("{$CLOCK.OFFSET.MAX}", "60", "Seconden die de klok van de node mag afwijken van die van ClusterForge, 5 minuten lang: gemiddeld"),
-				}, poolMacros()...)},
+				}, poolMacros()...), gpuMacros()...)},
 			items: []ItemInput{
 				bi("agent.ping", "Agent bereikbaar", "unsigned", "", "30s"),
 				bi("agent.version", "Agentversie", "char", "", "1h"),
@@ -211,6 +211,7 @@ func shippedTemplates() []shippedTemplate {
 							"De dienst staat aan bij het opstarten (enabled) maar draait al twee metingen na elkaar niet: gestopt, gecrasht of nooit gestart. Een dienst die zijn eigen startcontrole (ExecCondition) bewust tegenhoudt, zoals op een stand-by-node, telt niet. Hoort hij niet te draaien? Schakel hem uit (systemctl disable) of zet hem in {$CF.UNIT.IGNORE}.", "Agent meldt zich niet"),
 					}},
 				poolRule(ln),
+				gpuRule(ln),
 				{Key: "cf.vrrp.discovery", Name: "Keepalived-instanties", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					ItemPrototypes: []ItemInput{
 						{Key: "cf.keepalived.state[{#INSTANCE}]", Name: "Keepalived {#INSTANCE}: toestand", Type: "agent", ValueType: "char", Delay: "1m"},

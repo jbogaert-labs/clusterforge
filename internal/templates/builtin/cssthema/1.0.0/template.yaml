@@ -102,6 +102,24 @@ params:
     optional: true
     required_if: nieuw
     pattern: '[0-9A-Fa-f.:/,]{1,500}'
+  - name: real_ip_proxies
+    type: string
+    label: Echte client-IP van
+    help: >-
+      Komma-gescheiden IP-adressen van je reverse proxy (REAL_IP_PROXIES),
+      zoals elke node van Nginx Proxy Manager. Alleen van die adressen neemt
+      LookForge het adres van de bezoeker uit X-Forwarded-For over, voor de
+      aanmeldlimiet en de auditlog. Alleen losse adressen, nooit een netwerk:
+      een gewoon toestel kan die header zelf invullen. Nodig vanaf LookForge
+      0.14.0 als in de vertrouwde proxy's alleen netten staan; anders deelt
+      iedereen achter de proxy één aanmeldlimiet. Leeg: de losse adressen uit
+      de vertrouwde proxy's, zoals nu. Staat er een waarde, dan vult
+      ClusterForge het adres van elke node van Nginx Proxy Manager aan en houdt
+      het die bij; wat je zelf invult, blijft staan. Wijzigen herlaadt nginx op
+      elke node.
+    fill: npm_nodes
+    optional: true
+    pattern: '[0-9A-Fa-f.:,]{1,500}'
   - name: http_toegang
     type: string
     label: Poort 80 alleen vanaf

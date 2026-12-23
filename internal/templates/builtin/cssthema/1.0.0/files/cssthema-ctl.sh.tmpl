@@ -115,14 +115,20 @@ taal_out() {
 ntfy_out() {
   if grep -q "$NTFY_KEYS" "$ETC/base.env" 2>/dev/null; then grep -Ev "$NTFY_KEYS" || true; else cat; fi
 }
+# Het adres van de reverse proxy (parameter Echte client-IP van): staat
+# REAL_IP_PROXIES in base.env, dan wint het van de overgenomen regel.
+REAL_KEY='^REAL_IP_PROXIES='
+real_out() {
+  if grep -q "$REAL_KEY" "$ETC/base.env" 2>/dev/null; then grep -Ev "$REAL_KEY" || true; else cat; fi
+}
 settings() {
   if [ -s "$CF/cssthema.env" ]; then
     if grep -q '^AUTH_MODE=' "$ETC/base.env" 2>/dev/null; then
-      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | grep -Ev "$AUTH_KEYS" | ntfy_out | taal_out
-      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|HTTP_ALLOW_FROM|AUTH_MODE|OIDC_[A-Z_]*|NTFY_[A-Z_]*|DEFAULT_LANGUAGE)=' "$ETC/base.env"
+      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | grep -Ev "$AUTH_KEYS" | ntfy_out | taal_out | real_out
+      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|HTTP_ALLOW_FROM|AUTH_MODE|OIDC_[A-Z_]*|NTFY_[A-Z_]*|DEFAULT_LANGUAGE|REAL_IP_PROXIES)=' "$ETC/base.env"
     else
-      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | ntfy_out | taal_out
-      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|HTTP_ALLOW_FROM|NTFY_[A-Z_]*|DEFAULT_LANGUAGE)=' "$ETC/base.env"
+      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | ntfy_out | taal_out | real_out
+      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|HTTP_ALLOW_FROM|NTFY_[A-Z_]*|DEFAULT_LANGUAGE|REAL_IP_PROXIES)=' "$ETC/base.env"
     fi
   else
     grep -E '^[A-Z][A-Z0-9_]*=' "$ETC/base.env"
@@ -302,7 +308,10 @@ nginx_confd() {
   dh=$(echo "$s" | sed -n 's/^DASHBOARD_HOST=//p' | tail -n 1)
   # Een oudere cssthema kent HTTP_ALLOW_FROM nog niet en negeert het.
   ha=$(echo "$s" | sed -n 's/^HTTP_ALLOW_FROM=//p' | tail -n 1)
-  TRUSTED_PROXIES=${tp:-127.0.0.1} HTTP_ALLOW_FROM=$ha CSSTHEMA_REAL_IP_CONF=$1/cssthema-real-ip.conf \
+  # Van wie nginx het client-adres uit X-Forwarded-For overneemt. Leeg: de losse
+  # adressen uit TRUSTED_PROXIES (cssthema 0.14.0+; een oudere negeert het).
+  rp=$(echo "$s" | sed -n 's/^REAL_IP_PROXIES=//p' | tail -n 1)
+  TRUSTED_PROXIES=${tp:-127.0.0.1} REAL_IP_PROXIES=$rp HTTP_ALLOW_FROM=$ha CSSTHEMA_REAL_IP_CONF=$1/cssthema-real-ip.conf \
     sh "$CODE/docker/nginx/entrypoint/40-cssthema-real-ip.sh" &&
     DASHBOARD_HOST=${dh:-localhost} CSSTHEMA_DASHBOARD_HOST_CONF=$1/cssthema-dashboard-host.conf \
       sh "$CODE/docker/nginx/entrypoint/41-cssthema-dashboard-host.sh"

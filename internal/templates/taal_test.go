@@ -85,12 +85,12 @@ func TestTaalWintVanOvername(t *testing.T) {
 			files, _ := npmFiles(t, tpl, ctx)
 			ctl := files[c.ctl]
 			var prelude strings.Builder
-			for _, v := range []string{"NOT_TAKEN", "NTFY_KEYS", "AUTH_KEYS", "TAAL_KEY"} {
+			for _, v := range []string{"NOT_TAKEN", "NTFY_KEYS", "AUTH_KEYS", "TAAL_KEY", "REAL_KEY"} {
 				if m := regexp.MustCompile(`(?m)^` + v + `=.*$`).FindString(ctl); m != "" {
 					prelude.WriteString(m + "\n")
 				}
 			}
-			for _, f := range []string{"envval", "b", "urlenc", "ntfy_out", "taal_out"} {
+			for _, f := range []string{"envval", "b", "urlenc", "ntfy_out", "taal_out", "real_out"} {
 				if strings.Contains(ctl, "\n"+f+"() {") {
 					if m := regexp.MustCompile(`(?m)^` + f + `\(\) \{.*\}$`).FindString(ctl); m != "" {
 						prelude.WriteString(m + "\n")

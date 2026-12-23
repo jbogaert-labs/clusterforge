@@ -94,6 +94,14 @@ func TestBranding(t *testing.T) {
 		t.Fatalf("logo: %d %v", s, h)
 	}
 
+	req, _ := http.NewRequest("GET", anon.base+"/branding/logo?v="+v.Version, nil)
+	req.Header.Set("If-None-Match", h.Get("ETag"))
+	if resp, err := anon.http.Do(req); err != nil || resp.StatusCode != http.StatusNotModified {
+		t.Fatalf("logo again: %v %v", resp, err)
+	} else {
+		_ = resp.Body.Close()
+	}
+
 	// Switching the background off keeps the image.
 	if s := c.do("PUT", "/api/v1/branding", map[string]any{"accent": "#ffdd00", "background_on": false}, &v); s != http.StatusOK || !v.Background || v.BackgroundOn {
 		t.Fatalf("background off: %+v", v)

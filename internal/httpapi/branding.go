@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -142,9 +143,7 @@ func (s *Server) brandingImage(w http.ResponseWriter, r *http.Request) {
 	} else {
 		h.Set("Cache-Control", "no-cache")
 	}
-	if match := r.Header.Get("If-None-Match"); match != "" && match == h.Get("ETag") {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	_, _ = w.Write(data)
+	// ServeContent answers If-None-Match and ranges; the type is fixed above
+	// from the checked first bytes, never sniffed from the data.
+	http.ServeContent(w, r, "", at, bytes.NewReader(data))
 }

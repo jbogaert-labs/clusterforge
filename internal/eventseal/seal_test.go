@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
 	"github.com/Jonasz1996/clusterforge/internal/events"
@@ -191,5 +192,38 @@ func TestVerifyArchive(t *testing.T) {
 	}
 	if kinds["archive_changed"] != 1 || kinds["archive_missing"] != 1 || len(res.Problems) != 2 || res.ArchiveVerified != 2 {
 		t.Fatalf("na knoeien: %+v", res)
+	}
+}
+
+// Finding the events to seal reads neither the whole log nor all seals.
+func TestCandidatesUseIndexes(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `INSERT INTO events (ts, actor_type, actor_id, subject_type, subject_id, action)
+		SELECT now() - interval '60 days' + n * interval '1 minute', 'system', '', 'x', '', 'test.many' FROM generate_series(1, 80000) n`); err != nil {
+		t.Fatal(err)
+	}
+	s := NewService(pool, slog.New(slog.DiscardHandler))
+	if n, err := s.Seal(ctx); err != nil || n != 80000 {
+		t.Fatal(n, err)
+	}
+	var maxID int64
+	var lastAt time.Time
+	if err := pool.QueryRow(ctx, `SELECT max(event_id), max(sealed_at) FROM event_seals`).Scan(&maxID, &lastAt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `ANALYZE events, event_seals`); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := pool.Query(ctx, `EXPLAIN ANALYZE `+candidates, maxID, lastAt, "10 seconds", batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := strings.Join(plan, "\n"); strings.Contains(text, "Seq Scan") {
+		t.Fatalf("reads a whole table:\n%s", text)
 	}
 }

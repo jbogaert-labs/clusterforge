@@ -67,6 +67,7 @@ func (c *Collector) Metrics() protocol.Metrics {
 		m.add("node_filesystem_size_bytes", float64(st.size), l...)
 		m.add("node_filesystem_free_bytes", float64(st.free), l...)
 		m.add("node_filesystem_avail_bytes", float64(st.avail), l...)
+		m.add("node_filesystem_readonly", readOnlyValue(mt.readonly), l...)
 		c.inodeMetrics(&m, mt.path, l)
 	}
 	c.diskMetrics(&m)
@@ -87,6 +88,15 @@ func (c *Collector) Metrics() protocol.Metrics {
 }
 
 type metricSet struct{ samples []protocol.Sample }
+
+// readOnlyValue is the value of node_filesystem_readonly, as node_exporter
+// gives it: 1 for a file system that is mounted read-only.
+func readOnlyValue(readonly bool) float64 {
+	if readonly {
+		return 1
+	}
+	return 0
+}
 
 // add voegt een meting toe; labels gaan als paren naam, waarde.
 func (m *metricSet) add(name string, v float64, labels ...string) {

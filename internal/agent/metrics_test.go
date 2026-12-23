@@ -19,7 +19,11 @@ btime 1700000000
 `)
 	writeFile(t, root, "/proc/loadavg", "0.50 0.40 0.30 1/100 1234\n")
 	writeFile(t, root, "/proc/meminfo", "MemTotal:       16000 kB\nMemFree:  2000 kB\nMemAvailable:   8000 kB\nSwapTotal: 0 kB\nShmem: 5 kB\n")
-	writeFile(t, root, "/proc/mounts", "/dev/sda1 / ext4 rw 0 0\nproc /proc proc rw 0 0\n")
+	// /data was remounted read-only by the kernel; /mnt/usb has an option
+	// that only starts with ro.
+	writeFile(t, root, "/data/keep", "")
+	writeFile(t, root, "/mnt/usb/keep", "")
+	writeFile(t, root, "/proc/mounts", "/dev/sda1 / ext4 rw 0 0\nproc /proc proc rw 0 0\n/dev/sdb1 /data ext4 ro,relatime,errors=remount-ro 0 0\n/dev/sdc1 /mnt/usb vfat rw,rodir,errors=remount-ro 0 0\n")
 	writeFile(t, root, "/proc/diskstats", `   8       0 sda 100 0 2000 50 300 0 4000 80 0 1500 130 0 0 0 0
    8       1 sda1 90 0 1800 40 280 0 3800 70 0 1400 110 0 0 0 0
    7       0 loop0 1 0 2 0 0 0 0 0 0 0 0 0 0 0 0
@@ -43,11 +47,14 @@ vethabc: 1 1 0 0 0 0 0 0 1 1 0 0 0 0 0 0
 		got[key(s)] = s.Value
 	}
 	want := map[string]float64{
-		`node_cpu_seconds_total{cpu="0",mode="user"}`:                                 1,
-		`node_cpu_seconds_total{cpu="1",mode="idle"}`:                                 10,
-		`node_cpu_seconds_total{cpu="1",mode="steal"}`:                                0.03,
-		`node_filesystem_files{device="/dev/sda1",fstype="ext4",mountpoint="/"}`:      1000,
-		`node_filesystem_files_free{device="/dev/sda1",fstype="ext4",mountpoint="/"}`: 250,
+		`node_cpu_seconds_total{cpu="0",mode="user"}`:                                      1,
+		`node_cpu_seconds_total{cpu="1",mode="idle"}`:                                      10,
+		`node_cpu_seconds_total{cpu="1",mode="steal"}`:                                     0.03,
+		`node_filesystem_files{device="/dev/sda1",fstype="ext4",mountpoint="/"}`:           1000,
+		`node_filesystem_files_free{device="/dev/sda1",fstype="ext4",mountpoint="/"}`:      250,
+		`node_filesystem_readonly{device="/dev/sda1",fstype="ext4",mountpoint="/"}`:        0,
+		`node_filesystem_readonly{device="/dev/sdb1",fstype="ext4",mountpoint="/data"}`:    1,
+		`node_filesystem_readonly{device="/dev/sdc1",fstype="vfat",mountpoint="/mnt/usb"}`: 0,
 		`node_load1`:                                      0.5,
 		`node_load15`:                                     0.3,
 		`node_memory_MemTotal_bytes`:                      16000 * 1024,

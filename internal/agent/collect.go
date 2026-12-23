@@ -379,7 +379,18 @@ func (c *Collector) statfs(path string) (fsStat, bool) {
 	return statfs(path)
 }
 
-type mount struct{ device, path, fstype string }
+type mount struct {
+	device, path, fstype string
+	// readonly: mounted read-only, by an option or because the kernel
+	// remounted the file system after an error.
+	readonly bool
+}
+
+// mountedReadOnly reads the option ro in the options of a mount, as
+// /proc/mounts and mount -p give them: "ro,relatime".
+func mountedReadOnly(options string) bool {
+	return slices.Contains(strings.Split(options, ","), "ro")
+}
 
 // mounts geeft de echte bestandssystemen uit /proc/mounts.
 func (c *Collector) mounts() []mount {
@@ -390,7 +401,7 @@ func (c *Collector) mounts() []mount {
 		if len(f) < 3 || !slices.Contains(realFilesystems, f[2]) {
 			continue
 		}
-		m := mount{device: f[0], path: unescapeMount(f[1]), fstype: f[2]}
+		m := mount{device: f[0], path: unescapeMount(f[1]), fstype: f[2], readonly: len(f) > 3 && mountedReadOnly(f[3])}
 		// Dezelfde schijf op meerdere plekken (bind mounts) één keer tellen.
 		if seen[m.device] && m.fstype != "zfs" {
 			continue

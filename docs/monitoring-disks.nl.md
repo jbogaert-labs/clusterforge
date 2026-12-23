@@ -80,6 +80,17 @@ Als een opslag vol is, zet QEMU een VM stil die niet naar haar schijf kan schrij
 
 De melding noemt de gasten (`101 (win11): io-error`). Maak ruimte vrij en hervat de VM daarna in Proxmox.
 
+## Een bestandssysteem dat alleen-lezen werd
+
+Na een fout op een schijf koppelt de kernel het bestandssysteem alleen-lezen om het te beschermen. Er valt niet meteen iets uit: diensten falen later, wanneer ze willen schrijven. De agent meldt bij elk bestandssysteem hoe het gekoppeld is, en de template *ClusterForge Linux-basis* geeft *alleen-lezen geworden* (hoog) voor een bestandssysteem dat schrijfbaar was en het niet meer is.
+
+- Een bestandssysteem dat alleen-lezen is zolang ClusterForge het meet, geeft geen probleem: een koppeling die zo gemaakt is, een ZFS-dataset die alleen-lezen staat, een snapshot.
+- Het probleem blijft tot het bestandssysteem weer schrijfbaar is of niet meer gekoppeld is. Het sluit niet vanzelf zolang het bestandssysteem alleen-lezen is.
+- Of het bestandssysteem eerder schrijfbaar was, leest ClusterForge uit de metingen van de laatste 24 uur, niet uit wat de server onthoudt. Een fout tijdens een update of een failover van ClusterForge wordt dus ook gemeld.
+- Wie een bestandssysteem bewust alleen-lezen koppelt, krijgt hetzelfde probleem. Sluit het met de hand, of zet `{$VFS.FS.READONLY.CONTROL:"/data"}` op `0` voor dat koppelpunt.
+
+Twee fouten zie je zo niet. Een XFS-bestandssysteem dat na een fout stopte, blijft als schrijfbaar gekoppeld en beantwoordt elke schrijfactie met een fout. Een ZFS-pool die opgeschort is, verandert zijn koppelingen niet; de toestand van de pool meldt dat (zie [Opslagpools](#opslagpools)).
+
 ## Drempels
 
 Alle drempels zijn macro's van de template. Wijzig er een voor één schijf met een macro-context op de host of de template, zoals `{$VFS.FS.PUSED.MAX.FULL:"/mnt/media"}` = `99.5`.
@@ -91,6 +102,7 @@ Alle drempels zijn macro's van de template. Wijzig er een voor één schijf met 
 | `{$VFS.FS.PUSED.MAX.FULL}` | 98 | Bestandssysteem: vol |
 | `{$VFS.FS.FULL.TIME.CRIT}` | 6h | Bestandssysteem: termijn van *loopt snel vol*; `0` zet de regel uit |
 | `{$VFS.FS.FULL.TIME.WARN}` | 1d | Bestandssysteem: termijn van *loopt vol*; `0` zet de regel uit |
+| `{$VFS.FS.READONLY.CONTROL}` | 1 | Bestandssysteem: `0` zet *alleen-lezen geworden* uit |
 | `{$POOL.PUSED.MAX}` | 90 | Opslagpool: bijna vol |
 | `{$POOL.PUSED.MAX.FULL}` | 98 | Opslagpool: vol |
 | `{$POOL.FULL.TIME.CRIT}` | 6h | Opslagpool: termijn van *loopt snel vol*; `0` zet de regel uit |
@@ -110,6 +122,7 @@ De context van een bestandssysteem is het koppelpunt, die van een opslagpool en 
 | Sleutel | Waarde |
 | --- | --- |
 | `vfs.fs.size[<koppelpunt>,pused]` | Bezetting van een bestandssysteem in procent, zoals `df` ze toont |
+| `cf.fs.readonly[<koppelpunt>]` | Hoe een bestandssysteem gekoppeld is: 0 schrijfbaar, 1 alleen-lezen, 2 alleen-lezen terwijl het in de laatste 24 uur nog schrijfbaar was |
 | `cf.pool.discovery` | De opslagpools van de node: `{#POOL}` en `{#POOLTYPE}` (`zfs` of `lvmthin`) |
 | `cf.pool[<pool>,pused]` | Bezetting van een opslagpool in procent |
 | `cf.pool[<pool>,size]`, `cf.pool[<pool>,free]` | Haar grootte en haar vrije ruimte in bytes |
@@ -121,6 +134,6 @@ De context van een bestandssysteem is het koppelpunt, die van een opslagpool en 
 | `pve.guests.count[<toestand>,...]` | Aantal gasten van de Proxmox-node in een van deze toestanden |
 | `pve.guests.list[<toestand>,...]` | Die gasten: VMID, naam en toestand |
 
-De `cf.pool`-items leest de agent van de node, en ze vragen een agent van deze versie; op een oudere agent meldt de ontdekking dat ze een nieuwere vraagt en blijven de andere regels werken. De ontdekking van de bestandssystemen geeft `{#FSPOOL}` naast `{#FSNAME}`, `{#FSTYPE}` en `{#FSDEVICE}`: de opslagpool van een ZFS-dataset op de node die de pool heeft, anders leeg.
+De `cf.pool`-items leest de agent van de node, en ze vragen een agent van deze versie; op een oudere agent meldt de ontdekking dat ze een nieuwere vraagt en blijven de andere regels werken. `cf.fs.readonly` vraagt een agent die meldt hoe een bestandssysteem gekoppeld is; op een oudere agent toont het item *niet van toepassing* tot de agent is bijgewerkt. De ontdekking van de bestandssystemen geeft `{#FSPOOL}` naast `{#FSNAME}`, `{#FSTYPE}` en `{#FSDEVICE}`: de opslagpool van een ZFS-dataset op de node die de pool heeft, anders leeg.
 
 De ontdekking van de opslag geeft, naast `{#NODE}`, `{#STORAGE}`, `{#TYPE}` en `{#SHARED}`: `{#PRIMARY}` (1 op de node die een gedeelde opslag meldt), en `{#POOL}` en `{#FSNAME}` (de opslagpool of het bestandssysteem waar de opslag op staat, uit de opslagconfiguratie van Proxmox en de bestandssystemen van de node).

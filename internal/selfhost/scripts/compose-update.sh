@@ -91,18 +91,43 @@ if [ "${DRY:-0}" = 1 ]; then
 fi
 
 pgq() { compose exec -T postgres psql -X -q -At -U clusterforge -d "$1" -v ON_ERROR_STOP=1 -c "$2"; }
+# pgin runs the SQL on its input.
+pgin() { compose exec -T postgres psql -X -q -At -U clusterforge -d clusterforge -v ON_ERROR_STOP=1; }
 schema() { pgq clusterforge "SELECT coalesce(max(version_id), 0) FROM goose_db_version WHERE is_applied" 2>/dev/null | tr -d '[:space:]'; }
+
+# aside_sql puts the current tables aside: dropping them in the transaction of
+# the restore takes more locks than PostgreSQL has room for by default.
+aside_sql() {
+  cat <<'SQL'
+ALTER SCHEMA public RENAME TO clusterforge_voor_terugzetten;
+CREATE SCHEMA public;
+SQL
+}
+
+# drop_aside_sql removes what aside_sql put aside, each table on its own.
+drop_aside_sql() {
+  cat <<'SQL'
+SET client_min_messages = warning;
+SELECT format('DROP TABLE IF EXISTS %s CASCADE', c.oid::regclass) FROM pg_class c
+WHERE c.relnamespace = to_regnamespace('clusterforge_voor_terugzetten') AND c.relkind IN ('r', 'p') ORDER BY c.oid
+\gexec
+DROP SCHEMA IF EXISTS clusterforge_voor_terugzetten CASCADE;
+SQL
+}
 
 # restore_db puts dump $1 back in one transaction: the current tables go and
 # those of the dump come, or nothing changes. The COMMIT only follows when
 # pg_restore read the whole dump.
 restore_db() {
   pgq clusterforge "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()" >/dev/null
+  drop_aside_sql | pgin >/dev/null || return 1
   out=$({
-    echo 'SET client_min_messages = warning; BEGIN; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+    echo 'SET client_min_messages = warning; BEGIN;'
+    aside_sql
     compose exec -T postgres pg_restore --no-owner -f - < "$1" && printf '%s\n' 'COMMIT;' '\echo restored'
-  } | compose exec -T postgres psql -X -q -At -U clusterforge -d clusterforge -v ON_ERROR_STOP=1)
-  [ "$(echo "$out" | tail -n 1)" = restored ]
+  } | pgin)
+  [ "$(echo "$out" | tail -n 1)" = restored ] || return 1
+  drop_aside_sql | pgin >/dev/null || echo "WAARSCHUWING: de oude tabellen opruimen mislukte; dat gebeurt bij de volgende keer terugzetten" >&2
 }
 
 say "Back-up van de database en .env"

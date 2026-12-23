@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "@/components/Toast";
 import { Alert, Button, Card, Field, Select } from "@/components/ui";
@@ -9,9 +10,12 @@ import type { components } from "@/lib/api/schema";
 import { fmtLocale, tr } from "@/lib/tr";
 
 type Storage = components["schemas"]["Storage"];
+type Retention = components["schemas"]["StorageRetention"];
+type Input = components["schemas"]["StorageInput"];
 
 const key = ["settings", "storage"];
-const choices = [0, 30, 60, 90, 180, 365, 730];
+const jobChoices = [0, 30, 60, 90, 180, 365, 730];
+const historyChoices = [0, 90, 180, 365, 730, 1095];
 
 function bytes(n: number) {
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -24,35 +28,32 @@ function bytes(n: number) {
   return `${new Intl.NumberFormat(fmtLocale(), { maximumFractionDigits: i > 1 ? 1 : 0 }).format(v)} ${units[i]}`;
 }
 
-/** Settings → Storage: database size and how long finished tasks are kept. */
+/** Settings → Storage: database size and how long finished tasks and history are kept. */
 export function StorageCard() {
   const q = useQuery({ queryKey: key, queryFn: async () => unwrap(await api.GET("/settings/storage")) });
   return (
     <Card title={tr("c.settings.storagecard.titel")}>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{tr("c.settings.storagecard.uitleg")}</p>
       {q.isError && <Alert>{tr("common.kon_de_instellingen_niet_laden")}</Alert>}
-      {q.data && <Body key={q.data.jobs.keep_days} s={q.data} />}
+      {q.data && <Body s={q.data} />}
     </Card>
   );
 }
 
 function Body({ s }: { s: Storage }) {
-  const qc = useQueryClient();
-  const [days, setDays] = useState(String(s.jobs.keep_days));
-  const save = useMutation({
-    mutationFn: async (keep_days: number) => unwrap(await api.PUT("/settings/storage", { body: { keep_days } })),
-    onSuccess: (data) => {
-      qc.setQueryData(key, data);
-      toast(tr("c.settings.storagecard.opgeslagen"));
-    },
-  });
   const num = new Intl.NumberFormat(fmtLocale());
-  const date = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "long" });
   const [loadedAt] = useState(() => Date.now());
-  const pending = s.jobs.keep_days > 0 && new Date(s.jobs.start_after).getTime() > loadedAt;
-  const opts = choices.includes(s.jobs.keep_days) ? choices : [...choices, s.jobs.keep_days].sort((a, b) => a - b);
+  const soon = (r: Retention) => r.keep_days > 0 && new Date(r.start_after).getTime() > loadedAt;
+  const first = (r: Retention) => ({
+    date: new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "long" }).format(new Date(r.start_after)),
+    days: r.keep_days,
+    n: num.format(r.due),
+  });
   return (
     <div className="space-y-4 text-sm">
+      {/* On top: the tile folds, and this has to be read before the first cleanup. */}
+      {soon(s.jobs) && <Alert kind="info">{tr("c.settings.storagecard.aangekondigd", first(s.jobs))}</Alert>}
+      {soon(s.history) && <Alert kind="info">{tr("c.settings.storagecard.geschiedenis_aangekondigd", first(s.history))}</Alert>}
       <p>
         <span className="text-slate-500">{tr("c.settings.storagecard.database")}</span>{" "}
         <span className="font-semibold">{bytes(s.database_bytes)}</span>
@@ -67,36 +68,92 @@ function Body({ s }: { s: Storage }) {
           </li>
         ))}
       </ul>
-      {pending && (
+      <Keep
+        key={`jobs-${s.jobs.keep_days}`}
+        id="jobs-keep"
+        r={s.jobs}
+        pending={soon(s.jobs)}
+        choices={jobChoices}
+        input={(keep_days) => ({ keep_days })}
+        label={tr("c.settings.storagecard.taken_bewaren")}
+        hint={tr("c.settings.storagecard.taken_hint")}
+        last={(v) => tr("c.settings.storagecard.laatste_ronde", v)}
+      />
+      <Keep
+        key={`history-${s.history.keep_days}`}
+        id="history-keep"
+        r={s.history}
+        pending={soon(s.history)}
+        choices={historyChoices}
+        input={(history_keep_days) => ({ history_keep_days })}
+        label={tr("c.settings.storagecard.geschiedenis_bewaren")}
+        hint={tr("c.settings.storagecard.geschiedenis_hint")}
+        last={(v) => tr("c.settings.storagecard.geschiedenis_laatste", v)}
+      />
+      {s.audit_keep_months === 0 && (
         <Alert kind="info">
-          {tr("c.settings.storagecard.aangekondigd", {
-            date: date.format(new Date(s.jobs.start_after)),
-            days: s.jobs.keep_days,
-            n: num.format(s.jobs.due),
-          })}
+          {tr("c.settings.storagecard.logboek_tip")}{" "}
+          <Link href="/logboek" className="underline">
+            {tr("c.settings.storagecard.logboek_link")}
+          </Link>
         </Alert>
       )}
-      <Field label={tr("c.settings.storagecard.taken_bewaren")} htmlFor="jobs-keep" hint={tr("c.settings.storagecard.taken_hint")}>
+    </div>
+  );
+}
+
+/** One retention: the choice and the last cleanup. */
+function Keep({
+  id,
+  r,
+  pending,
+  choices,
+  input,
+  label,
+  hint,
+  last,
+}: {
+  id: string;
+  r: Retention;
+  pending: boolean;
+  choices: number[];
+  input: (days: number) => Input;
+  label: string;
+  hint: string;
+  last: (v: { date: string; n: string }) => string;
+}) {
+  const qc = useQueryClient();
+  const [days, setDays] = useState(String(r.keep_days));
+  const save = useMutation({
+    mutationFn: async (d: number) => unwrap(await api.PUT("/settings/storage", { body: input(d) })),
+    onSuccess: (data) => {
+      qc.setQueryData(key, data);
+      toast(tr("c.settings.storagecard.opgeslagen"));
+    },
+  });
+  const num = new Intl.NumberFormat(fmtLocale());
+  const date = new Intl.DateTimeFormat(fmtLocale(), { dateStyle: "long" });
+  const opts = choices.includes(r.keep_days) ? choices : [...choices, r.keep_days].sort((a, b) => a - b);
+  return (
+    <div className="space-y-2">
+      <Field label={label} htmlFor={id} hint={hint}>
         <div className="flex flex-wrap gap-2">
-          <Select id="jobs-keep" value={days} onChange={(e) => setDays(e.target.value)} className="w-auto">
+          <Select id={id} value={days} onChange={(e) => setDays(e.target.value)} className="w-auto">
             {opts.map((d) => (
               <option key={d} value={d}>
                 {d === 0 ? tr("c.settings.storagecard.altijd") : tr("c.settings.storagecard.dagen", { n: d })}
               </option>
             ))}
           </Select>
-          <Button disabled={save.isPending || Number(days) === s.jobs.keep_days} onClick={() => save.mutate(Number(days))}>
+          <Button disabled={save.isPending || Number(days) === r.keep_days} onClick={() => save.mutate(Number(days))}>
             {tr("common.opslaan")}
           </Button>
         </div>
       </Field>
-      {!pending && s.jobs.keep_days > 0 && (
+      {!pending && r.keep_days > 0 && (
         <p className="text-xs text-slate-500">
-          {s.jobs.last_run_at
-            ? tr("c.settings.storagecard.laatste_ronde", {
-                date: date.format(new Date(s.jobs.last_run_at)),
-                n: num.format(s.jobs.last_removed),
-              })
+          {r.last_run_at
+            ? last({ date: date.format(new Date(r.last_run_at)), n: num.format(r.last_removed) })
             : tr("c.settings.storagecard.nog_geen_ronde")}
         </p>
       )}

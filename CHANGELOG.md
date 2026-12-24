@@ -10,6 +10,19 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-24
+
+This release extends the built-in monitoring: disks and storage pools that fill up, ZFS errors and scrubs, disk health, clock offset, network links, read-only file systems, Patroni, PostgreSQL and etcd, graphics cards, every Docker container on its own and the health of applications through the VIP. New optional plugins, off by default, add one list of problems, the cause above its consequences, buttons in ntfy notifications, the last change in an alert, alerts on missed runs of scheduled tasks, a website check for every publication and a weekly drill of the alert chain. It also brings a house style with your own logo and colour, a nightly database dump with Docker Compose, NPM options per proxy host, the new names of the companion apps, a more complete English interface and general security hardening.
+
+Migrations 00292 to 00324 run on start. Upgrade in this order:
+
+1. Update the server; in a ClusterForge cluster, update every node within 24 hours. A day after the first start the stored secrets are sealed with `CF_MASTER_KEY`, and from then on going back to an older version needs a database backup from before the update. The monitoring proxies use the same image, so update a proxy on another machine as well.
+2. **Update the agents** (Nodes → *Update agents*, protocol 77). The new checks of disks, storage pools, network links, graphics cards, Patroni, PostgreSQL and containers need the agent of this release; older agents keep working without them.
+3. Choose *Apply* once on your media and homepage clusters, so their nodes get the changed scripts.
+4. If you used read-only accounts or AI keys, we recommend renewing the stored secrets (passwords, API keys and tokens) after the update.
+
+The new plugins stay off until you turn them on under *Settings → Plugins*. On start the shipped templates move to version 4.18. On an existing installation, finished tasks older than 90 days and closed problems, incidents, scans, tests and changes older than 365 days are removed for the first time 14 days after the update; *Settings → Storage* shows the date and lets you keep them.
+
 ### Added
 
 - **House style.** Under Settings → House style an administrator sets an accent colour, a logo and a background image for everyone, on the sign-in page too. Button text becomes near black or white by the luminance of the colour, and links and borders are adjusted per mode to a contrast of at least 4.5:1. The background fills the screen behind a 90% panel and can be switched off without losing it. Uploads are PNG, JPEG or WebP (logo up to 1 MB, background up to 5 MB), checked by their first bytes; SVG is refused. Stored in the database, so a cluster shows the same on every node and a backup includes it. Without a choice nothing changes. Migration `00316_branding`.

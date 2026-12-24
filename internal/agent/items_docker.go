@@ -41,16 +41,28 @@ const (
 
 // containerHealth is what the items read from docker inspect.
 type containerHealth struct {
-	ID    string `json:"Id"`
-	Name  string `json:"Name"`
+	ID   string `json:"Id"`
+	Name string `json:"Name"`
+	// Image is the id of the image the container was made from.
+	Image string `json:"Image"`
 	State struct {
 		Status    string    `json:"Status"`
 		StartedAt time.Time `json:"StartedAt"`
+		ExitCode  int       `json:"ExitCode"`
+		OOMKilled bool      `json:"OOMKilled"`
 		Health    *struct {
 			Status string `json:"Status"`
 		} `json:"Health"`
 	} `json:"State"`
 	RestartCount int `json:"RestartCount"`
+	Config       struct {
+		// Image is the image as it was asked for: postgres:16.
+		Image  string            `json:"Image"`
+		Labels map[string]string `json:"Labels"`
+	} `json:"Config"`
+	HostConfig struct {
+		AutoRemove bool `json:"AutoRemove"`
+	} `json:"HostConfig"`
 }
 
 // containers lists the containers of this node, once per request.

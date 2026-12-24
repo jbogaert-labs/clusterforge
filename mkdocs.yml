@@ -49,6 +49,7 @@ plugins:
             Disk monitoring: Schijven bewaken
             Database monitoring: Databases bewaken
             Graphics card monitoring: Grafische kaarten bewaken
+            Container monitoring: Containers bewaken
             One list of problems: Eén probleemlijst
             Buttons in the notification: Knoppen in de melding
             Cause above consequence: Oorzaak boven gevolg
@@ -80,6 +81,7 @@ nav:
   - Disk monitoring: monitoring-disks.md
   - Database monitoring: monitoring-databases.md
   - Graphics card monitoring: monitoring-gpu.md
+  - Container monitoring: monitoring-containers.md
   - One list of problems: monitoring-one-list.md
   - Buttons in the notification: monitoring-buttons.md
   - Cause above consequence: monitoring-cause.md

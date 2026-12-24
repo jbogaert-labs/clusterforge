@@ -238,8 +238,11 @@ func oidcFail(w http.ResponseWriter, r *http.Request, mode, msg string) {
 // naar een andere site wijzen. Alleen een pad dat al opgeruimd is (geen //,
 // geen ..) mag; url.Parse weigert zelf elke stuurcode.
 func safeReturn(t string) string {
+	if !strings.HasPrefix(t, "/") || strings.HasPrefix(t, "//") || strings.HasPrefix(t, `/\`) {
+		return "/"
+	}
 	u, err := url.Parse(t)
-	if err != nil || u.Scheme != "" || u.Host != "" || !strings.HasPrefix(t, "/") || strings.Contains(u.Path, `\`) {
+	if err != nil || u.Scheme != "" || u.Host != "" || strings.Contains(u.Path, `\`) {
 		return "/"
 	}
 	if clean := path.Clean(u.Path); clean != u.Path && clean+"/" != u.Path {

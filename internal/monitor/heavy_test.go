@@ -43,8 +43,10 @@ func TestHeavyGate(t *testing.T) {
 	if n := g.caller["c"]; n != 0 {
 		t.Fatalf("a caller that gave up still counts: %d", n)
 	}
-	// A slot that comes free during the wait is taken.
-	go func() { time.Sleep(10 * time.Millisecond); a1() }()
+	// A slot that comes free during the wait is taken. The server slot is
+	// free before the caller is counted out, so wait for both at the end.
+	freed := make(chan struct{})
+	go func() { defer close(freed); time.Sleep(10 * time.Millisecond); a1() }()
 	c1, err := g.acquire(ctx, "c")
 	if err != nil {
 		t.Fatalf("slot freed during the wait: %v", err)
@@ -55,6 +57,7 @@ func TestHeavyGate(t *testing.T) {
 	if _, err := g.acquire(cctx, "d"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled: %v", err)
 	}
+	<-freed
 	a2()
 	b1()
 	c1()

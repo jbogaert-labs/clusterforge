@@ -78,6 +78,12 @@ type Template struct {
 	// Runbook is wat het draaiboek van elk cluster uit deze template
 	// over de app zegt; nil zonder.
 	Runbook *Runbook `yaml:"runbook"`
+	// Monitoring names the monitoring templates that check the application
+	// of a cluster rolled out from this template, on top of what every node
+	// gets for its kind. With the plugin sjabloonmonitoring on, ClusterForge
+	// links them to such a cluster by itself. The database of a cluster
+	// needs no name here: it gets its template the same way.
+	Monitoring []string `yaml:"monitoring"`
 
 	files *template.Template
 }
@@ -359,6 +365,15 @@ func Parse(fsys fs.FS) (*Template, error) {
 		return nil, errors.New("een template voor Kubernetes zegt welke k3s ze installeert, zoals kubernetes: { version: v1.36.5+k3s1 }")
 	case t.ClusterType != "kubernetes" && t.Kubernetes != nil:
 		return nil, errors.New("kubernetes: hoort alleen bij cluster_type kubernetes")
+	}
+	named := map[string]bool{}
+	for _, m := range t.Monitoring {
+		// The name of a monitoring template as the monitoring keeps it:
+		// not empty and without spaces around it.
+		if m == "" || strings.TrimSpace(m) != m || named[m] {
+			return nil, fmt.Errorf("monitoring: ongeldige of dubbele naam %q", m)
+		}
+		named[m] = true
 	}
 	seen := map[string]bool{}
 	for i := range t.Params {

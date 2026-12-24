@@ -9,7 +9,9 @@ ClusterForge ships a monitoring template for every application it deploys. The t
 | *ClusterForge AI-verslag* | the machine it runs on | web service and alert watcher, answer and speed of the API, the scheduled jobs, Ollama and its models |
 | *ClusterForge zelf (HA)* | the ClusterForge cluster | ClusterForge itself |
 
-The cluster templates bring *ClusterForge Linux-node* and *ClusterForge database* along, so one link is enough.
+These templates bring *ClusterForge Linux-node* and *ClusterForge database* along, so one link is enough.
+
+With the plugin [Monitoring in the cluster template](monitoring-cluster-template.md) on you do not link them yourself: ClusterForge links the template to every cluster it rolled out for that application. *ClusterForge AI-verslag* stays a link you make, because that application is not rolled out as a cluster.
 
 The templates keep the name they were shipped with, because hosts and clusters are linked to that name. The apps themselves have new names since: homepage is LabBeacon, cssthema is LookForge, media is HomeCloud-X and AI-verslag is LabSentry.
 

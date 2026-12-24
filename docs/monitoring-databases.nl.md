@@ -1,6 +1,6 @@
 # Databases bewaken
 
-De template *ClusterForge database* bewaakt MariaDB (Galera) en PostgreSQL (Patroni) op de nodes met de ClusterForge-agent. De clustertemplates brengen ze mee; koppel ze zelf aan een databasenode of aan haar rol als ClusterForge de database niet uitrolde. Ze brengt *ClusterForge etcd* mee voor de etcd van Patroni. Op een node mogen beide databases draaien: elk item geldt alleen waar zijn database staat.
+De template *ClusterForge database* bewaakt MariaDB (Galera) en PostgreSQL (Patroni) op de nodes met de ClusterForge-agent. De templates van de apps brengen ze mee. Een ander cluster met een database die ClusterForge er zette, zoals Authentik, Home Assistant, Zabbix of een cluster waar je een database aan toevoegde, heeft zo'n template niet: daar koppelt de plugin [Monitoring in de clustertemplate](monitoring-cluster-template.md) ze aan het cluster, of doe je dat zelf. Koppel ze zelf aan een databasenode of aan haar rol als ClusterForge de database niet uitrolde. Ze brengt *ClusterForge etcd* mee voor de etcd van Patroni. Op een node mogen beide databases draaien: elk item geldt alleen waar zijn database staat.
 
 ## Waar de cijfers vandaan komen
 

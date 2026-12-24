@@ -14,6 +14,8 @@ description: >-
   bestaande LabBeacon zet je Nieuw cluster aan: node 1 neemt dan de lege
   database in gebruik.
 cluster_type: generic
+monitoring:
+  - ClusterForge homepage
 
 # De checks volgen het VIP. Terugspringen zou ze zonder reden laten
 # verhuizen; het VIP blijft dus waar het is zolang die node gezond is.

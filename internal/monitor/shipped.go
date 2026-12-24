@@ -60,7 +60,7 @@ func shippedTemplates() []shippedTemplate {
 	const cb, web = "ClusterForge certificaten en back-ups", TemplateWebsite
 	const fw, nd, lg = "OPNsense firewall-logs", "Netwerkontdekking", "ClusterForge logs"
 	const sm = "ClusterForge zelfbewaking"
-	const ct, vm, db, cfz = "ClusterForge LXC-container", "ClusterForge VM", "ClusterForge database", "ClusterForge zelf (HA)"
+	const ct, vm, db, cfz = "ClusterForge LXC-container", "ClusterForge VM", TemplateDatabase, "ClusterForge zelf (HA)"
 	const base, icmp, snmp = linuxBase, TemplatePing, TemplateSNMP
 	no := false
 	pgMacros, pgItems, pgTriggers := postgresChecks(db)

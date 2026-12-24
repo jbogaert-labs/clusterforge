@@ -15,6 +15,8 @@ Met **Koppelen** op een template geldt hij voor een van deze:
 
 Een host krijgt elke template die op een van deze manieren voor hem geldt.
 
+De templates van apps en databases horen bij een cluster. Met de plugin [Monitoring in de clustertemplate](monitoring-cluster-template.md) aan koppelt ClusterForge ze vanzelf aan de clusters die het uitrolt en aan de clusters waarop het een database zette.
+
 ## Soorten nodes
 
 ClusterForge leest de soort van een node uit wat zijn agent meldt.

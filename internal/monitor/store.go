@@ -78,6 +78,9 @@ type Service struct {
 	core coreHook
 	// causes hangs problems below the outage they follow from (cause.go).
 	causes causeHook
+	// autolink links the monitoring templates of a cluster template to its
+	// clusters (autolink.go).
+	autolink autolinkHook
 }
 
 // NewService makes the service; ev may be nil in tests.

@@ -12,6 +12,8 @@ description: >-
   terugdraaien bij een fout. De bestaande node is node 1; zijn PostgreSQL
   blijft ernaast staan als terugweg.
 cluster_type: generic
+monitoring:
+  - ClusterForge cssthema
 
 # Bestanden (css-files, storage) gaan van de VIP-node naar de andere nodes.
 # Terugspringen zou het VIP naar een node brengen die de nieuwste bestanden

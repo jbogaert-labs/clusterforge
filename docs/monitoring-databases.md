@@ -1,6 +1,6 @@
 # Database monitoring
 
-The template *ClusterForge database* watches MariaDB (Galera) and PostgreSQL (Patroni) on the nodes with the ClusterForge agent. The cluster templates bring it along; link it yourself to a database node or to its role when ClusterForge did not roll the database out. It brings *ClusterForge etcd* for the etcd of Patroni. A node may run both databases: every item only applies where its database is.
+The template *ClusterForge database* watches MariaDB (Galera) and PostgreSQL (Patroni) on the nodes with the ClusterForge agent. The templates of the applications bring it along. Another cluster with a database that ClusterForge put there, such as Authentik, Home Assistant, Zabbix or a cluster you added a database to, has no such template: there the plugin [Monitoring in the cluster template](monitoring-cluster-template.md) links it to the cluster, or you do. Link it yourself to a database node or to its role when ClusterForge did not roll the database out. It brings *ClusterForge etcd* for the etcd of Patroni. A node may run both databases: every item only applies where its database is.
 
 ## Where the numbers come from
 

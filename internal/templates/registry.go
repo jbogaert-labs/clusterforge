@@ -122,6 +122,20 @@ func (r *Registry) Latest(name string) (*Template, bool) {
 	return l[len(l)-1], true
 }
 
+// MonitoringOf gives the monitoring templates that the cluster template of
+// a cluster names: those of the version the cluster was rolled out with, or
+// of the newest version when this server no longer has that one. Nil for a
+// template it does not know.
+func (r *Registry) MonitoringOf(name, version string) []string {
+	t, ok := r.Get(name, version)
+	if !ok {
+		if t, ok = r.Latest(name); !ok {
+			return nil
+		}
+	}
+	return t.Monitoring
+}
+
 // Versions geeft de versies van een template, oudste eerst.
 func (r *Registry) Versions(name string) []string {
 	r.mu.RLock()

@@ -131,6 +131,7 @@ func TestWriteTarget(t *testing.T) {
 // fakeDB speelt de databasekant na voor finishWrites.
 type fakeDB struct {
 	finish *protocol.DBProbeResult
+	read   *protocol.DBProbeResult
 	reqs   []protocol.DBProbeRequest
 }
 
@@ -143,6 +144,9 @@ func (f *fakeDB) WriteProbe(_ context.Context, _ uuid.UUID, _ string, req protoc
 	f.reqs = append(f.reqs, req)
 	if req.Action == protocol.DBProbeFinish {
 		return f.finish, nil
+	}
+	if req.Action == protocol.DBProbeRead && f.read != nil {
+		return f.read, nil
 	}
 	return &protocol.DBProbeResult{}, nil
 }
@@ -208,5 +212,59 @@ func TestFinishWrites(t *testing.T) {
 	db.finish = &protocol.DBProbeResult{Attempts: attempts, CheckError: "geen antwoord via 10.0.0.185"}
 	if w := r.finishWrites(context.Background(), outcome{injected: true, m: &Measurement{EndMS: 20_000}}); w.Lost != nil || w.CheckError != "geen antwoord via 10.0.0.185" {
 		t.Errorf("niet geteld: %+v", w)
+	}
+}
+
+// The agent keeps writing while the server asks for its attempts, so the
+// attempts that made the measurement stop can come after the last moment the
+// measurement loop looked at the clock. They belong to the measurement, not
+// to the return: otherwise a test whose writes recovered fails with "writing
+// stopped working until the end of the measurement" (seen in CI on a busy
+// runner).
+func TestWritesThatEndTheMeasurementCountInIt(t *testing.T) {
+	start := time.Date(2026, 12, 23, 21, 30, 0, 0, time.UTC)
+	injected := start.Add(10 * time.Second)
+	// Good until the fault, failing for 2 s, then good again: the three
+	// good attempts that end the measurement are at +2.0, +2.1 and +2.2 s.
+	var attempts []protocol.DBProbeAttempt
+	for i := range 123 {
+		at := int64(i) * 100
+		since := at - 10_000
+		ok := since < 0 || since >= 2000
+		a := protocol.DBProbeAttempt{Seq: int64(i + 1), AtMS: at, OK: ok}
+		if !ok {
+			a.Error = "psql: error: connection refused"
+		}
+		attempts = append(attempts, a)
+	}
+	db := &fakeDB{read: &protocol.DBProbeResult{Attempts: attempts}, finish: &protocol.DBProbeResult{Attempts: attempts, Checked: true, Confirmed: 100}}
+	s := &Service{DB: db, WritePoll: time.Millisecond, WriteFinishTimeout: time.Second, EmergencyTimeout: time.Second, log: slog.New(slog.DiscardHandler)}
+	r := &testRun{s: s, run: store.TestRun{ID: uuid.New()}, injectedAt: injected, plan: Plan{Writes: &WritePlan{
+		VIP: "10.0.0.190", Port: 5432, Title: "PostgreSQL met Patroni", Prober: health.Holder{Hostname: "nc2"}, StartedAt: start,
+	}}}
+	ww := r.newWriteWatch(injected)
+	r.poll(context.Background(), ww, injected)
+	if !ww.recovered() {
+		t.Fatal("the poll did not see the writes recover")
+	}
+	// The loop last read the clock at +2.1 s, before the third good attempt.
+	looked := injected.Add(2100 * time.Millisecond)
+	end := ww.until(looked)
+	if !end.Equal(injected.Add(2200 * time.Millisecond)) {
+		t.Fatalf("end of the measurement: %v", end.Sub(injected))
+	}
+	w := r.finishWrites(context.Background(), outcome{injected: true, m: &Measurement{EndMS: end.Sub(injected).Milliseconds()}})
+	if w == nil || !w.Recovered || w.DowntimeMS == nil || *w.DowntimeMS != 2000 || w.FailbackMS != nil {
+		t.Fatalf("writes: %+v", w)
+	}
+	// Cut at the moment the loop looked, the same attempts do not recover:
+	// the failure CI showed.
+	if w := r.finishWrites(context.Background(), outcome{injected: true, m: &Measurement{EndMS: looked.Sub(injected).Milliseconds()}}); w.Recovered {
+		t.Fatalf("cut before the third good attempt: %+v", w)
+	}
+	// Without a write test the end stays where it was.
+	var none *writeWatch
+	if !none.until(looked).Equal(looked) {
+		t.Fatal("no write test")
 	}
 }

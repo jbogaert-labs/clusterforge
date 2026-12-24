@@ -442,6 +442,7 @@ func (r *testRun) measure(ctx context.Context, st *jobs.Step, injectedAt time.Ti
 		m.Canceled = jobs.Canceled(ctx)
 		end = time.Now()
 	}
+	end = ww.until(end)
 	m.EndMS = end.Sub(injectedAt).Milliseconds()
 	m.Recovered = pl.Recovered()
 	m.DowntimeMS = pl.Downtime(end).Milliseconds()

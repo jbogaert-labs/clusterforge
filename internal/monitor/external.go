@@ -16,16 +16,21 @@ import (
 
 // Problems from outside the engine. A problem normally belongs to a trigger:
 // the engine opens it when the trigger fires and ends it when it recovers.
-// An external problem has a source instead (the alerts of ClusterForge
-// itself, core.go). The source opens it, and ends it when it is over; the
-// engine never touches it. In the list it is a problem like any other: it
-// can be acknowledged and closed, it counts in the SLA of a service through the tags of
-// its host or cluster, and the steps of the alert actions that come after
-// the first alert apply to it (escalation and reminders until someone
-// acknowledges it). Its first alert and the message that it is over come
-// from the source, so nothing is sent twice. A maintenance window of the
-// monitoring covers it like any problem: listed, no reminders, and outside
-// the SLA.
+// An external problem has a source instead: the alerts of ClusterForge
+// itself (core.go), or an outage that other problems follow from (cause.go).
+// The source opens it, and ends it when it is over; the evaluation of the
+// triggers never touches it. In the list it is a problem like any other: it
+// can be acknowledged, it counts in the SLA of a service through the tags
+// of its host or cluster (the problem of an outage does not: what follows
+// from it counts), and the steps of the alert actions that come after the
+// first alert apply to it (escalation and reminders until someone
+// acknowledges it).
+//
+// Who alerts depends on the source. ClusterForge itself sends the first
+// alert of its own problems and the message that they are over, so nothing
+// is sent twice; a maintenance window of the monitoring covers such a
+// problem like any other: listed, no reminders, and outside the SLA. For an
+// outage nothing else alerts, so the monitoring does (External.Alert).
 
 // External is a problem that something outside the engine opens and ends.
 type External struct {
@@ -47,6 +52,11 @@ type External struct {
 	// problem is only listed. Empty: the source alerted, and the later
 	// steps of the alert actions follow.
 	Quiet string
+	// Alert: nothing else alerts about this problem, so the monitoring
+	// does, through the alert actions as for a problem of a trigger: when
+	// it opens, when it gets more severe, and when what kept it quiet is
+	// over.
+	Alert bool
 }
 
 // stored gives e as the list keeps it: the texts cut to their longest and
@@ -98,17 +108,36 @@ func (s *Service) OpenExternal(ctx context.Context, e External) (uuid.UUID, bool
 			// worse can match an action that it did not match before, and
 			// one that only now alerts starts with the actions from here.
 			// Maintenance keeps it quiet for as long as it lasts.
+			// A source that alerts by itself says in Quiet all there is to
+			// say; for the others a maintenance window of the monitoring
+			// (externalContext) stays on top of it.
 			var was int16
 			var quiet string
 			if err := tx.QueryRow(ctx, `UPDATE mon_problems p SET name = $3, severity = $4, last_value = $5, value_changed_at = $6, source_quiet = $7,
-					suppressed = CASE WHEN p.suppressed LIKE $8 THEN p.suppressed ELSE $7 END
+					suppressed = CASE WHEN p.suppressed LIKE $8 AND NOT $9 THEN p.suppressed ELSE $7 END
 				FROM (SELECT id, severity, source_quiet FROM mon_problems WHERE source = $1 AND source_key = $2 AND resolved_at IS NULL FOR UPDATE) old
 				WHERE p.id = old.id RETURNING p.id, old.severity, old.source_quiet`,
-				e.Source, e.Key, e.Name, e.Severity, e.Detail, at, e.Quiet, suppressMaint+"%").Scan(&id, &was, &quiet); err != nil {
+				e.Source, e.Key, e.Name, e.Severity, e.Detail, at, e.Quiet, suppressMaint+"%", e.Alert).Scan(&id, &was, &quiet); err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
 					return nil
 				}
 				return err
+			}
+			if e.Alert {
+				// It alerts again when it got worse, and when what kept it
+				// quiet is over and it is still there.
+				why := ""
+				switch {
+				case !notifies(e.Severity, e.Quiet):
+					return nil
+				case quiet != "":
+					why = "nog steeds na " + strings.TrimSpace(quiet[strings.Index(quiet, ":")+1:])
+				case e.Severity > int(was):
+					why = "het werd ernstiger"
+				default:
+					return nil
+				}
+				return s.externalEvent(ctx, tx, EventProblemOpened, id, e.Source, e.Key, h, e.Name, e.Severity, e.Detail, "", why, s.routeOpened(ctx, tx, id, sub))
 			}
 			if e.Quiet == "" && (quiet != "" || e.Severity > int(was)) {
 				s.trackExternal(ctx, tx, id, sub, at)
@@ -119,10 +148,16 @@ func (s *Service) OpenExternal(ctx context.Context, e External) (uuid.UUID, bool
 			return err
 		}
 		opened = true
-		if e.Quiet == "" {
+		var r route
+		switch {
+		case e.Alert && notifies(e.Severity, e.Quiet):
+			r = s.routeOpened(ctx, tx, id, sub)
+		case e.Alert:
+			// Listed only: too light to alert, or quiet for now.
+		case e.Quiet == "":
 			s.trackExternal(ctx, tx, id, sub, at)
 		}
-		return s.externalEvent(ctx, tx, EventProblemOpened, id, e.Source, e.Key, h, e.Name, e.Severity, e.Detail, e.Quiet, "", route{})
+		return s.externalEvent(ctx, tx, EventProblemOpened, id, e.Source, e.Key, h, e.Name, e.Severity, e.Detail, e.Quiet, "", r)
 	})
 	return id, opened, err
 }
@@ -133,6 +168,22 @@ func (s *Service) OpenExternal(ctx context.Context, e External) (uuid.UUID, bool
 // source sends no message that it is over, so the channels that heard of
 // the problem through an alert action hear it from the monitoring.
 func (s *Service) ResolveExternal(ctx context.Context, source, key, why, closed string, tell bool) (bool, error) {
+	// The source says that it is over, to everyone it alerted. Only when it
+	// stays silent, whoever got a reminder or an escalation through an
+	// alert action hears it from here: never both.
+	var follow func(context.Context, pgx.Tx, uuid.UUID, int) route
+	if tell {
+		follow = func(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ int) route {
+			return s.externalFollowUp(ctx, tx, id)
+		}
+	}
+	return s.resolveExternal(ctx, source, key, why, closed, follow)
+}
+
+// resolveExternal ends the open problem of source and key. follow gives who
+// hears that it is over, from its id and severity; nil: nobody. A problem
+// that was quiet when it ended tells nobody either.
+func (s *Service) resolveExternal(ctx context.Context, source, key, why, closed string, follow func(context.Context, pgx.Tx, uuid.UUID, int) route) (bool, error) {
 	done := false
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var id uuid.UUID
@@ -154,12 +205,9 @@ func (s *Service) ResolveExternal(ctx context.Context, source, key, why, closed 
 		if err != nil {
 			return err
 		}
-		// The source says that it is over, to everyone it alerted. Only
-		// when it stays silent, whoever got a reminder or an escalation
-		// through an alert action hears it from here: never both.
 		var r route
-		if tell && supp == "" {
-			r = s.externalFollowUp(ctx, tx, id)
+		if follow != nil && supp == "" {
+			r = follow(ctx, tx, id, int(sev))
 		}
 		return s.externalEvent(ctx, tx, EventProblemResolved, id, source, key, h, name, int(sev), "", supp, why, r)
 	})
@@ -168,6 +216,7 @@ func (s *Service) ResolveExternal(ctx context.Context, source, key, why, closed 
 
 // ExternalOpen is an open external problem.
 type ExternalOpen struct {
+	ID  uuid.UUID
 	Key string
 	// Name, Detail and Severity as the list has them now; Quiet is why
 	// its source sent no alert, whatever maintenance says meanwhile.
@@ -188,7 +237,7 @@ func (p ExternalOpen) Same(e External) bool {
 
 // ExternalProblems gives the open problems of a source.
 func (s *Service) ExternalProblems(ctx context.Context, source string) ([]ExternalOpen, error) {
-	rows, err := s.pool.Query(ctx, `SELECT source_key, name, last_value, severity, source_quiet, no_end, value_changed_at FROM mon_problems
+	rows, err := s.pool.Query(ctx, `SELECT id, source_key, name, last_value, severity, source_quiet, no_end, value_changed_at FROM mon_problems
 		WHERE source = $1 AND resolved_at IS NULL ORDER BY source_key`, source)
 	if err != nil {
 		return nil, err
@@ -198,7 +247,7 @@ func (s *Service) ExternalProblems(ctx context.Context, source string) ([]Extern
 	for rows.Next() {
 		var p ExternalOpen
 		var sev int16
-		if err := rows.Scan(&p.Key, &p.Name, &p.Detail, &sev, &p.Quiet, &p.NoEnd, &p.Changed); err != nil {
+		if err := rows.Scan(&p.ID, &p.Key, &p.Name, &p.Detail, &sev, &p.Quiet, &p.NoEnd, &p.Changed); err != nil {
 			return nil, err
 		}
 		p.Severity = int(sev)

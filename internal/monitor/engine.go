@@ -179,13 +179,16 @@ type engConfig struct {
 	items     []engItem
 	triggers  []*engTrigger
 	rules     []*engRule
+	// infra are the templates that check the machine rather than what runs
+	// on it: the ones linked to a kind of node, and what those link.
+	infra map[uuid.UUID]bool
 	// index is the items of each host by key, built on first use.
 	indexMu sync.Mutex
 	index   map[uuid.UUID]*hostItems
 }
 
 func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
-	cfg := &engConfig{templates: map[uuid.UUID]*engTemplate{}}
+	cfg := &engConfig{templates: map[uuid.UUID]*engTemplate{}, infra: map[uuid.UUID]bool{}}
 	rows, err := s.pool.Query(ctx, `SELECT h.id, h.name, h.address, h.mode, coalesce(h.proxy, ''), h.proxy_fixed, h.proxy_network, h.node_id, n.cluster_id, coalesce(n.role, ''), h.macros,
 		coalesce(n.lifecycle::text, ''), coalesce(c.name, ''), coalesce(c.environment::text, ''),
 		EXISTS (SELECT 1 FROM vips v WHERE v.owner_node_id = n.id), h.tags,
@@ -283,6 +286,7 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 			return nil, err
 		}
 		for _, l := range byKind {
+			cfg.infra[l.tpl] = true
 			for _, h := range cfg.hosts {
 				if slices.Contains(kinds[h.id], l.kind) {
 					h.templates = appendUnique(h.templates, l.tpl)
@@ -291,6 +295,7 @@ func (s *Service) loadConfig(ctx context.Context) (*engConfig, error) {
 		}
 	}
 	cfg.addLinked()
+	cfg.markInfra()
 
 	rows, err = s.pool.Query(ctx, `SELECT id, name, units, value_type, template_id, host_id, key, type, delay, params, preprocessing, master_key, valuemap FROM mon_items WHERE enabled`)
 	if err != nil {
@@ -533,6 +538,11 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	s.collectDiscovery(ctx, cfg, now)
 	if err := s.evaluate(ctx, cfg, now); err != nil {
 		return err
+	}
+	// Before the reminders: a problem that hangs below its cause from this
+	// round on gets none.
+	if err := s.causeStep(ctx, now); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: grouping problems below their cause failed", "err", err)
 	}
 	if err := s.escalate(ctx, now); err != nil && ctx.Err() == nil {
 		s.log.Warn("monitoring: escalation failed", "err", err)
@@ -1065,8 +1075,10 @@ func (s *Service) evaluate(ctx context.Context, cfg *engConfig, now time.Time) e
 		s.eng.collectFrom[id] = now
 	}
 	s.eng.mu.Unlock()
+	cause, causeUnknown := s.causeNow(ctx, cfg, now, started)
 	r := &evalRound{s: s, ctx: ctx, cfg: cfg, now: now, started: started, set: set, mutes: mutes, open: open, closed: closed,
-		seen: map[problemKey]bool{}, jobs: jobs, maint: maint, clusterOpen: map[uuid.UUID]map[uuid.UUID]clusterProblem{}, quiet: map[string]*Expr{}}
+		seen: map[problemKey]bool{}, jobs: jobs, maint: maint, clusterOpen: map[uuid.UUID]map[uuid.UUID]clusterProblem{}, quiet: map[string]*Expr{},
+		cause: cause, causeUnknown: causeUnknown}
 	// Cluster triggers first: an open cluster problem stands in for the
 	// node problems of the same template below it.
 	for _, c := range r.clusterSubjects() {
@@ -1258,9 +1270,10 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 	var resolved *time.Time
 	// A problem from outside the engine can always be closed by hand: the
 	// list mirrors its source, and an end that never came must not keep
-	// it open for good.
-	err := s.pool.QueryRow(ctx, `SELECT p.trigger_id, coalesce(p.host_id, p.cluster_id), coalesce(t.manual_close, p.source <> ''), p.resolved_at
-		FROM mon_problems p LEFT JOIN mon_triggers t ON t.id = p.trigger_id WHERE p.id = $1`, id).Scan(&trig, &host, &manual, &resolved)
+	// it open for good. Not the problem of an outage: the engine sees for
+	// itself when that is over, and would open it again at once.
+	err := s.pool.QueryRow(ctx, `SELECT p.trigger_id, coalesce(p.host_id, p.cluster_id), coalesce(t.manual_close, p.source NOT IN ('', $2)), p.resolved_at
+		FROM mon_problems p LEFT JOIN mon_triggers t ON t.id = p.trigger_id WHERE p.id = $1`, id, SourceCause).Scan(&trig, &host, &manual, &resolved)
 	if err != nil {
 		return Problem{}, dbErr(err)
 	}

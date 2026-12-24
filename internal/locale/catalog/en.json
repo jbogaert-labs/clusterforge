@@ -14422,5 +14422,22 @@
 "Herstel %s op %s voor %s: %s (knop in de melding (%s))": "Remedy %s on %s for %s: %s (button in the notification (%s))",
 "Herstel %s op %s voor %s: %s (knop in de melding (%s)): %s": "Remedy %s on %s for %s: %s (button in the notification (%s)): %s",
 "Herstel %s op %s voor %s: %s (automatisch)": "Remedy %s on %s for %s: %s (automatic)",
-"Herstel %s op %s voor %s: %s (automatisch): %s": "Remedy %s on %s for %s: %s (automatic): %s"
+"Herstel %s op %s voor %s: %s (automatisch): %s": "Remedy %s on %s for %s: %s (automatic): %s",
+"Oorzaak boven gevolg": "Cause above consequence",
+"Valt een Proxmox-host, de firewall of een dienst uit waar andere van afhangen, dan komt er één probleem voor die uitval, en hangt wat eruit volgt eronder in de lijst zonder zelf te melden: de problemen van de gasten op de host, van alles achter de firewall, en van de apps die de dienst nodig hebben. Het probleem van de uitval is zo ernstig als het ergste gevolg en meldt opnieuw als er iets ergers bij komt. ClusterForge leest de uitval uit wat het al weet: welke gast op welke host draait, welke firewall de gateway van een node is en welke dienst van welke afhangt. Gepland onderhoud of een taak op de oorzaak houdt alles eronder stil. Is de uitval voorbij, dan krijgt wat eruit volgde vijf minuten om terug te komen; wat er dan nog is, meldt alsnog.": "When a Proxmox host, the firewall or a service that others depend on goes down, there is one problem for that outage, and what follows from it hangs below it in the list without alerting on its own: the problems of the guests on the host, of everything behind the firewall, and of the apps that need the service. The problem of the outage is as severe as the worst consequence and alerts again when something worse follows. ClusterForge reads the outage from what it already knows: which guest runs on which host, which firewall is the gateway of a node and which service depends on which. Planned maintenance or a job on the cause keeps everything below it quiet. When the outage is over, what followed from it gets five minutes to come back; what is still there then alerts after all.",
+"Proxmox-host niet bereikbaar: zijn gasten vallen mee uit": "Proxmox host unreachable: its guests go down with it",
+"Firewall niet bereikbaar: alles erachter valt mee uit": "Firewall unreachable: everything behind it goes down with it",
+"%s ligt plat: wat ervan afhangt valt mee uit": "%s is down: what depends on it goes down with it",
+"gevolg van: %s": "consequence of: %s",
+"uitval van %s": "outage of %s",
+"uitval van %s en %s": "outage of %s and %s",
+"uitval van %s op %s": "outage of %s on %s",
+"1 probleem volgt hieruit: %s": "1 problem follows from this: %s",
+"%d problemen volgen hieruit: %s": "%d problems follow from this: %s",
+"%d problemen op %d hosts volgen hieruit: %s": "%d problems on %d hosts follow from this: %s",
+"het werd ernstiger": "it got more severe",
+"de uitval is voorbij": "the outage is over",
+"er volgt niets meer uit deze uitval": "nothing follows from this outage any more",
+"de plugin Oorzaak boven gevolg staat uit": "the plugin Cause above consequence is off",
+"gevolg van: ": "consequence of: "
 }

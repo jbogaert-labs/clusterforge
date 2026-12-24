@@ -37,6 +37,36 @@ func (cfg *engConfig) addLinked() {
 	}
 }
 
+// markInfra adds to the templates that check the machine what those link,
+// all the way down: what a template for a kind of node brings along checks
+// the machine too.
+func (cfg *engConfig) markInfra() {
+	byName := make(map[string]uuid.UUID, len(cfg.templates))
+	for id, t := range cfg.templates {
+		byName[t.name] = id
+	}
+	next := make([]uuid.UUID, 0, len(cfg.infra))
+	for id := range cfg.infra {
+		next = append(next, id)
+	}
+	for depth := 0; depth < maxLinkDepth && len(next) > 0; depth++ {
+		var found []uuid.UUID
+		for _, id := range next {
+			t := cfg.templates[id]
+			if t == nil {
+				continue
+			}
+			for _, name := range t.linked {
+				if lid, ok := byName[name]; ok && !cfg.infra[lid] {
+					cfg.infra[lid] = true
+					found = append(found, lid)
+				}
+			}
+		}
+		next = found
+	}
+}
+
 func containsID(ids []uuid.UUID, id uuid.UUID) bool {
 	for _, x := range ids {
 		if x == id {

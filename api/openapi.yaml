@@ -29188,7 +29188,7 @@ components:
         avg_minutes: { type: number }
     MonProblem:
       type: object
-      required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, acknowledged_by, suppressed, last_value, manual_close, comments, tags, source, snoozed_until]
+      required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, acknowledged_by, suppressed, last_value, manual_close, comments, tags, source, snoozed_until, cause_id, consequences]
       properties:
         id: { type: string, format: uuid }
         trigger_id: { type: string, format: uuid, nullable: true }
@@ -29201,14 +29201,16 @@ components:
         opened_at: { type: string, format: date-time }
         resolved_at: { type: string, format: date-time, nullable: true }
         acknowledged_at: { type: string, format: date-time, nullable: true }
-        suppressed: { type: string, description: "Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted" }
+        suppressed: { type: string, description: "Why no alert went out (task, maintenance, dependency, host mode, an outage elsewhere that it follows from); empty when it alerted" }
         acknowledged_by: { type: string, description: User name of who acknowledged first }
         manual_close: { type: boolean }
         comments: { type: array, items: { $ref: "#/components/schemas/MonProblemComment" } }
         tags: { type: array, items: { $ref: "#/components/schemas/MonTag" }, description: Tags of the host with role, cluster and environment }
         last_value: { type: string }
-        source: { type: string, description: "Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true)" }
+        source: { type: string, description: "Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand" }
         snoozed_until: { type: string, format: date-time, nullable: true, description: "Until then no step or reminder of an alert action goes out for the problem (the button in a notification that keeps it quiet for an hour). Null or in the past: not quiet" }
+        cause_id: { type: string, format: uuid, nullable: true, description: "The problem of the outage that this problem follows from (plugin oorzaakgevolg): it hangs below that one in the list, and its reminders wait while it does. A resolved problem keeps pointing at the outage it belonged to" }
+        consequences: { type: integer, description: "How many problems point at this one as their cause, open and resolved" }
     SeaweedFsckStarted:
       type: object
       required: [id]

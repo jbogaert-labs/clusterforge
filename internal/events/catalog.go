@@ -534,6 +534,7 @@ var Known = map[string]Spec{
 	"monitor.problem_opened":       {CategoryStatus, "Monitoring: probleem"},
 	"monitor.problem_resolved":     {CategoryStatus, "Monitoring: probleem opgelost"},
 	"monitor.problem_acked":        {CategoryStatus, "Monitoring: probleem bevestigd"},
+	"monitor.problem_snoozed":      {CategoryStatus, "Monitoring: herinneringen van een probleem stil gezet"},
 	"monitor.problem_grouped":      {CategoryStatus, "Monitoring: zelfde probleem op meerdere hosts"},
 	"monitor.group_resolved":       {CategoryStatus, "Monitoring: groepsprobleem opgelost"},
 	"monitor.mute_saved":           {CategoryStatus, "Monitoring: gedempt"},

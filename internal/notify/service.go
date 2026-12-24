@@ -262,6 +262,11 @@ func (s *Service) send(ctx context.Context, c Channel, sec Secret, m Message, te
 	if c.Kind == KindEmail {
 		err = s.mail(ctx, sec, m)
 	} else {
+		// The buttons are made here, for this channel and this try: a
+		// later try gets fresh ones.
+		if c.Kind == "ntfy" && s.Buttons != nil && !test {
+			m.Actions = s.Buttons(ctx, c, m)
+		}
 		err = Send(ctx, s.HTTP, c.Kind, sec, m)
 	}
 	st := ChannelStatus{At: s.Now(), OK: err == nil, Test: test}
@@ -330,6 +335,9 @@ type Service struct {
 	// Muted zegt of een actie bij een uitgezette plugin hoort: daar gaat
 	// geen melding voor uit. nil: alles meldt.
 	Muted func(action string) bool
+	// Buttons gives the buttons of a message on an ntfy channel (plugin
+	// meldknoppen); nil or an empty answer sends it without.
+	Buttons func(ctx context.Context, c Channel, m Message) []Action
 
 	// daily geeft de inhoud van het dagoverzicht; zie SetDaily.
 	dailyMu sync.Mutex

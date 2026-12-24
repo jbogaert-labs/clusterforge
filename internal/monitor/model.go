@@ -313,6 +313,9 @@ type Problem struct {
 	// Source is empty for a problem of a trigger, and "core" for one that
 	// an alert of ClusterForge itself opened (plugin kernproblemen).
 	Source string `json:"source"`
+	// SnoozedUntil: until then no step or reminder of an alert action goes
+	// out for the problem (SnoozeProblem). Nil or in the past: not quiet.
+	SnoozedUntil *time.Time `json:"snoozed_until"`
 	// noEnd: an alarm of a source that never says it is over; sourceKey is
 	// the key of the problem at its source.
 	noEnd     bool

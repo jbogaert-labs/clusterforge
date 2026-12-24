@@ -22,6 +22,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/branding"
 	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/lokaleai"
+	"github.com/Jonasz1996/clusterforge/internal/meldknoppen"
 	"github.com/Jonasz1996/clusterforge/internal/modlab"
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
 	"github.com/Jonasz1996/clusterforge/internal/plugins"
@@ -374,12 +375,19 @@ func newTestEnv(t *testing.T) *testEnv {
 	pcs.DeleteSnapshot = pvh.DeleteUpdateSnapshot
 	ro.Dumps = cmps
 	git.PreCopy = pcs.ForApply(nil)
+	// The monitoring and the buttons in a notification as in main; the
+	// address in the buttons is that of the notification settings there.
+	mon := monitor.NewService(pool, ev, log)
+	btn := meldknoppen.New(pool, box.Derive(meldknoppen.Purpose), mon, log)
+	btn.On = func() bool { return plg.Enabled(meldknoppen.Plugin) }
+	btn.Core = func() bool { return false }
+	btn.Link = func(context.Context) string { return "https://cf.example.com" }
 	api := New(Deps{
-		PreCopy: pcs,
-		Config:  cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
+		PreCopy: pcs, Buttons: btn,
+		Config: cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
 		Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro, GitOps: git, Assistant: asst,
 		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), SecUpdates: secupdates.NewService(pool, upd, ev), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, Capacity: capacity.NewService(pool, log), Syslog: syslogfwd.NewService(pool, audit.NewService(q), ev, log), PBS: pbsSvc, OPNsense: opnSvc, NetReqs: netreqs.NewService(pool, ev, opnSvc, nil, log), ConfigBackup: configbackup.NewService(pool, ev, bus, box, log), Publish: pub, Box: box, Version: "test",
-		Plugins: plg, AI: aiSvc, OllamaAccess: oac, ModLab: modlab.NewService(pool, ev, log, box, bus), Monitor: monitor.NewService(pool, ev, log), LokaleAI: lokaleai.NewService(pool, ev, log, box, bus),
+		Plugins: plg, AI: aiSvc, OllamaAccess: oac, ModLab: modlab.NewService(pool, ev, log, box, bus), Monitor: mon, LokaleAI: lokaleai.NewService(pool, ev, log, box, bus),
 		About: about.NewService(pool, ev, log, about.Build{Version: "test"}), Branding: branding.NewService(pool, ev, log), Locale: locale.NewService(pool),
 	})
 	srv := httptest.NewServer(api.Handler())

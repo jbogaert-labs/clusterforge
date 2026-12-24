@@ -66,6 +66,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/lookforge"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
+	"github.com/Jonasz1996/clusterforge/internal/meldknoppen"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
 	"github.com/Jonasz1996/clusterforge/internal/modlab"
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
@@ -158,6 +159,7 @@ type Server struct {
 	replace      *replace.Service
 	mailrelay    *mailrelay.Service
 	meldcentrum  *meldcentrum.Service
+	buttons      *meldknoppen.Service
 	zfs          *zfstune.Service
 	zfsOps       *zfsops.Service
 	dockerNet    *dockernet.Service
@@ -238,6 +240,8 @@ type Server struct {
 	recoveryLimiter *ipLimiter
 	// enrollLimiter remt het raden van enrollmenttokens.
 	enrollLimiter *ipLimiter
+	// buttonLimiter slows down guessing the key of a notification button.
+	buttonLimiter *ipLimiter
 	// throttle remt events die een aanvaller gratis kan laten schrijven.
 	throttle *events.Throttle
 	// dashCache houdt de cijfers van de dashboard-API even bij.
@@ -343,6 +347,8 @@ type Deps struct {
 	MailRelay *mailrelay.Service
 	// MeldCentrum: de centrale meldingen (plugin centrale-meldingen, 8/12).
 	MeldCentrum *meldcentrum.Service
+	// Buttons: the buttons in a notification (plugin meldknoppen).
+	Buttons *meldknoppen.Service
 	// ZFS: de ZFS-instellingen van de Proxmox-hosts (bugs 7/12 punt 2).
 	ZFS *zfstune.Service
 	// ZFSOps: the fixed list of ZFS actions for API clients (scope zfs).
@@ -488,6 +494,7 @@ func New(d Deps) *Server {
 		replace:      d.Replace,
 		mailrelay:    d.MailRelay,
 		meldcentrum:  d.MeldCentrum,
+		buttons:      d.Buttons,
 		zfs:          d.ZFS,
 		zfsOps:       d.ZFSOps,
 		dockerNet:    d.DockerNet,
@@ -547,6 +554,9 @@ func New(d Deps) *Server {
 		loginTimeout:      20 * time.Second,
 		sessionTimeout:    10 * time.Second,
 		enrollLimiter:     newIPLimiter(6*time.Second, 20),
+		// A person presses a button now and then; 30 at once, then one
+		// every two seconds per address.
+		buttonLimiter: newIPLimiter(2*time.Second, 30),
 		// 5 aanvragen direct, daarna één per 20 seconden per IP-adres.
 		recoveryLimiter: newIPLimiter(20*time.Second, 5),
 		throttle:        events.NewThrottle(ev),

@@ -81,9 +81,35 @@ type Message struct {
 	// Redelivered: an earlier try to send this message stopped halfway, so
 	// the problem may be known already. Not saved.
 	Redelivered bool `json:"-"`
+	// Actions are the buttons of the message on a channel that can show
+	// them (ntfy). They are made for one channel at the moment of sending
+	// (Service.Buttons) and never saved: a button carries a key that works
+	// for a limited time.
+	Actions []Action `json:"-"`
 	// outbox is its row in notify_outbox; 0 when it has none.
 	outbox int64
 }
+
+// Action is a button in a notification. Pressing it sends Body to URL with
+// a POST, from the device that shows the notification.
+type Action struct {
+	// Label is the text on the button, in the language of the server
+	// already: Localize leaves it alone.
+	Label string
+	URL   string
+	Body  string
+	// Clear removes the notification from the device when the request
+	// succeeded.
+	Clear bool
+}
+
+// maxActions is how many buttons ntfy shows in one notification.
+const maxActions = 3
+
+// ntfyMaxJSON is how long a message to ntfy may be with its buttons. A ntfy
+// server refuses a JSON message of more than twice its message size limit:
+// 8192 bytes with the default limit. This stays just under that.
+const ntfyMaxJSON = 8000
 
 // KindEmail is a channel that mails through the Postfix relay that
 // ClusterForge manages (Service.Mailer); its URL holds the addresses. Only
@@ -239,6 +265,19 @@ func request(kind string, sec Secret, m Message) (string, map[string]string, []b
 		}
 		if m.Link != "" {
 			p["click"] = m.Link
+		}
+		if len(m.Actions) > 0 {
+			// The buttons of ntfy: each sends its body to its address.
+			var list []map[string]any
+			for _, a := range m.Actions[:min(len(m.Actions), maxActions)] {
+				list = append(list, map[string]any{"action": "http", "label": a.Label, "url": a.URL, "method": "POST", "body": a.Body, "clear": a.Clear})
+			}
+			p["actions"] = list
+			// The message matters more than its buttons: when the buttons
+			// make it longer than a ntfy server takes, it goes without.
+			if raw, err := json.Marshal(p); err != nil || len(raw) > ntfyMaxJSON {
+				delete(p, "actions")
+			}
 		}
 		payload = p
 		if sec.Token != "" {

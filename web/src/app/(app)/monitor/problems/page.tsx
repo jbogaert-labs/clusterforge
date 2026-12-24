@@ -42,6 +42,8 @@ import { tr } from "@/lib/tr";
 // expression is true). Acknowledging adds a message; a trigger that allows
 // it can also be closed by hand.
 
+const timeFmt = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+
 function age(from: string, to: string | null | undefined, now: number): string {
   const ms = (to ? new Date(to).getTime() : now) - new Date(from).getTime();
   const m = Math.max(0, Math.round(ms / 60000));
@@ -204,6 +206,20 @@ export default function MonitorProblemsPage() {
                         ) : (
                           <Badge tone="red">{tr("p.monitor.open")}</Badge>
                         )}
+                        {!p.resolved_at &&
+                          !p.acknowledged_at &&
+                          p.snoozed_until &&
+                          new Date(p.snoozed_until).getTime() >
+                            q.dataUpdatedAt && (
+                            <div
+                              className="mt-1 text-xs text-slate-500"
+                              title={tr("p.monitor.snoozed_hint")}
+                            >
+                              {tr("p.monitor.snoozed_until", {
+                                time: timeFmt.format(new Date(p.snoozed_until)),
+                              })}
+                            </div>
+                          )}
                       </td>
                       {(canAck || logsOn) && (
                         <td className={`${tdClass} text-right`}>

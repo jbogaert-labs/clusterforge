@@ -10816,6 +10816,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notify/button": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A button in a notification was pressed (without a session, plugin meldknoppen)
+         * @description The body is the key of the button, as ClusterForge put it in the notification on ntfy. It names one
+         *     action on one problem of the monitoring (acknowledge it, keep its reminders quiet for an hour, or
+         *     start its remedy), is signed by the server, works once and expires 24 hours after the notification.
+         *     A button that was pressed before, or whose problem is over, answers 200 and does nothing. 409 when
+         *     the action cannot be done now, such as a remedy while another one runs in the cluster.
+         */
+        post: operations["pressNotifyButton"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/crowdsec/notify": {
         parameters: {
             query?: never;
@@ -24661,6 +24685,10 @@ export interface components {
             sources: components["schemas"]["NotifyNoiseSource"][];
             muted: components["schemas"]["NotifyNoiseSource"][];
         };
+        NotifyButtonResult: {
+            /** @description What the button did, such as the name of the acknowledged problem */
+            message: string;
+        };
         NotifyNoiseSource: {
             event: string;
             label: string;
@@ -27311,6 +27339,8 @@ export interface components {
             /** @enum {string} */
             mode: "confirm" | "auto";
             snapshot: boolean;
+            /** @description The remedy may be started with a button in the notification of its problem, which works without signing in (plugin meldknoppen) */
+            button: boolean;
             /** @description Failed runs in a row */
             failures: number;
             /** Format: date-time */
@@ -27332,6 +27362,8 @@ export interface components {
             /** @enum {string} */
             mode?: "confirm" | "auto";
             snapshot?: boolean;
+            /** @description Allow starting it with a button in the notification; off when left out */
+            button?: boolean;
         };
         MonRemedyRun: {
             /** Format: uuid */
@@ -27351,6 +27383,8 @@ export interface components {
             reason: string;
             /** @description Name of the snapshot taken first */
             snapshot: string;
+            /** @description Where the run was started when nobody was signed in: the button of a notification, with its channel. Empty otherwise */
+            via: string;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -27777,6 +27811,11 @@ export interface components {
             last_value: string;
             /** @description Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true) */
             source: string;
+            /**
+             * Format: date-time
+             * @description Until then no step or reminder of an alert action goes out for the problem (the button in a notification that keeps it quiet for an hour). Null or in the past: not quiet
+             */
+            snoozed_until: string | null;
         };
         SeaweedFsckStarted: {
             /** Format: uuid */
@@ -47491,6 +47530,35 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    pressNotifyButton: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/plain": string;
+            };
+        };
+        responses: {
+            /** @description Done, or nothing left to do */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyButtonResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     updateCrowdSecNotify: {

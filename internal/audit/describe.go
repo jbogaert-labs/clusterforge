@@ -528,6 +528,8 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return s
 	case "monitor.problem_resolved":
 		return fmt.Sprintf("Opgelost op %s: %s", str(p, "host"), str(p, "name"))
+	case "monitor.problem_snoozed":
+		return fmt.Sprintf("Herinneringen over %s op %s %s minuten stil gezet door %s", str(p, "name"), str(p, "host"), num(p["minutes"]), str(p, "by"))
 	case "monitor.problem_grouped":
 		return fmt.Sprintf("%s op %s hosts", str(p, "name"), num(p["count"]))
 	case "monitor.group_resolved":
@@ -649,6 +651,9 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		s := fmt.Sprintf("Herstel %s op %s voor %s: %s", str(p, "command"), str(p, "hostname"), str(p, "problem"), str(p, "result"))
 		if a, _ := p["auto"].(bool); a {
 			s += " (automatisch)"
+		}
+		if v := str(p, "via"); v != "" {
+			s += " (" + v + ")"
 		}
 		return s + colon(str(p, "error"))
 	case "monitor.remedy_skipped":

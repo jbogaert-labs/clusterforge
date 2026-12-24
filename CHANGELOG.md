@@ -10,6 +10,19 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-24
+
+This release rounds off the monitoring: storage pools, disk health, graphics cards, etcd and every container on its own, templates for your own applications, one list of problems with the cause above its consequences, buttons in the notification and a weekly drill of the alert chain. It also brings a house style with your own logo and colour, a nightly database dump with Docker Compose, NPM options per proxy host, a more complete English interface and general security hardening.
+
+Migrations 00292 to 00324 run on start. Upgrade in this order:
+
+1. Update the server; in a ClusterForge cluster, update every node within 24 hours. A day after the first start the stored secrets are sealed with `CF_MASTER_KEY`, and from then on going back to an older version needs a database backup from before the update. The monitoring proxies use the same image, so update a proxy on another machine as well.
+2. **Update the agents** (Nodes → *Update agents*, protocol 77): the new checks of storage pools, disks, containers, network links and graphics cards need them. Older agents keep working without those checks.
+3. Choose *Apply* once on your media and homepage clusters, so their nodes get the changed scripts.
+4. If you used read-only accounts or AI keys, we recommend renewing the stored secrets (passwords, API keys and tokens) after the update.
+
+On start the shipped templates move to version 4.18. On an existing installation, finished tasks older than 90 days and closed problems, incidents, scans, tests and changes older than 365 days are removed for the first time 14 days after the update; *Settings → Storage* shows the date and lets you keep them.
+
 ### Added
 
 - **House style.** Under Settings → House style an administrator sets an accent colour, a logo and a background image for everyone, on the sign-in page too. Button text becomes near black or white by the luminance of the colour, and links and borders are adjusted per mode to a contrast of at least 4.5:1. The background fills the screen behind a 90% panel and can be switched off without losing it. Uploads are PNG, JPEG or WebP (logo up to 1 MB, background up to 5 MB), checked by their first bytes; SVG is refused. Stored in the database, so a cluster shows the same on every node and a backup includes it. Without a choice nothing changes. Migration `00316_branding`.

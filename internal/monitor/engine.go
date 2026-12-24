@@ -553,6 +553,10 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	if err := s.causeStep(ctx, now); err != nil && ctx.Err() == nil {
 		s.log.Warn("monitoring: grouping problems below their cause failed", "err", err)
 	}
+	// Before the reminders too: a drill that ends in this round gets none.
+	if err := s.drillStep(ctx, now); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: following the drill of the alert chain failed", "err", err)
+	}
 	if err := s.escalate(ctx, now); err != nil && ctx.Err() == nil {
 		s.log.Warn("monitoring: escalation failed", "err", err)
 	}
@@ -1329,6 +1333,10 @@ func (s *Service) AckProblem(ctx context.Context, actor events.Actor, userID *uu
 		s.routeFollowUp(ctx, s.pool, id, true).apply(payload)
 	}
 	s.audit(ctx, actor, "mon_problem", id, EventProblemAcked, payload)
+	// The acknowledgement of the drill is what the drill waits for.
+	if p.Source == SourceDrill {
+		s.drillAcknowledged(ctx, id, userName)
+	}
 	return p, nil
 }
 

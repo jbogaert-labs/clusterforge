@@ -19,6 +19,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 )
 
 var (
@@ -242,7 +243,10 @@ func (s *Service) newSession(ctx context.Context, user store.User, ip, userAgent
 	})
 	if store.IsReadOnly(err) {
 		// Alleen lezen: de sessie blijft in het geheugen van deze server.
-		s.mem.put(hashToken(token), memSession{user: user, created: now, expires: expires, method: method, mfa: mfa})
+		s.mem.put(hashToken(token), memSession{
+			user: user, csrf: csrfStored(csrf), ip: ip, userAgent: truncate(userAgent, 512),
+			created: now, expires: expires, method: method, mfa: mfa,
+		})
 		return Session{Token: token, CSRFToken: csrf, ExpiresAt: expires, User: user, AuthMethod: method, MFA: mfa}, nil
 	}
 	if err != nil {
@@ -312,40 +316,68 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 	if token == "" {
 		return Principal{}, ErrNoSession
 	}
-	id := hashToken(token)
-	row, err := s.q.GetSessionWithUser(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		if m, ok := s.mem.get(id); ok && s.now().Before(m.expires) {
-			return Principal{User: m.user, SessionID: id, CSRFToken: csrfToken(token), ExpiresAt: m.expires, AuthMethod: m.method, MFA: m.mfa, CreatedAt: m.created}, nil
-		}
-		return Principal{}, ErrNoSession
-	}
+	p, lastSeen, err := s.session(ctx, hashToken(token))
 	if err != nil {
 		return Principal{}, err
 	}
-	p := Principal{
-		User: row.User, SessionID: id, CSRFToken: csrfToken(token), csrfStored: row.Session.CsrfToken, ExpiresAt: row.Session.ExpiresAt,
-		AuthMethod: row.Session.AuthMethod, MFA: row.Session.Mfa, CreatedAt: row.Session.CreatedAt, ReauthAt: row.Session.ReauthAt,
-	}
-	now := s.now()
-	if !now.Before(row.Session.ExpiresAt) || (s.maxAge > 0 && !now.Before(row.Session.CreatedAt.Add(s.maxAge))) {
-		return Principal{}, ErrNoSession
-	}
-	if now.Sub(row.Session.LastSeenAt) > touchInterval {
-		p.ExpiresAt = s.capExpiry(row.Session.CreatedAt, now.Add(s.ttl))
-		p.Refreshed = true
-		if err := s.q.TouchSession(ctx, store.TouchSessionParams{ID: id, ExpiresAt: p.ExpiresAt}); store.IsReadOnly(err) {
-			// Alleen lezen: de sessie geldt nog tot de oude vervaldatum.
-			p.ExpiresAt, p.Refreshed = row.Session.ExpiresAt, false
-		} else if err != nil {
+	p.CSRFToken = csrfToken(token)
+	if now := s.now(); !lastSeen.IsZero() && now.Sub(lastSeen) > touchInterval {
+		until := s.capExpiry(p.CreatedAt, now.Add(s.ttl))
+		// Alleen lezen: de sessie geldt nog tot de oude vervaldatum.
+		if err := s.q.TouchSession(ctx, store.TouchSessionParams{ID: p.SessionID, ExpiresAt: until}); err == nil {
+			p.ExpiresAt, p.Refreshed = until, true
+		} else if !store.IsReadOnly(err) {
 			return Principal{}, err
 		}
 	}
 	return p, nil
 }
 
+// Current looks up the session behind p again without extending it, for a
+// connection that stays open long after its request, such as a console.
+// ErrNoSession: the session ended or expired, or the account is disabled.
+func (s *Service) Current(ctx context.Context, p Principal) (Principal, error) {
+	cur, _, err := s.session(ctx, p.SessionID)
+	if err != nil {
+		return Principal{}, err
+	}
+	cur.CSRFToken = p.CSRFToken
+	return cur, nil
+}
+
+// session looks up a session by the hash of its token. lastSeen is when it
+// was last extended, and zero for one that is only in memory.
+func (s *Service) session(ctx context.Context, id []byte) (p Principal, lastSeen time.Time, err error) {
+	row, err := s.q.GetSessionWithUser(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		m, stored, merr := s.memSession(ctx, id)
+		if merr != nil {
+			return Principal{}, lastSeen, merr
+		}
+		if !stored {
+			return Principal{User: m.user, SessionID: id, ExpiresAt: m.expires, AuthMethod: m.method, MFA: m.mfa, CreatedAt: m.created}, lastSeen, nil
+		}
+		if row, err = s.q.GetSessionWithUser(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+			// Ended after it moved to the database.
+			s.mem.drop(id)
+			return Principal{}, lastSeen, ErrNoSession
+		}
+	}
+	if err != nil {
+		return Principal{}, lastSeen, err
+	}
+	now := s.now()
+	if !now.Before(row.Session.ExpiresAt) || (s.maxAge > 0 && !now.Before(row.Session.CreatedAt.Add(s.maxAge))) {
+		return Principal{}, lastSeen, ErrNoSession
+	}
+	return Principal{
+		User: row.User, SessionID: id, csrfStored: row.Session.CsrfToken, ExpiresAt: row.Session.ExpiresAt,
+		AuthMethod: row.Session.AuthMethod, MFA: row.Session.Mfa, CreatedAt: row.Session.CreatedAt, ReauthAt: row.Session.ReauthAt,
+	}, row.Session.LastSeenAt, nil
+}
+
 func (s *Service) Logout(ctx context.Context, p Principal) error {
-	if s.mem.drop(p.SessionID) {
+	if s.logoutMem(p.SessionID) {
 		return nil
 	}
 	if err := s.q.DeleteSession(ctx, p.SessionID); err != nil {
@@ -426,11 +458,19 @@ func (s *Service) ChangePassword(ctx context.Context, p Principal, current, next
 	})
 }
 
-// BeginTOTPSetup maakt een nieuw geheim aan dat pas actief wordt na
-// EnableTOTP met een geldige code.
-func (s *Service) BeginTOTPSetup(ctx context.Context, p Principal) (secret, otpauthURL string, err error) {
+// BeginTOTPSetup makes a new secret that becomes active with a valid code
+// (EnableTOTP). From then on that code confirms every sensitive change, so
+// the user first confirms who they are; a session alone is not enough. After
+// a reset the session can do nothing else yet and the password was only just
+// chosen, so it is not asked again.
+func (s *Service) BeginTOTPSetup(ctx context.Context, p Principal, password string) (secret, otpauthURL string, err error) {
 	if p.User.TotpEnabledAt != nil {
 		return "", "", ErrTOTPAlreadyEnabled
+	}
+	if p.AuthMethod == MethodOIDC || !p.User.MustSetupTotp {
+		if err := s.Confirm(ctx, p, password, "", "totp_setup"); err != nil {
+			return "", "", err
+		}
 	}
 	key, err := newTOTPKey(p.User.Username)
 	if err != nil {
@@ -438,8 +478,12 @@ func (s *Service) BeginTOTPSetup(ctx context.Context, p Principal) (secret, otpa
 	}
 	sec := key.Secret()
 	stored := s.sealTOTP(p.User.ID, sec)
-	if err := s.q.SetPendingTOTPSecret(ctx, store.SetPendingTOTPSecretParams{ID: p.User.ID, TotpSecret: &stored}); err != nil {
+	n, err := s.q.SetPendingTOTPSecret(ctx, store.SetPendingTOTPSecretParams{ID: p.User.ID, TotpSecret: &stored})
+	if err != nil {
 		return "", "", err
+	}
+	if n == 0 {
+		return "", "", ErrTOTPAlreadyEnabled
 	}
 	_ = s.ev.Write(ctx, nil, events.Event{
 		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: p.User.ID.String(),
@@ -448,6 +492,8 @@ func (s *Service) BeginTOTPSetup(ctx context.Context, p Principal) (secret, otpa
 	return sec, key.URL(), nil
 }
 
+// EnableTOTP turns the second factor on with a code of the new secret. The
+// other sessions of the user end: they signed in without it.
 func (s *Service) EnableTOTP(ctx context.Context, p Principal, code string) error {
 	user, err := s.q.GetUserByID(ctx, p.User.ID)
 	if err != nil {
@@ -470,6 +516,9 @@ func (s *Service) EnableTOTP(ctx context.Context, p Principal, code string) erro
 	}
 	s.reauth.succeeded(user.ID)
 	if err := s.q.EnableTOTP(ctx, user.ID); err != nil {
+		return err
+	}
+	if err := s.q.DeleteUserSessionsExcept(ctx, store.DeleteUserSessionsExceptParams{UserID: user.ID, ID: p.SessionID}); err != nil {
 		return err
 	}
 	var payload map[string]any
@@ -588,7 +637,7 @@ func (s *Service) useTOTP(ctx context.Context, user store.User, code string) err
 		return ErrInvalidTOTP
 	}
 	step, ok := matchTOTP(code, sec, s.now())
-	if !ok {
+	if !ok || s.mem.usedTOTP(user.ID, step) {
 		return ErrInvalidTOTP
 	}
 	n, err := s.q.UseTOTPStep(ctx, store.UseTOTPStepParams{ID: user.ID, TotpLastStep: &step})
@@ -627,12 +676,7 @@ func checkPassword(pw string) error {
 	return nil
 }
 
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
-}
+func truncate(s string, n int) string { return textcut.At(s, n) }
 
 // SessionInfo is een actieve sessie van een gebruiker, voor Instellingen →
 // Sessies. ID is de hash van het token (niet het token zelf).
@@ -708,8 +752,11 @@ func (s *Service) EndSession(ctx context.Context, p Principal, id []byte) (bool,
 // huidige, bv. na inloggen op een vreemde pc.
 func (s *Service) EndOtherSessions(ctx context.Context, p Principal) (int64, error) {
 	n, err := s.q.DeleteUserOtherSessions(ctx, store.DeleteUserOtherSessionsParams{UserID: p.User.ID, ID: p.SessionID})
-	if err != nil || n == 0 {
+	if err != nil {
 		return n, err
+	}
+	if n += s.mem.dropOthers(p.User.ID, p.SessionID); n == 0 {
+		return 0, nil
 	}
 	return n, s.ev.Write(ctx, nil, events.Event{
 		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: p.User.ID.String(),

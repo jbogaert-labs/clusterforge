@@ -170,14 +170,14 @@ func (c *getCache) clear() {
 	c.mu.Unlock()
 }
 
-// Get roept een leesmethode aan. Een kijker leest geen methodes met
-// geheimen (readDenied).
+// Get roept een leesmethode aan. Een kijker leest alleen wat de pagina's
+// tonen (viewerMay).
 func (s *Service) Get(ctx context.Context, id uuid.UUID, method string, args json.RawMessage, admin bool) (json.RawMessage, error) {
 	req := protocol.PVERequest{Op: protocol.TrueNASOpGet, Path: method, Args: args}
 	if err := req.ValidateTrueNASGet(); err != nil {
 		return nil, ValidationError{err.Error()}
 	}
-	if !admin && readDenied(method) {
+	if !admin && !viewerMay(method, args) {
 		return nil, ValidationError{"alleen een beheerder mag " + method + " lezen"}
 	}
 	v, err := s.Server(ctx, id)
@@ -215,6 +215,13 @@ func secretKey(k string) bool {
 	k = strings.ToLower(k)
 	for _, w := range []string{"password", "passphrase", "secret", "private_key", "privatekey", "access_key", "token", "pass"} {
 		if k == w || strings.HasSuffix(k, "_"+w) || strings.HasPrefix(k, w+"_") {
+			return true
+		}
+	}
+	// Such as sed_passwd, monpwd and peersecret, and the key and salt of an
+	// encrypted replication or cloud sync.
+	for _, w := range []string{"passwd", "pwd", "secret", "api_key", "encryption_key", "encryption_salt"} {
+		if strings.HasSuffix(k, w) {
 			return true
 		}
 	}

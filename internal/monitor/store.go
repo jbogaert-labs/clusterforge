@@ -83,6 +83,8 @@ type Service struct {
 	autolink autolinkHook
 	// pubs gives every publication a website check (publications.go).
 	pubs publicationHook
+	// drill is the weekly drill of the alert chain (drill.go).
+	drill drillHook
 }
 
 // NewService makes the service; ev may be nil in tests.

@@ -607,3 +607,15 @@ func TestCanAsk(t *testing.T) {
 		t.Fatalf("instellingen: %+v", got)
 	}
 }
+
+// A long error with a character on the border still lands in the audit log.
+func TestAuditLongError(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, nil, slog.New(slog.DiscardHandler))
+	s.Audit(ctx, AuditEntry{Kind: "read", Tool: "x", Error: strings.Repeat("a", 999) + "é"})
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM ai_audit`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("audit rows: %d %v", n, err)
+	}
+}

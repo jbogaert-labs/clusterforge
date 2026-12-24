@@ -45,8 +45,36 @@ func TestCheck(t *testing.T) {
 			t.Errorf("%s %s toegelaten", c.m, c.a)
 		}
 	}
-	if !readDenied("keychaincredential.query") || readDenied("pool.query") {
-		t.Error("readDenied")
+}
+
+func TestViewerMay(t *testing.T) {
+	for _, c := range []struct {
+		method, args string
+		want         bool
+	}{
+		{"update.status", "", true},
+		{"pool.dataset.details", "", true},
+		{"replication.query", "", true},
+		{"service.query", `[[["service","=","nfs"]],{"limit":1}]`, true},
+		{"pool.snapshot.query", `[[["dataset","=","tank/data"]],{"extra":{"properties":["used"]}}]`, true},
+		{"zfs.snapshot.query", `[[["dataset","=","tank/data"]]]`, true},
+		{"disk.query", `[]`, true},
+		{"disk.query", `[[],{"extra":{"passwords":true}}]`, false},
+		{"pool.query", `{"extra":{}}`, false},
+		{"app.query", `[[],{"extra":{"retrieve_config":true}}]`, false},
+		{"app.config", `["nextcloud"]`, false},
+		{"audit.query", `[]`, false},
+		{"alertservice.query", "", false},
+		{"kerberos.keytab.query", "", false},
+		{"iscsi.auth.query", "", false},
+		{"virt.instance.query", "", false},
+		{"keychaincredential.query", "", false},
+		{"user.query", "", false},
+		{"something.new.query", "", false},
+	} {
+		if got := viewerMay(c.method, json.RawMessage(c.args)); got != c.want {
+			t.Errorf("%s %s: %v", c.method, c.args, got)
+		}
 	}
 }
 
@@ -74,7 +102,12 @@ func TestScrubSecrets(t *testing.T) {
 	if strings.Contains(out, `"y"`) || strings.Contains(out, `"z"`) || !strings.Contains(out, `"b2"`) {
 		t.Fatal(out)
 	}
-	same := `[{"name":"tank","used":1}]`
+	for _, k := range []string{"encryption_key", "encryption_salt", "passwd", "sed_passwd", "monpwd", "peersecret", "api_key"} {
+		if out := string(scrubSecrets(json.RawMessage(`[{"name":"x","` + k + `":"geheim"}]`))); strings.Contains(out, "geheim\"") {
+			t.Errorf("%s: %s", k, out)
+		}
+	}
+	same := `[{"name":"tank","used":1,"encryption_key_format":"HEX"}]`
 	if string(scrubSecrets(json.RawMessage(same))) != same {
 		t.Fatal("onveranderd antwoord herschreven")
 	}

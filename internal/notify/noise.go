@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 )
 
 // belangrijke meldingen mogen niet meer verzuipen onder
@@ -292,12 +293,8 @@ func (s *Service) logOutcome(ctx context.Context, m Message, outcome string, cha
 		return
 	}
 	defer s.settle(ctx, m)
-	title := m.Title
-	if len(title) > 300 {
-		title = title[:300]
-	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO notify_log (ts, event, level, title, key, outcome, channels, ref) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		s.Now(), m.Event, m.Level, title, msgKey(m), outcome, channels, m.Ref); err != nil {
+		s.Now(), m.Event, m.Level, textcut.At(m.Title, 300), msgKey(m), outcome, channels, m.Ref); err != nil {
 		s.log.Warn("notifications: writing the notification log failed", "err", err)
 	}
 }
@@ -463,6 +460,19 @@ func (s *Service) Noise(ctx context.Context, days int) (Noise, error) {
 		out.Muted = append(out.Muted, *src)
 	}
 	return out, nil
+}
+
+// HideTitles leaves the titles out of the kinds for which hide is true: a
+// title can name an account or a host. The counts stay.
+func (n *Noise) HideTitles(hide func(event string) bool) {
+	for _, list := range [][]NoiseSource{n.Sources, n.Muted} {
+		for i := range list {
+			src := &list[i]
+			if kind, _, _ := strings.Cut(src.Event, "|"); hide(kind) {
+				src.Event, src.Label, src.Example, src.Titles = kind, EventLabel(kind), "", nil
+			}
+		}
+	}
 }
 
 // Mutable zegt of een soort gedempt mag worden: overzichten, testen en wat

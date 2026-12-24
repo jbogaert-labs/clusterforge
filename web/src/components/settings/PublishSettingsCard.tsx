@@ -169,12 +169,11 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
           >
             <Input id="pub-skip" value={skip} disabled={!isAdmin} onChange={(e) => setSkip(e.target.value)} />
           </Field>
-          {d.letsencrypt && (
+          {isAdmin && d.letsencrypt && (
             <Field label={tr("c.settings.publishsettingscard.e_mailadres_voor_let_s")} htmlFor="pub-le" hint={tr("c.settings.publishsettingscard.alleen_nodig_voor_oudere_npm")}>
               <Input
                 id="pub-le"
                 value={d.letsencrypt_email ?? ""}
-                disabled={!isAdmin}
                 onChange={(e) => setD({ ...d, letsencrypt_email: e.target.value })}
               />
             </Field>
@@ -192,13 +191,15 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
             <Field label={tr("c.settings.publishsettingscard.poort_van_de_beheer_api")} htmlFor="pub-npm-port">
               <Input id="pub-npm-port" inputMode="numeric" value={npmPort} disabled={!isAdmin} onChange={(e) => setNpmPort(e.target.value)} />
             </Field>
-            <Field
-              label={tr("c.settings.publishsettingscard.npm_gebruiker_e_mail")}
-              htmlFor="pub-npm-user"
-              hint={tr("c.settings.publishsettingscard.liefst_een_eigen_beheerder_voor")}
-            >
-              <Input id="pub-npm-user" value={npmUser} disabled={!isAdmin} autoComplete="off" onChange={(e) => setNpmUser(e.target.value)} />
-            </Field>
+            {isAdmin && (
+              <Field
+                label={tr("c.settings.publishsettingscard.npm_gebruiker_e_mail")}
+                htmlFor="pub-npm-user"
+                hint={tr("c.settings.publishsettingscard.liefst_een_eigen_beheerder_voor")}
+              >
+                <Input id="pub-npm-user" value={npmUser} autoComplete="off" onChange={(e) => setNpmUser(e.target.value)} />
+              </Field>
+            )}
             <Field label={tr("common.wachtwoord")} htmlFor="pub-npm-secret" hint={st.npm_has_secret ? tr("c.settings.publishsettingscard.bewaard_leeg_laten_om_het") : undefined}>
               <Input
                 id="pub-npm-secret"

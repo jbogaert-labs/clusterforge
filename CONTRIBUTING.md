@@ -23,7 +23,7 @@ Before you open a pull request:
 ```sh
 make generate        # sqlc, OpenAPI server and TypeScript types
 go test ./...
-cd web && pnpm lint && pnpm lint:locales && pnpm typecheck && pnpm build
+cd web && pnpm lint && pnpm lint:locales && pnpm typecheck && pnpm test && pnpm build
 ```
 
 Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).

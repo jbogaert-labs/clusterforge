@@ -273,13 +273,18 @@ function TotpCard() {
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const enabled = me.data?.user.totp_enabled ?? false;
+  const viaOidc = useOidcSession();
 
-  async function begin() {
+  // The server asks who you are first: the password, or for a session through
+  // Authentik the window of ReauthDialog when the sign-in is not recent.
+  async function begin(e: FormEvent) {
+    e.preventDefault();
     setError(null);
     setDone(null);
     setBusy(true);
     try {
-      const res = unwrap(await api.POST("/auth/totp/setup"));
+      const res = unwrap(await api.POST("/auth/totp/setup", { body: viaOidc ? {} : { password } }));
+      setPassword("");
       setSetup({ secret: res.secret, qr: await QRCode.toDataURL(res.otpauth_url, { margin: 1, width: 192 }), url: res.otpauth_url });
     } catch (err) {
       setError(errorText(err));
@@ -328,12 +333,25 @@ function TotpCard() {
         {error && <Alert>{error}</Alert>}
         {done && <Alert kind="success">{done}</Alert>}
         {!enabled && !setup && (
-          <>
+          <form onSubmit={begin} className="space-y-4">
             <p className="text-sm text-slate-600 dark:text-slate-400">
               {tr("p.instellingen.gebruik_een_authenticator_app_zoals")}</p>
-            <Button onClick={begin} disabled={busy}>
+            {!viaOidc && (
+              <div className="max-w-xs">
+                <Label htmlFor="totp-password">{tr("common.je_wachtwoord")}</Label>
+                <Input
+                  id="totp-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+            )}
+            <Button type="submit" disabled={busy}>
               {tr("common.instellen")}</Button>
-          </>
+          </form>
         )}
         {!enabled && setup && (
           <form onSubmit={confirm} className="space-y-4">

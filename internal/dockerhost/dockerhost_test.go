@@ -46,20 +46,6 @@ func TestTitle(t *testing.T) {
 	}
 }
 
-func TestMaskEnv(t *testing.T) {
-	in := json.RawMessage(`{"Id":"x","Config":{"Env":["PASSWORD=geheim","TZ=Europe/Brussels","LEEG"]}}`)
-	out := string(maskEnv("/containers/web/json", in))
-	if strings.Contains(out, "geheim") || strings.Contains(out, "Europe") || !strings.Contains(out, `"PASSWORD=•••"`) || !strings.Contains(out, `"LEEG=•••"`) {
-		t.Fatalf("%s", out)
-	}
-	if got := string(maskEnv("/containers/json", in)); got != string(in) {
-		t.Fatalf("lijst veranderd: %s", got)
-	}
-	if got := string(maskEnv("/images/nginx:1/json", in)); strings.Contains(got, "geheim") {
-		t.Fatalf("image: %s", got)
-	}
-}
-
 func TestCount(t *testing.T) {
 	var s Summary
 	count(&s, []ContainerSummary{

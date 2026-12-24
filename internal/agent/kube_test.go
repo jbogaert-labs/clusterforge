@@ -164,15 +164,23 @@ func TestKubeBridgeRead(t *testing.T) {
 }
 
 // Geen secretwaarde verlaat de agent: niet uit een Secret, niet uit een
-// lijst, niet uit de annotatie van kubectl apply.
+// lijst, niet uit de annotatie van kubectl apply of die van k3s zelf, dat
+// een kopie van het object als gzip in base64 bewaart.
 func TestKubeBridgeHidesSecrets(t *testing.T) {
 	a, fake := kubeAgent(t)
 	const value, plain = "c3VwZXItZ2VoZWltLXdhY2h0d29vcmQ=", "nog-een-geheim"
 	applied := fmt.Sprintf(`{"apiVersion":"v1","kind":"Secret","data":{"wachtwoord":%q}}`, value)
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	_, _ = zw.Write([]byte(applied))
+	_ = zw.Close()
+	packed := base64.RawStdEncoding.EncodeToString(buf.Bytes())
 	fake.Add(kubefake.Namespace("demo"), map[string]any{
 		"apiVersion": "v1", "kind": "Secret", "type": "Opaque",
 		"metadata": map[string]any{
-			"name": "db", "namespace": "demo", "annotations": map[string]any{"kubectl.kubernetes.io/last-applied-configuration": applied, "team": "web"},
+			"name": "db", "namespace": "demo", "annotations": map[string]any{
+				"kubectl.kubernetes.io/last-applied-configuration": applied, "objectset.rio.cattle.io/applied": packed, "team": "web",
+			},
 			"managedFields": []any{map[string]any{"manager": "kubectl", "fieldsV1": map[string]any{"f:data": map[string]any{"f:wachtwoord": map[string]any{}}}}},
 		},
 		"data":       map[string]any{"wachtwoord": value, "leeg": ""},
@@ -181,7 +189,8 @@ func TestKubeBridgeHidesSecrets(t *testing.T) {
 	for _, p := range []string{"/api/v1/namespaces/demo/secrets/db", "/api/v1/namespaces/demo/secrets", "/api/v1/secrets"} {
 		res := kubeRead(t, a, p, nil)
 		body := string(res.Body)
-		if res.Status != 200 || strings.Contains(body, value) || strings.Contains(body, "super-geheim") || strings.Contains(body, plain) {
+		if res.Status != 200 || strings.Contains(body, value) || strings.Contains(body, "super-geheim") || strings.Contains(body, plain) ||
+			strings.Contains(body, packed) {
 			t.Fatalf("%s lekt een geheim: %s", p, body)
 		}
 		for _, want := range []string{`"wachtwoord":"(verborgen, 23 bytes)"`, `"leeg":"(verborgen, 0 bytes)"`, `"extra":"(verborgen, 14 bytes)"`, `"team":"web"`} {

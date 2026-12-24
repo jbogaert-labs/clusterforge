@@ -68,6 +68,15 @@ func TestTranslateMultiline(t *testing.T) {
 	}
 }
 
+// What the YAML of a Kubernetes object leaves out is a text of the server.
+func TestTranslateYAML(t *testing.T) {
+	in := "data:\n  token: (verborgen, 6 bytes)\nmetadata:\n  annotations:\n    x/applied: (verborgen)\nspec: (alleen voor beheerders)\n"
+	want := "data:\n  token: (hidden, 6 bytes)\nmetadata:\n  annotations:\n    x/applied: (hidden)\nspec: (administrators only)\n"
+	if got := Translate("en", in); got != want {
+		t.Errorf("yaml: %q", got)
+	}
+}
+
 func TestTranslateTwoStep(t *testing.T) {
 	// fmt.Sprintf(fmt.Sprintf("%%s draait nu %%s, %s", x), a, b): de code en
 	// de catalogus hebben %%s, de tekst die de gebruiker ziet %s.

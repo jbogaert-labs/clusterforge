@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Jonasz1996/clusterforge/internal/store"
@@ -95,5 +96,39 @@ func TestNotifySettings(t *testing.T) {
 	in["channels"] = []map[string]any{{"id": n.Channels[0].ID, "kind": "webhook", "name": "hook"}, {"id": n.Channels[1].ID, "kind": "ntfy", "name": "gsm"}}
 	if s := c.do("PUT", "/api/v1/notify", in, &n); s != http.StatusOK || len(n.Channels) != 2 {
 		t.Fatalf("dubbel: %d %+v", s, n)
+	}
+}
+
+// TestNotifyAddressHidden: het adres van een kanaal is vaak het geheim. Een
+// kijker leest dat een aflevering mislukte, maar nergens waar ze heen ging.
+func TestNotifyAddressHidden(t *testing.T) {
+	e, c := adminClient(t)
+	hook := httptest.NewServer(http.NotFoundHandler())
+	hook.Close()
+	in := map[string]any{"rules": map[string]any{"incidents": "critical"}, "channels": []map[string]any{
+		{"kind": "slack", "name": "team", "url": hook.URL + "/services/geheim"},
+		{"kind": "webhook", "name": "huis", "url": hook.URL + "/api/webhook/geheim?key=geheim"},
+	}}
+	if s := c.do("PUT", "/api/v1/notify", in, nil); s != http.StatusOK {
+		t.Fatalf("bewaren: %d", s)
+	}
+	for range notifyFailAfter {
+		if s := c.do("POST", "/api/v1/notify/test", nil, nil); s != http.StatusOK {
+			t.Fatalf("test: %d", s)
+		}
+	}
+	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)
+	viewer := e.client()
+	if s, _, _ := viewer.login("kijker", "een-lang-wachtwoord", ""); s != http.StatusOK {
+		t.Fatalf("login: %d", s)
+	}
+	for path, want := range map[string]string{"/api/v1/notify": "refused", "/api/v1/attention": "notify-channel-failing"} {
+		s, _, body := viewer.get(path)
+		if s != http.StatusOK || !strings.Contains(body, want) {
+			t.Fatalf("%s: %d %s", path, s, body)
+		}
+		if strings.Contains(body, "geheim") {
+			t.Errorf("%s toont het adres van een kanaal: %s", path, body)
+		}
 	}
 }

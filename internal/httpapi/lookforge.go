@@ -65,6 +65,12 @@ func (s *Server) GetLookForge(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	if !isAdmin(r) {
+		// Which keys there are is for administrators.
+		for i := range v.Fetches {
+			v.Fetches[i].TokenName = ""
+		}
+	}
 	writeJSON(w, http.StatusOK, v)
 }
 
@@ -139,7 +145,7 @@ func (s *Server) SuggestLookForgeRoots(w http.ResponseWriter, r *http.Request) {
 // Only the token check writes through the renaming writer; the handlers
 // themselves answer on the original one.
 func (s *Server) lookforgeAuth(next http.Handler) http.Handler {
-	check := chi.Chain(s.apiToken(true), s.requireScope("lookforge.fetch", false))
+	check := chi.Chain(s.apiToken(true), s.requireScope("lookforge.fetch", false), requireAllClusters)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var passed *http.Request
 		check.Handler(http.HandlerFunc(func(_ http.ResponseWriter, r2 *http.Request) {

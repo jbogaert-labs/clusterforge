@@ -287,6 +287,11 @@ func (s *Service) UpdateDiscoveryRule(ctx context.Context, actor events.Actor, i
 	if err := in.normalize(); err != nil {
 		return DiscoveryRule{}, err
 	}
+	old, err := scanRule(s.pool.QueryRow(ctx, `SELECT `+ruleCols+` FROM mon_discovery_rules WHERE id = $1`, id))
+	if err != nil {
+		return old, dbErr(err)
+	}
+	keepRuleSecrets(old.DiscoveryRuleInput, &in)
 	enabled := in.Enabled == nil || *in.Enabled
 	r, err := scanRule(s.pool.QueryRow(ctx, `UPDATE mon_discovery_rules SET key = $2, name = $3, type = $4, delay = $5, lifetime = $6,
 		master_key = $7, params = $8, preprocessing = $9, macro_paths = $10, filter = $11, item_prototypes = $12,

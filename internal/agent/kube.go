@@ -651,8 +651,6 @@ func pack(status int, out []byte) protocol.KubeResponse {
 	return protocol.KubeResponse{Status: status, Gzip: buf.Bytes()}
 }
 
-const lastApplied = "kubectl.kubernetes.io/last-applied-configuration"
-
 // scrub haalt weg wat de node niet mag verlaten: de waarden van elk Secret,
 // ook in een lijst, en de managedFields van elk object. secret is true als
 // het pad naar secrets wijst; dan telt het object, of elk item van de
@@ -677,7 +675,8 @@ func scrub(v any, secret bool) {
 }
 
 // hideSecret vervangt elke waarde van een Secret door zijn lengte. Een
-// veld dat geen gewone lijst van waarden is, gaat er helemaal af.
+// veld dat geen gewone lijst van waarden is, gaat er helemaal af, en van een
+// annotatie met een kopie van het object blijft alleen de naam.
 func hideSecret(m map[string]any) {
 	for _, field := range []string{"data", "stringData"} {
 		raw, present := m[field]
@@ -701,9 +700,10 @@ func hideSecret(m map[string]any) {
 		}
 	}
 	if md, ok := m["metadata"].(map[string]any); ok {
-		if ann, ok := md["annotations"].(map[string]any); ok {
-			if _, ok := ann[lastApplied]; ok {
-				ann[lastApplied] = "(verborgen)"
+		ann, _ := md["annotations"].(map[string]any)
+		for k, v := range ann {
+			if s, _ := v.(string); protocol.KubeObjectCopy(s) {
+				ann[k] = protocol.KubeHiddenCopy
 			}
 		}
 	}

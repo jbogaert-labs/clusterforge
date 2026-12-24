@@ -6,6 +6,8 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -315,6 +317,49 @@ func Decode(inc store.Incident) *Analysis {
 		return nil
 	}
 	return &a
+}
+
+// logLine is het id van een regel uit het logboek: 12 voor "e12", en 0 voor
+// een regel uit een andere bron.
+func logLine(entryID string) int64 {
+	id, ok := strings.CutPrefix(entryID, "e")
+	if !ok {
+		return 0
+	}
+	n, _ := strconv.ParseInt(id, 10, 64)
+	return n
+}
+
+// LogLines zijn de ids van de regels uit het logboek die de analyse noemt.
+func (a *Analysis) LogLines() []int64 {
+	if a == nil {
+		return nil
+	}
+	out := []int64{logLine(a.FirstSymptom.EntryID)}
+	for _, c := range a.Causes {
+		out = append(out, logLine(c.EntryID))
+	}
+	return out
+}
+
+// Without haalt regels uit het logboek uit de analyse, voor een lezer die ze
+// niet mag zien. hidden geeft per id wat er bij het eerste symptoom in de
+// plaats komt; als oorzaak vallen ze weg.
+func (a *Analysis) Without(hidden map[int64]string) {
+	if a == nil {
+		return
+	}
+	if text, ok := hidden[logLine(a.FirstSymptom.EntryID)]; ok {
+		a.FirstSymptom.Summary = text
+	}
+	before := len(a.Causes)
+	a.Causes = slices.DeleteFunc(a.Causes, func(c Cause) bool {
+		_, ok := hidden[logLine(c.EntryID)]
+		return ok
+	})
+	if len(a.Causes) != before {
+		a.Conclusion = conclusion(*a)
+	}
 }
 
 // TopCause is de oorzaak voor de lijst van incidenten: de eerste als ze

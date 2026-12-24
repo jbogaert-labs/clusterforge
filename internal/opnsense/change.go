@@ -20,6 +20,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 	"github.com/Jonasz1996/clusterforge/internal/textdiff"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
@@ -339,12 +340,7 @@ func (s *Service) StartChange(ctx context.Context, actor events.Actor, id uuid.U
 	return j, nil
 }
 
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
-}
+func truncate(s string, n int) string { return textcut.At(s, n) }
 
 func (s *Service) enqueue(ctx context.Context, actor events.Actor, c Cluster, kind, title string, node uuid.UUID, p any) (store.Job, error) {
 	spec := jobs.Spec{Kind: kind, Title: title, Actor: actor, NodeID: &node, ClusterID: c.ClusterID, Params: p}

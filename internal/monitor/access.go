@@ -75,6 +75,11 @@ func (sc *Scope) AllowsHost(h Host) bool {
 	return false
 }
 
+// allowsCluster says whether the scope covers a whole cluster.
+func (sc *Scope) allowsCluster(id uuid.UUID) bool {
+	return !sc.Restricted() || slices.Contains(sc.ClusterIDs, id)
+}
+
 // allowsProblem says whether the scope covers a problem: its host, or for
 // a cluster problem the cluster.
 func (sc *Scope) allowsProblem(p Problem, hosts map[uuid.UUID]Host) bool {
@@ -85,7 +90,7 @@ func (sc *Scope) allowsProblem(p Problem, hosts map[uuid.UUID]Host) bool {
 		h, ok := hosts[*p.HostID]
 		return ok && sc.AllowsHost(h)
 	}
-	return p.ClusterID != nil && slices.Contains(sc.ClusterIDs, *p.ClusterID)
+	return p.ClusterID != nil && sc.allowsCluster(*p.ClusterID)
 }
 
 // ClusterScope is the scope of an API token that is limited to clusters: the

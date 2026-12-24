@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -291,6 +292,20 @@ type KubeFacts struct {
 // KubeHidden is wat de agent in een Secret zet in plaats van een waarde:
 // alleen de lengte in bytes.
 func KubeHidden(n int) string { return fmt.Sprintf("(verborgen, %d bytes)", n) }
+
+// KubeHiddenCopy staat in een annotatie in plaats van een kopie van het
+// object.
+const KubeHiddenCopy = "(verborgen)"
+
+// KubeObjectCopy zegt of een annotatie een kopie van het hele object is.
+// Programma's die objecten toepassen, bewaren zo wat ze het laatst
+// toepasten: kubectl als JSON, en k3s zelf, voor wat in zijn map manifests
+// staat en voor een HelmChart, als gzip in base64; andere als zip. De
+// waarden van een Secret staan daar dus ook in.
+func KubeObjectCopy(annotation string) bool {
+	v := strings.TrimSpace(annotation)
+	return strings.HasPrefix(v, "{") || strings.HasPrefix(v, "H4sI") || strings.HasPrefix(v, "UEsD")
+}
 
 var kubeHidden = regexp.MustCompile(`^\(verborgen, (\d+) bytes\)$`)
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -232,7 +233,7 @@ func npmMessage(status int, data []byte) string {
 func trimText(s string, n int) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if len(s) > n {
-		return s[:n] + "…"
+		return textcut.At(s, n) + "…"
 	}
 	return s
 }

@@ -38,6 +38,13 @@ DELETE FROM sessions WHERE user_id = $1 AND id <> $2;
 INSERT INTO sessions (id, user_id, csrf_token, ip, user_agent, expires_at, auth_method, mfa)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
+-- name: StoreMemSession :exec
+-- A session that was kept in memory while the database was read-only, with
+-- the moment of its sign-in.
+INSERT INTO sessions (id, user_id, csrf_token, ip, user_agent, created_at, expires_at, auth_method, mfa)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+ON CONFLICT (id) DO NOTHING;
+
 -- name: SetSessionReauth :execrows
 -- Na opnieuw bevestigen via Authentik; mfa wordt alleen hoger, nooit lager.
 UPDATE sessions SET reauth_at = now(), mfa = mfa OR $3

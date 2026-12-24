@@ -377,6 +377,54 @@ func TestMonitorPlugin(t *testing.T) {
 	if s := v.do("GET", "/api/v1/monitor/alert-deliveries?ref="+at.Ref, nil, nil); s != http.StatusForbidden {
 		t.Fatalf("limited alert deliveries: %d", s)
 	}
+	// The drill of the alert chain: admin only. With its plugin off the
+	// settings are kept and a drill by hand is refused.
+	for _, call := range [][2]string{{"GET", "/api/v1/monitor/drill"}, {"PUT", "/api/v1/monitor/drill"}, {"POST", "/api/v1/monitor/drill/start"}} {
+		if s := v.do(call[0], call[1], map[string]any{}, nil); s != http.StatusForbidden {
+			t.Fatalf("viewer %s %s: %d", call[0], call[1], s)
+		}
+	}
+	var drill monitor.Drill
+	if s := c.do("GET", "/api/v1/monitor/drill", nil, &drill); s != http.StatusOK || drill.Enabled || drill.Settings != monitor.DefaultDrillSettings || drill.Runs == nil || drill.Actions == nil {
+		t.Fatalf("drill: %d %+v", s, drill)
+	}
+	drillSet := monitor.DrillSettings{Weekday: 2, Time: "07:30", Timezone: "Europe/Brussels", Severity: 5, WaitMinutes: 30}
+	if s := c.do("PUT", "/api/v1/monitor/drill", drillSet, &drill); s != http.StatusOK || drill.Settings != drillSet || drill.Zone != "Europe/Brussels" {
+		t.Fatalf("save drill: %d %+v", s, drill)
+	}
+	if s := c.do("PUT", "/api/v1/monitor/drill", map[string]any{"weekday": 9, "time": "07:30", "severity": 5, "wait_minutes": 30}, nil); s != http.StatusBadRequest {
+		t.Fatalf("drill settings that cannot hold: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/monitor/drill/start", nil, nil); s != http.StatusBadRequest {
+		t.Fatalf("drill by hand with the plugin off: %d", s)
+	}
+	// On: a drill by hand starts, and a second one waits for the first.
+	e.api.monitor.SetDrill(func() bool { return true })
+	if s := c.do("POST", "/api/v1/monitor/drill/start", nil, &drill); s != http.StatusOK || !drill.Enabled || drill.NextAt == nil ||
+		len(drill.Runs) != 1 || drill.Runs[0].Planned || drill.Runs[0].Outcome != "" || drill.Runs[0].ProblemID == nil || drill.Runs[0].Severity != 5 {
+		t.Fatalf("drill by hand: %d %+v", s, drill)
+	}
+	if s := c.do("POST", "/api/v1/monitor/drill/start", nil, nil); s != http.StatusBadRequest {
+		t.Fatalf("a second drill while one runs: %d", s)
+	}
+	// Acknowledging its problem ends the drill at once, with the name of
+	// who did; the list shows it as a problem of the drill meanwhile.
+	var open []monitor.Problem
+	if s := c.do("GET", "/api/v1/monitor/problems", nil, &open); s != http.StatusOK || len(open) != 1 || open[0].Source != monitor.SourceDrill ||
+		open[0].ID != *drill.Runs[0].ProblemID || !open[0].ManualClose {
+		t.Fatalf("the drill in the list of problems: %d %+v", s, open)
+	}
+	if s := c.do("POST", "/api/v1/monitor/problems/"+drill.Runs[0].ProblemID.String()+"/ack", map[string]any{"message": "gezien"}, nil); s != http.StatusOK {
+		t.Fatalf("acknowledge the drill: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/monitor/drill", nil, &drill); s != http.StatusOK || len(drill.Runs) != 1 || drill.Runs[0].Outcome != monitor.DrillAcknowledged ||
+		drill.Runs[0].AcknowledgedBy != "admin" || drill.Runs[0].AckSeconds == nil || drill.Runs[0].EndedAt == nil {
+		t.Fatalf("the drill after its acknowledgement: %d %+v", s, drill)
+	}
+	if s := c.do("GET", "/api/v1/monitor/problems", nil, &open); s != http.StatusOK || len(open) != 0 {
+		t.Fatalf("problems after the drill: %d %+v", s, open)
+	}
+	e.api.monitor.SetDrill(nil)
 	// Adding a device with its checks: admin only, and the SNMP community
 	// does not come back.
 	dv := map[string]any{"name": "ups-1", "address": "192.0.2.77", "ping": true, "snmp": map[string]any{"version": "2c", "community": "s3cret"}}

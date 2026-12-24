@@ -8,6 +8,7 @@
     "build": "next build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test": "node --test \"scripts/*.test.mjs\"",
     "generate:api": "openapi-typescript ../api/openapi.yaml -o src/lib/api/schema.ts",
     "lint:locales": "node scripts/check-locales.mjs",
     "demo:capture": "node demo/capture.mjs"

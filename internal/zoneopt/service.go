@@ -75,16 +75,15 @@ type Settings struct {
 
 	tokenEnc []byte
 	tokenKey string
-	zoneID   string
 }
 
 // Settings reads the settings.
 func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	var st Settings
 	var domain string
-	err := s.pool.QueryRow(ctx, `SELECT z.provider, z.zone, z.token_enc, z.token_key_id, z.zone_id, z.caa_issuers, z.dmarc_report,
+	err := s.pool.QueryRow(ctx, `SELECT z.provider, z.zone, z.token_enc, z.token_key_id, z.caa_issuers, z.dmarc_report,
 		coalesce((SELECT domain FROM publish_settings LIMIT 1), '')
-		FROM zoneopt_settings z`).Scan(&st.Provider, &st.Zone, &st.tokenEnc, &st.tokenKey, &st.zoneID, &st.CAAIssuers, &st.DMARCReport, &domain)
+		FROM zoneopt_settings z`).Scan(&st.Provider, &st.Zone, &st.tokenEnc, &st.tokenKey, &st.CAAIssuers, &st.DMARCReport, &domain)
 	if err != nil {
 		return st, err
 	}
@@ -151,13 +150,9 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, user *uu
 	if in.ClearToken {
 		enc, key = nil, ""
 	}
-	zoneID := cur.zoneID
-	if in.Zone != cur.Zone || in.Token != "" || in.ClearToken {
-		zoneID = ""
-	}
 	if _, err := s.pool.Exec(ctx, `UPDATE zoneopt_settings SET zone = $1, caa_issuers = $2, dmarc_report = $3, token_enc = $4,
-		token_key_id = $5, zone_id = $6, updated_at = now(), updated_by = $7`,
-		in.Zone, issuers, in.DMARCReport, enc, key, zoneID, user); err != nil {
+		token_key_id = $5, updated_at = now(), updated_by = $6`,
+		in.Zone, issuers, in.DMARCReport, enc, key, user); err != nil {
 		return cur, err
 	}
 	s.event(ctx, actor, "zoneopt.settings_changed", map[string]any{
@@ -177,13 +172,11 @@ func (s *Service) event(ctx context.Context, actor events.Actor, action string, 
 
 func (s *Service) cloudflareProvider(ctx context.Context, st Settings, token string) (Provider, error) {
 	c := &cloudflare.Client{Base: s.API, Token: token, HTTP: s.HTTP}
-	zid := st.zoneID
-	if zid == "" {
-		var err error
-		if zid, err = c.ZoneID(ctx, st.EffectiveZone); err != nil {
-			return nil, err
-		}
-		_, _ = s.pool.Exec(ctx, `UPDATE zoneopt_settings SET zone_id = $1`, zid)
+	// Looked up every time: without a zone of its own the plugin follows the
+	// domain of the publication, and a kept ID would stay with the old one.
+	zid, err := c.ZoneID(ctx, st.EffectiveZone)
+	if err != nil {
+		return nil, err
 	}
 	return &Cloudflare{C: c, ZoneID: zid}, nil
 }
@@ -317,6 +310,12 @@ func scanChange(row pgx.Row) (Change, error) {
 	return c, err
 }
 
+// of says whether the change was made in the zone and at the provider that are
+// set now; anything else cannot be checked or reverted through them.
+func (c Change) of(p Provider, env Env) bool { return c.Provider == p.Key() && c.Zone == env.Zone }
+
+var errOtherZone = &FieldError{"deze wijziging hoort bij een andere zone of provider dan nu ingesteld"}
+
 // ErrNotFound means the change does not exist.
 var ErrNotFound = errors.New("niet gevonden")
 
@@ -354,6 +353,9 @@ func (s *Service) Apply(ctx context.Context, user uuid.UUID, key, proposed strin
 	if it.Proposed != proposed {
 		return Change{}, &FieldError{"het voorstel is intussen veranderd; kijk het opnieuw na voor je het toepast"}
 	}
+	// From here on the page may close: a change at the provider without a
+	// row here could not be reverted.
+	ctx = context.WithoutCancel(ctx)
 	before, after, err := p.Apply(ctx, env, it)
 	if err != nil {
 		return Change{}, err
@@ -387,9 +389,10 @@ func (s *Service) Revert(ctx context.Context, user uuid.UUID, id uuid.UUID) (Cha
 	if err != nil {
 		return c, err
 	}
-	if p.Key() != c.Provider || env.Zone != c.Zone {
-		return c, &FieldError{"deze wijziging hoort bij een andere zone of provider dan nu ingesteld"}
+	if !c.of(p, env) {
+		return c, errOtherZone
 	}
+	ctx = context.WithoutCancel(ctx)
 	if err := p.Revert(ctx, env, c.Item, c.before, c.after); err != nil {
 		if errors.Is(err, ErrDSStillPublished) || errors.Is(err, ErrNotApplicable) {
 			return c, &FieldError{err.Error()}
@@ -418,13 +421,16 @@ func (s *Service) Verify(ctx context.Context, id uuid.UUID) (Change, error) {
 	if err != nil {
 		return c, err
 	}
+	if !c.of(p, env) {
+		return c, errOtherZone
+	}
 	s.verifyLocked(ctx, p, env, id)
 	return s.change(ctx, id)
 }
 
 func (s *Service) verifyLocked(ctx context.Context, p Provider, env Env, id uuid.UUID) {
 	c, err := s.change(ctx, id)
-	if err != nil || c.RevertedAt != nil {
+	if err != nil || c.RevertedAt != nil || !c.of(p, env) {
 		return
 	}
 	v := p.Verify(ctx, env, c.Item, c.after)

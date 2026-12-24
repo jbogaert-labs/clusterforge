@@ -55,7 +55,7 @@ func parseConnString(s string) (dbTarget, error) {
 	if strings.Contains(s, "://") {
 		u, err := url.Parse(s)
 		if err != nil {
-			return t, fmt.Errorf("verbindingsreeks: %w", err)
+			return t, fmt.Errorf("verbindingsreeks: %w", shortNetErr(err))
 		}
 		switch u.Scheme {
 		case "postgres", "postgresql":

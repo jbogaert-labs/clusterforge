@@ -65,7 +65,7 @@ func TestReauthFailures(t *testing.T) {
 	var setup struct {
 		Secret string `json:"secret"`
 	}
-	c.do("POST", "/api/v1/auth/totp/setup", nil, &setup)
+	c.do("POST", "/api/v1/auth/totp/setup", map[string]string{"password": "een-lang-wachtwoord"}, &setup)
 	c.do("POST", "/api/v1/auth/totp/enable", map[string]string{"code": "000000"}, nil)
 
 	var got []string

@@ -50,10 +50,25 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-func TestReadDenied(t *testing.T) {
-	for p, want := range map[string]bool{"/access/users": true, "/config/remote": true, "/config/remote/x": true, "/config/remotes": false, "/admin/datastore": false} {
-		if readDenied(p) != want {
-			t.Errorf("%s: %v verwacht", p, want)
+func TestViewerMay(t *testing.T) {
+	for p, want := range map[string]bool{
+		"/admin/datastore": true, "/admin/datastore/store1/namespace": true, "/admin/datastore/store1/groups": true,
+		"/admin/datastore/store1/snapshots": true, "/admin/gc": true, "/admin/verify": true, "/config/datastore": true,
+		"/config/traffic-control": true, "/nodes/localhost/disks/list": true, "/nodes/localhost/disks/zfs": true,
+		"/nodes/localhost/disks/directory": true, "/nodes/localhost/services": true, "/nodes/localhost/apt/update": true,
+		"/nodes/localhost/apt/versions": true, "/nodes/localhost/network": true, "/nodes/localhost/dns": true,
+		"/nodes/localhost/time": true, "/nodes/localhost/syslog": true, "/nodes/localhost/tasks": true,
+		"/nodes/localhost/tasks/UPID:pbs:0001:0002:66E5:gc:store1:root@pam:/log": true,
+
+		"/access/users": false, "/access": false, "/config/remote": false, "/config/remote/x": false, "/config/acme/plugins": false,
+		"/config/notifications/endpoints/webhook": false, "/config/metrics/influxdb-http": false, "/config/s3": false,
+		"/config/tape-encryption-keys": false, "/nodes/localhost/config": false, "/nodes/localhost/report": false,
+		"/nodes/localhost/certificates/info": false, "/nodes/localhost/subscription": false, "/tape/drive": false,
+		"/admin/datastore/store1/catalog": false, "/admin/datastore/store1/pxar-file-download": false,
+		"/admin/datastore/store1/download": false, "/something/new": false, "": false,
+	} {
+		if viewerMay(p) != want {
+			t.Errorf("%s: %v expected", p, want)
 		}
 	}
 }

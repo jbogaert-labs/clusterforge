@@ -294,12 +294,17 @@ func (s *Service) clearCache() {
 	s.mu.Unlock()
 }
 
-// Get leest een pad van de Docker-API op een node. Een kijker ziet geen
-// waarden van omgevingsvariabelen.
+// Get leest een pad van de Docker-API op een node. Een kijker krijgt het
+// antwoord zonder wat een geheim kan zijn (forViewer).
 func (s *Service) Get(ctx context.Context, nodeID uuid.UUID, path string, query map[string]string, admin bool) (json.RawMessage, error) {
 	req := protocol.DockerRequest{Op: protocol.DockerOpGet, Path: path, Query: query}
 	if err := req.Validate(); err != nil {
 		return nil, ValidationError{err.Error()}
+	}
+	if !admin {
+		if err := viewerMay(path, query); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := s.ready(ctx, nodeID); err != nil {
 		return nil, err
@@ -309,7 +314,7 @@ func (s *Service) Get(ctx context.Context, nodeID uuid.UUID, path string, query 
 		return nil, err
 	}
 	if !admin {
-		data = maskEnv(path, data)
+		data = forViewer(data)
 	}
 	return data, nil
 }
@@ -350,40 +355,6 @@ func canonical(m map[string]string) string {
 		v.Set(k, val)
 	}
 	return v.Encode()
-}
-
-// maskEnv vervangt de waarden van omgevingsvariabelen in een inspect van
-// een container of image door •••.
-func maskEnv(path string, data json.RawMessage) json.RawMessage {
-	inspect := strings.HasPrefix(path, "/containers/") || strings.HasPrefix(path, "/images/")
-	if !strings.HasSuffix(path, "/json") || !inspect || path == "/containers/json" || path == "/images/json" {
-		return data
-	}
-	var m map[string]any
-	if json.Unmarshal(data, &m) != nil {
-		return data
-	}
-	for _, k := range []string{"Config", "ContainerConfig"} {
-		cfg, ok := m[k].(map[string]any)
-		if !ok {
-			continue
-		}
-		env, ok := cfg["Env"].([]any)
-		if !ok {
-			continue
-		}
-		for i, e := range env {
-			if str, ok := e.(string); ok {
-				name, _, _ := strings.Cut(str, "=")
-				env[i] = name + "=•••"
-			}
-		}
-	}
-	out, err := json.Marshal(m)
-	if err != nil {
-		return data
-	}
-	return out
 }
 
 // Stats meet de draaiende containers van een node.

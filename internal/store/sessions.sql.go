@@ -266,6 +266,41 @@ func (q *Queries) SetSessionReauth(ctx context.Context, arg SetSessionReauthPara
 	return result.RowsAffected(), nil
 }
 
+const storeMemSession = `-- name: StoreMemSession :exec
+INSERT INTO sessions (id, user_id, csrf_token, ip, user_agent, created_at, expires_at, auth_method, mfa)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+ON CONFLICT (id) DO NOTHING
+`
+
+type StoreMemSessionParams struct {
+	ID         []byte
+	UserID     uuid.UUID
+	CsrfToken  string
+	Ip         string
+	UserAgent  string
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	AuthMethod string
+	Mfa        bool
+}
+
+// A session that was kept in memory while the database was read-only, with
+// the moment of its sign-in.
+func (q *Queries) StoreMemSession(ctx context.Context, arg StoreMemSessionParams) error {
+	_, err := q.db.Exec(ctx, storeMemSession,
+		arg.ID,
+		arg.UserID,
+		arg.CsrfToken,
+		arg.Ip,
+		arg.UserAgent,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+		arg.AuthMethod,
+		arg.Mfa,
+	)
+	return err
+}
+
 const touchSession = `-- name: TouchSession :exec
 UPDATE sessions SET last_seen_at = now(), expires_at = $2 WHERE id = $1
 `

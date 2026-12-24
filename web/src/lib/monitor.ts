@@ -230,6 +230,20 @@ export function useMonWatch(enabled: boolean) {
   });
 }
 
+export type MonDrill = components["schemas"]["MonDrill"];
+export type MonDrillSettings = components["schemas"]["MonDrillSettings"];
+export type MonDrillRun = components["schemas"]["MonDrillRun"];
+
+// The weekly drill of the alert chain (plugin meldoefening).
+export function useMonDrill(enabled: boolean) {
+  return useQuery({
+    queryKey: [...root, "drill"],
+    queryFn: () => call<MonDrill>("GET", "/monitor/drill"),
+    refetchInterval: 30_000,
+    enabled,
+  });
+}
+
 export function useMonSenderTLS(hostId: string) {
   return useQuery({
     queryKey: [...root, "sender-tls", hostId],
@@ -708,6 +722,8 @@ export const monApi = {
     call<MonDevice>("POST", "/monitor/devices", b),
   sendAlertTest: (actionId: string) =>
     call<MonAlertTest>("POST", `/monitor/actions/${actionId}/alert-test`),
+  saveDrill: (b: MonDrillSettings) => call<MonDrill>("PUT", "/monitor/drill", b),
+  startDrill: () => call<MonDrill>("POST", "/monitor/drill/start"),
   createBIExport: (b: MonBIExportInput) =>
     call<MonBIExport>("POST", "/monitor/bi-exports", b),
   updateBIExport: (id: string, b: MonBIExportInput) =>

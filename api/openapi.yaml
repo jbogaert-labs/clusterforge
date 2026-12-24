@@ -828,19 +828,29 @@ paths:
     post:
       operationId: beginTotpSetup
       summary: Create a new TOTP secret (not active yet)
+      description: |
+        Asks for your password. A session through Authentik confirms by signing in there again, or with the
+        local password. After a reset the body can stay empty.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TotpSetupRequest" }
       responses:
         "200":
           description: Secret and otpauth URL for the authenticator app
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TotpSetup" }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/totp/enable:
     post:
       operationId: enableTotp
-      summary: Activate TOTP with a code from the authenticator app
+      summary: Activate TOTP with a code from the authenticator app; ends your other sessions
       requestBody:
         required: true
         content:
@@ -1892,7 +1902,7 @@ paths:
       - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       operationId: getConfigFile
-      summary: A config file read live, with its history over the versions; the content only for an admin and never of a secret file
+      summary: A config file read live, with its history over the versions; the content and the hash only for an admin, the content never of a secret file
       parameters:
         - { name: path, in: query, required: true, schema: { type: string } }
       responses:
@@ -3300,6 +3310,48 @@ paths:
               schema: { $ref: "#/components/schemas/MonAlertDeliveries" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+  /monitor/drill:
+    get:
+      operationId: getMonitorDrill
+      summary: The weekly drill of the alert chain - its settings and how the last drills went (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDrill" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: putMonitorDrill
+      summary: Choose when the drill runs, its severity and how long it waits for its acknowledgement (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDrillSettings" }
+      responses:
+        "200":
+          description: Saved; the weekly moments count from now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDrill" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/drill/start:
+    post:
+      operationId: startMonitorDrill
+      summary: Start a drill now, next to the weekly ones (admin, plugin meldoefening)
+      responses:
+        "200":
+          description: Started; someone has to acknowledge its problem
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDrill" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /monitor/actions/{actionId}:
     parameters:
       - { name: actionId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -6532,7 +6584,8 @@ paths:
       - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       operationId: getTrueNASApi
-      summary: One reading call of the TrueNAS middleware (only methods that change nothing; a viewer gets less)
+      summary: One reading call of the TrueNAS middleware (only methods that change nothing)
+      description: A viewer reads what the pages show; the list is in internal/truenas/policy.go.
       parameters:
         - { name: method, in: query, required: true, schema: { type: string } }
         - { name: args, in: query, required: false, schema: { type: string }, description: JSON list with the arguments }
@@ -12430,7 +12483,7 @@ paths:
   /docker/all:
     get:
       operationId: getDockerAll
-      summary: A list (containers, images, volumes, networks, system df, info) of every node with Docker at once
+      summary: A list (containers, images, volumes, networks, system df, info) of every node with Docker at once; for a viewer as under /docker/nodes/{nodeId}/api
       parameters:
         - { name: path, in: query, required: true, schema: { type: string } }
         - { name: query, in: query, required: false, description: JSON object with query fields, schema: { type: string } }
@@ -12451,7 +12504,8 @@ paths:
       summary: Read a path of the Docker API through the agent
       description: |
         Only the paths from pkg/protocol/docker.go. The agent talks to the local socket, never over TCP. A
-        viewer sees no values of environment variables.
+        viewer sees no values of environment variables, no arguments of commands and no secrets in labels and
+        options; ps_args and the paths under /distribution are for an administrator.
       parameters:
         - { name: path, in: query, required: true, schema: { type: string } }
         - { name: query, in: query, required: false, description: "JSON object with query fields, such as {\"all\":\"1\"}", schema: { type: string } }
@@ -12463,6 +12517,7 @@ paths:
               schema: { $ref: "#/components/schemas/DockerObject" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
   /docker/nodes/{nodeId}/stats:
@@ -12566,7 +12621,7 @@ paths:
     get:
       operationId: getPbsApi
       summary: Read a path of the PBS API through the agent (proxmox-backup-debug api get)
-      description: A viewer cannot read /access, remotes, ACME, notifications and certificates.
+      description: A viewer reads what the pages show; the list is in internal/pbs/policy.go.
       parameters:
         - { name: path, in: query, required: true, schema: { type: string } }
         - { name: params, in: query, required: false, description: "JSON object with fields, such as {\"ns\":\"pve\"}", schema: { type: string } }
@@ -12676,7 +12731,7 @@ paths:
     get:
       operationId: getOpnsenseApi
       summary: Read a path of the local OPNsense API through the agent (GET, or POST for search*)
-      description: A viewer does not read users, keys, certificates, backups or VPN keys; nobody reads API keys.
+      description: A viewer reads what the pages show (the list is in internal/opnsense/policy.go); nobody reads API keys.
       parameters:
         - { name: path, in: query, required: true, schema: { type: string } }
         - { name: params, in: query, required: false, description: "JSON object with fields for a search", schema: { type: string } }
@@ -13087,7 +13142,7 @@ paths:
   /publish/settings:
     get:
       operationId: getPublishSettings
-      summary: Main domain, defaults and the link with NPM and Authentik, without secrets
+      summary: Main domain, defaults and the link with NPM and Authentik, without secrets; the account for NPM and the mail address only for an administrator
       responses:
         "200":
           description: OK
@@ -13115,7 +13170,7 @@ paths:
   /publish/theme:
     get:
       operationId: getPublishTheme
-      summary: Template for the Advanced of the proxy hosts, with the css per host
+      summary: Template for the Advanced of the proxy hosts, with the css per host (admin)
       responses:
         "200":
           description: OK
@@ -13123,6 +13178,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PveObject" }
         "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
     put:
       operationId: savePublishTheme
       summary: Save the general template and the default css (admin); empty = default template
@@ -13243,7 +13299,7 @@ paths:
   /publish/overview:
     get:
       operationId: getPublishOverview
-      summary: Services on the nodes, proxy hosts in NPM, applications in Authentik, drift and problems
+      summary: Services on the nodes, proxy hosts in NPM, applications in Authentik, drift and problems; the own nginx text of a host only for an administrator
       responses:
         "200":
           description: OK
@@ -13268,7 +13324,7 @@ paths:
   /publish/logins:
     get:
       operationId: getPublishLogins
-      summary: Sign-ins and failed sign-ins in Authentik, per user, IP and app
+      summary: Sign-ins and failed sign-ins in Authentik, per user, IP and app (admin)
       parameters:
         - { name: window, in: query, required: false, schema: { type: string, enum: ["1h", "24h", "7d"] } }
       responses:
@@ -13279,6 +13335,7 @@ paths:
               schema: { $ref: "#/components/schemas/PveObject" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /publish/refresh:
     post:
       operationId: refreshPublish
@@ -13333,7 +13390,7 @@ paths:
   /publish/changes:
     get:
       operationId: getPublishChanges
-      summary: What ClusterForge changed in proxy hosts in the last hours, with the values from before (revert with the action revert)
+      summary: What ClusterForge changed in proxy hosts in the last hours (revert with the action revert); the values from before and after only for an administrator
       parameters:
         - { name: hours, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 720 } }
       responses:
@@ -13572,7 +13629,8 @@ paths:
       summary: Read a path of the Proxmox API through the agent (pvesh get)
       description: |
         A path under /nodes/<host> goes to the agent on that host, the rest to an agent in the cluster. A
-        viewer cannot read /access, ACME plugins and certificates.
+        viewer reads the state and the settings that the pages show, without the values of environment
+        variables; the list is in internal/pvehost/viewer.go.
       parameters:
         - { name: path, in: query, required: true, schema: { type: string } }
         - { name: params, in: query, required: false, description: "JSON object with fields, such as {\"content\":\"backup\"}", schema: { type: string } }
@@ -15778,6 +15836,7 @@ paths:
     get:
       operationId: getKubeObject
       summary: One object with its state, chain, events and YAML, without secret values
+      description: Of an object of an installed kind (a CRD) a viewer sees the metadata and not the settings, as with the role view.
       responses:
         "200":
           description: OK
@@ -17797,7 +17856,10 @@ components:
         cluster_ids:
           type: array
           items: { type: string, format: uuid }
-          description: Empty or omitted = all clusters
+          description: >-
+            Empty or omitted = all clusters. A token for some clusters gets only their data: the dashboard API, the
+            pentest inventory and findings, and the monitoring APIs. The scopes metrics, zfs, lookforge.fetch and ai.*
+            need a token for all clusters.
         scopes:
           type: array
           items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose, zfs, monitor.send, monitor.api, monitor.ack, monitor.bi, lookforge.fetch] }
@@ -21141,6 +21203,10 @@ components:
       properties:
         secret: { type: string }
         otpauth_url: { type: string }
+    TotpSetupRequest:
+      type: object
+      properties:
+        password: { type: string, format: password }
     TotpCodeRequest:
       type: object
       required: [code]
@@ -27979,6 +28045,57 @@ components:
               channel: { type: string }
               kind: { type: string }
               ok: { type: boolean }
+    MonDrillSettings:
+      type: object
+      description: When the drill of the alert chain runs and how.
+      required: [weekday, time, timezone, severity, wait_minutes]
+      properties:
+        weekday: { type: integer, minimum: 0, maximum: 6, description: "Day of the week, 0 is Sunday" }
+        time: { type: string, description: "Time of the day, hh:mm" }
+        timezone: { type: string, description: "IANA time zone of the weekly moment; empty is the time zone of the server" }
+        severity: { type: integer, minimum: 2, maximum: 5, description: "Severity of the drill problem; the alert actions treat it as a real problem of that severity" }
+        wait_minutes: { type: integer, minimum: 15, maximum: 1440, description: "How long the drill waits for its acknowledgement" }
+    MonDrillRun:
+      type: object
+      required: [id, started_at, planned, severity, wait_minutes, outcome, acknowledged_by, steps, deliveries, held]
+      properties:
+        id: { type: string, format: uuid }
+        started_at: { type: string, format: date-time }
+        planned: { type: boolean, description: "Started by the weekly moment, not by hand" }
+        severity: { type: integer }
+        wait_minutes: { type: integer }
+        problem_id: { type: string, format: uuid, nullable: true }
+        ended_at: { type: string, format: date-time, nullable: true }
+        outcome: { type: string, enum: ["", acknowledged, missed, stopped], description: "Empty while the drill waits for its acknowledgement" }
+        acknowledged_by: { type: string }
+        ack_seconds: { type: integer, nullable: true }
+        steps: { type: integer, description: "The highest step of an alert action that was sent; 0 when no action sent anything" }
+        deliveries:
+          type: array
+          description: What the notifications delivered of the alerts of the drill, for as long as their log keeps it
+          items:
+            type: object
+            required: [channel, kind, sent, failed]
+            properties:
+              channel: { type: string }
+              kind: { type: string }
+              sent: { type: integer }
+              failed: { type: integer }
+        held:
+          type: array
+          description: Why the notifications kept an alert of the drill back
+          items: { type: string, enum: [bundled, repeat, muted, limited, quiet] }
+    MonDrill:
+      type: object
+      required: [enabled, settings, zone, actions, all_channels, runs]
+      properties:
+        enabled: { type: boolean, description: "The plugin meldoefening is on" }
+        settings: { $ref: "#/components/schemas/MonDrillSettings" }
+        zone: { type: string, description: "The time zone the weekly moment is in" }
+        next_at: { type: string, format: date-time, nullable: true }
+        actions: { type: array, items: { type: string }, description: "The alert actions a drill of this severity goes through" }
+        all_channels: { type: boolean, description: "There are no alert actions, so the drill goes to every channel" }
+        runs: { type: array, items: { $ref: "#/components/schemas/MonDrillRun" } }
     MonAction:
       type: object
       required: [id, name, enabled, position, conditions, steps, on_recovery, on_ack, created_at, updated_at, open_matches]
@@ -29214,7 +29331,7 @@ components:
         comments: { type: array, items: { $ref: "#/components/schemas/MonProblemComment" } }
         tags: { type: array, items: { $ref: "#/components/schemas/MonTag" }, description: Tags of the host with role, cluster and environment }
         last_value: { type: string }
-        source: { type: string, description: "Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand" }
+        source: { type: string, description: "Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand. drill for the weekly drill of the alert chain, which ends when someone acknowledges it, and for the problem that a missed drill leaves in the list (plugin meldoefening)" }
         snoozed_until: { type: string, format: date-time, nullable: true, description: "Until then no step or reminder of an alert action goes out for the problem (the button in a notification that keeps it quiet for an hour). Null or in the past: not quiet" }
         cause_id: { type: string, format: uuid, nullable: true, description: "The problem of the outage that this problem follows from (plugin oorzaakgevolg): it hangs below that one in the list, and its reminders wait while it does. A resolved problem keeps pointing at the outage it belonged to" }
         consequences: { type: integer, description: "How many problems point at this one as their cause, open and resolved" }

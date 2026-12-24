@@ -539,8 +539,8 @@ func (q *Queries) ResetUserByCLI(ctx context.Context, arg ResetUserByCLIParams) 
 	return err
 }
 
-const setPendingTOTPSecret = `-- name: SetPendingTOTPSecret :exec
-UPDATE users SET totp_secret = $2, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now() WHERE id = $1
+const setPendingTOTPSecret = `-- name: SetPendingTOTPSecret :execrows
+UPDATE users SET totp_secret = $2, totp_last_step = NULL, updated_at = now() WHERE id = $1 AND totp_enabled_at IS NULL
 `
 
 type SetPendingTOTPSecretParams struct {
@@ -548,9 +548,13 @@ type SetPendingTOTPSecretParams struct {
 	TotpSecret *string
 }
 
-func (q *Queries) SetPendingTOTPSecret(ctx context.Context, arg SetPendingTOTPSecretParams) error {
-	_, err := q.db.Exec(ctx, setPendingTOTPSecret, arg.ID, arg.TotpSecret)
-	return err
+// Never over a second factor that is on; that one is turned off first.
+func (q *Queries) SetPendingTOTPSecret(ctx context.Context, arg SetPendingTOTPSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPendingTOTPSecret, arg.ID, arg.TotpSecret)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setUserBreakGlass = `-- name: SetUserBreakGlass :exec

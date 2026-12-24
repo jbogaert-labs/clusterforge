@@ -74,7 +74,7 @@ func (c *vmwareCollector) inventory(ctx context.Context, rawURL, user, password,
 	if c.client == nil || !c.alive(ctx) {
 		u, err := url.Parse(rawURL)
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-			return nil, fmt.Errorf("vmware: ongeldige URL %q (https://vcenter/sdk)", rawURL)
+			return nil, errors.New("vmware: ongeldige URL (https://vcenter/sdk)")
 		}
 		if u.Path == "" || u.Path == "/" {
 			u.Path = "/sdk"

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -256,5 +257,122 @@ func TestFetch(t *testing.T) {
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM events WHERE action LIKE 'lookforge.%'`).Scan(&n)
 	if n != 4 { // approved, fetched twice, removed
 		t.Errorf("audit events: %d", n)
+	}
+}
+
+// setup makes an approved source and a token on a fresh database.
+func setup(t *testing.T, bus Bus) (*Service, Token, uuid.UUID) {
+	t.Helper()
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	var node, tok, src uuid.UUID
+	for _, q := range []struct {
+		to   *uuid.UUID
+		sql  string
+		args []any
+	}{
+		{&node, `INSERT INTO nodes (hostname, lifecycle) VALUES ('web-01', 'active') RETURNING id`, nil},
+		{&tok, `INSERT INTO api_tokens (name, token_hash, prefix, scopes) VALUES ('lookforge', 'x', 'cfa_x', '{lookforge.fetch}') RETURNING id`, nil},
+	} {
+		if err := pool.QueryRow(ctx, q.sql, q.args...).Scan(q.to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO agents (id, node_id, nkey_public, version, protocol_version) VALUES (gen_random_uuid(), $1, $2, 'test', $3)`,
+		node, "U"+strings.Repeat("A", 55), protocol.WebFilesSince); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO lookforge_sources (name, node_id, path) VALUES ('Site', $1, '/srv/site') RETURNING id`, node).Scan(&src); err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.DiscardHandler)
+	return NewService(pool, events.NewWriter(store.New(pool), log), log, bus), Token{ID: tok, Name: "lookforge"}, src
+}
+
+// listBus answers a listing as it is given.
+type listBus struct{ files []protocol.WebFile }
+
+func (b listBus) WebFiles(_ context.Context, _ uuid.UUID, req protocol.WebFilesRequest) (protocol.WebFilesResponse, error) {
+	if req.Op == protocol.WebFilesOpList {
+		return protocol.WebFilesResponse{Root: req.Path, Files: b.files}, nil
+	}
+	return protocol.WebFilesResponse{Data: []byte("x"), EOF: true}, nil
+}
+
+// The server does not trust the listing of a node.
+func TestFetchChecksListing(t *testing.T) {
+	bus := listBus{}
+	for _, p := range []string{"index.html", "../../up.html", "/abs.html", "a/../b.html", ".hidden/x.html", "key.pem", `a\b.html`, ""} {
+		bus.files = append(bus.files, protocol.WebFile{Path: p, Size: 1, SHA256: sum("x")})
+	}
+	bus.files = append(bus.files, protocol.WebFile{Path: "neg.html", Size: -1, SHA256: sum("")})
+	s := &Service{Bus: bus, Now: time.Now}
+	b, m, err := s.collect(context.Background(), Source{Name: "Site"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Files) != 1 || m.Files[0].Path != "index.html" || len(m.Skipped) != len(bus.files)-1 {
+		t.Errorf("manifest: %+v", m)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, zf := range zr.File {
+		if zf.Name != "site/index.html" && zf.Name != manifestName {
+			t.Errorf("in the bundle: %q", zf.Name)
+		}
+	}
+}
+
+// Deleting a fetch frees its bundle, not the limits.
+func TestDeleteKeepsLimits(t *testing.T) {
+	ctx := context.Background()
+	bus := &fakeBus{files: map[string]string{"index.html": "<html>"}, block: make(chan struct{})}
+	s, tok, app := setup(t, bus)
+
+	f, err := s.Start(ctx, tok, app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Delete(ctx, tok, f.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Start(ctx, tok, app); !errors.Is(err, ErrRunning) {
+		t.Errorf("start while the deleted one still runs: %v", err)
+	}
+	close(bus.block)
+	s.Wait()
+	for i := 1; i < PerHour; i++ {
+		f, err := s.Start(ctx, tok, app)
+		if err != nil {
+			t.Fatalf("fetch %d: %v", i+1, err)
+		}
+		s.Wait()
+		if err := s.Delete(ctx, tok, f.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Get(ctx, tok, f.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("deleted fetch: %v", err)
+		}
+	}
+	if _, err := s.Start(ctx, tok, app); !errors.Is(err, ErrRateLimited) {
+		t.Errorf("fetch %d in an hour: %v", PerHour+1, err)
+	}
+	var bundles int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM lookforge_fetches WHERE bundle IS NOT NULL`).Scan(&bundles); err != nil || bundles != 0 {
+		t.Errorf("bundles left: %d %v", bundles, err)
+	}
+	if v, err := s.View(ctx); err != nil || len(v.Fetches) != 0 {
+		t.Errorf("view: %+v %v", v.Fetches, err)
+	}
+	// After an hour they no longer count and go away.
+	if _, err := s.pool.Exec(ctx, `UPDATE lookforge_fetches SET created_at = created_at - interval '1 hour', expires_at = expires_at - interval '1 hour'`); err != nil {
+		t.Fatal(err)
+	}
+	s.Tick(ctx)
+	var left int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM lookforge_fetches`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("rows left: %d %v", left, err)
 	}
 }

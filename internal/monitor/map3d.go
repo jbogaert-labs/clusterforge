@@ -259,7 +259,10 @@ func (s *Service) Map3D(ctx context.Context, sc *Scope) (Map3D, error) {
 	sort.Slice(cids, func(i, j int) bool { return clusters[cids[i]] < clusters[cids[j]] })
 	for _, cid := range cids {
 		name := clusters[cid]
-		st := stateOf(sev, "c:"+cid.String())
+		st := openState{severity: -1}
+		if sc.allowsCluster(cid) {
+			st = stateOf(sev, "c:"+cid.String())
+		}
 		ref := cid
 		add(Map3DNode{ID: "cluster:" + cid.String(), Kind: Map3DCluster, Label: name, Ref: &ref,
 			Severity: st.severity, Problems: st.count, Enabled: true})

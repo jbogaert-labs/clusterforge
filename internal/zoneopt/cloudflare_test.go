@@ -10,11 +10,13 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -74,10 +76,14 @@ func (f *fakeCF) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/dns_records" && r.Method == http.MethodGet:
 		out := []cfRecord{}
 		for _, x := range f.records {
-			if x.Name == r.URL.Query().Get("name") && x.Type == r.URL.Query().Get("type") {
+			if name := r.URL.Query().Get("name"); (name == "" || x.Name == name) && x.Type == r.URL.Query().Get("type") {
 				out = append(out, x)
 			}
 		}
+		per, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		from := min(max(page-1, 0)*per, len(out))
+		out = out[from:min(from+per, len(out))]
 		ok(out)
 	case path == "/dns_records" && r.Method == http.MethodPost:
 		var x cfRecord
@@ -463,5 +469,54 @@ func TestParsers(t *testing.T) {
 	}
 	if got := dmarcPolicy("v=DMARC1; P = Quarantine; rua=mailto:x@example.com"); got != "quarantine" {
 		t.Errorf("dmarcPolicy: %q", got)
+	}
+}
+
+// Every published name is checked before strict mode is proposed.
+func TestSSLModeChecksEveryName(t *testing.T) {
+	h := newHarness(t)
+	h.env.Origins = h.env.Origins[:1]
+	h.env.Names = nil
+	for i := range 60 {
+		h.env.Names = append(h.env.Names, fmt.Sprintf("app%02d.example.com", i))
+	}
+	h.dial["10.42.0.11:443"] = tlsServer(t, h.ca.leaf(t, h.env.Names[:59], time.Now().Add(60*24*time.Hour)), tls.VersionTLS12, 200)
+	it, err := h.p.scanSSLMode(context.Background(), h.env)
+	if err != nil || it.State != StateBlocked || !strings.Contains(strings.Join(it.Detail, " "), "app59.example.com") {
+		t.Errorf("one bad name out of 60: %+v %v", it, err)
+	}
+}
+
+// A policy on the zone counts for every name below it, so mail on a subdomain
+// is mail in use.
+func TestDMARCMailOnSubdomain(t *testing.T) {
+	var fill []cfRecord
+	for i := range 150 {
+		fill = append(fill, cfRecord{Type: "TXT", Name: fmt.Sprintf("t%d.example.com", i), Content: `"x"`})
+	}
+	for name, rs := range map[string][]cfRecord{
+		"mx":  {{Type: "MX", Name: "mail.example.com", Content: "mx.example.org"}},
+		"spf": append(fill, cfRecord{Type: "TXT", Name: "news.example.com", Content: `"v=spf1 include:_spf.example.org ~all"`}),
+	} {
+		h := newHarness(t)
+		h.cf.records = rs
+		it, err := h.p.scanDMARC(context.Background(), h.env)
+		if err != nil || it.Reason != ReasonMailInUse || strings.Contains(it.Proposed, "reject") {
+			t.Errorf("%s on a subdomain: %+v %v", name, it, err)
+		}
+	}
+}
+
+// A resolver that does not answer says nothing about the DS record.
+func TestDNSSECActiveWithoutResolver(t *testing.T) {
+	h := newHarness(t)
+	h.cf.dnssec = dnssecState{Status: "active", KeyTag: 2371}
+	it, err := h.p.scanDNSSEC(context.Background(), h.env)
+	if err != nil || it.State != StateInfo || it.Reason != ReasonDSMissing {
+		t.Errorf("active without DS: %+v %v", it, err)
+	}
+	h.env.Net.DoH = []string{"http://127.0.0.1:1"}
+	if it, err = h.p.scanDNSSEC(context.Background(), h.env); err != nil || it.State != StateOK {
+		t.Errorf("active without a resolver: %+v %v", it, err)
 	}
 }

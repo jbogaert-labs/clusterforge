@@ -37,6 +37,8 @@ type ReadTool struct {
 	Required    []string
 	// Scope is ScopeRead of ScopeLogs.
 	Scope string
+	// Admin: in een gesprek alleen voor een beheerder, zoals de pagina.
+	Admin bool
 	Run   func(ctx context.Context, c assistant.Caller, in json.RawMessage) (any, error)
 }
 

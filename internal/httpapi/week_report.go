@@ -367,6 +367,9 @@ func (s *Server) GetWeekReport(w http.ResponseWriter, r *http.Request, params ge
 		s.internalError(w, r, err)
 		return
 	}
+	if !isAdmin(r) {
+		rep.withoutAccounts()
+	}
 	if params.Format != nil && *params.Format == gen.GetWeekReportParamsFormatCsv {
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="weekrapport-`+from.Format("2006-01-02")+`.csv"`)

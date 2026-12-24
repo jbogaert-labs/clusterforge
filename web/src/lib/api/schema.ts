@@ -742,7 +742,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a new TOTP secret (not active yet) */
+        /**
+         * Create a new TOTP secret (not active yet)
+         * @description Asks for your password. A session through Authentik confirms by signing in there again, or with the
+         *     local password. After a reset the body can stay empty.
+         */
         post: operations["beginTotpSetup"];
         delete?: never;
         options?: never;
@@ -759,7 +763,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Activate TOTP with a code from the authenticator app */
+        /** Activate TOTP with a code from the authenticator app; ends your other sessions */
         post: operations["enableTotp"];
         delete?: never;
         options?: never;
@@ -1634,7 +1638,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** A config file read live, with its history over the versions; the content only for an admin and never of a secret file */
+        /** A config file read live, with its history over the versions; the content and the hash only for an admin, the content never of a secret file */
         get: operations["getConfigFile"];
         put?: never;
         post?: never;
@@ -2923,6 +2927,41 @@ export interface paths {
         get: operations["getMonitorAlertDeliveries"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/drill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The weekly drill of the alert chain - its settings and how the last drills went (admin, plugin monitoring) */
+        get: operations["getMonitorDrill"];
+        /** Choose when the drill runs, its severity and how long it waits for its acknowledgement (admin, plugin monitoring) */
+        put: operations["putMonitorDrill"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/drill/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a drill now, next to the weekly ones (admin, plugin meldoefening) */
+        post: operations["startMonitorDrill"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5645,7 +5684,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One reading call of the TrueNAS middleware (only methods that change nothing; a viewer gets less) */
+        /**
+         * One reading call of the TrueNAS middleware (only methods that change nothing)
+         * @description A viewer reads what the pages show; the list is in internal/truenas/policy.go.
+         */
         get: operations["getTrueNASApi"];
         put?: never;
         post?: never;
@@ -11070,7 +11112,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A list (containers, images, volumes, networks, system df, info) of every node with Docker at once */
+        /** A list (containers, images, volumes, networks, system df, info) of every node with Docker at once; for a viewer as under /docker/nodes/{nodeId}/api */
         get: operations["getDockerAll"];
         put?: never;
         post?: never;
@@ -11092,7 +11134,8 @@ export interface paths {
         /**
          * Read a path of the Docker API through the agent
          * @description Only the paths from pkg/protocol/docker.go. The agent talks to the local socket, never over TCP. A
-         *     viewer sees no values of environment variables.
+         *     viewer sees no values of environment variables, no arguments of commands and no secrets in labels and
+         *     options; ps_args and the paths under /distribution are for an administrator.
          */
         get: operations["getDockerApi"];
         put?: never;
@@ -11216,7 +11259,7 @@ export interface paths {
         };
         /**
          * Read a path of the PBS API through the agent (proxmox-backup-debug api get)
-         * @description A viewer cannot read /access, remotes, ACME, notifications and certificates.
+         * @description A viewer reads what the pages show; the list is in internal/pbs/policy.go.
          */
         get: operations["getPbsApi"];
         put?: never;
@@ -11315,7 +11358,7 @@ export interface paths {
         };
         /**
          * Read a path of the local OPNsense API through the agent (GET, or POST for search*)
-         * @description A viewer does not read users, keys, certificates, backups or VPN keys; nobody reads API keys.
+         * @description A viewer reads what the pages show (the list is in internal/opnsense/policy.go); nobody reads API keys.
          */
         get: operations["getOpnsenseApi"];
         put?: never;
@@ -11701,7 +11744,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Main domain, defaults and the link with NPM and Authentik, without secrets */
+        /** Main domain, defaults and the link with NPM and Authentik, without secrets; the account for NPM and the mail address only for an administrator */
         get: operations["getPublishSettings"];
         /** Save the main domain, defaults and link (admin); an empty secret keeps the existing one */
         put: operations["savePublishSettings"];
@@ -11719,7 +11762,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Template for the Advanced of the proxy hosts, with the css per host */
+        /** Template for the Advanced of the proxy hosts, with the css per host (admin) */
         get: operations["getPublishTheme"];
         /** Save the general template and the default css (admin); empty = default template */
         put: operations["savePublishTheme"];
@@ -11827,7 +11870,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Services on the nodes, proxy hosts in NPM, applications in Authentik, drift and problems */
+        /** Services on the nodes, proxy hosts in NPM, applications in Authentik, drift and problems; the own nginx text of a host only for an administrator */
         get: operations["getPublishOverview"];
         put?: never;
         post?: never;
@@ -11861,7 +11904,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Sign-ins and failed sign-ins in Authentik, per user, IP and app */
+        /** Sign-ins and failed sign-ins in Authentik, per user, IP and app (admin) */
         get: operations["getPublishLogins"];
         put?: never;
         post?: never;
@@ -11929,7 +11972,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What ClusterForge changed in proxy hosts in the last hours, with the values from before (revert with the action revert) */
+        /** What ClusterForge changed in proxy hosts in the last hours (revert with the action revert); the values from before and after only for an administrator */
         get: operations["getPublishChanges"];
         put?: never;
         post?: never;
@@ -12203,7 +12246,8 @@ export interface paths {
         /**
          * Read a path of the Proxmox API through the agent (pvesh get)
          * @description A path under /nodes/<host> goes to the agent on that host, the rest to an agent in the cluster. A
-         *     viewer cannot read /access, ACME plugins and certificates.
+         *     viewer reads the state and the settings that the pages show, without the values of environment
+         *     variables; the list is in internal/pvehost/viewer.go.
          */
         get: operations["getPveApi"];
         put?: never;
@@ -14176,7 +14220,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One object with its state, chain, events and YAML, without secret values */
+        /**
+         * One object with its state, chain, events and YAML, without secret values
+         * @description Of an object of an installed kind (a CRD) a viewer sees the metadata and not the settings, as with the role view.
+         */
         get: operations["getKubeObject"];
         put?: never;
         post?: never;
@@ -16010,7 +16057,7 @@ export interface components {
         };
         ApiTokenInput: {
             name: string;
-            /** @description Empty or omitted = all clusters */
+            /** @description Empty or omitted = all clusters. A token for some clusters gets only their data: the dashboard API, the pentest inventory and findings, and the monitoring APIs. The scopes metrics, zfs, lookforge.fetch and ai.* need a token for all clusters. */
             cluster_ids?: string[];
             /**
              * @description Empty or absent = all read routes (as before). Otherwise the token may only read those capabilities: 'pentest' = only the pentest inventory (GET /api/v1/pentest/nodes) and sending findings (POST /api/v1/pentest/findings), 'dashboard' = only the dashboard API, 'metrics' = only /api/v1/metrics (Prometheus format) and /api/v1/data (tables for Power BI), only for a token for all clusters. Least privilege.
@@ -19570,6 +19617,10 @@ export interface components {
         TotpSetup: {
             secret: string;
             otpauth_url: string;
+        };
+        TotpSetupRequest: {
+            /** Format: password */
+            password?: string;
         };
         TotpCodeRequest: {
             code: string;
@@ -26429,6 +26480,65 @@ export interface components {
                 ok: boolean;
             }[];
         };
+        /** @description When the drill of the alert chain runs and how. */
+        MonDrillSettings: {
+            /** @description Day of the week, 0 is Sunday */
+            weekday: number;
+            /** @description Time of the day, hh:mm */
+            time: string;
+            /** @description IANA time zone of the weekly moment; empty is the time zone of the server */
+            timezone: string;
+            /** @description Severity of the drill problem; the alert actions treat it as a real problem of that severity */
+            severity: number;
+            /** @description How long the drill waits for its acknowledgement */
+            wait_minutes: number;
+        };
+        MonDrillRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            started_at: string;
+            /** @description Started by the weekly moment, not by hand */
+            planned: boolean;
+            severity: number;
+            wait_minutes: number;
+            /** Format: uuid */
+            problem_id?: string | null;
+            /** Format: date-time */
+            ended_at?: string | null;
+            /**
+             * @description Empty while the drill waits for its acknowledgement
+             * @enum {string}
+             */
+            outcome: "" | "acknowledged" | "missed" | "stopped";
+            acknowledged_by: string;
+            ack_seconds?: number | null;
+            /** @description The highest step of an alert action that was sent; 0 when no action sent anything */
+            steps: number;
+            /** @description What the notifications delivered of the alerts of the drill, for as long as their log keeps it */
+            deliveries: {
+                channel: string;
+                kind: string;
+                sent: number;
+                failed: number;
+            }[];
+            /** @description Why the notifications kept an alert of the drill back */
+            held: ("bundled" | "repeat" | "muted" | "limited" | "quiet")[];
+        };
+        MonDrill: {
+            /** @description The plugin meldoefening is on */
+            enabled: boolean;
+            settings: components["schemas"]["MonDrillSettings"];
+            /** @description The time zone the weekly moment is in */
+            zone: string;
+            /** Format: date-time */
+            next_at?: string | null;
+            /** @description The alert actions a drill of this severity goes through */
+            actions: string[];
+            /** @description There are no alert actions, so the drill goes to every channel */
+            all_channels: boolean;
+            runs: components["schemas"]["MonDrillRun"][];
+        };
         MonAction: {
             /** Format: uuid */
             id: string;
@@ -27814,7 +27924,7 @@ export interface components {
             /** @description Tags of the host with role */
             tags: components["schemas"]["MonTag"][];
             last_value: string;
-            /** @description Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand */
+            /** @description Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand. drill for the weekly drill of the alert chain, which ends when someone acknowledges it, and for the problem that a missed drill leaves in the list (plugin meldoefening) */
             source: string;
             /**
              * Format: date-time
@@ -30127,7 +30237,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TotpSetupRequest"];
+            };
+        };
         responses: {
             /** @description Secret and otpauth URL for the authenticator app */
             200: {
@@ -30138,9 +30252,11 @@ export interface operations {
                     "application/json": components["schemas"]["TotpSetup"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     enableTotp: {
@@ -34019,6 +34135,78 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+        };
+    };
+    getMonitorDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDrill"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    putMonitorDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonDrillSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved; the weekly moments count from now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDrill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    startMonitorDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started; someone has to acknowledge its problem */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDrill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     updateMonitorAction: {
@@ -47957,6 +48145,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             502: components["responses"]["Error"];
         };
@@ -48959,6 +49148,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     savePublishTheme: {
@@ -49212,6 +49402,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     refreshPublish: {

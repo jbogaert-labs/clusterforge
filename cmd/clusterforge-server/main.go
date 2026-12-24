@@ -376,6 +376,9 @@ func serve() error {
 		return err
 	}
 	authSvc.SetMaxAge(cfg.SessionMaxAge)
+	// Whoever signed in while the database was read-only has a session in
+	// memory; it moves to the database once that can write again.
+	roMon.OnWritable(authSvc.StoreMemSessions)
 	if n, err := q.CountUsers(ctx); err == nil && n == 0 {
 		log.Warn("no users exist yet; create an admin with: clusterforge-server admin create -username <name>")
 	}
@@ -843,6 +846,9 @@ func serve() error {
 		}
 		return out, nil
 	})
+	// The weekly drill of the alert chain: a drill problem that goes the way
+	// of a real one and that someone has to acknowledge.
+	mon.SetDrill(func() bool { return plg.Enabled(monitor.DrillPlugin) })
 	// Buttons in the notification (plugin meldknoppen): acknowledge a
 	// problem, keep its reminders quiet for an hour or start its remedy,
 	// from the phone. The key of a button is signed with a key derived

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"strings"
 	"sync"
@@ -26,6 +27,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/oidc"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 )
 
 // Inloggen via Authentik (OIDC), naast de lokale login (29/11). De lokale
@@ -231,9 +233,22 @@ func oidcFail(w http.ResponseWriter, r *http.Request, mode, msg string) {
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
-// safeReturn houdt het terugpad binnen ClusterForge.
+// safeReturn houdt het terugpad binnen ClusterForge. Een browser laat een
+// tab of regeleinde in een adres weg en leest \ als /, dus zo'n pad kan
+// naar een andere site wijzen. Alleen een pad dat al opgeruimd is (geen //,
+// geen ..) mag; url.Parse weigert zelf elke stuurcode.
 func safeReturn(t string) string {
-	if !strings.HasPrefix(t, "/") || strings.HasPrefix(t, "//") || strings.HasPrefix(t, "/\\") || strings.HasPrefix(t, "/login") || strings.HasPrefix(t, "/api/") {
+	if !strings.HasPrefix(t, "/") || strings.HasPrefix(t, "//") || strings.HasPrefix(t, `/\`) {
+		return "/"
+	}
+	u, err := url.Parse(t)
+	if err != nil || u.Scheme != "" || u.Host != "" || strings.Contains(u.Path, `\`) {
+		return "/"
+	}
+	if clean := path.Clean(u.Path); clean != u.Path && clean+"/" != u.Path {
+		return "/"
+	}
+	if strings.HasPrefix(u.Path, "/login") || strings.HasPrefix(u.Path, "/api/") {
 		return "/"
 	}
 	return t
@@ -521,12 +536,7 @@ func (s *Server) oidcFailed(ctx context.Context, ip string, user *store.User, re
 	})
 }
 
-func truncateStr(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
-}
+func truncateStr(s string, n int) string { return textcut.At(s, n) }
 
 // oidcRole bepaalt de rol uit de Authentik-groepen. configured is false als
 // er geen groepen ingesteld zijn: dan beslist ClusterForge zelf.

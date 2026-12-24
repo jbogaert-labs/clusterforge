@@ -50,7 +50,7 @@ func (s *Service) Heartbeat(ctx context.Context, seq string, in time.Duration, t
 func publishScheduled(ctx context.Context, client *http.Client, sec Secret, seq string, in time.Duration, title, body string) error {
 	pu, err := url.Parse(sec.URL)
 	if err != nil {
-		return err
+		return WithoutAddress(err)
 	}
 	topic := strings.Trim(pu.Path, "/")
 	pu.Path = "/"
@@ -60,7 +60,7 @@ func publishScheduled(ctx context.Context, client *http.Client, sec Secret, seq 
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, pu.String(), bytes.NewReader(b))
 	if err != nil {
-		return err
+		return WithoutAddress(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if sec.Token != "" {
@@ -68,7 +68,7 @@ func publishScheduled(ctx context.Context, client *http.Client, sec Secret, seq 
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return WithoutAddress(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
@@ -112,7 +112,7 @@ func (s *Service) CancelHeartbeat(ctx context.Context, seq string) error {
 		}
 		resp, err := client.Do(req)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", c.Name, err))
+			errs = append(errs, fmt.Errorf("%s: %w", c.Name, WithoutAddress(err)))
 			continue
 		}
 		_ = resp.Body.Close()

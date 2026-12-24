@@ -167,7 +167,7 @@ func TestIncidents(t *testing.T) {
 	var actions []string
 	for _, h := range det.History {
 		actions = append(actions, h.Action)
-		if h.IP != nil || h.Session != nil {
+		if h.IP != nil || h.Session != nil || h.Payload["origin"] != nil {
 			t.Fatalf("viewer ziet herkomst: %+v", h)
 		}
 		if h.Category == "security" {

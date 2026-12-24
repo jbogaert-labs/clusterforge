@@ -145,3 +145,26 @@ func TestBIExports(t *testing.T) {
 		t.Fatalf("files after delete: %v", err)
 	}
 }
+
+// A long error with a character on the border is still stored: without that
+// the next run never moves on and the export runs again every round.
+func TestBIExportLongError(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, nil, nil)
+	e, err := s.SaveBIExport(ctx, events.Actor{Type: "user", ID: uuid.NewString()}, nil,
+		BIExportInput{Name: "x", Table: "Hosts", Format: "csv", Schedule: "daily", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Two texts of which one cuts an é in two at 500 bytes.
+	for _, pad := range []string{"", "a"} {
+		if _, err := pool.Exec(ctx, `UPDATE mon_bi_exports SET filter = $2, last_error = '' WHERE id = $1`, e.ID, pad+strings.Repeat("é", 400)+" eq 1"); err != nil {
+			t.Fatal(err)
+		}
+		_ = s.RunBIExport(ctx, e.ID, time.Now())
+		if got, err := s.BIExport(ctx, e.ID); err != nil || got.LastError == "" || got.LastRunAt == nil {
+			t.Errorf("after a failed run: %+v %v", got, err)
+		}
+	}
+}

@@ -19,8 +19,9 @@ import (
 // recordComment marks the DNS records this plugin creates.
 const recordComment = "ClusterForge zone optimisation"
 
-// maxOriginChecks caps the number of names checked on the origin.
-const maxOriginChecks = 50
+// maxOriginFailures is after how many failures the check of the origins stops:
+// strict mode is blocked anyway and the list says enough.
+const maxOriginFailures = 50
 
 // Cloudflare is the provider for a zone at Cloudflare. Reading needs a token
 // with Zone: Zone Settings: Read and Zone: DNS: Read; applying needs the
@@ -67,6 +68,22 @@ func (p *Cloudflare) records(ctx context.Context, typ, name string) ([]cfRecord,
 	var rs []cfRecord
 	err := p.C.Do(ctx, http.MethodGet, p.zone("/dns_records?per_page=100&type="+url.QueryEscape(typ)+"&name="+url.QueryEscape(name)), nil, &rs)
 	return rs, err
+}
+
+// allRecords are the records of a type in the whole zone, page by page.
+func (p *Cloudflare) allRecords(ctx context.Context, typ string) ([]cfRecord, error) {
+	const perPage = 100
+	var out []cfRecord
+	for page := 1; ; page++ {
+		var rs []cfRecord
+		if err := p.C.Do(ctx, http.MethodGet, p.zone(fmt.Sprintf("/dns_records?per_page=%d&page=%d&type=%s", perPage, page, url.QueryEscape(typ))), nil, &rs); err != nil {
+			return nil, err
+		}
+		out = append(out, rs...)
+		if len(rs) < perPage {
+			return out, nil
+		}
+	}
 }
 
 func (p *Cloudflare) create(ctx context.Context, r cfRecord) (cfRecord, error) {
@@ -183,12 +200,9 @@ func (p *Cloudflare) scanSSLMode(ctx context.Context, env Env) (Item, error) {
 }
 
 // originCheck checks the certificate of every published name on every
-// origin and returns one line per failure.
+// origin and returns one line per failure. No name is left out: strict mode
+// breaks each one whose certificate is not valid.
 func originCheck(ctx context.Context, env Env) []string {
-	names := env.Names
-	if len(names) > maxOriginChecks {
-		names = names[:maxOriginChecks]
-	}
 	type job struct {
 		o    Origin
 		name string
@@ -199,12 +213,18 @@ func originCheck(ctx context.Context, env Env) []string {
 		wg  sync.WaitGroup
 		sem = make(chan struct{}, 8)
 	)
-	for _, name := range names {
+	for _, name := range env.Names {
 		for _, o := range env.Origins {
 			j := job{o, name}
 			wg.Go(func() {
 				sem <- struct{}{}
 				defer func() { <-sem }()
+				mu.Lock()
+				enough := len(bad) >= maxOriginFailures
+				mu.Unlock()
+				if enough {
+					return
+				}
 				if err := env.Net.OriginCert(ctx, j.o, j.name); err != nil {
 					mu.Lock()
 					bad = append(bad, j.name+" @ "+j.o.Host+": "+err.Error())
@@ -273,15 +293,17 @@ func dmarcValue(sendsMail bool, report string) (string, string) {
 	return "v=DMARC1; p=none" + rua, ReasonMailInUse
 }
 
-func (p *Cloudflare) sendsMail(ctx context.Context, zone string) (bool, error) {
-	mx, err := p.records(ctx, "MX", zone)
+// sendsMail looks at the whole zone: the policy on the zone also counts for
+// every name below it.
+func (p *Cloudflare) sendsMail(ctx context.Context) (bool, error) {
+	mx, err := p.allRecords(ctx, "MX")
 	if err != nil {
 		return false, err
 	}
 	if len(mx) > 0 {
 		return true, nil
 	}
-	txt, err := p.records(ctx, "TXT", zone)
+	txt, err := p.allRecords(ctx, "TXT")
 	if err != nil {
 		return false, err
 	}
@@ -313,7 +335,7 @@ func (p *Cloudflare) scanDMARC(ctx context.Context, env Env) (Item, error) {
 		}
 		return it, nil
 	}
-	mail, err := p.sendsMail(ctx, env.Zone)
+	mail, err := p.sendsMail(ctx)
 	if err != nil {
 		return Item{}, err
 	}
@@ -341,7 +363,8 @@ func (p *Cloudflare) scanDNSSEC(ctx context.Context, env Env) (Item, error) {
 	switch d.Status {
 	case "active":
 		it.State = StateOK
-		if ok, _ := dsPublished(ctx, env, d.KeyTag); !ok {
+		// An answer without DS, not a resolver that gave none.
+		if ok, err := dsPublished(ctx, env, d.KeyTag); err == nil && !ok {
 			it.State, it.Reason, it.Detail = StateInfo, ReasonDSMissing, nonEmpty(d.DS)
 		}
 	case "pending":

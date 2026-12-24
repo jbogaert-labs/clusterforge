@@ -79,6 +79,14 @@ func (s *Server) GetZabbixProblem(w http.ResponseWriter, r *http.Request, params
 			out.Changes = append(out.Changes, e)
 		}
 	}
+	if !isAdmin(r) {
+		outside, err := s.monitorOutside(ctx)
+		if err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+		out.Changes = logForViewer(out.Changes, hiddenLines(r, outside))
+	}
 	slices.SortFunc(out.Changes, func(a, b audit.Entry) int { return a.Ts.Compare(b.Ts) })
 	writeJSON(w, http.StatusOK, out)
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -322,11 +323,7 @@ type sentValue struct {
 
 // clip shortens what an agent says about itself.
 func clip(v string, n int) string {
-	v = strings.TrimSpace(v)
-	if len(v) > n {
-		return v[:n]
-	}
-	return v
+	return textcut.At(strings.TrimSpace(v), n)
 }
 
 func init() {

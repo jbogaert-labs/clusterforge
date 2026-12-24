@@ -424,6 +424,18 @@ func (s *Server) requireScope(scope string, allowUnscoped bool) func(http.Handle
 	}
 }
 
+// requireAllClusters refuses a token that is limited to clusters, on a route
+// that covers all of them.
+func requireAllClusters(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if t, _ := r.Context().Value(dashboardTokenKey{}).(store.ApiToken); len(t.ClusterIds) > 0 {
+			writeError(w, http.StatusForbidden, "forbidden", "dit gaat over alle clusters; maak er een token voor alle clusters voor")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (s *Server) dashboardScoped(w http.ResponseWriter, r *http.Request) (gen.DashboardOverview, bool) {
 	t, _ := r.Context().Value(dashboardTokenKey{}).(store.ApiToken)
 	o, err := s.dashboardData(r.Context())

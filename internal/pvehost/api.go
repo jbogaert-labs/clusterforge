@@ -250,14 +250,22 @@ func (c *getCache) clear() {
 }
 
 // Get leest een pad van de Proxmox-API. admin mag alles lezen; een kijker
-// niet waar geheimen kunnen staan.
+// alleen wat de pagina's tonen, zonder geheimen (viewer.go).
 func (s *Service) Get(ctx context.Context, dcID, path string, params map[string]string, admin bool) (json.RawMessage, error) {
+	if !admin && !viewerMay(path) {
+		return nil, ValidationError{"alleen een beheerder mag " + path + " lezen"}
+	}
+	data, err := s.get(ctx, dcID, path, params)
+	if err != nil || admin {
+		return data, err
+	}
+	return forViewer(path, data), nil
+}
+
+func (s *Service) get(ctx context.Context, dcID, path string, params map[string]string) (json.RawMessage, error) {
 	req := protocol.PVERequest{Op: protocol.PVEOpGet, Path: path, Params: params}
 	if err := req.ValidateGet(); err != nil {
 		return nil, ValidationError{err.Error()}
-	}
-	if !admin && readDenied(path) {
-		return nil, ValidationError{"alleen een beheerder mag " + path + " lezen"}
 	}
 	h, err := s.route(ctx, dcID, path)
 	if err != nil {

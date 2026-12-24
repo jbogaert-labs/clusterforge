@@ -655,7 +655,7 @@ func TestTOTPFlow(t *testing.T) {
 	var setup struct {
 		Secret string `json:"secret"`
 	}
-	if s := c.do("POST", "/api/v1/auth/totp/setup", nil, &setup); s != 200 || setup.Secret == "" {
+	if s := c.do("POST", "/api/v1/auth/totp/setup", map[string]string{"password": "een-lang-wachtwoord"}, &setup); s != 200 || setup.Secret == "" {
 		t.Fatalf("totp setup: %d", s)
 	}
 	var er apiErr

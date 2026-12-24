@@ -46,6 +46,11 @@ func TestConfigFiles(t *testing.T) {
 	if v, _ := s.FileDetail(ctx, id, "/etc/nginx/nginx.conf", false); v.Content != "" || v.Editable {
 		t.Fatal("kijker ziet inhoud of mag bewerken")
 	}
+	// The hash of a file with only a password is enough to guess it.
+	bus.files["/etc/pve/priv/storage/nas.pw"] = "password=geheim1\n"
+	if v, _ := s.FileDetail(ctx, id, "/etc/pve/priv/storage/nas.pw", false); !v.Exists || !v.Secret || v.SHA256 != "" {
+		t.Fatalf("kijker en een wachtwoordbestand: %+v", v)
+	}
 	if k, _ := s.FileDetail(ctx, id, "/etc/pve/priv/authkey.key", true); k.Content != "" || k.Editable {
 		t.Fatal("sleutel te bewerken")
 	}

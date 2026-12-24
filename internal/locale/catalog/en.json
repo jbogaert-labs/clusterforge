@@ -14439,5 +14439,16 @@
 "de uitval is voorbij": "the outage is over",
 "er volgt niets meer uit deze uitval": "nothing follows from this outage any more",
 "de plugin Oorzaak boven gevolg staat uit": "the plugin Cause above consequence is off",
-"gevolg van: ": "consequence of: "
+"gevolg van: ": "consequence of: ",
+"Geplande taken bewaken": "Watch scheduled tasks",
+"Een geplande taak die niet op tijd liep, geeft een incident, zoals een taak die mislukt dat al doet; een melding komt er als Incidenten bij de meldingen op Alle incidenten staat. Een systemd-timer telt als gemist wanneer het moment dat systemd beloofde voorbij is zonder run: de machine stond toen uit en de timer haalt niet in, of de timer staat aan maar is gestopt. Een regel van cron telt als gemist wanneer de vorige run op het schema viel en de volgende uitbleef, bijvoorbeeld omdat cron niet meer draait. Een beheerde cronjob telt als gemist wanneer geen enkele node hem op het geplande moment startte. Het incident blijft open tot de taak weer loopt. Taken van pakketten tellen niet mee, en een cronregel waarvan ClusterForge nog nooit een run zag ook niet. Cronregels vragen een agent die de tijdzone van zijn node meldt: werk de agents bij na deze update. Het scherm Cronjobs toont bij elke taak welke run uitbleef.": "A scheduled task that did not run on time opens an incident, as a task that fails already does; a notification follows when Incidents in the notification settings is set to All incidents. A systemd timer counts as missed when the moment systemd promised has passed without a run: the machine was off then and the timer does not catch up, or the timer is enabled but stopped. A line of cron counts as missed when the previous run was on the schedule and the next one did not come, for example because cron no longer runs. A managed cron job counts as missed when no node started it at the scheduled moment. The incident stays open until the task runs again. Tasks of packages do not count, and neither does a line of cron of which ClusterForge never saw a run. Lines of cron need an agent that tells the time zone of its node: update the agents after this update. The screen Cron jobs shows for every task which run did not happen.",
+"Cronjob %s liep niet op tijd": "Cron job %s did not run on time",
+"de run van %s bleef uit": "the run of %s did not happen",
+"de run van %s bleef uit (%s)": "the run of %s did not happen (%s)",
+"%s; de run van %s bleef uit": "%s; the run of %s did not happen",
+"%s; de run van %s bleef uit (%s)": "%s; the run of %s did not happen (%s)",
+"de laatste run mislukte (%s)": "the last run failed (%s)",
+"de laatste run mislukte met exitcode %d (%s)": "the last run failed with exit code %d (%s)",
+"Cronjob %s op %s mislukt": "Cron job %s on %s failed",
+"Cronjob %s op %s liep niet op tijd": "Cron job %s on %s did not run on time"
 }

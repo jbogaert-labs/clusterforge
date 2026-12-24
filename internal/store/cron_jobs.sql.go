@@ -13,6 +13,25 @@ import (
 	"github.com/google/uuid"
 )
 
+const clearCronJobMissed = `-- name: ClearCronJobMissed :exec
+UPDATE cron_jobs SET missed_run_at = NULL WHERE id = $1 AND missed_run_at IS NOT NULL
+`
+
+func (q *Queries) ClearCronJobMissed(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearCronJobMissed, id)
+	return err
+}
+
+const clearCronJobsMissed = `-- name: ClearCronJobsMissed :exec
+UPDATE cron_jobs SET missed_run_at = NULL WHERE missed_run_at IS NOT NULL
+`
+
+// The plugin is off: no managed job has a missed run.
+func (q *Queries) ClearCronJobsMissed(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearCronJobsMissed)
+	return err
+}
+
 const countCronFailures = `-- name: CountCronFailures :many
 SELECT job_id, count(*)::int AS failures
 FROM cron_runs
@@ -82,7 +101,7 @@ func (q *Queries) DeleteOldCronRuns(ctx context.Context) (int64, error) {
 }
 
 const getCronJob = `-- name: GetCronJob :one
-SELECT j.id, j.cluster_id, j.name, j.kind, j.schedule, j.run_on, j.node_id, j.user_name, j.command, j.timeout_seconds, j.enabled, j.revision, j.created_by, j.created_at, j.updated_at, j.retries, j.alert, j.sync_source, j.sync_target, j.sync_to_cluster, j.sync_delete, j.sync_exclude, j.sync_bwlimit_mb, j.sync_before, c.name AS cluster_name, c.slug AS cluster_slug, c.environment AS cluster_environment, n.hostname AS node_hostname,
+SELECT j.id, j.cluster_id, j.name, j.kind, j.schedule, j.run_on, j.node_id, j.user_name, j.command, j.timeout_seconds, j.enabled, j.revision, j.created_by, j.created_at, j.updated_at, j.retries, j.alert, j.sync_source, j.sync_target, j.sync_to_cluster, j.sync_delete, j.sync_exclude, j.sync_bwlimit_mb, j.sync_before, j.missed_run_at, c.name AS cluster_name, c.slug AS cluster_slug, c.environment AS cluster_environment, n.hostname AS node_hostname,
        coalesce(tc.name, '')::text AS sync_to_cluster_name
 FROM cron_jobs j
 JOIN clusters c ON c.id = j.cluster_id
@@ -116,6 +135,7 @@ type GetCronJobRow struct {
 	SyncExclude        []string
 	SyncBwlimitMb      int32
 	SyncBefore         string
+	MissedRunAt        *time.Time
 	ClusterName        string
 	ClusterSlug        string
 	ClusterEnvironment Environment
@@ -151,6 +171,7 @@ func (q *Queries) GetCronJob(ctx context.Context, id uuid.UUID) (GetCronJobRow, 
 		&i.SyncExclude,
 		&i.SyncBwlimitMb,
 		&i.SyncBefore,
+		&i.MissedRunAt,
 		&i.ClusterName,
 		&i.ClusterSlug,
 		&i.ClusterEnvironment,
@@ -228,7 +249,7 @@ const insertCronJob = `-- name: InsertCronJob :one
 INSERT INTO cron_jobs (cluster_id, name, schedule, run_on, node_id, user_name, command, timeout_seconds, enabled, created_by, retries, alert,
                        kind, sync_source, sync_target, sync_to_cluster, sync_delete, sync_exclude, sync_bwlimit_mb, sync_before)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
-RETURNING id, cluster_id, name, kind, schedule, run_on, node_id, user_name, command, timeout_seconds, enabled, revision, created_by, created_at, updated_at, retries, alert, sync_source, sync_target, sync_to_cluster, sync_delete, sync_exclude, sync_bwlimit_mb, sync_before
+RETURNING id, cluster_id, name, kind, schedule, run_on, node_id, user_name, command, timeout_seconds, enabled, revision, created_by, created_at, updated_at, retries, alert, sync_source, sync_target, sync_to_cluster, sync_delete, sync_exclude, sync_bwlimit_mb, sync_before, missed_run_at
 `
 
 type InsertCronJobParams struct {
@@ -303,6 +324,7 @@ func (q *Queries) InsertCronJob(ctx context.Context, arg InsertCronJobParams) (C
 		&i.SyncExclude,
 		&i.SyncBwlimitMb,
 		&i.SyncBefore,
+		&i.MissedRunAt,
 	)
 	return i, err
 }
@@ -341,7 +363,7 @@ func (q *Queries) ListCronJobRunStarts(ctx context.Context, since time.Time) ([]
 }
 
 const listCronJobs = `-- name: ListCronJobs :many
-SELECT j.id, j.cluster_id, j.name, j.kind, j.schedule, j.run_on, j.node_id, j.user_name, j.command, j.timeout_seconds, j.enabled, j.revision, j.created_by, j.created_at, j.updated_at, j.retries, j.alert, j.sync_source, j.sync_target, j.sync_to_cluster, j.sync_delete, j.sync_exclude, j.sync_bwlimit_mb, j.sync_before, c.name AS cluster_name, c.slug AS cluster_slug, c.environment AS cluster_environment, n.hostname AS node_hostname,
+SELECT j.id, j.cluster_id, j.name, j.kind, j.schedule, j.run_on, j.node_id, j.user_name, j.command, j.timeout_seconds, j.enabled, j.revision, j.created_by, j.created_at, j.updated_at, j.retries, j.alert, j.sync_source, j.sync_target, j.sync_to_cluster, j.sync_delete, j.sync_exclude, j.sync_bwlimit_mb, j.sync_before, j.missed_run_at, c.name AS cluster_name, c.slug AS cluster_slug, c.environment AS cluster_environment, n.hostname AS node_hostname,
        coalesce(tc.name, '')::text AS sync_to_cluster_name
 FROM cron_jobs j
 JOIN clusters c ON c.id = j.cluster_id
@@ -375,6 +397,7 @@ type ListCronJobsRow struct {
 	SyncExclude        []string
 	SyncBwlimitMb      int32
 	SyncBefore         string
+	MissedRunAt        *time.Time
 	ClusterName        string
 	ClusterSlug        string
 	ClusterEnvironment Environment
@@ -416,11 +439,53 @@ func (q *Queries) ListCronJobs(ctx context.Context) ([]ListCronJobsRow, error) {
 			&i.SyncExclude,
 			&i.SyncBwlimitMb,
 			&i.SyncBefore,
+			&i.MissedRunAt,
 			&i.ClusterName,
 			&i.ClusterSlug,
 			&i.ClusterEnvironment,
 			&i.NodeHostname,
 			&i.SyncToClusterName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCronJobsMissed = `-- name: ListCronJobsMissed :many
+SELECT id, name, cluster_id, missed_run_at, (missed_run_at IS NOT NULL AND alert AND enabled)::boolean AS missed
+FROM cron_jobs
+`
+
+type ListCronJobsMissedRow struct {
+	ID          uuid.UUID
+	Name        string
+	ClusterID   uuid.UUID
+	MissedRunAt *time.Time
+	Missed      bool
+}
+
+// The managed jobs for the incidents: a job whose run did not happen opens
+// one, unless the job has its alerts off.
+func (q *Queries) ListCronJobsMissed(ctx context.Context) ([]ListCronJobsMissedRow, error) {
+	rows, err := q.db.Query(ctx, listCronJobsMissed)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCronJobsMissedRow{}
+	for rows.Next() {
+		var i ListCronJobsMissedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ClusterID,
+			&i.MissedRunAt,
+			&i.Missed,
 		); err != nil {
 			return nil, err
 		}
@@ -755,13 +820,29 @@ func (q *Queries) MarkCronSyncNode(ctx context.Context, arg MarkCronSyncNodePara
 	return err
 }
 
+const setCronJobMissed = `-- name: SetCronJobMissed :exec
+UPDATE cron_jobs SET missed_run_at = $1 WHERE id = $2 AND missed_run_at IS NULL
+`
+
+type SetCronJobMissedParams struct {
+	MissedAt *time.Time
+	ID       uuid.UUID
+}
+
+// The scheduled moment at which no node started the job. The first one
+// stays until a run starts.
+func (q *Queries) SetCronJobMissed(ctx context.Context, arg SetCronJobMissedParams) error {
+	_, err := q.db.Exec(ctx, setCronJobMissed, arg.MissedAt, arg.ID)
+	return err
+}
+
 const updateCronJob = `-- name: UpdateCronJob :one
 UPDATE cron_jobs
 SET name = $2, schedule = $3, run_on = $4, node_id = $5, user_name = $6, command = $7, timeout_seconds = $8, enabled = $9,
     retries = $10, alert = $11, sync_source = $12, sync_target = $13, sync_to_cluster = $14, sync_delete = $15, sync_exclude = $16,
-    sync_bwlimit_mb = $17, sync_before = $18, revision = revision + 1, updated_at = now()
+    sync_bwlimit_mb = $17, sync_before = $18, revision = revision + 1, updated_at = now(), missed_run_at = NULL
 WHERE id = $1
-RETURNING id, cluster_id, name, kind, schedule, run_on, node_id, user_name, command, timeout_seconds, enabled, revision, created_by, created_at, updated_at, retries, alert, sync_source, sync_target, sync_to_cluster, sync_delete, sync_exclude, sync_bwlimit_mb, sync_before
+RETURNING id, cluster_id, name, kind, schedule, run_on, node_id, user_name, command, timeout_seconds, enabled, revision, created_by, created_at, updated_at, retries, alert, sync_source, sync_target, sync_to_cluster, sync_delete, sync_exclude, sync_bwlimit_mb, sync_before, missed_run_at
 `
 
 type UpdateCronJobParams struct {
@@ -832,6 +913,7 @@ func (q *Queries) UpdateCronJob(ctx context.Context, arg UpdateCronJobParams) (C
 		&i.SyncExclude,
 		&i.SyncBwlimitMb,
 		&i.SyncBefore,
+		&i.MissedRunAt,
 	)
 	return i, err
 }

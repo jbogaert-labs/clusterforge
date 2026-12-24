@@ -79,6 +79,9 @@ type Problem struct {
 	// TestRun is een failovertest van ClusterForge die in hetzelfde cluster
 	// liep; dan is het een incident 'door test'.
 	TestRun *uuid.UUID
+	// Missed is a scheduled task that did not run, as opposed to one that
+	// ran and failed; it only changes the title.
+	Missed bool
 }
 
 // Subject is een geraakt onderwerp van een incident.

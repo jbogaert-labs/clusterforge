@@ -26,7 +26,7 @@ RETURNING *;
 UPDATE cron_jobs
 SET name = $2, schedule = $3, run_on = $4, node_id = $5, user_name = $6, command = $7, timeout_seconds = $8, enabled = $9,
     retries = $10, alert = $11, sync_source = $12, sync_target = $13, sync_to_cluster = $14, sync_delete = $15, sync_exclude = $16,
-    sync_bwlimit_mb = $17, sync_before = $18, revision = revision + 1, updated_at = now()
+    sync_bwlimit_mb = $17, sync_before = $18, revision = revision + 1, updated_at = now(), missed_run_at = NULL
 WHERE id = $1
 RETURNING *;
 
@@ -130,6 +130,24 @@ SELECT job_id, max(started_at)::timestamptz AS last_start
 FROM cron_runs
 WHERE started_at >= @since
 GROUP BY job_id;
+
+-- name: SetCronJobMissed :exec
+-- The scheduled moment at which no node started the job. The first one
+-- stays until a run starts.
+UPDATE cron_jobs SET missed_run_at = @missed_at WHERE id = @id AND missed_run_at IS NULL;
+
+-- name: ClearCronJobMissed :exec
+UPDATE cron_jobs SET missed_run_at = NULL WHERE id = @id AND missed_run_at IS NOT NULL;
+
+-- name: ClearCronJobsMissed :exec
+-- The plugin is off: no managed job has a missed run.
+UPDATE cron_jobs SET missed_run_at = NULL WHERE missed_run_at IS NOT NULL;
+
+-- name: ListCronJobsMissed :many
+-- The managed jobs for the incidents: a job whose run did not happen opens
+-- one, unless the job has its alerts off.
+SELECT id, name, cluster_id, missed_run_at, (missed_run_at IS NOT NULL AND alert AND enabled)::boolean AS missed
+FROM cron_jobs;
 
 -- name: ListCronSyncNodes :many
 SELECT * FROM cron_sync_nodes;

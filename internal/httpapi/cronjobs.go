@@ -63,7 +63,7 @@ func toAPICronJob(j cronjobs.Job) gen.CronJob {
 		out.Nodes = append(out.Nodes, gen.CronJobNode{
 			NodeId: n.NodeID, Hostname: n.Hostname, Enabled: n.Enabled, LastRun: nullableOf(n.LastRun), LastEnd: nullableOf(n.LastEnd),
 			LastExit: nullableOf(n.LastExit), LastResult: gen.CronJobNodeLastResult(n.LastResult), Runs: n.Runs, Failures: n.Failures,
-			NextRun: nullableOf(n.NextRun),
+			NextRun: nullableOf(n.NextRun), MissedAt: nullableOf(n.MissedAt),
 		})
 	}
 	return out

@@ -29,7 +29,8 @@ type cronGroupView struct {
 		Command  string  `json:"command"`
 		NextRun  *string `json:"next_run"`
 		Nodes    []struct {
-			Hostname string `json:"hostname"`
+			Hostname string  `json:"hostname"`
+			MissedAt *string `json:"missed_at"`
 		} `json:"nodes"`
 	} `json:"jobs"`
 }
@@ -103,6 +104,31 @@ func TestCronjobs(t *testing.T) {
 	dump, ok := byCmd["mysqldump -uroot -p*** nextcloud > /backup/nc.sql 15 2 * * *"]
 	if !ok || g.Jobs[dump].Source != "user" || g.Jobs[dump].User != "root" || g.Jobs[dump].Describe != "elke dag om 02:15" {
 		t.Errorf("dump zonder wachtwoord: %+v", g.Jobs)
+	}
+
+	// A run that did not happen shows on the node where it was due, and only
+	// there.
+	for _, nr := range galera.Nodes {
+		if nr.MissedAt != nil {
+			t.Errorf("%s has a missed run before anything was missed: %s", nr.Hostname, *nr.MissedAt)
+		}
+	}
+	if tag, err := e.pool.Exec(ctx, "UPDATE node_crons SET missed_at = '2026-12-25T03:00:00Z' WHERE node_id = $1 AND file = '/etc/cron.d/galera'", ids["nc2"]); err != nil || tag.RowsAffected() != 1 {
+		t.Fatalf("marking the run of nc2 as missed: %v (%d rows)", err, tag.RowsAffected())
+	}
+	if s := c.do("GET", "/api/v1/cronjobs", nil, &groups); s != http.StatusOK {
+		t.Fatalf("cronjobs: %d", s)
+	}
+	for _, j := range groups.Items[0].Jobs {
+		for _, nr := range j.Nodes {
+			missed := j.Command == "/usr/local/bin/galera-check.sh" && nr.Hostname == "nc2"
+			switch {
+			case missed && (nr.MissedAt == nil || !strings.HasPrefix(*nr.MissedAt, "2026-12-25T03:00:00")):
+				t.Errorf("the missed run of %s on %s reads %v", j.Command, nr.Hostname, nr.MissedAt)
+			case !missed && nr.MissedAt != nil:
+				t.Errorf("%s on %s has a missed run: %s", j.Command, nr.Hostname, *nr.MissedAt)
+			}
+		}
 	}
 
 	// Een kijker ziet ze ook.

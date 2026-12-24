@@ -65,6 +65,11 @@ function NodeRuns({ job, single }: { job: CronJob; single: boolean }) {
           ) : (
             <>
               <ResultBadge n={n} />
+              {n.missed_at && (
+                <span title={tr("c.cron.cron.run_gemist_hint", { timeFmt: timeFmt.format(new Date(n.missed_at)) })}>
+                  <Badge tone="amber">{tr("c.cron.cron.run_gemist")}</Badge>
+                </span>
+              )}
               {n.last_run && (
                 <span className="text-xs text-slate-500" title={timeFmt.format(new Date(n.last_run))}>
                   {ago(n.last_run)}
@@ -284,6 +289,7 @@ export function GroupCard({ g, showSystem }: { g: CronGroup; showSystem: boolean
   const jobs = g.jobs.filter((j) => showSystem || j.package === "");
   const hidden = g.jobs.length - jobs.length;
   const failing = jobs.filter((j) => worstResult(j) === "failed").length;
+  const missed = jobs.filter((j) => j.nodes.some((n) => n.enabled && n.missed_at)).length;
   const errors = g.nodes.filter((n) => n.error !== "");
   const title = (
     <span className="flex flex-wrap items-center gap-2">
@@ -298,6 +304,7 @@ export function GroupCard({ g, showSystem }: { g: CronGroup; showSystem: boolean
       <span className="text-sm font-normal text-slate-500">
         {jobs.length} {jobs.length === 1 ? tr("c.cron.cron.job") : tr("c.cron.cron.jobs")} {" "}{tr("c.cron.cron.op", { v: g.nodes.map((n) => n.hostname).join(", ") })}</span>
       {failing > 0 && <Badge tone="red">{tr("c.cron.cron.mislukt", { failing })}</Badge>}
+      {missed > 0 && <Badge tone="amber">{tr("c.cron.cron.gemist", { missed })}</Badge>}
       {jobs.some((j) => j.warnings.some((w) => w.level === "danger")) && <Badge tone="red">{tr("c.cron.cron.gevaarlijke_cronjob")}</Badge>}
       {jobs.some((j) => j.differs.length > 0) && <Badge tone="amber">{tr("c.cron.cron.verschilt_per_node")}</Badge>}
     </span>

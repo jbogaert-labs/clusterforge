@@ -68,8 +68,12 @@ type Service struct {
 	// RetryDelay is de wachttijd voor een herhaling na een mislukte run;
 	// standaard een minuut.
 	RetryDelay time.Duration
+	// Missed says whether the plugin that watches for missed runs is on;
+	// nil is off. See missed.go.
+	Missed func() bool
 
-	kick chan struct{}
+	kick   chan struct{}
+	missed missedState
 }
 
 func NewService(pool *pgxpool.Pool, bus Requester, ev *events.Writer, log *slog.Logger) *Service {
@@ -101,6 +105,9 @@ func (s *Service) Run(ctx context.Context) {
 		}
 		if err := s.ApplyAll(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("putting managed cron jobs on the nodes failed", "err", err)
+		}
+		if err := s.MarkMissed(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("looking for missed runs of managed cron jobs failed", "err", err)
 		}
 		if err := s.Prune(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("removing old cron job runs failed", "err", err)
@@ -180,6 +187,13 @@ func (s *Service) syncNode(ctx context.Context, n store.ListCronCandidateNodesRo
 	case res.Error != "":
 		return mark(ErrAgent, res.Error)
 	}
+	// Missed runs (missed.go). A node is in service since its row last
+	// changed at the earliest: a change of its lifecycle is such a change.
+	ahead := clockOffset(n)
+	read := reading{
+		Now: now.Add(ahead), Zone: nodeZone(res, now, s.loc()), Journal: res.Journal, On: s.missedOn(),
+		Active: n.Lifecycle == store.NodeLifecycleActive, InService: n.UpdatedAt.Add(ahead),
+	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		old, err := q.ListNodeCronsOf(ctx, n.ID)
@@ -221,12 +235,15 @@ func (s *Service) syncNode(ctx context.Context, n store.ListCronCandidateNodesRo
 					results = append(results, result{"node.cron_recovered", e})
 				}
 			}
+			// What the server remembers of the task between two reads, and
+			// whether a run was missed (missed.go). o is empty for a new task.
+			st := judge(carried{Seen: o.SeenRunAt, Since: o.WatchedSince, Due: o.DueAt, Missed: o.MissedAt}, e, read)
 			if err := q.InsertNodeCron(ctx, store.InsertNodeCronParams{
 				NodeID: n.ID, Key: key, Source: e.Source, File: e.File, Line: int32(e.Line), UserName: e.User, Schedule: e.Schedule,
 				Command: e.Command, Unit: e.Unit, Description: e.Description, Package: e.Package, Enabled: e.Enabled,
 				Clusterforge: e.ClusterForge, LastRunAt: e.LastRun, LastEndAt: e.LastEnd, LastExit: int32Ptr(e.LastExit),
 				LastResult: e.LastResult, Runs: int32(e.Runs), Failures: int32(e.Failures), NextRunAt: e.NextRun, FirstSeen: first,
-				SubjectID: new(SubjectID(n.ID, key)),
+				SubjectID: new(SubjectID(n.ID, key)), SeenRunAt: st.Seen, WatchedSince: st.Since, DueAt: st.Due, MissedAt: st.Missed,
 			}); err != nil {
 				return err
 			}

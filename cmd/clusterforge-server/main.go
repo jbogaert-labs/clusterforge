@@ -458,6 +458,9 @@ func serve() error {
 	// De cronjobs en timers op de nodes, via agentprotocol 16.
 	crons := cronjobs.NewService(pool, bus, ev, log)
 	bus.SetCronRuns(crons.HandleRuns)
+	// Missed runs (plugin takenbewaking): a task that did not start on time
+	// opens an incident, like one that failed.
+	crons.Missed = func() bool { return plg.Enabled(cronjobs.MissedPlugin) }
 	// Zelfherstel: elke minuut heal inspect op elke node met een
 	// databaseserver, via agentprotocol 22.
 	hl := heal.NewService(pool, bus, dbs.Overview, log)

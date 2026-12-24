@@ -19408,7 +19408,7 @@ components:
         text: { type: string }
     CronJobNode:
       type: object
-      required: [node_id, hostname, enabled, last_run, last_end, last_exit, last_result, runs, failures, next_run]
+      required: [node_id, hostname, enabled, last_run, last_end, last_exit, last_result, runs, failures, next_run, missed_at]
       properties:
         node_id: { type: string, format: uuid }
         hostname: { type: string }
@@ -19423,6 +19423,13 @@ components:
         runs: { type: integer, description: Runs in the last 24 hours }
         failures: { type: integer, description: Failed runs in the last 24 hours }
         next_run: { type: string, format: date-time, nullable: true }
+        missed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            The scheduled run that did not happen, while the plugin that watches for missed runs
+            (takenbewaking) is on; it stays until the task runs again. Null when the task is fine.
     HealReport:
       type: object
       description: Self-healing for one database; key is that of DatabaseGroup.

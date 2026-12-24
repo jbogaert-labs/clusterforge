@@ -13,6 +13,18 @@ import (
 	"github.com/google/uuid"
 )
 
+const clearNodeCronsMissed = `-- name: ClearNodeCronsMissed :exec
+UPDATE node_crons SET watched_since = NULL, missed_at = NULL, due_at = NULL
+WHERE watched_since IS NOT NULL OR missed_at IS NOT NULL OR due_at IS NOT NULL
+`
+
+// The plugin is off: nothing is watched, nothing is missed and no promise
+// is kept, also on a node that does not answer now.
+func (q *Queries) ClearNodeCronsMissed(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearNodeCronsMissed)
+	return err
+}
+
 const deleteNodeCrons = `-- name: DeleteNodeCrons :exec
 DELETE FROM node_crons WHERE node_id = $1
 `
@@ -23,7 +35,7 @@ func (q *Queries) DeleteNodeCrons(ctx context.Context, nodeID uuid.UUID) error {
 }
 
 const getNodeCron = `-- name: GetNodeCron :one
-SELECT node_id, key, source, file, line, user_name, schedule, command, unit, description, package, enabled, clusterforge, last_run_at, last_end_at, last_exit, last_result, runs, failures, next_run_at, first_seen, subject_id FROM node_crons WHERE node_id = $1 AND key = $2
+SELECT node_id, key, source, file, line, user_name, schedule, command, unit, description, package, enabled, clusterforge, last_run_at, last_end_at, last_exit, last_result, runs, failures, next_run_at, first_seen, subject_id, seen_run_at, watched_since, due_at, missed_at FROM node_crons WHERE node_id = $1 AND key = $2
 `
 
 type GetNodeCronParams struct {
@@ -57,14 +69,19 @@ func (q *Queries) GetNodeCron(ctx context.Context, arg GetNodeCronParams) (NodeC
 		&i.NextRunAt,
 		&i.FirstSeen,
 		&i.SubjectID,
+		&i.SeenRunAt,
+		&i.WatchedSince,
+		&i.DueAt,
+		&i.MissedAt,
 	)
 	return i, err
 }
 
 const insertNodeCron = `-- name: InsertNodeCron :exec
 INSERT INTO node_crons (node_id, key, source, file, line, user_name, schedule, command, unit, description, package, enabled,
-                        clusterforge, last_run_at, last_end_at, last_exit, last_result, runs, failures, next_run_at, first_seen, subject_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+                        clusterforge, last_run_at, last_end_at, last_exit, last_result, runs, failures, next_run_at, first_seen, subject_id,
+                        seen_run_at, watched_since, due_at, missed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
 `
 
 type InsertNodeCronParams struct {
@@ -90,6 +107,10 @@ type InsertNodeCronParams struct {
 	NextRunAt    *time.Time
 	FirstSeen    time.Time
 	SubjectID    *uuid.UUID
+	SeenRunAt    *time.Time
+	WatchedSince *time.Time
+	DueAt        *time.Time
+	MissedAt     *time.Time
 }
 
 func (q *Queries) InsertNodeCron(ctx context.Context, arg InsertNodeCronParams) error {
@@ -116,13 +137,18 @@ func (q *Queries) InsertNodeCron(ctx context.Context, arg InsertNodeCronParams) 
 		arg.NextRunAt,
 		arg.FirstSeen,
 		arg.SubjectID,
+		arg.SeenRunAt,
+		arg.WatchedSince,
+		arg.DueAt,
+		arg.MissedAt,
 	)
 	return err
 }
 
 const listCronCandidateNodes = `-- name: ListCronCandidateNodes :many
 SELECT n.id, n.hostname, n.cluster_id, n.primary_ip, a.protocol_version AS agent_protocol, s.heartbeat_at,
-       (r.node_id IS NOT NULL)::boolean AS read_before, n.role
+       (r.node_id IS NOT NULL)::boolean AS read_before, n.role,
+       coalesce(s.clock_offset_ms, 0)::integer AS clock_offset_ms, n.lifecycle, n.updated_at
 FROM nodes n
 JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
 LEFT JOIN node_status s ON s.node_id = n.id
@@ -139,6 +165,9 @@ type ListCronCandidateNodesRow struct {
 	HeartbeatAt   *time.Time
 	ReadBefore    bool
 	Role          string
+	ClockOffsetMs int32
+	Lifecycle     NodeLifecycle
+	UpdatedAt     time.Time
 }
 
 // Elke node met een agent die niet ingetrokken is.
@@ -160,6 +189,9 @@ func (q *Queries) ListCronCandidateNodes(ctx context.Context) ([]ListCronCandida
 			&i.HeartbeatAt,
 			&i.ReadBefore,
 			&i.Role,
+			&i.ClockOffsetMs,
+			&i.Lifecycle,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -263,7 +295,8 @@ func (q *Queries) ListCronReads(ctx context.Context) ([]ListCronReadsRow, error)
 
 const listIncidentCrons = `-- name: ListIncidentCrons :many
 SELECT j.node_id, j.key, j.subject_id, j.file, j.command, j.schedule, j.last_run_at, j.last_exit, j.last_result, n.hostname, n.cluster_id,
-       (j.last_result = 'failed' AND j.enabled AND n.lifecycle = 'active')::boolean AS failing
+       (j.last_result = 'failed' AND j.enabled AND n.lifecycle = 'active')::boolean AS failing,
+       j.missed_at, (j.missed_at IS NOT NULL AND j.enabled AND n.lifecycle = 'active')::boolean AS missed
 FROM node_crons j
 JOIN nodes n ON n.id = j.node_id
 WHERE j.package = '' AND j.subject_id IS NOT NULL
@@ -282,11 +315,15 @@ type ListIncidentCronsRow struct {
 	Hostname   string
 	ClusterID  *uuid.UUID
 	Failing    bool
+	MissedAt   *time.Time
+	Missed     bool
 }
 
 // De cronjobs voor de incidenten: een job waarvan de laatste run mislukte,
 // opent er een. Jobs van Debian-pakketten (zoals e2scrub in een CT) tellen
 // niet mee.
+// A task whose run did not happen (missed_at, plugin takenbewaking) opens
+// one too.
 func (q *Queries) ListIncidentCrons(ctx context.Context) ([]ListIncidentCronsRow, error) {
 	rows, err := q.db.Query(ctx, listIncidentCrons)
 	if err != nil {
@@ -309,6 +346,8 @@ func (q *Queries) ListIncidentCrons(ctx context.Context) ([]ListIncidentCronsRow
 			&i.Hostname,
 			&i.ClusterID,
 			&i.Failing,
+			&i.MissedAt,
+			&i.Missed,
 		); err != nil {
 			return nil, err
 		}
@@ -321,7 +360,7 @@ func (q *Queries) ListIncidentCrons(ctx context.Context) ([]ListIncidentCronsRow
 }
 
 const listNodeCrons = `-- name: ListNodeCrons :many
-SELECT j.node_id, j.key, j.source, j.file, j.line, j.user_name, j.schedule, j.command, j.unit, j.description, j.package, j.enabled, j.clusterforge, j.last_run_at, j.last_end_at, j.last_exit, j.last_result, j.runs, j.failures, j.next_run_at, j.first_seen, j.subject_id, n.hostname, n.cluster_id, c.name AS cluster_name, c.slug AS cluster_slug, c.environment AS cluster_environment
+SELECT j.node_id, j.key, j.source, j.file, j.line, j.user_name, j.schedule, j.command, j.unit, j.description, j.package, j.enabled, j.clusterforge, j.last_run_at, j.last_end_at, j.last_exit, j.last_result, j.runs, j.failures, j.next_run_at, j.first_seen, j.subject_id, j.seen_run_at, j.watched_since, j.due_at, j.missed_at, n.hostname, n.cluster_id, c.name AS cluster_name, c.slug AS cluster_slug, c.environment AS cluster_environment
 FROM node_crons j
 JOIN nodes n ON n.id = j.node_id
 LEFT JOIN clusters c ON c.id = n.cluster_id
@@ -351,6 +390,10 @@ type ListNodeCronsRow struct {
 	NextRunAt          *time.Time
 	FirstSeen          time.Time
 	SubjectID          *uuid.UUID
+	SeenRunAt          *time.Time
+	WatchedSince       *time.Time
+	DueAt              *time.Time
+	MissedAt           *time.Time
 	Hostname           string
 	ClusterID          *uuid.UUID
 	ClusterName        *string
@@ -391,6 +434,10 @@ func (q *Queries) ListNodeCrons(ctx context.Context) ([]ListNodeCronsRow, error)
 			&i.NextRunAt,
 			&i.FirstSeen,
 			&i.SubjectID,
+			&i.SeenRunAt,
+			&i.WatchedSince,
+			&i.DueAt,
+			&i.MissedAt,
 			&i.Hostname,
 			&i.ClusterID,
 			&i.ClusterName,
@@ -408,7 +455,7 @@ func (q *Queries) ListNodeCrons(ctx context.Context) ([]ListNodeCronsRow, error)
 }
 
 const listNodeCronsOf = `-- name: ListNodeCronsOf :many
-SELECT node_id, key, source, file, line, user_name, schedule, command, unit, description, package, enabled, clusterforge, last_run_at, last_end_at, last_exit, last_result, runs, failures, next_run_at, first_seen, subject_id FROM node_crons WHERE node_id = $1
+SELECT node_id, key, source, file, line, user_name, schedule, command, unit, description, package, enabled, clusterforge, last_run_at, last_end_at, last_exit, last_result, runs, failures, next_run_at, first_seen, subject_id, seen_run_at, watched_since, due_at, missed_at FROM node_crons WHERE node_id = $1
 `
 
 func (q *Queries) ListNodeCronsOf(ctx context.Context, nodeID uuid.UUID) ([]NodeCron, error) {
@@ -443,6 +490,10 @@ func (q *Queries) ListNodeCronsOf(ctx context.Context, nodeID uuid.UUID) ([]Node
 			&i.NextRunAt,
 			&i.FirstSeen,
 			&i.SubjectID,
+			&i.SeenRunAt,
+			&i.WatchedSince,
+			&i.DueAt,
+			&i.MissedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -37,3 +37,37 @@ func TestTranslateCause(t *testing.T) {
 		}
 	}
 }
+
+// The texts of the weekly drill of the alert chain: its alert and its
+// reminders, the message that it is over with how it ended, and the problem
+// that a missed drill leaves in the list.
+func TestTranslateDrill(t *testing.T) {
+	const detail = "Dit is de vaste oefening, er is niets stuk. Bevestig het probleem met de knop in de melding of in de lijst van de monitoring. Zonder bevestiging volgen de latere stappen van je alarmacties"
+	const detailEN = "This is the weekly drill, nothing is broken. Acknowledge the problem with the button in the notification or in the list of the monitoring. Without an acknowledgement the later steps of your alert actions follow"
+	for nl, en := range map[string]string{
+		// The title of the first alert has no word of its own around the
+		// name of the host and that of the problem.
+		"ClusterForge: Oefening van de meldketen: bevestig deze melding":                                                        "ClusterForge: Drill of the alert chain: acknowledge this alert",
+		"Nog open: ClusterForge: Oefening van de meldketen: bevestig deze melding":                                              "Still open: ClusterForge: Drill of the alert chain: acknowledge this alert",
+		"Opgelost: ClusterForge: Oefening van de meldketen: bevestig deze melding":                                              "Resolved: ClusterForge: Drill of the alert chain: acknowledge this alert",
+		"Probleem (hoog) op ClusterForge. Laatste waarde: " + detail + ".":                                                      "Problem (high) on ClusterForge. Last value: " + detailEN + ".",
+		"Herinnering: het probleem (ramp) op ClusterForge is na 60 minuten nog niet bevestigd. Laatste waarde: " + detail + ".": "Reminder: the problem (disaster) on ClusterForge is still not acknowledged after 60 minutes. Last value: " + detailEN + ".",
+		// How the drill ended, behind the message that it is over.
+		"Het probleem op ClusterForge is voorbij. De oefening is bevestigd door morgan na 3 min.":                                   "The problem on ClusterForge is over. The drill was acknowledged by morgan after 3 min.",
+		"Het probleem op ClusterForge is voorbij. De oefening is bevestigd door knop in de melding (ntfy) binnen de minuut.":        "The problem on ClusterForge is over. The drill was acknowledged by button in the notification (ntfy) within a minute.",
+		"Het probleem op ClusterForge is voorbij. Niemand bevestigde de oefening binnen 240 minuten: de meldketen is niet bewezen.": "The problem on ClusterForge is over. Nobody acknowledged the drill within 240 minutes: the alert chain is not proven.",
+		"Het probleem op web-1 is voorbij.": "The problem on web-1 is over.",
+		// The problem of a missed drill, which is only listed.
+		"Meldketen niet bewezen: de laatste oefening is niet bevestigd": "Alert chain not proven: the last drill was not acknowledged",
+		"De oefening van 2027-01-21 09:00 is niet bevestigd binnen 120 minuten. Kijk na of je meldingen aankomen: Monitoring → Alarmacties toont wat er verstuurd is": "The drill of 2027-01-21 09:00 was not acknowledged within 120 minutes. Check whether your notifications arrive: Monitoring → Alert actions shows what was sent",
+		"de oefening zelf heeft al gemeld": "the drill itself has alerted already",
+		// The event log.
+		"Oefening van de meldketen ingesteld: maandag om 09:00, ernst hoog, 240 minuten wachten op de bevestiging": "Drill of the alert chain set up: Monday at 09:00, severity high, 240 minutes to wait for the acknowledgement",
+		"Oefening van de meldketen bevestigd door knop in de melding (ntfy) na 3 minuten":                          "Drill of the alert chain acknowledged by button in the notification (ntfy) after 3 minutes",
+		"Oefening van de meldketen bevestigd door iemand na 3 minuten":                                             "Drill of the alert chain acknowledged by someone after 3 minutes",
+	} {
+		if got := Translate("en", nl); got != en {
+			t.Errorf("%q\n got %q\nwant %q", nl, got, en)
+		}
+	}
+}

@@ -886,7 +886,7 @@ func (s *Service) causeStep(ctx context.Context, now time.Time) error {
 		if still[p.Key] {
 			why = "er volgt niets meer uit deze uitval"
 		}
-		if _, err := s.resolveExternal(ctx, SourceCause, p.Key, why, "", s.causeFollowUp); err != nil {
+		if _, err := s.resolveExternal(ctx, SourceCause, p.Key, why, "", "", s.causeFollowUp); err != nil {
 			return err
 		}
 	}
@@ -994,7 +994,7 @@ func (s *Service) causeOff(ctx context.Context) error {
 	}
 	const why = "de plugin Oorzaak boven gevolg staat uit"
 	for _, p := range open {
-		if _, err := s.resolveExternal(ctx, SourceCause, p.Key, why, why, nil); err != nil {
+		if _, err := s.resolveExternal(ctx, SourceCause, p.Key, why, why, "", nil); err != nil {
 			return err
 		}
 	}

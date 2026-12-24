@@ -632,6 +632,21 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Sleutel van een monitoringagent ingetrokken"
 	case "monitor.alert_test":
 		return fmt.Sprintf("Testalarm via alarmactie %s", str(p, "action"))
+	case "monitor.drill_saved":
+		return fmt.Sprintf("Oefening van de meldketen ingesteld: %s om %s, ernst %s, %s minuten wachten op de bevestiging", weekdayName(p["weekday"]), str(p, "time"), severityName(p["severity"]), num(p["wait_minutes"]))
+	case "monitor.drill_started":
+		if b, _ := p["planned"].(bool); b {
+			return "Wekelijkse oefening van de meldketen gestart"
+		}
+		return "Oefening van de meldketen met de hand gestart"
+	case "monitor.drill_ended":
+		switch str(p, "outcome") {
+		case "acknowledged":
+			return fmt.Sprintf("Oefening van de meldketen bevestigd door %s na %s minuten", str(p, "by"), num(p["minutes"]))
+		case "missed":
+			return fmt.Sprintf("Oefening van de meldketen niet bevestigd na %s minuten", num(p["minutes"]))
+		}
+		return "Oefening van de meldketen gestopt"
 	case "monitor.dashboard_deleted":
 		return fmt.Sprintf("Dashboard %s verwijderd", str(p, "name"))
 	case "monitor.bi_export_saved":
@@ -2078,6 +2093,24 @@ func list(v any) string {
 }
 
 func num(v any) string { return text(v) }
+
+// weekdayName names a day of the week by its number (0 is Sunday).
+func weekdayName(v any) string {
+	days := []string{"zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"}
+	if f, ok := v.(float64); ok && f >= 0 && int(f) < len(days) {
+		return days[int(f)]
+	}
+	return text(v)
+}
+
+// severityName names a severity of the monitoring by its number (0 to 5).
+func severityName(v any) string {
+	names := []string{"niet ingedeeld", "informatie", "waarschuwing", "gemiddeld", "hoog", "ramp"}
+	if f, ok := v.(float64); ok && f >= 0 && int(f) < len(names) {
+		return names[int(f)]
+	}
+	return text(v)
+}
 
 // verbFor is one bij één naam in v, anders many.
 func verbFor(v any, one, many string) string {

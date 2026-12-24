@@ -56,6 +56,7 @@ plugins:
             Missed runs of scheduled tasks: Gemiste runs van geplande taken
             The last change in the notification: Laatste wijziging in de melding
             Monitoring in the cluster template: Monitoring in de clustertemplate
+            A website check for every publication: Elke publicatie een websitecheck
             Zone optimisation: Zone-optimalisatie
             LookForge fetch API: LookForge-ophaal-API
 nav:
@@ -88,6 +89,7 @@ nav:
   - Missed runs of scheduled tasks: cron-missed-runs.md
   - The last change in the notification: notification-last-change.md
   - Monitoring in the cluster template: monitoring-cluster-template.md
+  - A website check for every publication: monitoring-publications.md
   - 3D network map: monitoring-map3d.md
   - Switching over from Zabbix: monitoring-switchover.md
   - Watch from outside ClusterForge: monitoring-outside-watch.md

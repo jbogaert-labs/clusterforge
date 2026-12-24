@@ -285,6 +285,13 @@ func TestSummaries(t *testing.T) {
 		{row("failover.finished", "test_run", "r1", map[string]any{"name": "keepalived", "result": "pass",
 			"summary": "PASS: 3,4 s onbereikbaar, overgenomen door web02, daarna terug op web01, alles hersteld"}),
 			"Failovertest keepalived: PASS: 3,4 s onbereikbaar, overgenomen door web02, daarna terug op web01, alles hersteld"},
+		// The website check of a publication: added, and switched with it.
+		{row("monitor.site_check_added", "mon_host", "h1", map[string]any{"domain": "app.example.com", "name": "app.example.com", "url": "https://app.example.com/"}),
+			"Websitecheck voor de publicatie app.example.com toegevoegd als host app.example.com"},
+		{row("monitor.site_check_switched", "mon_host", "h1", map[string]any{"domain": "nas.example.com", "name": "nas.example.com (site)", "enabled": false}),
+			"Websitecheck nas.example.com (site) uitgezet: de publicatie nas.example.com staat uit of is weg"},
+		{row("monitor.site_check_switched", "mon_host", "h1", map[string]any{"domain": "nas.example.com", "name": "nas.example.com (site)", "enabled": true}),
+			"Websitecheck nas.example.com (site) weer aangezet: de publicatie nas.example.com is terug"},
 		{row("iets.nieuws", "node", web01ID.String(), nil), "iets.nieuws: web01"},
 		{row("iets.nieuws", "test", "", nil), "iets.nieuws"},
 	} {

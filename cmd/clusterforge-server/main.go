@@ -830,6 +830,19 @@ func serve() error {
 	// template names are linked to every cluster rolled out from it, and
 	// the database template to every cluster with a database.
 	mon.SetClusterTemplates(func() bool { return plg.Enabled(monitor.TemplatePlugin) }, templates.BuiltinRegistry().MonitoringOf)
+	// A website check for every publication: each name of a proxy host
+	// that ClusterForge manages in NPM gets a host with the website template.
+	mon.SetPublications(func() bool { return plg.Enabled(monitor.PublicationPlugin) }, func(ctx context.Context) ([]monitor.Publication, error) {
+		names, err := pub.PublishedNames(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]monitor.Publication, len(names))
+		for i, n := range names {
+			out[i] = monitor.Publication{Domain: n.Domain, HTTPS: n.HTTPS, Guarded: n.Guarded, Known: n.Known, On: n.On}
+		}
+		return out, nil
+	})
 	// Buttons in the notification (plugin meldknoppen): acknowledge a
 	// problem, keep its reminders quiet for an hour or start its remedy,
 	// from the phone. The key of a button is signed with a key derived

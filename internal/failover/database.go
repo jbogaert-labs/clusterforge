@@ -437,6 +437,10 @@ type writeWatch struct {
 	wl   *ProbeLog
 	from int
 	at   time.Time
+	// last is when the newest attempt the server saw was made. The agent
+	// keeps writing while a poll is under way, so it can be later than the
+	// moment the measurement loop last looked at the clock.
+	last time.Time
 }
 
 func (r *testRun) newWriteWatch(injectedAt time.Time) *writeWatch {
@@ -468,8 +472,22 @@ func (r *testRun) poll(ctx context.Context, w *writeWatch, injectedAt time.Time)
 			aerr = errors.New(a.Error)
 		}
 		w.wl.Add(at, aerr)
+		if at.After(w.last) {
+			w.last = at
+		}
 	}
 	w.from += len(res.Attempts)
+}
+
+// until gives the end of the measurement: end, or later when the writes the
+// measurement already counted reach past it. finishWrites splits the
+// attempts at this moment, so the ones that ended the measurement count in
+// it and not as the return.
+func (w *writeWatch) until(end time.Time) time.Time {
+	if w == nil {
+		return end
+	}
+	return later(w.last, end)
 }
 
 // recovered: de schrijftest raakte de storing niet, of schrijven lukte

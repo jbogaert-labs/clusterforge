@@ -180,8 +180,61 @@ func TestMapToMount(t *testing.T) {
 	m := []dockerMount{{Source: "/a", Destination: "/data"}, {Source: "/b", Destination: "/data/www"}}
 	for in, want := range map[string]string{"/data/x": "/a/x", "/data/www/site": "/b/site", "/data/www": "/b", "/database": ""} {
 		got, ok := mapToMount(m, in)
-		if (want == "") == ok || got != want {
+		if (want == "") == ok || (ok && got.String() != want) {
 			t.Errorf("mapToMount(%q) = %q %v", in, got, ok)
 		}
+	}
+}
+
+// A container can write in its own volume, so a directory on the way to the
+// approved one may turn into a link; it must not lead out of the volume.
+func TestWebFilesLinkInVolume(t *testing.T) {
+	f := newFakeDockerAPI(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"Mounts":[{"Source":"/srv/vol","Destination":"/data"}]}`))
+	})
+	writeWebFiles(t, f.root, map[string]string{"srv/vol/site/html/index.html": "own", "srv/other/html/index.html": "other", "etc/app/html/index.html": "secret"})
+	a := &Agent{Root: f.root}
+	list := protocol.WebFilesRequest{Op: protocol.WebFilesOpList, Container: "web", Path: "/data/site/html"}
+	read := protocol.WebFilesRequest{Op: protocol.WebFilesOpRead, Container: "web", Path: "/data/site/html", File: "index.html"}
+	if r := a.handleWebFiles(webReq(t, read)); r.Error != "" || string(r.Data) != "own" {
+		t.Fatalf("read before: %+v", r)
+	}
+	link := filepath.Join(f.root, "srv/vol/site")
+	for _, to := range []string{"srv/other", "etc/app"} {
+		if err := os.RemoveAll(link); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(f.root, to), link); err != nil {
+			t.Fatal(err)
+		}
+		if r := a.handleWebFiles(webReq(t, list)); r.Error == "" || len(r.Files) > 0 {
+			t.Errorf("list through a link to %s: %+v", to, r)
+		}
+		if r := a.handleWebFiles(webReq(t, read)); r.Error == "" || len(r.Data) > 0 {
+			t.Errorf("read through a link to %s: %+v", to, r)
+		}
+		// The same directory approved on the host.
+		if r := a.handleWebFiles(webReq(t, protocol.WebFilesRequest{Op: protocol.WebFilesOpList, Path: "/srv/vol/site/html"})); r.Error == "" {
+			t.Errorf("host list through a link to %s: %+v", to, r)
+		}
+	}
+}
+
+// A moved Docker directory (the source of a volume behind a link) still works.
+func TestWebFilesVolumeBehindLink(t *testing.T) {
+	f := newFakeDockerAPI(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"Mounts":[{"Source":"/var/lib/docker/volumes/site/_data","Destination":"/html"}]}`))
+	})
+	writeWebFiles(t, f.root, map[string]string{"mnt/docker/volumes/site/_data/index.html": "x"})
+	if err := os.MkdirAll(filepath.Join(f.root, "var/lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(f.root, "mnt/docker"), filepath.Join(f.root, "var/lib/docker")); err != nil {
+		t.Fatal(err)
+	}
+	a := &Agent{Root: f.root}
+	r := a.handleWebFiles(webReq(t, protocol.WebFilesRequest{Op: protocol.WebFilesOpList, Container: "web", Path: "/html"}))
+	if r.Error != "" || len(r.Files) != 1 {
+		t.Errorf("volume behind a link: %+v", r)
 	}
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/oidc"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 )
 
 // Inloggen via Authentik (OIDC), naast de lokale login (29/11). De lokale
@@ -521,12 +522,7 @@ func (s *Server) oidcFailed(ctx context.Context, ip string, user *store.User, re
 	})
 }
 
-func truncateStr(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
-}
+func truncateStr(s string, n int) string { return textcut.At(s, n) }
 
 // oidcRole bepaalt de rol uit de Authentik-groepen. configured is false als
 // er geen groepen ingesteld zijn: dan beslist ClusterForge zelf.

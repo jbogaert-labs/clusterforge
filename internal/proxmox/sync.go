@@ -14,6 +14,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/journal"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 )
 
 // Run synchroniseert alle verbindingen tot ctx stopt, en leest daarna de
@@ -323,12 +324,7 @@ func (s *Service) saveTasks(ctx context.Context, q *store.Queries, conn store.Pr
 	return journal.Record(ctx, q, entries...)
 }
 
-func limit(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
-}
+func limit(s string, n int) string { return textcut.At(s, n) }
 
 // guestChange vergelijkt een gekoppelde VM met de vorige sync.
 func guestChange(l store.ListLinkedGuestsRow, seen map[int]Resource) (events.Event, bool) {

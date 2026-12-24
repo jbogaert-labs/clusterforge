@@ -10,6 +10,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/odata"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -289,10 +290,7 @@ func (s *Service) RunBIExport(ctx context.Context, id uuid.UUID, now time.Time) 
 	runErr := s.writeBIFile(ctx, e, now)
 	msg := ""
 	if runErr != nil {
-		msg = runErr.Error()
-		if len(msg) > 500 {
-			msg = msg[:500]
-		}
+		msg = textcut.At(runErr.Error(), 500)
 	}
 	if _, err := s.pool.Exec(ctx, `UPDATE mon_bi_exports SET last_run_at = $2, last_error = $3, next_run_at = $4 WHERE id = $1`,
 		id, now, msg, nextBIRun(e.Schedule, now)); err != nil {

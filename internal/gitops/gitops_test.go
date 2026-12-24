@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -333,5 +334,22 @@ func TestNormalizeAPIURL(t *testing.T) {
 	}
 	if got := FileURL("https://api.github.com", "morgan", "infra", "main", "clusters/web/cluster.yaml"); got != "https://github.com/morgan/infra/blob/main/clusters/web/cluster.yaml" {
 		t.Fatal(got)
+	}
+}
+
+// A long message is cut between characters: the database refuses half of one
+// and the commit would never be read.
+func TestGitHubLongMessage(t *testing.T) {
+	gh := ghfake.New("morgan", "infra", "tok-123")
+	srv := httptest.NewServer(gh)
+	defer srv.Close()
+	sha := gh.Commit(strings.Repeat("a", 1999)+"é en meer", "Morgan", map[string]string{"README.md": "hoi\n"})
+	g, err := NewGitHub(Config{APIURL: srv.URL, Owner: "morgan", Name: "infra", Branch: "main", Token: "tok-123"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := g.Commit(context.Background(), sha)
+	if err != nil || !utf8.ValidString(c.Message) || len(c.Message) != 1999 {
+		t.Errorf("message of %d bytes, valid %v: %v", len(c.Message), utf8.ValidString(c.Message), err)
 	}
 }

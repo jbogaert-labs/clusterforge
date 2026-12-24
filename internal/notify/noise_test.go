@@ -353,3 +353,16 @@ func TestMutedSummary(t *testing.T) {
 		t.Errorf("zeven: %q", got)
 	}
 }
+
+// A long title that is cut in the middle of a character is still logged, so
+// the same message does not go out twice.
+func TestNoiseLongTitle(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, nil, slog.New(slog.DiscardHandler))
+	m := Message{Event: "job.failed", Level: "warning", Title: strings.Repeat("a", 299) + "é"}
+	s.logOutcome(ctx, m, OutcomeSent, 1)
+	if !s.sentRecently(ctx, msgKey(m)) {
+		t.Error("the sent message is not in the log")
+	}
+}

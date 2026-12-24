@@ -75,34 +75,40 @@ func (a *Agent) handleWebFiles(data []byte) protocol.WebFilesResponse {
 	return protocol.WebFilesResponse{Error: "onbekend verzoek " + req.Op}
 }
 
-// webRoot is the directory on the host (without a.Root) for an approved
-// path: the path itself, or for a container the source of the volume that
-// holds it.
-func (a *Agent) webRoot(ctx context.Context, container, p string) (string, error) {
+// webDir is an approved directory on the host (without a.Root): rel below
+// base. Nothing in rel may be a symbolic link, because whoever writes in base
+// (a container in its volume) could point one anywhere.
+type webDir struct{ base, rel string }
+
+func (d webDir) String() string { return path.Join(d.base, d.rel) }
+
+// webRoot is the directory for an approved path: the path itself, or for a
+// container the place in the volume that holds it.
+func (a *Agent) webRoot(ctx context.Context, container, p string) (webDir, error) {
 	if msg := protocol.ValidWebRoot(p); msg != "" && container == "" {
-		return "", errors.New(msg)
+		return webDir{}, errors.New(msg)
 	}
 	if container == "" {
-		return p, nil
+		return webDir{base: "/", rel: strings.TrimPrefix(p, "/")}, nil
 	}
 	if !protocol.ValidContainerName(container) {
-		return "", fmt.Errorf("%q is geen geldige containernaam", container)
+		return webDir{}, fmt.Errorf("%q is geen geldige containernaam", container)
 	}
 	if p == "" || !strings.HasPrefix(p, "/") || path.Clean(p) != p {
-		return "", fmt.Errorf("%q is geen net absoluut pad in de container", p)
+		return webDir{}, fmt.Errorf("%q is geen net absoluut pad in de container", p)
 	}
 	mounts, err := a.containerMounts(ctx, container)
 	if err != nil {
-		return "", err
+		return webDir{}, err
 	}
-	host, ok := mapToMount(mounts, p)
+	d, ok := mapToMount(mounts, p)
 	if !ok {
-		return "", fmt.Errorf("%s ligt in container %s niet op een volume of bind mount; alleen gegevens op een volume zijn te lezen", p, container)
+		return webDir{}, fmt.Errorf("%s ligt in container %s niet op een volume of bind mount; alleen gegevens op een volume zijn te lezen", p, container)
 	}
-	if msg := protocol.ValidWebRoot(host); msg != "" {
-		return "", errors.New(msg)
+	if msg := protocol.ValidWebRoot(d.String()); msg != "" {
+		return webDir{}, errors.New(msg)
 	}
-	return host, nil
+	return d, nil
 }
 
 type dockerMount struct {
@@ -132,7 +138,7 @@ func (a *Agent) containerMounts(ctx context.Context, container string) ([]docker
 
 // mapToMount maps a path inside a container to the host through the mount
 // with the longest destination that holds it.
-func mapToMount(mounts []dockerMount, p string) (string, bool) {
+func mapToMount(mounts []dockerMount, p string) (webDir, bool) {
 	best := -1
 	for i, m := range mounts {
 		d := path.Clean(m.Destination)
@@ -144,41 +150,96 @@ func mapToMount(mounts []dockerMount, p string) (string, bool) {
 		}
 	}
 	if best < 0 {
-		return "", false
+		return webDir{}, false
 	}
 	d := path.Clean(mounts[best].Destination)
-	rest := strings.TrimPrefix(p, d)
-	return path.Clean(mounts[best].Source + "/" + strings.TrimPrefix(rest, "/")), true
+	rest := strings.TrimPrefix(strings.TrimPrefix(p, d), "/")
+	return webDir{base: path.Clean(mounts[best].Source), rel: rest}, true
 }
 
-func (a *Agent) openWebRoot(root string) (*os.Root, error) {
-	real, err := a.path(root)
+// openWebRoot opens the directory step by step without following a symbolic
+// link below its base. The base of a volume may lie behind a link (a moved
+// Docker directory); the place it leads to must be allowed as well.
+func (a *Agent) openWebRoot(d webDir) (*os.Root, error) {
+	real, err := a.path(d.base)
 	if err != nil {
 		return nil, err
 	}
-	fi, err := os.Lstat(real)
+	if d.base != "/" {
+		if real, err = filepath.EvalSymlinks(real); errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("%s bestaat niet", d.base)
+		} else if err != nil {
+			return nil, err
+		}
+		if msg := protocol.ValidWebRoot(path.Join(a.withoutRoot(real), d.rel)); msg != "" {
+			return nil, errors.New(msg)
+		}
+	}
+	r, err := os.OpenRoot(real)
+	if err != nil {
+		return nil, err
+	}
+	at := d.base
+	for _, part := range strings.Split(d.rel, "/") {
+		if part == "" {
+			continue
+		}
+		at = path.Join(at, part)
+		sub, err := openSubdir(r, part, at)
+		_ = r.Close()
+		if err != nil {
+			return nil, err
+		}
+		r = sub
+	}
+	return r, nil
+}
+
+// withoutRoot takes a.Root (tests) off a resolved path.
+func (a *Agent) withoutRoot(p string) string {
+	if a.Root == "" {
+		return p
+	}
+	root, err := filepath.EvalSymlinks(a.Root)
+	if err != nil {
+		return p
+	}
+	return "/" + strings.TrimPrefix(strings.TrimPrefix(p, root), "/")
+}
+
+func openSubdir(r *os.Root, name, shown string) (*os.Root, error) {
+	fi, err := r.Lstat(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return nil, fmt.Errorf("%s bestaat niet", root)
+		return nil, fmt.Errorf("%s bestaat niet", shown)
 	case err != nil:
 		return nil, err
 	case fi.Mode()&fs.ModeSymlink != 0:
-		return nil, fmt.Errorf("%s is een symbolische koppeling; kies de echte map", root)
+		return nil, fmt.Errorf("%s is een symbolische koppeling; kies de echte map", shown)
 	case !fi.IsDir():
-		return nil, fmt.Errorf("%s is geen map", root)
+		return nil, fmt.Errorf("%s is geen map", shown)
 	}
-	return os.OpenRoot(real)
+	sub, err := r.OpenRoot(name)
+	if err != nil {
+		return nil, err
+	}
+	// Swapped for a link between the check and the opening.
+	if got, err := sub.Stat("."); err != nil || !os.SameFile(fi, got) {
+		_ = sub.Close()
+		return nil, fmt.Errorf("%s veranderde tijdens het openen", shown)
+	}
+	return sub, nil
 }
 
 // listWebFiles walks the root without following links and returns what
 // would be sent, within the limits.
-func (a *Agent) listWebFiles(root string) protocol.WebFilesResponse {
+func (a *Agent) listWebFiles(root webDir) protocol.WebFilesResponse {
 	r, err := a.openWebRoot(root)
 	if err != nil {
 		return protocol.WebFilesResponse{Error: err.Error()}
 	}
 	defer func() { _ = r.Close() }()
-	res := protocol.WebFilesResponse{Root: root, Files: []protocol.WebFile{}}
+	res := protocol.WebFilesResponse{Root: root.String(), Files: []protocol.WebFile{}}
 	var total int64
 	skip := func(p, why string) {
 		// The list of skipped files is capped too; it is only a hint.
@@ -292,7 +353,7 @@ func hashWebFile(r *os.Root, rel string) (string, error) {
 }
 
 // readWebFile reads one chunk of a file below the root.
-func (a *Agent) readWebFile(root, rel string, offset int64, length int) protocol.WebFilesResponse {
+func (a *Agent) readWebFile(root webDir, rel string, offset int64, length int) protocol.WebFilesResponse {
 	if rel == "" || strings.HasPrefix(rel, "/") || path.Clean(rel) != rel || rel == ".." || strings.HasPrefix(rel, "../") {
 		return protocol.WebFilesResponse{Error: fmt.Sprintf("ongeldig bestand %q", rel)}
 	}

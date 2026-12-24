@@ -49,7 +49,7 @@ Een sleutel ziet alleen zijn eigen ophalingen. Fouten antwoorden `{"code": "..."
 | `fetch_running` | 409 | er loopt al een ophaling voor deze app |
 | `not_ready` | 409 | het pakket is nog niet klaar |
 | `agent_outdated` | 409 | de agent van de node moet eerst bijgewerkt worden |
-| `rate_limited` | 429 | meer dan 10 ophalingen in het laatste uur voor deze sleutel of deze app (`Retry-After` staat erbij) |
+| `rate_limited` | 429 | meer dan 10 ophalingen in het laatste uur voor deze sleutel of deze app, ook verwijderde ophalingen tellen mee (`Retry-After` staat erbij) |
 
 Staat de plugin uit, dan antwoordt elke route `404`.
 

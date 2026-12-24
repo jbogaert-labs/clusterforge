@@ -35,6 +35,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -584,12 +585,7 @@ func (s *Service) cssthemaTurned(ctx context.Context, t cssTarget, p CssthemaPag
 	}
 }
 
-func clip(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
-}
+func clip(s string, n int) string { return textcut.At(s, n) }
 
 // cssTargets zijn de hosts met een webdienst op een node die een pagina
 // kan ophalen. only beperkt tot die host-id's.

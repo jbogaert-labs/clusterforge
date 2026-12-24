@@ -20,6 +20,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -306,12 +307,7 @@ func nonNilMap(m map[string]string) map[string]string {
 	return m
 }
 
-func limit(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
-}
+func limit(s string, n int) string { return textcut.At(s, n) }
 
 // cpuPressure is de CPU-druk van de cgroup van een container (0-100), of
 // NULL.

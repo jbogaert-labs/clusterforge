@@ -19,6 +19,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/status"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -415,13 +416,7 @@ func (s *Service) collectOne(ctx context.Context, r LogRule, n logNode, now time
 	return 0, err
 }
 
-func trimErr(err error) string {
-	m := err.Error()
-	if len(m) > 300 {
-		m = m[:300]
-	}
-	return m
-}
+func trimErr(err error) string { return textcut.At(err.Error(), 300) }
 
 // logLine is one line as VictoriaLogs gets it.
 func logLine(r LogRule, n logNode, e protocol.LogEntry) map[string]string {

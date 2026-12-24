@@ -223,3 +223,38 @@ func TestService(t *testing.T) {
 		t.Error("whitelist met plugin uit")
 	}
 }
+
+// Without a zone of its own the plugin follows the domain of the publication,
+// also after that changes.
+func TestZoneFollowsDomain(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := r.URL.Query().Get("name")
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "result": []any{map[string]any{"id": "id-" + name, "name": name}}})
+	}))
+	defer api.Close()
+	s := NewService(pool, events.NewWriter(store.New(pool), log), log, box, nil)
+	s.API, s.HTTP = api.URL, api.Client()
+	s.Enabled = func() bool { return false }
+	if _, err := s.SaveSettings(ctx, events.System(), nil, SettingsInput{Token: "tok"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, zone := range []string{"example.com", "example.net"} {
+		if _, err := pool.Exec(ctx, `UPDATE publish_settings SET domain = $1`, zone); err != nil {
+			t.Fatal(err)
+		}
+		st, err := s.Settings(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, id, err := s.client(ctx, st); err != nil || id != "id-"+zone {
+			t.Errorf("domain %s: ID %s %v", zone, id, err)
+		}
+	}
+}

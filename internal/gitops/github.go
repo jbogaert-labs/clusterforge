@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 )
 
 var (
@@ -279,10 +281,7 @@ func (g *GitHub) Commit(ctx context.Context, sha string) (Commit, error) {
 	if err := json.Unmarshal(body, &c); err != nil || !shaRe.MatchString(c.Tree.SHA) {
 		return Commit{}, errors.New("GitHub gaf een onleesbare commit")
 	}
-	msg := c.Message
-	if len(msg) > 2000 {
-		msg = msg[:2000]
-	}
+	msg := textcut.At(c.Message, 2000)
 	return Commit{
 		SHA: sha, Message: strings.TrimRight(msg, "\n"), Author: c.Author.Name, Date: c.Author.Date,
 		Verified: c.Verification.Verified, URL: c.HTMLURL, Tree: c.Tree.SHA,

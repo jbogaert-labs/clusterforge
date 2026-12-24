@@ -19,6 +19,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/textcut"
 )
 
 var (
@@ -627,12 +628,7 @@ func checkPassword(pw string) error {
 	return nil
 }
 
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
-}
+func truncate(s string, n int) string { return textcut.At(s, n) }
 
 // SessionInfo is een actieve sessie van een gebruiker, voor Instellingen →
 // Sessies. ID is de hash van het token (niet het token zelf).

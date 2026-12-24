@@ -49,7 +49,7 @@ A key only sees its own fetches. Errors answer `{"code": "...", "message": "..."
 | `fetch_running` | 409 | a fetch for this app is already running |
 | `not_ready` | 409 | the bundle is not ready yet |
 | `agent_outdated` | 409 | the agent of the node must be updated first |
-| `rate_limited` | 429 | more than 10 fetches in the last hour for this key or this app (`Retry-After` is set) |
+| `rate_limited` | 429 | more than 10 fetches in the last hour for this key or this app, deleted fetches included (`Retry-After` is set) |
 
 When the plugin is off, every route answers `404`.
 

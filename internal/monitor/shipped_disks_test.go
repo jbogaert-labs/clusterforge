@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -279,9 +280,12 @@ func TestPoolRules(t *testing.T) {
 		metaHigh, metaFull     = "Opslagpool tank: metadata bijna vol", "Opslagpool tank: metadata is vol"
 		degraded, failed       = "Opslagpool tank is gedegradeerd", "Opslagpool tank is uitgevallen"
 		snapshots              = "Opslagpool tank: snapshots houden veel ruimte vast"
+		damaged, scrubFound    = "Opslagpool tank: gegevens beschadigd", "Opslagpool tank: de laatste scrub liet fouten achter"
+		diskErrors, scrubLate  = "Opslagpool tank: een schijf telt fouten", "Opslagpool tank: te lang niet gescrubd"
 	)
-	order := []string{full, fast, slow, high, metaFull, metaHigh, failed, degraded, snapshots}
-	for name, severity := range map[string]int{high: 4, slow: 4, fast: 5, full: 5, metaHigh: 4, metaFull: 5, degraded: 4, failed: 5, snapshots: 2} {
+	order := []string{full, fast, slow, high, metaFull, metaHigh, failed, degraded, snapshots, damaged, scrubFound, diskErrors, scrubLate}
+	for name, severity := range map[string]int{high: 4, slow: 4, fast: 5, full: 5, metaHigh: 4, metaFull: 5, degraded: 4, failed: 5, snapshots: 2,
+		damaged: 4, scrubFound: 4, diskErrors: 3, scrubLate: 2} {
 		if tr, ok := byName[name]; !ok || *tr.Severity != severity {
 			t.Fatalf("%s: %+v, want severity %d", name, tr, severity)
 		}
@@ -301,14 +305,34 @@ func TestPoolRules(t *testing.T) {
 			}
 		}
 	}
+	// The scrub that found errors and the disk that caused them wait for
+	// the damaged data: one alert tells it.
+	for name, want := range map[string][]string{
+		damaged: {failed}, scrubFound: {damaged, failed}, diskErrors: {damaged, degraded, failed}, scrubLate: {failed},
+	} {
+		var got []string
+		for _, d := range byName[name].DependsOn {
+			got = append(got, named(d))
+		}
+		if strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Errorf("%s waits for %v, want %v", name, got, want)
+		}
+	}
 	// What each kind of pool leaves out: a ZFS pool has no metadata of
-	// its own, a thin pool no state and no space counted for snapshots.
+	// its own, a thin pool no state, no space counted for snapshots, no
+	// error counts and no scrub.
 	itemNames := map[string]string{}
 	for _, it := range rule.ItemPrototypes {
-		_, params := protocol.ParseItemKey(it.Key)
+		name, params := protocol.ParseItemKey(it.Key)
 		itemNames[it.Name] = params[len(params)-1]
 		if it.Type != "agent" {
 			t.Errorf("%s is of type %q", it.Key, it.Type)
+		}
+		// The errors and the scrub have a key an older agent does not
+		// know, so it is asked to update instead of giving an error.
+		zfsOnly := slices.Contains([]string{"errors", "scrub.errors", "device.errors", "scrub.age"}, params[len(params)-1])
+		if want := map[bool]string{true: "cf.pool.zfs", false: "cf.pool"}[zfsOnly]; name != want {
+			t.Errorf("%s: want the key %s", it.Key, want)
 		}
 	}
 	kinds := map[string]map[string]bool{}
@@ -344,7 +368,7 @@ func TestPoolRules(t *testing.T) {
 	}
 	for kind, want := range map[string][]string{
 		"zfs":     {"meta", metaHigh, metaFull},
-		"lvmthin": {"health", "snapshots", degraded, failed, snapshots},
+		"lvmthin": {"health", "snapshots", degraded, failed, snapshots, "errors", "scrub.errors", "device.errors", "scrub.age", damaged, scrubFound, diskErrors, scrubLate},
 	} {
 		if len(kinds[kind]) != len(want) {
 			t.Errorf("a %s pool leaves out %v, want %v", kind, kinds[kind], want)
@@ -362,7 +386,7 @@ func TestPoolRules(t *testing.T) {
 				continue
 			}
 			for what := range out {
-				if strings.Contains(tr.Expression, "cf.pool[tank,"+what+"]") {
+				if strings.Contains(tr.Expression, "[tank,"+what+"]") {
 					t.Errorf("a %s pool: %s reads %s, which that pool does not have", kind, name, what)
 				}
 			}
@@ -371,7 +395,13 @@ func TestPoolRules(t *testing.T) {
 
 	now := time.Date(2026, 12, 23, 15, 0, 0, 0, time.UTC)
 	started := now.Add(-24 * time.Hour)
-	macros := func(name, _ string) (string, bool) {
+	// scrubTerm sets the term without a scrub for the pool tank alone;
+	// "" leaves the default of the template.
+	scrubTerm := ""
+	macros := func(name, context string) (string, bool) {
+		if name == "{$POOL.SCRUB.AGE.MAX}" && context == "tank" && scrubTerm != "" {
+			return scrubTerm, true
+		}
 		v := shippedMacro(ln, name)
 		return v, v != ""
 	}
@@ -391,6 +421,8 @@ func TestPoolRules(t *testing.T) {
 			return "%"
 		case "size", "free", "snapshots":
 			return "B"
+		case "scrub.age":
+			return "s"
 		}
 		return ""
 	}
@@ -410,36 +442,67 @@ func TestPoolRules(t *testing.T) {
 	}
 	text := func(v string) []Sample { return []Sample{{At: now.Add(-time.Minute), Value: v}} }
 	const detail = "top: data/vm-101-disk-0 500 GiB; snapshots: 426 GiB (data/vm-101-disk-0 300 GiB 3× 83d)"
+	const day = 24 * 3600
+	days := func(n float64) []Sample { return text(strconv.Itoa(int(n * day))) }
 	for _, c := range []struct {
 		name string
 		data map[string][]Sample
 		// open are the rules that are true, with what each shows.
 		open map[string]string
+		// scrubTerm is the term without a scrub set for this pool.
+		scrubTerm string
 	}{
-		{"a quiet ZFS pool", map[string][]Sample{"pused": flat(40), "health": text("ONLINE"), "snapshots": text("100"), "size": text("1000"), "detail": text(detail)}, nil},
-		{"almost full", map[string][]Sample{"pused": flat(93), "health": text("ONLINE"), "detail": text(detail)},
-			map[string]string{high: "93 %; " + detail}},
+		// What the pool says about its own data. Each rule is looked at
+		// on its own here; which one alerts is for the engine.
+		{name: "a pool without errors, scrubbed ten days ago", data: map[string][]Sample{"pused": flat(40), "health": text("ONLINE"),
+			"errors": text("0"), "scrub.errors": text("0"), "device.errors": text("0"), "scrub.age": days(10)}},
+		{name: "damaged data", data: map[string][]Sample{"errors": text("3"), "scrub.errors": text("0"), "device.errors": text("0"), "scrub.age": days(1)},
+			open: map[string]string{damaged: "3"}},
+		{name: "a scrub that left errors", data: map[string][]Sample{"errors": text("0"), "scrub.errors": text("2"), "device.errors": text("0"), "scrub.age": days(1)},
+			open: map[string]string{scrubFound: "2"}},
+		{name: "a disk that counts errors", data: map[string][]Sample{"errors": text("0"), "scrub.errors": text("0"), "device.errors": text("16"), "scrub.age": days(1)},
+			open: map[string]string{diskErrors: "16"}},
+		{name: "all three", data: map[string][]Sample{"errors": text("3"), "scrub.errors": text("3"), "device.errors": text("16"), "scrub.age": days(1)},
+			open: map[string]string{damaged: "3", scrubFound: "3", diskErrors: "16"}},
+		{name: "one error of each kind", data: map[string][]Sample{"errors": text("1"), "scrub.errors": text("1"), "device.errors": text("1"), "scrub.age": days(1)},
+			open: map[string]string{damaged: "1", scrubFound: "1", diskErrors: "1"}},
+		// The term is 40 days: a scrub once a month, on the second
+		// Sunday, is at most 35 days after the one before.
+		{name: "scrubbed 35 days ago", data: map[string][]Sample{"scrub.age": days(35)}},
+		{name: "scrubbed exactly 40 days ago", data: map[string][]Sample{"scrub.age": days(40)}},
+		{name: "scrubbed 41 and a half days ago", data: map[string][]Sample{"scrub.age": days(41.5)}, open: map[string]string{scrubLate: "41d 12h"}},
+		{name: "a scrub that runs", data: map[string][]Sample{"scrub.age": text("0")}},
+		{name: "a term of its own for this pool", data: map[string][]Sample{"scrub.age": days(41.5)}, scrubTerm: "90d"},
+		{name: "a term of a week for this pool", data: map[string][]Sample{"scrub.age": days(8)}, scrubTerm: "1w", open: map[string]string{scrubLate: "8d"}},
+		{name: "the rule turned off for this pool", data: map[string][]Sample{"scrub.age": days(4000)}, scrubTerm: "0"},
+		// An older agent gives none of the four: nothing is known, and
+		// nothing is raised.
+		{name: "an agent from before these values", data: map[string][]Sample{"pused": flat(40), "health": text("ONLINE")}},
+		{name: "a quiet ZFS pool", data: map[string][]Sample{"pused": flat(40), "health": text("ONLINE"), "snapshots": text("100"), "size": text("1000"), "detail": text(detail)}},
+		{name: "almost full", data: map[string][]Sample{"pused": flat(93), "health": text("ONLINE"), "detail": text(detail)},
+			open: map[string]string{high: "93 %; " + detail}},
 		// 0.5 % a minute for forty minutes: 60 % now, full in 80 minutes.
-		{"fills up fast", map[string][]Sample{"pused": rising(40, 0.5, 40), "detail": text(detail)},
-			map[string]string{fast: "1h 20m; 60 %; " + detail}},
+		{name: "fills up fast", data: map[string][]Sample{"pused": rising(40, 0.5, 40), "detail": text(detail)},
+			open: map[string]string{fast: "1h 20m; 60 %; " + detail}},
 		// 0.05 % a minute for seven hours: 61 % now, full in 13 hours.
-		{"fills up", map[string][]Sample{"pused": rising(40, 0.05, 420), "detail": text(detail)},
-			map[string]string{slow: "13h; 61 %; " + detail}},
-		{"full", map[string][]Sample{"pused": flat(99.2), "detail": text(detail)},
-			map[string]string{full: "99.2 %; " + detail, high: "99.2 %; " + detail}},
+		{name: "fills up", data: map[string][]Sample{"pused": rising(40, 0.05, 420), "detail": text(detail)},
+			open: map[string]string{slow: "13h; 61 %; " + detail}},
+		{name: "full", data: map[string][]Sample{"pused": flat(99.2), "detail": text(detail)},
+			open: map[string]string{full: "99.2 %; " + detail, high: "99.2 %; " + detail}},
 		// The agent of the node does not give the detail: the alarm does
 		// not wait for it.
-		{"full without detail", map[string][]Sample{"pused": flat(99.2)}, map[string]string{full: "99.2 %", high: "99.2 %"}},
-		{"degraded", map[string][]Sample{"pused": flat(40), "health": text("DEGRADED")}, map[string]string{degraded: "DEGRADED"}},
-		{"suspended", map[string][]Sample{"pused": flat(40), "health": text("SUSPENDED")}, map[string]string{failed: "SUSPENDED"}},
-		{"faulted", map[string][]Sample{"health": text("FAULTED")}, map[string]string{failed: "FAULTED"}},
-		{"snapshots hold a third", map[string][]Sample{"pused": flat(70), "snapshots": text("350"), "size": text("1000"), "detail": text(detail)},
-			map[string]string{snapshots: "350 B; " + detail}},
-		{"snapshots hold a quarter", map[string][]Sample{"pused": flat(70), "snapshots": text("250"), "size": text("1000")}, nil},
-		{"a thin pool with room", map[string][]Sample{"pused": flat(40), "meta": flat(12)}, nil},
-		{"metadata almost full", map[string][]Sample{"pused": flat(40), "meta": flat(85)}, map[string]string{metaHigh: "85 %"}},
-		{"metadata full", map[string][]Sample{"pused": flat(40), "meta": flat(96.5)}, map[string]string{metaFull: "96.5 %", metaHigh: "96.5 %"}},
+		{name: "full without detail", data: map[string][]Sample{"pused": flat(99.2)}, open: map[string]string{full: "99.2 %", high: "99.2 %"}},
+		{name: "degraded", data: map[string][]Sample{"pused": flat(40), "health": text("DEGRADED")}, open: map[string]string{degraded: "DEGRADED"}},
+		{name: "suspended", data: map[string][]Sample{"pused": flat(40), "health": text("SUSPENDED")}, open: map[string]string{failed: "SUSPENDED"}},
+		{name: "faulted", data: map[string][]Sample{"health": text("FAULTED")}, open: map[string]string{failed: "FAULTED"}},
+		{name: "snapshots hold a third", data: map[string][]Sample{"pused": flat(70), "snapshots": text("350"), "size": text("1000"), "detail": text(detail)},
+			open: map[string]string{snapshots: "350 B; " + detail}},
+		{name: "snapshots hold a quarter", data: map[string][]Sample{"pused": flat(70), "snapshots": text("250"), "size": text("1000")}},
+		{name: "a thin pool with room", data: map[string][]Sample{"pused": flat(40), "meta": flat(12)}},
+		{name: "metadata almost full", data: map[string][]Sample{"pused": flat(40), "meta": flat(85)}, open: map[string]string{metaHigh: "85 %"}},
+		{name: "metadata full", data: map[string][]Sample{"pused": flat(40), "meta": flat(96.5)}, open: map[string]string{metaFull: "96.5 %", metaHigh: "96.5 %"}},
 	} {
+		scrubTerm = c.scrubTerm
 		hist := func(k string) ([]Sample, bool) {
 			_, p := protocol.ParseItemKey(k)
 			if len(p) != 2 || p[0] != "tank" {
@@ -1165,9 +1228,13 @@ Opslagpool pve/data: grootte
 Opslagpool pve/data: metadata in gebruik
 Opslagpool pve/data: vrij
 Opslagpool tank: bezetting
+Opslagpool tank: datafouten
+Opslagpool tank: fouten na de laatste scrub
+Opslagpool tank: fouten op de schijven
 Opslagpool tank: grootste volumes en snapshots
 Opslagpool tank: grootte
 Opslagpool tank: ruimte die alleen snapshots vasthouden
+Opslagpool tank: tijd sinds de laatste scrub
 Opslagpool tank: toestand
 Opslagpool tank: vrij
 `
@@ -1191,14 +1258,19 @@ Opslagpool tank is uitgevallen
 Opslagpool tank is vol
 Opslagpool tank loopt snel vol
 Opslagpool tank loopt vol
+Opslagpool tank: de laatste scrub liet fouten achter
+Opslagpool tank: een schijf telt fouten
+Opslagpool tank: gegevens beschadigd
 Opslagpool tank: snapshots houden veel ruimte vast
+Opslagpool tank: te lang niet gescrubd
 `
 	if got := list("mon_triggers"); got != wantTriggers {
 		t.Errorf("triggers of the pools and their datasets:%s", got)
 	}
 	// A key that a kind of pool does not have is never asked.
 	mu.Lock()
-	for _, key := range []string{"cf.pool[tank,meta]", "cf.pool[pve/data,health]", "cf.pool[pve/data,snapshots]"} {
+	for _, key := range []string{"cf.pool[tank,meta]", "cf.pool[pve/data,health]", "cf.pool[pve/data,snapshots]",
+		"cf.pool.zfs[pve/data,errors]", "cf.pool.zfs[pve/data,scrub.errors]", "cf.pool.zfs[pve/data,device.errors]", "cf.pool.zfs[pve/data,scrub.age]"} {
 		if asked[key] != 0 {
 			t.Errorf("%s was asked %d times", key, asked[key])
 		}
@@ -1207,6 +1279,18 @@ Opslagpool tank: snapshots houden veel ruimte vast
 		t.Errorf("the agent was asked: %v", asked)
 	}
 	mu.Unlock()
+	// The agent of this node is from before the errors and the scrub of a
+	// ZFS pool: it does not know their key. The items ask for a newer
+	// agent and are no error.
+	zfsValues := []string{"errors", "scrub.errors", "device.errors", "scrub.age"}
+	for _, what := range zfsValues {
+		var na, itemErr string
+		key := "cf.pool.zfs[tank," + what + "]"
+		if err := pool.QueryRow(ctx, `SELECT not_applicable, error FROM mon_item_values WHERE host_id = $1 AND key = $2`, host, key).Scan(&na, &itemErr); err != nil ||
+			!strings.Contains(na, "nieuwere agent") || itemErr != "" {
+			t.Errorf("%s on an older agent: does not apply %q, error %q (%v)", key, na, itemErr, err)
+		}
+	}
 	if t.Failed() {
 		t.FailNow()
 	}
@@ -1312,7 +1396,112 @@ Opslagpool tank: snapshots houden veel ruimte vast
 	if v, ok := got["Opslagpool tank is uitgevallen"]; !ok || v.Suppressed != "" || v.Severity != 5 || v.LastValue != "SUSPENDED" || len(got) != 1 {
 		t.Fatalf("suspended pool: %v %+v", names(got), v)
 	}
+
+	// The pool is back, and the agent of the node is updated: it gives
+	// what the pool says about its own data. A pool without errors that
+	// was scrubbed ten days ago raises nothing.
+	const day = 24 * 3600
+	zfs := func(what string, v int) { agent["cf.pool.zfs[tank,"+what+"]"] = strconv.Itoa(v) }
+	step(31, func() {
+		agent["cf.pool[tank,health]"] = "ONLINE"
+		zfs("errors", 0)
+		zfs("scrub.errors", 0)
+		zfs("device.errors", 0)
+		zfs("scrub.age", 10*day)
+	})
+	if got = step(1, nil); len(got) != 0 {
+		t.Fatalf("a pool without errors: %v", names(got))
+	}
+	for _, what := range zfsValues {
+		var value, na, itemErr string
+		key := "cf.pool.zfs[tank," + what + "]"
+		if err := pool.QueryRow(ctx, `SELECT value, not_applicable, error FROM mon_item_values WHERE host_id = $1 AND key = $2`, host, key).Scan(&value, &na, &itemErr); err != nil ||
+			value == "" || na != "" || itemErr != "" {
+			t.Errorf("%s on an updated agent: %q, does not apply %q, error %q (%v)", key, value, na, itemErr, err)
+		}
+	}
+	const (
+		damaged, scrubFound   = "Opslagpool tank: gegevens beschadigd", "Opslagpool tank: de laatste scrub liet fouten achter"
+		diskErrors, scrubLate = "Opslagpool tank: een schijf telt fouten", "Opslagpool tank: te lang niet gescrubd"
+	)
+	// A disk starts to count errors while the pool still works: an
+	// average problem with the count.
+	step(6, func() { zfs("device.errors", 4) })
+	got = step(1, nil)
+	if v, ok := got[diskErrors]; !ok || v.Suppressed != "" || v.Severity != 3 || v.LastValue != "4" || len(got) != 1 {
+		t.Fatalf("a disk that counts errors: %v %+v", names(got), v)
+	}
+	// A scrub finds blocks it cannot repair. The damaged data alerts; the
+	// scrub that found it is in the list and waits behind it.
+	step(11, func() { zfs("errors", 2); zfs("scrub.errors", 2) })
+	got = step(1, nil)
+	if v, ok := got[damaged]; !ok || v.Suppressed != "" || v.Severity != 4 || v.LastValue != "2" || len(got) != 3 {
+		t.Fatalf("damaged data: %v %+v", names(got), v)
+	}
+	if v, ok := got[scrubFound]; !ok || v.Suppressed == "" || v.Severity != 4 {
+		t.Errorf("the scrub that found the damage should wait behind it: %v", names(got))
+	}
+	// The files are restored and the pool no longer lists them, but no
+	// scrub has confirmed it yet: now the scrub rule speaks.
+	step(6, func() { zfs("errors", 0) })
+	got = step(1, nil)
+	if v, ok := got[scrubFound]; !ok || v.Suppressed != "" || v.LastValue != "2" || len(got) != 2 {
+		t.Fatalf("after the restore, before a new scrub: %v %+v", names(got), v)
+	}
+	// A new scrub finds nothing; the counts of the disk are still there
+	// until someone clears them.
+	step(11, func() { zfs("scrub.errors", 0); zfs("scrub.age", 0) })
+	got = step(1, nil)
+	if _, ok := got[diskErrors]; !ok || len(got) != 1 {
+		t.Fatalf("after a clean scrub: %v", names(got))
+	}
+	step(6, func() { zfs("device.errors", 0) })
+	if got = step(1, nil); len(got) != 0 {
+		t.Fatalf("after zpool clear: %v", names(got))
+	}
+	// Nobody scrubs the pool for 41 days: a warning with the time. A
+	// scrub that starts closes it.
+	step(31, func() { zfs("scrub.age", 41*day) })
+	got = step(1, nil)
+	if v, ok := got[scrubLate]; !ok || v.Suppressed != "" || v.Severity != 2 || v.LastValue != "41d" || len(got) != 1 {
+		t.Fatalf("41 days without a scrub: %v %+v", names(got), v)
+	}
+	step(31, func() { zfs("scrub.age", 0) })
+	if got = step(1, nil); len(got) != 0 {
+		t.Fatalf("a scrub runs: %v", names(got))
+	}
+	// A pool that failed says it once: its errors wait behind that.
+	step(11, func() {
+		agent["cf.pool[tank,health]"] = "SUSPENDED"
+		zfs("errors", 7)
+		zfs("scrub.errors", 7)
+		zfs("device.errors", 90)
+		zfs("scrub.age", 41*day)
+	})
+	step(31, nil)
+	got = step(1, nil)
+	if v, ok := got["Opslagpool tank is uitgevallen"]; !ok || v.Suppressed != "" || len(got) != 5 {
+		t.Fatalf("a pool that failed with errors: %v", names(got))
+	}
+	for _, name := range []string{damaged, scrubFound, diskErrors, scrubLate} {
+		if v, ok := got[name]; !ok || v.Suppressed == "" {
+			t.Errorf("%s should wait behind the pool that failed: %v", name, names(got))
+		}
+	}
+	// The pool is back with its errors: now the damaged data alerts, and
+	// the pool that was not scrubbed. The scrub and the disk still wait
+	// behind the damaged data.
 	step(6, func() { agent["cf.pool[tank,health]"] = "ONLINE" })
+	got = step(1, nil)
+	if want := []string{scrubFound + " (stil)", diskErrors + " (stil)", damaged, scrubLate}; strings.Join(names(got), "|") != strings.Join(want, "|") {
+		t.Fatalf("the pool is back with its errors: %v, want %v", names(got), want)
+	}
+	step(31, func() {
+		zfs("errors", 0)
+		zfs("scrub.errors", 0)
+		zfs("device.errors", 0)
+		zfs("scrub.age", 0)
+	})
 	if got = step(1, nil); len(got) != 0 {
 		t.Fatalf("at the end: %v", names(got))
 	}

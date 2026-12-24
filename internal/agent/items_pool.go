@@ -30,6 +30,9 @@ import (
 //	cf.pool[<pool>,snapshots]  space that only snapshots hold, in bytes (ZFS)
 //	cf.pool[<pool>,detail]     the largest volumes and what the snapshots hold
 //
+// The errors and the scrub of a ZFS pool are cf.pool.zfs, in
+// items_pool_health.go.
+//
 // A ZFS pool has the name zpool gives it (rpool), a thin pool is named
 // vg/pool (pve/data). The numbers of a ZFS pool are those of its root
 // dataset: what can still be written, after parity and reservations. In a
@@ -321,6 +324,23 @@ func itemPoolDiscovery(ctx context.Context, r *itemReader, _ []string) (string, 
 	return lldJSON(rows)
 }
 
+// storagePool gives the pool of this node with that name, as an item
+// names it; the error says why there is none.
+func (r *itemReader) storagePool(ctx context.Context, name string) (storagePool, error) {
+	pools, err := r.storagePools(ctx)
+	i := slices.IndexFunc(pools, func(x storagePool) bool { return x.name == name })
+	if i >= 0 {
+		return pools[i], nil
+	}
+	if err != nil {
+		return storagePool{}, err
+	}
+	if r.inContainer() {
+		return storagePool{}, itemNotApplicable("in een container zijn er geen opslagpools: die zijn van de host")
+	}
+	return storagePool{}, errors.New("geen opslagpool " + name + " op deze node")
+}
+
 func itemPool(ctx context.Context, r *itemReader, p []string) (string, error) {
 	name, what := param(p, 0), param(p, 1)
 	if what == "" {
@@ -329,18 +349,10 @@ func itemPool(ctx context.Context, r *itemReader, p []string) (string, error) {
 	if name == "" || !slices.Contains([]string{"pused", "size", "free", "meta", "health", "snapshots", "detail"}, what) {
 		return "", errors.New("geef een pool en kies pused, size, free, meta, health, snapshots of detail: cf.pool[rpool,pused]")
 	}
-	pools, err := r.storagePools(ctx)
-	i := slices.IndexFunc(pools, func(x storagePool) bool { return x.name == name })
-	if i < 0 {
-		if err != nil {
-			return "", err
-		}
-		if r.inContainer() {
-			return "", itemNotApplicable("in een container zijn er geen opslagpools: die zijn van de host")
-		}
-		return "", errors.New("geen opslagpool " + name + " op deze node")
+	pool, err := r.storagePool(ctx, name)
+	if err != nil {
+		return "", err
 	}
-	pool := pools[i]
 	num := func(f float64) (string, error) {
 		if math.IsNaN(f) {
 			return "", errors.New("de pool " + name + " geeft geen ruimte op (toestand " + pool.health + ")")

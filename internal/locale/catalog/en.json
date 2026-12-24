@@ -14459,5 +14459,8 @@
 "en %d andere pakketten": "and %d other packages",
 "en 1 ander bestand": "and 1 other file",
 "en %d andere bestanden": "and %d other files",
-"Draaiboek": "Runbook"
+"Draaiboek": "Runbook",
+"Monitoring in de clustertemplate": "Monitoring in the cluster template",
+"De template waarmee ClusterForge een cluster uitrolt, noemt de monitoringtemplate van zijn app. Met deze plugin aan koppelt ClusterForge die vanzelf aan elk cluster uit die template, en de template ClusterForge database aan elk cluster waarop het een database zette. Clusters die er al zijn, worden gekoppeld binnen een minuut nadat je de plugin aanzet; een nieuw cluster binnen een minuut nadat het uitrollen gelukt is. Zo krijgt een nieuw cluster zijn controles zonder dat iemand eraan moet denken, en koppel je de templates van de apps niet meer met de hand. ClusterForge koppelt een template één keer per cluster: haal je de koppeling weg, dan blijft ze weg. De plugin uitzetten haalt geen koppeling weg. De controles van de machine zelf komen van de templates per soort node.": "The template ClusterForge rolls a cluster out from names the monitoring template of its application. With this plugin on, ClusterForge links it by itself to every cluster from that template, and the template ClusterForge database to every cluster it put a database on. Clusters that already exist are linked within a minute after you turn the plugin on; a new cluster within a minute after its rollout succeeded. That way a new cluster gets its checks without anyone having to think of it, and you no longer link the templates of the applications by hand. ClusterForge links a template once per cluster: when you remove the link, it stays away. Turning the plugin off removes no link. The checks of the machine itself come from the templates per kind of node.",
+"monitoring: ongeldige of dubbele naam %q": "monitoring: invalid or duplicate name %q"
 }

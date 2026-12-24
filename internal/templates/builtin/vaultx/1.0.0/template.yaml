@@ -12,6 +12,8 @@ description: >-
   bestaande node mag zelf een van de nodes zijn (zijn PostgreSQL blijft
   ernaast staan als terugweg), of erbuiten blijven.
 cluster_type: generic
+monitoring:
+  - ClusterForge Vault-X
 
 # VaultX draait op elke node; het VIP hoort bij de gezondste node met de
 # hoogste prioriteit en mag dus terugspringen.

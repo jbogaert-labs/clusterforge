@@ -826,6 +826,10 @@ func serve() error {
 	// Cause above consequence (plugin oorzaakgevolg): one problem for an
 	// outage, and what follows from it hangs below that one.
 	mon.SetCauses(func() bool { return plg.Enabled(monitor.CausePlugin) })
+	// Monitoring in the cluster template: the monitoring templates a cluster
+	// template names are linked to every cluster rolled out from it, and
+	// the database template to every cluster with a database.
+	mon.SetClusterTemplates(func() bool { return plg.Enabled(monitor.TemplatePlugin) }, templates.BuiltinRegistry().MonitoringOf)
 	// Buttons in the notification (plugin meldknoppen): acknowledge a
 	// problem, keep its reminders quiet for an hour or start its remedy,
 	// from the phone. The key of a button is signed with a key derived

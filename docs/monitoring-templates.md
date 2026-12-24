@@ -15,6 +15,8 @@ On a template, **Link** applies it to one of these:
 
 A host gets every template that applies to it in any of these ways.
 
+The templates of applications and databases belong to a cluster. With the plugin [Monitoring in the cluster template](monitoring-cluster-template.md) on, ClusterForge links them by itself to the clusters it rolls out and to the clusters it put a database on.
+
 ## Kinds of node
 
 ClusterForge reads the kind of a node from what its agent reports.

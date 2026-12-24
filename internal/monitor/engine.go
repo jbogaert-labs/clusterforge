@@ -521,6 +521,11 @@ func sleepCtx(ctx context.Context, d time.Duration) {
 
 // Tick runs one round at now.
 func (s *Service) Tick(ctx context.Context, now time.Time) error {
+	// Before the configuration is read: a cluster that is linked now is
+	// checked in this round.
+	if err := s.autolinkStep(ctx, now); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: linking templates to clusters failed", "err", err)
+	}
 	cfg, err := s.loadConfig(ctx)
 	if err != nil {
 		return err

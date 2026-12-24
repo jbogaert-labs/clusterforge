@@ -14,6 +14,8 @@ description: >-
   verhuizen naar het VIP. Bijwerken gaat daarna bij Instellingen, node per
   node.
 cluster_type: generic
+monitoring:
+  - ClusterForge zelf (HA)
 
 # De server volgt het VIP; terugspringen zou hem zonder reden herstarten.
 failback: false

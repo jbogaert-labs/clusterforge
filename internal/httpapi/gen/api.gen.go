@@ -20009,6 +20009,9 @@ type MonProblem struct {
 	ResolvedAt     nullable.Nullable[time.Time]          `json:"resolved_at"`
 	Severity       int                                   `json:"severity"`
 
+	// Source Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true)
+	Source string `json:"source"`
+
 	// Suppressed Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted
 	Suppressed string `json:"suppressed"`
 
@@ -30483,7 +30486,7 @@ type ServerInterface interface {
 	// ListMonitorProblems Open problems, or with resolved=true also those resolved in the last 7 days (plugin monitoring)
 	// (GET /monitor/problems)
 	ListMonitorProblems(w http.ResponseWriter, r *http.Request, params ListMonitorProblemsParams)
-	// AckMonitorProblem Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring)
+	// AckMonitorProblem Acknowledge a problem with an optional message, and close it when its trigger allows that or when it has no trigger (source core) (admin, plugin monitoring)
 	// (POST /monitor/problems/{problemId}/ack)
 	AckMonitorProblem(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID)
 	// TestMonitorProblemActions Which alert actions a problem matches and where its first alert goes, without sending anything (plugin monitoring)
@@ -34812,7 +34815,7 @@ func (_ Unimplemented) ListMonitorProblems(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// AckMonitorProblem Acknowledge a problem with an optional message, and close it when its trigger allows that (admin, plugin monitoring)
+// AckMonitorProblem Acknowledge a problem with an optional message, and close it when its trigger allows that or when it has no trigger (source core) (admin, plugin monitoring)
 // (POST /monitor/problems/{problemId}/ack)
 func (_ Unimplemented) AckMonitorProblem(w http.ResponseWriter, r *http.Request, problemId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)

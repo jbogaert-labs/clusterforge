@@ -484,7 +484,7 @@ func (s *Service) Noise(ctx context.Context, days int) ([]NoiseRow, error) {
 		count(p.acknowledged_at), count(*) FILTER (WHERE p.closed_reason LIKE 'vanzelf%'),
 		coalesce(avg(extract(epoch FROM coalesce(p.resolved_at, now()) - p.opened_at)) / 60, 0)
 		FROM mon_problems p LEFT JOIN mon_triggers t ON t.id = p.trigger_id
-		WHERE p.opened_at > now() - make_interval(days => $1)
+		WHERE p.opened_at > now() - make_interval(days => $1) AND p.source = ''
 		GROUP BY p.trigger_id, t.name
 		ORDER BY count(*) - 2 * count(p.acknowledged_at) DESC, count(*) DESC LIMIT 25`, days)
 	if err != nil {

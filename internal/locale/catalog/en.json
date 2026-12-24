@@ -14378,5 +14378,17 @@
 "in een container is niet te zien wie de kaart gebruikt: dat weet de host": "a container cannot see who uses the card: the host knows",
 "geef een kaart en kies visible, state, temperature, util, memory.used, memory.total, memory.pused, power, fan, processes of users: cf.gpu[0,temperature]": "give a card and choose visible, state, temperature, util, memory.used, memory.total, memory.pused, power, fan, processes or users: cf.gpu[0,temperature]",
 "de node ziet deze kaart nu niet": "the node does not see this card right now",
-"de kaart meldt dit niet": "the card does not report this"
+"de kaart meldt dit niet": "the card does not report this",
+"Eén probleemlijst": "One list of problems",
+"Wat ClusterForge zelf meldt (een dienst of cluster plat, split-brain, een systemd-dienst die een uur gefaald is, een schijffout, een VIP dat van buiten niet antwoordt, een replica die niet repliceert) staat ook als probleem bij Monitoring → Problemen, op de host of het cluster waar het over gaat. Zo is er één lijst, telt het mee in de SLA van een dienst en volgen de latere stappen van de alarmacties: een escalatie na een tijd en een herinnering tot iemand het bevestigt. De eerste melding en het bericht dat het voorbij is stuurt ClusterForge zoals altijd zelf: niets komt dubbel en niets valt weg.": "What ClusterForge itself alerts about (a service or a cluster that is down, split-brain, a systemd service that failed for an hour, a disk fault, a VIP that does not answer from outside, a replica that does not replicate) is also a problem under Monitoring → Problems, on the host or the cluster it is about. That gives one list, it counts in the SLA of a service, and the later steps of the alert actions follow: an escalation after a while and a reminder until someone acknowledges it. ClusterForge still sends the first alert and the message that it is over itself, as always: nothing comes twice and nothing gets lost.",
+"staat uit bij Instellingen → Meldingen": "turned off under Settings → Notifications",
+"gedempt bij de meldingen": "muted in the notifications",
+"ClusterForge meldt dat het voorbij is": "ClusterForge says it is over",
+"ClusterForge meldt dat het weer werkt": "ClusterForge says it works again",
+"vanzelf gesloten na %d dagen zonder nieuwe melding": "closed by itself after %d days without a new alert",
+"de plugin Eén probleemlijst staat uit": "the plugin One list of problems is off",
+"alleen in het logboek": "only in the logbook",
+"Gesloten: %s: %s": "Closed: %s: %s",
+"%s sloot het probleem op %s met de hand.": "%s closed the problem on %s by hand.",
+"%s sloot het probleem op %s met de hand. %s": "%s closed the problem on %s by hand. %s"
 }

@@ -205,6 +205,10 @@ var Catalog = []Plugin{
 	// VictoriaLogs, searchable, with log items for triggers.
 	{Key: "monitoring-logs", Experimental: true, Name: "Bewaarde logs", Description: "ClusterForge haalt elke minuut de nieuwe logregels van de nodes op (journaal, een unit, een bestand onder /var/log of een container; de agent maskeert geheimen) en bewaart ze 30 dagen in VictoriaLogs. Zoek met LogsQL over alle nodes, bekijk de logs rond een probleem en laat triggers alarmeren op logregels, ook over een heel cluster. Standaard: waarschuwingen en fouten uit het journaal van elke node.",
 		Default: false, Requires: []string{"clusterforge-monitoring"}, Loops: []string{"monlogs"}, API: []string{"/monitor/logs", "/monitor/log-rules"}, Web: []string{"/monitor/logs"}},
+	// One list of problems: the alerts of ClusterForge itself are problems
+	// in the list of the monitoring too (internal/kernproblemen).
+	{Key: "kernproblemen", Experimental: true, Name: "Eén probleemlijst", Description: "Wat ClusterForge zelf meldt (een dienst of cluster plat, split-brain, een systemd-dienst die een uur gefaald is, een schijffout, een VIP dat van buiten niet antwoordt, een replica die niet repliceert) staat ook als probleem bij Monitoring → Problemen, op de host of het cluster waar het over gaat. Zo is er één lijst, telt het mee in de SLA van een dienst en volgen de latere stappen van de alarmacties: een escalatie na een tijd en een herinnering tot iemand het bevestigt. De eerste melding en het bericht dat het voorbij is stuurt ClusterForge zoals altijd zelf: niets komt dubbel en niets valt weg.",
+		Default: false, Requires: []string{"clusterforge-monitoring"}},
 }
 
 // LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.

@@ -827,9 +827,8 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) error {
 	})
 }
 
-// eventMessages makes the messages of the events after the cursor up to
-// and with last.
-func (s *Service) eventMessages(ctx context.Context, st Settings, last int64) ([]Message, error) {
+// eventActions are the events that give an alert with these settings.
+func (s *Service) eventActions(st Settings) []string {
 	var actions []string
 	if st.Rules.Incidents != IncidentsOff {
 		actions = append(actions, incidentActions...)
@@ -883,6 +882,13 @@ func (s *Service) eventMessages(ctx context.Context, st Settings, last int64) ([
 	// Een nieuwe kritieke kwetsbaarheid volgens de AI-CVE-check:
 	// altijd, één melding per bevinding.
 	actions = append(actions, "security.cve_critical")
+	return actions
+}
+
+// eventMessages makes the messages of the events after the cursor up to
+// and with last.
+func (s *Service) eventMessages(ctx context.Context, st Settings, last int64) ([]Message, error) {
+	actions := s.eventActions(st)
 	if len(actions) == 0 {
 		return nil, nil
 	}

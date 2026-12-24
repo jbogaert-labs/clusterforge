@@ -180,6 +180,22 @@ func (r *evalRound) each(hosts []*engHost) Each {
 	}
 }
 
+// maintenanceReason says why a host (or cluster) is in planned maintenance
+// now: a window of the monitoring that covers it, or its node in
+// maintenance or being drained. Empty when it is not.
+func maintenanceReason(ms []Maintenance, h *engHost) string {
+	if name, ok := maintenanceFor(ms, h); ok {
+		return suppressMaint + name
+	}
+	switch h.lifecycle {
+	case "maintenance":
+		return suppressMaint + "node in onderhoud"
+	case "draining":
+		return suppressMaint + "node wordt leeggemaakt"
+	}
+	return ""
+}
+
 // contextReason says why a host (or cluster) should not alert now, from
 // what ClusterForge knows: a running job, maintenance, its quiet window.
 func (r *evalRound) contextReason(h *engHost, hist History) string {
@@ -193,14 +209,8 @@ func (r *evalRound) contextReason(h *engHost, hist History) string {
 			return suppressTask + j
 		}
 	}
-	if name, ok := maintenanceFor(r.maint, h); ok {
-		return suppressMaint + name
-	}
-	switch h.lifecycle {
-	case "maintenance":
-		return suppressMaint + "node in onderhoud"
-	case "draining":
-		return suppressMaint + "node wordt leeggemaakt"
+	if why := maintenanceReason(r.maint, h); why != "" {
+		return why
 	}
 	if h.isCluster {
 		return ""

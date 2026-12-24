@@ -136,6 +136,11 @@ export default function MonitorProblemsPage() {
                               {tr("p.monitor.long_open")}
                             </Badge>
                           )}
+                        {p.source === "core" && (
+                          <span title={tr("p.monitor.from_core_hint")}>
+                            <Badge>{tr("p.monitor.from_core")}</Badge>
+                          </span>
+                        )}
                         {p.suppressed && (
                           <div className="text-xs text-slate-500">
                             {tr("p.monitor.no_alert", { why: p.suppressed })}
@@ -171,7 +176,8 @@ export default function MonitorProblemsPage() {
                         ) : count > 1 ? (
                           hosts.join(", ")
                         ) : (
-                          p.host_name || "—"
+                          p.host_name ||
+                          (p.source === "core" ? "ClusterForge" : "—")
                         )}
                         {p.cluster_name && (
                           <div className="text-xs text-slate-500">
@@ -219,12 +225,14 @@ export default function MonitorProblemsPage() {
                               <Button variant="ghost" onClick={() => setAck(p)}>
                                 {tr("p.monitor.ack")}
                               </Button>
-                              <Button
-                                variant="ghost"
-                                onClick={() => setMute(p)}
-                              >
-                                {tr("p.monitor.mute")}
-                              </Button>
+                              {p.source !== "core" && (
+                                <Button
+                                  variant="ghost"
+                                  onClick={() => setMute(p)}
+                                >
+                                  {tr("p.monitor.mute")}
+                                </Button>
+                              )}
                             </>
                           )}
                           {!admin &&
@@ -292,7 +300,9 @@ function AckForm({
               checked={close}
               onChange={(e) => setClose(e.target.checked)}
             />
-            {tr("p.monitor.close_problem")}
+            {problem.source === "core"
+              ? tr("p.monitor.close_problem_core")
+              : tr("p.monitor.close_problem")}
           </label>
         )}
         {m.error && <Alert>{m.error.message}</Alert>}

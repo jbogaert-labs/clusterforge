@@ -388,6 +388,73 @@ func TestCentral(t *testing.T) {
 		mon("monitor.alert_test", "Testalarm: ClusterForge Monitoring")
 	}
 
+	// 6b. A problem that an alert of ClusterForge itself opened and that
+	// the monitoring keeps in its list (plugin kernproblemen). The reminder
+	// of an alert action and the acknowledgement carry the key of that
+	// alert: they go out under its number, no second problem appears, and
+	// the message of ClusterForge that it is over closes the one there is.
+	one := func(what string) map[string]any {
+		t.Helper()
+		if err := ntf.Tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+		got := fake.take()
+		if len(got) != 1 {
+			t.Fatalf("%s: %d messages, want 1: %+v", what, len(got), got)
+		}
+		return got[0]
+	}
+	clock = clock.Add(5 * time.Minute)
+	etcd := map[string]any{"hostname": "db1", "unit": "etcd.service"}
+	write("node.service_failed_long", db, etcd)
+	first := one("failed service")
+	number, _ := first["sequence_id"].(string)
+	key := "unit:" + subject + ":etcd.service"
+	about := func(action string, extra map[string]any) map[string]any {
+		t.Helper()
+		clock = clock.Add(5 * time.Minute)
+		p := map[string]any{"problem_id": "p9", "alert_key": key, "name": first["title"], "host": "db1", "severity": 5, "notify": true,
+			"step": 1, "minutes": 30, "reminder": true, "by": "morgan"}
+		for k, v := range extra {
+			p[k] = v
+		}
+		write(action, db, p)
+		got := one(action)
+		if got["sequence_id"] != number || number == "" {
+			t.Fatalf("%s: number %v, want %q", action, got["sequence_id"], number)
+		}
+		return got
+	}
+	if got := about("monitor.problem_escalated", nil); !strings.HasPrefix(got["title"].(string), "Nog open: db1: ") {
+		t.Fatalf("reminder: %+v", got)
+	}
+	if got := about("monitor.problem_acked", nil); !strings.HasPrefix(got["title"].(string), "Bevestigd: db1: ") {
+		t.Fatalf("acknowledged: %+v", got)
+	}
+	clock = clock.Add(5 * time.Minute)
+	write("node.service_failed_recovered", db, etcd)
+	if got := one("recovered"); got["sequence_id"] != number || !strings.HasPrefix(got["title"].(string), "Opgelost: ") {
+		t.Fatalf("recovered: %+v", got)
+	}
+	var open, mine int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE resolved_at IS NULL), count(*) FILTER (WHERE key = 'monitor:p9') FROM notify_problems WHERE key IN ($1, 'monitor:p9')`, key).Scan(&open, &mine); err != nil || open != 0 || mine != 0 {
+		t.Fatalf("after the end: %d open, %d of the monitoring (%v)", open, mine, err)
+	}
+	// An alarm that nothing ends, closed by hand in the list of the
+	// monitoring: that is its end here too.
+	clock = clock.Add(5 * time.Minute)
+	write("vip.flapping", db, map[string]any{"address": "10.42.0.9", "changes": 6, "minutes": 10})
+	first = one("flapping VIP")
+	number, _ = first["sequence_id"].(string)
+	key = "vip.flapping:" + subject + ":10.42.0.9"
+	if got := about("monitor.problem_acked", map[string]any{"closed": true, "message": "kabel vervangen"}); !strings.HasPrefix(got["title"].(string), "Opgelost: ") ||
+		!strings.Contains(got["message"].(string), "morgan sloot het probleem op db1 met de hand. kabel vervangen") {
+		t.Fatalf("closed by hand: %+v", got)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM notify_problems WHERE key = $1 AND resolved_at IS NULL`, key).Scan(&open); err != nil || open != 0 {
+		t.Fatalf("closed by hand: %d still open (%v)", open, err)
+	}
+
 	// A message whose first try stopped after its problem was recorded goes
 	// out again; an ordinary repeat does not.
 	half := notify.Message{Event: "monitor.problem_opened", Key: "monitor:p2", Resolvable: true, Title: "db-1: half", Level: "critical", At: clock}

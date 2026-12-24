@@ -49,6 +49,7 @@ plugins:
             Disk space monitoring: Schijfruimte bewaken
             Database monitoring: Databases bewaken
             Graphics card monitoring: Grafische kaarten bewaken
+            One list of problems: Eén probleemlijst
             Zone optimisation: Zone-optimalisatie
             LookForge fetch API: LookForge-ophaal-API
 nav:
@@ -74,6 +75,7 @@ nav:
   - Disk space monitoring: monitoring-disks.md
   - Database monitoring: monitoring-databases.md
   - Graphics card monitoring: monitoring-gpu.md
+  - One list of problems: monitoring-one-list.md
   - 3D network map: monitoring-map3d.md
   - Switching over from Zabbix: monitoring-switchover.md
   - Watch from outside ClusterForge: monitoring-outside-watch.md

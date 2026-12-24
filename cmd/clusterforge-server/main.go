@@ -81,6 +81,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/inventory"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/journal"
+	"github.com/Jonasz1996/clusterforge/internal/kernproblemen"
 	"github.com/Jonasz1996/clusterforge/internal/kube"
 	"github.com/Jonasz1996/clusterforge/internal/kubenodes"
 	"github.com/Jonasz1996/clusterforge/internal/lifecycle"
@@ -813,6 +814,10 @@ func serve() error {
 	mcs.Relay, mcs.Zabbix, mcs.Notify = mrl, zbm, ntf
 	mcs.ZabbixOn = func() bool { return plg.Enabled("zabbix") }
 	ntf.SetCentral(mcs, func() bool { return plg.Enabled(meldcentrum.Plugin) })
+	// One list of problems (plugin kernproblemen): what ClusterForge
+	// itself alerts about is a problem in the list of the monitoring too.
+	mon.SetCore(kernproblemen.Source{Alerts: ntf, Central: func() bool { return plg.Enabled(meldcentrum.Plugin) }},
+		func() bool { return plg.Enabled(kernproblemen.Plugin) })
 	ntf.Mailer = mcs.MailTo
 	// Bugs 7/12 punt 2: ZFS-instellingen van de Proxmox-hosts (plugin zfs).
 	zfs := zfstune.NewService(pool, ev, log, &noderun.Runner{Bus: bus}, pvh)

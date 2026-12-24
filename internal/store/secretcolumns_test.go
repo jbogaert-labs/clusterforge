@@ -57,6 +57,7 @@ var knownColumns = map[string]string{
 	"mon_items.key":                        "not a secret",
 	"mon_items.master_key":                 "not a secret",
 	"mon_items.params":                     "sealed (cfbox1:)",
+	"mon_problems.source_key":              "not a secret",
 	"mon_settings.key":                     "not a secret",
 	"mon_subnet_found.snmp_descr":          "what the device answered",
 	"mon_subnet_found.snmp_name":           "what the device answered",

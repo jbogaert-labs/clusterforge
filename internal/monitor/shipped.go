@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.16"
+const shippedVersion = "4.17"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -86,7 +86,7 @@ func shippedTemplates() []shippedTemplate {
 		etcdTemplate(),
 		{
 			input: TemplateInput{Name: ln, Linked: []string{base},
-				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, opslagpools (ZFS en thin pools van LVM), grafische kaarten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
+				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, opslagpools (ZFS en thin pools van LVM) met hun fouten en hun scrub, de gezondheid van de schijven, grafische kaarten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
 				Macros: append(append([]Macro{
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}"),
 					m("{$CF.UNIT.IGNORE}", "^(systemd-.*|getty@.*|serial-getty@.*|console-getty|container-getty@.*|emergency|rescue)\\.service$", "Ingeschakelde systemd-diensten die niet hoeven te draaien (reguliere expressie)"),
@@ -211,6 +211,7 @@ func shippedTemplates() []shippedTemplate {
 							"De dienst staat aan bij het opstarten (enabled) maar draait al twee metingen na elkaar niet: gestopt, gecrasht of nooit gestart. Een dienst die zijn eigen startcontrole (ExecCondition) bewust tegenhoudt, zoals op een stand-by-node, telt niet. Hoort hij niet te draaien? Schakel hem uit (systemctl disable) of zet hem in {$CF.UNIT.IGNORE}.", "Agent meldt zich niet"),
 					}},
 				poolRule(ln),
+				diskRule(ln),
 				gpuRule(ln),
 				{Key: "cf.vrrp.discovery", Name: "Keepalived-instanties", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					ItemPrototypes: []ItemInput{

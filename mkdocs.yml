@@ -46,7 +46,7 @@ plugins:
             Cluster contract: Clustercontract
             Monitoring data in BI tools: Monitoringgegevens in BI-tools
             Monitoring templates: Monitoringtemplates
-            Disk space monitoring: Schijfruimte bewaken
+            Disk monitoring: Schijven bewaken
             Database monitoring: Databases bewaken
             Graphics card monitoring: Grafische kaarten bewaken
             One list of problems: Eén probleemlijst
@@ -77,7 +77,7 @@ nav:
   - Windows monitoring agent: monitoring-windows.md
   - Discovery per subnet: monitoring-subnets.md
   - Monitoring data analysis: monitoring-analysis.md
-  - Disk space monitoring: monitoring-disks.md
+  - Disk monitoring: monitoring-disks.md
   - Database monitoring: monitoring-databases.md
   - Graphics card monitoring: monitoring-gpu.md
   - One list of problems: monitoring-one-list.md

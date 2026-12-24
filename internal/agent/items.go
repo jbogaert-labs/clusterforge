@@ -157,9 +157,11 @@ type itemReader struct {
 	pools    []storagePool
 	poolLVs  []thinLV
 	poolErr  error
-	// poolSets holds the datasets per ZFS pool, read once per request.
-	poolMu   sync.Mutex
-	poolSets map[string]*zfsRead
+	// poolSets holds the datasets per ZFS pool and poolStatus what zpool
+	// status says about it, each read once per request.
+	poolMu     sync.Mutex
+	poolSets   map[string]*zfsRead
+	poolStatus map[string]*zpoolRead
 
 	// gpus holds the graphics cards this node sees for the items of one
 	// request, gpuWhy what nvidia-smi said about the ones it does not list,

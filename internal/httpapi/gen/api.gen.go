@@ -19995,27 +19995,33 @@ type MonProblem struct {
 	AcknowledgedAt nullable.Nullable[time.Time] `json:"acknowledged_at"`
 
 	// AcknowledgedBy User name of who acknowledged first
-	AcknowledgedBy string                                `json:"acknowledged_by"`
-	ClusterId      nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
-	ClusterName    string                                `json:"cluster_name"`
-	Comments       []MonProblemComment                   `json:"comments"`
-	HostId         nullable.Nullable[openapi_types.UUID] `json:"host_id"`
-	HostName       string                                `json:"host_name"`
-	Id             openapi_types.UUID                    `json:"id"`
-	LastValue      string                                `json:"last_value"`
-	ManualClose    bool                                  `json:"manual_close"`
-	Name           string                                `json:"name"`
-	OpenedAt       time.Time                             `json:"opened_at"`
-	ResolvedAt     nullable.Nullable[time.Time]          `json:"resolved_at"`
-	Severity       int                                   `json:"severity"`
+	AcknowledgedBy string `json:"acknowledged_by"`
+
+	// CauseId The problem of the outage that this problem follows from (plugin oorzaakgevolg): it hangs below that one in the list, and its reminders wait while it does. A resolved problem keeps pointing at the outage it belonged to
+	CauseId     nullable.Nullable[openapi_types.UUID] `json:"cause_id"`
+	ClusterId   nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
+	ClusterName string                                `json:"cluster_name"`
+	Comments    []MonProblemComment                   `json:"comments"`
+
+	// Consequences How many problems point at this one as their cause, open and resolved
+	Consequences int                                   `json:"consequences"`
+	HostId       nullable.Nullable[openapi_types.UUID] `json:"host_id"`
+	HostName     string                                `json:"host_name"`
+	Id           openapi_types.UUID                    `json:"id"`
+	LastValue    string                                `json:"last_value"`
+	ManualClose  bool                                  `json:"manual_close"`
+	Name         string                                `json:"name"`
+	OpenedAt     time.Time                             `json:"opened_at"`
+	ResolvedAt   nullable.Nullable[time.Time]          `json:"resolved_at"`
+	Severity     int                                   `json:"severity"`
 
 	// SnoozedUntil Until then no step or reminder of an alert action goes out for the problem (the button in a notification that keeps it quiet for an hour). Null or in the past: not quiet
 	SnoozedUntil nullable.Nullable[time.Time] `json:"snoozed_until"`
 
-	// Source Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true)
+	// Source Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand
 	Source string `json:"source"`
 
-	// Suppressed Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted
+	// Suppressed Why no alert went out (task, maintenance, dependency, host mode, an outage elsewhere that it follows from); empty when it alerted
 	Suppressed string `json:"suppressed"`
 
 	// Tags Tags of the host with role

@@ -27800,7 +27800,7 @@ export interface components {
             resolved_at: string | null;
             /** Format: date-time */
             acknowledged_at: string | null;
-            /** @description Why no alert went out (task, maintenance, dependency, host mode); empty when it alerted */
+            /** @description Why no alert went out (task, maintenance, dependency, host mode, an outage elsewhere that it follows from); empty when it alerted */
             suppressed: string;
             /** @description User name of who acknowledged first */
             acknowledged_by: string;
@@ -27809,13 +27809,20 @@ export interface components {
             /** @description Tags of the host with role */
             tags: components["schemas"]["MonTag"][];
             last_value: string;
-            /** @description Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true) */
+            /** @description Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand */
             source: string;
             /**
              * Format: date-time
              * @description Until then no step or reminder of an alert action goes out for the problem (the button in a notification that keeps it quiet for an hour). Null or in the past: not quiet
              */
             snoozed_until: string | null;
+            /**
+             * Format: uuid
+             * @description The problem of the outage that this problem follows from (plugin oorzaakgevolg): it hangs below that one in the list, and its reminders wait while it does. A resolved problem keeps pointing at the outage it belonged to
+             */
+            cause_id: string | null;
+            /** @description How many problems point at this one as their cause, open and resolved */
+            consequences: number;
         };
         SeaweedFsckStarted: {
             /** Format: uuid */

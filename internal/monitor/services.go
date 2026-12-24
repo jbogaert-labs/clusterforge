@@ -315,6 +315,11 @@ func (s *Service) newServiceEval(ctx context.Context, list []MonService, from, t
 		if p.noEnd {
 			continue
 		}
+		// The problem of an outage stands for the problems below it, which
+		// count themselves.
+		if p.Source == SourceCause {
+			continue
+		}
 		st, en := p.OpenedAt, to
 		if p.ResolvedAt != nil && p.ResolvedAt.Before(en) {
 			en = *p.ResolvedAt

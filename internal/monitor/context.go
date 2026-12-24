@@ -24,6 +24,11 @@ import (
 //     maintenance, or while the quiet expression of a host is true (a game
 //     session on the gaming machine). When that ends and the problem is
 //     still there, the alarm goes out after all.
+//   - No alarm either for what follows from an outage elsewhere (cause.go):
+//     the guests of a Proxmox host that is unreachable, what sits behind a
+//     firewall that is, the app whose database is down. The outage gets one
+//     problem and those hang below it. When the outage is over and the
+//     problem is still there, the alarm goes out after all.
 //   - Weight: test and lab clusters one severity lower, the VIP holder one
 //     higher (settings). A decommissioned node drops out everywhere.
 //   - Tags from role, cluster and environment come with every problem.
@@ -34,6 +39,9 @@ const (
 	suppressMaint   = "onderhoud: "
 	suppressQuiet   = "stil: "
 	suppressCluster = "clusterprobleem: "
+	// suppressCause: it follows from an outage elsewhere, which has a
+	// problem of its own (cause.go).
+	suppressCause = "gevolg van: "
 )
 
 // Prefixes of a suppression that suppression() decides again every round.
@@ -50,7 +58,7 @@ const (
 )
 
 func contextual(suppressed string) bool {
-	for _, p := range []string{suppressTask, suppressMaint, suppressQuiet, suppressCluster} {
+	for _, p := range []string{suppressTask, suppressMaint, suppressQuiet, suppressCluster, suppressCause} {
 		if strings.HasPrefix(suppressed, p) {
 			return true
 		}
@@ -92,6 +100,11 @@ type evalRound struct {
 	quiet       map[string]*Expr
 	clusters    []clusterSubject
 	clustersSet bool
+	// cause is what is out in this round and what follows from it; nil
+	// when nothing is, or when the plugin is off. causeUnknown: the engine
+	// cannot tell yet (it just started): what was held back stays so.
+	cause        *causeRound
+	causeUnknown bool
 }
 
 // runningJobs gives the title of a running job per node and per cluster.
@@ -389,10 +402,17 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 			}
 			continue
 		}
-		// Suppressed by a job, maintenance or a quiet window that is over,
-		// and still there: the alarm goes out after all.
+		// Suppressed by a job, maintenance, a quiet window or an outage
+		// elsewhere that is over, and still there: the alarm goes out after
+		// all. Unless something else holds it back now, as it would a
+		// problem that opens now: the maintenance of a guest ended while its
+		// host is still out, or the outage is over and the trigger is muted.
 		if contextual(p.suppressed) && !r.stillSuppressed(h, t, p.suppressed, reason()) {
-			if err := s.unsuppress(ctx, p, h, last, ""); err != nil {
+			if still := r.suppression(h, t, state, reason); still != "" {
+				if _, err := s.pool.Exec(ctx, `UPDATE mon_problems SET suppressed = $2 WHERE id = $1 AND resolved_at IS NULL`, p.id, still); err != nil {
+					return err
+				}
+			} else if err := s.unsuppress(ctx, p, h, last, ""); err != nil {
 				return err
 			}
 		}
@@ -484,6 +504,12 @@ func (r *evalRound) suppression(h *engHost, t *engTrigger, state map[string]bool
 			return suppressZabbix
 		}
 	}
+	// Last: only a problem that would alert is held back by the outage it
+	// follows from, so the outage is never more severe than what it stands
+	// for (cause.go).
+	if o := r.causeOf(h, t); o != nil {
+		return suppressCause + o.what
+	}
 	return ""
 }
 
@@ -515,10 +541,20 @@ func liftable(suppressed string) string {
 
 // stillSuppressed says whether the context of a suppression still holds.
 func (r *evalRound) stillSuppressed(h *engHost, t *engTrigger, suppressed, reason string) bool {
-	if strings.HasPrefix(suppressed, suppressCluster) {
+	switch {
+	case strings.HasPrefix(suppressed, suppressCluster):
 		return r.coveringCluster(h, t) != ""
+	case strings.HasPrefix(suppressed, suppressCause):
+		return r.causeUnknown || r.causeOf(h, t) != nil
 	}
 	return reason != ""
+}
+
+// causeOf gives the outage elsewhere that a problem of t on h follows from,
+// or nil.
+func (r *evalRound) causeOf(h *engHost, t *engTrigger) *outage {
+	o, _ := r.cause.of(h.isCluster, h.nodeID, h.clusterID, t.templateID)
+	return o
 }
 
 // clusterProblem is an open cluster problem that may stand in for the

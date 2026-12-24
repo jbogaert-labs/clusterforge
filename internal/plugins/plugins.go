@@ -213,6 +213,10 @@ var Catalog = []Plugin{
 	// for an hour or start its remedy from the phone (internal/meldknoppen).
 	{Key: "meldknoppen", Experimental: true, Name: "Knoppen in de melding", Description: "Een melding van de monitoring op ntfy krijgt knoppen: Bevestigen, 1 uur stil en, voor een herstel waar je dat toeliet, Herstellen. Zo handel je een probleem af vanop je telefoon, zonder in te loggen. Een knop doet alleen die ene actie op dat ene probleem, werkt één keer en hoogstens 24 uur. Wie de melding kan lezen, kan de knop gebruiken: gebruik een ntfy-server en een topic die alleen jij leest. Vul bij Instellingen → Meldingen het adres in waarop je telefoon ClusterForge bereikt; zonder adres komen er geen knoppen. Met de plugin Eén probleemlijst aan krijgen ook de meldingen van ClusterForge zelf de knoppen.",
 		Default: false, Requires: []string{"clusterforge-monitoring"}, API: []string{"/notify/button"}},
+	// Cause above consequence: one problem for an outage, and what follows
+	// from it below that problem (internal/monitor/cause.go).
+	{Key: "oorzaakgevolg", Experimental: true, Name: "Oorzaak boven gevolg", Description: "Valt een Proxmox-host, de firewall of een dienst uit waar andere van afhangen, dan komt er één probleem voor die uitval, en hangt wat eruit volgt eronder in de lijst zonder zelf te melden: de problemen van de gasten op de host, van alles achter de firewall, en van de apps die de dienst nodig hebben. Het probleem van de uitval is zo ernstig als het ergste gevolg en meldt opnieuw als er iets ergers bij komt. ClusterForge leest de uitval uit wat het al weet: welke gast op welke host draait, welke firewall de gateway van een node is en welke dienst van welke afhangt. Gepland onderhoud of een taak op de oorzaak houdt alles eronder stil. Is de uitval voorbij, dan krijgt wat eruit volgde vijf minuten om terug te komen; wat er dan nog is, meldt alsnog.",
+		Default: false, Requires: []string{"clusterforge-monitoring"}},
 }
 
 // LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.

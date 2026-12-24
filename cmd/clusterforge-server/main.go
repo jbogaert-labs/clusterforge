@@ -819,6 +819,9 @@ func serve() error {
 	// itself alerts about is a problem in the list of the monitoring too.
 	mon.SetCore(kernproblemen.Source{Alerts: ntf, Central: func() bool { return plg.Enabled(meldcentrum.Plugin) }},
 		func() bool { return plg.Enabled(kernproblemen.Plugin) })
+	// Cause above consequence (plugin oorzaakgevolg): one problem for an
+	// outage, and what follows from it hangs below that one.
+	mon.SetCauses(func() bool { return plg.Enabled(monitor.CausePlugin) })
 	// Buttons in the notification (plugin meldknoppen): acknowledge a
 	// problem, keep its reminders quiet for an hour or start its remedy,
 	// from the phone. The key of a button is signed with a key derived

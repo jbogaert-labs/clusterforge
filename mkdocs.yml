@@ -51,6 +51,7 @@ plugins:
             Graphics card monitoring: Grafische kaarten bewaken
             One list of problems: Eén probleemlijst
             Buttons in the notification: Knoppen in de melding
+            Cause above consequence: Oorzaak boven gevolg
             Zone optimisation: Zone-optimalisatie
             LookForge fetch API: LookForge-ophaal-API
 nav:
@@ -78,6 +79,7 @@ nav:
   - Graphics card monitoring: monitoring-gpu.md
   - One list of problems: monitoring-one-list.md
   - Buttons in the notification: monitoring-buttons.md
+  - Cause above consequence: monitoring-cause.md
   - 3D network map: monitoring-map3d.md
   - Switching over from Zabbix: monitoring-switchover.md
   - Watch from outside ClusterForge: monitoring-outside-watch.md

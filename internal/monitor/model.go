@@ -310,9 +310,16 @@ type Problem struct {
 	Comments    []ProblemComment `json:"comments"`
 	// Tags are those of the host with role, cluster and environment.
 	Tags []Tag `json:"tags"`
-	// Source is empty for a problem of a trigger, and "core" for one that
-	// an alert of ClusterForge itself opened (plugin kernproblemen).
+	// Source is empty for a problem of a trigger, "core" for one that an
+	// alert of ClusterForge itself opened (plugin kernproblemen) and
+	// "cause" for an outage that other problems follow from (plugin
+	// oorzaakgevolg).
 	Source string `json:"source"`
+	// CauseID is the problem of the outage that this problem follows from:
+	// it hangs below that one in the list. Consequences is how many
+	// problems hang below this one.
+	CauseID      *uuid.UUID `json:"cause_id"`
+	Consequences int        `json:"consequences"`
 	// SnoozedUntil: until then no step or reminder of an alert action goes
 	// out for the problem (SnoozeProblem). Nil or in the past: not quiet.
 	SnoozedUntil *time.Time `json:"snoozed_until"`

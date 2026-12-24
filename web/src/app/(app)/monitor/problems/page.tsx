@@ -40,7 +40,8 @@ import { tr } from "@/lib/tr";
 // Monitoring plugin: the problems. A trigger that fires opens one; it
 // resolves by itself when the trigger is OK again (or its recovery
 // expression is true). Acknowledging adds a message; a trigger that allows
-// it can also be closed by hand.
+// it can also be closed by hand. A problem that follows from an outage
+// elsewhere (plugin oorzaakgevolg) hangs below the problem of that outage.
 
 const timeFmt = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 
@@ -66,9 +67,31 @@ export default function MonitorProblemsPage() {
   const [remedy, setRemedy] = useState<MonProblem | null>(null);
   const remedyNames = new Set((remedies.data ?? []).map((r) => r.trigger_name));
   const [grouped, setGrouped] = useState(false);
-  const rows = grouped
-    ? groupRows(q.data ?? [])
-    : (q.data ?? []).map((p) => ({ p, count: 1, hosts: [p.host_name] }));
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  const { top, kids } = nest(q.data ?? []);
+  const rows = (
+    grouped
+      ? groupRows(top)
+      : top.map((p) => ({ p, count: 1, hosts: [p.host_name] }))
+  ).flatMap((r) => {
+    const below = r.count === 1 ? (kids.get(r.p.id) ?? []) : [];
+    return [
+      { ...r, below, child: false },
+      ...(unfolded.has(r.p.id) ? below : []).map((k) => ({
+        p: k,
+        count: 1,
+        hosts: [k.host_name],
+        below: [] as MonProblem[],
+        child: true,
+      })),
+    ];
+  });
+  const fold = (id: string) =>
+    setUnfolded((was) => {
+      const next = new Set(was);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   return (
     <div className="space-y-6">
       <PageHeader
@@ -114,7 +137,7 @@ export default function MonitorProblemsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {rows.map(({ p, count, hosts }) => (
+                  {rows.map(({ p, count, hosts, below, child }) => (
                     <tr
                       key={p.id}
                       className={p.resolved_at ? "opacity-60" : ""}
@@ -122,7 +145,13 @@ export default function MonitorProblemsPage() {
                       <td className={tdClass}>
                         <SeverityBadge severity={p.severity} />
                       </td>
-                      <td className={tdClass}>
+                      <td
+                        className={
+                          child
+                            ? "border-l-4 border-slate-300 py-2 pr-3 pl-6 align-top dark:border-slate-600"
+                            : tdClass
+                        }
+                      >
                         <span className="font-medium">
                           {count > 1
                             ? tr("p.monitor.on_hosts", {
@@ -141,6 +170,13 @@ export default function MonitorProblemsPage() {
                         {p.source === "core" && (
                           <span title={tr("p.monitor.from_core_hint")}>
                             <Badge>{tr("p.monitor.from_core")}</Badge>
+                          </span>
+                        )}
+                        {p.source === "cause" && (
+                          <span title={tr("p.monitor.from_cause_hint")}>
+                            <Badge tone="amber">
+                              {tr("p.monitor.from_cause")}
+                            </Badge>
                           </span>
                         )}
                         {p.suppressed && (
@@ -169,6 +205,21 @@ export default function MonitorProblemsPage() {
                                 : tr("p.monitor.acknowledged"))}
                           </div>
                         ))}
+                        {below.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => fold(p.id)}
+                            aria-expanded={unfolded.has(p.id)}
+                            className="mt-1 block rounded px-1 text-xs text-brand-700 hover:bg-brand-50 dark:text-sky-300 dark:hover:bg-slate-700"
+                          >
+                            {unfolded.has(p.id) ? "▾" : "▸"}{" "}
+                            {below.length === 1
+                              ? tr("p.monitor.consequences_one")
+                              : tr("p.monitor.consequences", {
+                                  n: below.length,
+                                })}
+                          </button>
+                        )}
                       </td>
                       <td className={tdClass}>
                         {!p.host_id && p.cluster_id ? (
@@ -178,8 +229,7 @@ export default function MonitorProblemsPage() {
                         ) : count > 1 ? (
                           hosts.join(", ")
                         ) : (
-                          p.host_name ||
-                          (p.source === "core" ? "ClusterForge" : "—")
+                          p.host_name || (p.source ? "ClusterForge" : "—")
                         )}
                         {p.cluster_name && (
                           <div className="text-xs text-slate-500">
@@ -241,7 +291,7 @@ export default function MonitorProblemsPage() {
                               <Button variant="ghost" onClick={() => setAck(p)}>
                                 {tr("p.monitor.ack")}
                               </Button>
-                              {p.source !== "core" && (
+                              {!p.source && (
                                 <Button
                                   variant="ghost"
                                   onClick={() => setMute(p)}
@@ -333,6 +383,28 @@ function AckForm({
       </form>
     </Modal>
   );
+}
+
+// nest hangs every problem that follows from an outage below the problem
+// of that outage. A problem whose outage is not in the list stays where it
+// is, and so does one that is still open while the outage is over: an open
+// problem never hides below a resolved one.
+function nest(list: MonProblem[]): {
+  top: MonProblem[];
+  kids: Map<string, MonProblem[]>;
+} {
+  const byId = new Map(list.map((p) => [p.id, p]));
+  const kids = new Map<string, MonProblem[]>();
+  const top: MonProblem[] = [];
+  for (const p of list) {
+    const cause = p.cause_id ? byId.get(p.cause_id) : undefined;
+    if (cause && (!cause.resolved_at || p.resolved_at)) {
+      kids.set(cause.id, [...(kids.get(cause.id) ?? []), p]);
+    } else {
+      top.push(p);
+    }
+  }
+  return { top, kids };
 }
 
 // groupRows puts the open problems of the same trigger together, most

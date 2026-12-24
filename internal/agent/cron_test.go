@@ -1,11 +1,15 @@
 package agent
 
 import (
+	"archive/zip"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -108,6 +112,10 @@ func TestCronList(t *testing.T) {
 	res := a.cronList(context.Background())
 	if res.Error != "" || res.Daemon != "cron" || !res.Logging || !res.Journal {
 		t.Fatalf("antwoord: %+v", res)
+	}
+	// The node of the test has no /etc/localtime: it keeps UTC, and says so.
+	if res.Zone != "UTC" || res.UTCOffset == nil || *res.UTCOffset != 0 {
+		t.Errorf("time zone %q, ahead %v; want UTC and 0", res.Zone, res.UTCOffset)
 	}
 	byFile := map[string]protocol.CronEntry{}
 	for _, e := range res.Entries {
@@ -217,5 +225,113 @@ func TestCronLogging(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(c.Root, protocol.CronLoggingDropIn)); !os.IsNotExist(err) {
 		t.Errorf("drop-in staat er nog: %v", err)
+	}
+}
+
+// zoneData is the compiled file of a time zone, from the machine or from the
+// Go distribution.
+func zoneData(t *testing.T, name string) []byte {
+	t.Helper()
+	if b, err := os.ReadFile(filepath.Join("/usr/share/zoneinfo", name)); err == nil {
+		return b
+	}
+	z, err := zip.OpenReader(filepath.Join(runtime.GOROOT(), "lib", "time", "zoneinfo.zip"))
+	if err != nil {
+		t.Skipf("no time zone files on this machine: %v", err)
+	}
+	defer z.Close()
+	f, err := z.Open(name)
+	if err != nil {
+		t.Skipf("no file for %s: %v", name, err)
+	}
+	defer f.Close()
+	b, err := io.ReadAll(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// TestLocalZone: the agent tells which time zone the node keeps, from the
+// files of the node: the name when the node says it, and how far the node is
+// ahead of UTC. A name it cannot vouch for is left out.
+func TestLocalZone(t *testing.T) {
+	brussels, tokyo := zoneData(t, "Europe/Brussels"), zoneData(t, "Asia/Tokyo")
+	winter := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	summer := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
+	write := func(root, p string, data []byte) string {
+		t.Helper()
+		full := filepath.Join(root, p)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return full
+	}
+	link := func(root, target string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(root, "etc"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(root, "etc/localtime")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		name  string
+		setup func(root string)
+		now   time.Time
+		zone  string
+		ahead int
+		none  bool
+	}{
+		{"no file: the node keeps UTC", func(string) {}, winter, "UTC", 0, false},
+		{"a link names the zone", func(root string) {
+			link(root, write(root, "usr/share/zoneinfo/Europe/Brussels", brussels))
+		}, winter, "Europe/Brussels", 3600, false},
+		{"and the node is two hours ahead in summer", func(root string) {
+			link(root, write(root, "usr/share/zoneinfo/Europe/Brussels", brussels))
+		}, summer, "Europe/Brussels", 7200, false},
+		{"a link through posix/", func(root string) {
+			link(root, write(root, "usr/share/zoneinfo/posix/Asia/Tokyo", tokyo))
+		}, winter, "Asia/Tokyo", 9 * 3600, false},
+		{"a copy with /etc/timezone that names the same file", func(root string) {
+			write(root, "etc/localtime", brussels)
+			write(root, "etc/timezone", []byte("Europe/Brussels\n"))
+			write(root, "usr/share/zoneinfo/Europe/Brussels", brussels)
+		}, winter, "Europe/Brussels", 3600, false},
+		{"a copy with an /etc/timezone that is out of date: no name, the right offset", func(root string) {
+			write(root, "etc/localtime", tokyo)
+			write(root, "etc/timezone", []byte("Europe/Brussels\n"))
+			write(root, "usr/share/zoneinfo/Europe/Brussels", brussels)
+		}, winter, "", 9 * 3600, false},
+		{"a copy without /etc/timezone", func(root string) {
+			write(root, "etc/localtime", brussels)
+		}, winter, "", 3600, false},
+		{"an /etc/timezone that is no name is not followed", func(root string) {
+			write(root, "etc/localtime", brussels)
+			write(root, "etc/timezone", []byte("../../etc/localtime\n"))
+		}, winter, "", 3600, false},
+		{"a file that is no time zone: nothing is said", func(root string) {
+			write(root, "etc/localtime", []byte("geen tijdzone"))
+		}, winter, "", 0, true},
+	} {
+		root := t.TempDir()
+		c.setup(root)
+		zone, ahead := localZone(&Collector{Root: root}, c.now)
+		switch {
+		case c.none:
+			if zone != "" || ahead != nil {
+				t.Errorf("%s: zone %q ahead %v, want nothing", c.name, zone, ahead)
+			}
+		case ahead == nil || zone != c.zone || *ahead != c.ahead:
+			got := "nothing"
+			if ahead != nil {
+				got = strconv.Itoa(*ahead)
+			}
+			t.Errorf("%s: zone %q ahead %s, want %q ahead %d", c.name, zone, got, c.zone, c.ahead)
+		}
 	}
 }

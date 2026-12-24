@@ -33,6 +33,8 @@ type Detector struct {
 	// Changed wordt aangeroepen na een ronde die een incident opende,
 	// bijwerkte of sloot, na de commit.
 	Changed func()
+	// Location is the time zone for a time in a text; nil is time.Local.
+	Location *time.Location
 }
 
 func NewDetector(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Detector {
@@ -231,16 +233,32 @@ func (d *Detector) world(ctx context.Context, q *store.Queries, now time.Time) (
 	}
 	for _, c := range crons {
 		k := Key{SubjectCron, *c.SubjectID}
-		if !c.Failing {
+		if !c.Failing && !c.Missed {
 			w.Status[k] = "healthy"
 			continue
 		}
-		reason := "de laatste run mislukte"
-		if c.LastExit != nil {
-			reason = fmt.Sprintf("de laatste run mislukte met exitcode %d", *c.LastExit)
+		// A task can both have failed and then not have run: the incident
+		// began with whichever came first.
+		var reason string
+		since := now
+		if c.Failing {
+			reason = "de laatste run mislukte"
+			if c.LastExit != nil {
+				reason = fmt.Sprintf("de laatste run mislukte met exitcode %d", *c.LastExit)
+			}
+			since = or(c.LastRunAt, now)
+		}
+		if c.Missed {
+			if reason != "" {
+				reason += "; "
+			}
+			reason += d.missedReason(*c.MissedAt)
+			if !c.Failing || c.MissedAt.Before(since) {
+				since = *c.MissedAt
+			}
 		}
 		p := Problem{Key: k, Name: clip(c.Command, 60) + " op " + c.Hostname, ClusterID: c.ClusterID, Status: "fail",
-			Reason: reason + " (" + c.File + ")", Since: or(c.LastRunAt, now), Primary: true}
+			Reason: reason + " (" + c.File + ")", Since: since, Primary: true, Missed: !c.Failing}
 		w.Status[k] = "fail"
 		if h := nodeHost[c.NodeID]; h != "" {
 			w.Hosts[k] = []string{h}
@@ -287,6 +305,30 @@ func (d *Detector) world(ctx context.Context, q *store.Queries, now time.Time) (
 		w.Status[k] = "fail"
 		w.Hosts[k] = []string{r.Hostname}
 	}
+	// A managed job of which a scheduled run did not happen (the plugin
+	// that watches for missed runs), until a run starts.
+	missed, err := q.ListCronJobsMissed(ctx)
+	if err != nil {
+		return w, err
+	}
+	for _, m := range missed {
+		k := Key{SubjectCronJob, m.ID}
+		if !m.Missed {
+			if _, ok := w.Status[k]; !ok {
+				w.Status[k] = "healthy"
+			}
+			continue
+		}
+		w.Status[k] = "fail"
+		if p := failing[m.ID]; p != nil {
+			p.Reason += "; " + d.missedReason(*m.MissedRunAt)
+			continue
+		}
+		cid := m.ClusterID
+		failing[m.ID] = &Problem{Key: k, Name: m.Name, ClusterID: &cid, Status: "fail", Reason: d.missedReason(*m.MissedRunAt),
+			Since: *m.MissedRunAt, Primary: true, Env: env[cid], Missed: true}
+		order = append(order, m.ID)
+	}
 	for _, id := range order {
 		w.Problems = append(w.Problems, *failing[id])
 	}
@@ -313,6 +355,15 @@ func (d *Detector) world(ctx context.Context, q *store.Queries, now time.Time) (
 		}
 	}
 	return w, nil
+}
+
+// missedReason says which run of a scheduled task did not happen.
+func (d *Detector) missedReason(at time.Time) string {
+	loc := d.Location
+	if loc == nil {
+		loc = time.Local
+	}
+	return "de run van " + at.In(loc).Format("02/01 15:04") + " bleef uit"
 }
 
 func bad(status string) bool {

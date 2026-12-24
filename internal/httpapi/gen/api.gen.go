@@ -12258,8 +12258,11 @@ type CronJobNode struct {
 	// LastResult started: cron logged the start but not the result (cron without -L 15)
 	LastResult CronJobNodeLastResult        `json:"last_result"`
 	LastRun    nullable.Nullable[time.Time] `json:"last_run"`
-	NextRun    nullable.Nullable[time.Time] `json:"next_run"`
-	NodeId     openapi_types.UUID           `json:"node_id"`
+
+	// MissedAt The scheduled run that did not happen, while the plugin that watches for missed runs (takenbewaking) is on; it stays until the task runs again. Null when the task is fine.
+	MissedAt nullable.Nullable[time.Time] `json:"missed_at"`
+	NextRun  nullable.Nullable[time.Time] `json:"next_run"`
+	NodeId   openapi_types.UUID           `json:"node_id"`
 
 	// Runs Runs in the last 24 hours
 	Runs int `json:"runs"`

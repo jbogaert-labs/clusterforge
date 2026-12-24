@@ -17751,6 +17751,11 @@ export interface components {
             failures: number;
             /** Format: date-time */
             next_run: string | null;
+            /**
+             * Format: date-time
+             * @description The scheduled run that did not happen, while the plugin that watches for missed runs (takenbewaking) is on; it stays until the task runs again. Null when the task is fine.
+             */
+            missed_at: string | null;
         };
         /** @description Self-healing for one database; key is that of DatabaseGroup. */
         HealReport: {

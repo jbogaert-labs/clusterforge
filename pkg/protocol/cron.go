@@ -235,6 +235,14 @@ type CronResponse struct {
 	Entries []CronEntry `json:"entries"`
 	// Truncated is true als er meer dan MaxCronEntries waren.
 	Truncated bool `json:"truncated,omitempty"`
+	// Zone and UTCOffset come with CronList: the time zone the node keeps,
+	// in which its cron reads the schedules. Zone is its name, such as
+	// Europe/Brussels, empty when the node does not say; UTCOffset is how
+	// many seconds the node is ahead of UTC now. An agent that sends
+	// neither is an older one: the server then cannot tell when a line of
+	// cron was due.
+	Zone      string `json:"zone,omitempty"`
+	UTCOffset *int   `json:"utc_offset,omitempty"`
 	// Keys is het antwoord op CronKeys.
 	Keys *SyncKeys `json:"keys,omitempty"`
 }

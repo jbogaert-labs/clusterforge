@@ -69,6 +69,11 @@ func (s *Service) Jobs(ctx context.Context) ([]ManagedJob, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.jobsOf(ctx, w)
+}
+
+// jobsOf gives the managed jobs of world w.
+func (s *Service) jobsOf(ctx context.Context, w world) ([]ManagedJob, error) {
 	latest, err := s.q.ListLatestCronRuns(ctx)
 	if err != nil {
 		return nil, err
@@ -121,7 +126,10 @@ func (s *Service) Jobs(ctx context.Context) ([]ManagedJob, error) {
 				if from.Before(since) {
 					from = since
 				}
-				if due := lastScheduled(sc, from, now.Add(-missedGrace)); !due.IsZero() && lastStart[j.ID].Before(due.Add(-time.Minute)) {
+				// The night the clock goes back a moment can come twice,
+				// and a job with a fixed time starts at only one of them:
+				// a run from the first on counts.
+				if due := lastScheduled(sc, from, now.Add(-missedGrace)); !due.IsZero() && lastStart[j.ID].Before(firstComing(due).Add(-time.Minute)) {
 					mj.MissedAt = &due
 				}
 			}

@@ -10,7 +10,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"regexp"
@@ -140,6 +142,7 @@ func (a *Agent) cronList(ctx context.Context) protocol.CronResponse {
 	a.cronMu.Unlock()
 	now := time.Now()
 	res.Journal = log.read(ctx, c, now)
+	res.Zone, res.UTCOffset = localZone(c, now)
 
 	owners := packageOwners(ctx, c, raw)
 	for _, r := range raw {
@@ -158,6 +161,49 @@ func (a *Agent) cronList(ctx context.Context) protocol.CronResponse {
 		res.Entries, res.Truncated = res.Entries[:protocol.MaxCronEntries], true
 	}
 	return res
+}
+
+// zoneName is what the name of a time zone looks like, such as
+// Europe/Brussels or Etc/GMT+1.
+var zoneName = regexp.MustCompile(`^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$`)
+
+// localZone is the time zone the node keeps, which its cron reads the
+// schedules in: its name when the node says it, and how many seconds the
+// node is ahead of UTC now. Both come from the files of the node, not from
+// the agent's own clock: a TZ in the agent's environment says nothing about
+// cron. A node without /etc/localtime keeps UTC.
+func localZone(c *Collector, now time.Time) (string, *int) {
+	const file = "/etc/localtime"
+	ahead := 0
+	data, err := os.ReadFile(c.path(file))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "UTC", &ahead
+	case err != nil:
+		return "", nil
+	}
+	zone, err := time.LoadLocationFromTZData("node", data)
+	if err != nil {
+		return "", nil
+	}
+	_, ahead = now.In(zone).Zone()
+	name := ""
+	if target, err := os.Readlink(c.path(file)); err == nil {
+		// A link names the zone itself.
+		if _, rest, ok := strings.Cut(target, "zoneinfo/"); ok {
+			name = strings.TrimPrefix(rest, "posix/")
+		}
+	} else if n := strings.TrimSpace(c.read("/etc/timezone")); zoneName.MatchString(n) {
+		// A copy does not. /etc/timezone can be out of date, so it is only
+		// believed when the zone it names is that same file.
+		if named, err := os.ReadFile(c.path("/usr/share/zoneinfo/" + n)); err == nil && bytes.Equal(named, data) {
+			name = n
+		}
+	}
+	if !zoneName.MatchString(name) {
+		name = ""
+	}
+	return name, &ahead
 }
 
 // rawCron is een gevonden job met het ongemaskeerde commando, om het met de

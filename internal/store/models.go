@@ -705,6 +705,18 @@ type Blueprint struct {
 	CreatedBy    *uuid.UUID
 }
 
+type Branding struct {
+	ID             bool
+	Accent         *string
+	Logo           []byte
+	LogoType       *string
+	Background     []byte
+	BackgroundType *string
+	BackgroundOn   bool
+	UpdatedBy      *uuid.UUID
+	UpdatedAt      time.Time
+}
+
 type CapacityHistory struct {
 	Kind      string
 	Key       string
@@ -951,6 +963,7 @@ type CronJob struct {
 	SyncExclude    []string
 	SyncBwlimitMb  int32
 	SyncBefore     string
+	MissedRunAt    *time.Time
 }
 
 type CronNodeSet struct {
@@ -1966,6 +1979,33 @@ type LokaleaiSecret struct {
 	UpdatedBy *uuid.UUID
 }
 
+type LookforgeFetch struct {
+	ID         uuid.UUID
+	SourceID   uuid.UUID
+	TokenID    *uuid.UUID
+	TokenName  string
+	Status     string
+	Error      string
+	Files      int32
+	Skipped    int32
+	Bytes      int64
+	Bundle     []byte
+	CreatedAt  time.Time
+	FinishedAt *time.Time
+	ExpiresAt  time.Time
+}
+
+type LookforgeSource struct {
+	ID         uuid.UUID
+	Name       string
+	NodeID     uuid.UUID
+	Container  string
+	Path       string
+	PublicUrl  string
+	ApprovedBy *uuid.UUID
+	ApprovedAt time.Time
+}
+
 type ModlabHost struct {
 	ClusterID uuid.UUID
 	PushedAt  *time.Time
@@ -2276,6 +2316,12 @@ type MonProblem struct {
 	Comments       []byte
 	ValueChangedAt time.Time
 	ClosedReason   string
+	Source         string
+	SourceKey      string
+	SourceQuiet    string
+	NoEnd          bool
+	SnoozedUntil   *time.Time
+	CauseID        *uuid.UUID
 }
 
 type MonProblemMap struct {
@@ -2331,6 +2377,7 @@ type MonRemedy struct {
 	PausedReason string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	Button       bool
 }
 
 type MonRemedyRun struct {
@@ -2349,6 +2396,7 @@ type MonRemedyRun struct {
 	RequestedBy *uuid.UUID
 	CreatedAt   time.Time
 	FinishedAt  *time.Time
+	Via         string
 }
 
 type MonReport struct {
@@ -2480,6 +2528,7 @@ type MonTemplateLink struct {
 	HostID     *uuid.UUID
 	ClusterID  *uuid.UUID
 	Role       *string
+	NodeKind   *string
 }
 
 type MonTrigger struct {
@@ -2596,6 +2645,10 @@ type NodeCron struct {
 	NextRunAt    *time.Time
 	FirstSeen    time.Time
 	SubjectID    *uuid.UUID
+	SeenRunAt    *time.Time
+	WatchedSince *time.Time
+	DueAt        *time.Time
+	MissedAt     *time.Time
 }
 
 type NodeCronRead struct {
@@ -2654,6 +2707,12 @@ type NodeStatus struct {
 	DiskUsedMount string
 	ClockOffsetMs int32
 	CpuPressure   pgtype.Float4
+}
+
+type NotifyButtonUse struct {
+	ID        string
+	UsedAt    time.Time
+	ExpiresAt time.Time
 }
 
 type NotifyCentral struct {
@@ -2851,6 +2910,13 @@ type OpnsenseFlowRead struct {
 	Skipped int64
 	Dropped int64
 	Error   string
+}
+
+type ParamFill struct {
+	ClusterID uuid.UUID
+	Param     string
+	Added     []string
+	UpdatedAt time.Time
 }
 
 type PasswordResetRequest struct {

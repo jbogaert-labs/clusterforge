@@ -25,6 +25,9 @@ func Title(p Problem) string {
 	case SubjectApp:
 		return "App " + p.Name + " is " + st
 	case SubjectCron, SubjectCronJob:
+		if p.Missed {
+			return "Cronjob " + p.Name + " liep niet op tijd"
+		}
 		return "Cronjob " + p.Name + " mislukt"
 	case SubjectUnit:
 		return p.Name + " zit in een herstartlus"

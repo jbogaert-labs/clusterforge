@@ -75,6 +75,9 @@ type JobNode struct {
 	Runs       int
 	Failures   int
 	NextRun    *time.Time
+	// MissedAt is the scheduled run that did not happen, while the plugin
+	// that watches for missed runs is on; nil when the task is fine.
+	MissedAt *time.Time
 }
 
 // Overview geeft de cronjobs per cluster. Een cluster zonder gelezen node
@@ -145,6 +148,9 @@ func (s *Service) Overview(ctx context.Context) ([]Group, error) {
 		jn := JobNode{
 			NodeID: r.NodeID, Hostname: r.Hostname, Enabled: r.Enabled, LastRun: r.LastRunAt, LastEnd: r.LastEndAt,
 			LastResult: r.LastResult, Runs: int(r.Runs), Failures: int(r.Failures), NextRun: r.NextRunAt,
+		}
+		if r.Enabled {
+			jn.MissedAt = r.MissedAt
 		}
 		if r.LastExit != nil {
 			x := int(*r.LastExit)

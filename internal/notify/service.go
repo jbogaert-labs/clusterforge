@@ -308,6 +308,8 @@ type DownAlert struct {
 	// Muted: still down, but an admin muted it until a set time. It sends
 	// no "Service down" push and, while it stays down, no "works again".
 	Muted bool
+	// Since is since when it is down, where the source knows; zero when not.
+	Since time.Time
 }
 
 // Service stuurt de meldingen.
@@ -338,6 +340,12 @@ type Service struct {
 	// Buttons gives the buttons of a message on an ntfy channel (plugin
 	// meldknoppen); nil or an empty answer sends it without.
 	Buttons func(ctx context.Context, c Channel, m Message) []Action
+	// Context gives the lines that come below the text of an alert: what
+	// changed shortly before on its node or cluster and where the runbook
+	// is (plugin meldcontext). link is the address of ClusterForge, or
+	// empty. nil or an empty answer leaves the alert as it is; it never
+	// holds an alert back.
+	Context func(ctx context.Context, m Message, link string) []string
 
 	// daily geeft de inhoud van het dagoverzicht; zie SetDaily.
 	dailyMu sync.Mutex
@@ -927,10 +935,19 @@ func (s *Service) eventMessages(ctx context.Context, st Settings, last int64) ([
 			zbx[e.Action+id] = true
 		}
 		if m, ok := s.message(ctx, st.Rules, e, envs); ok {
-			out = append(out, m)
+			out = append(out, s.withContext(ctx, st.Rules, m))
 		}
 	}
 	return out, nil
+}
+
+// withContext puts the lines of Context below an alert. Only where an alert
+// is made for the first time: a later try sends what was saved.
+func (s *Service) withContext(ctx context.Context, r Rules, m Message) Message {
+	if s.Context != nil && !m.Resolve {
+		m.More = s.Context(ctx, m, r.Link)
+	}
+	return m
 }
 
 func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[string]string) (Message, bool) {
@@ -1205,6 +1222,10 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 		if e.Action == "node.service_failed_long" {
 			m.Title = "Dienst " + unit + " op " + host + " al meer dan een uur gefaald"
 			m.Level, m.Tags = "critical", []string{"rotating_light"}
+			// The alert comes an hour after the service failed.
+			if sec, ok := e.Payload["since_seconds"].(float64); ok && sec > 0 {
+				m.Since = e.Ts.Add(-time.Duration(sec) * time.Second)
+			}
 			if reason, _ := e.Payload["reason"].(string); reason != "" {
 				m.Body += ". Laatste fout: " + reason
 			}
@@ -1497,9 +1518,9 @@ func (s *Service) downMessages(ctx context.Context, st Settings) ([]Message, err
 		if d.Muted || slices.Contains(old, d.Key) {
 			continue
 		}
-		out = append(out, Message{Title: "Dienst plat: " + d.Title, Body: d.Body, Level: "critical", Event: "service.down",
-			Tags: []string{"rotating_light"}, Link: link(d.Path), At: s.Now(), Cluster: d.Cluster, Node: d.Node,
-			Key: d.Key, Resolvable: true})
+		out = append(out, s.withContext(ctx, st.Rules, Message{Title: "Dienst plat: " + d.Title, Body: d.Body, Level: "critical",
+			Event: "service.down", Tags: []string{"rotating_light"}, Link: link(d.Path), At: s.Now(), Cluster: d.Cluster, Node: d.Node,
+			Key: d.Key, Resolvable: true, Since: d.Since}))
 	}
 	if st.Rules.Resolved {
 		for _, k := range old {
@@ -1602,8 +1623,12 @@ func ServiceDown(q *store.Queries, now func() time.Time) func(ctx context.Contex
 		}
 		out := make([]DownAlert, 0, len(items))
 		for _, it := range items {
-			out = append(out, DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab, Cluster: it.Cluster, Node: it.Node,
-				Muted: it.Muted})
+			d := DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab, Cluster: it.Cluster, Node: it.Node,
+				Muted: it.Muted}
+			if it.Since != nil {
+				d.Since = *it.Since
+			}
+			out = append(out, d)
 		}
 		return out, nil
 	}

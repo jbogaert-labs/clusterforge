@@ -100,6 +100,12 @@ type Input struct {
 	Anomalies []NodeAnomaly
 	// MetricsUnknown is true als de metrics niet te lezen waren.
 	MetricsUnknown bool
+	// AtStart: the problem began at Started, and the analysis does not look
+	// in the timeline for an earlier sign. For one alert about one problem:
+	// an earlier symptom on the same node or cluster belongs to another
+	// problem, and what changed between the two must still count. An
+	// incident gathers its symptoms, so its analysis looks for the first.
+	AtStart bool
 }
 
 // Moment is het eerste symptoom.
@@ -129,6 +135,11 @@ type Cause struct {
 	// andere pakketten van dezelfde update.
 	Also   int    `json:"also"`
 	Commit string `json:"commit"`
+	// Run says what the lines of Also are: "job" for the other lines of
+	// the same task, "package" for the other packages of the same update,
+	// "file" for the other files that changed with this one. Not saved
+	// with the analysis: Reasons says it in words.
+	Run string `json:"-"`
 	// links is het aantal vaste verbanden; bij een gelijke score gaat de
 	// oorzaak met meer verbanden voor.
 	links int
@@ -430,7 +441,12 @@ func Analyze(in Input) Analysis {
 		a.Consumers = append(a.Consumers, Ref{ID: c, Name: in.World.Clusters[c]})
 	}
 
-	first := r.firstSymptom(entries, in.Started, in.Subjects)
+	var first Moment
+	if in.AtStart {
+		first = startOf(in.Started, in.Subjects)
+	} else {
+		first = r.firstSymptom(entries, in.Started, in.Subjects)
+	}
 	a.FirstSymptom = first
 	a.WindowFrom, a.WindowTo = first.From.Add(-Lookback), first.To.Add(candidateAfter)
 	f := r.facts(entries, in.Started.Add(-symptomBefore))
@@ -485,6 +501,12 @@ func (r *reach) firstSymptom(entries []Entry, started time.Time, subjects []Subj
 		}
 		return Moment{EntryID: best.ID, Ts: best.Ts, From: best.From, To: best.To, Summary: summary, Why: best.Delay}
 	}
+	return startOf(started, subjects)
+}
+
+// startOf is the first symptom when the timeline has none: the start of
+// the first subject, or else of the incident.
+func startOf(started time.Time, subjects []Subject) Moment {
 	m := Moment{Ts: started, From: started.Add(-statusDelay), To: started, Why: "de status komt uit de heartbeat van elke 10 s"}
 	for _, s := range subjects {
 		if m.Summary == "" || s.Since.Before(m.Ts) {
@@ -874,10 +896,13 @@ func group(cands []candidate, r *reach, first Moment) []Cause {
 				if j := jobTitle(ms); j != "" {
 					what = "de taak '" + j + "'"
 				}
+				c.Run = "job"
 				c.Reasons = append(c.Reasons, fmt.Sprintf("Samen met %s van %s.", count(n, "andere regel", "andere regels"), what))
 			case strings.HasPrefix(k, journal.KindPackage+":"):
+				c.Run = journal.KindPackage
 				c.Reasons = append(c.Reasons, fmt.Sprintf("Samen met %s in dezelfde update.", count(n, "ander pakket", "andere pakketten")))
 			default:
+				c.Run = journal.KindFile
 				c.Reasons = append(c.Reasons, fmt.Sprintf("Samen met %s binnen twee minuten.", count(n, "ander bestand", "andere bestanden")))
 			}
 		}

@@ -53,6 +53,7 @@ plugins:
             Buttons in the notification: Knoppen in de melding
             Cause above consequence: Oorzaak boven gevolg
             Missed runs of scheduled tasks: Gemiste runs van geplande taken
+            The last change in the notification: Laatste wijziging in de melding
             Zone optimisation: Zone-optimalisatie
             LookForge fetch API: LookForge-ophaal-API
 nav:
@@ -82,6 +83,7 @@ nav:
   - Buttons in the notification: monitoring-buttons.md
   - Cause above consequence: monitoring-cause.md
   - Missed runs of scheduled tasks: cron-missed-runs.md
+  - The last change in the notification: notification-last-change.md
   - 3D network map: monitoring-map3d.md
   - Switching over from Zabbix: monitoring-switchover.md
   - Watch from outside ClusterForge: monitoring-outside-watch.md

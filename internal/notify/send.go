@@ -86,6 +86,22 @@ type Message struct {
 	// (Service.Buttons) and never saved: a button carries a key that works
 	// for a limited time.
 	Actions []Action `json:"-"`
+	// More are lines that come below the text: what changed shortly before
+	// the problem and where the runbook of its system is (Service.Context).
+	// They are in the language of the server already, and no part of the
+	// text itself: the central alerts keep and compare only Body.
+	More []string
+	// Since is when the problem began, where the message knows that this
+	// was before the message itself: a service that failed for an hour, a
+	// guest that has been off for some minutes, a later step of an alert
+	// action. Zero: the problem began with the message. Service.Context
+	// reads it; it is not saved.
+	Since time.Time `json:"-"`
+	// Reminder: the channels of this message received the same alert
+	// before (the reminder of an alert action). Again without Reminder is
+	// a next step, which can reach someone who did not hear of the problem
+	// yet. Service.Context reads it; it is not saved.
+	Reminder bool `json:"-"`
 	// outbox is its row in notify_outbox; 0 when it has none.
 	outbox int64
 }
@@ -233,11 +249,8 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 // request builds the POST for one message to one channel: the address, the
 // extra headers and the JSON body.
 func request(kind string, sec Secret, m Message) (string, map[string]string, []byte, error) {
-	m = Localize(m)
+	m = localize(m, maxBody)
 	body := m.Body
-	if len(body) > 1800 {
-		body = body[:1800] + "…"
-	}
 	if m.At.IsZero() {
 		m.At = time.Now()
 	}
@@ -382,11 +395,39 @@ func teamsCard(m Message, body string) map[string]any {
 		"contentType": "application/vnd.microsoft.card.adaptive", "content": card}}}
 }
 
+// maxBody bounds the text of a message on a channel, in bytes.
+const maxBody = 1800
+
 // Localize zet titel en tekst van een melding in de standaardtaal van de
-// installatie (meertaligheid 14/12); de bron is Nederlands.
-func Localize(m Message) Message {
+// installatie (meertaligheid 14/12); de bron is Nederlands. The lines of
+// More, which are in that language already, come below the text: what
+// leaves here is the message as a channel shows it.
+func Localize(m Message) Message { return localize(m, 0) }
+
+// localize is Localize with a bound on the text in bytes; 0 is no bound.
+// A text that is too long is cut; the lines of More stay whole and the text
+// gives way to them, because half an address is of no use.
+func localize(m Message, limit int) Message {
 	if l := locale.Server(); l != "nl" {
 		m.Title, m.Body = locale.Translate(l, m.Title), locale.Translate(l, m.Body)
+	}
+	more := strings.Join(m.More, "\n")
+	m.More = nil
+	if limit > 0 {
+		room := limit
+		if more != "" {
+			room = max(limit-len(more)-len("\n\n"), 0)
+		}
+		if len(m.Body) > room {
+			// Never half a character.
+			m.Body = strings.ToValidUTF8(m.Body[:room], "") + "…"
+		}
+	}
+	if more != "" {
+		if m.Body != "" {
+			m.Body += "\n\n"
+		}
+		m.Body += more
 	}
 	return m
 }

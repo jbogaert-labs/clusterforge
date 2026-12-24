@@ -92,6 +92,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/lookforge"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
+	"github.com/Jonasz1996/clusterforge/internal/meldcontext"
 	"github.com/Jonasz1996/clusterforge/internal/meldknoppen"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
 	"github.com/Jonasz1996/clusterforge/internal/modlab"
@@ -840,6 +841,12 @@ func serve() error {
 		return st.Rules.Link
 	}
 	ntf.Buttons = btn.Buttons
+	// The last change in the alert (plugin meldcontext): an alert about a
+	// problem names what changed shortly before on its node or cluster, and
+	// the runbook of the cluster.
+	mctx := meldcontext.New(pool, log)
+	mctx.On = func() bool { return plg.Enabled(meldcontext.Plugin) }
+	ntf.Context = mctx.Lines
 	ntf.Mailer = mcs.MailTo
 	// Bugs 7/12 punt 2: ZFS-instellingen van de Proxmox-hosts (plugin zfs).
 	zfs := zfstune.NewService(pool, ev, log, &noderun.Runner{Bus: bus}, pvh)

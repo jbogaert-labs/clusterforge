@@ -149,6 +149,11 @@ type itemReader struct {
 	dockerOnce sync.Once
 	docker     []containerHealth
 	dockerErr  error
+	// images holds when the images of those containers were built
+	// (items_docker_container.go).
+	imagesOnce sync.Once
+	images     map[string]time.Time
+	imagesErr  error
 
 	// pools holds the storage pools of this node for the items of one
 	// request, and poolLVs the logical volumes they were read from

@@ -86,8 +86,45 @@ func TestCheck(t *testing.T) {
 	if !IsSearch("diagnostics/firewall/query_states") || IsSearch("core/firmware/info") {
 		t.Error("IsSearch")
 	}
-	if readAllowed("auth/user/searchApiKey", true) || readAllowed("system/user/get", false) || !readAllowed("firewall/alias/searchItem", false) {
-		t.Error("readAllowed")
+}
+
+func TestReadAllowed(t *testing.T) {
+	if readAllowed("auth/user/searchApiKey", true) || !readAllowed("core/backup/providers", true) {
+		t.Error("administrator")
+	}
+	for p, want := range map[string]bool{
+		"firewall/alias/searchItem": true, "firewall/filter/searchRule": true, "firewall/d_nat/searchRule": true, "firewall/npt/searchRule": true,
+		"core/service/search": true, "core/firmware/status": true, "core/firmware/info": true, "wireguard/service/show": true,
+		"openvpn/service/searchSessions": true, "ipsec/sessions/searchPhase1": true, "ipsec/connections/searchConnection": true,
+		"ipsec/connections/searchChild": true, "diagnostics/firewall/log": true, "diagnostics/firewall/query_states": true,
+		"diagnostics/interface/getArp": true, "syslog/settings/searchDestinations": true, "cron/settings/searchJobs": true,
+		"unbound/settings/searchHostOverride": true, "unbound/settings/searchDomainOverride": true, "unbound/settings/searchForward": true,
+		"kea/dhcpv4/searchSubnet": true, "kea/dhcpv4/searchReservation": true, "kea/leases4/search": true, "dnsmasq/settings/searchRange": true,
+		"dnsmasq/settings/searchHost": true, "dnsmasq/leases/search": true, "system/group/search": true, "ids/settings/searchPolicy": true,
+		"trafficshaper/settings/searchPipes": true, "interfaces/vip_settings/searchItem": true, "interfaces/vlan_settings/searchItem": true,
+		"routing/settings/searchGateway": true, "routes/routes/searchroute": true,
+
+		"system/user/search": false, "trust/cert/search": false, "core/backup/providers": false, "core/hasync/get": false,
+		"wireguard/client/searchClient": false, "wireguard/server/get": false, "openvpn/instances/search": false,
+		"ipsec/pre_shared_keys/searchItem": false, "ipsec/key_pairs/get_item/x": false, "interfaces/vip_settings/getItem/x": false,
+		"firewall/alias/getItem/x": false, "acmeclient/validations/get": false, "acmeclient/actions/get": false,
+		"diagnostics/packet_capture/get": false, "dyndns/accounts/get": false, "something/new/get": false,
+	} {
+		if readAllowed(p, false) != want {
+			t.Errorf("viewer %s: %v expected", p, want)
+		}
+	}
+}
+
+func TestForViewer(t *testing.T) {
+	got := string(forViewer(json.RawMessage(`{"total":1,"rows":[{"name":"a","password":"geheim","Psk":"geheim","vhid":7}]}`)))
+	if got != `{"rows":[{"name":"a","vhid":7}],"total":1}` {
+		t.Error(got)
+	}
+	for _, same := range []string{`{"rows":[ {"name":"a"} ]}`, `[1, 2]`, `{"rows":null}`} {
+		if got := string(forViewer(json.RawMessage(same))); got != same {
+			t.Errorf("%s: %s", same, got)
+		}
 	}
 }
 

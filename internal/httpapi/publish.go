@@ -35,6 +35,9 @@ func (s *Server) GetPublishSettings(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	if !isAdmin(r) {
+		st = st.ForViewer()
+	}
 	writeJSON(w, http.StatusOK, st)
 }
 
@@ -71,6 +74,10 @@ func (s *Server) GetPublishOverview(w http.ResponseWriter, r *http.Request) {
 	o, err := s.publish.Overview(r.Context())
 	if err != nil {
 		s.internalError(w, r, err)
+		return
+	}
+	if !isAdmin(r) {
+		writeJSON(w, http.StatusOK, o.ForViewer())
 		return
 	}
 	writeJSON(w, http.StatusOK, o)
@@ -126,6 +133,11 @@ func (s *Server) GetPublishChanges(w http.ResponseWriter, r *http.Request, param
 	if err != nil {
 		s.internalError(w, r, err)
 		return
+	}
+	if !isAdmin(r) {
+		for i, c := range out {
+			out[i] = c.ForViewer()
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -191,8 +203,13 @@ func (s *Server) GetPublishTraffic(w http.ResponseWriter, r *http.Request, param
 	writeJSON(w, http.StatusOK, v)
 }
 
-// GetPublishLogins: logins en mislukte logins in Authentik (fase 39).
+// GetPublishLogins: logins en mislukte logins in Authentik (fase 39). Alleen
+// voor een beheerder: hier staat per gebruiker wanneer en waarvandaan die
+// aanmeldde.
 func (s *Server) GetPublishLogins(w http.ResponseWriter, r *http.Request, params gen.GetPublishLoginsParams) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
 	v, err := s.publish.Logins(r.Context(), windowParam(params.Window))
 	if err != nil {
 		s.publishError(w, err)
@@ -201,7 +218,12 @@ func (s *Server) GetPublishLogins(w http.ResponseWriter, r *http.Request, params
 	writeJSON(w, http.StatusOK, v)
 }
 
+// GetPublishTheme: the template with the own nginx text for the hosts, for
+// whoever edits it.
 func (s *Server) GetPublishTheme(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
 	t, err := s.publish.Theme(r.Context())
 	if err != nil {
 		s.internalError(w, r, err)

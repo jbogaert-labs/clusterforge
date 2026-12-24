@@ -65,12 +65,12 @@ func (s *Service) progress(ctx context.Context, job uuid.UUID, p Progress) {
 	}
 }
 
-// toolsFor zijn de leestools voor c: alles met ai.read, de logs alleen
-// voor een beheerder.
+// toolsFor zijn de leestools voor c: alles met ai.read, de logs en wat Admin
+// zegt alleen voor een beheerder.
 func (s *Service) toolsFor(c assistant.Caller) []ReadTool {
 	out := make([]ReadTool, 0, len(s.Tools))
 	for _, t := range s.Tools {
-		if t.Scope == ScopeRead || (t.Scope == ScopeLogs && admin(c)) {
+		if admin(c) || (t.Scope == ScopeRead && !t.Admin) {
 			out = append(out, t)
 		}
 	}
@@ -258,7 +258,13 @@ func (s *Service) runAsk(ctx context.Context, st Settings, g Gate, j Job) error 
 				if len(in) == 0 || string(in) == "null" {
 					in = json.RawMessage("{}")
 				}
-				out, err := s.RunTool(ctx, src, c, r.Tool, in)
+				// Het schema noemt alleen deze tools, maar niet elk model houdt
+				// zich eraan.
+				var out string
+				var err error = ToolError{"onbekende tool " + r.Tool}
+				if slices.ContainsFunc(tools, func(t ReadTool) bool { return t.Name == r.Tool }) {
+					out, err = s.RunTool(ctx, src, c, r.Tool, in)
+				}
 				note := ReadNote{Tool: r.Tool, Input: in, OK: err == nil}
 				if err != nil {
 					if ctx.Err() != nil {

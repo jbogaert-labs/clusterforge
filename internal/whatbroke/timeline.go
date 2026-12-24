@@ -20,6 +20,9 @@ type Scope struct {
 	// Others zijn andere onderwerpen in het logboek: een incident, een
 	// Proxmox-koppeling.
 	Others []uuid.UUID
+	// Hide zegt welke regels van het logboek wegblijven, omdat de lezer ze
+	// niet mag zien; nil als hij alles mag zien.
+	Hide func(audit.Entry) bool
 }
 
 func (s Scope) empty() bool {
@@ -69,6 +72,9 @@ func Timeline(ctx context.Context, q *store.Queries, au *audit.Service, sc Scope
 	})
 	if err != nil {
 		return nil, false, err
+	}
+	if sc.Hide != nil {
+		logged = slices.DeleteFunc(logged, sc.Hide)
 	}
 	more := next != nil || len(changes) > limit || len(warnings) > limit
 	out := make([]Entry, 0, len(logged)+len(changes)+len(warnings))

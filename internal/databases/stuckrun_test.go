@@ -180,6 +180,45 @@ func (s *Service) upgradingAny() bool {
 
 // Backlog 363: de CLI toont de clusters met MariaDB en zet de stand, met
 // via=cli in het logboek.
+// TestCheckStuckQueryText: the log, the timeline and the notifications say
+// which query hangs, without the values in it. ClusterForge gives a database
+// user a password with CREATE USER and ALTER USER, and the process list of
+// MariaDB shows those as they were sent.
+func TestCheckStuckQueryText(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	var cid uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('app', 'App', 'generic', 'test') RETURNING id`).Scan(&cid); err != nil {
+		t.Fatal(err)
+	}
+	const password = "nepwachtwoord1234"
+	id := seedNode(t, pool, "db1", &cid, protocol.StuckSince, time.Second, "", "mariadb")
+	o := synced(id, "db1", 1)
+	o.Res.Threads = []protocol.DBThread{{ID: 5, User: "root", Host: "localhost", Command: "Query", Time: 1200, State: "Waiting for backup lock",
+		Info: "CREATE USER IF NOT EXISTS 'app'@'192.0.2.%' IDENTIFIED BY '" + password + "'"}}
+	bus := &stuckBus{state: map[uuid.UUID]*protocol.DBStuckResult{id: o.Res}, host: map[uuid.UUID]string{id: "db1"}}
+	log := slog.New(slog.DiscardHandler)
+	s := NewService(pool, bus, log)
+	s.Events = events.NewWriter(store.New(pool), log)
+	if err := s.SyncAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CheckStuck(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := bus.did(); !slices.Equal(got, []string{"db1:kill"}) {
+		t.Fatalf("acties: %q", got)
+	}
+	var named, secret int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE payload::text LIKE '%CREATE USER IF NOT EXISTS%'), count(*) FILTER (WHERE payload::text LIKE '%' || $1 || '%')
+		FROM events WHERE action LIKE 'cluster.database_stuck%'`, password).Scan(&named, &secret); err != nil {
+		t.Fatal(err)
+	}
+	if named != 2 || secret != 0 {
+		t.Fatalf("%d regels noemen de query, %d met het wachtwoord", named, secret)
+	}
+}
+
 func TestSelfHealCLI(t *testing.T) {
 	pool := storetest.DB(t)
 	ctx := context.Background()

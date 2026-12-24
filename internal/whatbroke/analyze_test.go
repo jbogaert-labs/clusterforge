@@ -540,3 +540,40 @@ func TestAnalyzeFilesTogether(t *testing.T) {
 		t.Fatalf("the cause = %+v", c)
 	}
 }
+
+// TestAnalysisWithout: wat een lezer niet mag zien, staat ook niet in de
+// conclusie, en de volgende oorzaak schuift op.
+func TestAnalysisWithout(t *testing.T) {
+	a := Analysis{
+		FirstSymptom: Moment{EntryID: "e1", Ts: t0, From: t0, To: t0, Summary: "Probleem op web-01: traag"},
+		Changes:      2,
+		Causes: []Cause{
+			{EntryID: "e2", Ts: t0.Add(-time.Minute), Level: LevelLikely, Summary: "Herstel voor traag"},
+			{EntryID: "c3", Ts: t0.Add(-2 * time.Minute), Level: LevelPossible, Summary: "nginx bijgewerkt"},
+		},
+	}
+	a.Conclusion = conclusion(a)
+	if got := a.LogLines(); !slices.Equal(got, []int64{1, 2, 0}) {
+		t.Fatalf("regels: %v", got)
+	}
+	same := a
+	same.Without(map[int64]string{9: "x"})
+	if same.FirstSymptom.Summary != a.FirstSymptom.Summary || len(same.Causes) != 2 || same.Conclusion != a.Conclusion {
+		t.Fatalf("niets te verbergen: %+v", same)
+	}
+	a.Without(map[int64]string{1: "Een probleem", 2: "Een herstel"})
+	if a.FirstSymptom.Summary != "Een probleem" || !a.FirstSymptom.Ts.Equal(t0) {
+		t.Errorf("eerste symptoom: %+v", a.FirstSymptom)
+	}
+	if len(a.Causes) != 1 || a.Causes[0].EntryID != "c3" {
+		t.Errorf("oorzaken: %+v", a.Causes)
+	}
+	if strings.Contains(a.Conclusion, "traag") || !strings.Contains(a.Conclusion, "nginx") {
+		t.Errorf("conclusie: %s", a.Conclusion)
+	}
+	var none *Analysis
+	none.Without(map[int64]string{1: "x"})
+	if none.LogLines() != nil {
+		t.Error("geen analyse heeft geen regels")
+	}
+}

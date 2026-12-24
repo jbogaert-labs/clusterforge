@@ -133,6 +133,67 @@ func detailCluster(t *testing.T) *kubefake.Server {
 	return fake
 }
 
+// Wie alleen leest, ziet van Kubernetes wat de rol view ervan toont: alles
+// wat Kubernetes zelf kent, en van een geïnstalleerde soort niet wat erin
+// is ingesteld. In de values van een HelmChart staat vaak een wachtwoord.
+func TestKubernetesObjectForViewer(t *testing.T) {
+	e, c := adminClient(t)
+	fake := detailCluster(t)
+	const values = "auth:\n  wachtwoord: hunter2-kaart\n"
+	fake.Add(map[string]any{
+		"apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+		"metadata": map[string]any{
+			"name": "keycloak", "namespace": "kube-system", "annotations": map[string]any{
+				"kubectl.kubernetes.io/last-applied-configuration": `{"kind":"HelmChart","spec":{"valuesContent":"auth:\n  wachtwoord: hunter2-kaart\n"}}`,
+				"team": "web",
+			},
+		},
+		"spec":   map[string]any{"chart": "keycloak", "set": map[string]any{"admin.password": "hunter2-set"}, "valuesContent": values},
+		"status": map[string]any{"jobName": "helm-install-keycloak", "conditions": []any{map[string]any{"type": "JobCreated", "status": "True"}}},
+	})
+	var cl cluster
+	c.do("POST", "/api/v1/clusters", map[string]any{"slug": "leren", "name": "Leren", "type": "kubernetes", "environment": "lab"}, &cl)
+	var server node
+	c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "leren-server-01", "cluster_id": cl.ID, "primary_ip": "10.0.40.11"}, &server)
+	startAgentWith(t, e, c, server.ID, "a1000000000000000000000000000006", &addrs{}, func(ag *agent.Agent, root string) {
+		if err := fake.WriteKubeconfig(root); err != nil {
+			t.Fatal(err)
+		}
+	})
+	base := "/api/v1/kubernetes/clusters/" + cl.ID
+	eventually(t, "overzicht", func() bool { return c.do("GET", base, nil, nil) == http.StatusOK })
+	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)
+	v := e.client()
+	v.login("kijker", "een-lang-wachtwoord", "")
+
+	chart := base + "/object?group=helm.cattle.io&version=v1&resource=helmcharts&namespace=kube-system&name=keycloak"
+	var o kubeObject
+	if s := c.do("GET", chart, nil, &o); s != http.StatusOK || !strings.Contains(o.YAML, "wachtwoord: hunter2-kaart") || !strings.Contains(o.YAML, "hunter2-set") {
+		t.Fatalf("beheerder: %d\n%s", s, o.YAML)
+	}
+	s, _, body := v.get(chart)
+	if s != http.StatusOK || strings.Contains(body, "hunter2") {
+		t.Errorf("viewer: %d %s", s, body)
+	}
+	o = kubeObject{}
+	v.do("GET", chart, nil, &o)
+	if o.Kind != "HelmChart" || len(o.Conditions) != 1 || !strings.Contains(o.YAML, "  name: keycloak\n") || !strings.Contains(o.YAML, "    team: web\n") ||
+		!strings.Contains(o.YAML, "\nspec: (alleen voor beheerders)\n") {
+		t.Errorf("viewer: %+v\n%s", o, o.YAML)
+	}
+	// Wat Kubernetes zelf kent, blijft te lezen.
+	for ref, want := range map[string]string{
+		"version=v1&resource=configmaps&namespace=demo&name=web-config":                 "nginx.conf: server {}",
+		"group=apps&version=v1&resource=deployments&namespace=demo&name=web":            "containers:",
+		"group=networking.k8s.io&version=v1&resource=ingresses&namespace=demo&name=web": "host: web.leren.lab",
+	} {
+		o = kubeObject{}
+		if s := v.do("GET", base+"/object?"+ref, nil, &o); s != http.StatusOK || !strings.Contains(o.YAML, want) {
+			t.Errorf("viewer %s: %d\n%s", ref, s, o.YAML)
+		}
+	}
+}
+
 // Een object openen geeft zijn toestand, keten, events, YAML en logs;
 // netwerk, opslag, configuratie, gebeurtenissen en alle soorten werken.
 func TestKubernetesDetails(t *testing.T) {

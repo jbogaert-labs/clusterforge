@@ -53,7 +53,7 @@ func (s *Server) GetAttention(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention, error) {
-	items, err := s.attentionShared(ctx)
+	items, err := s.attentionFor(ctx, p)
 	if err != nil {
 		return gen.Attention{}, err
 	}

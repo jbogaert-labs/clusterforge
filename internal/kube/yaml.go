@@ -19,6 +19,10 @@ func ToYAML(body []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return encodeYAML(n)
+}
+
+func encodeYAML(n *yaml.Node) (string, error) {
 	var b strings.Builder
 	enc := yaml.NewEncoder(&b)
 	enc.SetIndent(2)

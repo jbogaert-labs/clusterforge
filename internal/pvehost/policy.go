@@ -368,9 +368,3 @@ func check(method, path string, params map[string]string) (allowed, error) {
 	}
 	return allowed{}, fmt.Errorf("ClusterForge kent %s %s niet", method, path)
 }
-
-// readDenied zegt of een kijker (geen beheerder) een pad niet mag lezen:
-// daar kunnen geheimen in staan.
-func readDenied(path string) bool {
-	return strings.HasPrefix(path, "/access") || strings.HasPrefix(path, "/cluster/acme/plugins") || strings.Contains(path, "/certificates/")
-}

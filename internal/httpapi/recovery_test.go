@@ -23,12 +23,13 @@ type userFlags struct {
 }
 
 // enableTOTP zet TOTP aan voor de ingelogde gebruiker en geeft het geheim.
+// Na een reset telt het wachtwoord hier niet.
 func enableTOTP(t *testing.T, c *client) string {
 	t.Helper()
 	var setup struct {
 		Secret string `json:"secret"`
 	}
-	if s := c.do("POST", "/api/v1/auth/totp/setup", nil, &setup); s != 200 {
+	if s := c.do("POST", "/api/v1/auth/totp/setup", map[string]string{"password": "een-lang-wachtwoord"}, &setup); s != 200 {
 		t.Fatalf("totp setup: %d", s)
 	}
 	code, _ := totp.GenerateCode(setup.Secret, time.Now())

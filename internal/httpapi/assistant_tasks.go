@@ -34,16 +34,18 @@ func (s *Server) AnalyzeIncident(w http.ResponseWriter, r *http.Request, id uuid
 // incidentAI is de analyse van de assistent bij een incident, zoals de
 // vrager hem mag zien. Een analyse met de rechten van een beheerder kan
 // beveiligingsevents en herkomst noemen; een viewer krijgt dan alleen dat
-// ze er is.
-func (s *Server) incidentAI(ctx context.Context, row store.Incident) nullable.Nullable[gen.IncidentAI] {
+// ze er is. Hetzelfde geldt voor de analyse van een ander als de vrager bij
+// de monitoring beperkt is tot hostgroepen (limited).
+func (s *Server) incidentAI(ctx context.Context, row store.Incident, limited bool) nullable.Nullable[gen.IncidentAI] {
 	if row.AiAt == nil || row.AiAnalysis == nil {
 		return nullable.NewNullNullable[gen.IncidentAI]()
 	}
 	p, _ := principalFrom(ctx)
 	admin := p.User.Role == store.UserRoleAdmin
+	own := row.AiBy != nil && *row.AiBy == p.User.ID
 	ai := gen.IncidentAI{
 		Model: row.AiModel, At: *row.AiAt, Automatic: row.AiAutomatic, CostUsd: float32(assistant.USD(row.AiCostMicrousd)),
-		Hidden: row.AiScope == "admin" && !admin, Text: nullableOf(row.AiAnalysis), By: nullable.NewNullNullable[string](),
+		Hidden: !admin && (row.AiScope == "admin" || limited && !own), Text: nullableOf(row.AiAnalysis), By: nullable.NewNullNullable[string](),
 		ConversationId: nullable.NewNullNullable[uuid.UUID](),
 	}
 	if ai.Hidden {
@@ -56,7 +58,7 @@ func (s *Server) incidentAI(ctx context.Context, row store.Incident) nullable.Nu
 	}
 	// Het gesprek opent alleen voor wie het mag zien: zijn eigen, of elk
 	// voor een admin.
-	if row.AiConversationID != nil && (admin || (row.AiBy != nil && *row.AiBy == p.User.ID)) {
+	if row.AiConversationID != nil && (admin || own) {
 		ai.ConversationId = nullable.NewNullableWithValue(*row.AiConversationID)
 	}
 	return nullable.NewNullableWithValue(ai)

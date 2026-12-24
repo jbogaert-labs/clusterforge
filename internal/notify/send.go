@@ -181,8 +181,8 @@ func Check(kind string, sec Secret) error {
 }
 
 // Target is wat de webinterface van een kanaal mag tonen: de host en
-// hoogstens het begin van het ntfy-topic (dat is het geheim), of het
-// chat-id.
+// hoogstens het begin van het ntfy-topic of van het pad van een eigen
+// webhook (dat is het geheim), of het chat-id.
 func Target(kind, raw string) string {
 	if kind == KindEmail {
 		if to, err := MailAddresses(raw); err == nil {
@@ -197,20 +197,45 @@ func Target(kind, raw string) string {
 	if err != nil {
 		return "?"
 	}
-	p := u.Path
 	switch kind {
 	case "discord", "slack", "mattermost", "teams":
-		p = ""
-	case "ntfy":
-		if len(p) > 4 {
-			p = p[:4] + "…"
-		}
+		return u.Host
+	case "ntfy", "webhook":
+		return shortPath(u.Host + u.Path)
 	}
-	return u.Host + p
+	return u.Host + u.Path
 }
 
-// Send stuurt één melding naar één kanaal. Een token komt nooit in de
-// foutmelding.
+// ShownTarget is het bewaarde Target van een kanaal. Een oudere versie
+// bewaarde bij een eigen webhook het hele pad.
+func ShownTarget(kind, target string) string {
+	if kind == "webhook" {
+		return shortPath(target)
+	}
+	return target
+}
+
+// shortPath houdt van host/pad de host en de eerste tekens van het pad.
+func shortPath(address string) string {
+	host, path, _ := strings.Cut(address, "/")
+	if r := []rune(path); len(r) > 3 && !strings.HasSuffix(path, "…") {
+		return host + "/" + string(r[:3]) + "…"
+	}
+	return address
+}
+
+// WithoutAddress is waarom een request mislukte, zonder het adres: bij veel
+// kanalen is dat het geheim.
+func WithoutAddress(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
+}
+
+// Send stuurt één melding naar één kanaal. Een token of het adres van het
+// kanaal komt nooit in de foutmelding.
 func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m Message) error {
 	u, headers, b, err := request(kind, sec, m)
 	if err != nil {
@@ -232,7 +257,7 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		msg := err.Error()
+		msg := WithoutAddress(err).Error()
 		if sec.Token != "" {
 			msg = strings.ReplaceAll(msg, sec.Token, "…")
 		}
@@ -261,7 +286,7 @@ func request(kind string, sec Secret, m Message) (string, map[string]string, []b
 	case "ntfy":
 		pu, err := url.Parse(sec.URL)
 		if err != nil {
-			return "", nil, nil, err
+			return "", nil, nil, WithoutAddress(err)
 		}
 		topic := strings.Trim(pu.Path, "/")
 		if m.Topic != "" && m.TopicHost != "" && strings.EqualFold(pu.Host, m.TopicHost) {
@@ -307,7 +332,7 @@ func request(kind string, sec Secret, m Message) (string, map[string]string, []b
 		// POST /message with the app token; priority 0-10.
 		gu, err := url.Parse(sec.URL)
 		if err != nil {
-			return "", nil, nil, err
+			return "", nil, nil, WithoutAddress(err)
 		}
 		gu.Path = strings.TrimRight(gu.Path, "/") + "/message"
 		u = gu.String()

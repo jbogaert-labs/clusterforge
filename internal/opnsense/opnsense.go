@@ -510,8 +510,8 @@ func (s *Service) ready(ctx context.Context, id uuid.UUID) (Firewall, error) {
 	return f, nil
 }
 
-// Get leest een pad van de lokale API (GET). Een kijker leest geen
-// gebruikers, sleutels of back-ups.
+// Get leest een pad van de lokale API (GET). Een kijker leest alleen wat de
+// pagina's tonen (viewerReads).
 func (s *Service) Get(ctx context.Context, id uuid.UUID, path string, admin bool) (json.RawMessage, error) {
 	if !protocol.ValidOPNsenseAPIPath(path) {
 		return nil, ValidationError{"ongeldig API-pad"}
@@ -542,7 +542,11 @@ func (s *Service) Search(ctx context.Context, id uuid.UUID, path string, params 
 	if _, ok := params["rowCount"]; !ok {
 		params["rowCount"] = "-1"
 	}
-	return s.request(ctx, id, protocol.PVERequest{Op: protocol.OPNOpPost, Path: path, Params: params}, true)
+	data, err := s.request(ctx, id, protocol.PVERequest{Op: protocol.OPNOpPost, Path: path, Params: params}, true)
+	if err != nil || admin {
+		return data, err
+	}
+	return forViewer(data), nil
 }
 
 // Configctl draait een leesactie van configctl (protocol.OPNReadActions).

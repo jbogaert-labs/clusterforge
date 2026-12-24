@@ -210,8 +210,8 @@ func (s *Service) mapByID(ctx context.Context, id uuid.UUID) (MonMap, error) {
 }
 
 // Map gives one map with the state of its elements and links, as the
-// scope sees it: hosts outside the scope show as missing, without name or
-// problems.
+// scope sees it: hosts outside the scope, and services with a limited
+// scope, show as missing, without name or problems.
 func (s *Service) Map(ctx context.Context, id uuid.UUID, sc *Scope) (MonMap, error) {
 	m, err := s.mapByID(ctx, id)
 	if err != nil {
@@ -279,8 +279,9 @@ func (s *Service) Map(ctx context.Context, id uuid.UUID, sc *Scope) (MonMap, err
 			st.Name = name
 			st.Severity, st.Problems = worst(func(p Problem) bool { return p.ClusterID != nil && *p.ClusterID == *e.Ref })
 		case "service":
+			// A service counts the problems of every host.
 			i := slices.IndexFunc(services, func(v MonService) bool { return v.ID == *e.Ref })
-			if i < 0 {
+			if i < 0 || sc.Restricted() {
 				st.Missing = true
 				break
 			}

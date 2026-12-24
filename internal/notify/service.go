@@ -400,6 +400,9 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if st.Channels == nil {
 		st.Channels = []Channel{}
 	}
+	for i, c := range st.Channels {
+		st.Channels[i].Target = ShownTarget(c.Kind, c.Target)
+	}
 	st.Status = map[string]ChannelStatus{}
 	_ = json.Unmarshal(status, &st.Status)
 	st.Available = s.Box != nil

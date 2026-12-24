@@ -55,7 +55,7 @@ func jolokiaURL(req monitor.CheckRequest) (string, error) {
 	ep = strings.ReplaceAll(ep, "{HOST.CONN}", req.Address)
 	u, err := url.Parse(ep)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", fmt.Errorf("jmx: ongeldige Jolokia-URL %q", ep)
+		return "", errors.New("jmx: ongeldige Jolokia-URL")
 	}
 	return strings.TrimRight(u.String(), "/"), nil
 }
@@ -69,7 +69,7 @@ func jolokia(ctx context.Context, req monitor.CheckRequest, body map[string]any,
 	b, _ := json.Marshal(body)
 	hr, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(b))
 	if err != nil {
-		return nil, err
+		return nil, shortNetErr(err)
 	}
 	hr.Header.Set("Content-Type", "application/json")
 	hr.Header.Set("User-Agent", "ClusterForge-monitor")

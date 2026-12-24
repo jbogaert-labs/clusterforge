@@ -239,10 +239,10 @@ func killTarget(r *protocol.DBStuckResult) (protocol.DBThread, bool) {
 // waarneming; leeg als hij niet vastzit.
 func nodeReason(t *stuckTrack, r *protocol.DBStuckResult, now time.Time) string {
 	if q, ok := longQuery(r, StuckQueryAfter, mdlWait); ok {
-		return fmt.Sprintf("query %d van %s wacht al %s op een metadata lock (%s)", q.ID, q.User, duration(q.Time), clip(q.Info, 80))
+		return fmt.Sprintf("query %d van %s wacht al %s op een metadata lock (%s)", q.ID, q.User, duration(q.Time), queryText(q.Info, 80))
 	}
 	if q, ok := longQuery(r, StuckQueryAfter, ddlByRoot); ok {
-		return fmt.Sprintf("DDL %d van root loopt al %s (%s)", q.ID, duration(q.Time), clip(q.Info, 80))
+		return fmt.Sprintf("DDL %d van root loopt al %s (%s)", q.ID, duration(q.Time), queryText(q.Info, 80))
 	}
 	if !t.queueSince.IsZero() && now.Sub(t.queueSince) >= StuckAfter {
 		return fmt.Sprintf("al %s %s met een wachtrij van %d die niet daalt", duration(secs(now.Sub(t.queueSince))), r.State, r.RecvQueue)
@@ -467,6 +467,20 @@ func duration(s int64) string {
 		return fmt.Sprintf("%d min", int(d.Minutes()))
 	}
 	return fmt.Sprintf("%d u %d min", int(d.Hours()), int(d.Minutes())%60)
+}
+
+// valueRe is where the first value in a query starts.
+var valueRe = regexp.MustCompile(`['"]|\b0[xX]`)
+
+// queryText is the start of a query, up to the first text or hex value in
+// it: enough to recognise the query. The values stay out of the log, the
+// timeline and the notifications, because a password can be one of them, as
+// in ALTER USER.
+func queryText(q string, n int) string {
+	if at := valueRe.FindStringIndex(q); at != nil {
+		q = q[:at[0]] + "…"
+	}
+	return clip(q, n)
 }
 
 func clip(s string, n int) string {

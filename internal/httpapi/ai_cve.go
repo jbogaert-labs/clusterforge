@@ -14,6 +14,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/security"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
 // De AI-CVE-check (plugin ai-diagnose): het advies per
@@ -81,7 +82,7 @@ func (s *Server) pentestFindingsAPI(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "validation", "de body is geen geldige JSON (max 8 MB)")
 		return
 	}
-	nodes, err := s.pentestNodes(r, nil)
+	nodes, err := s.pentestNodesOf(r)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -96,7 +97,7 @@ func (s *Server) pentestFindingsAPI(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	resolve := func(host string) *security.PentestTarget {
+	find := func(host string) *security.PentestTarget {
 		if a := net.ParseIP(host); a != nil {
 			return byHost[a.String()]
 		}
@@ -108,6 +109,13 @@ func (s *Server) pentestFindingsAPI(w http.ResponseWriter, r *http.Request) {
 			return byHost[host[:i]]
 		}
 		return nil
+	}
+	token, _ := r.Context().Value(dashboardTokenKey{}).(store.ApiToken)
+	resolve := func(host string) *security.PentestTarget {
+		if t := find(host); t != nil || len(token.ClusterIds) == 0 {
+			return t
+		}
+		return security.PentestOutside
 	}
 	res, err := s.security.ImportPentest(r.Context(), events.System(), in.Source, in.Findings, in.Full, resolve)
 	if err != nil {

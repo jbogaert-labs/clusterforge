@@ -62,7 +62,7 @@ func (s *Server) aiOwnTools() []aiops.ReadTool {
 				if err := assistant.Decode(raw, &struct{}{}); err != nil {
 					return nil, err
 				}
-				items, err := s.attentionShared(ctx)
+				items, err := s.attentionFor(ctx, c.Principal)
 				if err != nil {
 					return nil, err
 				}
@@ -216,6 +216,7 @@ func (s *Server) aiOwnTools() []aiops.ReadTool {
 			Description: "De acties die de AI al voorstelde en die nog op een bevestiging wachten (stel niet hetzelfde nog eens voor), " +
 				"en de laatst uitgevoerde of mislukte.",
 			Scope: aiops.ScopeRead,
+			Admin: true,
 			Run: func(ctx context.Context, c assistant.Caller, raw json.RawMessage) (any, error) {
 				if err := assistant.Decode(raw, &struct{}{}); err != nil {
 					return nil, err
@@ -479,7 +480,7 @@ func (s *Server) aiBrief(ctx context.Context, c assistant.Caller) (string, error
 		}
 		b.WriteString("\n")
 	}
-	if items, err := s.attentionShared(ctx); err == nil && len(items) > 0 {
+	if items, err := s.attentionFor(ctx, c.Principal); err == nil && len(items) > 0 {
 		var t []string
 		for _, it := range items {
 			t = append(t, fmt.Sprintf("[%s] %s", aiTone(it.Tone), clipStr(it.Title, 80)))
@@ -539,7 +540,7 @@ func (s *Server) aiSnapshotAs(ctx context.Context, c assistant.Caller) (aiops.Sn
 	}
 
 	// 1. Wat moet ik doen.
-	if items, err := s.attentionShared(ctx); err == nil {
+	if items, err := s.attentionFor(ctx, c.Principal); err == nil {
 		var lines []string
 		for _, it := range items {
 			l := fmt.Sprintf("[%s] %s: %s (pagina %s, regel-id %s", aiTone(it.Tone), it.Title, clipStr(it.Detail, 200), it.Href, it.Id)
@@ -709,7 +710,7 @@ func (s *Server) aiSnapshotAs(ctx context.Context, c assistant.Caller) (aiops.Sn
 		}
 	}
 	// 10. Recente wijzigingen.
-	add("Wijzigingen in het logboek (24 uur)", s.aiRecentChanges(ctx))
+	add("Wijzigingen in het logboek (24 uur)", s.aiRecentChanges(ctx, c))
 	// 11. Versies en plugins.
 	var vl []string
 	vl = append(vl, "ClusterForge "+s.version+", agentprotocol "+fmt.Sprint(protocol.Version))
@@ -767,7 +768,11 @@ func (s *Server) aiFailedJobs(ctx context.Context) []string {
 
 // aiRecentChanges zijn de wijzigingen van het laatste etmaal uit het
 // logboek (zonder de AI zelf).
-func (s *Server) aiRecentChanges(ctx context.Context) []string {
+func (s *Server) aiRecentChanges(ctx context.Context, c assistant.Caller) []string {
+	hide, err := s.hiddenEvents(ctx, c.Principal)
+	if err != nil {
+		return nil
+	}
 	rows, err := s.pool.Query(ctx, `SELECT ts, action, subject_type, coalesce(payload->>'title', payload->>'name', payload->>'hostname', '')
 		FROM events WHERE ts > now() - interval '24 hours' AND action NOT LIKE 'ai.%' ORDER BY id DESC LIMIT 200`)
 	if err != nil {
@@ -781,7 +786,7 @@ func (s *Server) aiRecentChanges(ctx context.Context) []string {
 		if rows.Scan(&at, &action, &subject, &what) != nil {
 			return out
 		}
-		if events.ClassOf(action, nil) != events.ClassChange {
+		if events.ClassOf(action, nil) != events.ClassChange || hide != nil && hide(action) {
 			continue
 		}
 		out = append(out, strings.TrimSpace(fmt.Sprintf("%s %s %s", fmtTime(at), action, clipStr(what, 80))))

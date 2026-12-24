@@ -104,6 +104,11 @@ func (s *Server) GetIncident(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 	inc := incs[0]
+	analyses, err := s.incidentAnalyses(ctx, []store.Incident{row})
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
 
 	// De geschiedenis: van vijf minuten voor het begin tot een minuut na het
 	// einde, over alles wat geraakt was.
@@ -125,15 +130,18 @@ func (s *Server) GetIncident(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		s.internalError(w, r, err)
 		return
 	}
-	p, _ := principalFrom(ctx)
-	if p.User.Role != store.UserRoleAdmin {
-		for i := range history {
-			history[i].IP, history[i].Session = nil, nil
-		}
+	outside, err := s.monitorOutside(ctx)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	hide := hiddenLines(r, outside)
+	if !isAdmin(r) {
+		history = logForViewer(history, hide)
 	}
 	slices.Reverse(history)
-	analysis := whatbroke.Decode(row)
-	timeline, timelineMore, err := s.incidentTimeline(ctx, row, analysis)
+	analysis := analyses[0]
+	timeline, timelineMore, err := s.incidentTimeline(ctx, row, analysis, hide)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -150,7 +158,7 @@ func (s *Server) GetIncident(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		Timeline     []whatbroke.Entry                 `json:"timeline"`
 		TimelineMore bool                              `json:"timeline_more"`
 		AI           nullable.Nullable[gen.IncidentAI] `json:"ai"`
-	}{inc, history, next != nil, stored, s.redactEntries(r, timeline), timelineMore, s.incidentAI(ctx, row)})
+	}{inc, history, next != nil, stored, s.redactEntries(r, timeline), timelineMore, s.incidentAI(ctx, row, outside != nil)})
 }
 
 func (s *Server) SetIncidentNote(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
@@ -221,6 +229,10 @@ func (s *Server) incidents(r *http.Request, rows []store.Incident) ([]gen.Incide
 	if len(rows) == 0 {
 		return out, nil
 	}
+	analyses, err := s.incidentAnalyses(r.Context(), rows)
+	if err != nil {
+		return nil, err
+	}
 	ids := make([]uuid.UUID, len(rows))
 	byID := map[uuid.UUID]*gen.Incident{}
 	for i, row := range rows {
@@ -232,7 +244,7 @@ func (s *Server) incidents(r *http.Request, rows []store.Incident) ([]gen.Incide
 			Note: row.Note, UpdatedAt: row.UpdatedAt, Subjects: []gen.IncidentSubject{},
 			Cause: nullable.NewNullNullable[gen.IncidentTopCause](),
 		}
-		if c := whatbroke.Decode(row).TopCause(); c != nil {
+		if c := analyses[i].TopCause(); c != nil {
 			out[i].Cause = nullable.NewNullableWithValue(gen.IncidentTopCause{Summary: c.Summary, Level: gen.IncidentTopCauseLevel(c.Level)})
 		}
 		byID[row.ID] = &out[i]
@@ -257,6 +269,40 @@ func (s *Server) incidents(r *http.Request, rows []store.Incident) ([]gen.Incide
 			LastStatus: sub.LastStatus, Reason: sub.Reason, Since: sub.Since, Until: nullableOf(sub.Until),
 			Present: sub.Present, App: app,
 		})
+	}
+	return out, nil
+}
+
+// incidentAnalyses zijn de opgeslagen analyses van rows, nil waar er geen is.
+// Ze lazen het hele logboek; wie bij de monitoring beperkt is tot hostgroepen,
+// krijgt ze zonder wat uit de monitoring komt.
+func (s *Server) incidentAnalyses(ctx context.Context, rows []store.Incident) ([]*whatbroke.Analysis, error) {
+	out := make([]*whatbroke.Analysis, len(rows))
+	var lines []int64
+	for i, row := range rows {
+		out[i] = whatbroke.Decode(row)
+		lines = append(lines, out[i].LogLines()...)
+	}
+	p, _ := principalFrom(ctx)
+	sc, err := s.monitorScopeOf(ctx, p)
+	if err != nil || !sc.Restricted() || len(lines) == 0 {
+		return out, err
+	}
+	found, err := s.pool.Query(ctx, `SELECT id, action FROM events WHERE id = ANY($1) AND action LIKE 'monitor.%'`, lines)
+	if err != nil {
+		return nil, err
+	}
+	hidden := map[int64]string{}
+	var id int64
+	var action string
+	if _, err := pgx.ForEachRow(found, []any{&id, &action}, func() error {
+		hidden[id] = events.Lookup(action).Label
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	for _, a := range out {
+		a.Without(hidden)
 	}
 	return out, nil
 }

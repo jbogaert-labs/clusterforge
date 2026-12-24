@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/store"
@@ -92,10 +93,16 @@ func (s *Server) GetClusterTimeline(w http.ResponseWriter, r *http.Request, id u
 }
 
 func (s *Server) writeTimeline(w http.ResponseWriter, r *http.Request, sc whatbroke.Scope, tq timelineQuery) {
-	// Met een filter op klasse eerst alles, zodat er na het filter nog
-	// genoeg regels over zijn.
+	outside, err := s.monitorOutside(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	sc.Hide = hiddenLines(r, outside)
+	// Met een filter op klasse of een beperking eerst alles, zodat er na het
+	// filter nog genoeg regels over zijn.
 	load := tq.limit
-	if tq.classes != nil {
+	if tq.classes != nil || sc.Hide != nil {
 		load = whatbroke.MaxEntries
 	}
 	entries, more, err := whatbroke.Timeline(r.Context(), s.q, s.audit, sc, tq.from, tq.to, load)
@@ -105,9 +112,9 @@ func (s *Server) writeTimeline(w http.ResponseWriter, r *http.Request, sc whatbr
 	}
 	if tq.classes != nil {
 		entries = slices.DeleteFunc(entries, func(e whatbroke.Entry) bool { return !slices.Contains(tq.classes, e.Class) })
-		if len(entries) > tq.limit {
-			entries, more = entries[len(entries)-tq.limit:], true
-		}
+	}
+	if len(entries) > tq.limit {
+		entries, more = entries[len(entries)-tq.limit:], true
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Entries []whatbroke.Entry `json:"entries"`
@@ -135,8 +142,9 @@ type incidentAnalysis struct {
 // incidentTimeline is de tijdlijn die de analyse las, met de afwijkingen in
 // de metrics erbij. De herstelacties van Zelfherstel na dat venster staan er
 // ook in, tot nu of tot een minuut na het einde, maar alleen die over het
-// incident zelf (whatbroke.RepairScope).
-func (s *Server) incidentTimeline(ctx context.Context, row store.Incident, a *whatbroke.Analysis) ([]whatbroke.Entry, bool, error) {
+// incident zelf (whatbroke.RepairScope). hide zijn de regels van het logboek
+// die de lezer niet mag zien.
+func (s *Server) incidentTimeline(ctx context.Context, row store.Incident, a *whatbroke.Analysis, hide func(audit.Entry) bool) ([]whatbroke.Entry, bool, error) {
 	subjects, err := s.q.ListIncidentSubjectsOf(ctx, []uuid.UUID{row.ID})
 	if err != nil {
 		return nil, false, err
@@ -148,6 +156,7 @@ func (s *Server) incidentTimeline(ctx context.Context, row store.Incident, a *wh
 	now := time.Now()
 	from, to := whatbroke.AnalysisWindow(row, now)
 	sc := whatbroke.ScopeFor(row.ID, whatbroke.SubjectsOf(subjects), world)
+	sc.Hide = hide
 	entries, more, err := whatbroke.Timeline(ctx, s.q, s.audit, sc, from, to, whatbroke.MaxEntries)
 	if err != nil {
 		return nil, false, err

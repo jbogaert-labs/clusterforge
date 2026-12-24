@@ -1,6 +1,7 @@
 package soc
 
 import (
+	"fmt"
 	"net/netip"
 	"strings"
 	"testing"
@@ -212,5 +213,21 @@ func TestEvaluateZabbix(t *testing.T) {
 	// De score verandert niet door Zabbix.
 	if base := evaluate(Inputs{Coverage: in.Coverage}); r.Score.Score != base.Score.Score {
 		t.Fatalf("score %d, zonder Zabbix %d", r.Score.Score, base.Score.Score)
+	}
+}
+
+// Everyone else reads that an administrator has no two-step verification,
+// not who; the overview in the cache keeps the names for administrators.
+func TestWithoutAccounts(t *testing.T) {
+	r := evaluate(Inputs{AdminsWithoutTOTP: []string{"morgan"}})
+	o := Overview{Level: r.Level, Score: r.Score, Now: r.Now}
+	if s := fmt.Sprintf("%+v", o); strings.Count(s, "morgan") != 3 {
+		t.Fatalf("level, score and point name the administrator: %s", s)
+	}
+	if s := fmt.Sprintf("%+v", o.WithoutAccounts()); strings.Contains(s, "morgan") || strings.Count(s, "Een beheerder heeft geen tweestapsverificatie") != 3 {
+		t.Fatalf("without accounts: %s", s)
+	}
+	if s := fmt.Sprintf("%+v", o); strings.Count(s, "morgan") != 3 {
+		t.Fatalf("the shared overview changed: %s", s)
 	}
 }

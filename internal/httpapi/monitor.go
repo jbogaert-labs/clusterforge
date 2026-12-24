@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Jonasz1996/clusterforge/internal/audit"
+	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/monitor"
@@ -64,11 +67,44 @@ func (s *Server) monitorAdmin(w http.ResponseWriter, r *http.Request) (events.Ac
 // administrator, the host-group limit of a read-only user otherwise.
 func (s *Server) monitorScope(r *http.Request) (*monitor.Scope, error) {
 	p, _ := principalFrom(r.Context())
-	if p.User.Role == store.UserRoleAdmin {
+	return s.monitorScopeOf(r.Context(), p)
+}
+
+// monitorScopeOf is monitorScope for a caller.
+func (s *Server) monitorScopeOf(ctx context.Context, p auth.Principal) (*monitor.Scope, error) {
+	if s.monitor == nil || p.User.Role == store.UserRoleAdmin {
 		return nil, nil
 	}
-	return s.monitor.ScopeFor(r.Context(), p.User.ID)
+	return s.monitor.ScopeFor(ctx, p.User.ID)
 }
+
+// monitorOutside says which lines of the log are about monitoring outside
+// the host-group limit of the caller; nil without a limit.
+func (s *Server) monitorOutside(ctx context.Context) (func(audit.Entry) bool, error) {
+	p, _ := principalFrom(ctx)
+	sc, err := s.monitorScopeOf(ctx, p)
+	if err != nil || !sc.Restricted() {
+		return nil, err
+	}
+	hosts, err := s.monitor.HostsIn(ctx, sc)
+	if err != nil {
+		return nil, err
+	}
+	inside := map[string]bool{}
+	for _, id := range sc.ClusterIDs {
+		inside[id.String()] = true
+	}
+	for _, h := range hosts {
+		inside[h.ID.String()] = true
+	}
+	return func(e audit.Entry) bool {
+		host, _ := e.Payload["host_id"].(string)
+		return monitorEvent(e.Action) && !inside[host] && (e.Cluster == nil || !inside[e.Cluster.ID])
+	}, nil
+}
+
+// monitorEvent reports whether an event comes from the monitoring.
+func monitorEvent(action string) bool { return strings.HasPrefix(action, "monitor.") }
 
 // monitorUnrestricted is monitorReady for views that cannot be filtered
 // by host group (logs, dashboards, services, network, noise, settings,
@@ -160,6 +196,14 @@ func maskMonitor(v any) any {
 		return x.Masked()
 	case monitor.Item:
 		return x.Masked()
+	case monitor.DiscoveryRule:
+		return x.Masked()
+	case []monitor.DiscoveryRule:
+		out := make([]monitor.DiscoveryRule, len(x))
+		for i, r := range x {
+			out[i] = r.Masked()
+		}
+		return out
 	case monitor.Device:
 		x.Host = x.Host.Masked()
 		return x
@@ -815,7 +859,16 @@ func (s *Server) GetMonitorHealth(w http.ResponseWriter, r *http.Request) {
 	if !s.monitorReady(w) {
 		return
 	}
+	sc, err := s.monitorScope(r)
+	if err != nil {
+		s.monitorError(w, r, err)
+		return
+	}
 	v, err := s.monitor.Health(r.Context())
+	if sc.Restricted() {
+		// As on /monitor/proxies: a proxy is not of one host group.
+		v.Proxies = []monitor.Proxy{}
+	}
 	s.monitorWrite(w, r, http.StatusOK, v, err)
 }
 

@@ -376,6 +376,9 @@ func serve() error {
 		return err
 	}
 	authSvc.SetMaxAge(cfg.SessionMaxAge)
+	// Whoever signed in while the database was read-only has a session in
+	// memory; it moves to the database once that can write again.
+	roMon.OnWritable(authSvc.StoreMemSessions)
 	if n, err := q.CountUsers(ctx); err == nil && n == 0 {
 		log.Warn("no users exist yet; create an admin with: clusterforge-server admin create -username <name>")
 	}

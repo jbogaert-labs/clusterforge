@@ -24,6 +24,8 @@ func (s *Server) dockerError(w http.ResponseWriter, r *http.Request, err error) 
 		writeError(w, http.StatusBadRequest, "invalid", ve.Msg)
 	case errors.Is(err, dockerhost.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
+	case errors.Is(err, dockerhost.ErrAdminOnly):
+		writeError(w, http.StatusForbidden, "forbidden", err.Error())
 	default:
 		// Een fout van de agent of van Docker is geen fout van de server.
 		s.log.Warn("Docker", "err", err)
@@ -119,7 +121,8 @@ func (s *Server) GetDockerAll(w http.ResponseWriter, r *http.Request, params gen
 			nodes = append(nodes, id)
 		}
 	}
-	res, err := s.docker.All(r.Context(), params.Path, query, nodes)
+	p, _ := principalFrom(r.Context())
+	res, err := s.docker.All(r.Context(), params.Path, query, nodes, p.User.Role == store.UserRoleAdmin)
 	if err != nil {
 		s.dockerError(w, r, err)
 		return

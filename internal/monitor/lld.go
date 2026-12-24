@@ -494,6 +494,10 @@ func (s *Service) readRule(ctx context.Context, cfg *engConfig, h *engHost, r *e
 		case len(res.Results) != 1:
 			return "", errors.New("geen antwoord voor dit item")
 		case res.Results[0].Error != "":
+			// A key an older agent does not know yet: say what helps.
+			if why := agentNA(key, res.Results[0]); why != "" {
+				return "", errors.New(why)
+			}
 			return "", errors.New(res.Results[0].Error)
 		}
 		raw = res.Results[0].Value

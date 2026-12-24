@@ -138,6 +138,11 @@ type builtinRun struct {
 	oom        []oomKill
 	oomMinutes int
 
+	// disks holds the disks per node as they were last read
+	// (builtin_disks.go).
+	disks     map[uuid.UUID][]nodeDisk
+	disksDone bool
+
 	certsDone, backupsDone bool
 	dumps                  []DBDump
 	dumpsDone              bool

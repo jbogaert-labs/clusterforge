@@ -81,6 +81,8 @@ type Service struct {
 	// autolink links the monitoring templates of a cluster template to its
 	// clusters (autolink.go).
 	autolink autolinkHook
+	// pubs gives every publication a website check (publications.go).
+	pubs publicationHook
 }
 
 // NewService makes the service; ev may be nil in tests.
@@ -786,8 +788,10 @@ func (s *Service) UpdateHost(ctx context.Context, actor events.Actor, id uuid.UU
 		return old, dbErr(err)
 	}
 	if enabled != old.Enabled {
-		// An admin chose the state: a subnet rule no longer switches it back.
+		// An admin chose the state: a subnet rule no longer switches it
+		// back, and neither does the check of a publication.
 		_, _ = s.pool.Exec(ctx, `UPDATE mon_subnet_found SET disabled_by_rule = false WHERE host_id = $1`, id)
+		_, _ = s.pool.Exec(ctx, `UPDATE mon_publication_checks SET switched_off = false WHERE host_id = $1`, id)
 	}
 	payload := map[string]any{"name": in.Name}
 	if old.Mode != in.Mode {

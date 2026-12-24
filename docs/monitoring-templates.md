@@ -35,6 +35,8 @@ A node can have more than one kind: a Proxmox Backup Server in a container is bo
 
 A new installation links these templates to their kind by itself, so every node is monitored from the start. An installation that already had the templates keeps its own links. There, **Link default templates** on *Monitoring → Hosts* adds the missing links in one step. Remove a link on the template when you want to choose yourself.
 
+One shipped template waits for you: *ClusterForge Docker-containers* follows every container of a node one by one, and is linked to nothing until you link it. See [Container monitoring](monitoring-containers.md).
+
 ## Hosts without a template
 
 ClusterForge checks nothing on a host that no template applies to.

@@ -149,6 +149,11 @@ type itemReader struct {
 	dockerOnce sync.Once
 	docker     []containerHealth
 	dockerErr  error
+	// images holds when the images of those containers were built
+	// (items_docker_container.go).
+	imagesOnce sync.Once
+	images     map[string]time.Time
+	imagesErr  error
 
 	// pools holds the storage pools of this node for the items of one
 	// request, and poolLVs the logical volumes they were read from
@@ -157,9 +162,11 @@ type itemReader struct {
 	pools    []storagePool
 	poolLVs  []thinLV
 	poolErr  error
-	// poolSets holds the datasets per ZFS pool, read once per request.
-	poolMu   sync.Mutex
-	poolSets map[string]*zfsRead
+	// poolSets holds the datasets per ZFS pool and poolStatus what zpool
+	// status says about it, each read once per request.
+	poolMu     sync.Mutex
+	poolSets   map[string]*zfsRead
+	poolStatus map[string]*zpoolRead
 
 	// gpus holds the graphics cards this node sees for the items of one
 	// request, gpuWhy what nvidia-smi said about the ones it does not list,

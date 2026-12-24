@@ -35,6 +35,8 @@ Een node kan meer dan één soort hebben: een Proxmox Backup Server in een conta
 
 Een nieuwe installatie koppelt deze templates vanzelf aan hun soort, zodat elke node van bij het begin bewaakt wordt. Een installatie die de templates al had, houdt haar eigen koppelingen. Daar voegt **Standaardtemplates koppelen** op *Monitoring → Hosts* de ontbrekende koppelingen in één stap toe. Haal een koppeling weg op de template als je zelf wilt kiezen.
 
+Eén meegeleverde template wacht op jou: *ClusterForge Docker-containers* volgt elke container van een node apart, en is nergens aan gekoppeld tot je hem koppelt. Zie [Containers bewaken](monitoring-containers.md).
+
 ## Hosts zonder template
 
 Op een host waarvoor geen enkele template geldt, controleert ClusterForge niets.

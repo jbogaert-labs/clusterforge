@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.16"
+const shippedVersion = "4.18"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -84,9 +84,10 @@ func shippedTemplates() []shippedTemplate {
 		snmpTemplate(snmp),
 		windowsTemplate(TemplateWindows),
 		etcdTemplate(),
+		containersTemplate(),
 		{
 			input: TemplateInput{Name: ln, Linked: []string{base},
-				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, opslagpools (ZFS en thin pools van LVM), grafische kaarten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
+				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, opslagpools (ZFS en thin pools van LVM) met hun fouten en hun scrub, de gezondheid van de schijven, grafische kaarten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
 				Macros: append(append([]Macro{
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}"),
 					m("{$CF.UNIT.IGNORE}", "^(systemd-.*|getty@.*|serial-getty@.*|console-getty|container-getty@.*|emergency|rescue)\\.service$", "Ingeschakelde systemd-diensten die niet hoeven te draaien (reguliere expressie)"),
@@ -211,6 +212,7 @@ func shippedTemplates() []shippedTemplate {
 							"De dienst staat aan bij het opstarten (enabled) maar draait al twee metingen na elkaar niet: gestopt, gecrasht of nooit gestart. Een dienst die zijn eigen startcontrole (ExecCondition) bewust tegenhoudt, zoals op een stand-by-node, telt niet. Hoort hij niet te draaien? Schakel hem uit (systemctl disable) of zet hem in {$CF.UNIT.IGNORE}.", "Agent meldt zich niet"),
 					}},
 				poolRule(ln),
+				diskRule(ln),
 				gpuRule(ln),
 				{Key: "cf.vrrp.discovery", Name: "Keepalived-instanties", Type: "builtin", Delay: "10m", Lifetime: "1d",
 					ItemPrototypes: []ItemInput{
@@ -264,10 +266,11 @@ func shippedTemplates() []shippedTemplate {
 					"Processen hangen in de kernel (D-toestand), meestal door netwerkopslag die niet antwoordt.", "Agent meldt zich niet"),
 				trig("Koppelpunt antwoordt niet", "min(/"+ln+"/cf.stuck[mounts],5m)>0", 3,
 					"Een NFS-, CIFS- of FUSE-koppelpunt hangt.", "Agent meldt zich niet"),
-				trig("Container is niet gezond", "min(/"+ln+"/cf.docker.health[unhealthy],5m)>0", 3,
-					"Een container draait, maar zijn eigen gezondheidscontrole (healthcheck) faalt al 5 minuten. Het item ernaast noemt de containers; het logboek van de container zegt waarom.", "Agent meldt zich niet"),
-				trig("Container blijft herstarten", "min(/"+ln+"/cf.docker.health[restarting],3m)>0 or sum(/"+ln+"/cf.docker.health[restarts],15m)>={$DOCKER.RESTARTS.MAX}", 3,
-					"Docker start een container telkens opnieuw omdat hij meteen weer stopt. Het item ernaast noemt de containers en hoe vaak; het logboek van de container zegt waarom.", "Agent meldt zich niet"),
+				// Both name the containers in the alert, with info().
+				trig("Container is niet gezond", "min(/"+ln+"/cf.docker.health[unhealthy],5m)>0 and info(/"+ln+"/cf.docker.health[unhealthy.list])", 3,
+					"Een container draait, maar zijn eigen gezondheidscontrole (healthcheck) faalt al 5 minuten. De melding noemt de containers; het logboek van de container zegt waarom.", "Agent meldt zich niet"),
+				trig("Container blijft herstarten", "(min(/"+ln+"/cf.docker.health[restarting],3m)>0 or sum(/"+ln+"/cf.docker.health[restarts],15m)>={$DOCKER.RESTARTS.MAX}) and info(/"+ln+"/cf.docker.health[restarting.list])", 3,
+					"Docker start een container telkens opnieuw omdat hij meteen weer stopt. De melding noemt de containers en hoe vaak; het logboek van de container zegt waarom.", "Agent meldt zich niet"),
 				trig("Proces gestopt wegens geheugentekort (OOM)", "last(/"+ln+"/cf.oom.kills)>0", 3,
 					"De kernel stopte in het laatste uur een proces omdat het geheugen op was: dat van de node, of dat van een container of dienst met een eigen limiet. Het item ernaast zegt welk proces. Geef meer geheugen of zoek wat groeit. Het probleem sluit een uur na de laatste keer."),
 				trig("Certificaat op de node verloopt bijna", "last(/"+ln+"/cf.certs.local.days)>=0 and last(/"+ln+"/cf.certs.local.days)<{$CERT.DAYS.CRIT}", 4, ""),

@@ -14450,5 +14450,14 @@
 "de laatste run mislukte (%s)": "the last run failed (%s)",
 "de laatste run mislukte met exitcode %d (%s)": "the last run failed with exit code %d (%s)",
 "Cronjob %s op %s mislukt": "Cron job %s on %s failed",
-"Cronjob %s op %s liep niet op tijd": "Cron job %s on %s did not run on time"
+"Cronjob %s op %s liep niet op tijd": "Cron job %s on %s did not run on time",
+"Laatste wijziging in de melding": "Last change in the notification",
+"Een melding over een probleem noemt wat er in het half uur voor het probleem veranderde op die node of in dat cluster, en het adres van het draaiboek van het cluster. Zo zie je op je telefoon meteen of er net iets uitgerold, bijgewerkt of herstart werd. ClusterForge haalt de wijzigingen uit zijn logboek (wat het zelf deed) en uit het journaal van de agent (pakketten, configuratiebestanden, diensten en herstarts, ook buiten ClusterForge om) en rangschikt ze met dezelfde analyse als bij een incident: hoogstens drie, de meest waarschijnlijke oorzaak eerst. Veranderde er niets, dan staat dat er ook. Komt de melding later dan het probleem, zoals bij een dienst die al een uur gefaald is of een volgende stap van een alarmactie, dan telt het half uur terug vanaf het begin van het probleem. Een herinnering krijgt alleen het draaiboek. De regels gaan mee naar de kanalen die je instelde, met de namen van nodes, pakketten en bestanden. Het draaiboek krijgt het adres dat bij Instellingen → Meldingen staat; zonder adres komt er geen regel met het draaiboek.": "A notification about a problem names what changed in the half hour before the problem on that node or in that cluster, and the address of the runbook of the cluster. So you see on your phone at once whether something was just deployed, updated or restarted. ClusterForge takes the changes from its event log (what it did itself) and from the journal of the agent (packages, configuration files, services and reboots, also outside ClusterForge) and ranks them with the same analysis as for an incident: at most three, the most likely cause first. When nothing changed, it says so too. When the notification comes later than the problem, as for a service that has failed for an hour or a next step of an alert action, the half hour is counted back from the start of the problem. A reminder gets the runbook only. The lines go to the channels you set up, with the names of nodes, packages and files. The runbook gets the address under Settings → Notifications; without an address there is no line with the runbook.",
+"Geen wijziging gezien in het half uur voor het probleem.": "No change seen in the half hour before the problem.",
+"Kort voor het probleem veranderd:": "Changed shortly before the problem:",
+"en 1 ander pakket": "and 1 other package",
+"en %d andere pakketten": "and %d other packages",
+"en 1 ander bestand": "and 1 other file",
+"en %d andere bestanden": "and %d other files",
+"Draaiboek": "Runbook"
 }

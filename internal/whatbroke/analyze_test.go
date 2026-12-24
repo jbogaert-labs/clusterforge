@@ -140,7 +140,7 @@ func TestAnalyzePackageUpgrade(t *testing.T) {
 		t.Fatal("geen oorzaken")
 	}
 	top := a.Causes[0]
-	if top.EntryID != upgrade.ID || top.Level != LevelLikely || top.Also != 1 || top.Hostname != "web-01" {
+	if top.EntryID != upgrade.ID || top.Level != LevelLikely || top.Also != 1 || top.Run != journal.KindPackage || top.Hostname != "web-01" {
 		t.Fatalf("eerste oorzaak = %+v", top)
 	}
 	wantReasons := []string{
@@ -258,7 +258,7 @@ func TestAnalyzeGitOpsChange(t *testing.T) {
 		t.Fatalf("de taak is één oorzaak: %+v", a.Causes)
 	}
 	top := a.Causes[0]
-	if top.EntryID != change.ID || top.Commit != sha || top.Also != 4 || top.Level != LevelLikely || top.Ts != written.Ts {
+	if top.EntryID != change.ID || top.Commit != sha || top.Also != 4 || top.Run != "job" || top.Level != LevelLikely || top.Ts != written.Ts {
 		t.Fatalf("oorzaak = %+v", top)
 	}
 	for _, want := range []string{
@@ -493,5 +493,50 @@ func TestAnalyzeTieBreak(t *testing.T) {
 	if len(a.Causes) != 2 || a.Causes[0].EntryID != web1.ID || a.Causes[0].Score != a.Causes[1].Score ||
 		!slices.Contains(a.Causes[0].Reasons, "De VM verdween uit Proxmox voordat web-01 down ging.") {
 		t.Fatalf("oorzaken = %+v", a.Causes)
+	}
+}
+
+// TestAnalyzeAtStart: for one alert the problem begins at its own moment.
+// An earlier symptom on the same node is another problem, so a change
+// between the two still counts; the analysis of an incident takes that
+// earlier symptom as the first and leaves the later change out.
+func TestAnalyzeAtStart(t *testing.T) {
+	f := newFixture()
+	earlier := f.nodeStatus(f.web1, t0.Add(-10*time.Minute), "healthy", "degraded", "nginx.service faalt")
+	restart := f.change(f.web1, t0.Add(-5*time.Minute), journal.SourceAgent,
+		journal.Entry{Kind: journal.KindService, Subject: "nginx.service", Action: "restarted"}, nil)
+	in := Input{Started: t0, World: f.world, Entries: []Entry{earlier, restart},
+		Subjects: []Subject{{Type: "node", ID: f.web1.ID, Name: "web-01", ClusterID: &f.web, Status: "down", Since: t0}}}
+
+	a := Analyze(in)
+	if a.FirstSymptom.EntryID != earlier.ID || len(a.Causes) != 0 {
+		t.Fatalf("an incident: first symptom %q, causes %+v", a.FirstSymptom.EntryID, a.Causes)
+	}
+	in.AtStart = true
+	a = Analyze(in)
+	if a.FirstSymptom.EntryID != "" || !a.FirstSymptom.Ts.Equal(t0) || !a.FirstSymptom.To.Equal(t0) {
+		t.Fatalf("one alert: the first symptom is its own start, got %+v", a.FirstSymptom)
+	}
+	if len(a.Causes) != 1 || a.Causes[0].EntryID != restart.ID || a.Causes[0].Hostname != "web-01" {
+		t.Fatalf("one alert: the change before it is a cause, got %+v", a.Causes)
+	}
+}
+
+// Files that changed within two minutes on one node are one cause, and the
+// cause says that its other lines are files.
+func TestAnalyzeFilesTogether(t *testing.T) {
+	f := newFixture()
+	first := f.change(f.web1, t0.Add(-5*time.Minute), journal.SourceAgent,
+		journal.Entry{Kind: journal.KindFile, Subject: "/etc/nginx/conf.d/web.conf", Action: "modified"}, nil)
+	second := f.change(f.web1, t0.Add(-4*time.Minute-30*time.Second), journal.SourceAgent,
+		journal.Entry{Kind: journal.KindFile, Subject: "/etc/nginx/nginx.conf", Action: "modified"}, nil)
+	a := Analyze(Input{Started: t0, World: f.world, Entries: []Entry{first, second}, AtStart: true,
+		Subjects: []Subject{{Type: "node", ID: f.web1.ID, Name: "web-01", ClusterID: &f.web, Status: "down", Since: t0}}})
+	if len(a.Causes) != 1 {
+		t.Fatalf("two files of one change are one cause, got %+v", a.Causes)
+	}
+	c := a.Causes[0]
+	if c.Also != 1 || c.Run != journal.KindFile || !slices.Contains(c.Reasons, "Samen met 1 ander bestand binnen twee minuten.") {
+		t.Fatalf("the cause = %+v", c)
 	}
 }

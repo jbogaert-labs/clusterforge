@@ -3,6 +3,7 @@ package notify
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/audit"
 )
@@ -55,7 +56,12 @@ func monitorMessage(e audit.Entry) (Message, bool) {
 			minutes = int(v)
 		}
 		m.Title = fmt.Sprintf("Nog open: %s: %s", host, name)
+		// The problem is as old as the event says, to the minute.
+		if minutes > 0 {
+			m.Since = e.Ts.Add(-time.Duration(minutes) * time.Minute)
+		}
 		if rem, _ := e.Payload["reminder"].(bool); rem {
+			m.Reminder = true
 			m.Body = fmt.Sprintf("Herinnering: het probleem (%s) op %s is na %d minuten nog niet bevestigd.", monitorSeverity[sev], host, minutes)
 		} else {
 			m.Body = fmt.Sprintf("Escalatie, stap %d: het probleem (%s) op %s is na %d minuten nog niet bevestigd.", step, monitorSeverity[sev], host, minutes)

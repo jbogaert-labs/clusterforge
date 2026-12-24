@@ -20009,6 +20009,9 @@ type MonProblem struct {
 	ResolvedAt     nullable.Nullable[time.Time]          `json:"resolved_at"`
 	Severity       int                                   `json:"severity"`
 
+	// SnoozedUntil Until then no step or reminder of an alert action goes out for the problem (the button in a notification that keeps it quiet for an hour). Null or in the past: not quiet
+	SnoozedUntil nullable.Nullable[time.Time] `json:"snoozed_until"`
+
 	// Source Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true)
 	Source string `json:"source"`
 
@@ -20159,6 +20162,8 @@ type MonProxyStats struct {
 
 // MonRemedy defines model for MonRemedy.
 type MonRemedy struct {
+	// Button The remedy may be started with a button in the notification of its problem, which works without signing in (plugin meldknoppen)
+	Button      bool               `json:"button"`
 	CommandId   openapi_types.UUID `json:"command_id"`
 	CommandName string             `json:"command_name"`
 
@@ -20185,6 +20190,8 @@ type MonRemedyMode string
 
 // MonRemedyInput defines model for MonRemedyInput.
 type MonRemedyInput struct {
+	// Button Allow starting it with a button in the notification; off when left out
+	Button      *bool                                 `json:"button,omitempty"`
 	CommandId   openapi_types.UUID                    `json:"command_id"`
 	HostId      nullable.Nullable[openapi_types.UUID] `json:"host_id,omitempty"`
 	Mode        *MonRemedyInputMode                   `json:"mode,omitempty"`
@@ -20213,6 +20220,9 @@ type MonRemedyRun struct {
 	// Snapshot Name of the snapshot taken first
 	Snapshot string             `json:"snapshot"`
 	Status   MonRemedyRunStatus `json:"status"`
+
+	// Via Where the run was started when nobody was signed in: the button of a notification, with its channel. Empty otherwise
+	Via string `json:"via"`
 }
 
 // MonRemedyRunStatus defines model for MonRemedyRun.Status.
@@ -21296,6 +21306,12 @@ type NodeRuntime struct {
 	CollectedAt nullable.Nullable[time.Time]       `json:"collected_at"`
 	Facts       nullable.Nullable[Facts]           `json:"facts"`
 	Heartbeat   nullable.Nullable[HeartbeatStatus] `json:"heartbeat"`
+}
+
+// NotifyButtonResult defines model for NotifyButtonResult.
+type NotifyButtonResult struct {
+	// Message What the button did, such as the name of the acknowledged problem
+	Message string `json:"message"`
 }
 
 // NotifyCentralProblem defines model for NotifyCentralProblem.
@@ -27299,6 +27315,9 @@ type TestNotifyCentralProblemJSONBody struct {
 	ClusterId *openapi_types.UUID `json:"cluster_id,omitempty"`
 }
 
+// PressNotifyButtonTextBody defines parameters for PressNotifyButton.
+type PressNotifyButtonTextBody = string
+
 // MuteNotifyJSONBody defines parameters for MuteNotify.
 type MuteNotifyJSONBody struct {
 	// Event The kind, such as job.failed or vip.flapping; or kind|title to mute only that title
@@ -28554,6 +28573,9 @@ type UpdateNotifyCentralJSONRequestBody = NotifyCentralSettings
 
 // TestNotifyCentralProblemJSONRequestBody defines body for TestNotifyCentralProblem for application/json ContentType.
 type TestNotifyCentralProblemJSONRequestBody TestNotifyCentralProblemJSONBody
+
+// PressNotifyButtonTextRequestBody defines body for PressNotifyButton for text/plain ContentType.
+type PressNotifyButtonTextRequestBody = PressNotifyButtonTextBody
 
 // MuteNotifyJSONRequestBody defines body for MuteNotify for application/json ContentType.
 type MuteNotifyJSONRequestBody MuteNotifyJSONBody
@@ -30801,6 +30823,9 @@ type ServerInterface interface {
 	// TestNotifyCentralProblem Send a test problem (priority 3) to the channel of a cluster; closing it sends Resolved with the same ID (admin, plugin centrale-meldingen)
 	// (POST /notify-central/test-problem)
 	TestNotifyCentralProblem(w http.ResponseWriter, r *http.Request)
+	// PressNotifyButton A button in a notification was pressed (without a session, plugin meldknoppen)
+	// (POST /notify/button)
+	PressNotifyButton(w http.ResponseWriter, r *http.Request)
 	// MuteNotify Mute a kind of notification or turn it back on (admin)
 	// (POST /notify/mute)
 	MuteNotify(w http.ResponseWriter, r *http.Request)
@@ -35442,6 +35467,12 @@ func (_ Unimplemented) TestNotifyCentralMail(w http.ResponseWriter, r *http.Requ
 // TestNotifyCentralProblem Send a test problem (priority 3) to the channel of a cluster; closing it sends Resolved with the same ID (admin, plugin centrale-meldingen)
 // (POST /notify-central/test-problem)
 func (_ Unimplemented) TestNotifyCentralProblem(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PressNotifyButton A button in a notification was pressed (without a session, plugin meldknoppen)
+// (POST /notify/button)
+func (_ Unimplemented) PressNotifyButton(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -53616,6 +53647,20 @@ func (siw *ServerInterfaceWrapper) TestNotifyCentralProblem(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// PressNotifyButton operation middleware
+func (siw *ServerInterfaceWrapper) PressNotifyButton(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PressNotifyButton(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MuteNotify operation middleware
 func (siw *ServerInterfaceWrapper) MuteNotify(w http.ResponseWriter, r *http.Request) {
 
@@ -61963,6 +62008,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/notify/mute", wrapper.MuteNotify)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notify/button", wrapper.PressNotifyButton)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/crowdsec/notify", wrapper.UpdateCrowdSecNotify)

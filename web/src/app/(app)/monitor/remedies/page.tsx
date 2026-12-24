@@ -32,6 +32,7 @@ import {
   useMonTemplate,
   useMonTemplates,
 } from "@/lib/monitor";
+import { usePluginOn } from "@/lib/plugins";
 import { tr } from "@/lib/tr";
 import { useCommands } from "@/lib/updates";
 
@@ -119,6 +120,11 @@ export default function MonitorRemediesPage() {
                           <Badge tone="slate">
                             {tr("p.monitor.remedy_confirm")}
                           </Badge>
+                        )}
+                        {r.button && (
+                          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            {tr("p.monitor.remedy_button_on")}
+                          </div>
                         )}
                         {r.paused_at && (
                           <div className="mt-1 text-xs text-red-600 dark:text-red-400">
@@ -220,6 +226,11 @@ export default function MonitorRemediesPage() {
                             {tr("p.monitor.remedy_auto")}
                           </div>
                         )}
+                        {x.via && (
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                            {x.via}
+                          </div>
+                        )}
                       </td>
                       <td className={tdClass}>{x.problem_name || "—"}</td>
                       <td className={tdClass}>{x.host_name || "—"}</td>
@@ -287,6 +298,11 @@ function RemedyForm({
     remedy?.mode ?? "confirm",
   );
   const [snapshot, setSnapshot] = useState(remedy?.snapshot ?? true);
+  // The button in a notification (plugin meldknoppen) works without
+  // signing in, so it is a choice per remedy. Shown while the plugin is
+  // on, and for a remedy that has it, so it can be turned off.
+  const buttonsOn = usePluginOn("meldknoppen");
+  const [button, setButton] = useState(remedy?.button ?? false);
   const m = useMonMutation((b: MonRemedyInput) =>
     remedy ? monApi.updateRemedy(remedy.id, b) : monApi.createRemedy(b),
   );
@@ -303,6 +319,7 @@ function RemedyForm({
         command_id: command,
         mode,
         snapshot,
+        button,
       },
       { onSuccess: onClose },
     );
@@ -393,6 +410,22 @@ function RemedyForm({
           />
           {tr("p.monitor.remedy_snapshot")}
         </label>
+        {(buttonsOn || button) && (
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={button}
+              onChange={(e) => setButton(e.target.checked)}
+            />
+            <span>
+              {tr("p.monitor.remedy_button")}
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
+                {tr("p.monitor.remedy_button_hint")}
+              </span>
+            </span>
+          </label>
+        )}
         {m.error && <Alert>{m.error.message}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>

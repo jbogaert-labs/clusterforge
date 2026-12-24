@@ -524,7 +524,8 @@ func (s *Service) escalate(ctx context.Context, now time.Time) error {
 		p.host_id, coalesce(h.name, c.name, $1), p.cluster_id, p.source, p.source_key
 		FROM mon_action_runs r JOIN mon_problems p ON p.id = r.problem_id
 		LEFT JOIN mon_hosts h ON h.id = p.host_id LEFT JOIN clusters c ON c.id = p.cluster_id
-		WHERE p.resolved_at IS NULL AND p.acknowledged_at IS NULL AND p.suppressed = ''`, ownName)
+		WHERE p.resolved_at IS NULL AND p.acknowledged_at IS NULL AND p.suppressed = ''
+			AND (p.snoozed_until IS NULL OR p.snoozed_until <= $2)`, ownName, now)
 	if err != nil {
 		return err
 	}

@@ -33,6 +33,7 @@ De rem op inloggen telt mislukte pogingen per gebruikersnaam en adres samen: 10 
 - Elk account meldt zich aan met een wachtwoord en kan (beheerders: moeten) tweestapsverificatie gebruiken. Single sign-on via OIDC is een toevoeging; de lokale login blijft werken.
 - `.env` bevat het databasewachtwoord en `CF_MASTER_KEY`, die opgeslagen geheimen versleutelt: Proxmox- en Git-tokens, de sleutel van de agentverbinding (NATS), de CA van het sender-protocol en de wachtwoorden en SNMP-geheimen van de monitoring. Zonder die sleutel start ClusterForge niet op die database. De scripts maken het bestand alleen leesbaar voor de eigenaar. Bewaar een kopie buiten de machine, maar nooit in een onversleutelde back-up die je netwerk verlaat.
 - Agents zijn ondertekend (minisign) en vastgepind op een versie; de server weigert te oude agents. Zie [Agents](agents.nl.md).
+- Met de plugin *Knoppen in de melding* aan draagt een melding op ntfy knoppen die werken zonder aanmelden. Elke knop heeft een ondertekende sleutel voor één actie op één probleem, goed voor één keer binnen 24 uur. Wie de melding kan lezen, kan de knop gebruiken: neem dus een topic dat alleen jij kunt lezen. Zie [Knoppen in de melding](monitoring-buttons.nl.md).
 
 ## Monitoringproxy's
 

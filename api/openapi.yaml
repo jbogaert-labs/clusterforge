@@ -12178,6 +12178,33 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /notify/button:
+    post:
+      operationId: pressNotifyButton
+      summary: A button in a notification was pressed (without a session, plugin meldknoppen)
+      description: |
+        The body is the key of the button, as ClusterForge put it in the notification on ntfy. It names one
+        action on one problem of the monitoring (acknowledge it, keep its reminders quiet for an hour, or
+        start its remedy), is signed by the server, works once and expires 24 hours after the notification.
+        A button that was pressed before, or whose problem is over, answers 200 and does nothing. 409 when
+        the action cannot be done now, such as a remedy while another one runs in the cluster.
+      security: []
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: { type: string, maxLength: 1024 }
+      responses:
+        "200":
+          description: Done, or nothing left to do
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotifyButtonResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "410": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /crowdsec/notify:
     put:
       operationId: updateCrowdSecNotify
@@ -26283,6 +26310,11 @@ components:
           additionalProperties: { type: integer }
         sources: { type: array, items: { $ref: "#/components/schemas/NotifyNoiseSource" }, description: "The kinds, loudest first" }
         muted: { type: array, items: { $ref: "#/components/schemas/NotifyNoiseSource" } }
+    NotifyButtonResult:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, description: "What the button did, such as the name of the acknowledged problem" }
     NotifyNoiseSource:
       type: object
       required: [event, label, total, sent, bundled, held, critical, level, muted, mutable, example, last]
@@ -28755,7 +28787,7 @@ components:
         periods: { type: array, minItems: 1, maxItems: 20, items: { $ref: "#/components/schemas/MonMaintenancePeriod" } }
     MonRemedy:
       type: object
-      required: [id, template_id, host_id, owner, trigger_name, command_id, command_name, mode, snapshot, failures, paused_at, paused_reason, runs, last_run_at, last_status]
+      required: [id, template_id, host_id, owner, trigger_name, command_id, command_name, mode, snapshot, button, failures, paused_at, paused_reason, runs, last_run_at, last_status]
       properties:
         id: { type: string, format: uuid }
         template_id: { type: string, format: uuid, nullable: true }
@@ -28766,6 +28798,7 @@ components:
         command_name: { type: string }
         mode: { type: string, enum: [confirm, auto] }
         snapshot: { type: boolean }
+        button: { type: boolean, description: "The remedy may be started with a button in the notification of its problem, which works without signing in (plugin meldknoppen)" }
         failures: { type: integer, description: Failed runs in a row }
         paused_at: { type: string, format: date-time, nullable: true }
         paused_reason: { type: string }
@@ -28782,9 +28815,10 @@ components:
         command_id: { type: string, format: uuid }
         mode: { type: string, enum: [confirm, auto] }
         snapshot: { type: boolean }
+        button: { type: boolean, description: "Allow starting it with a button in the notification; off when left out" }
     MonRemedyRun:
       type: object
-      required: [id, remedy_id, problem_id, problem_name, host_name, job_id, command, auto, status, reason, snapshot, created_at, finished_at]
+      required: [id, remedy_id, problem_id, problem_name, host_name, job_id, command, auto, status, reason, snapshot, via, created_at, finished_at]
       properties:
         id: { type: string, format: uuid }
         remedy_id: { type: string, format: uuid, nullable: true }
@@ -28797,6 +28831,7 @@ components:
         status: { type: string, enum: [running, ok, failed, skipped] }
         reason: { type: string }
         snapshot: { type: string, description: Name of the snapshot taken first }
+        via: { type: string, description: "Where the run was started when nobody was signed in: the button of a notification, with its channel. Empty otherwise" }
         created_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time, nullable: true }
     MonGraphPoint:
@@ -29153,7 +29188,7 @@ components:
         avg_minutes: { type: number }
     MonProblem:
       type: object
-      required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, acknowledged_by, suppressed, last_value, manual_close, comments, tags, source]
+      required: [id, trigger_id, host_id, host_name, cluster_id, cluster_name, name, severity, opened_at, resolved_at, acknowledged_at, acknowledged_by, suppressed, last_value, manual_close, comments, tags, source, snoozed_until]
       properties:
         id: { type: string, format: uuid }
         trigger_id: { type: string, format: uuid, nullable: true }
@@ -29173,6 +29208,7 @@ components:
         tags: { type: array, items: { $ref: "#/components/schemas/MonTag" }, description: Tags of the host with role, cluster and environment }
         last_value: { type: string }
         source: { type: string, description: "Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true)" }
+        snoozed_until: { type: string, format: date-time, nullable: true, description: "Until then no step or reminder of an alert action goes out for the problem (the button in a notification that keeps it quiet for an hour). Null or in the past: not quiet" }
     SeaweedFsckStarted:
       type: object
       required: [id]

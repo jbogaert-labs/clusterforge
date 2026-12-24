@@ -47,6 +47,9 @@ var publicRoutes = map[string]bool{
 	"POST /api/v1/auth/recovery":     true,
 	"POST /api/v1/agents/enroll":     true,
 	"POST /api/v1/agents/claim":      true,
+	// A button in a notification: the phone has no session, the key of
+	// the button is the permission (plugin meldknoppen).
+	"POST /api/v1/notify/button": true,
 }
 
 // requireSession laat alleen requests met een geldige sessie door en eist

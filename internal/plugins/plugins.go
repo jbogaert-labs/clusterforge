@@ -209,6 +209,10 @@ var Catalog = []Plugin{
 	// in the list of the monitoring too (internal/kernproblemen).
 	{Key: "kernproblemen", Experimental: true, Name: "Eén probleemlijst", Description: "Wat ClusterForge zelf meldt (een dienst of cluster plat, split-brain, een systemd-dienst die een uur gefaald is, een schijffout, een VIP dat van buiten niet antwoordt, een replica die niet repliceert) staat ook als probleem bij Monitoring → Problemen, op de host of het cluster waar het over gaat. Zo is er één lijst, telt het mee in de SLA van een dienst en volgen de latere stappen van de alarmacties: een escalatie na een tijd en een herinnering tot iemand het bevestigt. De eerste melding en het bericht dat het voorbij is stuurt ClusterForge zoals altijd zelf: niets komt dubbel en niets valt weg.",
 		Default: false, Requires: []string{"clusterforge-monitoring"}},
+	// Buttons in the notification: acknowledge a problem, keep it quiet
+	// for an hour or start its remedy from the phone (internal/meldknoppen).
+	{Key: "meldknoppen", Experimental: true, Name: "Knoppen in de melding", Description: "Een melding van de monitoring op ntfy krijgt knoppen: Bevestigen, 1 uur stil en, voor een herstel waar je dat toeliet, Herstellen. Zo handel je een probleem af vanop je telefoon, zonder in te loggen. Een knop doet alleen die ene actie op dat ene probleem, werkt één keer en hoogstens 24 uur. Wie de melding kan lezen, kan de knop gebruiken: gebruik een ntfy-server en een topic die alleen jij leest. Vul bij Instellingen → Meldingen het adres in waarop je telefoon ClusterForge bereikt; zonder adres komen er geen knoppen. Met de plugin Eén probleemlijst aan krijgen ook de meldingen van ClusterForge zelf de knoppen.",
+		Default: false, Requires: []string{"clusterforge-monitoring"}, API: []string{"/notify/button"}},
 }
 
 // LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.

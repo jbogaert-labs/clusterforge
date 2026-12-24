@@ -73,15 +73,19 @@ func (s *Service) SetRemedies(r *jobs.Runner, bus noderun.Bus, snap SnapshotFunc
 // Remedy links a trigger (by name, in a template or on a host) to a saved
 // command.
 type Remedy struct {
-	ID           uuid.UUID  `json:"id"`
-	TemplateID   *uuid.UUID `json:"template_id"`
-	HostID       *uuid.UUID `json:"host_id"`
-	Owner        string     `json:"owner"`
-	TriggerName  string     `json:"trigger_name"`
-	CommandID    uuid.UUID  `json:"command_id"`
-	CommandName  string     `json:"command_name"`
-	Mode         string     `json:"mode"`
-	Snapshot     bool       `json:"snapshot"`
+	ID          uuid.UUID  `json:"id"`
+	TemplateID  *uuid.UUID `json:"template_id"`
+	HostID      *uuid.UUID `json:"host_id"`
+	Owner       string     `json:"owner"`
+	TriggerName string     `json:"trigger_name"`
+	CommandID   uuid.UUID  `json:"command_id"`
+	CommandName string     `json:"command_name"`
+	Mode        string     `json:"mode"`
+	Snapshot    bool       `json:"snapshot"`
+	// Button: the remedy may be started with a button in the notification
+	// of its problem (plugin meldknoppen). That works without signing in,
+	// so an administrator turns it on per remedy.
+	Button       bool       `json:"button"`
 	Failures     int        `json:"failures"`
 	PausedAt     *time.Time `json:"paused_at"`
 	PausedReason string     `json:"paused_reason"`
@@ -98,6 +102,7 @@ type RemedyInput struct {
 	CommandID   uuid.UUID  `json:"command_id"`
 	Mode        string     `json:"mode"`
 	Snapshot    *bool      `json:"snapshot"`
+	Button      *bool      `json:"button"`
 }
 
 // RemedyRun is one run, also one a guardrail stopped.
@@ -113,12 +118,15 @@ type RemedyRun struct {
 	Status      string     `json:"status"`
 	Reason      string     `json:"reason"`
 	Snapshot    string     `json:"snapshot"`
-	CreatedAt   time.Time  `json:"created_at"`
-	FinishedAt  *time.Time `json:"finished_at"`
+	// Via says where the run was started when nobody was signed in: the
+	// button of a notification, with its channel. Empty otherwise.
+	Via        string     `json:"via"`
+	CreatedAt  time.Time  `json:"created_at"`
+	FinishedAt *time.Time `json:"finished_at"`
 }
 
 const remedySelect = `SELECT r.id, r.template_id, r.host_id, coalesce(t.name, h.name, ''), r.trigger_name, r.command_id, c.name,
-	r.mode, r.snapshot, r.failures, r.paused_at, r.paused_reason,
+	r.mode, r.snapshot, r.button, r.failures, r.paused_at, r.paused_reason,
 	(SELECT count(*) FROM mon_remedy_runs x WHERE x.remedy_id = r.id AND x.status <> 'skipped'),
 	(SELECT max(x.created_at) FROM mon_remedy_runs x WHERE x.remedy_id = r.id),
 	coalesce((SELECT x.status FROM mon_remedy_runs x WHERE x.remedy_id = r.id ORDER BY x.created_at DESC LIMIT 1), '')
@@ -130,7 +138,7 @@ const remedySelect = `SELECT r.id, r.template_id, r.host_id, coalesce(t.name, h.
 func scanRemedy(row pgx.Row) (Remedy, error) {
 	var r Remedy
 	err := row.Scan(&r.ID, &r.TemplateID, &r.HostID, &r.Owner, &r.TriggerName, &r.CommandID, &r.CommandName,
-		&r.Mode, &r.Snapshot, &r.Failures, &r.PausedAt, &r.PausedReason, &r.Runs, &r.LastRunAt, &r.LastStatus)
+		&r.Mode, &r.Snapshot, &r.Button, &r.Failures, &r.PausedAt, &r.PausedReason, &r.Runs, &r.LastRunAt, &r.LastStatus)
 	return r, err
 }
 
@@ -174,6 +182,7 @@ func (s *Service) SaveRemedy(ctx context.Context, actor events.Actor, id *uuid.U
 		return Remedy{}, invalid("kies een template of een host")
 	}
 	snap := in.Snapshot == nil || *in.Snapshot
+	button := in.Button != nil && *in.Button
 	var scope string
 	err := s.pool.QueryRow(ctx, `SELECT scope FROM mon_triggers WHERE name = $1
 		AND (template_id = $2 OR host_id = $3)`, in.TriggerName, in.TemplateID, in.HostID).Scan(&scope)
@@ -194,13 +203,13 @@ func (s *Service) SaveRemedy(ctx context.Context, actor events.Actor, id *uuid.U
 	}
 	var rid uuid.UUID
 	if id == nil {
-		err = s.pool.QueryRow(ctx, `INSERT INTO mon_remedies (template_id, host_id, trigger_name, command_id, mode, snapshot)
-			VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, in.TemplateID, in.HostID, in.TriggerName, in.CommandID, in.Mode, snap).Scan(&rid)
+		err = s.pool.QueryRow(ctx, `INSERT INTO mon_remedies (template_id, host_id, trigger_name, command_id, mode, snapshot, button)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, in.TemplateID, in.HostID, in.TriggerName, in.CommandID, in.Mode, snap, button).Scan(&rid)
 	} else {
 		rid = *id
 		var tag int64
 		ct, e := s.pool.Exec(ctx, `UPDATE mon_remedies SET template_id = $2, host_id = $3, trigger_name = $4, command_id = $5,
-			mode = $6, snapshot = $7, updated_at = now() WHERE id = $1`, rid, in.TemplateID, in.HostID, in.TriggerName, in.CommandID, in.Mode, snap)
+			mode = $6, snapshot = $7, button = $8, updated_at = now() WHERE id = $1`, rid, in.TemplateID, in.HostID, in.TriggerName, in.CommandID, in.Mode, snap, button)
 		err = e
 		if e == nil {
 			tag = ct.RowsAffected()
@@ -213,7 +222,7 @@ func (s *Service) SaveRemedy(ctx context.Context, actor events.Actor, id *uuid.U
 		return Remedy{}, dbErr(err)
 	}
 	s.audit(ctx, actor, "mon_remedy", rid, EventRemedySaved, map[string]any{
-		"trigger": in.TriggerName, "command": cmdName, "mode": in.Mode, "snapshot": snap})
+		"trigger": in.TriggerName, "command": cmdName, "mode": in.Mode, "snapshot": snap, "button": button})
 	return s.remedy(ctx, rid)
 }
 
@@ -252,7 +261,7 @@ func (s *Service) RemedyRuns(ctx context.Context, limit int) ([]RemedyRun, error
 		limit = 100
 	}
 	rows, err := s.pool.Query(ctx, `SELECT x.id, x.remedy_id, x.problem_id, coalesce(p.name, ''), coalesce(h.name, ''), x.job_id, x.command,
-		x.auto, x.status, x.reason, x.snapshot, x.created_at, x.finished_at
+		x.auto, x.status, x.reason, x.snapshot, x.via, x.created_at, x.finished_at
 		FROM mon_remedy_runs x LEFT JOIN mon_problems p ON p.id = x.problem_id LEFT JOIN mon_hosts h ON h.id = x.host_id
 		ORDER BY x.created_at DESC LIMIT $1`, limit)
 	if err != nil {
@@ -263,7 +272,7 @@ func (s *Service) RemedyRuns(ctx context.Context, limit int) ([]RemedyRun, error
 	for rows.Next() {
 		var r RemedyRun
 		if err := rows.Scan(&r.ID, &r.RemedyID, &r.ProblemID, &r.ProblemName, &r.HostName, &r.JobID, &r.Command,
-			&r.Auto, &r.Status, &r.Reason, &r.Snapshot, &r.CreatedAt, &r.FinishedAt); err != nil {
+			&r.Auto, &r.Status, &r.Reason, &r.Snapshot, &r.Via, &r.CreatedAt, &r.FinishedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -428,6 +437,20 @@ func (e *RemedyBusyError) Error() string { return e.Msg }
 
 // StartRemedy runs the remedy of a problem after a click.
 func (s *Service) StartRemedy(ctx context.Context, actor events.Actor, user *uuid.UUID, problem uuid.UUID, withoutSnapshot bool) (RemedyRun, error) {
+	return s.startRemedy(ctx, actor, user, problem, withoutSnapshot, "")
+}
+
+// StartRemedyByButton runs the remedy of a problem after a press on its
+// button in a notification. The press comes without a session, so the
+// remedy must allow it (Remedy.Button). The snapshot follows the remedy.
+// by says where the button was; it is kept with the run.
+func (s *Service) StartRemedyByButton(ctx context.Context, problem uuid.UUID, by string) (RemedyRun, error) {
+	return s.startRemedy(ctx, events.System(), nil, problem, false, by)
+}
+
+// startRemedy starts the remedy of a problem by hand; button is set for a
+// press on a button in a notification and says where that button was.
+func (s *Service) startRemedy(ctx context.Context, actor events.Actor, user *uuid.UUID, problem uuid.UUID, withoutSnapshot bool, button string) (RemedyRun, error) {
 	ts, err := s.scanTargets(ctx, `WHERE p.id = $1`, problem)
 	if err != nil {
 		return RemedyRun{}, err
@@ -436,6 +459,9 @@ func (s *Service) StartRemedy(ctx context.Context, actor events.Actor, user *uui
 		return RemedyRun{}, ErrNotFound
 	}
 	t := ts[0]
+	if button != "" && !t.remedy.Button {
+		return RemedyRun{}, &RemedyBusyError{"dit herstel mag niet vanuit een melding gestart worden"}
+	}
 	if t.resolved {
 		return RemedyRun{}, &RemedyBusyError{"dit probleem is al opgelost"}
 	}
@@ -444,7 +470,9 @@ func (s *Service) StartRemedy(ctx context.Context, actor events.Actor, user *uui
 	} else if busy != "" {
 		return RemedyRun{}, &RemedyBusyError{busy}
 	}
-	return s.enqueueRemedy(ctx, actor, user, t, false, t.remedy.Snapshot && !withoutSnapshot)
+	// Nobody was signed in after a press on a button: the run keeps where
+	// it came from.
+	return s.enqueueRemedy(ctx, actor, user, t, false, t.remedy.Snapshot && !withoutSnapshot, button)
 }
 
 // clusterRemedyBusy says why no remedy may start on the node now: one runs
@@ -488,9 +516,11 @@ type remedyParams struct {
 	Timeout   int        `json:"timeout_seconds"`
 	Snapshot  bool       `json:"snapshot"`
 	Auto      bool       `json:"auto"`
+	// Via: started with a button in a notification; where that button was.
+	Via string `json:"via,omitempty"`
 }
 
-func (s *Service) enqueueRemedy(ctx context.Context, actor events.Actor, user *uuid.UUID, t remedyTarget, auto, snapshot bool) (RemedyRun, error) {
+func (s *Service) enqueueRemedy(ctx context.Context, actor events.Actor, user *uuid.UUID, t remedyTarget, auto, snapshot bool, via string) (RemedyRun, error) {
 	if s.jobs == nil || s.nodeRun == nil {
 		return RemedyRun{}, errors.New("herstel is hier niet beschikbaar")
 	}
@@ -498,7 +528,7 @@ func (s *Service) enqueueRemedy(ctx context.Context, actor events.Actor, user *u
 		return RemedyRun{}, &RemedyBusyError{"ClusterForge kan hier geen snapshot nemen; kies zonder snapshot"}
 	}
 	p := remedyParams{RunID: uuid.New(), RemedyID: t.remedy.ID, ProblemID: t.problem, Problem: t.name, NodeID: *t.node,
-		ClusterID: t.cluster, Hostname: t.hostName, Snapshot: snapshot, Auto: auto}
+		ClusterID: t.cluster, Hostname: t.hostName, Snapshot: snapshot, Auto: auto, Via: via}
 	err := s.pool.QueryRow(ctx, `SELECT name, revision, script, run_as, timeout_seconds FROM commands WHERE id = $1`, t.remedy.CommandID).
 		Scan(&p.Command, &p.Revision, &p.Script, &p.RunAs, &p.Timeout)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -521,9 +551,9 @@ func (s *Service) enqueueRemedy(ctx context.Context, actor events.Actor, user *u
 		if err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `INSERT INTO mon_remedy_runs (id, remedy_id, problem_id, host_id, node_id, cluster_id, job_id, command, auto, status, requested_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'running', $10) RETURNING id, created_at`,
-			p.RunID, t.remedy.ID, t.problem, t.host, t.node, t.cluster, j.ID, p.Command, auto, user).Scan(&run.ID, &run.CreatedAt)
+		return tx.QueryRow(ctx, `INSERT INTO mon_remedy_runs (id, remedy_id, problem_id, host_id, node_id, cluster_id, job_id, command, auto, status, requested_by, via)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'running', $10, $11) RETURNING id, created_at`,
+			p.RunID, t.remedy.ID, t.problem, t.host, t.node, t.cluster, j.ID, p.Command, auto, user, via).Scan(&run.ID, &run.CreatedAt)
 	})
 	var busy jobs.BusyError
 	if errors.As(err, &busy) {
@@ -534,7 +564,7 @@ func (s *Service) enqueueRemedy(ctx context.Context, actor events.Actor, user *u
 	}
 	s.jobs.Kick()
 	run.RemedyID, run.ProblemID, run.ProblemName, run.HostName = &t.remedy.ID, &t.problem, t.name, t.hostName
-	run.Command, run.Auto, run.Status = p.Command, auto, "running"
+	run.Command, run.Auto, run.Status, run.Via = p.Command, auto, "running", via
 	return run, nil
 }
 
@@ -608,7 +638,7 @@ func (s *Service) AutoRemedies(ctx context.Context, now time.Time) error {
 		if busy != "" {
 			continue
 		}
-		_, err = s.enqueueRemedy(ctx, events.System(), nil, t, true, t.remedy.Snapshot)
+		_, err = s.enqueueRemedy(ctx, events.System(), nil, t, true, t.remedy.Snapshot, "")
 		var rb *RemedyBusyError
 		if errors.As(err, &rb) {
 			// The cluster is busy with another task: next round.
@@ -693,9 +723,13 @@ func (s *Service) remedyJob(ctx context.Context, j *jobs.Job) error {
 			WHERE id = $1`, p.RemedyID, RemedyMaxFailures, fmt.Sprintf("%d keer na elkaar mislukt", RemedyMaxFailures))
 	}
 	if s.ev != nil {
+		payload := map[string]any{"problem": p.Problem, "command": p.Command, "revision": p.Revision,
+			"hostname": p.Hostname, "result": status, "error": reason, "auto": p.Auto, "snapshot": snapName, "job_id": j.ID.String()}
+		if p.Via != "" {
+			payload["via"] = p.Via
+		}
 		_ = s.ev.Write(bg, nil, events.Event{Actor: actor, SubjectType: "node", SubjectID: p.NodeID.String(), ClusterID: p.ClusterID,
-			Action: EventRemedyRan, Payload: map[string]any{"problem": p.Problem, "command": p.Command, "revision": p.Revision,
-				"hostname": p.Hostname, "result": status, "error": reason, "auto": p.Auto, "snapshot": snapName, "job_id": j.ID.String()}})
+			Action: EventRemedyRan, Payload: payload})
 	}
 	return err
 }

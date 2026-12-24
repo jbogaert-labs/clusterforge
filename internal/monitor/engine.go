@@ -526,6 +526,10 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	if err := s.autolinkStep(ctx, now); err != nil && ctx.Err() == nil {
 		s.log.Warn("monitoring: linking templates to clusters failed", "err", err)
 	}
+	// The same for the website check of a new publication.
+	if err := s.publicationStep(ctx, now); err != nil && ctx.Err() == nil {
+		s.log.Warn("monitoring: keeping the website checks of the publications failed", "err", err)
+	}
 	cfg, err := s.loadConfig(ctx)
 	if err != nil {
 		return err

@@ -616,6 +616,13 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			return fmt.Sprintf("Subnetregel %s zette host %s (%s) weer aan: het adres antwoordt opnieuw", str(p, "rule"), str(p, "name"), str(p, "ip"))
 		}
 		return fmt.Sprintf("Subnetregel %s zette host %s (%s) uit: %s dagen geen antwoord", str(p, "rule"), str(p, "name"), str(p, "ip"), num(p["days"]))
+	case "monitor.site_check_added":
+		return fmt.Sprintf("Websitecheck voor de publicatie %s toegevoegd als host %s", str(p, "domain"), str(p, "name"))
+	case "monitor.site_check_switched":
+		if b, _ := p["enabled"].(bool); b {
+			return fmt.Sprintf("Websitecheck %s weer aangezet: de publicatie %s is terug", str(p, "name"), str(p, "domain"))
+		}
+		return fmt.Sprintf("Websitecheck %s uitgezet: de publicatie %s staat uit of is weg", str(p, "name"), str(p, "domain"))
 	case "monitor.agent_key_created":
 		if h := str(p, "host"); h != "" {
 			return fmt.Sprintf("Nieuwe sleutel voor de monitoringagent van %s", h)

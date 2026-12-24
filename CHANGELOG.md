@@ -10,6 +10,19 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-24
+
+This release replaces the remaining Zabbix checks with the built-in monitoring: disks and storage pools that fill up, ZFS errors and scrubs, disk health, clock offset, network links, read-only file systems, Patroni and PostgreSQL, graphics cards, every Docker container on its own, application health through the VIP, and a website check for every publication. New optional plugins, off by default, add one problem list for ClusterForge's own alarms, buttons in ntfy notifications, grouping of consequences below their cause, alerts on missed runs of scheduled tasks, the last change in an alert, automatic monitoring templates per cluster, and a weekly drill of the alert chain. It also adds a house style and the new names of the companion apps, brings security hardening, and fixes close to a hundred bugs, including those found in a final review of the code.
+
+Migrations 00292 to 00324 run on start. Upgrade in this order:
+
+1. Update the server.
+2. **Update the agents** (Nodes → *Update agents*). The new disk, pool, ZFS, GPU, network link, Patroni/PostgreSQL, container and application items, and the time zone used for scheduled tasks, need the agent of this release. Older agents keep working; the new items show as not applicable.
+3. Run **Apply** on the media cluster for its two new health checks.
+4. The new plugins stay off until they are turned on under *Plugins*.
+
+On start the shipped templates move to version 4.18.
+
 ### Added
 
 - **House style.** Under Settings → House style an administrator sets an accent colour, a logo and a background image for everyone, on the sign-in page too. Button text becomes near black or white by the luminance of the colour, and links and borders are adjusted per mode to a contrast of at least 4.5:1. The background fills the screen behind a 90% panel and can be switched off without losing it. Uploads are PNG, JPEG or WebP (logo up to 1 MB, background up to 5 MB), checked by their first bytes; SVG is refused. Stored in the database, so a cluster shows the same on every node and a backup includes it. Without a choice nothing changes. Migration `00316_branding`.

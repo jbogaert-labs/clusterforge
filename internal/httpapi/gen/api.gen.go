@@ -4283,28 +4283,28 @@ func (e MetricsRange) Valid() bool {
 
 // Defines values for MonAlertDeliveriesOutcomesOutcome.
 const (
-	Bundled MonAlertDeliveriesOutcomesOutcome = "bundled"
-	Limited MonAlertDeliveriesOutcomesOutcome = "limited"
-	Muted   MonAlertDeliveriesOutcomesOutcome = "muted"
-	Quiet   MonAlertDeliveriesOutcomesOutcome = "quiet"
-	Repeat  MonAlertDeliveriesOutcomesOutcome = "repeat"
-	Sent    MonAlertDeliveriesOutcomesOutcome = "sent"
+	MonAlertDeliveriesOutcomesOutcomeBundled MonAlertDeliveriesOutcomesOutcome = "bundled"
+	MonAlertDeliveriesOutcomesOutcomeLimited MonAlertDeliveriesOutcomesOutcome = "limited"
+	MonAlertDeliveriesOutcomesOutcomeMuted   MonAlertDeliveriesOutcomesOutcome = "muted"
+	MonAlertDeliveriesOutcomesOutcomeQuiet   MonAlertDeliveriesOutcomesOutcome = "quiet"
+	MonAlertDeliveriesOutcomesOutcomeRepeat  MonAlertDeliveriesOutcomesOutcome = "repeat"
+	MonAlertDeliveriesOutcomesOutcomeSent    MonAlertDeliveriesOutcomesOutcome = "sent"
 )
 
 // Valid indicates whether the value is a known member of the MonAlertDeliveriesOutcomesOutcome enum.
 func (e MonAlertDeliveriesOutcomesOutcome) Valid() bool {
 	switch e {
-	case Bundled:
+	case MonAlertDeliveriesOutcomesOutcomeBundled:
 		return true
-	case Limited:
+	case MonAlertDeliveriesOutcomesOutcomeLimited:
 		return true
-	case Muted:
+	case MonAlertDeliveriesOutcomesOutcomeMuted:
 		return true
-	case Quiet:
+	case MonAlertDeliveriesOutcomesOutcomeQuiet:
 		return true
-	case Repeat:
+	case MonAlertDeliveriesOutcomesOutcomeRepeat:
 		return true
-	case Sent:
+	case MonAlertDeliveriesOutcomesOutcomeSent:
 		return true
 	default:
 		return false
@@ -4878,6 +4878,57 @@ func (e MonDiscoveryRuleInputType) Valid() bool {
 	case MonDiscoveryRuleInputTypeSsh:
 		return true
 	case MonDiscoveryRuleInputTypeTelnet:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDrillRunHeld.
+const (
+	MonDrillRunHeldBundled MonDrillRunHeld = "bundled"
+	MonDrillRunHeldLimited MonDrillRunHeld = "limited"
+	MonDrillRunHeldMuted   MonDrillRunHeld = "muted"
+	MonDrillRunHeldQuiet   MonDrillRunHeld = "quiet"
+	MonDrillRunHeldRepeat  MonDrillRunHeld = "repeat"
+)
+
+// Valid indicates whether the value is a known member of the MonDrillRunHeld enum.
+func (e MonDrillRunHeld) Valid() bool {
+	switch e {
+	case MonDrillRunHeldBundled:
+		return true
+	case MonDrillRunHeldLimited:
+		return true
+	case MonDrillRunHeldMuted:
+		return true
+	case MonDrillRunHeldQuiet:
+		return true
+	case MonDrillRunHeldRepeat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonDrillRunOutcome.
+const (
+	MonDrillRunOutcomeAcknowledged MonDrillRunOutcome = "acknowledged"
+	MonDrillRunOutcomeEmpty        MonDrillRunOutcome = ""
+	MonDrillRunOutcomeMissed       MonDrillRunOutcome = "missed"
+	MonDrillRunOutcomeStopped      MonDrillRunOutcome = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the MonDrillRunOutcome enum.
+func (e MonDrillRunOutcome) Valid() bool {
+	switch e {
+	case MonDrillRunOutcomeAcknowledged:
+		return true
+	case MonDrillRunOutcomeEmpty:
+		return true
+	case MonDrillRunOutcomeMissed:
+		return true
+	case MonDrillRunOutcomeStopped:
 		return true
 	default:
 		return false
@@ -19021,6 +19072,82 @@ type MonDiskStats struct {
 	Free int64 `json:"free"`
 }
 
+// MonDrill defines model for MonDrill.
+type MonDrill struct {
+	// Actions The alert actions a drill of this severity goes through
+	Actions []string `json:"actions"`
+
+	// AllChannels There are no alert actions, so the drill goes to every channel
+	AllChannels bool `json:"all_channels"`
+
+	// Enabled The plugin meldoefening is on
+	Enabled bool                         `json:"enabled"`
+	NextAt  nullable.Nullable[time.Time] `json:"next_at,omitempty"`
+	Runs    []MonDrillRun                `json:"runs"`
+
+	// Settings When the drill of the alert chain runs and how.
+	Settings MonDrillSettings `json:"settings"`
+
+	// Zone The time zone the weekly moment is in
+	Zone string `json:"zone"`
+}
+
+// MonDrillRun defines model for MonDrillRun.
+type MonDrillRun struct {
+	AckSeconds     nullable.Nullable[int] `json:"ack_seconds,omitempty"`
+	AcknowledgedBy string                 `json:"acknowledged_by"`
+
+	// Deliveries What the notifications delivered of the alerts of the drill, for as long as their log keeps it
+	Deliveries []struct {
+		Channel string `json:"channel"`
+		Failed  int    `json:"failed"`
+		Kind    string `json:"kind"`
+		Sent    int    `json:"sent"`
+	} `json:"deliveries"`
+	EndedAt nullable.Nullable[time.Time] `json:"ended_at,omitempty"`
+
+	// Held Why the notifications kept an alert of the drill back
+	Held []MonDrillRunHeld  `json:"held"`
+	Id   openapi_types.UUID `json:"id"`
+
+	// Outcome Empty while the drill waits for its acknowledgement
+	Outcome MonDrillRunOutcome `json:"outcome"`
+
+	// Planned Started by the weekly moment, not by hand
+	Planned   bool                                  `json:"planned"`
+	ProblemId nullable.Nullable[openapi_types.UUID] `json:"problem_id,omitempty"`
+	Severity  int                                   `json:"severity"`
+	StartedAt time.Time                             `json:"started_at"`
+
+	// Steps The highest step of an alert action that was sent; 0 when no action sent anything
+	Steps       int `json:"steps"`
+	WaitMinutes int `json:"wait_minutes"`
+}
+
+// MonDrillRunHeld defines model for MonDrillRun.Held.
+type MonDrillRunHeld string
+
+// MonDrillRunOutcome Empty while the drill waits for its acknowledgement
+type MonDrillRunOutcome string
+
+// MonDrillSettings When the drill of the alert chain runs and how.
+type MonDrillSettings struct {
+	// Severity Severity of the drill problem; the alert actions treat it as a real problem of that severity
+	Severity int `json:"severity"`
+
+	// Time Time of the day, hh:mm
+	Time string `json:"time"`
+
+	// Timezone IANA time zone of the weekly moment; empty is the time zone of the server
+	Timezone string `json:"timezone"`
+
+	// WaitMinutes How long the drill waits for its acknowledgement
+	WaitMinutes int `json:"wait_minutes"`
+
+	// Weekday Day of the week, 0 is Sunday
+	Weekday int `json:"weekday"`
+}
+
 // MonEngineHealth defines model for MonEngineHealth.
 type MonEngineHealth struct {
 	HeartbeatAt nullable.Nullable[time.Time] `json:"heartbeat_at"`
@@ -20021,7 +20148,7 @@ type MonProblem struct {
 	// SnoozedUntil Until then no step or reminder of an alert action goes out for the problem (the button in a notification that keeps it quiet for an hour). Null or in the past: not quiet
 	SnoozedUntil nullable.Nullable[time.Time] `json:"snoozed_until"`
 
-	// Source Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand
+	// Source Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand. drill for the weekly drill of the alert chain, which ends when someone acknowledges it, and for the problem that a missed drill leaves in the list (plugin meldoefening)
 	Source string `json:"source"`
 
 	// Suppressed Why no alert went out (task, maintenance, dependency, host mode, an outage elsewhere that it follows from); empty when it alerted
@@ -28394,6 +28521,9 @@ type AddMonitorDeviceJSONRequestBody = MonDeviceInput
 // UpdateMonitorDiscoveryRuleJSONRequestBody defines body for UpdateMonitorDiscoveryRule for application/json ContentType.
 type UpdateMonitorDiscoveryRuleJSONRequestBody = MonDiscoveryRuleInput
 
+// PutMonitorDrillJSONRequestBody defines body for PutMonitorDrill for application/json ContentType.
+type PutMonitorDrillJSONRequestBody = MonDrillSettings
+
 // CreateMonitorHostJSONRequestBody defines body for CreateMonitorHost for application/json ContentType.
 type CreateMonitorHostJSONRequestBody = MonHostInput
 
@@ -30346,6 +30476,15 @@ type ServerInterface interface {
 	// UpdateMonitorDiscoveryRule Change a discovery rule; what it made is brought in line at its next run (admin, plugin monitoring)
 	// (PUT /monitor/discovery/{ruleId})
 	UpdateMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+	// GetMonitorDrill The weekly drill of the alert chain - its settings and how the last drills went (admin, plugin monitoring)
+	// (GET /monitor/drill)
+	GetMonitorDrill(w http.ResponseWriter, r *http.Request)
+	// PutMonitorDrill Choose when the drill runs, its severity and how long it waits for its acknowledgement (admin, plugin monitoring)
+	// (PUT /monitor/drill)
+	PutMonitorDrill(w http.ResponseWriter, r *http.Request)
+	// StartMonitorDrill Start a drill now, next to the weekly ones (admin, plugin meldoefening)
+	// (POST /monitor/drill/start)
+	StartMonitorDrill(w http.ResponseWriter, r *http.Request)
 	// GetMonitorFirewallLogs Search the firewall logs that devices send over syslog to the monitoring proxies, with totals and the top sources, destinations, ports and firewalls (plugin firewall-logs)
 	// (GET /monitor/firewall-logs)
 	GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request, params GetMonitorFirewallLogsParams)
@@ -34504,6 +34643,24 @@ func (_ Unimplemented) DeleteMonitorDiscoveryRule(w http.ResponseWriter, r *http
 // UpdateMonitorDiscoveryRule Change a discovery rule; what it made is brought in line at its next run (admin, plugin monitoring)
 // (PUT /monitor/discovery/{ruleId})
 func (_ Unimplemented) UpdateMonitorDiscoveryRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMonitorDrill The weekly drill of the alert chain - its settings and how the last drills went (admin, plugin monitoring)
+// (GET /monitor/drill)
+func (_ Unimplemented) GetMonitorDrill(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutMonitorDrill Choose when the drill runs, its severity and how long it waits for its acknowledgement (admin, plugin monitoring)
+// (PUT /monitor/drill)
+func (_ Unimplemented) PutMonitorDrill(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartMonitorDrill Start a drill now, next to the weekly ones (admin, plugin meldoefening)
+// (POST /monitor/drill/start)
+func (_ Unimplemented) StartMonitorDrill(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -49614,6 +49771,48 @@ func (siw *ServerInterfaceWrapper) UpdateMonitorDiscoveryRule(w http.ResponseWri
 	handler.ServeHTTP(w, r)
 }
 
+// GetMonitorDrill operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorDrill(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorDrill(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutMonitorDrill operation middleware
+func (siw *ServerInterfaceWrapper) PutMonitorDrill(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMonitorDrill(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartMonitorDrill operation middleware
+func (siw *ServerInterfaceWrapper) StartMonitorDrill(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartMonitorDrill(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMonitorFirewallLogs operation middleware
 func (siw *ServerInterfaceWrapper) GetMonitorFirewallLogs(w http.ResponseWriter, r *http.Request) {
 
@@ -60496,6 +60695,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/monitor/alert-deliveries", wrapper.GetMonitorAlertDeliveries)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/monitor/drill", wrapper.GetMonitorDrill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/monitor/drill", wrapper.PutMonitorDrill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/monitor/drill/start", wrapper.StartMonitorDrill)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/monitor/actions/{actionId}", wrapper.DeleteMonitorAction)

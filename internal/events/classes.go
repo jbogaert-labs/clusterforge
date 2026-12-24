@@ -235,6 +235,7 @@ var classes = map[string]Class{
 	"monitor.problem_acked": ClassChange, "monitor.problem_snoozed": ClassChange, "monitor.problem_grouped": ClassSymptom, "monitor.group_resolved": ClassInfo,
 	"monitor.mute_saved": ClassChange, "monitor.mute_deleted": ClassChange, "monitor.settings_saved": ClassChange,
 	"monitor.noise_report": ClassInfo, "monitor.template_imported": ClassChange,
+	"monitor.drill_saved": ClassChange, "monitor.drill_started": ClassInfo, "monitor.drill_ended": ClassInfo,
 	"monitor.netdevice_saved": ClassChange, "monitor.netdevice_deleted": ClassChange, "monitor.netdevices_accepted": ClassChange,
 	"monitor.netdisc_settings": ClassChange, "monitor.logrule_saved": ClassChange, "monitor.logrule_deleted": ClassChange,
 	"monitor.remedy_saved": ClassChange, "monitor.remedy_deleted": ClassChange, "monitor.remedy_resumed": ClassChange,

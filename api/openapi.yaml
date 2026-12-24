@@ -3300,6 +3300,48 @@ paths:
               schema: { $ref: "#/components/schemas/MonAlertDeliveries" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+  /monitor/drill:
+    get:
+      operationId: getMonitorDrill
+      summary: The weekly drill of the alert chain - its settings and how the last drills went (admin, plugin monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDrill" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: putMonitorDrill
+      summary: Choose when the drill runs, its severity and how long it waits for its acknowledgement (admin, plugin monitoring)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonDrillSettings" }
+      responses:
+        "200":
+          description: Saved; the weekly moments count from now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDrill" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /monitor/drill/start:
+    post:
+      operationId: startMonitorDrill
+      summary: Start a drill now, next to the weekly ones (admin, plugin meldoefening)
+      responses:
+        "200":
+          description: Started; someone has to acknowledge its problem
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonDrill" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /monitor/actions/{actionId}:
     parameters:
       - { name: actionId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -27979,6 +28021,57 @@ components:
               channel: { type: string }
               kind: { type: string }
               ok: { type: boolean }
+    MonDrillSettings:
+      type: object
+      description: When the drill of the alert chain runs and how.
+      required: [weekday, time, timezone, severity, wait_minutes]
+      properties:
+        weekday: { type: integer, minimum: 0, maximum: 6, description: "Day of the week, 0 is Sunday" }
+        time: { type: string, description: "Time of the day, hh:mm" }
+        timezone: { type: string, description: "IANA time zone of the weekly moment; empty is the time zone of the server" }
+        severity: { type: integer, minimum: 2, maximum: 5, description: "Severity of the drill problem; the alert actions treat it as a real problem of that severity" }
+        wait_minutes: { type: integer, minimum: 15, maximum: 1440, description: "How long the drill waits for its acknowledgement" }
+    MonDrillRun:
+      type: object
+      required: [id, started_at, planned, severity, wait_minutes, outcome, acknowledged_by, steps, deliveries, held]
+      properties:
+        id: { type: string, format: uuid }
+        started_at: { type: string, format: date-time }
+        planned: { type: boolean, description: "Started by the weekly moment, not by hand" }
+        severity: { type: integer }
+        wait_minutes: { type: integer }
+        problem_id: { type: string, format: uuid, nullable: true }
+        ended_at: { type: string, format: date-time, nullable: true }
+        outcome: { type: string, enum: ["", acknowledged, missed, stopped], description: "Empty while the drill waits for its acknowledgement" }
+        acknowledged_by: { type: string }
+        ack_seconds: { type: integer, nullable: true }
+        steps: { type: integer, description: "The highest step of an alert action that was sent; 0 when no action sent anything" }
+        deliveries:
+          type: array
+          description: What the notifications delivered of the alerts of the drill, for as long as their log keeps it
+          items:
+            type: object
+            required: [channel, kind, sent, failed]
+            properties:
+              channel: { type: string }
+              kind: { type: string }
+              sent: { type: integer }
+              failed: { type: integer }
+        held:
+          type: array
+          description: Why the notifications kept an alert of the drill back
+          items: { type: string, enum: [bundled, repeat, muted, limited, quiet] }
+    MonDrill:
+      type: object
+      required: [enabled, settings, zone, actions, all_channels, runs]
+      properties:
+        enabled: { type: boolean, description: "The plugin meldoefening is on" }
+        settings: { $ref: "#/components/schemas/MonDrillSettings" }
+        zone: { type: string, description: "The time zone the weekly moment is in" }
+        next_at: { type: string, format: date-time, nullable: true }
+        actions: { type: array, items: { type: string }, description: "The alert actions a drill of this severity goes through" }
+        all_channels: { type: boolean, description: "There are no alert actions, so the drill goes to every channel" }
+        runs: { type: array, items: { $ref: "#/components/schemas/MonDrillRun" } }
     MonAction:
       type: object
       required: [id, name, enabled, position, conditions, steps, on_recovery, on_ack, created_at, updated_at, open_matches]
@@ -29214,7 +29307,7 @@ components:
         comments: { type: array, items: { $ref: "#/components/schemas/MonProblemComment" } }
         tags: { type: array, items: { $ref: "#/components/schemas/MonTag" }, description: Tags of the host with role, cluster and environment }
         last_value: { type: string }
-        source: { type: string, description: "Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand" }
+        source: { type: string, description: "Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand. drill for the weekly drill of the alert chain, which ends when someone acknowledges it, and for the problem that a missed drill leaves in the list (plugin meldoefening)" }
         snoozed_until: { type: string, format: date-time, nullable: true, description: "Until then no step or reminder of an alert action goes out for the problem (the button in a notification that keeps it quiet for an hour). Null or in the past: not quiet" }
         cause_id: { type: string, format: uuid, nullable: true, description: "The problem of the outage that this problem follows from (plugin oorzaakgevolg): it hangs below that one in the list, and its reminders wait while it does. A resolved problem keeps pointing at the outage it belonged to" }
         consequences: { type: integer, description: "How many problems point at this one as their cause, open and resolved" }

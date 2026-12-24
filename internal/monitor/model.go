@@ -311,9 +311,10 @@ type Problem struct {
 	// Tags are those of the host with role, cluster and environment.
 	Tags []Tag `json:"tags"`
 	// Source is empty for a problem of a trigger, "core" for one that an
-	// alert of ClusterForge itself opened (plugin kernproblemen) and
-	// "cause" for an outage that other problems follow from (plugin
-	// oorzaakgevolg).
+	// alert of ClusterForge itself opened (plugin kernproblemen), "cause"
+	// for an outage that other problems follow from (plugin
+	// oorzaakgevolg) and "drill" for the weekly drill of the alert chain
+	// and the problem a missed drill leaves (plugin meldoefening).
 	Source string `json:"source"`
 	// CauseID is the problem of the outage that this problem follows from:
 	// it hangs below that one in the list. Consequences is how many

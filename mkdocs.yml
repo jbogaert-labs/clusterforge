@@ -57,6 +57,7 @@ plugins:
             The last change in the notification: Laatste wijziging in de melding
             Monitoring in the cluster template: Monitoring in de clustertemplate
             A website check for every publication: Elke publicatie een websitecheck
+            A weekly drill of the alert chain: Vaste oefening van de meldketen
             Zone optimisation: Zone-optimalisatie
             LookForge fetch API: LookForge-ophaal-API
 nav:
@@ -90,6 +91,7 @@ nav:
   - The last change in the notification: notification-last-change.md
   - Monitoring in the cluster template: monitoring-cluster-template.md
   - A website check for every publication: monitoring-publications.md
+  - A weekly drill of the alert chain: monitoring-drill.md
   - 3D network map: monitoring-map3d.md
   - Switching over from Zabbix: monitoring-switchover.md
   - Watch from outside ClusterForge: monitoring-outside-watch.md

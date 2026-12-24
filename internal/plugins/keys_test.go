@@ -15,7 +15,7 @@ import (
 // is off by a letter would turn an optional part on for everyone.
 func TestKeysOfTheMonitoringPluginsAreListed(t *testing.T) {
 	for _, key := range []string{
-		monitor.Plugin, monitor.CorePlugin, monitor.CausePlugin, monitor.TemplatePlugin, monitor.PublicationPlugin,
+		monitor.Plugin, monitor.CorePlugin, monitor.CausePlugin, monitor.TemplatePlugin, monitor.PublicationPlugin, monitor.DrillPlugin,
 		cronjobs.MissedPlugin, meldknoppen.Plugin, meldcontext.Plugin,
 	} {
 		p, ok := plugins.Find(key)

@@ -18,9 +18,15 @@ func TestMonitorMessage(t *testing.T) {
 		t.Fatalf("key: %s %v %v", k, res, resolve)
 	}
 	e.Action = "monitor.problem_resolved"
-	if m, ok := monitorMessage(e); !ok || m.Level != "info" {
+	if m, ok := monitorMessage(e); !ok || m.Level != "info" || m.Title != "Opgelost: web-1: web-1 unreachable" || m.Body != "Het probleem op web-1 is voorbij." {
 		t.Fatalf("resolved: %+v", m)
 	}
+	// What its source says about how it ended comes after that.
+	e.Payload["note"] = "De oefening is bevestigd door morgan na 3 min."
+	if m, ok := monitorMessage(e); !ok || m.Body != "Het probleem op web-1 is voorbij. De oefening is bevestigd door morgan na 3 min." {
+		t.Fatalf("resolved with a note: %+v", m)
+	}
+	delete(e.Payload, "note")
 	if _, _, resolve := ProblemKey(e); !resolve {
 		t.Fatal("resolved must resolve")
 	}

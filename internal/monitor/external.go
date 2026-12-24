@@ -137,7 +137,7 @@ func (s *Service) OpenExternal(ctx context.Context, e External) (uuid.UUID, bool
 				default:
 					return nil
 				}
-				return s.externalEvent(ctx, tx, EventProblemOpened, id, e.Source, e.Key, h, e.Name, e.Severity, e.Detail, "", why, s.routeOpened(ctx, tx, id, sub))
+				return s.externalEvent(ctx, tx, EventProblemOpened, id, e.Source, e.Key, h, e.Name, e.Severity, e.Detail, "", why, "", s.routeOpened(ctx, tx, id, sub))
 			}
 			if e.Quiet == "" && (quiet != "" || e.Severity > int(was)) {
 				s.trackExternal(ctx, tx, id, sub, at)
@@ -157,7 +157,7 @@ func (s *Service) OpenExternal(ctx context.Context, e External) (uuid.UUID, bool
 		case e.Quiet == "":
 			s.trackExternal(ctx, tx, id, sub, at)
 		}
-		return s.externalEvent(ctx, tx, EventProblemOpened, id, e.Source, e.Key, h, e.Name, e.Severity, e.Detail, e.Quiet, "", r)
+		return s.externalEvent(ctx, tx, EventProblemOpened, id, e.Source, e.Key, h, e.Name, e.Severity, e.Detail, e.Quiet, "", "", r)
 	})
 	return id, opened, err
 }
@@ -177,13 +177,14 @@ func (s *Service) ResolveExternal(ctx context.Context, source, key, why, closed 
 			return s.externalFollowUp(ctx, tx, id)
 		}
 	}
-	return s.resolveExternal(ctx, source, key, why, closed, follow)
+	return s.resolveExternal(ctx, source, key, why, closed, "", follow)
 }
 
 // resolveExternal ends the open problem of source and key. follow gives who
 // hears that it is over, from its id and severity; nil: nobody. A problem
-// that was quiet when it ended tells nobody either.
-func (s *Service) resolveExternal(ctx context.Context, source, key, why, closed string, follow func(context.Context, pgx.Tx, uuid.UUID, int) route) (bool, error) {
+// that was quiet when it ended tells nobody either. note is a sentence of
+// the source about how it ended, for the message that it is over.
+func (s *Service) resolveExternal(ctx context.Context, source, key, why, closed, note string, follow func(context.Context, pgx.Tx, uuid.UUID, int) route) (bool, error) {
 	done := false
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var id uuid.UUID
@@ -209,7 +210,7 @@ func (s *Service) resolveExternal(ctx context.Context, source, key, why, closed 
 		if follow != nil && supp == "" {
 			r = follow(ctx, tx, id, int(sev))
 		}
-		return s.externalEvent(ctx, tx, EventProblemResolved, id, source, key, h, name, int(sev), "", supp, why, r)
+		return s.externalEvent(ctx, tx, EventProblemResolved, id, source, key, h, name, int(sev), "", supp, why, note, r)
 	})
 	return done, err
 }
@@ -404,7 +405,7 @@ func (s *Service) externalFollowUp(ctx context.Context, db store.DBTX, id uuid.U
 
 // externalEvent writes the event of a change to an external problem in the
 // transaction of that change.
-func (s *Service) externalEvent(ctx context.Context, tx pgx.Tx, action string, id uuid.UUID, source, key string, h *engHost, name string, severity int, detail, quiet, why string, r route) error {
+func (s *Service) externalEvent(ctx context.Context, tx pgx.Tx, action string, id uuid.UUID, source, key string, h *engHost, name string, severity int, detail, quiet, why, note string, r route) error {
 	if s.ev == nil {
 		return nil
 	}
@@ -428,6 +429,9 @@ func (s *Service) externalEvent(ctx context.Context, tx pgx.Tx, action string, i
 	}
 	if why != "" {
 		payload["reason"] = why
+	}
+	if note != "" {
+		payload["note"] = note
 	}
 	return s.ev.Write(ctx, store.New(tx), events.Event{Actor: events.System(), SubjectType: "mon_problem", SubjectID: id.String(),
 		ClusterID: h.clusterID, Action: action, Payload: payload})

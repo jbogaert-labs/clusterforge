@@ -2929,6 +2929,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitor/drill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The weekly drill of the alert chain - its settings and how the last drills went (admin, plugin monitoring) */
+        get: operations["getMonitorDrill"];
+        /** Choose when the drill runs, its severity and how long it waits for its acknowledgement (admin, plugin monitoring) */
+        put: operations["putMonitorDrill"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitor/drill/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a drill now, next to the weekly ones (admin, plugin meldoefening) */
+        post: operations["startMonitorDrill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitor/actions/{actionId}": {
         parameters: {
             query?: never;
@@ -26429,6 +26464,65 @@ export interface components {
                 ok: boolean;
             }[];
         };
+        /** @description When the drill of the alert chain runs and how. */
+        MonDrillSettings: {
+            /** @description Day of the week, 0 is Sunday */
+            weekday: number;
+            /** @description Time of the day, hh:mm */
+            time: string;
+            /** @description IANA time zone of the weekly moment; empty is the time zone of the server */
+            timezone: string;
+            /** @description Severity of the drill problem; the alert actions treat it as a real problem of that severity */
+            severity: number;
+            /** @description How long the drill waits for its acknowledgement */
+            wait_minutes: number;
+        };
+        MonDrillRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            started_at: string;
+            /** @description Started by the weekly moment, not by hand */
+            planned: boolean;
+            severity: number;
+            wait_minutes: number;
+            /** Format: uuid */
+            problem_id?: string | null;
+            /** Format: date-time */
+            ended_at?: string | null;
+            /**
+             * @description Empty while the drill waits for its acknowledgement
+             * @enum {string}
+             */
+            outcome: "" | "acknowledged" | "missed" | "stopped";
+            acknowledged_by: string;
+            ack_seconds?: number | null;
+            /** @description The highest step of an alert action that was sent; 0 when no action sent anything */
+            steps: number;
+            /** @description What the notifications delivered of the alerts of the drill, for as long as their log keeps it */
+            deliveries: {
+                channel: string;
+                kind: string;
+                sent: number;
+                failed: number;
+            }[];
+            /** @description Why the notifications kept an alert of the drill back */
+            held: ("bundled" | "repeat" | "muted" | "limited" | "quiet")[];
+        };
+        MonDrill: {
+            /** @description The plugin meldoefening is on */
+            enabled: boolean;
+            settings: components["schemas"]["MonDrillSettings"];
+            /** @description The time zone the weekly moment is in */
+            zone: string;
+            /** Format: date-time */
+            next_at?: string | null;
+            /** @description The alert actions a drill of this severity goes through */
+            actions: string[];
+            /** @description There are no alert actions, so the drill goes to every channel */
+            all_channels: boolean;
+            runs: components["schemas"]["MonDrillRun"][];
+        };
         MonAction: {
             /** Format: uuid */
             id: string;
@@ -27814,7 +27908,7 @@ export interface components {
             /** @description Tags of the host with role */
             tags: components["schemas"]["MonTag"][];
             last_value: string;
-            /** @description Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand */
+            /** @description Empty for a problem of a trigger; core for one that an alert of ClusterForge itself opened (plugin kernproblemen). Such a problem has no trigger: ClusterForge ends it when it is over, and it can always be closed by hand (manual_close is true). cause for an outage that other problems follow from (plugin oorzaakgevolg): a Proxmox host, the firewalls or a service that others depend on. The engine opens it and ends it; it cannot be closed by hand. drill for the weekly drill of the alert chain, which ends when someone acknowledges it, and for the problem that a missed drill leaves in the list (plugin meldoefening) */
             source: string;
             /**
              * Format: date-time
@@ -34019,6 +34113,78 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+        };
+    };
+    getMonitorDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDrill"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    putMonitorDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonDrillSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved; the weekly moments count from now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDrill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    startMonitorDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started; someone has to acknowledge its problem */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonDrill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     updateMonitorAction: {

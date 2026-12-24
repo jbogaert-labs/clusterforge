@@ -179,6 +179,13 @@ export default function MonitorProblemsPage() {
                             </Badge>
                           </span>
                         )}
+                        {p.source === "drill" && (
+                          <span title={tr("p.monitor.from_drill_hint")}>
+                            <Badge tone="blue">
+                              {tr("p.monitor.from_drill")}
+                            </Badge>
+                          </span>
+                        )}
                         {p.suppressed && (
                           <div className="text-xs text-slate-500">
                             {tr("p.monitor.no_alert", { why: p.suppressed })}

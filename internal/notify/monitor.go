@@ -85,6 +85,10 @@ func monitorMessage(e audit.Entry) (Message, bool) {
 	case "monitor.problem_resolved":
 		m.Title = fmt.Sprintf("Opgelost: %s: %s", host, name)
 		m.Body = fmt.Sprintf("Het probleem op %s is voorbij.", host)
+		// What its source says about how it ended.
+		if v := str("note"); v != "" {
+			m.Body += " " + v
+		}
 		m.Level, m.Tags, m.Priority = "info", []string{"white_check_mark"}, 0
 	case "monitor.problem_grouped":
 		count := 0

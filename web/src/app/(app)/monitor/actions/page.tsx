@@ -11,6 +11,7 @@ import {
   thClass,
 } from "@/components/inventory/bits";
 import { Modal } from "@/components/Modal";
+import { DrillCard } from "@/components/monitor/DrillCard";
 import { toast } from "@/components/Toast";
 import {
   Alert,
@@ -304,6 +305,7 @@ export default function MonitorActionsPage() {
           )}
         </QueryState>
       </Card>
+      {admin && <DrillCard />}
       {testing && <AlertTestModal action={testing} onClose={() => setTesting(null)} />}
       {edit && (
         <ActionModal

@@ -309,6 +309,11 @@ func (s *Server) ListCrowdSecLists(w http.ResponseWriter, r *http.Request) {
 	if items == nil {
 		items = []crowdsec.List{}
 	}
+	if !isAdmin(r) {
+		for i := range items {
+			items[i] = items[i].ForViewer()
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "catalog": crowdsec.PublicCatalog})
 }
 

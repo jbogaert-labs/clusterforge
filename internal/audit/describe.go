@@ -182,6 +182,7 @@ var severities = map[string]string{"low": "laag", "high": "hoog", "critical": "k
 var reauthWhat = map[string]string{
 	"password_change": "wachtwoord wijzigen",
 	"totp_enable":     "tweestapsverificatie aanzetten",
+	"totp_setup":      "tweestapsverificatie instellen",
 	"totp_disable":    "tweestapsverificatie uitzetten",
 	"assistant":       "instellingen van de assistent",
 	"zabbix_ack":      "een Zabbix-probleem bevestigen",

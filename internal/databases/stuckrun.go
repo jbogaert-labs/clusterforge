@@ -197,7 +197,7 @@ func (s *Service) stuckDo(ctx context.Context, a stuckAction) {
 		s.stuckEvent(ctx, o, "cluster.database_stuck", map[string]any{"reason": a.Reason, "mode": o.Mode})
 	case stuckKill:
 		p := map[string]any{"reason": a.Reason, "thread": a.Thread.ID, "user": a.Thread.User, "seconds": a.Thread.Time,
-			"state": a.Thread.State, "query": clip(a.Thread.Info, 200)}
+			"state": a.Thread.State, "query": queryText(a.Thread.Info, 200)}
 		if _, err := s.stuckCall(ctx, o.NodeID, protocol.StuckKill, a.Thread.ID, s.Timeout); err != nil {
 			p["error"] = err.Error()
 		}

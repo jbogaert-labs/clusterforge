@@ -6,6 +6,8 @@ package opnsense
 // toegang kan raken (dan tik je de naam van het cluster over).
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -415,28 +417,79 @@ func scalar(k string, v any, nested bool) error {
 
 var subKey = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,40}$`)
 
-// readDenied zijn API-onderdelen die een kijker niet leest: gebruikers,
-// sleutels, certificaten, back-ups en VPN-sleutels.
-var readDenied = []string{
-	"core/backup", "system/user", "auth/", "trust/", "wireguard/client", "wireguard/server", "ipsec/pre_shared_keys",
-	"openvpn/instances", "openvpn/client_overwrites", "acmeclient/accounts",
-}
+// viewerReads are the reads of the OPNsense API for a read-only user: what
+// the pages of OPNsense show. The API gives every setting of every plugin,
+// with keys and passwords; those, and what a newer OPNsense or a plugin adds,
+// are for administrators until they are in this list.
+var viewerReads = regexp.MustCompile(`^(` + strings.Join([]string{
+	`core/service/search`,
+	`core/system/status`,
+	`core/firmware/(status|info|running)`,
+	`cron/settings/searchJobs`,
+	`diagnostics/firewall/(log|query_states|query_pf_top|pf_statistics.*)`,
+	`diagnostics/interface/(getArp|getNdp|getRoutes|getInterfaceNames|getInterfaceStatistics|getProtocolStatistics)`,
+	`diagnostics/system/system[A-Za-z]+`,
+	`diagnostics/traffic/(interface|top/.+)`,
+	`dhcpv4/leases/searchLease`,
+	`dhcpv6/leases/searchLease`,
+	`dnsmasq/leases/search`,
+	`dnsmasq/settings/search(Host|Range)`,
+	`firewall/alias/searchItem`,
+	`firewall/(filter|d_nat|source_nat|one_to_one|npt)/searchRule`,
+	`ids/settings/searchPolicy`,
+	`interfaces/(vip|vlan)_settings/searchItem`,
+	`ipsec/connections/search(Child|Connection)`,
+	`ipsec/sessions/search(Phase1|Phase2)`,
+	`kea/(leases4|leases6)/search`,
+	`kea/dhcpv4/search(Reservation|Subnet)`,
+	`openvpn/service/search(Routes|Sessions)`,
+	`routes/routes/searchroute`,
+	`routes/gateway/status`,
+	`routing/settings/searchGateway`,
+	`syslog/settings/searchDestinations`,
+	`system/group/search`,
+	`trafficshaper/settings/search(Pipes|Queues|Rules)`,
+	`unbound/settings/search(DomainOverride|Forward|HostOverride)`,
+	`wireguard/service/show`,
+}, `|`) + `)$`)
 
 // readAllowed: een beheerder leest alles behalve de API-sleutels zelf; een
-// kijker niets uit readDenied.
+// kijker alleen wat de pagina's tonen.
 func readAllowed(path string, admin bool) bool {
 	if strings.HasPrefix(path, "auth/") || strings.Contains(strings.ToLower(path), "apikey") {
 		return false
 	}
-	if admin {
-		return true
+	return admin || viewerReads.MatchString(path)
+}
+
+// forViewer leaves the secret fields (secretFields) of the rows of a list
+// out for a read-only user, whatever the columns of this version are.
+func forViewer(data json.RawMessage) json.RawMessage {
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.UseNumber()
+	var list map[string]any
+	if d.Decode(&list) != nil {
+		return data
 	}
-	for _, p := range readDenied {
-		if strings.HasPrefix(path, p) {
-			return false
+	rows, _ := list["rows"].([]any)
+	changed := false
+	for _, r := range rows {
+		row, _ := r.(map[string]any)
+		for k := range row {
+			if slices.Contains(secretFields, strings.ToLower(k)) {
+				delete(row, k)
+				changed = true
+			}
 		}
 	}
-	return true
+	if !changed {
+		return data
+	}
+	out, err := json.Marshal(list)
+	if err != nil {
+		return json.RawMessage("null")
+	}
+	return out
 }
 
 // IsSearch is true voor een zoekopdracht (search* of get* met POST), zoals

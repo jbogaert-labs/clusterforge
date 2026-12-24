@@ -13,6 +13,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/assistant"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
+	"github.com/Jonasz1996/clusterforge/internal/kube"
 	"github.com/Jonasz1996/clusterforge/internal/kubelessons"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
@@ -259,8 +260,8 @@ func (s *Server) kubeResource(ctx context.Context, c assistant.Caller, clusterID
 }
 
 // kubeObjectForModel houdt van een object wat helpt om het te begrijpen.
-// Annotaties vallen weg; daar staat soms de hele vorige versie in, met
-// waarden.
+// Annotaties vallen weg, en uit de YAML die met een kopie van het object:
+// die is soms ingepakt, en dan haalt Mask er geen wachtwoord uit.
 func kubeObjectForModel(o gen.KubeObject) map[string]any {
 	chain := make([]any, 0, len(o.Chain))
 	for _, l := range o.Chain {
@@ -286,7 +287,7 @@ func kubeObjectForModel(o gen.KubeObject) map[string]any {
 		}
 		out["pod"] = compact(p, "host_ip")
 	}
-	yaml := assistant.Mask(o.Yaml)
+	yaml := assistant.Mask(kube.HideCopies(o.Yaml))
 	if len(yaml) > kubeYAMLBudget {
 		cut := kubeYAMLBudget
 		for cut > 0 && yaml[cut]&0xC0 == 0x80 {

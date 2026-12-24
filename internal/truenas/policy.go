@@ -190,15 +190,46 @@ func check(method string, args json.RawMessage) (Allowed, error) {
 	return Allowed{Title: title, Confirm: confirm, Job: x.job}, nil
 }
 
-// readDenied zijn methodes die een kijker niet leest: sleutels,
-// wachtwoorden en gebruikers.
-func readDenied(method string) bool {
-	for _, p := range []string{"keychaincredential", "cloudsync.credentials", "api_key", "auth", "user", "group", "ssh", "kmip", "certificate", "certificateauthority", "acme", "directoryservices", "activedirectory", "ldap", "mail", "system.general.config", "tunable", "snmp"} {
-		if method == p || strings.HasPrefix(method, p+".") {
-			return true
+// viewerReads are the methods a read-only user may read: what the pages of
+// TrueNAS show. The API has many more, such as keys, accounts, the audit log
+// and the settings of apps; those, and methods that a newer version adds,
+// are for administrators until they are in this list.
+var viewerReads = map[string]bool{
+	"system.info": true, "system.version": true, "system.ready": true, "system.state": true, "system.product_type": true,
+	"update.status": true, "update.check_available": true, "update.get_pending": true, "update.get_trains": true,
+	"alert.list": true, "alert.list_categories": true,
+	"pool.query": true, "pool.get_instance": true, "pool.get_disks": true, "pool.scrub.query": true,
+	"pool.dataset.query": true, "pool.dataset.get_instance": true, "pool.dataset.details": true,
+	"pool.snapshot.query": true, "zfs.snapshot.query": true, "pool.snapshottask.query": true,
+	"boot.get_state": true, "boot.get_disks": true, "boot.environment.query": true,
+	"disk.query": true, "disk.get_unused": true, "disk.temperatures": true, "disk.temperature_agg": true, "smart.test.results": true,
+	"cloudsync.query": true, "rsynctask.query": true, "replication.query": true,
+	"sharing.smb.query": true, "sharing.nfs.query": true, "service.query": true, "service.started": true,
+	"interface.query": true, "reporting.netdata_get_data": true,
+	"app.available": true, "app.latest": true, "app.upgrade_summary": true,
+}
+
+// viewerMay says whether a read-only user may do this read. The extra
+// options of a query can add passwords to the answer; only the properties of
+// snapshots need them.
+func viewerMay(method string, args json.RawMessage) bool {
+	if !viewerReads[method] {
+		return false
+	}
+	if strings.HasSuffix(method, "snapshot.query") || len(args) == 0 {
+		return true
+	}
+	var list []json.RawMessage
+	if json.Unmarshal(args, &list) != nil {
+		return false
+	}
+	for _, a := range list {
+		var opts map[string]json.RawMessage
+		if json.Unmarshal(a, &opts) == nil && opts["extra"] != nil {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 var (

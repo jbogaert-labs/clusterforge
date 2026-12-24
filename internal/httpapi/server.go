@@ -236,6 +236,8 @@ type Server struct {
 	// hangen.
 	loginTimeout   time.Duration
 	sessionTimeout time.Duration
+	// consoleCheck is how often an open console checks its session again.
+	consoleCheck time.Duration
 	// recoveryLimiter remt "Kan niet inloggen?".
 	recoveryLimiter *ipLimiter
 	// enrollLimiter remt het raden van enrollmenttokens.
@@ -553,6 +555,7 @@ func New(d Deps) *Server {
 		routes:            newRouteStats(),
 		loginTimeout:      20 * time.Second,
 		sessionTimeout:    10 * time.Second,
+		consoleCheck:      15 * time.Second,
 		enrollLimiter:     newIPLimiter(6*time.Second, 20),
 		// A person presses a button now and then; 30 at once, then one
 		// every two seconds per address.
@@ -663,9 +666,9 @@ func (s *Server) Handler() http.Handler {
 		// met de scope 'metrics' (ook een ongescoped token mag niet).
 		// ZFS actions for the disk management of media (plugin zfs): only
 		// with the scope 'zfs', never with an unscoped token.
-		api.With(s.requireAPIToken, s.requireScope("zfs", false)).Get("/zfs/hosts", s.zfsHostsAPI)
-		api.With(s.requireAPIToken, s.requireScope("zfs", false)).Get("/zfs/hosts/{node}", s.zfsStateAPI)
-		api.With(s.apiToken(true), s.requireScope("zfs", false)).Post("/zfs/hosts/{node}/actions", s.zfsActionAPI)
+		api.With(s.requireAPIToken, s.requireScope("zfs", false), requireAllClusters).Get("/zfs/hosts", s.zfsHostsAPI)
+		api.With(s.requireAPIToken, s.requireScope("zfs", false), requireAllClusters).Get("/zfs/hosts/{node}", s.zfsStateAPI)
+		api.With(s.apiToken(true), s.requireScope("zfs", false), requireAllClusters).Post("/zfs/hosts/{node}/actions", s.zfsActionAPI)
 		// LookForge pulls website files (plugin lookforge): only with the
 		// scope lookforge.fetch, never with an unscoped token.
 		lf := api.With(s.lookforgeAuth)

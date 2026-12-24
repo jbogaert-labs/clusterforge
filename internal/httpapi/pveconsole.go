@@ -3,15 +3,19 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 	"unicode/utf8"
 
 	"github.com/coder/websocket"
 
+	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
+	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -94,6 +98,8 @@ func (s *Server) AttachPveConsole(w http.ResponseWriter, r *http.Request, sessio
 			}
 		}
 	}()
+	ended := make(chan string, 1)
+	go s.watchConsole(ctx, p, ended)
 	ping := time.NewTicker(protocol.ConsolePing)
 	defer ping.Stop()
 	for {
@@ -120,8 +126,42 @@ func (s *Server) AttachPveConsole(w http.ResponseWriter, r *http.Request, sessio
 			}
 			_ = ws.Close(websocket.StatusNormalClosure, closeReason(c.Reason()))
 			return
+		case reason := <-ended:
+			// The shell first: nothing typed after this reaches it.
+			c.Close()
+			_ = ws.Close(websocket.StatusPolicyViolation, closeReason(locale.Translate(requestLang(r), reason)))
+			return
 		case <-ping.C:
 			_ = c.Ping()
+		}
+	}
+}
+
+// watchConsole keeps checking the session that a console was opened with, and
+// sends the reason on ended once it no longer counts. A console is a root
+// shell that stays open for hours on a single request, so it has to end with
+// the sign-in, also for an administrator who was disabled or became a
+// read-only account. As long as the database gives no answer the console
+// stays open: that is when an administrator needs it most.
+func (s *Server) watchConsole(ctx context.Context, p auth.Principal, ended chan<- string) {
+	check := time.NewTicker(s.consoleCheck)
+	defer check.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-check.C:
+		}
+		cctx, cancel := context.WithTimeout(ctx, s.sessionTimeout)
+		cur, err := s.auth.Current(cctx, p)
+		cancel()
+		if errors.Is(err, auth.ErrNoSession) {
+			ended <- "je sessie is beëindigd of verlopen"
+			return
+		}
+		if err == nil && cur.User.Role != store.UserRoleAdmin {
+			ended <- "je account is geen beheerder meer"
+			return
 		}
 	}
 }

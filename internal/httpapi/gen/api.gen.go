@@ -9907,7 +9907,7 @@ type ApiTokenScopes string
 
 // ApiTokenInput defines model for ApiTokenInput.
 type ApiTokenInput struct {
-	// ClusterIds Empty or omitted = all clusters
+	// ClusterIds Empty or omitted = all clusters. A token for some clusters gets only their data: the dashboard API, the pentest inventory and findings, and the monitoring APIs. The scopes metrics, zfs, lookforge.fetch and ai.* need a token for all clusters.
 	ClusterIds *[]openapi_types.UUID `json:"cluster_ids,omitempty"`
 	Name       string                `json:"name"`
 
@@ -24605,6 +24605,11 @@ type TotpSetup struct {
 	Secret     string `json:"secret"`
 }
 
+// TotpSetupRequest defines model for TotpSetupRequest.
+type TotpSetupRequest struct {
+	Password *string `json:"password,omitempty"`
+}
+
 // TrueNASServer defines model for TrueNASServer.
 type TrueNASServer struct {
 	Address      *string            `json:"address,omitempty"`
@@ -28071,6 +28076,9 @@ type DisableTotpJSONRequestBody = TotpDisableRequest
 // EnableTotpJSONRequestBody defines body for EnableTotp for application/json ContentType.
 type EnableTotpJSONRequestBody = TotpCodeRequest
 
+// BeginTotpSetupJSONRequestBody defines body for BeginTotpSetup for application/json ContentType.
+type BeginTotpSetupJSONRequestBody = TotpSetupRequest
+
 // ResumeAutoBrakeJSONRequestBody defines body for ResumeAutoBrake for application/json ContentType.
 type ResumeAutoBrakeJSONRequestBody ResumeAutoBrakeJSONBody
 
@@ -29372,7 +29380,7 @@ type ServerInterface interface {
 	// DisableTotp Turn off TOTP with a password and a valid code
 	// (POST /auth/totp/disable)
 	DisableTotp(w http.ResponseWriter, r *http.Request)
-	// EnableTotp Activate TOTP with a code from the authenticator app
+	// EnableTotp Activate TOTP with a code from the authenticator app; ends your other sessions
 	// (POST /auth/totp/enable)
 	EnableTotp(w http.ResponseWriter, r *http.Request)
 	// BeginTotpSetup Create a new TOTP secret (not active yet)
@@ -29744,7 +29752,7 @@ type ServerInterface interface {
 	// CompareConfigFile Compare a config file live between two nodes (passwords masked)
 	// (GET /config-files/compare)
 	CompareConfigFile(w http.ResponseWriter, r *http.Request, params CompareConfigFileParams)
-	// GetConfigFile A config file read live, with its history over the versions; the content only for an admin and never of a secret file
+	// GetConfigFile A config file read live, with its history over the versions; the content and the hash only for an admin, the content never of a secret file
 	// (GET /config-files/nodes/{nodeId})
 	GetConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetConfigFileParams)
 	// DiffConfigFile Difference of a config file between two versions or with now (from/to = version id or live)
@@ -29993,7 +30001,7 @@ type ServerInterface interface {
 	// SetDockerSubnetsMode Choose whether ClusterForge applies the subnet changes by itself (auto) or only proposes them (voorstel) (admin, plugin docker-subnetten)
 	// (PUT /docker-subnets/settings)
 	SetDockerSubnetsMode(w http.ResponseWriter, r *http.Request)
-	// GetDockerAll A list (containers, images, volumes, networks, system df, info) of every node with Docker at once
+	// GetDockerAll A list (containers, images, volumes, networks, system df, info) of every node with Docker at once; for a viewer as under /docker/nodes/{nodeId}/api
 	// (GET /docker/all)
 	GetDockerAll(w http.ResponseWriter, r *http.Request, params GetDockerAllParams)
 	// ListDockerHosts Every node with Docker, with its cluster, agent and the last summary
@@ -31172,7 +31180,7 @@ type ServerInterface interface {
 	// SavePublishAutoRule Turn automatic publishing on or off for a cluster or a service (admin)
 	// (PUT /publish/auto/rules)
 	SavePublishAutoRule(w http.ResponseWriter, r *http.Request)
-	// GetPublishChanges What ClusterForge changed in proxy hosts in the last hours, with the values from before (revert with the action revert)
+	// GetPublishChanges What ClusterForge changed in proxy hosts in the last hours (revert with the action revert); the values from before and after only for an administrator
 	// (GET /publish/changes)
 	GetPublishChanges(w http.ResponseWriter, r *http.Request, params GetPublishChangesParams)
 	// GetPublishCssthema Link with cssthema and the state per proxy host (pages of the apps)
@@ -31196,10 +31204,10 @@ type ServerInterface interface {
 	// ReleasePublishHost Stop managing a host; it stays in NPM (admin)
 	// (POST /publish/hosts/{hostId}/release)
 	ReleasePublishHost(w http.ResponseWriter, r *http.Request, hostId int)
-	// GetPublishLogins Sign-ins and failed sign-ins in Authentik, per user, IP and app
+	// GetPublishLogins Sign-ins and failed sign-ins in Authentik, per user, IP and app (admin)
 	// (GET /publish/logins)
 	GetPublishLogins(w http.ResponseWriter, r *http.Request, params GetPublishLoginsParams)
-	// GetPublishOverview Services on the nodes, proxy hosts in NPM, applications in Authentik, drift and problems
+	// GetPublishOverview Services on the nodes, proxy hosts in NPM, applications in Authentik, drift and problems; the own nginx text of a host only for an administrator
 	// (GET /publish/overview)
 	GetPublishOverview(w http.ResponseWriter, r *http.Request)
 	// GetPublishOwners Owner (cluster or service) per name in NPM and Authentik, with the fallback after a move
@@ -31226,7 +31234,7 @@ type ServerInterface interface {
 	// RunPublishScan Read NPM, Authentik and the targets now and make one plan (add, update, remove); changes nothing (admin)
 	// (POST /publish/scan)
 	RunPublishScan(w http.ResponseWriter, r *http.Request)
-	// GetPublishSettings Main domain, defaults and the link with NPM and Authentik, without secrets
+	// GetPublishSettings Main domain, defaults and the link with NPM and Authentik, without secrets; the account for NPM and the mail address only for an administrator
 	// (GET /publish/settings)
 	GetPublishSettings(w http.ResponseWriter, r *http.Request)
 	// SavePublishSettings Save the main domain, defaults and link (admin); an empty secret keeps the existing one
@@ -31235,7 +31243,7 @@ type ServerInterface interface {
 	// TestPublishLink Try the link with NPM or Authentik through the agent (admin)
 	// (POST /publish/test/{what})
 	TestPublishLink(w http.ResponseWriter, r *http.Request, what string)
-	// GetPublishTheme Template for the Advanced of the proxy hosts, with the css per host
+	// GetPublishTheme Template for the Advanced of the proxy hosts, with the css per host (admin)
 	// (GET /publish/theme)
 	GetPublishTheme(w http.ResponseWriter, r *http.Request)
 	// SavePublishTheme Save the general template and the default css (admin); empty = default template
@@ -31595,7 +31603,7 @@ type ServerInterface interface {
 	// ListTrueNAS TrueNAS servers with an agent, with their pools and whether ClusterForge can manage them
 	// (GET /truenas)
 	ListTrueNAS(w http.ResponseWriter, r *http.Request)
-	// GetTrueNASApi One reading call of the TrueNAS middleware (only methods that change nothing; a viewer gets less)
+	// GetTrueNASApi One reading call of the TrueNAS middleware (only methods that change nothing)
 	// (GET /truenas/{node}/api)
 	GetTrueNASApi(w http.ResponseWriter, r *http.Request, node openapi_types.UUID, params GetTrueNASApiParams)
 	// CallTrueNAS A changing call as a task with a log (admin); a dangerous one asks for confirmation
@@ -32438,7 +32446,7 @@ func (_ Unimplemented) DisableTotp(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// EnableTotp Activate TOTP with a code from the authenticator app
+// EnableTotp Activate TOTP with a code from the authenticator app; ends your other sessions
 // (POST /auth/totp/enable)
 func (_ Unimplemented) EnableTotp(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -33182,7 +33190,7 @@ func (_ Unimplemented) CompareConfigFile(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetConfigFile A config file read live, with its history over the versions; the content only for an admin and never of a secret file
+// GetConfigFile A config file read live, with its history over the versions; the content and the hash only for an admin, the content never of a secret file
 // (GET /config-files/nodes/{nodeId})
 func (_ Unimplemented) GetConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetConfigFileParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -33680,7 +33688,7 @@ func (_ Unimplemented) SetDockerSubnetsMode(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetDockerAll A list (containers, images, volumes, networks, system df, info) of every node with Docker at once
+// GetDockerAll A list (containers, images, volumes, networks, system df, info) of every node with Docker at once; for a viewer as under /docker/nodes/{nodeId}/api
 // (GET /docker/all)
 func (_ Unimplemented) GetDockerAll(w http.ResponseWriter, r *http.Request, params GetDockerAllParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -36038,7 +36046,7 @@ func (_ Unimplemented) SavePublishAutoRule(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetPublishChanges What ClusterForge changed in proxy hosts in the last hours, with the values from before (revert with the action revert)
+// GetPublishChanges What ClusterForge changed in proxy hosts in the last hours (revert with the action revert); the values from before and after only for an administrator
 // (GET /publish/changes)
 func (_ Unimplemented) GetPublishChanges(w http.ResponseWriter, r *http.Request, params GetPublishChangesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -36086,13 +36094,13 @@ func (_ Unimplemented) ReleasePublishHost(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetPublishLogins Sign-ins and failed sign-ins in Authentik, per user, IP and app
+// GetPublishLogins Sign-ins and failed sign-ins in Authentik, per user, IP and app (admin)
 // (GET /publish/logins)
 func (_ Unimplemented) GetPublishLogins(w http.ResponseWriter, r *http.Request, params GetPublishLoginsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetPublishOverview Services on the nodes, proxy hosts in NPM, applications in Authentik, drift and problems
+// GetPublishOverview Services on the nodes, proxy hosts in NPM, applications in Authentik, drift and problems; the own nginx text of a host only for an administrator
 // (GET /publish/overview)
 func (_ Unimplemented) GetPublishOverview(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -36146,7 +36154,7 @@ func (_ Unimplemented) RunPublishScan(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetPublishSettings Main domain, defaults and the link with NPM and Authentik, without secrets
+// GetPublishSettings Main domain, defaults and the link with NPM and Authentik, without secrets; the account for NPM and the mail address only for an administrator
 // (GET /publish/settings)
 func (_ Unimplemented) GetPublishSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -36164,7 +36172,7 @@ func (_ Unimplemented) TestPublishLink(w http.ResponseWriter, r *http.Request, w
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetPublishTheme Template for the Advanced of the proxy hosts, with the css per host
+// GetPublishTheme Template for the Advanced of the proxy hosts, with the css per host (admin)
 // (GET /publish/theme)
 func (_ Unimplemented) GetPublishTheme(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -36884,7 +36892,7 @@ func (_ Unimplemented) ListTrueNAS(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetTrueNASApi One reading call of the TrueNAS middleware (only methods that change nothing; a viewer gets less)
+// GetTrueNASApi One reading call of the TrueNAS middleware (only methods that change nothing)
 // (GET /truenas/{node}/api)
 func (_ Unimplemented) GetTrueNASApi(w http.ResponseWriter, r *http.Request, node openapi_types.UUID, params GetTrueNASApiParams) {
 	w.WriteHeader(http.StatusNotImplemented)

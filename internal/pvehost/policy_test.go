@@ -54,9 +54,6 @@ func TestPolicy(t *testing.T) {
 			t.Errorf("%s %s: %+v", c.method, c.path, a)
 		}
 	}
-	if !readDenied("/access/users") || !readDenied("/cluster/acme/plugins") || readDenied("/cluster/resources") {
-		t.Error("readDenied klopt niet")
-	}
 }
 
 func TestAnalyzeOverview(t *testing.T) {

@@ -255,13 +255,22 @@ func check(method, path string, params map[string]string) (Allowed, error) {
 	return Allowed{}, fmt.Errorf("ClusterForge doet %s %s niet", method, path)
 }
 
-// readDenied zijn paden die een kijker niet leest: gebruikers en rechten,
-// remotes (wachtwoorden), ACME en meldingen (sleutels), certificaten.
-func readDenied(path string) bool {
-	for _, p := range []string{"/access", "/config/remote", "/config/acme", "/config/notifications", "/nodes/localhost/certificates", "/nodes/localhost/subscription"} {
-		if path == p || strings.HasPrefix(path, p+"/") {
-			return true
-		}
-	}
-	return false
-}
+// viewerReads are the reads of the PBS API for a read-only user: what the
+// pages of PBS show. The API has many more, such as accounts, remotes, keys
+// and the files in a backup; those, and paths that a newer PBS adds, are for
+// administrators until they are in this list.
+var viewerReads = regexp.MustCompile(`^/(` + strings.Join([]string{
+	`version|ping|nodes|status/datastore-usage`,
+	`admin/(datastore|gc|prune|verify|sync|traffic-control)`,
+	`admin/datastore/[^/]+/(status|gc|namespace|groups|snapshots|files|notes|group-notes|protected|rrd|active-operations)`,
+	`config/(datastore|prune|verify|sync|traffic-control)(/[^/]+)?`,
+	`nodes/[^/]+/(status|time|dns|syslog|journal|rrd|rrddata)`,
+	`nodes/[^/]+/apt/(update|versions)`,
+	`nodes/[^/]+/disks/(list|smart|directory|zfs(/[^/]+)?)`,
+	`nodes/[^/]+/network(/[^/]+)?`,
+	`nodes/[^/]+/services(/[^/]+/state)?`,
+	`nodes/[^/]+/tasks(/[^/]+/(status|log))?`,
+}, `|`) + `)$`)
+
+// viewerMay says whether a read-only user may read this path.
+func viewerMay(path string) bool { return viewerReads.MatchString(path) }

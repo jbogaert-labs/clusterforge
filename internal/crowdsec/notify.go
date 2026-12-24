@@ -86,6 +86,8 @@ func (s *Service) channelSecrets(set Settings) (map[string]channelSecret, error)
 
 func target(kind, raw string) string { return notify.Target(kind, raw) }
 
+func shownTarget(kind, target string) string { return notify.ShownTarget(kind, target) }
+
 // UpdateNotify bewaart de meldingen en kanalen.
 func (s *Service) UpdateNotify(ctx context.Context, actor events.Actor, userID *uuid.UUID, in NotifySettings, chans []ChannelInput) (Settings, error) {
 	set, err := s.Settings(ctx)

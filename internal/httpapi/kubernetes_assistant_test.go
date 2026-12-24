@@ -1,7 +1,10 @@
 package httpapi
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -41,9 +44,15 @@ func TestKubernetesAssistant(t *testing.T) {
 	}
 	const podUID = "6f1c2a9e-3b7d-4c55-8e21-9a0d4f7b1c3e"
 	pod["metadata"].(map[string]any)["uid"] = podUID
+	applied := `{"apiVersion":"v1","kind":"Pod","spec":{"containers":[{"env":[{"name":"DB_PASSWORD","value":"` + secret + `"}],"name":"main"}]}}` + "\n"
+	// k3s bewaart dezelfde kopie ingepakt; daar is niets in te maskeren.
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	_, _ = zw.Write([]byte(applied))
+	_ = zw.Close()
+	packed := base64.RawStdEncoding.EncodeToString(buf.Bytes())
 	pod["metadata"].(map[string]any)["annotations"] = map[string]any{
-		"kubectl.kubernetes.io/last-applied-configuration": `{"apiVersion":"v1","kind":"Pod","spec":{"containers":[{"env":[{"name":"DB_PASSWORD","value":"` +
-			secret + `"}],"name":"main"}]}}` + "\n",
+		"kubectl.kubernetes.io/last-applied-configuration": applied, "objectset.rio.cattle.io/applied": packed,
 	}
 	fake.Add(pod, map[string]any{
 		"apiVersion": "v1", "kind": "Event", "metadata": map[string]any{"name": "web-7c9-c.17f", "namespace": "demo"},
@@ -62,7 +71,7 @@ func TestKubernetesAssistant(t *testing.T) {
 	fake.SetLog("demo", "web-7c9-c", "main", false, "2026/10/12 09:15:40 config geladen: LOG_LEVEL=debug DB_PASSWORD="+secret)
 	leaked := func(where, s string) {
 		t.Helper()
-		for _, v := range []string{secret, "Z2VoZWltLXdhY2h0d29vcmQ=", "geheim-wachtwoord"} {
+		for _, v := range []string{secret, "Z2VoZWltLXdhY2h0d29vcmQ=", "geheim-wachtwoord", packed} {
 			if strings.Contains(s, v) {
 				t.Errorf("%s bevat het geheim %q:\n%s", where, v, s)
 			}
@@ -112,7 +121,7 @@ func TestKubernetesAssistant(t *testing.T) {
 		},
 		"kube_object": {
 			`"toestand":`, `"message":"Back-off restarting failed container main in pod web-7c9-c_demo(`, `"last_reason":"Error"`, "DB_PASSWORD\\n          value: [geheim]",
-			`"name\":\"DB_PASSWORD\",\"value\":\"[geheim]\"`, "postgres://web:[geheim]@db.demo", "LOG_LEVEL\\n          value: debug",
+			`last-applied-configuration: (verborgen)\n`, "postgres://web:[geheim]@db.demo", "LOG_LEVEL\\n          value: debug",
 			"admin_password: [geheim]", "log_level: debug", "wachtwoord: (verborgen, 17 bytes)", `"soort":"Node"`,
 			"FOUT deployments hebben een namespace; geef die mee", `FOUT het cluster kent geen soort "kasten"`,
 		},

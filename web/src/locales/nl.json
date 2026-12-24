@@ -8648,7 +8648,7 @@
   "p.instellingen.thema_van_de_interface_voor": "Thema van de interface, voor deze browser. Ook te wisselen met de knop rechtsboven. Zoeken kan overal met",
   "p.instellingen.tweestapsverificatie": "Tweestapsverificatie",
   "p.instellingen.tweestapsverificatie_staat_aan_uitzetten": "Tweestapsverificatie staat aan. Uitzetten vraagt je wachtwoord en een geldige code.",
-  "p.instellingen.tweestapsverificatie_staat_aan_vanaf_nu": "Tweestapsverificatie staat aan. Vanaf nu vraagt de login ook een code.",
+  "p.instellingen.tweestapsverificatie_staat_aan_vanaf_nu": "Tweestapsverificatie staat aan. Vanaf nu vraagt de login ook een code. Je andere sessies zijn beëindigd.",
   "p.instellingen.tweestapsverificatie_staat_uit": "Tweestapsverificatie staat uit.",
   "p.instellingen.tweestapsverificatie_totp": "Tweestapsverificatie (TOTP)",
   "p.instellingen.tweestapsverificatie_voor_prodacties": "Tweestapsverificatie voor prodacties",

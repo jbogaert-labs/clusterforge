@@ -156,6 +156,9 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if st.Notify.Channels == nil {
 		st.Notify.Channels = []Channel{}
 	}
+	for i, c := range st.Notify.Channels {
+		st.Notify.Channels[i].Target = shownTarget(c.Kind, c.Target)
+	}
 	st.ConsoleKeySet = len(st.consoleKeyEnc) > 0
 	st.ConsoleAvailable = s.Box != nil
 	return st, err

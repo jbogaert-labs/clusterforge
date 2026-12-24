@@ -15,8 +15,9 @@ SELECT count(*) FROM users;
 -- name: SetUserPassword :exec
 UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1;
 
--- name: SetPendingTOTPSecret :exec
-UPDATE users SET totp_secret = $2, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now() WHERE id = $1;
+-- name: SetPendingTOTPSecret :execrows
+-- Never over a second factor that is on; that one is turned off first.
+UPDATE users SET totp_secret = $2, totp_last_step = NULL, updated_at = now() WHERE id = $1 AND totp_enabled_at IS NULL;
 
 -- name: EnableTOTP :exec
 UPDATE users SET totp_enabled_at = now(), updated_at = now() WHERE id = $1 AND totp_secret IS NOT NULL;

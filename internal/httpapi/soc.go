@@ -24,5 +24,8 @@ func (s *Server) GetSoc(w http.ResponseWriter, r *http.Request, params gen.GetSo
 		s.internalError(w, r, err)
 		return
 	}
+	if !isAdmin(r) {
+		o = o.WithoutAccounts()
+	}
 	writeJSON(w, http.StatusOK, o)
 }

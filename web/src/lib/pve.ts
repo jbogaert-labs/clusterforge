@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { api, unwrap } from "./api/client";
 import type { Job } from "./proxmox";
 import type { PveHost } from "./pvehosts";
-import { tr } from "@/lib/tr";
+import { currentLang, tr } from "@/lib/tr";
 
 // Fase 26: Proxmox volledig via de agents op de hosts. Lezen gaat met
 // pvesh get langs /pve/datacenters/{dc}/api; veranderen als taak met
@@ -748,7 +748,7 @@ export async function openPveConsole(dc: string, body: { node: string; kind: Con
 
 export function consoleSocketURL(session: string): string {
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${proto}//${window.location.host}/api/v1/pve/console/${encodeURIComponent(session)}`;
+  return `${proto}//${window.location.host}/api/v1/pve/console/${encodeURIComponent(session)}?lang=${currentLang()}`;
 }
 
 /** De link naar de consolepagina; die opent in een eigen tabblad. */

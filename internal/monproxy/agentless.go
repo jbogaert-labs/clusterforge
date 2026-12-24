@@ -144,7 +144,7 @@ func doHTTP(ctx context.Context, r httpRequest, address string) (httpResult, err
 	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return httpResult{}, fmt.Errorf("ongeldige URL %q", r.URL)
+		return httpResult{}, errURL
 	}
 	if len(r.Query) > 0 {
 		q := u.Query()
@@ -168,7 +168,7 @@ func doHTTP(ctx context.Context, r httpRequest, address string) (httpResult, err
 	}
 	req, err := http.NewRequestWithContext(ctx, r.Method, u.String(), body)
 	if err != nil {
-		return httpResult{}, err
+		return httpResult{}, shortNetErr(err)
 	}
 	req.Header.Set("User-Agent", "ClusterForge-monitor")
 	for k, v := range r.Headers {

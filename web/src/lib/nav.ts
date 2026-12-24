@@ -466,6 +466,7 @@ export const navGroups: NavGroup[] = [
           {
             href: "/publicatie/logins",
             label: "Logins",
+            adminOnly: true,
             keywords:
               "authentik logins mislukte aanmeldingen brute force gebruikers",
           },

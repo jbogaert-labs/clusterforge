@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -565,6 +567,55 @@ func TestAIViewer(t *testing.T) {
 	}
 }
 
+// TestAIViewerReads: het model kiest wat het leest, maar ClusterForge beslist
+// wat een kijker krijgt: geen logs en geen voorstellen, ook als het model ze
+// toch vraagt. Een beheerder krijgt ze wel.
+func TestAIViewerReads(t *testing.T) {
+	e, c, f := aiSetup(t)
+	in := aiSettingsIn(f.srv.URL)
+	in["viewer_access"], in["password"] = true, "een-lang-wachtwoord"
+	if s := c.do("PUT", "/api/v1/ai/settings", in, nil); s != http.StatusOK {
+		t.Fatalf("viewers toelaten: %d", s)
+	}
+	var n node
+	c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "log1"}, &n)
+	d := startDockerNode(t, e, c, n.ID, strings.Repeat("a", 32))
+	writeStackFile(t, filepath.Join(d.root, "var/log/syslog"), time.Now().UTC().Format(time.RFC3339)+" log1 sudo[1]: regel-uit-het-logboek\n")
+	eventually(t, "de agent", func() bool {
+		var out struct {
+			Nodes []logNodeT `json:"nodes"`
+		}
+		return c.do("GET", "/api/v1/logs/nodes", nil, &out) == http.StatusOK && len(out.Nodes) == 1 && out.Nodes[0].Online && out.Nodes[0].Supported
+	})
+	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)
+	v := e.client()
+	v.login("kijker", "een-lang-wachtwoord", "")
+	for _, who := range []struct {
+		name string
+		c    *client
+		ok   bool
+	}{{"beheerder", c, true}, {"kijker", v, false}} {
+		f.script(`{"lezen":[{"tool":"versies","invoer":{}},{"tool":"ai_voorstellen","invoer":{}},{"tool":"logs","invoer":{"node":"log1","soort":"file",`+
+			`"bron":"/var/log/syslog","sinds":"1h","zoek":"","niveau":""}}],"antwoord":"","acties":[]}`, `{"lezen":[],"antwoord":"Klaar.","acties":[]}`)
+		var cv gen.AiConversationDetail
+		if s := who.c.do("POST", "/api/v1/ai/conversations", map[string]any{"question": "lees de logs van log1"}, &cv); s != http.StatusAccepted {
+			t.Fatalf("%s vraagt: %d", who.name, s)
+		}
+		e.aiTick(t)
+		who.c.do("GET", "/api/v1/ai/conversations/"+cv.Id.String(), nil, &cv)
+		if len(cv.Messages) != 2 || cv.Messages[1].Meta.Reads == nil || len(*cv.Messages[1].Meta.Reads) != 3 {
+			t.Fatalf("%s: %+v", who.name, cv)
+		}
+		reads := *cv.Messages[1].Meta.Reads
+		_, chats := f.requests()
+		msgs := chats[len(chats)-1].Messages
+		log := strings.Contains(msgs[len(msgs)-1].Content, "regel-uit-het-logboek")
+		if !reads[0].Ok || reads[1].Ok != who.ok || reads[2].Ok != who.ok || log != who.ok {
+			t.Errorf("%s: %+v, logregel bij het model: %v", who.name, reads, log)
+		}
+	}
+}
+
 // TestAIScan: de scan leest de hele toestand, de ernstigste bevinding
 // komt eerst, een vreemde link valt weg en een actie wordt een voorstel.
 func TestAIScan(t *testing.T) {
@@ -903,7 +954,9 @@ func TestAIAPI(t *testing.T) {
 	}
 	// Logs (ook via /read) alleen met ai.logs, zoals de tools logs en
 	// kube_logs.
-	for _, p := range []string{"kubernetes/clusters/" + id + "/logs", "logs/nodes", "nodes/" + id + "/log-sources"} {
+	for _, p := range []string{"kubernetes/clusters/" + id + "/logs", "logs/nodes", "nodes/" + id + "/log-sources", "monitor/firewall-logs",
+		"pve/datacenters/thuislab/api?path=/nodes/pve1/journal", "pbs/servers/" + id + "/api?path=/nodes/localhost/syslog",
+		"opnsense/firewalls/" + id + "/api?path=diagnostics/firewall/log"} {
 		if s, _ := aiCall(t, c, "GET", "/api/ai/v1/read/"+p, read, nil, &ae); s != http.StatusForbidden || !strings.Contains(ae.Message, "ai.logs") {
 			t.Fatalf("/read/%s zonder ai.logs: %d %+v", p, s, ae)
 		}
@@ -912,7 +965,9 @@ func TestAIAPI(t *testing.T) {
 			t.Fatalf("/read/%s met ai.logs: %d %+v", p, s, ae)
 		}
 	}
-	for _, p := range []string{"/api/ai/v1/read/", "/api/ai/v1/read/clusters/../users", "/api/ai/v1/read/clusters/./x"} {
+	for _, p := range []string{"/api/ai/v1/read/", "/api/ai/v1/read/clusters/../users", "/api/ai/v1/read/clusters/./x",
+		// An encoded question mark would hide its parameters from the checks above.
+		"/api/ai/v1/read/pve/datacenters/thuislab/api%3Fpath=/nodes/pve1/journal"} {
 		if s, _ := aiCall(t, c, "GET", p, read, nil, nil); s != http.StatusBadRequest {
 			t.Fatalf("%s: %d", p, s)
 		}

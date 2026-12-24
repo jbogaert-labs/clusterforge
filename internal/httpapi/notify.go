@@ -156,7 +156,16 @@ func (s *Server) SendNotifyNow(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.Settings) {
+	p, _ := principalFrom(r.Context())
+	hide, err := s.hiddenEvents(r.Context(), p)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
 	muted := st.Rules.Muted
+	if hide != nil {
+		muted = withoutTitles(muted, hide)
+	}
 	if muted == nil {
 		muted = []string{}
 	}
@@ -250,10 +259,19 @@ func (s *Server) GetNotifyNoise(w http.ResponseWriter, r *http.Request, params g
 		writeError(w, http.StatusBadRequest, "bad_request", "days is 1, 7 of 30")
 		return
 	}
+	p, _ := principalFrom(r.Context())
+	hide, err := s.hiddenEvents(r.Context(), p)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
 	n, err := s.notify.Noise(r.Context(), days)
 	if err != nil {
 		s.notifyError(w, r, err)
 		return
+	}
+	if hide != nil {
+		n.HideTitles(hide)
 	}
 	writeJSON(w, http.StatusOK, n)
 }

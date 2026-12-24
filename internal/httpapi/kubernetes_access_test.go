@@ -305,7 +305,7 @@ func TestKubernetesAccess(t *testing.T) {
 	var setup struct {
 		Secret string `json:"secret"`
 	}
-	c.do("POST", "/api/v1/auth/totp/setup", nil, &setup)
+	c.do("POST", "/api/v1/auth/totp/setup", map[string]string{"password": "een-lang-wachtwoord"}, &setup)
 	now := time.Now()
 	code, _ := totp.GenerateCode(setup.Secret, now.Add(-30*time.Second))
 	if s := c.do("POST", "/api/v1/auth/totp/enable", map[string]string{"code": code}, nil); s != http.StatusNoContent {

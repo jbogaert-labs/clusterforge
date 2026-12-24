@@ -28,8 +28,8 @@ type Result struct {
 
 // All leest een lijst op elke node met Docker (of alleen op nodes), acht
 // tegelijk. Een node die niet antwoordt, geeft een fout in zijn Result; de
-// rest komt gewoon.
-func (s *Service) All(ctx context.Context, path string, query map[string]string, nodes []uuid.UUID) ([]Result, error) {
+// rest komt gewoon. Een kijker krijgt het zoals bij Get.
+func (s *Service) All(ctx context.Context, path string, query map[string]string, nodes []uuid.UUID, admin bool) ([]Result, error) {
 	if !allPaths[path] {
 		return nil, ValidationError{fmt.Sprintf("%s kan niet over alle nodes", path)}
 	}
@@ -67,6 +67,9 @@ func (s *Service) All(ctx context.Context, path string, query map[string]string,
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			data, err := s.get(ctx, h.NodeID, path, query)
+			if err == nil && !admin {
+				data = forViewer(data)
+			}
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {

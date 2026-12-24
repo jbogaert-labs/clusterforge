@@ -341,6 +341,9 @@ func (s *Server) GetKubeObject(w http.ResponseWriter, r *http.Request, clusterID
 		s.kubeError(w, r, err)
 		return
 	}
+	if !isAdmin(r) {
+		d = d.ForViewer()
+	}
 	out := gen.KubeObject{
 		Ref: toAPIKubeRef(d.Ref), ApiVersion: d.APIVersion, Kind: d.Kind, Uid: d.Meta.UID, CreatedAt: d.Meta.CreationTimestamp,
 		Labels: map[string]string{}, Annotations: map[string]string{}, Summary: d.Summary, Problem: d.Problem,

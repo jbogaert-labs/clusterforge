@@ -117,6 +117,13 @@ type reason struct {
 	text  string
 }
 
+// keyTOTP and hrefTOTP mark what names administrators without two-step
+// verification (see Overview.WithoutAccounts).
+const (
+	keyTOTP  = "totp"
+	hrefTOTP = "/instellingen#tweestap"
+)
+
 // evaluate past de vaste regels toe: niveau, score en "Nu belangrijk".
 func evaluate(in Inputs) result {
 	var items []Item
@@ -277,10 +284,10 @@ func evaluate(in Inputs) result {
 			Href:   "/updates", Action: "Updates openen"})
 	}
 	if len(in.AdminsWithoutTOTP) > 0 {
-		item(LevelWatch, Item{Key: "totp", Tone: ToneAmber, Prio: 4,
+		item(LevelWatch, Item{Key: keyTOTP, Tone: ToneAmber, Prio: 4,
 			Title:  "Tweestapsverificatie staat uit voor " + names(in.AdminsWithoutTOTP),
 			Detail: "Een beheerder zonder tweede stap is één gelekt wachtwoord verwijderd van al je clusters.",
-			Href:   "/instellingen#tweestap", Action: "Instellen"})
+			Href:   hrefTOTP, Action: "Instellen"})
 	}
 	if in.SSHFromAny {
 		item(LevelWatch, Item{Key: "ssh-any", Tone: ToneAmber, Prio: 3,
@@ -515,7 +522,7 @@ func score(in Inputs, items []Item) Score {
 
 	acc := part("toegang", "Toegang", 15)
 	if k := len(in.AdminsWithoutTOTP); k > 0 {
-		deduct(&acc, math.Min(10, 5*float64(k)), "Tweestap uit voor "+names(in.AdminsWithoutTOTP), "/instellingen#tweestap")
+		deduct(&acc, math.Min(10, 5*float64(k)), "Tweestap uit voor "+names(in.AdminsWithoutTOTP), hrefTOTP)
 	}
 	if in.SSHFromAny {
 		deduct(&acc, 5, "SSH open voor iedereen", "/firewall?tab=instellingen")

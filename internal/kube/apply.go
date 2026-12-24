@@ -479,13 +479,11 @@ func cleanYAML(body []byte) string {
 			}
 		}
 	}
-	var b strings.Builder
-	enc := yaml.NewEncoder(&b)
-	enc.SetIndent(2)
-	if enc.Encode(n) != nil || enc.Close() != nil {
+	out, err := encodeYAML(n)
+	if err != nil {
 		return ""
 	}
-	return b.String()
+	return out
 }
 
 // childNode geeft de waarde bij een sleutel van een YAML-map, of nil.

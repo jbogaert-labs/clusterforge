@@ -186,14 +186,14 @@ func (c *getCache) clear() {
 	c.mu.Unlock()
 }
 
-// Get leest een pad van de PBS-API. Een kijker leest niets onder /access
-// of de configuratie van remotes, ACME en meldingen.
+// Get leest een pad van de PBS-API. Een kijker leest alleen wat de pagina's
+// tonen (viewerMay).
 func (s *Service) Get(ctx context.Context, id uuid.UUID, path string, params map[string]string, admin bool) (json.RawMessage, error) {
 	req := protocol.PVERequest{Op: protocol.PBSOpGet, Path: path, Params: params}
 	if err := req.ValidatePBSGet(); err != nil {
 		return nil, ValidationError{err.Error()}
 	}
-	if !admin && readDenied(path) {
+	if !admin && !viewerMay(path) {
 		return nil, ValidationError{"alleen een beheerder mag " + path + " lezen"}
 	}
 	v, err := s.Server(ctx, id)

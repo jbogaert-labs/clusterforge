@@ -1,14 +1,17 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/Jonasz1996/clusterforge/internal/monitor"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -34,6 +37,8 @@ func TestViewerSensitiveReads(t *testing.T) {
 	for _, p := range []string{
 		"/api/v1/config-files/nodes/" + node + "/diff?path=/etc/postfix/sasl_passwd&from=live&to=live",
 		"/api/v1/config-files/compare?path=/etc/hosts&a=" + node + "&b=" + node,
+		// Who signs in to the published apps, and from which address.
+		"/api/v1/publish/logins",
 	} {
 		if s := v.do("GET", p, nil, nil); s != http.StatusForbidden {
 			t.Fatalf("kijker %s: %d", p, s)
@@ -117,5 +122,71 @@ func TestAIReadDecisions(t *testing.T) {
 		if !aiReadDenied(p) {
 			t.Fatalf("%s is leesbaar voor de AI", p)
 		}
+	}
+}
+
+// TestDiscoveryRuleCredentials: the credentials of a discovery rule and of
+// the items it makes stay on the server, like those of an item. Saving the
+// rule as the browser got it keeps them.
+func TestDiscoveryRuleCredentials(t *testing.T) {
+	e, c := adminClient(t)
+	if s := c.do("PUT", "/api/v1/plugins/"+monitor.Plugin, map[string]any{"enabled": true}, nil); s != http.StatusOK {
+		t.Fatalf("plugin monitoring: %d", s)
+	}
+	var tpl struct {
+		ID string `json:"id"`
+	}
+	if s := c.do("POST", "/api/v1/monitor/templates", map[string]any{"name": "Databases"}, &tpl); s != http.StatusCreated {
+		t.Fatalf("template: %d", s)
+	}
+	params := func(pw string) map[string]any {
+		return map[string]any{"url": "https://app.example/{#DB}", "username": "cf", "password": pw}
+	}
+	item := func(name, pw string) map[string]any {
+		return map[string]any{"key": name + "[{#DB}]", "name": name, "type": "http", "value_type": "text", "params": params(pw)}
+	}
+	rule := map[string]any{"key": "app.discovery", "name": "Apps", "type": "http", "params": params("geheim-regel"),
+		"item_prototypes": []any{item("a", "geheim-a"), item("b", "geheim-b")}}
+	base := "/api/v1/monitor/templates/" + tpl.ID + "/discovery"
+	var saved map[string]any
+	if s := c.do("POST", base, rule, &saved); s != http.StatusCreated {
+		t.Fatalf("discovery rule: %d", s)
+	}
+	e.createUser("lezer", "een-lang-wachtwoord", store.UserRoleViewer)
+	v := e.client()
+	if s, _, _ := v.login("lezer", "een-lang-wachtwoord", ""); s != http.StatusOK {
+		t.Fatalf("login: %d", s)
+	}
+	for who, cl := range map[string]*client{"viewer": v, "administrator": c} {
+		s, _, body := cl.get(base)
+		if s != http.StatusOK || strings.Contains(body, "geheim") || strings.Count(body, monitor.SecretMask) != 3 {
+			t.Errorf("%s: %d %s", who, s, body)
+		}
+	}
+
+	// The browser sends back what it got, with one item renamed and one new.
+	id := saved["id"].(string)
+	for _, k := range []string{"id", "template_id", "host_id"} {
+		delete(saved, k)
+	}
+	items := saved["item_prototypes"].([]any)
+	items[0].(map[string]any)["key"] = "c[{#DB}]"
+	saved["item_prototypes"] = append(items, item("d", "geheim-d"))
+	if s := c.do("PUT", "/api/v1/monitor/discovery/"+id, saved, &saved); s != http.StatusOK {
+		t.Fatalf("save: %d", s)
+	}
+	if b, _ := json.Marshal(saved); strings.Contains(string(b), "geheim") {
+		t.Errorf("answer to saving: %s", b)
+	}
+	rules, err := e.api.monitor.ListDiscoveryRules(t.Context(), uuid.MustParse(tpl.ID))
+	if err != nil || len(rules) != 1 || len(rules[0].ItemPrototypes) != 3 {
+		t.Fatalf("rules: %+v %v", rules, err)
+	}
+	got := []any{rules[0].Params["password"]}
+	for _, p := range rules[0].ItemPrototypes {
+		got = append(got, p.Params["password"])
+	}
+	if !slices.Equal(got, []any{"geheim-regel", "geheim-a", "geheim-b", "geheim-d"}) {
+		t.Errorf("stored: %v", got)
 	}
 }

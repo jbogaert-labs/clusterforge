@@ -8648,7 +8648,7 @@
   "p.instellingen.thema_van_de_interface_voor": "Theme of the interface, for this browser. Also switchable with the button at the top right. Search works everywhere with",
   "p.instellingen.tweestapsverificatie": "Two-step verification",
   "p.instellingen.tweestapsverificatie_staat_aan_uitzetten": "Two-step verification is on. Turning it off asks for your password and a valid code.",
-  "p.instellingen.tweestapsverificatie_staat_aan_vanaf_nu": "Two-step verification is on. From now on the login also asks for a code.",
+  "p.instellingen.tweestapsverificatie_staat_aan_vanaf_nu": "Two-step verification is on. From now on the login also asks for a code. Your other sessions have ended.",
   "p.instellingen.tweestapsverificatie_staat_uit": "Two-step verification is off.",
   "p.instellingen.tweestapsverificatie_totp": "Two-step verification (TOTP)",
   "p.instellingen.tweestapsverificatie_voor_prodacties": "Two-step verification for production actions",

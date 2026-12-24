@@ -795,6 +795,15 @@ func jsonText(v any) string {
 	return trimText(string(b), 80)
 }
 
+// fieldLine is a changed field of a proxy host for the log of the job. The
+// own nginx text stays out of it, because it can hold a password or a key.
+func fieldLine(field string, v any) string {
+	if field == "advanced_config" {
+		return "Advanced aangepast"
+	}
+	return fmt.Sprintf("%s → %s", field, jsonText(v))
+}
+
 func schemeOf(h NPMHost) string {
 	if h.CertID() > 0 {
 		return "https"
@@ -1328,7 +1337,7 @@ func (s *Service) applyHost(ctx context.Context, j *jobs.Job, st Settings, node 
 				return err
 			}
 			for k, v := range ph.Body {
-				step.Logf("%s → %s", k, jsonText(v))
+				step.Logf("%s", fieldLine(k, v))
 			}
 		}
 		return nil

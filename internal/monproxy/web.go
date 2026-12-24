@@ -5,7 +5,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -37,7 +36,7 @@ func webURL(raw, address string) (string, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", fmt.Errorf("ongeldige URL %q", raw)
+		return "", errURL
 	}
 	return u.String(), nil
 }
@@ -51,7 +50,7 @@ func webGet(ctx context.Context, raw string, to time.Duration) (*http.Response, 
 	}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil {
-		return nil, nil, 0, err
+		return nil, nil, 0, shortNetErr(err)
 	}
 	req.Header.Set("User-Agent", "ClusterForge-monitor")
 	start := time.Now()
@@ -64,8 +63,17 @@ func webGet(ctx context.Context, raw string, to time.Duration) (*http.Response, 
 	return resp, body, time.Since(start), nil
 }
 
-// shortNetErr keeps the last part of a long Go network error.
+// errURL is the error of an address that cannot be asked. Like shortNetErr
+// it never holds the address: a secret macro can be part of it.
+var errURL = errors.New("ongeldige URL")
+
+// shortNetErr keeps the last part of a long Go network error, without the
+// address.
 func shortNetErr(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		err = ue.Err
+	}
 	s := err.Error()
 	if i := strings.LastIndex(s, ": "); i > 0 && len(s) > 120 {
 		s = s[i+2:]
@@ -103,7 +111,7 @@ func webCheck(ctx context.Context, name string, param func(int) string, address 
 		if strings.Contains(host, "://") {
 			u, err := url.Parse(host)
 			if err != nil || u.Scheme != "https" || u.Hostname() == "" {
-				return "", fmt.Errorf("ongeldige URL %q", host)
+				return "", errURL
 			}
 			host, defPort = u.Hostname(), orDefault(u.Port(), "443")
 		}

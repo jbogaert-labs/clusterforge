@@ -38,6 +38,15 @@ func (s *Server) GetNotifyCentral(w http.ResponseWriter, r *http.Request) {
 		s.meldcentrumError(w, r, err)
 		return
 	}
+	p, _ := principalFrom(r.Context())
+	hide, err := s.hiddenEvents(r.Context(), p)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if hide != nil {
+		st.Open, st.Recent = withoutProblems(st.Open, hide), withoutProblems(st.Recent, hide)
+	}
 	writeJSON(w, http.StatusOK, st)
 }
 

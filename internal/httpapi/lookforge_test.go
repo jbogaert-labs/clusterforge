@@ -116,6 +116,18 @@ func TestLookForgeAPI(t *testing.T) {
 	if s, _ := call("GET", "/lookforge/fetches/"+f.ID.String(), key, &f); s != http.StatusOK || f.Status != "done" {
 		t.Fatalf("status: %d %+v", s, f)
 	}
+	// Which key fetched it is for administrators.
+	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)
+	reader := e.client()
+	if s, _, _ := reader.login("kijker", "een-lang-wachtwoord", ""); s != http.StatusOK {
+		t.Fatalf("login: %d", s)
+	}
+	for cl, want := range map[*client]bool{c: true, reader: false} {
+		var v lookforge.View
+		if s := cl.do("GET", "/api/v1/lookforge", nil, &v); s != http.StatusOK || len(v.Fetches) != 1 || (v.Fetches[0].TokenName != "") != want {
+			t.Errorf("admin %v: %d %+v", want, s, v.Fetches)
+		}
+	}
 	req, _ := http.NewRequest("GET", c.base+"/api/v1/lookforge/fetches/"+f.ID.String()+"/bundle", nil)
 	req.Header.Set("Authorization", "Bearer "+key)
 	resp, err := http.DefaultClient.Do(req)

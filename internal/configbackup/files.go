@@ -182,7 +182,9 @@ type FileDetail struct {
 	GID       int    `json:"gid"`
 	Link      string `json:"link,omitempty"`
 	// Content is de inhoud zoals ze is (alleen voor een beheerder en
-	// nooit van een geheim bestand); SHA256 gaat mee bij het bewaren.
+	// nooit van een geheim bestand); SHA256 gaat mee bij het bewaren, ook
+	// alleen voor een beheerder: bij een bestand met enkel een wachtwoord
+	// is de hash genoeg om het te raden.
 	Content string `json:"content,omitempty"`
 	SHA256  string `json:"sha256,omitempty"`
 	// Changed: de inhoud nu verschilt van de laatste versie.
@@ -267,7 +269,10 @@ func (s *Service) FileDetail(ctx context.Context, node uuid.UUID, p string, admi
 	if err != nil {
 		d.LiveError = err.Error()
 	} else {
-		d.Live, d.Exists, d.Mode, d.UID, d.GID, d.Link, d.SHA256 = true, st.Exists, st.Mode, st.UID, st.GID, st.Link, st.SHA256
+		d.Live, d.Exists, d.Mode, d.UID, d.GID, d.Link = true, st.Exists, st.Mode, st.UID, st.GID, st.Link
+		if admin {
+			d.SHA256 = st.SHA256
+		}
 		d.Secret = d.Secret || secretFile(p, st.Data)
 		if st.Exists && st.Link == "" {
 			d.Changed = s.box != nil && mac(s.key(), st.Data) != lastMAC

@@ -351,11 +351,21 @@ func aiReadDenied(p string) bool {
 
 // aiReadLogs: een pad met logs (zoals /kubernetes/clusters/{id}/logs of
 // /logs/nodes) vraagt ook de scope ai.logs, zoals de tools logs en
-// kube_logs.
-func aiReadLogs(p string) bool {
+// kube_logs. So do the logs of a host or firewall that come through the
+// read route to its own API, in which passed is the path there.
+func aiReadLogs(p, passed string) bool {
 	for _, seg := range strings.Split(p, "/") {
 		switch strings.ToLower(seg) {
-		case "logs", "log-sources":
+		case "logs", "log-sources", "firewall-logs":
+			return true
+		}
+	}
+	if strings.Contains(passed, "/tasks/") {
+		return false
+	}
+	for _, seg := range strings.Split(passed, "/") {
+		switch seg {
+		case "journal", "syslog", "log":
 			return true
 		}
 	}
@@ -370,7 +380,8 @@ func (s *Server) aiAPIRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := "/" + chi.URLParam(r, "*")
-	if p == "/" || path.Clean(p) != p {
+	// A decoded ? would start the parameters, unseen by the checks below.
+	if p == "/" || path.Clean(p) != p || strings.ContainsAny(p, "?#") {
 		writeError(w, http.StatusBadRequest, "bad_request", "geef een pad zonder . of .., zoals /read/clusters")
 		return
 	}
@@ -385,7 +396,7 @@ func (s *Server) aiAPIRead(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "forbidden", "dit deel van de API is niet beschikbaar voor de AI (gebruikers, logins, sleutels, wachtwoorden en tokens, consoles, exports en downloads)")
 		return
 	}
-	if aiReadLogs(p) && !slices.Contains(t.Scopes, aiops.ScopeLogs) {
+	if aiReadLogs(p, r.URL.Query().Get("path")) && !slices.Contains(t.Scopes, aiops.ScopeLogs) {
 		s.ai.Audit(r.Context(), aiops.AuditEntry{Source: src.Kind, Kind: "read", Tool: "GET /api/v1" + p, Args: args, Status: http.StatusForbidden,
 			Error: "logs vragen de scope ai.logs", TokenID: src.TokenID, TokenName: src.TokenName, IP: src.IP})
 		writeError(w, http.StatusForbidden, "forbidden", "logs lezen vraagt de scope ai.logs")

@@ -55,6 +55,17 @@ func TestSuggestOnlyExactNameIsSure(t *testing.T) {
 	}
 }
 
+// TestFieldLine: the log of a job is there for everyone, so it says that the
+// own nginx text changed and not what is in it.
+func TestFieldLine(t *testing.T) {
+	if got := fieldLine("forward_port", 8080); got != "forward_port → 8080" {
+		t.Errorf("poort: %q", got)
+	}
+	if got := fieldLine("advanced_config", `proxy_set_header X-Api-Key "geheim";`); got != "Advanced aangepast" {
+		t.Errorf("Advanced: %q", got)
+	}
+}
+
 func TestSameTarget(t *testing.T) {
 	hosts := []NPMHost{
 		{ID: 1, DomainNames: []string{"adguard.jbogaert.be"}, ForwardHost: "10.0.0.5", ForwardPort: 3000},

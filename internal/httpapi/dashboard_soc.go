@@ -47,6 +47,8 @@ func (s *Server) dashboardSocHandler(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	// A tile is there for whoever looks at the dashboard.
+	o = o.WithoutAccounts()
 	d := dashboardSoc{
 		Level: o.Level.Level, Score: o.Score.Score, Attacks: o.Stats.Attacks, ActiveBans: o.Stats.ActiveBans,
 		Blocked: o.Stats.Blocked, LoginFailures: o.Stats.LoginFailures,

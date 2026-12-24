@@ -172,7 +172,11 @@ func (s *Server) ChangePassword(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) BeginTotpSetup(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalFrom(r.Context())
-	secret, url, err := s.auth.BeginTOTPSetup(r.Context(), p)
+	var req gen.TotpSetupRequest
+	if r.ContentLength != 0 && !decode(w, r, &req) {
+		return
+	}
+	secret, url, err := s.auth.BeginTOTPSetup(r.Context(), p, deref(req.Password))
 	if s.authError(w, r, err) {
 		return
 	}

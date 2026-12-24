@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -81,6 +82,26 @@ func (s *Service) checkSource(key, raw string) (PublicSource, error) {
 	}
 	return PublicSource{Key: "custom", Name: u.Host, URL: u.String(), DefaultMinutes: 1440, MinMinutes: 60, Format: "lines",
 		Info: "Eigen URL; respecteer de voorwaarden van de bron."}, nil
+}
+
+// shownURL is what the log and a read-only account may see of the address of
+// a list. The key of a subscription is often in the address itself, in the
+// path or as a parameter, so of an own address only the host stays.
+func shownURL(source, raw string) string {
+	if _, ok := PublicByKey(source); ok || raw == "" {
+		return raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "…"
+	}
+	return u.Scheme + "://" + u.Host + "/…"
+}
+
+// ForViewer is the list as a read-only account sees it.
+func (l List) ForViewer() List {
+	l.URL = shownURL(l.Source, l.URL)
+	return l
 }
 
 // maxFetchBytes is de grootste lijst die ClusterForge ophaalt.
@@ -161,7 +182,7 @@ func (s *Service) fetch(ctx context.Context, src PublicSource, etag, mod string)
 	}
 	resp, err := s.httpClient().Do(req)
 	if err != nil {
-		return fetchResult{}, fmt.Errorf("ophalen: %w", err)
+		return fetchResult{}, fmt.Errorf("ophalen: %w", notify.WithoutAddress(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotModified {

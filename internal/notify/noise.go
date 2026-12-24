@@ -462,6 +462,19 @@ func (s *Service) Noise(ctx context.Context, days int) (Noise, error) {
 	return out, nil
 }
 
+// HideTitles leaves the titles out of the kinds for which hide is true: a
+// title can name an account or a host. The counts stay.
+func (n *Noise) HideTitles(hide func(event string) bool) {
+	for _, list := range [][]NoiseSource{n.Sources, n.Muted} {
+		for i := range list {
+			src := &list[i]
+			if kind, _, _ := strings.Cut(src.Event, "|"); hide(kind) {
+				src.Event, src.Label, src.Example, src.Titles = kind, EventLabel(kind), "", nil
+			}
+		}
+	}
+}
+
 // Mutable zegt of een soort gedempt mag worden: overzichten, testen en wat
 // altijd moet komen (dienst plat, doorgegeven Zabbix-probleem) niet.
 func Mutable(event string) bool {

@@ -82,6 +82,10 @@ func (s *Service) Object(ctx context.Context, clusterID uuid.UUID, ref Ref) (Obj
 	if d.YAML, err = ToYAML(body); err != nil {
 		return d, err
 	}
+	if o.Kind == "Secret" {
+		// Ook van een agent die deze annotaties nog niet leegmaakt.
+		d = d.withoutCopies()
+	}
 	d.Summary, d.Problem = summary(o, body)
 	d.Actions, d.Replicas = ActionsFor(o.Kind, ref, body)
 

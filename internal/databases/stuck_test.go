@@ -100,6 +100,22 @@ func TestStuckZabbixEscalation(t *testing.T) {
 	}
 }
 
+func TestQueryText(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                                 "",
+		"alter table history\n  add x int": "alter table history add x int",
+		"ALTER USER 'app'@'%' IDENTIFIED BY 'nepwachtwoord1234'":   "ALTER USER …",
+		`UPDATE oc_users SET password="1|hash" WHERE uid=5`:        "UPDATE oc_users SET password=…",
+		"/* don't */ ALTER USER app IDENTIFIED BY 'nepwachtwoord'": "/* don…",
+		"UPDATE t SET token=0xDEADBEEF":                            "UPDATE t SET token=…",
+		"SELECT a FROM t WHERE id = 10":                            "SELECT a FROM t WHERE id = 10",
+	} {
+		if got := queryText(in, 80); got != want {
+			t.Errorf("queryText(%q) = %q, wil %q", in, got, want)
+		}
+	}
+}
+
 // Het afbreken hielp: na de wachttijd geen herstart, en opgelost.
 func TestStuckKillHelps(t *testing.T) {
 	tracks := map[uuid.UUID]*stuckTrack{}

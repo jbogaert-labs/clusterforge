@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"strings"
 	"sync"
@@ -232,9 +233,19 @@ func oidcFail(w http.ResponseWriter, r *http.Request, mode, msg string) {
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
-// safeReturn houdt het terugpad binnen ClusterForge.
+// safeReturn houdt het terugpad binnen ClusterForge. Een browser laat een
+// tab of regeleinde in een adres weg en leest \ als /, dus zo'n pad kan
+// naar een andere site wijzen. Alleen een pad dat al opgeruimd is (geen //,
+// geen ..) mag; url.Parse weigert zelf elke stuurcode.
 func safeReturn(t string) string {
-	if !strings.HasPrefix(t, "/") || strings.HasPrefix(t, "//") || strings.HasPrefix(t, "/\\") || strings.HasPrefix(t, "/login") || strings.HasPrefix(t, "/api/") {
+	u, err := url.Parse(t)
+	if err != nil || u.Scheme != "" || u.Host != "" || !strings.HasPrefix(t, "/") || strings.Contains(u.Path, `\`) {
+		return "/"
+	}
+	if clean := path.Clean(u.Path); clean != u.Path && clean+"/" != u.Path {
+		return "/"
+	}
+	if strings.HasPrefix(u.Path, "/login") || strings.HasPrefix(u.Path, "/api/") {
 		return "/"
 	}
 	return t

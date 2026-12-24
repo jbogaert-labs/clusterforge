@@ -9,6 +9,7 @@
 package soc
 
 import (
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -239,4 +240,35 @@ type Overview struct {
 	Attackers   []Attacker    `json:"attackers"`
 	Targets     Targets       `json:"targets"`
 	Coverage    []CoverageRow `json:"coverage"`
+}
+
+// WithoutAccounts is the overview for everyone who is not an administrator:
+// it says that an administrator has no two-step verification, not who. The
+// overview itself is cached and shared, so what changes is copied first.
+func (o Overview) WithoutAccounts() Overview {
+	const text = "Een beheerder heeft geen tweestapsverificatie"
+	i := slices.IndexFunc(o.Now, func(it Item) bool { return it.Key == keyTOTP })
+	if i < 0 {
+		return o
+	}
+	named := o.Now[i].Title
+	o.Now = slices.Clone(o.Now)
+	o.Now[i].Title = text
+	o.Level.Reasons = slices.Clone(o.Level.Reasons)
+	for j, r := range o.Level.Reasons {
+		if r == named {
+			o.Level.Reasons[j] = text
+		}
+	}
+	o.Score.Parts = slices.Clone(o.Score.Parts)
+	for j := range o.Score.Parts {
+		p := &o.Score.Parts[j]
+		p.Deductions = slices.Clone(p.Deductions)
+		for k := range p.Deductions {
+			if p.Deductions[k].Href == hrefTOTP {
+				p.Deductions[k].Text = text
+			}
+		}
+	}
+	return o
 }

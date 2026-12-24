@@ -75,13 +75,6 @@ export function useLogout() {
   };
 }
 
-// returnPath is de pagina om na het inloggen naar terug te keren: alleen een
-// pad binnen ClusterForge, nooit een ander adres.
-export function returnPath(search: string): string {
-  const t = new URLSearchParams(search).get("terug") ?? "";
-  return t.startsWith("/") && !t.startsWith("//") && !t.startsWith("/\\") && !t.startsWith("/login") ? t : "/";
-}
-
 export const prod2FAKey = ["security", "prod-2fa"] as const;
 
 // useProd2FA zegt of acties op prod tweestapsverificatie vragen (een

@@ -884,7 +884,7 @@ func (s *Service) AddPublic(ctx context.Context, actor events.Actor, in ListInpu
 	if err != nil {
 		return List{}, err
 	}
-	s.listEvent(ctx, actor, l, "crowdsec.list_added", map[string]any{"url": src.URL, "refresh_minutes": refresh, "scope": scope})
+	s.listEvent(ctx, actor, l, "crowdsec.list_added", map[string]any{"url": shownURL(src.Key, src.URL), "refresh_minutes": refresh, "scope": scope})
 	s.kickLists()
 	return l, nil
 }

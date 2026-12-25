@@ -1,6 +1,6 @@
 # ZFS-handelingen (API)
 
-ClusterForge kan voor een ander programma een vaste lijst ZFS-handelingen uitvoeren op de Proxmox-hosts. De eerste gebruiker is het schijfbeheer van [HomeCloud-X](https://github.com/jbogaert-labs/media) (Beheer → Schijfbeheer). Dat programma draait in een onbevoorrechte container en kan zelf niet aan een host. De plugin **ZFS** moet aan staan.
+ClusterForge kan voor een ander programma een vaste lijst ZFS-handelingen uitvoeren op de Proxmox-hosts. De eerste gebruiker is het schijfbeheer van [HomeCloud-X](https://github.com/jbogaert-labs/homecloud-x) (Beheer → Schijfbeheer). Dat programma draait in een onbevoorrechte container en kan zelf niet aan een host. De plugin **ZFS** moet aan staan.
 
 Wat de Proxmox-API al kan, blijft daar: een pool maken, opslag toevoegen en mount points van containers. Deze API doet wat de Proxmox-API niet kan: scrubs, snapshots, een pool uitbreiden, log-, cache- en special-apparaten, datasets en de ARC-limiet.
 

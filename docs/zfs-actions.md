@@ -1,6 +1,6 @@
 # ZFS actions API
 
-ClusterForge can run a fixed list of ZFS actions on the Proxmox hosts for another program. The first client is the disk management of [HomeCloud-X](https://github.com/jbogaert-labs/media) (Admin → Disk management). That program runs in an unprivileged container and cannot reach a host itself. The plugin **ZFS** must be on.
+ClusterForge can run a fixed list of ZFS actions on the Proxmox hosts for another program. The first client is the disk management of [HomeCloud-X](https://github.com/jbogaert-labs/homecloud-x) (Admin → Disk management). That program runs in an unprivileged container and cannot reach a host itself. The plugin **ZFS** must be on.
 
 The Proxmox API already covers creating a pool, adding it as storage, and container mount points. This API covers what the Proxmox API lacks: scrubs, snapshots, growing a pool, log, cache and special devices, datasets, and the ARC limit.
 

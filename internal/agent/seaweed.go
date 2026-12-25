@@ -415,7 +415,7 @@ func (c *Collector) seaweedGet(ctx context.Context, url string, into any) error 
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := (&http.Client{Transport: &http.Transport{Proxy: nil}}).Do(req)
+	resp, err := (&http.Client{Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}).Do(req)
 	if err != nil {
 		return err
 	}

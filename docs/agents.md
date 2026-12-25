@@ -51,6 +51,19 @@ A server built without a signing key (your own build) offers unsigned agents. Th
 
 A general enrolment token (Nodes → Install agent) only enrols new nodes, or nodes without an active agent. To enrol a node again that still has an agent, for example after reinstalling the machine, create a token for that node: Nodes → the node → Install agent. A general token used with the host name of such a node is refused.
 
+## Connections of the agent
+
+The agent asks services on its node, such as a web application or a storage server, for their state, and closes the connection after the answer. The template *ClusterForge Linux-node* watches that it does: the rule *Agent has many connections open* (average) opens when the agent holds more than `{$AGENT.CONNECTIONS.MAX}` TCP connections (100) for five minutes. The alert names the addresses with the most of them, because the service there holds them open too and can run out of open files.
+
+Restart the agent to close them at once (`systemctl restart cf-agent`), and update it: agents before 0.23.1 left connections open.
+
+| Item | Value |
+| --- | --- |
+| `cf.agent.connections` | Number of TCP connections the agent has open |
+| `cf.agent.connections[top]` | The three addresses with the most, such as `127.0.0.1:9000 980×` |
+
+Both need an agent of 0.23.1 or newer.
+
 ## What the agent changes on a node
 
 Installing the agent adds `/usr/local/bin/cf-agent`, its configuration in `/etc/clusterforge/`, its state in `/var/lib/clusterforge/` and the systemd unit `cf-agent.service`. After that the agent enrolls, reports measurements and runs what you start in the web interface.

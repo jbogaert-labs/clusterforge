@@ -163,6 +163,9 @@ func localHTTP(ctx context.Context, dial dialFunc, h *protocol.WebHTTP) (int, js
 		Transport: &http.Transport{
 			DialContext:     dial,
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // 127.0.0.1, eigen dienst
+			// De client is er voor één aanroep: zonder dit blijft de
+			// verbinding open tot de dienst ze sluit, en Authentik doet dat niet.
+			DisableKeepAlives: true,
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
@@ -240,6 +243,7 @@ func checkURL(ctx context.Context, dial dialFunc, c *protocol.WebCheck) protocol
 					ServerName:         u.Hostname(),
 					InsecureSkipVerify: insecure, //nolint:gosec // alleen om de status te zien na een certificaatfout
 				},
+				DisableKeepAlives: true,
 			},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}

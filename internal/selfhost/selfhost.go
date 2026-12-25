@@ -816,7 +816,7 @@ func (s *Service) moveTarget(ctx context.Context, st *jobs.Step, vip string) (se
 
 // probePinned does a GET on url and trusts only the key with pin.
 func probePinned(ctx context.Context, url, pin string) error {
-	c := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{TLSClientConfig: protocol.PinnedKeyTLSConfig(pin), Proxy: nil}}
+	c := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{TLSClientConfig: protocol.PinnedKeyTLSConfig(pin), Proxy: nil, DisableKeepAlives: true}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err

@@ -104,8 +104,9 @@ func (h pveHost) aivBase() string {
 
 func aivHTTP(timeout time.Duration) *http.Client {
 	// Altijd rechtstreeks: een proxy in de omgeving mag lokaal verkeer niet
-	// omleiden.
-	return &http.Client{Timeout: timeout, Transport: &http.Transport{Proxy: nil}}
+	// omleiden. Elke aanroeper maakt een eigen client, dus de verbinding sluit
+	// na het antwoord.
+	return &http.Client{Timeout: timeout, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
 }
 
 // aivFacts beschrijft AI-verslag; nil op een andere machine.

@@ -142,7 +142,7 @@ func httpGet(ctx context.Context, u string) (int, error) {
 		return 0, err
 	}
 	// Rechtstreeks naar het VIP, niet via een proxy uit de omgeving.
-	c := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{Proxy: nil}}
+	c := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
 	resp, err := c.Do(req)
 	if err != nil {
 		return 0, err

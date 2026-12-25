@@ -98,7 +98,7 @@ func Enroll(ctx context.Context, o EnrollOptions) (*Config, error) {
 		if !strings.HasPrefix(server, "https://") {
 			return nil, errors.New("een vastgepinde sleutel (-fingerprint) hoort bij een https-adres")
 		}
-		client = &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{TLSClientConfig: protocol.PinnedKeyTLSConfig(o.Pin), Proxy: http.ProxyFromEnvironment}}
+		client = &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{TLSClientConfig: protocol.PinnedKeyTLSConfig(o.Pin), Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true}}
 	}
 	if o.CAFile != "" && o.Pin == "" {
 		pem, err := os.ReadFile(o.CAFile)
@@ -112,7 +112,7 @@ func Enroll(ctx context.Context, o EnrollOptions) (*Config, error) {
 		if !pool.AppendCertsFromPEM(pem) {
 			return nil, fmt.Errorf("%s bevat geen certificaat", o.CAFile)
 		}
-		client.Transport = &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}}
+		client.Transport = &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}, DisableKeepAlives: true}
 	}
 	path := "/api/v1/agents/enroll"
 	if o.Claim {

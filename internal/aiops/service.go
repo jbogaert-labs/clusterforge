@@ -152,7 +152,7 @@ type Service struct {
 func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Service {
 	return &Service{
 		pool: pool, ev: ev, log: log, Now: time.Now, Poll: 10 * time.Second, MinRun: MinRun,
-		HTTP:    &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second}).DialContext, ResponseHeaderTimeout: time.Hour}},
+		HTTP:    &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second}).DialContext, ResponseHeaderTimeout: time.Hour, IdleConnTimeout: 90 * time.Second}},
 		kick:    make(chan struct{}, 1),
 		running: map[uuid.UUID]context.CancelFunc{},
 	}

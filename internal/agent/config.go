@@ -41,12 +41,13 @@ type Config struct {
 }
 
 // ServerClient is the HTTP client for ServerURL: pinned to ServerPin when
-// there is one, the default client otherwise.
+// there is one, the default client otherwise. A pinned client is made anew
+// for every call, so its connection closes after the answer.
 func (c *Config) ServerClient(timeout time.Duration) *http.Client {
 	if c == nil || c.ServerPin == "" {
 		return &http.Client{Timeout: timeout}
 	}
-	return &http.Client{Timeout: timeout, Transport: &http.Transport{TLSClientConfig: protocol.PinnedKeyTLSConfig(c.ServerPin), Proxy: http.ProxyFromEnvironment}}
+	return &http.Client{Timeout: timeout, Transport: &http.Transport{TLSClientConfig: protocol.PinnedKeyTLSConfig(c.ServerPin), Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true}}
 }
 
 func LoadConfig(path string) (*Config, error) {

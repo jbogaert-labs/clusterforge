@@ -64,6 +64,7 @@ func newOPNClient(raw string, verifyTLS bool, key, secret string) (*opnClient, e
 		Proxy:               nil,
 		TLSClientConfig:     &tls.Config{InsecureSkipVerify: !verifyTLS}, //nolint:gosec // keuze van de beheerder (zelfondertekend)
 		TLSHandshakeTimeout: 10 * time.Second,
+		IdleConnTimeout:     30 * time.Second,
 	}
 	return &opnClient{base: u, key: key, secret: secret, hc: &http.Client{Transport: tr, Timeout: opnTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
@@ -229,7 +230,8 @@ func WebRestore(ctx context.Context, raw string, verifyTLS bool, user, password 
 	}
 	jar, _ := cookiejar.New(nil)
 	hc := &http.Client{Jar: jar, Timeout: opnRestoreTimeout, Transport: &http.Transport{Proxy: nil,
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: !verifyTLS}}, //nolint:gosec // keuze van de beheerder
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: !verifyTLS}, //nolint:gosec // keuze van de beheerder
+		IdleConnTimeout: 30 * time.Second},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	do := func(req *http.Request) (*http.Response, []byte, error) {
 		req.Header.Set("User-Agent", opnUserAgent)

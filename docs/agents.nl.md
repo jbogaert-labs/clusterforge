@@ -51,6 +51,19 @@ Een server die zonder sleutel gebouwd is (eigen build), biedt niet-ondertekende 
 
 Een algemeen aanmeldtoken (Nodes → Agent installeren) meldt alleen nieuwe nodes aan, of nodes zonder actieve agent. Wil je een node die nog een agent heeft opnieuw aanmelden, bijvoorbeeld na het herinstalleren van de machine, maak dan een token voor die node: Nodes → de node → Agent installeren. Een algemeen token met de hostname van zo'n node wordt geweigerd.
 
+## Verbindingen van de agent
+
+De agent vraagt diensten op zijn node, zoals een webapplicatie of een opslagserver, naar hun toestand en sluit de verbinding na het antwoord. De template *ClusterForge Linux-node* bewaakt dat: de regel *Agent heeft veel verbindingen open* (gemiddeld) gaat open als de agent vijf minuten lang meer dan `{$AGENT.CONNECTIONS.MAX}` TCP-verbindingen (100) open heeft. De melding noemt de adressen met de meeste, want de dienst daar houdt ze ook open en kan door zijn open bestanden heen raken.
+
+Herstart de agent om ze meteen te sluiten (`systemctl restart cf-agent`) en werk hem bij: agents van vóór 0.23.1 lieten verbindingen openstaan.
+
+| Item | Waarde |
+| --- | --- |
+| `cf.agent.connections` | Aantal TCP-verbindingen dat de agent open heeft |
+| `cf.agent.connections[top]` | De drie adressen met de meeste, zoals `127.0.0.1:9000 980×` |
+
+Beide vragen een agent van 0.23.1 of nieuwer.
+
 ## Wat de agent op een node verandert
 
 De installatie zet `/usr/local/bin/cf-agent`, de instellingen in `/etc/clusterforge/`, de toestand in `/var/lib/clusterforge/` en de systemd-unit `cf-agent.service`. Daarna meldt de agent zich aan, stuurt hij metingen en voert hij uit wat je in de webinterface start.

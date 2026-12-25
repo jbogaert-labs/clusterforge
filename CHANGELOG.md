@@ -10,6 +10,30 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-25
+
+This release fixes a connection leak in the agent. Earlier versions, 0.23.0 included, left the connection open after many of their calls to services on the node. A service that does not close idle connections itself, such as Authentik or SeaweedFS, collected them until it ran out of open files and stopped answering. We recommend this update to everyone.
+
+There are no migrations and the agent protocol stays 77. Upgrade in this order:
+
+1. Update the server.
+2. **Update the agents** (Nodes → *Update agents*). The agent restarts, which also closes the connections it had left open. Until then, `systemctl restart cf-agent` on a node closes them for the time being.
+3. Choose *Apply* on your Authentik clusters for the higher limit for open files. Authentik restarts on one node at a time.
+
+On start the shipped templates move to version 4.19. The new monitoring items need the agent of this release: update the agents soon after the server, because an older agent gives no value for them and the rule *Items without a value* then names its node.
+
+### Added
+
+- **Monitoring: an agent that keeps many connections open.** The template *ClusterForge Linux-node* reads how many TCP connections the agent itself holds (`cf.agent.connections`) and where most of them go (`cf.agent.connections[top]`). The new rule *Agent heeft veel verbindingen open* (average) opens when there are more than `{$AGENT.CONNECTIONS.MAX}` (100) for five minutes, and the alert names the addresses, such as `127.0.0.1:9000 980×`. See `docs/agents.md`. Shipped templates 4.19.
+
+### Changed
+
+- **Authentik: more open files.** The server container of the Authentik template now gets a limit of 65536 open files instead of the default of Docker, which is often 1024. Every connection counts as an open file. It takes effect with *Apply* on the cluster.
+
+### Fixed
+
+- **The agent closes its connections.** Calls to local services (web applications and their APIs, SeaweedFS, the kubelet, LabSentry, the check of a published address, the capture of a page for a theme) and calls to ClusterForge over HTTPS with a pinned key made a new HTTP client each time, and its connection stayed open after the answer. These connections now close after the answer, or after the last file of a page. The few clients that are reused close an idle connection after at most 90 seconds. The same was fixed in the server for the check of a cluster after a rollout, the check of the HTTPS address when ClusterForge moves to a cluster, and the backup of an OPNsense configuration.
+
 ## [0.23.0] - 2026-12-24
 
 This release extends the built-in monitoring: disks and storage pools that fill up, ZFS errors and scrubs, disk health, clock offset, network links, read-only file systems, Patroni, PostgreSQL and etcd, graphics cards, every Docker container on its own and the health of applications through the VIP. New optional plugins, off by default, add one list of problems, the cause above its consequences, buttons in ntfy notifications, the last change in an alert, alerts on missed runs of scheduled tasks, a website check for every publication and a weekly drill of the alert chain. It also brings a house style with your own logo and colour, a nightly database dump with Docker Compose, NPM options per proxy host, the new names of the companion apps, a more complete English interface and general security hardening.

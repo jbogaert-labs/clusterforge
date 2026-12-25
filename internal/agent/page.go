@@ -80,9 +80,12 @@ func (a *Agent) page(ctx context.Context, p protocol.WebPage) (*protocol.PageRes
 			// Altijd de dienst op deze node, wat de URL ook zegt.
 			DialContext:     func(ctx context.Context, network, _ string) (net.Conn, error) { return dial(ctx, network, addr) },
 			TLSClientConfig: &tls.Config{ServerName: p.Host, InsecureSkipVerify: true}, //nolint:gosec // 127.0.0.1, eigen dienst
+			IdleConnTimeout: 10 * time.Second,
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
+	// De bestanden van één pagina delen de verbindingen; daarna gaan ze dicht.
+	defer f.client.CloseIdleConnections()
 	return f.capture(ctx, p.Path)
 }
 

@@ -14584,5 +14584,12 @@
 "ernst van de oefening: 2 (waarschuwing) tot 5 (ramp)": "severity of the drill: 2 (warning) to 5 (disaster)",
 "wachttijd op de bevestiging: 15 tot 1440 minuten": "wait for the acknowledgement: 15 to 1440 minutes",
 "er loopt al een oefening: bevestig die eerst": "a drill is running already: acknowledge that one first",
-"ClusterForge: Oefening van de meldketen: bevestig deze melding": "ClusterForge: Drill of the alert chain: acknowledge this alert"
+"ClusterForge: Oefening van de meldketen: bevestig deze melding": "ClusterForge: Drill of the alert chain: acknowledge this alert",
+"onbekende vraag %s: count of top": "unknown question %s: count or top",
+"dit systeem toont de open bestanden van een proces niet (/proc)": "this system does not show the open files of a process (/proc)",
+"Open verbindingen van de agent": "Open connections of the agent",
+"Open verbindingen van de agent: waarheen": "Open connections of the agent: where to",
+"Verbindingen die de agent zelf open mag hebben, 5 minuten lang": "Connections the agent itself may have open, for 5 minutes",
+"Agent heeft veel verbindingen open": "Agent has many connections open",
+"De ClusterForge-agent op de node heeft al 5 minuten veel meer verbindingen open dan hij nodig heeft. De melding noemt waarheen. De dienst aan de andere kant houdt ze ook open en kan daardoor vastlopen op zijn limiet voor open bestanden. Herstart de agent (systemctl restart cf-agent): dat sluit ze meteen. Werk hem daarna bij.": "The ClusterForge agent on the node has had many more connections open than it needs for 5 minutes. The alert says where they go. The service on the other side keeps them open as well and can get stuck at its limit for open files. Restart the agent (systemctl restart cf-agent): that closes them at once. Then update it."
 }

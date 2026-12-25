@@ -45,7 +45,7 @@ func TestRenderAuthentik(t *testing.T) {
 	files, services := npmFiles(t, tpl, c)
 	for path, want := range map[string][]string{
 		"/opt/cf-authentik/compose.yaml": {"image: ghcr.io/goauthentik/server:2026.8.5", `restart: "no"`, "command: worker",
-			"/run/cf-authentik/key.env", "/opt/cf-authentik/files/media:/media", "/opt/cf-authentik/files/certs:/certs", `"9000:9000"`},
+			"/run/cf-authentik/key.env", "/opt/cf-authentik/files/media:/media", "/opt/cf-authentik/files/certs:/certs", `"9000:9000"`, "nofile: {soft: 65536, hard: 65536}"},
 		"/etc/cf-authentik/authentik.env": {"AUTHENTIK_POSTGRESQL__HOST=192.0.2.49", "AUTHENTIK_POSTGRESQL__USER=authentik",
 			"AUTHENTIK_POSTGRESQL__PASSWORD=Wachtwoord-123", "AUTHENTIK_POSTGRESQL__CONN_HEALTH_CHECKS=true"},
 		"/etc/keepalived/keepalived.conf": {"virtual_router_id 61", "192.0.2.50/24 dev eth0", "weight 50", "priority 150",

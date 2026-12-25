@@ -23,6 +23,10 @@ services:
     ports:
       - "9000:9000"
       - "9443:9443"
+    # Elke verbinding telt als open bestand. Docker geeft een container vaak
+    # maar 1024, en daarop loopt de server vast.
+    ulimits:
+      nofile: {soft: 65536, hard: 65536}
     shm_size: 512mb
     volumes:
       - /opt/cf-authentik/files/data:/data

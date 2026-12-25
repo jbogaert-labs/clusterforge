@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.18"
+const shippedVersion = "4.19"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -104,10 +104,12 @@ func shippedTemplates() []shippedTemplate {
 					m("{$LOAD_AVG_PER_CPU.MAX.WARN}", "1.5", "Load per CPU, 5 minuten lang; een container ziet de load van zijn host en heeft deze regel niet"),
 					m("{$CLOCK.OFFSET.WARN}", "5", "Seconden die de klok van de node mag afwijken van die van ClusterForge, 10 minuten lang: waarschuwing"),
 					m("{$CLOCK.OFFSET.MAX}", "60", "Seconden die de klok van de node mag afwijken van die van ClusterForge, 5 minuten lang: gemiddeld"),
-				}, poolMacros()...), gpuMacros()...)},
+				}, append(poolMacros(), agentMacros()...)...), gpuMacros()...)},
 			items: []ItemInput{
 				bi("agent.ping", "Agent bereikbaar", "unsigned", "", "30s"),
 				bi("agent.version", "Agentversie", "char", "", "1h"),
+				{Key: agentConnsKey, Name: "Open verbindingen van de agent", Type: "agent", ValueType: "unsigned", Delay: "1m"},
+				{Key: agentConnsTopKey, Name: "Open verbindingen van de agent: waarheen", Type: "agent", ValueType: "text", Delay: "1m"},
 				bi("cf.clock.offset", "Klok tegenover die van ClusterForge", "float", "s", "1m"),
 				bi("system.cpu.load[percpu,avg1]", "Load per CPU (1 minuut)", "float", "", "1m"),
 				bi("sensor.temp.max", "Hoogste temperatuur", "float", "°C", "1m"),
@@ -239,6 +241,7 @@ func shippedTemplates() []shippedTemplate {
 					"ClusterForge meldt een node die niet antwoordt al zelf; deze trigger is informatief en dient als afhankelijkheid."),
 				trig("Gefaalde systemd-unit", "last(/"+ln+"/cf.units.failed)>0", 1,
 					"ClusterForge meldt gefaalde units al zelf; deze trigger is informatief."),
+				agentConnsTrigger(ln),
 				trig("Klok wijkt sterk af", "(min(/"+ln+"/cf.clock.offset,5m)>{$CLOCK.OFFSET.MAX} or max(/"+ln+"/cf.clock.offset,5m)<-{$CLOCK.OFFSET.MAX}) and count(/"+ln+"/cf.clock.offset,5m)>=3 and info(abs(last(/"+ln+"/cf.clock.offset)),\"s\")", 3,
 					"De klok van de node loopt al minuten meer dan een minuut voor of achter op die van ClusterForge. Inloggen met een code (TOTP), certificaten en de volgorde in logboeken gaan daardoor fout, en een databasecluster kan de node weigeren. Kijk naar de tijdsynchronisatie op de node: timedatectl en chronyc tracking. Het item ernaast zegt de richting: positief is voor. Wijken alle nodes evenveel af, dan loopt de klok van de ClusterForge-server zelf fout.", "Agent meldt zich niet"),
 				trig("Klok wijkt af", "(min(/"+ln+"/cf.clock.offset,10m)>{$CLOCK.OFFSET.WARN} or max(/"+ln+"/cf.clock.offset,10m)<-{$CLOCK.OFFSET.WARN}) and count(/"+ln+"/cf.clock.offset,10m)>=5 and info(abs(last(/"+ln+"/cf.clock.offset)),\"s\")", 2,

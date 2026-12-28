@@ -458,9 +458,23 @@ func (p *Proxy) checkHandler(ctx context.Context) nats.MsgHandler {
 		}
 		go func() {
 			defer func() { <-slots }()
-			res := p.check(ctx, req)
-			data, _ := json.Marshal(res)
-			_ = m.Respond(data)
+			_ = m.Respond(reply(p.check(ctx, req)))
 		}()
 	}
+}
+
+// maxReply is the largest answer the bus carries (MaxPayload in package
+// agentbus).
+const maxReply = 1 << 20
+
+// reply is the answer to a check as it goes over the bus. A value too
+// large for one message is an error the item shows: without it the answer
+// would be dropped and the server would wait for a proxy that seems silent.
+func reply(res monitor.CheckResult) []byte {
+	data, _ := json.Marshal(res)
+	if len(data) > maxReply {
+		res.Value, res.Error = "", fmt.Sprintf("het antwoord is te groot om door te sturen: meer dan %d MiB", maxReply>>20)
+		data, _ = json.Marshal(res)
+	}
+	return data
 }

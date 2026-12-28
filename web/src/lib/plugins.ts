@@ -12,24 +12,45 @@ export type Plugin = components["schemas"]["Plugin"];
 
 const key = ["plugins"];
 
+// One answer of the server holds the plugins and the groups of the list;
+// every reader takes its part of it.
+const listQuery = {
+  queryKey: key,
+  queryFn: async () => unwrap(await api.GET("/plugins")),
+  staleTime: 60_000,
+};
+
 export function usePlugins(enabled = true) {
-  return useQuery({
-    queryKey: key,
-    queryFn: async () => unwrap(await api.GET("/plugins")).plugins,
-    staleTime: 60_000,
-    enabled,
-  });
+  return useQuery({ ...listQuery, select: (d) => d.plugins, enabled });
 }
 
+// usePluginGroups gives the groups of the list of plugins, in the order to
+// show them.
+export function usePluginGroups() {
+  return useQuery({ ...listQuery, select: (d) => d.groups });
+}
+
+// useSetPlugin turns a plugin on or off. With cascade the plugins it
+// requires go on with it, and the plugins that require it go off with it.
 export function useSetPlugin() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (b: { key: string; enabled: boolean }) =>
-      unwrap(await api.PUT("/plugins/{key}", { params: { path: { key: b.key } }, body: { enabled: b.enabled } })),
+    mutationFn: async (b: { key: string; enabled: boolean; cascade?: boolean }) =>
+      unwrap(await api.PUT("/plugins/{key}", { params: { path: { key: b.key } }, body: { enabled: b.enabled, cascade: b.cascade } })),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: key });
       void qc.invalidateQueries({ queryKey: ["nav-usage"] });
     },
+  });
+}
+
+// useMarkPluginsSeen: the plugins that came with an update are not new any
+// more, for everyone.
+export function useMarkPluginsSeen() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/plugins/seen")),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: key }),
   });
 }
 

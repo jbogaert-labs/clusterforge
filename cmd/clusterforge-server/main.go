@@ -548,6 +548,7 @@ func serve() error {
 	mon.SetSealer(sealer)
 	mon.SetConn(bus.Conn())
 	mon.SetBusHealth(bus.Healthy)
+	mon.SetVersion(version)
 	mon.SetEnabled(func() bool { return plg.Enabled(monitor.Plugin) })
 	mon.SetZabbixInUse(func() bool {
 		_, _, configured := zbm.Current()
@@ -1126,6 +1127,11 @@ func serve() error {
 	// draait niet; aan- en uitzetten start of stopt hem meteen.
 	if err := plg.Load(ctx); err != nil {
 		log.Warn("reading plugins failed; the default applies", "err", err)
+	}
+	// A plugin this installation sees for the first time shows as new in
+	// the list.
+	if err := plg.Register(ctx, version); err != nil {
+		log.Warn("noting the new plugins failed", "err", err)
 	}
 	goLoop(ctx, log, "plugins", plg.Run)
 	startLoop := func(c context.Context, name string, run func(context.Context)) { goLoop(c, log, name, run) }

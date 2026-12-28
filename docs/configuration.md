@@ -30,6 +30,10 @@ Most settings live in the web interface (Settings). The server itself is configu
 
 Settings → Plugins switches features on and off. A plugin that is off runs no background loops, its API answers `404 plugin_off` and it disappears from the menu. Its data stays, so switching it on again continues where it stopped.
 
+The list is in groups (monitoring, notifications, security and so on) and has a search box and filters for on, off, new and experimental. A plugin that needs another plugin switches it on along with itself, and switching off a plugin that others need switches those off as well; the question names every plugin that changes before anything happens.
+
+A plugin that comes with an update is off. The list marks it as **New** and names the new plugins at the top, until someone switches the plugin on or off, an administrator chooses *Mark as seen*, or 60 days have passed.
+
 ## Language
 
 Settings → Language: every user picks their own language; admins set the default for the installation and the login page.

@@ -65,6 +65,9 @@ func (s *Service) ingestDepth(ctx context.Context, cfg *engConfig, h *engHost, k
 	if res.discard {
 		return
 	}
+	if res.err != "" {
+		s.forgetSent(cfg, h, key)
+	}
 	s.Record(ctx, h.id, key, at, res.value, res.err)
 	if depth >= maxDependentDepth {
 		return
@@ -78,9 +81,33 @@ func (s *Service) ingestDepth(ctx context.Context, cfg *engConfig, h *engHost, k
 	}
 }
 
+// forgetSent makes the steps of an item that drop an unchanged value keep
+// the next one. After a check that failed, or that said the item does not
+// apply, the value that follows is news even when it is the one the item
+// had: it ends the error. Dropped, the item would show that error, and
+// count as an item without a value, until its value changes or its
+// heartbeat passes.
+func (s *Service) forgetSent(cfg *engConfig, h *engHost, key string) {
+	it := cfg.hostItems(h).byKey[key]
+	if it == nil {
+		return
+	}
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	for i, st := range it.pre {
+		if st.Type != "DISCARD_UNCHANGED" && st.Type != "DISCARD_UNCHANGED_HEARTBEAT" {
+			continue
+		}
+		if state := s.eng.pp[ppKey{h.id, key, i}]; state != nil {
+			state.hasSent = false
+		}
+	}
+}
+
 // ingestNA records that an item and its dependent items do not apply to a
 // host.
 func (s *Service) ingestNA(ctx context.Context, cfg *engConfig, h *engHost, key, why string, at time.Time, depth int) {
+	s.forgetSent(cfg, h, key)
 	s.recordNA(ctx, h.id, key, at, why)
 	if depth >= maxDependentDepth {
 		return

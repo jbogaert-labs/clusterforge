@@ -353,7 +353,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         >
           <SectionTabs pathname={pathname} isAdmin={isAdmin} badges={badges} />
           <PageHelpBox pathname={pathname} />
-          {offPlugin ? <PluginOffNotice plugin={offPlugin} /> : children}
+          {offPlugin ? <PluginOffNotice plugin={offPlugin} isAdmin={isAdmin} /> : children}
         </main>
       </div>
       {searchOpen && (

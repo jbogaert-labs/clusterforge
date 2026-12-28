@@ -1410,18 +1410,37 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [plugins]
+                required: [plugins, groups]
                 properties:
                   plugins:
                     type: array
                     items: { $ref: "#/components/schemas/Plugin" }
+                  groups:
+                    type: array
+                    items: { type: string }
+                    description: "The groups of the list, in the order the web interface shows them"
         "401": { $ref: "#/components/responses/Error" }
+  /plugins/seen:
+    post:
+      operationId: markPluginsSeen
+      summary: Mark the plugins that came with an update as seen (admin)
+      description: |
+        A plugin that comes with an update is off and shows as new in the list, until someone turns it on or
+        off, an administrator marks the new plugins as seen, or 60 days have passed.
+      responses:
+        "204": { description: Marked }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /plugins/{key}:
     parameters:
       - { name: key, in: path, required: true, schema: { type: string } }
     put:
       operationId: setPlugin
       summary: Turn a plugin on or off (admin)
+      description: |
+        Without cascade a plugin only goes on when the plugins it requires are on, and only off when no plugin
+        that is on requires it (409 otherwise). With cascade the plugins it requires go on with it, and the
+        plugins that require it go off with it.
       requestBody:
         required: true
         content:
@@ -1431,6 +1450,9 @@ paths:
               required: [enabled]
               properties:
                 enabled: { type: boolean }
+                cascade:
+                  type: boolean
+                  description: "Also turn on the plugins it requires, or turn off the plugins that require it"
       responses:
         "200":
           description: OK
@@ -19632,12 +19654,16 @@ components:
           allOf: [{ $ref: "#/components/schemas/HealAuto" }]
     Plugin:
       type: object
-      required: [key, name, description, enabled, default, requires, containers, web]
+      required: [key, name, description, enabled, default, requires, containers, web, group, new]
       properties:
         key: { type: string }
         name: { type: string }
         description: { type: string }
+        group: { type: string, description: "The group of the plugin in the list, such as monitoring or security" }
         enabled: { type: boolean }
+        new: { type: boolean, description: "Came with an update and nobody turned it on or off or marked it as seen yet" }
+        added_at: { type: string, format: date-time, description: "When the plugin came with an update; absent for a plugin that was there from the start" }
+        added_in: { type: string, description: "The version of the server that brought the plugin" }
         default: { type: boolean, description: "The state when nobody ever turned it on or off" }
         experimental: { type: boolean, description: "Not stable yet: the web interface shows the label Experimental" }
         requires: { type: array, items: { type: string }, description: "Plugins that must be on first" }

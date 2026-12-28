@@ -410,6 +410,11 @@ func TestShippedAppHealthProblems(t *testing.T) {
 	if err := s.EnsureShipped(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// Every node of the cluster below runs the platform, so that each has
+	// an answer for the rules per node to judge. A real cluster runs it on
+	// the node with the VIP only, and the rule that says so would cover
+	// the problems of the nodes here; TestShippedAppOnTwoNodes has it.
+	exec(`UPDATE mon_triggers SET enabled = false WHERE name = 'Media draait op meer dan één node'`)
 	// The cluster under test has two VIPs and says which one is its own; the
 	// other cluster has two VIPs and does not.
 	var cluster, other uuid.UUID

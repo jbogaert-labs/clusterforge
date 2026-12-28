@@ -62,11 +62,19 @@ func TestScenarioImport(t *testing.T) {
 		}
 	}
 	steps := sc.Params["scenario"].(map[string]any)["steps"].([]any)
-	if len(steps) != 2 || steps[1].(map[string]any)["posts"] != "user=monitor" || sc.Delay != "5m" {
+	fields, _ := steps[1].(map[string]any)["post_fields"].([]any)
+	if len(steps) != 2 || len(fields) != 1 || fields[0].(map[string]any)["value"] != "monitor" || sc.Delay != "5m" {
 		t.Fatalf("scenario %+v", sc)
 	}
 	if checkTimeout(sc.Key, sc.Params) != scenarioTimeout || checkTimeout("x", map[string]any{"timeout": "7s"}) != 7 {
 		t.Fatal("timeouts")
+	}
+	// An item that asks for more than a check may take gets the most
+	// there is, not the default.
+	for in, want := range map[string]int{"30s": 30, "45s": 30, "2m": 30, "90": 30, "12": 12, "500ms": 5, "0": 5, "{$APP.TIMEOUT}": 5, "": 5} {
+		if got := checkTimeout("x", map[string]any{"timeout": in}); got != want {
+			t.Errorf("timeout %q: %d, want %d", in, got, want)
+		}
 	}
 }
 

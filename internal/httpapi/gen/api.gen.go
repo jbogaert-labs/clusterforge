@@ -22123,6 +22123,12 @@ type PentestNodeNodeType string
 
 // Plugin defines model for Plugin.
 type Plugin struct {
+	// AddedAt When the plugin came with an update; absent for a plugin that was there from the start
+	AddedAt *time.Time `json:"added_at,omitempty"`
+
+	// AddedIn The version of the server that brought the plugin
+	AddedIn *string `json:"added_in,omitempty"`
+
 	// Containers Containers or compose profiles it needs
 	Containers []string `json:"containers"`
 
@@ -22132,9 +22138,15 @@ type Plugin struct {
 	Enabled     bool   `json:"enabled"`
 
 	// Experimental Not stable yet: the web interface shows the label Experimental
-	Experimental *bool  `json:"experimental,omitempty"`
-	Key          string `json:"key"`
-	Name         string `json:"name"`
+	Experimental *bool `json:"experimental,omitempty"`
+
+	// Group The group of the plugin in the list, such as monitoring or security
+	Group string `json:"group"`
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+
+	// New Came with an update and nobody turned it on or off or marked it as seen yet
+	New bool `json:"new"`
 
 	// Requires Plugins that must be on first
 	Requires  []string   `json:"requires"`
@@ -27696,7 +27708,9 @@ type GetPbsApiParams struct {
 
 // SetPluginJSONBody defines parameters for SetPlugin.
 type SetPluginJSONBody struct {
-	Enabled bool `json:"enabled"`
+	// Cascade Also turn on the plugins it requires, or turn off the plugins that require it
+	Cascade *bool `json:"cascade,omitempty"`
+	Enabled bool  `json:"enabled"`
 }
 
 // ListPreCopiesParams defines parameters for ListPreCopies.
@@ -31243,6 +31257,9 @@ type ServerInterface interface {
 	// ListPlugins The plugins of ClusterForge and whether they are on
 	// (GET /plugins)
 	ListPlugins(w http.ResponseWriter, r *http.Request)
+	// MarkPluginsSeen Mark the plugins that came with an update as seen (admin)
+	// (POST /plugins/seen)
+	MarkPluginsSeen(w http.ResponseWriter, r *http.Request)
 	// SetPlugin Turn a plugin on or off (admin)
 	// (PUT /plugins/{key})
 	SetPlugin(w http.ResponseWriter, r *http.Request, key string)
@@ -36064,6 +36081,12 @@ func (_ Unimplemented) CreatePbsToken(w http.ResponseWriter, r *http.Request, no
 // ListPlugins The plugins of ClusterForge and whether they are on
 // (GET /plugins)
 func (_ Unimplemented) ListPlugins(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MarkPluginsSeen Mark the plugins that came with an update as seen (admin)
+// (POST /plugins/seen)
+func (_ Unimplemented) MarkPluginsSeen(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -55334,6 +55357,20 @@ func (siw *ServerInterfaceWrapper) ListPlugins(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// MarkPluginsSeen operation middleware
+func (siw *ServerInterfaceWrapper) MarkPluginsSeen(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkPluginsSeen(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetPlugin operation middleware
 func (siw *ServerInterfaceWrapper) SetPlugin(w http.ResponseWriter, r *http.Request) {
 
@@ -60556,6 +60593,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/plugins", wrapper.ListPlugins)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/plugins/seen", wrapper.MarkPluginsSeen)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/plugins/{key}", wrapper.SetPlugin)

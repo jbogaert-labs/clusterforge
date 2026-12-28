@@ -45,6 +45,9 @@ type ScenarioStep struct {
 // scenarioTimeout bounds a whole scenario.
 const scenarioTimeout = 30
 
+// checkTimeoutMax is the longest a proxy works on one check, in seconds.
+const checkTimeoutMax = 30
+
 // keyParam quotes a value for use as an item key parameter when needed.
 func keyParam(v string) string {
 	if needsQuote(v) {
@@ -126,12 +129,14 @@ func checkTimeout(key string, params map[string]any) int {
 		return scenarioTimeout
 	}
 	long := snmpLong(params)
+	// A check gets at most checkTimeoutMax seconds, also when its item
+	// asks for more.
 	if t, ok := params["timeout"].(string); ok && !long {
-		if d, err := time.ParseDuration(t); err == nil && d >= time.Second && d <= 30*time.Second {
-			return int(d / time.Second)
+		if d, err := time.ParseDuration(t); err == nil && d >= time.Second {
+			return int(min(d, checkTimeoutMax*time.Second) / time.Second)
 		}
-		if n, err := strconv.Atoi(t); err == nil && n >= 1 && n <= 30 {
-			return n
+		if n, err := strconv.Atoi(t); err == nil && n >= 1 {
+			return min(n, checkTimeoutMax)
 		}
 	}
 	if long {

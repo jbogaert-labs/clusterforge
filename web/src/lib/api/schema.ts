@@ -1223,6 +1223,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plugins/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the plugins that came with an update as seen (admin)
+         * @description A plugin that comes with an update is off and shows as new in the list, until someone turns it on or
+         *     off, an administrator marks the new plugins as seen, or 60 days have passed.
+         */
+        post: operations["markPluginsSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plugins/{key}": {
         parameters: {
             query?: never;
@@ -1233,7 +1254,12 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Turn a plugin on or off (admin) */
+        /**
+         * Turn a plugin on or off (admin)
+         * @description Without cascade a plugin only goes on when the plugins it requires are on, and only off when no plugin
+         *     that is on requires it (409 otherwise). With cascade the plugins it requires go on with it, and the
+         *     plugins that require it go off with it.
+         */
         put: operations["setPlugin"];
         post?: never;
         delete?: never;
@@ -17921,7 +17947,18 @@ export interface components {
             key: string;
             name: string;
             description: string;
+            /** @description The group of the plugin in the list, such as monitoring or security */
+            group: string;
             enabled: boolean;
+            /** @description Came with an update and nobody turned it on or off or marked it as seen yet */
+            new: boolean;
+            /**
+             * Format: date-time
+             * @description When the plugin came with an update; absent for a plugin that was there from the start
+             */
+            added_at?: string;
+            /** @description The version of the server that brought the plugin */
+            added_in?: string;
             /** @description The state when nobody ever turned it on or off */
             default: boolean;
             /** @description Not stable yet: the web interface shows the label Experimental */
@@ -31182,10 +31219,32 @@ export interface operations {
                 content: {
                     "application/json": {
                         plugins: components["schemas"]["Plugin"][];
+                        /** @description The groups of the list, in the order the web interface shows them */
+                        groups: string[];
                     };
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    markPluginsSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     setPlugin: {
@@ -31201,6 +31260,8 @@ export interface operations {
             content: {
                 "application/json": {
                     enabled: boolean;
+                    /** @description Also turn on the plugins it requires, or turn off the plugins that require it */
+                    cascade?: boolean;
                 };
             };
         };

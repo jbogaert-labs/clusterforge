@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,11 +54,29 @@ func TestMoreLinuxItems(t *testing.T) {
 	if err := json.Unmarshal([]byte(get("system.sw.packages.get")), &pk); err != nil || len(pk) != 1 || pk[0].Name != "bash" || pk[0].Size != 10240 {
 		t.Fatalf("packages %+v %v", pk, err)
 	}
+	// The count is of the installed packages only, and of all of them
+	// whatever a list is asked for.
+	if v := get("cf.packages.installed"); v != "1" {
+		t.Fatalf("installed packages %s", v)
+	}
+	if v := get("system.sw.packages.get", "^zsh$"); v != "[]" {
+		t.Fatalf("packages by name %s", v)
+	}
 	// cksum(1) of "hello\n" is 3015617425.
 	if v := get("vfs.file.cksum", "/tmp/f"); v != "3015617425" {
 		t.Fatalf("cksum %s", v)
 	}
 	if v := get("vfs.file.cksum", "/tmp/f", "sha256"); !strings.HasPrefix(v, "5891b5b522") {
 		t.Fatalf("sha256 %s", v)
+	}
+	// A node without dpkg has no packages to count: the count does not
+	// apply there, and the list is empty as before.
+	none := &itemReader{root: t.TempDir()}
+	var na itemNotApplicable
+	if v, err := nativeItems["cf.packages.installed"](context.Background(), none, nil); !errors.As(err, &na) {
+		t.Fatalf("without dpkg: %q %v", v, err)
+	}
+	if v, err := nativeItems["system.sw.packages.get"](context.Background(), none, nil); err != nil || v != "[]" {
+		t.Fatalf("list without dpkg: %q %v", v, err)
 	}
 }

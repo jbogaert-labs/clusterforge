@@ -226,16 +226,17 @@ func TestShippedLinkRules(t *testing.T) {
 		speedItem = "item_prototype {#IFNAME}: snelheid van de link"
 		downRule  = "trigger_prototype {#IFNAME}: geen link meer"
 		slowRule  = "trigger_prototype {#IFNAME}: lagere snelheid dan voorheen"
+		busyRule  = "trigger_prototype {#IFNAME}: link bijna vol"
 	)
 	for kind, want := range map[string][]string{
 		"physical":  {},
-		"bond":      {speedItem, slowRule},
-		"bridge":    {linkItem, speedItem, downRule, slowRule},
-		"vlan":      {linkItem, speedItem, downRule, slowRule},
-		"veth":      {linkItem, speedItem, downRule, slowRule},
-		"wireguard": {linkItem, speedItem, downRule, slowRule},
-		"other":     {linkItem, speedItem, downRule, slowRule},
-		"":          {linkItem, speedItem, downRule, slowRule},
+		"bond":      {speedItem, slowRule, busyRule},
+		"bridge":    {linkItem, speedItem, downRule, slowRule, busyRule},
+		"vlan":      {linkItem, speedItem, downRule, slowRule, busyRule},
+		"veth":      {linkItem, speedItem, downRule, slowRule, busyRule},
+		"wireguard": {linkItem, speedItem, downRule, slowRule, busyRule},
+		"other":     {linkItem, speedItem, downRule, slowRule, busyRule},
+		"":          {linkItem, speedItem, downRule, slowRule, busyRule},
 	} {
 		got := left(kind)
 		if len(got) != len(want) {
@@ -514,7 +515,7 @@ func TestShippedNodeProblems(t *testing.T) {
 	if got, want := list("mon_items", "hw1"), "bond0: link | eno1: link | eno1: snelheid van de link | eno2: link | eno2: snelheid van de link"; got != want {
 		t.Errorf("link items on hardware:\n%s\nwant\n%s", got, want)
 	}
-	if got, want := list("mon_triggers", "hw1"), "bond0: geen link meer | eno1: geen link meer | eno1: lagere snelheid dan voorheen | eno2: geen link meer | eno2: lagere snelheid dan voorheen"; got != want {
+	if got, want := list("mon_triggers", "hw1"), "bond0: geen link meer | eno1: geen link meer | eno1: lagere snelheid dan voorheen | eno1: link bijna vol | eno2: geen link meer | eno2: lagere snelheid dan voorheen | eno2: link bijna vol"; got != want {
 		t.Errorf("link rules on hardware:\n%s\nwant\n%s", got, want)
 	}
 	if got := list("mon_items", "ct1") + list("mon_triggers", "ct1"); got != "" {

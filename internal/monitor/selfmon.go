@@ -44,6 +44,9 @@ func (s *Service) SetHeartbeat(f HeartbeatFunc, cancel func(ctx context.Context,
 // cf.mon.nats.down.
 func (s *Service) SetBusHealth(f func() bool) { s.busHealthy = f }
 
+// SetVersion gives the version of this server, for the item cf.mon.version.
+func (s *Service) SetVersion(v string) { s.version = v }
+
 // stopHeartbeat cancels the scheduled alarm: the monitoring stops on
 // purpose (plugin off, or the switch turned off).
 func (s *Service) stopHeartbeat(ctx context.Context) {
@@ -246,6 +249,33 @@ func natsDown(r *builtinRun, h *engHost, _ []string) (string, error) {
 	return "1", nil
 }
 
+// serverVersion is the version of the ClusterForge server that runs the
+// monitoring: the one that serves. The engine asks the server it runs in,
+// so the value is the same on every host. Every node of a ClusterForge
+// cluster keeps it that way, also while it stands by: a node that takes
+// the VIP over compares with what ran just before, not with what ran when
+// it last carried the VIP.
+func serverVersion(r *builtinRun, _ *engHost, _ []string) (string, error) {
+	if r.s.version == "" {
+		return "", notApplicable("deze server kent zijn versie niet")
+	}
+	return r.s.version, nil
+}
+
+// reporter says whether this host speaks for ClusterForge itself: 1 on
+// the node with the main VIP of its cluster, where the server runs, and
+// on every host outside a cluster; 0 on the other nodes. A rule on
+// something every node sees alike, such as the version, reads it so that
+// its problem shows once.
+func reporter(r *builtinRun, h *engHost, _ []string) (string, error) {
+	if h.nodeID != nil && h.clusterID != nil {
+		if main, err := r.holdsMain(h); err == nil && !main {
+			return "0", nil
+		}
+	}
+	return "1", nil
+}
+
 // withoutTemplate gives the hosts no template applies to, for the host that
 // reports them. In a cluster only the node with the main VIP reports, so
 // the problem shows once and not on every ClusterForge node.
@@ -282,4 +312,6 @@ func init() {
 		"Een teller van de monitoringproxy op deze host: wachtende NATS-berichten, controles, mislukte controles, weggegooide syslogregels, of vrije schijf en data van VictoriaMetrics en VictoriaLogs naast de proxy (bytes)", "", "unsigned", proxyStat)
 	addBuiltin("cf.mon.engine.round", "cf.mon.engine.round", g, "Hoe lang de vorige monitoringronde duurde, in seconden (een ronde start elke 10 s)", "s", "float", engineRound)
 	addBuiltin("cf.mon.nats.down", "cf.mon.nats.down", g, "1 als NATS van ClusterForge niet werkt: de ingebouwde NATS-server draait niet of de server is er zelf niet mee verbonden, zodat agents en proxies de server niet bereiken. Anders 0. In een cluster telt alleen de node met de hoofd-VIP; de andere geven 0, zodat het probleem één keer verschijnt", "", "unsigned", natsDown)
+	addBuiltin("cf.mon.version", "cf.mon.version", g, "Versie van ClusterForge zelf: die van de server die de monitoring draait, op elke host dezelfde", "", "char", serverVersion)
+	addBuiltin("cf.mon.reporter", "cf.mon.reporter", g, "1 op de host die voor ClusterForge zelf meldt: in een cluster de node met de hoofd-VIP, daarbuiten elke host. Een regel over iets dat elke node hetzelfde ziet, zoals de versie, staat zo één keer in de lijst", "", "unsigned", reporter)
 }

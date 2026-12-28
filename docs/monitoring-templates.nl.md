@@ -63,6 +63,46 @@ De gewone oorzaken zijn een agent die te oud is voor het item, een dienst of een
 
 In een cluster van ClusterForge-nodes meldt alleen de node met de hoofd-VIP dit, zodat het probleem één keer verschijnt.
 
+## Grenzen en wijzigingen op een node
+
+De template *ClusterForge Linux-basis*, waar elke template voor een Linux-node op bouwt, bewaakt de grenzen van de kernel en het verkeer op de netwerkkaarten:
+
+| Regel | Ernst | Wanneer |
+| --- | --- | --- |
+| *Bijna aan de grens voor processen* | Waarschuwing | Op de node draait meer dan `{$KERNEL.PROC.PUSED.MAX}` (80) procent van de processen die de kernel toelaat (`kernel.pid_max`). Aan de grens start er niets meer: geen dienst, geen taak en geen login |
+| *Grens voor processen is laag* | Informatie | De kernel laat minder dan `{$KERNEL.MAXPROC.MIN}` (1024) processen toe |
+| *Grens voor open bestanden is laag* | Informatie | De kernel laat op het hele systeem minder dan `{$KERNEL.MAXFILES.MIN}` (256) open bestanden toe (`fs.file-max`) |
+| *...: link bijna vol* | Waarschuwing | Het verkeer op een netwerkkaart ligt al een kwartier boven `{$IF.UTIL.MAX}` (90) procent van de snelheid van haar link, in een van beide richtingen. Het probleem sluit 3 procentpunten onder de drempel |
+
+Zet de drempel van één kaart met een macro-context, zoals `{$IF.UTIL.MAX:"eno1"}`. De regel bestaat alleen voor een kaart met een eigen snelheid: een bridge, een VLAN en de interface van een container hebben er geen, en een bond heeft die van zijn kaarten.
+
+Andere regels zeggen niet dat er iets mis is, alleen dat iets niet meer is wat het bij de vorige meting was:
+
+| Regel | Template | Wat veranderde |
+| --- | --- | --- |
+| *Hostnaam gewijzigd* | *ClusterForge Linux-basis* | De naam die de machine zelf opgeeft. De naam van de node in ClusterForge verandert daar niet door |
+| *Besturingssysteem gewijzigd* | *ClusterForge Linux-basis* | De naam of de versie van het besturingssysteem |
+| *Aantal geïnstalleerde pakketten gewijzigd* | *ClusterForge Linux-basis* | Er is software bijgekomen of verdwenen. Een pakket dat alleen een nieuwere versie kreeg telt niet |
+| */etc/passwd gewijzigd* | *ClusterForge Linux-basis* | Er is een gebruiker bijgekomen, verdwenen of aangepast |
+| *Versie van Docker gewijzigd* | *ClusterForge Linux-node* | Docker is bijgewerkt of teruggezet |
+| *Versie van ClusterForge gewijzigd* | *ClusterForge zelfbewaking* | De versie van de server zelf. In een cluster van ClusterForge-nodes staat het probleem op de node met de hoofd-VIP |
+| *...: andere versie actief* | de templates van de apps | Op de node is een andere versie van de app gebouwd, of er draait een andere |
+
+Deze regels hebben de ernst *Informatie*. Een probleem sluit na een halve dag vanzelf, of eerder met de hand. Een nieuw besturingssysteem brengt ook andere pakketten en gebruikers mee: die twee regels zwijgen dus achter *Besturingssysteem gewijzigd*, en alle drie achter *Hostnaam gewijzigd*.
+
+De items achter deze regels bewaren een waarde als ze verschilt van de vorige, dezelfde waarde één keer per twaalf uur, en de eerste waarde na een mislukte meting. Een leeg antwoord wordt nooit bewaard, dus een dienst die even niets zegt is geen wijziging. Wil je iets anders zo volgen, geef het item dan de voorbewerkingsstappen *komt overeen met reguliere expressie* `\S` met de foutafhandeling *waarde weggooien* en *ongewijzigd weggooien met hartslag* `12h`, en maak een regel met `change(/host/sleutel)<>0`.
+
+| Item | Waarde |
+| --- | --- |
+| `agent.hostname`, gevraagd aan de agent | De hostnaam die de machine zelf opgeeft. De ingebouwde items `agent.hostname` en `system.hostname` geven de naam van de node in ClusterForge, die niet verandert met de machine |
+| `system.sw.os` | De naam en de versie van het besturingssysteem |
+| `cf.packages.installed` | Het aantal geïnstalleerde pakketten (dpkg), van de agent. *Niet van toepassing* op een node zonder dpkg |
+| `cf.docker.version`, `cf.aiverslag.version` | De versie van Docker en van AI-verslag op de node. *Niet van toepassing* waar het niet geïnstalleerd is |
+| `cf.mon.version` | De versie van ClusterForge zelf: die van de server die de monitoring draait, op elke host dezelfde |
+| `cf.mon.reporter` | 1 op de host die voor ClusterForge zelf meldt: de node met de hoofd-VIP in een cluster van ClusterForge-nodes, daarbuiten elke host. Zet `and last(/host/cf.mon.reporter)=1` achter een regel over iets dat elke node hetzelfde ziet, en het probleem staat er één keer |
+
+`cf.packages.installed` vraagt een agent van deze versie. Op een oudere agent toont het item *niet van toepassing* en vraagt het om de update, en zijn regel zwijgt.
+
 ## Een template importeren
 
 Op *Monitoring* leest **Template importeren** een Zabbix-export (YAML of JSON), een pakket dat ClusterForge meelevert of een Nagios-configuratie. **Controleren** toont per template wat meekomt; er wordt niets opgeslagen tot **Importeren**.

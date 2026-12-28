@@ -125,16 +125,16 @@ func jsUnavailable(script string) string {
 var agentNativeKeys = map[string]bool{}
 
 func init() {
-	for _, k := range strings.Fields(`agent.hostname agent.ping agent.version cf.agent.connections cf.docker.container
-		cf.docker.container.discovery cf.docker.health cf.etcd cf.file.age cf.gpu cf.gpu.discovery cf.http.local
-		cf.http.local.body cf.http.local.time cf.http.vip cf.keepalived.state cf.net.link cf.patroni cf.pool
-		cf.pool.discovery cf.pool.zfs cf.postgresql cf.seaweed.roundtrip cf.unit.age kernel.maxfiles kernel.maxproc
-		kernel.openfiles net.dns net.dns.perf net.dns.record net.if.discovery net.tcp.listen net.tcp.port net.udp.listen
-		net.udp.service net.udp.service.perf proc.num system.boottime system.cpu.discovery system.cpu.intr
-		system.cpu.switches system.hostname system.localtime system.sw.arch system.sw.os system.sw.packages.get
-		system.uname system.uptime system.users.num systemd.unit.discovery systemd.unit.info vfs.dev.discovery
-		vfs.file.cksum vfs.file.contents vfs.file.exists vfs.file.regexp vfs.file.size vfs.file.time vfs.fs.discovery
-		vfs.fs.get`) {
+	for _, k := range strings.Fields(`agent.hostname agent.ping agent.version cf.agent.connections cf.docker.answers
+		cf.docker.container cf.docker.container.discovery cf.docker.health cf.etcd cf.file.age cf.gpu cf.gpu.discovery
+		cf.http.local cf.http.local.body cf.http.local.time cf.http.vip cf.keepalived.state cf.net.link
+		cf.packages.installed cf.patroni cf.pool cf.pool.discovery cf.pool.zfs cf.postgresql cf.seaweed.roundtrip
+		cf.unit.age kernel.maxfiles kernel.maxproc kernel.openfiles net.dns net.dns.perf net.dns.record
+		net.if.discovery net.tcp.listen net.tcp.port net.udp.listen net.udp.service net.udp.service.perf proc.num
+		system.boottime system.cpu.discovery system.cpu.intr system.cpu.switches system.hostname system.localtime
+		system.sw.arch system.sw.os system.sw.packages.get system.uname system.uptime system.users.num
+		systemd.unit.discovery systemd.unit.info vfs.dev.discovery vfs.file.cksum vfs.file.contents vfs.file.exists
+		vfs.file.regexp vfs.file.size vfs.file.time vfs.fs.discovery vfs.fs.get`) {
 		agentNativeKeys[k] = true
 	}
 }

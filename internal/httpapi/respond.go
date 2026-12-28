@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -22,6 +23,18 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, code, msg string) {
 	writeJSON(w, status, gen.Error{Code: code, Message: msg})
+}
+
+// statusClientClosedRequest is the status of a request the client dropped
+// before the answer was ready (the code nginx logs for it). Nobody reads the
+// answer; the status keeps the request out of the count of server errors.
+const statusClientClosedRequest = 499
+
+// clientGone says that the client dropped the request: the browser reloaded
+// or closed the page, or replaced the request by a newer one. A deadline the
+// server set itself is not that.
+func clientGone(r *http.Request) bool {
+	return errors.Is(r.Context().Err(), context.Canceled)
 }
 
 // decode leest een JSON-body met een maximale grootte en zonder onbekende velden.

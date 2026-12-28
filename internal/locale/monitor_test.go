@@ -96,3 +96,20 @@ func TestTranslateImportReport(t *testing.T) {
 		}
 	}
 }
+
+// What a watching node says when ClusterForge answers but does not work,
+// and the rule on the NATS of ClusterForge itself.
+func TestTranslateWatchReasons(t *testing.T) {
+	for nl, en := range map[string]string{
+		"de server bereikt zijn database niet":                   "the server cannot reach its database",
+		"de database neemt geen wijzigingen aan (alleen-lezen)":  "the database takes no changes (read-only)",
+		"NATS werkt niet, dus de agents bereiken de server niet": "NATS does not work, so the agents cannot reach the server",
+		"schrijven naar de database mislukt":                     "writing to the database fails",
+		"NATS van ClusterForge werkt niet":                       "NATS of ClusterForge does not work",
+		"deze server zegt niet of NATS werkt":                    "this server does not say whether NATS works",
+	} {
+		if got := Translate("en", nl); got != en {
+			t.Errorf("%q\n got %q\nwant %q", nl, got, en)
+		}
+	}
+}

@@ -55,6 +55,8 @@ type Service struct {
 	// heartbeat is the dead man's switch (selfmon.go).
 	heartbeat       HeartbeatFunc
 	cancelHeartbeat func(ctx context.Context, seq string) error
+	// busHealthy says whether the NATS of this server works (selfmon.go).
+	busHealthy func() bool
 	// The outside watch (watch.go).
 	watchAsk      WatchAgentFunc
 	watchMessages WatchMessagesFunc

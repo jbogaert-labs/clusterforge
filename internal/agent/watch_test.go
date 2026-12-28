@@ -179,3 +179,53 @@ func TestWatchPostHidesAddress(t *testing.T) {
 		t.Fatalf("error: %v", err)
 	}
 }
+
+// TestWatchProbeReason: a server that answers but does not work says why,
+// and that is the reason when the configuration has a text for it. A state
+// without a text stays the general error, and so does a server that would
+// call itself unreachable.
+func TestWatchProbeReason(t *testing.T) {
+	var code atomic.Int32
+	var body atomic.Value
+	cf := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(int(code.Load()))
+		_, _ = io.WriteString(w, body.Load().(string))
+	}))
+	defer cf.Close()
+	a := &Agent{Config: &Config{ServerURL: cf.URL}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	cfg := &protocol.WatchConfig{Reasons: map[string]string{
+		protocol.WatchUnreachable: "cannot be reached", protocol.WatchHTTPError: "gives an error",
+		protocol.WatchStalled: "stands still", protocol.WatchReadOnly: "only reads"}}
+	for _, c := range []struct {
+		code int
+		body string
+		cfg  *protocol.WatchConfig
+		want string
+	}{
+		{http.StatusOK, `{"monitoring":"ok"}`, cfg, ""},
+		// The status decides, not the word.
+		{http.StatusOK, `{"monitoring":"read_only"}`, cfg, ""},
+		{http.StatusServiceUnavailable, `{"monitoring":"read_only"}`, cfg, protocol.WatchReadOnly},
+		{http.StatusServiceUnavailable, `{"monitoring":"stalled"}`, cfg, protocol.WatchStalled},
+		// A configuration from before the server named its state.
+		{http.StatusServiceUnavailable, `{"monitoring":"stalled"}`, &protocol.WatchConfig{}, protocol.WatchStalled},
+		{http.StatusServiceUnavailable, `{"monitoring":"stalled"}`, nil, protocol.WatchStalled},
+		{http.StatusServiceUnavailable, `{"monitoring":"read_only"}`, &protocol.WatchConfig{}, protocol.WatchHTTPError},
+		// No text for this state.
+		{http.StatusServiceUnavailable, `{"monitoring":"nats"}`, cfg, protocol.WatchHTTPError},
+		{http.StatusServiceUnavailable, `{"monitoring":"unreachable"}`, cfg, protocol.WatchHTTPError},
+		{http.StatusServiceUnavailable, `{"monitoring":""}`, cfg, protocol.WatchHTTPError},
+		{http.StatusServiceUnavailable, `no JSON`, cfg, protocol.WatchHTTPError},
+		{http.StatusBadGateway, ``, cfg, protocol.WatchHTTPError},
+	} {
+		code.Store(int32(c.code))
+		body.Store(c.body)
+		if got := a.watchProbe(context.Background(), c.cfg); got != c.want {
+			t.Errorf("%d %s: reason %q, want %q", c.code, c.body, got, c.want)
+		}
+	}
+	cf.Close()
+	if got := a.watchProbe(context.Background(), cfg); got != protocol.WatchUnreachable {
+		t.Errorf("no answer: reason %q", got)
+	}
+}

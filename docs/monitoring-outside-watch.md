@@ -4,12 +4,30 @@ When ClusterForge itself is down, it cannot tell you. *Monitoring â†’ Proxies â†
 
 ## How it works
 
-- Every 30 seconds the agent on a watching node asks ClusterForge `GET /api/v1/health/monitoring`. That answers 200 when the server, its database and the monitoring work. It says 503 when the database does not answer or no monitoring round ran for five minutes.
-- Without a good answer for the set time (5 minutes by default) the node posts the alarm straight to your notification channels, with the reason: not reachable, an error, or the monitoring stands still. It repeats the alarm every hour by default while the outage lasts.
+- Every 30 seconds the agent on a watching node asks ClusterForge `GET /api/v1/health/monitoring`. That answers 200 when the server, its database, NATS and the monitoring work. Otherwise it answers 503 and says in one word what does not work.
+- Without a good answer for the set time (5 minutes by default) the node posts the alarm straight to your notification channels, with the reason (see [What the alarm says](#what-the-alarm-says)). It repeats the alarm every hour by default while the outage lasts.
 - After two good answers in a row it sends *ClusterForge works again*.
 - When a channel does not accept the message, the node tries again at the next check.
 
 The nodes have ready-made messages, so they need nothing of ClusterForge during the outage. The server updates them within a minute when a channel or setting changes.
+
+## What the alarm says
+
+A server that is down says nothing, but a server that answers and does not work knows why. The alarm names the cause, not what follows from it: a database that only reads also stops the rounds of the monitoring, and the alarm then says read-only.
+
+| Reason in the alarm | State in the answer | What is the matter |
+| --- | --- | --- |
+| the server is not reachable | no answer | The server, its node or the network between them is down. |
+| the server cannot reach its database | `database` | The server runs but gets no answer from PostgreSQL. |
+| the database takes no changes (read-only) | `read_only` | The database cluster lost its majority or its primary. ClusterForge still shows everything but refuses every change, and the monitoring cannot save a problem, so it cannot alert itself. |
+| NATS does not work, so the agents cannot reach the server | `nats` | The built-in NATS server does not run, or the server is not connected to it. Nothing an agent measures comes in and no task runs on a node, while the web interface looks fine. |
+| writing to the database fails | `write_failed` | Reading works and a write does not: usually a full or hanging disk under the database. The server tries one write per half minute at most, however many nodes ask. |
+| the monitoring stands still | `stalled` | No server ran a monitoring round for five minutes. |
+| the server returns an error | anything else | Another answer than 200, such as a proxy in front of ClusterForge that does not reach it. |
+
+A watching node needs the agent of this release to name the four states in the middle. With an older agent it still sends the alarm for them, as *the server returns an error*.
+
+NATS that is down is the one case ClusterForge also reports itself, because the engine keeps running without it: the template *ClusterForge zelfbewaking* raises the problem *NATS van ClusterForge werkt niet* (item `cf.mon.nats.down`) after three minutes. The proxy that falls silent with it stays below that problem.
 
 ## Choosing nodes
 

@@ -65,6 +65,10 @@ func (s *Service) WatchMessages(ctx context.Context, ids []string) (cfg protocol
 		protocol.WatchUnreachable: Localize(Message{Body: "de server is niet bereikbaar"}).Body,
 		protocol.WatchHTTPError:   Localize(Message{Body: "de server geeft een fout"}).Body,
 		protocol.WatchStalled:     Localize(Message{Body: "de monitoring staat stil"}).Body,
+		protocol.WatchDatabase:    Localize(Message{Body: "de server bereikt zijn database niet"}).Body,
+		protocol.WatchReadOnly:    Localize(Message{Body: "de database neemt geen wijzigingen aan (alleen-lezen)"}).Body,
+		protocol.WatchNATS:        Localize(Message{Body: "NATS werkt niet, dus de agents bereiken de server niet"}).Body,
+		protocol.WatchWriteFailed: Localize(Message{Body: "schrijven naar de database mislukt"}).Body,
 	}
 	return cfg, skipped, nil
 }

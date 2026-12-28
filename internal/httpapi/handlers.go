@@ -50,10 +50,7 @@ func (s *Server) GetHealth(w http.ResponseWriter, r *http.Request, params gen.Ge
 		case s.ro.ReadOnly():
 			wr = gen.HealthWriteSkipped
 		default:
-			wctx, wcancel := context.WithTimeout(r.Context(), 1500*time.Millisecond)
-			_, err := s.pool.Exec(wctx, `INSERT INTO health_probe (id, host, at) VALUES (1, $1, now())
-ON CONFLICT (id) DO UPDATE SET host = EXCLUDED.host, at = EXCLUDED.at`, probeHost())
-			wcancel()
+			err := s.writeTest(r.Context())
 			if store.IsReadOnly(err) {
 				s.ro.MarkReadOnly()
 				wr = gen.HealthWriteSkipped

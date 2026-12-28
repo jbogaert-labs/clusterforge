@@ -17,6 +17,10 @@ function reasonText(reason?: string): string {
   switch (reason) {
     case "unreachable":
     case "stalled":
+    case "database":
+    case "read_only":
+    case "nats":
+    case "write_failed":
       return tr(`p.monitor.watch_reason_${reason}`);
     default:
       return tr("p.monitor.watch_reason_http");

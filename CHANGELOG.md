@@ -10,9 +10,18 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+On start the shipped templates move to version 4.20.
+
+### Added
+
+- **Monitoring: an alarm when the NATS of ClusterForge is down.** Without NATS no agent and no proxy reaches the server: nothing an agent measures comes in and no task runs on a node, while the web interface looks fine and every node seems offline. The template *ClusterForge zelfbewaking* has the new item `cf.mon.nats.down` and the rule *NATS van ClusterForge werkt niet* (high) after three minutes. The rule *Monitoringproxy meldt zich niet* stays below it. In a cluster of ClusterForge nodes only the node with the main VIP reports it, so the problem shows once.
+
 ### Changed
 
+- **Monitoring: the outside watch says why ClusterForge does not work.** `GET /api/v1/health/monitoring` answered 503 only when the database did not answer or no monitoring round ran for five minutes. It now also says 503 when the database only reads (`read_only`), when NATS is down (`nats`) and when a write to the database fails (`write_failed`, tried at most once per half minute), and it names the cause before what follows from it. A watching node puts the matching sentence in its alarm. A database that went read-only was reported five minutes late as *the monitoring stands still*, and NATS that was down was not reported at all. The reason needs the agent of this release on the watching nodes; an older agent sends the alarm as *the server returns an error*. See `docs/monitoring-outside-watch.md`.
+
 - **Monitoring: the import report says what will not be measured.** The report of a template import has a second list, *parts imported but not measured*, with the reason per line: a key the ClusterForge agent does not know, a script item, a log item, an HTTP item that signs in, and every item made from one of these. The line *ClusterForge can measure n of m items itself* no longer counts them. `POST /api/v1/monitor/import` returns the list per template as `unread`. See `docs/monitoring-templates.md`.
+- **Monitoring: rules over a period work right after a restart.** The values a rule looks back on were only kept in memory. After a restart of the server, or when another node took the engine over, a function over a period was unknown until the engine had run for that long: a rule on the average of an hour said nothing for an hour, and a forecast over a day nothing for a day. At its start the engine now reads back what its triggers and calculated items read: the last value of each item from the database, and for numeric items the values of the period a function looks back on from VictoriaMetrics. A rule over a period decides in the first round, and `change()` sees a change that came with the restart, such as a new version. `nodata()` still counts from the start, because nothing came in while the engine was away. A function over a period of a text item still waits, and so does every such function when there is no metrics store or it does not answer at the start.
 
 ### Fixed
 
@@ -20,6 +29,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - **Monitoring: more JSONPath forms.** `$.['name']`, `$.list.[?(...)]`, `$..['name']`, `$..[?(...)]`, `$..*` and a function in the middle of a path, such as `$.data.first().used`, were refused, and with them the item or the discovery rule that used them.
 - **Monitoring: one prototype no longer takes its discovery rule along.** A prototype that cannot be read is left out with its reason and the rule keeps the others. Preprocessing is now checked at import: an item with a step ClusterForge does not have, with a JSONPath or a regular expression it cannot read, or with JavaScript that uses something its JavaScript lacks is left out with its reason, instead of failing at every check afterwards. A trigger of an item that is left out is named in the report as well.
 - **Monitoring: triggers with the same name in one template.** Two triggers with the same name stopped the import of the whole file, and discovered triggers with the same name overwrote each other. They now get their severity behind the name, such as `Disk space is low (Warning)`, and a dependency finds the right one by its expression.
+- **Monitoring: `find()` looks at its whole period.** `find(/host/key,10m,"like","error")` only looked at the last value, whatever the period said. It now gives 1 when a value within the period matches, for a period in time and for a number of values (`#3`). Without an operator, `find()` and `count()` compare a number with `eq` and a text with `like`, as Zabbix does; `count(/host/key,10m,,"12")` counted every value before.
 
 ## [0.23.1] - 2026-12-25
 

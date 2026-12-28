@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.19"
+const shippedVersion = "4.20"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -656,7 +656,7 @@ func shippedTemplates() []shippedTemplate {
 			},
 		},
 		{
-			input: TemplateInput{Name: sm, Description: "De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, hoe lang een ronde duurt en welke hosts geen template hebben. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan melden de nodes die de wacht houden en de dead man's switch op ntfy dat.",
+			input: TemplateInput{Name: sm, Description: "De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, of NATS zelf werkt, hoe lang een ronde duurt en welke hosts geen template hebben. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan melden de nodes die de wacht houden en de dead man's switch op ntfy dat.",
 				Macros: []Macro{
 					m("{$CF.MON.DISK.FREE.MIN}", "5368709120", "Minimaal vrije schijf voor VictoriaMetrics en VictoriaLogs, in bytes (5 GiB)"),
 					m("{$CF.MON.NATS.PENDING.MAX}", "1000", "Wachtende NATS-berichten bij een proxy, 5 minuten lang"),
@@ -669,14 +669,17 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.mon.proxy.stat[vm_free]", "Vrije schijf VictoriaMetrics", "unsigned", "B", "5m"),
 				bi("cf.mon.proxy.stat[vl_free]", "Vrije schijf VictoriaLogs", "unsigned", "B", "5m"),
 				bi("cf.mon.engine.round", "Duur van een monitoringronde", "float", "s", "1m"),
+				bi("cf.mon.nats.down", "NATS van ClusterForge werkt niet", "unsigned", "", "1m"),
 				bi("cf.mon.hosts.untemplated", "Hosts zonder template", "unsigned", "", "5m"),
 				bi("cf.mon.hosts.untemplated.list", "Hosts zonder template: de namen", "text", "", "5m"),
 				bi("cf.mon.items.failing", "Items zonder waarde", "unsigned", "", "5m"),
 				bi("cf.mon.items.failing.list", "Items zonder waarde: de hosts", "text", "", "5m"),
 			},
 			triggers: []TriggerInput{
+				trig("NATS van ClusterForge werkt niet", "min(/"+sm+"/cf.mon.nats.down,3m)=1", 4,
+					"De ingebouwde NATS-server draait niet of ClusterForge is er zelf niet mee verbonden. Agents en proxies bereiken de server niet: wat een agent meet komt niet binnen, taken op de nodes lopen niet en elke node lijkt offline, terwijl de webinterface gewoon werkt. Het logboek van de server zegt waarom, zoals een bezette poort 4222 of een certificaat dat niet klopt; een herstart van de server start NATS opnieuw."),
 				trig("Monitoringproxy meldt zich niet", "max(/"+sm+"/cf.mon.proxy.alive,3m)=0", 3,
-					"Zijn hosts gaan naar de andere proxies; zonder andere proxy worden apparaten zonder agent niet meer gecontroleerd."),
+					"Zijn hosts gaan naar de andere proxies; zonder andere proxy worden apparaten zonder agent niet meer gecontroleerd.", "NATS van ClusterForge werkt niet"),
 				trig("VictoriaMetrics: schijf bijna vol", "last(/"+sm+"/cf.mon.proxy.stat[vm_free])<{$CF.MON.DISK.FREE.MIN}", 3,
 					"Metingen en grafieken stoppen als de schijf vol is.", "Monitoringproxy meldt zich niet"),
 				trig("VictoriaLogs: schijf bijna vol", "last(/"+sm+"/cf.mon.proxy.stat[vl_free])<{$CF.MON.DISK.FREE.MIN}", 3,

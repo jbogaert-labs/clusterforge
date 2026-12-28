@@ -111,7 +111,15 @@ type evalCtx struct {
 	each Each
 	// na says whether an item does not apply to the host; may be nil.
 	na func(key string) bool
+	// reach says from when the history of an item is complete, when that
+	// is before started; may be nil.
+	reach Reach
 }
+
+// Reach says from when the history of an item is complete when that is
+// before the start of the engine: its values were read back from the
+// metrics store (history.go). The zero time means the start of the engine.
+type Reach func(key string) time.Time
 
 // Each gives the values of an item on every host of a cluster, one list
 // per host (newest first). Hosts without the item are left out.
@@ -150,14 +158,18 @@ func (e *Expr) Eval(now time.Time, started time.Time, hist History, macros func(
 // functions, as in avg(last_foreach(/*/system.cpu.util))>80. nodata() asks
 // na (may be nil) whether an item does not apply to the host.
 func (e *Expr) EvalEach(now time.Time, started time.Time, hist History, each Each, na func(key string) bool, macros func(name, context string) (string, bool)) (result bool, last string, ok bool) {
-	c := &evalCtx{now: now, hist: hist, macros: macros, started: started, each: each, na: na}
+	return e.evalIn(&evalCtx{now: now, hist: hist, macros: macros, started: started, each: each, na: na})
+}
+
+// evalIn is EvalEach with everything the engine knows.
+func (e *Expr) evalIn(c *evalCtx) (result bool, last string, ok bool) {
 	v := e.root.eval(c)
 	if v.unknown {
 		return false, "", false
 	}
 	// The last value of the first item, shown with the problem.
 	if len(e.Refs) > 0 {
-		if s, ok := hist(e.Refs[0]); ok && len(s) > 0 && !s[0].silent() {
+		if s, ok := c.hist(e.Refs[0]); ok && len(s) > 0 && !s[0].silent() {
 			last = s[0].Value
 		}
 	}
@@ -167,7 +179,12 @@ func (e *Expr) EvalEach(now time.Time, started time.Time, hist History, each Eac
 // Value evaluates the expression as the formula of a calculated item: a
 // number or a string, or ok false when a value is missing.
 func (e *Expr) Value(now time.Time, started time.Time, hist History, macros func(name, context string) (string, bool)) (string, bool) {
-	v := e.root.eval(&evalCtx{now: now, hist: hist, macros: macros, started: started})
+	return e.valueIn(&evalCtx{now: now, hist: hist, macros: macros, started: started})
+}
+
+// valueIn is Value with everything the engine knows.
+func (e *Expr) valueIn(c *evalCtx) (string, bool) {
+	v := e.root.eval(c)
 	if v.unknown || v.isVec {
 		return "", false
 	}
@@ -187,12 +204,16 @@ func (e *Expr) HasInfo() bool { return len(e.infos) > 0 }
 // known is left out, and so is a timeleft() that is not heading to its
 // limit.
 func (e *Expr) InfoText(now time.Time, started time.Time, hist History, each Each, macros func(name, context string) (string, bool), units func(key string) string) string {
-	c := &evalCtx{now: now, hist: hist, macros: macros, started: started, each: each}
+	return e.infoText(&evalCtx{now: now, hist: hist, macros: macros, started: started, each: each}, units)
+}
+
+// infoText is InfoText with everything the engine knows.
+func (e *Expr) infoText(c *evalCtx, units func(key string) string) string {
 	var out []string
 	for _, n := range e.infos {
 		text := ""
 		if n.ref != "" {
-			if s, ok := hist(n.ref); ok && len(s) > 0 && !s[0].silent() {
+			if s, ok := c.hist(n.ref); ok && len(s) > 0 && !s[0].silent() {
 				u := ""
 				if units != nil {
 					u = units(n.ref)
@@ -830,13 +851,23 @@ func window(c *evalCtx, args []node, i int) (d time.Duration, n int, ok bool) {
 	return time.Duration(f * float64(time.Second)), 0, true
 }
 
-// fullWindow says whether a time window d lies wholly after the start of
-// the engine. The history is kept in memory, so right after a start a
-// window holds only the few values since then: an average over them, or a
-// count, says nothing about the window yet. A window of #n values (d 0)
-// is always full.
-func fullWindow(c *evalCtx, d time.Duration) bool {
-	return d == 0 || c.started.IsZero() || c.now.Sub(c.started) >= d
+// fullWindow says whether the history of an item covers a time window d.
+// The history is kept in memory, so right after a start a window holds
+// only the few values since then: an average over them, or a count, says
+// nothing about the window yet. It covers the window once the engine has
+// run for that long, or at once when the values of the item were read
+// back that far (reach). A window of #n values (d 0) is always full.
+func fullWindow(c *evalCtx, key string, d time.Duration) bool {
+	if d == 0 || c.started.IsZero() {
+		return true
+	}
+	from := c.started
+	if c.reach != nil {
+		if t := c.reach(key); !t.IsZero() && t.Before(from) {
+			from = t
+		}
+	}
+	return c.now.Sub(from) >= d
 }
 
 // selectSamples gives the samples within the window (newest first).
@@ -993,29 +1024,48 @@ func (n *funcNode) eval(c *evalCtx) value {
 		diff := math.Abs(f - float64(c.now.UnixNano())/1e9)
 		return boolVal(diff <= d.Seconds())
 	case "find":
-		if len(hist) == 0 {
+		// 1 when a value within the period matches, as in
+		// find(/host/key,10m,"like","error"); without a period only the
+		// last value counts.
+		op, pattern := arg(1).String(), arg(2).String()
+		d, k, ok := window(c, n.args, 0)
+		if !ok {
+			if len(n.args) > 0 && !emptyArg(c, n.args[0]) {
+				return unknownValue()
+			}
+			k = 1
+		}
+		for _, s := range selectSamples(c, hist, d, k) {
+			if matchValue(s.Value, op, pattern) {
+				return num(1)
+			}
+		}
+		// No match in the part of the period that is known says nothing
+		// about the rest of it.
+		if len(hist) == 0 || !fullWindow(c, n.ref, d) {
 			return unknownValue()
 		}
-		return boolVal(match(hist[0].Value, arg(1).String(), arg(2).String()))
+		return num(0)
 	case "forecast", "timeleft", "anomaly":
 		return analyseHistory(c, n, hist)
 	case "count":
 		d, k, ok := window(c, n.args, 0)
-		if !ok || !fullWindow(c, d) {
+		if !ok || !fullWindow(c, n.ref, d) {
 			return unknownValue()
 		}
 		sel := selectSamples(c, hist, d, k)
 		op, pattern := arg(1).String(), arg(2).String()
 		cnt := 0
 		for _, s := range sel {
-			if op == "" || match(s.Value, op, pattern) {
+			// Without an operator and a pattern every value counts.
+			if op == "" && len(n.args) < 3 || matchValue(s.Value, op, pattern) {
 				cnt++
 			}
 		}
 		return num(float64(cnt))
 	}
 	d, k, ok := window(c, n.args, 0)
-	if !ok || !fullWindow(c, d) {
+	if !ok || !fullWindow(c, n.ref, d) {
 		return unknownValue()
 	}
 	sel := selectSamples(c, hist, d, k)
@@ -1057,7 +1107,7 @@ func foreach(c *evalCtx, n *funcNode, base string) value {
 	args := n.args
 	if base == "last" {
 		args = nil // the period of last_foreach only limits what counts as recent
-	} else if d, _, ok := window(c, args, 0); ok && !fullWindow(c, d) {
+	} else if d, _, ok := window(c, args, 0); ok && !fullWindow(c, n.ref, d) {
 		// Right after a start no host has a full period of history, so
 		// every host would drop out below and leave an empty vector. An
 		// empty vector reads as a cluster where nothing is the matter: a
@@ -1117,6 +1167,26 @@ func aggregate(name string, v value, op, pattern string) value {
 		acc /= float64(len(v.vec))
 	}
 	return num(acc)
+}
+
+// matchValue is match with the operator Zabbix takes when none is given:
+// eq for a number, like for a text.
+func matchValue(v, op, pattern string) bool {
+	if op == "" {
+		_, err1 := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		_, err2 := strconv.ParseFloat(strings.TrimSpace(pattern), 64)
+		if err1 != nil || err2 != nil {
+			op = "like"
+		}
+	}
+	return match(v, op, pattern)
+}
+
+// emptyArg says whether a parameter was left empty, as the period in
+// find(/host/key,,"like","error").
+func emptyArg(c *evalCtx, n node) bool {
+	v := n.eval(c)
+	return !v.unknown && v.isStr && strings.TrimSpace(v.str) == ""
 }
 
 // match compares a value as count() and find() do: eq, ne, gt, ge, lt, le
@@ -1274,7 +1344,7 @@ func analyseHistory(c *evalCtx, n *funcNode, hist []Sample) value {
 		// limit during the whole window; a short burst is not a pace.
 		if len(n.args) > 2 {
 			if fit := n.args[2].eval(c); !fit.unknown && fit.String() == "steady" {
-				if d == 0 || !fullWindow(c, d) {
+				if d == 0 || !fullWindow(c, n.ref, d) {
 					return unknownValue()
 				}
 				if !steady(ts, vs, now-d.Seconds(), now, x) {

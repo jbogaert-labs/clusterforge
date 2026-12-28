@@ -32,7 +32,7 @@ The alert of a storage pool also names what takes the space, so the first look i
 
 A pace problem closes when the usage no longer heads for full over a longer period (a pause in the writing does not close it), or as soon as the usage dropped a full percent below its peak, because somebody made room. It stays open while the disk is at its full mark: the disk did not stop filling, it has nowhere left to go.
 
-After a restart of the server a pace rule waits until it has seen its whole period again. The level rules work at once.
+After a restart the server reads the values of the period back from VictoriaMetrics, so a pace rule works at once. Only without a metrics store, or when it does not answer at the start, a pace rule waits until it has seen its whole period again. The level rules always work at once.
 
 ## Storage pools
 

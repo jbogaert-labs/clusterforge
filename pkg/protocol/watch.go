@@ -34,8 +34,8 @@ const (
 )
 
 // WatchPath is what the agent asks of ClusterForge (relative to the server
-// URL in agent.json): 200 when the server, its database and the monitoring
-// work.
+// URL in agent.json): 200 when the server, its database, NATS and the
+// monitoring work.
 const WatchPath = "/api/v1/health/monitoring"
 
 // Placeholders in the body of a watch message, filled in by the agent.
@@ -47,11 +47,19 @@ const (
 	WatchVarAt = "{{at}}"
 )
 
-// Reasons a check failed; WatchConfig.Reasons holds their texts.
+// Reasons a check failed; WatchConfig.Reasons holds their texts. With an
+// answer that is not 200 the server names its state, and the agent takes
+// that as the reason when the configuration has a text for it: a server
+// can name more than the agent knows.
 const (
 	WatchUnreachable = "unreachable"
 	WatchHTTPError   = "http"
 	WatchStalled     = "stalled"
+	// The server answers and says what does not work.
+	WatchDatabase    = "database"
+	WatchReadOnly    = "read_only"
+	WatchNATS        = "nats"
+	WatchWriteFailed = "write_failed"
 )
 
 // WatchRequest is what the server asks the agent.

@@ -6329,22 +6329,34 @@ func (e MonWidgetConfigReduce) Valid() bool {
 
 // Defines values for MonitoringHealthMonitoring.
 const (
-	MonitoringHealthMonitoringError   MonitoringHealthMonitoring = "error"
-	MonitoringHealthMonitoringOff     MonitoringHealthMonitoring = "off"
-	MonitoringHealthMonitoringOk      MonitoringHealthMonitoring = "ok"
-	MonitoringHealthMonitoringStalled MonitoringHealthMonitoring = "stalled"
+	MonitoringHealthMonitoringDatabase    MonitoringHealthMonitoring = "database"
+	MonitoringHealthMonitoringError       MonitoringHealthMonitoring = "error"
+	MonitoringHealthMonitoringNats        MonitoringHealthMonitoring = "nats"
+	MonitoringHealthMonitoringOff         MonitoringHealthMonitoring = "off"
+	MonitoringHealthMonitoringOk          MonitoringHealthMonitoring = "ok"
+	MonitoringHealthMonitoringReadOnly    MonitoringHealthMonitoring = "read_only"
+	MonitoringHealthMonitoringStalled     MonitoringHealthMonitoring = "stalled"
+	MonitoringHealthMonitoringWriteFailed MonitoringHealthMonitoring = "write_failed"
 )
 
 // Valid indicates whether the value is a known member of the MonitoringHealthMonitoring enum.
 func (e MonitoringHealthMonitoring) Valid() bool {
 	switch e {
+	case MonitoringHealthMonitoringDatabase:
+		return true
 	case MonitoringHealthMonitoringError:
+		return true
+	case MonitoringHealthMonitoringNats:
 		return true
 	case MonitoringHealthMonitoringOff:
 		return true
 	case MonitoringHealthMonitoringOk:
 		return true
+	case MonitoringHealthMonitoringReadOnly:
+		return true
 	case MonitoringHealthMonitoringStalled:
+		return true
+	case MonitoringHealthMonitoringWriteFailed:
 		return true
 	default:
 		return false
@@ -21201,11 +21213,11 @@ type MonWidgetConfigReduce string
 
 // MonitoringHealth defines model for MonitoringHealth.
 type MonitoringHealth struct {
-	// Monitoring ok; stalled: no round for some minutes; off: the plugin is off; error: the database does not answer
+	// Monitoring ok; off: the plugin is off. Otherwise what does not work, the cause before what follows from it: database: the server does not reach its database; read_only: the database takes no changes; nats: the NATS server does not run or the server is not connected to it, so no agent reaches the server; write_failed: a write to the database fails, tried at most once per half minute; stalled: no monitoring round for some minutes; error: the state could not be read
 	Monitoring MonitoringHealthMonitoring `json:"monitoring"`
 }
 
-// MonitoringHealthMonitoring ok; stalled: no round for some minutes; off: the plugin is off; error: the database does not answer
+// MonitoringHealthMonitoring ok; off: the plugin is off. Otherwise what does not work, the cause before what follows from it: database: the server does not reach its database; read_only: the database takes no changes; nats: the NATS server does not run or the server is not connected to it, so no agent reaches the server; write_failed: a write to the database fails, tried at most once per half minute; stalled: no monitoring round for some minutes; error: the state could not be read
 type MonitoringHealthMonitoring string
 
 // NavUsage defines model for NavUsage.
@@ -30304,7 +30316,7 @@ type ServerInterface interface {
 	// GetHealth Health of the server and the database
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request, params GetHealthParams)
-	// GetMonitoringHealth Whether the server, its database and the monitoring work; what the outside watch reads
+	// GetMonitoringHealth Whether the server, its database, NATS and the monitoring work; what the outside watch reads
 	// (GET /health/monitoring)
 	GetMonitoringHealth(w http.ResponseWriter, r *http.Request)
 	// ListHomeApps The apps of the homepage API as the admin sees them, with the doubtful cases and the fields per tile
@@ -34201,7 +34213,7 @@ func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request, params 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetMonitoringHealth Whether the server, its database and the monitoring work; what the outside watch reads
+// GetMonitoringHealth Whether the server, its database, NATS and the monitoring work; what the outside watch reads
 // (GET /health/monitoring)
 func (_ Unimplemented) GetMonitoringHealth(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)

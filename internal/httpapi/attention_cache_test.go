@@ -117,3 +117,40 @@ func TestAttentionCached(t *testing.T) {
 		t.Fatalf("na POST vers verwacht: %+v", got)
 	}
 }
+
+// The shared list does not follow the request that starts it: when the
+// browser drops that request, the list is still made in full and kept, so
+// the cache never holds a list with parts missing.
+func TestAttentionSharedSurvivesDroppedRequest(t *testing.T) {
+	e := newTestEnv(t)
+	e.api.attnTTL = time.Minute
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO clusters (slug, name, type, environment, status) VALUES ('web', 'Web', 'generic', 'lab', 'down')`); err != nil {
+		t.Fatal(err)
+	}
+	has := func(items []gen.AttentionItem, id string) bool {
+		for _, it := range items {
+			if it.Id == id {
+				return true
+			}
+		}
+		return false
+	}
+	dropped, cancel := context.WithCancel(context.Background())
+	cancel()
+	items, err := e.api.attentionShared(dropped)
+	if err != nil {
+		t.Fatalf("list for a dropped request: %v", err)
+	}
+	if !has(items, "clusters-down") {
+		t.Fatalf("list for a dropped request misses the cluster that is down: %+v", items)
+	}
+	// The next request gets that list from the cache: a cluster that goes
+	// down without an event is not in it yet.
+	if _, err := e.pool.Exec(context.Background(), `UPDATE clusters SET status = 'healthy' WHERE slug = 'web'`); err != nil {
+		t.Fatal(err)
+	}
+	items, err = e.api.attentionShared(context.Background())
+	if err != nil || !has(items, "clusters-down") {
+		t.Fatalf("list of the dropped request was not kept: %v %+v", err, items)
+	}
+}

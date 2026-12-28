@@ -10,6 +10,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Fixed
+
+- **A request the browser drops is no longer a server error.** Reloading or closing a page while it loads cuts off its requests halfway. The server answered those with a 500, wrote *interne fout: context canceled* at the error level and counted them as failures of the route. A few reloads of a busy page were enough for the overview to say that API routes often give a server error, and every dropped request took one of the 200 places of the crash reporter. Such a request now ends with status 499: it stays out of the count of failing routes, out of the 5xx series of `clusterforge_http_request_duration_seconds` and out of the crash reporter, and the log only mentions it at the debug level. A real server error still counts as before. The list *What to do* is shared by everyone and kept for a few seconds, so it is now made in full even when the request that started it is dropped: it no longer logs a warning for every part it could not read, and a list with parts missing can no longer end up in the cache.
+
 ## [0.23.1] - 2026-12-25
 
 This release fixes a connection leak in the agent. Earlier versions, 0.23.0 included, left the connection open after many of their calls to services on the node. A service that does not close idle connections itself, such as Authentik or SeaweedFS, collected them until it ran out of open files and stopped answering. We recommend this update to everyone.

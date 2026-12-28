@@ -55,7 +55,7 @@ func (s *Server) ListAutoChanges(w http.ResponseWriter, r *http.Request) {
 		AND j.status IN ('succeeded', 'failed')
 		ORDER BY j.created_at DESC LIMIT 200`, kinds)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		s.internalError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -63,7 +63,7 @@ func (s *Server) ListAutoChanges(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var c autoChange
 		if err := rows.Scan(&c.JobID, &c.Kind, &c.Title, &c.Status, &c.At, &c.NodeID, &c.Hostname, &c.Cluster); err != nil {
-			writeError(w, http.StatusInternalServerError, "internal", err.Error())
+			s.internalError(w, r, err)
 			return
 		}
 		u := autoKinds[c.Kind]
@@ -71,7 +71,7 @@ func (s *Server) ListAutoChanges(w http.ResponseWriter, r *http.Request) {
 		out = append(out, c)
 	}
 	if err := rows.Err(); err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		s.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out})

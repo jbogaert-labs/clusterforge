@@ -33,6 +33,10 @@ import (
 
 const attentionNames = 4
 
+// attnLoadTimeout bounds the work on the shared list, which does not stop
+// when the request that started it is dropped.
+const attnLoadTimeout = 30 * time.Second
+
 // names geeft de eerste paar namen, met "en n andere" erachter.
 func names(list []string) string {
 	slices.Sort(list)
@@ -67,14 +71,21 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 // attentionShared geeft de regels die voor iedereen gelden, zonder wat
 // weggezet is: uit de cache, als kopie die de aanroeper mag wijzigen.
 func (s *Server) attentionShared(ctx context.Context) ([]gen.AttentionItem, error) {
+	// The list is the same for everyone and goes into the cache, so making
+	// it does not follow the request that happens to start it: a browser
+	// that drops that request would cut the work off halfway, each part
+	// would log that it could not read, and the cache would hold a list
+	// with those parts missing.
+	lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), attnLoadTimeout)
+	defer cancel()
 	event := int64(-1)
 	if s.attnTTL > 0 {
-		if id, err := s.q.MaxEventID(ctx); err == nil {
+		if id, err := s.q.MaxEventID(lctx); err == nil {
 			event = id
 		}
 	}
 	base, err := s.attnCache.get(s.attnTTL, event, func() ([]gen.AttentionItem, error) {
-		return s.attentionBase(ctx)
+		return s.attentionBase(lctx)
 	})
 	if err != nil {
 		return nil, err

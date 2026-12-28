@@ -119,8 +119,8 @@ func TestAttentionCached(t *testing.T) {
 }
 
 // The shared list does not follow the request that starts it: when the
-// browser drops that request, the list is still made in full and kept, so
-// the cache never holds a list with parts missing.
+// browser drops that request, the list is still made in full, and that full
+// list is what goes into the cache for the next request.
 func TestAttentionSharedSurvivesDroppedRequest(t *testing.T) {
 	e := newTestEnv(t)
 	e.api.attnTTL = time.Minute
@@ -144,13 +144,14 @@ func TestAttentionSharedSurvivesDroppedRequest(t *testing.T) {
 	if !has(items, "clusters-down") {
 		t.Fatalf("list for a dropped request misses the cluster that is down: %+v", items)
 	}
-	// The next request gets that list from the cache: a cluster that goes
-	// down without an event is not in it yet.
-	if _, err := e.pool.Exec(context.Background(), `UPDATE clusters SET status = 'healthy' WHERE slug = 'web'`); err != nil {
-		t.Fatal(err)
-	}
-	items, err = e.api.attentionShared(context.Background())
-	if err != nil || !has(items, "clusters-down") {
-		t.Fatalf("list of the dropped request was not kept: %v %+v", err, items)
+	// What the cache holds now is what the next request gets. Reading it
+	// here, and not through a second request, keeps the test apart from
+	// the events the test server writes in the background: a new event
+	// makes the next request load again.
+	e.api.attnCache.mu.Lock()
+	kept := e.api.attnCache.items
+	e.api.attnCache.mu.Unlock()
+	if !has(kept, "clusters-down") {
+		t.Fatalf("the cache does not hold the full list of the dropped request: %+v", kept)
 	}
 }

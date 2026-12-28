@@ -63,6 +63,46 @@ The usual causes are an agent that is too old for the item, a service or a path 
 
 In a cluster of ClusterForge nodes only the node with the main VIP reports, so the problem shows once.
 
+## Limits and changes on a node
+
+The template *ClusterForge Linux-basis*, which every template for a Linux node builds on, watches the limits of the kernel and the traffic on the network cards:
+
+| Rule | Severity | When |
+| --- | --- | --- |
+| *Bijna aan de grens voor processen* (close to the limit for processes) | Warning | The node runs more than `{$KERNEL.PROC.PUSED.MAX}` (80) percent of the processes the kernel allows (`kernel.pid_max`). At the limit nothing starts any more: no service, no job and no login |
+| *Grens voor processen is laag* (the limit for processes is low) | Information | The kernel allows fewer than `{$KERNEL.MAXPROC.MIN}` (1024) processes |
+| *Grens voor open bestanden is laag* (the limit for open files is low) | Information | The kernel allows fewer than `{$KERNEL.MAXFILES.MIN}` (256) open files on the whole system (`fs.file-max`) |
+| *...: link bijna vol* (link nearly full) | Warning | The traffic on a network card has been above `{$IF.UTIL.MAX}` (90) percent of the speed of its link for a quarter of an hour, in either direction. The problem closes 3 points under the mark |
+
+Set the mark of one card with a macro context, such as `{$IF.UTIL.MAX:"eno1"}`. The rule only exists for a card with a speed of its own: a bridge, a VLAN and the interface of a container have none, and a bond has that of its cards.
+
+Other rules do not say that something is wrong, only that something is no longer what it was at the measurement before:
+
+| Rule | Template | What changed |
+| --- | --- | --- |
+| *Hostnaam gewijzigd* (host name changed) | *ClusterForge Linux-basis* | The name the machine gives itself. The name of the node in ClusterForge does not change with it |
+| *Besturingssysteem gewijzigd* (operating system changed) | *ClusterForge Linux-basis* | The name or the version of the operating system |
+| *Aantal geïnstalleerde pakketten gewijzigd* (number of installed packages changed) | *ClusterForge Linux-basis* | Software was added or removed. A package that only got a newer version does not count |
+| */etc/passwd gewijzigd* (/etc/passwd changed) | *ClusterForge Linux-basis* | A user was added, removed or changed |
+| *Versie van Docker gewijzigd* (version of Docker changed) | *ClusterForge Linux-node* | Docker was updated or put back |
+| *Versie van ClusterForge gewijzigd* (version of ClusterForge changed) | *ClusterForge zelfbewaking* | The version of the server itself. In a cluster of ClusterForge nodes the problem shows on the node with the main VIP |
+| *...: andere versie actief* (another version active) | the templates of the applications | Another version of the application was built on the node, or runs there |
+
+These rules have the severity *Information*. A problem closes by itself after half a day, or sooner by hand. A new operating system also brings other packages and users, so those two rules keep silent behind *Besturingssysteem gewijzigd*, and all three behind *Hostnaam gewijzigd*.
+
+The items behind these rules keep a value when it differs from the one before, the same value once every twelve hours, and the first value after a check that failed. An empty answer is never kept, so a service that says nothing for a moment is not a change. To follow something else this way, give its item the preprocessing steps *matches regular expression* `\S` with the error handler *discard value* and *discard unchanged with heartbeat* `12h`, and make a rule with `change(/host/key)<>0`.
+
+| Item | Value |
+| --- | --- |
+| `agent.hostname`, asked from the agent | The host name the machine gives itself. The built-in items `agent.hostname` and `system.hostname` give the name of the node in ClusterForge, which does not change with the machine |
+| `system.sw.os` | The name and the version of the operating system |
+| `cf.packages.installed` | The number of installed packages (dpkg), from the agent. *Does not apply* on a node without dpkg |
+| `cf.docker.version`, `cf.aiverslag.version` | The version of Docker and of AI-verslag on the node. *Does not apply* where it is not installed |
+| `cf.mon.version` | The version of ClusterForge itself: that of the server that runs the monitoring, the same on every host |
+| `cf.mon.reporter` | 1 on the host that reports for ClusterForge itself: the node with the main VIP in a cluster of ClusterForge nodes, every host outside one. Add `and last(/host/cf.mon.reporter)=1` to a rule on something every node sees alike, and its problem shows once |
+
+`cf.packages.installed` asks for an agent of this version. On an older agent the item shows *does not apply* and asks for the update, and its rule keeps silent.
+
 ## Importing a template
 
 On *Monitoring*, **Import template** reads a Zabbix export (YAML or JSON), a pack that ships with ClusterForge or a Nagios configuration. **Check** shows per template what comes over; nothing is saved until **Import**.
@@ -70,9 +110,28 @@ On *Monitoring*, **Import template** reads a Zabbix export (YAML or JSON), a pac
 The report of a template has two lists, and each line gives its reason:
 
 - **Parts left out** is what ClusterForge cannot read. An item is left out when one of its preprocessing steps is a kind ClusterForge does not have, holds a JSONPath or a regular expression it cannot read, or runs JavaScript that uses something its JavaScript lacks, such as `HttpRequest`. Every item made from that item and every trigger that needs it goes with it. A prototype that cannot be read is left out on its own: its discovery rule keeps the others.
-- **Parts imported but not measured** is what stays in the template without a value: a key the ClusterForge agent does not know (it only gets a value on a node that has a `UserParameter` for it), a script item, a log item, an HTTP item that signs in, and every item made from one of these. A trigger on such an item never alerts.
+- **Parts imported but not measured** is what stays in the template without a value: a key the ClusterForge agent does not know (it only gets a value on a node that has a `UserParameter` for it), a script item, a log item, an HTTP item that signs in with Kerberos or with a client certificate, and every item made from one of these. A trigger on such an item never alerts.
 
 Trigger prototypes that an export lists under an item prototype come over together with their dependencies. Two triggers with the same name in one template get their severity behind the name, such as `Disk space is low (Warning)`.
+
+### HTTP items and web scenarios
+
+A monitoring proxy asks the address of an HTTP item, of a discovery rule of that type and of every step of a web scenario. What the export says about the request comes over as parameters of the item, under the names of the export:
+
+| Parameter | Meaning |
+| --- | --- |
+| `url`, `request_method`, `headers`, `query_fields` | The request. A step of a scenario posts when it has a body |
+| `posts`, `post_type` | The body. It goes out with the `Content-Type` of the item; without that header with `application/json` or `application/xml` when `post_type` is `JSON` or `XML` or the body starts like one, else as a form. A step of a scenario with form fields (`post_fields`) encodes each field after the variables of the scenario are filled in |
+| `status_codes` | The answers that count, such as `200,301-399`. Without the parameter that is 200, with an empty one any answer |
+| `retrieve_mode`, `output_format` | `BODY`, `HEADERS` or `BOTH`. With `output_format` `JSON` the value is `{"header": {…}, "body": …}`, the body as JSON when the answer says it is JSON |
+| `authtype`, `username`, `password` | Signs in with `BASIC`, `DIGEST` or `NTLM` (version 2; `DOMAIN\user` names the domain). The credentials go to the server of the item only, not to the target of a redirect to another server. The password is kept as a secret |
+| `http_proxy` | `[scheme://][user[:password]@]host[:port]` with `http`, `https`, `socks5` or `socks5h`; `http` without a scheme and port 1080 without a port, as curl reads it. A password in the address has to come from a macro, which can be secret: `user:{$PROXY.PASSWORD}@proxy:3128`. Without the parameter the request follows the environment of the monitoring proxy |
+| `verify_peer`, `verify_host` | `NO` leaves out the check that the certificate comes from an authority the monitoring proxy trusts, or that it is for the name in the address |
+| `follow_redirects`, `timeout` | `NO` stops at the first answer; the time one request may take |
+
+Zabbix checks the certificate of the server only where the item asks for it. An imported item or scenario therefore gets `verify_peer` and `verify_host` `NO` unless its export says `YES`; an item made in ClusterForge checks both unless it says `NO`.
+
+The requests of one check share their cookies: a redirect and the next step of a scenario send back what the site set, so a scenario can sign in on a form and open a page behind it. For a scenario the sign-in, the proxy and the checks of the certificate stand next to the scenario and hold for every step.
 
 ## API
 

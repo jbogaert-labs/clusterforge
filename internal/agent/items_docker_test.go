@@ -100,3 +100,58 @@ func TestItemDockerHealth(t *testing.T) {
 		t.Errorf("commands: %v", calls)
 	}
 }
+
+// Docker that answers, Docker that does not, and a node where it is not
+// installed or switched off on purpose.
+func TestItemDockerAnswers(t *testing.T) {
+	down := errors.New("exit status 1")
+	const refused = "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n"
+	for _, c := range []struct {
+		name    string
+		ps      string
+		psErr   error
+		client  bool // only the client is installed
+		enabled string
+		want    string
+		na      bool
+	}{
+		{"answers, no containers", "", nil, false, "", "1", false},
+		{"answers", "id1\n", nil, false, "", "1", false},
+		{"does not answer", refused, down, false, "enabled\n", "0", false},
+		{"does not answer, systemd says nothing", refused, down, false, "", "0", false},
+		{"switched off", refused, down, false, "disabled\n", "", true},
+		{"masked", refused, down, false, "masked\n", "", true},
+		{"only the client", refused, down, true, "", "", true},
+		{"not installed", "", &exec.Error{Name: "docker", Err: exec.ErrNotFound}, false, "", "", true},
+	} {
+		var calls []string
+		r := &itemReader{now: time.Now, exec: func(_ context.Context, name string, args ...string) ([]byte, error) {
+			calls = append(calls, name+" "+strings.Join(args, " "))
+			switch {
+			case name == "dockerd" && c.client:
+				return nil, &exec.Error{Name: "dockerd", Err: exec.ErrNotFound}
+			case name == "dockerd":
+				return []byte("Docker version 27.5.1, build 9f9e405\n"), nil
+			case name == "systemctl":
+				// is-enabled fails for a unit that is not enabled.
+				return []byte(c.enabled), down
+			case args[0] == "ps":
+				return []byte(c.ps), c.psErr
+			}
+			return []byte(`[{"Name":"/web","State":{"Status":"running"}}]`), nil
+		}}
+		v := readItem(r, "cf.docker.answers")
+		if v.Value != c.want || v.NotApplicable != c.na || (v.Error != "") != c.na {
+			t.Errorf("%s: %+v, want %q (not applicable %v)", c.name, v, c.want, c.na)
+		}
+		// The node is only asked more when Docker is there and silent, and
+		// systemd only when the engine itself is installed.
+		silent := c.psErr == down
+		if asked := slices.Contains(calls, "dockerd --version"); asked != silent {
+			t.Errorf("%s: commands %v", c.name, calls)
+		}
+		if asked := slices.Contains(calls, "systemctl is-enabled docker.service"); asked != (silent && !c.client) {
+			t.Errorf("%s: commands %v", c.name, calls)
+		}
+	}
+}

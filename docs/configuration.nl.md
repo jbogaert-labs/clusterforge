@@ -30,6 +30,10 @@ De meeste instellingen staan in de webinterface (Instellingen). De server zelf s
 
 Instellingen → Plugins zet functies aan en uit. Een plugin die uit staat, draait geen achtergrondlussen, zijn API antwoordt `404 plugin_off` en hij verdwijnt uit het menu. Zijn gegevens blijven, zodat weer aanzetten verdergaat waar hij stopte.
 
+De lijst staat in groepen (monitoring, meldingen, beveiliging enzovoort) en heeft een zoekveld en filters voor aan, uit, nieuw en experimenteel. Een plugin die een andere plugin nodig heeft, zet die mee aan, en een plugin uitzetten die andere nodig hebben, zet die mee uit; de vraag noemt elke plugin die verandert voor er iets gebeurt.
+
+Een plugin die met een update meekomt, staat uit. De lijst merkt hem als **Nieuw** en noemt de nieuwe plugins bovenaan, tot iemand de plugin aan- of uitzet, een beheerder *Markeer als gezien* kiest, of er 60 dagen voorbij zijn.
+
 ## Taal
 
 Instellingen → Taal: elke gebruiker kiest zijn eigen taal; beheerders kiezen de standaard voor de installatie en de loginpagina.

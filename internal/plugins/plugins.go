@@ -320,7 +320,20 @@ type State struct {
 	Plugin
 	Enabled   bool
 	UpdatedAt *time.Time
+	// Group is the group of the plugin in the list (GroupOf).
+	Group string
+	// New: the plugin came with an update, nobody turned it on or off yet
+	// and no administrator marked the new plugins as seen.
+	New bool
+	// AddedAt and AddedIn: when the plugin came with an update, and the
+	// version of the server that brought it. Empty for a plugin that was
+	// there from the start.
+	AddedAt *time.Time
+	AddedIn string
 }
+
+// NewFor is how long a plugin that came with an update counts as new.
+const NewFor = 60 * 24 * time.Hour
 
 // Service leest en zet de stand. Enabled leest uit een cache die bij elke
 // wijziging en om de Refresh ververst wordt, zodat de middleware en de
@@ -433,9 +446,62 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
+// seen is the row of a plugin in plugin_seen.
+type seen struct {
+	at      time.Time
+	version string
+	initial bool
+	acked   bool
+}
+
+// Register notes which plugins this installation sees for the first time,
+// with the version of the server that brings them. The first time (a new
+// installation, or the update that started to keep track) every plugin
+// counts as known; a plugin that comes later is new in the list until
+// someone turns it on or off or marks the new plugins as seen.
+func (s *Service) Register(ctx context.Context, version string) error {
+	if s.pool == nil {
+		return nil
+	}
+	keys := make([]string, 0, len(Catalog))
+	for _, p := range Catalog {
+		keys = append(keys, p.Key)
+	}
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// The servers of an HA pair start at the same time: one at a time,
+		// so both agree on what was there first.
+		if _, err := tx.Exec(ctx, `LOCK TABLE plugin_seen IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+			return err
+		}
+		// A renamed plugin is the same plugin.
+		for from, to := range renamed {
+			if _, err := tx.Exec(ctx, `UPDATE plugin_seen SET key = $2 WHERE key = $1 AND NOT EXISTS (SELECT 1 FROM plugin_seen WHERE key = $2)`, from, to); err != nil {
+				return err
+			}
+		}
+		var known int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM plugin_seen`).Scan(&known); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO plugin_seen (key, version, initial)
+			SELECT k, $2, $3 FROM unnest($1::text[]) AS k ON CONFLICT (key) DO NOTHING`, keys, version, known == 0)
+		return err
+	})
+}
+
+// MarkSeen marks the new plugins as seen: none of them is new any more.
+func (s *Service) MarkSeen(ctx context.Context) error {
+	if s.pool == nil {
+		return nil
+	}
+	_, err := s.pool.Exec(ctx, `UPDATE plugin_seen SET acked_at = now() WHERE acked_at IS NULL AND NOT initial`)
+	return err
+}
+
 // List geeft de catalogus met de stand.
 func (s *Service) List(ctx context.Context) ([]State, error) {
 	at := map[string]time.Time{}
+	first := map[string]seen{}
 	if s.pool != nil {
 		rows, err := s.pool.Query(ctx, `SELECT key, updated_at FROM plugins`)
 		if err != nil {
@@ -454,12 +520,35 @@ func (s *Service) List(ctx context.Context) ([]State, error) {
 			return nil, err
 		}
 		rows.Close()
+		rows, err = s.pool.Query(ctx, `SELECT key, seen_at, version, initial, acked_at IS NOT NULL FROM plugin_seen`)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var k string
+			var f seen
+			if err := rows.Scan(&k, &f.at, &f.version, &f.initial, &f.acked); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			first[k] = f
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		rows.Close()
 	}
+	now := time.Now()
 	out := make([]State, 0, len(Catalog))
 	for _, p := range Catalog {
-		st := State{Plugin: p, Enabled: s.Enabled(p.Key)}
-		if t, ok := at[p.Key]; ok {
+		st := State{Plugin: p, Enabled: s.Enabled(p.Key), Group: GroupOf(p.Key)}
+		t, switched := at[p.Key]
+		if switched {
 			st.UpdatedAt = &t
+		}
+		if f, ok := first[p.Key]; ok && !f.initial {
+			st.AddedAt, st.AddedIn = &f.at, f.version
+			st.New = !f.acked && !switched && now.Sub(f.at) < NewFor
 		}
 		out = append(out, st)
 	}
@@ -474,37 +563,104 @@ func (s *Service) Set(ctx context.Context, actor events.Actor, key string, on bo
 	if !ok {
 		return State{}, ErrUnknown
 	}
-	key = p.Key
 	if err := s.check(p, on); err != nil {
 		return State{}, err
 	}
+	if err := s.change(ctx, actor, []Plugin{p}, on); err != nil {
+		return State{}, err
+	}
+	return State{Plugin: p, Enabled: on, Group: GroupOf(p.Key)}, nil
+}
+
+// SetWith turns a plugin on together with the plugins it needs, or off
+// together with the plugins that need it. It gives the plugins that changed,
+// in the order they changed: what is needed first when turning on, what
+// needs it first when turning off. The plugin itself is the last one.
+func (s *Service) SetWith(ctx context.Context, actor events.Actor, key string, on bool) ([]State, error) {
+	p, ok := Find(key)
+	if !ok {
+		return nil, ErrUnknown
+	}
+	todo := s.Chain(p.Key, on)
+	if err := s.change(ctx, actor, todo, on); err != nil {
+		return nil, err
+	}
+	out := make([]State, 0, len(todo))
+	for _, q := range todo {
+		out = append(out, State{Plugin: q, Enabled: on, Group: GroupOf(q.Key)})
+	}
+	return out, nil
+}
+
+// Chain gives the plugins that change when the plugin with key goes on
+// together with what it needs (on), or off together with what needs it: the
+// ones that are not in that state yet, and the plugin itself as the last.
+func (s *Service) Chain(key string, on bool) []Plugin {
+	p, ok := Find(key)
+	if !ok {
+		return nil
+	}
+	var out []Plugin
+	done := map[string]bool{}
+	var walk func(q Plugin)
+	walk = func(q Plugin) {
+		if done[q.Key] {
+			return
+		}
+		done[q.Key] = true
+		if on {
+			for _, r := range q.Requires {
+				if rp, ok := Find(r); ok {
+					walk(rp)
+				}
+			}
+		} else {
+			for _, d := range Catalog {
+				if slices.Contains(d.Requires, q.Key) {
+					walk(d)
+				}
+			}
+		}
+		if q.Key == p.Key || s.Enabled(q.Key) != on {
+			out = append(out, q)
+		}
+	}
+	walk(p)
+	return out
+}
+
+// change stores the new state of the plugins in one transaction, with a line
+// in the log for each plugin that really changed.
+func (s *Service) change(ctx context.Context, actor events.Actor, todo []Plugin, on bool) error {
 	var by *uuid.UUID
 	if id, err := uuid.Parse(actor.ID); err == nil && actor.Type == store.ActorTypeUser {
 		by = &id
 	}
-	old := s.Enabled(key)
+	action := "plugin.disabled"
+	if on {
+		action = "plugin.enabled"
+	}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO plugins (key, enabled, updated_by) VALUES ($1, $2, $3)
-			ON CONFLICT (key) DO UPDATE SET enabled = excluded.enabled, updated_by = excluded.updated_by, updated_at = now()`, key, on, by); err != nil {
-			return err
+		for _, p := range todo {
+			old := s.Enabled(p.Key)
+			if _, err := tx.Exec(ctx, `INSERT INTO plugins (key, enabled, updated_by) VALUES ($1, $2, $3)
+				ON CONFLICT (key) DO UPDATE SET enabled = excluded.enabled, updated_by = excluded.updated_by, updated_at = now()`, p.Key, on, by); err != nil {
+				return err
+			}
+			if old == on || s.ev == nil {
+				continue
+			}
+			if err := s.ev.Write(ctx, store.New(tx), events.Event{Actor: actor, SubjectType: "plugin", SubjectID: p.Key, Action: action,
+				Payload: map[string]any{"key": p.Key, "name": p.Name}}); err != nil {
+				return err
+			}
 		}
-		if old == on || s.ev == nil {
-			return nil
-		}
-		action := "plugin.disabled"
-		if on {
-			action = "plugin.enabled"
-		}
-		return s.ev.Write(ctx, store.New(tx), events.Event{Actor: actor, SubjectType: "plugin", SubjectID: key, Action: action,
-			Payload: map[string]any{"key": key, "name": p.Name}})
+		return nil
 	})
 	if err != nil {
-		return State{}, err
+		return err
 	}
-	if err := s.Load(ctx); err != nil {
-		return State{}, err
-	}
-	return State{Plugin: p, Enabled: on}, nil
+	return s.Load(ctx)
 }
 
 func (s *Service) check(p Plugin, on bool) error {

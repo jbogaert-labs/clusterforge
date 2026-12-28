@@ -140,6 +140,9 @@ func (in *DiscoveryRuleInput) normalize() error {
 	if in.Params == nil {
 		in.Params = map[string]any{}
 	}
+	if err := validParams(in.Params); err != nil {
+		return err
+	}
 	if in.Preprocessing == nil {
 		in.Preprocessing = []Step{}
 	}

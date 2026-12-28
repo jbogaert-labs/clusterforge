@@ -13,12 +13,16 @@ ClusterForge watches the Docker containers of a node at two levels.
 | *Container blijft herstarten* (container keeps restarting) | Average | Docker has been starting a container again for 3 minutes, or started containers again `{$DOCKER.RESTARTS.MAX}` (3) times in a quarter of an hour |
 | *Compose-project ... draait niet helemaal* (does not run completely) | Average | A Compose project has not been running completely for 5 minutes |
 | *Proces gestopt wegens geheugentekort (OOM)* (process stopped because memory ran out) | Average | The kernel stopped a process in the last hour, on the node or in a container with a limit of its own |
+| *Docker antwoordt niet* (Docker does not answer) | Average | Docker is installed and has not listed its containers for 3 minutes |
+| *Versie van Docker gewijzigd* (version of Docker changed) | Information | Docker has another version than at the measurement before; see [Limits and changes on a node](monitoring-templates.md#limits-and-changes-on-a-node) |
 
 The first two name the containers in the alert, and how often each one started again:
 
 ```text
 db, web (4×)
 ```
+
+While Docker does not answer, nothing says how the containers of the node are doing: the checks of the agent about Docker fail, and a failed check gives no value a rule can read. *Docker antwoordt niet* is the rule that says so, and the rules about the Compose projects of the node wait behind it, so one problem shows instead of one per project. The rule does not apply on a node without Docker, on one that only has the client of Docker, nor where Docker is switched off on purpose: its service is disabled or masked.
 
 ## Follow every container
 
@@ -95,6 +99,8 @@ The item does not apply, and the rule stays silent, when the image does not say 
 | `cf.docker.health[unhealthy]`, `cf.docker.health[unhealthy.list]` | How many running containers have a failing health check, and their names |
 | `cf.docker.health[restarting]`, `cf.docker.health[restarting.list]` | How many containers Docker is starting again, and the names of those and of the ones that started again in the last quarter, with how often |
 | `cf.docker.health[restarts]` | Automatic restarts of all containers, counted since they were made |
+| `cf.docker.answers` | 1 when Docker lists its containers, 0 when it is installed and does not. *Does not apply* on a node without Docker or with only its client, or where its service is disabled or masked. Asks for an agent of this version |
+| `cf.docker.version` | The version of Docker, from what the agent reports about the node. *Does not apply* without Docker |
 | `cf.docker.container.discovery` | The containers: `{#CONTAINER}` (the name), `{#IMAGE}` (the image as it was asked for), `{#PROJECT}` (the Compose project, or empty) and `{#HEALTHCHECK}` (1 with a health check, else 0) |
 | `cf.docker.container[<name>,state]` | What the container does, as above |
 | `cf.docker.container[<name>,image]` | The image and its short id |

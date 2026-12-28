@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.20"
+const shippedVersion = "4.21"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -55,11 +55,47 @@ func trig(name, expr string, severity int, desc string, depends ...string) Trigg
 
 func m(name, value, desc string) Macro { return Macro{Macro: name, Value: value, Description: desc} }
 
+// changeHeld is how long a value that stays the same goes without being
+// kept, for an item a rule reads to see that it changed.
+const changeHeld = "12h"
+
+// tracked makes an item one whose changes a rule reports, such as a
+// version. An empty value is not kept: a service that says nothing for a
+// moment did not change. A value that stays the same is kept once per
+// half day, so the problem of a change stays open that long and not only
+// until the next measurement.
+func tracked(it ItemInput) ItemInput {
+	it.Preprocessing = append(it.Preprocessing,
+		Step{Type: "MATCHES_REGEX", Parameters: []string{`\S`}, ErrorHandler: "DISCARD_VALUE"},
+		Step{Type: "DISCARD_UNCHANGED_HEARTBEAT", Parameters: []string{changeHeld}})
+	return it
+}
+
+// changed is an informative rule that says a tracked item has another
+// value than at the measurement before. ref is the item, as
+// /template/key. The problem closes when the item keeps its value the
+// next time, half a day later, or by hand.
+func changed(name, ref, desc string, depends ...string) TriggerInput {
+	t := trig(name, "change("+ref+")<>0", 1, desc, depends...)
+	t.ManualClose = true
+	return t
+}
+
+// onReporter keeps a rule of the self-monitoring template to the host
+// that speaks for ClusterForge itself (cf.mon.reporter). The rule reads
+// something every node of a ClusterForge cluster sees alike, and would
+// open on each of them.
+func onReporter(template string, t TriggerInput) TriggerInput {
+	t.Expression += " and last(/" + template + "/cf.mon.reporter)=1"
+	return t
+}
+
 func shippedTemplates() []shippedTemplate {
 	const ln, pv, op, pb = "ClusterForge Linux-node", "ClusterForge Proxmox VE", "ClusterForge OPNsense", "ClusterForge PBS"
 	const cb, web = "ClusterForge certificaten en back-ups", TemplateWebsite
 	const fw, nd, lg = "OPNsense firewall-logs", "Netwerkontdekking", "ClusterForge logs"
 	const sm = "ClusterForge zelfbewaking"
+	const dockerAnswers, dockerSilent = "cf.docker.answers", "Docker antwoordt niet"
 	const ct, vm, db, cfz = "ClusterForge LXC-container", "ClusterForge VM", TemplateDatabase, "ClusterForge zelf (HA)"
 	const base, icmp, snmp = linuxBase, TemplatePing, TemplateSNMP
 	no := false
@@ -87,7 +123,7 @@ func shippedTemplates() []shippedTemplate {
 		containersTemplate(),
 		{
 			input: TemplateInput{Name: ln, Linked: []string{base},
-				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, opslagpools (ZFS en thin pools van LVM) met hun fouten en hun scrub, de gezondheid van de schijven, grafische kaarten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
+				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, Docker dat niet antwoordt, opslagpools (ZFS en thin pools van LVM) met hun fouten en hun scrub, de gezondheid van de schijven, grafische kaarten, temperatuur, back-ups en afwijkingen van het gewone niveau.",
 				Macros: append(append([]Macro{
 					m("{$TEMP.MAX}", "85", "Hoogste temperatuur in °C; per chip met een context, zoals {$TEMP.MAX:\"nvme\"}"),
 					m("{$CF.UNIT.IGNORE}", "^(systemd-.*|getty@.*|serial-getty@.*|console-getty|container-getty@.*|emergency|rescue)\\.service$", "Ingeschakelde systemd-diensten die niet hoeven te draaien (reguliere expressie)"),
@@ -137,6 +173,8 @@ func shippedTemplates() []shippedTemplate {
 				{Key: "cf.seaweed.roundtrip", Name: "Bestand schrijven en teruglezen in SeaweedFS", Type: "agent", ValueType: "text", Delay: "5m"},
 				bi("cf.app.checks.failed", "Mislukte controles van apps", "unsigned", "", "1m"),
 				bi("cf.docker.containers", "Docker-containers", "unsigned", "", "5m"),
+				{Key: dockerAnswers, Name: "Docker antwoordt", Type: "agent", ValueType: "unsigned", Delay: "1m"},
+				tracked(bi("cf.docker.version", "Versie van Docker", "char", "", "1h")),
 				bi("cf.docker.projects.down.list", "Compose-projecten die niet draaien", "text", "", "1m"),
 				{Key: "cf.docker.health[unhealthy]", Name: "Containers met een falende gezondheidscontrole", Type: "agent", ValueType: "unsigned", Delay: "1m"},
 				{Key: "cf.docker.health[unhealthy.list]", Name: "Containers met een falende gezondheidscontrole: welke", Type: "agent", ValueType: "text", Delay: "1m"},
@@ -231,7 +269,7 @@ func shippedTemplates() []shippedTemplate {
 					},
 					TriggerPrototypes: []TriggerInput{
 						trig("Compose-project {#PROJECT} draait niet helemaal", "max(/"+ln+"/cf.docker.project.up[{#PROJECT}],5m)=0 and last(/"+ln+"/cf.docker.project.standby[{#PROJECT}])=0", 3,
-							"Een of meer containers van het project draaien niet, of een compose-bestand ontbreekt. Een project dat helemaal stilstaat op een node zonder de hoofd-VIP van zijn cluster is een stand-by en telt niet.", "Agent meldt zich niet"),
+							"Een of meer containers van het project draaien niet, of een compose-bestand ontbreekt. Een project dat helemaal stilstaat op een node zonder de hoofd-VIP van zijn cluster is een stand-by en telt niet.", dockerSilent, "Agent meldt zich niet"),
 					}},
 			},
 			triggers: []TriggerInput{
@@ -269,6 +307,13 @@ func shippedTemplates() []shippedTemplate {
 					"Processen hangen in de kernel (D-toestand), meestal door netwerkopslag die niet antwoordt.", "Agent meldt zich niet"),
 				trig("Koppelpunt antwoordt niet", "min(/"+ln+"/cf.stuck[mounts],5m)>0", 3,
 					"Een NFS-, CIFS- of FUSE-koppelpunt hangt.", "Agent meldt zich niet"),
+				// Shorter than the rule on a Compose project, which waits
+				// behind it: Docker that is gone is one problem, not one
+				// per project.
+				trig(dockerSilent, "max(/"+ln+"/"+dockerAnswers+",3m)=0 and count(/"+ln+"/"+dockerAnswers+",3m)>=2", 3,
+					"Docker staat op deze node, maar geeft al 3 minuten geen antwoord: de dienst is gestopt of hangt. De containers van de node draaien dan niet of zijn niet te bereiken, en ClusterForge kan hun toestand niet meer lezen. Kijk naar systemctl status docker en naar het logboek (journalctl -u docker). Op een node waar Docker bewust uit staat, met de dienst uitgeschakeld, zwijgt deze regel.", "Agent meldt zich niet"),
+				changed("Versie van Docker gewijzigd", "/"+ln+"/cf.docker.version",
+					"Docker op de node heeft een andere versie dan bij de vorige meting: het is bijgewerkt of teruggezet. Informatief, er gaat geen melding uit. Het probleem sluit na een halve dag vanzelf, of eerder met de hand."),
 				// Both name the containers in the alert, with info().
 				trig("Container is niet gezond", "min(/"+ln+"/cf.docker.health[unhealthy],5m)>0 and info(/"+ln+"/cf.docker.health[unhealthy.list])", 3,
 					"Een container draait, maar zijn eigen gezondheidscontrole (healthcheck) faalt al 5 minuten. De melding noemt de containers; het logboek van de container zegt waarom.", "Agent meldt zich niet"),
@@ -656,7 +701,7 @@ func shippedTemplates() []shippedTemplate {
 			},
 		},
 		{
-			input: TemplateInput{Name: sm, Description: "De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, of NATS zelf werkt, hoe lang een ronde duurt en welke hosts geen template hebben. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan melden de nodes die de wacht houden en de dead man's switch op ntfy dat.",
+			input: TemplateInput{Name: sm, Description: "De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, of NATS zelf werkt, hoe lang een ronde duurt, welke hosts geen template hebben en welke versie van ClusterForge draait. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan melden de nodes die de wacht houden en de dead man's switch op ntfy dat.",
 				Macros: []Macro{
 					m("{$CF.MON.DISK.FREE.MIN}", "5368709120", "Minimaal vrije schijf voor VictoriaMetrics en VictoriaLogs, in bytes (5 GiB)"),
 					m("{$CF.MON.NATS.PENDING.MAX}", "1000", "Wachtende NATS-berichten bij een proxy, 5 minuten lang"),
@@ -670,6 +715,8 @@ func shippedTemplates() []shippedTemplate {
 				bi("cf.mon.proxy.stat[vl_free]", "Vrije schijf VictoriaLogs", "unsigned", "B", "5m"),
 				bi("cf.mon.engine.round", "Duur van een monitoringronde", "float", "s", "1m"),
 				bi("cf.mon.nats.down", "NATS van ClusterForge werkt niet", "unsigned", "", "1m"),
+				tracked(bi("cf.mon.version", "Versie van ClusterForge", "char", "", "5m")),
+				bi("cf.mon.reporter", "Meldt voor ClusterForge zelf", "unsigned", "", "1m"),
 				bi("cf.mon.hosts.untemplated", "Hosts zonder template", "unsigned", "", "5m"),
 				bi("cf.mon.hosts.untemplated.list", "Hosts zonder template: de namen", "text", "", "5m"),
 				bi("cf.mon.items.failing", "Items zonder waarde", "unsigned", "", "5m"),
@@ -686,6 +733,8 @@ func shippedTemplates() []shippedTemplate {
 					"Firewall-logs en bewaarde logs stoppen als de schijf vol is.", "Monitoringproxy meldt zich niet"),
 				trig("Monitoringproxy loopt achter", "min(/"+sm+"/cf.mon.proxy.stat[nats_pending],5m)>{$CF.MON.NATS.PENDING.MAX}", 2,
 					"De proxy krijgt meer controles en logregels dan hij kan verwerken.", "Monitoringproxy meldt zich niet"),
+				onReporter(sm, changed("Versie van ClusterForge gewijzigd", "/"+sm+"/cf.mon.version",
+					"ClusterForge zelf draait een andere versie dan bij de vorige meting: het is bijgewerkt of teruggezet. In een cluster staat het probleem op de node met de hoofd-VIP, waar de server draait. Informatief, er gaat geen melding uit. Het probleem sluit na een halve dag vanzelf, of eerder met de hand.")),
 				trig("Monitoringronde te traag", "min(/"+sm+"/cf.mon.engine.round,5m)>{$CF.MON.ROUND.MAX}", 2,
 					"Rondes duren langer dan de pauze ertussen; alarmen komen later."),
 				trig("Hosts zonder template", "min(/"+sm+"/cf.mon.hosts.untemplated,30m)>0", 2,

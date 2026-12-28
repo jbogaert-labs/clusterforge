@@ -501,6 +501,9 @@ func (in *ItemInput) normalize() error {
 	if in.Params == nil {
 		in.Params = map[string]any{}
 	}
+	if err := validParams(in.Params); err != nil {
+		return err
+	}
 	if in.Preprocessing == nil {
 		in.Preprocessing = []Step{}
 	}
@@ -508,6 +511,22 @@ func (in *ItemInput) normalize() error {
 		in.Tags = []Tag{}
 	}
 	return validTags(in.Tags)
+}
+
+// proxyPassword finds the password in the address of an HTTP proxy:
+// [scheme://]user:password@host.
+var proxyPassword = regexp.MustCompile(`^(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?[^/@:]*:([^/@]+)@`)
+
+// validParams refuses what the parameters of an item or a discovery rule
+// may not hold. The address of an HTTP proxy is shown to everyone who may
+// see the item, so a password in it has to come from a macro, which can
+// be secret.
+func validParams(p map[string]any) error {
+	v, _ := p["http_proxy"].(string)
+	if m := proxyPassword.FindStringSubmatch(strings.TrimSpace(v)); m != nil && !(strings.HasPrefix(m[1], "{$") && strings.HasSuffix(m[1], "}")) {
+		return invalid("het wachtwoord van een HTTP-proxy hoort in een geheime macro: http_proxy \"gebruiker:{$PROXY.PASSWORD}@proxy:3128\"")
+	}
+	return nil
 }
 
 // normalize fills defaults and checks a trigger. The expression syntax is

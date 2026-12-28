@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -255,5 +256,104 @@ func TestTemplateOwner(t *testing.T) {
 	p, _ := Find("modlab")
 	if p.Default {
 		t.Fatal("de plugin modlab staat standaard uit (plugin-regel Morgan)")
+	}
+}
+
+// Turning on takes what the plugin needs first; turning off takes what needs
+// the plugin first. The plugin itself is always the last one.
+func TestChain(t *testing.T) {
+	old := Catalog
+	t.Cleanup(func() { Catalog = old })
+	Catalog = []Plugin{
+		{Key: "a", Name: "A", Description: "a"},
+		{Key: "b", Name: "B", Description: "b", Requires: []string{"a"}},
+		{Key: "c", Name: "C", Description: "c", Requires: []string{"a"}},
+		{Key: "d", Name: "D", Description: "d", Requires: []string{"b", "c"}},
+		{Key: "e", Name: "E", Description: "e"},
+	}
+	s := newTest(t)
+	keys := func(list []Plugin) string {
+		var out []string
+		for _, p := range list {
+			out = append(out, p.Key)
+		}
+		return strings.Join(out, " ")
+	}
+	if got := keys(s.Chain("d", true)); got != "a b c d" {
+		t.Errorf("d on with everything off: %q, want a b c d", got)
+	}
+	s.set(t, "a", true)
+	s.set(t, "c", true)
+	if got := keys(s.Chain("d", true)); got != "b d" {
+		t.Errorf("d on with a and c on: %q, want b d", got)
+	}
+	// A plugin that is on already is still the last of its own chain.
+	if got := keys(s.Chain("a", true)); got != "a" {
+		t.Errorf("a on while it is on: %q, want a", got)
+	}
+	s.set(t, "b", true)
+	s.set(t, "d", true)
+	s.set(t, "e", true)
+	if got := keys(s.Chain("a", false)); got != "d b c a" {
+		t.Errorf("a off with everything on: %q, want d b c a", got)
+	}
+	s.set(t, "d", false)
+	s.set(t, "b", false)
+	if got := keys(s.Chain("a", false)); got != "c a" {
+		t.Errorf("a off with only c on: %q, want c a", got)
+	}
+	if got := keys(s.Chain("e", false)); got != "e" {
+		t.Errorf("e off: %q, want e", got)
+	}
+	if got := s.Chain("none", true); got != nil {
+		t.Errorf("an unknown plugin: %v", got)
+	}
+}
+
+// Every plugin has a group the list knows, the lines of groupOf name
+// plugins that exist, and a plugin without a line follows what it requires.
+func TestGroupOf(t *testing.T) {
+	for key, g := range groupOf {
+		if _, ok := Find(key); !ok {
+			t.Errorf("groupOf names %q, which is not a plugin", key)
+		}
+		if !knownGroup(g) {
+			t.Errorf("%s: unknown group %q", key, g)
+		}
+	}
+	for _, p := range Catalog {
+		if g := GroupOf(p.Key); !knownGroup(g) {
+			t.Errorf("%s: unknown group %q", p.Key, g)
+		}
+	}
+	for key, want := range map[string]string{
+		"clusterforge-monitoring": GroupMonitoring,
+		"monitoring":              GroupMonitoring, // the old key of the monitoring
+		"kernproblemen":           GroupMonitoring, // through what it requires
+		"zabbixtemplates":         GroupMonitoring,
+		"centrale-meldingen":      GroupNotifications,
+		"meldknoppen":             GroupNotifications, // its own line wins from what it requires
+		"cloudflare":              GroupPublishing,
+		"firewallvereisten":       GroupNetwork,
+		"ai-diagnose":             GroupAI,
+		"docker-subnetten":        GroupPlatform,
+		"wijzigingsstop":          GroupManagement,
+		"bestaat-niet":            GroupOther,
+	} {
+		if got := GroupOf(key); got != want {
+			t.Errorf("%s: group %q, want %q", key, got, want)
+		}
+	}
+
+	old := Catalog
+	t.Cleanup(func() { Catalog = old })
+	Catalog = append(slices.Clone(old),
+		Plugin{Key: "nieuw-los", Name: "Los", Description: "los"},
+		Plugin{Key: "nieuw-bij-publicatie", Name: "Bij", Description: "bij", Requires: []string{"nieuw-los", "publicatie"}})
+	if got := GroupOf("nieuw-los"); got != GroupOther {
+		t.Errorf("a new plugin without a line: %q, want %q", got, GroupOther)
+	}
+	if got := GroupOf("nieuw-bij-publicatie"); got != GroupPublishing {
+		t.Errorf("a new plugin follows the first plugin with a group it requires: %q, want %q", got, GroupPublishing)
 	}
 }

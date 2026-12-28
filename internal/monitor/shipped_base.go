@@ -12,9 +12,16 @@ func linuxBaseTemplate(name string) shippedTemplate {
 		speedItem  = "{#IFNAME}: snelheid van de link"
 		linkDown   = "{#IFNAME}: geen link meer"
 		linkSlower = "{#IFNAME}: lagere snelheid dan voorheen"
+		linkBusy   = "{#IFNAME}: link bijna vol"
 		readOnly   = "cf.fs.readonly[{#FSNAME}]"
+		// What changes on the node itself.
+		renamed, newOS = "Hostnaam gewijzigd", "Besturingssysteem gewijzigd"
+		procsNear      = "Bijna aan de grens voor processen"
+		passwd         = "vfs.file.cksum[/etc/passwd,sha256]"
+		busyMark       = "{$IF.UTIL.MAX:\"{#IFNAME}\"}"
 	)
 	link, speed := k("cf.net.link[{#IFNAME},state]"), k("cf.net.link[{#IFNAME},speed]")
+	in, out := k("net.if.in[{#IFNAME}]"), k("net.if.out[{#IFNAME}]")
 	disk := fill{
 		highName: "{#FSNAME}: schijf bijna vol", slowName: "{#FSNAME}: schijf loopt vol",
 		fastName: "{#FSNAME}: schijf loopt snel vol", fullName: "{#FSNAME}: schijf is vol",
@@ -31,7 +38,7 @@ func linuxBaseTemplate(name string) shippedTemplate {
 	}
 	return shippedTemplate{
 		input: TemplateInput{Name: name,
-			Description: "CPU, geheugen, swap, bestandssystemen en netwerkinterfaces van een Linux-node, uit wat de ClusterForge-agent al meet. Er is geen andere agent nodig. De template \"ClusterForge Linux-node\" bouwt hierop verder; drempels zijn macro's.",
+			Description: "CPU, geheugen, swap, bestandssystemen en netwerkinterfaces van een Linux-node, de grenzen van de kernel voor processen en open bestanden, en wat er aan de node zelf verandert: hostnaam, besturingssysteem, geïnstalleerde pakketten en gebruikers. Alles komt van de ClusterForge-agent. Er is geen andere agent nodig. De template \"ClusterForge Linux-node\" bouwt hierop verder; drempels zijn macro's.",
 			Macros: []Macro{
 				m("{$CPU.UTIL.CRIT}", "90", "CPU-gebruik in procent, 5 minuten lang"),
 				m("{$MEMORY.AVAILABLE.MIN}", "10", "Minimaal beschikbaar geheugen in procent"),
@@ -47,6 +54,10 @@ func linuxBaseTemplate(name string) shippedTemplate {
 				m("{$VFS.DEV.UTIL.MAX}", "95", "I/O-bezetting van de drukste schijf in procent, 15 minuten lang"),
 				m("{$IF.ERRORS.WARN}", "2", "Fouten per seconde op een netwerkinterface, 5 minuten lang"),
 				m("{$IF.LINK.CONTROL}", "1", "1 meldt een netwerkkaart of bond die zijn link verliest; 0 zet dat uit, per interface met een context"),
+				m("{$IF.UTIL.MAX}", "90", "Verkeer op een netwerkkaart in procent van de snelheid van haar link, 15 minuten lang; per interface met een context"),
+				m("{$KERNEL.MAXFILES.MIN}", "256", "Kleinste aantal open bestanden dat de kernel op het hele systeem moet toelaten (fs.file-max)"),
+				m("{$KERNEL.MAXPROC.MIN}", "1024", "Kleinste aantal processen dat de kernel moet toelaten (kernel.pid_max)"),
+				m("{$KERNEL.PROC.PUSED.MAX}", "80", "Processen in procent van wat de kernel toelaat"),
 				m("{$UPTIME.MIN}", "600", "Seconden sinds de start waaronder de node pas herstart is"),
 			}},
 		items: []ItemInput{
@@ -65,6 +76,17 @@ func linuxBaseTemplate(name string) shippedTemplate {
 			bi("system.swap.size[,pfree]", "Swap vrij (procent)", "float", "%", "1m"),
 			bi("system.uptime", "Tijd sinds de start", "unsigned", "s", "1m"),
 			bi("system.hostname", "Hostnaam", "char", "", "1h"),
+			// From the agent, which reads the name of the machine. The
+			// built-in item above is the name of the node in ClusterForge:
+			// it does not change with the machine. A key of its own, so
+			// that the first value is not compared with that name.
+			tracked(ItemInput{Key: "agent.hostname", Name: "Hostnaam volgens de machine", Type: "agent", ValueType: "char", Delay: "1h"}),
+			tracked(bi("system.sw.os", "Besturingssysteem", "char", "", "1h")),
+			tracked(ItemInput{Key: "cf.packages.installed", Name: "Geïnstalleerde pakketten", Type: "agent", ValueType: "unsigned", Delay: "1h"}),
+			tracked(ItemInput{Key: passwd, Name: "Controlesom van /etc/passwd", Type: "agent", ValueType: "char", Delay: "15m"}),
+			{Key: "kernel.maxfiles", Name: "Grens voor open bestanden", Type: "agent", ValueType: "unsigned", Delay: "1h"},
+			{Key: "kernel.maxproc", Name: "Grens voor processen", Type: "agent", ValueType: "unsigned", Delay: "1h"},
+			{Key: "proc.num", Name: "Aantal processen", Type: "agent", ValueType: "unsigned", Delay: "5m"},
 			bi("vfs.dev.util", "I/O-bezetting drukste schijf", "float", "%", "1m"),
 		},
 		rules: []DiscoveryRuleInput{
@@ -110,11 +132,11 @@ func linuxBaseTemplate(name string) shippedTemplate {
 					{Name: "Alleen een netwerkkaart of een bond heeft een eigen link", Step: 1,
 						Filter: LLDFilter{Conditions: []LLDCondition{{Macro: "{#IFKIND}", Value: "^(physical|bond)$", Operator: "NOT_MATCHES_REGEX"}}},
 						Operations: append(leaveOut("item_prototype", linkItem, speedItem),
-							leaveOut("trigger_prototype", linkDown, linkSlower)...)},
+							leaveOut("trigger_prototype", linkDown, linkSlower, linkBusy)...)},
 					{Name: "De snelheid van een bond is die van zijn kaarten", Step: 2,
 						Filter: LLDFilter{Conditions: []LLDCondition{{Macro: "{#IFKIND}", Value: "^bond$"}}},
 						Operations: append(leaveOut("item_prototype", speedItem),
-							leaveOut("trigger_prototype", linkSlower)...)},
+							leaveOut("trigger_prototype", linkSlower, linkBusy)...)},
 				},
 				TriggerPrototypes: []TriggerInput{
 					trig("{#IFNAME}: veel fouten", "min("+k("net.if.in[{#IFNAME},errors]")+",5m)>{$IF.ERRORS.WARN:\"{#IFNAME}\"} or min("+k("net.if.out[{#IFNAME},errors]")+",5m)>{$IF.ERRORS.WARN:\"{#IFNAME}\"}", 2,
@@ -127,6 +149,13 @@ func linuxBaseTemplate(name string) shippedTemplate {
 						Expression:         "change(" + speed + ")<0 and last(" + speed + ")>0 and info(" + speed + ")",
 						RecoveryExpression: "change(" + speed + ")>0",
 						Description:        "De kaart onderhandelde een lagere snelheid dan bij de vorige meting, bijvoorbeeld 100 Mbps in plaats van 1 Gbps. Meestal een slechte kabel of stekker, of een switchpoort die anders is ingesteld. Het probleem sluit als de snelheid weer stijgt; is de nieuwe snelheid bewust, sluit het dan met de hand."},
+					// Against the speed of the link, so only for a card
+					// that has one. It closes a little under the mark, so
+					// that traffic around it does not open and close it.
+					{Name: linkBusy, Severity: sev(2), ManualClose: true, DependsOn: []string{linkDown},
+						Expression:         "(avg(" + in + ",15m)>" + busyMark + "/100*last(" + speed + ") or avg(" + out + ",15m)>" + busyMark + "/100*last(" + speed + ")) and last(" + speed + ")>0",
+						RecoveryExpression: "avg(" + in + ",15m)<(" + busyMark + "-3)/100*last(" + speed + ") and avg(" + out + ",15m)<(" + busyMark + "-3)/100*last(" + speed + ")",
+						Description:        "Het verkeer op de netwerkkaart ligt al een kwartier boven {$IF.UTIL.MAX}% van de snelheid van haar link, in een van beide richtingen: de link zit bijna vol en alles wat erover gaat wordt traag. Kijk wat het verkeer maakt (een back-up, een kopie, een replicatie) en of dat op dit uur hoort. De drempel kan per interface met een macro-context, zoals {$IF.UTIL.MAX:\"eno1\"}. Het probleem sluit als het verkeer in beide richtingen 3 procentpunten onder de drempel zakt."},
 				}},
 		},
 		triggers: []TriggerInput{
@@ -140,6 +169,20 @@ func linuxBaseTemplate(name string) shippedTemplate {
 				"De drukste schijf is een kwartier lang bijna altijd bezig; alles wat schrijft of leest wacht."),
 			trig("Pas herstart", "last("+k("system.uptime")+")<{$UPTIME.MIN}", 1,
 				"De node is de laatste minuten gestart. Informatief, er gaat geen melding uit."),
+			trig(procsNear, "last("+k("proc.num")+")/last("+k("kernel.maxproc")+")*100>{$KERNEL.PROC.PUSED.MAX}", 2,
+				"Het aantal processen op de node is meer dan {$KERNEL.PROC.PUSED.MAX}% van wat de kernel toelaat (kernel.pid_max). Aan de grens start er niets meer: geen dienst, geen taak en geen login. Zoek wat processen blijft aanmaken (ps -eo user,comm | sort | uniq -c | sort -n) of verhoog kernel.pid_max met sysctl."),
+			trig("Grens voor processen is laag", "last("+k("kernel.maxproc")+")<{$KERNEL.MAXPROC.MIN}", 1,
+				"De kernel laat minder dan {$KERNEL.MAXPROC.MIN} processen toe (kernel.pid_max): er kunnen maar weinig processen tegelijk bestaan. Verhoog kernel.pid_max met sysctl. Informatief, er gaat geen melding uit.", procsNear),
+			trig("Grens voor open bestanden is laag", "last("+k("kernel.maxfiles")+")<{$KERNEL.MAXFILES.MIN}", 1,
+				"De kernel laat op het hele systeem minder dan {$KERNEL.MAXFILES.MIN} open bestanden toe (fs.file-max). Diensten kunnen dan geen bestand of verbinding meer openen. Verhoog fs.file-max met sysctl; een container toont de grens van zijn host. Informatief, er gaat geen melding uit."),
+			changed(renamed, k("agent.hostname"),
+				"De machine geeft een andere hostnaam op dan bij de vorige meting: ze is hernoemd, of teruggezet uit een kopie die anders heet. De naam van de node in ClusterForge verandert daar niet door. Informatief, er gaat geen melding uit. Het probleem sluit na een halve dag vanzelf, of eerder met de hand."),
+			changed(newOS, k("system.sw.os"),
+				"De naam of de versie van het besturingssysteem is anders dan bij de vorige meting: de node is naar een nieuwe versie gebracht, of vervangen. Informatief, er gaat geen melding uit. Het probleem sluit na een halve dag vanzelf, of eerder met de hand.", renamed),
+			changed("Aantal geïnstalleerde pakketten gewijzigd", k("cf.packages.installed"),
+				"Er is software bijgekomen of verdwenen op de node; een pakket dat alleen een nieuwere versie kreeg telt niet. Na updates is dat gewoon, bijvoorbeeld een nieuwe kernel. Verwacht je het niet, dan zegt /var/log/dpkg.log wat er geïnstalleerd of verwijderd is. Informatief, er gaat geen melding uit. Het probleem sluit na een halve dag vanzelf, of eerder met de hand.", newOS, renamed),
+			changed("/etc/passwd gewijzigd", k(passwd),
+				"Het bestand met de gebruikers van de node is anders dan bij de vorige meting: er is een gebruiker bijgekomen, verdwenen of aangepast. Een pakket dat een eigen gebruiker aanmaakt doet dat ook. Verwacht je het niet, vergelijk dan met /etc/passwd-, de versie van voor de wijziging. Informatief, er gaat geen melding uit. Het probleem sluit na een halve dag vanzelf, of eerder met de hand.", newOS, renamed),
 		},
 	}
 }

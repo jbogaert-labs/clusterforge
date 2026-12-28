@@ -110,9 +110,28 @@ Op *Monitoring* leest **Template importeren** een Zabbix-export (YAML of JSON), 
 Het verslag van een template heeft twee lijsten, en elke regel geeft de reden:
 
 - **Onderdelen niet meegenomen** is wat ClusterForge niet kan lezen. Een item blijft achter als een van zijn voorbewerkingsstappen een soort is die ClusterForge niet heeft, een JSONPath of een reguliere expressie bevat die het niet kan lezen, of JavaScript draait dat iets gebruikt wat zijn JavaScript niet heeft, zoals `HttpRequest`. Elk item dat van dat item gemaakt wordt en elke trigger die het nodig heeft, gaat mee. Een prototype dat niet te lezen is, blijft alleen zelf achter: zijn ontdekkingsregel houdt de andere.
-- **Onderdelen geïmporteerd maar niet gemeten** is wat zonder waarde in de template blijft staan: een sleutel die de ClusterForge-agent niet kent (hij krijgt alleen een waarde op een node met een `UserParameter` ervoor), een scriptitem, een logitem, een HTTP-item dat zich aanmeldt, en elk item dat van een van deze gemaakt wordt. Een trigger op zo'n item meldt nooit.
+- **Onderdelen geïmporteerd maar niet gemeten** is wat zonder waarde in de template blijft staan: een sleutel die de ClusterForge-agent niet kent (hij krijgt alleen een waarde op een node met een `UserParameter` ervoor), een scriptitem, een logitem, een HTTP-item dat zich aanmeldt met Kerberos of met een clientcertificaat, en elk item dat van een van deze gemaakt wordt. Een trigger op zo'n item meldt nooit.
 
 Triggerprototypes die een export onder een itemprototype zet, komen mee, samen met hun afhankelijkheden. Twee triggers met dezelfde naam in één template krijgen hun ernst achter de naam, zoals `Disk space is low (Warning)`.
+
+### HTTP-items en webscenario's
+
+Een monitoringproxy vraagt het adres op van een HTTP-item, van een ontdekkingsregel van dat type en van elke stap van een webscenario. Wat de export over de aanvraag zegt, komt mee als parameters van het item, onder de namen van de export:
+
+| Parameter | Betekenis |
+| --- | --- |
+| `url`, `request_method`, `headers`, `query_fields` | De aanvraag. Een stap van een scenario post zodra hij een inhoud heeft |
+| `posts`, `post_type` | De inhoud. Ze gaat mee met de `Content-Type` van het item; zonder die header met `application/json` of `application/xml` als `post_type` `JSON` of `XML` is of de inhoud zo begint, anders als formulier. Een stap van een scenario met formuliervelden (`post_fields`) codeert elk veld nadat de variabelen van het scenario zijn ingevuld |
+| `status_codes` | De antwoorden die tellen, zoals `200,301-399`. Zonder de parameter is dat 200, met een lege elk antwoord |
+| `retrieve_mode`, `output_format` | `BODY`, `HEADERS` of `BOTH`. Met `output_format` `JSON` is de waarde `{"header": {…}, "body": …}`, de inhoud als JSON wanneer het antwoord zegt dat het JSON is |
+| `authtype`, `username`, `password` | Meldt aan met `BASIC`, `DIGEST` of `NTLM` (versie 2; `DOMEIN\gebruiker` noemt het domein). De gegevens gaan alleen naar de server van het item, niet naar het doel van een omleiding naar een andere server. Het wachtwoord wordt als geheim bewaard |
+| `http_proxy` | `[schema://][gebruiker[:wachtwoord]@]host[:poort]` met `http`, `https`, `socks5` of `socks5h`; `http` zonder schema en poort 1080 zonder poort, zoals curl het leest. Een wachtwoord in het adres moet uit een macro komen, die geheim kan zijn: `gebruiker:{$PROXY.PASSWORD}@proxy:3128`. Zonder de parameter volgt de aanvraag de omgeving van de monitoringproxy |
+| `verify_peer`, `verify_host` | `NO` laat de controle weg dat het certificaat van een instantie komt die de monitoringproxy vertrouwt, of dat het voor de naam in het adres is |
+| `follow_redirects`, `timeout` | `NO` stopt bij het eerste antwoord; de tijd die één aanvraag mag duren |
+
+Zabbix controleert het certificaat van de server alleen waar het item erom vraagt. Een geïmporteerd item of scenario krijgt daarom `verify_peer` en `verify_host` `NO`, tenzij de export `YES` zegt; een item dat in ClusterForge gemaakt is, controleert beide tenzij het `NO` zegt.
+
+De aanvragen van één controle delen hun cookies: een omleiding en de volgende stap van een scenario sturen terug wat de site gezet heeft, zodat een scenario zich op een formulier kan aanmelden en een pagina erachter kan openen. Bij een scenario staan de aanmelding, de proxy en de controles van het certificaat naast het scenario en gelden ze voor elke stap.
 
 ## API
 

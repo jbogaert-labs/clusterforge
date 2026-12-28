@@ -161,8 +161,12 @@ func unreadReason(in ItemInput) string {
 		if _, ok := pveAPIKeys[name]; ok {
 			return ""
 		}
-		if auth, _ := in.Params["authtype"].(string); auth != "" && auth != "NONE" {
-			return fmt.Sprintf("het HTTP-item meldt zich aan (%s) en dat doet de proxy niet", auth)
+		// Basic, Digest and NTLM the proxy does itself.
+		if auth, _ := in.Params["authtype"].(string); strings.EqualFold(auth, "KERBEROS") {
+			return fmt.Sprintf("het HTTP-item meldt zich aan (%s) en dat doet de proxy niet", strings.ToUpper(auth))
+		}
+		if file, _ := in.Params["ssl_cert_file"].(string); file != "" {
+			return "het HTTP-item meldt zich aan met een clientcertificaat uit een map van de Zabbix-server"
 		}
 	}
 	return ""

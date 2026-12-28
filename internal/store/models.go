@@ -2988,6 +2988,14 @@ type Plugin struct {
 	UpdatedAt time.Time
 }
 
+type PluginSeen struct {
+	Key     string
+	SeenAt  time.Time
+	Version string
+	Initial bool
+	AckedAt *time.Time
+}
+
 type ProxmoxBackup struct {
 	ConnectionID uuid.UUID
 	Volid        string

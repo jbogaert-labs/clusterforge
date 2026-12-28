@@ -52,9 +52,10 @@ var groupOf = map[string]string{
 	"configbackup":     GroupStorage,
 	"veiligheidskopie": GroupStorage,
 
-	"docker":     GroupPlatform,
-	"kubernetes": GroupPlatform,
-	"gitops":     GroupPlatform,
+	"docker":          GroupPlatform,
+	"kubernetes":      GroupPlatform,
+	"gitops":          GroupPlatform,
+	"opstartvolgorde": GroupPlatform,
 
 	"ai":             GroupAI,
 	"assistant":      GroupAI,

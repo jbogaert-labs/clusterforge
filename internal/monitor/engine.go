@@ -55,6 +55,12 @@ type engineState struct {
 	round time.Time
 	// history per host and key, newest first.
 	history map[uuid.UUID]map[string][]Sample
+	// reach is from when the history of an item is complete, for the items
+	// whose values were read back after the start (history.go). readBack
+	// says that this is done, readTries how often it was tried.
+	reach     map[itemRef]time.Time
+	readBack  bool
+	readTries int
 	// silent is since when an item without any value gives errors.
 	silent map[itemRef]time.Time
 	// trapCfg is the configuration sent values are checked against, and
@@ -433,6 +439,9 @@ func (s *Service) RunEngine(ctx context.Context) {
 		}
 		s.eng.mu.Lock()
 		s.eng.started = time.Now()
+		// Whatever was read back before is from another run of the engine:
+		// since then other values came and went unseen.
+		s.eng.reach, s.eng.readBack, s.eng.readTries = nil, false, 0
 		s.eng.mu.Unlock()
 		t := time.NewTicker(Round)
 		for ctx.Err() == nil {
@@ -537,6 +546,9 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	s.eng.mu.Lock()
 	s.eng.round = now
 	s.eng.mu.Unlock()
+	// Before anything is calculated or evaluated: what the triggers look
+	// back on, from before this start.
+	s.readBackHistory(ctx, cfg, now)
 	for _, collect := range []func(context.Context, *engConfig, time.Time){
 		s.collectBuiltin, s.collectAgent, s.collect, s.collectProxmoxAPI, s.collectCalculated,
 	} {

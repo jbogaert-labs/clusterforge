@@ -416,3 +416,69 @@ func (c *Client) Range(ctx context.Context, expr string, start, end time.Time, s
 	}
 	return out, nil
 }
+
+// Stored is what VictoriaMetrics holds of one series, as it was written:
+// the samples oldest first, with their time in Unix milliseconds.
+type Stored struct {
+	Labels     map[string]string
+	Timestamps []int64
+	Values     []float64
+}
+
+// exportMax bounds the answer to one Export.
+const exportMax = 64 << 20
+
+// Export reads the stored samples of the series that match one of the
+// selectors, such as up{job="node"}, between start and end. Unlike a range
+// query it gives the samples themselves, not values at a fixed step.
+// Samples without a usable value (NaN, Inf) are left out.
+func (c *Client) Export(ctx context.Context, selectors []string, start, end time.Time) ([]Stored, error) {
+	if !c.Enabled() {
+		return nil, ErrDisabled
+	}
+	v := url.Values{"match[]": selectors}
+	v.Set("start", strconv.FormatFloat(float64(start.UnixMilli())/1e3, 'f', 3, 64))
+	v.Set("end", strconv.FormatFloat(float64(end.UnixMilli())/1e3, 'f', 3, 64))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url+"/api/v1/export", strings.NewReader(v.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return nil, fmt.Errorf("VictoriaMetrics: status %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
+	}
+	// One JSON object per series, one per line.
+	var out []Stored
+	dec := json.NewDecoder(io.LimitReader(resp.Body, exportMax))
+	for {
+		var line struct {
+			Metric     map[string]string `json:"metric"`
+			Values     []any             `json:"values"`
+			Timestamps []int64           `json:"timestamps"`
+		}
+		if err := dec.Decode(&line); errors.Is(err, io.EOF) {
+			return out, nil
+		} else if err != nil {
+			return nil, fmt.Errorf("VictoriaMetrics: %w", err)
+		}
+		if len(line.Values) != len(line.Timestamps) {
+			return nil, errors.New("VictoriaMetrics: values and timestamps differ in number")
+		}
+		s := Stored{Labels: line.Metric, Timestamps: make([]int64, 0, len(line.Values)), Values: make([]float64, 0, len(line.Values))}
+		for i, x := range line.Values {
+			f, ok := x.(float64)
+			if !ok || math.IsNaN(f) || math.IsInf(f, 0) {
+				continue
+			}
+			s.Timestamps = append(s.Timestamps, line.Timestamps[i])
+			s.Values = append(s.Values, f)
+		}
+		out = append(out, s)
+	}
+}

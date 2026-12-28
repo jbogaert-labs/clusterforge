@@ -25,6 +25,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/bootorder"
 	"github.com/Jonasz1996/clusterforge/internal/branding"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/cloudflare"
@@ -190,6 +191,7 @@ type Server struct {
 	upkeep       *upkeep.Service
 	plugins      *plugins.Service
 	freeze       *freeze.Service
+	bootOrder    *bootorder.Service
 	precopy      *precopy.Service
 	zabbixAgents *zabbixagent.Service
 	zabbixPacks  *zabbixpacks.Service
@@ -404,6 +406,9 @@ type Deps struct {
 	Plugins *plugins.Service
 	// Freeze: the change freeze (plugin wijzigingsstop); nil turns it off.
 	Freeze *freeze.Service
+	// BootOrder: the start order of the guests per Proxmox host (plugin
+	// opstartvolgorde); nil turns it off.
+	BootOrder *bootorder.Service
 	// PreCopy: de veiligheidskopie vóór updates (plugin veiligheidskopie);
 	// nil laat de vinkjes weg.
 	PreCopy *precopy.Service
@@ -529,6 +534,7 @@ func New(d Deps) *Server {
 		upkeep:       d.Upkeep,
 		plugins:      d.Plugins,
 		freeze:       d.Freeze,
+		bootOrder:    d.BootOrder,
 		precopy:      d.PreCopy,
 		zabbixAgents: d.ZabbixAgents,
 		zabbixPacks:  d.ZabbixPacks,

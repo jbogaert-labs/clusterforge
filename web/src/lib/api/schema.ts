@@ -5864,6 +5864,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/startup-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The start order of the guests per Proxmox host, as it is now and as ClusterForge proposes it from the dependencies (plugin opstartvolgorde) */
+        get: operations["getStartupOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/startup-order/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set how long Proxmox waits after a guest that others wait for (admin, plugin opstartvolgorde) */
+        put: operations["setStartupOrderSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/startup-order/guests/{connectionId}/{vmid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                vmid: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Fix the place of one guest in the start order, or give it back to the dependencies (admin, plugin opstartvolgorde) */
+        put: operations["setStartupOrderPin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/startup-order/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write the proposed start order of one host to Proxmox (admin, plugin opstartvolgorde); becomes a task */
+        post: operations["applyStartupOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login-blocks": {
         parameters: {
             query?: never;
@@ -14894,6 +14965,66 @@ export interface components {
                 /** Format: date-time */
                 last_at: string;
             }[];
+        };
+        StartupOrderView: {
+            /** @description The wait after a guest that others wait for */
+            delay_seconds: number;
+            max_delay_seconds: number;
+            hosts: components["schemas"]["StartupOrderHost"][];
+        };
+        StartupOrderHost: {
+            /** Format: uuid */
+            connection_id: string;
+            /** @description The name of the Proxmox connection */
+            connection: string;
+            host: string;
+            online: boolean;
+            /** @description How many guests get another setting when the proposal is applied */
+            changes: number;
+            /** @description The guests in the order Proxmox starts them once the proposal is applied; the ones that do not start at boot come last */
+            guests: components["schemas"]["StartupOrderGuest"][];
+        };
+        StartupOrderGuest: {
+            vmid: number;
+            /** @enum {string} */
+            type: "qemu" | "lxc";
+            /** @description The hostname of the ClusterForge node on the guest, otherwise the name in Proxmox */
+            name: string;
+            /** Format: uuid */
+            node_id?: string;
+            /** @description The cluster of that node */
+            cluster?: string;
+            /** @description Proxmox starts the guest when the host boots */
+            onboot: boolean;
+            /**
+             * @description ok: the setting is what the proposal says. change: applying changes it. free: nothing on this host waits for the guest and it waits for nothing here, so its setting stays. keep: an administrator said to leave it alone. off: it does not start at boot. ha: Proxmox HA starts it. unread: its configuration has not been read yet
+             * @enum {string}
+             */
+            state: "ok" | "change" | "free" | "keep" | "off" | "ha" | "unread";
+            /** @enum {string} */
+            pin: "" | "first" | "keep";
+            current: components["schemas"]["StartupSetting"];
+            proposed: components["schemas"]["StartupSetting"];
+            /** @description The guests on the same host this one waits for */
+            needs: components["schemas"]["StartupOrderLink"][];
+            /** @description The guests on the same host that wait for this one */
+            needed_by: components["schemas"]["StartupOrderLink"][];
+            /** @description What the order cannot do for this guest */
+            notes: string[];
+        };
+        StartupSetting: {
+            /** @description A lower number starts first; 0 is no order, which starts after every guest that has one */
+            order: number;
+            /** @description Seconds Proxmox waits after this guest before it starts the next one; 0 is no wait */
+            up: number;
+            /** @description Seconds Proxmox waits for this guest at shutdown; 0 is the default of Proxmox */
+            down: number;
+        };
+        StartupOrderLink: {
+            vmid: number;
+            guest: string;
+            /** @description The needs behind the link, such as nextcloud in Nextcloud → mariadb in Databases */
+            what: string[];
         };
         AivUnit: {
             name: string;
@@ -39867,6 +39998,123 @@ export interface operations {
                     "application/json": components["schemas"]["ChangeFreeze"];
                 };
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getStartupOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartupOrderView"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setStartupOrderSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    delay_seconds: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    setStartupOrderPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                vmid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description first starts the guest before everything else on its host, keep leaves its setting alone, empty gives the place back to the dependencies
+                     * @enum {string}
+                     */
+                    pin: "" | "first" | "keep";
+                };
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    applyStartupOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    connection_id: string;
+                    /** @description The name of the host in Proxmox */
+                    host: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Task created */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

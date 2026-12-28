@@ -259,6 +259,9 @@ var classes = map[string]Class{
 	"zabbix.maintenance_started": ClassChange, "zabbix.maintenance_ended": ClassChange, "zabbix.settings_changed": ClassChange,
 	"proxmox.host_offline": ClassChange, "proxmox.host_online": ClassInfo,
 	"proxmox.self_location_set": ClassInfo, "proxmox.self_location_cleared": ClassInfo,
+	// The start order only counts at the next boot of the host; applying it
+	// restarts nothing.
+	"startup_order.applied": ClassInfo, "startup_order.pin_changed": ClassInfo, "startup_order.settings_changed": ClassInfo,
 	"node.link_proposed": ClassInfo, "node.link_confirmed": ClassChange, "node.link_ignored": ClassInfo,
 	"vm.status_changed": ClassChange, "vm.moved": ClassChange, "vm.missing": ClassChange,
 

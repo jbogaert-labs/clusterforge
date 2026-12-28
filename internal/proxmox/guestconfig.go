@@ -52,6 +52,9 @@ type GuestConfig struct {
 	NICs      []NIC
 	OnBoot    bool
 	Addresses []string
+	// Startup is the start order as Proxmox keeps it, such as
+	// "order=2,up=30"; empty without one.
+	Startup string
 }
 
 // GuestInterface is een interface van een draaiende container, zoals
@@ -84,6 +87,14 @@ func ParseGuestConfig(cfg map[string]any) GuestConfig {
 		switch {
 		case k == "onboot":
 			out.OnBoot = cfgBool(cfg[k])
+		case k == "startup":
+			// Proxmox gives a bare order as a number.
+			switch x := cfg[k].(type) {
+			case string:
+				out.Startup = strings.TrimSpace(x)
+			case float64:
+				out.Startup = strconv.Itoa(int(x))
+			}
 		case !isStr:
 		case diskKeyRE.MatchString(k):
 			if d, ok := parseDisk(k, v); ok {
@@ -375,7 +386,7 @@ func (s *Service) readConfig(ctx context.Context, api API, connID uuid.UUID, g G
 	nets, _ := json.Marshal(nonNil(cfg.NICs))
 	err = s.q.UpsertGuestConfig(ctx, store.UpsertGuestConfigParams{
 		ConnectionID: connID, Vmid: int32(g.VMID), Disks: disks, Nets: nets, Onboot: cfg.OnBoot,
-		Addresses: nonNil(cfg.Addresses), ReadAt: now,
+		Addresses: nonNil(cfg.Addresses), Startup: &cfg.Startup, ReadAt: now,
 	})
 	if err != nil && ctx.Err() == nil {
 		s.log.Warn("saving the configuration failed", "vmid", g.VMID, "err", err)

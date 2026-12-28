@@ -734,6 +734,28 @@ type CapacitySetting struct {
 	UpdatedAt time.Time
 }
 
+type ChangeFreeze struct {
+	ID          uuid.UUID
+	StartsAt    time.Time
+	EndsAt      time.Time
+	Reason      string
+	Allow       []string
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	EndedAt     *time.Time
+	EndedBy     *uuid.UUID
+	StartLogged bool
+	EndLogged   bool
+}
+
+type ChangeFreezeHeld struct {
+	FreezeID uuid.UUID
+	What     string
+	Target   string
+	FirstAt  time.Time
+	LastAt   time.Time
+}
+
 type CloudflareRealip struct {
 	NodeID    uuid.UUID
 	Hostname  string
@@ -2093,6 +2115,12 @@ type MonClosedTrigger struct {
 	ClosedAt  time.Time
 }
 
+type MonClusterAutolink struct {
+	ClusterID  uuid.UUID
+	TemplateID uuid.UUID
+	LinkedAt   time.Time
+}
+
 type MonDashboard struct {
 	ID          uuid.UUID
 	Name        string
@@ -2133,6 +2161,20 @@ type MonDiscoveryState struct {
 	RanAt    time.Time
 	Error    string
 	Entities int32
+}
+
+type MonDrill struct {
+	ID             uuid.UUID
+	StartedAt      time.Time
+	Planned        bool
+	Severity       int16
+	WaitMinutes    int32
+	ProblemID      *uuid.UUID
+	EndedAt        *time.Time
+	Outcome        string
+	AcknowledgedBy string
+	AckSeconds     *int32
+	Steps          int32
 }
 
 type MonGroup struct {
@@ -2362,6 +2404,16 @@ type MonProxyRevokedKey struct {
 	Nkey      string
 	Name      string
 	RevokedAt time.Time
+}
+
+type MonPublicationCheck struct {
+	Domain      string
+	HostID      *uuid.UUID
+	Url         string
+	Guarded     bool
+	Published   bool
+	SwitchedOff bool
+	CreatedAt   time.Time
 }
 
 type MonRemedy struct {
@@ -2936,6 +2988,14 @@ type Plugin struct {
 	UpdatedAt time.Time
 }
 
+type PluginSeen struct {
+	Key     string
+	SeenAt  time.Time
+	Version string
+	Initial bool
+	AckedAt *time.Time
+}
+
 type ProxmoxBackup struct {
 	ConnectionID uuid.UUID
 	Volid        string
@@ -2980,6 +3040,7 @@ type ProxmoxGuestConfig struct {
 	Addresses    []string
 	Error        string
 	ReadAt       time.Time
+	Startup      *string
 }
 
 type ProxmoxHostNetwork struct {
@@ -3660,6 +3721,21 @@ type SocSnapshot struct {
 	Hour  time.Time
 	Score int32
 	Level string
+}
+
+type StartupOrderPin struct {
+	ConnectionID uuid.UUID
+	Vmid         int32
+	Pin          string
+	UpdatedBy    *uuid.UUID
+	UpdatedAt    time.Time
+}
+
+type StartupOrderSetting struct {
+	Singleton    bool
+	DelaySeconds int32
+	UpdatedBy    *uuid.UUID
+	UpdatedAt    time.Time
 }
 
 type SyslogForward struct {

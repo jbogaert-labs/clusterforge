@@ -3,6 +3,7 @@ package plugins_test
 import (
 	"testing"
 
+	"github.com/Jonasz1996/clusterforge/internal/bootorder"
 	"github.com/Jonasz1996/clusterforge/internal/cronjobs"
 	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/meldcontext"
@@ -42,5 +43,20 @@ func TestKeyOfTheChangeFreezeIsListed(t *testing.T) {
 	}
 	if len(p.Loops) != 1 || len(p.API) != 1 || len(p.Web) != 1 || len(p.Events) != 1 {
 		t.Errorf("%q: loops %v, API %v, web %v, events %v", freeze.Plugin, p.Loops, p.API, p.Web, p.Events)
+	}
+}
+
+// The start order is a page and an API of its own; with the plugin off
+// neither answers.
+func TestKeyOfTheStartupOrderIsListed(t *testing.T) {
+	p, ok := plugins.Find(bootorder.Plugin)
+	if !ok {
+		t.Fatalf("the plugin list does not know %q", bootorder.Plugin)
+	}
+	if p.Default || !p.Experimental {
+		t.Errorf("%q: default %v, experimental %v; off until someone turns it on", bootorder.Plugin, p.Default, p.Experimental)
+	}
+	if len(p.Loops) != 0 || len(p.API) != 1 || len(p.Web) != 1 || len(p.Events) != 1 {
+		t.Errorf("%q: loops %v, API %v, web %v, events %v", bootorder.Plugin, p.Loops, p.API, p.Web, p.Events)
 	}
 }

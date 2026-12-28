@@ -106,6 +106,12 @@ type Config struct {
 	NICs      []proxmox.NIC
 	OnBoot    bool
 	Addresses []string
+	// Startup is the start order as Proxmox keeps it, such as
+	// "order=2,up=30"; empty without one. StartupRead is false for a
+	// configuration that was last read before ClusterForge kept the start
+	// order: then Startup says nothing.
+	Startup     string
+	StartupRead bool
 	// Error is de fout van de laatste lezing; de gegevens zijn dan van
 	// daarvoor.
 	Error  string
@@ -259,6 +265,9 @@ func (s *Service) Load(ctx context.Context) (Model, error) {
 	byVM := map[key]*Config{}
 	for _, c := range cfgs {
 		cfg := &Config{OnBoot: c.Onboot, Addresses: c.Addresses, Error: c.Error, ReadAt: c.ReadAt}
+		if c.Startup != nil {
+			cfg.Startup, cfg.StartupRead = *c.Startup, true
+		}
 		_ = json.Unmarshal(c.Disks, &cfg.Disks)
 		_ = json.Unmarshal(c.Nets, &cfg.NICs)
 		byVM[key{c.ConnectionID, c.Vmid}] = cfg

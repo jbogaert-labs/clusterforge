@@ -141,7 +141,7 @@ func (q *Queries) ListGuestConfigReadAt(ctx context.Context, connectionID uuid.U
 }
 
 const listGuestConfigs = `-- name: ListGuestConfigs :many
-SELECT connection_id, vmid, disks, nets, onboot, addresses, error, read_at FROM proxmox_guest_config ORDER BY connection_id, vmid
+SELECT connection_id, vmid, disks, nets, onboot, addresses, error, read_at, startup FROM proxmox_guest_config ORDER BY connection_id, vmid
 `
 
 func (q *Queries) ListGuestConfigs(ctx context.Context) ([]ProxmoxGuestConfig, error) {
@@ -162,6 +162,7 @@ func (q *Queries) ListGuestConfigs(ctx context.Context) ([]ProxmoxGuestConfig, e
 			&i.Addresses,
 			&i.Error,
 			&i.ReadAt,
+			&i.Startup,
 		); err != nil {
 			return nil, err
 		}
@@ -302,6 +303,23 @@ func (q *Queries) SetGuestConfigOnboot(ctx context.Context, arg SetGuestConfigOn
 	return err
 }
 
+const setGuestConfigStartup = `-- name: SetGuestConfigStartup :exec
+UPDATE proxmox_guest_config SET startup = $3 WHERE connection_id = $1 AND vmid = $2
+`
+
+type SetGuestConfigStartupParams struct {
+	ConnectionID uuid.UUID
+	Vmid         int32
+	Startup      *string
+}
+
+// After ClusterForge changed the start order of a guest itself, so the page
+// does not wait for the next round of configurations.
+func (q *Queries) SetGuestConfigStartup(ctx context.Context, arg SetGuestConfigStartupParams) error {
+	_, err := q.db.Exec(ctx, setGuestConfigStartup, arg.ConnectionID, arg.Vmid, arg.Startup)
+	return err
+}
+
 const setSelfLocation = `-- name: SetSelfLocation :exec
 INSERT INTO self_location (singleton, connection_id, vmid, updated_by)
 VALUES (true, $1, $2, $3)
@@ -321,11 +339,11 @@ func (q *Queries) SetSelfLocation(ctx context.Context, arg SetSelfLocationParams
 }
 
 const upsertGuestConfig = `-- name: UpsertGuestConfig :exec
-INSERT INTO proxmox_guest_config (connection_id, vmid, disks, nets, onboot, addresses, error, read_at)
-VALUES ($1, $2, $3, $4, $5, $6, '', $7)
+INSERT INTO proxmox_guest_config (connection_id, vmid, disks, nets, onboot, addresses, startup, error, read_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, '', $8)
 ON CONFLICT (connection_id, vmid) DO UPDATE
 SET disks = EXCLUDED.disks, nets = EXCLUDED.nets, onboot = EXCLUDED.onboot, addresses = EXCLUDED.addresses,
-    error = '', read_at = EXCLUDED.read_at
+    startup = EXCLUDED.startup, error = '', read_at = EXCLUDED.read_at
 `
 
 type UpsertGuestConfigParams struct {
@@ -335,6 +353,7 @@ type UpsertGuestConfigParams struct {
 	Nets         []byte
 	Onboot       bool
 	Addresses    []string
+	Startup      *string
 	ReadAt       time.Time
 }
 
@@ -346,6 +365,7 @@ func (q *Queries) UpsertGuestConfig(ctx context.Context, arg UpsertGuestConfigPa
 		arg.Nets,
 		arg.Onboot,
 		arg.Addresses,
+		arg.Startup,
 		arg.ReadAt,
 	)
 	return err

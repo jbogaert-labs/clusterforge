@@ -7632,6 +7632,78 @@ func (e StackUpdateInputPlacement) Valid() bool {
 	}
 }
 
+// Defines values for StartupOrderGuestPin.
+const (
+	StartupOrderGuestPinEmpty StartupOrderGuestPin = ""
+	StartupOrderGuestPinFirst StartupOrderGuestPin = "first"
+	StartupOrderGuestPinKeep  StartupOrderGuestPin = "keep"
+)
+
+// Valid indicates whether the value is a known member of the StartupOrderGuestPin enum.
+func (e StartupOrderGuestPin) Valid() bool {
+	switch e {
+	case StartupOrderGuestPinEmpty:
+		return true
+	case StartupOrderGuestPinFirst:
+		return true
+	case StartupOrderGuestPinKeep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StartupOrderGuestState.
+const (
+	StartupOrderGuestStateChange StartupOrderGuestState = "change"
+	StartupOrderGuestStateFree   StartupOrderGuestState = "free"
+	StartupOrderGuestStateHa     StartupOrderGuestState = "ha"
+	StartupOrderGuestStateKeep   StartupOrderGuestState = "keep"
+	StartupOrderGuestStateOff    StartupOrderGuestState = "off"
+	StartupOrderGuestStateOk     StartupOrderGuestState = "ok"
+	StartupOrderGuestStateUnread StartupOrderGuestState = "unread"
+)
+
+// Valid indicates whether the value is a known member of the StartupOrderGuestState enum.
+func (e StartupOrderGuestState) Valid() bool {
+	switch e {
+	case StartupOrderGuestStateChange:
+		return true
+	case StartupOrderGuestStateFree:
+		return true
+	case StartupOrderGuestStateHa:
+		return true
+	case StartupOrderGuestStateKeep:
+		return true
+	case StartupOrderGuestStateOff:
+		return true
+	case StartupOrderGuestStateOk:
+		return true
+	case StartupOrderGuestStateUnread:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StartupOrderGuestType.
+const (
+	StartupOrderGuestTypeLxc  StartupOrderGuestType = "lxc"
+	StartupOrderGuestTypeQemu StartupOrderGuestType = "qemu"
+)
+
+// Valid indicates whether the value is a known member of the StartupOrderGuestType enum.
+func (e StartupOrderGuestType) Valid() bool {
+	switch e {
+	case StartupOrderGuestTypeLxc:
+		return true
+	case StartupOrderGuestTypeQemu:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Status.
 const (
 	StatusDegraded   Status = "degraded"
@@ -8937,6 +9009,27 @@ func (e GetSocParamsWindow) Valid() bool {
 	case SocWindowParam24h:
 		return true
 	case SocWindowParam7d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetStartupOrderPinJSONBodyPin.
+const (
+	SetStartupOrderPinJSONBodyPinEmpty SetStartupOrderPinJSONBodyPin = ""
+	SetStartupOrderPinJSONBodyPinFirst SetStartupOrderPinJSONBodyPin = "first"
+	SetStartupOrderPinJSONBodyPinKeep  SetStartupOrderPinJSONBodyPin = "keep"
+)
+
+// Valid indicates whether the value is a known member of the SetStartupOrderPinJSONBodyPin enum.
+func (e SetStartupOrderPinJSONBodyPin) Valid() bool {
+	switch e {
+	case SetStartupOrderPinJSONBodyPinEmpty:
+		return true
+	case SetStartupOrderPinJSONBodyPinFirst:
+		return true
+	case SetStartupOrderPinJSONBodyPinKeep:
 		return true
 	default:
 		return false
@@ -24389,6 +24482,89 @@ type StackUpdateInputDesired string
 // StackUpdateInputPlacement defines model for StackUpdateInput.Placement.
 type StackUpdateInputPlacement string
 
+// StartupOrderGuest defines model for StartupOrderGuest.
+type StartupOrderGuest struct {
+	// Cluster The cluster of that node
+	Cluster *string        `json:"cluster,omitempty"`
+	Current StartupSetting `json:"current"`
+
+	// Name The hostname of the ClusterForge node on the guest, otherwise the name in Proxmox
+	Name string `json:"name"`
+
+	// NeededBy The guests on the same host that wait for this one
+	NeededBy []StartupOrderLink `json:"needed_by"`
+
+	// Needs The guests on the same host this one waits for
+	Needs  []StartupOrderLink  `json:"needs"`
+	NodeId *openapi_types.UUID `json:"node_id,omitempty"`
+
+	// Notes What the order cannot do for this guest
+	Notes []string `json:"notes"`
+
+	// Onboot Proxmox starts the guest when the host boots
+	Onboot   bool                 `json:"onboot"`
+	Pin      StartupOrderGuestPin `json:"pin"`
+	Proposed StartupSetting       `json:"proposed"`
+
+	// State ok: the setting is what the proposal says. change: applying changes it. free: nothing on this host waits for the guest and it waits for nothing here, so its setting stays. keep: an administrator said to leave it alone. off: it does not start at boot. ha: Proxmox HA starts it. unread: its configuration has not been read yet
+	State StartupOrderGuestState `json:"state"`
+	Type  StartupOrderGuestType  `json:"type"`
+	Vmid  int                    `json:"vmid"`
+}
+
+// StartupOrderGuestPin defines model for StartupOrderGuest.Pin.
+type StartupOrderGuestPin string
+
+// StartupOrderGuestState ok: the setting is what the proposal says. change: applying changes it. free: nothing on this host waits for the guest and it waits for nothing here, so its setting stays. keep: an administrator said to leave it alone. off: it does not start at boot. ha: Proxmox HA starts it. unread: its configuration has not been read yet
+type StartupOrderGuestState string
+
+// StartupOrderGuestType defines model for StartupOrderGuest.Type.
+type StartupOrderGuestType string
+
+// StartupOrderHost defines model for StartupOrderHost.
+type StartupOrderHost struct {
+	// Changes How many guests get another setting when the proposal is applied
+	Changes int `json:"changes"`
+
+	// Connection The name of the Proxmox connection
+	Connection   string             `json:"connection"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+
+	// Guests The guests in the order Proxmox starts them once the proposal is applied; the ones that do not start at boot come last
+	Guests []StartupOrderGuest `json:"guests"`
+	Host   string              `json:"host"`
+	Online bool                `json:"online"`
+}
+
+// StartupOrderLink defines model for StartupOrderLink.
+type StartupOrderLink struct {
+	Guest string `json:"guest"`
+	Vmid  int    `json:"vmid"`
+
+	// What The needs behind the link, such as nextcloud in Nextcloud → mariadb in Databases
+	What []string `json:"what"`
+}
+
+// StartupOrderView defines model for StartupOrderView.
+type StartupOrderView struct {
+	// DelaySeconds The wait after a guest that others wait for
+	DelaySeconds    int                `json:"delay_seconds"`
+	Hosts           []StartupOrderHost `json:"hosts"`
+	MaxDelaySeconds int                `json:"max_delay_seconds"`
+}
+
+// StartupSetting defines model for StartupSetting.
+type StartupSetting struct {
+	// Down Seconds Proxmox waits for this guest at shutdown; 0 is the default of Proxmox
+	Down int `json:"down"`
+
+	// Order A lower number starts first; 0 is no order, which starts after every guest that has one
+	Order int `json:"order"`
+
+	// Up Seconds Proxmox waits after this guest before it starts the next one; 0 is no wait
+	Up int `json:"up"`
+}
+
 // Status Computed from heartbeats, metrics and VIPs (see internal/status). unknown means: no agent or no data
 // yet.
 type Status string
@@ -27916,6 +28092,28 @@ type GetSocParams struct {
 // GetSocParamsWindow defines parameters for GetSoc.
 type GetSocParamsWindow string
 
+// ApplyStartupOrderJSONBody defines parameters for ApplyStartupOrder.
+type ApplyStartupOrderJSONBody struct {
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+
+	// Host The name of the host in Proxmox
+	Host string `json:"host"`
+}
+
+// SetStartupOrderPinJSONBody defines parameters for SetStartupOrderPin.
+type SetStartupOrderPinJSONBody struct {
+	// Pin first starts the guest before everything else on its host, keep leaves its setting alone, empty gives the place back to the dependencies
+	Pin SetStartupOrderPinJSONBodyPin `json:"pin"`
+}
+
+// SetStartupOrderPinJSONBodyPin defines parameters for SetStartupOrderPin.
+type SetStartupOrderPinJSONBodyPin string
+
+// SetStartupOrderSettingsJSONBody defines parameters for SetStartupOrderSettings.
+type SetStartupOrderSettingsJSONBody struct {
+	DelaySeconds int `json:"delay_seconds"`
+}
+
 // ListTestRunsParams defines parameters for ListTestRuns.
 type ListTestRunsParams struct {
 	Kind      *TestRunKind        `form:"kind,omitempty" json:"kind,omitempty"`
@@ -29106,6 +29304,15 @@ type TestSyslogJSONRequestBody = SyslogSettings
 
 // UpdateStackJSONRequestBody defines body for UpdateStack for application/json ContentType.
 type UpdateStackJSONRequestBody = StackUpdateInput
+
+// ApplyStartupOrderJSONRequestBody defines body for ApplyStartupOrder for application/json ContentType.
+type ApplyStartupOrderJSONRequestBody ApplyStartupOrderJSONBody
+
+// SetStartupOrderPinJSONRequestBody defines body for SetStartupOrderPin for application/json ContentType.
+type SetStartupOrderPinJSONRequestBody SetStartupOrderPinJSONBody
+
+// SetStartupOrderSettingsJSONRequestBody defines body for SetStartupOrderSettings for application/json ContentType.
+type SetStartupOrderSettingsJSONRequestBody SetStartupOrderSettingsJSONBody
 
 // CallTrueNASJSONRequestBody defines body for CallTrueNAS for application/json ContentType.
 type CallTrueNASJSONRequestBody CallTrueNASJSONBody
@@ -31725,6 +31932,18 @@ type ServerInterface interface {
 	// UpdateStack Change a stack (files, placement, keepalived, sync); applying is a separate task (admin)
 	// (PUT /stacks/{stackId})
 	UpdateStack(w http.ResponseWriter, r *http.Request, stackId openapi_types.UUID)
+	// GetStartupOrder The start order of the guests per Proxmox host, as it is now and as ClusterForge proposes it from the dependencies (plugin opstartvolgorde)
+	// (GET /startup-order)
+	GetStartupOrder(w http.ResponseWriter, r *http.Request)
+	// ApplyStartupOrder Write the proposed start order of one host to Proxmox (admin, plugin opstartvolgorde); becomes a task
+	// (POST /startup-order/apply)
+	ApplyStartupOrder(w http.ResponseWriter, r *http.Request)
+	// SetStartupOrderPin Fix the place of one guest in the start order, or give it back to the dependencies (admin, plugin opstartvolgorde)
+	// (PUT /startup-order/guests/{connectionId}/{vmid})
+	SetStartupOrderPin(w http.ResponseWriter, r *http.Request, connectionId openapi_types.UUID, vmid int)
+	// SetStartupOrderSettings Set how long Proxmox waits after a guest that others wait for (admin, plugin opstartvolgorde)
+	// (PUT /startup-order/settings)
+	SetStartupOrderSettings(w http.ResponseWriter, r *http.Request)
 	// Stream Live changes as Server-Sent Events
 	// (GET /stream)
 	Stream(w http.ResponseWriter, r *http.Request)
@@ -37017,6 +37236,30 @@ func (_ Unimplemented) GetStack(w http.ResponseWriter, r *http.Request, stackId 
 // UpdateStack Change a stack (files, placement, keepalived, sync); applying is a separate task (admin)
 // (PUT /stacks/{stackId})
 func (_ Unimplemented) UpdateStack(w http.ResponseWriter, r *http.Request, stackId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetStartupOrder The start order of the guests per Proxmox host, as it is now and as ClusterForge proposes it from the dependencies (plugin opstartvolgorde)
+// (GET /startup-order)
+func (_ Unimplemented) GetStartupOrder(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplyStartupOrder Write the proposed start order of one host to Proxmox (admin, plugin opstartvolgorde); becomes a task
+// (POST /startup-order/apply)
+func (_ Unimplemented) ApplyStartupOrder(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetStartupOrderPin Fix the place of one guest in the start order, or give it back to the dependencies (admin, plugin opstartvolgorde)
+// (PUT /startup-order/guests/{connectionId}/{vmid})
+func (_ Unimplemented) SetStartupOrderPin(w http.ResponseWriter, r *http.Request, connectionId openapi_types.UUID, vmid int) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetStartupOrderSettings Set how long Proxmox waits after a guest that others wait for (admin, plugin opstartvolgorde)
+// (PUT /startup-order/settings)
+func (_ Unimplemented) SetStartupOrderSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -58615,6 +58858,83 @@ func (siw *ServerInterfaceWrapper) UpdateStack(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetStartupOrder operation middleware
+func (siw *ServerInterfaceWrapper) GetStartupOrder(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStartupOrder(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyStartupOrder operation middleware
+func (siw *ServerInterfaceWrapper) ApplyStartupOrder(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyStartupOrder(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetStartupOrderPin operation middleware
+func (siw *ServerInterfaceWrapper) SetStartupOrderPin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connectionId" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connectionId", chi.URLParam(r, "connectionId"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connectionId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "vmid" -------------
+	var vmid int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vmid", chi.URLParam(r, "vmid"), &vmid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vmid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetStartupOrderPin(w, r, connectionId, vmid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetStartupOrderSettings operation middleware
+func (siw *ServerInterfaceWrapper) SetStartupOrderSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetStartupOrderSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Stream operation middleware
 func (siw *ServerInterfaceWrapper) Stream(w http.ResponseWriter, r *http.Request) {
 
@@ -61571,6 +61891,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/change-freeze/{id}/end", wrapper.EndChangeFreeze)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/startup-order", wrapper.GetStartupOrder)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/startup-order/settings", wrapper.SetStartupOrderSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/startup-order/guests/{connectionId}/{vmid}", wrapper.SetStartupOrderPin)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/startup-order/apply", wrapper.ApplyStartupOrder)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/login-blocks", wrapper.ListLoginBlocks)

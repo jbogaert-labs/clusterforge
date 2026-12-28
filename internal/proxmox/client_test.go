@@ -3,7 +3,9 @@ package proxmox
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -239,5 +241,46 @@ func TestAgentVerify(t *testing.T) {
 	var pe *Error
 	if _, err := c.AgentRunVerify(ctx, web, request); !errors.As(err, &pe) || pe.Code != 403 {
 		t.Errorf("zonder recht: %v", err)
+	}
+}
+
+// TestClientPermissions: the token reads its own privileges on a path, and
+// changing the start order of a guest fails without them, as in Proxmox.
+func TestClientPermissions(t *testing.T) {
+	ctx := context.Background()
+	pve, srv, fp := newFake(t)
+	c, err := NewClient(Config{URL: srv.URL, TokenID: "clusterforge@pve!cf", TokenSecret: "geheim", Fingerprint: FormatFingerprint(fp)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := c.Permissions(ctx, "/vms/101")
+	if err != nil || !p["VM.Config.Options"] || !p["Sys.Modify"] {
+		t.Fatalf("a token that may do everything: %v, %v", p, err)
+	}
+	pve.SetPrivs("VM.Audit", "VM.Config.Options")
+	if p, err = c.Permissions(ctx, "/"); err != nil || !p["VM.Audit"] || !p["VM.Config.Options"] || p["Sys.Modify"] || len(p) != 2 {
+		t.Fatalf("a token with two privileges: %v, %v", p, err)
+	}
+	// A container asks VM.Config.Options, a VM also Sys.Modify on /.
+	if _, err := c.SetConfig(ctx, Guest{Type: "lxc", Node: "pve2", VMID: 200}, url.Values{"startup": {"order=2"}}); err != nil {
+		t.Fatalf("start order of a container: %v", err)
+	}
+	var pe *Error
+	if _, err := c.SetConfig(ctx, Guest{Type: "qemu", Node: "pve1", VMID: 101}, url.Values{"startup": {"order=2"}}); !errors.As(err, &pe) ||
+		pe.Code != http.StatusForbidden || !strings.Contains(pe.Message, "Sys.Modify") {
+		t.Fatalf("start order of a VM without Sys.Modify: %v", err)
+	}
+	// Other settings are not part of what the fake checks.
+	if _, err := c.SetConfig(ctx, Guest{Type: "qemu", Node: "pve1", VMID: 101}, url.Values{"onboot": {"1"}}); err != nil {
+		t.Fatalf("another setting: %v", err)
+	}
+	// A token with nothing gets an empty answer, not an error.
+	pve.SetPrivs()
+	if p, err = c.Permissions(ctx, "/vms/101"); err != nil || len(p) != 0 {
+		t.Fatalf("a token with nothing: %v, %v", p, err)
+	}
+	pve.HidePermissions(true)
+	if _, err = c.Permissions(ctx, "/"); err == nil {
+		t.Fatal("hidden privileges: no error")
 	}
 }

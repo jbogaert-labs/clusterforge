@@ -404,3 +404,28 @@ func TestChangeFreezeSentences(t *testing.T) {
 		}
 	}
 }
+
+// The lines of the start order name the host or the guest.
+func TestStartupOrderSentences(t *testing.T) {
+	for _, tc := range []struct {
+		action  string
+		p       map[string]any
+		want    string
+		subject string
+	}{
+		{"startup_order.applied", map[string]any{"host": "pve1", "count": 3, "failed": 0}, "Opstartvolgorde toegepast op pve1: 3 gasten kregen een andere instelling", "pve1"},
+		{"startup_order.applied", map[string]any{"host": "pve1", "count": 1, "failed": 2}, "Opstartvolgorde toegepast op pve1: 1 gast kreeg een andere instelling; niet gelukt: 2", "pve1"},
+		{"startup_order.pin_changed", map[string]any{"guest": "router", "host": "pve1", "pin": "first", "was": ""}, "router start voortaan eerst op pve1", "router"},
+		{"startup_order.pin_changed", map[string]any{"guest": "legacy", "host": "pve2", "pin": "keep", "was": "first"}, "De opstartvolgorde laat legacy op pve2 met rust", "legacy"},
+		{"startup_order.pin_changed", map[string]any{"guest": "legacy", "host": "pve2", "pin": "", "was": "keep"}, "legacy op pve2 krijgt zijn plaats weer uit de afhankelijkheden", "legacy"},
+		{"startup_order.settings_changed", map[string]any{"delay_seconds": 45, "was": 30}, "Wachttijd van de opstartvolgorde: 45 seconden (was 30)", "Opstartvolgorde van de gasten"},
+	} {
+		e := describe(row(tc.action, "startup_order", "x", tc.p), testIDs)
+		if e.Summary != tc.want {
+			t.Errorf("%s: %q, want %q", tc.action, e.Summary, tc.want)
+		}
+		if e.Subject.Name != tc.subject {
+			t.Errorf("%s: subject %q, want %q", tc.action, e.Subject.Name, tc.subject)
+		}
+	}
+}

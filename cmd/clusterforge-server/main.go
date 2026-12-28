@@ -48,6 +48,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/autobrake"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/bootorder"
 	"github.com/Jonasz1996/clusterforge/internal/branding"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/certs"
@@ -1223,6 +1224,10 @@ func serve() error {
 	loop("zoneopt", zop.Loop)
 	loop("lookforge", lkf.Loop)
 	loop("wijzigingsstop", frz.Loop)
+	// The start order of the guests per Proxmox host (plugin opstartvolgorde):
+	// a proposal from the dependencies that an administrator applies. It has
+	// no loop of its own.
+	boot := bootorder.NewService(pool, ev, log, tp, dps, pve, runner)
 	// Stond de plugin ollama-toegang uit terwijl de server niet draaide,
 	// dan kunnen er nog regels van hem staan.
 	go oac.CleanupIfOff()
@@ -1265,6 +1270,7 @@ func serve() error {
 	api := httpapi.New(httpapi.Deps{
 		Plugins:        plg,
 		Freeze:         frz,
+		BootOrder:      boot,
 		PreCopy:        pcs,
 		ReadOnly:       roMon,
 		AttentionCache: 15 * time.Second,

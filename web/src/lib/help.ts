@@ -89,6 +89,12 @@ export const pageHelp: Record<string, PageHelp> = {
     doen: [tr("l.help.starten_stoppen_een_momentopname_snapsho")],
     termen: ["vm", "lxc", "snapshot"],
   },
+  "/proxmox/opstartvolgorde": {
+    wat: tr("l.help.opstartvolgorde_wat"),
+    waarom: tr("l.help.opstartvolgorde_waarom"),
+    doen: [tr("l.help.opstartvolgorde_doen_toepassen"), tr("l.help.opstartvolgorde_doen_vooraan")],
+    termen: ["vm", "lxc", "ha"],
+  },
   "/proxmox/opslag": { wat: tr("l.help.de_opslag_van_proxmox_waar"), termen: ["opslag"] },
   "/proxmox/ha": { wat: tr("l.help.proxmox_ha_machines_die_proxmox"), termen: ["ha", "failover"] },
   "/proxmox/netwerk": { wat: tr("l.help.de_netwerkinstellingen_van_de_proxmox"), termen: ["vlan"] },

@@ -59,6 +59,9 @@ type API interface {
 	// SetConfig wijzigt de configuratie; het taak-id is leeg als Proxmox
 	// het meteen deed.
 	SetConfig(ctx context.Context, g Guest, form url.Values) (string, error)
+	// Permissions gives the privileges the API token has on a path, such as
+	// "/" or "/vms/110". Every token may read its own.
+	Permissions(ctx context.Context, path string) (map[string]bool, error)
 	// Resize maakt een schijf groter tot size, zoals "20G".
 	Resize(ctx context.Context, g Guest, disk, size string) (string, error)
 	// AgentPing lukt als de QEMU guest agent in de VM antwoordt.
@@ -643,6 +646,21 @@ func (c *Client) SetConfig(ctx context.Context, g Guest, form url.Values) (strin
 	}
 	var upid string
 	return upid, c.do(ctx, http.MethodPost, g.path()+"/config", form, &upid)
+}
+
+// Permissions asks Proxmox for the privileges of this token on one path.
+// Proxmox answers with the path and its privileges, each with whether it
+// propagates; a path on which the token has nothing is left out.
+func (c *Client) Permissions(ctx context.Context, path string) (map[string]bool, error) {
+	var out map[string]map[string]any
+	if err := c.do(ctx, http.MethodGet, "/access/permissions?path="+url.QueryEscape(path), nil, &out); err != nil {
+		return nil, err
+	}
+	privs := map[string]bool{}
+	for priv := range out[path] {
+		privs[priv] = true
+	}
+	return privs, nil
 }
 
 func (c *Client) Resize(ctx context.Context, g Guest, disk, size string) (string, error) {

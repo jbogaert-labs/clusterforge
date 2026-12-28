@@ -98,8 +98,18 @@ func TestImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := dry.Templates[0]
-	if !dry.DryRun || r.Action != "created" || r.ID != nil || r.Items != 3 || r.Triggers != 2 || r.Discovery != 1 || r.ReadableNow != 3 {
+	if !dry.DryRun || r.Action != "created" || r.ID != nil || r.Items != 3 || r.Triggers != 2 || r.Discovery != 1 || r.ReadableNow != 1 {
 		t.Fatalf("dry run: %+v", r)
+	}
+	// web.raw is an agent key the ClusterForge agent does not have: it is
+	// imported, and listed as not measured with what hangs below it.
+	unread := map[string]string{}
+	for _, u := range r.Unread {
+		unread[u.Kind+" "+u.Name] = u.Reason
+	}
+	if len(unread) != 3 || !strings.Contains(unread["item web.raw"], "UserParameter") ||
+		!strings.Contains(unread["item web.status"], "web.raw") || unread["discovery web.pages.discovery"] == "" || r.ReadableHint == "" {
+		t.Fatalf("unread: %+v, hint %q", r.Unread, r.ReadableHint)
 	}
 	reasons := map[string]string{}
 	for _, sk := range r.Skipped {

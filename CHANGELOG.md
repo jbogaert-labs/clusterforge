@@ -10,6 +10,17 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Changed
+
+- **Monitoring: the import report says what will not be measured.** The report of a template import has a second list, *parts imported but not measured*, with the reason per line: a key the ClusterForge agent does not know, a script item, a log item, an HTTP item that signs in, and every item made from one of these. The line *ClusterForge can measure n of m items itself* no longer counts them. `POST /api/v1/monitor/import` returns the list per template as `unread`. See `docs/monitoring-templates.md`.
+
+### Fixed
+
+- **Monitoring: trigger prototypes under an item prototype are imported.** A Zabbix export lists most trigger prototypes under the item prototype they belong to. The import only read those of the discovery rule itself, so the others disappeared without a line in the report. They now come over with their dependencies, and a prototype may use an LLD macro where a value goes, such as `last(/T/k[{#N}])>{#LIMIT}`.
+- **Monitoring: more JSONPath forms.** `$.['name']`, `$.list.[?(...)]`, `$..['name']`, `$..[?(...)]`, `$..*` and a function in the middle of a path, such as `$.data.first().used`, were refused, and with them the item or the discovery rule that used them.
+- **Monitoring: one prototype no longer takes its discovery rule along.** A prototype that cannot be read is left out with its reason and the rule keeps the others. Preprocessing is now checked at import: an item with a step ClusterForge does not have, with a JSONPath or a regular expression it cannot read, or with JavaScript that uses something its JavaScript lacks is left out with its reason, instead of failing at every check afterwards. A trigger of an item that is left out is named in the report as well.
+- **Monitoring: triggers with the same name in one template.** Two triggers with the same name stopped the import of the whole file, and discovered triggers with the same name overwrote each other. They now get their severity behind the name, such as `Disk space is low (Warning)`, and a dependency finds the right one by its expression.
+
 ## [0.23.1] - 2026-12-25
 
 This release fixes a connection leak in the agent. Earlier versions, 0.23.0 included, left the connection open after many of their calls to services on the node. A service that does not close idle connections itself, such as Authentik or SeaweedFS, collected them until it ran out of open files and stopped answering. We recommend this update to everyone.

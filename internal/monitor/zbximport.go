@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,11 +25,12 @@ import (
 // dependent items with their preprocessing, triggers (also the ones at the
 // top of the export that use one template), macros, value maps and tags.
 // What ClusterForge cannot use yet is skipped and listed in the report
-// with the reason: item types without support, triggers whose expression
-// does not parse or reads items of another template, and the parts of
-// discovery rules ClusterForge does not have (overrides, graph and host
-// prototypes). A dry run gives the same report and
-// writes nothing.
+// with the reason: item types without support, items with a preprocessing
+// step the engine cannot run, triggers whose expression does not parse or
+// reads items of another template, and the parts of discovery rules
+// ClusterForge does not have (graph and host prototypes). One prototype
+// that cannot be used leaves the rest of its discovery rule in place. A
+// dry run gives the same report and writes nothing.
 
 // EventTemplateImported is written per imported template.
 const EventTemplateImported = "monitor.template_imported"
@@ -67,6 +69,10 @@ type TemplateReport struct {
 	Skipped      []SkipEntry `json:"skipped"`
 	ReadableNow  int         `json:"readable_now"`
 	ReadableHint string      `json:"readable_hint,omitempty"`
+	// Unread are the items, item prototypes and discovery rules that were
+	// imported but that ClusterForge has no way to measure itself, with
+	// why. They stay in the template without a value.
+	Unread []SkipEntry `json:"unread"`
 }
 
 // SkipEntry is something left out, with why.
@@ -119,6 +125,9 @@ type zbxItem struct {
 	ValueMap      *struct{ Name string } `yaml:"valuemap"`
 	Tags          []Tag                  `yaml:"tags"`
 	Triggers      []zbxTrigger           `yaml:"triggers"`
+	// TriggerPrototypes is where an item prototype keeps its triggers; an
+	// export only puts a prototype that reads several items at the rule.
+	TriggerPrototypes []zbxTrigger `yaml:"trigger_prototypes"`
 	// Kept for the item types that need them.
 	URL        string `yaml:"url"`
 	SNMPOID    string `yaml:"snmp_oid"`
@@ -141,6 +150,9 @@ type zbxItem struct {
 	// SSH, Telnet and database items log in with these.
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
+	// AuthType is how an HTTP item logs in: NONE, BASIC, NTLM, KERBEROS or
+	// DIGEST.
+	AuthType string `yaml:"authtype"`
 	// InventoryLink fills an inventory field with the item's last value.
 	InventoryLink   string `yaml:"inventory_link"`
 	FollowRedirects string `yaml:"follow_redirects"`
@@ -227,18 +239,23 @@ type zbxRule struct {
 }
 
 type zbxTrigger struct {
-	Name               string `yaml:"name"`
-	Expression         string `yaml:"expression"`
-	RecoveryMode       string `yaml:"recovery_mode"`
-	RecoveryExpression string `yaml:"recovery_expression"`
-	Priority           string `yaml:"priority"`
-	Description        string `yaml:"description"`
-	ManualClose        string `yaml:"manual_close"`
-	Status             string `yaml:"status"`
-	Dependencies       []struct {
-		Name string `yaml:"name"`
-	} `yaml:"dependencies"`
-	Tags []Tag `yaml:"tags"`
+	Name               string          `yaml:"name"`
+	Expression         string          `yaml:"expression"`
+	RecoveryMode       string          `yaml:"recovery_mode"`
+	RecoveryExpression string          `yaml:"recovery_expression"`
+	Priority           string          `yaml:"priority"`
+	Description        string          `yaml:"description"`
+	ManualClose        string          `yaml:"manual_close"`
+	Status             string          `yaml:"status"`
+	Dependencies       []zbxDependency `yaml:"dependencies"`
+	Tags               []Tag           `yaml:"tags"`
+}
+
+// zbxDependency names the trigger another one waits for. Zabbix tells
+// triggers apart by name and expression together.
+type zbxDependency struct {
+	Name       string `yaml:"name"`
+	Expression string `yaml:"expression"`
 }
 
 type zbxValueMap struct {
@@ -353,7 +370,7 @@ func planImport(x *zbxExport) []plannedTemplate {
 		if name == "" {
 			name = t.Name
 		}
-		p.report = TemplateReport{Name: name, Skipped: []SkipEntry{}}
+		p.report = TemplateReport{Name: name, Skipped: []SkipEntry{}, Unread: []SkipEntry{}}
 		p.input = TemplateInput{Name: name, Description: t.Description, Macros: t.Macros, Tags: t.Tags}
 		for _, l := range t.Linked {
 			p.input.Linked = append(p.input.Linked, l.Name)
@@ -368,6 +385,9 @@ func planImport(x *zbxExport) []plannedTemplate {
 		keys := map[string]bool{}
 		var triggers []zbxTrigger
 		for _, it := range t.Items {
+			// The triggers of an item that is left out are listed too,
+			// with that as their reason.
+			triggers = append(triggers, it.Triggers...)
 			in, err := zbxItemInput(it)
 			if err != nil {
 				p.report.Skipped = append(p.report.Skipped, SkipEntry{"item", it.Key, err.Error()})
@@ -375,19 +395,10 @@ func planImport(x *zbxExport) []plannedTemplate {
 			}
 			keys[in.Key] = true
 			p.items = append(p.items, in)
-			triggers = append(triggers, it.Triggers...)
 		}
-		// A dependent item whose master was skipped cannot stay.
-		var kept []ItemInput
-		for _, in := range p.items {
-			if in.MasterKey != "" && !keys[in.MasterKey] {
-				p.report.Skipped = append(p.report.Skipped, SkipEntry{"item", in.Key, fmt.Sprintf("master-item %s ontbreekt", in.MasterKey)})
-				delete(keys, in.Key)
-				continue
-			}
-			kept = append(kept, in)
-		}
-		p.items = kept
+		var dropped []SkipEntry
+		p.items, dropped = withMasters(p.items, keys, nil)
+		p.report.Skipped = append(p.report.Skipped, dropped...)
 		for _, ht := range t.HTTPTests {
 			in, derived, err := zbxScenarioInput(ht)
 			if err != nil {
@@ -401,53 +412,27 @@ func planImport(x *zbxExport) []plannedTemplate {
 			}
 		}
 		triggers = append(triggers, topLevel[t.Template]...)
-		names := map[string]bool{}
-		for _, tr := range triggers {
-			names[tr.Name] = true
-		}
-		for _, tr := range triggers {
-			sev := zbxPriorities[tr.Priority]
-			in := TriggerInput{Name: tr.Name, Expression: tr.Expression, Severity: &sev, Description: tr.Description,
-				ManualClose: tr.ManualClose == "YES", Tags: tr.Tags, DependsOn: []string{}}
-			switch tr.RecoveryMode {
-			case "RECOVERY_EXPRESSION":
-				in.RecoveryExpression = tr.RecoveryExpression
-			case "NONE":
-				// Zabbix never closes these by itself.
-				in.ManualClose = true
-				in.RecoveryExpression = "0=1"
-			}
-			if tr.Status == "DISABLED" {
-				f := false
-				in.Enabled = &f
-			}
+		names := triggerNames(triggers)
+		refs := triggerRefs(triggers, names)
+		for i, tr := range triggers {
+			in := zbxTriggerInput(tr)
+			in.Name = names[i]
 			for _, d := range tr.Dependencies {
-				if names[d.Name] {
-					in.DependsOn = append(in.DependsOn, d.Name)
+				// Only on a trigger of this template: the editor of a
+				// template knows no other.
+				if n, ok := resolveDependency(d, in.Name, refs); ok {
+					in.DependsOn = append(in.DependsOn, n)
 				}
 			}
-			for _, ref := range uniq(refTemplates(tr.Expression + " " + tr.RecoveryExpression)) {
-				if ref != t.Template {
-					in.Expression = ""
-					p.report.Skipped = append(p.report.Skipped, SkipEntry{"trigger", tr.Name, fmt.Sprintf("leest items van een andere template (%s)", ref)})
-					break
-				}
-			}
-			if in.Expression == "" {
-				continue
-			}
-			if missing := missingKeys(in.Expression, keys); missing != "" {
-				p.report.Skipped = append(p.report.Skipped, SkipEntry{"trigger", tr.Name, fmt.Sprintf("item %s niet geïmporteerd", missing)})
-				continue
-			}
-			if err := in.normalize(); err != nil {
-				p.report.Skipped = append(p.report.Skipped, SkipEntry{"trigger", tr.Name, err.Error()})
+			if why := zbxTriggerProblem(&in, tr, t.Template, keys, false); why != "" {
+				p.report.Skipped = append(p.report.Skipped, SkipEntry{"trigger", in.Name, why})
 				continue
 			}
 			p.triggers = append(p.triggers, in)
 		}
+		keepKnownDependencies(p.triggers)
 		for _, r := range t.Discovery {
-			in, skipped, err := zbxRuleInput(r, t.Template)
+			in, skipped, err := zbxRuleInput(r, t.Template, keys, refs)
 			p.report.Skipped = append(p.report.Skipped, skipped...)
 			if err != nil {
 				p.report.Skipped = append(p.report.Skipped, SkipEntry{"discovery", r.Key, err.Error()})
@@ -462,13 +447,11 @@ func planImport(x *zbxExport) []plannedTemplate {
 		p.report.Discovery = len(p.rules)
 		p.report.Items, p.report.Triggers = len(p.items), len(p.triggers)
 		p.report.Macros, p.report.ValueMaps = len(p.input.Macros), len(p.input.ValueMaps)
-		for _, in := range p.items {
-			if readableByCF(in.Type, in.Key) {
-				p.report.ReadableNow++
-			}
-		}
-		if p.report.ReadableNow < len(p.items) {
-			p.report.ReadableHint = "de andere items (traps, scripts, logs) leest Zabbix nog"
+		p.report.Unread = unreadReport(p.items, p.rules)
+		unread := unreadItems(p.items, nil)
+		p.report.ReadableNow = len(p.items) - len(unread)
+		if len(p.report.Unread) > 0 {
+			p.report.ReadableHint = "wat ClusterForge niet zelf kan meten blijft zonder waarde; de lijst zegt waarom"
 		}
 		plans = append(plans, p)
 	}
@@ -515,7 +498,7 @@ func zbxItemInput(it zbxItem) (ItemInput, error) {
 		params["param."+pr.Name] = pr.Value
 	}
 	for k, v := range map[string]string{"jmx_endpoint": it.JMXEndpoint, "ipmi_sensor": it.IPMISensor, "username": it.Username, "password": it.Password, "request_method": it.RequestMethod, "posts": it.Posts, "status_codes": it.StatusCodes,
-		"follow_redirects": it.FollowRedirects, "retrieve_mode": it.RetrieveMode} {
+		"follow_redirects": it.FollowRedirects, "retrieve_mode": it.RetrieveMode, "authtype": it.AuthType} {
 		if v != "" {
 			params[k] = v
 		}
@@ -536,7 +519,13 @@ func zbxItemInput(it zbxItem) (ItemInput, error) {
 		f := false
 		in.Enabled = &f
 	}
-	return in, in.normalize()
+	if err := in.normalize(); err != nil {
+		return in, err
+	}
+	if why := stepsProblem(in.Preprocessing, false); why != "" {
+		return in, errors.New(why)
+	}
+	return in, nil
 }
 
 func pairList(ps []zbxPair) []any {
@@ -606,7 +595,9 @@ func zbxParams(url, oid, params, timeout string) map[string]any {
 	return out
 }
 
-// zbxTriggerInput turns an exported trigger (or prototype) into a trigger.
+// zbxTriggerInput turns an exported trigger (or prototype) into a trigger,
+// without its name in ClusterForge and its dependencies: those need the
+// other triggers around it (triggerNames, resolveDependency).
 func zbxTriggerInput(tr zbxTrigger) TriggerInput {
 	sev := zbxPriorities[tr.Priority]
 	in := TriggerInput{Name: tr.Name, Expression: tr.Expression, Severity: &sev, Description: tr.Description,
@@ -623,15 +614,146 @@ func zbxTriggerInput(tr zbxTrigger) TriggerInput {
 		f := false
 		in.Enabled = &f
 	}
-	for _, d := range tr.Dependencies {
-		in.DependsOn = append(in.DependsOn, d.Name)
-	}
 	return in
+}
+
+// zbxTriggerProblem checks a trigger, or a trigger prototype, against the
+// items that were imported and gives why it has to be left out, or "".
+func zbxTriggerProblem(in *TriggerInput, tr zbxTrigger, template string, keys map[string]bool, prototype bool) string {
+	for _, ref := range uniq(refTemplates(tr.Expression + " " + tr.RecoveryExpression)) {
+		if ref != template {
+			return fmt.Sprintf("leest items van een andere template (%s)", ref)
+		}
+	}
+	for _, expr := range []string{in.Expression, in.RecoveryExpression} {
+		if missing := missingKeys(expr, keys, prototype); missing != "" {
+			return fmt.Sprintf("item %s niet geïmporteerd", missing)
+		}
+	}
+	normalize := in.normalize
+	if prototype {
+		normalize = in.normalizePrototype
+	}
+	if err := normalize(); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// zbxSeverityLabels are the names Zabbix shows for severity 0 to 5.
+var zbxSeverityLabels = []string{"Not classified", "Information", "Warning", "Average", "High", "Disaster"}
+
+// triggerNames gives the triggers of one template, or the prototypes of one
+// discovery rule, the name each gets in ClusterForge. Zabbix tells triggers
+// apart by name and expression together, so two may share a name: usually
+// the warning and the high step of one check. ClusterForge tells them apart
+// by name alone. Triggers that share a name get their severity behind it,
+// and a number when that is the same too.
+func triggerNames(trs []zbxTrigger) []string {
+	shared := map[string]int{}
+	for _, tr := range trs {
+		shared[tr.Name]++
+	}
+	out := make([]string, len(trs))
+	used := map[string]int{}
+	for i, tr := range trs {
+		name := tr.Name
+		if shared[name] > 1 {
+			name += " (" + zbxSeverityLabels[zbxPriorities[tr.Priority]] + ")"
+		}
+		used[name]++
+		if n := used[name]; n > 1 {
+			name += " #" + strconv.Itoa(n)
+		}
+		out[i] = name
+	}
+	return out
+}
+
+// triggerRef links the name and expression of a trigger in the export to
+// its name in ClusterForge.
+type triggerRef struct{ orig, expr, name string }
+
+func triggerRefs(trs []zbxTrigger, names []string) []triggerRef {
+	out := make([]triggerRef, len(trs))
+	for i, tr := range trs {
+		out[i] = triggerRef{tr.Name, squash(tr.Expression), names[i]}
+	}
+	return out
+}
+
+// squash drops the white space of an expression, which an export may
+// spread over lines.
+func squash(s string) string { return strings.Join(strings.Fields(s), "") }
+
+// resolveDependency finds the name ClusterForge gave the trigger that a
+// dependency points at, in the scopes in order. Where several triggers have
+// that name in Zabbix, the expression says which one. A trigger does not
+// wait for itself.
+func resolveDependency(d zbxDependency, self string, scopes ...[]triggerRef) (string, bool) {
+	want := squash(d.Expression)
+	for _, refs := range scopes {
+		first, found := "", false
+		for _, r := range refs {
+			if r.orig != d.Name || r.name == self {
+				continue
+			}
+			if want != "" && r.expr == want {
+				return r.name, true
+			}
+			if !found {
+				first, found = r.name, true
+			}
+		}
+		if found {
+			return first, true
+		}
+	}
+	return "", false
+}
+
+// keepKnownDependencies drops the dependencies on triggers that were not
+// imported.
+func keepKnownDependencies(trs []TriggerInput) {
+	names := map[string]bool{}
+	for _, t := range trs {
+		names[t.Name] = true
+	}
+	for i := range trs {
+		kept := []string{}
+		for _, d := range trs[i].DependsOn {
+			if names[d] {
+				kept = append(kept, d)
+			}
+		}
+		trs[i].DependsOn = kept
+	}
+}
+
+// withMasters drops the dependent items whose master is not among keys or
+// more, and what depends on those in turn. keys loses what is dropped.
+func withMasters(items []ItemInput, keys, more map[string]bool) ([]ItemInput, []SkipEntry) {
+	var skipped []SkipEntry
+	for {
+		kept := items[:0:0]
+		for _, in := range items {
+			if in.MasterKey != "" && !keys[in.MasterKey] && !more[in.MasterKey] {
+				skipped = append(skipped, SkipEntry{"item", in.Key, fmt.Sprintf("master-item %s ontbreekt", in.MasterKey)})
+				delete(keys, in.Key)
+				continue
+			}
+			kept = append(kept, in)
+		}
+		if len(kept) == len(items) {
+			return kept, skipped
+		}
+		items = kept
+	}
 }
 
 // zbxRuleInput turns an exported discovery rule into a rule, with what it
 // had to leave out.
-func zbxRuleInput(r zbxRule, template string) (DiscoveryRuleInput, []SkipEntry, error) {
+func zbxRuleInput(r zbxRule, template string, templateKeys map[string]bool, templateRefs []triggerRef) (DiscoveryRuleInput, []SkipEntry, error) {
 	var skipped []SkipEntry
 	typ, ok := zbxItemTypes[r.Type]
 	if !ok || !slices.Contains(DiscoveryRuleTypes, typ) {
@@ -647,6 +769,9 @@ func zbxRuleInput(r zbxRule, template string) (DiscoveryRuleInput, []SkipEntry, 
 		in.Enabled = &f
 	}
 	in.Preprocessing = zbxSteps(r.Preprocessing)
+	if why := stepsProblem(in.Preprocessing, true); why != "" {
+		return in, nil, errors.New(why)
+	}
 	for _, mp := range r.MacroPaths {
 		in.MacroPaths = append(in.MacroPaths, MacroPath{Macro: mp.Macro, Path: mp.Path})
 	}
@@ -654,23 +779,45 @@ func zbxRuleInput(r zbxRule, template string) (DiscoveryRuleInput, []SkipEntry, 
 	for _, c := range r.Filter.Conditions {
 		in.Filter.Conditions = append(in.Filter.Conditions, LLDCondition{Macro: c.Macro, Value: c.Value, Operator: c.Operator, FormulaID: c.FormulaID})
 	}
+	// One prototype that cannot be used is left out with its reason; the
+	// rule keeps the others.
 	keys := map[string]bool{}
 	var triggers []zbxTrigger
 	for _, it := range r.ItemPrototypes {
+		triggers = append(triggers, it.Triggers...)
+		triggers = append(triggers, it.TriggerPrototypes...)
 		p, err := zbxItemInput(it)
+		if err == nil && !lldMacro.MatchString(p.Key) {
+			err = invalid("de sleutel moet een LLD-macro bevatten")
+		}
 		if err != nil {
 			skipped = append(skipped, SkipEntry{"item", it.Key, err.Error()})
 			continue
 		}
 		keys[p.Key] = true
 		in.ItemPrototypes = append(in.ItemPrototypes, p)
-		triggers = append(triggers, it.Triggers...)
 	}
+	var dropped []SkipEntry
+	in.ItemPrototypes, dropped = withMasters(in.ItemPrototypes, keys, templateKeys)
+	skipped = append(skipped, dropped...)
 	triggers = append(triggers, r.TriggerPrototypes...)
-	for _, tr := range triggers {
+	names := triggerNames(triggers)
+	refs := triggerRefs(triggers, names)
+	readable := maps.Clone(templateKeys)
+	maps.Copy(readable, keys)
+	for i, tr := range triggers {
 		t := zbxTriggerInput(tr)
-		if refs := uniq(refTemplates(tr.Expression + " " + tr.RecoveryExpression)); len(refs) != 1 || refs[0] != template {
-			skipped = append(skipped, SkipEntry{"trigger", tr.Name, "leest items buiten deze template"})
+		t.Name = names[i]
+		for _, d := range tr.Dependencies {
+			if n, ok := resolveDependency(d, t.Name, refs, templateRefs); ok {
+				t.DependsOn = append(t.DependsOn, n)
+			} else if d.Name != t.Name {
+				// A trigger of another template: by name, on the host.
+				t.DependsOn = append(t.DependsOn, d.Name)
+			}
+		}
+		if why := zbxTriggerProblem(&t, tr, template, readable, true); why != "" {
+			skipped = append(skipped, SkipEntry{"trigger", t.Name, why})
 			continue
 		}
 		in.TriggerPrototypes = append(in.TriggerPrototypes, t)
@@ -691,15 +838,32 @@ func zbxRuleInput(r zbxRule, template string) (DiscoveryRuleInput, []SkipEntry, 
 	return in, skipped, nil
 }
 
-// readableByCF says whether ClusterForge reads an item of this type itself:
-// through the proxy, from its own data, through the agent (item runner),
-// from a master item, or by calculation.
-func readableByCF(typ, key string) bool {
-	switch typ {
-	case "agent", "dependent", "calculated", "trap":
-		return true
+// unreadReport lists what was imported but cannot be measured: the items,
+// then per discovery rule either the rule itself or its item prototypes.
+func unreadReport(items []ItemInput, rules []DiscoveryRuleInput) []SkipEntry {
+	out := []SkipEntry{}
+	unread := unreadItems(items, nil)
+	for _, in := range items {
+		if why := unread[in.Key]; why != "" {
+			out = append(out, SkipEntry{"item", in.Key, why})
+		}
 	}
-	return proxyTypes[typ] || isBuiltin(typ, key)
+	for _, r := range rules {
+		// The rule reads like an item; without its value nothing below it
+		// is ever made.
+		self := unreadItems([]ItemInput{{Key: r.Key, Type: r.Type, MasterKey: r.MasterKey, Params: r.Params}}, unread)
+		if why := self[r.Key]; why != "" {
+			out = append(out, SkipEntry{"discovery", r.Key, why})
+			continue
+		}
+		protos := unreadItems(r.ItemPrototypes, unread)
+		for _, in := range r.ItemPrototypes {
+			if why := protos[in.Key]; why != "" {
+				out = append(out, SkipEntry{"item", in.Key, why})
+			}
+		}
+	}
+	return out
 }
 
 func uniq(l []string) []string {
@@ -715,8 +879,8 @@ func uniq(l []string) []string {
 
 // missingKeys gives the first item key an expression reads that is not in
 // keys.
-func missingKeys(expr string, keys map[string]bool) string {
-	e, err := ParseExpression(expr)
+func missingKeys(expr string, keys map[string]bool, prototype bool) string {
+	e, err := parseExpression(expr, prototype)
 	if err != nil {
 		return ""
 	}

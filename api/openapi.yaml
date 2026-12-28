@@ -29249,7 +29249,7 @@ components:
         templates: { type: array, items: { $ref: "#/components/schemas/MonImportTemplateReport" } }
     MonImportTemplateReport:
       type: object
-      required: [name, action, items, triggers, macros, valuemaps, discovery_rules, skipped, readable_now]
+      required: [name, action, items, triggers, macros, valuemaps, discovery_rules, skipped, readable_now, unread]
       properties:
         name: { type: string }
         action: { type: string, enum: [created, replaced, skipped] }
@@ -29260,9 +29260,13 @@ components:
         macros: { type: integer }
         valuemaps: { type: integer }
         discovery_rules: { type: integer, description: Discovery rules imported with their prototypes }
-        skipped: { type: array, items: { $ref: "#/components/schemas/MonImportSkip" } }
-        readable_now: { type: integer, description: Items the monitoring proxy can read today }
+        skipped: { type: array, items: { $ref: "#/components/schemas/MonImportSkip" }, description: What was left out of the template, with the reason }
+        readable_now: { type: integer, description: Items of the template that ClusterForge can measure itself }
         readable_hint: { type: string }
+        unread:
+          type: array
+          items: { $ref: "#/components/schemas/MonImportSkip" }
+          description: Items, item prototypes and discovery rules that were imported but that ClusterForge has no way to measure itself, with the reason. They stay without a value.
     MonImportSkip:
       type: object
       required: [kind, name, reason]

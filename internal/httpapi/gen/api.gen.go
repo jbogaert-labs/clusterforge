@@ -19378,12 +19378,17 @@ type MonImportTemplateReport struct {
 	Name           string              `json:"name"`
 	ReadableHint   *string             `json:"readable_hint,omitempty"`
 
-	// ReadableNow Items the monitoring proxy can read today
-	ReadableNow int             `json:"readable_now"`
-	Reason      *string         `json:"reason,omitempty"`
-	Skipped     []MonImportSkip `json:"skipped"`
-	Triggers    int             `json:"triggers"`
-	Valuemaps   int             `json:"valuemaps"`
+	// ReadableNow Items of the template that ClusterForge can measure itself
+	ReadableNow int     `json:"readable_now"`
+	Reason      *string `json:"reason,omitempty"`
+
+	// Skipped What was left out of the template
+	Skipped  []MonImportSkip `json:"skipped"`
+	Triggers int             `json:"triggers"`
+
+	// Unread Items, item prototypes and discovery rules that were imported but that ClusterForge has no way to measure itself, with the reason. They stay without a value.
+	Unread    []MonImportSkip `json:"unread"`
+	Valuemaps int             `json:"valuemaps"`
 }
 
 // MonImportTemplateReportAction defines model for MonImportTemplateReport.Action.

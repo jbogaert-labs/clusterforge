@@ -63,6 +63,17 @@ The usual causes are an agent that is too old for the item, a service or a path 
 
 In a cluster of ClusterForge nodes only the node with the main VIP reports, so the problem shows once.
 
+## Importing a template
+
+On *Monitoring*, **Import template** reads a Zabbix export (YAML or JSON), a pack that ships with ClusterForge or a Nagios configuration. **Check** shows per template what comes over; nothing is saved until **Import**.
+
+The report of a template has two lists, and each line gives its reason:
+
+- **Parts left out** is what ClusterForge cannot read. An item is left out when one of its preprocessing steps is a kind ClusterForge does not have, holds a JSONPath or a regular expression it cannot read, or runs JavaScript that uses something its JavaScript lacks, such as `HttpRequest`. Every item made from that item and every trigger that needs it goes with it. A prototype that cannot be read is left out on its own: its discovery rule keeps the others.
+- **Parts imported but not measured** is what stays in the template without a value: a key the ClusterForge agent does not know (it only gets a value on a node that has a `UserParameter` for it), a script item, a log item, an HTTP item that signs in, and every item made from one of these. A trigger on such an item never alerts.
+
+Trigger prototypes that an export lists under an item prototype come over together with their dependencies. Two triggers with the same name in one template get their severity behind the name, such as `Disk space is low (Warning)`.
+
 ## API
 
 | Call | Does |

@@ -10,6 +10,16 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → Plugins shows which plugins are new.** A plugin that comes with an update is off until someone turns it on, so until now you only knew it was there from the release notes. The list now marks it as *New* and names the new plugins at the top, until someone turns the plugin on or off, an administrator chooses *Mark as seen*, or 60 days have passed. The plugins of release 0.23.1 and earlier count as known, and so does every plugin on a new installation.
+- **Settings → Plugins has a search, filters and groups.** The list is in groups (monitoring, notifications, security, network and firewall, publishing, backup and storage, containers and platforms, AI, apps, management), each with how many of its plugins are on. Search by name or by what a plugin does, and filter on on, off, new and experimental. A long description is folded to two lines until you open it.
+
+### Changed
+
+- **Turning on a plugin takes what it needs along.** A plugin that needs another one used to refuse until you had turned that one on first. Now the question names the plugins it needs and turns them on with it; turning off a plugin that others need turns those off with it, again after naming them. The API does this with `cascade: true` on `PUT /api/v1/plugins/{key}`; without it the answer stays `409` as before.
+- **A page of a plugin that is off has the button to turn it on**, for administrators, next to the link to Settings → Plugins.
+
 ## [0.23.1] - 2026-12-25
 
 This release fixes a connection leak in the agent. Earlier versions, 0.23.0 included, left the connection open after many of their calls to services on the node. A service that does not close idle connections itself, such as Authentik or SeaweedFS, collected them until it ran out of open files and stopped answering. We recommend this update to everyone.

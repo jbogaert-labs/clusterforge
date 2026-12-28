@@ -32,7 +32,7 @@ De melding van een opslagpool noemt ook wat de ruimte inneemt, zodat je meteen o
 
 Een tempoprobleem sluit als de bezetting over een langere periode niet meer op vol afgaat (een pauze in het schrijven sluit het niet), of zodra de bezetting een vol procent onder haar piek zakt, omdat iemand ruimte maakte. Het blijft open zolang de schijf op haar vol-drempel staat: de schijf is niet gestopt met vollopen, ze kan nergens meer heen.
 
-Na een herstart van de server wacht een temporegel tot ze haar hele periode opnieuw gezien heeft. De regels op de bezetting zelf werken meteen.
+Na een herstart leest de server de waarden van de periode terug uit VictoriaMetrics, dus een temporegel werkt meteen. Alleen zonder metrics-opslag, of als die bij de start niet antwoordt, wacht een temporegel tot ze haar hele periode opnieuw gezien heeft. De regels op de bezetting zelf werken altijd meteen.
 
 ## Opslagpools
 

@@ -47,7 +47,7 @@ timeleft(/Linux/vfs.fs.size[/,pused],6h,100)>=0 and timeleft(/Linux/vfs.fs.size[
 anomaly(/Linux/system.cpu.util,2h)>6
 ```
 
-A straight line through one large file predicts a full disk that never comes. The fit `"steady"` splits the period in three equal parts and only counts the value when each part brought at least a tenth of the whole movement: a disk that keeps filling, not a burst. It needs a period in time, and it is unknown until the server has run for that long, so a rule waits after a restart instead of guessing from a few values. The shipped disk rules use it, see [Disk space](monitoring-disks.md).
+A straight line through one large file predicts a full disk that never comes. The fit `"steady"` splits the period in three equal parts and only counts the value when each part brought at least a tenth of the whole movement: a disk that keeps filling, not a burst. It needs a period in time, and it is unknown until the history of the item covers that period, so a rule never guesses from a few values. After a restart the server reads the numeric values its rules look back on from VictoriaMetrics; without a metrics store a rule waits until the server has run for the period. The shipped disk rules use it, see [Disk space](monitoring-disks.md).
 
 ## What a problem shows
 

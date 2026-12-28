@@ -24,11 +24,13 @@ import (
 //	                                   in the last quarter, with how often
 //	cf.docker.health[restarts]         automatic restarts of all containers,
 //	                                   counted since they were made
+//	cf.docker.answers                  1 when Docker answers, 0 when it does not
 //
 // On a node without Docker the items do not apply.
 
 func init() {
 	nativeItems["cf.docker.health"] = itemDockerHealth
+	nativeItems["cf.docker.answers"] = itemDockerAnswers
 }
 
 const (
@@ -103,6 +105,35 @@ func failure(out []byte, err error) string {
 		line = line[:200]
 	}
 	return line
+}
+
+// itemDockerAnswers says whether Docker on this node answers: 1 when it
+// lists its containers, 0 when it is installed and does not. Every other
+// item about Docker is an error then, and an error is no value a rule can
+// read: nothing would say that the containers of the node are not watched.
+//
+// The item does not apply on a node without Docker, on one that only has
+// the client (it talks to a Docker elsewhere, or the engine was removed
+// and its client stayed), nor on one where Docker is switched off on
+// purpose: the service is disabled or masked.
+func itemDockerAnswers(ctx context.Context, r *itemReader, _ []string) (string, error) {
+	_, err := r.containers(ctx)
+	var na itemNotApplicable
+	switch {
+	case err == nil:
+		return "1", nil
+	case errors.As(err, &na):
+		return "", err
+	}
+	if _, err := r.exec(ctx, "dockerd", "--version"); err != nil && notInstalled(err) {
+		return "", itemNotApplicable("alleen de client van Docker staat op deze node, niet Docker zelf")
+	}
+	// is-enabled prints the state and fails for one that is not enabled.
+	out, _ := r.exec(ctx, "systemctl", "is-enabled", "docker.service")
+	if state := firstLine(string(out)); state == "disabled" || state == "masked" {
+		return "", itemNotApplicable("Docker staat uit op deze node (de dienst is " + state + ")")
+	}
+	return "0", nil
 }
 
 func itemDockerHealth(ctx context.Context, r *itemReader, p []string) (string, error) {

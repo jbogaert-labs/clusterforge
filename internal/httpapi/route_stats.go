@@ -141,6 +141,13 @@ func (rs *routeStats) middleware(next http.Handler) http.Handler {
 		if status == 0 {
 			status = http.StatusOK
 		}
+		// A request the client dropped is not a fault of the server, whatever
+		// the handler still answered: a query that was cancelled halfway
+		// would otherwise count as a 5xx and raise the alert on failing
+		// routes after a few reloads of a busy page.
+		if status >= 500 && clientGone(r) {
+			status = statusClientClosedRequest
+		}
 		rs.observe(routeKey{method: r.Method, route: route, code: fmt.Sprintf("%dxx", status/100)}, time.Since(start))
 		rs.note(r.Method+" "+route, status >= 500, time.Now())
 	})

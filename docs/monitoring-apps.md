@@ -21,10 +21,13 @@ The templates keep the name they were shipped with, because hosts and clusters a
 - **Cannot be reached through the VIP.** No node gets an answer through the VIP of the cluster for three minutes, while at least one node answers healthy on its own address. Also the most severe alarm. See [Through the VIP](#through-the-vip).
 - **Not running on the node with the VIP**, for the API or the worker. A standby node may stand still.
 - **The worker runs where it should not**: on a node without the VIP for five minutes, or on more than one node at once, which makes background tasks run twice. A failover in progress does not count.
+- **Runs on more than one node**, for an application that belongs on the node with the VIP only, such as the media platform: its service has been running on two nodes at once for five minutes. Scheduled jobs then run twice and two copies write to the same database and storage. A failover in progress does not count.
 - **Runs, but does not answer healthy** on one node for five minutes.
 - **The health answer says what is wrong** on one node for five minutes: the database, the migrations, Redis or the shared storage. See [What the health answer says](#what-the-health-answer-says).
 - **A check the application does itself fails** on one node for three minutes, or **its status is no longer written**. See [The checks an application does itself](#the-checks-an-application-does-itself).
 - **Backup failed**, or **no backup in the last 26 hours** on any node. A node that skips the backup on purpose because it is a standby does not count. Change the limit with the macro `{$APP.BACKUP.AGE.MAX}`, in seconds.
+
+One rule only shows: **another version active** says that another version of the application was built on a node, or runs there, than at the measurement before. It has the severity *Information* and closes by itself after half a day. See [Limits and changes on a node](monitoring-templates.md#limits-and-changes-on-a-node).
 
 The two base templates add these for every cluster:
 

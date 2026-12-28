@@ -16,7 +16,7 @@ import (
 func (s *Server) ListAutoBrakes(w http.ResponseWriter, r *http.Request) {
 	items, err := autobrake.New(s.pool, s.ev).List(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		s.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
@@ -39,7 +39,7 @@ func (s *Server) ResumeAutoBrake(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, autobrake.ErrNotStopped):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
 	case err != nil:
-		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		s.internalError(w, r, err)
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}

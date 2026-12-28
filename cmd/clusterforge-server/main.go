@@ -547,6 +547,7 @@ func serve() error {
 	mon.SetSealer(sealer)
 	mon.SetConn(bus.Conn())
 	mon.SetBusHealth(bus.Healthy)
+	mon.SetVersion(version)
 	mon.SetEnabled(func() bool { return plg.Enabled(monitor.Plugin) })
 	mon.SetZabbixInUse(func() bool {
 		_, _, configured := zbm.Current()

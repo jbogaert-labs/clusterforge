@@ -36,6 +36,11 @@ type appSpec struct {
 	// answer, for an answer that keeps them in one place. The rule on the
 	// answer as a whole shows it: it names a check no rule knows.
 	checksKey, checksPath string
+	// builtFile is the file the application keeps the version in that
+	// is built on the node, which the agent reads; builtItem is an item
+	// of ClusterForge itself that names that version instead. Either is
+	// for the rule that says when another version became active.
+	builtFile, builtItem string
 }
 
 // healthPart is one thing the health answer of an application says about
@@ -96,6 +101,7 @@ func appTemplates(ln, db string) []shippedTemplate {
 	for _, a := range []appSpec{
 		{template: TemplateHomepage, app: "Homepage", unit: "cf-homepage-api", everyNode: true, worker: "cf-homepage-worker", port: 80, path: "/api/healthz",
 			backupUnit: "cf-homepage-backup.service", backups: "/var/backups/homepage/homepage-*.dump",
+			builtFile: "/var/lib/cf-homepage/gebouwd",
 			parts: []healthPart{
 				{key: "homepage.health.restart", path: "$.herstart", good: "false", window: "15m", least: 12, severity: 2,
 					item: "Homepage: herstart nodig volgens de gezondheidscontrole", rule: "Homepage vraagt een herstart",
@@ -104,6 +110,7 @@ func appTemplates(ln, db string) []shippedTemplate {
 			}},
 		{template: TemplateVaultX, app: "Vault-X", unit: "cf-vaultx", everyNode: true, port: 8000, path: "/health/ready",
 			backupUnit: "cf-vaultx-backup.service", backups: "/var/backups/cf-vaultx/vaultx-*.dump",
+			builtFile: "/var/lib/cf-vaultx/gebouwd",
 			parts: []healthPart{
 				databasePart("vaultx.health.database", "$.database", "up|ok", "Vault-X"),
 				{key: "vaultx.health.migrations", path: "$.migrations", good: "ok", window: healthWindow, least: 3, severity: 3, cause: true,
@@ -113,6 +120,7 @@ func appTemplates(ln, db string) []shippedTemplate {
 			}},
 		{template: TemplateCssthema, app: "cssthema", unit: "cf-cssthema-api", everyNode: true, worker: "cf-cssthema-worker", port: 80, path: "/readyz",
 			backupUnit: "cf-cssthema-backup.service", backups: "/var/backups/cf-cssthema/cssthema-*/database.dump",
+			builtFile: "/var/lib/cssthema/geinstalleerde-commit",
 			checksKey: "cssthema.health.checks", checksPath: "$.checks",
 			parts: []healthPart{
 				databasePart("cssthema.health.database", "$.checks.database", "ok", "cssthema"),
@@ -123,6 +131,7 @@ func appTemplates(ln, db string) []shippedTemplate {
 			}},
 		{template: TemplateMedia, app: "Media", unit: "cf-platform", port: 80, path: "/health/ready",
 			intro:     " De opslag (SeaweedFS) en de controles die het platform zelf doet, zitten in de template ClusterForge Linux-node.",
+			builtItem: "cf.app.version[media-platform]",
 			checksKey: "media.health.checks", checksPath: "$.checks",
 			parts: []healthPart{
 				databasePart("media.health.database", "$.checks.database", "ok", "Media"),
@@ -221,6 +230,21 @@ func appTemplate(a appSpec, ln, db string) shippedTemplate {
 			}
 		}
 		t.triggers = append(t.triggers, trig(p.rule, expr, p.severity, p.desc, after...))
+	}
+	if a.builtFile != "" || a.builtItem != "" {
+		it := bi(a.builtItem, a.app+": gebouwde versie", "char", "", "5m")
+		if a.builtFile != "" {
+			it = ItemInput{Key: "vfs.file.contents[" + a.builtFile + "]", Name: it.Name, Type: "agent", ValueType: "char", Delay: "15m"}
+		}
+		t.items = append(t.items, tracked(it))
+		t.triggers = append(t.triggers, changed(a.app+": andere versie actief", k(it.Key),
+			"Op deze node is een andere versie van "+a.app+" gebouwd dan bij de vorige meting: de app is bijgewerkt of teruggezet. De waarde is wat de app van haar build bijhoudt: de versie, de commit of beide. Informatief, er gaat geen melding uit. Het probleem sluit na een halve dag vanzelf, of eerder met de hand."))
+	}
+	if !a.everyNode {
+		// Five minutes is longer than a failover takes: the node that
+		// loses the VIP stops the service while the other starts it.
+		t.triggers = append(t.triggers, TriggerInput{Name: a.app + " draait op meer dan één node", Expression: "sum(min_foreach(" + k(active) + ",5m))>1",
+			Severity: sev(4), Scope: "cluster", Description: "De dienst " + a.unit + " draait al 5 minuten op meer dan één node tegelijk, terwijl hij alleen op de node met de hoofd-VIP hoort te draaien. Geplande taken lopen dan dubbel en twee keer dezelfde app schrijft in dezelfde database en opslag. Stop de dienst op de nodes zonder de hoofd-VIP en kijk in het logboek van keepalived waarom hij daar niet stopte."})
 	}
 	if a.everyNode {
 		t.triggers = append(t.triggers, TriggerInput{Name: a.app + " draait op minder dan twee nodes", Expression: "sum(last_foreach(" + k(active) + "))<2 and count(last_foreach(" + k(active) + "))>1",
@@ -349,6 +373,7 @@ func aiVerslagTemplate(ln string) shippedTemplate {
 			{Key: tags, Name: "Ollama: antwoord van de API", Type: "agent", ValueType: "unsigned", Delay: "1m"},
 			count(models, "Ollama: geïnstalleerde modellen", "2m"),
 			count(loaded, "Ollama: geladen modellen", "1m"),
+			tracked(bi("cf.aiverslag.version", "AI-verslag: versie", "char", "", "5m")),
 		},
 		triggers: []TriggerInput{
 			trig("AI-verslag draait niet", down(web), 4, "De dienst aiverslag-web staat stil.", "Agent meldt zich niet"),
@@ -379,6 +404,8 @@ func aiVerslagTemplate(ln string) shippedTemplate {
 				"Ollama antwoordt, maar er is geen enkel model geïnstalleerd: AI-verslag kan niets analyseren. Haal het model opnieuw binnen met ollama pull, en kijk of de map met modellen er nog is.", "Ollama antwoordt niet", "Ollama draait niet", "Agent meldt zich niet"),
 			trig("Een analyse van AI-verslag mislukte", failed("run")+" or "+failed("inzicht")+" or "+failed("werker")+" or "+failed("github"), 2,
 				"De laatste run van aiverslag-run, aiverslag-inzicht, aiverslag-werker of aiverslag-github mislukte; het logboek van die dienst zegt waarom."),
+			changed("AI-verslag: andere versie actief", k("cf.aiverslag.version"),
+				"AI-verslag meldt een andere versie dan bij de vorige meting: het is bijgewerkt of teruggezet. Informatief, er gaat geen melding uit. Het probleem sluit na een halve dag vanzelf, of eerder met de hand."),
 		},
 	}
 }

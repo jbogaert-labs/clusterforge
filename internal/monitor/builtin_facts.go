@@ -257,12 +257,36 @@ func init() {
 		factField(func(x *protocol.Facts, _ []string, now time.Time) (string, error) {
 			return hoursSince(x.AptUpdatedAt, now), nil
 		}))
+	addBuiltin("system.sw.os", "system.sw.os", g, "Naam en versie van het besturingssysteem van de node, zoals in /etc/os-release", "", "char",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			switch {
+			case x.OS.PrettyName != "":
+				return x.OS.PrettyName, nil
+			case x.OS.ID != "":
+				return strings.TrimSpace(x.OS.ID + " " + x.OS.VersionID), nil
+			}
+			return "", notApplicable("de agent meldt geen besturingssysteem voor deze node")
+		}))
+	addBuiltin("cf.aiverslag.version", "cf.aiverslag.version", g, "Versie van AI-verslag op de machine; leeg zolang de webdienst niet antwoordt", "", "char",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			if x.AIVerslag == nil {
+				return "", notApplicable("geen AI-verslag op deze machine")
+			}
+			return x.AIVerslag.Version, nil
+		}))
 	addBuiltin("cf.docker.containers", "cf.docker.containers", g, "Aantal Docker-containers op de node", "", "unsigned",
 		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
 			if x.Docker == nil {
 				return "", notApplicable("geen Docker op deze node")
 			}
 			return itoa(x.Docker.Containers), nil
+		}))
+	addBuiltin("cf.docker.version", "cf.docker.version", g, "Versie van Docker op de node", "", "char",
+		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {
+			if x.Docker == nil {
+				return "", notApplicable("geen Docker op deze node, of Docker antwoordt niet")
+			}
+			return x.Docker.Version, nil
 		}))
 	addBuiltin("cf.docker.discovery", "cf.docker.discovery", g, "Ontdekking van de Compose-projecten: {#PROJECT}", "", "text",
 		factField(func(x *protocol.Facts, _ []string, _ time.Time) (string, error) {

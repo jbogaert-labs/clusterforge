@@ -42,15 +42,7 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	event := int64(-1)
-	if s.attnTTL > 0 {
-		if id, err := s.q.MaxEventID(ctx); err == nil {
-			event = id
-		}
-	}
-	base, err := s.attnCache.get(s.attnTTL, event, func() ([]gen.AttentionItem, error) {
-		return s.attentionBase(ctx)
-	})
+	base, err := s.attentionCached(ctx)
 	if err != nil {
 		s.internalError(w, r, err)
 		return

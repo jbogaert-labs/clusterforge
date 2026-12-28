@@ -273,6 +273,16 @@ func (s *Server) authError(w http.ResponseWriter, r *http.Request, err error) bo
 }
 
 func (s *Server) internalError(w http.ResponseWriter, r *http.Request, err error) {
+	if clientGone(r) {
+		// The browser dropped the request: the page was reloaded or closed,
+		// or a newer request replaced this one. Whatever failed after that
+		// (a cancelled query, a write that was cut off) is not a fault of the
+		// server: no 5xx in the route statistics, no error in the log and
+		// nothing for the crash reporter.
+		s.log.DebugContext(r.Context(), "request dropped by the client", "path", r.URL.Path, "err", err)
+		w.WriteHeader(statusClientClosedRequest)
+		return
+	}
 	if errors.Is(err, context.DeadlineExceeded) && r.Context().Err() == nil {
 		// Eigen time-out van de server, niet een browser die afhaakte.
 		s.log.ErrorContext(r.Context(), "interne fout: geen antwoord op tijd (databaseverbindingen bezet of database traag?)", "path", r.URL.Path, "err", err)

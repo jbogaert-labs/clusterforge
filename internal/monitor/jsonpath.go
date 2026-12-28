@@ -17,24 +17,30 @@ import (
 //	$.data[*].name   $['a b'][0]   $..fsname   $[1:3]   $.a[-1]
 //	$[?(@.fstype == "ext4" && @.bytes.pused > 80)].fsname
 //	$.items.length()   $[*].bytes.used.sum()   $[?(@.name=~"^eth")].first()
+//	$.['a b']   $.list.[?(@.id == 1)]   $..['name']   $..[?(@.id)]   $..*
+//	$[?(@.label == "x")].values.first().first()
 //
 // A definite path (no wildcard, slice, filter or deep scan) gives one value;
-// otherwise the matches as an array. A function at the end turns the
-// matches into one value.
+// otherwise the matches as an array. A function turns the matches so far
+// into one value; the path may go on after it.
 
 type jpSeg struct {
-	kind  string // name, index, wild, slice, filter, deep, union
+	kind  string // name, index, wild, slice, filter, deep, union, func
 	name  string
 	names []string
 	idx   []int
 	start *int
 	end   *int
 	expr  *jpExpr
+	// sub is what a deep scan looks for at every depth.
+	sub *jpSeg
+	// definite says, for a function, whether the path before it gave one
+	// value: the function then works on the array that value is.
+	definite bool
 }
 
 type jsonPath struct {
 	segs     []jpSeg
-	fn       string
 	definite bool
 }
 
@@ -51,16 +57,38 @@ func compileJSONPath(p string) (*jsonPath, error) {
 	for len(s) > 0 {
 		switch {
 		case strings.HasPrefix(s, ".."):
+			// A detached segment: looked for at every depth.
 			s = s[2:]
-			name, rest := jpName(s)
-			if name == "" {
-				return nil, fmt.Errorf("JSONPath %q: naam na .. ontbreekt", p)
+			var sub jpSeg
+			switch {
+			case strings.HasPrefix(s, "["):
+				end := jpBracketEnd(s)
+				if end < 0 {
+					return nil, fmt.Errorf("JSONPath %q: ] ontbreekt", p)
+				}
+				seg, err := jpBracket(s[1:end])
+				if err != nil {
+					return nil, fmt.Errorf("JSONPath %q: %w", p, err)
+				}
+				sub, s = seg, s[end+1:]
+			case strings.HasPrefix(s, "*"):
+				sub, s = jpSeg{kind: "wild"}, s[1:]
+			default:
+				name, rest := jpName(s)
+				if name == "" {
+					return nil, fmt.Errorf("JSONPath %q: naam na .. ontbreekt", p)
+				}
+				sub, s = jpSeg{kind: "name", name: name}, rest
 			}
-			jp.segs = append(jp.segs, jpSeg{kind: "deep", name: name})
+			jp.segs = append(jp.segs, jpSeg{kind: "deep", sub: &sub})
 			jp.definite = false
-			s = rest
 		case s[0] == '.':
 			s = s[1:]
+			if strings.HasPrefix(s, "[") {
+				// $.['a b'] and $.list.[0]: Zabbix allows a dot before a
+				// bracket; the bracket is the segment.
+				continue
+			}
 			if strings.HasPrefix(s, "*") {
 				jp.segs = append(jp.segs, jpSeg{kind: "wild"})
 				jp.definite = false
@@ -71,13 +99,18 @@ func compileJSONPath(p string) (*jsonPath, error) {
 			if name == "" {
 				return nil, fmt.Errorf("JSONPath %q: naam ontbreekt", p)
 			}
-			if strings.HasPrefix(rest, "()") && rest == "()" {
+			if strings.HasPrefix(rest, "()") {
 				switch name {
 				case "min", "max", "avg", "sum", "length", "first":
-					jp.fn = name
-					return jp, nil
+				default:
+					return nil, fmt.Errorf("JSONPath %q: onbekende functie %s()", p, name)
 				}
-				return nil, fmt.Errorf("JSONPath %q: onbekende functie %s()", p, name)
+				// The result of a function is one value, so the path is
+				// definite again: $[*].values.first().first().
+				jp.segs = append(jp.segs, jpSeg{kind: "func", name: name, definite: jp.definite})
+				jp.definite = true
+				s = rest[2:]
+				continue
 			}
 			jp.segs = append(jp.segs, jpSeg{kind: "name", name: name})
 			s = rest
@@ -446,14 +479,19 @@ func decodeJSON(doc string) (any, error) {
 func (jp *jsonPath) eval(root any) (any, error) {
 	cur := []any{root}
 	for _, seg := range jp.segs {
+		if seg.kind == "func" {
+			v, err := jpFunc(seg.name, cur, seg.definite)
+			if err != nil {
+				return nil, err
+			}
+			cur = []any{v}
+			continue
+		}
 		var next []any
 		for _, v := range cur {
 			next = append(next, seg.apply(v, root)...)
 		}
 		cur = next
-	}
-	if jp.fn != "" {
-		return jpFunc(jp.fn, cur, jp.definite)
 	}
 	if jp.definite {
 		if len(cur) == 0 {
@@ -520,11 +558,7 @@ func (seg jpSeg) apply(v, root any) []any {
 		var out []any
 		var walk func(x any)
 		walk = func(x any) {
-			if m, ok := x.(map[string]any); ok {
-				if y, ok := m[seg.name]; ok {
-					out = append(out, y)
-				}
-			}
+			out = append(out, seg.sub.apply(x, root)...)
 			for _, c := range jpChildren(x) {
 				walk(c)
 			}

@@ -119,8 +119,16 @@ type Each func(key string) [][]Sample
 
 // ParseExpression parses a trigger expression. Macros stay as they are
 // until evaluation.
-func ParseExpression(s string) (*Expr, error) {
-	p := &parser{src: s}
+func ParseExpression(s string) (*Expr, error) { return parseExpression(s, false) }
+
+// ParsePrototypeExpression parses the expression of a trigger prototype.
+// There an LLD macro may stand where a value goes, as in
+// last(/host/key[{#NAME}])>{#THRESHOLD}: discovery fills it in before the
+// trigger is made, so here it only has to be in a place where a value fits.
+func ParsePrototypeExpression(s string) (*Expr, error) { return parseExpression(s, true) }
+
+func parseExpression(s string, prototype bool) (*Expr, error) {
+	p := &parser{src: s, prototype: prototype}
 	p.next()
 	n, err := p.parseOr()
 	if err != nil {
@@ -248,6 +256,8 @@ type parser struct {
 	// inArgs is true while reading the arguments of a function: a / then
 	// starts an item reference.
 	inArgs int
+	// prototype allows an LLD macro where a value goes.
+	prototype bool
 }
 
 func (p *parser) errorf(format string, a ...any) error {
@@ -575,6 +585,9 @@ func (p *parser) parsePrimary() (node, error) {
 		p.next()
 		m := macroRe.FindStringSubmatch(t.text)
 		if m == nil {
+			if p.prototype && lldMacro.FindString(t.text) == t.text {
+				return &constNode{unknownValue()}, p.firstErr(nil)
+			}
 			return nil, p.errorf("onbekende macro %s", t.text)
 		}
 		return &macroNode{name: "{$" + m[1] + "}", context: m[2]}, p.firstErr(nil)
@@ -1155,6 +1168,16 @@ func ValidateExpression(s string) error {
 		return nil
 	}
 	_, err := ParseExpression(s)
+	return err
+}
+
+// validatePrototypeExpression is ValidateExpression for a trigger
+// prototype (ParsePrototypeExpression).
+func validatePrototypeExpression(s string) error {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	_, err := ParsePrototypeExpression(s)
 	return err
 }
 

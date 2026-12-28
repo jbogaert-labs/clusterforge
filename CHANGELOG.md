@@ -10,9 +10,18 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
+### Changed
+
+- **Monitoring: the import report says what will not be measured.** The report of a template import has a second list, *parts imported but not measured*, with the reason per line: a key the ClusterForge agent does not know, a script item, a log item, an HTTP item that signs in, and every item made from one of these. The line *ClusterForge can measure n of m items itself* no longer counts them. `POST /api/v1/monitor/import` returns the list per template as `unread`. See `docs/monitoring-templates.md`.
+
 ### Fixed
 
+- **Monitoring: trigger prototypes under an item prototype are imported.** A Zabbix export lists most trigger prototypes under the item prototype they belong to. The import only read those of the discovery rule itself, so the others disappeared without a line in the report. They now come over with their dependencies, and a prototype may use an LLD macro where a value goes, such as `last(/T/k[{#N}])>{#LIMIT}`.
+- **Monitoring: more JSONPath forms.** `$.['name']`, `$.list.[?(...)]`, `$..['name']`, `$..[?(...)]`, `$..*` and a function in the middle of a path, such as `$.data.first().used`, were refused, and with them the item or the discovery rule that used them.
+- **Monitoring: one prototype no longer takes its discovery rule along.** A prototype that cannot be read is left out with its reason and the rule keeps the others. Preprocessing is now checked at import: an item with a step ClusterForge does not have, with a JSONPath or a regular expression it cannot read, or with JavaScript that uses something its JavaScript lacks is left out with its reason, instead of failing at every check afterwards. A trigger of an item that is left out is named in the report as well.
+- **Monitoring: triggers with the same name in one template.** Two triggers with the same name stopped the import of the whole file, and discovered triggers with the same name overwrote each other. They now get their severity behind the name, such as `Disk space is low (Warning)`, and a dependency finds the right one by its expression.
 - **A request the browser drops is no longer a server error.** Reloading or closing a page while it loads cuts off its requests halfway. The server answered those with a 500, wrote *interne fout: context canceled* at the error level and counted them as failures of the route. A few reloads of a busy page were enough for the overview to say that API routes often give a server error, and every dropped request took one of the 200 places of the crash reporter. Such a request now ends with status 499: it stays out of the count of failing routes, out of the 5xx series of `clusterforge_http_request_duration_seconds` and out of the crash reporter, and the log only mentions it at the debug level. A real server error still counts as before. The list *What to do* is shared by everyone and kept for a few seconds, so it is now made in full even when the request that started it is dropped, also when that request is a scrape of the Prometheus metrics: it no longer logs a warning for every part it could not read, and a list with parts missing can no longer end up in the cache.
+
 
 ## [0.23.1] - 2026-12-25
 

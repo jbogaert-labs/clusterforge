@@ -71,3 +71,28 @@ func TestTranslateDrill(t *testing.T) {
 		}
 	}
 }
+
+// What the report of a template import says about a part it left out or
+// cannot measure: the reason of a step stands behind the step.
+func TestTranslateImportReport(t *testing.T) {
+	for nl, en := range map[string]string{
+		"voorbewerking stap 2: XMLPATH wordt niet ondersteund":                                                              "preprocessing step 2: XMLPATH is not supported",
+		`voorbewerking stap 1 (JSONPATH): JSONPath "x.y" moet met $ beginnen`:                                               `preprocessing step 1 (JSONPATH): JSONPath "x.y" must start with $`,
+		`voorbewerking stap 1 (REGEX): reguliere expressie "a(?<!b)c" leest ClusterForge niet`:                              `preprocessing step 1 (REGEX): ClusterForge cannot read the regular expression "a(?<!b)c"`,
+		"voorbewerking stap 3 (JAVASCRIPT): het script is geen geldige JavaScript":                                          "preprocessing step 3 (JAVASCRIPT): the script is not valid JavaScript",
+		"voorbewerking stap 3 (JAVASCRIPT): het script gebruikt HttpRequest, dat de JavaScript van ClusterForge niet heeft": "preprocessing step 3 (JAVASCRIPT): the script uses HttpRequest, which the JavaScript of ClusterForge does not have",
+		"de sleutel moet een LLD-macro bevatten":                                                                            "the key must contain an LLD macro",
+		"master-item storage.xml ontbreekt":                                                                                 "master item storage.xml is missing",
+		"item zabbix[pool,{#POOL}] niet geïmporteerd":                                                                       "item zabbix[pool,{#POOL}] not imported",
+		"het master-item storage.login wordt niet gemeten":                                                                  "the master item storage.login is not measured",
+		"het HTTP-item meldt zich aan (BASIC) en dat doet de proxy niet":                                                    "the HTTP item signs in (BASIC) and the proxy does not do that",
+		"scriptitems (JavaScript) voert ClusterForge niet uit":                                                              "ClusterForge does not run script items (JavaScript)",
+		"logitems van de Zabbix-agent leest ClusterForge niet; een logregel telt wel regels in opgeslagen logs":             "ClusterForge does not read log items of the Zabbix agent; a log rule does count lines in stored logs",
+		"de ClusterForge-agent kent deze sleutel niet; hij werkt alleen op een node met een UserParameter ervoor":           "the ClusterForge agent does not know this key; it only works on a node with a UserParameter for it",
+		"wat ClusterForge niet zelf kan meten blijft zonder waarde; de lijst zegt waarom":                                   "what ClusterForge cannot measure itself stays without a value; the list says why",
+	} {
+		if got := Translate("en", nl); got != en {
+			t.Errorf("%q\n got %q\nwant %q", nl, got, en)
+		}
+	}
+}

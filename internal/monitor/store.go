@@ -57,6 +57,8 @@ type Service struct {
 	cancelHeartbeat func(ctx context.Context, seq string) error
 	// busHealthy says whether the NATS of this server works (selfmon.go).
 	busHealthy func() bool
+	// version is the version of this server (selfmon.go).
+	version string
 	// The outside watch (watch.go).
 	watchAsk      WatchAgentFunc
 	watchMessages WatchMessagesFunc

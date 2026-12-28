@@ -26,6 +26,7 @@ func init() {
 	nativeItems["system.cpu.switches"] = itemProcStat("ctxt")
 	nativeItems["system.users.num"] = itemUsersNum
 	nativeItems["system.sw.packages.get"] = itemPackagesGet
+	nativeItems["cf.packages.installed"] = itemPackagesInstalled
 	nativeItems["vfs.file.cksum"] = itemFileCksum
 }
 
@@ -110,19 +111,51 @@ func itemPackagesGet(_ context.Context, r *itemReader, p []string) (string, erro
 			return "", err
 		}
 	}
-	f, err := os.Open(r.path("/var/lib/dpkg/status"))
+	out := []pkg{}
+	err := dpkgInstalled(r, func(x pkg) {
+		if re == nil || re.MatchString(x.Name) {
+			out = append(out, x)
+		}
+	})
 	if errors.Is(err, os.ErrNotExist) {
 		return "[]", nil
 	}
 	if err != nil {
 		return "", err
 	}
+	b, err := json.Marshal(out)
+	return string(b), err
+}
+
+// itemPackagesInstalled counts the installed dpkg packages:
+// cf.packages.installed. A rule on it says when software was added to the
+// node or removed from it. The list itself is system.sw.packages.get,
+// which is a large document to ask every hour only to count it. On a node
+// without dpkg the item does not apply.
+func itemPackagesInstalled(_ context.Context, r *itemReader, _ []string) (string, error) {
+	n := 0
+	err := dpkgInstalled(r, func(pkg) { n++ })
+	if errors.Is(err, os.ErrNotExist) {
+		return "", itemNotApplicable("geen dpkg op deze node")
+	}
+	if err != nil {
+		return "", err
+	}
+	return strconv.Itoa(n), nil
+}
+
+// dpkgInstalled reads the status file of dpkg and gives every installed
+// package to each. Without dpkg the error is os.ErrNotExist.
+func dpkgInstalled(r *itemReader, each func(pkg)) error {
+	f, err := os.Open(r.path("/var/lib/dpkg/status"))
+	if err != nil {
+		return err
+	}
 	defer func() { _ = f.Close() }()
-	out := []pkg{}
 	cur, installed := pkg{Manager: "dpkg"}, false
 	flush := func() {
-		if installed && cur.Name != "" && (re == nil || re.MatchString(cur.Name)) {
-			out = append(out, cur)
+		if installed && cur.Name != "" {
+			each(cur)
 		}
 		cur, installed = pkg{Manager: "dpkg"}, false
 	}
@@ -153,11 +186,7 @@ func itemPackagesGet(_ context.Context, r *itemReader, p []string) (string, erro
 		}
 	}
 	flush()
-	if err := sc.Err(); err != nil {
-		return "", err
-	}
-	b, err := json.Marshal(out)
-	return string(b), err
+	return sc.Err()
 }
 
 // itemFileCksum gives the POSIX cksum (CRC) of a file, or its sha256 in

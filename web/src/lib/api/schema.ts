@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether the server, its database and the monitoring work; what the outside watch reads */
+        /** Whether the server, its database, NATS and the monitoring work; what the outside watch reads */
         get: operations["getMonitoringHealth"];
         put?: never;
         post?: never;
@@ -26661,10 +26661,10 @@ export interface components {
         };
         MonitoringHealth: {
             /**
-             * @description ok; stalled: no round for some minutes; off: the plugin is off; error: the database does not answer
+             * @description ok; off: the plugin is off. Otherwise what does not work, the cause before what follows from it: database: the server does not reach its database; read_only: the database takes no changes; nats: the NATS server does not run or the server is not connected to it, so no agent reaches the server; write_failed: a write to the database fails, tried at most once per half minute; stalled: no monitoring round for some minutes; error: the state could not be read
              * @enum {string}
              */
-            monitoring: "ok" | "stalled" | "off" | "error";
+            monitoring: "ok" | "off" | "database" | "read_only" | "nats" | "write_failed" | "stalled" | "error";
         };
         MonWatchSettings: {
             /** @description Minutes without a good answer before the alarm (2-60) */
@@ -29119,7 +29119,7 @@ export interface operations {
                     "application/json": components["schemas"]["MonitoringHealth"];
                 };
             };
-            /** @description The database does not answer, or no monitoring round ran for some minutes */
+            /** @description Something does not work; monitoring says what */
             503: {
                 headers: {
                     [name: string]: unknown;

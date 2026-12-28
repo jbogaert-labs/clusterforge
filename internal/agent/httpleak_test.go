@@ -94,7 +94,7 @@ func TestHTTPCallsLeaveNoConnections(t *testing.T) {
 		}
 		if https {
 			calls["watchProbe"] = func(ctx context.Context) error {
-				(&Agent{Config: pinned}).watchProbe(ctx)
+				(&Agent{Config: pinned}).watchProbe(ctx, nil)
 				return nil
 			}
 			calls["testServer"] = func(ctx context.Context) error { return (&Agent{}).testServer(ctx, *pinned) }

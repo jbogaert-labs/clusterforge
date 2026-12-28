@@ -52,6 +52,13 @@ func TestWatchMessages(t *testing.T) {
 	if err := json.Unmarshal([]byte(cfg.Up[1].Body), &m); err != nil || m["at"] != protocol.WatchVarAt || m["resolved"] != true {
 		t.Fatalf("webhook: %v %v", m, err)
 	}
+	// Every reason a watching node can give has its words.
+	for _, r := range []string{protocol.WatchUnreachable, protocol.WatchHTTPError, protocol.WatchStalled,
+		protocol.WatchDatabase, protocol.WatchReadOnly, protocol.WatchNATS, protocol.WatchWriteFailed} {
+		if cfg.Reasons[r] == "" {
+			t.Errorf("no text for the reason %s", r)
+		}
+	}
 	again, _, err := s.WatchMessages(ctx, nil)
 	if err != nil || again.Hash() != cfg.Hash() {
 		t.Fatalf("not the same twice: %v", err)

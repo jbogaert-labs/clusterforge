@@ -12224,7 +12224,7 @@
 "Hoe lang de vorige monitoringronde duurde, in seconden (een ronde start elke 10 s)": "How long the previous monitoring round took, in seconds (a round starts every 10 s)",
 "ntfy antwoordde %d": "ntfy answered %d",
 "ClusterForge zelfbewaking": "ClusterForge self-monitoring",
-"De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, hoe lang een ronde duurt en welke hosts geen template hebben. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan melden de nodes die de wacht houden en de dead man's switch op ntfy dat.": "The monitoring watches itself: the proxy, the NATS backlog and the disk of VictoriaMetrics and VictoriaLogs on every ClusterForge node, how long a round takes and which hosts have no template. Link to the nodes of ClusterForge itself. When the whole monitoring stops, the nodes that keep watch and the dead man's switch on ntfy report it.",
+"De monitoring bewaakt zichzelf: de proxy, de achterstand in NATS en de schijf van VictoriaMetrics en VictoriaLogs op elke ClusterForge-node, of NATS zelf werkt, hoe lang een ronde duurt en welke hosts geen template hebben. Koppel aan de nodes van ClusterForge zelf. Staat de hele monitoring stil, dan melden de nodes die de wacht houden en de dead man's switch op ntfy dat.": "The monitoring watches itself: the proxy, the NATS backlog and the disk of VictoriaMetrics and VictoriaLogs on every ClusterForge node, whether NATS itself works, how long a round takes and which hosts have no template. Link to the nodes of ClusterForge itself. When the whole monitoring stops, the nodes that keep watch and the dead man's switch on ntfy report it.",
 "De proxy krijgt meer controles en logregels dan hij kan verwerken.": "The proxy gets more checks and log lines than it can handle.",
 "Firewall-logs en bewaarde logs stoppen als de schijf vol is.": "Firewall logs and stored logs stop when the disk is full.",
 "Metingen en grafieken stoppen als de schijf vol is.": "Measurements and graphs stop when the disk is full.",
@@ -14601,5 +14601,13 @@
 "scriptitems (JavaScript) voert ClusterForge niet uit": "ClusterForge does not run script items (JavaScript)",
 "logitems van de Zabbix-agent leest ClusterForge niet; een logregel telt wel regels in opgeslagen logs": "ClusterForge does not read log items of the Zabbix agent; a log rule does count lines in stored logs",
 "het HTTP-item meldt zich aan (%s) en dat doet de proxy niet": "the HTTP item signs in (%s) and the proxy does not do that",
-"het master-item %s wordt niet gemeten": "the master item %s is not measured"
+"het master-item %s wordt niet gemeten": "the master item %s is not measured",
+"de server bereikt zijn database niet": "the server cannot reach its database",
+"de database neemt geen wijzigingen aan (alleen-lezen)": "the database takes no changes (read-only)",
+"NATS werkt niet, dus de agents bereiken de server niet": "NATS does not work, so the agents cannot reach the server",
+"schrijven naar de database mislukt": "writing to the database fails",
+"NATS van ClusterForge werkt niet": "NATS of ClusterForge does not work",
+"De ingebouwde NATS-server draait niet of ClusterForge is er zelf niet mee verbonden. Agents en proxies bereiken de server niet: wat een agent meet komt niet binnen, taken op de nodes lopen niet en elke node lijkt offline, terwijl de webinterface gewoon werkt. Het logboek van de server zegt waarom, zoals een bezette poort 4222 of een certificaat dat niet klopt; een herstart van de server start NATS opnieuw.": "The built-in NATS server does not run, or ClusterForge itself is not connected to it. Agents and proxies cannot reach the server: what an agent measures does not come in, tasks on the nodes do not run and every node looks offline, while the web interface works as usual. The log of the server says why, such as port 4222 in use or a certificate that is not right; a restart of the server starts NATS again.",
+"1 als NATS van ClusterForge niet werkt: de ingebouwde NATS-server draait niet of de server is er zelf niet mee verbonden, zodat agents en proxies de server niet bereiken. Anders 0. In een cluster telt alleen de node met de hoofd-VIP; de andere geven 0, zodat het probleem één keer verschijnt": "1 when NATS of ClusterForge does not work: the built-in NATS server does not run or the server itself is not connected to it, so agents and proxies cannot reach the server. Otherwise 0. In a cluster only the node with the main VIP counts; the others give 0, so that the problem shows once",
+"deze server zegt niet of NATS werkt": "this server does not say whether NATS works"
 }

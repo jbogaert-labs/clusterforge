@@ -546,6 +546,7 @@ func serve() error {
 	mon := monitor.NewService(pool, ev, log)
 	mon.SetSealer(sealer)
 	mon.SetConn(bus.Conn())
+	mon.SetBusHealth(bus.Healthy)
 	mon.SetEnabled(func() bool { return plg.Enabled(monitor.Plugin) })
 	mon.SetZabbixInUse(func() bool {
 		_, _, configured := zbm.Current()

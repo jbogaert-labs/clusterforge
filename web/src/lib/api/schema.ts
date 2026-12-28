@@ -27888,10 +27888,13 @@ export interface components {
             valuemaps: number;
             /** @description Discovery rules imported with their prototypes */
             discovery_rules: number;
+            /** @description What was left out of the template */
             skipped: components["schemas"]["MonImportSkip"][];
-            /** @description Items the monitoring proxy can read today */
+            /** @description Items of the template that ClusterForge can measure itself */
             readable_now: number;
             readable_hint?: string;
+            /** @description Items, item prototypes and discovery rules that were imported but that ClusterForge has no way to measure itself, with the reason. They stay without a value. */
+            unread: components["schemas"]["MonImportSkip"][];
         };
         MonImportSkip: {
             /** @enum {string} */

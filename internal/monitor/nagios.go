@@ -121,7 +121,7 @@ func planNagios(cfg *nagConfig) nagPlan {
 			return p
 		}
 		plan.templates = append(plan.templates, plannedTemplate{
-			report: TemplateReport{Name: name, Skipped: []SkipEntry{}},
+			report: TemplateReport{Name: name, Skipped: []SkipEntry{}, Unread: []SkipEntry{}},
 			input:  TemplateInput{Name: name, Description: desc, Macros: []Macro{}, ValueMaps: []ValueMap{}, Tags: []Tag{{Tag: "source", Value: "nagios"}}, Linked: []string{}},
 			source: "nagios", version: "1",
 		})

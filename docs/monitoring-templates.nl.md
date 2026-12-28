@@ -63,6 +63,17 @@ De gewone oorzaken zijn een agent die te oud is voor het item, een dienst of een
 
 In een cluster van ClusterForge-nodes meldt alleen de node met de hoofd-VIP dit, zodat het probleem één keer verschijnt.
 
+## Een template importeren
+
+Op *Monitoring* leest **Template importeren** een Zabbix-export (YAML of JSON), een pakket dat ClusterForge meelevert of een Nagios-configuratie. **Controleren** toont per template wat meekomt; er wordt niets opgeslagen tot **Importeren**.
+
+Het verslag van een template heeft twee lijsten, en elke regel geeft de reden:
+
+- **Onderdelen niet meegenomen** is wat ClusterForge niet kan lezen. Een item blijft achter als een van zijn voorbewerkingsstappen een soort is die ClusterForge niet heeft, een JSONPath of een reguliere expressie bevat die het niet kan lezen, of JavaScript draait dat iets gebruikt wat zijn JavaScript niet heeft, zoals `HttpRequest`. Elk item dat van dat item gemaakt wordt en elke trigger die het nodig heeft, gaat mee. Een prototype dat niet te lezen is, blijft alleen zelf achter: zijn ontdekkingsregel houdt de andere.
+- **Onderdelen geïmporteerd maar niet gemeten** is wat zonder waarde in de template blijft staan: een sleutel die de ClusterForge-agent niet kent (hij krijgt alleen een waarde op een node met een `UserParameter` ervoor), een scriptitem, een logitem, een HTTP-item dat zich aanmeldt, en elk item dat van een van deze gemaakt wordt. Een trigger op zo'n item meldt nooit.
+
+Triggerprototypes die een export onder een itemprototype zet, komen mee, samen met hun afhankelijkheden. Twee triggers met dezelfde naam in één template krijgen hun ernst achter de naam, zoals `Disk space is low (Warning)`.
+
 ## API
 
 | Aanroep | Doet |

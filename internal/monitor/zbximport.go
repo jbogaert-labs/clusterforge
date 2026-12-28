@@ -128,7 +128,14 @@ type zbxItem struct {
 	// TriggerPrototypes is where an item prototype keeps its triggers; an
 	// export only puts a prototype that reads several items at the rule.
 	TriggerPrototypes []zbxTrigger `yaml:"trigger_prototypes"`
-	// Kept for the item types that need them.
+	zbxRequest        `yaml:",inline"`
+	// InventoryLink fills an inventory field with the item's last value.
+	InventoryLink string `yaml:"inventory_link"`
+}
+
+// zbxRequest is how an item or a discovery rule reaches what it reads: the
+// fields of the export that become its parameters.
+type zbxRequest struct {
 	URL        string `yaml:"url"`
 	SNMPOID    string `yaml:"snmp_oid"`
 	Params     string `yaml:"params"`
@@ -140,23 +147,70 @@ type zbxItem struct {
 	// HTTP agent items.
 	RequestMethod string    `yaml:"request_method"`
 	Posts         string    `yaml:"posts"`
+	PostType      string    `yaml:"post_type"`
 	Headers       []zbxPair `yaml:"headers"`
 	QueryFields   []zbxPair `yaml:"query_fields"`
-	StatusCodes   string    `yaml:"status_codes"`
+	// StatusCodes is nil for an item that takes the 200 of Zabbix and
+	// empty for one that takes any answer.
+	StatusCodes     *string `yaml:"status_codes"`
+	FollowRedirects string  `yaml:"follow_redirects"`
+	RetrieveMode    string  `yaml:"retrieve_mode"`
+	OutputFormat    string  `yaml:"output_format"`
+	HTTPProxy       string  `yaml:"http_proxy"`
+	// AuthType is how an HTTP item logs in: NONE, BASIC, NTLM, KERBEROS or
+	// DIGEST.
+	AuthType string `yaml:"authtype"`
+	// Zabbix checks the certificate of the server of an HTTP item only
+	// where the item asks for it.
+	VerifyPeer string `yaml:"verify_peer"`
+	VerifyHost string `yaml:"verify_host"`
+	// SSLCertFile names a client certificate in a folder of the Zabbix
+	// server.
+	SSLCertFile string `yaml:"ssl_cert_file"`
 	// JMXEndpoint is the JMX service URL of a JMX item.
 	JMXEndpoint string `yaml:"jmx_endpoint"`
 	// IPMISensor is the sensor an IPMI item reads.
 	IPMISensor string `yaml:"ipmi_sensor"`
-	// SSH, Telnet and database items log in with these.
+	// SSH, Telnet, database, JMX, VMware and HTTP items log in with these.
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
-	// AuthType is how an HTTP item logs in: NONE, BASIC, NTLM, KERBEROS or
-	// DIGEST.
-	AuthType string `yaml:"authtype"`
-	// InventoryLink fills an inventory field with the item's last value.
-	InventoryLink   string `yaml:"inventory_link"`
-	FollowRedirects string `yaml:"follow_redirects"`
-	RetrieveMode    string `yaml:"retrieve_mode"`
+}
+
+// params gives the parameters of an item or a discovery rule of type typ.
+func (r zbxRequest) params(typ string) map[string]any {
+	params := zbxParams(r.URL, r.SNMPOID, r.Params, r.Timeout)
+	for _, pr := range r.Parameters {
+		params["param."+pr.Name] = pr.Value
+	}
+	for k, v := range map[string]string{"jmx_endpoint": r.JMXEndpoint, "ipmi_sensor": r.IPMISensor, "username": r.Username, "password": r.Password,
+		"request_method": r.RequestMethod, "posts": r.Posts, "post_type": r.PostType, "follow_redirects": r.FollowRedirects,
+		"retrieve_mode": r.RetrieveMode, "output_format": r.OutputFormat, "http_proxy": r.HTTPProxy, "authtype": r.AuthType,
+		"ssl_cert_file": r.SSLCertFile} {
+		if v != "" {
+			params[k] = v
+		}
+	}
+	if r.StatusCodes != nil {
+		params["status_codes"] = *r.StatusCodes
+	}
+	if len(r.Headers) > 0 {
+		params["headers"] = pairList(r.Headers)
+	}
+	if len(r.QueryFields) > 0 {
+		params["query_fields"] = pairList(r.QueryFields)
+	}
+	if typ == "http" {
+		params["verify_peer"], params["verify_host"] = zbxYesNo(r.VerifyPeer), zbxYesNo(r.VerifyHost)
+	}
+	return params
+}
+
+// zbxYesNo writes a choice the export leaves out when it is no.
+func zbxYesNo(v string) string {
+	if strings.EqualFold(v, "YES") {
+		return "YES"
+	}
+	return "NO"
 }
 
 type zbxStep struct {
@@ -185,10 +239,19 @@ type zbxHTTPTest struct {
 	Delay     string    `yaml:"delay"`
 	Attempts  string    `yaml:"attempts"`
 	Status    string    `yaml:"status"`
+	Agent     string    `yaml:"agent"`
 	Variables []zbxPair `yaml:"variables"`
 	Headers   []zbxPair `yaml:"headers"`
 	Tags      []Tag     `yaml:"tags"`
-	Steps     []struct {
+	// How the scenario signs in and reaches its site, for every step.
+	Authentication string `yaml:"authentication"`
+	HTTPUser       string `yaml:"http_user"`
+	HTTPPassword   string `yaml:"http_password"`
+	HTTPProxy      string `yaml:"http_proxy"`
+	VerifyPeer     string `yaml:"verify_peer"`
+	VerifyHost     string `yaml:"verify_host"`
+	SSLCertFile    string `yaml:"ssl_cert_file"`
+	Steps          []struct {
 		Name            string    `yaml:"name"`
 		URL             string    `yaml:"url"`
 		QueryFields     []zbxPair `yaml:"query_fields"`
@@ -232,10 +295,7 @@ type zbxRule struct {
 	GraphPrototypes   []yaml.Node   `yaml:"graph_prototypes"`
 	HostPrototypes    []yaml.Node   `yaml:"host_prototypes"`
 	Overrides         []zbxOverride `yaml:"overrides"`
-	URL               string        `yaml:"url"`
-	SNMPOID           string        `yaml:"snmp_oid"`
-	Params            string        `yaml:"params"`
-	Timeout           string        `yaml:"timeout"`
+	zbxRequest        `yaml:",inline"`
 }
 
 type zbxTrigger struct {
@@ -493,24 +553,9 @@ func zbxItemInput(it zbxItem) (ItemInput, error) {
 		in.ValueMap = it.ValueMap.Name
 	}
 	in.Preprocessing = zbxSteps(it.Preprocessing)
-	params := zbxParams(it.URL, it.SNMPOID, it.Params, it.Timeout)
-	for _, pr := range it.Parameters {
-		params["param."+pr.Name] = pr.Value
-	}
-	for k, v := range map[string]string{"jmx_endpoint": it.JMXEndpoint, "ipmi_sensor": it.IPMISensor, "username": it.Username, "password": it.Password, "request_method": it.RequestMethod, "posts": it.Posts, "status_codes": it.StatusCodes,
-		"follow_redirects": it.FollowRedirects, "retrieve_mode": it.RetrieveMode, "authtype": it.AuthType} {
-		if v != "" {
-			params[k] = v
-		}
-	}
+	params := it.params(typ)
 	if l := strings.ToLower(it.InventoryLink); l != "" && l != "none" {
 		params["inventory_link"] = l
-	}
-	if len(it.Headers) > 0 {
-		params["headers"] = pairList(it.Headers)
-	}
-	if len(it.QueryFields) > 0 {
-		params["query_fields"] = pairList(it.QueryFields)
 	}
 	if len(params) > 0 {
 		in.Params = params
@@ -552,22 +597,37 @@ func zbxScenarioInput(ht zbxHTTPTest) (ItemInput, []string, error) {
 		case string:
 			m["posts"] = p
 		case []any:
-			// Form fields: name=value&...
-			var parts []string
+			// The fields of a form. The proxy encodes them once the
+			// variables of the scenario are filled in.
+			fields := []any{}
 			for _, e := range p {
 				if f, ok := e.(map[string]any); ok {
-					parts = append(parts, fmt.Sprint(f["name"])+"="+fmt.Sprint(f["value"]))
+					fields = append(fields, map[string]any{"name": fmt.Sprint(f["name"]), "value": fmt.Sprint(f["value"])})
 				}
 			}
-			m["posts"] = strings.Join(parts, "&")
+			m["post_fields"] = fields
 		}
 		steps = append(steps, m)
 		names = append(names, st.Name)
 	}
+	headers := ht.Headers
+	// The name the scenario gives itself, unless a header already does.
+	if ht.Agent != "" && !slices.ContainsFunc(headers, func(h zbxPair) bool { return strings.EqualFold(h.Name, "User-Agent") }) {
+		headers = append(slices.Clone(headers), zbxPair{Name: "User-Agent", Value: ht.Agent})
+	}
+	// How the scenario signs in stands next to it under the names of an
+	// HTTP agent item, where a password is kept as one.
+	params := map[string]any{"scenario": map[string]any{"steps": steps, "attempts": ht.Attempts,
+		"variables": pairList(ht.Variables), "headers": pairList(headers)},
+		"verify_peer": zbxYesNo(ht.VerifyPeer), "verify_host": zbxYesNo(ht.VerifyHost)}
+	for k, v := range map[string]string{"authtype": ht.Authentication, "username": ht.HTTPUser, "password": ht.HTTPPassword,
+		"http_proxy": ht.HTTPProxy, "ssl_cert_file": ht.SSLCertFile} {
+		if v != "" {
+			params[k] = v
+		}
+	}
 	in := ItemInput{Key: ScenarioKeyName + "[" + keyParam(ht.Name) + "]", Name: "Web scenario: " + ht.Name, Type: "http",
-		ValueType: "text", Delay: ht.Delay, Tags: ht.Tags,
-		Params: map[string]any{"scenario": map[string]any{"steps": steps, "attempts": ht.Attempts,
-			"variables": pairList(ht.Variables), "headers": pairList(ht.Headers)}}}
+		ValueType: "text", Delay: ht.Delay, Tags: ht.Tags, Params: params}
 	if in.Delay == "" {
 		in.Delay = "1m"
 	}
@@ -760,7 +820,7 @@ func zbxRuleInput(r zbxRule, template string, templateKeys map[string]bool, temp
 		return DiscoveryRuleInput{}, nil, fmt.Errorf("regeltype %s niet ondersteund", r.Type)
 	}
 	in := DiscoveryRuleInput{Key: r.Key, Name: r.Name, Type: typ, Delay: r.Delay, Lifetime: r.Lifetime, Description: r.Description,
-		Params: zbxParams(r.URL, r.SNMPOID, r.Params, r.Timeout)}
+		Params: r.params(typ)}
 	if r.Master != nil {
 		in.MasterKey = r.Master.Key
 	}

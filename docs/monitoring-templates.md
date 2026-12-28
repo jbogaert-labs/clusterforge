@@ -110,9 +110,28 @@ On *Monitoring*, **Import template** reads a Zabbix export (YAML or JSON), a pac
 The report of a template has two lists, and each line gives its reason:
 
 - **Parts left out** is what ClusterForge cannot read. An item is left out when one of its preprocessing steps is a kind ClusterForge does not have, holds a JSONPath or a regular expression it cannot read, or runs JavaScript that uses something its JavaScript lacks, such as `HttpRequest`. Every item made from that item and every trigger that needs it goes with it. A prototype that cannot be read is left out on its own: its discovery rule keeps the others.
-- **Parts imported but not measured** is what stays in the template without a value: a key the ClusterForge agent does not know (it only gets a value on a node that has a `UserParameter` for it), a script item, a log item, an HTTP item that signs in, and every item made from one of these. A trigger on such an item never alerts.
+- **Parts imported but not measured** is what stays in the template without a value: a key the ClusterForge agent does not know (it only gets a value on a node that has a `UserParameter` for it), a script item, a log item, an HTTP item that signs in with Kerberos or with a client certificate, and every item made from one of these. A trigger on such an item never alerts.
 
 Trigger prototypes that an export lists under an item prototype come over together with their dependencies. Two triggers with the same name in one template get their severity behind the name, such as `Disk space is low (Warning)`.
+
+### HTTP items and web scenarios
+
+A monitoring proxy asks the address of an HTTP item, of a discovery rule of that type and of every step of a web scenario. What the export says about the request comes over as parameters of the item, under the names of the export:
+
+| Parameter | Meaning |
+| --- | --- |
+| `url`, `request_method`, `headers`, `query_fields` | The request. A step of a scenario posts when it has a body |
+| `posts`, `post_type` | The body. It goes out with the `Content-Type` of the item; without that header with `application/json` or `application/xml` when `post_type` is `JSON` or `XML` or the body starts like one, else as a form. A step of a scenario with form fields (`post_fields`) encodes each field after the variables of the scenario are filled in |
+| `status_codes` | The answers that count, such as `200,301-399`. Without the parameter that is 200, with an empty one any answer |
+| `retrieve_mode`, `output_format` | `BODY`, `HEADERS` or `BOTH`. With `output_format` `JSON` the value is `{"header": {…}, "body": …}`, the body as JSON when the answer says it is JSON |
+| `authtype`, `username`, `password` | Signs in with `BASIC`, `DIGEST` or `NTLM` (version 2; `DOMAIN\user` names the domain). The credentials go to the server of the item only, not to the target of a redirect to another server. The password is kept as a secret |
+| `http_proxy` | `[scheme://][user[:password]@]host[:port]` with `http`, `https`, `socks5` or `socks5h`; `http` without a scheme and port 1080 without a port, as curl reads it. A password in the address has to come from a macro, which can be secret: `user:{$PROXY.PASSWORD}@proxy:3128`. Without the parameter the request follows the environment of the monitoring proxy |
+| `verify_peer`, `verify_host` | `NO` leaves out the check that the certificate comes from an authority the monitoring proxy trusts, or that it is for the name in the address |
+| `follow_redirects`, `timeout` | `NO` stops at the first answer; the time one request may take |
+
+Zabbix checks the certificate of the server only where the item asks for it. An imported item or scenario therefore gets `verify_peer` and `verify_host` `NO` unless its export says `YES`; an item made in ClusterForge checks both unless it says `NO`.
+
+The requests of one check share their cookies: a redirect and the next step of a scenario send back what the site set, so a scenario can sign in on a form and open a page behind it. For a scenario the sign-in, the proxy and the checks of the certificate stand next to the scenario and hold for every step.
 
 ## API
 

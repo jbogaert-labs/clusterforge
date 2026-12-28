@@ -2,6 +2,7 @@ package monproxy
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net"
@@ -182,5 +183,23 @@ func TestProxyWrongToken(t *testing.T) {
 	}
 	if err := tryConnect(fmt.Sprintf("tls://127.0.0.1:%d", bus.Port()), "wrong", conf); err == nil {
 		t.Fatal("wrong token accepted")
+	}
+}
+
+// An answer too large for one message of the bus goes back as an error.
+func TestReplyTooLarge(t *testing.T) {
+	var res monitor.CheckResult
+	small := monitor.CheckResult{Value: strings.Repeat("a", 1000), Proxy: "p1", TookMS: 12}
+	if err := json.Unmarshal(reply(small), &res); err != nil || res != small {
+		t.Fatalf("small answer: %+v %v", res, err)
+	}
+	// Quotes double in JSON: half the limit of them does not fit.
+	large := monitor.CheckResult{Value: strings.Repeat(`"`, maxReply/2), Proxy: "p1", TookMS: 12}
+	data := reply(large)
+	if err := json.Unmarshal(data, &res); err != nil || len(data) > maxReply {
+		t.Fatalf("large answer: %d bytes, %v", len(data), err)
+	}
+	if res.Value != "" || res.Error != "het antwoord is te groot om door te sturen: meer dan 1 MiB" || res.Proxy != "p1" || res.TookMS != 12 {
+		t.Fatalf("large answer: %+v", res)
 	}
 }

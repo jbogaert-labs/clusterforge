@@ -34,7 +34,7 @@ const storageExport = `zabbix_export:
           type: HTTP_AGENT
           key: storage.login
           url: 'http://{HOST.CONN}/login'
-          authtype: BASIC
+          authtype: KERBEROS
           username: '{$USER}'
           password: '{$PASS}'
           value_type: TEXT
@@ -268,7 +268,7 @@ func TestImportPrototypes(t *testing.T) {
 	// Imported, and listed as not measured.
 	unread := skipReasons(p.report.Unread)
 	for name, part := range map[string]string{
-		"item storage.login":                   "BASIC",
+		"item storage.login":                   "KERBEROS",
 		"item storage.session":                 "storage.login",
 		"item storage.script":                  "JavaScript",
 		"item log[/var/log/syslog,error]":      "logregel",

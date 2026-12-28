@@ -109,7 +109,7 @@ func (a *Agent) watchTick(ctx context.Context, now time.Time) {
 	if cfg == nil {
 		return
 	}
-	reason := a.watchProbe(ctx)
+	reason := a.watchProbe(ctx, cfg)
 	if ctx.Err() != nil {
 		return
 	}
@@ -186,7 +186,10 @@ func (a *Agent) watchTick(ctx context.Context, now time.Time) {
 }
 
 // watchProbe asks ClusterForge how it is; "" is good, otherwise a reason.
-func (a *Agent) watchProbe(ctx context.Context) string {
+// A server that answers but does not work says why (read-only, NATS down):
+// that is the reason when the configuration has a text for it, so a newer
+// server can name states this agent has never heard of.
+func (a *Agent) watchProbe(ctx context.Context, cfg *protocol.WatchConfig) string {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(a.Config.ServerURL, "/")+protocol.WatchPath, nil)
 	if err != nil {
 		return protocol.WatchUnreachable
@@ -203,8 +206,10 @@ func (a *Agent) watchProbe(ctx context.Context) string {
 	switch {
 	case resp.StatusCode == http.StatusOK:
 		return ""
-	case body.Monitoring == protocol.WatchStalled:
-		return protocol.WatchStalled
+	case body.Monitoring == protocol.WatchUnreachable:
+		// The server answered: not reaching it is never its own state.
+	case body.Monitoring == protocol.WatchStalled, cfg != nil && cfg.Reasons[body.Monitoring] != "":
+		return body.Monitoring
 	}
 	return protocol.WatchHTTPError
 }
@@ -346,7 +351,7 @@ func (a *Agent) watchTest(req protocol.WatchRequest) protocol.WatchResponse {
 		ctx, cancel = context.WithDeadline(context.Background(), req.Deadline.Add(-time.Second))
 	}
 	defer cancel()
-	reason := a.watchProbe(ctx)
+	reason := a.watchProbe(ctx, cfg)
 	w.mu.Lock()
 	if w.f.Hash == hash {
 		w.checkedAt, w.ok, w.reason = time.Now(), reason == "", reason

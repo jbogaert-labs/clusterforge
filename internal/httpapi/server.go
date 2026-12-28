@@ -111,6 +111,13 @@ import (
 type Server struct {
 	cfg config.Config
 	ro  *store.ReadOnlyMonitor
+	// writeProbe is the last write test of the health of the monitoring
+	// (monitor_watch.go).
+	writeProbe struct {
+		mu    sync.Mutex
+		at    time.Time
+		state string
+	}
 	// attnCache en attnTTL: korte cache voor "Wat moet ik doen" (backlog 9).
 	attnCache    attnCache
 	attnTTL      time.Duration

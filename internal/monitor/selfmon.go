@@ -39,6 +39,11 @@ func (s *Service) SetHeartbeat(f HeartbeatFunc, cancel func(ctx context.Context,
 	s.heartbeat, s.cancelHeartbeat = f, cancel
 }
 
+// SetBusHealth gives whether the NATS server of ClusterForge runs and the
+// server itself is connected to it (agentbus.Bus.Healthy), for the item
+// cf.mon.nats.down.
+func (s *Service) SetBusHealth(f func() bool) { s.busHealthy = f }
+
 // stopHeartbeat cancels the scheduled alarm: the monitoring stops on
 // purpose (plugin off, or the switch turned off).
 func (s *Service) stopHeartbeat(ctx context.Context) {
@@ -219,6 +224,28 @@ func engineRound(r *builtinRun, _ *engHost, _ []string) (string, error) {
 	return strconv.FormatFloat(d.Seconds(), 'f', 2, 64), nil
 }
 
+// natsDown says whether the NATS of ClusterForge does not work: 1, or 0
+// when it does. Without NATS no agent and no proxy reaches the server, so
+// nothing an agent measures comes in and every node looks offline, while
+// the web interface and the engine go on. The engine asks the server it
+// runs in, so the value is the same on every host: in a cluster only the
+// node with the main VIP reports it and the others give 0, so that the
+// problem shows once.
+func natsDown(r *builtinRun, h *engHost, _ []string) (string, error) {
+	if r.s.busHealthy == nil {
+		return "", notApplicable("deze server zegt niet of NATS werkt")
+	}
+	if h.nodeID != nil && h.clusterID != nil {
+		if main, err := r.holdsMain(h); err == nil && !main {
+			return "0", nil
+		}
+	}
+	if r.s.busHealthy() {
+		return "0", nil
+	}
+	return "1", nil
+}
+
 // withoutTemplate gives the hosts no template applies to, for the host that
 // reports them. In a cluster only the node with the main VIP reports, so
 // the problem shows once and not on every ClusterForge node.
@@ -254,4 +281,5 @@ func init() {
 	addBuiltin("cf.mon.proxy.stat", "cf.mon.proxy.stat[<nats_pending|checks|failures|syslog_dropped|vm_free|vm_data|vl_free|vl_data>]", g,
 		"Een teller van de monitoringproxy op deze host: wachtende NATS-berichten, controles, mislukte controles, weggegooide syslogregels, of vrije schijf en data van VictoriaMetrics en VictoriaLogs naast de proxy (bytes)", "", "unsigned", proxyStat)
 	addBuiltin("cf.mon.engine.round", "cf.mon.engine.round", g, "Hoe lang de vorige monitoringronde duurde, in seconden (een ronde start elke 10 s)", "s", "float", engineRound)
+	addBuiltin("cf.mon.nats.down", "cf.mon.nats.down", g, "1 als NATS van ClusterForge niet werkt: de ingebouwde NATS-server draait niet of de server is er zelf niet mee verbonden, zodat agents en proxies de server niet bereiken. Anders 0. In een cluster telt alleen de node met de hoofd-VIP; de andere geven 0, zodat het probleem één keer verschijnt", "", "unsigned", natsDown)
 }

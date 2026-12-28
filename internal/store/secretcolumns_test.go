@@ -72,6 +72,7 @@ var knownColumns = map[string]string{
 	"oidc_settings.client_secret":          "sealed (secrets.Box)",
 	"oidc_settings.client_secret_key":      "id of the master key",
 	"opnsense_auto.cluster_key":            "not a secret",
+	"plugin_seen.key":                      "not a secret",
 	"plugins.key":                          "not a secret",
 	"proxmox_connections.token_id":         "name, not the secret",
 	"proxmox_connections.token_secret_enc": "sealed (secrets.Box)",

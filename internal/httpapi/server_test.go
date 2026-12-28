@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/about"
+	"github.com/Jonasz1996/clusterforge/internal/bootorder"
 	"github.com/Jonasz1996/clusterforge/internal/branding"
 	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/locale"
@@ -398,7 +399,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		Config: cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
 		Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro, GitOps: git, Assistant: asst,
 		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: secs, SecUpdates: secu, Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, Capacity: capacity.NewService(pool, log), Syslog: syslogfwd.NewService(pool, audit.NewService(q), ev, log), PBS: pbsSvc, OPNsense: opnSvc, NetReqs: netreqs.NewService(pool, ev, opnSvc, nil, log), ConfigBackup: configbackup.NewService(pool, ev, bus, box, log), Publish: pub, Box: box, Version: "test",
-		Plugins: plg, Freeze: frz, AI: aiSvc, OllamaAccess: oac, ModLab: modlab.NewService(pool, ev, log, box, bus), Monitor: mon, LokaleAI: lokaleai.NewService(pool, ev, log, box, bus),
+		Plugins: plg, Freeze: frz, BootOrder: bootorder.NewService(pool, ev, log, tp, dps, pve, runner), AI: aiSvc, OllamaAccess: oac, ModLab: modlab.NewService(pool, ev, log, box, bus), Monitor: mon, LokaleAI: lokaleai.NewService(pool, ev, log, box, bus),
 		About: about.NewService(pool, ev, log, about.Build{Version: "test"}), Branding: branding.NewService(pool, ev, log), Locale: locale.NewService(pool),
 	})
 	srv := httptest.NewServer(api.Handler())

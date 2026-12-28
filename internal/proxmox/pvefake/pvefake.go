@@ -176,6 +176,12 @@ type Server struct {
 	execForbidden bool
 	execs         map[int]*execRun
 	pid           int
+	// privs are the privileges of the token, on every path; nil is a token
+	// that may do everything.
+	privs map[string]bool
+	// noPermissions plays a Proxmox that does not tell a token its
+	// privileges.
+	noPermissions bool
 }
 
 // ExecFunc speelt een programma na dat via de guest agent in VM vmid
@@ -186,6 +192,63 @@ type execRun struct {
 	done          bool
 	code          int
 	stdout, stder string
+}
+
+// SetPrivs gives the token exactly these privileges on every path, such as
+// "VM.Audit" and "VM.Config.Options". Without a call the token may do
+// everything. Only the checks a test needs are played: changing the start
+// order of a guest.
+func (s *Server) SetPrivs(privs ...string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.privs = map[string]bool{}
+	for _, p := range privs {
+		s.privs[p] = true
+	}
+}
+
+// AllowAll gives the token every privilege again.
+func (s *Server) AllowAll() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.privs = nil
+}
+
+// HidePermissions makes GET /access/permissions fail, as for a token whose
+// privileges cannot be read.
+func (s *Server) HidePermissions(hide bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.noPermissions = hide
+}
+
+// has says whether the token has a privilege; the caller holds the lock.
+func (s *Server) has(priv string) bool { return s.privs == nil || s.privs[priv] }
+
+// permissions answers GET /access/permissions?path=...: the privileges of
+// the token on that path.
+func (s *Server) permissions(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.noPermissions {
+		fail(w, http.StatusNotImplemented, "Method 'GET /access/permissions' not implemented")
+		return
+	}
+	path := r.URL.Query().Get("path")
+	privs := map[string]int{}
+	if s.privs == nil {
+		for _, p := range []string{"VM.Audit", "VM.PowerMgmt", "VM.Config.Options", "VM.Snapshot", "VM.Migrate", "Sys.Audit", "Sys.Modify", "Datastore.Audit"} {
+			privs[p] = 1
+		}
+	}
+	for p := range s.privs {
+		privs[p] = 1
+	}
+	if len(privs) == 0 {
+		ok(w, map[string]any{})
+		return
+	}
+	ok(w, map[string]any{path: privs})
 }
 
 // AddPool maakt een resource pool, zoals pveum pool add.
@@ -416,6 +479,7 @@ func (s *Server) Handler() http.Handler {
 		ok(w, map[string]string{"version": "8.4.1", "release": "8.4", "repoid": "fake"})
 	})
 	mux.HandleFunc("GET "+p+"/cluster/resources", s.resources)
+	mux.HandleFunc("GET "+p+"/access/permissions", s.permissions)
 	mux.HandleFunc("GET "+p+"/cluster/tasks", s.clusterTasks)
 	mux.HandleFunc("POST "+p+"/nodes/{node}/{type}/{vmid}/status/{action}", s.power)
 	mux.HandleFunc("POST "+p+"/nodes/{node}/{type}/{vmid}/snapshot", s.snapshot)
@@ -1015,6 +1079,18 @@ func (s *Server) setConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = r.ParseForm()
+	if _, ok := r.PostForm["startup"]; ok {
+		// The start order changes what the host does at boot: Proxmox asks
+		// VM.Config.Options on the guest and, for a VM, Sys.Modify on /.
+		switch {
+		case !s.has("VM.Config.Options"):
+			fail(w, http.StatusForbidden, fmt.Sprintf("Permission check failed (/vms/%d, VM.Config.Options)", g.VMID))
+			return
+		case g.Type == "qemu" && !s.has("Sys.Modify"):
+			fail(w, http.StatusForbidden, "Permission check failed (/, Sys.Modify)")
+			return
+		}
+	}
 	if g.Config == nil {
 		g.Config = map[string]string{}
 	}

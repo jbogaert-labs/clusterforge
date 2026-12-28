@@ -6796,6 +6796,82 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /startup-order:
+    get:
+      operationId: getStartupOrder
+      summary: The start order of the guests per Proxmox host, as it is now and as ClusterForge proposes it from the dependencies (plugin opstartvolgorde)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StartupOrderView" }
+        "401": { $ref: "#/components/responses/Error" }
+  /startup-order/settings:
+    put:
+      operationId: setStartupOrderSettings
+      summary: Set how long Proxmox waits after a guest that others wait for (admin, plugin opstartvolgorde)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [delay_seconds]
+              properties:
+                delay_seconds: { type: integer, minimum: 0, maximum: 600 }
+      responses:
+        "204": { description: Stored }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /startup-order/guests/{connectionId}/{vmid}:
+    parameters:
+      - { name: connectionId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: vmid, in: path, required: true, schema: { type: integer } }
+    put:
+      operationId: setStartupOrderPin
+      summary: Fix the place of one guest in the start order, or give it back to the dependencies (admin, plugin opstartvolgorde)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pin]
+              properties:
+                pin: { type: string, enum: ["", first, keep], description: "first starts the guest before everything else on its host, keep leaves its setting alone, empty gives the place back to the dependencies" }
+      responses:
+        "204": { description: Stored }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /startup-order/apply:
+    post:
+      operationId: applyStartupOrder
+      summary: Write the proposed start order of one host to Proxmox (admin, plugin opstartvolgorde); becomes a task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [connection_id, host]
+              properties:
+                connection_id: { type: string, format: uuid }
+                host: { type: string, description: The name of the host in Proxmox }
+      responses:
+        "202":
+          description: Task created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /auth/login-blocks:
     get:
       operationId: listLoginBlocks
@@ -16736,6 +16812,74 @@ components:
               target: { type: string, description: "The cluster, node or test that waited; empty when the kind has no target" }
               first_at: { type: string, format: date-time }
               last_at: { type: string, format: date-time }
+    StartupOrderView:
+      type: object
+      required: [delay_seconds, max_delay_seconds, hosts]
+      properties:
+        delay_seconds: { type: integer, description: The wait after a guest that others wait for }
+        max_delay_seconds: { type: integer }
+        hosts:
+          type: array
+          items: { $ref: "#/components/schemas/StartupOrderHost" }
+    StartupOrderHost:
+      type: object
+      required: [connection_id, connection, host, online, changes, guests]
+      properties:
+        connection_id: { type: string, format: uuid }
+        connection: { type: string, description: The name of the Proxmox connection }
+        host: { type: string }
+        online: { type: boolean }
+        changes: { type: integer, description: How many guests get another setting when the proposal is applied }
+        guests:
+          type: array
+          description: "The guests in the order Proxmox starts them once the proposal is applied; the ones that do not start at boot come last"
+          items: { $ref: "#/components/schemas/StartupOrderGuest" }
+    StartupOrderGuest:
+      type: object
+      required: [vmid, type, name, onboot, state, pin, current, proposed, needs, needed_by, notes]
+      properties:
+        vmid: { type: integer }
+        type: { type: string, enum: [qemu, lxc] }
+        name: { type: string, description: "The hostname of the ClusterForge node on the guest, otherwise the name in Proxmox" }
+        node_id: { type: string, format: uuid }
+        cluster: { type: string, description: The cluster of that node }
+        onboot: { type: boolean, description: Proxmox starts the guest when the host boots }
+        state:
+          type: string
+          enum: [ok, change, free, keep, "off", ha, unread]
+          description: "ok: the setting is what the proposal says. change: applying changes it. free: nothing on this host waits for the guest and it waits for nothing here, so its setting stays. keep: an administrator said to leave it alone. off: it does not start at boot. ha: Proxmox HA starts it. unread: its configuration has not been read yet"
+        pin: { type: string, enum: ["", first, keep] }
+        current: { $ref: "#/components/schemas/StartupSetting" }
+        proposed: { $ref: "#/components/schemas/StartupSetting" }
+        needs:
+          type: array
+          description: The guests on the same host this one waits for
+          items: { $ref: "#/components/schemas/StartupOrderLink" }
+        needed_by:
+          type: array
+          description: The guests on the same host that wait for this one
+          items: { $ref: "#/components/schemas/StartupOrderLink" }
+        notes:
+          type: array
+          description: What the order cannot do for this guest
+          items: { type: string }
+    StartupSetting:
+      type: object
+      required: [order, up, down]
+      properties:
+        order: { type: integer, description: "A lower number starts first; 0 is no order, which starts after every guest that has one" }
+        up: { type: integer, description: "Seconds Proxmox waits after this guest before it starts the next one; 0 is no wait" }
+        down: { type: integer, description: "Seconds Proxmox waits for this guest at shutdown; 0 is the default of Proxmox" }
+    StartupOrderLink:
+      type: object
+      required: [vmid, guest, what]
+      properties:
+        vmid: { type: integer }
+        guest: { type: string }
+        what:
+          type: array
+          description: "The needs behind the link, such as nextcloud in Nextcloud → mariadb in Databases"
+          items: { type: string }
     AivUnit:
       type: object
       required: [name, active]

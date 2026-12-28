@@ -24,6 +24,7 @@ func TestParseGuestConfig(t *testing.T) {
 		"ipconfig0": "ip=192.168.1.10/24,gw=192.168.1.1",
 		"ipconfig1": "ip=dhcp",
 		"onboot":    float64(1),
+		"startup":   "order=2,up=30",
 		"memory":    "4096",
 	})
 	wantDisks := []Disk{
@@ -46,6 +47,16 @@ func TestParseGuestConfig(t *testing.T) {
 	}
 	if !vm.OnBoot || !reflect.DeepEqual(vm.Addresses, []string{"192.168.1.10"}) {
 		t.Errorf("onboot en adressen: %+v", vm)
+	}
+	if vm.Startup != "order=2,up=30" {
+		t.Errorf("startup = %q", vm.Startup)
+	}
+	// A bare order comes from Proxmox as a number; no startup is empty.
+	if got := ParseGuestConfig(map[string]any{"startup": float64(3)}).Startup; got != "3" {
+		t.Errorf("startup as a number = %q", got)
+	}
+	if got := ParseGuestConfig(map[string]any{"onboot": float64(1)}).Startup; got != "" {
+		t.Errorf("no startup = %q", got)
 	}
 
 	ct := ParseGuestConfig(map[string]any{

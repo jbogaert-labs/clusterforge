@@ -175,6 +175,8 @@ func subjectName(r store.ListAuditRow, p map[string]any, n names, e Entry) (stri
 		return str(p, "subject_name"), false
 	case "change_freeze":
 		return day(str(p, "starts_at")) + " → " + day(str(p, "ends_at")), false
+	case "startup_order":
+		return or(str(p, "guest"), or(str(p, "host"), "Opstartvolgorde van de gasten")), false
 	}
 	return r.SubjectID, false
 }
@@ -475,6 +477,22 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Geplande wijzigingsstop van %s tot %s ingetrokken", moment(str(p, "starts_at")), moment(str(p, "ends_at")))
 	case "change_freeze.finished":
 		return fmt.Sprintf("Wijzigingsstop afgelopen; automatische wijzigingen die wachtten: %s", num(p["held"]))
+	case "startup_order.applied":
+		out := fmt.Sprintf("Opstartvolgorde toegepast op %s: %s", str(p, "host"), plural(num(p["count"]), "gast kreeg een andere instelling", "gasten kregen een andere instelling"))
+		if failed := num(p["failed"]); failed != "" && failed != "0" {
+			out += fmt.Sprintf("; niet gelukt: %s", failed)
+		}
+		return out
+	case "startup_order.pin_changed":
+		switch str(p, "pin") {
+		case "first":
+			return fmt.Sprintf("%s start voortaan eerst op %s", str(p, "guest"), str(p, "host"))
+		case "keep":
+			return fmt.Sprintf("De opstartvolgorde laat %s op %s met rust", str(p, "guest"), str(p, "host"))
+		}
+		return fmt.Sprintf("%s op %s krijgt zijn plaats weer uit de afhankelijkheden", str(p, "guest"), str(p, "host"))
+	case "startup_order.settings_changed":
+		return fmt.Sprintf("Wachttijd van de opstartvolgorde: %s seconden (was %s)", num(p["delay_seconds"]), num(p["was"]))
 	case "audit.archived":
 		return fmt.Sprintf("Logboek van %s gearchiveerd (%s regels)", str(p, "month"), num(p["rows"]))
 	case "audit.archive_changed":

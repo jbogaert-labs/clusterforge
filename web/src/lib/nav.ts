@@ -841,6 +841,13 @@ export const navPlatforms: NavPlatform[] = [
             keywords:
               "spelmodus game gamen host vrijmaken gasten tijdelijk uitzetten herinnering",
           },
+          {
+            href: "/proxmox/opstartvolgorde",
+            more: true,
+            label: "Opstartvolgorde",
+            keywords:
+              "opstartvolgorde startvolgorde startup order boot onboot stroomstoring herstart host volgorde wachttijd afhankelijkheden database eerst",
+          },
         ],
       },
       {

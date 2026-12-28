@@ -2,11 +2,11 @@
 SELECT vmid, read_at FROM proxmox_guest_config WHERE connection_id = $1;
 
 -- name: UpsertGuestConfig :exec
-INSERT INTO proxmox_guest_config (connection_id, vmid, disks, nets, onboot, addresses, error, read_at)
-VALUES ($1, $2, $3, $4, $5, $6, '', $7)
+INSERT INTO proxmox_guest_config (connection_id, vmid, disks, nets, onboot, addresses, startup, error, read_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, '', $8)
 ON CONFLICT (connection_id, vmid) DO UPDATE
 SET disks = EXCLUDED.disks, nets = EXCLUDED.nets, onboot = EXCLUDED.onboot, addresses = EXCLUDED.addresses,
-    error = '', read_at = EXCLUDED.read_at;
+    startup = EXCLUDED.startup, error = '', read_at = EXCLUDED.read_at;
 
 -- name: SetGuestConfigError :exec
 -- Een mislukte lezing laat de vorige gegevens staan.
@@ -61,3 +61,8 @@ WHERE c.id = @connection_id;
 -- Na Bewust uit (of weer aan) meteen bijwerken, zodat Dienst plat niet op
 -- de volgende configuratieronde wacht.
 UPDATE proxmox_guest_config SET onboot = $3 WHERE connection_id = $1 AND vmid = $2;
+
+-- name: SetGuestConfigStartup :exec
+-- After ClusterForge changed the start order of a guest itself, so the page
+-- does not wait for the next round of configurations.
+UPDATE proxmox_guest_config SET startup = $3 WHERE connection_id = $1 AND vmid = $2;

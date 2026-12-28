@@ -32,6 +32,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/databases"
 	"github.com/Jonasz1996/clusterforge/internal/diskwatch"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/health"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
@@ -105,6 +106,10 @@ type Service struct {
 	// zijn.
 	ReadyTimeout time.Duration
 	Now          func() time.Time
+	// Freeze holds the planned rounds back during a change freeze (plugin
+	// wijzigingsstop); the emergency round for a full disk still goes. The
+	// zero value holds nothing.
+	Freeze freeze.Gate
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, runner *jobs.Runner, bus noderun.Bus, log *slog.Logger) *Service {
@@ -889,6 +894,11 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 			continue
 		}
 		if sc.RunningJob != nil {
+			continue
+		}
+		// Nothing is recorded for this window: when the freeze ends inside
+		// it, the round still starts.
+		if s.Freeze.Hold(ctx, sc.Name) != "" {
 			continue
 		}
 		id, err := s.start(ctx, events.System(), sc, sc.Nodes, ModeRun, true)

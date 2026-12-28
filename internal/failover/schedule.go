@@ -44,6 +44,14 @@ func (s *Service) RunScheduled(ctx context.Context, now time.Time) error {
 			}
 			continue
 		}
+		if why := s.Freeze.Hold(ctx, t.Name); why != "" {
+			// A skipped run without a task, with the freeze as its reason;
+			// the test moves to its next window.
+			if err := s.skip(ctx, row, nil, why, nil, now); err != nil {
+				return err
+			}
+			continue
+		}
 		started, err := s.runScheduled(ctx, row, now)
 		if err != nil {
 			return err

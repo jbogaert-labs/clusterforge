@@ -173,6 +173,8 @@ func subjectName(r store.ListAuditRow, p map[string]any, n names, e Entry) (stri
 		return "ClusterForge", false
 	case "risk_acceptance":
 		return str(p, "subject_name"), false
+	case "change_freeze":
+		return day(str(p, "starts_at")) + " → " + day(str(p, "ends_at")), false
 	}
 	return r.SubjectID, false
 }
@@ -453,6 +455,26 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Spelmodus op %s loopt nog; %s staan uit", str(p, "host"), str(p, "vmids"))
 	case "auto.resumed":
 		return fmt.Sprintf("%s op %s weer automatisch", str(p, "label"), str(p, "name"))
+	case "change_freeze.planned":
+		reason := str(p, "reason")
+		if b, _ := p["now"].(bool); b {
+			if reason != "" {
+				return fmt.Sprintf("Wijzigingsstop gestart tot %s: %s", moment(str(p, "ends_at")), reason)
+			}
+			return fmt.Sprintf("Wijzigingsstop gestart tot %s", moment(str(p, "ends_at")))
+		}
+		if reason != "" {
+			return fmt.Sprintf("Wijzigingsstop gepland van %s tot %s: %s", moment(str(p, "starts_at")), moment(str(p, "ends_at")), reason)
+		}
+		return fmt.Sprintf("Wijzigingsstop gepland van %s tot %s", moment(str(p, "starts_at")), moment(str(p, "ends_at")))
+	case "change_freeze.started":
+		return fmt.Sprintf("Wijzigingsstop begonnen, tot %s", moment(str(p, "ends_at")))
+	case "change_freeze.ended":
+		return fmt.Sprintf("Wijzigingsstop beëindigd; automatische wijzigingen die wachtten: %s", num(p["held"]))
+	case "change_freeze.withdrawn":
+		return fmt.Sprintf("Geplande wijzigingsstop van %s tot %s ingetrokken", moment(str(p, "starts_at")), moment(str(p, "ends_at")))
+	case "change_freeze.finished":
+		return fmt.Sprintf("Wijzigingsstop afgelopen; automatische wijzigingen die wachtten: %s", num(p["held"]))
 	case "audit.archived":
 		return fmt.Sprintf("Logboek van %s gearchiveerd (%s regels)", str(p, "month"), num(p["rows"]))
 	case "audit.archive_changed":

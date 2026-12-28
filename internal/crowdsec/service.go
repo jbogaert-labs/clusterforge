@@ -19,6 +19,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/autobrake"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
@@ -73,6 +74,10 @@ type Service struct {
 	// Brake stopt automatisch toepassen voor een node na herhaalde
 	// pogingen (testronde 30/11, punt 2); nil laat alles door.
 	Brake *autobrake.Brake
+	// Freeze holds automatic apply back during a change freeze (plugin
+	// wijzigingsstop). The zero value holds nothing. A bouncer
+	// that is down is repaired all the same.
+	Freeze freeze.Gate
 
 	tick      sync.Mutex
 	lastPrune time.Time
@@ -511,7 +516,13 @@ func (s *Service) Tick(ctx context.Context) error {
 				n.PlanHash = plan.Hash
 			}
 			repair := n.BouncerBroken() && now.Sub(s.repairedAt(n.NodeID)) >= RepairEvery
-			if ((set.AutoApply && n.Pending()) || repair) && !n.ApplyRunning && (n.ApplyFailedAt == nil || now.Sub(*n.ApplyFailedAt) >= RetryFailed) {
+			ready := !n.ApplyRunning && (n.ApplyFailedAt == nil || now.Sub(*n.ApplyFailedAt) >= RetryFailed)
+			auto := set.AutoApply && n.Pending()
+			if auto && !repair && ready && s.Freeze.Hold(ctx, n.Hostname) != "" {
+				// The plan stays pending; Toepassen by hand still works.
+				auto = false
+			}
+			if (auto || repair) && ready {
 				if repair {
 					s.markRepaired(n.NodeID, now)
 					s.log.Info("CrowdSec bouncer is not running; ClusterForge applies again", "node", n.Hostname, "bouncer", n.Status.Bouncer)

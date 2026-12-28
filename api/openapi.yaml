@@ -6742,6 +6742,60 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /change-freeze:
+    get:
+      operationId: getChangeFreeze
+      summary: The change freeze that is on, the planned ones and the last ones that are over (plugin wijzigingsstop)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChangeFreezeOverview" }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: planChangeFreeze
+      summary: Plan a change freeze, or start one now (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ends_at]
+              properties:
+                starts_at: { type: string, format: date-time, description: Left out or in the past starts the freeze now }
+                ends_at: { type: string, format: date-time }
+                reason: { type: string, maxLength: 200 }
+                allow:
+                  type: array
+                  items: { type: string }
+                  description: The kinds of automatic change that still go during the freeze (see kinds in the overview). Left out, the kinds that are allowed by default go; an empty list holds everything back
+      responses:
+        "201":
+          description: Planned
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChangeFreeze" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /change-freeze/{id}/end:
+    post:
+      operationId: endChangeFreeze
+      summary: End a change freeze that is on, or withdraw a planned one (admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Ended
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChangeFreeze" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /auth/login-blocks:
     get:
       operationId: listLoginBlocks
@@ -16628,6 +16682,60 @@ components:
                   running: { type: integer }
               previous: { type: boolean, description: Was in the previous game mode of this host }
         active: { $ref: "#/components/schemas/GameMode" }
+    ChangeFreezeOverview:
+      type: object
+      required: [now, planned, past, kinds, max_days]
+      properties:
+        now: { type: string, format: date-time }
+        active: { $ref: "#/components/schemas/ChangeFreeze" }
+        planned:
+          type: array
+          items: { $ref: "#/components/schemas/ChangeFreeze" }
+          description: Freezes that have not started; also a second freeze that is on next to the active one
+        past:
+          type: array
+          items: { $ref: "#/components/schemas/ChangeFreeze" }
+          description: The last freezes that are over, newest first
+        kinds:
+          type: array
+          description: The kinds of automatic change a freeze holds back
+          items:
+            type: object
+            required: [what, label, allowed]
+            properties:
+              what: { type: string }
+              label: { type: string }
+              allowed: { type: boolean, description: A new freeze lets this kind through unless the admin chooses otherwise }
+        max_days: { type: integer, description: The longest freeze in days }
+    ChangeFreeze:
+      type: object
+      required: [id, starts_at, ends_at, reason, allow, created_by, created_at, state, held]
+      properties:
+        id: { type: string, format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        reason: { type: string }
+        allow:
+          type: array
+          items: { type: string }
+          description: The kinds of automatic change that still go during this freeze
+        created_by: { type: string, description: User name; empty when the account is gone }
+        created_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time, description: Set when someone ended the freeze before its end or withdrew it }
+        ended_by: { type: string }
+        state: { type: string, enum: [planned, active, ended, withdrawn] }
+        held:
+          type: array
+          description: The automatic changes this freeze held back
+          items:
+            type: object
+            required: [what, label, target, first_at, last_at]
+            properties:
+              what: { type: string }
+              label: { type: string }
+              target: { type: string, description: "The cluster, node or test that waited; empty when the kind has no target" }
+              first_at: { type: string, format: date-time }
+              last_at: { type: string, format: date-time }
     AivUnit:
       type: object
       required: [name, active]
@@ -29380,6 +29488,9 @@ components:
       required: [mode, nodes, lan, pool, pool_size, reserved, every_minutes]
       properties:
         mode: { type: string, enum: [auto, voorstel] }
+        held:
+          type: string
+          description: In automatic mode during a change freeze, why nothing is changed by itself and until when; the nodes then carry proposals
         nodes: { type: array, items: { $ref: "#/components/schemas/DockerSubnetsNode" } }
         lan: { type: string, description: What Docker may never use (192.168.0.0/16) }
         pool: { type: string, description: The default-address-pool ClusterForge sets }

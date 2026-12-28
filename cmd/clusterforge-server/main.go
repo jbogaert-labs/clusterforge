@@ -73,6 +73,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/eventseal"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/gitops"
 	"github.com/Jonasz1996/clusterforge/internal/haproxymon"
 	"github.com/Jonasz1996/clusterforge/internal/heal"
@@ -1106,6 +1107,20 @@ func serve() error {
 	dcs.Deploy, dcs.GitOps, dcs.Backups, dcs.Risk, dcs.Box, dcs.Events = dep, git, bk, rsk, box, ev
 	dcs.Components = cmps
 	dcs.Opts = docs.Opts{Usernames: cfg.DocsUsernames}
+	// Change freeze (plugin wijzigingsstop): every service that starts a
+	// planned change by itself asks its gate first. With the plugin off the
+	// gates hold nothing back.
+	frz := freeze.NewService(pool, ev, log)
+	frz.On = func() bool { return plg.Enabled(freeze.Plugin) }
+	if err := frz.Wire(map[string]*freeze.Gate{
+		freeze.Updates: &upd.Freeze, freeze.SecUpdates: &secu.Freeze, freeze.KEVUpdates: &secu.FreezeKEV,
+		freeze.Upkeep: &upk.Freeze, freeze.Agents: &upg.Freeze, freeze.FailoverTest: &fo.Freeze,
+		freeze.Firewall: &fw.Freeze, freeze.CrowdSec: &csec.Freeze, freeze.Baseline: &secs.Freeze,
+		freeze.OPNsense: &opnSvc.Freeze, freeze.ZabbixAgent: &zba.Freeze, freeze.ZabbixPacks: &zbp.Freeze,
+		freeze.DockerNet: &dnet.Freeze,
+	}); err != nil {
+		return err
+	}
 	// Plugins: de lus van een plugin die uit staat,
 	// draait niet; aan- en uitzetten start of stopt hem meteen.
 	if err := plg.Load(ctx); err != nil {
@@ -1200,6 +1215,7 @@ func serve() error {
 	loop("cloudflare", cfl.Loop)
 	loop("zoneopt", zop.Loop)
 	loop("lookforge", lkf.Loop)
+	loop("wijzigingsstop", frz.Loop)
 	// Stond de plugin ollama-toegang uit terwijl de server niet draaide,
 	// dan kunnen er nog regels van hem staan.
 	go oac.CleanupIfOff()
@@ -1241,6 +1257,7 @@ func serve() error {
 
 	api := httpapi.New(httpapi.Deps{
 		Plugins:        plg,
+		Freeze:         frz,
 		PreCopy:        pcs,
 		ReadOnly:       roMon,
 		AttentionCache: 15 * time.Second,

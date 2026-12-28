@@ -70,6 +70,10 @@ var classes = map[string]Class{
 	"auto.stopped": ClassSymptom, "auto.resumed": ClassChange,
 	"disk.wear_high": ClassSymptom, "disk.smart_failed": ClassSymptom,
 	"game_mode.started": ClassChange, "game_mode.ended": ClassChange, "game_mode.reminder": ClassSymptom,
+	// A change freeze changes nothing on a node by itself; what starts
+	// again after it has its own lines.
+	"change_freeze.planned": ClassInfo, "change_freeze.started": ClassInfo, "change_freeze.ended": ClassInfo,
+	"change_freeze.withdrawn": ClassInfo, "change_freeze.finished": ClassInfo,
 	"firewall.rule_added": ClassChange, "firewall.rule_removed": ClassChange,
 	"security.scope_saved": ClassChange, "security.scope_deleted": ClassChange, "security.finding_accepted": ClassChange,
 	"security.finding_reopened": ClassChange, "security.kev_found": ClassSymptom,

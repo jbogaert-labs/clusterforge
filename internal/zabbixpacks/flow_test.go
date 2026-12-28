@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/store"
@@ -82,6 +83,26 @@ func TestFlow(t *testing.T) {
 	if _, err := zba.UpdateSettings(ctx, events.System(), nil, zabbixagent.SettingsInput{Settings: zabbixagent.Settings{
 		Server: "10.0.0.5", Version: "8.0", HostMetadata: "Linux", APIURL: srv.URL + "/api_jsonrpc.php", HostGroup: "ClusterForge",
 	}, Token: &tok}); err != nil {
+		t.Fatal(err)
+	}
+	// A change freeze: the template goes into Zabbix, the node waits.
+	frz := freeze.NewService(pool, ev, log)
+	s.Freeze = frz.Gate(freeze.ZabbixPacks)
+	held, err := frz.Plan(ctx, events.System(), freeze.Input{EndsAt: time.Now().Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Tick(ctx, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	var queued int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM jobs`).Scan(&queued); err != nil || queued != 0 {
+		t.Fatalf("%d tasks during a change freeze (%v)", queued, err)
+	}
+	if got, err := frz.Get(ctx, held.ID); err != nil || len(got.Held) != 1 || got.Held[0].What != freeze.ZabbixPacks || got.Held[0].Target != "cf-01" {
+		t.Fatalf("held: %+v %v", got.Held, err)
+	}
+	if _, err := frz.End(ctx, events.System(), held.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Tick(ctx, false, ""); err != nil {

@@ -75,6 +75,12 @@ func (s *Service) AutoRun(ctx context.Context) error {
 	if len(todo) == 0 {
 		return nil
 	}
+	// The queue of "also production" above is the admin's own request and
+	// goes on; what would start by itself waits.
+	if why := s.Freeze.Hold(ctx, ""); why != "" {
+		s.log.Debug("automatic agent update waits", "why", why, "agents", len(todo))
+		return nil
+	}
 	if len(todo) == 1 && !ov.proven() {
 		s.log.Info("agents vanzelf bijwerken: eerst één node", "node", todo[0].Hostname)
 	}

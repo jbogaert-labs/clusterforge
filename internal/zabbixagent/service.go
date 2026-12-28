@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
@@ -70,6 +71,9 @@ type Service struct {
 	Changed   func()
 	// lastProxy is when the proxy assignment was last checked.
 	lastProxy time.Time
+	// Freeze holds automatic apply back during a change freeze (plugin
+	// wijzigingsstop). The zero value holds nothing.
+	Freeze freeze.Gate
 }
 
 // ProxyEvery is how often managed hosts that Zabbix monitors from the
@@ -662,6 +666,9 @@ func (s *Service) Tick(ctx context.Context) error {
 			continue
 		}
 		if n.Enabled && !n.Pending {
+			continue
+		}
+		if s.Freeze.Hold(ctx, n.Hostname) != "" {
 			continue
 		}
 		if !n.Enabled {

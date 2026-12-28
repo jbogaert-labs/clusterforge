@@ -32,6 +32,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/updates"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -52,7 +53,13 @@ type Service struct {
 	KEVEvery time.Duration
 	// Every is hoe vaak de lus kijkt.
 	Every time.Duration
-	mu    sync.Mutex
+	// Freeze and FreezeKEV hold the rounds back during a change freeze
+	// (plugin wijzigingsstop): the rounds in the window, and the rounds for
+	// exploited vulnerabilities that go outside it. The zero value holds
+	// nothing.
+	Freeze    freeze.Gate
+	FreezeKEV freeze.Gate
+	mu        sync.Mutex
 }
 
 func NewService(pool *pgxpool.Pool, upd *updates.Service, ev *events.Writer) *Service {
@@ -346,9 +353,15 @@ func (s *Service) decide(ctx context.Context, now time.Time, g *Group, nodes []u
 		g.State, g.Reason = "wacht", strings.Join(problems, "; ")
 		return
 	}
+	// A change freeze holds the round back, not the button: the state stays
+	// "klaar", so an admin can still start it by hand.
 	if len(g.KEVPackages) > 0 && set.KEVNow && (g.Last == nil || now.Sub(g.Last.StartedAt) >= s.KEVEvery) {
-		g.State, g.Reason, g.due, g.kevDue = "nu", "KEV-pakketten (actief misbruikt) gaan meteen", true, true
-		return
+		if s.FreezeKEV.Hold(ctx, g.Name) == "" {
+			g.State, g.Reason, g.due, g.kevDue = "nu", "KEV-pakketten (actief misbruikt) gaan meteen", true, true
+			return
+		}
+		// Held back: the group goes with the round in the window, as
+		// without "KEV meteen".
 	}
 	w := s.upd.WindowFor(ctx, g.ClusterID, g.Env)
 	start, end := w.Next(now)
@@ -356,11 +369,21 @@ func (s *Service) decide(ctx context.Context, now time.Time, g *Group, nodes []u
 		g.State, g.Reason = "wacht", "geen updatevenster"
 		return
 	}
-	g.NextStart = &start
 	if !now.Before(start) && now.Before(end) && (g.Last == nil || g.Last.StartedAt.Before(start)) {
+		if why := s.Freeze.Hold(ctx, g.Name); why != "" {
+			g.State, g.Reason = "klaar", why
+			return
+		}
+		g.NextStart = &start
 		g.State, g.Reason, g.due = "nu", "in het updatevenster", true
 		return
 	}
+	if why := s.Freeze.Reason(ctx); why != "" {
+		// The next window may fall inside the freeze: no moment to show.
+		g.State, g.Reason = "klaar", why
+		return
+	}
+	g.NextStart = &start
 	g.State, g.Reason = "klaar", "begint in het volgende updatevenster"
 }
 

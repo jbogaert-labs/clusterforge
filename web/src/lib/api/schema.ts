@@ -5803,6 +5803,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/change-freeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The change freeze that is on, the planned ones and the last ones that are over (plugin wijzigingsstop) */
+        get: operations["getChangeFreeze"];
+        put?: never;
+        /** Plan a change freeze, or start one now (admin) */
+        post: operations["planChangeFreeze"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-freeze/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End a change freeze that is on, or withdraw a planned one (admin) */
+        post: operations["endChangeFreeze"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login-blocks": {
         parameters: {
             query?: never;
@@ -14781,6 +14816,58 @@ export interface components {
                 previous: boolean;
             }[];
             active?: components["schemas"]["GameMode"];
+        };
+        ChangeFreezeOverview: {
+            /** Format: date-time */
+            now: string;
+            active?: components["schemas"]["ChangeFreeze"];
+            /** @description Freezes that have not started; also a second freeze that is on next to the active one */
+            planned: components["schemas"]["ChangeFreeze"][];
+            /** @description The last freezes that are over, newest first */
+            past: components["schemas"]["ChangeFreeze"][];
+            /** @description The kinds of automatic change a freeze holds back */
+            kinds: {
+                what: string;
+                label: string;
+                /** @description A new freeze lets this kind through unless the admin chooses otherwise */
+                allowed: boolean;
+            }[];
+            /** @description The longest freeze in days */
+            max_days: number;
+        };
+        ChangeFreeze: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            reason: string;
+            /** @description The kinds of automatic change that still go during this freeze */
+            allow: string[];
+            /** @description User name; empty when the account is gone */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Set when someone ended the freeze before its end or withdrew it
+             */
+            ended_at?: string;
+            ended_by?: string;
+            /** @enum {string} */
+            state: "planned" | "active" | "ended" | "withdrawn";
+            /** @description The automatic changes this freeze held back */
+            held: {
+                what: string;
+                label: string;
+                /** @description The cluster, node or test that waited; empty when the kind has no target */
+                target: string;
+                /** Format: date-time */
+                first_at: string;
+                /** Format: date-time */
+                last_at: string;
+            }[];
         };
         AivUnit: {
             name: string;
@@ -27987,6 +28074,8 @@ export interface components {
         DockerSubnetsView: {
             /** @enum {string} */
             mode: "auto" | "voorstel";
+            /** @description In automatic mode during a change freeze, why nothing is changed by itself and until when; the nodes then carry proposals */
+            held?: string;
             nodes: components["schemas"]["DockerSubnetsNode"][];
             /** @description What Docker may never use (192.168.0.0/16) */
             lan: string;
@@ -39636,6 +39725,91 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getChangeFreeze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeFreezeOverview"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    planChangeFreeze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date-time
+                     * @description Left out or in the past starts the freeze now
+                     */
+                    starts_at?: string;
+                    /** Format: date-time */
+                    ends_at: string;
+                    reason?: string;
+                    /** @description The kinds of automatic change that still go during the freeze (see kinds in the overview). Left out, the kinds that are allowed by default go; an empty list holds everything back */
+                    allow?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Planned */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeFreeze"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    endChangeFreeze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeFreeze"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listLoginBlocks: {

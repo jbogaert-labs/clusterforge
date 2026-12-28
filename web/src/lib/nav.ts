@@ -544,6 +544,12 @@ export const navGroups: NavGroup[] = [
           "opruimen schijf logs journal docker prune database optimize vacuum analyze index automatisch",
       },
       {
+        href: "/onderhoud/wijzigingsstop",
+        label: "Wijzigingsstop",
+        keywords:
+          "change freeze vakantie afwezig weg pauze stop bevriezen geen automatische updates onderhoud failovertest uitstellen",
+      },
+      {
         href: "/onderhoud/resources",
         label: "Resources",
         keywords:

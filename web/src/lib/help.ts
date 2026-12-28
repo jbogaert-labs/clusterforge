@@ -144,6 +144,12 @@ export const pageHelp: Record<string, PageHelp> = {
     wat: tr("l.help.automatisch_onderhoud_de_agents_ruimen"),
     waarom: tr("l.help.een_volle_schijf_of_trage"),
   },
+  "/onderhoud/wijzigingsstop": {
+    wat: tr("l.help.wijzigingsstop_wat"),
+    waarom: tr("l.help.wijzigingsstop_waarom"),
+    doen: [tr("l.help.wijzigingsstop_doen_starten"), tr("l.help.wijzigingsstop_doen_eerder")],
+    termen: ["update", "failover"],
+  },
   "/commandos": { wat: tr("l.help.eigen_commando_s_uitvoeren_op") },
   "/gitops": { wat: tr("l.help.gitops_de_instellingen_van_je"), termen: ["gitops"] },
   "/soc": {

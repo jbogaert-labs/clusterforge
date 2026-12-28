@@ -19,6 +19,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/autobrake"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
@@ -57,6 +58,9 @@ type Service struct {
 	// Brake stopt automatisch toepassen voor een node na herhaalde
 	// pogingen (testronde 30/11, punt 2); nil laat alles door.
 	Brake *autobrake.Brake
+	// Freeze holds automatic apply back during a change freeze (plugin
+	// wijzigingsstop). The zero value holds nothing.
+	Freeze freeze.Gate
 	// Params geeft de parameters van een cluster (met de standaardwaarden),
 	// voor poorten met de bron "param:<naam>"; nil = het eigen netwerk.
 	Params func(ctx context.Context, cluster uuid.UUID) (map[string]any, error)
@@ -955,6 +959,10 @@ func (s *Service) Tick(ctx context.Context) error {
 				if _, err := s.pool.Exec(ctx, `UPDATE firewall_nodes SET applied_hash = $2 WHERE node_id = $1`, n.NodeID, n.Plan.Hash); err != nil {
 					return err
 				}
+				continue
+			}
+			if s.Freeze.Hold(ctx, n.Hostname) != "" {
+				// The plan stays pending; Toepassen by hand still works.
 				continue
 			}
 			if n.ClusterID != nil && busy[*n.ClusterID] {

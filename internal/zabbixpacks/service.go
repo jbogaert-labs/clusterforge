@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixagent"
@@ -48,6 +49,10 @@ type Service struct {
 	Now       func() time.Time
 	PollEvery time.Duration
 	tick      sync.Mutex
+	// Freeze holds the rounds of the loop back during a change freeze (plugin
+	// wijzigingsstop). The zero value holds nothing. Nu
+	// toepassen by hand still goes.
+	Freeze freeze.Gate
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, runner *jobs.Runner, bus noderun.Bus, agents Agents, log *slog.Logger) *Service {
@@ -379,6 +384,9 @@ func (s *Service) Tick(ctx context.Context, force bool, only string) error {
 			if !f && (!t.Node.Online || (t.Node.Prod() && !w.set.AutoProd) || (ok && r.FailedAt != nil && now.Sub(*r.FailedAt) < RetryFailed)) {
 				continue
 			}
+			if !f && s.Freeze.Hold(ctx, t.Node.Hostname) != "" {
+				continue
+			}
 			if err := s.enqueue(ctx, e.Key, t.Node, false); err != nil {
 				errs = append(errs, err)
 			}
@@ -400,6 +408,9 @@ func (s *Service) Tick(ctx context.Context, force bool, only string) error {
 				continue
 			}
 			if !f && r.FailedAt != nil && now.Sub(*r.FailedAt) < RetryFailed {
+				continue
+			}
+			if !f && s.Freeze.Hold(ctx, n.Hostname) != "" {
 				continue
 			}
 			if err := s.enqueue(ctx, e.Key, n, true); err != nil {

@@ -38,6 +38,7 @@ plugins:
             Backup and restore: Back-up en terugzetten
             Clusters & HA: Clusters en HA
             Updating: Bijwerken
+            Change freeze: Wijzigingsstop
             Security: Beveiliging
             Blocking behind a CDN: Blokkeren achter een CDN
             Agents: Agents
@@ -67,6 +68,7 @@ nav:
   - Backup and restore: backup.md
   - Clusters & HA: ha.md
   - Updating: updating.md
+  - Change freeze: change-freeze.md
   - Security: security.md
   - Blocking behind a CDN: crowdsec-cdn.md
   - Agents: agents.md

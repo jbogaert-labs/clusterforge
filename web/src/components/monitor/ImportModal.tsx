@@ -385,6 +385,24 @@ function Report({
               </ul>
             </details>
           )}
+          {t.unread.length > 0 && (
+            <details className="mt-1">
+              <summary className="cursor-pointer text-amber-700 dark:text-amber-300">
+                {tr("p.monitor.import_unread", { n: t.unread.length })}
+              </summary>
+              <p className="mt-1 text-xs text-slate-500">
+                {tr("p.monitor.import_unread_note")}
+              </p>
+              <ul className="mt-1 list-disc pl-5 text-xs">
+                {t.unread.map((s, i) => (
+                  <li key={i}>
+                    <span className="font-mono">{s.name}</span> ({s.kind}):{" "}
+                    {s.reason}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </div>
       ))}
     </div>

@@ -207,7 +207,7 @@ func (in *DiscoveryRuleInput) normalize() error {
 	}
 	for i := range in.TriggerPrototypes {
 		p := &in.TriggerPrototypes[i]
-		if err := p.normalize(); err != nil {
+		if err := p.normalizePrototype(); err != nil {
 			return invalid("trigger-prototype %s: %s", p.Name, err.Error())
 		}
 	}
@@ -572,6 +572,8 @@ func lldPreprocess(steps []Step, v string, expand func(string) string) (string, 
 			v, err = queryJSON(v, p(0))
 		case "DISCARD_UNCHANGED_HEARTBEAT", "DISCARD_UNCHANGED":
 			// Discovery runs on its own interval; nothing to discard.
+		case "CHECK_NOT_SUPPORTED":
+			// Only for a read that failed, and this one gave a value.
 		case "STR_REPLACE":
 			v = strings.ReplaceAll(v, p(0), p(1))
 		case "TRIM":

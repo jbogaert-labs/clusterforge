@@ -512,7 +512,15 @@ func (in *ItemInput) normalize() error {
 
 // normalize fills defaults and checks a trigger. The expression syntax is
 // checked by the trigger engine; here only that it refers to an item.
-func (in *TriggerInput) normalize() error {
+func (in *TriggerInput) normalize() error { return in.normalizeWith(ValidateExpression) }
+
+// normalizePrototype is normalize for a trigger prototype of a discovery
+// rule, where an LLD macro may stand for a value in the expression.
+func (in *TriggerInput) normalizePrototype() error {
+	return in.normalizeWith(validatePrototypeExpression)
+}
+
+func (in *TriggerInput) normalizeWith(validate func(string) error) error {
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" {
 		return invalid("een trigger heeft een naam nodig")
@@ -524,11 +532,11 @@ func (in *TriggerInput) normalize() error {
 	if !strings.Contains(in.Expression, "(") {
 		return invalid("expressie %q gebruikt geen functie, zoals last(/host/key)", in.Expression)
 	}
-	if err := ValidateExpression(in.Expression); err != nil {
+	if err := validate(in.Expression); err != nil {
 		return err
 	}
 	in.RecoveryExpression = strings.TrimSpace(in.RecoveryExpression)
-	if err := ValidateExpression(in.RecoveryExpression); err != nil {
+	if err := validate(in.RecoveryExpression); err != nil {
 		return err
 	}
 	if in.Severity == nil {

@@ -69,6 +69,9 @@ func contextual(suppressed string) bool {
 type subjectTrigger struct {
 	t    *engTrigger
 	each Each
+	// reach is how far back the history of the hosts of each reaches; nil
+	// for a trigger of a host.
+	reach Reach
 }
 
 type clusterSubject struct {
@@ -168,7 +171,7 @@ func (r *evalRound) clusterSubjects() []clusterSubject {
 			if len(mine) == 0 {
 				continue
 			}
-			c.triggers = append(c.triggers, subjectTrigger{t: t, each: r.each(mine)})
+			c.triggers = append(c.triggers, subjectTrigger{t: t, each: r.each(mine), reach: r.reachEach(mine)})
 			if !tpls[*t.templateID] {
 				tpls[*t.templateID] = true
 				c.h.templates = append(c.h.templates, *t.templateID)
@@ -310,6 +313,9 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		started = t
 	}
 	s.eng.mu.Unlock()
+	// What was read back when the engine started reaches further back,
+	// unless the host started over since.
+	reach := s.reachOf(h.id, r.started)
 	// State per trigger name for dependencies, within this host.
 	state := map[string]bool{}
 	// A trigger after the triggers it depends on, so their state is known.
@@ -328,12 +334,18 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		r.seen[k] = true
 		p, isOpen := r.open[k]
 		notHere = false
-		fired, last, known := t.expr.EvalEach(now, started, hist, st.each, na, macros)
+		c := evalCtx{now: now, hist: hist, macros: macros, started: started, each: st.each, na: na, reach: reach}
+		if st.reach != nil {
+			c.reach = st.reach
+		}
+		fired, last, known := t.expr.evalIn(&c)
 		if known && (fired || isOpen) && t.expr.HasInfo() {
 			// The values the expression names with info(), each in its
 			// units, instead of the value of the first item.
 			items := r.cfg.hostItems(h).byKey
-			if text := t.expr.InfoText(now, started, hist, st.each, macros, func(key string) string {
+			info := c
+			info.na = nil
+			if text := t.expr.infoText(&info, func(key string) string {
 				if it := items[key]; it != nil {
 					return it.units
 				}
@@ -378,7 +390,7 @@ func (r *evalRound) subject(h *engHost, list []subjectTrigger) error {
 		// Open: does it recover?
 		recovered := !fired
 		if t.recovery != nil {
-			rec, _, ok := t.recovery.EvalEach(now, started, hist, st.each, na, macros)
+			rec, _, ok := t.recovery.evalIn(&c)
 			recovered = ok && rec
 		}
 		if recovered {

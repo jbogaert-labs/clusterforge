@@ -140,7 +140,8 @@ func (s *Service) calculate(cfg *engConfig, h *engHost, formula string, now, sta
 	if err != nil {
 		return "", err
 	}
-	v, ok := e.Value(now, started, s.historyOf(h.id), func(n, c string) (string, bool) { return cfg.macro(h, n, c) })
+	v, ok := e.valueIn(&evalCtx{now: now, started: started, hist: s.historyOf(h.id), reach: s.reachOf(h.id, started),
+		macros: func(n, c string) (string, bool) { return cfg.macro(h, n, c) }})
 	if !ok {
 		return "", errors.New("formule kan nog niet berekend worden: een waarde ontbreekt")
 	}

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -17,8 +18,12 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/dockerhost"
+	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/planner"
+	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/store/storetest"
 	"github.com/Jonasz1996/clusterforge/internal/templates"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
@@ -196,7 +201,7 @@ func TestCheckRepairs(t *testing.T) {
 	s := NewService(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), run, fakeHosts{{NodeID: node, Hostname: "jbogaertmedia", Online: true}},
 		func(context.Context, dockerhost.Host) planner.Window { return planner.DefaultWindow.In(time.UTC) })
 	s.Now = func() time.Time { return now }
-	s.check(context.Background(), dockerhost.Host{NodeID: node, Hostname: "jbogaertmedia", Online: true}, false, true)
+	s.check(context.Background(), dockerhost.Host{NodeID: node, Hostname: "jbogaertmedia", Online: true}, false, true, true)
 
 	got := strings.Join(run.titles, "\n")
 	for _, want := range []string{"daemon.json: default-address-pools", "ongebruikt netwerk oud_default opruimen", "netwerk app_default lezen",
@@ -239,7 +244,7 @@ func TestCheckRepairs(t *testing.T) {
 	// In het venster (zondag 03:30) herstart ClusterForge wel.
 	run.titles = nil
 	s.Now = func() time.Time { return time.Date(2026, 12, 13, 3, 30, 0, 0, time.UTC) }
-	s.check(context.Background(), dockerhost.Host{NodeID: node, Hostname: "jbogaertmedia", Online: true}, false, true)
+	s.check(context.Background(), dockerhost.Host{NodeID: node, Hostname: "jbogaertmedia", Online: true}, false, true, true)
 	if !strings.Contains(strings.Join(run.titles, "\n"), "Docker herstarten") {
 		t.Fatalf("in het venster herstarten:\n%s", strings.Join(run.titles, "\n"))
 	}
@@ -255,7 +260,7 @@ func TestStuckNetworkAlarm(t *testing.T) {
 	s := NewService(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), run, nil, nil)
 	h := dockerhost.Host{NodeID: node, Hostname: "n1", Online: true}
 	for range 4 {
-		s.check(context.Background(), h, false, true)
+		s.check(context.Background(), h, false, true, true)
 	}
 	n := 0
 	for _, tl := range run.titles {
@@ -289,7 +294,7 @@ func TestCheckMirror(t *testing.T) {
 				"CFDNJSON " + base64.StdEncoding.EncodeToString([]byte(tc.json))}
 		}}
 		s := NewService(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), run, nil, nil)
-		s.check(context.Background(), h, false, true)
+		s.check(context.Background(), h, false, true, true)
 		got := strings.Join(run.titles, "\n")
 		if strings.Contains(got, templates.DockerMirrorTitle) != tc.want {
 			t.Fatalf("%s: mirror %v?\n%s", tc.json, tc.want, got)
@@ -362,5 +367,76 @@ func TestCheckProposalOnly(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("proposal missing %q:\n%s", want, got)
 		}
+	}
+}
+
+// TestCheckHeldByFreeze: during a change freeze the automatic round only
+// measures and says what it would change; the button still applies, and the
+// round does after the freeze.
+func TestCheckHeldByFreeze(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	run := &fakeRun{status: func(int) []string {
+		return []string{"CFDN docker=1 active=1 live_restore=false running=0 started=100 modified=50 gpufix=0",
+			"CFDNJSON " + base64.StdEncoding.EncodeToString([]byte(`{"log-driver":"json-file"}`)),
+			"CFDNNET oud_default|n1|" + oldBridgeNet + " |0|oud|0",
+		}
+	}}
+	changed := func() bool {
+		run.mu.Lock()
+		defer run.mu.Unlock()
+		return slices.ContainsFunc(run.titles, func(title string) bool { return title != "docker-subnetten" })
+	}
+	h := dockerhost.Host{NodeID: uuid.New(), Hostname: "node-a", Online: true}
+	ev := events.NewWriter(store.New(pool), log)
+	s := NewService(ev, log, run, fakeHosts{h},
+		func(context.Context, dockerhost.Host) planner.Window { return planner.DefaultWindow.In(time.UTC) })
+	s.Pool = pool
+	if err := s.SetMode(ctx, events.System(), ModeAuto); err != nil {
+		t.Fatal(err)
+	}
+	frz := freeze.NewService(pool, ev, log)
+	s.Freeze = frz.Gate(freeze.DockerNet)
+	f, err := frz.Plan(ctx, events.System(), freeze.Input{EndsAt: time.Now().Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Refresh(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if changed() {
+		t.Fatalf("the round changed something during a freeze: %v", run.titles)
+	}
+	v, err := s.View(ctx)
+	if err != nil || len(v.Nodes) != 1 || v.Mode != ModeAuto || v.Held != f.Text() {
+		t.Fatalf("view during a freeze: %+v %v", v, err)
+	}
+	if got := strings.Join(v.Nodes[0].Proposals, "\n"); !strings.Contains(got, "default-address-pools") || v.Nodes[0].RestartAt != nil {
+		t.Fatalf("proposals during a freeze: %q, restart at %v", got, v.Nodes[0].RestartAt)
+	}
+	if got, err := frz.Get(ctx, f.ID); err != nil || len(got.Held) != 1 || got.Held[0].What != freeze.DockerNet || got.Held[0].Target != "node-a" {
+		t.Fatalf("held: %+v %v", got.Held, err)
+	}
+
+	// The button is the admin's own decision.
+	s.check(ctx, h, false, true, false)
+	if !changed() {
+		t.Fatal("the button changed nothing during a freeze")
+	}
+
+	// After the freeze the round applies again.
+	run.mu.Lock()
+	run.titles = nil
+	run.mu.Unlock()
+	if _, err := frz.End(ctx, events.System(), f.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Refresh(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s.View(ctx); err != nil || v.Held != "" || !changed() {
+		t.Fatalf("after the freeze: held %q, titles %v (%v)", v.Held, run.titles, err)
 	}
 }

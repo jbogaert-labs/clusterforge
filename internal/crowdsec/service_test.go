@@ -35,12 +35,15 @@ type fakeBus struct {
 	// lists: per node tag → waarden (protocol 57).
 	lists      map[uuid.UUID]map[string][]string
 	consoleOff map[uuid.UUID]int
+	// bouncerDown: the bouncer of this node is installed but not running.
+	bouncerDown map[uuid.UUID]bool
 }
 
 func newFakeBus() *fakeBus {
 	return &fakeBus{installed: map[uuid.UUID]bool{}, applied: map[uuid.UUID]string{}, alerts: map[uuid.UUID][]protocol.CrowdSecAlert{},
 		bans: map[uuid.UUID][]protocol.CrowdSecActive{}, decided: map[uuid.UUID][]protocol.CrowdSecDecision{}, scripts: map[uuid.UUID]string{},
-		enrolled: map[uuid.UUID][]protocol.CrowdSecEnroll{}, lists: map[uuid.UUID]map[string][]string{}, consoleOff: map[uuid.UUID]int{}}
+		enrolled: map[uuid.UUID][]protocol.CrowdSecEnroll{}, lists: map[uuid.UUID]map[string][]string{}, consoleOff: map[uuid.UUID]int{},
+		bouncerDown: map[uuid.UUID]bool{}}
 }
 
 func (b *fakeBus) CrowdSec(_ context.Context, id uuid.UUID, req protocol.CrowdSecRequest) (protocol.CrowdSecResponse, error) {
@@ -51,6 +54,9 @@ func (b *fakeBus) CrowdSec(_ context.Context, id uuid.UUID, req protocol.CrowdSe
 		st := &protocol.CrowdSecStatus{Installed: b.installed[id], Probes: map[string][]string{}}
 		if st.Installed {
 			st.Version, st.Active, st.Bouncer, st.CAPI = "v1.6.4", "active", "active", true
+			if b.bouncerDown[id] {
+				st.Bouncer = "failed"
+			}
 			if h := b.applied[id]; h != "" {
 				st.Applied = &protocol.CrowdSecAppliedState{Hash: h}
 			}

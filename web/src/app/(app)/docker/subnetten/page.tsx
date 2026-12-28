@@ -275,6 +275,11 @@ export default function DockerSubnetsPage() {
               <p className="text-slate-600 dark:text-slate-400">
                 {proposalMode ? tr("p.docker.subnetten.uitleg_voorstel") : tr("p.docker.subnetten.uitleg_automatisch")}
               </p>
+              {v.held && (
+                <p className="mt-1 text-amber-800 dark:text-amber-300">
+                  {tr("p.docker.subnetten.tegengehouden", { why: v.held })}
+                </p>
+              )}
             </div>
             {isAdmin && (
               <Button
@@ -314,7 +319,8 @@ export default function DockerSubnetsPage() {
                       key={n.node_id}
                       n={n}
                       isAdmin={isAdmin}
-                      proposalMode={proposalMode}
+                      // During a change freeze automatic mode only proposes.
+                      proposalMode={proposalMode || !!v.held}
                       onMsg={setMsg}
                     />
                   ))}

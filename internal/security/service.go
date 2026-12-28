@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -69,6 +70,9 @@ type Service struct {
 	DialSSH            func(ctx context.Context, addr, port string) (string, error)
 	baseMu             sync.Mutex
 	baselineNow        bool
+	// Freeze holds applying the baseline automatically back during a change freeze (plugin
+	// wijzigingsstop). The zero value holds nothing.
+	Freeze freeze.Gate
 
 	tick sync.Mutex
 	// contractAt is when the cluster contract was last checked (contract.go).

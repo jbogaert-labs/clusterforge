@@ -55,6 +55,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/dockerhost"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/planner"
 	"github.com/Jonasz1996/clusterforge/internal/store"
@@ -187,7 +188,10 @@ const (
 
 // View is wat de pagina toont.
 type View struct {
-	Mode     string `json:"mode"`
+	Mode string `json:"mode"`
+	// Held: in automatic mode a change freeze holds the changes back, and
+	// until when. The nodes then show proposals, as in proposal mode.
+	Held     string `json:"held,omitempty"`
 	Nodes    []Node `json:"nodes"`
 	LAN      string `json:"lan"`
 	Pool     string `json:"pool"`
@@ -229,6 +233,10 @@ type Service struct {
 	Hosts  Hosts
 	Window WindowFunc
 	Now    func() time.Time
+	// Freeze holds the automatic round back during a change freeze (plugin
+	// wijzigingsstop): it then only measures, as in proposal mode. The
+	// buttons still work. The zero value holds nothing.
+	Freeze freeze.Gate
 
 	mu    sync.Mutex
 	state map[uuid.UUID]*nodeState
@@ -740,9 +748,21 @@ func (s *Service) Refresh(ctx context.Context, only *uuid.UUID) error {
 		if only != nil && h.NodeID != *only {
 			continue
 		}
-		s.check(ctx, h, false, apply)
+		s.check(ctx, h, false, apply, true)
 	}
 	return nil
+}
+
+// pending says whether an automatic round would change something on a node.
+func pending(m Measure) bool {
+	if !m.Docker {
+		return false
+	}
+	_, _, changed, merr := Merge(m.DaemonJSON)
+	if merr == nil && (changed || !HasMirror(m.DaemonJSON) || (m.Active && restartNeeded(m) && poolsOK(m.DaemonJSON))) {
+		return true
+	}
+	return slices.ContainsFunc(m.Networks, func(n Network) bool { return n.Conflict() && n.Name != "bridge" })
 }
 
 // Proposals says in words what an automatic round would change on a node.
@@ -829,7 +849,7 @@ func (s *Service) Apply(ctx context.Context, actor events.Actor, node uuid.UUID)
 		defer cancel()
 		s.refresh.Lock()
 		defer s.refresh.Unlock()
-		s.check(bctx, h, false, true)
+		s.check(bctx, h, false, true, false)
 	}()
 	return nil
 }
@@ -860,8 +880,9 @@ func (s *Service) measure(ctx context.Context, h dockerhost.Host) (Measure, erro
 
 // check meet één node en herstelt; forceRestart herstart Docker ook buiten
 // het venster (knop). Without apply (proposal mode) it only measures and
-// records what it would change.
-func (s *Service) check(ctx context.Context, h dockerhost.Host, forceRestart, apply bool) {
+// records what it would change. round: this is the automatic round, which a
+// change freeze holds back; a button is not.
+func (s *Service) check(ctx context.Context, h dockerhost.Host, forceRestart, apply, round bool) {
 	st := s.st(h)
 	// TrueNAS (8/12): Docker en daemon.json zijn van TrueNAS zelf (Apps,
 	// alleen-lezen rootfs, de middleware schrijft daemon.json terug), en de
@@ -887,6 +908,9 @@ func (s *Service) check(ctx context.Context, h dockerhost.Host, forceRestart, ap
 	}
 	var actions, errs, proposals []string
 	now := s.Now()
+	if apply && round && pending(m) && s.Freeze.Hold(ctx, h.Hostname) != "" {
+		apply = false
+	}
 	if m.Docker && !apply {
 		proposals = Proposals(m)
 	}
@@ -1127,6 +1151,9 @@ func (s *Service) View(ctx context.Context) (View, error) {
 		return View{}, err
 	}
 	v := View{Mode: s.Mode(ctx), Nodes: []Node{}, LAN: LAN.String(), Pool: Pool.String(), PoolSize: PoolSize, Reserved: Reserved.String(), EveryMin: int(Every / time.Minute)}
+	if v.Mode == ModeAuto {
+		v.Held = s.Freeze.Reason(ctx)
+	}
 	now := s.Now()
 	for _, h := range hosts {
 		out := Node{NodeID: h.NodeID, Hostname: h.Hostname, Cluster: h.Cluster, Online: h.Online, Conflicts: []Network{}, Actions: []string{}, Pools: []string{}, Proposals: []string{}}
@@ -1161,7 +1188,7 @@ func (s *Service) View(ctx context.Context) (View, error) {
 			out.Proposals = append(out.Proposals, st.proposals...)
 		}
 		s.mu.Unlock()
-		if out.RestartNeeded {
+		if out.RestartNeeded && v.Held == "" {
 			// Het venster alleen lezen waar het telt (het beleid komt uit de
 			// database).
 			w := s.window(ctx, h)
@@ -1207,7 +1234,7 @@ func (s *Service) Restart(ctx context.Context, actor events.Actor, node uuid.UUI
 		defer cancel()
 		s.refresh.Lock()
 		defer s.refresh.Unlock()
-		s.check(bctx, h, true, true)
+		s.check(bctx, h, true, true, false)
 	}()
 	return nil
 }

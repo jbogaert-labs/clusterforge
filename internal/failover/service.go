@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/health"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/planner"
@@ -177,6 +178,9 @@ type Service struct {
 	Proxmox Proxmox
 	// Window is het testvenster waarin geplande tests draaien.
 	Window planner.Window
+	// Freeze holds the planned tests back during a change freeze (plugin
+	// wijzigingsstop). The zero value holds nothing.
+	Freeze freeze.Gate
 	// BootTimeout is hoe lang de terugkeer na vm_hard_stop mag duren.
 	BootTimeout time.Duration
 	// Gate wacht op verse heartbeats.

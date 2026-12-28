@@ -494,6 +494,10 @@ func (s *Service) BaselineTick(ctx context.Context) error {
 		if len(bn.Pending) == 0 || bn.Note != "" {
 			continue
 		}
+		if s.Freeze.Hold(ctx, n.Hostname) != "" {
+			// The rules stay pending; Toepassen by hand still works.
+			continue
+		}
 		if changes >= s.BaselineBatch {
 			break
 		}

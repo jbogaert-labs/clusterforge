@@ -23,6 +23,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/agentdist"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/status"
 	"github.com/Jonasz1996/clusterforge/internal/store"
@@ -184,6 +185,9 @@ type Service struct {
 	RetryPause time.Duration
 	// InWindow zegt of het nu in het nachtvenster is; tests vervangen hem.
 	InWindow func(time.Time) bool
+	// Freeze holds the automatic updates of agents back during a change freeze (plugin
+	// wijzigingsstop). The zero value holds nothing.
+	Freeze freeze.Gate
 
 	kick chan struct{}
 

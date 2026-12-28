@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
@@ -18,36 +19,48 @@ import (
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
+// fix fills the database of a test.
+type fix struct {
+	t    *testing.T
+	pool *pgxpool.Pool
+}
+
+func (f fix) exec(q string, args ...any) {
+	f.t.Helper()
+	if _, err := f.pool.Exec(context.Background(), q, args...); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f fix) cluster(slug, tpl string) uuid.UUID {
+	id := uuid.New()
+	f.exec(`INSERT INTO clusters (id, slug, name, type, environment, template_name) VALUES ($1, $2, $2, 'keepalived', 'lab', nullif($3, ''))`, id, slug, tpl)
+	return id
+}
+
+func (f fix) node(host string, cl *uuid.UUID, proto int, facts protocol.Facts) uuid.UUID {
+	id := uuid.New()
+	f.exec(`INSERT INTO nodes (id, hostname, cluster_id) VALUES ($1, $2, $3)`, id, host, cl)
+	f.exec(`INSERT INTO agents (id, node_id, nkey_public, protocol_version) VALUES (gen_random_uuid(), $1, $2, $3)`, id, "U"+host, proto)
+	f.exec(`INSERT INTO node_status (node_id, heartbeat_at) VALUES ($1, now())`, id)
+	facts.Hostname = host
+	b, _ := json.Marshal(facts)
+	f.exec(`INSERT INTO node_facts (node_id, hash, facts, collected_at) VALUES ($1, 'x', $2, now())`, id, b)
+	return id
+}
+
+func (f fix) finding(n uuid.UUID, pkg string, bins []string, fixable, kev int) {
+	d, _ := json.Marshal(map[string]any{"package": pkg, "binaries": bins, "fixable": fixable, "kev": kev})
+	f.exec(`INSERT INTO security_findings (kind, subject, key, node_id, severity, title, detail) VALUES ('cve', $1, $2, $3, 'hoog', $2, $4)`, n.String(), pkg, n, d)
+}
+
 func TestSecurityUpdates(t *testing.T) {
 	pool := storetest.DB(t)
 	ctx := context.Background()
 	log := slog.New(slog.DiscardHandler)
 	ev := events.NewWriter(store.New(pool), log)
-	exec := func(q string, args ...any) {
-		t.Helper()
-		if _, err := pool.Exec(ctx, q, args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	cluster := func(slug, tpl string) uuid.UUID {
-		id := uuid.New()
-		exec(`INSERT INTO clusters (id, slug, name, type, environment, template_name) VALUES ($1, $2, $2, 'keepalived', 'lab', nullif($3, ''))`, id, slug, tpl)
-		return id
-	}
-	node := func(host string, cl *uuid.UUID, proto int, f protocol.Facts) uuid.UUID {
-		id := uuid.New()
-		exec(`INSERT INTO nodes (id, hostname, cluster_id) VALUES ($1, $2, $3)`, id, host, cl)
-		exec(`INSERT INTO agents (id, node_id, nkey_public, protocol_version) VALUES (gen_random_uuid(), $1, $2, $3)`, id, "U"+host, proto)
-		exec(`INSERT INTO node_status (node_id, heartbeat_at) VALUES ($1, now())`, id)
-		f.Hostname = host
-		b, _ := json.Marshal(f)
-		exec(`INSERT INTO node_facts (node_id, hash, facts, collected_at) VALUES ($1, 'x', $2, now())`, id, b)
-		return id
-	}
-	finding := func(n uuid.UUID, pkg string, bins []string, fixable, kev int) {
-		d, _ := json.Marshal(map[string]any{"package": pkg, "binaries": bins, "fixable": fixable, "kev": kev})
-		exec(`INSERT INTO security_findings (kind, subject, key, node_id, severity, title, detail) VALUES ('cve', $1, $2, $3, 'hoog', $2, $4)`, n.String(), pkg, n, d)
-	}
+	f := fix{t: t, pool: pool}
+	cluster, node, finding := f.cluster, f.node, f.finding
 	debian := protocol.Facts{OS: protocol.OSInfo{ID: "debian", Codename: "trixie"}}
 
 	web := cluster("web", "")

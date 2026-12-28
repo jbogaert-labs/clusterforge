@@ -1020,6 +1020,10 @@ func (s *Service) runAutoOne(ctx context.Context, c Cluster) error {
 		_, err := s.pool.Exec(ctx, `UPDATE opnsense_auto SET last_run = now(), last_error = '' WHERE cluster_key = $1`, c.Key)
 		return err
 	}
+	if s.Freeze.Hold(ctx, c.Name) != "" {
+		// The proposals stay; applying them by hand still works.
+		return nil
+	}
 	_, err = s.startAuto(ctx, events.System(), c, calls, picked)
 	return err
 }

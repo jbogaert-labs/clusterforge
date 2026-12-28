@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { ConfirmHost } from "@/components/Confirm";
 import { BrandLogo } from "@/components/shell/BrandLogo";
+import { ChangeFreezeBar } from "@/components/shell/ChangeFreezeBar";
 import { useBranding } from "@/lib/branding";
 import { CommandPalette } from "@/components/shell/CommandPalette";
 import { SectionTabs } from "@/components/shell/SectionTabs";
@@ -324,6 +325,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             {tr("p.layout.je_kunt_alles_bekijken_wijzigen")}
           </div>
         )}
+        <ChangeFreezeBar pathname={pathname} />
         {updated && (
           <div
             role="status"

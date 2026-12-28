@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/health"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/lifecycle"
@@ -64,6 +65,9 @@ type Service struct {
 	bus    Commander
 	Run    *noderun.Runner
 	Gate   *health.Gate
+	// Freeze holds automatic updates back during a change freeze (plugin
+	// wijzigingsstop). The zero value holds nothing.
+	Freeze freeze.Gate
 	// DB schakelt bij PostgreSQL over voor de failover van de master. Mag
 	// nil zijn.
 	DB lifecycle.DB

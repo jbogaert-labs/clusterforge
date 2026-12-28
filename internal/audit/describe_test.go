@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -365,5 +366,41 @@ func TestLikeEscaping(t *testing.T) {
 	}
 	if p := params(Filter{Category: "nergens"}, 10); p.Actions == nil || len(p.Actions) != 0 {
 		t.Fatal("een soort zonder actions mag niets vinden, niet alles")
+	}
+}
+
+// The lines of a change freeze say until when it lasts, in local time, and
+// how many automatic changes it held back.
+func TestChangeFreezeSentences(t *testing.T) {
+	from, to := time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC), time.Date(2027, 1, 4, 22, 59, 0, 0, time.UTC)
+	at := func(v time.Time) string { return v.Local().Format("2-1-2006 15:04") }
+	p := func(extra map[string]any) map[string]any {
+		out := map[string]any{"starts_at": from.Format(time.RFC3339Nano), "ends_at": to.Format(time.RFC3339Nano)}
+		for k, v := range extra {
+			out[k] = v
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		action string
+		p      map[string]any
+		want   string
+	}{
+		{"change_freeze.planned", p(map[string]any{"now": true, "reason": "vakantie"}), "Wijzigingsstop gestart tot " + at(to) + ": vakantie"},
+		{"change_freeze.planned", p(map[string]any{"now": true, "reason": ""}), "Wijzigingsstop gestart tot " + at(to)},
+		{"change_freeze.planned", p(map[string]any{"now": false, "reason": "verbouwing"}), "Wijzigingsstop gepland van " + at(from) + " tot " + at(to) + ": verbouwing"},
+		{"change_freeze.planned", p(map[string]any{"now": false}), "Wijzigingsstop gepland van " + at(from) + " tot " + at(to)},
+		{"change_freeze.started", p(nil), "Wijzigingsstop begonnen, tot " + at(to)},
+		{"change_freeze.ended", p(map[string]any{"held": 3}), "Wijzigingsstop beëindigd; automatische wijzigingen die wachtten: 3"},
+		{"change_freeze.withdrawn", p(map[string]any{"held": 0}), "Geplande wijzigingsstop van " + at(from) + " tot " + at(to) + " ingetrokken"},
+		{"change_freeze.finished", p(map[string]any{"held": 0}), "Wijzigingsstop afgelopen; automatische wijzigingen die wachtten: 0"},
+	} {
+		e := describe(row(tc.action, "change_freeze", "0b0f1c1e-3c55-4b43-9d7b-0d6a2f1f6a11", tc.p), testIDs)
+		if e.Summary != tc.want {
+			t.Errorf("%s: %q, want %q", tc.action, e.Summary, tc.want)
+		}
+		if want := from.Local().Format("2-1-2006") + " → " + to.Local().Format("2-1-2006"); e.Subject.Name != want {
+			t.Errorf("%s: subject %q, want %q", tc.action, e.Subject.Name, want)
+		}
 	}
 }

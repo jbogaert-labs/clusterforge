@@ -20,6 +20,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/about"
 	"github.com/Jonasz1996/clusterforge/internal/branding"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/lokaleai"
 	"github.com/Jonasz1996/clusterforge/internal/meldknoppen"
@@ -139,6 +140,7 @@ type testEnv struct {
 	ingest    *metrics.Ingester
 	ai        *aiops.Service
 	oac       *ollamaaccess.Service
+	frz       *freeze.Service
 
 	// De runner heeft een eigen context, zodat een test hem kan herstarten.
 	runCtx     context.Context
@@ -370,6 +372,15 @@ func newTestEnv(t *testing.T) *testEnv {
 	if err := plg.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// The change freeze as in main, for the services the tests have; the
+	// plugin is off until a test turns it on.
+	frz := freeze.NewService(pool, ev, log)
+	frz.On = func() bool { return plg.Enabled(freeze.Plugin) }
+	secu := secupdates.NewService(pool, upd, ev)
+	secs := security.NewService(pool, ev, bus, log)
+	upd.Freeze, secu.Freeze, secu.FreezeKEV = frz.Gate(freeze.Updates), frz.Gate(freeze.SecUpdates), frz.Gate(freeze.KEVUpdates)
+	upg.Freeze, fo.Freeze, fw.Freeze, csec.Freeze = frz.Gate(freeze.Agents), frz.Gate(freeze.FailoverTest), frz.Gate(freeze.Firewall), frz.Gate(freeze.CrowdSec)
+	secs.Freeze, opnSvc.Freeze = frz.Gate(freeze.Baseline), frz.Gate(freeze.OPNsense)
 	// Plugin veiligheidskopie zoals in main.
 	pcs := precopy.NewService(pool, log)
 	pcs.DeleteSnapshot = pvh.DeleteUpdateSnapshot
@@ -386,14 +397,14 @@ func newTestEnv(t *testing.T) *testEnv {
 		PreCopy: pcs, Buttons: btn,
 		Config: cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
 		Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro, GitOps: git, Assistant: asst,
-		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), SecUpdates: secupdates.NewService(pool, upd, ev), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, Capacity: capacity.NewService(pool, log), Syslog: syslogfwd.NewService(pool, audit.NewService(q), ev, log), PBS: pbsSvc, OPNsense: opnSvc, NetReqs: netreqs.NewService(pool, ev, opnSvc, nil, log), ConfigBackup: configbackup.NewService(pool, ev, bus, box, log), Publish: pub, Box: box, Version: "test",
-		Plugins: plg, AI: aiSvc, OllamaAccess: oac, ModLab: modlab.NewService(pool, ev, log, box, bus), Monitor: mon, LokaleAI: lokaleai.NewService(pool, ev, log, box, bus),
+		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: secs, SecUpdates: secu, Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, Capacity: capacity.NewService(pool, log), Syslog: syslogfwd.NewService(pool, audit.NewService(q), ev, log), PBS: pbsSvc, OPNsense: opnSvc, NetReqs: netreqs.NewService(pool, ev, opnSvc, nil, log), ConfigBackup: configbackup.NewService(pool, ev, bus, box, log), Publish: pub, Box: box, Version: "test",
+		Plugins: plg, Freeze: frz, AI: aiSvc, OllamaAccess: oac, ModLab: modlab.NewService(pool, ev, log, box, bus), Monitor: mon, LokaleAI: lokaleai.NewService(pool, ev, log, box, bus),
 		About: about.NewService(pool, ev, log, about.Build{Version: "test"}), Branding: branding.NewService(pool, ev, log), Locale: locale.NewService(pool),
 	})
 	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)
 	e := &testEnv{t: t, srv: srv, auth: a, pool: pool, api: api, bus: bus, eval: eval, vm: vm, pve: pve, jobs: runner, life: life, deploy: dep,
-		backups: bk, drift: drf, fo: fo, dis: dis, evalClock: evalClock, deps: dps, ro: ro, git: git, det: det, ana: ana, conns: conns, asst: asst, risk: rsk, topo: tp, docs: dcs, reports: rep, kube: kub, dbs: dbs, crons: crons, heal: hl, cmps: cmps, upg: upg, upd: upd, pvh: pvh, ingest: ingest, ai: aiSvc, oac: oac, runCtx: runCtx}
+		backups: bk, drift: drf, fo: fo, dis: dis, evalClock: evalClock, deps: dps, ro: ro, git: git, det: det, ana: ana, conns: conns, asst: asst, risk: rsk, topo: tp, docs: dcs, reports: rep, kube: kub, dbs: dbs, crons: crons, heal: hl, cmps: cmps, upg: upg, upd: upd, pvh: pvh, ingest: ingest, ai: aiSvc, oac: oac, frz: frz, runCtx: runCtx}
 	e.startRunner()
 	t.Cleanup(func() {
 		stop()

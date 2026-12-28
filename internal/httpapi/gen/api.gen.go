@@ -1116,6 +1116,30 @@ func (e CertificateProbeResultStatus) Valid() bool {
 	}
 }
 
+// Defines values for ChangeFreezeState.
+const (
+	ChangeFreezeStateActive    ChangeFreezeState = "active"
+	ChangeFreezeStateEnded     ChangeFreezeState = "ended"
+	ChangeFreezeStatePlanned   ChangeFreezeState = "planned"
+	ChangeFreezeStateWithdrawn ChangeFreezeState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the ChangeFreezeState enum.
+func (e ChangeFreezeState) Valid() bool {
+	switch e {
+	case ChangeFreezeStateActive:
+		return true
+	case ChangeFreezeStateEnded:
+		return true
+	case ChangeFreezeStatePlanned:
+		return true
+	case ChangeFreezeStateWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ClusterComponentHealth.
 const (
 	ClusterComponentHealthDegraded ClusterComponentHealth = "degraded"
@@ -10915,6 +10939,62 @@ type CertificateProbeResult struct {
 // CertificateProbeResultStatus defines model for CertificateProbeResult.Status.
 type CertificateProbeResultStatus string
 
+// ChangeFreeze defines model for ChangeFreeze.
+type ChangeFreeze struct {
+	// Allow The kinds of automatic change that still go during this freeze
+	Allow     []string  `json:"allow"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// CreatedBy User name; empty when the account is gone
+	CreatedBy string `json:"created_by"`
+
+	// EndedAt Set when someone ended the freeze before its end or withdrew it
+	EndedAt *time.Time `json:"ended_at,omitempty"`
+	EndedBy *string    `json:"ended_by,omitempty"`
+	EndsAt  time.Time  `json:"ends_at"`
+
+	// Held The automatic changes this freeze held back
+	Held []struct {
+		FirstAt time.Time `json:"first_at"`
+		Label   string    `json:"label"`
+		LastAt  time.Time `json:"last_at"`
+
+		// Target The cluster, node or test that waited; empty when the kind has no target
+		Target string `json:"target"`
+		What   string `json:"what"`
+	} `json:"held"`
+	Id       openapi_types.UUID `json:"id"`
+	Reason   string             `json:"reason"`
+	StartsAt time.Time          `json:"starts_at"`
+	State    ChangeFreezeState  `json:"state"`
+}
+
+// ChangeFreezeState defines model for ChangeFreeze.State.
+type ChangeFreezeState string
+
+// ChangeFreezeOverview defines model for ChangeFreezeOverview.
+type ChangeFreezeOverview struct {
+	Active *ChangeFreeze `json:"active,omitempty"`
+
+	// Kinds The kinds of automatic change a freeze holds back
+	Kinds []struct {
+		// Allowed A new freeze lets this kind through unless the admin chooses otherwise
+		Allowed bool   `json:"allowed"`
+		Label   string `json:"label"`
+		What    string `json:"what"`
+	} `json:"kinds"`
+
+	// MaxDays The longest freeze in days
+	MaxDays int       `json:"max_days"`
+	Now     time.Time `json:"now"`
+
+	// Past The last freezes that are over, newest first
+	Past []ChangeFreeze `json:"past"`
+
+	// Planned Freezes that have not started; also a second freeze that is on next to the active one
+	Planned []ChangeFreeze `json:"planned"`
+}
+
 // ChangePasswordRequest defines model for ChangePasswordRequest.
 type ChangePasswordRequest struct {
 	CurrentPassword string `json:"current_password"`
@@ -15125,6 +15205,9 @@ type DockerSubnetsSettingsMode string
 // DockerSubnetsView defines model for DockerSubnetsView.
 type DockerSubnetsView struct {
 	EveryMinutes int `json:"every_minutes"`
+
+	// Held In automatic mode during a change freeze, why nothing is changed by itself and until when; the nodes then carry proposals
+	Held *string `json:"held,omitempty"`
 
 	// Lan What Docker may never use (192.168.0.0/16)
 	Lan   string                `json:"lan"`
@@ -26687,6 +26770,17 @@ type SetCapacitySettingsJSONBody struct {
 	Weeks int `json:"weeks"`
 }
 
+// PlanChangeFreezeJSONBody defines parameters for PlanChangeFreeze.
+type PlanChangeFreezeJSONBody struct {
+	// Allow The kinds of automatic change that still go during the freeze (see kinds in the overview). Left out, the kinds that are allowed by default go; an empty list holds everything back
+	Allow  *[]string `json:"allow,omitempty"`
+	EndsAt time.Time `json:"ends_at"`
+	Reason *string   `json:"reason,omitempty"`
+
+	// StartsAt Left out or in the past starts the freeze now
+	StartsAt *time.Time `json:"starts_at,omitempty"`
+}
+
 // SetClusterAgentUpgradeAutoJSONBody defines parameters for SetClusterAgentUpgradeAuto.
 type SetClusterAgentUpgradeAutoJSONBody struct {
 	Enabled bool `json:"enabled"`
@@ -28122,6 +28216,9 @@ type PutBrandingJSONRequestBody = BrandingSettings
 // SetCapacitySettingsJSONRequestBody defines body for SetCapacitySettings for application/json ContentType.
 type SetCapacitySettingsJSONRequestBody SetCapacitySettingsJSONBody
 
+// PlanChangeFreezeJSONRequestBody defines body for PlanChangeFreeze for application/json ContentType.
+type PlanChangeFreezeJSONRequestBody PlanChangeFreezeJSONBody
+
 // SetCloudflareSettingsJSONRequestBody defines body for SetCloudflareSettings for application/json ContentType.
 type SetCloudflareSettingsJSONRequestBody = PveObject
 
@@ -29471,6 +29568,15 @@ type ServerInterface interface {
 	// ProbeCertificates Check live which certificate NPM really shows for every proxy host (admin)
 	// (POST /certificates/probe)
 	ProbeCertificates(w http.ResponseWriter, r *http.Request)
+	// GetChangeFreeze The change freeze that is on, the planned ones and the last ones that are over (plugin wijzigingsstop)
+	// (GET /change-freeze)
+	GetChangeFreeze(w http.ResponseWriter, r *http.Request)
+	// PlanChangeFreeze Plan a change freeze, or start one now (admin)
+	// (POST /change-freeze)
+	PlanChangeFreeze(w http.ResponseWriter, r *http.Request)
+	// EndChangeFreeze End a change freeze that is on, or withdraw a planned one (admin)
+	// (POST /change-freeze/{id}/end)
+	EndChangeFreeze(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetCloudflare Publishing through Cloudflare - settings, ranges, real_ip per NPM node and the state of the published names (plugin cloudflare)
 	// (GET /cloudflare)
 	GetCloudflare(w http.ResponseWriter, r *http.Request)
@@ -32597,6 +32703,24 @@ func (_ Unimplemented) GetCertificates(w http.ResponseWriter, r *http.Request) {
 // ProbeCertificates Check live which certificate NPM really shows for every proxy host (admin)
 // (POST /certificates/probe)
 func (_ Unimplemented) ProbeCertificates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetChangeFreeze The change freeze that is on, the planned ones and the last ones that are over (plugin wijzigingsstop)
+// (GET /change-freeze)
+func (_ Unimplemented) GetChangeFreeze(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PlanChangeFreeze Plan a change freeze, or start one now (admin)
+// (POST /change-freeze)
+func (_ Unimplemented) PlanChangeFreeze(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// EndChangeFreeze End a change freeze that is on, or withdraw a planned one (admin)
+// (POST /change-freeze/{id}/end)
+func (_ Unimplemented) EndChangeFreeze(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -40063,6 +40187,60 @@ func (siw *ServerInterfaceWrapper) ProbeCertificates(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ProbeCertificates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetChangeFreeze operation middleware
+func (siw *ServerInterfaceWrapper) GetChangeFreeze(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetChangeFreeze(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PlanChangeFreeze operation middleware
+func (siw *ServerInterfaceWrapper) PlanChangeFreeze(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PlanChangeFreeze(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndChangeFreeze operation middleware
+func (siw *ServerInterfaceWrapper) EndChangeFreeze(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndChangeFreeze(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -61384,6 +61562,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/game-mode/end", wrapper.EndGameMode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/change-freeze", wrapper.GetChangeFreeze)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/change-freeze", wrapper.PlanChangeFreeze)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/change-freeze/{id}/end", wrapper.EndChangeFreeze)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/login-blocks", wrapper.ListLoginBlocks)

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/store"
@@ -604,6 +605,28 @@ func TestChangeFlow(t *testing.T) {
 	bus.mu.Lock()
 	bus.gotBody = nil
 	bus.mu.Unlock()
+	// A change freeze holds the managed kinds back: the reservation stays a
+	// proposal until the freeze is over.
+	frz := freeze.NewService(pool, ev, log)
+	s.Freeze = frz.Gate(freeze.OPNsense)
+	hold, err := frz.Plan(ctx, events.System(), freeze.Input{EndsAt: time.Now().Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.RunAuto(ctx)
+	var during int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM opnsense_auto WHERE last_job IS NOT NULL`).Scan(&during); err != nil || during != 0 {
+		t.Fatalf("automatic change during a change freeze: %d (%v)", during, err)
+	}
+	if got, err := frz.Get(ctx, hold.ID); err != nil || len(got.Held) != 1 || got.Held[0].What != freeze.OPNsense || got.Held[0].Target == "" {
+		t.Fatalf("held: %+v %v", got.Held, err)
+	}
+	if av, err := s.Auto(ctx, ida); err != nil || av.Pending == 0 {
+		t.Fatalf("proposals during a change freeze: %+v %v", av, err)
+	}
+	if _, err := frz.End(ctx, events.System(), hold.ID); err != nil {
+		t.Fatal(err)
+	}
 	s.RunAuto(ctx)
 	var lastJob *uuid.UUID
 	if err := pool.QueryRow(ctx, `SELECT last_job FROM opnsense_auto`).Scan(&lastJob); err != nil || lastJob == nil {

@@ -49,6 +49,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/eventseal"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
+	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/gitops"
 	"github.com/Jonasz1996/clusterforge/internal/haproxymon"
 	"github.com/Jonasz1996/clusterforge/internal/heal"
@@ -188,6 +189,7 @@ type Server struct {
 	disk         *diskwatch.Service
 	upkeep       *upkeep.Service
 	plugins      *plugins.Service
+	freeze       *freeze.Service
 	precopy      *precopy.Service
 	zabbixAgents *zabbixagent.Service
 	zabbixPacks  *zabbixpacks.Service
@@ -400,6 +402,8 @@ type Deps struct {
 	Upkeep *upkeep.Service
 	// Plugins: nil laat alles aan (tests).
 	Plugins *plugins.Service
+	// Freeze: the change freeze (plugin wijzigingsstop); nil turns it off.
+	Freeze *freeze.Service
 	// PreCopy: de veiligheidskopie vóór updates (plugin veiligheidskopie);
 	// nil laat de vinkjes weg.
 	PreCopy *precopy.Service
@@ -524,6 +528,7 @@ func New(d Deps) *Server {
 		disk:         d.Disk,
 		upkeep:       d.Upkeep,
 		plugins:      d.Plugins,
+		freeze:       d.Freeze,
 		precopy:      d.PreCopy,
 		zabbixAgents: d.ZabbixAgents,
 		zabbixPacks:  d.ZabbixPacks,

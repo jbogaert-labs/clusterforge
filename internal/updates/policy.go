@@ -291,6 +291,14 @@ func (s *Service) autoCluster(ctx context.Context, now time.Time, cp ClusterPoli
 	if len(nodes) == 0 {
 		return nil
 	}
+	if (p.Apt && aptWork) || (p.Docker && dockerWork) {
+		// A change freeze goes before everything else. Nothing is recorded
+		// for this window: when the freeze ends inside it, the round still
+		// starts.
+		if s.Freeze.Hold(ctx, cp.Name) != "" {
+			return nil
+		}
+	}
 	if len(problems) > 0 {
 		note := "overgeslagen: " + strings.Join(problems, "; ")
 		if s.ev != nil {

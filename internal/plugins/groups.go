@@ -67,6 +67,7 @@ var groupOf = map[string]string{
 	"over-updates":    GroupManagement,
 	"databasebeheer":  GroupManagement,
 	"configbestanden": GroupManagement,
+	"wijzigingsstop":  GroupManagement,
 }
 
 // GroupOf gives the group of the plugin with key.

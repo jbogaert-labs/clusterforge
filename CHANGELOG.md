@@ -10,7 +10,16 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 
 ## [Unreleased]
 
-On start the shipped templates move to version 4.22.
+## [0.24.0] - 2027-01-02
+
+This release completes the built-in monitoring for those who want to move away from Zabbix. Critical warnings of TrueNAS, a Docker that does not answer and NATS that is down now raise an alarm; the outside watch says why ClusterForge fails; imports from Zabbix lose less and say what will not be measured; rules over a period work right after a restart. You can see which sent values were refused and why, choose the mode of new hosts, and put only the dead man's switch on a public ntfy server. Also new are an optional change freeze and a list of plugins that is grouped, can be searched and marks what is new.
+
+Migrations 00325 and 00326 run on start; the agent protocol stays 77. Upgrade in this order:
+
+1. Update the server; in a ClusterForge cluster, update every node. The monitoring proxies use the same image, so update a proxy on another machine as well: an older proxy does not say why it refused a value.
+2. **Update the agents** (Nodes → *Update agents*). The checks of Docker and of installed packages, and the reason in the alarm of the outside watch, need the agent of this release; older agents keep working without them.
+
+The change freeze stays off until you turn it on under *Settings → Plugins*. On start the shipped templates move to version 4.22. The new template for TrueNAS is linked by itself, so a critical warning that is already there alerts shortly after the update.
 
 ### Added
 

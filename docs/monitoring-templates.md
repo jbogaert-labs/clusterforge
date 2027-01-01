@@ -29,13 +29,19 @@ ClusterForge reads the kind of a node from what its agent reports.
 | Proxmox host | *ClusterForge Proxmox VE* |
 | Proxmox Backup Server | *ClusterForge PBS* |
 | OPNsense firewall | *ClusterForge OPNsense* |
-| TrueNAS server | none |
+| TrueNAS server | *ClusterForge TrueNAS* |
 
 A node can have more than one kind: a Proxmox Backup Server in a container is both. A node whose agent has not reported yet has no kind, and neither has a device without an agent.
 
 A new installation links these templates to their kind by itself, so every node is monitored from the start. An installation that already had the templates keeps its own links. There, **Link default templates** on *Monitoring → Hosts* adds the missing links in one step. Remove a link on the template when you want to choose yourself.
 
 One shipped template waits for you: *ClusterForge Docker-containers* follows every container of a node one by one, and is linked to nothing until you link it. See [Container monitoring](monitoring-containers.md).
+
+## TrueNAS
+
+*ClusterForge TrueNAS* turns what the TrueNAS page calls critical into problems: the alerts of TrueNAS itself, a pool that is degraded or nearly full, a disk that is too hot, a failed replication, cloud sync or snapshot task. Each is a problem of its own (high), so a second one alerts while the first is still open. It closes when the warning is gone, also when you dismiss it in TrueNAS. Warnings that are not critical yet share one problem (warning). When ClusterForge cannot read the server for a quarter of an hour, *TrueNAS not readable* (high) says so.
+
+The template needs the plugin *TrueNAS* and the ClusterForge agent on the server. ClusterForge reads the server every ten minutes, so a problem can come that much later. The template is new, so an existing installation also gets it linked to every TrueNAS server by itself.
 
 ## Hosts without a template
 

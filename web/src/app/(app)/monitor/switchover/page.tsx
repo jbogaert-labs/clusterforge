@@ -27,11 +27,13 @@ import {
   type MonCompareProblem,
   type MonCompareReport,
   type MonHostSelection,
+  type MonSettings,
   type MonSwitchInput,
   type MonSwitchReport,
   monApi,
   useMonMutation,
   useMonProblemMaps,
+  useMonSettings,
 } from "@/lib/monitor";
 import { fmtLocale, tr } from "@/lib/tr";
 
@@ -247,8 +249,51 @@ export default function MonitorSwitchoverPage() {
       {admin && (
         <ProblemMaps onChanged={() => report && compare.mutate(selection())} />
       )}
+      {admin && <NewHostsCard />}
       <Alert kind="info">{tr("p.monitor.sw_note")}</Alert>
     </div>
+  );
+}
+
+// NewHostsCard sets the mode new hosts start in, so a node that joins after
+// the switch does not land on Zabbix.
+function NewHostsCard() {
+  const q = useMonSettings();
+  const id = useId();
+  const save = useMonMutation((b: MonSettings) => monApi.saveSettings(b));
+  const st = q.data;
+  if (!st) return null;
+  return (
+    <Card title={tr("p.monitor.new_host_title")}>
+      <Field
+        label={tr("p.monitor.mode")}
+        htmlFor={id}
+        hint={tr("p.monitor.new_host_desc")}
+      >
+        <Select
+          id={id}
+          value={st.new_host_mode ?? ""}
+          disabled={save.isPending}
+          onChange={(e) =>
+            save.mutate(
+              {
+                ...st,
+                new_host_mode: e.target.value as MonSettings["new_host_mode"],
+              },
+              {
+                onSuccess: () => toast(tr("p.monitor.saved"), "success"),
+                onError: (err) => toast(err.message, "error"),
+              },
+            )
+          }
+        >
+          <option value="">{tr("p.monitor.new_host_auto")}</option>
+          <option value="zabbix">{modeText("zabbix")}</option>
+          <option value="both">{modeText("both")}</option>
+          <option value="cf">{modeText("cf")}</option>
+        </Select>
+      </Field>
+    </Card>
   );
 }
 

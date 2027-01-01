@@ -455,7 +455,9 @@ done < "$ROOT/dpkg"`,
 		for f, c := range map[string]string{
 			"etc/systemd/system/cf-zbx-media.timer": "", "etc/systemd/system/cf-zbx-media.service": "",
 			"etc/systemd/system/clusterforge-zbx.timer": "", "etc/systemd/system/nginx.service": "",
-			"etc/zabbix/zabbix_agent2.conf": "", "etc/zabbix/zabbix_agent2.psk": "", "etc/zabbix/zabbix_server.conf": "",
+			"etc/systemd/system/aiverslag-zbx.timer.voor-clusterforge": "", "etc/systemd/system/nginx.service.voor-clusterforge": "",
+			"etc/systemd/system/cf-zbx-media.service.cf-nieuw": "",
+			"etc/zabbix/zabbix_agent2.conf":                    "", "etc/zabbix/zabbix_agent2.psk": "", "etc/zabbix/zabbix_server.conf": "",
 			"etc/apt/sources.list.d/zabbix.list": "", "etc/apt/sources.list.d/debian.sources": "",
 			"etc/apt/trusted.gpg.d/zabbix-official-repo.gpg": "", "user": "zabbix docker",
 		} {
@@ -491,13 +493,14 @@ done < "$ROOT/dpkg"`,
 		logb, _ := os.ReadFile(filepath.Join(root, "log"))
 		log := string(logb)
 		for _, gone := range []string{"etc/systemd/system/cf-zbx-media.timer", "etc/systemd/system/cf-zbx-media.service",
+			"etc/systemd/system/aiverslag-zbx.timer.voor-clusterforge", "etc/systemd/system/cf-zbx-media.service.cf-nieuw",
 			"etc/systemd/system/clusterforge-zbx.timer", "etc/zabbix/scripts", "etc/zabbix/cf-zbx", "var/lib/clusterforge-zbx",
 			"etc/zabbix/zabbix_agent2.conf", "etc/zabbix/zabbix_agent2.psk"} {
 			if exists(gone) {
 				t.Errorf("%s: %s still there", name, gone)
 			}
 		}
-		if !exists("etc/systemd/system/nginx.service") || !exists("etc/apt/sources.list.d/debian.sources") {
+		if !exists("etc/systemd/system/nginx.service") || !exists("etc/systemd/system/nginx.service.voor-clusterforge") || !exists("etc/apt/sources.list.d/debian.sources") {
 			t.Errorf("%s: removed something that is not Zabbix", name)
 		}
 		if !strings.Contains(log, "systemctl disable --now cf-zbx-media.timer") || !strings.Contains(log, "systemctl disable --now zabbix-agent2") ||
@@ -779,5 +782,43 @@ func TestAutoApplyKeepsQueueFree(t *testing.T) {
 	var n int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE kind = $1`, Kind).Scan(&n); err != nil || n != MaxAutoJobs {
 		t.Fatalf("%d taken in de wachtrij, verwacht %d (%v)", n, MaxAutoJobs, err)
+	}
+}
+
+// TestAutoApplyOffLeavesNewNodesAlone: met automatisch toepassen uit krijgt
+// een nieuwe node de Zabbix-agent niet, ook al is de rest ingesteld.
+func TestAutoApplyOffLeavesNewNodesAlone(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	ev := events.NewWriter(store.New(pool), log)
+	seed(t, pool, "nieuw", "192.0.2.10", nil, false)
+	s := NewService(pool, ev, jobs.NewRunner(pool, ev, log), &fakeBus{scripts: map[uuid.UUID]string{}, fail: map[uuid.UUID]bool{}}, log)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Box = box
+	s.lastProxy = time.Now()
+	tok := "geheim-token"
+	set := Settings{
+		Server: "192.0.2.1", Version: "8.0", HostMetadata: "Linux", APIURL: "http://192.0.2.1/zabbix",
+		HostGroup: "ClusterForge", Templates: []string{"Linux by Zabbix agent"},
+	}
+	for _, step := range []struct {
+		auto bool
+		want int
+	}{{false, 0}, {true, 1}} {
+		set.AutoApply = step.auto
+		if _, err := s.UpdateSettings(ctx, events.System(), nil, SettingsInput{Settings: set, Token: &tok}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE kind = $1`, Kind).Scan(&n); err != nil || n != step.want {
+			t.Fatalf("automatisch=%v: %d taken, verwacht %d (%v)", step.auto, n, step.want, err)
+		}
 	}
 }

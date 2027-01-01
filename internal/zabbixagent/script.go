@@ -219,6 +219,10 @@ fail=0
 # 1. Collectors and scripts of the Zabbix templates per application, also
 # the units of a manual installation from before ClusterForge.
 units=$(ls /etc/systemd/system/ 2>/dev/null | grep -E '^(cf-zbx-.*|clusterforge-zbx|aiverslag-zbx|[a-z0-9-]+-zbx)\.(timer|service)$' || true)
+# What applying a template put aside: an old unit, or a half-written one.
+for f in /etc/systemd/system/*-zbx*.voor-clusterforge /etc/systemd/system/cf-zbx-*.cf-nieuw; do
+  if [ -e "$f" ]; then rm -f "$f"; echo "bestand weg: $f"; fi
+done
 for u in $(printf '%s\n' $units | sort -r); do
   systemctl disable --now "$u" >/dev/null 2>&1 || true
   rm -f "/etc/systemd/system/$u"

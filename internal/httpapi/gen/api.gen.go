@@ -1891,6 +1891,7 @@ func (e CrowdSecNotifyChannelKind) Valid() bool {
 const (
 	CrowdSecNotifyChannelMinLevelAll      CrowdSecNotifyChannelMinLevel = "all"
 	CrowdSecNotifyChannelMinLevelCritical CrowdSecNotifyChannelMinLevel = "critical"
+	CrowdSecNotifyChannelMinLevelNone     CrowdSecNotifyChannelMinLevel = "none"
 	CrowdSecNotifyChannelMinLevelWarning  CrowdSecNotifyChannelMinLevel = "warning"
 )
 
@@ -1900,6 +1901,8 @@ func (e CrowdSecNotifyChannelMinLevel) Valid() bool {
 	case CrowdSecNotifyChannelMinLevelAll:
 		return true
 	case CrowdSecNotifyChannelMinLevelCritical:
+		return true
+	case CrowdSecNotifyChannelMinLevelNone:
 		return true
 	case CrowdSecNotifyChannelMinLevelWarning:
 		return true
@@ -2011,6 +2014,7 @@ func (e CrowdSecNotifyChannelInputKind) Valid() bool {
 const (
 	CrowdSecNotifyChannelInputMinLevelAll      CrowdSecNotifyChannelInputMinLevel = "all"
 	CrowdSecNotifyChannelInputMinLevelCritical CrowdSecNotifyChannelInputMinLevel = "critical"
+	CrowdSecNotifyChannelInputMinLevelNone     CrowdSecNotifyChannelInputMinLevel = "none"
 	CrowdSecNotifyChannelInputMinLevelWarning  CrowdSecNotifyChannelInputMinLevel = "warning"
 )
 
@@ -2020,6 +2024,8 @@ func (e CrowdSecNotifyChannelInputMinLevel) Valid() bool {
 	case CrowdSecNotifyChannelInputMinLevelAll:
 		return true
 	case CrowdSecNotifyChannelInputMinLevelCritical:
+		return true
+	case CrowdSecNotifyChannelInputMinLevelNone:
 		return true
 	case CrowdSecNotifyChannelInputMinLevelWarning:
 		return true
@@ -5892,6 +5898,54 @@ func (e MonScriptInputInterpreter) Valid() bool {
 	}
 }
 
+// Defines values for MonSenderRefusalReason.
+const (
+	MonSenderRefusalReasonCert     MonSenderRefusalReason = "cert"
+	MonSenderRefusalReasonCertHost MonSenderRefusalReason = "cert_host"
+	MonSenderRefusalReasonFormat   MonSenderRefusalReason = "format"
+	MonSenderRefusalReasonFuture   MonSenderRefusalReason = "future"
+	MonSenderRefusalReasonHost     MonSenderRefusalReason = "host"
+	MonSenderRefusalReasonKey      MonSenderRefusalReason = "key"
+	MonSenderRefusalReasonLong     MonSenderRefusalReason = "long"
+	MonSenderRefusalReasonMany     MonSenderRefusalReason = "many"
+	MonSenderRefusalReasonNoData   MonSenderRefusalReason = "no_data"
+	MonSenderRefusalReasonSender   MonSenderRefusalReason = "sender"
+	MonSenderRefusalReasonServer   MonSenderRefusalReason = "server"
+	MonSenderRefusalReasonTls      MonSenderRefusalReason = "tls"
+)
+
+// Valid indicates whether the value is a known member of the MonSenderRefusalReason enum.
+func (e MonSenderRefusalReason) Valid() bool {
+	switch e {
+	case MonSenderRefusalReasonCert:
+		return true
+	case MonSenderRefusalReasonCertHost:
+		return true
+	case MonSenderRefusalReasonFormat:
+		return true
+	case MonSenderRefusalReasonFuture:
+		return true
+	case MonSenderRefusalReasonHost:
+		return true
+	case MonSenderRefusalReasonKey:
+		return true
+	case MonSenderRefusalReasonLong:
+		return true
+	case MonSenderRefusalReasonMany:
+		return true
+	case MonSenderRefusalReasonNoData:
+		return true
+	case MonSenderRefusalReasonSender:
+		return true
+	case MonSenderRefusalReasonServer:
+		return true
+	case MonSenderRefusalReasonTls:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonServiceAlgorithm.
 const (
 	MonServiceAlgorithmAll   MonServiceAlgorithm = "all"
@@ -5922,6 +5976,30 @@ func (e MonServiceInputAlgorithm) Valid() bool {
 	case MonServiceInputAlgorithmAll:
 		return true
 	case MonServiceInputAlgorithmWorst:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonSettingsNewHostMode.
+const (
+	MonSettingsNewHostModeBoth   MonSettingsNewHostMode = "both"
+	MonSettingsNewHostModeCf     MonSettingsNewHostMode = "cf"
+	MonSettingsNewHostModeEmpty  MonSettingsNewHostMode = ""
+	MonSettingsNewHostModeZabbix MonSettingsNewHostMode = "zabbix"
+)
+
+// Valid indicates whether the value is a known member of the MonSettingsNewHostMode enum.
+func (e MonSettingsNewHostMode) Valid() bool {
+	switch e {
+	case MonSettingsNewHostModeBoth:
+		return true
+	case MonSettingsNewHostModeCf:
+		return true
+	case MonSettingsNewHostModeEmpty:
+		return true
+	case MonSettingsNewHostModeZabbix:
 		return true
 	default:
 		return false
@@ -12927,7 +13005,7 @@ type CrowdSecNotifyChannel struct {
 	// Last Only with the notifications of ClusterForge the last delivery to the channel, test or real
 	Last *NotifyChannelLast `json:"last,omitempty"`
 
-	// MinLevel Only for the ClusterForge notifications: what goes to this channel (everything, from warning, only critical)
+	// MinLevel Only for the ClusterForge notifications: what goes to this channel (everything, from warning, only critical, or nothing by itself: only what an alert action sends there and the dead man's switch)
 	MinLevel *CrowdSecNotifyChannelMinLevel `json:"min_level,omitempty"`
 	Name     string                         `json:"name"`
 
@@ -12950,7 +13028,7 @@ type CrowdSecNotifyChannelDigests string
 // CrowdSecNotifyChannelKind email: only for the notifications of ClusterForge, sent through the Postfix relay
 type CrowdSecNotifyChannelKind string
 
-// CrowdSecNotifyChannelMinLevel Only for the ClusterForge notifications: what goes to this channel (everything, from warning, only critical)
+// CrowdSecNotifyChannelMinLevel Only for the ClusterForge notifications: what goes to this channel (everything, from warning, only critical, or nothing by itself: only what an alert action sends there and the dead man's switch)
 type CrowdSecNotifyChannelMinLevel string
 
 // CrowdSecNotifyChannelQuiet Only for the ClusterForge notifications: follow respects the quiet hours, off also gets everything then
@@ -20368,14 +20446,20 @@ type MonProxyStats struct {
 	// NatsPending Messages waiting in the proxy's NATS subscriptions
 	NatsPending *int64 `json:"nats_pending,omitempty"`
 
-	// SenderFailed Values the server refused (unknown host or key
+	// SenderFailed Values that were not kept (unknown host or key, sender not allowed, no answer from the server)
 	SenderFailed *int64 `json:"sender_failed,omitempty"`
+
+	// SenderInvalid Connections to the sender port without a usable message, such as a port scan; no value was lost
+	SenderInvalid *int64 `json:"sender_invalid,omitempty"`
 
 	// SenderPort The TCP port of the sender protocol; absent when off
 	SenderPort *int `json:"sender_port,omitempty"`
 
 	// SenderReceived Values received with the sender protocol since the proxy started
 	SenderReceived *int64 `json:"sender_received,omitempty"`
+
+	// SenderRefused The latest refusals on the sender port, newest first
+	SenderRefused *[]MonSenderRefusal `json:"sender_refused,omitempty"`
 
 	// SnmptrapPort The UDP port of the SNMP trap receiver; absent when off
 	SnmptrapPort *int `json:"snmptrap_port,omitempty"`
@@ -20622,6 +20706,25 @@ type MonSenderCertBundle struct {
 	Serial   string    `json:"serial"`
 }
 
+// MonSenderRefusal defines model for MonSenderRefusal.
+type MonSenderRefusal struct {
+	Count int64 `json:"count"`
+
+	// Host The host name in the message; empty without a message
+	Host   string    `json:"host"`
+	Key    string    `json:"key"`
+	LastAt time.Time `json:"last_at"`
+
+	// Reason Why it was not kept
+	Reason MonSenderRefusalReason `json:"reason"`
+
+	// Source The address that sent it
+	Source string `json:"source"`
+}
+
+// MonSenderRefusalReason Why it was not kept
+type MonSenderRefusalReason string
+
 // MonSenderTLS defines model for MonSenderTLS.
 type MonSenderTLS struct {
 	Certs []MonSenderCert `json:"certs"`
@@ -20682,11 +20785,17 @@ type MonSettings struct {
 	// AutocloseDays Close a problem whose value did not change for this many days; 0 is off
 	AutocloseDays int `json:"autoclose_days"`
 
+	// DeadmanChannels Ids of the ntfy channels that carry the dead man's switch; empty is every ntfy channel
+	DeadmanChannels *[]string `json:"deadman_channels,omitempty"`
+
 	// DeadmanMinutes Dead man's switch: after this many minutes without a monitoring round the ntfy channels get an alarm; 0 is off
 	DeadmanMinutes *int `json:"deadman_minutes,omitempty"`
 
 	// GroupThreshold From this many hosts with the same trigger, one alert for all; 0 is off
 	GroupThreshold int `json:"group_threshold"`
+
+	// NewHostMode Mode a new host starts in; empty is zabbix while Zabbix is in use and cf otherwise
+	NewHostMode *MonSettingsNewHostMode `json:"new_host_mode,omitempty"`
 
 	// NoiseReport Send the weekly noise report on Monday morning
 	NoiseReport bool `json:"noise_report"`
@@ -20697,6 +20806,9 @@ type MonSettings struct {
 	// VipShift Severity change for problems on the node that holds a VIP
 	VipShift int `json:"vip_shift"`
 }
+
+// MonSettingsNewHostMode Mode a new host starts in; empty is zabbix while Zabbix is in use and cf otherwise
+type MonSettingsNewHostMode string
 
 // MonStep defines model for MonStep.
 type MonStep struct {

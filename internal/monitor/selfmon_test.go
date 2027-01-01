@@ -22,7 +22,7 @@ func TestSelfMonitoring(t *testing.T) {
 	var mu sync.Mutex
 	var beats []time.Duration
 	var cancels int
-	s.SetHeartbeat(func(_ context.Context, seq string, in time.Duration, title, body string) (int, error) {
+	s.SetHeartbeat(func(_ context.Context, _ []string, seq string, in time.Duration, title, body string) (int, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		if seq != HeartbeatSeq || !strings.Contains(body, "monitoringronde") {

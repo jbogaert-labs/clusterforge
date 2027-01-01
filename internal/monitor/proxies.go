@@ -123,8 +123,15 @@ func (s *Service) SetEnabled(fn func() bool) { s.enabled = fn }
 // start in mode cf, so ClusterForge monitors them on its own.
 func (s *Service) SetZabbixInUse(fn func() bool) { s.zabbixInUse = fn }
 
-// DefaultMode is the mode of a new host.
-func (s *Service) DefaultMode() string {
+// DefaultMode is the mode of a new host: the one an administrator chose, or
+// else the one that fits whether Zabbix is in use.
+func (s *Service) DefaultMode(ctx context.Context) string {
+	st, err := s.Settings(ctx)
+	if err != nil {
+		s.log.Warn("monitoring: reading the mode of new hosts failed", "err", err)
+	} else if st.NewHostMode != "" {
+		return st.NewHostMode
+	}
 	if s.zabbixInUse != nil && s.zabbixInUse() {
 		return "zabbix"
 	}

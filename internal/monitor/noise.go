@@ -56,10 +56,16 @@ type Settings struct {
 	// minutes without a monitoring round the ntfy channels get an alarm; 0
 	// is off.
 	DeadmanMinutes int `json:"deadman_minutes"`
+	// DeadmanChannels are the ntfy channels that carry the switch; empty is
+	// every ntfy channel.
+	DeadmanChannels []string `json:"deadman_channels"`
+	// NewHostMode is the mode a new host starts in (HostModes). Empty
+	// follows Zabbix: zabbix while it is in use, otherwise cf.
+	NewHostMode string `json:"new_host_mode"`
 }
 
 // DefaultSettings are used until someone saves others.
-var DefaultSettings = Settings{AutocloseDays: 14, GroupThreshold: 3, NoiseReport: true, TestShift: -1, VIPShift: 1, DeadmanMinutes: 15}
+var DefaultSettings = Settings{AutocloseDays: 14, GroupThreshold: 3, NoiseReport: true, TestShift: -1, VIPShift: 1, DeadmanMinutes: 15, DeadmanChannels: []string{}}
 
 const settingsKey = "settings"
 
@@ -95,16 +101,33 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, st Setti
 	if st.DeadmanMinutes != 0 && (st.DeadmanMinutes < 5 || st.DeadmanMinutes > 1440) {
 		return Settings{}, invalid("dead man's switch: 0 (uit) of 5 tot 1440 minuten")
 	}
+	if st.NewHostMode != "" && !slices.Contains(HostModes, st.NewHostMode) {
+		return Settings{}, invalid("stand van een nieuwe host: zabbix, both, cf of leeg")
+	}
+	if len(st.DeadmanChannels) > 50 {
+		return Settings{}, invalid("dead man's switch: hoogstens 50 kanalen")
+	}
+	if st.DeadmanChannels == nil {
+		st.DeadmanChannels = []string{}
+	}
+	old, err := s.Settings(ctx)
+	if err != nil {
+		return Settings{}, err
+	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO mon_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
 		settingsKey, js(st)); err != nil {
 		return Settings{}, err
 	}
-	if st.DeadmanMinutes == 0 {
+	// Other channels: what is scheduled on a channel that no longer takes
+	// part would arrive as a false alarm. The next round, within a minute,
+	// schedules it again on the channels that do.
+	if st.DeadmanMinutes == 0 || !slices.Equal(old.DeadmanChannels, st.DeadmanChannels) {
 		s.stopHeartbeat(ctx)
 	}
 	s.auditName(ctx, actor, "mon_settings", settingsKey, EventSettingsSaved, map[string]any{
 		"autoclose_days": st.AutocloseDays, "group_threshold": st.GroupThreshold, "noise_report": st.NoiseReport,
 		"test_shift": st.TestShift, "vip_shift": st.VIPShift, "deadman_minutes": st.DeadmanMinutes,
+		"deadman_channels": len(st.DeadmanChannels), "new_host_mode": st.NewHostMode,
 	})
 	return st, nil
 }

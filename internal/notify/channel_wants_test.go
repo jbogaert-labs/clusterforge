@@ -32,6 +32,17 @@ func TestChannelWantsDigests(t *testing.T) {
 	}
 }
 
+// A channel that gets nothing by itself also stays quiet when a service
+// works again: nothing was sent there about the outage.
+func TestChannelWantsNothing(t *testing.T) {
+	c := Channel{MinLevel: "none", Digests: "always", Reminders: "always"}
+	for _, e := range []string{"service.down", "service.up", "daily", "weekly", "remind", "incident.opened"} {
+		if c.wants(Message{Event: e, Level: "critical"}) {
+			t.Errorf("%s goes to a channel that wants nothing by itself", e)
+		}
+	}
+}
+
 // Backlog 80: de weekmelding draagt de kop van de logboekketen naar buiten.
 func TestWeeklyTextChainHead(t *testing.T) {
 	m := weeklyText(Weekly{Week: "2026-11-30", Lines: []string{"Uptime: ok."}, ChainHead: "abc123", ChainSeq: 42}, "", time.Now())

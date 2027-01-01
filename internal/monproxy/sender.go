@@ -10,8 +10,11 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"slices"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -46,7 +49,85 @@ var senderMagic = []byte("ZBXD")
 // senderStats are the counters of the sender receiver.
 type senderStats struct {
 	received atomic.Int64
-	failed   atomic.Int64
+	// failed counts values that were not kept, invalid connections without
+	// a usable message (a port scan, a check that the port is open).
+	failed  atomic.Int64
+	invalid atomic.Int64
+
+	mu      sync.Mutex
+	refused map[refusalKey]*monitor.SenderRefusal
+}
+
+type refusalKey struct{ source, host, key, reason string }
+
+const (
+	// maxRefusals bounds what the proxy remembers: names and addresses
+	// come from whoever connects.
+	maxRefusals = 200
+	// sentRefusals is how many of them go along with a hello.
+	sentRefusals = 50
+)
+
+// refuse remembers why values of source were not kept. When the list is
+// full the one that was last seen longest ago makes room.
+func (st *senderStats) refuse(source, host, key, reason string, n int) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	k := refusalKey{source, host, key, reason}
+	r := st.refused[k]
+	if r == nil {
+		if st.refused == nil {
+			st.refused = map[refusalKey]*monitor.SenderRefusal{}
+		}
+		if len(st.refused) >= maxRefusals {
+			var oldest refusalKey
+			var at time.Time
+			for k, v := range st.refused {
+				if at.IsZero() || v.LastAt.Before(at) {
+					oldest, at = k, v.LastAt
+				}
+			}
+			delete(st.refused, oldest)
+		}
+		r = &monitor.SenderRefusal{Source: source, Host: host, Key: key, Reason: reason}
+		st.refused[k] = r
+	}
+	r.Count += int64(n)
+	r.LastAt = time.Now().UTC()
+}
+
+// drop notes a connection without a usable message.
+func (st *senderStats) drop(source, reason string) {
+	st.invalid.Add(1)
+	st.refuse(source, "", "", reason, 1)
+}
+
+// refusals gives the latest refusals, newest first.
+func (st *senderStats) refusals() []monitor.SenderRefusal {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	out := make([]monitor.SenderRefusal, 0, len(st.refused))
+	for _, r := range st.refused {
+		out = append(out, *r)
+	}
+	slices.SortFunc(out, func(a, b monitor.SenderRefusal) int { return b.LastAt.Compare(a.LastAt) })
+	return out[:min(len(out), sentRefusals)]
+}
+
+// dropReason tells a connection that said nothing from one that spoke
+// something else.
+func dropReason(err error) string {
+	if errors.Is(err, io.EOF) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, os.ErrDeadlineExceeded) {
+		return monitor.RefusedNoData
+	}
+	return monitor.RefusedFormat
+}
+
+func sourceOf(c net.Conn) string {
+	if a, ok := c.RemoteAddr().(*net.TCPAddr); ok {
+		return a.IP.String()
+	}
+	return ""
 }
 
 type senderRequest struct {
@@ -145,36 +226,41 @@ func natsHandIn(nc *nats.Conn, proxy string) handInFunc {
 func serveSender(ctx context.Context, raw net.Conn, handIn handInFunc, st *senderStats, tlsc *senderTLS) {
 	defer func() { _ = raw.Close() }()
 	_ = raw.SetDeadline(time.Now().Add(senderTimeout))
+	src := sourceOf(raw)
 	c, peer, err := acceptSender(raw, tlsc)
 	if err != nil {
-		st.failed.Add(1)
+		st.drop(src, dropReason(err))
 		return
 	}
 	data, err := readSenderFrame(c)
 	if err != nil {
-		st.failed.Add(1)
+		st.drop(src, dropReason(err))
 		return
 	}
 	var req senderRequest
 	resp := senderResponse{Response: "failed"}
 	if err := json.Unmarshal(data, &req); err != nil || req.Request != "sender data" {
 		resp.Info = "unsupported request"
+		st.drop(src, monitor.RefusedFormat)
 	} else if len(req.Data) > monitor.MaxTrapValues {
 		resp.Info = fmt.Sprintf("too many values (at most %d)", monitor.MaxTrapValues)
+		st.failed.Add(int64(len(req.Data)))
+		st.refuse(src, "", "", monitor.RefusedMany, len(req.Data))
 	} else {
-		src := ""
-		if a, ok := raw.RemoteAddr().(*net.TCPAddr); ok {
-			src = a.IP.String()
-		}
 		hctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 		res, err := handIn(hctx, monitor.TrapBatch{Source: src, Values: req.Data, CertSerial: peer.serial, CertHost: peer.host})
 		cancel()
 		if err != nil {
 			resp.Info = err.Error()
+			st.failed.Add(int64(len(req.Data)))
+			st.refuse(src, "", "", monitor.RefusedServer, len(req.Data))
 		} else {
 			resp.Response, resp.Info = "success", res.Info()
 			st.received.Add(int64(res.Processed))
 			st.failed.Add(int64(res.Failed))
+			for _, r := range res.Refused {
+				st.refuse(src, r.Host, r.Key, r.Reason, r.Count)
+			}
 		}
 	}
 	out, _ := json.Marshal(resp)
@@ -205,14 +291,11 @@ func listenSender(ctx context.Context, addr string, handIn handInFunc, st *sende
 				time.Sleep(100 * time.Millisecond)
 				continue
 			}
-			src := ""
-			if a, ok := c.RemoteAddr().(*net.TCPAddr); ok {
-				src = a.IP.String()
-			}
+			src := sourceOf(c)
 			mu.Lock()
 			if perSource[src] >= maxSenderPerSource {
 				mu.Unlock()
-				st.failed.Add(1)
+				st.drop(src, monitor.RefusedMany)
 				_ = c.Close()
 				continue
 			}

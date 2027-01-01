@@ -80,6 +80,53 @@ type TrapResult struct {
 	Seconds   float64 `json:"seconds_spent"`
 	// Errors explain the first failures (at most 20).
 	Errors []string `json:"errors,omitempty"`
+	// Refused are the same failures for the proxy, which keeps them for the
+	// page: one line per host, key and reason (at most maxRefused).
+	Refused []TrapRefusal `json:"refused,omitempty"`
+}
+
+// maxRefused is how many different refusals a result names.
+const maxRefused = 20
+
+// Why a sent value was refused. The web interface has the texts.
+const (
+	RefusedHost     = "host"      // no host with that name
+	RefusedKey      = "key"       // the host has no trapper item with that key
+	RefusedCert     = "cert"      // certificate revoked, expired or unknown
+	RefusedCertHost = "cert_host" // certificate of another host
+	RefusedTLS      = "tls"       // the host only takes values over TLS
+	RefusedSender   = "sender"    // this address may not send for the host
+	RefusedLong     = "long"      // value too long
+	RefusedFuture   = "future"    // the time lies ahead
+	RefusedServer   = "server"    // the server did not answer the proxy
+	RefusedMany     = "many"      // too many values at once
+	// RefusedNoData is a connection without a message: a port scan or a
+	// check that the port is open. No value was lost.
+	RefusedNoData = "no_data"
+	// RefusedFormat is a connection that spoke something else.
+	RefusedFormat = "format"
+)
+
+// TrapRefusal counts the values refused for one reason.
+type TrapRefusal struct {
+	Host   string `json:"host"`
+	Key    string `json:"key"`
+	Reason string `json:"reason"`
+	Count  int    `json:"count"`
+}
+
+func (r *TrapResult) refuse(v TrapValue, reason string) {
+	// The names come from whoever connects: keep them short.
+	n := TrapRefusal{Host: clip(v.Host, 128), Key: clip(v.Key, 255), Reason: reason, Count: 1}
+	for i, have := range r.Refused {
+		if have.Host == n.Host && have.Key == n.Key && have.Reason == reason {
+			r.Refused[i].Count++
+			return
+		}
+	}
+	if len(r.Refused) < maxRefused {
+		r.Refused = append(r.Refused, n)
+	}
 }
 
 // Info is the info line of the sender protocol.
@@ -132,8 +179,9 @@ func (s *Service) IngestTrap(ctx context.Context, b TrapBatch) (TrapResult, erro
 	if b.CertSerial != "" {
 		certHost, certOK = s.senderCertHost(ctx, b.CertSerial)
 	}
-	fail := func(v TrapValue, why string) {
+	fail := func(v TrapValue, reason, why string) {
 		res.Failed++
+		res.refuse(v, reason)
 		if len(res.Errors) < 20 {
 			res.Errors = append(res.Errors, v.Host+" "+v.Key+": "+why)
 		}
@@ -143,39 +191,39 @@ func (s *Service) IngestTrap(ctx context.Context, b TrapBatch) (TrapResult, erro
 	for _, v := range b.Values {
 		h := byName[strings.ToLower(strings.TrimSpace(v.Host))]
 		if h == nil {
-			fail(v, "onbekende host")
+			fail(v, RefusedHost, "onbekende host")
 			continue
 		}
 		it := cfg.hostItems(h).byKey[v.Key]
 		if it == nil || it.typ != "trap" {
-			fail(v, "geen trapper-item met die sleutel")
+			fail(v, RefusedKey, "geen trapper-item met die sleutel")
 			continue
 		}
 		switch {
 		case b.CertSerial != "" && !certOK:
-			fail(v, "certificaat ingetrokken, verlopen of onbekend")
+			fail(v, RefusedCert, "certificaat ingetrokken, verlopen of onbekend")
 			continue
 		case b.CertSerial != "" && certHost != h.id:
-			fail(v, "certificaat hoort bij een andere host")
+			fail(v, RefusedCertHost, "certificaat hoort bij een andere host")
 			continue
 		case b.CertSerial != "":
 			// The certificate of this host: stronger than an address.
 		case h.senderTLSOnly && !b.Authenticated:
-			fail(v, "deze host neemt alleen waarden aan via TLS met zijn certificaat")
+			fail(v, RefusedTLS, "deze host neemt alleen waarden aan via TLS met zijn certificaat")
 			continue
 		case !trapAllowed(it, h, src, b.Authenticated):
-			fail(v, "afzender niet toegelaten")
+			fail(v, RefusedSender, "afzender niet toegelaten")
 			continue
 		}
 		if len(v.Value) > maxTrapValue {
-			fail(v, "waarde te lang")
+			fail(v, RefusedLong, "waarde te lang")
 			continue
 		}
 		at := time.Now()
 		if v.Clock > 0 {
 			at = time.Unix(v.Clock, v.NS)
 			if at.After(time.Now().Add(trapFuture)) {
-				fail(v, "tijd ligt in de toekomst")
+				fail(v, RefusedFuture, "tijd ligt in de toekomst")
 				continue
 			}
 		}
@@ -282,6 +330,7 @@ func (s *Service) listenTraps(ctx context.Context, nc *nats.Conn) (*nats.Subscri
 			res = r
 			if err != nil {
 				res.Failed, res.Processed = res.Total, 0
+				res.Refused = []TrapRefusal{{Reason: RefusedServer, Count: res.Total}}
 				res.Errors = append(res.Errors, err.Error())
 			}
 		}

@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +53,12 @@ func TestIngestTrap(t *testing.T) {
 	}
 	if res.Processed != 1 || res.Failed != 4 || res.Total != 5 || len(res.Errors) != 4 {
 		t.Fatalf("result %+v", res)
+	}
+	// The proxy gets host, key and reason of each.
+	want := []TrapRefusal{{"nas-1", "backup.secure", RefusedSender, 1}, {"nas-1", "icmpping", RefusedKey, 1},
+		{"nas-9", "backup.status", RefusedHost, 1}, {"nas-1", "backup.status", RefusedFuture, 1}}
+	if !slices.Equal(res.Refused, want) {
+		t.Fatalf("refused %+v", res.Refused)
 	}
 	v, ok := s.historyOf(h.ID)("backup.status")
 	if !ok || v[0].Value != "1" || v[0].At.Unix() != past {

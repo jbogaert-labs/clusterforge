@@ -8,16 +8,18 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
 
-// Heartbeat schedules a message on every ntfy channel, delivered after
+// Heartbeat schedules a message on the ntfy channels with these ids (all of
+// them without ids), delivered after
 // "in" unless a next heartbeat with the same seq replaces it first (ntfy
 // 2.16+ replaces a scheduled message with the same sequence ID). Sent
 // every minute this is a dead man's switch: when ClusterForge stops, the
 // last scheduled message arrives. It gives how many channels took it.
-func (s *Service) Heartbeat(ctx context.Context, seq string, in time.Duration, title, body string) (int, error) {
+func (s *Service) Heartbeat(ctx context.Context, channels []string, seq string, in time.Duration, title, body string) (int, error) {
 	st, err := s.Settings(ctx)
 	if err != nil {
 		return 0, err
@@ -35,7 +37,7 @@ func (s *Service) Heartbeat(ctx context.Context, seq string, in time.Duration, t
 	var errs []error
 	for _, c := range st.Channels {
 		sec, ok := secs[c.ID]
-		if c.Kind != "ntfy" || !ok {
+		if c.Kind != "ntfy" || !ok || (len(channels) > 0 && !slices.Contains(channels, c.ID)) {
 			continue
 		}
 		if err := publishScheduled(ctx, client, sec, seq, in, m.Title, m.Body); err != nil {

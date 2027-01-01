@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net"
 	"strings"
 	"testing"
@@ -87,6 +89,84 @@ func TestSenderProtocol(t *testing.T) {
 		t.Fatal("answered a non-sender request")
 	}
 	_ = c.Close()
+}
+
+// What the sender port did not accept is kept with its reason, and a
+// connection without a message is not a refused value.
+func TestSenderRefusals(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	down := false
+	handIn := func(_ context.Context, b monitor.TrapBatch) (monitor.TrapResult, error) {
+		if down {
+			return monitor.TrapResult{}, errors.New("server antwoordt niet")
+		}
+		return monitor.TrapResult{Failed: len(b.Values), Total: len(b.Values),
+			Refused: []monitor.TrapRefusal{{Host: "old-nas", Key: "backup.status", Reason: monitor.RefusedHost, Count: len(b.Values)}}}, nil
+	}
+	st := &senderStats{}
+	addr, err := listenSender(ctx, "127.0.0.1:0", handIn, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(data []byte) {
+		t.Helper()
+		c, err := net.Dial("tcp", addr.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(data) > 0 {
+			if _, err := c.Write(data); err != nil {
+				t.Fatal(err)
+			}
+			_, _ = readSenderFrame(c)
+		}
+		_ = c.Close()
+	}
+	wait := func(failed, invalid int64) {
+		t.Helper()
+		for range 200 {
+			if st.failed.Load() == failed && st.invalid.Load() == invalid {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("failed %d, invalid %d; want %d and %d", st.failed.Load(), st.invalid.Load(), failed, invalid)
+	}
+	two := frame(t, []byte(`{"request":"sender data","data":[{"host":"old-nas","key":"backup.status","value":"1"},{"host":"old-nas","key":"backup.status","value":"2"}]}`), false)
+	send(two)
+	send(two)
+	wait(4, 0)
+	// A check that the port is open, and an agent that asks for its checks.
+	send(nil)
+	wait(4, 1)
+	send(frame(t, []byte(`{"request":"active checks","host":"web1"}`), false))
+	wait(4, 2)
+	send([]byte("GET / HTTP/1.0\r\n\r\n"))
+	wait(4, 3)
+	// The server is away: these values are lost.
+	down = true
+	send(two)
+	wait(6, 3)
+
+	got := map[string]int64{}
+	for _, r := range st.refusals() {
+		if r.Source != "127.0.0.1" || r.LastAt.IsZero() {
+			t.Errorf("refusal %+v", r)
+		}
+		got[r.Host+"/"+r.Key+"/"+r.Reason] = r.Count
+	}
+	if len(got) != 4 || got["old-nas/backup.status/host"] != 4 || got["//no_data"] != 1 || got["//format"] != 2 || got["//server"] != 2 {
+		t.Fatalf("refusals %v", got)
+	}
+
+	// Whoever connects cannot fill the memory of the proxy.
+	for i := range 3 * maxRefusals {
+		st.refuse("192.0.2.1", fmt.Sprint("h", i), "k", monitor.RefusedHost, 1)
+	}
+	if list := st.refusals(); len(st.refused) != maxRefusals || len(list) != sentRefusals {
+		t.Fatalf("%d kept, %d sent", len(st.refused), len(list))
+	}
 }
 
 func TestSNMPTrapReceiver(t *testing.T) {

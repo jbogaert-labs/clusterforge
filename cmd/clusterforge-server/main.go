@@ -643,6 +643,22 @@ func serve() error {
 		return opnSvc.Get(ctx, node, path, true)
 	})
 	tnSvc := truenas.NewService(pool, ev, log, runner, bus)
+	mon.SetTrueNAS(func(node uuid.UUID) (monitor.TrueNASStatus, bool) {
+		if !plg.Enabled("truenas") {
+			return monitor.TrueNASStatus{}, false
+		}
+		for _, sum := range tnSvc.Cached() {
+			if sum.Server.NodeID != node {
+				continue
+			}
+			st := monitor.TrueNASStatus{At: sum.At, Error: sum.Error}
+			for _, w := range sum.Warnings {
+				st.Warnings = append(st.Warnings, monitor.TrueNASWarning{ID: w.ID, Name: w.Name, Text: w.Text, Critical: w.Level == "critical"})
+			}
+			return st, true
+		}
+		return monitor.TrueNASStatus{}, false
+	})
 	aivSvc := aiverslag.NewService(pool, ev, log, runner, bus)
 	aivSvc.Version = version
 	// Plugin ai: de AI-assistent en de AI-scan met het lokale

@@ -150,6 +150,12 @@ export const pageHelp: Record<string, PageHelp> = {
     doen: [tr("l.help.wijzigingsstop_doen_starten"), tr("l.help.wijzigingsstop_doen_eerder")],
     termen: ["update", "failover"],
   },
+  "/rampenplan": {
+    wat: tr("l.help.rampenplan_wat"),
+    waarom: tr("l.help.rampenplan_waarom"),
+    doen: [tr("l.help.rampenplan_doen_nakijken"), tr("l.help.rampenplan_doen_afhankelijkheden")],
+    termen: ["rto", "rpo", "back-up"],
+  },
   "/commandos": { wat: tr("l.help.eigen_commando_s_uitvoeren_op") },
   "/gitops": { wat: tr("l.help.gitops_de_instellingen_van_je"), termen: ["gitops"] },
   "/soc": {
@@ -267,6 +273,8 @@ export const glossary: Record<string, Term> = {
     term: tr("l.help.reverse_proxy_npm"),
     uitleg: tr("l.help.een_ingang_voor_al_je"),
   },
+  rpo: { term: tr("l.help.rpo_term"), uitleg: tr("l.help.rpo_uitleg") },
+  rto: { term: tr("l.help.rto_term"), uitleg: tr("l.help.rto_uitleg") },
   snapshot: { term: tr("l.help.snapshot_momentopname"), uitleg: tr("l.help.de_toestand_van_een_machine") },
   "split-brain": {
     term: tr("l.help.split_brain"),

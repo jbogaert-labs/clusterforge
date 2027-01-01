@@ -2922,6 +2922,90 @@ func (e DriftSourceKind) Valid() bool {
 	}
 }
 
+// Defines values for DrpAppKind.
+const (
+	DrpAppKindCluster DrpAppKind = "cluster"
+	DrpAppKindNode    DrpAppKind = "node"
+)
+
+// Valid indicates whether the value is a known member of the DrpAppKind enum.
+func (e DrpAppKind) Valid() bool {
+	switch e {
+	case DrpAppKindCluster:
+		return true
+	case DrpAppKindNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpAppSystem.
+const (
+	DrpAppSystemBackup       DrpAppSystem = "backup"
+	DrpAppSystemClusterforge DrpAppSystem = "clusterforge"
+	DrpAppSystemEmpty        DrpAppSystem = ""
+	DrpAppSystemFirewall     DrpAppSystem = "firewall"
+	DrpAppSystemStorage      DrpAppSystem = "storage"
+)
+
+// Valid indicates whether the value is a known member of the DrpAppSystem enum.
+func (e DrpAppSystem) Valid() bool {
+	switch e {
+	case DrpAppSystemBackup:
+		return true
+	case DrpAppSystemClusterforge:
+		return true
+	case DrpAppSystemEmpty:
+		return true
+	case DrpAppSystemFirewall:
+		return true
+	case DrpAppSystemStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpGuestType.
+const (
+	DrpGuestTypeLxc  DrpGuestType = "lxc"
+	DrpGuestTypeQemu DrpGuestType = "qemu"
+)
+
+// Valid indicates whether the value is a known member of the DrpGuestType enum.
+func (e DrpGuestType) Valid() bool {
+	switch e {
+	case DrpGuestTypeLxc:
+		return true
+	case DrpGuestTypeQemu:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpTierKey.
+const (
+	DrpTierKeyCritical   DrpTierKey = "critical"
+	DrpTierKeyDeferrable DrpTierKey = "deferrable"
+	DrpTierKeyImportant  DrpTierKey = "important"
+)
+
+// Valid indicates whether the value is a known member of the DrpTierKey enum.
+func (e DrpTierKey) Valid() bool {
+	switch e {
+	case DrpTierKeyCritical:
+		return true
+	case DrpTierKeyDeferrable:
+		return true
+	case DrpTierKeyImportant:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Environment.
 const (
 	Lab  Environment = "lab"
@@ -15448,6 +15532,132 @@ type DriftUnchecked struct {
 	Step   string `json:"step"`
 	Title  string `json:"title"`
 }
+
+// DrpApp defines model for DrpApp.
+type DrpApp struct {
+	// Chosen Which values an administrator chose; the others show the proposal
+	Chosen struct {
+		Rpo  bool `json:"rpo"`
+		Rto  bool `json:"rto"`
+		Tier bool `json:"tier"`
+	} `json:"chosen"`
+
+	// Environment prod, test or lab; empty for a node without a cluster
+	Environment string             `json:"environment"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Key cluster:<id> or node:<id>
+	Key  string     `json:"key"`
+	Kind DrpAppKind `json:"kind"`
+	Name string     `json:"name"`
+
+	// NeededBy The apps that stop when this one is down, also through another app
+	NeededBy []DrpAppRef `json:"needed_by"`
+
+	// Needs The apps this one does not work without
+	Needs []DrpAppRef  `json:"needs"`
+	Nodes []DrpAppNode `json:"nodes"`
+
+	// Proposal What the plan proposes. The targets are those of the tier the app has now
+	Proposal struct {
+		Reason     string     `json:"reason"`
+		RpoHours   int        `json:"rpo_hours"`
+		RtoMinutes int        `json:"rto_minutes"`
+		Tier       DrpTierKey `json:"tier"`
+	} `json:"proposal"`
+
+	// RpoHours How much data the app may lose; the chosen value or else the proposal. 0 is no target
+	RpoHours int `json:"rpo_hours"`
+
+	// RtoMinutes How long the app may be down; the chosen value or else the proposal. 0 is no target
+	RtoMinutes int `json:"rto_minutes"`
+
+	// System What the app is when it is more than an app; empty otherwise
+	System   DrpAppSystem `json:"system"`
+	Template string       `json:"template"`
+	Tier     DrpTierKey   `json:"tier"`
+}
+
+// DrpAppKind defines model for DrpApp.Kind.
+type DrpAppKind string
+
+// DrpAppSystem What the app is when it is more than an app; empty otherwise
+type DrpAppSystem string
+
+// DrpAppInput defines model for DrpAppInput.
+type DrpAppInput struct {
+	// RpoHours 0 is no target
+	RpoHours int `json:"rpo_hours"`
+
+	// RtoMinutes 0 is no target
+	RtoMinutes int        `json:"rto_minutes"`
+	Tier       DrpTierKey `json:"tier"`
+}
+
+// DrpAppNode defines model for DrpAppNode.
+type DrpAppNode struct {
+	// Host The Proxmox host the node runs on; empty when it is not linked to a guest
+	Host     string             `json:"host"`
+	Hostname string             `json:"hostname"`
+	Id       openapi_types.UUID `json:"id"`
+}
+
+// DrpAppRef defines model for DrpAppRef.
+type DrpAppRef struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+// DrpApps defines model for DrpApps.
+type DrpApps struct {
+	Apps          []DrpApp `json:"apps"`
+	MaxRpoHours   int      `json:"max_rpo_hours"`
+	MaxRtoMinutes int      `json:"max_rto_minutes"`
+
+	// Notes What the plan could not read
+	Notes []string `json:"notes"`
+
+	// Open How many apps still show a proposal nobody confirmed
+	Open int `json:"open"`
+
+	// Tiers The levels of importance, the most important first
+	Tiers []DrpTier `json:"tiers"`
+
+	// Unplanned The guests in Proxmox that no app covers: without a node of ClusterForge, or with a node that is not in the plan. Templates and sandboxes are left out
+	Unplanned []DrpGuest `json:"unplanned"`
+}
+
+// DrpGuest A VM or container in Proxmox that is not in the plan
+type DrpGuest struct {
+	// Connection The name of the Proxmox connection
+	Connection string `json:"connection"`
+
+	// Host The Proxmox host it is on
+	Host    string `json:"host"`
+	Name    string `json:"name"`
+	Running bool   `json:"running"`
+
+	// Type qemu is a VM, lxc a container
+	Type DrpGuestType `json:"type"`
+	Vmid int          `json:"vmid"`
+}
+
+// DrpGuestType qemu is a VM, lxc a container
+type DrpGuestType string
+
+// DrpTier A level of importance with the targets the plan proposes for it.
+type DrpTier struct {
+	Key DrpTierKey `json:"key"`
+
+	// RpoHours How much data an app of this tier may lose
+	RpoHours int `json:"rpo_hours"`
+
+	// RtoMinutes How long an app of this tier may be down
+	RtoMinutes int `json:"rto_minutes"`
+}
+
+// DrpTierKey defines model for DrpTierKey.
+type DrpTierKey string
 
 // EnrollRequest defines model for EnrollRequest.
 type EnrollRequest struct {
@@ -28510,6 +28720,9 @@ type SaveDocsTargetJSONRequestBody = DocsTargetInput
 // TestDocsTargetJSONRequestBody defines body for TestDocsTarget for application/json ContentType.
 type TestDocsTargetJSONRequestBody = DocsTargetInput
 
+// SetDrpAppJSONRequestBody defines body for SetDrpApp for application/json ContentType.
+type SetDrpAppJSONRequestBody = DrpAppInput
+
 // CreateEnrollmentTokenJSONRequestBody defines body for CreateEnrollmentToken for application/json ContentType.
 type CreateEnrollmentTokenJSONRequestBody = EnrollmentTokenInput
 
@@ -30198,6 +30411,18 @@ type ServerInterface interface {
 	// DeleteDriftIgnore Lift an ignore rule (admin)
 	// (DELETE /drift-ignores/{ignoreId})
 	DeleteDriftIgnore(w http.ResponseWriter, r *http.Request, ignoreId openapi_types.UUID)
+	// ListDrpApps The apps of the disaster recovery plan with their importance, RTO and RPO (plugin rampenplan)
+	// (GET /drp/apps)
+	ListDrpApps(w http.ResponseWriter, r *http.Request)
+	// AcceptDrpProposals Confirm every proposal of the disaster recovery plan that is still open (admin)
+	// (POST /drp/apps/accept)
+	AcceptDrpProposals(w http.ResponseWriter, r *http.Request)
+	// ResetDrpApp Forget what was chosen for an app, so it shows the proposal again (admin)
+	// (DELETE /drp/apps/{kind}/{id})
+	ResetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID)
+	// SetDrpApp Choose the importance and the targets of an app (admin)
+	// (PUT /drp/apps/{kind}/{id})
+	SetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID)
 	// ListEnrollmentTokens Usable enrollment tokens (admin)
 	// (GET /enrollment-tokens)
 	ListEnrollmentTokens(w http.ResponseWriter, r *http.Request)
@@ -33963,6 +34188,30 @@ func (_ Unimplemented) GetDocHistory(w http.ResponseWriter, r *http.Request, sco
 // DeleteDriftIgnore Lift an ignore rule (admin)
 // (DELETE /drift-ignores/{ignoreId})
 func (_ Unimplemented) DeleteDriftIgnore(w http.ResponseWriter, r *http.Request, ignoreId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDrpApps The apps of the disaster recovery plan with their importance, RTO and RPO (plugin rampenplan)
+// (GET /drp/apps)
+func (_ Unimplemented) ListDrpApps(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AcceptDrpProposals Confirm every proposal of the disaster recovery plan that is still open (admin)
+// (POST /drp/apps/accept)
+func (_ Unimplemented) AcceptDrpProposals(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetDrpApp Forget what was chosen for an app, so it shows the proposal again (admin)
+// (DELETE /drp/apps/{kind}/{id})
+func (_ Unimplemented) ResetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetDrpApp Choose the importance and the targets of an app (admin)
+// (PUT /drp/apps/{kind}/{id})
+func (_ Unimplemented) SetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -45988,6 +46237,104 @@ func (siw *ServerInterfaceWrapper) DeleteDriftIgnore(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteDriftIgnore(w, r, ignoreId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDrpApps operation middleware
+func (siw *ServerInterfaceWrapper) ListDrpApps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDrpApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptDrpProposals operation middleware
+func (siw *ServerInterfaceWrapper) AcceptDrpProposals(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptDrpProposals(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetDrpApp operation middleware
+func (siw *ServerInterfaceWrapper) ResetDrpApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", chi.URLParam(r, "kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetDrpApp(w, r, kind, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDrpApp operation middleware
+func (siw *ServerInterfaceWrapper) SetDrpApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", chi.URLParam(r, "kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDrpApp(w, r, kind, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -61847,6 +62194,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/disaster-scenarios/{scenarioId}/run", wrapper.RunDisasterScenario)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/drp/apps", wrapper.ListDrpApps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/drp/apps/accept", wrapper.AcceptDrpProposals)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/drp/apps/{kind}/{id}", wrapper.ResetDrpApp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/drp/apps/{kind}/{id}", wrapper.SetDrpApp)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/test-runs", wrapper.ListTestRuns)

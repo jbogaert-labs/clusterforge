@@ -1,0 +1,103 @@
+package httpapi
+
+import (
+	"errors"
+	"net/http"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/Jonasz1996/clusterforge/internal/drp"
+	"github.com/Jonasz1996/clusterforge/internal/events"
+)
+
+// The disaster recovery plan (plugin rampenplan): how important every app
+// is, how long it may be down and how much data it may lose.
+
+func (s *Server) drpError(w http.ResponseWriter, r *http.Request, err error) {
+	var fe *drp.FieldError
+	switch {
+	case errors.As(err, &fe):
+		writeError(w, http.StatusBadRequest, "invalid", fe.Msg)
+	case errors.Is(err, drp.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", err.Error())
+	case errors.Is(err, drp.ErrUnavailable):
+		writeError(w, http.StatusServiceUnavailable, "unavailable", err.Error())
+	default:
+		s.internalError(w, r, err)
+	}
+}
+
+// drpReady says whether the plan is there; without it the answer is 404.
+func (s *Server) drpReady(w http.ResponseWriter) bool {
+	if s.drp == nil {
+		writeError(w, http.StatusNotFound, "not_found", "het rampenplan is niet beschikbaar")
+		return false
+	}
+	return true
+}
+
+// ListDrpApps is for every signed-in user: the plan is there to be read.
+func (s *Server) ListDrpApps(w http.ResponseWriter, r *http.Request) {
+	if !s.drpReady(w) {
+		return
+	}
+	v, err := s.drp.Apps(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+func (s *Server) AcceptDrpProposals(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.drpReady(w) {
+		return
+	}
+	v, err := s.drp.Accept(r.Context(), events.User(p.User.ID))
+	if err != nil {
+		s.drpError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+func (s *Server) SetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.drpReady(w) {
+		return
+	}
+	// Pointers: a field that is left out is not the same as zero, which
+	// means no target.
+	var in struct {
+		Tier       *string `json:"tier"`
+		RTOMinutes *int    `json:"rto_minutes"`
+		RPOHours   *int    `json:"rpo_hours"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Tier == nil || in.RTOMinutes == nil || in.RPOHours == nil {
+		writeError(w, http.StatusBadRequest, "invalid", "geef het belang, de hersteltijd en het dataverlies op")
+		return
+	}
+	a, err := s.drp.Set(r.Context(), events.User(p.User.ID), kind, id, drp.Update{Tier: *in.Tier, RTOMinutes: *in.RTOMinutes, RPOHours: *in.RPOHours})
+	if err != nil {
+		s.drpError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, a)
+}
+
+func (s *Server) ResetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.drpReady(w) {
+		return
+	}
+	a, err := s.drp.Reset(r.Context(), events.User(p.User.ID), kind, id)
+	if err != nil {
+		s.drpError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, a)
+}

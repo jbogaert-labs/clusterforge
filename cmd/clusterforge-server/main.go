@@ -68,6 +68,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/dockernet"
 	"github.com/Jonasz1996/clusterforge/internal/docs"
 	"github.com/Jonasz1996/clusterforge/internal/drift"
+	"github.com/Jonasz1996/clusterforge/internal/drp"
 	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/eventseal"
@@ -1123,6 +1124,10 @@ func serve() error {
 	}); err != nil {
 		return err
 	}
+	// Disaster recovery plan (plugin rampenplan): it reads what the what-if
+	// and the dependencies already know, and starts nothing by itself.
+	plan := drp.NewService(pool, ev, log)
+	plan.World = rsk.World
 	// Plugins: de lus van een plugin die uit staat,
 	// draait niet; aan- en uitzetten start of stopt hem meteen.
 	if err := plg.Load(ctx); err != nil {
@@ -1265,6 +1270,7 @@ func serve() error {
 	api := httpapi.New(httpapi.Deps{
 		Plugins:        plg,
 		Freeze:         frz,
+		DRP:            plan,
 		PreCopy:        pcs,
 		ReadOnly:       roMon,
 		AttentionCache: 15 * time.Second,

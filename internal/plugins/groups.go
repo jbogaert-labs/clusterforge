@@ -51,6 +51,7 @@ var groupOf = map[string]string{
 	"seaweed-controle": GroupStorage,
 	"configbackup":     GroupStorage,
 	"veiligheidskopie": GroupStorage,
+	"rampenplan":       GroupStorage,
 
 	"docker":     GroupPlatform,
 	"kubernetes": GroupPlatform,

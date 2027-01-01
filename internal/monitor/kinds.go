@@ -44,7 +44,7 @@ func NodeKinds() []NodeKind {
 		{KindProxmox, "elke Proxmox-host", "ClusterForge Proxmox VE"},
 		{KindPBS, "elke Proxmox Backup Server", "ClusterForge PBS"},
 		{KindOPNsense, "elke OPNsense-firewall", "ClusterForge OPNsense"},
-		{KindTrueNAS, "elke TrueNAS-server", ""},
+		{KindTrueNAS, "elke TrueNAS-server", TemplateTrueNAS},
 	}
 }
 

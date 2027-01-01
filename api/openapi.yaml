@@ -26435,7 +26435,7 @@ components:
         kind: { type: string, enum: [ntfy, discord, slack, telegram, gotify, mattermost, teams, webhook, email], description: "email: only for the notifications of ClusterForge, sent through the Postfix relay" }
         name: { type: string }
         target: { type: string, description: Address without the secret part }
-        min_level: { type: string, enum: [all, warning, critical], description: "Only for the ClusterForge notifications: what goes to this channel (everything, from warning, only critical)" }
+        min_level: { type: string, enum: [all, warning, critical, none], description: "Only for the ClusterForge notifications: what goes to this channel (everything, from warning, only critical, or nothing by itself: only what an alert action sends there and the dead man's switch)" }
         digests: { type: string, enum: [auto, always, never], description: "Only for the ClusterForge notifications: daily overview and weekly notice to this channel; auto follows min_level" }
         reminders: { type: string, enum: [auto, always, never], description: "Only for the ClusterForge notifications: reminders 'still red'; auto follows min_level" }
         quiet: { type: string, enum: [follow, off], description: "Only for the ClusterForge notifications: follow respects the quiet hours, off also gets everything then" }
@@ -26482,7 +26482,7 @@ components:
         name: { type: string }
         url: { type: string, description: "Address (Telegram: chat id; email: email addresses separated by commas); empty for an existing channel keeps it" }
         token: { type: string, description: "ntfy/webhook: bearer token; Telegram: bot token" }
-        min_level: { type: string, enum: [all, warning, critical], description: "Only for the ClusterForge notifications; empty = everything" }
+        min_level: { type: string, enum: [all, warning, critical, none], description: "Only for the ClusterForge notifications; empty = everything" }
         digests: { type: string, enum: [auto, always, never], description: "Only for the ClusterForge notifications: daily overview and weekly notice to this channel; auto follows min_level" }
         reminders: { type: string, enum: [auto, always, never], description: "Only for the ClusterForge notifications: reminders 'still red'; auto follows min_level" }
         quiet: { type: string, enum: [follow, off], description: "Only for the ClusterForge notifications: follow respects the quiet hours, off also gets everything then" }
@@ -28001,7 +28001,12 @@ components:
         syslog_dropped: { type: integer, format: int64, description: "Syslog lines dropped: VictoriaLogs was too slow or away" }
         syslog_port: { type: integer, description: The UDP and TCP port the proxy takes syslog on; absent when off }
         sender_received: { type: integer, format: int64, description: Values received with the sender protocol since the proxy started }
-        sender_failed: { type: integer, format: int64, description: Values the server refused (unknown host or key, sender not allowed) }
+        sender_failed: { type: integer, format: int64, description: "Values that were not kept (unknown host or key, sender not allowed, no answer from the server)" }
+        sender_invalid: { type: integer, format: int64, description: "Connections to the sender port without a usable message, such as a port scan; no value was lost" }
+        sender_refused:
+          type: array
+          description: The latest refusals on the sender port, newest first
+          items: { $ref: "#/components/schemas/MonSenderRefusal" }
         sender_port: { type: integer, description: The TCP port of the sender protocol; absent when off }
         snmptraps_received: { type: integer, format: int64, description: SNMP traps received since the proxy started }
         snmptraps_refused: { type: integer, format: int64, description: "SNMP traps refused: wrong community, unknown sender or no matching item" }
@@ -28009,6 +28014,16 @@ components:
         nats_pending: { type: integer, format: int64, description: Messages waiting in the proxy's NATS subscriptions }
         logs_disk: { $ref: "#/components/schemas/MonDiskStats" }
         metrics_disk: { $ref: "#/components/schemas/MonDiskStats" }
+    MonSenderRefusal:
+      type: object
+      required: [source, host, key, reason, count, last_at]
+      properties:
+        source: { type: string, description: The address that sent it }
+        host: { type: string, description: The host name in the message; empty without a message }
+        key: { type: string }
+        reason: { type: string, enum: [host, key, cert, cert_host, tls, sender, long, future, server, many, no_data, format], description: Why it was not kept }
+        count: { type: integer, format: int64 }
+        last_at: { type: string, format: date-time }
     MonDiskStats:
       type: object
       required: [data, free]
@@ -29158,6 +29173,8 @@ components:
         test_shift: { type: integer, minimum: -2, maximum: 0, description: Severity change for problems in a test or lab cluster }
         vip_shift: { type: integer, minimum: 0, maximum: 2, description: Severity change for problems on the node that holds a VIP }
         deadman_minutes: { type: integer, minimum: 0, maximum: 1440, description: "Dead man's switch: after this many minutes without a monitoring round the ntfy channels get an alarm; 0 is off" }
+        deadman_channels: { type: array, items: { type: string }, maxItems: 50, description: Ids of the ntfy channels that carry the dead man's switch; empty is every ntfy channel }
+        new_host_mode: { type: string, enum: ["", zabbix, both, cf], description: "Mode a new host starts in; empty is zabbix while Zabbix is in use and cf otherwise" }
     MonMuteInput:
       type: object
       required: [until]

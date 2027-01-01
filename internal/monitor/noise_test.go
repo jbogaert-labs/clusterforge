@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +25,7 @@ func TestNoise(t *testing.T) {
 	admin := events.Actor{Type: "user", ID: uuid.NewString()}
 	three := 3
 
-	if st, err := s.Settings(ctx); err != nil || st != DefaultSettings {
+	if st, err := s.Settings(ctx); err != nil || !reflect.DeepEqual(st, DefaultSettings) {
 		t.Fatalf("defaults: %+v %v", st, err)
 	}
 	if _, err := s.SaveSettings(ctx, admin, Settings{GroupThreshold: 1}); err == nil {

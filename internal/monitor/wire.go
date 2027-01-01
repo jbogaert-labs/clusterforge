@@ -96,6 +96,12 @@ type ProxyStats struct {
 	SenderReceived int64 `json:"sender_received,omitempty"`
 	SenderFailed   int64 `json:"sender_failed,omitempty"`
 	SenderPort     int   `json:"sender_port,omitempty"`
+	// SenderInvalid counts the connections to that port without a usable
+	// message, such as a port scan: no value was lost there.
+	SenderInvalid int64 `json:"sender_invalid,omitempty"`
+	// SenderRefused are the latest refusals, newest first: who sent what
+	// and why it was not kept.
+	SenderRefused []SenderRefusal `json:"sender_refused,omitempty"`
 	// SNMPTrapsReceived and SNMPTrapsRefused count the SNMP traps the proxy
 	// took and the ones refused (community, unknown host, no item);
 	// SNMPTrapPort is its UDP port (0 when off).
@@ -109,6 +115,16 @@ type ProxyStats struct {
 	// VictoriaMetrics next to the proxy; nil when unknown.
 	LogsDisk    *DiskStats `json:"logs_disk,omitempty"`
 	MetricsDisk *DiskStats `json:"metrics_disk,omitempty"`
+}
+
+// SenderRefusal is what a proxy refused from one address for one reason.
+type SenderRefusal struct {
+	Source string    `json:"source"`
+	Host   string    `json:"host"`
+	Key    string    `json:"key"`
+	Reason string    `json:"reason"`
+	Count  int64     `json:"count"`
+	LastAt time.Time `json:"last_at"`
 }
 
 // DiskStats is the data size and the free space of a store, in bytes.

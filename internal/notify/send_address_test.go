@@ -51,7 +51,7 @@ func TestHeartbeatErrorWithoutAddress(t *testing.T) {
 	if _, err := s.Update(ctx, events.System(), nil, DefaultRules, []ChannelInput{{Kind: "ntfy", Name: "gsm", URL: closedServer() + "/topic-geheim?auth=ook-geheim"}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Heartbeat(ctx, "seq", time.Minute, "t", "b"); err == nil || strings.Contains(err.Error(), "geheim") || !strings.Contains(err.Error(), "gsm") {
+	if _, err := s.Heartbeat(ctx, nil, "seq", time.Minute, "t", "b"); err == nil || strings.Contains(err.Error(), "geheim") || !strings.Contains(err.Error(), "gsm") {
 		t.Errorf("schedule: %v", err)
 	}
 	if err := s.CancelHeartbeat(ctx, "seq"); err == nil || strings.Contains(err.Error(), "geheim") || !strings.Contains(err.Error(), "gsm") {

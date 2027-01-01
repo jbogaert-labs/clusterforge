@@ -45,6 +45,16 @@ Press **Test** on a node to let it check ClusterForge and send a test message to
 - Quiet hours, mutes and the hourly limit do not apply to these alarms.
 - When a whole site loses power or its internet connection, the watching nodes there cannot send anything either. Keep the dead man's switch on a public ntfy server for that: ntfy sends that alarm when ClusterForge stops renewing it.
 
+### The dead man's switch on a public server
+
+*Monitoring → Noise → Settings* sets which ntfy channels carry the switch; without a choice every ntfy channel does. To use a public server for the switch and nothing else:
+
+1. Add a channel for it under *Settings → Notifications*, with a topic nobody can guess, and choose *Nothing by itself* as its level. It then only gets what an alert action sends there and the dead man's switch.
+2. Choose that channel for the switch, with or without your own.
+3. Leave it out of your alert actions. An alert action without channels sends to every channel, this one included: choose the channels of each action by name.
+
+The public server sees the text of the alarm: that ClusterForge stopped, the time, and the name of the server that ran the last round.
+
 The item `cf.watch.paths` counts the ways an alarm about ClusterForge itself can go out: watching nodes that answered lately plus the ntfy channels with the dead man's switch. The template *ClusterForge zelf (HA)* raises a problem when there are none.
 
 ## API

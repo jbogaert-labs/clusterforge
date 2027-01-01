@@ -6,7 +6,10 @@ package truenas
 // wat niet lukt (een methode die een versie niet kent), komt in Errors.
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -31,6 +34,16 @@ type Overview struct {
 type Warning struct {
 	Level string `json:"level"` // critical, warning
 	Text  string `json:"text"`
+	// ID and Name stay the same while the matter lasts, also when a number
+	// in Text changes: the monitoring follows each warning on its own.
+	ID   string `json:"-"`
+	Name string `json:"-"`
+}
+
+// warn makes a warning. kind and what say which matter it is.
+func warn(level, kind, what, name, text string) Warning {
+	sum := sha256.Sum256([]byte(what))
+	return Warning{Level: level, Text: text, ID: kind + "-" + hex.EncodeToString(sum[:6]), Name: name}
 }
 
 type part struct {
@@ -104,6 +117,8 @@ type poolInfo struct {
 }
 
 type alertInfo struct {
+	UUID      string `json:"uuid"`
+	Klass     string `json:"klass"`
 	Level     string `json:"level"`
 	Formatted string `json:"formatted"`
 	Dismissed bool   `json:"dismissed"`
@@ -116,19 +131,19 @@ func warnings(parts map[string]json.RawMessage) []Warning {
 	_ = json.Unmarshal(parts["pools"], &pools)
 	for _, p := range pools {
 		if p.Status != "ONLINE" || !p.Healthy {
-			out = append(out, Warning{"critical", fmt.Sprintf("pool %s is %s", p.Name, p.Status)})
+			out = append(out, warn("critical", "pool", p.Name, fmt.Sprintf("pool %s is niet in orde", p.Name), fmt.Sprintf("pool %s is %s", p.Name, p.Status)))
 		}
 		if p.Size > 0 {
 			pct := float64(p.Allocated) * 100 / float64(p.Size)
 			switch {
 			case pct >= 90:
-				out = append(out, Warning{"critical", fmt.Sprintf("pool %s is %.0f%% vol", p.Name, pct)})
+				out = append(out, warn("critical", "full", p.Name, fmt.Sprintf("pool %s raakt vol", p.Name), fmt.Sprintf("pool %s is %.0f%% vol", p.Name, pct)))
 			case pct >= 80:
-				out = append(out, Warning{"warning", fmt.Sprintf("pool %s is %.0f%% vol", p.Name, pct)})
+				out = append(out, warn("warning", "full", p.Name, fmt.Sprintf("pool %s raakt vol", p.Name), fmt.Sprintf("pool %s is %.0f%% vol", p.Name, pct)))
 			}
 		}
 		if p.Scan != nil && p.Scan.Errors > 0 {
-			out = append(out, Warning{"critical", fmt.Sprintf("laatste %s van %s vond %d fouten", p.Scan.Function, p.Name, p.Scan.Errors)})
+			out = append(out, warn("critical", "scan", p.Name, fmt.Sprintf("fouten bij de laatste controle van pool %s", p.Name), fmt.Sprintf("laatste %s van %s vond %d fouten", p.Scan.Function, p.Name, p.Scan.Errors)))
 		}
 	}
 	temps := diskTemps(parts["temps"])
@@ -140,9 +155,9 @@ func warnings(parts map[string]json.RawMessage) []Warning {
 	for _, n := range names {
 		switch t := temps[n]; {
 		case t >= 55:
-			out = append(out, Warning{"critical", fmt.Sprintf("schijf %s is %.0f °C", n, t)})
+			out = append(out, warn("critical", "temp", n, fmt.Sprintf("schijf %s is te warm", n), fmt.Sprintf("schijf %s is %.0f °C", n, t)))
 		case t >= 48:
-			out = append(out, Warning{"warning", fmt.Sprintf("schijf %s is %.0f °C", n, t)})
+			out = append(out, warn("warning", "temp", n, fmt.Sprintf("schijf %s is te warm", n), fmt.Sprintf("schijf %s is %.0f °C", n, t)))
 		}
 	}
 	var alerts []alertInfo
@@ -153,7 +168,7 @@ func warnings(parts map[string]json.RawMessage) []Warning {
 		}
 		switch a.Level {
 		case "CRITICAL", "ALERT", "EMERGENCY", "ERROR":
-			out = append(out, Warning{"critical", "TrueNAS: " + a.Formatted})
+			out = append(out, warn("critical", "alert", cmp.Or(a.UUID, a.Klass+a.Formatted), "melding "+cmp.Or(a.Klass, "van het systeem"), "TrueNAS: "+a.Formatted))
 		}
 	}
 	out = append(out, taskWarnings(parts)...)
@@ -161,7 +176,7 @@ func warnings(parts map[string]json.RawMessage) []Warning {
 		Status string `json:"status"`
 	}
 	if json.Unmarshal(parts["boot"], &boot) == nil && boot.Status != "" && boot.Status != "ONLINE" {
-		out = append(out, Warning{"critical", "boot-pool is " + boot.Status})
+		out = append(out, warn("critical", "boot", "boot-pool", "boot-pool is niet in orde", "boot-pool is "+boot.Status))
 	}
 	return out
 }
@@ -216,7 +231,7 @@ func taskWarnings(parts map[string]json.RawMessage) []Warning {
 			continue
 		}
 		if k.part == "snaptasks" && parts[k.part] != nil && len(list) == 0 {
-			out = append(out, Warning{"warning", "geen enkele snapshot-taak: een verwijderd bestand is niet terug te halen"})
+			out = append(out, warn("warning", "nosnap", "", "geen snapshot-taak", "geen enkele snapshot-taak: een verwijderd bestand is niet terug te halen"))
 		}
 		for _, t := range list {
 			if !t.Enabled {
@@ -246,7 +261,7 @@ func taskWarnings(parts map[string]json.RawMessage) []Warning {
 				}
 				text += ": " + msg
 			}
-			out = append(out, Warning{"critical", text})
+			out = append(out, warn("critical", "task", fmt.Sprint(k.part, t.ID), fmt.Sprintf("%s %s mislukte", k.what, name), text))
 		}
 	}
 	return out

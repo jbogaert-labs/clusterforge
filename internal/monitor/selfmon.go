@@ -31,7 +31,8 @@ const (
 
 // HeartbeatFunc schedules a message on the ntfy channels after "in",
 // replacing the one with the same seq; it gives how many channels took it.
-type HeartbeatFunc func(ctx context.Context, seq string, in time.Duration, title, body string) (int, error)
+// Without channels it goes to every ntfy channel.
+type HeartbeatFunc func(ctx context.Context, channels []string, seq string, in time.Duration, title, body string) (int, error)
 
 // SetHeartbeat gives the dead man's switch and how to cancel it
 // (notify.Service.Heartbeat and CancelHeartbeat).
@@ -95,7 +96,7 @@ func (s *Service) roundDone(ctx context.Context, start, end time.Time) {
 	if s.heartbeat != nil {
 		if st, err := s.Settings(ctx); err == nil && st.DeadmanMinutes > 0 {
 			in := time.Duration(st.DeadmanMinutes) * time.Minute
-			n, err := s.heartbeat(ctx, HeartbeatSeq, in,
+			n, err := s.heartbeat(ctx, st.DeadmanChannels, HeartbeatSeq, in,
 				"ClusterForge-monitoring staat stil",
 				fmt.Sprintf("Sinds %s heeft geen enkele ClusterForge-server nog een monitoringronde gedraaid (laatste op %s). Kijk of de servers en de database werken; tot dan komen er geen alarmen.",
 					end.Format("02/01 15:04"), h.Server))

@@ -29,13 +29,19 @@ ClusterForge leest de soort van een node uit wat zijn agent meldt.
 | Proxmox-host | *ClusterForge Proxmox VE* |
 | Proxmox Backup Server | *ClusterForge PBS* |
 | OPNsense-firewall | *ClusterForge OPNsense* |
-| TrueNAS-server | geen |
+| TrueNAS-server | *ClusterForge TrueNAS* |
 
 Een node kan meer dan één soort hebben: een Proxmox Backup Server in een container is beide. Een node waarvan de agent zich nog niet gemeld heeft, heeft geen soort, en een apparaat zonder agent ook niet.
 
 Een nieuwe installatie koppelt deze templates vanzelf aan hun soort, zodat elke node van bij het begin bewaakt wordt. Een installatie die de templates al had, houdt haar eigen koppelingen. Daar voegt **Standaardtemplates koppelen** op *Monitoring → Hosts* de ontbrekende koppelingen in één stap toe. Haal een koppeling weg op de template als je zelf wilt kiezen.
 
 Eén meegeleverde template wacht op jou: *ClusterForge Docker-containers* volgt elke container van een node apart, en is nergens aan gekoppeld tot je hem koppelt. Zie [Containers bewaken](monitoring-containers.md).
+
+## TrueNAS
+
+*ClusterForge TrueNAS* maakt problemen van wat de pagina TrueNAS kritiek noemt: de meldingen van TrueNAS zelf, een pool die niet in orde of bijna vol is, een schijf die te warm is, een mislukte replicatie, cloud-sync of snapshot-taak. Elk is een eigen probleem (hoog), zodat een tweede ook alarm geeft terwijl het eerste nog openstaat. Het sluit als de waarschuwing weg is, ook als je haar in TrueNAS wegklikt. Waarschuwingen die nog niet kritiek zijn, delen één probleem (waarschuwing). Kan ClusterForge de server een kwartier niet lezen, dan zegt *TrueNAS niet leesbaar* (hoog) dat.
+
+De template heeft de plugin *TrueNAS* en de ClusterForge-agent op de server nodig. ClusterForge leest de server elke tien minuten, dus een probleem kan zoveel later komen. De template is nieuw, dus ook een bestaande installatie krijgt haar vanzelf aan elke TrueNAS-server gekoppeld.
 
 ## Hosts zonder template
 

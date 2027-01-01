@@ -2,6 +2,8 @@ package truenas
 
 import (
 	"encoding/json"
+	"fmt"
+	"maps"
 	"strings"
 	"testing"
 )
@@ -86,6 +88,33 @@ func TestWarnings(t *testing.T) {
 	})
 	if len(w) != 5 {
 		t.Fatalf("%d waarschuwingen: %+v", len(w), w)
+	}
+}
+
+// The monitoring follows a warning by its ID: the same matter keeps it
+// when a number changes or it gets worse, and two matters never share one.
+func TestWarningIDs(t *testing.T) {
+	read := func(alloc, temp int) map[string]string {
+		w := warnings(map[string]json.RawMessage{
+			"pools": json.RawMessage(fmt.Sprintf(`[{"name":"tank","status":"DEGRADED","healthy":false,"size":100,"allocated":%d},{"name":"fast","status":"ONLINE","healthy":true,"size":100,"allocated":%d}]`, alloc, alloc)),
+			"temps": json.RawMessage(fmt.Sprintf(`{"sda":%d,"sdb":%d}`, temp, temp)),
+			"alerts": json.RawMessage(`[{"uuid":"a1","klass":"SMART","level":"CRITICAL","formatted":"disk 1"},{"uuid":"a2","klass":"SMART","level":"CRITICAL","formatted":"disk 2"},
+				{"level":"ERROR","formatted":"old version"}]`),
+			"repl": json.RawMessage(`[{"id":1,"name":"a","enabled":true,"state":{"state":"ERROR"}},{"id":2,"name":"b","enabled":true,"state":{"state":"ERROR"}}]`),
+			"boot": json.RawMessage(`{"status":"DEGRADED"}`),
+		})
+		out := map[string]string{}
+		for _, v := range w {
+			if v.ID == "" || v.Name == "" || out[v.ID] != "" {
+				t.Errorf("warning %+v", v)
+			}
+			out[v.ID] = v.Name
+		}
+		return out
+	}
+	low, high := read(82, 49), read(95, 60)
+	if len(low) != 11 || !maps.Equal(low, high) {
+		t.Fatalf("%v\n%v", low, high)
 	}
 }
 

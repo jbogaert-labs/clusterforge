@@ -28,6 +28,7 @@ import {
   useMonSettings,
   type MonSettings,
 } from "@/lib/monitor";
+import { useNotify } from "@/lib/notify";
 import { tr } from "@/lib/tr";
 
 // Monitoring plugin: noise. The triggers that fire most without anyone
@@ -258,6 +259,10 @@ function SettingsForm({ initial }: { initial: MonSettings }) {
             }
           />
         </Field>
+        <DeadmanChannels
+          value={st.deadman_channels ?? []}
+          onChange={(deadman_channels) => setSt({ ...st, deadman_channels })}
+        />
         <label className="flex items-center gap-2 text-sm sm:col-span-2">
           <input
             type="checkbox"
@@ -278,5 +283,54 @@ function SettingsForm({ initial }: { initial: MonSettings }) {
         </div>
       </form>
     </Card>
+  );
+}
+
+// DeadmanChannels picks the ntfy channels of the dead man's switch; none
+// picked is every ntfy channel.
+function DeadmanChannels({
+  value,
+  onChange,
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
+  const q = useNotify();
+  if (!q.data) return null;
+  const list = q.data.channels
+    .filter((c) => c.kind === "ntfy")
+    .map((c) => ({ id: c.id, label: `${c.name} (${c.target})` }));
+  const gone = value
+    .filter((id) => !list.some((c) => c.id === id))
+    .map((id) => ({ id, label: tr("p.monitor.deadman_gone", { id }) }));
+  const all = [...list, ...gone];
+  if (all.length === 0) return null;
+  return (
+    <fieldset className="text-sm sm:col-span-2">
+      <legend className="mb-1 font-medium">
+        {tr("p.monitor.deadman_channels")}
+      </legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {all.map((c) => (
+          <label key={c.id} className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={value.includes(c.id)}
+              onChange={(e) =>
+                onChange(
+                  e.target.checked
+                    ? [...value, c.id]
+                    : value.filter((x) => x !== c.id),
+                )
+              }
+            />
+            {c.label}
+          </label>
+        ))}
+      </div>
+      <p className="mt-1 text-xs text-slate-500">
+        {tr("p.monitor.deadman_channels_hint")}
+      </p>
+    </fieldset>
   );
 }

@@ -24732,10 +24732,10 @@ export interface components {
             /** @description Address without the secret part */
             target: string;
             /**
-             * @description Only for the ClusterForge notifications: what goes to this channel (everything, from warning, only critical)
+             * @description Only for the ClusterForge notifications: what goes to this channel (everything, from warning, only critical, or nothing by itself: only what an alert action sends there and the dead man's switch)
              * @enum {string}
              */
-            min_level?: "all" | "warning" | "critical";
+            min_level?: "all" | "warning" | "critical" | "none";
             /**
              * @description Only for the ClusterForge notifications: daily overview and weekly notice to this channel; auto follows min_level
              * @enum {string}
@@ -24799,7 +24799,7 @@ export interface components {
              * @description Only for the ClusterForge notifications; empty = everything
              * @enum {string}
              */
-            min_level?: "all" | "warning" | "critical";
+            min_level?: "all" | "warning" | "critical" | "none";
             /**
              * @description Only for the ClusterForge notifications: daily overview and weekly notice to this channel; auto follows min_level
              * @enum {string}
@@ -26400,9 +26400,16 @@ export interface components {
             sender_received?: number;
             /**
              * Format: int64
-             * @description Values the server refused (unknown host or key
+             * @description Values that were not kept (unknown host or key, sender not allowed, no answer from the server)
              */
             sender_failed?: number;
+            /**
+             * Format: int64
+             * @description Connections to the sender port without a usable message, such as a port scan; no value was lost
+             */
+            sender_invalid?: number;
+            /** @description The latest refusals on the sender port, newest first */
+            sender_refused?: components["schemas"]["MonSenderRefusal"][];
             /** @description The TCP port of the sender protocol; absent when off */
             sender_port?: number;
             /**
@@ -26424,6 +26431,22 @@ export interface components {
             nats_pending?: number;
             logs_disk?: components["schemas"]["MonDiskStats"];
             metrics_disk?: components["schemas"]["MonDiskStats"];
+        };
+        MonSenderRefusal: {
+            /** @description The address that sent it */
+            source: string;
+            /** @description The host name in the message; empty without a message */
+            host: string;
+            key: string;
+            /**
+             * @description Why it was not kept
+             * @enum {string}
+             */
+            reason: "host" | "key" | "cert" | "cert_host" | "tls" | "sender" | "long" | "future" | "server" | "many" | "no_data" | "format";
+            /** Format: int64 */
+            count: number;
+            /** Format: date-time */
+            last_at: string;
         };
         MonDiskStats: {
             /**
@@ -27708,6 +27731,13 @@ export interface components {
             vip_shift: number;
             /** @description Dead man's switch: after this many minutes without a monitoring round the ntfy channels get an alarm; 0 is off */
             deadman_minutes?: number;
+            /** @description Ids of the ntfy channels that carry the dead man's switch; empty is every ntfy channel */
+            deadman_channels?: string[];
+            /**
+             * @description Mode a new host starts in; empty is zabbix while Zabbix is in use and cf otherwise
+             * @enum {string}
+             */
+            new_host_mode?: "" | "zabbix" | "both" | "cf";
         };
         MonMuteInput: {
             /** Format: uuid */

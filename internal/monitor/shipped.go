@@ -16,7 +16,7 @@ import (
 // A new version replaces the items and triggers of the shipped template;
 // the links and host macros stay.
 
-const shippedVersion = "4.21"
+const shippedVersion = "4.22"
 
 // serviceIgnoreDefault are the services the port discovery skips by
 // default. Besides system services that hold no fixed port, these open
@@ -121,6 +121,7 @@ func shippedTemplates() []shippedTemplate {
 		windowsTemplate(TemplateWindows),
 		etcdTemplate(),
 		containersTemplate(),
+		trueNASTemplate(),
 		{
 			input: TemplateInput{Name: ln, Linked: []string{base},
 				Description: "Wat ClusterForge weet van een node met de ClusterForge-agent, bovenop de basistemplate \"ClusterForge Linux-basis\" (CPU, geheugen, schijven en netwerk): updates en herstart, gefaalde units, vastgelopen processen en koppelpunten, processen die de kernel stopte wegens geheugentekort, certificaten, controles van de apps, Compose-projecten, containers die niet gezond zijn of blijven herstarten, Docker dat niet antwoordt, opslagpools (ZFS en thin pools van LVM) met hun fouten en hun scrub, de gezondheid van de schijven, grafische kaarten, temperatuur, back-ups en afwijkingen van het gewone niveau.",

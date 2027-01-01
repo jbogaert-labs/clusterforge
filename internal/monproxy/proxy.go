@@ -301,6 +301,8 @@ func (p *Proxy) hello(ctx context.Context, nc *nats.Conn) {
 	if p.sender != nil {
 		h.Stats.SenderReceived = p.sender.received.Load()
 		h.Stats.SenderFailed = p.sender.failed.Load()
+		h.Stats.SenderInvalid = p.sender.invalid.Load()
+		h.Stats.SenderRefused = p.sender.refusals()
 		h.Stats.SenderPort = portOf(p.opt.SenderAddr)
 	}
 	if p.traps != nil {

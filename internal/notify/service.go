@@ -180,7 +180,9 @@ type Channel struct {
 	Name   string `json:"name"`
 	Target string `json:"target"`
 	// MinLevel (backlog 18): wat naar dit kanaal gaat: "" of "all" alles,
-	// "warning" vanaf waarschuwing, "critical" alleen kritiek.
+	// "warning" vanaf waarschuwing, "critical" alleen kritiek, "none" niets
+	// vanzelf: alleen wat een alarmactie er uitdrukkelijk heen stuurt en de
+	// dead man's switch, bijvoorbeeld voor een openbare ntfy-server.
 	MinLevel string `json:"min_level,omitempty"`
 	// Digests en Reminders (backlog 76): of het dagoverzicht en de
 	// weekmelding, en de herinneringen, naar dit kanaal gaan: "" volgt
@@ -198,6 +200,9 @@ var levelRank = map[string]int{"info": 0, "warning": 1, "critical": 2}
 // elk kanaal, ook als het alleen kritiek wil: wie hoorde dat iets plat lag,
 // hoort ook dat het weer werkt.
 func (c Channel) wants(m Message) bool {
+	if c.MinLevel == "none" {
+		return false
+	}
 	if m.Event == "service.up" {
 		return true
 	}
@@ -506,9 +511,9 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 		switch c.MinLevel {
 		case "", "all":
 			c.MinLevel = ""
-		case "warning", "critical":
+		case "warning", "critical", "none":
 		default:
-			return Settings{}, &FieldError{"kanaal " + c.Name + ": kies alles, vanaf waarschuwing of alleen kritiek"}
+			return Settings{}, &FieldError{"kanaal " + c.Name + ": kies alles, vanaf waarschuwing, alleen kritiek of niets vanzelf"}
 		}
 		for _, f := range []*string{&c.Digests, &c.Reminders} {
 			switch *f {

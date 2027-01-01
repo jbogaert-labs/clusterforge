@@ -41,7 +41,7 @@ type Row = {
   token: string;
   target?: string;
   // Backlog 18: wat naar dit kanaal gaat.
-  min_level: "all" | "warning" | "critical";
+  min_level: "all" | "warning" | "critical" | "none";
   // Backlog 76: overzicht en herinneringen apart, auto volgt het niveau.
   digests: Choice;
   reminders: Choice;
@@ -363,6 +363,9 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                   </option>
                   <option value="critical">
                     {tr("c.settings.notifycard.alleen_kritiek")}
+                  </option>
+                  <option value="none">
+                    {tr("c.settings.notifycard.niets_vanzelf")}
                   </option>
                 </Select>
               </Field>

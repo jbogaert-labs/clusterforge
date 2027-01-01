@@ -57,6 +57,8 @@ type Service struct {
 	cancelHeartbeat func(ctx context.Context, seq string) error
 	// busHealthy says whether the NATS of this server works (selfmon.go).
 	busHealthy func() bool
+	// trueNAS gives the last reading of a TrueNAS server (truenas.go).
+	trueNAS func(node uuid.UUID) (TrueNASStatus, bool)
 	// version is the version of this server (selfmon.go).
 	version string
 	// The outside watch (watch.go).
@@ -614,7 +616,7 @@ func (s *Service) SyncNodes(ctx context.Context) error {
 		SELECT n.id, n.hostname, '', 'node', $1 FROM nodes n
 		WHERE NOT EXISTS (SELECT 1 FROM mon_hosts h WHERE h.node_id = n.id)
 		  AND NOT EXISTS (SELECT 1 FROM mon_hosts h WHERE h.name = n.hostname)
-		ON CONFLICT DO NOTHING`, s.DefaultMode())
+		ON CONFLICT DO NOTHING`, s.DefaultMode(ctx))
 	return err
 }
 
@@ -749,7 +751,7 @@ func (s *Service) host(ctx context.Context, id uuid.UUID) (Host, error) {
 // CreateHost adds a device without an agent.
 func (s *Service) CreateHost(ctx context.Context, actor events.Actor, in HostInput) (Host, error) {
 	if in.Mode == "" {
-		in.Mode = s.DefaultMode()
+		in.Mode = s.DefaultMode(ctx)
 	}
 	if err := in.normalize(true); err != nil {
 		return Host{}, err

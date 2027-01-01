@@ -11,6 +11,7 @@ import {
 } from "@/components/inventory/bits";
 import { OutsideWatchCard } from "@/components/monitor/OutsideWatchCard";
 import { ProxyKeysCard } from "@/components/monitor/ProxyKeysCard";
+import { SenderRefusedCard } from "@/components/monitor/SenderRefusedCard";
 import { SSHHostKeysCard } from "@/components/monitor/SSHHostKeysCard";
 import { toast } from "@/components/Toast";
 import { Badge, Button, Card, PageHeader } from "@/components/ui";
@@ -229,6 +230,7 @@ export default function MonitorProxiesPage() {
           )}
         </QueryState>
       </Card>
+      <SenderRefusedCard proxies={q.data ?? []} />
       {admin && <ProxyKeysCard />}
       {admin && <SSHHostKeysCard />}
       <p className="text-sm text-slate-500">

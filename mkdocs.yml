@@ -39,6 +39,7 @@ plugins:
             Clusters & HA: Clusters en HA
             Updating: Bijwerken
             Change freeze: Wijzigingsstop
+            Disaster recovery plan: Rampenplan
             Security: Beveiliging
             Blocking behind a CDN: Blokkeren achter een CDN
             Agents: Agents
@@ -69,6 +70,7 @@ nav:
   - Clusters & HA: ha.md
   - Updating: updating.md
   - Change freeze: change-freeze.md
+  - Disaster recovery plan: disaster-recovery-plan.md
   - Security: security.md
   - Blocking behind a CDN: crowdsec-cdn.md
   - Agents: agents.md

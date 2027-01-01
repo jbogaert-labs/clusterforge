@@ -338,6 +338,7 @@ func TestGroupOf(t *testing.T) {
 		"ai-diagnose":             GroupAI,
 		"docker-subnetten":        GroupPlatform,
 		"wijzigingsstop":          GroupManagement,
+		"rampenplan":              GroupStorage,
 		"bestaat-niet":            GroupOther,
 	} {
 		if got := GroupOf(key); got != want {

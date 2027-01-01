@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -401,6 +402,55 @@ func TestChangeFreezeSentences(t *testing.T) {
 		}
 		if want := from.Local().Format("2-1-2006") + " → " + to.Local().Format("2-1-2006"); e.Subject.Name != want {
 			t.Errorf("%s: subject %q, want %q", tc.action, e.Subject.Name, want)
+		}
+	}
+}
+
+// The lines of the disaster recovery plan say what an app got, with the
+// targets in words, and they read in English too.
+func TestDisasterRecoveryPlanSentences(t *testing.T) {
+	app := func(tier string, rto, rpo int) map[string]any {
+		return map[string]any{"name": "shop", "tier": tier, "rto_minutes": rto, "rpo_hours": rpo}
+	}
+	for _, tc := range []struct {
+		action, subject string
+		p               map[string]any
+		want, english   string
+	}{
+		{"drp.app_updated", "cluster", app("critical", 60, 26),
+			"Rampenplan voor shop: belang kritiek, hersteltijd 1 uur, dataverlies 26 uur",
+			"Disaster recovery plan for shop: importance critical, recovery time 1 hour, data loss 26 hours"},
+		{"drp.app_updated", "cluster", app("important", 240, 24),
+			"Rampenplan voor shop: belang belangrijk, hersteltijd 4 uur, dataverlies 1 dag",
+			"Disaster recovery plan for shop: importance important, recovery time 4 hours, data loss 1 day"},
+		{"drp.app_updated", "node", app("deferrable", 4320, 192),
+			"Rampenplan voor shop: belang kan wachten, hersteltijd 3 dagen, dataverlies 8 dagen",
+			"Disaster recovery plan for shop: importance can wait, recovery time 3 days, data loss 8 days"},
+		{"drp.app_updated", "node", app("deferrable", 90, 0),
+			"Rampenplan voor shop: belang kan wachten, hersteltijd 90 minuten, dataverlies geen doel",
+			"Disaster recovery plan for shop: importance can wait, recovery time 90 minutes, data loss no goal"},
+		{"drp.app_updated", "node", app("critical", 1, 1),
+			"Rampenplan voor shop: belang kritiek, hersteltijd 1 minuut, dataverlies 1 uur",
+			"Disaster recovery plan for shop: importance critical, recovery time 1 minute, data loss 1 hour"},
+		{"drp.app_reset", "cluster", map[string]any{"name": "shop"},
+			"Rampenplan: shop volgt weer het voorstel", "Disaster recovery plan: shop follows the proposal again"},
+		{"drp.proposals_accepted", "drp", map[string]any{"apps": 2, "names": []string{"shop", "wiki"}},
+			"Rampenplan: voorstellen overgenomen voor 2 apps", "Disaster recovery plan: proposals accepted for 2 apps"},
+		{"drp.proposals_accepted", "drp", map[string]any{"apps": 1, "names": []string{"shop"}},
+			"Rampenplan: voorstel overgenomen voor shop", "Disaster recovery plan: proposal accepted for shop"},
+	} {
+		e := describe(row(tc.action, tc.subject, "apps", tc.p), testIDs)
+		if e.Summary != tc.want {
+			t.Errorf("%s: %q, want %q", tc.action, e.Summary, tc.want)
+		}
+		if got := locale.Translate("en", e.Summary); got != tc.english {
+			t.Errorf("%s in English: %q, want %q", tc.action, got, tc.english)
+		}
+		if tc.subject == "drp" && e.Subject.Name != "Rampenplan" {
+			t.Errorf("%s: subject %q", tc.action, e.Subject.Name)
+		}
+		if e.Category != "backups" {
+			t.Errorf("%s: category %q", tc.action, e.Category)
 		}
 	}
 }

@@ -616,6 +616,12 @@ export const navGroups: NavGroup[] = [
         keywords: "failover disaster recovery dr",
       },
       {
+        href: "/rampenplan",
+        label: "Rampenplan",
+        keywords:
+          "drp disaster recovery plan ramp noodplan rto rpo hersteltijd dataverlies belang kritiek belangrijk uitval herstel volgorde",
+      },
+      {
         href: "/gitops",
         label: "GitOps",
         needs: "gitops",

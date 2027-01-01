@@ -7272,6 +7272,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drp/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The apps of the disaster recovery plan with their importance, RTO and RPO (plugin rampenplan)
+         * @description An app is a cluster, or a node without a cluster; a Proxmox host is not an app. Each app has the importance and the targets that count now, which of them an administrator chose, and what the plan proposes with the reason. The most important apps come first.
+         */
+        get: operations["listDrpApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drp/apps/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm every proposal of the disaster recovery plan that is still open (admin)
+         * @description Keeps the proposed importance, and the proposed targets where none were chosen. What an administrator chose before stays as it is. Answers 503 when the dependencies could not be read: the proposals would then differ from what the page showed.
+         */
+        post: operations["acceptDrpProposals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drp/apps/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description cluster or node */
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the importance and the targets of an app (admin)
+         * @description The targets of a cluster are kept on the cluster itself, where its DR rehearsal reads them too; those of a node without a cluster are kept by the plan.
+         */
+        put: operations["setDrpApp"];
+        post?: never;
+        /**
+         * Forget what was chosen for an app, so it shows the proposal again (admin)
+         * @description A cluster falls back to the targets of its environment for its DR rehearsal.
+         */
+        delete: operations["resetDrpApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/test-runs": {
         parameters: {
             query?: never;
@@ -20460,6 +20528,102 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             finished_at: string | null;
+        };
+        /** @enum {string} */
+        DrpTierKey: "critical" | "important" | "deferrable";
+        /** @description A level of importance with the targets the plan proposes for it. */
+        DrpTier: {
+            key: components["schemas"]["DrpTierKey"];
+            /** @description How long an app of this tier may be down */
+            rto_minutes: number;
+            /** @description How much data an app of this tier may lose */
+            rpo_hours: number;
+        };
+        DrpAppRef: {
+            key: string;
+            name: string;
+        };
+        DrpAppNode: {
+            /** Format: uuid */
+            id: string;
+            hostname: string;
+            /** @description The Proxmox host the node runs on; empty when it is not linked to a guest */
+            host: string;
+        };
+        DrpApp: {
+            /** @description cluster:<id> or node:<id> */
+            key: string;
+            /** @enum {string} */
+            kind: "cluster" | "node";
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description prod, test or lab; empty for a node without a cluster */
+            environment: string;
+            template: string;
+            /**
+             * @description What the app is when it is more than an app; empty otherwise
+             * @enum {string}
+             */
+            system: "" | "clusterforge" | "firewall" | "backup" | "storage";
+            nodes: components["schemas"]["DrpAppNode"][];
+            /** @description The apps this one does not work without */
+            needs: components["schemas"]["DrpAppRef"][];
+            /** @description The apps that stop when this one is down, also through another app */
+            needed_by: components["schemas"]["DrpAppRef"][];
+            tier: components["schemas"]["DrpTierKey"];
+            /** @description How long the app may be down; the chosen value or else the proposal. 0 is no target */
+            rto_minutes: number;
+            /** @description How much data the app may lose; the chosen value or else the proposal. 0 is no target */
+            rpo_hours: number;
+            /** @description Which values an administrator chose; the others show the proposal */
+            chosen: {
+                tier: boolean;
+                rto: boolean;
+                rpo: boolean;
+            };
+            /** @description What the plan proposes. The targets are those of the tier the app has now */
+            proposal: {
+                tier: components["schemas"]["DrpTierKey"];
+                reason: string;
+                rto_minutes: number;
+                rpo_hours: number;
+            };
+        };
+        DrpApps: {
+            /** @description The levels of importance, the most important first */
+            tiers: components["schemas"]["DrpTier"][];
+            apps: components["schemas"]["DrpApp"][];
+            /** @description How many apps still show a proposal nobody confirmed */
+            open: number;
+            /** @description The guests in Proxmox that no app covers: without a node of ClusterForge, or with a node that is not in the plan. Templates and sandboxes are left out */
+            unplanned: components["schemas"]["DrpGuest"][];
+            /** @description What the plan could not read */
+            notes: string[];
+            max_rto_minutes: number;
+            max_rpo_hours: number;
+        };
+        /** @description A VM or container in Proxmox that is not in the plan */
+        DrpGuest: {
+            /** @description The name of the Proxmox connection */
+            connection: string;
+            vmid: number;
+            name: string;
+            /** @description The Proxmox host it is on */
+            host: string;
+            /**
+             * @description qemu is a VM, lxc a container
+             * @enum {string}
+             */
+            type: "qemu" | "lxc";
+            running: boolean;
+        };
+        DrpAppInput: {
+            tier: components["schemas"]["DrpTierKey"];
+            /** @description 0 is no target */
+            rto_minutes: number;
+            /** @description 0 is no target */
+            rpo_hours: number;
         };
         /** @enum {string} */
         DisasterKind: "host_down" | "service_down" | "vip_loss" | "sequence" | "dr_rehearsal";
@@ -42342,6 +42506,109 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    listDrpApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpApps"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    acceptDrpProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The apps after confirming */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpApps"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setDrpApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description cluster or node */
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrpAppInput"];
+            };
+        };
+        responses: {
+            /** @description The app as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpApp"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    resetDrpApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description cluster or node */
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The app as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpApp"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listTestRuns: {

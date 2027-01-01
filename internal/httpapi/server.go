@@ -44,6 +44,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/dockernet"
 	"github.com/Jonasz1996/clusterforge/internal/docs"
 	"github.com/Jonasz1996/clusterforge/internal/drift"
+	"github.com/Jonasz1996/clusterforge/internal/drp"
 	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/eventseal"
@@ -190,6 +191,7 @@ type Server struct {
 	upkeep       *upkeep.Service
 	plugins      *plugins.Service
 	freeze       *freeze.Service
+	drp          *drp.Service
 	precopy      *precopy.Service
 	zabbixAgents *zabbixagent.Service
 	zabbixPacks  *zabbixpacks.Service
@@ -404,6 +406,8 @@ type Deps struct {
 	Plugins *plugins.Service
 	// Freeze: the change freeze (plugin wijzigingsstop); nil turns it off.
 	Freeze *freeze.Service
+	// DRP: the disaster recovery plan (plugin rampenplan); nil leaves it out.
+	DRP *drp.Service
 	// PreCopy: de veiligheidskopie vóór updates (plugin veiligheidskopie);
 	// nil laat de vinkjes weg.
 	PreCopy *precopy.Service
@@ -529,6 +533,7 @@ func New(d Deps) *Server {
 		upkeep:       d.Upkeep,
 		plugins:      d.Plugins,
 		freeze:       d.Freeze,
+		drp:          d.DRP,
 		precopy:      d.PreCopy,
 		zabbixAgents: d.ZabbixAgents,
 		zabbixPacks:  d.ZabbixPacks,

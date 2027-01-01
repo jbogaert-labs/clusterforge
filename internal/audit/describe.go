@@ -175,6 +175,8 @@ func subjectName(r store.ListAuditRow, p map[string]any, n names, e Entry) (stri
 		return str(p, "subject_name"), false
 	case "change_freeze":
 		return day(str(p, "starts_at")) + " → " + day(str(p, "ends_at")), false
+	case "drp":
+		return "Rampenplan", false
 	}
 	return r.SubjectID, false
 }
@@ -475,6 +477,16 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Geplande wijzigingsstop van %s tot %s ingetrokken", moment(str(p, "starts_at")), moment(str(p, "ends_at")))
 	case "change_freeze.finished":
 		return fmt.Sprintf("Wijzigingsstop afgelopen; automatische wijzigingen die wachtten: %s", num(p["held"]))
+	case "drp.app_updated":
+		return fmt.Sprintf("Rampenplan voor %s: belang %s, hersteltijd %s, dataverlies %s", str(p, "name"), drpTier(str(p, "tier")),
+			drpSpan(p["rto_minutes"], 1), drpSpan(p["rpo_hours"], 60))
+	case "drp.app_reset":
+		return fmt.Sprintf("Rampenplan: %s volgt weer het voorstel", str(p, "name"))
+	case "drp.proposals_accepted":
+		if names, _ := p["names"].([]any); num(p["apps"]) == "1" && len(names) == 1 {
+			return fmt.Sprintf("Rampenplan: voorstel overgenomen voor %s", text(names[0]))
+		}
+		return fmt.Sprintf("Rampenplan: voorstellen overgenomen voor %s apps", num(p["apps"]))
 	case "audit.archived":
 		return fmt.Sprintf("Logboek van %s gearchiveerd (%s regels)", str(p, "month"), num(p["rows"]))
 	case "audit.archive_changed":
@@ -2224,6 +2236,42 @@ func paren(s string) string {
 		return ""
 	}
 	return " (" + s + ")"
+}
+
+// drpTier is the importance of an app in the disaster recovery plan, in
+// words.
+func drpTier(tier string) string {
+	switch tier {
+	case "critical":
+		return "kritiek"
+	case "important":
+		return "belangrijk"
+	case "deferrable":
+		return "kan wachten"
+	}
+	return tier
+}
+
+// drpSpan is a target of the disaster recovery plan in words: v counts
+// units of unit minutes. Zero is no target.
+func drpSpan(v any, unit int) string {
+	f, _ := v.(float64)
+	minutes := int(f) * unit
+	switch {
+	case minutes <= 0:
+		return "geen doel"
+	case minutes == 1440:
+		return "1 dag"
+	case minutes%1440 == 0:
+		return fmt.Sprintf("%d dagen", minutes/1440)
+	case minutes == 60:
+		return "1 uur"
+	case minutes%60 == 0:
+		return fmt.Sprintf("%d uur", minutes/60)
+	case minutes == 1:
+		return "1 minuut"
+	}
+	return fmt.Sprintf("%d minuten", minutes)
 }
 
 // day geeft de datum van een tijdstip uit een payload, zoals 12-10-2026.

@@ -8423,6 +8423,76 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /drp/apps:
+    get:
+      operationId: listDrpApps
+      summary: The apps of the disaster recovery plan with their importance, RTO and RPO (plugin rampenplan)
+      description: >-
+        An app is a cluster, or a node without a cluster; a Proxmox host is not an app. Each app has the
+        importance and the targets that count now, which of them an administrator chose, and what the plan
+        proposes with the reason. The most important apps come first.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpApps" }
+        "401": { $ref: "#/components/responses/Error" }
+  /drp/apps/accept:
+    post:
+      operationId: acceptDrpProposals
+      summary: Confirm every proposal of the disaster recovery plan that is still open (admin)
+      description: >-
+        Keeps the proposed importance, and the proposed targets where none were chosen. What an
+        administrator chose before stays as it is. Answers 503 when the dependencies could not be read:
+        the proposals would then differ from what the page showed.
+      responses:
+        "200":
+          description: The apps after confirming
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpApps" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /drp/apps/{kind}/{id}:
+    parameters:
+      - { name: kind, in: path, required: true, schema: { type: string }, description: cluster or node }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setDrpApp
+      summary: Choose the importance and the targets of an app (admin)
+      description: >-
+        The targets of a cluster are kept on the cluster itself, where its DR rehearsal reads them too; those
+        of a node without a cluster are kept by the plan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DrpAppInput" }
+      responses:
+        "200":
+          description: The app as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpApp" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: resetDrpApp
+      summary: Forget what was chosen for an app, so it shows the proposal again (admin)
+      description: A cluster falls back to the targets of its environment for its DR rehearsal.
+      responses:
+        "200":
+          description: The app as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpApp" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /test-runs:
     get:
       operationId: listTestRuns
@@ -22074,6 +22144,113 @@ components:
         requested_by: { type: string, nullable: true, description: User name of who requested the run }
         created_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time, nullable: true }
+    DrpTierKey: { type: string, enum: [critical, important, deferrable] }
+    DrpTier:
+      type: object
+      description: A level of importance with the targets the plan proposes for it.
+      required: [key, rto_minutes, rpo_hours]
+      properties:
+        key: { $ref: "#/components/schemas/DrpTierKey" }
+        rto_minutes: { type: integer, description: How long an app of this tier may be down }
+        rpo_hours: { type: integer, description: How much data an app of this tier may lose }
+    DrpAppRef:
+      type: object
+      required: [key, name]
+      properties:
+        key: { type: string }
+        name: { type: string }
+    DrpAppNode:
+      type: object
+      required: [id, hostname, host]
+      properties:
+        id: { type: string, format: uuid }
+        hostname: { type: string }
+        host: { type: string, description: The Proxmox host the node runs on; empty when it is not linked to a guest }
+    DrpApp:
+      type: object
+      required: [key, kind, id, name, environment, template, system, nodes, needs, needed_by, tier, rto_minutes, rpo_hours, chosen, proposal]
+      properties:
+        key: { type: string, description: "cluster:<id> or node:<id>" }
+        kind: { type: string, enum: [cluster, node] }
+        id: { type: string, format: uuid }
+        name: { type: string }
+        environment: { type: string, description: "prod, test or lab; empty for a node without a cluster" }
+        template: { type: string }
+        system:
+          type: string
+          description: What the app is when it is more than an app; empty otherwise
+          enum: ["", clusterforge, firewall, backup, storage]
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/DrpAppNode" }
+        needs:
+          type: array
+          description: The apps this one does not work without
+          items: { $ref: "#/components/schemas/DrpAppRef" }
+        needed_by:
+          type: array
+          description: The apps that stop when this one is down, also through another app
+          items: { $ref: "#/components/schemas/DrpAppRef" }
+        tier: { $ref: "#/components/schemas/DrpTierKey" }
+        rto_minutes: { type: integer, description: How long the app may be down; the chosen value or else the proposal. 0 is no target }
+        rpo_hours: { type: integer, description: How much data the app may lose; the chosen value or else the proposal. 0 is no target }
+        chosen:
+          type: object
+          description: Which values an administrator chose; the others show the proposal
+          required: [tier, rto, rpo]
+          properties:
+            tier: { type: boolean }
+            rto: { type: boolean }
+            rpo: { type: boolean }
+        proposal:
+          type: object
+          description: What the plan proposes. The targets are those of the tier the app has now
+          required: [tier, reason, rto_minutes, rpo_hours]
+          properties:
+            tier: { $ref: "#/components/schemas/DrpTierKey" }
+            reason: { type: string }
+            rto_minutes: { type: integer }
+            rpo_hours: { type: integer }
+    DrpApps:
+      type: object
+      required: [tiers, apps, open, unplanned, notes, max_rto_minutes, max_rpo_hours]
+      properties:
+        tiers:
+          type: array
+          description: The levels of importance, the most important first
+          items: { $ref: "#/components/schemas/DrpTier" }
+        apps:
+          type: array
+          items: { $ref: "#/components/schemas/DrpApp" }
+        open: { type: integer, description: How many apps still show a proposal nobody confirmed }
+        unplanned:
+          type: array
+          description: "The guests in Proxmox that no app covers: without a node of ClusterForge, or with a node that is not in the plan. Templates and sandboxes are left out"
+          items: { $ref: "#/components/schemas/DrpGuest" }
+        notes:
+          type: array
+          description: What the plan could not read
+          items: { type: string }
+        max_rto_minutes: { type: integer }
+        max_rpo_hours: { type: integer }
+    DrpGuest:
+      type: object
+      description: A VM or container in Proxmox that is not in the plan
+      required: [connection, vmid, name, host, type, running]
+      properties:
+        connection: { type: string, description: The name of the Proxmox connection }
+        vmid: { type: integer }
+        name: { type: string }
+        host: { type: string, description: The Proxmox host it is on }
+        type: { type: string, enum: [qemu, lxc], description: "qemu is a VM, lxc a container" }
+        running: { type: boolean }
+    DrpAppInput:
+      type: object
+      required: [tier, rto_minutes, rpo_hours]
+      properties:
+        tier: { $ref: "#/components/schemas/DrpTierKey" }
+        rto_minutes: { type: integer, minimum: 0, maximum: 10080, description: 0 is no target }
+        rpo_hours: { type: integer, minimum: 0, maximum: 8760, description: 0 is no target }
     DisasterKind: { type: string, enum: [host_down, service_down, vip_loss, sequence, dr_rehearsal] }
     DRSchedule:
       type: string

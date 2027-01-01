@@ -1,0 +1,56 @@
+// The targets of the disaster recovery plan in minutes, hours and days.
+// Runs with `pnpm test`.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { follow, parseSpan, rpoUnits, rtoUnits, splitSpan } from "../src/lib/drpSpan.ts";
+
+test("a target shows in the largest unit that fits it exactly", () => {
+  assert.deepEqual(splitSpan(60, rtoUnits), { value: 1, unit: "hours" });
+  assert.deepEqual(splitSpan(240, rtoUnits), { value: 4, unit: "hours" });
+  assert.deepEqual(splitSpan(4320, rtoUnits), { value: 3, unit: "days" });
+  assert.deepEqual(splitSpan(90, rtoUnits), { value: 90, unit: "minutes" });
+  assert.deepEqual(splitSpan(15, rtoUnits), { value: 15, unit: "minutes" });
+  assert.deepEqual(splitSpan(1500, rtoUnits), { value: 25, unit: "hours" });
+  assert.deepEqual(splitSpan(10080, rtoUnits), { value: 7, unit: "days" });
+  // A data loss is kept in hours.
+  assert.deepEqual(splitSpan(26 * 60, rpoUnits), { value: 26, unit: "hours" });
+  assert.deepEqual(splitSpan(192 * 60, rpoUnits), { value: 8, unit: "days" });
+  assert.deepEqual(splitSpan(24 * 60, rpoUnits), { value: 1, unit: "days" });
+});
+
+test("no target is zero hours", () => {
+  assert.deepEqual(splitSpan(0, rtoUnits), { value: 0, unit: "hours" });
+  assert.deepEqual(splitSpan(0, rpoUnits), { value: 0, unit: "hours" });
+  assert.deepEqual(splitSpan(0, ["minutes"]), { value: 0, unit: "minutes" });
+});
+
+test("what someone typed becomes minutes, within the bound", () => {
+  assert.equal(parseSpan("4", "hours", 10080), 240);
+  assert.equal(parseSpan(" 3 ", "days", 10080), 4320);
+  assert.equal(parseSpan("0", "minutes", 10080), 0);
+  assert.equal(parseSpan("7", "days", 10080), 10080);
+  assert.equal(parseSpan("365", "days", 8760 * 60), 8760 * 60);
+  for (const bad of ["", " ", "-1", "1.5", "1,5", "abc", "1e3", "8", "1234567"]) {
+    assert.equal(parseSpan(bad, "days", 10080), null, JSON.stringify(bad));
+  }
+  assert.equal(parseSpan("169", "hours", 10080), null);
+  assert.equal(parseSpan("366", "days", 8760 * 60), null);
+});
+
+test("what was typed reads back the same", () => {
+  for (const [text, unit] of [
+    ["45", "minutes"],
+    ["4", "hours"],
+    ["3", "days"],
+  ]) {
+    const minutes = parseSpan(text, unit, 10080);
+    assert.deepEqual(splitSpan(minutes, rtoUnits), { value: Number(text), unit });
+  }
+});
+
+test("a target that was the proposal follows a new importance, a typed one stays", () => {
+  assert.equal(follow(240, 240, 60), 60);
+  assert.equal(follow(30, 240, 60), 30);
+  assert.equal(follow(0, 240, 60), 0);
+  assert.equal(follow(60, 60, 60), 60);
+});

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Jonasz1996/clusterforge/internal/cronjobs"
+	"github.com/Jonasz1996/clusterforge/internal/drp"
 	"github.com/Jonasz1996/clusterforge/internal/freeze"
 	"github.com/Jonasz1996/clusterforge/internal/meldcontext"
 	"github.com/Jonasz1996/clusterforge/internal/meldknoppen"
@@ -42,5 +43,20 @@ func TestKeyOfTheChangeFreezeIsListed(t *testing.T) {
 	}
 	if len(p.Loops) != 1 || len(p.API) != 1 || len(p.Web) != 1 || len(p.Events) != 1 {
 		t.Errorf("%q: loops %v, API %v, web %v, events %v", freeze.Plugin, p.Loops, p.API, p.Web, p.Events)
+	}
+}
+
+// The disaster recovery plan is off until someone turns it on, and has no
+// loop: it reads what the other parts know when someone opens its page.
+func TestKeyOfTheDisasterRecoveryPlanIsListed(t *testing.T) {
+	p, ok := plugins.Find(drp.Plugin)
+	if !ok {
+		t.Fatalf("the plugin list does not know %q", drp.Plugin)
+	}
+	if p.Default || !p.Experimental {
+		t.Errorf("%q: default %v, experimental %v; off until someone turns it on", drp.Plugin, p.Default, p.Experimental)
+	}
+	if len(p.Loops) != 0 || len(p.API) != 1 || len(p.Web) != 1 || len(p.Events) != 1 {
+		t.Errorf("%q: loops %v, API %v, web %v, events %v", drp.Plugin, p.Loops, p.API, p.Web, p.Events)
 	}
 }

@@ -27,6 +27,8 @@ type AppInput struct {
 	Kind string
 	ID   uuid.UUID
 	Name string
+	// Slug is the name of a cluster in an address; empty for a node.
+	Slug string
 	// Environment is prod, test or lab; empty for a node without a cluster.
 	Environment string
 	Template    string
@@ -77,10 +79,13 @@ func (c Chosen) All() bool { return c.Tier && c.RTO && c.RPO }
 
 // App is an app in the plan.
 type App struct {
-	Key         string    `json:"key"`
-	Kind        string    `json:"kind"`
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
+	Key  string    `json:"key"`
+	Kind string    `json:"kind"`
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	// Slug is the name of a cluster in an address, as the documentation
+	// uses it; empty for a node.
+	Slug        string    `json:"slug"`
 	Environment string    `json:"environment"`
 	Template    string    `json:"template"`
 	System      string    `json:"system"`
@@ -111,7 +116,7 @@ func Plan(in []AppInput, needs []Need) []App {
 		}
 		byKey[Key(a.Kind, a.ID)] = len(apps)
 		apps = append(apps, App{
-			Key: Key(a.Kind, a.ID), Kind: a.Kind, ID: a.ID, Name: a.Name, Environment: a.Environment,
+			Key: Key(a.Kind, a.ID), Kind: a.Kind, ID: a.ID, Name: a.Name, Slug: a.Slug, Environment: a.Environment,
 			Template: a.Template, System: a.System, Nodes: nodes, Needs: []Ref{}, NeededBy: []Ref{},
 		})
 	}

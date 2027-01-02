@@ -2,7 +2,7 @@
 // Runs with `pnpm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { follow, parseSpan, rpoUnits, rtoUnits, splitSpan } from "../src/lib/drpSpan.ts";
+import { follow, parseSpan, rpoUnits, rtoUnits, splitAge, splitDuration, splitSpan } from "../src/lib/drpSpan.ts";
 
 test("a target shows in the largest unit that fits it exactly", () => {
   assert.deepEqual(splitSpan(60, rtoUnits), { value: 1, unit: "hours" });
@@ -53,4 +53,29 @@ test("a target that was the proposal follows a new importance, a typed one stays
   assert.equal(follow(30, 240, 60), 30);
   assert.equal(follow(0, 240, 60), 0);
   assert.equal(follow(60, 60, 60), 60);
+});
+
+test("a duration splits into days, hours and minutes", () => {
+  assert.deepEqual(splitDuration(0), { days: 0, hours: 0, minutes: 0 });
+  assert.deepEqual(splitDuration(45), { days: 0, hours: 0, minutes: 45 });
+  assert.deepEqual(splitDuration(60), { days: 0, hours: 1, minutes: 0 });
+  assert.deepEqual(splitDuration(246), { days: 0, hours: 4, minutes: 6 });
+  assert.deepEqual(splitDuration(1440), { days: 1, hours: 0, minutes: 0 });
+  assert.deepEqual(splitDuration(4541), { days: 3, hours: 3, minutes: 41 });
+  // Never less than nothing, and never a part of a minute.
+  assert.deepEqual(splitDuration(-5), { days: 0, hours: 0, minutes: 0 });
+  assert.deepEqual(splitDuration(59.6), { days: 0, hours: 1, minutes: 0 });
+});
+
+test("the age of a backup is said in hours up to two days, then in days", () => {
+  assert.deepEqual(splitAge(0), { value: 0, unit: "hours" });
+  assert.deepEqual(splitAge(1), { value: 1, unit: "hours" });
+  assert.deepEqual(splitAge(20), { value: 20, unit: "hours" });
+  assert.deepEqual(splitAge(30.5), { value: 30.5, unit: "hours" });
+  assert.deepEqual(splitAge(47.9), { value: 47.9, unit: "hours" });
+  assert.deepEqual(splitAge(47.96), { value: 2, unit: "days" });
+  assert.deepEqual(splitAge(48), { value: 2, unit: "days" });
+  assert.deepEqual(splitAge(84), { value: 3.5, unit: "days" });
+  assert.deepEqual(splitAge(200), { value: 8.3, unit: "days" });
+  assert.deepEqual(splitAge(-3), { value: 0, unit: "hours" });
 });

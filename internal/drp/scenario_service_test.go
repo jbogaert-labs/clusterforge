@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -20,7 +22,10 @@ import (
 // a VM nobody put in the plan. It returns the key of that host.
 func (f *fixture) site() string {
 	f.t.Helper()
-	conn := uuid.New()
+	var conn uuid.UUID
+	if err := f.pool.QueryRow(context.Background(), `SELECT id FROM proxmox_connections`).Scan(&conn); err != nil {
+		f.t.Fatal(err)
+	}
 	var w deps.World
 	for _, c := range []struct{ name, env string }{{"shop", "prod"}, {"shared-db", "prod"}, {"clusterforge", "prod"}, {"wiki", "prod"}, {"staging", "test"}} {
 		w.Clusters = append(w.Clusters, deps.Cluster{ID: f.cluster[c.name], Name: c.name, Slug: c.name, Environment: c.env, Status: status.Healthy})
@@ -38,6 +43,7 @@ func (f *fixture) site() string {
 	m := topo.Model{
 		Connections: []topo.Connection{{ID: conn, Name: "pve", Read: true}},
 		Hosts:       []topo.Host{{Conn: conn, Name: "pve1", Online: true}},
+		Storages:    []topo.Storage{{Conn: conn, Name: "local", Host: "pve1"}, {Conn: conn, Name: "pbs", Host: "pve1", Shared: true, Type: "pbs"}},
 		Guests:      []topo.Guest{{Conn: conn, VMID: 140, Type: "qemu", Name: "windows", Host: "pve1", Status: "running"}},
 	}
 	for vmid, name := range map[int]string{101: "db-01", 102: "shop-01"} {
@@ -58,7 +64,7 @@ func TestScenarios(t *testing.T) {
 	want := []string{
 		"node true: node clusterforge/cf-01, node fw1/fw1, node pbs1/pbs1, node shared-db/db-01, node shared-db/db-02, node nas1/nas1, node shop/shop-01, node printer/printer",
 		"host true: host pve/pve1",
-		"storage true: ",
+		"storage true: storage pve/local@pve1, storage pve/pbs",
 		"database true: app clusterforge, app shared-db, app shop, app wiki, app printer, app staging",
 		"network true: network, firewall fw1",
 		"power false: ",
@@ -160,5 +166,99 @@ func TestScenariosWithoutTheWorld(t *testing.T) {
 		if _, err = f.s.Scenario(ctx, ScenarioSelf, ""); !errors.Is(err, ErrNoWorld) {
 			t.Errorf("%s, itself: %v", name, err)
 		}
+	}
+}
+
+// The recovery reads what the page Backups reads: the backups Proxmox lists
+// and the backup checks that put a node back and timed that.
+func TestScenarioRecovery(t *testing.T) {
+	f := newFixture(t)
+	host := f.site()
+	ctx := context.Background()
+	f.s.Now = func() time.Time { return noon }
+	var conn uuid.UUID
+	if err := f.pool.QueryRow(ctx, `SELECT id FROM proxmox_connections`).Scan(&conn); err != nil {
+		t.Fatal(err)
+	}
+	f.exec(`UPDATE nodes SET proxmox_id = $1, pve_vmid = 102 WHERE id = $2`, conn, f.node["shop-01"])
+	rows, logged := f.rows(), len(f.events())
+	recover := func() Outcome {
+		t.Helper()
+		out, err := f.s.Scenario(ctx, ScenarioHost, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	// The backups of the connection were never read: that no backup is
+	// listed then proves nothing. pve1 is the only host, so it comes back
+	// first.
+	out := recover()
+	same(t, "never read", steps(out), `1 check "Kijk of pve1 snel terug te krijgen is"
+2 manual "Herstel of vervang pve1" 240m assumed !
+3 restore "Zet shop terug uit de back-up" [shop] {shop-01 restore no:unread ?} ? ! @backups
+4 restore "Maak shared-db weer volledig" [shared-db] {db-01 restore no:unread ?} ? ! @backups`)
+	same(t, "never read", recovered(out), "shop back=3@240m+ whole=- rto=unknown loss=unknown rpo=unknown\nshared-db back=- whole=4@240m+ rto= loss=none rpo=met")
+
+	backup := func(vmid int, volid, storage string, age time.Duration, size int64, verify string) {
+		f.exec(`INSERT INTO proxmox_backups (connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, verify_state, synced_at)
+			VALUES ($1, $2, $3, 'pve1', $4, 'lxc', $5, $6, $7, now())`, conn, volid, storage, vmid, noon.Add(-age), size, verify)
+	}
+	check := func(node, result string, age time.Duration, measurements string) {
+		f.exec(`INSERT INTO test_runs (kind, node_id, hostname, definition, result, measurements, finished_at)
+			VALUES ('backup.verify', $1, $2, '{}', $3, $4, $5)`, f.node[node], node, result, measurements, noon.Add(-age))
+	}
+	f.exec(`UPDATE proxmox_connections SET backup_checked_at = now()`)
+	// The newest backup of shop-01 stands on the local storage of pve1 and
+	// is gone with the host. On the backup server are two: the newest of
+	// those is put back.
+	backup(102, "local:backup/vzdump-lxc-102-a.tar.zst", "local", 3*time.Hour, gib, "")
+	backup(102, "pbs:backup/ct/102/b", "pbs", 44*time.Hour, 2*gib, "ok")
+	backup(102, "pbs:backup/ct/102/a", "pbs", 20*time.Hour, 3*gib, "ok")
+	// db-01 has no backup, and the backup of a guest that is no node is
+	// nobody's.
+	backup(140, "pbs:backup/vm/140/a", "pbs", time.Hour, gib, "")
+	// shop-01 was put back three times. The last check that passed counts:
+	// not the older one, and not the newer one that failed.
+	check("shop-01", "pass", 30*24*time.Hour, `{"restore_seconds": 900, "boot_seconds": 60}`)
+	check("shop-01", "warning", 48*time.Hour, `{"restore_seconds": 300, "boot_seconds": 45.5}`)
+	check("shop-01", "fail", 2*time.Hour, `{"restore_seconds": 10}`)
+	// A check that passed without a timing is no measurement, and a
+	// rehearsal of the cluster is no check of the node.
+	check("db-01", "pass", 24*time.Hour, `{}`)
+	f.exec(`INSERT INTO test_runs (kind, node_id, hostname, definition, result, measurements, finished_at)
+		VALUES ('dr.rehearsal', $1, 'db-01', '{}', 'pass', '{"restore_seconds": 5}', $2)`, f.node["db-01"], noon)
+	out = recover()
+	same(t, "read", steps(out), `1 check "Kijk of pve1 snel terug te krijgen is"
+2 manual "Herstel of vervang pve1" 240m assumed !
+3 restore "Zet shop terug uit de back-up" [shop] {shop-01 restore 20h@pbs 6m measured} 6m measured ! @backups
+4 manual "Maak shared-db weer volledig" [shared-db] {db-01 rebuild no:none ?} ? !`)
+	// Four hours may pass for the shop: with the host to repair first that
+	// is missed by six minutes.
+	same(t, "read", recovered(out), "shop back=3@246m whole=- rto=missed loss=backup:20h rpo=met\nshared-db back=- whole=4@246m+ rto= loss=none rpo=met")
+	if n := out.Recovery.Steps[2].Nodes[0]; n.SizeBytes != 3*gib || n.Verify != "ok" || n.CheckedAt == nil || !n.CheckedAt.Equal(noon.Add(-48*time.Hour)) || n.ID != f.node["shop-01"] {
+		t.Errorf("shop-01 in the step: %+v", n)
+	}
+	// The node broken by itself keeps the backup on its host.
+	if out, err := f.s.Scenario(ctx, ScenarioNode, topo.NodeKey(f.node["shop-01"])); err != nil || steps(out) != `1 restore "Zet shop terug uit de back-up" [shop] {shop-01 restore 3h@local 6m measured} 6m measured ! @backups` {
+		t.Errorf("node: %s, %v", steps(out), err)
+	}
+
+	// The last read of the backups failed, as it may when things are broken.
+	// The plan keeps what it read before and says so; of a node without a
+	// backup in that list it cannot say whether it has one.
+	f.exec(`UPDATE proxmox_connections SET backup_error = 'timeout'`)
+	out = recover()
+	if got := steps(out); !strings.Contains(got, "{shop-01 restore 20h@pbs 6m measured}") || !strings.Contains(got, "{db-01 restore no:unread ?}") {
+		t.Errorf("read failed: %s", got)
+	}
+	if !slices.Contains(out.Recovery.Notes, noteStale) {
+		t.Errorf("read failed: the notes do not say so: %q", out.Recovery.Notes)
+	}
+
+	// Working the recovery out reads: it keeps nothing and logs nothing.
+	if f.rows() != rows || len(f.events()) != logged {
+		t.Errorf("a recovery wrote: %d rows and %d events, before %d and %d", f.rows(), len(f.events()), rows, logged)
 	}
 }

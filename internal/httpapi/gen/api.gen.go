@@ -3054,6 +3054,30 @@ func (e DrpAppOutcomeSystem) Valid() bool {
 	}
 }
 
+// Defines values for DrpAppRecoveryLoss.
+const (
+	DrpAppRecoveryLossAll     DrpAppRecoveryLoss = "all"
+	DrpAppRecoveryLossBackup  DrpAppRecoveryLoss = "backup"
+	DrpAppRecoveryLossNone    DrpAppRecoveryLoss = "none"
+	DrpAppRecoveryLossUnknown DrpAppRecoveryLoss = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DrpAppRecoveryLoss enum.
+func (e DrpAppRecoveryLoss) Valid() bool {
+	switch e {
+	case DrpAppRecoveryLossAll:
+		return true
+	case DrpAppRecoveryLossBackup:
+		return true
+	case DrpAppRecoveryLossNone:
+		return true
+	case DrpAppRecoveryLossUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrpGuestType.
 const (
 	DrpGuestTypeLxc  DrpGuestType = "lxc"
@@ -3084,6 +3108,81 @@ func (e DrpGuestDownType) Valid() bool {
 	case DrpGuestDownTypeLxc:
 		return true
 	case DrpGuestDownTypeQemu:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpNodeStepBasis.
+const (
+	DrpNodeStepBasisAssumed  DrpNodeStepBasis = "assumed"
+	DrpNodeStepBasisEmpty    DrpNodeStepBasis = ""
+	DrpNodeStepBasisMeasured DrpNodeStepBasis = "measured"
+)
+
+// Valid indicates whether the value is a known member of the DrpNodeStepBasis enum.
+func (e DrpNodeStepBasis) Valid() bool {
+	switch e {
+	case DrpNodeStepBasisAssumed:
+		return true
+	case DrpNodeStepBasisEmpty:
+		return true
+	case DrpNodeStepBasisMeasured:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpNodeStepHow.
+const (
+	DrpNodeStepHowHa      DrpNodeStepHow = "ha"
+	DrpNodeStepHowMove    DrpNodeStepHow = "move"
+	DrpNodeStepHowRebuild DrpNodeStepHow = "rebuild"
+	DrpNodeStepHowRestore DrpNodeStepHow = "restore"
+	DrpNodeStepHowStart   DrpNodeStepHow = "start"
+)
+
+// Valid indicates whether the value is a known member of the DrpNodeStepHow enum.
+func (e DrpNodeStepHow) Valid() bool {
+	switch e {
+	case DrpNodeStepHowHa:
+		return true
+	case DrpNodeStepHowMove:
+		return true
+	case DrpNodeStepHowRebuild:
+		return true
+	case DrpNodeStepHowRestore:
+		return true
+	case DrpNodeStepHowStart:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpNodeStepNoBackup.
+const (
+	DrpNodeStepNoBackupEmpty  DrpNodeStepNoBackup = ""
+	DrpNodeStepNoBackupGone   DrpNodeStepNoBackup = "gone"
+	DrpNodeStepNoBackupHere   DrpNodeStepNoBackup = "here"
+	DrpNodeStepNoBackupNone   DrpNodeStepNoBackup = "none"
+	DrpNodeStepNoBackupUnread DrpNodeStepNoBackup = "unread"
+)
+
+// Valid indicates whether the value is a known member of the DrpNodeStepNoBackup enum.
+func (e DrpNodeStepNoBackup) Valid() bool {
+	switch e {
+	case DrpNodeStepNoBackupEmpty:
+		return true
+	case DrpNodeStepNoBackupGone:
+		return true
+	case DrpNodeStepNoBackupHere:
+		return true
+	case DrpNodeStepNoBackupNone:
+		return true
+	case DrpNodeStepNoBackupUnread:
 		return true
 	default:
 		return false
@@ -3192,6 +3291,72 @@ func (e DrpState) Valid() bool {
 	}
 }
 
+// Defines values for DrpStepBasis.
+const (
+	DrpStepBasisAssumed  DrpStepBasis = "assumed"
+	DrpStepBasisEmpty    DrpStepBasis = ""
+	DrpStepBasisMeasured DrpStepBasis = "measured"
+)
+
+// Valid indicates whether the value is a known member of the DrpStepBasis enum.
+func (e DrpStepBasis) Valid() bool {
+	switch e {
+	case DrpStepBasisAssumed:
+		return true
+	case DrpStepBasisEmpty:
+		return true
+	case DrpStepBasisMeasured:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpStepKind.
+const (
+	DrpStepKindCheck   DrpStepKind = "check"
+	DrpStepKindManual  DrpStepKind = "manual"
+	DrpStepKindRestore DrpStepKind = "restore"
+	DrpStepKindWait    DrpStepKind = "wait"
+)
+
+// Valid indicates whether the value is a known member of the DrpStepKind enum.
+func (e DrpStepKind) Valid() bool {
+	switch e {
+	case DrpStepKindCheck:
+		return true
+	case DrpStepKindManual:
+		return true
+	case DrpStepKindRestore:
+		return true
+	case DrpStepKindWait:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpStepPage.
+const (
+	DrpStepPageBackups      DrpStepPage = "backups"
+	DrpStepPageConfigBackup DrpStepPage = "config-backup"
+	DrpStepPageEmpty        DrpStepPage = ""
+)
+
+// Valid indicates whether the value is a known member of the DrpStepPage enum.
+func (e DrpStepPage) Valid() bool {
+	switch e {
+	case DrpStepPageBackups:
+		return true
+	case DrpStepPageConfigBackup:
+		return true
+	case DrpStepPageEmpty:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrpTargetKind.
 const (
 	DrpTargetKindApp      DrpTargetKind = "app"
@@ -3243,6 +3408,30 @@ func (e DrpTierKey) Valid() bool {
 	case DrpTierKeyDeferrable:
 		return true
 	case DrpTierKeyImportant:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpVerdict.
+const (
+	DrpVerdictEmpty   DrpVerdict = ""
+	DrpVerdictMet     DrpVerdict = "met"
+	DrpVerdictMissed  DrpVerdict = "missed"
+	DrpVerdictUnknown DrpVerdict = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DrpVerdict enum.
+func (e DrpVerdict) Valid() bool {
+	switch e {
+	case DrpVerdictEmpty:
+		return true
+	case DrpVerdictMet:
+		return true
+	case DrpVerdictMissed:
+		return true
+	case DrpVerdictUnknown:
 		return true
 	default:
 		return false
@@ -15815,6 +16004,9 @@ type DrpApp struct {
 	// RtoMinutes How long the app may be down; the chosen value or else the proposal. 0 is no target
 	RtoMinutes int `json:"rto_minutes"`
 
+	// Slug The name of a cluster in an address, as the documentation uses it; empty for a node
+	Slug string `json:"slug"`
+
 	// System What the app is when it is more than an app; empty otherwise
 	System   DrpAppSystem `json:"system"`
 	Template string       `json:"template"`
@@ -15864,6 +16056,9 @@ type DrpAppOutcome struct {
 	// Reason What the nodes and services do not say: the scenario itself, or why a cluster stops while some of its nodes still run
 	Reason string `json:"reason"`
 
+	// Recovery What the recovery means for the app; null for an app that keeps working
+	Recovery nullable.Nullable[DrpAppRecovery] `json:"recovery"`
+
 	// Returns How the app gets better by itself. ha: Proxmox HA starts guests on another host; follows: the app waits for what it needs. Empty when someone has to recover it, and for an app that keeps working
 	Returns DrpAppOutcomeReturns `json:"returns"`
 
@@ -15875,6 +16070,9 @@ type DrpAppOutcome struct {
 
 	// Services The services of the app that are hit
 	Services []DrpServiceHit `json:"services"`
+
+	// Slug The name of a cluster in an address; empty for a node
+	Slug string `json:"slug"`
 
 	// State down: does not work; degraded: works with less; working: keeps working
 	State  DrpState            `json:"state"`
@@ -15893,6 +16091,30 @@ type DrpAppOutcomeReturns string
 
 // DrpAppOutcomeSystem defines model for DrpAppOutcome.System.
 type DrpAppOutcomeSystem string
+
+// DrpAppRecovery What the recovery means for an app that does not keep working
+type DrpAppRecovery struct {
+	// Back When an app that is down works again, with limitations or not. null for an app that was not down, and when no step brings it back
+	Back nullable.Nullable[DrpMoment] `json:"back"`
+
+	// Loss What data is gone. none: nothing is put back from a backup; backup: what changed since the backup that is put back (loss_hours); unknown: the plan cannot say which backup is put back; all: there is no backup
+	Loss DrpAppRecoveryLoss `json:"loss"`
+
+	// LossHours The age of the oldest backup that is put back, counted from now, for loss backup
+	LossHours float32 `json:"loss_hours"`
+
+	// Rpo Whether the loss is within the target of the app
+	Rpo DrpVerdict `json:"rpo"`
+
+	// Rto Whether back is within the target of the app. Empty for an app that was not down
+	Rto DrpVerdict `json:"rto"`
+
+	// Whole When nothing of the app is broken or waiting any more; null when that is the moment of back
+	Whole nullable.Nullable[DrpMoment] `json:"whole"`
+}
+
+// DrpAppRecoveryLoss What data is gone. none: nothing is put back from a backup; backup: what changed since the backup that is put back (loss_hours); unknown: the plan cannot say which backup is put back; all: there is no backup
+type DrpAppRecoveryLoss string
 
 // DrpAppRef defines model for DrpAppRef.
 type DrpAppRef struct {
@@ -15959,6 +16181,18 @@ type DrpGuestDown struct {
 // DrpGuestDownType qemu is a VM, lxc a container
 type DrpGuestDownType string
 
+// DrpMoment A point in the recovery
+type DrpMoment struct {
+	// Minutes The time from the start until that step is done
+	Minutes int `json:"minutes"`
+
+	// Open That step or one before it is a minimum, so minutes is one too
+	Open bool `json:"open"`
+
+	// Step The number of the step it is reached with
+	Step int `json:"step"`
+}
+
 // DrpNodeDown A node of an app that fails
 type DrpNodeDown struct {
 	Hostname string `json:"hostname"`
@@ -15969,6 +16203,51 @@ type DrpNodeDown struct {
 	// RestartHost The host Proxmox HA starts its VM on; empty when it stays down
 	RestartHost string `json:"restart_host"`
 }
+
+// DrpNodeStep A node in a step of the recovery
+type DrpNodeStep struct {
+	// BackupAt When the backup that is put back was made; null without one
+	BackupAt nullable.Nullable[time.Time] `json:"backup_at"`
+
+	// Basis measured: a backup check timed the restore of this node; assumed: an assumption of the plan
+	Basis DrpNodeStepBasis `json:"basis"`
+
+	// CheckedAt When the backup check that measured it ran
+	CheckedAt nullable.Nullable[time.Time] `json:"checked_at"`
+
+	// Host The host Proxmox HA starts the node on (how ha)
+	Host     string `json:"host"`
+	Hostname string `json:"hostname"`
+
+	// How restore: its backup is put back; move: its disks are on shared storage, so the guest starts on another host as it was; rebuild: there is no backup to put back; ha: Proxmox HA starts it on another host; start: it does not start at boot, so someone starts it
+	How DrpNodeStepHow     `json:"how"`
+	Id  openapi_types.UUID `json:"id"`
+
+	// Minutes How long it takes
+	Minutes int `json:"minutes"`
+
+	// NoBackup Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: the node has backups, but on this site, which the scenario takes or makes untrustworthy, so only a copy elsewhere helps; unread: the backups could not be read
+	NoBackup  DrpNodeStepNoBackup `json:"no_backup"`
+	SizeBytes int64               `json:"size_bytes"`
+
+	// Storage The storage that backup is on
+	Storage string `json:"storage"`
+
+	// Unknown Nobody measured how long it takes
+	Unknown bool `json:"unknown"`
+
+	// Verify The verification of Proxmox Backup Server: empty, ok or failed
+	Verify string `json:"verify"`
+}
+
+// DrpNodeStepBasis measured: a backup check timed the restore of this node; assumed: an assumption of the plan
+type DrpNodeStepBasis string
+
+// DrpNodeStepHow restore: its backup is put back; move: its disks are on shared storage, so the guest starts on another host as it was; rebuild: there is no backup to put back; ha: Proxmox HA starts it on another host; start: it does not start at boot, so someone starts it
+type DrpNodeStepHow string
+
+// DrpNodeStepNoBackup Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: the node has backups, but on this site, which the scenario takes or makes untrustworthy, so only a copy elsewhere helps; unread: the backups could not be read
+type DrpNodeStepNoBackup string
 
 // DrpOutcome A scenario worked out
 type DrpOutcome struct {
@@ -15984,7 +16263,10 @@ type DrpOutcome struct {
 	Lost []string `json:"lost"`
 
 	// Notes What makes the outcome uncertain
-	Notes    []string       `json:"notes"`
+	Notes []string `json:"notes"`
+
+	// Recovery The steps that bring back what failed in a scenario, in order. The times add the steps up one after another
+	Recovery DrpRecovery    `json:"recovery"`
 	Scenario DrpScenarioKey `json:"scenario"`
 
 	// Self What happens to ClusterForge itself; empty when the plan does not know where it runs
@@ -15997,6 +16279,19 @@ type DrpOutcome struct {
 
 // DrpOutcomeSelf What happens to ClusterForge itself; empty when the plan does not know where it runs
 type DrpOutcomeSelf string
+
+// DrpRecovery The steps that bring back what failed in a scenario, in order. The times add the steps up one after another
+type DrpRecovery struct {
+	// Minutes What all steps take after each other
+	Minutes int `json:"minutes"`
+
+	// Notes What the steps assume or leave out
+	Notes []string `json:"notes"`
+
+	// Open A step is a minimum, so minutes is one too
+	Open  bool      `json:"open"`
+	Steps []DrpStep `json:"steps"`
+}
 
 // DrpScenario defines model for DrpScenario.
 type DrpScenario struct {
@@ -16032,6 +16327,53 @@ type DrpServiceHitState string
 // DrpState down: does not work; degraded: works with less; working: keeps working
 type DrpState string
 
+// DrpStep One step of the recovery
+type DrpStep struct {
+	// After The time from the start until the step is done
+	After int `json:"after"`
+
+	// Apps The apps the step brings back or looks at, in order
+	Apps  []DrpAppRef  `json:"apps"`
+	Basis DrpStepBasis `json:"basis"`
+
+	// Changes The step changes something
+	Changes bool `json:"changes"`
+
+	// Detail How or why
+	Detail string `json:"detail"`
+
+	// Kind manual: someone does it by hand; wait: it happens by itself; restore: backups are put back; check: someone looks whether it works, which takes no time in the plan
+	Kind DrpStepKind `json:"kind"`
+
+	// Minutes How long the step takes
+	Minutes int `json:"minutes"`
+
+	// Nodes The nodes the step is about
+	Nodes []DrpNodeStep `json:"nodes"`
+	Nr    int           `json:"nr"`
+
+	// Open This step or one before it is a minimum, so after is one too
+	Open bool `json:"open"`
+
+	// Page The page of ClusterForge that helps with the step
+	Page DrpStepPage `json:"page"`
+
+	// Title What to do
+	Title string `json:"title"`
+
+	// Unknown minutes is a minimum: a part of the step has no duration, or the restore that was timed is not the one the step does (a copy elsewhere, or backups that could not be read)
+	Unknown bool `json:"unknown"`
+}
+
+// DrpStepBasis defines model for DrpStep.Basis.
+type DrpStepBasis string
+
+// DrpStepKind manual: someone does it by hand; wait: it happens by itself; restore: backups are put back; check: someone looks whether it works, which takes no time in the plan
+type DrpStepKind string
+
+// DrpStepPage The page of ClusterForge that helps with the step
+type DrpStepPage string
+
 // DrpTarget A part that can fail in a scenario
 type DrpTarget struct {
 	// Group What the part belongs to: the app of a node, the Proxmox connection of a host, a storage or a bridge
@@ -16064,6 +16406,9 @@ type DrpTier struct {
 
 // DrpTierKey defines model for DrpTierKey.
 type DrpTierKey string
+
+// DrpVerdict Whether a target is met. unknown: the time is a minimum that is still within the target, or the plan cannot say which backup is put back. Empty when there is no target to meet
+type DrpVerdict string
 
 // EnrollRequest defines model for EnrollRequest.
 type EnrollRequest struct {
@@ -30838,7 +31183,7 @@ type ServerInterface interface {
 	// ListDrpScenarios The disaster scenarios of the plan, each with the parts that can fail in it (plugin rampenplan)
 	// (GET /drp/scenarios)
 	ListDrpScenarios(w http.ResponseWriter, r *http.Request)
-	// GetDrpScenario What fails and what keeps working in a disaster scenario (plugin rampenplan)
+	// GetDrpScenario What fails, what keeps working and how to recover in a disaster scenario (plugin rampenplan)
 	// (GET /drp/scenarios/{scenario})
 	GetDrpScenario(w http.ResponseWriter, r *http.Request, scenario string, params GetDrpScenarioParams)
 	// ListEnrollmentTokens Usable enrollment tokens (admin)
@@ -34639,7 +34984,7 @@ func (_ Unimplemented) ListDrpScenarios(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetDrpScenario What fails and what keeps working in a disaster scenario (plugin rampenplan)
+// GetDrpScenario What fails, what keeps working and how to recover in a disaster scenario (plugin rampenplan)
 // (GET /drp/scenarios/{scenario})
 func (_ Unimplemented) GetDrpScenario(w http.ResponseWriter, r *http.Request, scenario string, params GetDrpScenarioParams) {
 	w.WriteHeader(http.StatusNotImplemented)

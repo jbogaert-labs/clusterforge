@@ -2,15 +2,23 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Empty, EnvBadge, QueryState } from "@/components/inventory/bits";
+import { ago, Empty, EnvBadge, formatBytes, QueryState } from "@/components/inventory/bits";
 import { Alert, Badge, Card, cx, Label, Select } from "@/components/ui";
+import { docHref, formatWhen } from "@/lib/docs";
 import {
+  ageText,
   type DrpAppOutcome,
   type DrpGuestDown,
+  type DrpMoment,
+  type DrpNodeStep,
   type DrpOutcome,
+  type DrpRecovery,
   type DrpScenario,
   type DrpScenarioKey,
+  type DrpStep,
   type DrpTarget,
+  type DrpVerdict,
+  durationText,
   spanText,
   systemLabel,
   tierLabel,
@@ -18,12 +26,14 @@ import {
   useDrpScenario,
   useDrpScenarios,
 } from "@/lib/drp";
-import { rtoUnits } from "@/lib/drpSpan";
+import { rpoUnits, rtoUnits } from "@/lib/drpSpan";
+import { usePluginOff } from "@/lib/plugins";
 import { tr } from "@/lib/tr";
 
 // The scenarios of the disaster recovery plan: pick a disaster and see which
-// apps fail, which work with less and which keep working. Everything here is
-// worked out: nothing is stopped or changed.
+// apps fail, which work with less and which keep working, and the steps that
+// bring them back in order, with how long those take and what data is gone.
+// Everything here is worked out: nothing is stopped, restored or changed.
 
 const linkClass = "font-medium text-brand-700 hover:underline dark:text-sky-300";
 
@@ -277,10 +287,11 @@ function Outcome({ o, stale }: { o: DrpOutcome; stale: boolean }) {
   const link = whatIfLink(o);
   return (
     <div className={cx("space-y-4", stale && "opacity-60")} aria-busy={stale}>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat tone="red" label={tr("p.rampenplan.sc_valt_uit")} count={o.down} extra={critical(down)} />
         <Stat tone="amber" label={tr("p.rampenplan.sc_beperkt")} count={o.degraded} extra={critical(degraded)} />
         <Stat tone="green" label={tr("p.rampenplan.sc_blijft")} count={o.working} />
+        <RecoveryStat o={o} />
       </div>
       {o.scenario !== "self" && o.self === "down" && (
         <Alert kind={self?.returns === "ha" ? "info" : "error"}>
@@ -324,6 +335,7 @@ function Outcome({ o, stale }: { o: DrpOutcome; stale: boolean }) {
           </Link>
         </p>
       )}
+      <RecoverySteps o={o} />
       {working.length > 0 && (
         <Section title={tr("p.rampenplan.sc_blijft")} tone="green" count={working.length}>
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
@@ -408,12 +420,15 @@ function Hit({ title, tone, apps }: { title: string; tone: "red" | "amber"; apps
 }
 
 // Group is a list of apps. What holds for every app in it, such as that the
-// power is out, is said once above the list.
+// power is out or that they all work again with the same step, is said once
+// above the list.
 function Group({ apps, follows = false }: { apps: DrpAppOutcome[]; follows?: boolean }) {
   if (apps.length === 0) return null;
   const reason = apps[0].reason;
   const shared = apps.length > 1 && reason !== "" && apps.every((a) => a.reason === reason);
   const together = follows && apps.length > 1;
+  const recovery = JSON.stringify(apps[0].recovery);
+  const sameRecovery = apps.length > 1 && apps[0].recovery !== null && apps.every((a) => JSON.stringify(a.recovery) === recovery);
   return (
     <div>
       {(shared || together) && (
@@ -421,9 +436,14 @@ function Group({ apps, follows = false }: { apps: DrpAppOutcome[]; follows?: boo
           {shared && sentence(reason)} {together && tr("p.rampenplan.sc_volgen")}
         </p>
       )}
+      {sameRecovery && (
+        <div className="mb-3 text-sm">
+          <AppRecovery a={apps[0]} lead={tr("p.rampenplan.hs_voor_elk", { count: apps.length })} />
+        </div>
+      )}
       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
         {apps.map((a) => (
-          <AppItem key={a.key} a={a} shared={shared} together={together} />
+          <AppItem key={a.key} a={a} shared={shared} together={together} recovery={!sameRecovery} />
         ))}
       </ul>
     </div>
@@ -488,8 +508,9 @@ function NodesDown({ a, said }: { a: DrpAppOutcome; said: boolean }) {
 }
 
 // AppItem is an app that is hit. shared: its reason stands above the list;
-// together: so does that it only waits for what it needs.
-function AppItem({ a, shared, together }: { a: DrpAppOutcome; shared: boolean; together: boolean }) {
+// together: so does that it only waits for what it needs; recovery is false
+// when the list already says when its apps are back.
+function AppItem({ a, shared, together, recovery }: { a: DrpAppOutcome; shared: boolean; together: boolean; recovery: boolean }) {
   const system = systemLabel(a.system);
   const returns = together ? "" : returnsText(a);
   return (
@@ -501,6 +522,7 @@ function AppItem({ a, shared, together }: { a: DrpAppOutcome; shared: boolean; t
         {system && <Badge tone="blue">{system}</Badge>}
         <span className="text-xs text-slate-500">
           {a.rto_minutes > 0 ? tr("p.rampenplan.sc_mag_plat", { rto: spanText(a.rto_minutes, rtoUnits) }) : tr("p.rampenplan.sc_geen_rto")}
+          {a.rpo_hours > 0 && ` · ${tr("p.rampenplan.hs_mag_verliezen", { rpo: spanText(a.rpo_hours * 60, rpoUnits) })}`}
         </span>
       </div>
       <div className="space-y-1 text-slate-700 dark:text-slate-300">
@@ -516,6 +538,295 @@ function AppItem({ a, shared, together }: { a: DrpAppOutcome; shared: boolean; t
         ))}
       </div>
       {returns && <p className="text-slate-600 dark:text-slate-400">{returns}</p>}
+      {recovery && <AppRecovery a={a} />}
+    </li>
+  );
+}
+
+// momentText says when a point in the recovery is reached. Without a
+// duration it only names the step.
+function momentText(m: DrpMoment, whole: boolean): string {
+  const vars = { duration: durationText(m.minutes), step: m.step };
+  if (m.minutes > 0) {
+    if (m.open) return whole ? tr("p.rampenplan.hs_volledig_na_minstens", vars) : tr("p.rampenplan.hs_terug_na_minstens", vars);
+    return whole ? tr("p.rampenplan.hs_volledig_na", vars) : tr("p.rampenplan.hs_terug_na", vars);
+  }
+  if (m.open) return whole ? tr("p.rampenplan.hs_volledig_stap_onbekend", vars) : tr("p.rampenplan.hs_terug_stap_onbekend", vars);
+  return whole ? tr("p.rampenplan.hs_volledig_stap", vars) : tr("p.rampenplan.hs_terug_stap", vars);
+}
+
+function lossText(r: NonNullable<DrpAppOutcome["recovery"]>): string {
+  switch (r.loss) {
+    case "none":
+      return tr("p.rampenplan.hs_verlies_geen");
+    case "backup":
+      return tr("p.rampenplan.hs_verlies_backup", { age: ageText(r.loss_hours) });
+    case "all":
+      return tr("p.rampenplan.hs_verlies_alles");
+    default:
+      return tr("p.rampenplan.hs_verlies_onbekend");
+  }
+}
+
+// Verdict says whether a target of the plan is met by the recovery.
+function Verdict({ v, target }: { v: DrpVerdict; target: "rto" | "rpo" }) {
+  if (v === "") return null;
+  const rto = target === "rto";
+  if (v === "met") return <Badge tone="green">{rto ? tr("p.rampenplan.hs_rto_gehaald") : tr("p.rampenplan.hs_rpo_gehaald")}</Badge>;
+  if (v === "missed") return <Badge tone="red">{rto ? tr("p.rampenplan.hs_rto_gemist") : tr("p.rampenplan.hs_rpo_gemist")}</Badge>;
+  return <Badge tone="slate">{rto ? tr("p.rampenplan.hs_rto_onbekend") : tr("p.rampenplan.hs_rpo_onbekend")}</Badge>;
+}
+
+// AppRecovery says what the recovery means for an app that is hit: when it
+// works again, against how long it may be down, and what data is gone,
+// against how much it may lose. lead says for which apps, when it stands
+// above a list instead of with one app.
+function AppRecovery({ a, lead }: { a: DrpAppOutcome; lead?: string }) {
+  const r = a.recovery;
+  if (!r) return null;
+  const line = "flex flex-wrap items-baseline gap-x-2 gap-y-0.5";
+  return (
+    <div className="space-y-1 rounded-md bg-slate-50 px-3 py-2 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+      {lead && <p className="font-medium">{lead}</p>}
+      {a.state === "down" && (
+        <p className={line}>
+          <span>{r.back ? momentText(r.back, false) : tr("p.rampenplan.hs_terug_geen")}</span>
+          <Verdict v={r.rto} target="rto" />
+        </p>
+      )}
+      {r.whole && <p>{momentText(r.whole, true)}</p>}
+      <p className={line}>
+        <span>{lossText(r)}</span>
+        <Verdict v={r.rpo} target="rpo" />
+      </p>
+    </div>
+  );
+}
+
+// RecoveryStat is the recovery in one card: how long all steps take, and
+// whether the targets of the plan are met.
+function RecoveryStat({ o }: { o: DrpOutcome }) {
+  const r = o.recovery;
+  const verdicts = o.apps.flatMap((a) => (a.recovery ? [a.recovery.rto, a.recovery.rpo] : [])).filter((v) => v !== "");
+  const missed = verdicts.filter((v) => v === "missed").length;
+  const unknown = verdicts.includes("unknown");
+  const none = r.steps.length === 0;
+  const extra = [
+    none ? tr("p.rampenplan.hs_niets") : r.steps.length === 1 ? tr("p.rampenplan.hs_een_stap") : tr("p.rampenplan.hs_stappen", { count: r.steps.length }),
+    missed === 1
+      ? tr("p.rampenplan.hs_doel_gemist")
+      : missed > 1
+        ? tr("p.rampenplan.hs_doelen_gemist", { count: missed })
+        : unknown
+          ? tr("p.rampenplan.hs_doelen_onbekend")
+          : verdicts.length > 0
+            ? tr("p.rampenplan.hs_doelen_gehaald")
+            : "",
+  ].filter((t) => t !== "");
+  const time = r.minutes > 0 ? durationText(r.minutes) : r.open ? tr("p.rampenplan.hs_onbekend") : "";
+  return (
+    <Card>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <Badge tone={none ? "slate" : missed > 0 ? "red" : unknown ? "amber" : "green"}>{tr("p.rampenplan.hs_stat")}</Badge>
+        <span className="text-right text-xl leading-8 font-semibold tabular-nums">
+          {r.minutes > 0 && r.open ? tr("p.rampenplan.hs_minstens", { duration: time }) : time || "\u2013"}
+        </span>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">{extra.join(" · ")}</p>
+    </Card>
+  );
+}
+
+function totalText(r: DrpRecovery): string {
+  if (r.minutes > 0) {
+    return r.open
+      ? tr("p.rampenplan.hs_totaal_minstens", { duration: durationText(r.minutes) })
+      : tr("p.rampenplan.hs_totaal", { duration: durationText(r.minutes) });
+  }
+  return r.open ? tr("p.rampenplan.hs_totaal_onbekend") : "";
+}
+
+// RecoverySteps lists what to do, in order. The steps and their sentences
+// are those of the server; the page adds the links and writes the times.
+function RecoverySteps({ o }: { o: DrpOutcome }) {
+  const pluginOff = usePluginOff();
+  const r = o.recovery;
+  if (r.steps.length === 0) return null;
+  const apps = new Map(o.apps.map((a) => [a.key, a]));
+  const total = totalText(r);
+  const timed = r.steps.some((s) => s.minutes > 0);
+  return (
+    <Card title={tr("p.rampenplan.hs_titel")}>
+      {total && <p className="mb-3 text-sm text-slate-700 dark:text-slate-300">{total}</p>}
+      <ol className="divide-y divide-slate-100 dark:divide-slate-800">
+        {r.steps.map((s) => (
+          <StepItem key={s.nr} s={s} apps={apps} pluginOff={pluginOff} />
+        ))}
+      </ol>
+      {(timed || r.notes.length > 0) && (
+        <ul className="mt-3 list-disc space-y-0.5 border-t border-slate-100 pt-3 pl-5 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
+          {timed && <li>{tr("p.rampenplan.hs_legende")}</li>}
+          {r.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+// StepTime says how long a step takes and when it is done, counted from the
+// start. A check takes no time in the plan.
+function StepTime({ s }: { s: DrpStep }) {
+  if (s.kind === "check" || (s.minutes === 0 && !s.unknown)) return null;
+  const own =
+    s.minutes === 0
+      ? tr("p.rampenplan.hs_duur_onbekend")
+      : s.unknown
+        ? tr("p.rampenplan.hs_minstens", { duration: durationText(s.minutes) })
+        : durationText(s.minutes);
+  // The first step is done after its own time: saying it twice adds nothing.
+  const again = s.after === s.minutes && s.open === s.unknown;
+  const after =
+    s.after === 0 || again
+      ? ""
+      : s.open
+        ? tr("p.rampenplan.hs_klaar_na_minstens", { duration: durationText(s.after) })
+        : tr("p.rampenplan.hs_klaar_na", { duration: durationText(s.after) });
+  return (
+    <p className="flex shrink-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-slate-700 sm:justify-end dark:text-slate-300">
+      <span className="font-medium tabular-nums">{own}</span>
+      {s.minutes > 0 && s.basis !== "" && (
+        <Badge tone={s.basis === "measured" ? "green" : "slate"}>{s.basis === "measured" ? tr("p.rampenplan.hs_gemeten") : tr("p.rampenplan.hs_aanname")}</Badge>
+      )}
+      {after && <span className="text-xs text-slate-500">{after}</span>}
+    </p>
+  );
+}
+
+// noBackupText says why a step names no backup for a node. Where only a copy
+// elsewhere helps, the title of the step and the notes under the steps say
+// so once: repeating it for every node adds nothing.
+function noBackupText(why: DrpNodeStep["no_backup"]): string {
+  switch (why) {
+    case "gone":
+      return tr("p.rampenplan.hs_geen_backup_gone");
+    case "here":
+      return "";
+    case "unread":
+      return tr("p.rampenplan.hs_geen_backup_unread");
+    default:
+      return tr("p.rampenplan.hs_geen_backup_none");
+  }
+}
+
+// NodeLine says how one node comes back: from which backup, and how long
+// putting it back took when a backup check timed that.
+function NodeLine({ n }: { n: DrpNodeStep }) {
+  let what = "";
+  let time = "";
+  switch (n.how) {
+    case "ha":
+      what = tr("p.rampenplan.hs_node_ha", { host: n.host });
+      break;
+    case "move":
+      what = tr("p.rampenplan.hs_node_move");
+      time = tr("p.rampenplan.hs_node_aanname", { duration: durationText(n.minutes) });
+      break;
+    case "start":
+      break;
+    default:
+      if (n.backup_at) {
+        const extra = [n.size_bytes > 0 ? formatBytes(n.size_bytes) : "", n.verify === "ok" ? tr("p.rampenplan.hs_geverifieerd") : ""].filter((t) => t !== "");
+        what = tr("p.rampenplan.hs_node_backup", { when: formatWhen(n.backup_at), storage: n.storage }) + (extra.length > 0 ? ` (${extra.join(", ")})` : "");
+      } else {
+        what = noBackupText(n.no_backup);
+      }
+      if (n.how === "restore") {
+        time =
+          n.minutes > 0 && n.checked_at
+            ? tr("p.rampenplan.hs_node_gemeten", { duration: durationText(n.minutes), ago: ago(n.checked_at) })
+            : tr("p.rampenplan.hs_node_ongemeten");
+      }
+  }
+  return (
+    <li className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+      <span className="font-medium">{what || time ? `${n.hostname}:` : n.hostname}</span>
+      {what && <span className="min-w-0 break-words">{what}</span>}
+      {n.backup_at && n.verify !== "" && n.verify !== "ok" && <Badge tone="red">{tr("p.rampenplan.hs_verificatie_mislukt")}</Badge>}
+      {time && (
+        <span className="text-slate-500">
+          {what && "· "}
+          {time}
+        </span>
+      )}
+    </li>
+  );
+}
+
+function StepItem({ s, apps, pluginOff }: { s: DrpStep; apps: Map<string, DrpAppOutcome>; pluginOff: (href: string) => boolean }) {
+  const page = s.page === "backups" ? "/back-ups" : s.page === "config-backup" ? "/config-backup" : "";
+  // A step about one app links that app and, for a cluster, its runbook.
+  const one = s.apps.length === 1 ? apps.get(s.apps[0].key) : undefined;
+  const runbook = one && one.slug && !pluginOff("/documentatie") ? docHref(one.slug, "draaiboek") : "";
+  const showPage = page !== "" && !pluginOff(page);
+  return (
+    <li className="flex gap-3 py-3 text-sm first:pt-0 last:pb-0">
+      <span
+        aria-hidden
+        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+      >
+        {s.nr}
+      </span>
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-col gap-x-4 gap-y-0.5 sm:flex-row sm:items-baseline sm:justify-between">
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="font-medium">
+              <span className="sr-only">{tr("p.rampenplan.hs_stap", { n: s.nr })}: </span>
+              {s.title}
+            </span>
+            {s.kind === "wait" && <Badge tone="blue">{tr("p.rampenplan.hs_vanzelf")}</Badge>}
+            {s.kind === "check" && <Badge tone="slate">{tr("p.rampenplan.hs_controle")}</Badge>}
+          </p>
+          <StepTime s={s} />
+        </div>
+        {s.detail && <p className="text-slate-600 dark:text-slate-400">{s.detail}</p>}
+        {s.apps.length > 1 && (
+          <ol className="flex flex-wrap gap-x-4 gap-y-1">
+            {s.apps.map((ref, i) => {
+              const a = apps.get(ref.key);
+              return (
+                <li key={ref.key} className="flex items-baseline gap-1">
+                  {s.kind === "check" && <span className="text-xs tabular-nums text-slate-500">{i + 1}.</span>}
+                  {a ? <AppLink a={a} /> : ref.name}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {s.nodes.length > 0 && (
+          <ul className="space-y-0.5 text-slate-700 dark:text-slate-300">
+            {s.nodes.map((n) => (
+              <NodeLine key={n.hostname} n={n} />
+            ))}
+          </ul>
+        )}
+        {(one || showPage) && (
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            {one && <AppLink a={one} />}
+            {runbook && (
+              <Link href={runbook} className={linkClass}>
+                {tr("p.rampenplan.hs_draaiboek")}
+              </Link>
+            )}
+            {showPage && (
+              <Link href={page} className={linkClass}>
+                {page === "/back-ups" ? tr("p.rampenplan.hs_naar_backups") : tr("p.rampenplan.hs_naar_config")}
+              </Link>
+            )}
+          </p>
+        )}
+      </div>
     </li>
   );
 }

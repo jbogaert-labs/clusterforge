@@ -3,9 +3,9 @@
 import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { splitSpan, type SpanUnit } from "@/lib/drpSpan";
+import { splitAge, splitDuration, splitSpan, type SpanUnit } from "@/lib/drpSpan";
 import { usePluginOn } from "@/lib/plugins";
-import { tr } from "@/lib/tr";
+import { fmtDec, hours, tr } from "@/lib/tr";
 
 // The disaster recovery plan (plugin rampenplan): how important every app
 // is, how long it may be down (RTO) and how much data it may lose (RPO).
@@ -25,6 +25,14 @@ export type DrpState = components["schemas"]["DrpState"];
 export type DrpAppOutcome = components["schemas"]["DrpAppOutcome"];
 export type DrpGuestDown = components["schemas"]["DrpGuestDown"];
 export type DrpOutcome = components["schemas"]["DrpOutcome"];
+// The recovery of a scenario: the steps in order, how long they take, and
+// per app when it is back and what data is gone.
+export type DrpRecovery = components["schemas"]["DrpRecovery"];
+export type DrpStep = components["schemas"]["DrpStep"];
+export type DrpNodeStep = components["schemas"]["DrpNodeStep"];
+export type DrpAppRecovery = components["schemas"]["DrpAppRecovery"];
+export type DrpMoment = components["schemas"]["DrpMoment"];
+export type DrpVerdict = components["schemas"]["DrpVerdict"];
 
 export const drpPlugin = "rampenplan";
 export const drpPath = "/rampenplan";
@@ -157,4 +165,23 @@ export function spanText(minutes: number, units: SpanUnit[]): string {
     default:
       return s.value === 1 ? tr("p.rampenplan.een_dag") : tr("p.rampenplan.n_dagen", { n: s.value });
   }
+}
+
+// durationText writes how long something takes: "45 min", "4 u 6 min" or
+// "3 d 2 u". A part that is zero is left out.
+export function durationText(minutes: number): string {
+  const d = splitDuration(minutes);
+  const parts: string[] = [];
+  if (d.days > 0) parts.push(`${d.days} d`);
+  if (d.hours > 0) parts.push(hours(d.hours));
+  if (d.minutes > 0 || parts.length === 0) parts.push(`${d.minutes} min`);
+  return parts.join(" ");
+}
+
+// ageText writes how old a backup is: "20 uur", "30,5 uur" or "3,5 dagen".
+export function ageText(ageHours: number): string {
+  const a = splitAge(ageHours);
+  const n = fmtDec(a.value, Number.isInteger(a.value) ? 0 : 1);
+  if (a.unit === "days") return tr("p.rampenplan.n_dagen", { n });
+  return a.value === 1 ? tr("p.rampenplan.een_uur") : tr("p.rampenplan.n_uur", { n });
 }

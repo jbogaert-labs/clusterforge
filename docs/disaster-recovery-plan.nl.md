@@ -4,7 +4,7 @@ Een rampenplan (DRP, disaster recovery plan) beantwoordt drie vragen voordat er 
 
 De plugin *Rampenplan (DRP)* zet daar een plan bovenop. Hij is experimenteel en staat uit tot je hem aanzet onder *Instellingen → Plugins*.
 
-Het plan begint bij de apps: hoe belangrijk elke app is, hoe lang ze plat mag liggen en hoeveel data ze mag verliezen. Al het andere in een plan wordt aan die drie waarden afgemeten, dus die komen eerst. Daarbovenop komen de scenario's: voor elke soort ramp welke apps uitvallen en welke blijven werken.
+Het plan begint bij de apps: hoe belangrijk elke app is, hoe lang ze plat mag liggen en hoeveel data ze mag verliezen. Al het andere in een plan wordt aan die drie waarden afgemeten, dus die komen eerst. Daarbovenop komen de scenario's: voor elke soort ramp welke apps uitvallen en welke blijven werken, de stappen die ze in volgorde terugbrengen, hoe lang die duren en hoeveel data er weg is.
 
 ## Apps
 
@@ -84,7 +84,7 @@ De doelen van een node zonder cluster bewaart het plan zelf.
 
 ## Scenario's
 
-Het tabblad *Scenario's* van de pagina rekent uit wat een ramp doet: welke apps uitvallen, welke met beperkingen werken en welke blijven werken. Het plan rekent alsof alles nu gezond is: een plan gaat over hoe alles gebouwd is, niet over wat vandaag toevallig plat ligt. Het is een berekening. Er wordt niets gestopt of gewijzigd.
+Het tabblad *Scenario's* van de pagina rekent uit wat een ramp doet: welke apps uitvallen, welke met beperkingen werken en welke blijven werken, en hoe je ze terugkrijgt. Het plan rekent alsof alles nu gezond is: een plan gaat over hoe alles gebouwd is, niet over wat vandaag toevallig plat ligt. Het is een berekening. Er wordt niets gestopt, teruggezet of gewijzigd.
 
 Er zijn negen scenario's:
 
@@ -108,7 +108,7 @@ Elke app van het plan komt in een van drie lijsten:
 - **Werkt met beperkingen**: de app werkt, met minder nodes of met minder reserve.
 - **Blijft werken**.
 
-Bij elke app die geraakt is, toont de pagina haar belang en hoe lang ze plat mag liggen, welke van haar nodes uitvallen en waarom, en welke van haar diensten stoppen.
+Bij elke app die geraakt is, toont de pagina haar belang, hoe lang ze plat mag liggen en hoeveel data ze mag verliezen, welke van haar nodes uitvallen en waarom, en welke van haar diensten stoppen. Daaronder staat wanneer de app weer werkt en hoeveel data er weg is, elk tegenover haar doel. Zie [Het herstel](#het-herstel).
 
 Een app kan uitvallen terwijl er niets van stuk is: een dienst ervan hangt hard af van een dienst die stopt. De pagina zet die apps apart. Ze werken weer zodra wat ze nodig hebben terug is, dus het herstel begint bij de apps erboven. Is van zo'n app ook een node stuk, dan zegt de pagina dat de app met beperkingen werkt zodra wat ze nodig heeft terug is. Alleen een bevestigde, harde afhankelijkheid haalt een app onderuit; met een zachte blijft ze met beperkingen werken.
 
@@ -135,9 +135,80 @@ De andere scenario's voegen toe wat de wat-als niet kan weten:
 
 Het scenario en het onderdeel dat uitvalt, staan in het adres van de pagina. Zo kun je een uitgerekend scenario opnieuw openen of doorgeven.
 
+## Het herstel
+
+Onder de lijsten toont de pagina het herstel van het scenario: wat je in welke volgorde doet, hoe lang elke stap duurt, en voor elke geraakte app wanneer ze weer werkt en hoeveel data er weg is. Een vierde teller bovenaan geeft het totaal en zegt of de doelen gehaald worden.
+
+### De stappen
+
+De stappen volgen uit wat het scenario stukmaakt:
+
+- **Een node die stuk is, komt terug uit zijn back-up.** De stap noemt de back-up die het plan zou terugzetten: de nieuwste die het scenario overlaat, met de opslag waarop ze staat, haar grootte en of Proxmox Backup Server ze geverifieerd heeft. Een back-up op de host of de opslag die uitvalt, telt niet mee.
+- **Een gast waarvan alle schijven op gedeelde opslag staan, heeft geen back-up nodig als zijn host uitvalt.** Hij start op een andere host zoals hij was. Beheert Proxmox HA de gast, dan doet HA dat zelf en wacht het plan alleen.
+- **Een node zonder back-up die overblijft, wordt opnieuw opgebouwd.** De stap zegt waarom: ClusterForge kent geen back-up van de node, of elke back-up stond op wat uitvalt.
+- **Een app waarvan niets stuk is, krijgt geen eigen stap.** Ze werkt weer zodra terug is wat ze nodig heeft. Een laatste stap zet die apps op een rij, om na te kijken.
+- **Werk buiten ClusterForge is ook een stap**: het netwerk herstellen, de hosts starten na een stroompanne, voor nieuwe hardware zorgen, de hosts opnieuw installeren na ransomware.
+
+Een stap over één app verwijst naar die app en, voor een cluster, naar zijn draaiboek. Een stap die terugzet, verwijst naar *Back-ups*, en een stap die de instellingen van een host of van de firewall nodig heeft, naar de config-back-up.
+
+De back-ups en de hersteltijden zijn die van *Back-ups*: de lijst die ClusterForge uit Proxmox leest, en de back-upcontroles die een node in de sandbox terugzetten. Mislukte de laatste lezing van die lijst, wat kan als er iets stuk is, dan rekent het plan met wat het daarvoor las en zegt het dat. Is de lijst nooit gelezen, dan zegt het plan dat het niet weet welke back-up er terug te zetten valt, in plaats van de node er een zonder back-up te noemen.
+
+### De volgorde
+
+1. Bij een host of een opslag: kijk eerst of die vanzelf terugkomt. Is dat zo, en zijn de schijven heel, dan is er niets weg en zijn de andere stappen niet nodig.
+2. Wacht op Proxmox HA waar die gasten herstart.
+3. De apps die plat liggen en niet kunnen wachten. Eerst de infrastructuur waar het terugzetten op leunt: de opslagserver, de back-upserver en de firewall. Dan de belangrijkste app, en tussen apps die even zwaar wegen die met de kortste RTO.
+4. De apps die werken en een node missen, worden weer volledig gemaakt. Tot dan haalt de volgende storing ze ook onderuit.
+5. De apps die kunnen wachten, of ze plat liggen of niet.
+
+Waar een app niet zonder werkt, komt altijd vlak vóór die app, hoe weinig het zelf ook weegt. Een lus in de afhankelijkheden wordt zo doorgeknipt dat de belangrijkste app van de lus eerst krijgt wat ze nodig heeft.
+
+### Hoe lang het duurt
+
+Bij elke stap met een duur staat waar het getal vandaan komt:
+
+- **Gemeten**: een back-upcontrole zette de node in de sandbox terug en mat het terugzetten en het opstarten. Het plan neemt de laatste geslaagde controle van de node, en toont hoe lang die geleden is.
+- **Aanname**: een vaste schatting voor werk buiten ClusterForge, in de tabel hieronder.
+- **Duur onbekend**: niemand mat het terugzetten van de node, of niemand kan het weten: een node opnieuw opbouwen, uitzoeken wanneer een besmetting begon, hoe lang de stroom wegblijft. Het plan verzint geen getal. Elke tijd na zo'n stap leest als *minstens*.
+- **Minstens**: de stap duurt langer dan wat bekend is. Dat is zo als een deel ervan geen duur heeft, en als het terugzetten dat gemeten is niet het terugzetten van de stap is: uit een kopie elders, die eerst over de lijn moet, of uit back-ups die het plan niet kon lezen.
+
+| Stap | Aanname |
+| --- | --- |
+| Proxmox HA merkt de uitval en herstart zijn gasten | 5 minuten |
+| Een gast met schijven op gedeelde opslag op een andere host starten | 10 minuten |
+| Een host herstellen of vervangen als geen andere host zijn gasten kan overnemen | 4 uur |
+| Het netwerk herstellen | 1 uur |
+| Een bridge op een host herstellen | 30 minuten |
+| De hosts en de opslag starten na een stroompanne | 15 minuten |
+| Een app stilleggen waarvan de data beschadigd is | 5 minuten |
+| Alles loskoppelen na ransomware | 15 minuten |
+| De hosts opnieuw installeren | 2 uur |
+| Voor nieuwe hardware zorgen | 3 dagen |
+| De kopie buitenshuis van de back-ups koppelen | 30 minuten |
+| ClusterForge opnieuw installeren en de dump van zijn database terugzetten | 1 uur |
+
+Deze aannames zijn nog niet aan te passen.
+
+De tijden tellen de stappen na elkaar op: één persoon, één stap tegelijk. Een controle kost in het plan geen tijd.
+
+### Wanneer een app terug is, en wat er weg is
+
+Voor elke geraakte app geeft de pagina twee antwoorden, elk tegenover het doel van de app:
+
+- **Werkt weer na**: de tijd van het begin tot de stap klaar is die de app terugbrengt. Een app die op een andere app wacht, is niet terug vóór die app er is. De RTO is *gehaald* als die tijd binnen het doel valt, *niet gehaald* als ze erover gaat, en *onbekend* als de tijd een minimum is en het deel dat bekend is nog past. Een app die met beperkingen werkt, krijgt zo'n oordeel niet: ze lag nooit plat. Voor haar zegt de pagina wanneer ze weer volledig is.
+- **Dataverlies**: de leeftijd van de back-up die teruggaat, alsof de ramp nu gebeurt. Gaan er meerdere nodes van een app terug, dan telt de oudste van hun back-ups. Er is geen verlies te verwachten als er niets teruggezet wordt, of als een node van de app zijn data houdt. Het verlies is onbekend als het plan niet kan zeggen welke back-up teruggaat, en alles is weg als er geen back-up is. De RPO is gehaald als de leeftijd binnen het doel valt.
+
+### Wat het plan nog niet weet
+
+- **Welke back-ups buitenshuis staan.** Na ransomware of brand helpt alleen een kopie elders. ClusterForge weet nog niet van welke back-ups er zo een is, dus in die scenario's noemt het plan geen back-up, kan het niet zeggen hoeveel data er weg is en telt het een hersteltijd die hier gemeten is als een minimum.
+- **Hoe lang terugzetten duurt als niemand het mat.** Het plan schat niets uit de grootte van een back-up. Laat een back-upcontrole op de node lopen en het plan heeft een getal.
+- **Hoe echt terugzetten verschilt van de sandbox.** De gemeten tijd is het terugzetten en het opstarten van één node. Bijbenen met een cluster, of een grote database inladen, komt daarbovenop.
+- **Of er plaats is.** Het plan rekent erop dat er op een andere host of opslag plaats is om terug te zetten.
+- **Of de back-upserver zijn eigen back-up bewaart.** Valt de back-upserver zelf uit, dan waarschuwt het plan dat back-ups die op hem staan niet terug te zetten zijn tot hij terug is.
+
 ## Wat het plan niet doet
 
-Het plan leest alleen. Het start geen herstel, wijzigt geen back-up en geen back-upjob, en raakt geen node aan. Een scenario wordt uitgerekend uit wat ClusterForge weet: er wordt niets gestopt om te zien wat er gebeurt. Het enige wat het plan schrijft, zijn zijn eigen keuzes en, voor een cluster, de twee doelen.
+Het plan leest alleen. Het start geen herstel, wijzigt geen back-up en geen back-upjob, en raakt geen node aan. Een scenario en zijn herstel worden uitgerekend uit wat ClusterForge weet: er wordt niets gestopt of teruggezet om te zien wat er gebeurt. Het enige wat het plan schrijft, zijn zijn eigen keuzes en, voor een cluster, de twee doelen.
 
 ## De plugin uitzetten
 
@@ -154,7 +225,7 @@ Onder `/api/v1`, met de plugin aan:
 | `DELETE /drp/apps/{kind}/{id}` | Vergeet wat voor een app gekozen was (beheerders) |
 | `POST /drp/apps/accept` | Bevestigt elk voorstel dat nog openstaat (beheerders). Antwoordt 503 als de afhankelijkheden op dat moment niet te lezen waren, want dan zouden de voorstellen anders zijn dan de pagina toonde |
 | `GET /drp/scenarios` | De negen scenario's, elk met de onderdelen die erin kunnen uitvallen. Voor elke aangemelde gebruiker |
-| `GET /drp/scenarios/{scenario}` | Rekent een scenario uit: wat er met elke app gebeurt, de VM's en containers buiten het plan die mee uitvallen, wat je verder kwijt bent en wat er met ClusterForge zelf gebeurt. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` of `self`; de eerste vijf vragen `?target=` met de sleutel van een onderdeel uit de lijst. Antwoordt 404 voor een onderdeel dat er niet meer is en 503 als de infrastructuur niet te lezen was. Het wijzigt niets. Voor elke aangemelde gebruiker |
+| `GET /drp/scenarios/{scenario}` | Rekent een scenario uit: wat er met elke app gebeurt, de VM's en containers buiten het plan die mee uitvallen, wat je verder kwijt bent en wat er met ClusterForge zelf gebeurt. Ook het herstel: de stappen in volgorde met hun duur en de back-up waaruit elke node terugkomt, en voor elke geraakte app wanneer ze terug is en hoeveel data er weg is, tegenover haar doelen. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` of `self`; de eerste vijf vragen `?target=` met de sleutel van een onderdeel uit de lijst. Antwoordt 404 voor een onderdeel dat er niet meer is en 503 als de infrastructuur niet te lezen was. Het wijzigt niets. Voor elke aangemelde gebruiker |
 
 ## In het logboek
 

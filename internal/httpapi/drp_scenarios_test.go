@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -54,20 +55,87 @@ func (v drpScenariosView) targets(key string) string {
 	return "no scenario " + key
 }
 
+type drpMomentView struct {
+	Step    int  `json:"step"`
+	Minutes int  `json:"minutes"`
+	Open    bool `json:"open"`
+}
+
+func (m *drpMomentView) String() string {
+	if m == nil {
+		return "-"
+	}
+	s := fmt.Sprintf("%d@%dm", m.Step, m.Minutes)
+	if m.Open {
+		s += "+"
+	}
+	return s
+}
+
+type drpStepView struct {
+	Nr     int    `json:"nr"`
+	Kind   string `json:"kind"`
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+	Apps   []struct {
+		Key  string `json:"key"`
+		Name string `json:"name"`
+	} `json:"apps"`
+	Nodes []struct {
+		ID        string     `json:"id"`
+		Hostname  string     `json:"hostname"`
+		How       string     `json:"how"`
+		Host      string     `json:"host"`
+		BackupAt  *time.Time `json:"backup_at"`
+		Storage   string     `json:"storage"`
+		SizeBytes int64      `json:"size_bytes"`
+		Verify    string     `json:"verify"`
+		NoBackup  string     `json:"no_backup"`
+		Minutes   int        `json:"minutes"`
+		Unknown   bool       `json:"unknown"`
+		Basis     string     `json:"basis"`
+		CheckedAt *time.Time `json:"checked_at"`
+	} `json:"nodes"`
+	Minutes int    `json:"minutes"`
+	Unknown bool   `json:"unknown"`
+	Basis   string `json:"basis"`
+	Changes bool   `json:"changes"`
+	Page    string `json:"page"`
+	After   int    `json:"after"`
+	Open    bool   `json:"open"`
+}
+
+type drpRecoveryView struct {
+	Steps   []drpStepView `json:"steps"`
+	Minutes int           `json:"minutes"`
+	Open    bool          `json:"open"`
+	Notes   []string      `json:"notes"`
+}
+
 type drpOutcomeView struct {
 	Scenario string         `json:"scenario"`
 	Target   *drpTargetView `json:"target"`
 	Apps     []struct {
 		Key        string `json:"key"`
 		Name       string `json:"name"`
+		Slug       string `json:"slug"`
 		Tier       string `json:"tier"`
 		RTOMinutes int    `json:"rto_minutes"`
-		State      string `json:"state"`
-		Returns    string `json:"returns"`
-		After      string `json:"after"`
-		Reason     string `json:"reason"`
-		Nodes      int    `json:"nodes"`
-		NodesDown  []struct {
+		RPOHours   int    `json:"rpo_hours"`
+		Recovery   *struct {
+			Back      *drpMomentView `json:"back"`
+			Whole     *drpMomentView `json:"whole"`
+			RTO       string         `json:"rto"`
+			Loss      string         `json:"loss"`
+			LossHours float64        `json:"loss_hours"`
+			RPO       string         `json:"rpo"`
+		} `json:"recovery"`
+		State     string `json:"state"`
+		Returns   string `json:"returns"`
+		After     string `json:"after"`
+		Reason    string `json:"reason"`
+		Nodes     int    `json:"nodes"`
+		NodesDown []struct {
 			Hostname    string `json:"hostname"`
 			Reason      string `json:"reason"`
 			RestartHost string `json:"restart_host"`
@@ -90,9 +158,77 @@ type drpOutcomeView struct {
 		Running    bool   `json:"running"`
 		Reason     string `json:"reason"`
 	} `json:"guests"`
-	Self  string   `json:"self"`
-	Lost  []string `json:"lost"`
-	Notes []string `json:"notes"`
+	Self     string           `json:"self"`
+	Lost     []string         `json:"lost"`
+	Notes    []string         `json:"notes"`
+	Recovery *drpRecoveryView `json:"recovery"`
+}
+
+// steps says every step of the recovery in one line.
+func (v drpOutcomeView) steps() string {
+	var out []string
+	for _, st := range v.Recovery.Steps {
+		l := fmt.Sprintf("%d %s %q", st.Nr, st.Kind, st.Title)
+		var apps []string
+		for _, a := range st.Apps {
+			apps = append(apps, a.Name)
+		}
+		if len(apps) > 0 {
+			l += " [" + strings.Join(apps, " ") + "]"
+		}
+		for _, n := range st.Nodes {
+			l += " {" + n.Hostname + " " + n.How
+			switch {
+			case n.BackupAt != nil:
+				l += " from " + n.Storage
+			case n.NoBackup != "":
+				l += " no:" + n.NoBackup
+			}
+			switch {
+			case n.Minutes > 0:
+				l += fmt.Sprintf(" %dm %s", n.Minutes, n.Basis)
+			case n.Unknown:
+				l += " ?"
+			}
+			l += "}"
+		}
+		switch {
+		case st.Minutes > 0:
+			l += fmt.Sprintf(" %dm %s", st.Minutes, st.Basis)
+		case st.Unknown:
+			l += " ?"
+		}
+		if st.Changes {
+			l += " !"
+		}
+		if st.Page != "" {
+			l += " @" + st.Page
+		}
+		l += fmt.Sprintf(" =%dm", st.After)
+		if st.Open {
+			l += "+"
+		}
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n")
+}
+
+// recovered says per app that does not keep working when it is back and
+// what data is gone.
+func (v drpOutcomeView) recovered() string {
+	var out []string
+	for _, a := range v.Apps {
+		r := a.Recovery
+		if r == nil {
+			continue
+		}
+		l := fmt.Sprintf("%s back=%s whole=%s rto=%s loss=%s", a.Name, r.Back, r.Whole, r.RTO, r.Loss)
+		if r.Loss == drp.LossBackup {
+			l += fmt.Sprintf(":%gh", r.LossHours)
+		}
+		out = append(out, l+" rpo="+r.RPO)
+	}
+	return strings.Join(out, "\n")
 }
 
 // lines says per app that does not keep working what happens to it.
@@ -139,6 +275,21 @@ func drpScenario(t *testing.T, c *client, scenario, target, lang string) drpOutc
 	}
 	if v.Scenario != scenario || v.Down+v.Degraded+v.Working != len(v.Apps) || v.Guests == nil || v.Lost == nil || v.Notes == nil {
 		t.Fatalf("scenario %s %s: %+v", scenario, target, v)
+	}
+	// The recovery is always there, and a list is never null: the page reads
+	// them without asking.
+	if v.Recovery == nil || v.Recovery.Steps == nil || v.Recovery.Notes == nil {
+		t.Fatalf("scenario %s %s: recovery %+v", scenario, target, v.Recovery)
+	}
+	for i, st := range v.Recovery.Steps {
+		if st.Nr != i+1 || st.Title == "" || st.Apps == nil || st.Nodes == nil {
+			t.Fatalf("scenario %s %s: step %d: %+v", scenario, target, i+1, st)
+		}
+	}
+	for _, a := range v.Apps {
+		if (a.Recovery == nil) != (a.State == drp.StateWorking) {
+			t.Fatalf("scenario %s %s: recovery of %s, which is %s: %+v", scenario, target, a.Name, a.State, a.Recovery)
+		}
 	}
 	return v
 }
@@ -254,6 +405,94 @@ func TestDisasterRecoveryScenariosAPI(t *testing.T) {
 	}
 	if en.Guests[0].Reason != "runs on pve1" || en.Lost[0] != "What was only on the local storage of this host: gone until the host is repaired, and for good if its disks are broken." {
 		t.Fatalf("pve1 in English: %+v %q", en.Guests, en.Lost)
+	}
+
+	// The recovery of the host. The backups of the connection were never
+	// read, so the plan does not say which backup is put back, and nobody
+	// timed a restore, so it gives no duration. The app that is down comes
+	// first; the one that works on its other node is made whole after it.
+	if got, want := out.steps(), `1 check "Kijk of pve1 snel terug te krijgen is" =0m
+2 restore "Zet web-prod terug uit de back-up" [web-prod] {web01 restore no:unread ?} ? ! @backups =0m+
+3 restore "Maak db-prod weer volledig" [db-prod] {db01 restore no:unread ?} ? ! @backups =0m+`; got != want {
+		t.Fatalf("pve1, the steps:\n got %s\nwant %s", got, want)
+	}
+	if got, want := out.recovered(), "web-prod back=2@0m+ whole=- rto=unknown loss=unknown rpo=unknown\ndb-prod back=- whole=3@0m+ rto= loss=none rpo=met"; got != want {
+		t.Fatalf("pve1, the apps:\n got %s\nwant %s", got, want)
+	}
+	if r := out.Recovery; r.Minutes != 0 || !r.Open || len(r.Notes) != 4 || r.Steps[1].Detail != "Op een andere host: pve1 is stuk." {
+		t.Fatalf("pve1, the recovery: %+v", r)
+	}
+	// A cluster is named as the documentation names it, so the page can link
+	// its runbook; a node without a cluster has no such name.
+	if a := out.Apps[0]; a.Slug != "web-prod" || a.RPOHours != 26 {
+		t.Fatalf("pve1: web-prod %+v", a)
+	}
+	if a := out.Apps[2]; a.Name != "los01" || a.Slug != "" {
+		t.Fatalf("pve1: los01 %+v", a)
+	}
+	if got, want := en.steps(), `1 check "See whether pve1 can be brought back quickly" =0m
+2 restore "Restore web-prod from the backup" [web-prod] {web01 restore no:unread ?} ? ! @backups =0m+
+3 restore "Make db-prod whole again" [db-prod] {db01 restore no:unread ?} ? ! @backups =0m+`; got != want {
+		t.Fatalf("pve1 in English, the steps:\n got %s\nwant %s", got, want)
+	}
+	if r := en.Recovery; r.Steps[0].Detail != "If the host starts again and its disks are intact, everything comes back as it was, without data loss. Otherwise go on with the steps below." ||
+		r.Steps[1].Detail != "On another host: pve1 is broken." ||
+		strings.Join(r.Notes, " | ") != "The plan counts on room elsewhere to restore to. | After that: repair or replace the host and spread the guests again. | "+
+			"What runs outside the plan is not in these steps. | The recovery time of 2 nodes was never measured: a backup check measures it." {
+		t.Fatalf("pve1 in English, the recovery: %+v", r)
+	}
+
+	// With the backups read and a backup check that timed the restore, the
+	// plan says which backup is put back and how long that takes. The newest
+	// backup of web01 is on the local storage of the host that fails, so the
+	// one on the backup server counts.
+	for _, q := range []string{
+		`UPDATE proxmox_connections SET backup_checked_at = now() WHERE id = $1`,
+		`INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, vmid, name, status, data, synced_at) VALUES
+			($1, 'storage/pve1/local', 'storage', 'pve1', NULL, 'local', 'available', '{"plugintype": "dir"}', now()),
+			($1, 'storage/pve1/pbs', 'storage', 'pve1', NULL, 'pbs', 'available', '{"shared": 1, "plugintype": "pbs"}', now())`,
+		`INSERT INTO proxmox_backups (connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, verify_state, synced_at) VALUES
+			($1, 'local:backup/vzdump-lxc-102-a.tar.zst', 'local', 'pve1', 102, 'lxc', now() - interval '2 hours', 1073741824, '', now()),
+			($1, 'pbs:backup/ct/102/a', 'pbs', 'pve1', 102, 'lxc', now() - interval '30 hours', 2147483648, 'ok', now())`,
+	} {
+		if _, err := e.pool.Exec(ctx, q, conn); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO test_runs (kind, node_id, hostname, definition, result, measurements, finished_at)
+		VALUES ('backup.verify', $1, 'web01', '{}', 'pass', '{"restore_seconds": 400, "boot_seconds": 45}', now() - interval '3 days')`, web01.ID); err != nil {
+		t.Fatal(err)
+	}
+	out = drpScenario(t, c, drp.ScenarioHost, pve1, "en")
+	if got, want := out.steps(), `1 check "See whether pve1 can be brought back quickly" =0m
+2 restore "Restore web-prod from the backup" [web-prod] {web01 restore from pbs 8m measured} 8m measured ! @backups =8m
+3 manual "Make db-prod whole again" [db-prod] {db01 rebuild no:none ?} ? ! =8m+`; got != want {
+		t.Fatalf("pve1 with backups, the steps:\n got %s\nwant %s", got, want)
+	}
+	// Eight minutes is within the four hours of an important app, and a
+	// backup of 30 hours is older than the 26 hours it may lose.
+	if got, want := out.recovered(), "web-prod back=2@8m whole=- rto=met loss=backup:30h rpo=missed\ndb-prod back=- whole=3@8m+ rto= loss=none rpo=met"; got != want {
+		t.Fatalf("pve1 with backups, the apps:\n got %s\nwant %s", got, want)
+	}
+	if n := out.Recovery.Steps[1].Nodes[0]; n.ID != web01.ID || n.SizeBytes != 2147483648 || n.Verify != "ok" || n.CheckedAt == nil || n.BackupAt == nil {
+		t.Fatalf("pve1 with backups: web01 %+v", n)
+	}
+	// The node broken by itself keeps the backup that stands on its host.
+	if got, want := drpScenario(t, c, drp.ScenarioNode, topo.NodeKey(uuid.MustParse(web01.ID)), "").steps(),
+		`1 restore "Zet web-prod terug uit de back-up" [web-prod] {web01 restore from local 8m measured} 8m measured ! @backups =8m`; got != want {
+		t.Fatalf("web01, the steps:\n got %s\nwant %s", got, want)
+	}
+	// The power: the outage itself has no duration, so every time is a
+	// minimum and no target is met for sure.
+	power := drpScenario(t, c, drp.ScenarioPower, "", "en")
+	if got, want := power.steps(), `1 wait "Wait until the power is back" ? =0m+
+2 manual "Start the hosts and the storage" 15m assumed ! =15m+
+3 check "Check the apps in this order" [db-prod web-prod los01] =15m+`; got != want {
+		t.Fatalf("power, the steps:\n got %s\nwant %s", got, want)
+	}
+	if got, want := power.recovered(), "db-prod back=2@15m+ whole=- rto=unknown loss=none rpo=met\nweb-prod back=2@15m+ whole=- rto=unknown loss=none rpo=met\n"+
+		"los01 back=2@15m+ whole=- rto=unknown loss=none rpo=met"; got != want {
+		t.Fatalf("power, the apps:\n got %s\nwant %s", got, want)
 	}
 
 	// Damaged data: the database is down whatever its nodes do, and the web

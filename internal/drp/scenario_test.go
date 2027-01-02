@@ -136,7 +136,7 @@ func (s *site) cluster(name, env, template string, vips ...deps.VIP) {
 func (s *site) guest(vmid int, name, cluster, host, storage, ha string) {
 	g := topo.Guest{Conn: s.conn, VMID: vmid, Type: "qemu", Name: name, Host: host, Status: "running", HAState: ha, MaxMem: 2 * gib,
 		NodeID: s.ptr(name), Hostname: name,
-		Config: &topo.Config{Disks: []proxmox.Disk{{Key: "scsi0", Storage: storage}}, NICs: []proxmox.NIC{{Key: "net0", Bridge: "vmbr0"}}}}
+		Config: &topo.Config{Disks: []proxmox.Disk{{Key: "scsi0", Storage: storage}}, NICs: []proxmox.NIC{{Key: "net0", Bridge: "vmbr0"}}, OnBoot: true}}
 	s.m.Guests = append(s.m.Guests, g)
 	n := deps.Node{ID: s.id(name), Hostname: name, Active: true, Fresh: true, Units: map[string]string{}, Status: status.Healthy}
 	if cluster != "" {
@@ -790,6 +790,15 @@ func texts(out Outcome, into map[string]bool) {
 	for _, n := range out.Notes {
 		add(n)
 	}
+	if out.Recovery != nil {
+		for _, st := range out.Recovery.Steps {
+			add(st.Title)
+			add(st.Detail)
+		}
+		for _, n := range out.Recovery.Notes {
+			add(n)
+		}
+	}
 }
 
 // dutch are words only Dutch has: an English sentence that still holds one
@@ -809,18 +818,36 @@ func hasDutch(s string) string {
 // plan, and those it takes over from the what-if.
 func TestScenarioTextsInEnglish(t *testing.T) {
 	seen := map[string]bool{}
+	facts := Facts{}
 	all := func(s *site) {
 		apps, w := s.apps(), s.world()
 		for _, sc := range ScenarioList(apps, w) {
 			if !sc.NeedsTarget {
-				texts(s.predict(t, sc.Key, ""), seen)
+				texts(s.recover(t, sc.Key, "", facts), seen)
 			}
 			for _, tg := range sc.Targets {
-				texts(s.predict(t, sc.Key, tg.Key), seen)
+				texts(s.recover(t, sc.Key, tg.Key, facts), seen)
 			}
 		}
 	}
 	s := newSite()
+	all(s)
+	// With backups and timed restores, with a guest on shared storage that
+	// HA does not manage and one that does not start at boot, and with
+	// backups that could not be read.
+	s.withBackupServer()
+	facts = s.facts()
+	s.guestOf("cf-03").HAState = ""
+	s.guestOf("wiki-01").Config.OnBoot = false
+	all(s)
+	s.guestOf("cf-03").HAState = "started"
+	// The last read of the backups failed, with a list from before it.
+	for id, nf := range facts.Nodes {
+		nf.Stale = true
+		facts.Nodes[id] = nf
+	}
+	all(s)
+	facts = Facts{Unread: true}
 	all(s)
 	s.move("login-01", "pve3", "local-lvm")
 	s.candidates = []string{"shop-01"}
@@ -846,7 +873,12 @@ func TestScenarioTextsInEnglish(t *testing.T) {
 	if len(seen) < 60 {
 		t.Fatalf("only %d sentences: the scenarios were not all worked out", len(seen))
 	}
-	for _, must := range []string{noteNoSelf, noteSelfNoNode, noteSplit, noteWorstCase, reasonRestIdle, reasonFirewall, reasonNoFirewall, reasonNoNetwork} {
+	for _, must := range []string{noteNoSelf, noteSelfNoNode, noteSplit, noteWorstCase, reasonRestIdle, reasonFirewall, reasonNoFirewall, reasonNoNetwork,
+		stepLookHost, stepLookStorage, stepHA, stepHAHow, stepWholeHow, stepMoveHow, stepRebuildHow, stepFollow, stepFollowHow, stepStopHow, stepDataHow,
+		stepNetwork, stepNetworkHow, stepApps, stepAppsNetwork, stepAppsPower, stepFirewallHow, stepBridgeHow, stepPower, stepPowerHow, stepBoot,
+		stepBootHow, stepByHand, stepByHandOK, stepIsolate, stepIsolateHow, stepWhen, stepWhenHow, stepReinstall, stepReinstallHow, stepSecrets,
+		stepSecretsHow, stepHardware, stepHardwareHow, stepInstall, stepOffsite, stepOffsiteHow, stepSelfHow, stepSelfInstall, stepSelfKey,
+		noteOneByOne, noteRoom, noteAfterHost, noteAfterStorage, noteOffsite, noteOffsiteSlow, noteUnread, noteStale, noteOutside, noteBackupServer, noteUntimedOne} {
 		if !seen[must] {
 			t.Errorf("no scenario said %q", must)
 		}
@@ -861,9 +893,24 @@ func TestScenarioTextsInEnglish(t *testing.T) {
 	// Some sentences word for word, with those of the what-if that this
 	// site does not come to.
 	for nl, want := range map[string]string{
-		reasonDatabase:                  "the data is damaged: replication copies the error to every node, so another node or HA does not help",
-		reasonNoFirewall:                "keeps running, but cannot be reached from outside or from other networks while the firewall is gone",
-		fmt.Sprintf(noteOtherFW, "fw2"): "There is another firewall (fw2): if it takes over, the network keeps working.",
+		reasonDatabase:                            "the data is damaged: replication copies the error to every node, so another node or HA does not help",
+		fmt.Sprintf(stepRestore, "shared-db"):     "Restore shared-db from the backup",
+		fmt.Sprintf(stepData, "shared-db"):        "Restore the data of shared-db",
+		fmt.Sprintf(stepClean, "shared-db"):       "Restore shared-db from a backup from before the infection",
+		fmt.Sprintf(stepFromOffsite, "shared-db"): "Restore shared-db from the off-site copy",
+		fmt.Sprintf(stepWhole, "shared-db"):       "Make shared-db whole again",
+		fmt.Sprintf(stepMove, "login"):            "Start login on a host that works",
+		fmt.Sprintf(stepRebuild, "printer"):       "Build printer again",
+		fmt.Sprintf(stepStop, "shared-db"):        "Stop shared-db",
+		fmt.Sprintf(stepLook, "pve1"):             "See whether pve1 can be brought back quickly",
+		fmt.Sprintf(stepRepair, "solo"):           "Repair or replace solo",
+		fmt.Sprintf(stepOtherHost, "pve1"):        "On another host: pve1 is broken.",
+		fmt.Sprintf(stepOtherStore, "ceph"):       "On other storage: ceph is broken.",
+		fmt.Sprintf(stepBridge, "vmbr0", "pve4"):  "Repair bridge vmbr0 on pve4",
+		fmt.Sprintf(noteUntimedMany, 12):          "The recovery time of 12 nodes was never measured: a backup check measures it.",
+		stepRepairAlone:                           "There is no other host in this Proxmox cluster to start the guests on: the host has to come back first.",
+		reasonNoFirewall:                          "keeps running, but cannot be reached from outside or from other networks while the firewall is gone",
+		fmt.Sprintf(noteOtherFW, "fw2"):           "There is another firewall (fw2): if it takes over, the network keeps working.",
 		"draait op pve3; HA kan hem niet herstarten: scsi0 staat niet op gedeelde storage":                                                                     "runs on pve3; HA cannot restart it: scsi0 is not on shared storage",
 		"draait op pve3; HA kan hem niet herstarten: scsi0 en scsi1 staan niet op gedeelde storage":                                                            "runs on pve3; HA cannot restart it: scsi0 and scsi1 are not on shared storage",
 		"draait op pve3; HA kan hem niet herstarten: geen andere host heeft genoeg vrij geheugen":                                                              "runs on pve3; HA cannot restart it: no other host has enough free memory",

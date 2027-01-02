@@ -118,6 +118,9 @@ type AppGaps struct {
 	Tier        string    `json:"tier"`
 	RTOMinutes  int       `json:"rto_minutes"`
 	RPOHours    int       `json:"rpo_hours"`
+	// LeftOut says that an administrator left the app out of the copy
+	// off-site: a copy that is missing is then no gap.
+	LeftOut bool `json:"left_out"`
 	// Gaps is empty for an app nothing is missing for.
 	Gaps []Gap `json:"gaps"`
 }
@@ -209,7 +212,7 @@ func FindGaps(apps []App, w *risk.WhatIfWorld, f Facts, now time.Time) GapsView 
 				continue
 			}
 			stale = stale || nf.Stale
-			backupGaps(l, a, n, nf, w, now)
+			backupGaps(l, a, n, nf, w, !f.LeftOut[a.Key], now)
 		}
 	}
 	v.StoragesMarked = f.Marked
@@ -238,7 +241,7 @@ func FindGaps(apps []App, w *risk.WhatIfWorld, f Facts, now time.Time) GapsView 
 		}
 		slices.SortStableFunc(l.gaps, func(x, y Gap) int { return slices.Index(gapOrder, x.Code) - slices.Index(gapOrder, y.Code) })
 		ag := AppGaps{Key: a.Key, Kind: a.Kind, ID: a.ID, Name: a.Name, Slug: a.Slug, Environment: a.Environment, System: a.System,
-			Tier: a.Tier, RTOMinutes: a.RTOMinutes, RPOHours: a.RPOHours, Gaps: l.gaps}
+			Tier: a.Tier, RTOMinutes: a.RTOMinutes, RPOHours: a.RPOHours, LeftOut: f.LeftOut[a.Key], Gaps: l.gaps}
 		if ag.Gaps == nil {
 			ag.Gaps = []Gap{}
 		}
@@ -256,8 +259,9 @@ func FindGaps(apps []App, w *risk.WhatIfWorld, f Facts, now time.Time) GapsView 
 }
 
 // backupGaps adds what the backups and the restore tests of one node leave
-// open.
-func backupGaps(l *gapList, a App, n AppNode, nf NodeFacts, w *risk.WhatIfWorld, now time.Time) {
+// open. goes says whether the app goes along to the copy off-site: for one
+// that was left out, a copy that is missing is what was chosen.
+func backupGaps(l *gapList, a App, n AppNode, nf NodeFacts, w *risk.WhatIfWorld, goes bool, now time.Time) {
 	rpo := float64(a.RPOHours)
 	if len(nf.Backups) == 0 && rpo <= 0 {
 		// Without a target for the data nothing asks for a backup, and
@@ -300,7 +304,7 @@ func backupGaps(l *gapList, a App, n AppNode, nf NodeFacts, w *risk.WhatIfWorld,
 		l.add(GapTest, GapTestOld, n.Hostname, "", age(*nf.Tested))
 	}
 
-	if rpo > 0 {
+	if rpo > 0 && goes {
 		switch {
 		case offsite == nil:
 			l.add(GapOffsite, GapCopyNone, n.Hostname, "", 0)

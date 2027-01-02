@@ -3,7 +3,7 @@
 import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { splitAge, splitDuration, splitSpan, type SpanUnit } from "@/lib/drpSpan";
+import { speedDigits, splitAge, splitDuration, splitSpan, type SpanUnit } from "@/lib/drpSpan";
 import { usePluginOn } from "@/lib/plugins";
 import { fmtDec, hours, tr } from "@/lib/tr";
 
@@ -38,6 +38,11 @@ export type DrpVerdict = components["schemas"]["DrpVerdict"];
 export type DrpStorage = components["schemas"]["DrpStorage"];
 export type DrpStorages = components["schemas"]["DrpStorages"];
 export type DrpStorageInput = components["schemas"]["DrpStorageInput"];
+// What goes along to the copy off-site: per app whether it goes, how large
+// its newest backups are and how long sending them takes.
+export type DrpOffsite = components["schemas"]["DrpOffsite"];
+export type DrpOffsiteApp = components["schemas"]["DrpOffsiteApp"];
+export type DrpOffsiteNode = components["schemas"]["DrpOffsiteNode"];
 // The gaps: per app what is missing before anything goes wrong.
 export type DrpGap = components["schemas"]["DrpGap"];
 export type DrpAppGaps = components["schemas"]["DrpAppGaps"];
@@ -60,9 +65,17 @@ const outcomeKey = ["drp", "scenario"];
 // storages, so they are read again with the scenarios.
 const gapsKey = ["drp", "gaps"];
 
+// What goes along follows the apps and what was said about the storages
+// too: a storage that is off-site already has nothing left to send.
+const offsiteKey = ["drp", "offsite"];
+
 // derived reads again what is worked out from the apps and the storages.
 function derived(qc: QueryClient) {
-  return Promise.all([qc.invalidateQueries({ queryKey: outcomeKey }), qc.invalidateQueries({ queryKey: gapsKey })]);
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: outcomeKey }),
+    qc.invalidateQueries({ queryKey: gapsKey }),
+    qc.invalidateQueries({ queryKey: offsiteKey }),
+  ]);
 }
 
 // useDrpApps reads the apps of the plan. Only while the plugin is on: off,
@@ -160,6 +173,45 @@ export function useSetDrpStorage() {
       qc.setQueryData(storagesKey, data);
       return derived(qc);
     },
+  });
+}
+
+// useDrpOffsite reads what goes along to the copy off-site, with its size
+// and the estimated upload time.
+export function useDrpOffsite() {
+  const on = usePluginOn(drpPlugin);
+  return useQuery({
+    queryKey: offsiteKey,
+    queryFn: async () => unwrap(await api.GET("/drp/offsite")),
+    enabled: on,
+  });
+}
+
+// An app that is left out no longer misses its copy, and the tab counts the
+// apps that go along: the gaps and the storages are read again. A scenario
+// does not follow the choice.
+function chosen(qc: QueryClient, data: DrpOffsite) {
+  qc.setQueryData(offsiteKey, data);
+  return Promise.all([qc.invalidateQueries({ queryKey: gapsKey }), qc.invalidateQueries({ queryKey: storagesKey })]);
+}
+
+// useSetDrpOffsiteApp keeps whether an app goes along to the copy off-site.
+export function useSetDrpOffsiteApp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ kind, id, included }: AppRef & { included: boolean }) =>
+      unwrap(await api.PUT("/drp/offsite/apps/{kind}/{id}", { params: { path: { kind, id } }, body: { included } })),
+    onSuccess: (data) => chosen(qc, data),
+  });
+}
+
+// useSetDrpOffsiteSettings keeps the upload speed and whether the guests
+// outside the plan go along. Nothing else follows those two.
+export function useSetDrpOffsiteSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { upload_kbit: number; others: boolean }) => unwrap(await api.PUT("/drp/offsite/settings", { body })),
+    onSuccess: (data) => qc.setQueryData(offsiteKey, data),
   });
 }
 
@@ -283,4 +335,10 @@ export function ageText(ageHours: number): string {
   const n = fmtDec(a.value, Number.isInteger(a.value) ? 0 : 1);
   if (a.unit === "days") return tr("p.rampenplan.n_dagen", { n });
   return a.value === 1 ? tr("p.rampenplan.een_uur") : tr("p.rampenplan.n_uur", { n });
+}
+
+// speedText writes an upload speed: "20 Mbit/s", or "37,5 Mbit/s" with the
+// decimals it needs.
+export function speedText(kbit: number): string {
+  return tr("p.rampenplan.mee_mbit", { n: fmtDec(kbit / 1000, speedDigits(kbit)) });
 }

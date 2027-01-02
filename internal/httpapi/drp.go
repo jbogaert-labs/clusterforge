@@ -191,6 +191,74 @@ func (s *Server) SetDrpStorage(w http.ResponseWriter, r *http.Request, connectio
 	writeJSON(w, http.StatusOK, v)
 }
 
+// GetDrpOffsite is for every signed-in user: it adds up the sizes the page
+// Backups shows them too.
+func (s *Server) GetDrpOffsite(w http.ResponseWriter, r *http.Request) {
+	if !s.drpReady(w) {
+		return
+	}
+	v, err := s.drp.Offsite(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// SetDrpOffsiteApp keeps whether an app goes along to the copy off-site.
+// Nothing changes on a backup, a storage or a job.
+func (s *Server) SetDrpOffsiteApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.drpReady(w) {
+		return
+	}
+	// A pointer: a field that is left out would otherwise leave the app out.
+	var in struct {
+		Included *bool `json:"included"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Included == nil {
+		writeError(w, http.StatusBadRequest, "invalid", "geef op of de app meegaat naar de kopie buitenshuis")
+		return
+	}
+	v, err := s.drp.SetOffsiteApp(r.Context(), events.User(p.User.ID), kind, id, *in.Included)
+	if err != nil {
+		s.drpError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// SetDrpOffsiteSettings keeps how fast backups leave this site and whether
+// the backups of guests outside the plan go along.
+func (s *Server) SetDrpOffsiteSettings(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.drpReady(w) {
+		return
+	}
+	// Pointers: a field that is left out would otherwise forget the speed or
+	// leave the guests outside the plan out.
+	var in struct {
+		UploadKbit *int  `json:"upload_kbit"`
+		Others     *bool `json:"others"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.UploadKbit == nil || in.Others == nil {
+		writeError(w, http.StatusBadRequest, "invalid", "geef de uploadsnelheid op en of gasten buiten het plan meegaan")
+		return
+	}
+	v, err := s.drp.SetOffsiteSettings(r.Context(), events.User(p.User.ID), drp.OffsiteSettings{UploadKbit: *in.UploadKbit, Others: *in.Others})
+	if err != nil {
+		s.drpError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
 // ListDrpAssumptions is for every signed-in user: the durations are part of
 // every scenario they can read.
 func (s *Server) ListDrpAssumptions(w http.ResponseWriter, r *http.Request) {

@@ -35,7 +35,7 @@ func (s *Service) facts(ctx context.Context) Facts {
 const archiveGuest = `(?:backup/(?:vm|ct)/|/vzdump-(?:qemu|lxc)-)([0-9]{1,9})[/-]`
 
 func readFacts(ctx context.Context, q querier) (Facts, error) {
-	f := Facts{Nodes: map[uuid.UUID]NodeFacts{}}
+	f := Facts{Nodes: map[uuid.UUID]NodeFacts{}, LeftOut: map[string]bool{}}
 
 	// The nodes of a connection whose backups were never read, or not the
 	// last time. Never read: no backup in the list proves nothing. Not the
@@ -56,18 +56,19 @@ func readFacts(ctx context.Context, q querier) (Facts, error) {
 
 	// The newest backup of every node per place: a storage, and for a
 	// storage that is not shared the host it stands on. With it what an
-	// administrator said about that storage.
+	// administrator said about that storage, and whether it is a backup on
+	// a backup server.
 	rows, err = q.Query(ctx, `SELECT DISTINCT ON (n.id, b.storage, b.pve_node) n.id, b.connection_id, b.storage, b.pve_node, b.ctime, b.size_bytes, b.verify_state,
-			coalesce(s.offsite, false), coalesce(s.immutable, false)
+			coalesce(s.offsite, false), coalesce(s.immutable, false), b.volid ~ $1
 		FROM nodes n JOIN proxmox_backups b ON b.connection_id = n.proxmox_id AND b.vmid = n.pve_vmid
 		LEFT JOIN drp_storages s ON s.connection_id = b.connection_id AND s.storage = b.storage
 		WHERE n.lifecycle <> 'decommissioned'
-		ORDER BY n.id, b.storage, b.pve_node, b.ctime DESC`)
+		ORDER BY n.id, b.storage, b.pve_node, b.ctime DESC`, serverArchive)
 	if err != nil {
 		return Facts{}, err
 	}
 	var b Backup
-	if _, err := pgx.ForEachRow(rows, []any{&id, &b.Conn, &b.Storage, &b.Host, &b.Time, &b.Size, &b.Verify, &b.Offsite, &b.Immutable}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&id, &b.Conn, &b.Storage, &b.Host, &b.Time, &b.Size, &b.Verify, &b.Offsite, &b.Immutable, &b.Server}, func() error {
 		nf := f.Nodes[id]
 		nf.Backups = append(nf.Backups, b)
 		f.Nodes[id] = nf
@@ -132,6 +133,24 @@ func readFacts(ctx context.Context, q querier) (Facts, error) {
 		return Facts{}, err
 	}
 	if _, err := pgx.ForEachRow(rows, []any{&f.Marked}, func() error { return nil }); err != nil {
+		return Facts{}, err
+	}
+
+	// The apps that were left out of the copy off-site.
+	rows, err = q.Query(ctx, `SELECT cluster_id, node_id FROM drp_offsite_excluded`)
+	if err != nil {
+		return Facts{}, err
+	}
+	var cluster, node *uuid.UUID
+	if _, err := pgx.ForEachRow(rows, []any{&cluster, &node}, func() error {
+		switch {
+		case cluster != nil:
+			f.LeftOut[Key(KindCluster, *cluster)] = true
+		case node != nil:
+			f.LeftOut[Key(KindNode, *node)] = true
+		}
+		return nil
+	}); err != nil {
 		return Facts{}, err
 	}
 

@@ -198,6 +198,9 @@ type Backup struct {
 	// overwrite what is on it.
 	Offsite   bool
 	Immutable bool
+	// Server says that the backup stands on a Proxmox Backup Server. Only
+	// such a backup can a backup server elsewhere fetch.
+	Server bool
 }
 
 // Timing is a restore of a backup of the node that passed and was timed: a
@@ -241,6 +244,9 @@ type Facts struct {
 	// Marked says that a storage was said to be off-site or out of reach,
 	// whether or not it holds a backup of a node of the plan.
 	Marked bool
+	// LeftOut holds the keys of the apps an administrator left out of the
+	// copy off-site: nothing asks a copy of those.
+	LeftOut map[string]bool
 	// Unread says that nothing could be read.
 	Unread bool
 }

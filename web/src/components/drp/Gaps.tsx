@@ -216,6 +216,9 @@ function View({ v, kind, onKind }: { v: DrpGaps; kind: DrpGapKind | ""; onKind: 
   const fine = v.apps.filter((a) => shown(a).length === 0);
   const backups = !pluginOff("/back-ups");
   const kinds = drpGapKinds.filter((k) => (kind ? k === kind : countOf(v, k) > 0));
+  // The apps an administrator left out of the copy off-site: nothing asks a
+  // copy of those, and the list says so where it is about the copy.
+  const leftOut = kind === "" || kind === "offsite" ? v.apps.filter((a) => a.left_out) : [];
 
   return (
     <>
@@ -269,6 +272,14 @@ function View({ v, kind, onKind }: { v: DrpGaps; kind: DrpGapKind | ""; onKind: 
                 ))}
               </ul>
             </Card>
+          )}
+          {leftOut.length > 0 && (
+            <p className="max-w-4xl text-sm text-slate-600 dark:text-slate-400">
+              {tr("p.rampenplan.gat_uitgesloten", { names: names(leftOut.map((a) => a.name), "conjunction") })}{" "}
+              <Link href={`${drpPath}?tab=offsite`} className={linkClass}>
+                {tr("p.rampenplan.gat_naar_buitenshuis")}
+              </Link>
+            </p>
           )}
           {missing.length > 0 && kinds.length > 0 && (
             <Card title={tr("p.rampenplan.gat_doen_titel")}>

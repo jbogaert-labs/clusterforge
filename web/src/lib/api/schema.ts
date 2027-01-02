@@ -7451,6 +7451,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drp/offsite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What goes along to the copy off-site, with its size and the estimated upload time (plugin rampenplan)
+         * @description A backup server elsewhere fetches the backups from a Proxmox Backup Server on this site, so what can go along is what stands on one here. Every app goes along until an administrator leaves it out. Per app the size of the newest backup of every node there, as Proxmox lists it, and how long sending it takes at the upload speed that was given; with it the backups of guests that are no node of an app, and the total of what goes along. It is an estimate of the first copy and it copies nothing.
+         */
+        get: operations["getDrpOffsite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drp/offsite/apps/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description cluster or node */
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say whether an app goes along to the copy off-site (admin)
+         * @description Only keeps the choice: it changes nothing on a backup, a storage or a job. For an app that was left out the gaps no longer ask a copy off-site; the scenario fire or theft still shows what is lost.
+         */
+        put: operations["setDrpOffsiteApp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drp/offsite/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say how fast backups leave this site and whether guests outside the plan go along (admin)
+         * @description The upload speed is what the estimated times are worked out with; the plan does not guess one. Both fields are kept together, and nothing changes outside the plan.
+         */
+        put: operations["setDrpOffsiteSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/drp/assumptions": {
         parameters: {
             query?: never;
@@ -21028,12 +21092,14 @@ export interface components {
         DrpStorages: {
             /** @description Ordered by connection and name */
             storages: components["schemas"]["DrpStorage"][];
-            /** @description The number of apps of the plan that have nodes */
+            /** @description The number of apps of the plan that have nodes and go along to the copy off-site */
             apps: number;
             /** @description How many of them have a backup off-site of every node */
             apps_offsite: number;
             /** @description How many of them have a backup of every node that no server here can delete */
             apps_immutable: number;
+            /** @description The number of apps with nodes that an administrator left out of the copy off-site; they count in none of the three */
+            apps_left_out: number;
             /** @description The Proxmox connections whose backups were never read, or not the last time: a storage of theirs can be missing from the list */
             unread: string[];
         };
@@ -21042,6 +21108,98 @@ export interface components {
             offsite: boolean;
             /** @description No server on this site can delete or overwrite its backups, for instance because the other side fetches them itself */
             immutable: boolean;
+        };
+        /** @description A node of an app with the backup that would go along to the copy off-site */
+        DrpOffsiteNode: {
+            /** Format: uuid */
+            id: string;
+            hostname: string;
+            /** @description Whether the node has a backup that a backup server elsewhere can fetch. ok: its newest backup on a Proxmox Backup Server on this site. none: the node has no backup. files: its backups are files on a storage that is no backup server. offsite: no backup of it stands on a backup server here, and one stands off-site already. unread: the backups of its Proxmox connection were never read */
+            source: string;
+            /** @description The storage that holds that backup; empty without one */
+            storage: string;
+            /**
+             * Format: date-time
+             * @description When that backup was made; null without one
+             */
+            backup_at: string | null;
+            /**
+             * Format: int64
+             * @description The size of that backup as Proxmox lists it: for a VM that of its disks, used or not. 0 without one
+             */
+            bytes: number;
+        };
+        /** @description An app with whether it goes along to the copy off-site and how much that is */
+        DrpOffsiteApp: {
+            /** @description cluster:<id> or node:<id> */
+            key: string;
+            /** @enum {string} */
+            kind: "cluster" | "node";
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The name of a cluster in an address; empty for a node */
+            slug: string;
+            environment: string;
+            /** @enum {string} */
+            system: "" | "clusterforge" | "firewall" | "backup" | "storage";
+            tier: components["schemas"]["DrpTierKey"];
+            /** @description How much data the app may lose. 0 is no target */
+            rpo_hours: number;
+            /** @description The app goes along. Every app does until an administrator leaves it out */
+            included: boolean;
+            nodes: components["schemas"]["DrpOffsiteNode"][];
+            /**
+             * Format: int64
+             * @description The newest backup of every node on a backup server here
+             */
+            bytes: number;
+            /** @description How long sending that takes at upload_kbit, rounded up to a minute. 0 while no speed was given */
+            minutes: number;
+        };
+        /** @description The backups on a backup server here of guests that are no node of an app: guests nobody added to ClusterForge, and guests that are gone while their backups are still there */
+        DrpOffsiteOthers: {
+            /** @description How many such guests have a backup there */
+            guests: number;
+            /**
+             * Format: int64
+             * @description The newest backup of each of them
+             */
+            bytes: number;
+            /** @description How long sending that takes at upload_kbit. 0 while no speed was given */
+            minutes: number;
+            /** @description They go along to the copy off-site */
+            included: boolean;
+        };
+        DrpOffsite: {
+            /** @description The apps of the plan that have nodes, the most important first */
+            apps: components["schemas"]["DrpOffsiteApp"][];
+            others: components["schemas"]["DrpOffsiteOthers"];
+            /** @description How fast backups leave this site, in kbit/s. 0 while nobody gave a speed: every time is then 0 too */
+            upload_kbit: number;
+            /** @description The lowest speed that can be given */
+            min_upload_kbit: number;
+            /** @description The highest speed that can be given */
+            max_upload_kbit: number;
+            /** @description The number of apps that go along */
+            included: number;
+            /**
+             * Format: int64
+             * @description The total of what goes along: the apps that go along, and the guests outside the plan when they do
+             */
+            bytes: number;
+            /** @description How long sending the total takes at upload_kbit. 0 while no speed was given */
+            minutes: number;
+        };
+        DrpOffsiteAppInput: {
+            /** @description The app goes along to the copy off-site */
+            included: boolean;
+        };
+        DrpOffsiteSettingsInput: {
+            /** @description How fast backups leave this site, in kbit/s: 100 (0.1 Mbit/s) to 100000000 (100 Gbit/s). 0 is not given */
+            upload_kbit: number;
+            /** @description The backups of guests that are no node of an app go along */
+            others: boolean;
         };
         /** @description The duration the plan assumes for one kind of work nobody can time */
         DrpAssumption: {
@@ -21101,6 +21259,8 @@ export interface components {
             rto_minutes: number;
             /** @description How much data the app may lose. 0 is no target: the backups and the copy off-site are then not held against one */
             rpo_hours: number;
+            /** @description An administrator left the app out of the copy off-site: a copy that is missing is then no gap */
+            left_out: boolean;
             /** @description Empty for an app nothing is missing for */
             gaps: components["schemas"]["DrpGap"][];
         };
@@ -21113,7 +21273,7 @@ export interface components {
             rpo: number;
             /** @description The number of apps with a node no restore passed for recently */
             test: number;
-            /** @description The number of apps without a copy off-site that is recent enough and out of reach */
+            /** @description The number of apps without a copy off-site that is recent enough and out of reach; an app that was left out of the copy is not counted */
             offsite: number;
             /** @description The number of apps one Proxmox host takes too much of along */
             host: number;
@@ -43263,6 +43423,86 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getDrpOffsite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpOffsite"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setDrpOffsiteApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description cluster or node */
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrpOffsiteAppInput"];
+            };
+        };
+        responses: {
+            /** @description What goes along as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpOffsite"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    setDrpOffsiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrpOffsiteSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description What goes along as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpOffsite"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     listDrpAssumptions: {

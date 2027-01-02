@@ -505,6 +505,25 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 				drpSpan(p["minutes"], 1), drpSpan(p["previous"], 1))
 		}
 		return fmt.Sprintf("Rampenplan: aanname voor '%s' is nu %s (was %s)", str(p, "label"), drpSpan(p["minutes"], 1), drpSpan(p["previous"], 1))
+	case "drp.offsite_app_updated":
+		if included, _ := p["included"].(bool); included {
+			return fmt.Sprintf("Rampenplan: %s gaat weer mee naar de kopie buitenshuis", str(p, "name"))
+		}
+		return fmt.Sprintf("Rampenplan: %s gaat niet mee naar de kopie buitenshuis", str(p, "name"))
+	case "drp.offsite_others_updated":
+		if included, _ := p["included"].(bool); included {
+			return "Rampenplan: back-ups van gasten buiten het plan gaan weer mee naar de kopie buitenshuis"
+		}
+		return "Rampenplan: back-ups van gasten buiten het plan gaan niet mee naar de kopie buitenshuis"
+	case "drp.offsite_speed_updated":
+		now, was := drpSpeed(p["kbit"]), drpSpeed(p["previous"])
+		switch {
+		case now == "":
+			return fmt.Sprintf("Rampenplan: uploadsnelheid voor de kopie buitenshuis is niet meer opgegeven (was %s)", was)
+		case was == "":
+			return fmt.Sprintf("Rampenplan: uploadsnelheid voor de kopie buitenshuis is nu %s", now)
+		}
+		return fmt.Sprintf("Rampenplan: uploadsnelheid voor de kopie buitenshuis is nu %s (was %s)", now, was)
 	case "audit.archived":
 		return fmt.Sprintf("Logboek van %s gearchiveerd (%s regels)", str(p, "month"), num(p["rows"]))
 	case "audit.archive_changed":
@@ -2290,6 +2309,21 @@ func drpSpan(v any, unit int) string {
 		return "1 minuut"
 	}
 	return fmt.Sprintf("%d minuten", minutes)
+}
+
+// drpSpeed is an upload speed of the disaster recovery plan in words: v
+// counts kbit/s. Whole megabits read as such, so the number needs no decimal
+// sign. Empty for a speed that was not given.
+func drpSpeed(v any) string {
+	f, _ := v.(float64)
+	kbit := int(f)
+	switch {
+	case kbit <= 0:
+		return ""
+	case kbit%1000 == 0:
+		return fmt.Sprintf("%d Mbit/s", kbit/1000)
+	}
+	return fmt.Sprintf("%d kbit/s", kbit)
 }
 
 // day geeft de datum van een tijdstip uit een payload, zoals 12-10-2026.

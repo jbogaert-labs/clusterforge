@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { askConfirm } from "@/components/Confirm";
+import { Gaps } from "@/components/drp/Gaps";
 import { Scenarios } from "@/components/drp/Scenarios";
 import { Storages } from "@/components/drp/Storages";
 import { Empty, EnvBadge, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
@@ -36,8 +37,9 @@ import { tr } from "@/lib/tr";
 // and how much data it may lose (RPO). ClusterForge proposes the values and
 // says why; an administrator confirms or changes them. The second tab works
 // out the scenarios: for every kind of disaster what fails and what keeps
-// working. The third says where the backups stand: which storage is off-site
-// and which a server here cannot delete from.
+// working. The third lists the gaps: what is missing today for an app to
+// come back. The fourth says where the backups stand: which storage is
+// off-site and which a server here cannot delete from.
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : tr("common.bewaren_mislukte");
@@ -554,7 +556,8 @@ function Apps({ admin }: { admin: boolean }) {
   return <QueryState q={q}>{q.data && <Plan plan={q.data} admin={admin} />}</QueryState>;
 }
 
-type Tab = "apps" | "scenarios" | "offsite";
+const tabs = ["apps", "scenarios", "gaps", "offsite"] as const;
+type Tab = (typeof tabs)[number];
 
 export default function DisasterRecoveryPlanPage() {
   return (
@@ -565,14 +568,14 @@ export default function DisasterRecoveryPlanPage() {
 }
 
 // The tab, the scenario and the part that fails are in the address, so a
-// scenario that was worked out can be opened again or passed on.
+// scenario that was worked out can be opened again or passed on. So is the
+// kind of gap the list is narrowed to.
 function PlanPage() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const admin = useMe().data?.user.role === "admin";
-  const asked = params.get("tab");
-  const tab: Tab = asked === "scenarios" || asked === "offsite" ? asked : "apps";
+  const tab: Tab = tabs.find((t) => t === params.get("tab")) ?? "apps";
   const scenario = params.get("scenario") ?? "";
   const target = params.get("onderdeel") ?? "";
   // The scenario that was open comes back after a look at another tab.
@@ -588,8 +591,9 @@ function PlanPage() {
     if (t === tab) return;
     if (t === "scenarios") return open(kept);
     if (tab === "scenarios") setKept({ scenario, target });
-    router.replace(t === "offsite" ? `${pathname}?tab=offsite` : pathname, { scroll: false });
+    router.replace(t === "apps" ? pathname : `${pathname}?tab=${t}`, { scroll: false });
   };
+  const narrow = (kind: string) => router.replace(`${pathname}?tab=gaps${kind ? `&soort=${kind}` : ""}`, { scroll: false });
 
   return (
     <div className="space-y-6">
@@ -598,6 +602,7 @@ function PlanPage() {
         tabs={[
           { key: "apps", label: tr("p.rampenplan.tab_apps") },
           { key: "scenarios", label: tr("p.rampenplan.tab_scenarios") },
+          { key: "gaps", label: tr("p.rampenplan.tab_gaten") },
           { key: "offsite", label: tr("p.rampenplan.tab_offsite") },
         ]}
         value={tab}
@@ -605,6 +610,7 @@ function PlanPage() {
       />
       {tab === "apps" && <Apps admin={admin} />}
       {tab === "scenarios" && <Scenarios scenario={scenario} target={target} onChoose={(s, t) => open({ scenario: s, target: t })} />}
+      {tab === "gaps" && <Gaps kind={params.get("soort") ?? ""} onKind={narrow} />}
       {tab === "offsite" && <Storages admin={admin} />}
     </div>
   );

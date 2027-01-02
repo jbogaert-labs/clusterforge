@@ -38,6 +38,12 @@ export type DrpVerdict = components["schemas"]["DrpVerdict"];
 export type DrpStorage = components["schemas"]["DrpStorage"];
 export type DrpStorages = components["schemas"]["DrpStorages"];
 export type DrpStorageInput = components["schemas"]["DrpStorageInput"];
+// The gaps: per app what is missing before anything goes wrong.
+export type DrpGap = components["schemas"]["DrpGap"];
+export type DrpAppGaps = components["schemas"]["DrpAppGaps"];
+export type DrpGaps = components["schemas"]["DrpGaps"];
+export const drpGapKinds = ["rpo", "test", "offsite", "host"] as const;
+export type DrpGapKind = (typeof drpGapKinds)[number];
 
 export const drpPlugin = "rampenplan";
 export const drpPath = "/rampenplan";
@@ -46,6 +52,14 @@ const key = ["drp", "apps"];
 // A worked out scenario shows the importance and the targets of the apps, so
 // it is read again when those change.
 const outcomeKey = ["drp", "scenario"];
+// The gaps follow the targets of the apps and what was said about the
+// storages, so they are read again with the scenarios.
+const gapsKey = ["drp", "gaps"];
+
+// derived reads again what is worked out from the apps and the storages.
+function derived(qc: QueryClient) {
+  return Promise.all([qc.invalidateQueries({ queryKey: outcomeKey }), qc.invalidateQueries({ queryKey: gapsKey })]);
+}
 
 // useDrpApps reads the apps of the plan. Only while the plugin is on: off,
 // its API answers 404.
@@ -61,7 +75,7 @@ export function useDrpApps() {
 type AppRef = { kind: DrpApp["kind"]; id: string };
 
 function changed(qc: QueryClient) {
-  return Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: outcomeKey })]);
+  return Promise.all([qc.invalidateQueries({ queryKey: key }), derived(qc)]);
 }
 
 export function useSetDrpApp() {
@@ -87,7 +101,7 @@ export function useAcceptDrpProposals() {
     mutationFn: async () => unwrap(await api.POST("/drp/apps/accept")),
     onSuccess: (data) => {
       qc.setQueryData(key, data);
-      return qc.invalidateQueries({ queryKey: outcomeKey });
+      return derived(qc);
     },
   });
 }
@@ -131,7 +145,8 @@ export function useDrpStorages() {
 }
 
 // useSetDrpStorage keeps what an administrator says about a storage. The
-// scenarios that take everything count with it, so those are read again.
+// scenarios that take everything and the gaps count with it, so those are
+// read again.
 export function useSetDrpStorage() {
   const qc = useQueryClient();
   return useMutation({
@@ -139,8 +154,19 @@ export function useSetDrpStorage() {
       unwrap(await api.PUT("/drp/storages/{connection}/{storage}", { params: { path: { connection, storage } }, body })),
     onSuccess: (data) => {
       qc.setQueryData(storagesKey, data);
-      return qc.invalidateQueries({ queryKey: outcomeKey });
+      return derived(qc);
     },
+  });
+}
+
+// useDrpGaps reads what is missing per app: backups that do not meet the
+// target, no restore that passed, no copy off-site, too much on one host.
+export function useDrpGaps() {
+  const on = usePluginOn(drpPlugin);
+  return useQuery({
+    queryKey: gapsKey,
+    queryFn: async () => unwrap(await api.GET("/drp/gaps")),
+    enabled: on,
   });
 }
 

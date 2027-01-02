@@ -7386,6 +7386,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drp/gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is missing for every app of the disaster recovery plan (plugin rampenplan)
+         * @description The gaps of the plan, per app: the backups do not meet how much data the app may lose, no restore of a backup passed or not recently, there is no copy off-site, or one Proxmox host takes too much along. It is worked out from what ClusterForge already reads: the backups Proxmox lists, the backup checks, DR rehearsals and restore tests of Proxmox backups that ran, what was said about the storages, and the scenario of every host. Nothing is tested, restored or changed to find a gap.
+         */
+        get: operations["getDrpGaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/drp/storages": {
         parameters: {
             query?: never;
@@ -20974,6 +20994,64 @@ export interface components {
             offsite: boolean;
             /** @description No server on this site can delete or overwrite its backups, for instance because the other side fetches them itself */
             immutable: boolean;
+        };
+        /** @description One thing that is missing for an app */
+        DrpGap: {
+            /** @description rpo: the backups do not meet how much data the app may lose. test: no restore of a backup passed, or not recently. offsite: no copy that survives what takes the site. host: one Proxmox host takes too much along */
+            kind: string;
+            /**
+             * @description What exactly is missing. no_backup: a node has no backup that ClusterForge knows; its restore test and its copy off-site are then listed as missing too. backup_old: the newest backup is older than the app may lose. backup_rhythm: the backups usually follow each other slower than the app may lose. test_never: no restore of the node ever passed. test_failed: the last restore of the node failed. test_old: the last restore that passed is longer ago than test_days. copy_none: no backup off-site. copy_old: the newest backup off-site is older than the app may lose. copy_deletable: a server here can delete every backup of the node. host_nodes: the app is down when the host fails, although it has more than one node. host_backups: every backup of the node stands on the host it runs on. host_backup_server: the app fails together with the backup server, and every backup that is left stands on a storage of a backup server. host_own_backup: every backup of the backup server stands on a storage of a backup server, which may be itself
+             * @enum {string}
+             */
+            code: "no_backup" | "backup_old" | "backup_rhythm" | "test_never" | "test_failed" | "test_old" | "copy_none" | "copy_old" | "copy_deletable" | "host_nodes" | "host_backups" | "host_backup_server" | "host_own_backup";
+            /** @description The nodes of the app it holds for */
+            nodes: string[];
+            /** @description The Proxmox hosts it is about; empty for a gap that is not about a host */
+            hosts: string[];
+            /** @description The number the gap is about, in hours: the age of the oldest backup or restore that is meant, or the longest usual time between two backups. 0 for a gap without a number */
+            hours: number;
+        };
+        /** @description An app with what is missing for it */
+        DrpAppGaps: {
+            /** @description cluster:<id> or node:<id> */
+            key: string;
+            /** @enum {string} */
+            kind: "cluster" | "node";
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The name of a cluster in an address; empty for a node */
+            slug: string;
+            environment: string;
+            /** @enum {string} */
+            system: "" | "clusterforge" | "firewall" | "backup" | "storage";
+            tier: components["schemas"]["DrpTierKey"];
+            /** @description How long the app may be down. 0 is no target */
+            rto_minutes: number;
+            /** @description How much data the app may lose. 0 is no target: the backups and the copy off-site are then not held against one */
+            rpo_hours: number;
+            /** @description Empty for an app nothing is missing for */
+            gaps: components["schemas"]["DrpGap"][];
+        };
+        DrpGaps: {
+            /** @description The apps of the plan that have nodes, the most important first */
+            apps: components["schemas"]["DrpAppGaps"][];
+            /** @description The number of apps something is missing for */
+            with_gaps: number;
+            /** @description The number of apps whose backups do not meet how much data they may lose */
+            rpo: number;
+            /** @description The number of apps with a node no restore passed for recently */
+            test: number;
+            /** @description The number of apps without a copy off-site that is recent enough and out of reach */
+            offsite: number;
+            /** @description The number of apps one Proxmox host takes too much of along */
+            host: number;
+            /** @description After how many days a restore that passed counts as too long ago */
+            test_days: number;
+            /** @description A storage was said to be off-site or out of reach. Without one every app with a target for its data misses its copy off-site */
+            storages_marked: boolean;
+            /** @description What the list could not look at */
+            notes: string[];
         };
         /** @description A guest outside the plan that fails too */
         DrpGuestDown: components["schemas"]["DrpGuest"] & {
@@ -43039,6 +43117,27 @@ export interface operations {
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    getDrpGaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpGaps"];
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     listDrpStorages: {

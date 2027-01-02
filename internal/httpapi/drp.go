@@ -135,6 +135,20 @@ func (s *Server) GetDrpScenario(w http.ResponseWriter, r *http.Request, scenario
 	writeJSON(w, http.StatusOK, out)
 }
 
+// GetDrpGaps is for every signed-in user: it says nothing the backup
+// overview, the test runs and the tasks do not show them.
+func (s *Server) GetDrpGaps(w http.ResponseWriter, r *http.Request) {
+	if !s.drpReady(w) {
+		return
+	}
+	v, err := s.drp.Gaps(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
 // ListDrpStorages is for every signed-in user: it names the storages the
 // page Backups names too, with what was said about each.
 func (s *Server) ListDrpStorages(w http.ResponseWriter, r *http.Request) {

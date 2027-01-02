@@ -17,7 +17,8 @@ import { tr } from "@/lib/tr";
 const linkClass = "font-medium text-brand-700 hover:underline dark:text-sky-300";
 
 // Covered says how many apps have such a backup of every node, with a link
-// to the scenario that shows what it means.
+// to the scenario that shows what it means and, while an app misses one, to
+// the gaps that say which.
 function Covered({ title, count, total, text, scenario }: { title: string; count: number; total: number; text: string; scenario: string }) {
   const tone = total === 0 ? "slate" : count === total ? "green" : count === 0 ? "red" : "amber";
   return (
@@ -27,10 +28,15 @@ function Covered({ title, count, total, text, scenario }: { title: string; count
         <span>{text}</span>
         <Badge tone={tone}>{tr("p.rampenplan.bh_van", { count, total })}</Badge>
       </p>
-      <p className="mt-2 text-sm">
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
         <Link href={`${drpPath}?tab=scenarios&scenario=${scenario}`} className={linkClass}>
           {tr("p.rampenplan.bh_naar_scenario")}
         </Link>
+        {count < total && (
+          <Link href={`${drpPath}?tab=gaps&soort=offsite`} className={linkClass}>
+            {tr("p.rampenplan.bh_naar_gaten")}
+          </Link>
+        )}
       </p>
     </Card>
   );

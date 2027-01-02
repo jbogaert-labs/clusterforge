@@ -2967,6 +2967,51 @@ func (e DrpAppSystem) Valid() bool {
 	}
 }
 
+// Defines values for DrpAppGapsKind.
+const (
+	DrpAppGapsKindCluster DrpAppGapsKind = "cluster"
+	DrpAppGapsKindNode    DrpAppGapsKind = "node"
+)
+
+// Valid indicates whether the value is a known member of the DrpAppGapsKind enum.
+func (e DrpAppGapsKind) Valid() bool {
+	switch e {
+	case DrpAppGapsKindCluster:
+		return true
+	case DrpAppGapsKindNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpAppGapsSystem.
+const (
+	DrpAppGapsSystemBackup       DrpAppGapsSystem = "backup"
+	DrpAppGapsSystemClusterforge DrpAppGapsSystem = "clusterforge"
+	DrpAppGapsSystemEmpty        DrpAppGapsSystem = ""
+	DrpAppGapsSystemFirewall     DrpAppGapsSystem = "firewall"
+	DrpAppGapsSystemStorage      DrpAppGapsSystem = "storage"
+)
+
+// Valid indicates whether the value is a known member of the DrpAppGapsSystem enum.
+func (e DrpAppGapsSystem) Valid() bool {
+	switch e {
+	case DrpAppGapsSystemBackup:
+		return true
+	case DrpAppGapsSystemClusterforge:
+		return true
+	case DrpAppGapsSystemEmpty:
+		return true
+	case DrpAppGapsSystemFirewall:
+		return true
+	case DrpAppGapsSystemStorage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrpAppOutcomeAfter.
 const (
 	DrpAppOutcomeAfterDegraded DrpAppOutcomeAfter = "degraded"
@@ -3072,6 +3117,57 @@ func (e DrpAppRecoveryLoss) Valid() bool {
 	case DrpAppRecoveryLossNone:
 		return true
 	case DrpAppRecoveryLossUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpGapCode.
+const (
+	BackupOld        DrpGapCode = "backup_old"
+	BackupRhythm     DrpGapCode = "backup_rhythm"
+	CopyDeletable    DrpGapCode = "copy_deletable"
+	CopyNone         DrpGapCode = "copy_none"
+	CopyOld          DrpGapCode = "copy_old"
+	HostBackupServer DrpGapCode = "host_backup_server"
+	HostBackups      DrpGapCode = "host_backups"
+	HostNodes        DrpGapCode = "host_nodes"
+	HostOwnBackup    DrpGapCode = "host_own_backup"
+	NoBackup         DrpGapCode = "no_backup"
+	TestFailed       DrpGapCode = "test_failed"
+	TestNever        DrpGapCode = "test_never"
+	TestOld          DrpGapCode = "test_old"
+)
+
+// Valid indicates whether the value is a known member of the DrpGapCode enum.
+func (e DrpGapCode) Valid() bool {
+	switch e {
+	case BackupOld:
+		return true
+	case BackupRhythm:
+		return true
+	case CopyDeletable:
+		return true
+	case CopyNone:
+		return true
+	case CopyOld:
+		return true
+	case HostBackupServer:
+		return true
+	case HostBackups:
+		return true
+	case HostNodes:
+		return true
+	case HostOwnBackup:
+		return true
+	case NoBackup:
+		return true
+	case TestFailed:
+		return true
+	case TestNever:
+		return true
+	case TestOld:
 		return true
 	default:
 		return false
@@ -16022,6 +16118,37 @@ type DrpAppKind string
 // DrpAppSystem What the app is when it is more than an app; empty otherwise
 type DrpAppSystem string
 
+// DrpAppGaps An app with what is missing for it
+type DrpAppGaps struct {
+	Environment string `json:"environment"`
+
+	// Gaps Empty for an app nothing is missing for
+	Gaps []DrpGap           `json:"gaps"`
+	Id   openapi_types.UUID `json:"id"`
+
+	// Key cluster:<id> or node:<id>
+	Key  string         `json:"key"`
+	Kind DrpAppGapsKind `json:"kind"`
+	Name string         `json:"name"`
+
+	// RpoHours How much data the app may lose. 0 is no target: the backups and the copy off-site are then not held against one
+	RpoHours int `json:"rpo_hours"`
+
+	// RtoMinutes How long the app may be down. 0 is no target
+	RtoMinutes int `json:"rto_minutes"`
+
+	// Slug The name of a cluster in an address; empty for a node
+	Slug   string           `json:"slug"`
+	System DrpAppGapsSystem `json:"system"`
+	Tier   DrpTierKey       `json:"tier"`
+}
+
+// DrpAppGapsKind defines model for DrpAppGaps.Kind.
+type DrpAppGapsKind string
+
+// DrpAppGapsSystem defines model for DrpAppGaps.System.
+type DrpAppGapsSystem string
+
 // DrpAppInput defines model for DrpAppInput.
 type DrpAppInput struct {
 	// RpoHours 0 is no target
@@ -16142,6 +16269,57 @@ type DrpApps struct {
 
 	// Unplanned The guests in Proxmox that no app covers: without a node of ClusterForge, or with a node that is not in the plan. Templates and sandboxes are left out
 	Unplanned []DrpGuest `json:"unplanned"`
+}
+
+// DrpGap One thing that is missing for an app
+type DrpGap struct {
+	// Code What exactly is missing. no_backup: a node has no backup that ClusterForge knows; its restore test and its copy off-site are then listed as missing too. backup_old: the newest backup is older than the app may lose. backup_rhythm: the backups usually follow each other slower than the app may lose. test_never: no restore of the node ever passed. test_failed: the last restore of the node failed. test_old: the last restore that passed is longer ago than test_days. copy_none: no backup off-site. copy_old: the newest backup off-site is older than the app may lose. copy_deletable: a server here can delete every backup of the node. host_nodes: the app is down when the host fails, although it has more than one node. host_backups: every backup of the node stands on the host it runs on. host_backup_server: the app fails together with the backup server, and every backup that is left stands on a storage of a backup server. host_own_backup: every backup of the backup server stands on a storage of a backup server, which may be itself
+	Code DrpGapCode `json:"code"`
+
+	// Hosts The Proxmox hosts it is about; empty for a gap that is not about a host
+	Hosts []string `json:"hosts"`
+
+	// Hours The number the gap is about, in hours: the age of the oldest backup or restore that is meant, or the longest usual time between two backups. 0 for a gap without a number
+	Hours float32 `json:"hours"`
+
+	// Kind rpo: the backups do not meet how much data the app may lose. test: no restore of a backup passed, or not recently. offsite: no copy that survives what takes the site. host: one Proxmox host takes too much along
+	Kind string `json:"kind"`
+
+	// Nodes The nodes of the app it holds for
+	Nodes []string `json:"nodes"`
+}
+
+// DrpGapCode What exactly is missing. no_backup: a node has no backup that ClusterForge knows; its restore test and its copy off-site are then listed as missing too. backup_old: the newest backup is older than the app may lose. backup_rhythm: the backups usually follow each other slower than the app may lose. test_never: no restore of the node ever passed. test_failed: the last restore of the node failed. test_old: the last restore that passed is longer ago than test_days. copy_none: no backup off-site. copy_old: the newest backup off-site is older than the app may lose. copy_deletable: a server here can delete every backup of the node. host_nodes: the app is down when the host fails, although it has more than one node. host_backups: every backup of the node stands on the host it runs on. host_backup_server: the app fails together with the backup server, and every backup that is left stands on a storage of a backup server. host_own_backup: every backup of the backup server stands on a storage of a backup server, which may be itself
+type DrpGapCode string
+
+// DrpGaps defines model for DrpGaps.
+type DrpGaps struct {
+	// Apps The apps of the plan that have nodes, the most important first
+	Apps []DrpAppGaps `json:"apps"`
+
+	// Host The number of apps one Proxmox host takes too much of along
+	Host int `json:"host"`
+
+	// Notes What the list could not look at
+	Notes []string `json:"notes"`
+
+	// Offsite The number of apps without a copy off-site that is recent enough and out of reach
+	Offsite int `json:"offsite"`
+
+	// Rpo The number of apps whose backups do not meet how much data they may lose
+	Rpo int `json:"rpo"`
+
+	// StoragesMarked A storage was said to be off-site or out of reach. Without one every app with a target for its data misses its copy off-site
+	StoragesMarked bool `json:"storages_marked"`
+
+	// Test The number of apps with a node no restore passed for recently
+	Test int `json:"test"`
+
+	// TestDays After how many days a restore that passed counts as too long ago
+	TestDays int `json:"test_days"`
+
+	// WithGaps The number of apps something is missing for
+	WithGaps int `json:"with_gaps"`
 }
 
 // DrpGuest A VM or container in Proxmox that is not in the plan
@@ -31251,6 +31429,9 @@ type ServerInterface interface {
 	// SetDrpApp Choose the importance and the targets of an app (admin)
 	// (PUT /drp/apps/{kind}/{id})
 	SetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID)
+	// GetDrpGaps What is missing for every app of the disaster recovery plan (plugin rampenplan)
+	// (GET /drp/gaps)
+	GetDrpGaps(w http.ResponseWriter, r *http.Request)
 	// ListDrpScenarios The disaster scenarios of the plan, each with the parts that can fail in it (plugin rampenplan)
 	// (GET /drp/scenarios)
 	ListDrpScenarios(w http.ResponseWriter, r *http.Request)
@@ -35052,6 +35233,12 @@ func (_ Unimplemented) ResetDrpApp(w http.ResponseWriter, r *http.Request, kind 
 // SetDrpApp Choose the importance and the targets of an app (admin)
 // (PUT /drp/apps/{kind}/{id})
 func (_ Unimplemented) SetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDrpGaps What is missing for every app of the disaster recovery plan (plugin rampenplan)
+// (GET /drp/gaps)
+func (_ Unimplemented) GetDrpGaps(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -47199,6 +47386,20 @@ func (siw *ServerInterfaceWrapper) SetDrpApp(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetDrpApp(w, r, kind, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDrpGaps operation middleware
+func (siw *ServerInterfaceWrapper) GetDrpGaps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDrpGaps(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -63181,6 +63382,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/drp/scenarios/{scenario}", wrapper.GetDrpScenario)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/drp/gaps", wrapper.GetDrpGaps)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/drp/storages", wrapper.ListDrpStorages)

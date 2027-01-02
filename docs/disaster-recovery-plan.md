@@ -4,7 +4,7 @@ A disaster recovery plan (DRP) answers three questions before anything goes wron
 
 The plugin *Disaster recovery plan (DRP)* puts a plan on top of that. It is experimental and off until you turn it on under *Settings → Plugins*.
 
-The plan starts with the apps: how important each one is, how long it may be down and how much data it may lose. Everything else in a plan is measured against those three values, so they come first. On top of that come the scenarios: for every kind of disaster which apps fail and which keep working, the steps that bring them back in order, how long those take and how much data is gone. For the disasters that take everything the plan also needs to know where the backups stand, and you tell it that.
+The plan starts with the apps: how important each one is, how long it may be down and how much data it may lose. Everything else in a plan is measured against those three values, so they come first. On top of that come the scenarios: for every kind of disaster which apps fail and which keep working, the steps that bring them back in order, how long those take and how much data is gone. For the disasters that take everything the plan also needs to know where the backups stand, and you tell it that. Last come the gaps: what is missing today for an app to come back the way the plan says.
 
 ## Apps
 
@@ -207,7 +207,7 @@ After ransomware the loss counts from the newest backup that is left. If the inf
 - **How long a restore takes that nobody timed.** The plan makes no estimate from the size of a backup. Run a backup check on the node and the plan has a number.
 - **How a real restore differs from the sandbox.** The measured time is the restore and the boot of one node. Catching up with a cluster, or loading a large database, comes on top.
 - **Whether there is room.** The plan counts on room on another host or storage to restore to.
-- **Whether the backup server holds its own backup.** When the backup server fails itself, the plan warns that backups on it cannot be restored until it is back.
+- **Which backup server a storage belongs to.** Proxmox says that a storage is one of a backup server, not of which one. When the backup server fails itself, the plan warns that backups on such a storage cannot be restored until it is back, and the gaps name the apps that fail together with it. With more than one backup server that can be about the other one.
 
 ## Where the backups stand
 
@@ -222,11 +222,33 @@ The two are separate answers. A storage elsewhere that the hosts here write thei
 
 Until you say otherwise a storage counts as standing here and within reach. A plan in which nothing is ticked therefore says that a fire takes every backup, and that it cannot say what is left after ransomware.
 
-Above the list the tab counts, for each of the two, the apps that have such a backup of every node. A link opens the scenario, which shows what it means for the other apps.
+Above the list the tab counts, for each of the two, the apps that have such a backup of every node. A link opens the scenario, which shows what it means for the other apps. While an app misses one, a second link opens the gaps, which say which app and which node.
 
 What you tick is only kept by the plan. It changes nothing on the storage, its backups or its jobs, and ClusterForge cannot check it: the plan is as true as what is said here. Every signed-in user can read the tab, only an administrator ticks, and every change is a line in the event log.
 
 The list comes from the backups ClusterForge reads from Proxmox, the same as *Backups* shows. A copy on a backup server elsewhere that Proxmox does not list is not in it. Add that datastore to Proxmox as a storage, with a key that can only read, and it appears here. A storage that was ticked and holds no backup any more stays in the list until the ticks are taken off.
+
+## The gaps
+
+A scenario says what a disaster does. A gap says what is missing today, so you can fix it before anything goes wrong. The tab *Gaps* of the page lists per app what is missing, the most important app first, and counts the apps per kind of gap. Pressing a counter narrows the list to that kind.
+
+There are four kinds:
+
+- **Backups miss the RPO.** ClusterForge knows no backup of a node, its newest backup is older than the app may lose, or there is usually more time between two backups than the app may lose. That last one is the rhythm of the backups: the middle one of the times between the newest backups of the node, so one extra backup by hand or one night that was missed does not count. With a rhythm that is too slow the target is missed before every next backup, also right after a backup ran.
+- **No restore test that passed.** Nobody proved in the last 90 days that a backup of the node can be put back. A proof is a backup check of the node, a DR rehearsal that put the node back, or a restore test of one of its backups under *Backups → Proxmox*, each with a good result. A test that failed after the last one that passed is a gap until a later one passes. A test that broke off, was skipped or was cancelled proves nothing either way. A restore test under *Backups → Proxmox* only says whether it succeeded, so one that failed counts as failed, whatever the reason.
+- **No copy off-site.** No backup of the node stands on a storage that is ticked as off-site, the newest one there is older than the app may lose, or there is a copy but a server here can delete every backup of the node. This follows what is ticked on the tab *Off-site*. While nothing is ticked there, the tab *Gaps* says so. The copy is judged by its age today: a copy that comes once a week is a gap on the days it is older than the app may lose, and not on the day it was made.
+- **Everything on one host.** ClusterForge works out the scenario *Proxmox host broken* for every host and looks at what goes along: an app that is down although it has more than one node, a node whose every backup stands on the host it runs on, and an app that fails together with the backup server while every backup that is left stands on a storage of a backup server. For the backup server itself it is a gap when every backup of it stands on a storage of a backup server: if that is itself, there is nothing to put it back from.
+
+Every gap names the nodes it holds for and, where it matters, the hosts. A number in a gap is that of the worst of those nodes.
+
+A few rules decide what is a gap and what is not:
+
+- A node without a backup also misses its restore test and its copy off-site. A first backup solves neither, so all three are listed.
+- An app without a target for its data has nothing its backups can miss: it gets no gap for its backups or for its copy off-site. When it has backups, whether they can be put back still counts.
+- An app with one node is down with its host whatever you do, so that is not a gap. Neither is what Proxmox HA restarts elsewhere, or an app that only waits for another app.
+- A node whose backups could not be read is left out of the first three kinds. Without the infrastructure the fourth kind is left out. The tab says both.
+
+Under the list the tab says per kind what to do about it, with a link to where you do it. The tab itself tests nothing and changes nothing. It is worked out from the backups Proxmox lists, the tests that already ran, what is ticked about the storages and the scenario of every host. Every signed-in user can read it.
 
 ## What the plan does not do
 
@@ -249,6 +271,7 @@ Under `/api/v1`, with the plugin on:
 | `GET /drp/scenarios` | The nine scenarios, each with the parts that can fail in it. For every signed-in user |
 | `GET /drp/storages` | The storages that hold backups, per Proxmox connection, with what was said about each (`offsite`, `immutable`), the number of backups and nodes, and how many apps have a backup off-site, or one that cannot be deleted from here, of every node. For every signed-in user |
 | `PUT /drp/storages/{connection}/{storage}` | Says whether a storage is off-site and whether a server here can delete from it (administrators): `offsite` and `immutable`, both required. `connection` is the id of the Proxmox connection, `storage` the name of the storage in Proxmox. Answers 404 for a storage that is not in the list. It changes nothing on the storage |
+| `GET /drp/gaps` | What is missing per app: every gap with its kind (`rpo`, `test`, `offsite` or `host`), what exactly is missing (`code`), the nodes and the hosts it holds for and the number it is about, in hours. Also the number of apps per kind, after how many days a restore test no longer counts, whether a storage was ticked, and what the list could not look at. It changes nothing. For every signed-in user |
 | `GET /drp/scenarios/{scenario}` | Works a scenario out: what happens to every app, the VMs and containers outside the plan that fail too, what else is lost and what happens to ClusterForge itself. Also the recovery: the steps in order with their duration and the backup each node comes back from, and for every app that is hit when it is back and how much data is gone, against its targets. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` or `self`; the first five ask `?target=` with the key of a part from the list. Answers 404 for a part that is no longer there and 503 when the infrastructure could not be read. It changes nothing. For every signed-in user |
 
 ## In the event log

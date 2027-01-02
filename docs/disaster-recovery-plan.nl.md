@@ -4,7 +4,7 @@ Een rampenplan (DRP, disaster recovery plan) beantwoordt drie vragen voordat er 
 
 De plugin *Rampenplan (DRP)* zet daar een plan bovenop. Hij is experimenteel en staat uit tot je hem aanzet onder *Instellingen → Plugins*.
 
-Het plan begint bij de apps: hoe belangrijk elke app is, hoe lang ze plat mag liggen en hoeveel data ze mag verliezen. Al het andere in een plan wordt aan die drie waarden afgemeten, dus die komen eerst. Daarbovenop komen de scenario's: voor elke soort ramp welke apps uitvallen en welke blijven werken, de stappen die ze in volgorde terugbrengen, hoe lang die duren en hoeveel data er weg is. Voor de rampen die alles meenemen, moet het plan ook weten waar de back-ups staan, en dat zeg jij.
+Het plan begint bij de apps: hoe belangrijk elke app is, hoe lang ze plat mag liggen en hoeveel data ze mag verliezen. Al het andere in een plan wordt aan die drie waarden afgemeten, dus die komen eerst. Daarbovenop komen de scenario's: voor elke soort ramp welke apps uitvallen en welke blijven werken, de stappen die ze in volgorde terugbrengen, hoe lang die duren en hoeveel data er weg is. Voor de rampen die alles meenemen, moet het plan ook weten waar de back-ups staan, en dat zeg jij. Als laatste komen de gaten: wat er vandaag ontbreekt om een app te laten terugkomen zoals het plan zegt.
 
 ## Apps
 
@@ -207,7 +207,7 @@ Na ransomware telt het verlies vanaf de nieuwste back-up die overblijft. Begon d
 - **Hoe lang terugzetten duurt als niemand het mat.** Het plan schat niets uit de grootte van een back-up. Laat een back-upcontrole op de node lopen en het plan heeft een getal.
 - **Hoe echt terugzetten verschilt van de sandbox.** De gemeten tijd is het terugzetten en het opstarten van één node. Bijbenen met een cluster, of een grote database inladen, komt daarbovenop.
 - **Of er plaats is.** Het plan rekent erop dat er op een andere host of opslag plaats is om terug te zetten.
-- **Of de back-upserver zijn eigen back-up bewaart.** Valt de back-upserver zelf uit, dan waarschuwt het plan dat back-ups die op hem staan niet terug te zetten zijn tot hij terug is.
+- **Bij welke back-upserver een opslag hoort.** Proxmox zegt dat een opslag van een back-upserver is, niet van welke. Valt de back-upserver zelf uit, dan waarschuwt het plan dat back-ups op zo'n opslag niet terug te zetten zijn tot hij terug is, en de gaten noemen de apps die samen met hem uitvallen. Met meer dan één back-upserver kan dat over de andere gaan.
 
 ## Waar de back-ups staan
 
@@ -222,11 +222,33 @@ Het zijn twee aparte antwoorden. Een opslag elders waar de hosts hier hun back-u
 
 Tot je iets anders zegt, telt een opslag als hier en binnen bereik. Een plan waarin niets aangevinkt is, zegt dus dat een brand elke back-up meeneemt, en dat het niet kan zeggen wat er na ransomware overblijft.
 
-Boven de lijst telt het tabblad, voor elk van de twee, de apps die van elke node zo'n back-up hebben. Een link opent het scenario, dat toont wat het voor de andere apps betekent.
+Boven de lijst telt het tabblad, voor elk van de twee, de apps die van elke node zo'n back-up hebben. Een link opent het scenario, dat toont wat het voor de andere apps betekent. Zolang een app er een mist, opent een tweede link de gaten, die zeggen welke app en welke node.
 
 Wat je aanvinkt, bewaart alleen het plan. Het wijzigt niets aan de opslag, haar back-ups of haar jobs, en ClusterForge kan het niet nakijken: het plan is zo waar als wat hier gezegd is. Elke aangemelde gebruiker kan het tabblad lezen, alleen een beheerder vinkt aan, en elke wijziging is een regel in het logboek.
 
 De lijst komt uit de back-ups die ClusterForge uit Proxmox leest, dezelfde als *Back-ups* toont. Een kopie op een back-upserver elders die Proxmox niet toont, staat er niet in. Voeg die datastore aan Proxmox toe als opslag, met een sleutel die alleen kan lezen, en ze verschijnt hier. Een opslag die aangevinkt was en geen back-up meer bevat, blijft in de lijst tot de vinkjes weg zijn.
+
+## De gaten
+
+Een scenario zegt wat een ramp doet. Een gat zegt wat er vandaag ontbreekt, zodat je het kunt oplossen voordat er iets misgaat. Het tabblad *Gaten* van de pagina toont per app wat er ontbreekt, de belangrijkste app eerst, en telt de apps per soort gat. Een klik op een teller beperkt de lijst tot die soort.
+
+Er zijn vier soorten:
+
+- **Back-ups halen de RPO niet.** ClusterForge kent geen back-up van een node, zijn nieuwste back-up is ouder dan de app mag verliezen, of er zit tussen twee back-ups gewoonlijk meer tijd dan de app mag verliezen. Dat laatste is het ritme van de back-ups: de middelste van de tijden tussen de nieuwste back-ups van de node, zodat één extra back-up met de hand of één gemiste nacht niet meetelt. Met een ritme dat te traag is, wordt het doel vóór elke volgende back-up gemist, ook vlak nadat er een back-up liep.
+- **Geen geslaagde hersteltest.** Niemand bewees de laatste 90 dagen dat een back-up van de node terug te zetten is. Een bewijs is een back-upcontrole van de node, een DR-repetitie die de node terugzette, of een terugzettest van een van zijn back-ups onder *Back-ups → Proxmox*, telkens met een goede uitkomst. Een test die mislukte na de laatste die slaagde, is een gat tot een latere slaagt. Een test die afbrak, overgeslagen werd of geannuleerd werd, bewijst niets, in geen van beide richtingen. Een terugzettest onder *Back-ups → Proxmox* zegt alleen of hij lukte, dus een mislukte telt als mislukt, wat de reden ook was.
+- **Geen kopie buitenshuis.** Er staat geen back-up van de node op een opslag die als buitenshuis aangevinkt is, de nieuwste daar is ouder dan de app mag verliezen, of er is een kopie maar een server hier kan elke back-up van de node wissen. Dit volgt wat op het tabblad *Buitenshuis* aangevinkt staat. Zolang daar niets aangevinkt is, zegt het tabblad *Gaten* dat. De kopie wordt beoordeeld op haar leeftijd van vandaag: een kopie die één keer per week komt, is een gat op de dagen dat ze ouder is dan de app mag verliezen, en niet op de dag dat ze gemaakt is.
+- **Alles op één host.** ClusterForge rekent voor elke host het scenario *Proxmox-host stuk* uit en kijkt wat meegaat: een app die platligt hoewel ze meer dan één node heeft, een node waarvan elke back-up op de host staat waarop hij draait, en een app die samen met de back-upserver uitvalt terwijl elke back-up die overblijft op een opslag van een back-upserver staat. Voor de back-upserver zelf is het een gat als elke back-up ervan op een opslag van een back-upserver staat: is dat hijzelf, dan is er niets om hem uit terug te zetten.
+
+Elk gat noemt de nodes waarvoor het geldt en, waar het ertoe doet, de hosts. Een getal in een gat is dat van de slechtste van die nodes.
+
+Een paar regels bepalen wat een gat is en wat niet:
+
+- Een node zonder back-up mist ook zijn hersteltest en zijn kopie buitenshuis. Een eerste back-up lost geen van beide op, dus alle drie staan in de lijst.
+- Een app zonder doel voor haar data heeft niets wat haar back-ups kunnen missen: ze krijgt geen gat voor haar back-ups of voor haar kopie buitenshuis. Heeft ze back-ups, dan telt nog wel of die terug te zetten zijn.
+- Een app met één node ligt plat met haar host, wat je ook doet, dus dat is geen gat. Dat geldt ook voor wat Proxmox HA elders herstart, en voor een app die alleen op een andere app wacht.
+- Een node waarvan de back-ups niet te lezen waren, blijft buiten de eerste drie soorten. Zonder de infrastructuur blijft de vierde soort weg. Het tabblad zegt beide.
+
+Onder de lijst zegt het tabblad per soort wat je eraan doet, met een link naar waar je dat doet. Het tabblad zelf test niets en wijzigt niets. Het is uitgerekend uit de back-ups die Proxmox toont, de tests die al liepen, wat over de opslag aangevinkt is en het scenario van elke host. Elke aangemelde gebruiker kan het lezen.
 
 ## Wat het plan niet doet
 
@@ -249,6 +271,7 @@ Onder `/api/v1`, met de plugin aan:
 | `GET /drp/scenarios` | De negen scenario's, elk met de onderdelen die erin kunnen uitvallen. Voor elke aangemelde gebruiker |
 | `GET /drp/storages` | De opslag met back-ups, per Proxmox-koppeling, met wat over elke opslag gezegd is (`offsite`, `immutable`), het aantal back-ups en nodes, en hoeveel apps van elke node een back-up buitenshuis hebben, of een die van hieruit niet te wissen is. Voor elke aangemelde gebruiker |
 | `PUT /drp/storages/{connection}/{storage}` | Zegt of een opslag buitenshuis staat en of een server hier erop kan wissen (beheerders): `offsite` en `immutable`, allebei verplicht. `connection` is het id van de Proxmox-koppeling, `storage` de naam van de opslag in Proxmox. Antwoordt 404 voor een opslag die niet in de lijst staat. Het wijzigt niets aan de opslag |
+| `GET /drp/gaps` | Wat er per app ontbreekt: elk gat met zijn soort (`rpo`, `test`, `offsite` of `host`), wat er precies ontbreekt (`code`), de nodes en de hosts waarvoor het geldt en het getal waar het over gaat, in uren. Ook het aantal apps per soort, na hoeveel dagen een hersteltest niet meer telt, of er een opslag aangevinkt is, en wat de lijst niet kon bekijken. Het wijzigt niets. Voor elke aangemelde gebruiker |
 | `GET /drp/scenarios/{scenario}` | Rekent een scenario uit: wat er met elke app gebeurt, de VM's en containers buiten het plan die mee uitvallen, wat je verder kwijt bent en wat er met ClusterForge zelf gebeurt. Ook het herstel: de stappen in volgorde met hun duur en de back-up waaruit elke node terugkomt, en voor elke geraakte app wanneer ze terug is en hoeveel data er weg is, tegenover haar doelen. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` of `self`; de eerste vijf vragen `?target=` met de sleutel van een onderdeel uit de lijst. Antwoordt 404 voor een onderdeel dat er niet meer is en 503 als de infrastructuur niet te lezen was. Het wijzigt niets. Voor elke aangemelde gebruiker |
 
 ## In het logboek

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { splitSpan, type SpanUnit } from "@/lib/drpSpan";
@@ -15,11 +15,24 @@ export type DrpTier = components["schemas"]["DrpTier"];
 export type DrpTierKey = components["schemas"]["DrpTierKey"];
 export type DrpAppInput = components["schemas"]["DrpAppInput"];
 export type DrpGuest = components["schemas"]["DrpGuest"];
+// The scenarios: for every kind of disaster which apps fail and which keep
+// working.
+export type DrpScenarioKey = components["schemas"]["DrpScenarioKey"];
+export type DrpScenario = components["schemas"]["DrpScenario"];
+export type DrpScenarios = components["schemas"]["DrpScenarios"];
+export type DrpTarget = components["schemas"]["DrpTarget"];
+export type DrpState = components["schemas"]["DrpState"];
+export type DrpAppOutcome = components["schemas"]["DrpAppOutcome"];
+export type DrpGuestDown = components["schemas"]["DrpGuestDown"];
+export type DrpOutcome = components["schemas"]["DrpOutcome"];
 
 export const drpPlugin = "rampenplan";
 export const drpPath = "/rampenplan";
 
 const key = ["drp", "apps"];
+// A worked out scenario shows the importance and the targets of the apps, so
+// it is read again when those change.
+const outcomeKey = ["drp", "scenario"];
 
 // useDrpApps reads the apps of the plan. Only while the plugin is on: off,
 // its API answers 404.
@@ -34,12 +47,16 @@ export function useDrpApps() {
 
 type AppRef = { kind: DrpApp["kind"]; id: string };
 
+function changed(qc: QueryClient) {
+  return Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: outcomeKey })]);
+}
+
 export function useSetDrpApp() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ kind, id, body }: AppRef & { body: DrpAppInput }) =>
       unwrap(await api.PUT("/drp/apps/{kind}/{id}", { params: { path: { kind, id } }, body })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+    onSuccess: () => changed(qc),
   });
 }
 
@@ -47,7 +64,7 @@ export function useResetDrpApp() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ kind, id }: AppRef) => unwrap(await api.DELETE("/drp/apps/{kind}/{id}", { params: { path: { kind, id } } })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+    onSuccess: () => changed(qc),
   });
 }
 
@@ -55,7 +72,35 @@ export function useAcceptDrpProposals() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () => unwrap(await api.POST("/drp/apps/accept")),
-    onSuccess: (data) => qc.setQueryData(key, data),
+    onSuccess: (data) => {
+      qc.setQueryData(key, data);
+      return qc.invalidateQueries({ queryKey: outcomeKey });
+    },
+  });
+}
+
+// useDrpScenarios reads the scenarios, each with the parts that can fail in
+// it.
+export function useDrpScenarios() {
+  const on = usePluginOn(drpPlugin);
+  return useQuery({
+    queryKey: ["drp", "scenarios"],
+    queryFn: async () => unwrap(await api.GET("/drp/scenarios")),
+    enabled: on,
+  });
+}
+
+// useDrpScenario works a scenario out: what happens to every app when target
+// fails. It is a question, not a change. target is empty for a scenario that
+// asks none; ask is false while there is nothing to work out yet.
+export function useDrpScenario(scenario: DrpScenarioKey, target: string, ask: boolean) {
+  const on = usePluginOn(drpPlugin);
+  return useQuery({
+    queryKey: [...outcomeKey, scenario, target],
+    queryFn: async () =>
+      unwrap(await api.GET("/drp/scenarios/{scenario}", { params: { path: { scenario }, query: target ? { target } : {} } })),
+    enabled: on && ask,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -71,6 +116,23 @@ export function tierLabel(tier: DrpTierKey): string {
 }
 
 export const tierTone = (tier: DrpTierKey) => (tier === "critical" ? "red" : tier === "important" ? "amber" : "slate");
+
+// systemLabel names what an app is for the infrastructure; empty for an
+// ordinary app.
+export function systemLabel(system: DrpApp["system"]): string {
+  switch (system) {
+    case "clusterforge":
+      return tr("p.rampenplan.systeem_clusterforge");
+    case "firewall":
+      return tr("p.rampenplan.systeem_firewall");
+    case "backup":
+      return tr("p.rampenplan.systeem_backup");
+    case "storage":
+      return tr("p.rampenplan.systeem_storage");
+    default:
+      return "";
+  }
+}
 
 export function unitLabel(unit: SpanUnit): string {
   switch (unit) {

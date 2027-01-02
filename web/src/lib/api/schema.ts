@@ -7340,6 +7340,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drp/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The disaster scenarios of the plan, each with the parts that can fail in it (plugin rampenplan)
+         * @description Nine scenarios, from one node to the whole site. Five of them ask which part fails: a node, a Proxmox host, a storage, the data of an app, or the network (all of it, the firewall, or a bridge on one host). Only parts that can be worked out are offered.
+         */
+        get: operations["listDrpScenarios"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drp/scenarios/{scenario}": {
+        parameters: {
+            query?: {
+                /** @description The key of the part that fails */
+                target?: string;
+            };
+            header?: never;
+            path: {
+                /** @description node, host, storage, database, network, power, ransomware, site or self */
+                scenario: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What fails and what keeps working in a disaster scenario (plugin rampenplan)
+         * @description Works the scenario out for how things are built, as if everything is healthy now: for every app of the plan whether it is down, works with less or keeps working, with the nodes and services that fail and whether it comes back by itself. Reads only: it starts nothing and touches no backup. Answers 503 when the infrastructure could not be read and the scenario needs it.
+         */
+        get: operations["getDrpScenario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/test-runs": {
         parameters: {
             query?: never;
@@ -20624,6 +20670,119 @@ export interface components {
             rto_minutes: number;
             /** @description 0 is no target */
             rpo_hours: number;
+        };
+        /** @enum {string} */
+        DrpScenarioKey: "node" | "host" | "storage" | "database" | "network" | "power" | "ransomware" | "site" | "self";
+        /**
+         * @description down: does not work; degraded: works with less; working: keeps working
+         * @enum {string}
+         */
+        DrpState: "down" | "degraded" | "working";
+        /** @description A part that can fail in a scenario */
+        DrpTarget: {
+            key: string;
+            /**
+             * @description database is an app with a database ClusterForge knows, app any other app; network is the whole network
+             * @enum {string}
+             */
+            kind: "node" | "host" | "storage" | "database" | "app" | "network" | "firewall" | "bridge";
+            /** @description Empty for the whole network */
+            name: string;
+            /** @description The Proxmox host of a bridge or of a storage that is not shared; empty otherwise */
+            host: string;
+            /** @description What the part belongs to: the app of a node, the Proxmox connection of a host, a storage or a bridge */
+            group: string;
+        };
+        DrpScenario: {
+            key: components["schemas"]["DrpScenarioKey"];
+            /** @description Whether the scenario asks which part fails */
+            needs_target: boolean;
+            targets: components["schemas"]["DrpTarget"][];
+        };
+        DrpScenarios: {
+            /** @description From one node to everything, and ClusterForge itself last */
+            scenarios: components["schemas"]["DrpScenario"][];
+            /** @description Why there is less to choose than expected */
+            notes: string[];
+        };
+        /** @description A node of an app that fails */
+        DrpNodeDown: {
+            hostname: string;
+            /** @description Why it fails; empty for a node that is what fails in the scenario */
+            reason: string;
+            /** @description The host Proxmox HA starts its VM on; empty when it stays down */
+            restart_host: string;
+        };
+        /** @description A service of an app that stops or runs with less */
+        DrpServiceHit: {
+            name: string;
+            /** @enum {string} */
+            state: "down" | "degraded";
+            reason: string;
+        };
+        /** @description What happens to an app in a scenario */
+        DrpAppOutcome: {
+            /** @description cluster:<id> or node:<id> */
+            key: string;
+            /** @enum {string} */
+            kind: "cluster" | "node";
+            /** Format: uuid */
+            id: string;
+            name: string;
+            environment: string;
+            /** @enum {string} */
+            system: "" | "clusterforge" | "firewall" | "backup" | "storage";
+            tier: components["schemas"]["DrpTierKey"];
+            /** @description How long the app may be down. 0 is no target */
+            rto_minutes: number;
+            /** @description How much data the app may lose. 0 is no target */
+            rpo_hours: number;
+            state: components["schemas"]["DrpState"];
+            /**
+             * @description How the app gets better by itself. ha: Proxmox HA starts guests on another host; follows: the app waits for what it needs. Empty when someone has to recover it, and for an app that keeps working
+             * @enum {string}
+             */
+            returns: "" | "ha" | "follows";
+            /**
+             * @description The state the app gets to by itself: once Proxmox HA restarted what it can (returns ha), or once what the app needs is back (returns follows). degraded with follows says that a part of the app itself is broken too. Empty without returns
+             * @enum {string}
+             */
+            after: "" | "degraded" | "working";
+            /** @description What the nodes and services do not say: the scenario itself, or why a cluster stops while some of its nodes still run */
+            reason: string;
+            /** @description How many nodes the app has */
+            nodes: number;
+            nodes_down: components["schemas"]["DrpNodeDown"][];
+            /** @description The services of the app that are hit */
+            services: components["schemas"]["DrpServiceHit"][];
+        };
+        /** @description A guest outside the plan that fails too */
+        DrpGuestDown: components["schemas"]["DrpGuest"] & {
+            reason: string;
+            /** @description The host Proxmox HA starts it on; empty when it stays down */
+            restart_host: string;
+        };
+        /** @description A scenario worked out */
+        DrpOutcome: {
+            scenario: components["schemas"]["DrpScenarioKey"];
+            /** @description The part that fails; null for a scenario that asks none */
+            target: components["schemas"]["DrpTarget"] | null;
+            /** @description Every app of the plan: what is down first, then what works with less, then what keeps working. Within those an app with something broken itself comes before one that only waits for what it needs (returns follows, after working), and the most important first */
+            apps: components["schemas"]["DrpAppOutcome"][];
+            down: number;
+            degraded: number;
+            working: number;
+            /** @description The running guests outside the plan that fail too */
+            guests: components["schemas"]["DrpGuestDown"][];
+            /**
+             * @description What happens to ClusterForge itself; empty when the plan does not know where it runs
+             * @enum {string}
+             */
+            self: "" | "down" | "degraded" | "working";
+            /** @description What is gone besides the apps that are down */
+            lost: string[];
+            /** @description What makes the outcome uncertain */
+            notes: string[];
         };
         /** @enum {string} */
         DisasterKind: "host_down" | "service_down" | "vip_loss" | "sequence" | "dr_rehearsal";
@@ -42609,6 +42768,57 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    listDrpScenarios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpScenarios"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    getDrpScenario: {
+        parameters: {
+            query?: {
+                /** @description The key of the part that fails */
+                target?: string;
+            };
+            header?: never;
+            path: {
+                /** @description node, host, storage, database, network, power, ransomware, site or self */
+                scenario: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpOutcome"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listTestRuns: {

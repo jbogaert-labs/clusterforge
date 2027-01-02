@@ -8493,6 +8493,43 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /drp/scenarios:
+    get:
+      operationId: listDrpScenarios
+      summary: The disaster scenarios of the plan, each with the parts that can fail in it (plugin rampenplan)
+      description: >-
+        Nine scenarios, from one node to the whole site. Five of them ask which part fails: a node, a Proxmox
+        host, a storage, the data of an app, or the network (all of it, the firewall, or a bridge on one host).
+        Only parts that can be worked out are offered.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpScenarios" }
+        "401": { $ref: "#/components/responses/Error" }
+  /drp/scenarios/{scenario}:
+    parameters:
+      - { name: scenario, in: path, required: true, schema: { type: string }, description: "node, host, storage, database, network, power, ransomware, site or self" }
+      - { name: target, in: query, required: false, schema: { type: string, maxLength: 200 }, description: The key of the part that fails, from the list of scenarios. Ignored by a scenario that asks none }
+    get:
+      operationId: getDrpScenario
+      summary: What fails and what keeps working in a disaster scenario (plugin rampenplan)
+      description: >-
+        Works the scenario out for how things are built, as if everything is healthy now: for every app of
+        the plan whether it is down, works with less or keeps working, with the nodes and services that fail
+        and whether it comes back by itself. Reads only: it starts nothing and touches no backup. Answers 503
+        when the infrastructure could not be read and the scenario needs it.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpOutcome" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /test-runs:
     get:
       operationId: listTestRuns
@@ -22251,6 +22288,135 @@ components:
         tier: { $ref: "#/components/schemas/DrpTierKey" }
         rto_minutes: { type: integer, minimum: 0, maximum: 10080, description: 0 is no target }
         rpo_hours: { type: integer, minimum: 0, maximum: 8760, description: 0 is no target }
+    DrpScenarioKey: { type: string, enum: [node, host, storage, database, network, power, ransomware, site, self] }
+    DrpState:
+      type: string
+      enum: [down, degraded, working]
+      description: "down: does not work; degraded: works with less; working: keeps working"
+    DrpTarget:
+      type: object
+      description: A part that can fail in a scenario
+      required: [key, kind, name, host, group]
+      properties:
+        key: { type: string }
+        kind:
+          type: string
+          enum: [node, host, storage, database, app, network, firewall, bridge]
+          description: "database is an app with a database ClusterForge knows, app any other app; network is the whole network"
+        name: { type: string, description: Empty for the whole network }
+        host: { type: string, description: The Proxmox host of a bridge or of a storage that is not shared; empty otherwise }
+        group: { type: string, description: "What the part belongs to: the app of a node, the Proxmox connection of a host, a storage or a bridge" }
+    DrpScenario:
+      type: object
+      required: [key, needs_target, targets]
+      properties:
+        key: { $ref: "#/components/schemas/DrpScenarioKey" }
+        needs_target: { type: boolean, description: Whether the scenario asks which part fails }
+        targets:
+          type: array
+          items: { $ref: "#/components/schemas/DrpTarget" }
+    DrpScenarios:
+      type: object
+      required: [scenarios, notes]
+      properties:
+        scenarios:
+          type: array
+          description: From one node to everything, and ClusterForge itself last
+          items: { $ref: "#/components/schemas/DrpScenario" }
+        notes:
+          type: array
+          description: Why there is less to choose than expected
+          items: { type: string }
+    DrpNodeDown:
+      type: object
+      description: A node of an app that fails
+      required: [hostname, reason, restart_host]
+      properties:
+        hostname: { type: string }
+        reason: { type: string, description: Why it fails; empty for a node that is what fails in the scenario }
+        restart_host: { type: string, description: The host Proxmox HA starts its VM on; empty when it stays down }
+    DrpServiceHit:
+      type: object
+      description: A service of an app that stops or runs with less
+      required: [name, state, reason]
+      properties:
+        name: { type: string }
+        state: { type: string, enum: [down, degraded] }
+        reason: { type: string }
+    DrpAppOutcome:
+      type: object
+      description: What happens to an app in a scenario
+      required: [key, kind, id, name, environment, system, tier, rto_minutes, rpo_hours, state, returns, after, reason, nodes, nodes_down, services]
+      properties:
+        key: { type: string, description: "cluster:<id> or node:<id>" }
+        kind: { type: string, enum: [cluster, node] }
+        id: { type: string, format: uuid }
+        name: { type: string }
+        environment: { type: string }
+        system: { type: string, enum: ["", clusterforge, firewall, backup, storage] }
+        tier: { $ref: "#/components/schemas/DrpTierKey" }
+        rto_minutes: { type: integer, description: How long the app may be down. 0 is no target }
+        rpo_hours: { type: integer, description: How much data the app may lose. 0 is no target }
+        state: { $ref: "#/components/schemas/DrpState" }
+        returns:
+          type: string
+          enum: ["", ha, follows]
+          description: "How the app gets better by itself. ha: Proxmox HA starts guests on another host; follows: the app waits for what it needs. Empty when someone has to recover it, and for an app that keeps working"
+        after:
+          type: string
+          enum: ["", degraded, working]
+          description: "The state the app gets to by itself: once Proxmox HA restarted what it can (returns ha), or once what the app needs is back (returns follows). degraded with follows says that a part of the app itself is broken too. Empty without returns"
+        reason: { type: string, description: "What the nodes and services do not say: the scenario itself, or why a cluster stops while some of its nodes still run" }
+        nodes: { type: integer, description: How many nodes the app has }
+        nodes_down:
+          type: array
+          items: { $ref: "#/components/schemas/DrpNodeDown" }
+        services:
+          type: array
+          description: The services of the app that are hit
+          items: { $ref: "#/components/schemas/DrpServiceHit" }
+    DrpGuestDown:
+      description: A guest outside the plan that fails too
+      allOf:
+        - $ref: "#/components/schemas/DrpGuest"
+        - type: object
+          required: [reason, restart_host]
+          properties:
+            reason: { type: string }
+            restart_host: { type: string, description: The host Proxmox HA starts it on; empty when it stays down }
+    DrpOutcome:
+      type: object
+      description: A scenario worked out
+      required: [scenario, target, apps, down, degraded, working, guests, self, lost, notes]
+      properties:
+        scenario: { $ref: "#/components/schemas/DrpScenarioKey" }
+        target:
+          allOf: [{ $ref: "#/components/schemas/DrpTarget" }]
+          nullable: true
+          description: The part that fails; null for a scenario that asks none
+        apps:
+          type: array
+          description: "Every app of the plan: what is down first, then what works with less, then what keeps working. Within those an app with something broken itself comes before one that only waits for what it needs (returns follows, after working), and the most important first"
+          items: { $ref: "#/components/schemas/DrpAppOutcome" }
+        down: { type: integer }
+        degraded: { type: integer }
+        working: { type: integer }
+        guests:
+          type: array
+          description: The running guests outside the plan that fail too
+          items: { $ref: "#/components/schemas/DrpGuestDown" }
+        self:
+          type: string
+          enum: ["", down, degraded, working]
+          description: What happens to ClusterForge itself; empty when the plan does not know where it runs
+        lost:
+          type: array
+          description: What is gone besides the apps that are down
+          items: { type: string }
+        notes:
+          type: array
+          description: What makes the outcome uncertain
+          items: { type: string }
     DisasterKind: { type: string, enum: [host_down, service_down, vip_loss, sequence, dr_rehearsal] }
     DRSchedule:
       type: string

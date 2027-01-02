@@ -1,7 +1,6 @@
 package drp
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/deps"
 	"github.com/Jonasz1996/clusterforge/internal/events"
-	"github.com/Jonasz1996/clusterforge/internal/proxmox"
 	"github.com/Jonasz1996/clusterforge/internal/risk"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
@@ -75,6 +73,53 @@ func (s *Service) Apps(ctx context.Context) (AppsView, error) {
 	return view(apps, w, notes), nil
 }
 
+// ScenariosView is the list of scenarios, each with the parts that can fail
+// in it.
+type ScenariosView struct {
+	Scenarios []ScenarioInfo `json:"scenarios"`
+	// Notes say why there is less to choose than expected.
+	Notes []string `json:"notes"`
+}
+
+// Without the infrastructure only the scenarios that take everything can be
+// worked out, and those do not know what runs outside the plan.
+const (
+	noteNoWorldList    = "De infrastructuur was niet te lezen: alleen de scenario's die alles treffen, zijn nu uit te werken."
+	noteNoWorldOutcome = "De infrastructuur was niet te lezen: wat in Proxmox buiten het plan draait, staat er niet bij."
+)
+
+// Scenarios lists the scenarios of the plan with what can be chosen in each.
+func (s *Service) Scenarios(ctx context.Context) (ScenariosView, error) {
+	w, _ := s.world(ctx)
+	apps, err := s.plan(ctx, s.pool, w)
+	if err != nil {
+		return ScenariosView{}, err
+	}
+	v := ScenariosView{Scenarios: ScenarioList(apps, w), Notes: []string{}}
+	if w == nil {
+		v.Notes = append(v.Notes, noteNoWorldList)
+	}
+	return v, nil
+}
+
+// Scenario works one scenario out: what fails and what keeps working when
+// target fails. It reads and changes nothing outside the plan.
+func (s *Service) Scenario(ctx context.Context, scenario, target string) (Outcome, error) {
+	w, _ := s.world(ctx)
+	apps, err := s.plan(ctx, s.pool, w)
+	if err != nil {
+		return Outcome{}, err
+	}
+	out, err := Predict(apps, w, scenario, target)
+	if err != nil {
+		return Outcome{}, err
+	}
+	if w == nil {
+		out.Notes = append(out.Notes, noteNoWorldOutcome)
+	}
+	return out, nil
+}
+
 func view(apps []App, w *risk.WhatIfWorld, notes []string) AppsView {
 	v := AppsView{Tiers: Tiers, Apps: apps, Unplanned: unplanned(apps, w), Notes: notes, MaxRTOMinutes: MaxRTOMinutes, MaxRPOHours: MaxRPOHours}
 	for _, a := range apps {
@@ -83,34 +128,6 @@ func view(apps []App, w *risk.WhatIfWorld, notes []string) AppsView {
 		}
 	}
 	return v
-}
-
-// unplanned lists the guests in Proxmox that no app covers: a VM or
-// container without a node of ClusterForge, or with a node that is not in
-// the plan. A template and a sandbox of the backup check are nothing to
-// plan for.
-func unplanned(apps []App, w *risk.WhatIfWorld) []Guest {
-	out := []Guest{}
-	if w == nil {
-		return out
-	}
-	planned := map[uuid.UUID]bool{}
-	for _, a := range apps {
-		for _, n := range a.Nodes {
-			planned[n.ID] = true
-		}
-	}
-	m := w.Topo
-	for _, g := range m.Guests {
-		if g.Template || g.Pool == proxmox.SandboxPool || (g.NodeID != nil && planned[*g.NodeID]) {
-			continue
-		}
-		out = append(out, Guest{Connection: m.ConnName(g.Conn), VMID: g.VMID, Name: g.Name, Host: g.Host, Type: g.Type, Running: g.Status == "running"})
-	}
-	slices.SortFunc(out, func(a, b Guest) int {
-		return cmp.Or(cmp.Compare(a.Connection, b.Connection), cmp.Compare(a.Host, b.Host), cmp.Compare(a.VMID, b.VMID))
-	})
-	return out
 }
 
 // querier is the pool or a transaction.

@@ -4,7 +4,7 @@ Een rampenplan (DRP, disaster recovery plan) beantwoordt drie vragen voordat er 
 
 De plugin *Rampenplan (DRP)* zet daar een plan bovenop. Hij is experimenteel en staat uit tot je hem aanzet onder *Instellingen → Plugins*.
 
-Het plan begint bij de apps: hoe belangrijk elke app is, hoe lang ze plat mag liggen en hoeveel data ze mag verliezen. Al het andere in een plan wordt aan die drie waarden afgemeten, dus die komen eerst.
+Het plan begint bij de apps: hoe belangrijk elke app is, hoe lang ze plat mag liggen en hoeveel data ze mag verliezen. Al het andere in een plan wordt aan die drie waarden afgemeten, dus die komen eerst. Daarbovenop komen de scenario's: voor elke soort ramp welke apps uitvallen en welke blijven werken.
 
 ## Apps
 
@@ -82,9 +82,62 @@ Daar volgen twee dingen uit:
 
 De doelen van een node zonder cluster bewaart het plan zelf.
 
+## Scenario's
+
+Het tabblad *Scenario's* van de pagina rekent uit wat een ramp doet: welke apps uitvallen, welke met beperkingen werken en welke blijven werken. Het plan rekent alsof alles nu gezond is: een plan gaat over hoe alles gebouwd is, niet over wat vandaag toevallig plat ligt. Het is een berekening. Er wordt niets gestopt of gewijzigd.
+
+Er zijn negen scenario's:
+
+| Scenario | Wat uitvalt | Jij kiest |
+| --- | --- | --- |
+| Node stuk | Eén VM, container of server | De node |
+| Proxmox-host stuk | Een host, met elke gast die erop draait | De host |
+| Opslag stuk | Een opslag in Proxmox, met de schijven die erop staan | De opslag. Een gedeelde opslag is één onderdeel, een lokale opslag een onderdeel per host |
+| Database kapot | De data van één app | De app. De apps met een database die ClusterForge kent, staan eerst |
+| Netwerk of firewall weg | Het hele netwerk (de switch of router), de firewall, of een bridge op één host | Welke daarvan |
+| Stroompanne | Alles op de locatie tegelijk | Niets |
+| Ransomware | Alles wat een gehackte server bereikt | Niets |
+| Brand of diefstal | De hardware op de locatie | Niets |
+| ClusterForge zelf weg | De server van ClusterForge en zijn database | Niets |
+
+### Wat er met een app gebeurt
+
+Elke app van het plan komt in een van drie lijsten:
+
+- **Valt uit**: de app werkt niet. Een cluster valt uit als al zijn nodes uitvallen, als zijn VIP geen eigenaar meer heeft of als zijn database haar meerderheid verliest.
+- **Werkt met beperkingen**: de app werkt, met minder nodes of met minder reserve.
+- **Blijft werken**.
+
+Bij elke app die geraakt is, toont de pagina haar belang en hoe lang ze plat mag liggen, welke van haar nodes uitvallen en waarom, en welke van haar diensten stoppen.
+
+Een app kan uitvallen terwijl er niets van stuk is: een dienst ervan hangt hard af van een dienst die stopt. De pagina zet die apps apart. Ze werken weer zodra wat ze nodig hebben terug is, dus het herstel begint bij de apps erboven. Is van zo'n app ook een node stuk, dan zegt de pagina dat de app met beperkingen werkt zodra wat ze nodig heeft terug is. Alleen een bevestigde, harde afhankelijkheid haalt een app onderuit; met een zachte blijft ze met beperkingen werken.
+
+Waar Proxmox HA een gast op een andere host herstart, noemt de pagina die host en zegt ze wat de app doet zodra HA klaar is.
+
+### Hoe de scenario's uitgerekend worden
+
+De scenario's voor een node, een host, een opslag, een bridge en de firewall gebruiken de wat-als van *Risico*, zodat beide pagina's hetzelfde zeggen. De wat-als weet op welke host elke gast draait, op welke opslag zijn schijven staan, aan welke bridge zijn netwerkkaarten hangen en of Proxmox HA hem elders kan herstarten. Voor die scenario's opent een link onder de lijsten de wat-als met hetzelfde onderdeel, waar elke VM, container en dienst apart staat.
+
+De andere scenario's voegen toe wat de wat-als niet kan weten:
+
+- **Database kapot.** De app ligt plat, wat haar nodes ook doen. Replicatie kopieert de schade naar elke node, dus een andere node of HA helpt niet. Elke app die haar nodig heeft, wacht erop.
+- **Het hele netwerk.** Er is niets stuk, maar niemand bereikt nog iets: elke app telt als uitgevallen en komt terug met het netwerk.
+- **De firewall.** De firewall valt uit. Elke andere app draait door, maar is van buiten en vanuit andere netwerken niet bereikbaar. Staat er een tweede firewall in het plan, dan zegt de pagina dat het netwerk blijft werken als die het overneemt.
+- **Stroompanne, ransomware, brand of diefstal.** Alles valt tegelijk uit. ClusterForge kent geen locaties, dus deze scenario's rekenen alsof alles op één plek staat. Ransomware rekent met het ergste geval: elke server op de locatie is besmet, ook ClusterForge en de back-upserver.
+- **ClusterForge zelf weg.** De apps blijven werken, maar bewaking, meldingen, automatische taken en dit plan zijn weg.
+
+### Wat de pagina nog toont
+
+- **Buiten het plan vallen ook uit**: de draaiende VM's en containers die mee uitvallen, maar bij geen app van het plan horen.
+- **Wat je verder kwijt bent**: wat er naast de apps weg is, zoals de data sinds de laatste back-up, of de back-ups die op dezelfde opslag stonden.
+- **ClusterForge zelf**: valt ClusterForge in het scenario uit, dan waarschuwt de pagina dat het plan dan niet te openen is. Zorg dat je het ook buiten ClusterForge hebt. Weet ClusterForge niet waar het draait, dan zegt de pagina dat en verwijst ze naar de instelling.
+- **Opmerkingen**: wat de uitkomst onzeker maakt, zoals een Proxmox-koppeling die bij de laatste sync niet te lezen was.
+
+Het scenario en het onderdeel dat uitvalt, staan in het adres van de pagina. Zo kun je een uitgerekend scenario opnieuw openen of doorgeven.
+
 ## Wat het plan niet doet
 
-Het plan leest alleen. Het start geen herstel, wijzigt geen back-up en geen back-upjob, en raakt geen node aan. Het enige wat het schrijft, zijn zijn eigen keuzes en, voor een cluster, de twee doelen.
+Het plan leest alleen. Het start geen herstel, wijzigt geen back-up en geen back-upjob, en raakt geen node aan. Een scenario wordt uitgerekend uit wat ClusterForge weet: er wordt niets gestopt om te zien wat er gebeurt. Het enige wat het plan schrijft, zijn zijn eigen keuzes en, voor een cluster, de twee doelen.
 
 ## De plugin uitzetten
 
@@ -100,6 +153,8 @@ Onder `/api/v1`, met de plugin aan:
 | `PUT /drp/apps/{kind}/{id}` | Kiest het belang en de doelen van een app (beheerders): `tier` (`critical`, `important` of `deferrable`), `rto_minutes` (0 tot 10080) en `rpo_hours` (0 tot 8760). `kind` is `cluster` of `node` |
 | `DELETE /drp/apps/{kind}/{id}` | Vergeet wat voor een app gekozen was (beheerders) |
 | `POST /drp/apps/accept` | Bevestigt elk voorstel dat nog openstaat (beheerders). Antwoordt 503 als de afhankelijkheden op dat moment niet te lezen waren, want dan zouden de voorstellen anders zijn dan de pagina toonde |
+| `GET /drp/scenarios` | De negen scenario's, elk met de onderdelen die erin kunnen uitvallen. Voor elke aangemelde gebruiker |
+| `GET /drp/scenarios/{scenario}` | Rekent een scenario uit: wat er met elke app gebeurt, de VM's en containers buiten het plan die mee uitvallen, wat je verder kwijt bent en wat er met ClusterForge zelf gebeurt. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` of `self`; de eerste vijf vragen `?target=` met de sleutel van een onderdeel uit de lijst. Antwoordt 404 voor een onderdeel dat er niet meer is en 503 als de infrastructuur niet te lezen was. Het wijzigt niets. Voor elke aangemelde gebruiker |
 
 ## In het logboek
 

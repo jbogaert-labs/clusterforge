@@ -21,6 +21,7 @@ type drpGapsView struct {
 		Slug     string `json:"slug"`
 		Tier     string `json:"tier"`
 		RPOHours int    `json:"rpo_hours"`
+		LeftOut  bool   `json:"left_out"`
 		Gaps     []struct {
 			Kind  string   `json:"kind"`
 			Code  string   `json:"code"`

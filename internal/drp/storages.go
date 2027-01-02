@@ -55,12 +55,15 @@ type StorageMarks struct {
 // StoragesView is what the page shows about where the backups stand.
 type StoragesView struct {
 	Storages []BackupStorage `json:"storages"`
-	// Apps counts the apps of the plan that have nodes. AppsOffsite are
-	// those of which every node has a backup off-site, AppsImmutable those
-	// of which every node has one that cannot be deleted from here.
+	// Apps counts the apps of the plan that have nodes and go along to the
+	// copy off-site. AppsOffsite are those of which every node has a backup
+	// off-site, AppsImmutable those of which every node has one that cannot
+	// be deleted from here. AppsLeftOut are the apps with nodes that an
+	// administrator left out of the copy: they count in none of the three.
 	Apps          int `json:"apps"`
 	AppsOffsite   int `json:"apps_offsite"`
 	AppsImmutable int `json:"apps_immutable"`
+	AppsLeftOut   int `json:"apps_left_out"`
 	// Unread names the Proxmox connections whose backups were never read or
 	// not the last time: a storage of theirs can be missing from the list.
 	Unread []string `json:"unread"`
@@ -102,6 +105,10 @@ func (s *Service) storages(ctx context.Context, q querier, w *risk.WhatIfWorld) 
 	}
 	for _, a := range apps {
 		if len(a.Nodes) == 0 {
+			continue
+		}
+		if f.LeftOut[a.Key] {
+			v.AppsLeftOut++
 			continue
 		}
 		v.Apps++

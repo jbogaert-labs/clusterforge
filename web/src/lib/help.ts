@@ -160,6 +160,7 @@ export const pageHelp: Record<string, PageHelp> = {
       tr("l.help.rampenplan_doen_aannames"),
       tr("l.help.rampenplan_doen_gaten"),
       tr("l.help.rampenplan_doen_buitenshuis"),
+      tr("l.help.rampenplan_doen_meegaan"),
     ],
     termen: ["rto", "rpo", "back-up"],
   },

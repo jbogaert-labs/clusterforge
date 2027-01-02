@@ -8593,6 +8593,69 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /drp/offsite:
+    get:
+      operationId: getDrpOffsite
+      summary: What goes along to the copy off-site, with its size and the estimated upload time (plugin rampenplan)
+      description: >-
+        A backup server elsewhere fetches the backups from a Proxmox Backup Server on this site, so what can go
+        along is what stands on one here. Every app goes along until an administrator leaves it out. Per app
+        the size of the newest backup of every node there, as Proxmox lists it, and how long sending it takes
+        at the upload speed that was given; with it the backups of guests that are no node of an app, and the
+        total of what goes along. It is an estimate of the first copy and it copies nothing.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpOffsite" }
+        "401": { $ref: "#/components/responses/Error" }
+  /drp/offsite/apps/{kind}/{id}:
+    parameters:
+      - { name: kind, in: path, required: true, schema: { type: string }, description: cluster or node }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setDrpOffsiteApp
+      summary: Say whether an app goes along to the copy off-site (admin)
+      description: >-
+        Only keeps the choice: it changes nothing on a backup, a storage or a job. For an app that was left
+        out the gaps no longer ask a copy off-site; the scenario fire or theft still shows what is lost.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DrpOffsiteAppInput" }
+      responses:
+        "200":
+          description: What goes along as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpOffsite" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /drp/offsite/settings:
+    put:
+      operationId: setDrpOffsiteSettings
+      summary: Say how fast backups leave this site and whether guests outside the plan go along (admin)
+      description: >-
+        The upload speed is what the estimated times are worked out with; the plan does not guess one. Both
+        fields are kept together, and nothing changes outside the plan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DrpOffsiteSettingsInput" }
+      responses:
+        "200":
+          description: What goes along as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpOffsite" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /drp/assumptions:
     get:
       operationId: listDrpAssumptions
@@ -22625,15 +22688,16 @@ components:
         newest: { type: string, format: date-time, nullable: true, description: "When the newest backup on it was made; null for a storage that was marked and holds no backup any more" }
     DrpStorages:
       type: object
-      required: [storages, apps, apps_offsite, apps_immutable, unread]
+      required: [storages, apps, apps_offsite, apps_immutable, apps_left_out, unread]
       properties:
         storages:
           type: array
           description: Ordered by connection and name
           items: { $ref: "#/components/schemas/DrpStorage" }
-        apps: { type: integer, description: The number of apps of the plan that have nodes }
+        apps: { type: integer, description: The number of apps of the plan that have nodes and go along to the copy off-site }
         apps_offsite: { type: integer, description: How many of them have a backup off-site of every node }
         apps_immutable: { type: integer, description: How many of them have a backup of every node that no server here can delete }
+        apps_left_out: { type: integer, description: "The number of apps with nodes that an administrator left out of the copy off-site; they count in none of the three" }
         unread:
           type: array
           description: "The Proxmox connections whose backups were never read, or not the last time: a storage of theirs can be missing from the list"
@@ -22644,6 +22708,80 @@ components:
       properties:
         offsite: { type: boolean, description: The storage stands somewhere else than the servers it holds the backups of }
         immutable: { type: boolean, description: "No server on this site can delete or overwrite its backups, for instance because the other side fetches them itself" }
+    DrpOffsiteNode:
+      type: object
+      description: A node of an app with the backup that would go along to the copy off-site
+      required: [id, hostname, source, storage, backup_at, bytes]
+      properties:
+        id: { type: string, format: uuid }
+        hostname: { type: string }
+        source:
+          type: string
+          description: >-
+            Whether the node has a backup that a backup server elsewhere can fetch. ok: its newest backup on a
+            Proxmox Backup Server on this site. none: the node has no backup. files: its backups are files on a
+            storage that is no backup server. offsite: no backup of it stands on a backup server here, and one
+            stands off-site already. unread: the backups of its Proxmox connection were never read
+        storage: { type: string, description: "The storage that holds that backup; empty without one" }
+        backup_at: { type: string, format: date-time, nullable: true, description: "When that backup was made; null without one" }
+        bytes: { type: integer, format: int64, description: "The size of that backup as Proxmox lists it: for a VM that of its disks, used or not. 0 without one" }
+    DrpOffsiteApp:
+      type: object
+      description: An app with whether it goes along to the copy off-site and how much that is
+      required: [key, kind, id, name, slug, environment, system, tier, rpo_hours, included, nodes, bytes, minutes]
+      properties:
+        key: { type: string, description: "cluster:<id> or node:<id>" }
+        kind: { type: string, enum: [cluster, node] }
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string, description: "The name of a cluster in an address; empty for a node" }
+        environment: { type: string }
+        system: { type: string, enum: ["", clusterforge, firewall, backup, storage] }
+        tier: { $ref: "#/components/schemas/DrpTierKey" }
+        rpo_hours: { type: integer, description: How much data the app may lose. 0 is no target }
+        included: { type: boolean, description: "The app goes along. Every app does until an administrator leaves it out" }
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/DrpOffsiteNode" }
+        bytes: { type: integer, format: int64, description: The newest backup of every node on a backup server here, added up }
+        minutes: { type: integer, description: "How long sending that takes at upload_kbit, rounded up to a minute. 0 while no speed was given" }
+    DrpOffsiteOthers:
+      type: object
+      description: >-
+        The backups on a backup server here of guests that are no node of an app: guests nobody added to
+        ClusterForge, and guests that are gone while their backups are still there
+      required: [guests, bytes, minutes, included]
+      properties:
+        guests: { type: integer, description: How many such guests have a backup there }
+        bytes: { type: integer, format: int64, description: The newest backup of each of them, added up }
+        minutes: { type: integer, description: "How long sending that takes at upload_kbit. 0 while no speed was given" }
+        included: { type: boolean, description: They go along to the copy off-site }
+    DrpOffsite:
+      type: object
+      required: [apps, others, upload_kbit, min_upload_kbit, max_upload_kbit, included, bytes, minutes]
+      properties:
+        apps:
+          type: array
+          description: The apps of the plan that have nodes, the most important first
+          items: { $ref: "#/components/schemas/DrpOffsiteApp" }
+        others: { $ref: "#/components/schemas/DrpOffsiteOthers" }
+        upload_kbit: { type: integer, description: "How fast backups leave this site, in kbit/s. 0 while nobody gave a speed: every time is then 0 too" }
+        min_upload_kbit: { type: integer, description: The lowest speed that can be given }
+        max_upload_kbit: { type: integer, description: The highest speed that can be given }
+        included: { type: integer, description: The number of apps that go along }
+        bytes: { type: integer, format: int64, description: "The total of what goes along: the apps that go along, and the guests outside the plan when they do" }
+        minutes: { type: integer, description: "How long sending the total takes at upload_kbit. 0 while no speed was given" }
+    DrpOffsiteAppInput:
+      type: object
+      required: [included]
+      properties:
+        included: { type: boolean, description: The app goes along to the copy off-site }
+    DrpOffsiteSettingsInput:
+      type: object
+      required: [upload_kbit, others]
+      properties:
+        upload_kbit: { type: integer, minimum: 0, maximum: 100000000, description: "How fast backups leave this site, in kbit/s: 100 (0.1 Mbit/s) to 100000000 (100 Gbit/s). 0 is not given" }
+        others: { type: boolean, description: The backups of guests that are no node of an app go along }
     DrpAssumption:
       type: object
       description: The duration the plan assumes for one kind of work nobody can time
@@ -22705,7 +22843,7 @@ components:
     DrpAppGaps:
       type: object
       description: An app with what is missing for it
-      required: [key, kind, id, name, slug, environment, system, tier, rto_minutes, rpo_hours, gaps]
+      required: [key, kind, id, name, slug, environment, system, tier, rto_minutes, rpo_hours, left_out, gaps]
       properties:
         key: { type: string, description: "cluster:<id> or node:<id>" }
         kind: { type: string, enum: [cluster, node] }
@@ -22717,6 +22855,7 @@ components:
         tier: { $ref: "#/components/schemas/DrpTierKey" }
         rto_minutes: { type: integer, description: How long the app may be down. 0 is no target }
         rpo_hours: { type: integer, description: "How much data the app may lose. 0 is no target: the backups and the copy off-site are then not held against one" }
+        left_out: { type: boolean, description: "An administrator left the app out of the copy off-site: a copy that is missing is then no gap" }
         gaps:
           type: array
           description: Empty for an app nothing is missing for
@@ -22732,7 +22871,7 @@ components:
         with_gaps: { type: integer, description: The number of apps something is missing for }
         rpo: { type: integer, description: The number of apps whose backups do not meet how much data they may lose }
         test: { type: integer, description: The number of apps with a node no restore passed for recently }
-        offsite: { type: integer, description: The number of apps without a copy off-site that is recent enough and out of reach }
+        offsite: { type: integer, description: "The number of apps without a copy off-site that is recent enough and out of reach; an app that was left out of the copy is not counted" }
         host: { type: integer, description: The number of apps one Proxmox host takes too much of along }
         test_days: { type: integer, description: After how many days a restore that passed counts as too long ago }
         storages_marked: { type: boolean, description: "A storage was said to be off-site or out of reach. Without one every app with a target for its data misses its copy off-site" }

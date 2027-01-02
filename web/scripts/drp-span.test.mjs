@@ -2,7 +2,7 @@
 // Runs with `pnpm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { follow, parseSpan, rpoUnits, rtoUnits, splitAge, splitDuration, splitSpan } from "../src/lib/drpSpan.ts";
+import { follow, parseSpan, parseSpeed, rpoUnits, rtoUnits, speedDigits, splitAge, splitDuration, splitSpan } from "../src/lib/drpSpan.ts";
 
 test("a target shows in the largest unit that fits it exactly", () => {
   assert.deepEqual(splitSpan(60, rtoUnits), { value: 1, unit: "hours" });
@@ -78,4 +78,27 @@ test("the age of a backup is said in hours up to two days, then in days", () => 
   assert.deepEqual(splitAge(84), { value: 3.5, unit: "days" });
   assert.deepEqual(splitAge(200), { value: 8.3, unit: "days" });
   assert.deepEqual(splitAge(-3), { value: 0, unit: "hours" });
+});
+
+test("an upload speed is typed in megabits and kept in kilobits", () => {
+  const speed = (text) => parseSpeed(text, 100, 100_000_000);
+  assert.equal(speed("20"), 20_000);
+  assert.equal(speed(" 37,5 "), 37_500);
+  assert.equal(speed("37.5"), 37_500);
+  assert.equal(speed("0,1"), 100);
+  assert.equal(speed("0.125"), 125);
+  assert.equal(speed("100000"), 100_000_000);
+  // An empty field is no speed, which is not the same as a wrong one.
+  assert.equal(speed(""), 0);
+  assert.equal(speed("  "), 0);
+  for (const bad of ["0", "0,05", "100001", "-5", "abc", "1e3", "1,2345", "1.000,5", "20 Mbit", ","]) {
+    assert.equal(speed(bad), null, JSON.stringify(bad));
+  }
+});
+
+test("a speed shows with the decimals it needs", () => {
+  assert.equal(speedDigits(20_000), 0);
+  assert.equal(speedDigits(37_500), 1);
+  assert.equal(speedDigits(1_250), 2);
+  assert.equal(speedDigits(125), 3);
 });

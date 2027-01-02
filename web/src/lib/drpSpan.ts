@@ -58,3 +58,23 @@ export function splitAge(hours: number): { value: number; unit: "hours" | "days"
   if (Math.round(h * 10) < 480) return { value: Math.round(h * 10) / 10, unit: "hours" };
   return { value: Math.round((h / 24) * 10) / 10, unit: "days" };
 }
+
+// parseSpeed reads an upload speed as someone types it: megabits a second,
+// with a comma or a point and at most three decimals. It gives kbit/s, zero
+// for an empty field (no speed given), and null for anything else and for a
+// speed outside the bounds.
+export function parseSpeed(text: string, minKbit: number, maxKbit: number): number | null {
+  const t = text.trim();
+  if (t === "") return 0;
+  if (!/^\d{1,6}([.,]\d{1,3})?$/.test(t)) return null;
+  const kbit = Math.round(Number(t.replace(",", ".")) * 1000);
+  return kbit >= minKbit && kbit <= maxKbit ? kbit : null;
+}
+
+// speedDigits says how many decimals a speed in kbit/s needs to read in
+// megabits without losing anything: 20000 needs none, 37500 one.
+export function speedDigits(kbit: number): number {
+  if (kbit % 1000 === 0) return 0;
+  if (kbit % 100 === 0) return 1;
+  return kbit % 10 === 0 ? 2 : 3;
+}

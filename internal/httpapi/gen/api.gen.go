@@ -3288,6 +3288,51 @@ func (e DrpNodeStepNoBackup) Valid() bool {
 	}
 }
 
+// Defines values for DrpOffsiteAppKind.
+const (
+	DrpOffsiteAppKindCluster DrpOffsiteAppKind = "cluster"
+	DrpOffsiteAppKindNode    DrpOffsiteAppKind = "node"
+)
+
+// Valid indicates whether the value is a known member of the DrpOffsiteAppKind enum.
+func (e DrpOffsiteAppKind) Valid() bool {
+	switch e {
+	case DrpOffsiteAppKindCluster:
+		return true
+	case DrpOffsiteAppKindNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpOffsiteAppSystem.
+const (
+	DrpOffsiteAppSystemBackup       DrpOffsiteAppSystem = "backup"
+	DrpOffsiteAppSystemClusterforge DrpOffsiteAppSystem = "clusterforge"
+	DrpOffsiteAppSystemEmpty        DrpOffsiteAppSystem = ""
+	DrpOffsiteAppSystemFirewall     DrpOffsiteAppSystem = "firewall"
+	DrpOffsiteAppSystemStorage      DrpOffsiteAppSystem = "storage"
+)
+
+// Valid indicates whether the value is a known member of the DrpOffsiteAppSystem enum.
+func (e DrpOffsiteAppSystem) Valid() bool {
+	switch e {
+	case DrpOffsiteAppSystemBackup:
+		return true
+	case DrpOffsiteAppSystemClusterforge:
+		return true
+	case DrpOffsiteAppSystemEmpty:
+		return true
+	case DrpOffsiteAppSystemFirewall:
+		return true
+	case DrpOffsiteAppSystemStorage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrpOutcomeSelf.
 const (
 	DrpOutcomeSelfDegraded DrpOutcomeSelf = "degraded"
@@ -16129,7 +16174,10 @@ type DrpAppGaps struct {
 	// Key cluster:<id> or node:<id>
 	Key  string         `json:"key"`
 	Kind DrpAppGapsKind `json:"kind"`
-	Name string         `json:"name"`
+
+	// LeftOut An administrator left the app out of the copy off-site: a copy that is missing is then no gap
+	LeftOut bool   `json:"left_out"`
+	Name    string `json:"name"`
 
 	// RpoHours How much data the app may lose. 0 is no target: the backups and the copy off-site are then not held against one
 	RpoHours int `json:"rpo_hours"`
@@ -16336,7 +16384,7 @@ type DrpGaps struct {
 	// Notes What the list could not look at
 	Notes []string `json:"notes"`
 
-	// Offsite The number of apps without a copy off-site that is recent enough and out of reach
+	// Offsite The number of apps without a copy off-site that is recent enough and out of reach; an app that was left out of the copy is not counted
 	Offsite int `json:"offsite"`
 
 	// Rpo The number of apps whose backups do not meet how much data they may lose
@@ -16468,6 +16516,114 @@ type DrpNodeStepHow string
 
 // DrpNodeStepNoBackup Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: every backup stood on this site, which the scenario takes, so the node is built again; exposed: a server on this site can delete every backup, so after ransomware the plan cannot say whether one is left; unread: the backups could not be read
 type DrpNodeStepNoBackup string
+
+// DrpOffsite defines model for DrpOffsite.
+type DrpOffsite struct {
+	// Apps The apps of the plan that have nodes, the most important first
+	Apps []DrpOffsiteApp `json:"apps"`
+
+	// Bytes The total of what goes along: the apps that go along, and the guests outside the plan when they do
+	Bytes int64 `json:"bytes"`
+
+	// Included The number of apps that go along
+	Included int `json:"included"`
+
+	// MaxUploadKbit The highest speed that can be given
+	MaxUploadKbit int `json:"max_upload_kbit"`
+
+	// MinUploadKbit The lowest speed that can be given
+	MinUploadKbit int `json:"min_upload_kbit"`
+
+	// Minutes How long sending the total takes at upload_kbit. 0 while no speed was given
+	Minutes int `json:"minutes"`
+
+	// Others The backups on a backup server here of guests that are no node of an app: guests nobody added to ClusterForge, and guests that are gone while their backups are still there
+	Others DrpOffsiteOthers `json:"others"`
+
+	// UploadKbit How fast backups leave this site, in kbit/s. 0 while nobody gave a speed: every time is then 0 too
+	UploadKbit int `json:"upload_kbit"`
+}
+
+// DrpOffsiteApp An app with whether it goes along to the copy off-site and how much that is
+type DrpOffsiteApp struct {
+	// Bytes The newest backup of every node on a backup server here
+	Bytes       int64              `json:"bytes"`
+	Environment string             `json:"environment"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Included The app goes along. Every app does until an administrator leaves it out
+	Included bool `json:"included"`
+
+	// Key cluster:<id> or node:<id>
+	Key  string            `json:"key"`
+	Kind DrpOffsiteAppKind `json:"kind"`
+
+	// Minutes How long sending that takes at upload_kbit, rounded up to a minute. 0 while no speed was given
+	Minutes int              `json:"minutes"`
+	Name    string           `json:"name"`
+	Nodes   []DrpOffsiteNode `json:"nodes"`
+
+	// RpoHours How much data the app may lose. 0 is no target
+	RpoHours int `json:"rpo_hours"`
+
+	// Slug The name of a cluster in an address; empty for a node
+	Slug   string              `json:"slug"`
+	System DrpOffsiteAppSystem `json:"system"`
+	Tier   DrpTierKey          `json:"tier"`
+}
+
+// DrpOffsiteAppKind defines model for DrpOffsiteApp.Kind.
+type DrpOffsiteAppKind string
+
+// DrpOffsiteAppSystem defines model for DrpOffsiteApp.System.
+type DrpOffsiteAppSystem string
+
+// DrpOffsiteAppInput defines model for DrpOffsiteAppInput.
+type DrpOffsiteAppInput struct {
+	// Included The app goes along to the copy off-site
+	Included bool `json:"included"`
+}
+
+// DrpOffsiteNode A node of an app with the backup that would go along to the copy off-site
+type DrpOffsiteNode struct {
+	// BackupAt When that backup was made; null without one
+	BackupAt nullable.Nullable[time.Time] `json:"backup_at"`
+
+	// Bytes The size of that backup as Proxmox lists it: for a VM that of its disks, used or not. 0 without one
+	Bytes    int64              `json:"bytes"`
+	Hostname string             `json:"hostname"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Source Whether the node has a backup that a backup server elsewhere can fetch. ok: its newest backup on a Proxmox Backup Server on this site. none: the node has no backup. files: its backups are files on a storage that is no backup server. offsite: no backup of it stands on a backup server here, and one stands off-site already. unread: the backups of its Proxmox connection were never read
+	Source string `json:"source"`
+
+	// Storage The storage that holds that backup; empty without one
+	Storage string `json:"storage"`
+}
+
+// DrpOffsiteOthers The backups on a backup server here of guests that are no node of an app: guests nobody added to ClusterForge, and guests that are gone while their backups are still there
+type DrpOffsiteOthers struct {
+	// Bytes The newest backup of each of them
+	Bytes int64 `json:"bytes"`
+
+	// Guests How many such guests have a backup there
+	Guests int `json:"guests"`
+
+	// Included They go along to the copy off-site
+	Included bool `json:"included"`
+
+	// Minutes How long sending that takes at upload_kbit. 0 while no speed was given
+	Minutes int `json:"minutes"`
+}
+
+// DrpOffsiteSettingsInput defines model for DrpOffsiteSettingsInput.
+type DrpOffsiteSettingsInput struct {
+	// Others The backups of guests that are no node of an app go along
+	Others bool `json:"others"`
+
+	// UploadKbit How fast backups leave this site, in kbit/s: 100 (0.1 Mbit/s) to 100000000 (100 Gbit/s). 0 is not given
+	UploadKbit int `json:"upload_kbit"`
+}
 
 // DrpOutcome A scenario worked out
 type DrpOutcome struct {
@@ -16643,11 +16799,14 @@ type DrpStorageInput struct {
 
 // DrpStorages defines model for DrpStorages.
 type DrpStorages struct {
-	// Apps The number of apps of the plan that have nodes
+	// Apps The number of apps of the plan that have nodes and go along to the copy off-site
 	Apps int `json:"apps"`
 
 	// AppsImmutable How many of them have a backup of every node that no server here can delete
 	AppsImmutable int `json:"apps_immutable"`
+
+	// AppsLeftOut The number of apps with nodes that an administrator left out of the copy off-site; they count in none of the three
+	AppsLeftOut int `json:"apps_left_out"`
 
 	// AppsOffsite How many of them have a backup off-site of every node
 	AppsOffsite int `json:"apps_offsite"`
@@ -29768,6 +29927,12 @@ type SetDrpAppJSONRequestBody = DrpAppInput
 // SetDrpAssumptionJSONRequestBody defines body for SetDrpAssumption for application/json ContentType.
 type SetDrpAssumptionJSONRequestBody = DrpAssumptionInput
 
+// SetDrpOffsiteAppJSONRequestBody defines body for SetDrpOffsiteApp for application/json ContentType.
+type SetDrpOffsiteAppJSONRequestBody = DrpOffsiteAppInput
+
+// SetDrpOffsiteSettingsJSONRequestBody defines body for SetDrpOffsiteSettings for application/json ContentType.
+type SetDrpOffsiteSettingsJSONRequestBody = DrpOffsiteSettingsInput
+
 // SetDrpStorageJSONRequestBody defines body for SetDrpStorage for application/json ContentType.
 type SetDrpStorageJSONRequestBody = DrpStorageInput
 
@@ -31483,6 +31648,15 @@ type ServerInterface interface {
 	// GetDrpGaps What is missing for every app of the disaster recovery plan (plugin rampenplan)
 	// (GET /drp/gaps)
 	GetDrpGaps(w http.ResponseWriter, r *http.Request)
+	// GetDrpOffsite What goes along to the copy off-site, with its size and the estimated upload time (plugin rampenplan)
+	// (GET /drp/offsite)
+	GetDrpOffsite(w http.ResponseWriter, r *http.Request)
+	// SetDrpOffsiteApp Say whether an app goes along to the copy off-site (admin)
+	// (PUT /drp/offsite/apps/{kind}/{id})
+	SetDrpOffsiteApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID)
+	// SetDrpOffsiteSettings Say how fast backups leave this site and whether guests outside the plan go along (admin)
+	// (PUT /drp/offsite/settings)
+	SetDrpOffsiteSettings(w http.ResponseWriter, r *http.Request)
 	// ListDrpScenarios The disaster scenarios of the plan, each with the parts that can fail in it (plugin rampenplan)
 	// (GET /drp/scenarios)
 	ListDrpScenarios(w http.ResponseWriter, r *http.Request)
@@ -35308,6 +35482,24 @@ func (_ Unimplemented) SetDrpAssumption(w http.ResponseWriter, r *http.Request, 
 // GetDrpGaps What is missing for every app of the disaster recovery plan (plugin rampenplan)
 // (GET /drp/gaps)
 func (_ Unimplemented) GetDrpGaps(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDrpOffsite What goes along to the copy off-site, with its size and the estimated upload time (plugin rampenplan)
+// (GET /drp/offsite)
+func (_ Unimplemented) GetDrpOffsite(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetDrpOffsiteApp Say whether an app goes along to the copy off-site (admin)
+// (PUT /drp/offsite/apps/{kind}/{id})
+func (_ Unimplemented) SetDrpOffsiteApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetDrpOffsiteSettings Say how fast backups leave this site and whether guests outside the plan go along (admin)
+// (PUT /drp/offsite/settings)
+func (_ Unimplemented) SetDrpOffsiteSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -47535,6 +47727,69 @@ func (siw *ServerInterfaceWrapper) GetDrpGaps(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDrpGaps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDrpOffsite operation middleware
+func (siw *ServerInterfaceWrapper) GetDrpOffsite(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDrpOffsite(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDrpOffsiteApp operation middleware
+func (siw *ServerInterfaceWrapper) SetDrpOffsiteApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", chi.URLParam(r, "kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDrpOffsiteApp(w, r, kind, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDrpOffsiteSettings operation middleware
+func (siw *ServerInterfaceWrapper) SetDrpOffsiteSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDrpOffsiteSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -63526,6 +63781,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/drp/storages/{connection}/{storage}", wrapper.SetDrpStorage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/drp/offsite", wrapper.GetDrpOffsite)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/drp/offsite/apps/{kind}/{id}", wrapper.SetDrpOffsiteApp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/drp/offsite/settings", wrapper.SetDrpOffsiteSettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/drp/assumptions", wrapper.ListDrpAssumptions)

@@ -31,6 +31,7 @@ type drpStoragesView struct {
 	Apps          int      `json:"apps"`
 	AppsOffsite   int      `json:"apps_offsite"`
 	AppsImmutable int      `json:"apps_immutable"`
+	AppsLeftOut   int      `json:"apps_left_out"`
 	Unread        []string `json:"unread"`
 }
 

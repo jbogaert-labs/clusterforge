@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { OffsiteChoice } from "@/components/drp/OffsiteChoice";
 import { ago, Empty, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { toast } from "@/components/Toast";
 import { Alert, Badge, Card } from "@/components/ui";
@@ -12,14 +13,30 @@ import { tr } from "@/lib/tr";
 // is left, and after ransomware only one that no server here can delete.
 // ClusterForge cannot see either, so an administrator says it per storage;
 // the scenarios that take everything count with it. Saying it changes
-// nothing on the storage, its backups or its jobs.
+// nothing on the storage, its backups or its jobs. Under the storages the
+// tab shows what goes along to a copy off-site, and how much that is.
 
 const linkClass = "font-medium text-brand-700 hover:underline dark:text-sky-300";
 
-// Covered says how many apps have such a backup of every node, with a link
-// to the scenario that shows what it means and, while an app misses one, to
-// the gaps that say which.
-function Covered({ title, count, total, text, scenario }: { title: string; count: number; total: number; text: string; scenario: string }) {
+// Covered says how many of the apps that go along have such a backup of
+// every node, with a link to the scenario that shows what it means and,
+// while an app misses one, to the gaps that say which. An app that was left
+// out of the copy is not counted, and the card says how many those are.
+function Covered({
+  title,
+  count,
+  total,
+  leftOut,
+  text,
+  scenario,
+}: {
+  title: string;
+  count: number;
+  total: number;
+  leftOut: number;
+  text: string;
+  scenario: string;
+}) {
   const tone = total === 0 ? "slate" : count === total ? "green" : count === 0 ? "red" : "amber";
   return (
     <Card>
@@ -28,6 +45,11 @@ function Covered({ title, count, total, text, scenario }: { title: string; count
         <span>{text}</span>
         <Badge tone={tone}>{tr("p.rampenplan.bh_van", { count, total })}</Badge>
       </p>
+      {leftOut > 0 && (
+        <p className="mt-1 text-xs text-slate-500">
+          {leftOut === 1 ? tr("p.rampenplan.bh_uitgesloten_een") : tr("p.rampenplan.bh_uitgesloten_aantal", { count: leftOut })}
+        </p>
+      )}
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
         <Link href={`${drpPath}?tab=scenarios&scenario=${scenario}`} className={linkClass}>
           {tr("p.rampenplan.bh_naar_scenario")}
@@ -130,6 +152,7 @@ function View({ v, admin }: { v: DrpStorages; admin: boolean }) {
           title={tr("p.rampenplan.sc_site")}
           count={v.apps_offsite}
           total={v.apps}
+          leftOut={v.apps_left_out}
           text={tr("p.rampenplan.bh_apps_buitenshuis")}
           scenario="site"
         />
@@ -137,6 +160,7 @@ function View({ v, admin }: { v: DrpStorages; admin: boolean }) {
           title={tr("p.rampenplan.sc_ransomware")}
           count={v.apps_immutable}
           total={v.apps}
+          leftOut={v.apps_left_out}
           text={tr("p.rampenplan.bh_apps_onwisbaar")}
           scenario="ransomware"
         />
@@ -175,12 +199,16 @@ function View({ v, admin }: { v: DrpStorages; admin: boolean }) {
           </div>
         </Card>
       )}
+      {v.storages.length > 0 && <OffsiteChoice admin={admin} />}
       <Card title={tr("p.rampenplan.bh_zo_titel")}>
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
           <li>{tr("p.rampenplan.bh_zo_buitenshuis")}</li>
           <li>{tr("p.rampenplan.bh_zo_onwisbaar")}</li>
           <li>{tr("p.rampenplan.bh_zo_gelooft")}</li>
           <li>{tr("p.rampenplan.bh_zo_lijst")}</li>
+          <li>{tr("p.rampenplan.bh_zo_mee")}</li>
+          <li>{tr("p.rampenplan.bh_zo_grootte")}</li>
+          <li>{tr("p.rampenplan.bh_zo_tijd")}</li>
         </ul>
       </Card>
     </>

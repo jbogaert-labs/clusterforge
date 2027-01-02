@@ -475,6 +475,15 @@ func TestDisasterRecoveryPlanSentences(t *testing.T) {
 		{"drp.offsite_speed_updated", "drp", map[string]any{"kbit": 0, "previous": 1000000},
 			"Rampenplan: uploadsnelheid voor de kopie buitenshuis is niet meer opgegeven (was 1000 Mbit/s)",
 			"Disaster recovery plan: the upload speed for the copy off-site is no longer given (was 1000 Mbit/s)"},
+		{"drp.offsite_copy_updated", "proxmox", map[string]any{"storage": "pbs", "name": "thuis", "sync_at": "05:00", "target_datastore": "offsite", "target_namespace": "clusterforge", "first": true},
+			"Rampenplan: kopie buitenshuis van opslag pbs van thuis ingesteld: elke dag om 05:00 naar datastore offsite, namespace clusterforge",
+			"Disaster recovery plan: copy off-site of storage pbs of thuis set up: every day at 05:00 to datastore offsite, namespace clusterforge"},
+		{"drp.offsite_copy_updated", "proxmox", map[string]any{"storage": "pbs", "name": "thuis", "sync_at": "02:30", "target_datastore": "offsite", "target_namespace": "home", "first": false},
+			"Rampenplan: instellingen van de kopie buitenshuis van opslag pbs van thuis gewijzigd: elke dag om 02:30 naar datastore offsite, namespace home",
+			"Disaster recovery plan: settings of the copy off-site of storage pbs of thuis changed: every day at 02:30 to datastore offsite, namespace home"},
+		{"drp.offsite_copy_removed", "proxmox", map[string]any{"storage": "pbs", "name": "thuis"},
+			"Rampenplan: instellingen van de kopie buitenshuis van opslag pbs van thuis gewist",
+			"Disaster recovery plan: settings of the copy off-site of storage pbs of thuis removed"},
 	} {
 		e := describe(row(tc.action, tc.subject, "apps", tc.p), testIDs)
 		if e.Summary != tc.want {

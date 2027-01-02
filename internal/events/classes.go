@@ -78,8 +78,8 @@ var classes = map[string]Class{
 	// is changes nothing on a node.
 	"drp.app_updated": ClassInfo, "drp.app_reset": ClassInfo, "drp.proposals_accepted": ClassInfo, "drp.storage_updated": ClassInfo,
 	"drp.assumption_updated": ClassInfo, "drp.offsite_app_updated": ClassInfo, "drp.offsite_speed_updated": ClassInfo,
-	"drp.offsite_others_updated": ClassInfo,
-	"firewall.rule_added":        ClassChange, "firewall.rule_removed": ClassChange,
+	"drp.offsite_others_updated": ClassInfo, "drp.offsite_copy_updated": ClassInfo, "drp.offsite_copy_removed": ClassInfo,
+	"firewall.rule_added": ClassChange, "firewall.rule_removed": ClassChange,
 	"security.scope_saved": ClassChange, "security.scope_deleted": ClassChange, "security.finding_accepted": ClassChange,
 	"security.finding_reopened": ClassChange, "security.kev_found": ClassSymptom,
 	"security.scan_saved": ClassChange, "security.scan_deleted": ClassChange, "security.scan_started": ClassChange,

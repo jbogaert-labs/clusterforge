@@ -619,7 +619,7 @@ export const navGroups: NavGroup[] = [
         href: "/rampenplan",
         label: "Rampenplan",
         keywords:
-          "drp disaster recovery plan ramp noodplan rto rpo hersteltijd dataverlies belang kritiek belangrijk uitval herstel volgorde gaten hersteltest buitenshuis aannames duur meegaan grootte uploadtijd uploadsnelheid",
+          "drp disaster recovery plan ramp noodplan rto rpo hersteltijd dataverlies belang kritiek belangrijk uitval herstel volgorde gaten hersteltest buitenshuis aannames duur meegaan grootte uploadtijd uploadsnelheid versleuteld back-upserver elders pbs ophalen sync script",
       },
       {
         href: "/gitops",

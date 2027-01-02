@@ -254,6 +254,60 @@ Een app uitsluiten wijzigt wat het plan vraagt, niet wat een ramp doet. Het tabb
 
 Kiezen kopieert niets. Het wijzigt geen back-up, geen opslag en geen job: het zegt wat de kopie moet bevatten. Elke aangemelde gebruiker kan de kaart lezen, alleen een beheerder kiest, en elke wijziging is een regel in het logboek.
 
+### De back-upserver elders
+
+Onder *Wat gaat mee buitenshuis* heeft het tabblad de kaart *Back-upserver elders*. Daar stel je de kopie zelf in: een Proxmox Backup Server op een andere plek die de back-ups ophaalt bij een back-upserver hier.
+
+- **De server elders haalt op.** Hij meldt zich op de back-upserver hier aan met een token dat alleen kan lezen. Geen enkele server hier heeft een sleutel van de server elders, dus wie hier een host, de back-upserver of ClusterForge overneemt, kan de kopie niet wissen.
+- **ClusterForge beheert de server elders niet.** Het heeft daar geen agent en bewaart er geen sleutel van, om dezelfde reden. Je vult per opslag in hoe die server ophaalt, en ClusterForge schrijft een script dat je daar zelf uitvoert.
+- **Het script bevat geen geheim.** Het vraagt het geheim van het leestoken als het loopt, en geeft het alleen aan die server. ClusterForge krijgt het nooit te zien.
+
+Wat je nodig hebt voor je begint:
+
+- Een Proxmox Backup Server op een andere plek, versie 3.4 of nieuwer, met een datastore voor de kopie. Oudere versies kunnen niet alleen versleutelde back-ups ophalen.
+- Een weg waarlangs die server de back-upserver hier bereikt op poort 8007, bijvoorbeeld een VPN. De servers hier hoeven de server elders niet te bereiken.
+- Een token op de back-upserver hier dat alleen de datastore van de opslag kan lezen. Maak het daar als root:
+
+```
+proxmox-backup-manager user create cf-offsite@pbs
+proxmox-backup-manager user generate-token cf-offsite@pbs pull
+proxmox-backup-manager acl update /datastore/<datastore> DatastoreReader --auth-id cf-offsite@pbs
+proxmox-backup-manager acl update /datastore/<datastore> DatastoreReader --auth-id 'cf-offsite@pbs!pull'
+```
+
+De tweede opdracht toont het geheim van het token één keer: bewaar het voor het script. De gebruiker en het token krijgen allebei de rol, want een token kan nooit meer dan zijn gebruiker. *DatastoreReader* leest back-ups en kan er geen maken, wijzigen of wissen.
+
+Een beheerder kiest daarna *Instellen* naast de opslag en vult twee helften in:
+
+- **De back-upserver hier**: het adres waarop de server elders hem bereikt, de poort als het niet 8007 is, de vingerafdruk van zijn certificaat (op zijn dashboard, onder *Show Fingerprint*; leeg als een publieke autoriteit het certificaat tekende), de datastore en de namespace van de opslag (bij de opslag in Proxmox, onder *Datacenter → Storage*), en de naam van het leestoken.
+- **De back-upserver elders**: de datastore die de kopie bewaart, een namespace voor deze kopie alleen, het uur waarop hij elke dag ophaalt, hoeveel dagelijkse, wekelijkse en maandelijkse back-ups van een gast hij bijhoudt, en een hoogste snelheid als je er een wilt. Het plan stelt de namespace `clusterforge` voor, 05:00 en 7 dagelijkse, 4 wekelijkse en 6 maandelijkse back-ups. Hou elders langer bij dan hier: de kopie overleeft dan ook wat je pas laat opmerkt.
+
+Bewaren wijzigt niets op een back-upserver, een opslag of een job. Het is waaruit het script geschreven wordt. *Script tonen* toont het, om te kopiëren of te downloaden. Zet het op de server elders en voer het daar uit als root, in een terminal: `bash cf-offsite-<opslag>.sh`. Dit doet het:
+
+1. Het kijkt na dat het als root loopt op een Proxmox Backup Server van versie 3.4 of nieuwer en dat de datastore voor de kopie bestaat. Zo niet, dan stopt het voor het iets wijzigt.
+2. Het kijkt of de namespace voor de kopie al back-ups bevat die deze kopie er niet zette. Is dat zo, dan zegt het dat en stopt het voor het iets wijzigt, tenzij je zegt dat het moet doorgaan: de opruimjob zou ook die back-ups opruimen.
+3. Het maakt een *remote* die naar de back-upserver hier wijst, en vraagt het geheim van het leestoken.
+4. Het vraagt de back-upserver hier welke datastores het token mag lezen. Lukt dat niet, of is de datastore van de opslag er niet bij, dan zegt het dat en maakt het geen job, tenzij je zegt dat het moet doorgaan.
+5. Het maakt de namespace van de kopie en een *sync-job* die elke dag ophaalt op het uur dat je koos. De job neemt alleen versleutelde back-ups, neemt de namespace van de opslag en niets eronder, neemt de gasten die meegaan volgens de kaart *Wat gaat mee buitenshuis*, en wist daar geen back-up als ze hier verdwijnt.
+6. Het maakt een *opruimjob* (prune) die bijhoudt wat je koos. Die job kijkt alleen naar de namespace van de kopie, dus hij komt nooit aan een andere back-up in die datastore. Hij is het enige wat back-ups uit de kopie verwijdert.
+7. Het maakt een *controlejob* (verify) die elke nieuwe back-up van de kopie nakijkt, en elke back-up opnieuw na 30 dagen.
+
+De remote heet `cf-`, de naam van de opslag (haar eerste 14 tekens) en zes tekens die per Proxmox-koppeling verschillen, zoals `cf-pbs-1a2b3c`. De drie jobs dragen die naam met `-sync`, `-prune` en `-verify`. Het script raakt niets anders aan op die server en niets op de back-upserver hier. Voer je het opnieuw uit, dan werkt het bij wat het maakte; druk je bij de vraag op Enter, dan houdt de remote het geheim dat hij heeft. De eerste kopie start op het uur dat je koos, of meteen met de opdracht die het script op het einde toont.
+
+Goed om te weten:
+
+- **Het script volgt de keuze op het moment dat je het ophaalt.** Wijzig je wat meegaat, of krijgt een app een node erbij, haal het script dan opnieuw op en voer het opnieuw uit. De server elders hoort het anders niet.
+- **Gaan de gasten buiten het plan mee, dan gaat alles in de namespace mee behalve de gasten van de apps die je uitsloot.** Daar horen ook back-ups bij die ClusterForge niet kent, zoals die van een host. Blijven ze achter, dan neemt de job alleen de gasten van de apps die meegaan.
+- **Een back-up die niet versleuteld is, blijft achter**, ook die van voor de opslag een sleutel kreeg.
+- **ClusterForge ziet de kopie niet.** De kaart zegt *Script klaar* zodra de instellingen bewaard zijn, niet dat de kopie loopt: kijk de sync-job na op de server elders. Het plan telt de kopie mee zodra haar datastore een opslag in Proxmox is, met een token dat alleen kan lezen, en op dit tabblad aangevinkt is als *Staat buitenshuis* en *Van hieruit niet te wissen*. Proxmox bewaart de sleutel om te versleutelen per opslag, dus die opslag heeft dezelfde sleutel nodig voor ze kan terugzetten.
+- **Wie hier back-ups kan maken, kan nog altijd slechte sturen.** De server elders haalt op wat hem aangeboden wordt, dus een waardeloze back-up met een latere datum verdringt een goede zodra de opruimjob genoeg nieuwere heeft. Een lange bewaartermijn elders geeft je de tijd om het op te merken, en alleen een hersteltest bewijst dat een back-up terug te zetten is.
+- **Het geheim staat even op de opdrachtregel van de server elders**, waar een andere gebruiker van die server het kan lezen terwijl de opdracht loopt. Proxmox Backup Server biedt geen andere manier om het mee te geven.
+- **Het uur is dat van de klok van de server elders**, en de ruimte van opgeruimde back-ups komt pas vrij bij de volgende garbage collection van die datastore: geef die een schema.
+- **Een back-up die hier beschermd is, is dat daar niet**: Proxmox Backup Server kopieert die markering niet.
+- **Een andere namespace later begint een nieuwe kopie.** Wijzig je de namespace van de kopie en voer je het script opnieuw uit, dan verhuizen de jobs naar de nieuwe namespace. Wat in de oude staat, blijft daar staan, en niets ruimt het nog op.
+
+Elke aangemelde gebruiker kan lezen hoe een kopie ingesteld is. Alleen een beheerder stelt ze in en krijgt het script, en instellen, wijzigen en wissen zijn elk een regel in het logboek. Met *Instellingen wissen* vergeet ClusterForge ze: de jobs op de server elders blijven lopen en de kopie blijft staan.
+
 ## De gaten
 
 Een scenario zegt wat een ramp doet. Een gat zegt wat er vandaag ontbreekt, zodat je het kunt oplossen voordat er iets misgaat. Het tabblad *Gaten* van de pagina toont per app wat er ontbreekt, de belangrijkste app eerst, en telt de apps per soort gat. Een klik op een teller beperkt de lijst tot die soort.
@@ -279,7 +333,7 @@ Onder de lijst zegt het tabblad per soort wat je eraan doet, met een link naar w
 
 ## Wat het plan niet doet
 
-Het plan leest alleen. Het start geen herstel, wijzigt geen back-up en geen back-upjob, en raakt geen node of opslag aan. Een scenario en zijn herstel worden uitgerekend uit wat ClusterForge weet: er wordt niets gestopt of teruggezet om te zien wat er gebeurt. Het enige wat het plan schrijft, zijn zijn eigen keuzes, de aannames voor de duur, wat over een opslag gezegd is, wat meegaat naar de kopie buitenshuis en, voor een cluster, de twee doelen.
+Het plan leest alleen. Het start geen herstel, wijzigt geen back-up en geen back-upjob, en raakt geen node of opslag aan. Een scenario en zijn herstel worden uitgerekend uit wat ClusterForge weet: er wordt niets gestopt of teruggezet om te zien wat er gebeurt. Het enige wat het plan schrijft, zijn zijn eigen keuzes, de aannames voor de duur, wat over een opslag gezegd is, wat meegaat naar de kopie buitenshuis, hoe een back-upserver elders ze ophaalt en, voor een cluster, de twee doelen. Het script voor de back-upserver elders voer je zelf uit, op die server: ClusterForge stuurt daar niets naartoe.
 
 ## De plugin uitzetten
 
@@ -301,6 +355,10 @@ Onder `/api/v1`, met de plugin aan:
 | `GET /drp/offsite` | Wat meegaat naar de kopie buitenshuis: per app of ze meegaat (`included`), per node de nieuwste back-up op een back-upserver hier (`storage`, `backup_at`, `bytes`), of ze versleuteld is (`encrypted`; `null` zolang het Proxmox nog niet gevraagd is) of waarom er geen is (`source`: `ok`, `none`, `files`, `offsite` of `unread`), en de grootte en de geschatte uploadtijd per app en in totaal (`bytes`, `minutes`). Ook hoeveel back-ups meegaan, hoeveel daarvan niet versleuteld zijn en van hoeveel dat nog niet geweten is (`backups`, `plain`, `encryption_unknown`). Ook de gasten buiten het plan (`others`) en de uploadsnelheid waarmee de tijden uitgerekend zijn (`upload_kbit`; 0 zolang niemand er een invulde, en dan is elke tijd 0). Het wijzigt niets. Voor elke aangemelde gebruiker |
 | `PUT /drp/offsite/apps/{kind}/{id}` | Zegt of een app meegaat naar de kopie buitenshuis (beheerders): `included`, verplicht. `kind` is `cluster` of `node`. Het kopieert niets en wijzigt geen back-up |
 | `PUT /drp/offsite/settings` | Bewaart de uploadsnelheid en of de gasten buiten het plan meegaan (beheerders): `upload_kbit` in kbit/s, 0 voor geen snelheid of 100 tot 100000000, en `others`, allebei verplicht |
+| `GET /drp/offsite/copies` | Hoe een back-upserver elders ophaalt: per opslag op een back-upserver hier die zelf niet buitenshuis staat de instellingen van haar kopie (`copy`, `null` zolang niemand ze instelde), hoeveel back-ups ervan meegaan (`backups`) en de naam van de remote en de jobs op de server elders (`name`). Ook wat het plan voorstelt (`proposal`) en de grenzen (`max_keep`, `min_rate_kbit`, `max_rate_kbit`). Voor elke aangemelde gebruiker |
+| `PUT /drp/offsite/copies/{connection}/{storage}` | Bewaart hoe de server elders de back-ups van een opslag ophaalt (beheerders): `host`, `port` (0 voor 8007), `fingerprint`, `datastore`, `namespace`, `auth_id` (`gebruiker@realm!token`), `target_datastore`, `target_namespace`, `sync_at` (`HH:MM`), `keep_daily`, `keep_weekly`, `keep_monthly` (0 tot 999, minstens één boven 0) en `rate_kbit` (0 voor geen limiet, of 100 tot 100000000). Er is geen veld voor een geheim. Het wijzigt niets op een back-upserver, een opslag of een job |
+| `DELETE /drp/offsite/copies/{connection}/{storage}` | Vergeet de instellingen van de kopie van een opslag (beheerders). Op de server elders verandert niets |
+| `GET /drp/offsite/copies/{connection}/{storage}/script` | Het script voor de back-upserver elders (beheerders), als `text/x-shellscript`, geschreven uit de instellingen en uit wat op dat moment meegaat. Het bevat geen geheim. Antwoordt 404 zolang de kopie niet ingesteld is, en 400 als er niets meegaat |
 | `GET /drp/gaps` | Wat er per app ontbreekt: elk gat met zijn soort (`rpo`, `test`, `offsite` of `host`), wat er precies ontbreekt (`code`), de nodes en de hosts waarvoor het geldt en het getal waar het over gaat, in uren, en of de app uitgesloten is van de kopie buitenshuis (`left_out`). Ook het aantal apps per soort, na hoeveel dagen een hersteltest niet meer telt, of er een opslag aangevinkt is, en wat de lijst niet kon bekijken. Het wijzigt niets. Voor elke aangemelde gebruiker |
 | `GET /drp/scenarios/{scenario}` | Rekent een scenario uit: wat er met elke app gebeurt, de VM's en containers buiten het plan die mee uitvallen, wat je verder kwijt bent en wat er met ClusterForge zelf gebeurt. Ook het herstel: de stappen in volgorde met hun duur, de aanname die die duur is (`assumption`) en de back-up waaruit elke node terugkomt, de aannames waarmee het herstel rekent (`assumptions`), en voor elke geraakte app wanneer ze terug is en hoeveel data er weg is, tegenover haar doelen. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` of `self`; de eerste vijf vragen `?target=` met de sleutel van een onderdeel uit de lijst. Antwoordt 404 voor een onderdeel dat er niet meer is en 503 als de infrastructuur niet te lezen was. Het wijzigt niets. Voor elke aangemelde gebruiker |
 | `GET /drp/assumptions` | Hoe lang het werk in het plan duurt dat niemand kan meten: per soort werk de duur die nu telt (`minutes`), wat het plan voorstelt (`default_minutes`) en of een beheerder ze koos (`changed`). Voor elke aangemelde gebruiker |
@@ -309,4 +367,4 @@ Onder `/api/v1`, met de plugin aan:
 
 ## In het logboek
 
-Het logboek krijgt een regel als het belang of de doelen van een app wijzigen, als een app terug naar haar voorstel gaat, als de voorstellen overgenomen worden, als iemand wijzigt wat over een opslag met back-ups gezegd is, als iemand wijzigt of een app of de gasten buiten het plan meegaan naar de kopie buitenshuis, als iemand de uploadsnelheid wijzigt en als iemand een aanname voor de duur wijzigt of terug op het voorstel zet, met wie het deed.
+Het logboek krijgt een regel als het belang of de doelen van een app wijzigen, als een app terug naar haar voorstel gaat, als de voorstellen overgenomen worden, als iemand wijzigt wat over een opslag met back-ups gezegd is, als iemand wijzigt of een app of de gasten buiten het plan meegaan naar de kopie buitenshuis, als iemand de uploadsnelheid wijzigt, als iemand de instellingen van de kopie buitenshuis van een opslag instelt, wijzigt of wist en als iemand een aanname voor de duur wijzigt of terug op het voorstel zet, met wie het deed.

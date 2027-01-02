@@ -16596,6 +16596,66 @@ type DrpOffsiteAppInput struct {
 	Included bool `json:"included"`
 }
 
+// DrpOffsiteCopies defines model for DrpOffsiteCopies.
+type DrpOffsiteCopies struct {
+	// MaxKeep The most backups a rule of the copy can keep
+	MaxKeep int `json:"max_keep"`
+
+	// MaxRateKbit The highest limit that can be given
+	MaxRateKbit int `json:"max_rate_kbit"`
+
+	// MinRateKbit The lowest limit that can be given
+	MinRateKbit int `json:"min_rate_kbit"`
+
+	// Proposal How a Proxmox Backup Server elsewhere fetches the backups of one storage here. Nothing in it is a secret: the token is named, its secret is never kept
+	Proposal DrpOffsiteCopy `json:"proposal"`
+
+	// Sources The storages on a backup server here that do not stand off-site themselves, and every copy that was set up
+	Sources []DrpOffsiteSource `json:"sources"`
+}
+
+// DrpOffsiteCopy How a Proxmox Backup Server elsewhere fetches the backups of one storage here. Nothing in it is a secret: the token is named, its secret is never kept
+type DrpOffsiteCopy struct {
+	// AuthId The token the server elsewhere reads with, such as cf-offsite@pbs!pull. It needs the role DatastoreReader on the datastore here and nothing more
+	AuthId string `json:"auth_id"`
+
+	// Datastore The datastore on the backup server here that the storage keeps its backups in
+	Datastore string `json:"datastore"`
+
+	// Fingerprint The SHA-256 fingerprint of the certificate of the backup server here, as 32 pairs with colons. Empty when a public authority signed the certificate
+	Fingerprint string `json:"fingerprint"`
+
+	// Host The address on which the server elsewhere reaches the backup server here: a name or an IP address, without a scheme and without a port
+	Host string `json:"host"`
+
+	// KeepDaily How many backups of a guest the copy keeps, one per day. 0 leaves this rule out; at least one of the three is above 0
+	KeepDaily int `json:"keep_daily"`
+
+	// KeepMonthly One per month
+	KeepMonthly int `json:"keep_monthly"`
+
+	// KeepWeekly One per week
+	KeepWeekly int `json:"keep_weekly"`
+
+	// Namespace The namespace in that datastore. Empty is the root
+	Namespace string `json:"namespace"`
+
+	// Port Its port. 0 is the usual one, 8007
+	Port int `json:"port"`
+
+	// RateKbit How fast the server elsewhere fetches at most, in kbit/s: 100 (0.1 Mbit/s) to 100000000 (100 Gbit/s). 0 is no limit
+	RateKbit int `json:"rate_kbit"`
+
+	// SyncAt When the server elsewhere fetches, every day: HH:MM by its own clock
+	SyncAt string `json:"sync_at"`
+
+	// TargetDatastore The datastore on the backup server elsewhere that keeps the copy
+	TargetDatastore string `json:"target_datastore"`
+
+	// TargetNamespace The namespace of the copy there: one name. It is the copy's own, so that pruning the copy never touches another backup in that datastore
+	TargetNamespace string `json:"target_namespace"`
+}
+
 // DrpOffsiteNode A node of an app with the backup that would go along to the copy off-site
 type DrpOffsiteNode struct {
 	// BackupAt When that backup was made; null without one
@@ -16644,6 +16704,25 @@ type DrpOffsiteSettingsInput struct {
 
 	// UploadKbit How fast backups leave this site, in kbit/s: 100 (0.1 Mbit/s) to 100000000 (100 Gbit/s). 0 is not given
 	UploadKbit int `json:"upload_kbit"`
+}
+
+// DrpOffsiteSource A storage on a backup server here, with how a backup server elsewhere fetches its backups
+type DrpOffsiteSource struct {
+	// Backups How many backups go along from it: the newest one of every node of an app that goes along, and of every guest outside the plan when those go along
+	Backups int `json:"backups"`
+
+	// Connection The name of the Proxmox connection
+	Connection   string             `json:"connection"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+
+	// Copy The settings of the copy; null while nobody set it up
+	Copy nullable.Nullable[DrpOffsiteCopy] `json:"copy"`
+
+	// Name What the script calls the remote on the server elsewhere; its jobs carry that name with -sync, -prune and -verify
+	Name string `json:"name"`
+
+	// Storage The name of the storage in Proxmox
+	Storage string `json:"storage"`
 }
 
 // DrpOutcome A scenario worked out
@@ -29951,6 +30030,9 @@ type SetDrpAssumptionJSONRequestBody = DrpAssumptionInput
 // SetDrpOffsiteAppJSONRequestBody defines body for SetDrpOffsiteApp for application/json ContentType.
 type SetDrpOffsiteAppJSONRequestBody = DrpOffsiteAppInput
 
+// SetDrpOffsiteCopyJSONRequestBody defines body for SetDrpOffsiteCopy for application/json ContentType.
+type SetDrpOffsiteCopyJSONRequestBody = DrpOffsiteCopy
+
 // SetDrpOffsiteSettingsJSONRequestBody defines body for SetDrpOffsiteSettings for application/json ContentType.
 type SetDrpOffsiteSettingsJSONRequestBody = DrpOffsiteSettingsInput
 
@@ -31675,6 +31757,18 @@ type ServerInterface interface {
 	// SetDrpOffsiteApp Say whether an app goes along to the copy off-site (admin)
 	// (PUT /drp/offsite/apps/{kind}/{id})
 	SetDrpOffsiteApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID)
+	// ListDrpOffsiteCopies The storages on a backup server here, with how a backup server elsewhere fetches from each (plugin rampenplan)
+	// (GET /drp/offsite/copies)
+	ListDrpOffsiteCopies(w http.ResponseWriter, r *http.Request)
+	// RemoveDrpOffsiteCopy Forget how a backup server elsewhere fetches the backups of a storage (admin)
+	// (DELETE /drp/offsite/copies/{connection}/{storage})
+	RemoveDrpOffsiteCopy(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string)
+	// SetDrpOffsiteCopy Keep how a backup server elsewhere fetches the backups of a storage (admin)
+	// (PUT /drp/offsite/copies/{connection}/{storage})
+	SetDrpOffsiteCopy(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string)
+	// GetDrpOffsiteCopyScript The script that sets up the copy of a storage on the backup server elsewhere (admin)
+	// (GET /drp/offsite/copies/{connection}/{storage}/script)
+	GetDrpOffsiteCopyScript(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string)
 	// SetDrpOffsiteSettings Say how fast backups leave this site and whether guests outside the plan go along (admin)
 	// (PUT /drp/offsite/settings)
 	SetDrpOffsiteSettings(w http.ResponseWriter, r *http.Request)
@@ -35515,6 +35609,30 @@ func (_ Unimplemented) GetDrpOffsite(w http.ResponseWriter, r *http.Request) {
 // SetDrpOffsiteApp Say whether an app goes along to the copy off-site (admin)
 // (PUT /drp/offsite/apps/{kind}/{id})
 func (_ Unimplemented) SetDrpOffsiteApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDrpOffsiteCopies The storages on a backup server here, with how a backup server elsewhere fetches from each (plugin rampenplan)
+// (GET /drp/offsite/copies)
+func (_ Unimplemented) ListDrpOffsiteCopies(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveDrpOffsiteCopy Forget how a backup server elsewhere fetches the backups of a storage (admin)
+// (DELETE /drp/offsite/copies/{connection}/{storage})
+func (_ Unimplemented) RemoveDrpOffsiteCopy(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetDrpOffsiteCopy Keep how a backup server elsewhere fetches the backups of a storage (admin)
+// (PUT /drp/offsite/copies/{connection}/{storage})
+func (_ Unimplemented) SetDrpOffsiteCopy(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDrpOffsiteCopyScript The script that sets up the copy of a storage on the backup server elsewhere (admin)
+// (GET /drp/offsite/copies/{connection}/{storage}/script)
+func (_ Unimplemented) GetDrpOffsiteCopyScript(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -47797,6 +47915,125 @@ func (siw *ServerInterfaceWrapper) SetDrpOffsiteApp(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetDrpOffsiteApp(w, r, kind, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDrpOffsiteCopies operation middleware
+func (siw *ServerInterfaceWrapper) ListDrpOffsiteCopies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDrpOffsiteCopies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveDrpOffsiteCopy operation middleware
+func (siw *ServerInterfaceWrapper) RemoveDrpOffsiteCopy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection" -------------
+	var connection openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection", chi.URLParam(r, "connection"), &connection, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "storage" -------------
+	var storage string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "storage", chi.URLParam(r, "storage"), &storage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "storage", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveDrpOffsiteCopy(w, r, connection, storage)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDrpOffsiteCopy operation middleware
+func (siw *ServerInterfaceWrapper) SetDrpOffsiteCopy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection" -------------
+	var connection openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection", chi.URLParam(r, "connection"), &connection, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "storage" -------------
+	var storage string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "storage", chi.URLParam(r, "storage"), &storage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "storage", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDrpOffsiteCopy(w, r, connection, storage)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDrpOffsiteCopyScript operation middleware
+func (siw *ServerInterfaceWrapper) GetDrpOffsiteCopyScript(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection" -------------
+	var connection openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection", chi.URLParam(r, "connection"), &connection, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "storage" -------------
+	var storage string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "storage", chi.URLParam(r, "storage"), &storage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "storage", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDrpOffsiteCopyScript(w, r, connection, storage)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -63811,6 +64048,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/drp/offsite/settings", wrapper.SetDrpOffsiteSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/drp/offsite/copies", wrapper.ListDrpOffsiteCopies)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/drp/offsite/copies/{connection}/{storage}", wrapper.RemoveDrpOffsiteCopy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/drp/offsite/copies/{connection}/{storage}", wrapper.SetDrpOffsiteCopy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/drp/offsite/copies/{connection}/{storage}/script", wrapper.GetDrpOffsiteCopyScript)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/drp/assumptions", wrapper.ListDrpAssumptions)

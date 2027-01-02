@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { OffsiteChoice } from "@/components/drp/OffsiteChoice";
+import { OffsiteCopy } from "@/components/drp/OffsiteCopy";
 import { ago, Empty, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { toast } from "@/components/Toast";
 import { Alert, Badge, Card } from "@/components/ui";
@@ -14,7 +15,8 @@ import { tr } from "@/lib/tr";
 // ClusterForge cannot see either, so an administrator says it per storage;
 // the scenarios that take everything count with it. Saying it changes
 // nothing on the storage, its backups or its jobs. Under the storages the
-// tab shows what goes along to a copy off-site, and how much that is.
+// tab shows what goes along to a copy off-site and how much that is, and
+// how a backup server elsewhere fetches it.
 
 const linkClass = "font-medium text-brand-700 hover:underline dark:text-sky-300";
 
@@ -200,6 +202,7 @@ function View({ v, admin }: { v: DrpStorages; admin: boolean }) {
         </Card>
       )}
       {v.storages.length > 0 && <OffsiteChoice admin={admin} />}
+      {v.storages.length > 0 && <OffsiteCopy admin={admin} />}
       <Card title={tr("p.rampenplan.bh_zo_titel")}>
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
           <li>{tr("p.rampenplan.bh_zo_buitenshuis")}</li>
@@ -210,6 +213,7 @@ function View({ v, admin }: { v: DrpStorages; admin: boolean }) {
           <li>{tr("p.rampenplan.bh_zo_grootte")}</li>
           <li>{tr("p.rampenplan.bh_zo_tijd")}</li>
           <li>{tr("p.rampenplan.bh_zo_versleuteld")}</li>
+          <li>{tr("p.rampenplan.bh_zo_elders")}</li>
         </ul>
       </Card>
     </>

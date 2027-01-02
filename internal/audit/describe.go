@@ -524,6 +524,15 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			return fmt.Sprintf("Rampenplan: uploadsnelheid voor de kopie buitenshuis is nu %s", now)
 		}
 		return fmt.Sprintf("Rampenplan: uploadsnelheid voor de kopie buitenshuis is nu %s (was %s)", now, was)
+	case "drp.offsite_copy_updated":
+		if first, _ := p["first"].(bool); first {
+			return fmt.Sprintf("Rampenplan: kopie buitenshuis van opslag %s van %s ingesteld: elke dag om %s naar datastore %s, namespace %s",
+				str(p, "storage"), name, str(p, "sync_at"), str(p, "target_datastore"), str(p, "target_namespace"))
+		}
+		return fmt.Sprintf("Rampenplan: instellingen van de kopie buitenshuis van opslag %s van %s gewijzigd: elke dag om %s naar datastore %s, namespace %s",
+			str(p, "storage"), name, str(p, "sync_at"), str(p, "target_datastore"), str(p, "target_namespace"))
+	case "drp.offsite_copy_removed":
+		return fmt.Sprintf("Rampenplan: instellingen van de kopie buitenshuis van opslag %s van %s gewist", str(p, "storage"), name)
 	case "audit.archived":
 		return fmt.Sprintf("Logboek van %s gearchiveerd (%s regels)", str(p, "month"), num(p["rows"]))
 	case "audit.archive_changed":

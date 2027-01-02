@@ -78,3 +78,12 @@ export function speedDigits(kbit: number): number {
   if (kbit % 100 === 0) return 1;
   return kbit % 10 === 0 ? 2 : 3;
 }
+
+// parseCount reads a whole number as someone types it, from min to max. It
+// gives null for anything else: an empty field, a sign, decimals.
+export function parseCount(text: string, min: number, max: number): number | null {
+  const t = text.trim();
+  if (!/^\d{1,9}$/.test(t)) return null;
+  const n = Number(t);
+  return n >= min && n <= max ? n : null;
+}

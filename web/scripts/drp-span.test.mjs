@@ -2,7 +2,7 @@
 // Runs with `pnpm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { follow, parseSpan, parseSpeed, rpoUnits, rtoUnits, speedDigits, splitAge, splitDuration, splitSpan } from "../src/lib/drpSpan.ts";
+import { follow, parseCount, parseSpan, parseSpeed, rpoUnits, rtoUnits, speedDigits, splitAge, splitDuration, splitSpan } from "../src/lib/drpSpan.ts";
 
 test("a target shows in the largest unit that fits it exactly", () => {
   assert.deepEqual(splitSpan(60, rtoUnits), { value: 1, unit: "hours" });
@@ -101,4 +101,17 @@ test("a speed shows with the decimals it needs", () => {
   assert.equal(speedDigits(37_500), 1);
   assert.equal(speedDigits(1_250), 2);
   assert.equal(speedDigits(125), 3);
+});
+
+test("a count is a whole number within its bounds", () => {
+  assert.equal(parseCount("7", 0, 999), 7);
+  assert.equal(parseCount(" 0 ", 0, 999), 0);
+  assert.equal(parseCount("999", 0, 999), 999);
+  assert.equal(parseCount("8007", 1, 65535), 8007);
+  assert.equal(parseCount("007", 0, 999), 7);
+  for (const bad of ["", " ", "-1", "+1", "1.5", "1,5", "1e2", "abc", "1000", "1234567890"]) {
+    assert.equal(parseCount(bad, 0, 999), null, JSON.stringify(bad));
+  }
+  assert.equal(parseCount("0", 1, 65535), null);
+  assert.equal(parseCount("65536", 1, 65535), null);
 });

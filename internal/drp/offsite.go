@@ -260,7 +260,7 @@ func (s *Service) offsite(ctx context.Context, q querier, w *risk.WhatIfWorld) (
 	if err != nil {
 		return OffsiteView{}, err
 	}
-	others, err := readOthers(ctx, q, apps)
+	others, _, err := readOthers(ctx, q, apps)
 	if err != nil {
 		return OffsiteView{}, err
 	}
@@ -280,31 +280,35 @@ func readOffsiteSettings(ctx context.Context, q querier) (OffsiteSettings, error
 }
 
 // readOthers adds up the newest backup on a backup server here of every
-// guest that is no node of an app.
-func readOthers(ctx context.Context, q querier, apps []App) (OffsiteOthers, error) {
+// guest that is no node of an app. With it how many of those backups stand
+// on each storage.
+func readOthers(ctx context.Context, q querier, apps []App) (OffsiteOthers, map[storageKey]int, error) {
 	planned := map[uuid.UUID]bool{}
 	for _, a := range apps {
 		for _, n := range a.Nodes {
 			planned[n.ID] = true
 		}
 	}
-	rows, err := q.Query(ctx, `SELECT DISTINCT ON (b.connection_id, b.vmid) n.id, b.size_bytes, b.encrypted <> ''
+	rows, err := q.Query(ctx, `SELECT DISTINCT ON (b.connection_id, b.vmid) n.id, b.size_bytes, b.encrypted <> '', b.connection_id, b.storage
 		FROM proxmox_backups b
 		LEFT JOIN nodes n ON n.proxmox_id = b.connection_id AND n.pve_vmid = b.vmid AND n.lifecycle <> 'decommissioned'
 		LEFT JOIN drp_storages s ON s.connection_id = b.connection_id AND s.storage = b.storage
 		WHERE b.volid ~ $1 AND NOT coalesce(s.offsite, false)
 		ORDER BY b.connection_id, b.vmid, b.ctime DESC`, serverArchive)
 	if err != nil {
-		return OffsiteOthers{}, err
+		return OffsiteOthers{}, nil, err
 	}
 	var o OffsiteOthers
 	var node *uuid.UUID
 	var size int64
 	var encrypted *bool
-	_, err = pgx.ForEachRow(rows, []any{&node, &size, &encrypted}, func() error {
+	var at storageKey
+	per := map[storageKey]int{}
+	_, err = pgx.ForEachRow(rows, []any{&node, &size, &encrypted, &at.conn, &at.name}, func() error {
 		if node == nil || !planned[*node] {
 			o.Guests++
 			o.Bytes += size
+			per[at]++
 			switch {
 			case encrypted == nil:
 				o.Unknown++
@@ -314,7 +318,7 @@ func readOthers(ctx context.Context, q querier, apps []App) (OffsiteOthers, erro
 		}
 		return nil
 	})
-	return o, err
+	return o, per, err
 }
 
 // SetOffsiteApp keeps whether an app goes along to the copy off-site. It

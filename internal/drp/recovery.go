@@ -201,6 +201,10 @@ type Backup struct {
 	// Server says that the backup stands on a Proxmox Backup Server. Only
 	// such a backup can a backup server elsewhere fetch.
 	Server bool
+	// Encrypted says whether the backup was encrypted before it left the
+	// Proxmox host. Nil while Proxmox was not asked yet: a backup that was
+	// read before ClusterForge kept this.
+	Encrypted *bool
 }
 
 // Timing is a restore of a backup of the node that passed and was timed: a

@@ -13,7 +13,7 @@ import (
 )
 
 const getBackup = `-- name: GetBackup :one
-SELECT connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, format, notes, protected, verify_state, synced_at FROM proxmox_backups WHERE connection_id = $1 AND volid = $2
+SELECT connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, format, notes, protected, verify_state, synced_at, encrypted FROM proxmox_backups WHERE connection_id = $1 AND volid = $2
 `
 
 type GetBackupParams struct {
@@ -38,6 +38,7 @@ func (q *Queries) GetBackup(ctx context.Context, arg GetBackupParams) (ProxmoxBa
 		&i.Protected,
 		&i.VerifyState,
 		&i.SyncedAt,
+		&i.Encrypted,
 	)
 	return i, err
 }
@@ -68,7 +69,7 @@ func (q *Queries) GetBackupSandbox(ctx context.Context, id uuid.UUID) (BackupSan
 }
 
 const getLatestGuestBackup = `-- name: GetLatestGuestBackup :one
-SELECT connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, format, notes, protected, verify_state, synced_at FROM proxmox_backups
+SELECT connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, format, notes, protected, verify_state, synced_at, encrypted FROM proxmox_backups
 WHERE connection_id = $1 AND vmid = $2
 ORDER BY ctime DESC LIMIT 1
 `
@@ -95,6 +96,7 @@ func (q *Queries) GetLatestGuestBackup(ctx context.Context, arg GetLatestGuestBa
 		&i.Protected,
 		&i.VerifyState,
 		&i.SyncedAt,
+		&i.Encrypted,
 	)
 	return i, err
 }

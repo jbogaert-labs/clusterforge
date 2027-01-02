@@ -218,12 +218,13 @@ func (b *UpsertObservedConnectionsBatchResults) Close() error {
 
 const upsertProxmoxBackup = `-- name: UpsertProxmoxBackup :batchexec
 INSERT INTO proxmox_backups (connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, format,
-                             notes, protected, verify_state, synced_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                             notes, protected, verify_state, synced_at, encrypted)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 ON CONFLICT (connection_id, volid) DO UPDATE
 SET storage = EXCLUDED.storage, pve_node = EXCLUDED.pve_node, vmid = EXCLUDED.vmid, guest_type = EXCLUDED.guest_type,
     ctime = EXCLUDED.ctime, size_bytes = EXCLUDED.size_bytes, format = EXCLUDED.format, notes = EXCLUDED.notes,
-    protected = EXCLUDED.protected, verify_state = EXCLUDED.verify_state, synced_at = EXCLUDED.synced_at
+    protected = EXCLUDED.protected, verify_state = EXCLUDED.verify_state, synced_at = EXCLUDED.synced_at,
+    encrypted = EXCLUDED.encrypted
 `
 
 type UpsertProxmoxBackupBatchResults struct {
@@ -246,6 +247,7 @@ type UpsertProxmoxBackupParams struct {
 	Protected    bool
 	VerifyState  string
 	SyncedAt     time.Time
+	Encrypted    *string
 }
 
 func (q *Queries) UpsertProxmoxBackup(ctx context.Context, arg []UpsertProxmoxBackupParams) *UpsertProxmoxBackupBatchResults {
@@ -265,6 +267,7 @@ func (q *Queries) UpsertProxmoxBackup(ctx context.Context, arg []UpsertProxmoxBa
 			a.Protected,
 			a.VerifyState,
 			a.SyncedAt,
+			a.Encrypted,
 		}
 		batch.Queue(upsertProxmoxBackup, vals...)
 	}

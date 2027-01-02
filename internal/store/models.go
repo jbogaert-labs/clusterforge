@@ -2950,6 +2950,7 @@ type ProxmoxBackup struct {
 	Protected    bool
 	VerifyState  string
 	SyncedAt     time.Time
+	Encrypted    *string
 }
 
 type ProxmoxConnection struct {

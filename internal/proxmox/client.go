@@ -200,6 +200,11 @@ type BackupVolume struct {
 	Verification *struct {
 		State string `json:"state"`
 	} `json:"verification"`
+	// Encrypted says that the backup was encrypted before it left the
+	// host: the fingerprint of the key, or "1" when Proxmox names none.
+	// Empty for a backup that is not encrypted. Only a storage of a
+	// Proxmox Backup Server says it.
+	Encrypted pveMark `json:"encrypted"`
 }
 
 // UncoveredGuest is een VM of container die in geen back-upjob zit.
@@ -207,6 +212,47 @@ type UncoveredGuest struct {
 	VMID int    `json:"vmid"`
 	Name string `json:"name"`
 	Type string `json:"type"`
+}
+
+// pveMark reads a value Proxmox gives as text and keeps it as text: "" for
+// nothing, 0 and false, and "1" for anything else that is no text, such as
+// a flag. A fingerprint is at most 95 characters; text that is longer or
+// holds a control character is not one, and only says that there is
+// something.
+type pveMark string
+
+func (m *pveMark) UnmarshalJSON(data []byte) error {
+	*m = ""
+	var v any
+	if json.Unmarshal(data, &v) != nil {
+		return nil
+	}
+	s := "1"
+	switch x := v.(type) {
+	case nil:
+		return nil
+	case string:
+		s = strings.TrimSpace(x)
+	case bool:
+		if !x {
+			return nil
+		}
+	case float64:
+		if x == 0 {
+			return nil
+		}
+	}
+	switch s {
+	case "", "0", "false":
+		return nil
+	case "true":
+		s = "1"
+	}
+	if len(s) > 128 || strings.ContainsFunc(s, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+		s = "1"
+	}
+	*m = pveMark(s)
+	return nil
 }
 
 // pveBool leest een vlag die Proxmox als 0/1 of als true/false geeft.

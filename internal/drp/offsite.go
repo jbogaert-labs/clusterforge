@@ -23,6 +23,10 @@ import (
 // is that of the newest backup of every node there, as Proxmox lists it, and
 // the time is that size over the line the administrator names. Choosing
 // copies nothing: it says what the copy is to hold.
+//
+// A backup only leaves the site encrypted: Proxmox encrypts it on the host,
+// before it goes to the backup server here, when the storage has a key. The
+// view says which backups are not encrypted, because those stay behind.
 
 // The bounds of the upload speed in kbit/s: 0.1 Mbit/s and 100 Gbit/s. Zero
 // is a speed nobody gave.
@@ -64,6 +68,10 @@ type OffsiteNode struct {
 	Storage  string     `json:"storage"`
 	BackupAt *time.Time `json:"backup_at"`
 	Bytes    int64      `json:"bytes"`
+	// Encrypted says whether that backup was encrypted before it left the
+	// Proxmox host: only then does it go off-site. Nil without a backup,
+	// and while Proxmox was not asked yet.
+	Encrypted *bool `json:"encrypted"`
 }
 
 // OffsiteApp is an app with whether it goes along and how much that is.
@@ -84,6 +92,9 @@ type OffsiteApp struct {
 	// long sending that takes; zero while nobody gave a speed.
 	Bytes   int64 `json:"bytes"`
 	Minutes int   `json:"minutes"`
+	// Plain counts the nodes whose backup that would go along is not
+	// encrypted.
+	Plain int `json:"plain"`
 }
 
 // OffsiteOthers are the backups on a backup server here of guests that are
@@ -94,6 +105,10 @@ type OffsiteOthers struct {
 	Bytes    int64 `json:"bytes"`
 	Minutes  int   `json:"minutes"`
 	Included bool  `json:"included"`
+	// Plain counts the guests whose newest backup there is not encrypted,
+	// Unknown those of which Proxmox was not asked yet.
+	Plain   int `json:"plain"`
+	Unknown int `json:"encryption_unknown"`
 }
 
 // OffsiteSettings is what an administrator says about the copy as a whole.
@@ -122,6 +137,14 @@ type OffsiteView struct {
 	Included int   `json:"included"`
 	Bytes    int64 `json:"bytes"`
 	Minutes  int   `json:"minutes"`
+	// Backups counts the backups that go along: one per node of an app
+	// that goes along, and one per guest outside the plan when those go
+	// along. Plain are the ones that are not encrypted: a copy off-site
+	// only takes encrypted backups, so these stay behind. Unknown are the
+	// ones of which Proxmox was not asked yet whether they are encrypted.
+	Backups int `json:"backups"`
+	Plain   int `json:"plain"`
+	Unknown int `json:"encryption_unknown"`
 }
 
 // uploadMinutes is how long sending so many bytes takes at so many kbit/s,
@@ -177,17 +200,30 @@ func OffsiteCopy(apps []App, f Facts, others OffsiteOthers, set OffsiteSettings)
 		for _, n := range a.Nodes {
 			on := OffsiteNode{ID: n.ID, Hostname: n.Hostname}
 			var b *Backup
+			sent, unknown := 0, 0
 			if b, on.Source = source(f.Nodes[n.ID]); b != nil {
 				at := b.Time
-				on.Storage, on.BackupAt, on.Bytes = b.Storage, &at, b.Size
+				on.Storage, on.BackupAt, on.Bytes, on.Encrypted = b.Storage, &at, b.Size, b.Encrypted
+				sent = 1
+				switch {
+				case b.Encrypted == nil:
+					unknown = 1
+				case !*b.Encrypted:
+					oa.Plain++
+				}
 			}
 			oa.Bytes += on.Bytes
 			oa.Nodes = append(oa.Nodes, on)
+			if oa.Included {
+				v.Backups += sent
+				v.Unknown += unknown
+			}
 		}
 		oa.Minutes = uploadMinutes(oa.Bytes, set.UploadKbit)
 		if oa.Included {
 			v.Included++
 			v.Bytes += oa.Bytes
+			v.Plain += oa.Plain
 		}
 		v.Apps = append(v.Apps, oa)
 	}
@@ -196,6 +232,9 @@ func OffsiteCopy(apps []App, f Facts, others OffsiteOthers, set OffsiteSettings)
 	v.Others = others
 	if others.Included {
 		v.Bytes += others.Bytes
+		v.Backups += others.Guests
+		v.Plain += others.Plain
+		v.Unknown += others.Unknown
 	}
 	v.Minutes = uploadMinutes(v.Bytes, set.UploadKbit)
 	return v
@@ -249,7 +288,7 @@ func readOthers(ctx context.Context, q querier, apps []App) (OffsiteOthers, erro
 			planned[n.ID] = true
 		}
 	}
-	rows, err := q.Query(ctx, `SELECT DISTINCT ON (b.connection_id, b.vmid) n.id, b.size_bytes
+	rows, err := q.Query(ctx, `SELECT DISTINCT ON (b.connection_id, b.vmid) n.id, b.size_bytes, b.encrypted <> ''
 		FROM proxmox_backups b
 		LEFT JOIN nodes n ON n.proxmox_id = b.connection_id AND n.pve_vmid = b.vmid AND n.lifecycle <> 'decommissioned'
 		LEFT JOIN drp_storages s ON s.connection_id = b.connection_id AND s.storage = b.storage
@@ -261,10 +300,17 @@ func readOthers(ctx context.Context, q querier, apps []App) (OffsiteOthers, erro
 	var o OffsiteOthers
 	var node *uuid.UUID
 	var size int64
-	_, err = pgx.ForEachRow(rows, []any{&node, &size}, func() error {
+	var encrypted *bool
+	_, err = pgx.ForEachRow(rows, []any{&node, &size, &encrypted}, func() error {
 		if node == nil || !planned[*node] {
 			o.Guests++
 			o.Bytes += size
+			switch {
+			case encrypted == nil:
+				o.Unknown++
+			case !*encrypted:
+				o.Plain++
+			}
 		}
 		return nil
 	})

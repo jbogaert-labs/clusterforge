@@ -7,12 +7,15 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/Jonasz1996/clusterforge/internal/pvehost"
 )
 
-// facts reads what the plan knows about getting a node back. It is what the
-// page Backups shows: the backups Proxmox lists, and the backup checks that
-// put a node back in the sandbox and timed that. When it cannot be read the
-// plan says so instead of calling every node one without a backup.
+// facts reads what the plan knows about getting a node back: the backups
+// Proxmox lists, as the page Backups shows them, and the restores that were
+// timed: a backup check that put a node back in the sandbox, or a restore
+// test of one of its backups from the Proxmox page. When it cannot be read
+// the plan says so instead of calling every node one without a backup.
 //
 // A plan is opened when things are broken, and then the last read of the
 // backups may well have failed. What was read before is kept, so the plan
@@ -25,10 +28,6 @@ func (s *Service) facts(ctx context.Context) Facts {
 	}
 	return f
 }
-
-// restoreTestKind is the kind of the task that runs a restore test of a
-// Proxmox backup (pvehost.Kind); its parameters name the backup.
-const restoreTestKind = "pvehost.action"
 
 // archiveGuest finds the guest a backup is of in the name Proxmox gives the
 // backup: pbs:backup/ct/102/2026-12-30T01:00:00Z on a backup server, and
@@ -86,15 +85,32 @@ func readFacts(ctx context.Context, q querier) (Facts, error) {
 		f.Nodes[id] = nf
 	}
 
-	// The last backup check of every node that passed and timed the
-	// restore, with the storage it read the backup from.
-	rows, err = q.Query(ctx, `SELECT DISTINCT ON (r.node_id) r.node_id, r.finished_at,
-			(r.measurements->>'restore_seconds')::float8 + coalesce((r.measurements->>'boot_seconds')::float8, 0),
-			coalesce(r.definition->>'backup_storage', '')
-		FROM test_runs r
-		WHERE r.kind = 'backup.verify' AND r.node_id IS NOT NULL AND r.result IN ('pass', 'warning')
-			AND r.finished_at IS NOT NULL AND jsonb_typeof(r.measurements->'restore_seconds') = 'number'
-		ORDER BY r.node_id, r.finished_at DESC`)
+	// The last restore of every node that passed and was timed, with the
+	// storage it read the backup from. A backup check times the restore and
+	// the boot itself. A restore test from the Proxmox page is a task: its
+	// time runs from the start of the step that puts the backup back to the
+	// end of the step that sees the guest run. A container cannot go into
+	// the sandbox, so the restore test is the only one that times it.
+	rows, err = q.Query(ctx, `SELECT DISTINCT ON (t.node_id) t.node_id, t.at, t.seconds, t.storage
+		FROM (
+			SELECT r.node_id, r.finished_at AS at,
+				(r.measurements->>'restore_seconds')::float8 + coalesce((r.measurements->>'boot_seconds')::float8, 0) AS seconds,
+				coalesce(r.definition->>'backup_storage', '') AS storage
+			FROM test_runs r
+			WHERE r.kind = 'backup.verify' AND r.node_id IS NOT NULL AND r.result IN ('pass', 'warning')
+				AND r.finished_at IS NOT NULL AND jsonb_typeof(r.measurements->'restore_seconds') = 'number'
+			UNION ALL
+			SELECT n.id, j.finished_at, extract(epoch FROM s.done - s.begun)::float8,
+				split_part(j.params->'restore_test'->>'archive', ':', 1)
+			FROM jobs j
+			JOIN nodes n ON n.proxmox_id = j.proxmox_id
+				AND n.pve_vmid::text = substring(j.params->'restore_test'->>'archive' from $1)
+			CROSS JOIN LATERAL (SELECT min(started_at) FILTER (WHERE name = $3) AS begun, max(finished_at) FILTER (WHERE name = $4) AS done
+				FROM job_steps WHERE job_id = j.id AND status = 'succeeded') s
+			WHERE j.kind = $2 AND jsonb_typeof(j.params->'restore_test') = 'object' AND j.finished_at IS NOT NULL
+				AND j.status = 'succeeded' AND s.done > s.begun
+		) t
+		ORDER BY t.node_id, t.at DESC`, archiveGuest, pvehost.Kind, pvehost.StepRestore, pvehost.StepCheck)
 	if err != nil {
 		return Facts{}, err
 	}
@@ -170,7 +186,7 @@ func readFacts(ctx context.Context, q querier) (Facts, error) {
 				AND j.status IN ('succeeded', 'failed')
 		) t
 		JOIN nodes n ON n.id = t.node_id AND n.lifecycle <> 'decommissioned'
-		GROUP BY t.node_id`, archiveGuest, restoreTestKind)
+		GROUP BY t.node_id`, archiveGuest, pvehost.Kind)
 	if err != nil {
 		return Facts{}, err
 	}

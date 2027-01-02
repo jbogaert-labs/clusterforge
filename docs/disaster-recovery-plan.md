@@ -152,7 +152,7 @@ The steps follow from what the scenario breaks:
 
 A step about one app links that app and, for a cluster, its runbook. A restore links *Backups*, and a step that needs the settings of a host or the firewall links the configuration backup.
 
-The backups and the restore times are the ones *Backups* shows: the list ClusterForge reads from Proxmox, and the backup checks that restored a node in the sandbox. When the last read of that list failed, as it may when things are broken, the plan works with what it read before and says so. When the list was never read, the plan says it does not know which backup there is to restore, instead of calling the node one without a backup.
+The backups are the ones *Backups* shows: the list ClusterForge reads from Proxmox. The restore times come from the restores that were timed: a backup check that restored a node in the sandbox, or a restore test of one of its backups under *Backups → Proxmox*. When the last read of that list failed, as it may when things are broken, the plan works with what it read before and says so. When the list was never read, the plan says it does not know which backup there is to restore, instead of calling the node one without a backup.
 
 ### The order
 
@@ -168,10 +168,10 @@ What an app does not work without always comes right before that app, however li
 
 Every step with a duration says where the number comes from:
 
-- **Measured**: a backup check restored the node in the sandbox and timed the restore and the boot. The plan takes the last check of the node that passed, and shows how long ago that was.
+- **Measured**: a restore of a backup of the node passed and was timed. That is a backup check, which restores the node in the sandbox and times the restore and the boot, or a restore test under *Backups → Proxmox*, where the time runs from the start of the restore until ClusterForge sees the guest run. The plan takes the newest of those, and shows how long ago that was. A container cannot go into the sandbox, so for a container the restore test is the one that gives a number.
 - **Assumption**: a fixed estimate for work outside ClusterForge, in the table below.
 - **Duration unknown**: nobody timed the restore of the node, or nobody can know: building a node again, finding out when an infection began, how long the power stays out. The plan does not invent a number. Every time after such a step reads *at least*.
-- **At least**: the step takes longer than what is known. That is so when a part of it has no duration, and when the restore that was timed is not the one the step does: a restore from off-site while the backup check read a backup here, because the copy has to come over the line first, or a restore from a backup the plan cannot name. A backup check that restored the backup from the storage off-site gives the real time.
+- **At least**: the step takes longer than what is known. That is so when a part of it has no duration, and when the restore that was timed is not the one the step does: a restore from off-site while the restore that was timed read a backup here, because the copy has to come over the line first, or a restore from a backup the plan cannot name. A backup check or a restore test that restored the backup from the storage off-site gives the real time.
 
 | Step | Assumption |
 | --- | --- |
@@ -204,7 +204,8 @@ After ransomware the loss counts from the newest backup that is left. If the inf
 ### What the plan does not know yet
 
 - **Whether what was said about a storage is true.** The plan believes what is ticked on the tab *Off-site*, and knows a copy elsewhere only when Proxmox lists it.
-- **How long a restore takes that nobody timed.** The plan makes no estimate from the size of a backup. Run a backup check on the node and the plan has a number.
+- **How long a restore takes that nobody timed.** The plan makes no estimate from the size of a backup. Run a backup check on the node, or for a container a restore test of its backup, and the plan has a number.
+- **What a DR rehearsal timed.** A rehearsal restores the nodes of a cluster at the same time and times them together. The plan counts it as a restore test that passed, and does not use its times yet.
 - **How a real restore differs from the sandbox.** The measured time is the restore and the boot of one node. Catching up with a cluster, or loading a large database, comes on top.
 - **Whether there is room.** The plan counts on room on another host or storage to restore to.
 - **Which backup server a storage belongs to.** Proxmox says that a storage is one of a backup server, not of which one. When the backup server fails itself, the plan warns that backups on such a storage cannot be restored until it is back, and the gaps name the apps that fail together with it. With more than one backup server that can be about the other one.

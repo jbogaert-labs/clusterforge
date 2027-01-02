@@ -440,7 +440,7 @@ func TestDisasterRecoveryScenariosAPI(t *testing.T) {
 	if r := en.Recovery; r.Steps[0].Detail != "If the host starts again and its disks are intact, everything comes back as it was, without data loss. Otherwise go on with the steps below." ||
 		r.Steps[1].Detail != "On another host: pve1 is broken." ||
 		strings.Join(r.Notes, " | ") != "The plan counts on room elsewhere to restore to. | After that: repair or replace the host and spread the guests again. | "+
-			"What runs outside the plan is not in these steps. | The recovery time of 2 nodes was never measured: a backup check measures it." {
+			"What runs outside the plan is not in these steps. | The recovery time of 2 nodes was never measured: a backup check measures it, and for a container a restore test in Proxmox." {
 		t.Fatalf("pve1 in English, the recovery: %+v", r)
 	}
 

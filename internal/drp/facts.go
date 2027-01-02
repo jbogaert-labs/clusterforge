@@ -47,16 +47,19 @@ func readFacts(ctx context.Context, q querier) (Facts, error) {
 	}
 
 	// The newest backup of every node per place: a storage, and for a
-	// storage that is not shared the host it stands on.
-	rows, err = q.Query(ctx, `SELECT DISTINCT ON (n.id, b.storage, b.pve_node) n.id, b.connection_id, b.storage, b.pve_node, b.ctime, b.size_bytes, b.verify_state
+	// storage that is not shared the host it stands on. With it what an
+	// administrator said about that storage.
+	rows, err = q.Query(ctx, `SELECT DISTINCT ON (n.id, b.storage, b.pve_node) n.id, b.connection_id, b.storage, b.pve_node, b.ctime, b.size_bytes, b.verify_state,
+			coalesce(s.offsite, false), coalesce(s.immutable, false)
 		FROM nodes n JOIN proxmox_backups b ON b.connection_id = n.proxmox_id AND b.vmid = n.pve_vmid
+		LEFT JOIN drp_storages s ON s.connection_id = b.connection_id AND s.storage = b.storage
 		WHERE n.lifecycle <> 'decommissioned'
 		ORDER BY n.id, b.storage, b.pve_node, b.ctime DESC`)
 	if err != nil {
 		return Facts{}, err
 	}
 	var b Backup
-	if _, err := pgx.ForEachRow(rows, []any{&id, &b.Conn, &b.Storage, &b.Host, &b.Time, &b.Size, &b.Verify}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&id, &b.Conn, &b.Storage, &b.Host, &b.Time, &b.Size, &b.Verify, &b.Offsite, &b.Immutable}, func() error {
 		nf := f.Nodes[id]
 		nf.Backups = append(nf.Backups, b)
 		f.Nodes[id] = nf
@@ -75,9 +78,10 @@ func readFacts(ctx context.Context, q querier) (Facts, error) {
 	}
 
 	// The last backup check of every node that passed and timed the
-	// restore.
+	// restore, with the storage it read the backup from.
 	rows, err = q.Query(ctx, `SELECT DISTINCT ON (r.node_id) r.node_id, r.finished_at,
-			(r.measurements->>'restore_seconds')::float8 + coalesce((r.measurements->>'boot_seconds')::float8, 0)
+			(r.measurements->>'restore_seconds')::float8 + coalesce((r.measurements->>'boot_seconds')::float8, 0),
+			coalesce(r.definition->>'backup_storage', '')
 		FROM test_runs r
 		WHERE r.kind = 'backup.verify' AND r.node_id IS NOT NULL AND r.result IN ('pass', 'warning')
 			AND r.finished_at IS NOT NULL AND jsonb_typeof(r.measurements->'restore_seconds') = 'number'
@@ -87,9 +91,10 @@ func readFacts(ctx context.Context, q querier) (Facts, error) {
 	}
 	var at time.Time
 	var seconds float64
-	if _, err := pgx.ForEachRow(rows, []any{&id, &at, &seconds}, func() error {
+	var storage string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &at, &seconds, &storage}, func() error {
 		nf := f.Nodes[id]
-		nf.Check = &Timing{At: at, Seconds: seconds}
+		nf.Check = &Timing{At: at, Seconds: seconds, Storage: storage}
 		f.Nodes[id] = nf
 		return nil
 	}); err != nil {

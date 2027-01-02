@@ -487,6 +487,18 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			return fmt.Sprintf("Rampenplan: voorstel overgenomen voor %s", text(names[0]))
 		}
 		return fmt.Sprintf("Rampenplan: voorstellen overgenomen voor %s apps", num(p["apps"]))
+	case "drp.storage_updated":
+		offsite, _ := p["offsite"].(bool)
+		immutable, _ := p["immutable"].(bool)
+		switch {
+		case offsite && immutable:
+			return fmt.Sprintf("Rampenplan: opslag %s van %s staat buitenshuis en is van hieruit niet te wissen", str(p, "storage"), name)
+		case offsite:
+			return fmt.Sprintf("Rampenplan: opslag %s van %s staat buitenshuis en is van hieruit te wissen", str(p, "storage"), name)
+		case immutable:
+			return fmt.Sprintf("Rampenplan: opslag %s van %s staat hier en is van hieruit niet te wissen", str(p, "storage"), name)
+		}
+		return fmt.Sprintf("Rampenplan: opslag %s van %s staat hier en is van hieruit te wissen", str(p, "storage"), name)
 	case "audit.archived":
 		return fmt.Sprintf("Logboek van %s gearchiveerd (%s regels)", str(p, "month"), num(p["rows"]))
 	case "audit.archive_changed":

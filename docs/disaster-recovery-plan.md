@@ -4,7 +4,7 @@ A disaster recovery plan (DRP) answers three questions before anything goes wron
 
 The plugin *Disaster recovery plan (DRP)* puts a plan on top of that. It is experimental and off until you turn it on under *Settings → Plugins*.
 
-The plan starts with the apps: how important each one is, how long it may be down and how much data it may lose. Everything else in a plan is measured against those three values, so they come first. On top of that come the scenarios: for every kind of disaster which apps fail and which keep working, the steps that bring them back in order, how long those take and how much data is gone.
+The plan starts with the apps: how important each one is, how long it may be down and how much data it may lose. Everything else in a plan is measured against those three values, so they come first. On top of that come the scenarios: for every kind of disaster which apps fail and which keep working, the steps that bring them back in order, how long those take and how much data is gone. For the disasters that take everything the plan also needs to know where the backups stand, and you tell it that.
 
 ## Apps
 
@@ -123,7 +123,7 @@ The other scenarios add what the what-if cannot know:
 - **Database damaged.** The app is down whatever its nodes do. Replication copies the damage to every node, so another node or HA does not help. Every app that needs it waits for it.
 - **The whole network.** Nothing is broken, but nobody reaches anything: every app counts as failed and comes back with the network.
 - **The firewall.** The firewall fails. Every other app keeps running, but cannot be reached from outside or from other networks. If the plan has a second firewall, the page says that the network keeps working when that one takes over.
-- **Power outage, ransomware, fire or theft.** Everything fails at once. ClusterForge does not know sites, so these scenarios count as if everything stands in one place. Ransomware counts with the worst case: every server at the site is infected, also ClusterForge and the backup server.
+- **Power outage, ransomware, fire or theft.** Everything fails at once. ClusterForge does not know sites, so these scenarios count as if everything stands in one place. Ransomware counts with the worst case: every server at the site is infected, also ClusterForge and the backup server. Which backups are left after a fire or after ransomware follows from [where the backups stand](#where-the-backups-stand).
 - **ClusterForge itself gone.** The apps keep working, but monitoring, alerts, automatic tasks and this plan are gone.
 
 ### What else the page shows
@@ -145,7 +145,8 @@ The steps follow from what the scenario breaks:
 
 - **A node that is broken comes back from its backup.** The step names the backup the plan would restore: the newest one the scenario leaves, with the storage it is on, its size and whether Proxmox Backup Server verified it. A backup on the host or the storage that fails does not count.
 - **A guest whose disks are all on shared storage needs no restore when its host fails.** It starts on another host as it was. Where Proxmox HA manages the guest, HA does that by itself and the plan only waits.
-- **A node without a backup that is left is built again.** The step says why: ClusterForge knows no backup of it, or every backup was on what fails.
+- **A node without a backup that is left is built again.** The step says why: ClusterForge knows no backup of it, every backup was on what fails, or, after a fire or a theft, every backup was on this site.
+- **After ransomware a backup that a server here can delete may be gone.** The plan keeps the step that restores the node, says that it only works if a backup is left, and does not count on it.
 - **An app of which nothing is broken gets no step of its own.** It works again as soon as what it needs is back. A last step lists those apps, to check.
 - **Work outside ClusterForge is a step too**: repairing the network, starting the hosts after a power outage, getting new hardware, installing the hosts again after ransomware.
 
@@ -170,7 +171,7 @@ Every step with a duration says where the number comes from:
 - **Measured**: a backup check restored the node in the sandbox and timed the restore and the boot. The plan takes the last check of the node that passed, and shows how long ago that was.
 - **Assumption**: a fixed estimate for work outside ClusterForge, in the table below.
 - **Duration unknown**: nobody timed the restore of the node, or nobody can know: building a node again, finding out when an infection began, how long the power stays out. The plan does not invent a number. Every time after such a step reads *at least*.
-- **At least**: the step takes longer than what is known. That is so when a part of it has no duration, and when the restore that was timed is not the one the step does: a restore from a copy elsewhere, which has to come over the line first, or from backups the plan could not read.
+- **At least**: the step takes longer than what is known. That is so when a part of it has no duration, and when the restore that was timed is not the one the step does: a restore from off-site while the backup check read a backup here, because the copy has to come over the line first, or a restore from a backup the plan cannot name. A backup check that restored the backup from the storage off-site gives the real time.
 
 | Step | Assumption |
 | --- | --- |
@@ -196,19 +197,40 @@ The times add the steps up one after another: one person, one step at a time. Ch
 For every app that is hit the page gives two answers, each against the target of the app:
 
 - **Works again after**: the time from the start until the step that brings the app back is done. An app that waits for another app is not back before that app is. The RTO is *met* when that time is within the target, *missed* when it is beyond it, and *unknown* when the time is a minimum and the part that is known still fits. An app that works with limitations has no such verdict: it was never down. For it the page says when it is whole again.
-- **Data loss**: the age of the backup that is restored, as if the disaster happens now. When several nodes of an app go back, the oldest of their backups counts. No loss is expected when nothing is restored, or when a node of the app keeps its data. The loss is unknown when the plan cannot say which backup is restored, and everything is lost when there is no backup. The RPO is met when the age is within the target.
+- **Data loss**: the age of the backup that is restored, as if the disaster happens now. When several nodes of an app go back, the oldest of their backups counts. No loss is expected when nothing is restored, or when a node of the app keeps its data. The loss is unknown when the plan cannot say which backup is restored or whether one is left, and everything is lost when there is no backup. The RPO is met when the age is within the target.
+
+After ransomware the loss counts from the newest backup that is left. If the infection began before that backup was made, an older one goes back and more is gone: the step that finds out when the infection began decides that.
 
 ### What the plan does not know yet
 
-- **Which backups are off-site.** After ransomware or a fire only a copy elsewhere helps. ClusterForge does not know yet which backups have one, so in those scenarios the plan names no backup, cannot say how much data is gone and counts a restore time that was measured here as a minimum.
+- **Whether what was said about a storage is true.** The plan believes what is ticked on the tab *Off-site*, and knows a copy elsewhere only when Proxmox lists it.
 - **How long a restore takes that nobody timed.** The plan makes no estimate from the size of a backup. Run a backup check on the node and the plan has a number.
 - **How a real restore differs from the sandbox.** The measured time is the restore and the boot of one node. Catching up with a cluster, or loading a large database, comes on top.
 - **Whether there is room.** The plan counts on room on another host or storage to restore to.
 - **Whether the backup server holds its own backup.** When the backup server fails itself, the plan warns that backups on it cannot be restored until it is back.
 
+## Where the backups stand
+
+A backup only helps when it is still there after the disaster. After a fire or a theft that is a backup that stands somewhere else. After ransomware it is a backup that no server at the site could delete or overwrite. ClusterForge cannot see either, so you say it per storage, on the tab *Off-site* of the page.
+
+The tab lists every storage Proxmox shows a backup on, per Proxmox connection, with the number of backups, the number of nodes they belong to and the age of the newest one. An administrator ticks two things per storage:
+
+- **Is off-site**: the storage stands in another place than the servers it keeps the backups of. The scenario *Fire or theft* then restores every node from its newest backup on such a storage. A node that only has backups here is built again, and its data is gone.
+- **Cannot be deleted from here**: no server at the site holds a key that can delete or overwrite the backups on it, for instance because the other side fetches them itself. The scenario *Ransomware* counts on such backups only, wherever they stand. Of a node that only has other backups the plan cannot say whether one is left, so its data loss is unknown.
+
+The two are separate answers. A storage elsewhere that the hosts here write their backups to survives a fire, but not an attacker who holds one of those hosts. A second backup server in the same building that fetches the backups itself survives that attacker, but not the fire.
+
+Until you say otherwise a storage counts as standing here and within reach. A plan in which nothing is ticked therefore says that a fire takes every backup, and that it cannot say what is left after ransomware.
+
+Above the list the tab counts, for each of the two, the apps that have such a backup of every node. A link opens the scenario, which shows what it means for the other apps.
+
+What you tick is only kept by the plan. It changes nothing on the storage, its backups or its jobs, and ClusterForge cannot check it: the plan is as true as what is said here. Every signed-in user can read the tab, only an administrator ticks, and every change is a line in the event log.
+
+The list comes from the backups ClusterForge reads from Proxmox, the same as *Backups* shows. A copy on a backup server elsewhere that Proxmox does not list is not in it. Add that datastore to Proxmox as a storage, with a key that can only read, and it appears here. A storage that was ticked and holds no backup any more stays in the list until the ticks are taken off.
+
 ## What the plan does not do
 
-The plan only reads. It starts no restore, changes no backup and no backup job, and touches no node. A scenario and its recovery are worked out from what ClusterForge knows: nothing is stopped or restored to see what happens. The only things the plan writes are its own choices and, for a cluster, the two targets.
+The plan only reads. It starts no restore, changes no backup and no backup job, and touches no node or storage. A scenario and its recovery are worked out from what ClusterForge knows: nothing is stopped or restored to see what happens. The only things the plan writes are its own choices, what was said about a storage and, for a cluster, the two targets.
 
 ## Turning the plugin off
 
@@ -225,8 +247,10 @@ Under `/api/v1`, with the plugin on:
 | `DELETE /drp/apps/{kind}/{id}` | Forgets what was chosen for an app (administrators) |
 | `POST /drp/apps/accept` | Confirms every proposal that is still open (administrators). Answers 503 when the dependencies could not be read at that moment, because the proposals would then differ from what the page showed |
 | `GET /drp/scenarios` | The nine scenarios, each with the parts that can fail in it. For every signed-in user |
+| `GET /drp/storages` | The storages that hold backups, per Proxmox connection, with what was said about each (`offsite`, `immutable`), the number of backups and nodes, and how many apps have a backup off-site, or one that cannot be deleted from here, of every node. For every signed-in user |
+| `PUT /drp/storages/{connection}/{storage}` | Says whether a storage is off-site and whether a server here can delete from it (administrators): `offsite` and `immutable`, both required. `connection` is the id of the Proxmox connection, `storage` the name of the storage in Proxmox. Answers 404 for a storage that is not in the list. It changes nothing on the storage |
 | `GET /drp/scenarios/{scenario}` | Works a scenario out: what happens to every app, the VMs and containers outside the plan that fail too, what else is lost and what happens to ClusterForge itself. Also the recovery: the steps in order with their duration and the backup each node comes back from, and for every app that is hit when it is back and how much data is gone, against its targets. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` or `self`; the first five ask `?target=` with the key of a part from the list. Answers 404 for a part that is no longer there and 503 when the infrastructure could not be read. It changes nothing. For every signed-in user |
 
 ## In the event log
 
-The event log gets a line when the importance or the targets of an app change, when an app goes back to its proposal and when the proposals are accepted, with who did it.
+The event log gets a line when the importance or the targets of an app change, when an app goes back to its proposal, when the proposals are accepted and when someone changes what is said about a storage with backups, with who did it.

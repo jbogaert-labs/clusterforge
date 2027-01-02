@@ -8533,6 +8533,49 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /drp/storages:
+    get:
+      operationId: listDrpStorages
+      summary: The storages that hold backups, with which of them are off-site or cannot be deleted from here (plugin rampenplan)
+      description: >-
+        Every storage Proxmox lists a backup on, per Proxmox connection, with what an administrator said about
+        it. A backup on a storage that is off-site survives what takes the site, such as a fire or a theft; a
+        backup that no server on this site can delete survives ransomware. ClusterForge cannot see either, so
+        until it is said a storage counts as standing here and within reach. With it how many apps of the plan
+        have such a backup of every node.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpStorages" }
+        "401": { $ref: "#/components/responses/Error" }
+  /drp/storages/{connection}/{storage}:
+    parameters:
+      - { name: connection, in: path, required: true, schema: { type: string, format: uuid }, description: The Proxmox connection }
+      - { name: storage, in: path, required: true, schema: { type: string, maxLength: 100 }, description: The name of the storage in Proxmox }
+    put:
+      operationId: setDrpStorage
+      summary: Say whether a storage with backups is off-site and whether a server here can delete from it (admin)
+      description: >-
+        Only keeps what was said: it changes nothing on the storage, its backups or its jobs. The scenarios
+        fire or theft and ransomware count with it from then on. Answers 404 for a storage the list does not
+        hold.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DrpStorageInput" }
+      responses:
+        "200":
+          description: The storages as they are now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpStorages" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /test-runs:
     get:
       operationId: listTestRuns
@@ -22423,7 +22466,7 @@ components:
     DrpNodeStep:
       type: object
       description: A node in a step of the recovery
-      required: [id, hostname, how, host, backup_at, storage, size_bytes, verify, no_backup, minutes, unknown, basis, checked_at]
+      required: [id, hostname, how, host, backup_at, storage, size_bytes, verify, offsite, no_backup, minutes, unknown, at_least, basis, checked_at]
       properties:
         id: { type: string, format: uuid }
         hostname: { type: string }
@@ -22436,12 +22479,14 @@ components:
         storage: { type: string, description: The storage that backup is on }
         size_bytes: { type: integer, format: int64 }
         verify: { type: string, description: "The verification of Proxmox Backup Server: empty, ok or failed" }
+        offsite: { type: boolean, description: That backup is on a storage an administrator marked as off-site }
         no_backup:
           type: string
-          enum: ["", none, gone, here, unread]
-          description: "Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: the node has backups, but on this site, which the scenario takes or makes untrustworthy, so only a copy elsewhere helps; unread: the backups could not be read"
+          enum: ["", none, gone, here, exposed, unread]
+          description: "Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: every backup stood on this site, which the scenario takes, so the node is built again; exposed: a server on this site can delete every backup, so after ransomware the plan cannot say whether one is left; unread: the backups could not be read"
         minutes: { type: integer, description: How long it takes }
         unknown: { type: boolean, description: Nobody measured how long it takes }
+        at_least: { type: boolean, description: "minutes is a minimum: the restore was timed with a backup on this site and this one comes from off-site, or the plan cannot say which backup is put back" }
         basis: { type: string, enum: ["", measured, assumed], description: "measured: a backup check timed the restore of this node; assumed: an assumption of the plan" }
         checked_at: { type: string, format: date-time, nullable: true, description: When the backup check that measured it ran }
     DrpStep:
@@ -22465,7 +22510,7 @@ components:
           description: The nodes the step is about
           items: { $ref: "#/components/schemas/DrpNodeStep" }
         minutes: { type: integer, description: How long the step takes, as far as that is known }
-        unknown: { type: boolean, description: "minutes is a minimum: a part of the step has no duration, or the restore that was timed is not the one the step does (a copy elsewhere, or backups that could not be read)" }
+        unknown: { type: boolean, description: "minutes is a minimum: a part of the step has no duration, or the restore that was timed is not the one the step does (a copy off-site, or backups the plan cannot name)" }
         basis: { type: string, enum: ["", measured, assumed] }
         changes: { type: boolean, description: The step changes something }
         page: { type: string, enum: ["", backups, config-backup], description: The page of ClusterForge that helps with the step }
@@ -22485,6 +22530,46 @@ components:
           type: array
           description: What the steps assume or leave out
           items: { type: string }
+    DrpStorage:
+      type: object
+      description: A storage that holds backups, as Proxmox names it
+      required: [connection_id, connection, name, type, shared, hosts, offsite, immutable, backups, nodes, newest]
+      properties:
+        connection_id: { type: string, format: uuid }
+        connection: { type: string, description: The name of the Proxmox connection }
+        name: { type: string }
+        type: { type: string, description: "The kind of storage as Proxmox names it, such as pbs, nfs or dir; empty when the infrastructure does not know the storage" }
+        shared: { type: boolean, description: Every host of the connection reaches the storage }
+        hosts:
+          type: array
+          description: The hosts a storage that is not shared holds backups on
+          items: { type: string }
+        offsite: { type: boolean, description: "An administrator said it stands somewhere else: its backups survive what takes this site" }
+        immutable: { type: boolean, description: "An administrator said that no server on this site can delete or overwrite its backups: they survive ransomware" }
+        backups: { type: integer, description: The number of backups Proxmox lists on it }
+        nodes: { type: integer, description: The number of nodes that have a backup on it }
+        newest: { type: string, format: date-time, nullable: true, description: "When the newest backup on it was made; null for a storage that was marked and holds no backup any more" }
+    DrpStorages:
+      type: object
+      required: [storages, apps, apps_offsite, apps_immutable, unread]
+      properties:
+        storages:
+          type: array
+          description: Ordered by connection and name
+          items: { $ref: "#/components/schemas/DrpStorage" }
+        apps: { type: integer, description: The number of apps of the plan that have nodes }
+        apps_offsite: { type: integer, description: How many of them have a backup off-site of every node }
+        apps_immutable: { type: integer, description: How many of them have a backup of every node that no server here can delete }
+        unread:
+          type: array
+          description: "The Proxmox connections whose backups were never read, or not the last time: a storage of theirs can be missing from the list"
+          items: { type: string }
+    DrpStorageInput:
+      type: object
+      required: [offsite, immutable]
+      properties:
+        offsite: { type: boolean, description: The storage stands somewhere else than the servers it holds the backups of }
+        immutable: { type: boolean, description: "No server on this site can delete or overwrite its backups, for instance because the other side fetches them itself" }
     DrpGuestDown:
       description: A guest outside the plan that fails too
       allOf:

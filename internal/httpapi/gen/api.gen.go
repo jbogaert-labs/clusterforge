@@ -3164,17 +3164,20 @@ func (e DrpNodeStepHow) Valid() bool {
 
 // Defines values for DrpNodeStepNoBackup.
 const (
-	DrpNodeStepNoBackupEmpty  DrpNodeStepNoBackup = ""
-	DrpNodeStepNoBackupGone   DrpNodeStepNoBackup = "gone"
-	DrpNodeStepNoBackupHere   DrpNodeStepNoBackup = "here"
-	DrpNodeStepNoBackupNone   DrpNodeStepNoBackup = "none"
-	DrpNodeStepNoBackupUnread DrpNodeStepNoBackup = "unread"
+	DrpNodeStepNoBackupEmpty   DrpNodeStepNoBackup = ""
+	DrpNodeStepNoBackupExposed DrpNodeStepNoBackup = "exposed"
+	DrpNodeStepNoBackupGone    DrpNodeStepNoBackup = "gone"
+	DrpNodeStepNoBackupHere    DrpNodeStepNoBackup = "here"
+	DrpNodeStepNoBackupNone    DrpNodeStepNoBackup = "none"
+	DrpNodeStepNoBackupUnread  DrpNodeStepNoBackup = "unread"
 )
 
 // Valid indicates whether the value is a known member of the DrpNodeStepNoBackup enum.
 func (e DrpNodeStepNoBackup) Valid() bool {
 	switch e {
 	case DrpNodeStepNoBackupEmpty:
+		return true
+	case DrpNodeStepNoBackupExposed:
 		return true
 	case DrpNodeStepNoBackupGone:
 		return true
@@ -16206,6 +16209,9 @@ type DrpNodeDown struct {
 
 // DrpNodeStep A node in a step of the recovery
 type DrpNodeStep struct {
+	// AtLeast minutes is a minimum: the restore was timed with a backup on this site and this one comes from off-site, or the plan cannot say which backup is put back
+	AtLeast bool `json:"at_least"`
+
 	// BackupAt When the backup that is put back was made; null without one
 	BackupAt nullable.Nullable[time.Time] `json:"backup_at"`
 
@@ -16226,9 +16232,12 @@ type DrpNodeStep struct {
 	// Minutes How long it takes
 	Minutes int `json:"minutes"`
 
-	// NoBackup Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: the node has backups, but on this site, which the scenario takes or makes untrustworthy, so only a copy elsewhere helps; unread: the backups could not be read
-	NoBackup  DrpNodeStepNoBackup `json:"no_backup"`
-	SizeBytes int64               `json:"size_bytes"`
+	// NoBackup Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: every backup stood on this site, which the scenario takes, so the node is built again; exposed: a server on this site can delete every backup, so after ransomware the plan cannot say whether one is left; unread: the backups could not be read
+	NoBackup DrpNodeStepNoBackup `json:"no_backup"`
+
+	// Offsite That backup is on a storage an administrator marked as off-site
+	Offsite   bool  `json:"offsite"`
+	SizeBytes int64 `json:"size_bytes"`
 
 	// Storage The storage that backup is on
 	Storage string `json:"storage"`
@@ -16246,7 +16255,7 @@ type DrpNodeStepBasis string
 // DrpNodeStepHow restore: its backup is put back; move: its disks are on shared storage, so the guest starts on another host as it was; rebuild: there is no backup to put back; ha: Proxmox HA starts it on another host; start: it does not start at boot, so someone starts it
 type DrpNodeStepHow string
 
-// DrpNodeStepNoBackup Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: the node has backups, but on this site, which the scenario takes or makes untrustworthy, so only a copy elsewhere helps; unread: the backups could not be read
+// DrpNodeStepNoBackup Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: every backup stood on this site, which the scenario takes, so the node is built again; exposed: a server on this site can delete every backup, so after ransomware the plan cannot say whether one is left; unread: the backups could not be read
 type DrpNodeStepNoBackup string
 
 // DrpOutcome A scenario worked out
@@ -16361,7 +16370,7 @@ type DrpStep struct {
 	// Title What to do
 	Title string `json:"title"`
 
-	// Unknown minutes is a minimum: a part of the step has no duration, or the restore that was timed is not the one the step does (a copy elsewhere, or backups that could not be read)
+	// Unknown minutes is a minimum: a part of the step has no duration, or the restore that was timed is not the one the step does (a copy off-site, or backups the plan cannot name)
 	Unknown bool `json:"unknown"`
 }
 
@@ -16373,6 +16382,65 @@ type DrpStepKind string
 
 // DrpStepPage The page of ClusterForge that helps with the step
 type DrpStepPage string
+
+// DrpStorage A storage that holds backups, as Proxmox names it
+type DrpStorage struct {
+	// Backups The number of backups Proxmox lists on it
+	Backups int `json:"backups"`
+
+	// Connection The name of the Proxmox connection
+	Connection   string             `json:"connection"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+
+	// Hosts The hosts a storage that is not shared holds backups on
+	Hosts []string `json:"hosts"`
+
+	// Immutable An administrator said that no server on this site can delete or overwrite its backups: they survive ransomware
+	Immutable bool   `json:"immutable"`
+	Name      string `json:"name"`
+
+	// Newest When the newest backup on it was made; null for a storage that was marked and holds no backup any more
+	Newest nullable.Nullable[time.Time] `json:"newest"`
+
+	// Nodes The number of nodes that have a backup on it
+	Nodes int `json:"nodes"`
+
+	// Offsite An administrator said it stands somewhere else: its backups survive what takes this site
+	Offsite bool `json:"offsite"`
+
+	// Shared Every host of the connection reaches the storage
+	Shared bool `json:"shared"`
+
+	// Type The kind of storage as Proxmox names it, such as pbs, nfs or dir; empty when the infrastructure does not know the storage
+	Type string `json:"type"`
+}
+
+// DrpStorageInput defines model for DrpStorageInput.
+type DrpStorageInput struct {
+	// Immutable No server on this site can delete or overwrite its backups, for instance because the other side fetches them itself
+	Immutable bool `json:"immutable"`
+
+	// Offsite The storage stands somewhere else than the servers it holds the backups of
+	Offsite bool `json:"offsite"`
+}
+
+// DrpStorages defines model for DrpStorages.
+type DrpStorages struct {
+	// Apps The number of apps of the plan that have nodes
+	Apps int `json:"apps"`
+
+	// AppsImmutable How many of them have a backup of every node that no server here can delete
+	AppsImmutable int `json:"apps_immutable"`
+
+	// AppsOffsite How many of them have a backup off-site of every node
+	AppsOffsite int `json:"apps_offsite"`
+
+	// Storages Ordered by connection and name
+	Storages []DrpStorage `json:"storages"`
+
+	// Unread The Proxmox connections whose backups were never read, or not the last time: a storage of theirs can be missing from the list
+	Unread []string `json:"unread"`
+}
 
 // DrpTarget A part that can fail in a scenario
 type DrpTarget struct {
@@ -29480,6 +29548,9 @@ type TestDocsTargetJSONRequestBody = DocsTargetInput
 // SetDrpAppJSONRequestBody defines body for SetDrpApp for application/json ContentType.
 type SetDrpAppJSONRequestBody = DrpAppInput
 
+// SetDrpStorageJSONRequestBody defines body for SetDrpStorage for application/json ContentType.
+type SetDrpStorageJSONRequestBody = DrpStorageInput
+
 // CreateEnrollmentTokenJSONRequestBody defines body for CreateEnrollmentToken for application/json ContentType.
 type CreateEnrollmentTokenJSONRequestBody = EnrollmentTokenInput
 
@@ -31186,6 +31257,12 @@ type ServerInterface interface {
 	// GetDrpScenario What fails, what keeps working and how to recover in a disaster scenario (plugin rampenplan)
 	// (GET /drp/scenarios/{scenario})
 	GetDrpScenario(w http.ResponseWriter, r *http.Request, scenario string, params GetDrpScenarioParams)
+	// ListDrpStorages The storages that hold backups, with which of them are off-site or cannot be deleted from here (plugin rampenplan)
+	// (GET /drp/storages)
+	ListDrpStorages(w http.ResponseWriter, r *http.Request)
+	// SetDrpStorage Say whether a storage with backups is off-site and whether a server here can delete from it (admin)
+	// (PUT /drp/storages/{connection}/{storage})
+	SetDrpStorage(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string)
 	// ListEnrollmentTokens Usable enrollment tokens (admin)
 	// (GET /enrollment-tokens)
 	ListEnrollmentTokens(w http.ResponseWriter, r *http.Request)
@@ -34987,6 +35064,18 @@ func (_ Unimplemented) ListDrpScenarios(w http.ResponseWriter, r *http.Request) 
 // GetDrpScenario What fails, what keeps working and how to recover in a disaster scenario (plugin rampenplan)
 // (GET /drp/scenarios/{scenario})
 func (_ Unimplemented) GetDrpScenario(w http.ResponseWriter, r *http.Request, scenario string, params GetDrpScenarioParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDrpStorages The storages that hold backups, with which of them are off-site or cannot be deleted from here (plugin rampenplan)
+// (GET /drp/storages)
+func (_ Unimplemented) ListDrpStorages(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetDrpStorage Say whether a storage with backups is off-site and whether a server here can delete from it (admin)
+// (PUT /drp/storages/{connection}/{storage})
+func (_ Unimplemented) SetDrpStorage(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -47166,6 +47255,55 @@ func (siw *ServerInterfaceWrapper) GetDrpScenario(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDrpScenario(w, r, scenario, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDrpStorages operation middleware
+func (siw *ServerInterfaceWrapper) ListDrpStorages(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDrpStorages(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDrpStorage operation middleware
+func (siw *ServerInterfaceWrapper) SetDrpStorage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection" -------------
+	var connection openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection", chi.URLParam(r, "connection"), &connection, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "storage" -------------
+	var storage string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "storage", chi.URLParam(r, "storage"), &storage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "storage", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDrpStorage(w, r, connection, storage)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -63043,6 +63181,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/drp/scenarios/{scenario}", wrapper.GetDrpScenario)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/drp/storages", wrapper.ListDrpStorages)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/drp/storages/{connection}/{storage}", wrapper.SetDrpStorage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/test-runs", wrapper.ListTestRuns)

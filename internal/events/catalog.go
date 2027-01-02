@@ -256,6 +256,7 @@ var Known = map[string]Spec{
 	"drp.app_updated":                {CategoryBackups, "Rampenplan: belang of doelen van een app gewijzigd"},
 	"drp.app_reset":                  {CategoryBackups, "Rampenplan: app volgt weer het voorstel"},
 	"drp.proposals_accepted":         {CategoryBackups, "Rampenplan: voorstellen overgenomen"},
+	"drp.storage_updated":            {CategoryBackups, "Rampenplan: markering van een opslag met back-ups gewijzigd"},
 	"firewall.rolled_back":           {CategorySecurity, "Firewallregels teruggedraaid"},
 	"firewall.disabled":              {CategorySecurity, "ufw uitgeschakeld op node"},
 	"firewall.rule_added":            {CategorySecurity, "Eigen firewallregel toegevoegd"},

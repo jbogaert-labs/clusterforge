@@ -24,11 +24,24 @@ func (s *site) backup(f *Facts, node, storage, host string, hours float64) {
 	f.Nodes[s.id(node)] = nf
 }
 
-// timed says that a backup check put the node back in so many seconds.
+// timed says that a backup check put the node back in so many seconds, from
+// its backup on the backup server.
 func (s *site) timed(f *Facts, node string, seconds float64) {
 	nf := f.Nodes[s.id(node)]
-	nf.Check = &Timing{At: noon.Add(-72 * time.Hour), Seconds: seconds}
+	nf.Check = &Timing{At: noon.Add(-72 * time.Hour), Seconds: seconds, Storage: "pbs"}
 	f.Nodes[s.id(node)] = nf
+}
+
+// mark says what an administrator said about a storage: its backups stand
+// off-site, no server here can delete them, or both.
+func mark(f *Facts, storage string, offsite, immutable bool) {
+	for _, nf := range f.Nodes {
+		for i := range nf.Backups {
+			if nf.Backups[i].Storage == storage {
+				nf.Backups[i].Offsite, nf.Backups[i].Immutable = offsite, immutable
+			}
+		}
+	}
 }
 
 // facts is what the site knows about its backups: every guest has a nightly
@@ -104,16 +117,23 @@ func steps(out Outcome) string {
 			switch {
 			case n.How == HowHA:
 				t += "→" + n.Host
+			case n.BackupAt != nil && n.Offsite:
+				t += fmt.Sprintf(" %gh@%s(off-site)", noon.Sub(*n.BackupAt).Hours(), n.Storage)
 			case n.BackupAt != nil:
 				t += fmt.Sprintf(" %gh@%s", noon.Sub(*n.BackupAt).Hours(), n.Storage)
 			case n.NoBackup != "":
 				t += " no:" + n.NoBackup
 			}
 			switch {
+			case n.Minutes > 0 && n.AtLeast:
+				t += fmt.Sprintf(" %dm+ %s", n.Minutes, n.Basis)
 			case n.Minutes > 0:
 				t += fmt.Sprintf(" %dm %s", n.Minutes, n.Basis)
 			case n.Unknown:
 				t += " ?"
+			}
+			if n.AtLeast && n.Minutes == 0 {
+				t += " (a minimum without minutes)"
 			}
 			t += "}"
 		}
@@ -409,10 +429,10 @@ func TestRecoverPower(t *testing.T) {
 	same(t, "by hand", strings.Split(recovered(out), "\n")[0], "clusterforge back=3@15m+ whole=- rto=unknown loss=none rpo=met")
 }
 
-// Ransomware and a site that is gone: everything comes back from a copy
-// elsewhere, in the order of the dependencies. ClusterForge does not know
-// such a copy, so it cannot say what is lost. A node without any backup has
-// no copy elsewhere either: it is built again, and its data is gone.
+// Ransomware and a site that is gone take every backup the plan does not
+// know to be safe, and here nothing was marked. After a fire every node is
+// built again and its data is gone. After ransomware a backup may be left:
+// the plan does not count on it, and does not call the data lost either.
 func TestRecoverEverything(t *testing.T) {
 	s := newSite().withBackupServer()
 	out := s.recover(t, ScenarioRansomware, "", s.facts())
@@ -421,9 +441,9 @@ func TestRecoverEverything(t *testing.T) {
 2 manual "Zoek uit wanneer de besmetting begon" ?
 3 manual "Installeer de hosts opnieuw" 120m assumed !
 4 manual "Bouw nas1 opnieuw op" [nas1] {nas1 rebuild no:none ?} ? !`)
-	same(t, "last", strings.Join(got[8:], "\n"), `9 restore "Zet shared-db terug uit een back-up van vóór de besmetting" [shared-db] {db-01 restore no:here 21m measured} {db-02 restore no:here 20m measured} {db-03 restore no:here 21m measured} 62m+ measured ! @backups
-10 restore "Zet shop terug uit een back-up van vóór de besmetting" [shop] {shop-01 restore no:here ?} {shop-02 restore no:here ?} ? ! @backups
-11 restore "Zet wiki terug uit een back-up van vóór de besmetting" [wiki] {wiki-01 restore no:here 7m measured} 7m+ measured ! @backups
+	same(t, "last", strings.Join(got[8:], "\n"), `9 restore "Zet shared-db terug uit een back-up van vóór de besmetting" [shared-db] {db-01 restore no:exposed 21m+ measured} {db-02 restore no:exposed 20m+ measured} {db-03 restore no:exposed 21m+ measured} 62m+ measured ! @backups
+10 restore "Zet shop terug uit een back-up van vóór de besmetting" [shop] {shop-01 restore no:exposed ?} {shop-02 restore no:exposed ?} ? ! @backups
+11 restore "Zet wiki terug uit een back-up van vóór de besmetting" [wiki] {wiki-01 restore no:exposed 7m+ measured} 7m+ measured ! @backups
 12 manual "Bouw printer opnieuw op" [printer] {printer rebuild no:none ?} ? !
 13 manual "Bouw staging opnieuw op" [staging] {staging-01 rebuild no:none ?} ? !
 14 manual "Vervang elk wachtwoord, elke sleutel en elk token" ? !`)
@@ -435,29 +455,183 @@ func TestRecoverEverything(t *testing.T) {
 			t.Errorf("ransomware: no %q in\n%s", want, rec)
 		}
 	}
-	same(t, "notes", notes(out), noteOffsite+"\n"+noteOffsiteSlow+"\n"+noteOutside+"\n"+fmt.Sprintf(noteUntimedMany, 7)+"\n"+noteOneByOne)
+	same(t, "notes", notes(out), noteNoImmutable+"\n"+noteOutside+"\n"+fmt.Sprintf(noteUntimedMany, 7)+"\n"+noteOneByOne)
 
+	// Nothing stands elsewhere, so there is no copy to connect and nothing
+	// to put back.
 	out = s.recover(t, ScenarioSite, "", s.facts())
 	got = strings.Split(steps(out), "\n")
-	same(t, "site", strings.Join(got[:5], "\n"), `1 manual "Zorg voor nieuwe hardware" 4320m assumed
+	same(t, "site", strings.Join(got[:4], "\n"), `1 manual "Zorg voor nieuwe hardware" 4320m assumed
 2 manual "Installeer Proxmox en sluit de opslag aan" 120m assumed !
-3 manual "Koppel de kopie buitenshuis van de back-ups" 30m assumed !
-4 manual "Bouw nas1 opnieuw op" [nas1] {nas1 rebuild no:none ?} ? !
-5 restore "Zet pbs1 terug uit de kopie buitenshuis" [pbs1] {pbs1 restore no:here ?} ? ! @backups`)
-	if len(got) != 13 || out.Recovery.Minutes != 4541 || !out.Recovery.Open {
+3 manual "Bouw nas1 opnieuw op" [nas1] {nas1 rebuild no:none ?} ? !
+4 manual "Bouw pbs1 opnieuw op" [pbs1] {pbs1 rebuild no:here ?} ? !`)
+	if len(got) != 12 || out.Recovery.Minutes != 4440 || !out.Recovery.Open {
 		t.Errorf("site: %d steps, %d minutes, open %v", len(got), out.Recovery.Minutes, out.Recovery.Open)
 	}
-	// What a backup check measured here is a minimum for a restore from
-	// elsewhere: the copy has to come over the line first.
-	same(t, "site, timed", got[5], `6 restore "Zet fw1 terug uit de kopie buitenshuis" [fw1] {fw1 restore no:here 2m measured} 2m+ measured ! @backups`)
 	for _, o := range out.Apps {
-		loss, rpo := LossUnknown, VerdictUnknown
-		if slices.Contains([]string{"nas1", "printer", "staging"}, o.Name) {
-			loss, rpo = LossAll, VerdictMissed
-		}
-		if r := o.Recovery; r == nil || r.RTO != VerdictMissed || r.Loss != loss || r.RPO != rpo {
+		if r := o.Recovery; r == nil || r.RTO != VerdictMissed || r.Loss != LossAll || r.RPO != VerdictMissed {
 			t.Errorf("site: %s: %+v", o.Name, r)
 		}
+	}
+	same(t, "site", notes(out), noteNoOffsite+"\n"+noteOutside+"\n"+noteOneByOne)
+
+	// A site without any backup: the plan does not point at a tab that
+	// would not help.
+	empty := Facts{Nodes: map[uuid.UUID]NodeFacts{}}
+	same(t, "site, no backups", notes(s.recover(t, ScenarioSite, "", empty)), noteOutside+"\n"+noteOneByOne)
+	same(t, "ransomware, no backups", notes(s.recover(t, ScenarioRansomware, "", empty)), noteOutside+"\n"+noteOneByOne)
+}
+
+// What an administrator said about a storage decides what is left: a
+// storage off-site survives the site, and a storage no server here can
+// delete from survives ransomware.
+func TestRecoverWithMarkedStorage(t *testing.T) {
+	s := newSite().withBackupServer()
+	f := s.facts()
+	// A copy of a day old stands elsewhere: of the firewall, the wiki, the
+	// database and one node of the shop.
+	for _, n := range []string{"fw1", "wiki-01", "db-01", "db-02", "db-03", "shop-01"} {
+		s.backup(&f, n, "elders", "pve1", 24)
+	}
+	mark(&f, "elders", true, false)
+
+	out := s.recover(t, ScenarioSite, "", f)
+	got := strings.Split(steps(out), "\n")
+	if len(got) != 13 {
+		t.Fatalf("site: %d steps:\n%s", len(got), steps(out))
+	}
+	// What a backup check measured with a backup here is a minimum for a
+	// restore from elsewhere: the copy has to come over the line first.
+	same(t, "site", strings.Join([]string{got[2], got[4], got[5], got[8], got[9], got[10]}, "\n"), `3 manual "Koppel de kopie buitenshuis van de back-ups" 30m assumed !
+5 manual "Bouw pbs1 opnieuw op" [pbs1] {pbs1 rebuild no:here ?} ? !
+6 restore "Zet fw1 terug uit de kopie buitenshuis" [fw1] {fw1 restore 24h@elders(off-site) 2m+ measured} 2m+ measured ! @backups
+9 restore "Zet shared-db terug uit de kopie buitenshuis" [shared-db] {db-01 restore 24h@elders(off-site) 21m+ measured} {db-02 restore 24h@elders(off-site) 20m+ measured} {db-03 restore 24h@elders(off-site) 21m+ measured} 62m+ measured ! @backups
+10 restore "Zet shop terug uit de kopie buitenshuis" [shop] {shop-01 restore 24h@elders(off-site) ?} {shop-02 rebuild no:here ?} ? ! @backups
+11 restore "Zet wiki terug uit de kopie buitenshuis" [wiki] {wiki-01 restore 24h@elders(off-site) 7m+ measured} 7m+ measured ! @backups`)
+	if d := out.Recovery.Steps[2].Detail; d != fmt.Sprintf(stepOffsiteHow, "elders") {
+		t.Errorf("site: the step that connects the copy says %q", d)
+	}
+	// The data since the copy is gone: a day, within the 26 hours of the
+	// firewall. An app without a copy elsewhere loses everything.
+	rec := recovered(out)
+	for _, want := range []string{"fw1 back=6@4472m+ whole=- rto=missed loss=backup:24h rpo=met", "shared-db back=9@4534m+ whole=- rto=missed loss=backup:24h rpo=met",
+		"shop back=10@4534m+ whole=- rto=missed loss=backup:24h rpo=met", "login back=8@4472m+ whole=- rto=missed loss=all rpo=missed"} {
+		if !strings.Contains(rec, want) {
+			t.Errorf("site: no %q in\n%s", want, rec)
+		}
+	}
+	same(t, "site", notes(out), noteOffsiteSlow+"\n"+noteOutside+"\n"+noteUntimedOne+"\n"+noteOneByOne)
+
+	// A check that read the copy elsewhere measured the real thing.
+	nf := f.Nodes[s.id("wiki-01")]
+	nf.Check = &Timing{At: noon.Add(-72 * time.Hour), Seconds: 2400, Storage: "elders"}
+	f.Nodes[s.id("wiki-01")] = nf
+	out = s.recover(t, ScenarioSite, "", f)
+	same(t, "site, timed there", strings.Split(steps(out), "\n")[10],
+		`11 restore "Zet wiki terug uit de kopie buitenshuis" [wiki] {wiki-01 restore 24h@elders(off-site) 40m measured} 40m measured ! @backups`)
+
+	// A storage elsewhere that a server here can delete from is no help
+	// against ransomware for sure.
+	out = s.recover(t, ScenarioRansomware, "", f)
+	if st := steps(out); strings.Contains(st, "elders") || !strings.Contains(st, "{fw1 restore no:exposed 2m+ measured}") {
+		t.Errorf("ransomware, off-site only:\n%s", st)
+	}
+	same(t, "ransomware, off-site only", notes(out), noteNoImmutable+"\n"+noteOutside+"\n"+fmt.Sprintf(noteUntimedMany, 7)+"\n"+noteOneByOne)
+
+	// The other side fetches the copy itself: it is what is left after
+	// ransomware. The loss counts from the newest such backup.
+	mark(&f, "elders", true, true)
+	out = s.recover(t, ScenarioRansomware, "", f)
+	got = strings.Split(steps(out), "\n")
+	same(t, "ransomware", strings.Join([]string{got[4], got[5], got[9], got[10]}, "\n"), `5 restore "Zet pbs1 terug uit een back-up van vóór de besmetting" [pbs1] {pbs1 restore no:exposed ?} ? ! @backups
+6 restore "Zet fw1 terug uit een back-up van vóór de besmetting" [fw1] {fw1 restore 24h@elders(off-site) 2m+ measured} 2m+ measured ! @backups
+10 restore "Zet shop terug uit een back-up van vóór de besmetting" [shop] {shop-01 restore 24h@elders(off-site) ?} {shop-02 restore no:exposed ?} ? ! @backups
+11 restore "Zet wiki terug uit een back-up van vóór de besmetting" [wiki] {wiki-01 restore 24h@elders(off-site) 40m measured} 40m measured ! @backups`)
+	rec = recovered(out)
+	// One node of the shop has a backup that is left and the other may have
+	// one: what the shop loses, the plan cannot say.
+	for _, want := range []string{"fw1 back=6@137m+ whole=- rto=missed loss=backup:24h rpo=met", "shop back=10@199m+ whole=- rto=unknown loss=unknown rpo=unknown",
+		"pbs1 back=5@135m+ whole=- rto=missed loss=unknown rpo=unknown"} {
+		if !strings.Contains(rec, want) {
+			t.Errorf("ransomware: no %q in\n%s", want, rec)
+		}
+	}
+	same(t, "ransomware", notes(out), noteInfection+"\n"+noteOffsiteSlow+"\n"+noteOutside+"\n"+fmt.Sprintf(noteUntimedMany, 7)+"\n"+noteOneByOne)
+
+	// A storage on this site that no server here can delete from: nothing
+	// comes over a line, so what was measured holds.
+	f = s.facts()
+	mark(&f, "pbs", false, true)
+	out = s.recover(t, ScenarioRansomware, "", f)
+	same(t, "ransomware, here", strings.Split(steps(out), "\n")[10],
+		`11 restore "Zet wiki terug uit een back-up van vóór de besmetting" [wiki] {wiki-01 restore 10h@pbs 7m measured} 7m measured ! @backups`)
+	same(t, "ransomware, here", notes(out), noteInfection+"\n"+noteOutside+"\n"+fmt.Sprintf(noteUntimedMany, 7)+"\n"+noteOneByOne)
+	// It burns down with the rest.
+	same(t, "site, here", notes(s.recover(t, ScenarioSite, "", f)), noteNoOffsite+"\n"+noteOutside+"\n"+noteOneByOne)
+}
+
+// Where both are left, the plan takes the newest backup, and of two that
+// are equally old the one here. A storage off-site does not go down with a
+// host here.
+func TestRecoverPrefersTheBackupHere(t *testing.T) {
+	s := newSite().withBackupServer()
+	f := s.facts()
+	// The copy elsewhere is as old as the backup it was made from.
+	s.backup(&f, "wiki-01", "elders", "pve1", 10)
+	mark(&f, "elders", true, true)
+	nf := f.Nodes[s.id("wiki-01")]
+	slices.Reverse(nf.Backups)
+	f.Nodes[s.id("wiki-01")] = nf
+	out := s.recover(t, ScenarioNode, s.key("wiki-01"), f)
+	same(t, "as old", steps(out), `1 restore "Zet wiki terug uit de back-up" [wiki] {wiki-01 restore 10h@pbs 7m measured} 7m measured ! @backups`)
+	same(t, "as old", recovered(out), "wiki back=1@7m whole=- rto=met loss=backup:10h rpo=met")
+	same(t, "as old", notes(out), "")
+
+	// A newer backup elsewhere loses less data, and takes longer than was
+	// measured here: the target is not met for sure.
+	s.backup(&f, "wiki-01", "elders", "pve1", 3)
+	mark(&f, "elders", true, true)
+	out = s.recover(t, ScenarioNode, s.key("wiki-01"), f)
+	same(t, "newer", steps(out), `1 restore "Zet wiki terug uit de back-up" [wiki] {wiki-01 restore 3h@elders(off-site) 7m+ measured} 7m+ measured ! @backups`)
+	same(t, "newer", recovered(out), "wiki back=1@7m+ whole=- rto=unknown loss=backup:3h rpo=met")
+
+	// The plan does not know the storage elders, so a backup on it counts
+	// as standing on the host it was read on, and is gone with that host.
+	// Unless it was said to stand elsewhere.
+	s = newSite().withBackupServer()
+	s.move("wiki-01", "pve1", "local-lvm")
+	f = Facts{Nodes: map[uuid.UUID]NodeFacts{}}
+	s.backup(&f, "wiki-01", "elders", "pve1", 24)
+	out = s.recover(t, ScenarioHost, s.host("pve1"), f)
+	if st := steps(out); !strings.Contains(st, "{wiki-01 rebuild no:gone ?}") {
+		t.Errorf("host, not marked:\n%s", st)
+	}
+	mark(&f, "elders", true, false)
+	out = s.recover(t, ScenarioHost, s.host("pve1"), f)
+	if st := steps(out); !strings.Contains(st, "{wiki-01 restore 24h@elders(off-site) ?}") {
+		t.Errorf("host, marked off-site:\n%s", st)
+	}
+	// A storage that fails takes its backups along, whatever was said about
+	// where it stands. And so does the host of a storage the plan knows as
+	// a disk of that host: a host elsewhere that fails takes its own disks
+	// along too.
+	f = Facts{Nodes: map[uuid.UUID]NodeFacts{}}
+	s.backup(&f, "wiki-01", "local-lvm", "pve1", 24)
+	mark(&f, "local-lvm", true, false)
+	out = s.recover(t, ScenarioStorage, topo.StorageKey(s.conn, "local-lvm", "pve1", false), f)
+	if st := steps(out); !strings.Contains(st, "{wiki-01 rebuild no:gone ?}") {
+		t.Errorf("the storage itself:\n%s", st)
+	}
+	out = s.recover(t, ScenarioHost, s.host("pve1"), f)
+	if st := steps(out); !strings.Contains(st, "{wiki-01 rebuild no:gone ?}") {
+		t.Errorf("the host of a local storage that was marked off-site:\n%s", st)
+	}
+	// On another host the same backup is left when pve1 fails.
+	f = Facts{Nodes: map[uuid.UUID]NodeFacts{}}
+	s.backup(&f, "wiki-01", "local-lvm", "pve2", 24)
+	out = s.recover(t, ScenarioHost, s.host("pve1"), f)
+	if st := steps(out); !strings.Contains(st, "{wiki-01 restore 24h@local-lvm ?}") {
+		t.Errorf("a backup on the disk of another host:\n%s", st)
 	}
 }
 
@@ -552,7 +726,7 @@ func TestRecoverUnread(t *testing.T) {
 	// not know whether there is anything to put back.
 	f.Nodes[s.id("wiki-01")] = NodeFacts{Unread: true, Check: &Timing{At: noon.Add(-72 * time.Hour), Seconds: 400}}
 	out = s.recover(t, ScenarioNode, s.key("wiki-01"), f)
-	same(t, "timed", steps(out), `1 restore "Zet wiki terug uit de back-up" [wiki] {wiki-01 restore no:unread 7m measured} 7m+ measured ! @backups`)
+	same(t, "timed", steps(out), `1 restore "Zet wiki terug uit de back-up" [wiki] {wiki-01 restore no:unread 7m+ measured} 7m+ measured ! @backups`)
 	same(t, "timed", recovered(out), "wiki back=1@7m+ whole=- rto=unknown loss=unknown rpo=unknown")
 	same(t, "timed", notes(out), "")
 	// The last read failed, and there is a list from before it: the plan
@@ -568,6 +742,32 @@ func TestRecoverUnread(t *testing.T) {
 	// A step that leans on no backup of such a node says nothing about it.
 	out = s.recover(t, ScenarioNode, s.key("fw1"), f)
 	same(t, "stale, another node", notes(out), "")
+
+	// After a fire the plan cannot say either what stands elsewhere: it
+	// keeps the step that connects the copy, without naming a storage, and
+	// does not say that every backup is gone.
+	out = s.recover(t, ScenarioSite, "", Facts{Unread: true})
+	got := strings.Split(steps(out), "\n")
+	same(t, "site", strings.Join(got[2:4], "\n"), `3 manual "Koppel de kopie buitenshuis van de back-ups" 30m assumed !
+4 restore "Zet nas1 terug uit de kopie buitenshuis" [nas1] {nas1 restore no:unread ?} ? ! @backups`)
+	if d := out.Recovery.Steps[2].Detail; d != "" {
+		t.Errorf("site: the step that connects the copy says %q", d)
+	}
+	if n := notes(out); !strings.Contains(n, noteUnread) || strings.Contains(n, noteNoOffsite) {
+		t.Errorf("site: the notes are\n%s", n)
+	}
+	// One connection that was not read, and the rest stands here: the copy
+	// of that one may be elsewhere, and of the rest the plan knows none.
+	f = s.facts()
+	f.Nodes[s.id("wiki-01")] = NodeFacts{Unread: true}
+	out = s.recover(t, ScenarioSite, "", f)
+	if st := steps(out); !strings.Contains(st, `3 manual "Koppel de kopie buitenshuis van de back-ups" 30m assumed !`) ||
+		!strings.Contains(st, "{wiki-01 restore no:unread ?}") || !strings.Contains(st, "{fw1 rebuild no:here ?}") {
+		t.Errorf("site, one:\n%s", st)
+	}
+	if n := notes(out); !strings.Contains(n, noteNoOffsite) {
+		t.Errorf("site, one: the notes are\n%s", n)
+	}
 }
 
 // Without the infrastructure the scenarios that take everything still give

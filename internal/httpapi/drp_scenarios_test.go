@@ -90,9 +90,11 @@ type drpStepView struct {
 		Storage   string     `json:"storage"`
 		SizeBytes int64      `json:"size_bytes"`
 		Verify    string     `json:"verify"`
+		Offsite   bool       `json:"offsite"`
 		NoBackup  string     `json:"no_backup"`
 		Minutes   int        `json:"minutes"`
 		Unknown   bool       `json:"unknown"`
+		AtLeast   bool       `json:"at_least"`
 		Basis     string     `json:"basis"`
 		CheckedAt *time.Time `json:"checked_at"`
 	} `json:"nodes"`

@@ -76,7 +76,7 @@ var classes = map[string]Class{
 	"change_freeze.withdrawn": ClassInfo, "change_freeze.finished": ClassInfo,
 	// The disaster recovery plan is a plan: choosing how important an app
 	// is changes nothing on a node.
-	"drp.app_updated": ClassInfo, "drp.app_reset": ClassInfo, "drp.proposals_accepted": ClassInfo,
+	"drp.app_updated": ClassInfo, "drp.app_reset": ClassInfo, "drp.proposals_accepted": ClassInfo, "drp.storage_updated": ClassInfo,
 	"firewall.rule_added": ClassChange, "firewall.rule_removed": ClassChange,
 	"security.scope_saved": ClassChange, "security.scope_deleted": ClassChange, "security.finding_accepted": ClassChange,
 	"security.finding_reopened": ClassChange, "security.kev_found": ClassSymptom,

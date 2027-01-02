@@ -704,15 +704,15 @@ function StepTime({ s }: { s: DrpStep }) {
   );
 }
 
-// noBackupText says why a step names no backup for a node. Where only a copy
-// elsewhere helps, the title of the step and the notes under the steps say
-// so once: repeating it for every node adds nothing.
+// noBackupText says why a step names no backup for a node.
 function noBackupText(why: DrpNodeStep["no_backup"]): string {
   switch (why) {
     case "gone":
       return tr("p.rampenplan.hs_geen_backup_gone");
     case "here":
-      return "";
+      return tr("p.rampenplan.hs_geen_backup_here");
+    case "exposed":
+      return tr("p.rampenplan.hs_geen_backup_exposed");
     case "unread":
       return tr("p.rampenplan.hs_geen_backup_unread");
     default:
@@ -721,8 +721,10 @@ function noBackupText(why: DrpNodeStep["no_backup"]): string {
 }
 
 // NodeLine says how one node comes back: from which backup, and how long
-// putting it back took when a backup check timed that.
-function NodeLine({ n }: { n: DrpNodeStep }) {
+// putting it back took when a backup check timed that. among says that the
+// step puts backups back: a node of it without one is then built again, and
+// the line says so.
+function NodeLine({ n, among }: { n: DrpNodeStep; among: boolean }) {
   let what = "";
   let time = "";
   switch (n.how) {
@@ -737,16 +739,24 @@ function NodeLine({ n }: { n: DrpNodeStep }) {
       break;
     default:
       if (n.backup_at) {
-        const extra = [n.size_bytes > 0 ? formatBytes(n.size_bytes) : "", n.verify === "ok" ? tr("p.rampenplan.hs_geverifieerd") : ""].filter((t) => t !== "");
+        const extra = [
+          n.size_bytes > 0 ? formatBytes(n.size_bytes) : "",
+          n.verify === "ok" ? tr("p.rampenplan.hs_geverifieerd") : "",
+          n.offsite ? tr("p.rampenplan.hs_buitenshuis") : "",
+        ].filter((t) => t !== "");
         what = tr("p.rampenplan.hs_node_backup", { when: formatWhen(n.backup_at), storage: n.storage }) + (extra.length > 0 ? ` (${extra.join(", ")})` : "");
       } else {
         what = noBackupText(n.no_backup);
       }
       if (n.how === "restore") {
+        // What was measured with a backup here is a minimum for a backup
+        // that comes from elsewhere, or that the plan cannot name.
         time =
           n.minutes > 0 && n.checked_at
-            ? tr("p.rampenplan.hs_node_gemeten", { duration: durationText(n.minutes), ago: ago(n.checked_at) })
+            ? tr(n.at_least ? "p.rampenplan.hs_node_gemeten_minstens" : "p.rampenplan.hs_node_gemeten", { duration: durationText(n.minutes), ago: ago(n.checked_at) })
             : tr("p.rampenplan.hs_node_ongemeten");
+      } else if (n.how === "rebuild" && among) {
+        time = tr("p.rampenplan.hs_node_opbouwen");
       }
   }
   return (
@@ -807,7 +817,7 @@ function StepItem({ s, apps, pluginOff }: { s: DrpStep; apps: Map<string, DrpApp
         {s.nodes.length > 0 && (
           <ul className="space-y-0.5 text-slate-700 dark:text-slate-300">
             {s.nodes.map((n) => (
-              <NodeLine key={n.hostname} n={n} />
+              <NodeLine key={n.hostname} n={n} among={s.kind === "restore"} />
             ))}
           </ul>
         )}

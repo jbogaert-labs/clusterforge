@@ -153,7 +153,12 @@ export const pageHelp: Record<string, PageHelp> = {
   "/rampenplan": {
     wat: tr("l.help.rampenplan_wat"),
     waarom: tr("l.help.rampenplan_waarom"),
-    doen: [tr("l.help.rampenplan_doen_nakijken"), tr("l.help.rampenplan_doen_afhankelijkheden"), tr("l.help.rampenplan_doen_scenario")],
+    doen: [
+      tr("l.help.rampenplan_doen_nakijken"),
+      tr("l.help.rampenplan_doen_afhankelijkheden"),
+      tr("l.help.rampenplan_doen_scenario"),
+      tr("l.help.rampenplan_doen_buitenshuis"),
+    ],
     termen: ["rto", "rpo", "back-up"],
   },
   "/commandos": { wat: tr("l.help.eigen_commando_s_uitvoeren_op") },

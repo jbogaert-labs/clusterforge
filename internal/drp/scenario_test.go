@@ -847,6 +847,14 @@ func TestScenarioTextsInEnglish(t *testing.T) {
 		facts.Nodes[id] = nf
 	}
 	all(s)
+	// A copy elsewhere that no server here can delete: of two nodes only,
+	// so the plan has both to say.
+	facts = s.facts()
+	for _, n := range []string{"fw1", "wiki-01"} {
+		s.backup(&facts, n, "elders", "pve1", 24)
+	}
+	mark(&facts, "elders", true, true)
+	all(s)
 	facts = Facts{Unread: true}
 	all(s)
 	s.move("login-01", "pve3", "local-lvm")
@@ -877,8 +885,9 @@ func TestScenarioTextsInEnglish(t *testing.T) {
 		stepLookHost, stepLookStorage, stepHA, stepHAHow, stepWholeHow, stepMoveHow, stepRebuildHow, stepFollow, stepFollowHow, stepStopHow, stepDataHow,
 		stepNetwork, stepNetworkHow, stepApps, stepAppsNetwork, stepAppsPower, stepFirewallHow, stepBridgeHow, stepPower, stepPowerHow, stepBoot,
 		stepBootHow, stepByHand, stepByHandOK, stepIsolate, stepIsolateHow, stepWhen, stepWhenHow, stepReinstall, stepReinstallHow, stepSecrets,
-		stepSecretsHow, stepHardware, stepHardwareHow, stepInstall, stepOffsite, stepOffsiteHow, stepSelfHow, stepSelfInstall, stepSelfKey,
-		noteOneByOne, noteRoom, noteAfterHost, noteAfterStorage, noteOffsite, noteOffsiteSlow, noteUnread, noteStale, noteOutside, noteBackupServer, noteUntimedOne} {
+		stepSecretsHow, stepHardware, stepHardwareHow, stepInstall, stepOffsite, fmt.Sprintf(stepOffsiteHow, "elders"), stepSelfHow, stepSelfInstall, stepSelfKey,
+		noteOneByOne, noteRoom, noteAfterHost, noteAfterStorage, noteNoOffsite, noteNoImmutable, noteInfection, noteOffsiteSlow, noteUnread, noteStale,
+		noteOutside, noteBackupServer, noteUntimedOne} {
 		if !seen[must] {
 			t.Errorf("no scenario said %q", must)
 		}

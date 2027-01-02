@@ -33,6 +33,11 @@ export type DrpNodeStep = components["schemas"]["DrpNodeStep"];
 export type DrpAppRecovery = components["schemas"]["DrpAppRecovery"];
 export type DrpMoment = components["schemas"]["DrpMoment"];
 export type DrpVerdict = components["schemas"]["DrpVerdict"];
+// Where the backups stand: per storage whether it is off-site and whether a
+// server here can delete from it.
+export type DrpStorage = components["schemas"]["DrpStorage"];
+export type DrpStorages = components["schemas"]["DrpStorages"];
+export type DrpStorageInput = components["schemas"]["DrpStorageInput"];
 
 export const drpPlugin = "rampenplan";
 export const drpPath = "/rampenplan";
@@ -109,6 +114,33 @@ export function useDrpScenario(scenario: DrpScenarioKey, target: string, ask: bo
       unwrap(await api.GET("/drp/scenarios/{scenario}", { params: { path: { scenario }, query: target ? { target } : {} } })),
     enabled: on && ask,
     placeholderData: keepPreviousData,
+  });
+}
+
+const storagesKey = ["drp", "storages"];
+
+// useDrpStorages reads the storages that hold backups, with what was said
+// about each.
+export function useDrpStorages() {
+  const on = usePluginOn(drpPlugin);
+  return useQuery({
+    queryKey: storagesKey,
+    queryFn: async () => unwrap(await api.GET("/drp/storages")),
+    enabled: on,
+  });
+}
+
+// useSetDrpStorage keeps what an administrator says about a storage. The
+// scenarios that take everything count with it, so those are read again.
+export function useSetDrpStorage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ connection, storage, body }: { connection: string; storage: string; body: DrpStorageInput }) =>
+      unwrap(await api.PUT("/drp/storages/{connection}/{storage}", { params: { path: { connection, storage } }, body })),
+    onSuccess: (data) => {
+      qc.setQueryData(storagesKey, data);
+      return qc.invalidateQueries({ queryKey: outcomeKey });
+    },
   });
 }
 

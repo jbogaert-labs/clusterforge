@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { askConfirm } from "@/components/Confirm";
 import { Scenarios } from "@/components/drp/Scenarios";
+import { Storages } from "@/components/drp/Storages";
 import { Empty, EnvBadge, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Tabs } from "@/components/Tabs";
 import { toast } from "@/components/Toast";
@@ -35,7 +36,8 @@ import { tr } from "@/lib/tr";
 // and how much data it may lose (RPO). ClusterForge proposes the values and
 // says why; an administrator confirms or changes them. The second tab works
 // out the scenarios: for every kind of disaster what fails and what keeps
-// working.
+// working. The third says where the backups stand: which storage is off-site
+// and which a server here cannot delete from.
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : tr("common.bewaren_mislukte");
@@ -552,7 +554,7 @@ function Apps({ admin }: { admin: boolean }) {
   return <QueryState q={q}>{q.data && <Plan plan={q.data} admin={admin} />}</QueryState>;
 }
 
-type Tab = "apps" | "scenarios";
+type Tab = "apps" | "scenarios" | "offsite";
 
 export default function DisasterRecoveryPlanPage() {
   return (
@@ -569,10 +571,11 @@ function PlanPage() {
   const router = useRouter();
   const pathname = usePathname();
   const admin = useMe().data?.user.role === "admin";
-  const tab: Tab = params.get("tab") === "scenarios" ? "scenarios" : "apps";
+  const asked = params.get("tab");
+  const tab: Tab = asked === "scenarios" || asked === "offsite" ? asked : "apps";
   const scenario = params.get("scenario") ?? "";
   const target = params.get("onderdeel") ?? "";
-  // The scenario that was open comes back after a look at the apps.
+  // The scenario that was open comes back after a look at another tab.
   const [kept, setKept] = useState({ scenario: "", target: "" });
 
   const open = (choice: { scenario: string; target: string }) => {
@@ -584,8 +587,8 @@ function PlanPage() {
   const go = (t: Tab) => {
     if (t === tab) return;
     if (t === "scenarios") return open(kept);
-    setKept({ scenario, target });
-    router.replace(pathname, { scroll: false });
+    if (tab === "scenarios") setKept({ scenario, target });
+    router.replace(t === "offsite" ? `${pathname}?tab=offsite` : pathname, { scroll: false });
   };
 
   return (
@@ -595,15 +598,14 @@ function PlanPage() {
         tabs={[
           { key: "apps", label: tr("p.rampenplan.tab_apps") },
           { key: "scenarios", label: tr("p.rampenplan.tab_scenarios") },
+          { key: "offsite", label: tr("p.rampenplan.tab_offsite") },
         ]}
         value={tab}
         onChange={go}
       />
-      {tab === "apps" ? (
-        <Apps admin={admin} />
-      ) : (
-        <Scenarios scenario={scenario} target={target} onChoose={(s, t) => open({ scenario: s, target: t })} />
-      )}
+      {tab === "apps" && <Apps admin={admin} />}
+      {tab === "scenarios" && <Scenarios scenario={scenario} target={target} onChoose={(s, t) => open({ scenario: s, target: t })} />}
+      {tab === "offsite" && <Storages admin={admin} />}
     </div>
   );
 }

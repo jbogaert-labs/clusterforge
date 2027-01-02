@@ -20,7 +20,7 @@ func (s *Server) drpError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.As(err, &fe):
 		writeError(w, http.StatusBadRequest, "invalid", fe.Msg)
-	case errors.Is(err, drp.ErrNotFound), errors.Is(err, drp.ErrNoScenario), errors.Is(err, drp.ErrNoTarget):
+	case errors.Is(err, drp.ErrNotFound), errors.Is(err, drp.ErrNoScenario), errors.Is(err, drp.ErrNoTarget), errors.Is(err, drp.ErrNoStorage):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, drp.ErrUnavailable), errors.Is(err, drp.ErrNoWorld):
 		writeError(w, http.StatusServiceUnavailable, "unavailable", err.Error())
@@ -133,4 +133,45 @@ func (s *Server) GetDrpScenario(w http.ResponseWriter, r *http.Request, scenario
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// ListDrpStorages is for every signed-in user: it names the storages the
+// page Backups names too, with what was said about each.
+func (s *Server) ListDrpStorages(w http.ResponseWriter, r *http.Request) {
+	if !s.drpReady(w) {
+		return
+	}
+	v, err := s.drp.Storages(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// SetDrpStorage keeps what an administrator says about a storage. Nothing
+// changes on the storage itself.
+func (s *Server) SetDrpStorage(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.drpReady(w) {
+		return
+	}
+	// Pointers: a field that is left out would otherwise take a mark off.
+	var in struct {
+		Offsite   *bool `json:"offsite"`
+		Immutable *bool `json:"immutable"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Offsite == nil || in.Immutable == nil {
+		writeError(w, http.StatusBadRequest, "invalid", "geef op of de opslag buitenshuis staat en of ze van hieruit te wissen is")
+		return
+	}
+	v, err := s.drp.SetStorage(r.Context(), events.User(p.User.ID), connection, storage, drp.StorageMarks{Offsite: *in.Offsite, Immutable: *in.Immutable})
+	if err != nil {
+		s.drpError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
 }

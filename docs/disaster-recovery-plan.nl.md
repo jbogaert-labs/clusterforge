@@ -4,7 +4,7 @@ Een rampenplan (DRP, disaster recovery plan) beantwoordt drie vragen voordat er 
 
 De plugin *Rampenplan (DRP)* zet daar een plan bovenop. Hij is experimenteel en staat uit tot je hem aanzet onder *Instellingen → Plugins*.
 
-Het plan begint bij de apps: hoe belangrijk elke app is, hoe lang ze plat mag liggen en hoeveel data ze mag verliezen. Al het andere in een plan wordt aan die drie waarden afgemeten, dus die komen eerst. Daarbovenop komen de scenario's: voor elke soort ramp welke apps uitvallen en welke blijven werken, de stappen die ze in volgorde terugbrengen, hoe lang die duren en hoeveel data er weg is.
+Het plan begint bij de apps: hoe belangrijk elke app is, hoe lang ze plat mag liggen en hoeveel data ze mag verliezen. Al het andere in een plan wordt aan die drie waarden afgemeten, dus die komen eerst. Daarbovenop komen de scenario's: voor elke soort ramp welke apps uitvallen en welke blijven werken, de stappen die ze in volgorde terugbrengen, hoe lang die duren en hoeveel data er weg is. Voor de rampen die alles meenemen, moet het plan ook weten waar de back-ups staan, en dat zeg jij.
 
 ## Apps
 
@@ -123,7 +123,7 @@ De andere scenario's voegen toe wat de wat-als niet kan weten:
 - **Database kapot.** De app ligt plat, wat haar nodes ook doen. Replicatie kopieert de schade naar elke node, dus een andere node of HA helpt niet. Elke app die haar nodig heeft, wacht erop.
 - **Het hele netwerk.** Er is niets stuk, maar niemand bereikt nog iets: elke app telt als uitgevallen en komt terug met het netwerk.
 - **De firewall.** De firewall valt uit. Elke andere app draait door, maar is van buiten en vanuit andere netwerken niet bereikbaar. Staat er een tweede firewall in het plan, dan zegt de pagina dat het netwerk blijft werken als die het overneemt.
-- **Stroompanne, ransomware, brand of diefstal.** Alles valt tegelijk uit. ClusterForge kent geen locaties, dus deze scenario's rekenen alsof alles op één plek staat. Ransomware rekent met het ergste geval: elke server op de locatie is besmet, ook ClusterForge en de back-upserver.
+- **Stroompanne, ransomware, brand of diefstal.** Alles valt tegelijk uit. ClusterForge kent geen locaties, dus deze scenario's rekenen alsof alles op één plek staat. Ransomware rekent met het ergste geval: elke server op de locatie is besmet, ook ClusterForge en de back-upserver. Welke back-ups er na brand of na ransomware overblijven, volgt uit [waar de back-ups staan](#waar-de-back-ups-staan).
 - **ClusterForge zelf weg.** De apps blijven werken, maar bewaking, meldingen, automatische taken en dit plan zijn weg.
 
 ### Wat de pagina nog toont
@@ -145,7 +145,8 @@ De stappen volgen uit wat het scenario stukmaakt:
 
 - **Een node die stuk is, komt terug uit zijn back-up.** De stap noemt de back-up die het plan zou terugzetten: de nieuwste die het scenario overlaat, met de opslag waarop ze staat, haar grootte en of Proxmox Backup Server ze geverifieerd heeft. Een back-up op de host of de opslag die uitvalt, telt niet mee.
 - **Een gast waarvan alle schijven op gedeelde opslag staan, heeft geen back-up nodig als zijn host uitvalt.** Hij start op een andere host zoals hij was. Beheert Proxmox HA de gast, dan doet HA dat zelf en wacht het plan alleen.
-- **Een node zonder back-up die overblijft, wordt opnieuw opgebouwd.** De stap zegt waarom: ClusterForge kent geen back-up van de node, of elke back-up stond op wat uitvalt.
+- **Een node zonder back-up die overblijft, wordt opnieuw opgebouwd.** De stap zegt waarom: ClusterForge kent geen back-up van de node, elke back-up stond op wat uitvalt, of, na brand of diefstal, elke back-up stond hier.
+- **Na ransomware kan een back-up die een server hier kan wissen, weg zijn.** Het plan houdt de stap die de node terugzet, zegt dat die alleen werkt als er een back-up overblijft, en rekent er niet op.
 - **Een app waarvan niets stuk is, krijgt geen eigen stap.** Ze werkt weer zodra terug is wat ze nodig heeft. Een laatste stap zet die apps op een rij, om na te kijken.
 - **Werk buiten ClusterForge is ook een stap**: het netwerk herstellen, de hosts starten na een stroompanne, voor nieuwe hardware zorgen, de hosts opnieuw installeren na ransomware.
 
@@ -170,7 +171,7 @@ Bij elke stap met een duur staat waar het getal vandaan komt:
 - **Gemeten**: een back-upcontrole zette de node in de sandbox terug en mat het terugzetten en het opstarten. Het plan neemt de laatste geslaagde controle van de node, en toont hoe lang die geleden is.
 - **Aanname**: een vaste schatting voor werk buiten ClusterForge, in de tabel hieronder.
 - **Duur onbekend**: niemand mat het terugzetten van de node, of niemand kan het weten: een node opnieuw opbouwen, uitzoeken wanneer een besmetting begon, hoe lang de stroom wegblijft. Het plan verzint geen getal. Elke tijd na zo'n stap leest als *minstens*.
-- **Minstens**: de stap duurt langer dan wat bekend is. Dat is zo als een deel ervan geen duur heeft, en als het terugzetten dat gemeten is niet het terugzetten van de stap is: uit een kopie elders, die eerst over de lijn moet, of uit back-ups die het plan niet kon lezen.
+- **Minstens**: de stap duurt langer dan wat bekend is. Dat is zo als een deel ervan geen duur heeft, en als het terugzetten dat gemeten is niet het terugzetten van de stap is: terugzetten van buitenshuis terwijl de back-upcontrole een back-up hier las, want de kopie moet eerst over de lijn, of terugzetten uit een back-up die het plan niet kan noemen. Een back-upcontrole die de back-up van de opslag buitenshuis terugzette, geeft de echte tijd.
 
 | Stap | Aanname |
 | --- | --- |
@@ -196,19 +197,40 @@ De tijden tellen de stappen na elkaar op: één persoon, één stap tegelijk. Ee
 Voor elke geraakte app geeft de pagina twee antwoorden, elk tegenover het doel van de app:
 
 - **Werkt weer na**: de tijd van het begin tot de stap klaar is die de app terugbrengt. Een app die op een andere app wacht, is niet terug vóór die app er is. De RTO is *gehaald* als die tijd binnen het doel valt, *niet gehaald* als ze erover gaat, en *onbekend* als de tijd een minimum is en het deel dat bekend is nog past. Een app die met beperkingen werkt, krijgt zo'n oordeel niet: ze lag nooit plat. Voor haar zegt de pagina wanneer ze weer volledig is.
-- **Dataverlies**: de leeftijd van de back-up die teruggaat, alsof de ramp nu gebeurt. Gaan er meerdere nodes van een app terug, dan telt de oudste van hun back-ups. Er is geen verlies te verwachten als er niets teruggezet wordt, of als een node van de app zijn data houdt. Het verlies is onbekend als het plan niet kan zeggen welke back-up teruggaat, en alles is weg als er geen back-up is. De RPO is gehaald als de leeftijd binnen het doel valt.
+- **Dataverlies**: de leeftijd van de back-up die teruggaat, alsof de ramp nu gebeurt. Gaan er meerdere nodes van een app terug, dan telt de oudste van hun back-ups. Er is geen verlies te verwachten als er niets teruggezet wordt, of als een node van de app zijn data houdt. Het verlies is onbekend als het plan niet kan zeggen welke back-up teruggaat of of er een overblijft, en alles is weg als er geen back-up is. De RPO is gehaald als de leeftijd binnen het doel valt.
+
+Na ransomware telt het verlies vanaf de nieuwste back-up die overblijft. Begon de besmetting voordat die back-up gemaakt werd, dan gaat er een oudere terug en is er meer weg: de stap die uitzoekt wanneer de besmetting begon, beslist dat.
 
 ### Wat het plan nog niet weet
 
-- **Welke back-ups buitenshuis staan.** Na ransomware of brand helpt alleen een kopie elders. ClusterForge weet nog niet van welke back-ups er zo een is, dus in die scenario's noemt het plan geen back-up, kan het niet zeggen hoeveel data er weg is en telt het een hersteltijd die hier gemeten is als een minimum.
+- **Of klopt wat over een opslag gezegd is.** Het plan gelooft wat op het tabblad *Buitenshuis* aangevinkt staat, en kent een kopie elders alleen als Proxmox ze toont.
 - **Hoe lang terugzetten duurt als niemand het mat.** Het plan schat niets uit de grootte van een back-up. Laat een back-upcontrole op de node lopen en het plan heeft een getal.
 - **Hoe echt terugzetten verschilt van de sandbox.** De gemeten tijd is het terugzetten en het opstarten van één node. Bijbenen met een cluster, of een grote database inladen, komt daarbovenop.
 - **Of er plaats is.** Het plan rekent erop dat er op een andere host of opslag plaats is om terug te zetten.
 - **Of de back-upserver zijn eigen back-up bewaart.** Valt de back-upserver zelf uit, dan waarschuwt het plan dat back-ups die op hem staan niet terug te zetten zijn tot hij terug is.
 
+## Waar de back-ups staan
+
+Een back-up helpt alleen als ze er na de ramp nog is. Na brand of diefstal is dat een back-up die ergens anders staat. Na ransomware is het een back-up die geen enkele server op de locatie kon wissen of overschrijven. ClusterForge kan geen van beide zien, dus je zegt het per opslag, op het tabblad *Buitenshuis* van de pagina.
+
+Het tabblad toont elke opslag waarop Proxmox een back-up toont, per Proxmox-koppeling, met het aantal back-ups, het aantal nodes waarvan ze zijn en de leeftijd van de nieuwste. Een beheerder vinkt per opslag twee dingen aan:
+
+- **Staat buitenshuis**: de opslag staat op een andere plek dan de servers waarvan ze de back-ups bewaart. Het scenario *Brand of diefstal* zet elke node dan terug uit zijn nieuwste back-up op zo'n opslag. Een node die alleen hier back-ups heeft, wordt opnieuw opgebouwd, en zijn data is weg.
+- **Van hieruit niet te wissen**: geen enkele server op de locatie heeft een sleutel die de back-ups erop kan wissen of overschrijven, bijvoorbeeld omdat de andere kant ze zelf ophaalt. Het scenario *Ransomware* rekent alleen op zulke back-ups, waar ze ook staan. Van een node die alleen andere back-ups heeft, kan het plan niet zeggen of er een overblijft, dus zijn dataverlies is onbekend.
+
+Het zijn twee aparte antwoorden. Een opslag elders waar de hosts hier hun back-ups naartoe schrijven, overleeft een brand, maar niet een aanvaller die een van die hosts in handen heeft. Een tweede back-upserver in hetzelfde gebouw die de back-ups zelf ophaalt, overleeft die aanvaller, maar niet de brand.
+
+Tot je iets anders zegt, telt een opslag als hier en binnen bereik. Een plan waarin niets aangevinkt is, zegt dus dat een brand elke back-up meeneemt, en dat het niet kan zeggen wat er na ransomware overblijft.
+
+Boven de lijst telt het tabblad, voor elk van de twee, de apps die van elke node zo'n back-up hebben. Een link opent het scenario, dat toont wat het voor de andere apps betekent.
+
+Wat je aanvinkt, bewaart alleen het plan. Het wijzigt niets aan de opslag, haar back-ups of haar jobs, en ClusterForge kan het niet nakijken: het plan is zo waar als wat hier gezegd is. Elke aangemelde gebruiker kan het tabblad lezen, alleen een beheerder vinkt aan, en elke wijziging is een regel in het logboek.
+
+De lijst komt uit de back-ups die ClusterForge uit Proxmox leest, dezelfde als *Back-ups* toont. Een kopie op een back-upserver elders die Proxmox niet toont, staat er niet in. Voeg die datastore aan Proxmox toe als opslag, met een sleutel die alleen kan lezen, en ze verschijnt hier. Een opslag die aangevinkt was en geen back-up meer bevat, blijft in de lijst tot de vinkjes weg zijn.
+
 ## Wat het plan niet doet
 
-Het plan leest alleen. Het start geen herstel, wijzigt geen back-up en geen back-upjob, en raakt geen node aan. Een scenario en zijn herstel worden uitgerekend uit wat ClusterForge weet: er wordt niets gestopt of teruggezet om te zien wat er gebeurt. Het enige wat het plan schrijft, zijn zijn eigen keuzes en, voor een cluster, de twee doelen.
+Het plan leest alleen. Het start geen herstel, wijzigt geen back-up en geen back-upjob, en raakt geen node of opslag aan. Een scenario en zijn herstel worden uitgerekend uit wat ClusterForge weet: er wordt niets gestopt of teruggezet om te zien wat er gebeurt. Het enige wat het plan schrijft, zijn zijn eigen keuzes, wat over een opslag gezegd is en, voor een cluster, de twee doelen.
 
 ## De plugin uitzetten
 
@@ -225,8 +247,10 @@ Onder `/api/v1`, met de plugin aan:
 | `DELETE /drp/apps/{kind}/{id}` | Vergeet wat voor een app gekozen was (beheerders) |
 | `POST /drp/apps/accept` | Bevestigt elk voorstel dat nog openstaat (beheerders). Antwoordt 503 als de afhankelijkheden op dat moment niet te lezen waren, want dan zouden de voorstellen anders zijn dan de pagina toonde |
 | `GET /drp/scenarios` | De negen scenario's, elk met de onderdelen die erin kunnen uitvallen. Voor elke aangemelde gebruiker |
+| `GET /drp/storages` | De opslag met back-ups, per Proxmox-koppeling, met wat over elke opslag gezegd is (`offsite`, `immutable`), het aantal back-ups en nodes, en hoeveel apps van elke node een back-up buitenshuis hebben, of een die van hieruit niet te wissen is. Voor elke aangemelde gebruiker |
+| `PUT /drp/storages/{connection}/{storage}` | Zegt of een opslag buitenshuis staat en of een server hier erop kan wissen (beheerders): `offsite` en `immutable`, allebei verplicht. `connection` is het id van de Proxmox-koppeling, `storage` de naam van de opslag in Proxmox. Antwoordt 404 voor een opslag die niet in de lijst staat. Het wijzigt niets aan de opslag |
 | `GET /drp/scenarios/{scenario}` | Rekent een scenario uit: wat er met elke app gebeurt, de VM's en containers buiten het plan die mee uitvallen, wat je verder kwijt bent en wat er met ClusterForge zelf gebeurt. Ook het herstel: de stappen in volgorde met hun duur en de back-up waaruit elke node terugkomt, en voor elke geraakte app wanneer ze terug is en hoeveel data er weg is, tegenover haar doelen. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` of `self`; de eerste vijf vragen `?target=` met de sleutel van een onderdeel uit de lijst. Antwoordt 404 voor een onderdeel dat er niet meer is en 503 als de infrastructuur niet te lezen was. Het wijzigt niets. Voor elke aangemelde gebruiker |
 
 ## In het logboek
 
-Het logboek krijgt een regel als het belang of de doelen van een app wijzigen, als een app terug naar haar voorstel gaat en als de voorstellen overgenomen worden, met wie het deed.
+Het logboek krijgt een regel als het belang of de doelen van een app wijzigen, als een app terug naar haar voorstel gaat, als de voorstellen overgenomen worden en als iemand wijzigt wat over een opslag met back-ups gezegd is, met wie het deed.

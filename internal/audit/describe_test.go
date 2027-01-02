@@ -438,6 +438,18 @@ func TestDisasterRecoveryPlanSentences(t *testing.T) {
 			"Rampenplan: voorstellen overgenomen voor 2 apps", "Disaster recovery plan: proposals accepted for 2 apps"},
 		{"drp.proposals_accepted", "drp", map[string]any{"apps": 1, "names": []string{"shop"}},
 			"Rampenplan: voorstel overgenomen voor shop", "Disaster recovery plan: proposal accepted for shop"},
+		{"drp.storage_updated", "proxmox", map[string]any{"storage": "pbs-elders", "name": "thuis", "offsite": true, "immutable": true},
+			"Rampenplan: opslag pbs-elders van thuis staat buitenshuis en is van hieruit niet te wissen",
+			"Disaster recovery plan: storage pbs-elders of thuis is off-site and cannot be deleted from here"},
+		{"drp.storage_updated", "proxmox", map[string]any{"storage": "nas-elders", "name": "thuis", "offsite": true, "immutable": false},
+			"Rampenplan: opslag nas-elders van thuis staat buitenshuis en is van hieruit te wissen",
+			"Disaster recovery plan: storage nas-elders of thuis is off-site and can be deleted from here"},
+		{"drp.storage_updated", "proxmox", map[string]any{"storage": "pbs", "name": "thuis", "offsite": false, "immutable": true},
+			"Rampenplan: opslag pbs van thuis staat hier en is van hieruit niet te wissen",
+			"Disaster recovery plan: storage pbs of thuis is on this site and cannot be deleted from here"},
+		{"drp.storage_updated", "proxmox", map[string]any{"storage": "pbs", "name": "thuis", "offsite": false, "immutable": false},
+			"Rampenplan: opslag pbs van thuis staat hier en is van hieruit te wissen",
+			"Disaster recovery plan: storage pbs of thuis is on this site and can be deleted from here"},
 	} {
 		e := describe(row(tc.action, tc.subject, "apps", tc.p), testIDs)
 		if e.Summary != tc.want {

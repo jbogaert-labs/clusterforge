@@ -67,10 +67,12 @@ const (
 	NoBackupNone = "none"
 	// NoBackupGone: every backup stood on what fails in the scenario.
 	NoBackupGone = "gone"
-	// NoBackupHere: the backups stand on this site, and the scenario takes
-	// the site or makes it untrustworthy. Only a copy elsewhere helps, and
-	// ClusterForge does not know one.
+	// NoBackupHere: every backup stood on this site, and the scenario takes
+	// the site.
 	NoBackupHere = "here"
+	// NoBackupExposed: a server on this site can delete every backup, so
+	// after ransomware the plan cannot say whether one is left.
+	NoBackupExposed = "exposed"
 	// NoBackupUnread: the backups could not be read.
 	NoBackupUnread = "unread"
 )
@@ -177,7 +179,7 @@ const (
 	stepHardwareHow = "Hosts, opslag en netwerk. De duur is een aanname: reken met je eigen levertijd."
 	stepInstall     = "Installeer Proxmox en sluit de opslag aan"
 	stepOffsite     = "Koppel de kopie buitenshuis van de back-ups"
-	stepOffsiteHow  = "Zonder kopie buitenshuis is er niets om terug te zetten."
+	stepOffsiteHow  = "De back-ups buitenshuis staan op %s: maak die opslag bereikbaar voor de nieuwe hosts."
 	stepFromOffsite = "Zet %s terug uit de kopie buitenshuis"
 
 	stepSelfHow     = "Of installeer ClusterForge opnieuw en zet de laatste dump van zijn database terug, met de hoofdsleutel erbij."
@@ -188,7 +190,9 @@ const (
 	noteRoom         = "Het plan rekent erop dat er elders plaats is om terug te zetten."
 	noteAfterHost    = "Daarna: herstel of vervang de host en verdeel de gasten opnieuw."
 	noteAfterStorage = "Daarna: herstel of vervang de opslag en zet de schijven terug waar ze hoorden."
-	noteOffsite      = "ClusterForge weet nog niet welke back-ups buitenshuis staan: hoeveel data weg is, valt daarom niet te zeggen."
+	noteNoOffsite    = "Het plan kent geen enkele back-up buitenshuis en rekent erop dat elke back-up mee weg is. Staat er een kopie elders, geef dan op het tabblad Buitenshuis aan welke opslag dat is."
+	noteNoImmutable  = "Van geen enkele back-up weet het plan dat een server hier ze niet kan wissen: wat er na ransomware overblijft, valt niet te zeggen. Geef op het tabblad Buitenshuis aan welke opslag van hieruit niet te wissen is."
+	noteInfection    = "Het dataverlies rekent met de nieuwste back-up die overblijft. Begon de besmetting eerder, dan gaat een oudere terug en is er meer weg."
 	noteOffsiteSlow  = "Terugzetten van buitenshuis duurt langer dan hier gemeten is: de kopie moet eerst over de lijn."
 	noteUnread       = "De back-ups waren niet te lezen: het plan weet niet wat er terug te zetten valt."
 	noteStale        = "De laatste lezing van de back-ups mislukte: het plan rekent met wat het daarvoor las."
@@ -210,6 +214,11 @@ type Backup struct {
 	// Verify is the verification of Proxmox Backup Server: "", ok or
 	// failed.
 	Verify string
+	// Offsite says that an administrator marked the storage as standing
+	// somewhere else, Immutable that no server on this site can delete or
+	// overwrite what is on it.
+	Offsite   bool
+	Immutable bool
 }
 
 // Timing is a backup check that passed: it put the node back in the sandbox
@@ -218,6 +227,9 @@ type Timing struct {
 	At time.Time
 	// Seconds is the restore and the boot together.
 	Seconds float64
+	// Storage is the storage the check read the backup from; empty when
+	// the check did not say.
+	Storage string
 }
 
 // NodeFacts is what the plan knows about getting a node back.
@@ -250,16 +262,22 @@ type NodeStep struct {
 	// Host is where Proxmox HA starts the node (how ha).
 	Host string `json:"host"`
 	// BackupAt, Storage, SizeBytes and Verify describe the backup that is
-	// put back; BackupAt is nil without one, and NoBackup says why.
+	// put back, and Offsite says that it stands off-site; BackupAt is nil
+	// without one, and NoBackup says why.
 	BackupAt  *time.Time `json:"backup_at"`
 	Storage   string     `json:"storage"`
 	SizeBytes int64      `json:"size_bytes"`
 	Verify    string     `json:"verify"`
+	Offsite   bool       `json:"offsite"`
 	NoBackup  string     `json:"no_backup"`
 	// Minutes is how long it takes; Unknown says that nobody measured it.
 	// Basis is measured or assumed, and CheckedAt when it was measured.
+	// AtLeast says that what was measured is a minimum: the restore that
+	// was timed read the backup here and this one comes from off-site, or
+	// the plan cannot say which backup goes back.
 	Minutes   int        `json:"minutes"`
 	Unknown   bool       `json:"unknown"`
+	AtLeast   bool       `json:"at_least"`
 	Basis     string     `json:"basis"`
 	CheckedAt *time.Time `json:"checked_at"`
 }
@@ -514,7 +532,9 @@ func (r *recoverer) sharedDisks(g topo.Guest) bool {
 // gone says whether a backup stood on what fails in the scenario. A storage
 // the infrastructure does not know counts as local to the host the backup was
 // read on: the plan rather calls a backup gone than promise one that went
-// down with the host.
+// down with the host. Unless that storage was said to stand off-site: then it
+// does not go down with a host here. A storage the infrastructure knows as a
+// disk of the host that fails goes down with it, whatever was said about it.
 func (r *recoverer) gone(b Backup) bool {
 	t := r.out.Target
 	if t == nil || r.w == nil {
@@ -525,9 +545,30 @@ func (r *recoverer) gone(b Backup) bool {
 	case ScenarioStorage:
 		return topo.StorageKey(b.Conn, b.Storage, b.Host, shared) == t.Key
 	case ScenarioHost:
-		return !shared && topo.HostKey(b.Conn, b.Host) == t.Key
+		if shared || topo.HostKey(b.Conn, b.Host) != t.Key {
+			return false
+		}
+		return !b.Offsite || slices.ContainsFunc(r.w.Topo.Storages, func(st topo.Storage) bool {
+			return st.Conn == b.Conn && st.Name == b.Storage && st.Host == b.Host
+		})
 	}
 	return false
+}
+
+// lost says why a backup is not there to put back in the scenario; empty
+// when it is. What takes the site leaves the backups that stand elsewhere.
+// After ransomware only a backup that no server here could delete is there
+// for sure, wherever it stands.
+func (r *recoverer) lost(b Backup) string {
+	switch {
+	case r.out.Scenario == ScenarioSite && !b.Offsite:
+		return NoBackupHere
+	case r.out.Scenario == ScenarioRansomware && !b.Immutable:
+		return NoBackupExposed
+	case r.gone(b):
+		return NoBackupGone
+	}
+	return ""
 }
 
 // nodeStep says how a node that is broken comes back.
@@ -544,31 +585,42 @@ func (r *recoverer) nodeStep(n AppNode) NodeStep {
 	} else {
 		ns.Unknown = true
 	}
-	everything := r.out.Scenario == ScenarioRansomware || r.out.Scenario == ScenarioSite
-	switch {
-	case r.f.Unread || nf.Unread:
-		ns.NoBackup = NoBackupUnread
-		return ns
-	case everything && len(nf.Backups) > 0:
-		// The backups stand here, where nothing is left or to be trusted. A
-		// node without any backup has no copy elsewhere either: it falls
-		// through and is built again.
-		ns.NoBackup = NoBackupHere
+	if r.f.Unread || nf.Unread {
+		// The list may hold nothing to put back.
+		ns.NoBackup, ns.AtLeast = NoBackupUnread, !ns.Unknown
 		return ns
 	}
 	r.stale = r.stale || nf.Stale
+	// The newest backup that is still there goes back. Of two that are
+	// equally old the one here: it is the one the restore was timed with.
+	var best *Backup
 	ns.NoBackup = NoBackupNone
-	for _, b := range nf.Backups {
-		if r.gone(b) {
-			ns.NoBackup = NoBackupGone
+	for i := range nf.Backups {
+		b := &nf.Backups[i]
+		if why := r.lost(*b); why != "" {
+			ns.NoBackup = why
 			continue
 		}
-		at := b.Time
-		ns.BackupAt, ns.Storage, ns.SizeBytes, ns.Verify, ns.NoBackup = &at, b.Storage, b.Size, b.Verify, ""
-		return ns
+		if best == nil || b.Time.After(best.Time) || b.Time.Equal(best.Time) && best.Offsite && !b.Offsite {
+			best = b
+		}
 	}
-	// Nothing to put back: how long building it again takes, nobody knows.
-	ns.How, ns.Minutes, ns.Unknown, ns.Basis, ns.CheckedAt = HowRebuild, 0, true, "", nil
+	switch {
+	case best != nil:
+		at := best.Time
+		ns.BackupAt, ns.Storage, ns.SizeBytes, ns.Verify, ns.Offsite, ns.NoBackup = &at, best.Storage, best.Size, best.Verify, best.Offsite, ""
+		// A copy elsewhere has to come over the line first: what a check
+		// measured with a backup here is then a minimum.
+		ns.AtLeast = best.Offsite && nf.Check != nil && nf.Check.Storage != best.Storage
+	case ns.NoBackup == NoBackupExposed:
+		// A backup may be left. The plan does not count on it, and does not
+		// call the node lost either.
+		ns.AtLeast = !ns.Unknown
+	default:
+		// Nothing to put back: how long building it again takes, nobody
+		// knows.
+		ns.How, ns.Minutes, ns.Unknown, ns.Basis, ns.CheckedAt = HowRebuild, 0, true, "", nil
+	}
 	return ns
 }
 
@@ -712,10 +764,7 @@ func (r *recoverer) appStep(key string, whole bool) int {
 	moves, rebuilds := 0, 0
 	for _, n := range wk.nodes {
 		s.Minutes += n.Minutes
-		// A restore from a backup the plan cannot name takes at least what was
-		// measured: the copy elsewhere has to come over the line first, and a
-		// list that could not be read may hold nothing to put back.
-		s.Unknown = s.Unknown || n.Unknown || n.How == HowRestore && n.NoBackup != ""
+		s.Unknown = s.Unknown || n.Unknown || n.AtLeast
 		switch {
 		case n.How == HowMove:
 			moves++
@@ -862,29 +911,84 @@ func (r *recoverer) power() {
 	r.outage(nr, stepAppsPower)
 }
 
-// everything is the recovery when every node of every app is gone.
-func (r *recoverer) everything(title string) {
+// everything says that every node of every app is gone, and gives the nodes
+// that come back for which ok holds.
+func (r *recoverer) everything(ok func(NodeStep) bool) []NodeStep {
+	var found []NodeStep
 	for _, o := range r.out.Apps {
 		r.all(o.Key)
+		for _, n := range r.work[o.Key].nodes {
+			if ok(n) {
+				found = append(found, n)
+			}
+		}
 	}
-	r.restoreTitle = title
-	r.restores()
-	r.notes = append(r.notes, noteOffsite, noteOffsiteSlow)
+	return found
+}
+
+// slow adds the note that a restore from off-site takes longer than was
+// measured here, when a step counts on such a restore.
+func (r *recoverer) slow() {
+	for _, wk := range r.work {
+		if slices.ContainsFunc(wk.nodes, func(n NodeStep) bool { return n.Offsite && n.AtLeast }) {
+			r.notes = append(r.notes, noteOffsiteSlow)
+			return
+		}
+	}
 }
 
 func (r *recoverer) ransomware() {
 	r.add(Step{Kind: StepManual, Title: stepIsolate, Detail: stepIsolateHow, Minutes: assumeIsolate, Basis: BasisAssumed, Changes: true})
 	r.add(Step{Kind: StepManual, Title: stepWhen, Detail: stepWhenHow, Unknown: true})
 	r.add(Step{Kind: StepManual, Title: stepReinstall, Detail: stepReinstallHow, Minutes: assumeInstall, Basis: BasisAssumed, Changes: true})
-	r.everything(stepClean)
+	kept := r.everything(func(n NodeStep) bool { return n.BackupAt != nil })
+	r.restoreTitle = stepClean
+	r.restores()
 	r.add(Step{Kind: StepManual, Title: stepSecrets, Detail: stepSecretsHow, Unknown: true, Changes: true})
+	if len(kept) > 0 {
+		r.notes = append(r.notes, noteInfection)
+	} else if r.reason(NoBackupExposed) {
+		r.notes = append(r.notes, noteNoImmutable)
+	}
+	r.slow()
 }
 
 func (r *recoverer) site() {
 	r.add(Step{Kind: StepManual, Title: stepHardware, Detail: stepHardwareHow, Minutes: assumeHardware, Basis: BasisAssumed})
 	r.add(Step{Kind: StepManual, Title: stepInstall, Minutes: assumeInstall, Basis: BasisAssumed, Changes: true})
-	r.add(Step{Kind: StepManual, Title: stepOffsite, Detail: stepOffsiteHow, Minutes: assumeOffsite, Basis: BasisAssumed, Changes: true})
-	r.everything(stepFromOffsite)
+	// A node comes back from off-site when it has a backup there, or when
+	// the plan could not read whether it has one.
+	back := r.everything(func(n NodeStep) bool { return n.How == HowRestore })
+	var names []string
+	for _, n := range back {
+		if n.BackupAt != nil && !slices.Contains(names, n.Storage) {
+			names = append(names, n.Storage)
+		}
+	}
+	slices.Sort(names)
+	if len(back) > 0 {
+		connect := Step{Kind: StepManual, Title: stepOffsite, Minutes: assumeOffsite, Basis: BasisAssumed, Changes: true}
+		if len(names) > 0 {
+			connect.Detail = fmt.Sprintf(stepOffsiteHow, strings.Join(names, ", "))
+		}
+		r.add(connect)
+	}
+	if len(names) == 0 && r.reason(NoBackupHere) {
+		r.notes = append(r.notes, noteNoOffsite)
+	}
+	r.restoreTitle = stepFromOffsite
+	r.restores()
+	r.slow()
+}
+
+// reason says whether a node has no backup to put back for this reason.
+func (r *recoverer) reason(why string) bool {
+	for _, wk := range r.work {
+		if slices.ContainsFunc(wk.nodes, func(n NodeStep) bool { return n.NoBackup == why }) {
+			return true
+		}
+	}
+	return false
 }
 
 // self is the recovery of ClusterForge itself: the backups of its nodes, or
@@ -962,7 +1066,7 @@ func (r *recoverer) loss(key string) (string, float64) {
 		switch {
 		case n.BackupAt != nil && (oldest == nil || n.BackupAt.Before(*oldest)):
 			oldest = n.BackupAt
-		case n.NoBackup == NoBackupHere || n.NoBackup == NoBackupUnread:
+		case n.NoBackup == NoBackupExposed || n.NoBackup == NoBackupUnread:
 			unknown = true
 		}
 	}

@@ -7386,6 +7386,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drp/storages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The storages that hold backups, with which of them are off-site or cannot be deleted from here (plugin rampenplan)
+         * @description Every storage Proxmox lists a backup on, per Proxmox connection, with what an administrator said about it. A backup on a storage that is off-site survives what takes the site, such as a fire or a theft; a backup that no server on this site can delete survives ransomware. ClusterForge cannot see either, so until it is said a storage counts as standing here and within reach. With it how many apps of the plan have such a backup of every node.
+         */
+        get: operations["listDrpStorages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drp/storages/{connection}/{storage}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Proxmox connection */
+                connection: string;
+                /** @description The name of the storage in Proxmox */
+                storage: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say whether a storage with backups is off-site and whether a server here can delete from it (admin)
+         * @description Only keeps what was said: it changes nothing on the storage, its backups or its jobs. The scenarios fire or theft and ransomware count with it from then on. Answers 404 for a storage the list does not hold.
+         */
+        put: operations["setDrpStorage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/test-runs": {
         parameters: {
             query?: never;
@@ -20817,15 +20862,19 @@ export interface components {
             size_bytes: number;
             /** @description The verification of Proxmox Backup Server: empty, ok or failed */
             verify: string;
+            /** @description That backup is on a storage an administrator marked as off-site */
+            offsite: boolean;
             /**
-             * @description Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: the node has backups, but on this site, which the scenario takes or makes untrustworthy, so only a copy elsewhere helps; unread: the backups could not be read
+             * @description Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: every backup stood on this site, which the scenario takes, so the node is built again; exposed: a server on this site can delete every backup, so after ransomware the plan cannot say whether one is left; unread: the backups could not be read
              * @enum {string}
              */
-            no_backup: "" | "none" | "gone" | "here" | "unread";
+            no_backup: "" | "none" | "gone" | "here" | "exposed" | "unread";
             /** @description How long it takes */
             minutes: number;
             /** @description Nobody measured how long it takes */
             unknown: boolean;
+            /** @description minutes is a minimum: the restore was timed with a backup on this site and this one comes from off-site, or the plan cannot say which backup is put back */
+            at_least: boolean;
             /**
              * @description measured: a backup check timed the restore of this node; assumed: an assumption of the plan
              * @enum {string}
@@ -20855,7 +20904,7 @@ export interface components {
             nodes: components["schemas"]["DrpNodeStep"][];
             /** @description How long the step takes */
             minutes: number;
-            /** @description minutes is a minimum: a part of the step has no duration, or the restore that was timed is not the one the step does (a copy elsewhere, or backups that could not be read) */
+            /** @description minutes is a minimum: a part of the step has no duration, or the restore that was timed is not the one the step does (a copy off-site, or backups the plan cannot name) */
             unknown: boolean;
             /** @enum {string} */
             basis: "" | "measured" | "assumed";
@@ -20880,6 +20929,51 @@ export interface components {
             open: boolean;
             /** @description What the steps assume or leave out */
             notes: string[];
+        };
+        /** @description A storage that holds backups, as Proxmox names it */
+        DrpStorage: {
+            /** Format: uuid */
+            connection_id: string;
+            /** @description The name of the Proxmox connection */
+            connection: string;
+            name: string;
+            /** @description The kind of storage as Proxmox names it, such as pbs, nfs or dir; empty when the infrastructure does not know the storage */
+            type: string;
+            /** @description Every host of the connection reaches the storage */
+            shared: boolean;
+            /** @description The hosts a storage that is not shared holds backups on */
+            hosts: string[];
+            /** @description An administrator said it stands somewhere else: its backups survive what takes this site */
+            offsite: boolean;
+            /** @description An administrator said that no server on this site can delete or overwrite its backups: they survive ransomware */
+            immutable: boolean;
+            /** @description The number of backups Proxmox lists on it */
+            backups: number;
+            /** @description The number of nodes that have a backup on it */
+            nodes: number;
+            /**
+             * Format: date-time
+             * @description When the newest backup on it was made; null for a storage that was marked and holds no backup any more
+             */
+            newest: string | null;
+        };
+        DrpStorages: {
+            /** @description Ordered by connection and name */
+            storages: components["schemas"]["DrpStorage"][];
+            /** @description The number of apps of the plan that have nodes */
+            apps: number;
+            /** @description How many of them have a backup off-site of every node */
+            apps_offsite: number;
+            /** @description How many of them have a backup of every node that no server here can delete */
+            apps_immutable: number;
+            /** @description The Proxmox connections whose backups were never read, or not the last time: a storage of theirs can be missing from the list */
+            unread: string[];
+        };
+        DrpStorageInput: {
+            /** @description The storage stands somewhere else than the servers it holds the backups of */
+            offsite: boolean;
+            /** @description No server on this site can delete or overwrite its backups, for instance because the other side fetches them itself */
+            immutable: boolean;
         };
         /** @description A guest outside the plan that fails too */
         DrpGuestDown: components["schemas"]["DrpGuest"] & {
@@ -42945,6 +43039,60 @@ export interface operations {
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listDrpStorages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpStorages"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setDrpStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Proxmox connection */
+                connection: string;
+                /** @description The name of the storage in Proxmox */
+                storage: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrpStorageInput"];
+            };
+        };
+        responses: {
+            /** @description The storages as they are now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpStorages"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listTestRuns: {

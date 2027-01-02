@@ -122,6 +122,18 @@ func (s *Service) Scenario(ctx context.Context, scenario, target string) (Outcom
 	return out, nil
 }
 
+// Gaps works out what is missing for every app of the plan: backups that do
+// not meet its target, no restore that was tested, no copy off-site, too
+// much on one host. It reads and changes nothing outside the plan.
+func (s *Service) Gaps(ctx context.Context) (GapsView, error) {
+	w, _ := s.world(ctx)
+	apps, err := s.plan(ctx, s.pool, w)
+	if err != nil {
+		return GapsView{}, err
+	}
+	return FindGaps(apps, w, s.facts(ctx), s.Now()), nil
+}
+
 func view(apps []App, w *risk.WhatIfWorld, notes []string) AppsView {
 	v := AppsView{Tiers: Tiers, Apps: apps, Unplanned: unplanned(apps, w), Notes: notes, MaxRTOMinutes: MaxRTOMinutes, MaxRPOHours: MaxRPOHours}
 	for _, a := range apps {

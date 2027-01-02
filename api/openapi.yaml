@@ -8533,6 +8533,23 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /drp/gaps:
+    get:
+      operationId: getDrpGaps
+      summary: What is missing for every app of the disaster recovery plan (plugin rampenplan)
+      description: >-
+        The gaps of the plan, per app: the backups do not meet how much data the app may lose, no restore of a
+        backup passed or not recently, there is no copy off-site, or one Proxmox host takes too much along. It is
+        worked out from what ClusterForge already reads: the backups Proxmox lists, the backup checks, DR
+        rehearsals and restore tests of Proxmox backups that ran, what was said about the storages, and the
+        scenario of every host. Nothing is tested, restored or changed to find a gap.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpGaps" }
+        "401": { $ref: "#/components/responses/Error" }
   /drp/storages:
     get:
       operationId: listDrpStorages
@@ -22570,6 +22587,78 @@ components:
       properties:
         offsite: { type: boolean, description: The storage stands somewhere else than the servers it holds the backups of }
         immutable: { type: boolean, description: "No server on this site can delete or overwrite its backups, for instance because the other side fetches them itself" }
+    DrpGap:
+      type: object
+      description: One thing that is missing for an app
+      required: [kind, code, nodes, hosts, hours]
+      properties:
+        kind:
+          type: string
+          description: "rpo: the backups do not meet how much data the app may lose. test: no restore of a backup passed, or not recently. offsite: no copy that survives what takes the site. host: one Proxmox host takes too much along"
+        code:
+          type: string
+          enum: [no_backup, backup_old, backup_rhythm, test_never, test_failed, test_old, copy_none, copy_old, copy_deletable, host_nodes, host_backups, host_backup_server, host_own_backup]
+          description: >-
+            What exactly is missing. no_backup: a node has no backup that ClusterForge knows; its restore test and
+            its copy off-site are then listed as missing too. backup_old: the newest backup is older than the app
+            may lose. backup_rhythm: the backups usually follow each other slower than the app may lose.
+            test_never: no restore of the node ever passed. test_failed: the last restore of the node failed.
+            test_old: the last restore that passed is longer ago than test_days. copy_none: no backup off-site.
+            copy_old: the newest backup off-site is older than the app may lose. copy_deletable: a server here can
+            delete every backup of the node. host_nodes: the app is down when the host fails, although it has more
+            than one node. host_backups: every backup of the node stands on the host it runs on.
+            host_backup_server: the app fails together with the backup server, and every backup that is left
+            stands on a storage of a backup server. host_own_backup: every backup of the backup server stands on a
+            storage of a backup server, which may be itself
+        nodes:
+          type: array
+          description: The nodes of the app it holds for
+          items: { type: string }
+        hosts:
+          type: array
+          description: The Proxmox hosts it is about; empty for a gap that is not about a host
+          items: { type: string }
+        hours:
+          type: number
+          description: "The number the gap is about, in hours: the age of the oldest backup or restore that is meant, or the longest usual time between two backups. 0 for a gap without a number"
+    DrpAppGaps:
+      type: object
+      description: An app with what is missing for it
+      required: [key, kind, id, name, slug, environment, system, tier, rto_minutes, rpo_hours, gaps]
+      properties:
+        key: { type: string, description: "cluster:<id> or node:<id>" }
+        kind: { type: string, enum: [cluster, node] }
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string, description: "The name of a cluster in an address; empty for a node" }
+        environment: { type: string }
+        system: { type: string, enum: ["", clusterforge, firewall, backup, storage] }
+        tier: { $ref: "#/components/schemas/DrpTierKey" }
+        rto_minutes: { type: integer, description: How long the app may be down. 0 is no target }
+        rpo_hours: { type: integer, description: "How much data the app may lose. 0 is no target: the backups and the copy off-site are then not held against one" }
+        gaps:
+          type: array
+          description: Empty for an app nothing is missing for
+          items: { $ref: "#/components/schemas/DrpGap" }
+    DrpGaps:
+      type: object
+      required: [apps, with_gaps, rpo, test, offsite, host, test_days, storages_marked, notes]
+      properties:
+        apps:
+          type: array
+          description: The apps of the plan that have nodes, the most important first
+          items: { $ref: "#/components/schemas/DrpAppGaps" }
+        with_gaps: { type: integer, description: The number of apps something is missing for }
+        rpo: { type: integer, description: The number of apps whose backups do not meet how much data they may lose }
+        test: { type: integer, description: The number of apps with a node no restore passed for recently }
+        offsite: { type: integer, description: The number of apps without a copy off-site that is recent enough and out of reach }
+        host: { type: integer, description: The number of apps one Proxmox host takes too much of along }
+        test_days: { type: integer, description: After how many days a restore that passed counts as too long ago }
+        storages_marked: { type: boolean, description: "A storage was said to be off-site or out of reach. Without one every app with a target for its data misses its copy off-site" }
+        notes:
+          type: array
+          description: What the list could not look at
+          items: { type: string }
     DrpGuestDown:
       description: A guest outside the plan that fails too
       allOf:

@@ -238,6 +238,15 @@ type NodeFacts struct {
 	Backups []Backup
 	// Check is the last backup check of the node that passed.
 	Check *Timing
+	// Times are when the newest backups of the node were made, the newest
+	// first and each moment once, wherever the backup stands. They say what
+	// the usual rhythm of its backups is.
+	Times []time.Time
+	// Tested is when a restore of the node last passed: a backup check of
+	// the node, a DR rehearsal that put it back, or a restore test of one
+	// of its backups from the Proxmox page. Failed is when one last failed.
+	Tested *time.Time
+	Failed *time.Time
 	// Unread says that the backups of its Proxmox connection could not be
 	// read, so no backup here does not mean there is none.
 	Unread bool
@@ -249,6 +258,9 @@ type NodeFacts struct {
 // Facts is what the plan knows about backups and restores.
 type Facts struct {
 	Nodes map[uuid.UUID]NodeFacts
+	// Marked says that a storage was said to be off-site or out of reach,
+	// whether or not it holds a backup of a node of the plan.
+	Marked bool
 	// Unread says that nothing could be read.
 	Unread bool
 }

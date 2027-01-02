@@ -150,13 +150,15 @@ type ServiceHit struct {
 
 // AppOutcome is what happens to an app in a scenario.
 type AppOutcome struct {
-	Key         string    `json:"key"`
-	Kind        string    `json:"kind"`
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Environment string    `json:"environment"`
-	System      string    `json:"system"`
-	Tier        string    `json:"tier"`
+	Key  string    `json:"key"`
+	Kind string    `json:"kind"`
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	// Slug is the name of a cluster in an address; empty for a node.
+	Slug        string `json:"slug"`
+	Environment string `json:"environment"`
+	System      string `json:"system"`
+	Tier        string `json:"tier"`
 	// RTOMinutes and RPOHours are the targets of the plan: how long the app
 	// may be down and how much data it may lose.
 	RTOMinutes int `json:"rto_minutes"`
@@ -179,6 +181,9 @@ type AppOutcome struct {
 	NodesDown []NodeDown `json:"nodes_down"`
 	// Services are the services of the app that are hit.
 	Services []ServiceHit `json:"services"`
+	// Recovery is what the recovery means for the app; nil for an app that
+	// keeps working, and before the recovery is worked out.
+	Recovery *AppRecovery `json:"recovery"`
 }
 
 // GuestDown is a guest outside the plan that fails too.
@@ -209,6 +214,9 @@ type Outcome struct {
 	Lost []string `json:"lost"`
 	// Notes say what makes the outcome uncertain.
 	Notes []string `json:"notes"`
+	// Recovery are the steps that bring back what failed; nil before the
+	// recovery is worked out (Recover).
+	Recovery *Recovery `json:"recovery"`
 }
 
 // appIndex finds the app of a node or a service.
@@ -470,7 +478,7 @@ func Predict(apps []App, w *risk.WhatIfWorld, scenario, target string) (Outcome,
 	out := Outcome{Scenario: scenario, Guests: []GuestDown{}, Notes: []string{}}
 	all := make([]AppOutcome, len(apps))
 	for i, a := range apps {
-		all[i] = AppOutcome{Key: a.Key, Kind: a.Kind, ID: a.ID, Name: a.Name, Environment: a.Environment, System: a.System, Tier: a.Tier,
+		all[i] = AppOutcome{Key: a.Key, Kind: a.Kind, ID: a.ID, Name: a.Name, Slug: a.Slug, Environment: a.Environment, System: a.System, Tier: a.Tier,
 			RTOMinutes: a.RTOMinutes, RPOHours: a.RPOHours, State: StateWorking, Nodes: len(a.Nodes), NodesDown: []NodeDown{}, Services: []ServiceHit{}}
 	}
 	if needsTarget(scenario) {
@@ -569,7 +577,7 @@ func Predict(apps []App, w *risk.WhatIfWorld, scenario, target string) (Outcome,
 			// The what-if says that the app fails; the scenario says why.
 			// Its nodes keep running: it is the data that is broken.
 			if o := chosen(target); o != nil {
-				*o = AppOutcome{Key: o.Key, Kind: o.Kind, ID: o.ID, Name: o.Name, Environment: o.Environment, System: o.System, Tier: o.Tier,
+				*o = AppOutcome{Key: o.Key, Kind: o.Kind, ID: o.ID, Name: o.Name, Slug: o.Slug, Environment: o.Environment, System: o.System, Tier: o.Tier,
 					RTOMinutes: o.RTOMinutes, RPOHours: o.RPOHours, State: StateDown, Reason: reasonDatabase, Nodes: o.Nodes,
 					NodesDown: []NodeDown{}, Services: []ServiceHit{}}
 			}

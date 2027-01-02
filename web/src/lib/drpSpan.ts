@@ -43,3 +43,18 @@ export function parseSpan(text: string, unit: SpanUnit, maxMinutes: number): num
 export function follow(current: number, oldProposal: number, newProposal: number): number {
   return current === oldProposal ? newProposal : current;
 }
+
+// splitDuration gives how long something takes in days, hours and minutes:
+// 4541 minutes is 3 days, 3 hours and 41 minutes.
+export function splitDuration(minutes: number): { days: number; hours: number; minutes: number } {
+  const m = Math.max(0, Math.round(minutes));
+  return { days: Math.floor(m / 1440), hours: Math.floor((m % 1440) / 60), minutes: m % 60 };
+}
+
+// splitAge gives the age of a backup in the unit people say it in: hours up
+// to two days and days after that, with one decimal at most.
+export function splitAge(hours: number): { value: number; unit: "hours" | "days" } {
+  const h = Math.max(0, hours);
+  if (Math.round(h * 10) < 480) return { value: Math.round(h * 10) / 10, unit: "hours" };
+  return { value: Math.round((h / 24) * 10) / 10, unit: "days" };
+}

@@ -103,7 +103,8 @@ func (s *Service) Scenarios(ctx context.Context) (ScenariosView, error) {
 }
 
 // Scenario works one scenario out: what fails and what keeps working when
-// target fails. It reads and changes nothing outside the plan.
+// target fails, and the steps that bring back what failed. It reads and
+// changes nothing outside the plan.
 func (s *Service) Scenario(ctx context.Context, scenario, target string) (Outcome, error) {
 	w, _ := s.world(ctx)
 	apps, err := s.plan(ctx, s.pool, w)
@@ -117,6 +118,7 @@ func (s *Service) Scenario(ctx context.Context, scenario, target string) (Outcom
 	if w == nil {
 		out.Notes = append(out.Notes, noteNoWorldOutcome)
 	}
+	Recover(apps, w, &out, s.facts(ctx), s.Now())
 	return out, nil
 }
 
@@ -209,7 +211,7 @@ func (s *Service) inputs(ctx context.Context, q querier, w *risk.WhatIfWorld) ([
 		}
 	}
 
-	rows, err = q.Query(ctx, `SELECT c.id, c.name, c.environment::text, coalesce(c.template_name, ''),
+	rows, err = q.Query(ctx, `SELECT c.id, c.name, c.slug, c.environment::text, coalesce(c.template_name, ''),
 			c.rto_target_minutes, c.rpo_target_hours, a.tier
 		FROM clusters c LEFT JOIN drp_apps a ON a.cluster_id = c.id
 		ORDER BY lower(c.name), c.id`)
@@ -218,7 +220,7 @@ func (s *Service) inputs(ctx context.Context, q querier, w *risk.WhatIfWorld) ([
 	}
 	in, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (AppInput, error) {
 		a := AppInput{Kind: KindCluster}
-		err := r.Scan(&a.ID, &a.Name, &a.Environment, &a.Template, &a.RTOMinutes, &a.RPOHours, &a.Tier)
+		err := r.Scan(&a.ID, &a.Name, &a.Slug, &a.Environment, &a.Template, &a.RTOMinutes, &a.RPOHours, &a.Tier)
 		return a, err
 	})
 	if err != nil {

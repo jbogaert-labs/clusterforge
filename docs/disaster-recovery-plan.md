@@ -4,7 +4,7 @@ A disaster recovery plan (DRP) answers three questions before anything goes wron
 
 The plugin *Disaster recovery plan (DRP)* puts a plan on top of that. It is experimental and off until you turn it on under *Settings → Plugins*.
 
-The plan starts with the apps: how important each one is, how long it may be down and how much data it may lose. Everything else in a plan is measured against those three values, so they come first. On top of that come the scenarios: for every kind of disaster which apps fail and which keep working.
+The plan starts with the apps: how important each one is, how long it may be down and how much data it may lose. Everything else in a plan is measured against those three values, so they come first. On top of that come the scenarios: for every kind of disaster which apps fail and which keep working, the steps that bring them back in order, how long those take and how much data is gone.
 
 ## Apps
 
@@ -84,7 +84,7 @@ The targets of a node without a cluster are kept by the plan itself.
 
 ## Scenarios
 
-The tab *Scenarios* of the page works out what a disaster does: which apps fail, which work with limitations and which keep working. The plan works it out as if everything is healthy now: a plan is about how things are built, not about what happens to be down today. It is a calculation. Nothing is stopped or changed.
+The tab *Scenarios* of the page works out what a disaster does: which apps fail, which work with limitations and which keep working, and how you get them back. The plan works it out as if everything is healthy now: a plan is about how things are built, not about what happens to be down today. It is a calculation. Nothing is stopped, restored or changed.
 
 There are nine scenarios:
 
@@ -108,7 +108,7 @@ Every app of the plan ends up in one of three lists:
 - **Works with limitations**: the app works, with fewer nodes or with less reserve.
 - **Keeps working**.
 
-With every app that is hit the page shows its importance and how long it may be down, which of its nodes fail and why, and which of its services stop.
+With every app that is hit the page shows its importance, how long it may be down and how much data it may lose, which of its nodes fail and why, and which of its services stop. Under that it says when the app works again and how much data is gone, each against its target. See [The recovery](#the-recovery).
 
 An app can fail while nothing of it is broken: a service of it depends hard on a service that stops. The page lists those apps apart. They work again as soon as what they need is back, so recovery starts with the apps above them. If a node of such an app is broken too, the page says that the app works with limitations once what it needs is back. Only confirmed, hard dependencies take an app down; a soft one leaves it working with limitations.
 
@@ -135,9 +135,80 @@ The other scenarios add what the what-if cannot know:
 
 The scenario and the part that fails are in the address of the page, so a scenario that was worked out can be opened again or passed on.
 
+## The recovery
+
+Under the lists the page shows the recovery of the scenario: what to do in which order, how long each step takes, and for every app that is hit when it works again and how much data is gone. A fourth counter at the top gives the total and says whether the targets are met.
+
+### The steps
+
+The steps follow from what the scenario breaks:
+
+- **A node that is broken comes back from its backup.** The step names the backup the plan would restore: the newest one the scenario leaves, with the storage it is on, its size and whether Proxmox Backup Server verified it. A backup on the host or the storage that fails does not count.
+- **A guest whose disks are all on shared storage needs no restore when its host fails.** It starts on another host as it was. Where Proxmox HA manages the guest, HA does that by itself and the plan only waits.
+- **A node without a backup that is left is built again.** The step says why: ClusterForge knows no backup of it, or every backup was on what fails.
+- **An app of which nothing is broken gets no step of its own.** It works again as soon as what it needs is back. A last step lists those apps, to check.
+- **Work outside ClusterForge is a step too**: repairing the network, starting the hosts after a power outage, getting new hardware, installing the hosts again after ransomware.
+
+A step about one app links that app and, for a cluster, its runbook. A restore links *Backups*, and a step that needs the settings of a host or the firewall links the configuration backup.
+
+The backups and the restore times are the ones *Backups* shows: the list ClusterForge reads from Proxmox, and the backup checks that restored a node in the sandbox. When the last read of that list failed, as it may when things are broken, the plan works with what it read before and says so. When the list was never read, the plan says it does not know which backup there is to restore, instead of calling the node one without a backup.
+
+### The order
+
+1. For a host or a storage: look first whether it comes back by itself. If it does, with its disks intact, nothing is lost and the other steps are not needed.
+2. Wait for Proxmox HA where it restarts guests.
+3. The apps that are down and cannot wait. The infrastructure the restores lean on goes first: the storage server, the backup server and the firewall. Then the most important app, and between apps that matter as much the one with the shortest RTO.
+4. The apps that work and miss a node are made whole again. Until then the next failure takes them down too.
+5. The apps that can wait, down or not.
+
+What an app does not work without always comes right before that app, however little it matters by itself. A loop in the dependencies is cut so that the most important app of the loop gets what it needs first.
+
+### How long it takes
+
+Every step with a duration says where the number comes from:
+
+- **Measured**: a backup check restored the node in the sandbox and timed the restore and the boot. The plan takes the last check of the node that passed, and shows how long ago that was.
+- **Assumption**: a fixed estimate for work outside ClusterForge, in the table below.
+- **Duration unknown**: nobody timed the restore of the node, or nobody can know: building a node again, finding out when an infection began, how long the power stays out. The plan does not invent a number. Every time after such a step reads *at least*.
+- **At least**: the step takes longer than what is known. That is so when a part of it has no duration, and when the restore that was timed is not the one the step does: a restore from a copy elsewhere, which has to come over the line first, or from backups the plan could not read.
+
+| Step | Assumption |
+| --- | --- |
+| Proxmox HA notices the failure and restarts its guests | 5 minutes |
+| Start a guest with its disks on shared storage on another host | 10 minutes |
+| Repair or replace a host when no other host can take its guests | 4 hours |
+| Repair the network | 1 hour |
+| Repair a bridge on a host | 30 minutes |
+| Start the hosts and the storage after a power outage | 15 minutes |
+| Stop an app whose data is damaged | 5 minutes |
+| Disconnect everything after ransomware | 15 minutes |
+| Install the hosts again | 2 hours |
+| Get new hardware | 3 days |
+| Connect the off-site copy of the backups | 30 minutes |
+| Install ClusterForge again and restore the dump of its database | 1 hour |
+
+These assumptions cannot be changed yet.
+
+The times add the steps up one after another: one person, one step at a time. Checks take no time in the plan.
+
+### When an app is back, and what is lost
+
+For every app that is hit the page gives two answers, each against the target of the app:
+
+- **Works again after**: the time from the start until the step that brings the app back is done. An app that waits for another app is not back before that app is. The RTO is *met* when that time is within the target, *missed* when it is beyond it, and *unknown* when the time is a minimum and the part that is known still fits. An app that works with limitations has no such verdict: it was never down. For it the page says when it is whole again.
+- **Data loss**: the age of the backup that is restored, as if the disaster happens now. When several nodes of an app go back, the oldest of their backups counts. No loss is expected when nothing is restored, or when a node of the app keeps its data. The loss is unknown when the plan cannot say which backup is restored, and everything is lost when there is no backup. The RPO is met when the age is within the target.
+
+### What the plan does not know yet
+
+- **Which backups are off-site.** After ransomware or a fire only a copy elsewhere helps. ClusterForge does not know yet which backups have one, so in those scenarios the plan names no backup, cannot say how much data is gone and counts a restore time that was measured here as a minimum.
+- **How long a restore takes that nobody timed.** The plan makes no estimate from the size of a backup. Run a backup check on the node and the plan has a number.
+- **How a real restore differs from the sandbox.** The measured time is the restore and the boot of one node. Catching up with a cluster, or loading a large database, comes on top.
+- **Whether there is room.** The plan counts on room on another host or storage to restore to.
+- **Whether the backup server holds its own backup.** When the backup server fails itself, the plan warns that backups on it cannot be restored until it is back.
+
 ## What the plan does not do
 
-The plan only reads. It starts no restore, changes no backup and no backup job, and touches no node. A scenario is worked out from what ClusterForge knows: nothing is stopped to see what happens. The only things the plan writes are its own choices and, for a cluster, the two targets.
+The plan only reads. It starts no restore, changes no backup and no backup job, and touches no node. A scenario and its recovery are worked out from what ClusterForge knows: nothing is stopped or restored to see what happens. The only things the plan writes are its own choices and, for a cluster, the two targets.
 
 ## Turning the plugin off
 
@@ -154,7 +225,7 @@ Under `/api/v1`, with the plugin on:
 | `DELETE /drp/apps/{kind}/{id}` | Forgets what was chosen for an app (administrators) |
 | `POST /drp/apps/accept` | Confirms every proposal that is still open (administrators). Answers 503 when the dependencies could not be read at that moment, because the proposals would then differ from what the page showed |
 | `GET /drp/scenarios` | The nine scenarios, each with the parts that can fail in it. For every signed-in user |
-| `GET /drp/scenarios/{scenario}` | Works a scenario out: what happens to every app, the VMs and containers outside the plan that fail too, what else is lost and what happens to ClusterForge itself. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` or `self`; the first five ask `?target=` with the key of a part from the list. Answers 404 for a part that is no longer there and 503 when the infrastructure could not be read. It changes nothing. For every signed-in user |
+| `GET /drp/scenarios/{scenario}` | Works a scenario out: what happens to every app, the VMs and containers outside the plan that fail too, what else is lost and what happens to ClusterForge itself. Also the recovery: the steps in order with their duration and the backup each node comes back from, and for every app that is hit when it is back and how much data is gone, against its targets. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` or `self`; the first five ask `?target=` with the key of a part from the list. Answers 404 for a part that is no longer there and 503 when the infrastructure could not be read. It changes nothing. For every signed-in user |
 
 ## In the event log
 

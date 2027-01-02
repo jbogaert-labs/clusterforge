@@ -7374,8 +7374,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * What fails and what keeps working in a disaster scenario (plugin rampenplan)
-         * @description Works the scenario out for how things are built, as if everything is healthy now: for every app of the plan whether it is down, works with less or keeps working, with the nodes and services that fail and whether it comes back by itself. Reads only: it starts nothing and touches no backup. Answers 503 when the infrastructure could not be read and the scenario needs it.
+         * What fails, what keeps working and how to recover in a disaster scenario (plugin rampenplan)
+         * @description Works the scenario out for how things are built, as if everything is healthy now: for every app of the plan whether it is down, works with less or keeps working, with the nodes and services that fail and whether it comes back by itself. With that come the steps of the recovery in order: what Proxmox HA does, which backups are put back, how long that takes where a backup check measured it, and per app when it works again against its RTO and how much data is gone against its RPO. Reads only: it starts nothing and touches no backup. Answers 503 when the infrastructure could not be read and the scenario needs it.
          */
         get: operations["getDrpScenario"];
         put?: never;
@@ -20604,6 +20604,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @description The name of a cluster in an address, as the documentation uses it; empty for a node */
+            slug: string;
             /** @description prod, test or lab; empty for a node without a cluster */
             environment: string;
             template: string;
@@ -20729,6 +20731,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @description The name of a cluster in an address; empty for a node */
+            slug: string;
             environment: string;
             /** @enum {string} */
             system: "" | "clusterforge" | "firewall" | "backup" | "storage";
@@ -20755,6 +20759,127 @@ export interface components {
             nodes_down: components["schemas"]["DrpNodeDown"][];
             /** @description The services of the app that are hit */
             services: components["schemas"]["DrpServiceHit"][];
+            /** @description What the recovery means for the app; null for an app that keeps working */
+            recovery: components["schemas"]["DrpAppRecovery"] | null;
+        };
+        /**
+         * @description Whether a target is met. unknown: the time is a minimum that is still within the target, or the plan cannot say which backup is put back. Empty when there is no target to meet
+         * @enum {string}
+         */
+        DrpVerdict: "" | "met" | "missed" | "unknown";
+        /** @description A point in the recovery */
+        DrpMoment: {
+            /** @description The number of the step it is reached with */
+            step: number;
+            /** @description The time from the start until that step is done */
+            minutes: number;
+            /** @description That step or one before it is a minimum, so minutes is one too */
+            open: boolean;
+        };
+        /** @description What the recovery means for an app that does not keep working */
+        DrpAppRecovery: {
+            /** @description When an app that is down works again, with limitations or not. null for an app that was not down, and when no step brings it back */
+            back: components["schemas"]["DrpMoment"] | null;
+            /** @description When nothing of the app is broken or waiting any more; null when that is the moment of back */
+            whole: components["schemas"]["DrpMoment"] | null;
+            /** @description Whether back is within the target of the app. Empty for an app that was not down */
+            rto: components["schemas"]["DrpVerdict"];
+            /**
+             * @description What data is gone. none: nothing is put back from a backup; backup: what changed since the backup that is put back (loss_hours); unknown: the plan cannot say which backup is put back; all: there is no backup
+             * @enum {string}
+             */
+            loss: "none" | "backup" | "unknown" | "all";
+            /** @description The age of the oldest backup that is put back, counted from now, for loss backup */
+            loss_hours: number;
+            /** @description Whether the loss is within the target of the app */
+            rpo: components["schemas"]["DrpVerdict"];
+        };
+        /** @description A node in a step of the recovery */
+        DrpNodeStep: {
+            /** Format: uuid */
+            id: string;
+            hostname: string;
+            /**
+             * @description restore: its backup is put back; move: its disks are on shared storage, so the guest starts on another host as it was; rebuild: there is no backup to put back; ha: Proxmox HA starts it on another host; start: it does not start at boot, so someone starts it
+             * @enum {string}
+             */
+            how: "restore" | "move" | "rebuild" | "ha" | "start";
+            /** @description The host Proxmox HA starts the node on (how ha) */
+            host: string;
+            /**
+             * Format: date-time
+             * @description When the backup that is put back was made; null without one
+             */
+            backup_at: string | null;
+            /** @description The storage that backup is on */
+            storage: string;
+            /** Format: int64 */
+            size_bytes: number;
+            /** @description The verification of Proxmox Backup Server: empty, ok or failed */
+            verify: string;
+            /**
+             * @description Why the step names no backup. none: ClusterForge knows none; gone: every backup stood on what fails in the scenario; here: the node has backups, but on this site, which the scenario takes or makes untrustworthy, so only a copy elsewhere helps; unread: the backups could not be read
+             * @enum {string}
+             */
+            no_backup: "" | "none" | "gone" | "here" | "unread";
+            /** @description How long it takes */
+            minutes: number;
+            /** @description Nobody measured how long it takes */
+            unknown: boolean;
+            /**
+             * @description measured: a backup check timed the restore of this node; assumed: an assumption of the plan
+             * @enum {string}
+             */
+            basis: "" | "measured" | "assumed";
+            /**
+             * Format: date-time
+             * @description When the backup check that measured it ran
+             */
+            checked_at: string | null;
+        };
+        /** @description One step of the recovery */
+        DrpStep: {
+            nr: number;
+            /**
+             * @description manual: someone does it by hand; wait: it happens by itself; restore: backups are put back; check: someone looks whether it works, which takes no time in the plan
+             * @enum {string}
+             */
+            kind: "manual" | "wait" | "restore" | "check";
+            /** @description What to do */
+            title: string;
+            /** @description How or why */
+            detail: string;
+            /** @description The apps the step brings back or looks at, in order */
+            apps: components["schemas"]["DrpAppRef"][];
+            /** @description The nodes the step is about */
+            nodes: components["schemas"]["DrpNodeStep"][];
+            /** @description How long the step takes */
+            minutes: number;
+            /** @description minutes is a minimum: a part of the step has no duration, or the restore that was timed is not the one the step does (a copy elsewhere, or backups that could not be read) */
+            unknown: boolean;
+            /** @enum {string} */
+            basis: "" | "measured" | "assumed";
+            /** @description The step changes something */
+            changes: boolean;
+            /**
+             * @description The page of ClusterForge that helps with the step
+             * @enum {string}
+             */
+            page: "" | "backups" | "config-backup";
+            /** @description The time from the start until the step is done */
+            after: number;
+            /** @description This step or one before it is a minimum, so after is one too */
+            open: boolean;
+        };
+        /** @description The steps that bring back what failed in a scenario, in order. The times add the steps up one after another */
+        DrpRecovery: {
+            steps: components["schemas"]["DrpStep"][];
+            /** @description What all steps take after each other */
+            minutes: number;
+            /** @description A step is a minimum, so minutes is one too */
+            open: boolean;
+            /** @description What the steps assume or leave out */
+            notes: string[];
         };
         /** @description A guest outside the plan that fails too */
         DrpGuestDown: components["schemas"]["DrpGuest"] & {
@@ -20783,6 +20908,7 @@ export interface components {
             lost: string[];
             /** @description What makes the outcome uncertain */
             notes: string[];
+            recovery: components["schemas"]["DrpRecovery"];
         };
         /** @enum {string} */
         DisasterKind: "host_down" | "service_down" | "vip_loss" | "sequence" | "dr_rehearsal";

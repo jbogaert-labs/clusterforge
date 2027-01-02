@@ -108,10 +108,11 @@ type drpStepView struct {
 }
 
 type drpRecoveryView struct {
-	Steps   []drpStepView `json:"steps"`
-	Minutes int           `json:"minutes"`
-	Open    bool          `json:"open"`
-	Notes   []string      `json:"notes"`
+	Steps       []drpStepView `json:"steps"`
+	Minutes     int           `json:"minutes"`
+	Open        bool          `json:"open"`
+	Assumptions []string      `json:"assumptions"`
+	Notes       []string      `json:"notes"`
 }
 
 type drpOutcomeView struct {

@@ -8593,6 +8593,58 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /drp/assumptions:
+    get:
+      operationId: listDrpAssumptions
+      summary: The durations the plan assumes for work nobody can time (plugin rampenplan)
+      description: >-
+        A recovery has steps nobody can time beforehand, such as waiting for Proxmox HA, repairing a host or
+        getting new hardware. The plan proposes a duration for each kind of such work, and an administrator
+        replaces it with what holds for them. Every scenario counts with these numbers.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpAssumptions" }
+        "401": { $ref: "#/components/responses/Error" }
+  /drp/assumptions/{key}:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string, maxLength: 40 }, description: The key of the assumption }
+    put:
+      operationId: setDrpAssumption
+      summary: Choose how long a kind of work takes in the plan (admin)
+      description: >-
+        Only changes what the plan counts with: nothing is started or changed outside the plan. The duration
+        the plan proposes itself is not kept as a choice, so the assumption then follows the plan again.
+        Answers 404 for a key the plan does not know.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DrpAssumptionInput" }
+      responses:
+        "200":
+          description: The assumptions as they are now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpAssumptions" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: resetDrpAssumption
+      summary: Set an assumption back to what the plan proposes (admin)
+      responses:
+        "200":
+          description: The assumptions as they are now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpAssumptions" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /test-runs:
     get:
       operationId: listTestRuns
@@ -22509,7 +22561,7 @@ components:
     DrpStep:
       type: object
       description: One step of the recovery
-      required: [nr, kind, title, detail, apps, nodes, minutes, unknown, basis, changes, page, after, open]
+      required: [nr, kind, title, detail, apps, nodes, minutes, unknown, basis, assumption, changes, page, after, open]
       properties:
         nr: { type: integer }
         kind:
@@ -22529,6 +22581,7 @@ components:
         minutes: { type: integer, description: How long the step takes, as far as that is known }
         unknown: { type: boolean, description: "minutes is a minimum: a part of the step has no duration, or the restore that was timed is not the one the step does (a copy off-site, or backups the plan cannot name)" }
         basis: { type: string, enum: ["", measured, assumed] }
+        assumption: { type: string, description: "The key of the assumption the duration of the step is, as in DrpAssumption; empty for a step that was measured or has no duration of its own" }
         changes: { type: boolean, description: The step changes something }
         page: { type: string, enum: ["", backups, config-backup], description: The page of ClusterForge that helps with the step }
         after: { type: integer, description: The time from the start until the step is done }
@@ -22536,13 +22589,17 @@ components:
     DrpRecovery:
       type: object
       description: "The steps that bring back what failed in a scenario, in order. The times add the steps up one after another"
-      required: [steps, minutes, open, notes]
+      required: [steps, minutes, open, assumptions, notes]
       properties:
         steps:
           type: array
           items: { $ref: "#/components/schemas/DrpStep" }
         minutes: { type: integer, description: What all steps take after each other }
         open: { type: boolean, description: "A step is a minimum, so minutes is one too" }
+        assumptions:
+          type: array
+          description: "The keys of the assumptions the steps lean on, in the order of the list of assumptions. move is that of a guest that is started on another host"
+          items: { type: string }
         notes:
           type: array
           description: What the steps assume or leave out
@@ -22587,6 +22644,30 @@ components:
       properties:
         offsite: { type: boolean, description: The storage stands somewhere else than the servers it holds the backups of }
         immutable: { type: boolean, description: "No server on this site can delete or overwrite its backups, for instance because the other side fetches them itself" }
+    DrpAssumption:
+      type: object
+      description: The duration the plan assumes for one kind of work nobody can time
+      required: [key, label, minutes, default_minutes, changed]
+      properties:
+        key: { type: string, description: "ha, move, repair, stop, network, bridge, boot, isolate, hardware, install, offsite or self" }
+        label: { type: string, description: Which work it is }
+        minutes: { type: integer, description: What the plan counts with }
+        default_minutes: { type: integer, description: What the plan proposes }
+        changed: { type: boolean, description: An administrator chose minutes }
+    DrpAssumptions:
+      type: object
+      required: [assumptions, max_minutes]
+      properties:
+        assumptions:
+          type: array
+          description: In the order of the scenarios that use them
+          items: { $ref: "#/components/schemas/DrpAssumption" }
+        max_minutes: { type: integer, description: The longest an assumption may be }
+    DrpAssumptionInput:
+      type: object
+      required: [minutes]
+      properties:
+        minutes: { type: integer, minimum: 1, maximum: 525600, description: "How long the work takes, in minutes. What the plan proposes itself sets the assumption back to the proposal" }
     DrpGap:
       type: object
       description: One thing that is missing for an app

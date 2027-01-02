@@ -169,26 +169,28 @@ What an app does not work without always comes right before that app, however li
 Every step with a duration says where the number comes from:
 
 - **Measured**: a restore of a backup of the node passed and was timed. That is a backup check, which restores the node in the sandbox and times the restore and the boot, or a restore test under *Backups → Proxmox*, where the time runs from the start of the restore until ClusterForge sees the guest run. The plan takes the newest of those, and shows how long ago that was. A container cannot go into the sandbox, so for a container the restore test is the one that gives a number.
-- **Assumption**: a fixed estimate for work outside ClusterForge, in the table below.
+- **Assumption**: an estimate for work nobody can time beforehand, in the table below. The plan proposes the number, and an administrator replaces it with their own.
 - **Duration unknown**: nobody timed the restore of the node, or nobody can know: building a node again, finding out when an infection began, how long the power stays out. The plan does not invent a number. Every time after such a step reads *at least*.
 - **At least**: the step takes longer than what is known. That is so when a part of it has no duration, and when the restore that was timed is not the one the step does: a restore from off-site while the restore that was timed read a backup here, because the copy has to come over the line first, or a restore from a backup the plan cannot name. A backup check or a restore test that restored the backup from the storage off-site gives the real time.
 
-| Step | Assumption |
+| Work | What the plan proposes |
 | --- | --- |
 | Proxmox HA notices the failure and restarts its guests | 5 minutes |
 | Start a guest with its disks on shared storage on another host | 10 minutes |
 | Repair or replace a host when no other host can take its guests | 4 hours |
+| Stop an app whose data is damaged | 5 minutes |
 | Repair the network | 1 hour |
 | Repair a bridge on a host | 30 minutes |
 | Start the hosts and the storage after a power outage | 15 minutes |
-| Stop an app whose data is damaged | 5 minutes |
 | Disconnect everything after ransomware | 15 minutes |
-| Install the hosts again | 2 hours |
 | Get new hardware | 3 days |
+| Install the hosts | 2 hours |
 | Connect the off-site copy of the backups | 30 minutes |
 | Install ClusterForge again and restore the dump of its database | 1 hour |
 
-These assumptions cannot be changed yet.
+These numbers are the guess of the plan, not yours: how long new hardware takes depends on who orders it where. The same list stands under the scenarios, in the card *Assumed durations* on the tab *Scenarios*. An administrator chooses *Change* there and types what holds for them, from 1 minute to 365 days. Every scenario counts with the new number right away, and the card shows what the plan proposed next to it. *Back to proposal* in the same row returns to the number of the plan. The card also marks the assumptions the scenario on the page counts with, so you see which numbers its times lean on.
+
+Changing an assumption changes what the plan says, and nothing else. A duration you typed is still an assumption: the step keeps that label, and only a test turns a time into a measured one.
 
 The times add the steps up one after another: one person, one step at a time. Checks take no time in the plan.
 
@@ -253,7 +255,7 @@ Under the list the tab says per kind what to do about it, with a link to where y
 
 ## What the plan does not do
 
-The plan only reads. It starts no restore, changes no backup and no backup job, and touches no node or storage. A scenario and its recovery are worked out from what ClusterForge knows: nothing is stopped or restored to see what happens. The only things the plan writes are its own choices, what was said about a storage and, for a cluster, the two targets.
+The plan only reads. It starts no restore, changes no backup and no backup job, and touches no node or storage. A scenario and its recovery are worked out from what ClusterForge knows: nothing is stopped or restored to see what happens. The only things the plan writes are its own choices, the assumed durations, what was said about a storage and, for a cluster, the two targets.
 
 ## Turning the plugin off
 
@@ -273,8 +275,11 @@ Under `/api/v1`, with the plugin on:
 | `GET /drp/storages` | The storages that hold backups, per Proxmox connection, with what was said about each (`offsite`, `immutable`), the number of backups and nodes, and how many apps have a backup off-site, or one that cannot be deleted from here, of every node. For every signed-in user |
 | `PUT /drp/storages/{connection}/{storage}` | Says whether a storage is off-site and whether a server here can delete from it (administrators): `offsite` and `immutable`, both required. `connection` is the id of the Proxmox connection, `storage` the name of the storage in Proxmox. Answers 404 for a storage that is not in the list. It changes nothing on the storage |
 | `GET /drp/gaps` | What is missing per app: every gap with its kind (`rpo`, `test`, `offsite` or `host`), what exactly is missing (`code`), the nodes and the hosts it holds for and the number it is about, in hours. Also the number of apps per kind, after how many days a restore test no longer counts, whether a storage was ticked, and what the list could not look at. It changes nothing. For every signed-in user |
-| `GET /drp/scenarios/{scenario}` | Works a scenario out: what happens to every app, the VMs and containers outside the plan that fail too, what else is lost and what happens to ClusterForge itself. Also the recovery: the steps in order with their duration and the backup each node comes back from, and for every app that is hit when it is back and how much data is gone, against its targets. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` or `self`; the first five ask `?target=` with the key of a part from the list. Answers 404 for a part that is no longer there and 503 when the infrastructure could not be read. It changes nothing. For every signed-in user |
+| `GET /drp/scenarios/{scenario}` | Works a scenario out: what happens to every app, the VMs and containers outside the plan that fail too, what else is lost and what happens to ClusterForge itself. Also the recovery: the steps in order with their duration, the assumption that duration is (`assumption`) and the backup each node comes back from, the assumptions the recovery counts with (`assumptions`), and for every app that is hit when it is back and how much data is gone, against its targets. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` or `self`; the first five ask `?target=` with the key of a part from the list. Answers 404 for a part that is no longer there and 503 when the infrastructure could not be read. It changes nothing. For every signed-in user |
+| `GET /drp/assumptions` | How long the plan takes the work to last that nobody can time: per kind of work the duration that counts now (`minutes`), what the plan proposes (`default_minutes`) and whether an administrator chose it (`changed`). For every signed-in user |
+| `PUT /drp/assumptions/{key}` | Chooses how long a kind of work takes (administrators): `minutes`, 1 to 525600. `key` is `ha`, `move`, `repair`, `stop`, `network`, `bridge`, `boot`, `isolate`, `hardware`, `install`, `offsite` or `self`. The number the plan proposes itself sets the assumption back to the proposal. Answers 404 for a key that does not exist |
+| `DELETE /drp/assumptions/{key}` | Sets an assumption back to what the plan proposes (administrators) |
 
 ## In the event log
 
-The event log gets a line when the importance or the targets of an app change, when an app goes back to its proposal, when the proposals are accepted and when someone changes what is said about a storage with backups, with who did it.
+The event log gets a line when the importance or the targets of an app change, when an app goes back to its proposal, when the proposals are accepted, when someone changes what is said about a storage with backups and when someone changes an assumed duration or sets it back to the proposal, with who did it.

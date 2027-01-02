@@ -7451,6 +7451,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drp/assumptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The durations the plan assumes for work nobody can time (plugin rampenplan)
+         * @description A recovery has steps nobody can time beforehand, such as waiting for Proxmox HA, repairing a host or getting new hardware. The plan proposes a duration for each kind of such work, and an administrator replaces it with what holds for them. Every scenario counts with these numbers.
+         */
+        get: operations["listDrpAssumptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drp/assumptions/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The key of the assumption */
+                key: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose how long a kind of work takes in the plan (admin)
+         * @description Only changes what the plan counts with: nothing is started or changed outside the plan. The duration the plan proposes itself is not kept as a choice, so the assumption then follows the plan again. Answers 404 for a key the plan does not know.
+         */
+        put: operations["setDrpAssumption"];
+        post?: never;
+        /** Set an assumption back to what the plan proposes (admin) */
+        delete: operations["resetDrpAssumption"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/test-runs": {
         parameters: {
             query?: never;
@@ -20928,6 +20972,8 @@ export interface components {
             unknown: boolean;
             /** @enum {string} */
             basis: "" | "measured" | "assumed";
+            /** @description The key of the assumption the duration of the step is, as in DrpAssumption; empty for a step that was measured or has no duration of its own */
+            assumption: string;
             /** @description The step changes something */
             changes: boolean;
             /**
@@ -20947,6 +20993,8 @@ export interface components {
             minutes: number;
             /** @description A step is a minimum, so minutes is one too */
             open: boolean;
+            /** @description The keys of the assumptions the steps lean on, in the order of the list of assumptions. move is that of a guest that is started on another host */
+            assumptions: string[];
             /** @description What the steps assume or leave out */
             notes: string[];
         };
@@ -20994,6 +21042,29 @@ export interface components {
             offsite: boolean;
             /** @description No server on this site can delete or overwrite its backups, for instance because the other side fetches them itself */
             immutable: boolean;
+        };
+        /** @description The duration the plan assumes for one kind of work nobody can time */
+        DrpAssumption: {
+            /** @description ha, move, repair, stop, network, bridge, boot, isolate, hardware, install, offsite or self */
+            key: string;
+            /** @description Which work it is */
+            label: string;
+            /** @description What the plan counts with */
+            minutes: number;
+            /** @description What the plan proposes */
+            default_minutes: number;
+            /** @description An administrator chose minutes */
+            changed: boolean;
+        };
+        DrpAssumptions: {
+            /** @description In the order of the scenarios that use them */
+            assumptions: components["schemas"]["DrpAssumption"][];
+            /** @description The longest an assumption may be */
+            max_minutes: number;
+        };
+        DrpAssumptionInput: {
+            /** @description How long the work takes, in minutes. What the plan proposes itself sets the assumption back to the proposal */
+            minutes: number;
         };
         /** @description One thing that is missing for an app */
         DrpGap: {
@@ -43189,6 +43260,84 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listDrpAssumptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpAssumptions"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setDrpAssumption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The key of the assumption */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrpAssumptionInput"];
+            };
+        };
+        responses: {
+            /** @description The assumptions as they are now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpAssumptions"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    resetDrpAssumption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The key of the assumption */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assumptions as they are now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrpAssumptions"];
+                };
+            };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

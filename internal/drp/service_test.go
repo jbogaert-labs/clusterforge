@@ -197,7 +197,7 @@ func (f *fixture) targets(cluster string) (rto, rpo *int) {
 func (f *fixture) rows() int {
 	f.t.Helper()
 	var n int
-	if err := f.pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM drp_apps) + (SELECT count(*) FROM drp_storages)`).Scan(&n); err != nil {
+	if err := f.pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM drp_apps) + (SELECT count(*) FROM drp_storages) + (SELECT count(*) FROM drp_assumptions)`).Scan(&n); err != nil {
 		f.t.Fatal(err)
 	}
 	return n

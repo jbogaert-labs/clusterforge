@@ -44,6 +44,10 @@ export type DrpAppGaps = components["schemas"]["DrpAppGaps"];
 export type DrpGaps = components["schemas"]["DrpGaps"];
 export const drpGapKinds = ["rpo", "test", "offsite", "host"] as const;
 export type DrpGapKind = (typeof drpGapKinds)[number];
+// The assumptions: how long the plan takes work to last that nothing can
+// time beforehand, such as repairing a host or getting new hardware.
+export type DrpAssumption = components["schemas"]["DrpAssumption"];
+export type DrpAssumptions = components["schemas"]["DrpAssumptions"];
 
 export const drpPlugin = "rampenplan";
 export const drpPath = "/rampenplan";
@@ -167,6 +171,43 @@ export function useDrpGaps() {
     queryKey: gapsKey,
     queryFn: async () => unwrap(await api.GET("/drp/gaps")),
     enabled: on,
+  });
+}
+
+const assumptionsKey = ["drp", "assumptions"];
+
+// useDrpAssumptions reads how long the plan takes the work to last that
+// nobody can time: what it proposes and what an administrator chose.
+export function useDrpAssumptions() {
+  const on = usePluginOn(drpPlugin);
+  return useQuery({
+    queryKey: assumptionsKey,
+    queryFn: async () => unwrap(await api.GET("/drp/assumptions")),
+    enabled: on,
+  });
+}
+
+// Every scenario counts with the assumptions, so a scenario that was worked
+// out is read again. The gaps do not look at how long a step takes.
+function assumed(qc: QueryClient, data: DrpAssumptions) {
+  qc.setQueryData(assumptionsKey, data);
+  return qc.invalidateQueries({ queryKey: outcomeKey });
+}
+
+export function useSetDrpAssumption() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, minutes }: { key: string; minutes: number }) =>
+      unwrap(await api.PUT("/drp/assumptions/{key}", { params: { path: { key } }, body: { minutes } })),
+    onSuccess: (data) => assumed(qc, data),
+  });
+}
+
+export function useResetDrpAssumption() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key }: { key: string }) => unwrap(await api.DELETE("/drp/assumptions/{key}", { params: { path: { key } } })),
+    onSuccess: (data) => assumed(qc, data),
   });
 }
 

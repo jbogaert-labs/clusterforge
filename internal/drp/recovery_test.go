@@ -77,7 +77,7 @@ func (s *site) withBackupServer() *site {
 func (s *site) recover(t *testing.T, scenario, target string, f Facts) Outcome {
 	t.Helper()
 	out := s.predict(t, scenario, target)
-	Recover(s.apps(), s.world(), &out, f, noon)
+	Recover(s.apps(), s.world(), &out, f, s.as, noon)
 	if out.Recovery == nil || out.Recovery.Steps == nil || out.Recovery.Notes == nil {
 		t.Fatalf("%s %s: the recovery has a list that is null in JSON: %+v", scenario, target, out.Recovery)
 	}
@@ -780,7 +780,7 @@ func TestRecoverWithoutTheWorld(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		Recover(apps, nil, &out, s.facts(), noon)
+		Recover(apps, nil, &out, s.facts(), nil, noon)
 		if out.Recovery == nil || len(out.Recovery.Steps) < 3 {
 			t.Errorf("%s: %+v", sc, out.Recovery)
 		}

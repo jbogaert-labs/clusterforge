@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Assumptions, assumptionsId } from "@/components/drp/Assumptions";
 import { ago, Empty, EnvBadge, formatBytes, QueryState } from "@/components/inventory/bits";
 import { Alert, Badge, Card, cx, Label, Select } from "@/components/ui";
 import { docHref, formatWhen } from "@/lib/docs";
@@ -158,10 +159,12 @@ function sentence(s: string): string {
 export function Scenarios({
   scenario,
   target,
+  admin,
   onChoose,
 }: {
   scenario: string;
   target: string;
+  admin: boolean;
   onChoose: (scenario: DrpScenarioKey, target: string) => void;
 }) {
   const list = useDrpScenarios();
@@ -174,6 +177,9 @@ export function Scenarios({
   const manyConns = new Set(all.flatMap((s) => s.targets.filter((t) => ["host", "storage", "bridge"].includes(t.kind)).map((t) => t.group))).size > 1;
   const groups = current ? targetGroups(current, manyConns).filter((g) => g.targets.length > 0) : [];
   const known = groups.some((g) => g.targets.some((t) => t.key === chosen));
+  // The assumptions the scenario on the page counts with; none while no
+  // scenario is worked out.
+  const used = ask && !result.isError && result.data ? result.data.recovery.assumptions : [];
 
   return (
     <div className="space-y-5">
@@ -243,6 +249,7 @@ export function Scenarios({
           <Outcome o={result.data} stale={result.isFetching && result.isPlaceholderData} />
         )}
       </QueryState>
+      <Assumptions admin={admin} used={used} />
     </div>
   );
 }
@@ -665,7 +672,14 @@ function RecoverySteps({ o }: { o: DrpOutcome }) {
       </ol>
       {(timed || r.notes.length > 0) && (
         <ul className="mt-3 list-disc space-y-0.5 border-t border-slate-100 pt-3 pl-5 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
-          {timed && <li>{tr("p.rampenplan.hs_legende")}</li>}
+          {timed && (
+            <li>
+              {tr("p.rampenplan.hs_legende")}{" "}
+              <a href={`#${assumptionsId}`} className={linkClass}>
+                {tr("p.rampenplan.aan_naar")}
+              </a>
+            </li>
+          )}
           {r.notes.map((n) => (
             <li key={n}>{n}</li>
           ))}

@@ -345,7 +345,7 @@ func hostGaps(lists map[string]*gapList, apps []App, w *risk.WhatIfWorld, f Fact
 		if err != nil {
 			continue
 		}
-		Recover(apps, w, &out, f, now)
+		Recover(apps, w, &out, f, nil, now)
 		// The backup server fails too, and nothing restarts it by itself.
 		server := false
 		for _, o := range out.Apps {

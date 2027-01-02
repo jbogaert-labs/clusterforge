@@ -49,6 +49,9 @@ type site struct {
 	// self is the VMID of the guest this server runs on; 0 when nobody
 	// knows where ClusterForge runs.
 	self int
+	// as are the assumed durations an administrator chose; nil is what the
+	// plan proposes.
+	as Assumptions
 }
 
 func (s *site) id(name string) uuid.UUID {

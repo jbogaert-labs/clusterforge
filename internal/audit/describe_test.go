@@ -450,6 +450,12 @@ func TestDisasterRecoveryPlanSentences(t *testing.T) {
 		{"drp.storage_updated", "proxmox", map[string]any{"storage": "pbs", "name": "thuis", "offsite": false, "immutable": false},
 			"Rampenplan: opslag pbs van thuis staat hier en is van hieruit te wissen",
 			"Disaster recovery plan: storage pbs of thuis is on this site and can be deleted from here"},
+		{"drp.assumption_updated", "drp", map[string]any{"key": "hardware", "label": "Voor nieuwe hardware zorgen", "minutes": 10080, "previous": 4320, "proposed": false},
+			"Rampenplan: aanname voor 'Voor nieuwe hardware zorgen' is nu 7 dagen (was 3 dagen)",
+			"Disaster recovery plan: the assumption for 'Get new hardware' is now 7 days (was 3 days)"},
+		{"drp.assumption_updated", "drp", map[string]any{"key": "ha", "label": "Proxmox HA merkt de uitval en herstart zijn gasten", "minutes": 5, "previous": 90, "proposed": true},
+			"Rampenplan: aanname voor 'Proxmox HA merkt de uitval en herstart zijn gasten' volgt weer het voorstel van 5 minuten (was 90 minuten)",
+			"Disaster recovery plan: the assumption for 'Proxmox HA notices the failure and restarts its guests' follows the proposal of 5 minutes again (was 90 minutes)"},
 	} {
 		e := describe(row(tc.action, tc.subject, "apps", tc.p), testIDs)
 		if e.Summary != tc.want {

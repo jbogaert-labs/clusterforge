@@ -102,27 +102,6 @@ const (
 	LossAll = "all"
 )
 
-// What the plan assumes for a step nobody measured, in minutes.
-const (
-	// assumeHA: Proxmox HA notices the host is gone, fences it and the
-	// guest boots.
-	assumeHA = 5
-	// assumeMove: a guest with shared disks is started on another host.
-	assumeMove = 10
-	// assumeRepair: a host is repaired or replaced when no other host can
-	// take its guests.
-	assumeRepair   = 240
-	assumeNetwork  = 60
-	assumeBridge   = 30
-	assumeBoot     = 15
-	assumeStop     = 5
-	assumeIsolate  = 15
-	assumeInstall  = 120
-	assumeHardware = 4320
-	assumeOffsite  = 30
-	assumeSelf     = 60
-)
-
 // The sentences of the steps.
 const (
 	stepLook        = "Kijk of %s snel terug te krijgen is"
@@ -176,7 +155,7 @@ const (
 	stepSecretsHow   = "Ook die van de back-ups en van ClusterForge zelf."
 
 	stepHardware    = "Zorg voor nieuwe hardware"
-	stepHardwareHow = "Hosts, opslag en netwerk. De duur is een aanname: reken met je eigen levertijd."
+	stepHardwareHow = "Hosts, opslag en netwerk. De duur is een aanname: zet er je eigen levertijd voor in de plaats."
 	stepInstall     = "Installeer Proxmox en sluit de opslag aan"
 	stepOffsite     = "Koppel de kopie buitenshuis van de back-ups"
 	stepOffsiteHow  = "De back-ups buitenshuis staan op %s: maak die opslag bereikbaar voor de nieuwe hosts."
@@ -313,6 +292,9 @@ type Step struct {
 	Minutes int    `json:"minutes"`
 	Unknown bool   `json:"unknown"`
 	Basis   string `json:"basis"`
+	// Assumption is the key of the assumption the duration of the step is;
+	// empty for a step that was measured or has no duration of its own.
+	Assumption string `json:"assumption"`
 	// Changes says that the step changes something.
 	Changes bool `json:"changes"`
 	// Page is the page of ClusterForge that helps with the step.
@@ -328,9 +310,12 @@ type Recovery struct {
 	Steps []Step `json:"steps"`
 	// Minutes is what all steps take after each other; Open says that a
 	// step has no duration, so it is a minimum.
-	Minutes int      `json:"minutes"`
-	Open    bool     `json:"open"`
-	Notes   []string `json:"notes"`
+	Minutes int  `json:"minutes"`
+	Open    bool `json:"open"`
+	// Assumptions are the keys of the assumptions the steps lean on, in the
+	// order of the table of assumptions.
+	Assumptions []string `json:"assumptions"`
+	Notes       []string `json:"notes"`
 }
 
 // Moment is a point in the recovery.
@@ -376,6 +361,7 @@ type recoverer struct {
 	out    *Outcome
 	w      *risk.WhatIfWorld
 	f      Facts
+	as     Assumptions
 	now    time.Time
 	guests map[uuid.UUID]topo.Guest
 
@@ -397,9 +383,11 @@ type recoverer struct {
 }
 
 // Recover adds the recovery to a scenario that was worked out: the steps in
-// out.Recovery and what they mean for each app in its Recovery.
-func Recover(apps []App, w *risk.WhatIfWorld, out *Outcome, f Facts, now time.Time) {
-	r := &recoverer{apps: map[string]App{}, state: map[string]AppOutcome{}, out: out, w: w, f: f, now: now,
+// out.Recovery and what they mean for each app in its Recovery. as holds the
+// durations an administrator chose for work nobody can time; nil counts with
+// what the plan proposes.
+func Recover(apps []App, w *risk.WhatIfWorld, out *Outcome, f Facts, as Assumptions, now time.Time) {
+	r := &recoverer{apps: map[string]App{}, state: map[string]AppOutcome{}, out: out, w: w, f: f, as: as, now: now,
 		guests: map[uuid.UUID]topo.Guest{}, work: map[string]*appWork{}, back: map[string]int{}, whole: map[string]int{},
 		notes: []string{}, restoreTitle: stepRestore, restorePage: PageBackups}
 	for _, a := range apps {
@@ -429,10 +417,9 @@ func Recover(apps []App, w *risk.WhatIfWorld, out *Outcome, f Facts, now time.Ti
 	case out.Scenario == ScenarioDatabase:
 		r.database()
 	case t.Kind == TargetNetwork:
-		r.outage(r.add(Step{Kind: StepManual, Title: stepNetwork, Detail: stepNetworkHow, Minutes: assumeNetwork, Basis: BasisAssumed, Changes: true}), stepAppsNetwork)
+		r.outage(r.add(Step{Kind: StepManual, Title: stepNetwork, Detail: stepNetworkHow, Assumption: AssumeNetwork, Changes: true}), stepAppsNetwork)
 	case t.Kind == TargetBridge:
-		r.outage(r.add(Step{Kind: StepManual, Title: fmt.Sprintf(stepBridge, t.Name, t.Host), Detail: stepBridgeHow, Minutes: assumeBridge,
-			Basis: BasisAssumed, Changes: true, Page: PageConfigBackup}), stepAppsNetwork)
+		r.outage(r.add(Step{Kind: StepManual, Title: fmt.Sprintf(stepBridge, t.Name, t.Host), Detail: stepBridgeHow, Assumption: AssumeBridge, Changes: true, Page: PageConfigBackup}), stepAppsNetwork)
 	case t.Kind == TargetFirewall:
 		r.restoreDetail, r.restorePage = stepFirewallHow, PageConfigBackup
 		r.broken()
@@ -443,8 +430,12 @@ func Recover(apps []App, w *risk.WhatIfWorld, out *Outcome, f Facts, now time.Ti
 	r.finish()
 }
 
-// add appends a step and gives its number.
+// add appends a step and gives its number. A step that names an assumption
+// takes its duration from it.
 func (r *recoverer) add(s Step) int {
+	if s.Assumption != "" {
+		s.Minutes, s.Basis = r.as.minutes(s.Assumption), BasisAssumed
+	}
 	s.Nr = len(r.steps) + 1
 	if s.Apps == nil {
 		s.Apps = []Ref{}
@@ -588,7 +579,7 @@ func (r *recoverer) lost(b Backup) string {
 func (r *recoverer) nodeStep(n AppNode) NodeStep {
 	ns := NodeStep{ID: n.ID, Hostname: n.Hostname, How: HowRestore}
 	if g, ok := r.guests[n.ID]; ok && r.out.Scenario == ScenarioHost && r.sharedDisks(g) {
-		ns.How, ns.Minutes, ns.Basis = HowMove, assumeMove, BasisAssumed
+		ns.How, ns.Minutes, ns.Basis = HowMove, r.as.minutes(AssumeMove), BasisAssumed
 		return ns
 	}
 	nf := r.f.Nodes[n.ID]
@@ -696,7 +687,7 @@ func (r *recoverer) ha() {
 	if len(nodes) == 0 {
 		return
 	}
-	nr := r.add(Step{Kind: StepWait, Title: stepHA, Detail: stepHAHow, Apps: r.refs(apps), Nodes: nodes, Minutes: assumeHA, Basis: BasisAssumed})
+	nr := r.add(Step{Kind: StepWait, Title: stepHA, Detail: stepHAHow, Apps: r.refs(apps), Nodes: nodes, Assumption: AssumeHA})
 	for _, k := range apps {
 		if r.state[k].Returns == ReturnsHA {
 			r.back[k] = nr
@@ -833,7 +824,7 @@ func (r *recoverer) parts() {
 	switch {
 	case !work:
 	case r.out.Scenario == ScenarioHost && r.onlyHost():
-		r.add(Step{Kind: StepManual, Title: fmt.Sprintf(stepRepair, t.Name), Detail: stepRepairAlone, Minutes: assumeRepair, Basis: BasisAssumed, Changes: true})
+		r.add(Step{Kind: StepManual, Title: fmt.Sprintf(stepRepair, t.Name), Detail: stepRepairAlone, Assumption: AssumeRepair, Changes: true})
 	case r.out.Scenario == ScenarioHost:
 		r.restoreDetail = fmt.Sprintf(stepOtherHost, t.Name)
 		r.notes = append(r.notes, noteRoom, noteAfterHost)
@@ -867,7 +858,7 @@ func (r *recoverer) database() {
 		return
 	}
 	r.add(Step{Kind: StepManual, Title: fmt.Sprintf(stepStop, a.Name), Detail: stepStopHow, Apps: r.refs([]string{key}),
-		Minutes: assumeStop, Basis: BasisAssumed, Changes: true})
+		Assumption: AssumeStop, Changes: true})
 	r.all(key)
 	if len(r.work[key].nodes) == 0 {
 		return
@@ -902,7 +893,7 @@ func (r *recoverer) power() {
 	// How long the power stays away, nobody knows: every time after it is a
 	// minimum, and no target is met for sure.
 	r.add(Step{Kind: StepWait, Title: stepPower, Detail: stepPowerHow, Unknown: true})
-	nr := r.add(Step{Kind: StepManual, Title: stepBoot, Detail: stepBootHow, Minutes: assumeBoot, Basis: BasisAssumed, Changes: true})
+	nr := r.add(Step{Kind: StepManual, Title: stepBoot, Detail: stepBootHow, Assumption: AssumeBoot, Changes: true})
 	// A guest that does not start at boot, stays off until someone starts
 	// it. Proxmox HA starts its guests whatever that setting says.
 	var byHand []NodeStep
@@ -951,9 +942,9 @@ func (r *recoverer) slow() {
 }
 
 func (r *recoverer) ransomware() {
-	r.add(Step{Kind: StepManual, Title: stepIsolate, Detail: stepIsolateHow, Minutes: assumeIsolate, Basis: BasisAssumed, Changes: true})
+	r.add(Step{Kind: StepManual, Title: stepIsolate, Detail: stepIsolateHow, Assumption: AssumeIsolate, Changes: true})
 	r.add(Step{Kind: StepManual, Title: stepWhen, Detail: stepWhenHow, Unknown: true})
-	r.add(Step{Kind: StepManual, Title: stepReinstall, Detail: stepReinstallHow, Minutes: assumeInstall, Basis: BasisAssumed, Changes: true})
+	r.add(Step{Kind: StepManual, Title: stepReinstall, Detail: stepReinstallHow, Assumption: AssumeInstall, Changes: true})
 	kept := r.everything(func(n NodeStep) bool { return n.BackupAt != nil })
 	r.restoreTitle = stepClean
 	r.restores()
@@ -967,8 +958,8 @@ func (r *recoverer) ransomware() {
 }
 
 func (r *recoverer) site() {
-	r.add(Step{Kind: StepManual, Title: stepHardware, Detail: stepHardwareHow, Minutes: assumeHardware, Basis: BasisAssumed})
-	r.add(Step{Kind: StepManual, Title: stepInstall, Minutes: assumeInstall, Basis: BasisAssumed, Changes: true})
+	r.add(Step{Kind: StepManual, Title: stepHardware, Detail: stepHardwareHow, Assumption: AssumeHardware})
+	r.add(Step{Kind: StepManual, Title: stepInstall, Assumption: AssumeInstall, Changes: true})
 	// A node comes back from off-site when it has a backup there, or when
 	// the plan could not read whether it has one.
 	back := r.everything(func(n NodeStep) bool { return n.How == HowRestore })
@@ -980,7 +971,7 @@ func (r *recoverer) site() {
 	}
 	slices.Sort(names)
 	if len(back) > 0 {
-		connect := Step{Kind: StepManual, Title: stepOffsite, Minutes: assumeOffsite, Basis: BasisAssumed, Changes: true}
+		connect := Step{Kind: StepManual, Title: stepOffsite, Assumption: AssumeOffsite, Changes: true}
 		if len(names) > 0 {
 			connect.Detail = fmt.Sprintf(stepOffsiteHow, strings.Join(names, ", "))
 		}
@@ -1015,7 +1006,7 @@ func (r *recoverer) self() {
 	r.restoreDetail = stepSelfHow
 	r.restores()
 	if len(r.steps) == 0 {
-		r.last = r.add(Step{Kind: StepManual, Title: stepSelfInstall, Detail: stepSelfKey, Minutes: assumeSelf, Basis: BasisAssumed, Changes: true})
+		r.last = r.add(Step{Kind: StepManual, Title: stepSelfInstall, Detail: stepSelfKey, Assumption: AssumeSelf, Changes: true})
 	}
 }
 
@@ -1129,7 +1120,18 @@ func (r *recoverer) finish() {
 	if r.steps == nil {
 		r.steps = []Step{}
 	}
-	r.out.Recovery = &Recovery{Steps: r.steps, Minutes: total, Open: open, Notes: r.notes}
+	// The assumptions the steps lean on: those of the steps themselves, and
+	// that of a guest that is started on another host.
+	used := []string{}
+	for _, p := range proposed {
+		if slices.ContainsFunc(r.steps, func(s Step) bool {
+			return s.Assumption == p.Key ||
+				p.Key == AssumeMove && slices.ContainsFunc(s.Nodes, func(n NodeStep) bool { return n.How == HowMove })
+		}) {
+			used = append(used, p.Key)
+		}
+	}
+	r.out.Recovery = &Recovery{Steps: r.steps, Minutes: total, Open: open, Assumptions: used, Notes: r.notes}
 
 	for i := range r.out.Apps {
 		o := &r.out.Apps[i]

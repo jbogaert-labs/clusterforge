@@ -16271,6 +16271,39 @@ type DrpApps struct {
 	Unplanned []DrpGuest `json:"unplanned"`
 }
 
+// DrpAssumption The duration the plan assumes for one kind of work nobody can time
+type DrpAssumption struct {
+	// Changed An administrator chose minutes
+	Changed bool `json:"changed"`
+
+	// DefaultMinutes What the plan proposes
+	DefaultMinutes int `json:"default_minutes"`
+
+	// Key ha, move, repair, stop, network, bridge, boot, isolate, hardware, install, offsite or self
+	Key string `json:"key"`
+
+	// Label Which work it is
+	Label string `json:"label"`
+
+	// Minutes What the plan counts with
+	Minutes int `json:"minutes"`
+}
+
+// DrpAssumptionInput defines model for DrpAssumptionInput.
+type DrpAssumptionInput struct {
+	// Minutes How long the work takes, in minutes. What the plan proposes itself sets the assumption back to the proposal
+	Minutes int `json:"minutes"`
+}
+
+// DrpAssumptions defines model for DrpAssumptions.
+type DrpAssumptions struct {
+	// Assumptions In the order of the scenarios that use them
+	Assumptions []DrpAssumption `json:"assumptions"`
+
+	// MaxMinutes The longest an assumption may be
+	MaxMinutes int `json:"max_minutes"`
+}
+
 // DrpGap One thing that is missing for an app
 type DrpGap struct {
 	// Code What exactly is missing. no_backup: a node has no backup that ClusterForge knows; its restore test and its copy off-site are then listed as missing too. backup_old: the newest backup is older than the app may lose. backup_rhythm: the backups usually follow each other slower than the app may lose. test_never: no restore of the node ever passed. test_failed: the last restore of the node failed. test_old: the last restore that passed is longer ago than test_days. copy_none: no backup off-site. copy_old: the newest backup off-site is older than the app may lose. copy_deletable: a server here can delete every backup of the node. host_nodes: the app is down when the host fails, although it has more than one node. host_backups: every backup of the node stands on the host it runs on. host_backup_server: the app fails together with the backup server, and every backup that is left stands on a storage of a backup server. host_own_backup: every backup of the backup server stands on a storage of a backup server, which may be itself
@@ -16469,6 +16502,9 @@ type DrpOutcomeSelf string
 
 // DrpRecovery The steps that bring back what failed in a scenario, in order. The times add the steps up one after another
 type DrpRecovery struct {
+	// Assumptions The keys of the assumptions the steps lean on, in the order of the list of assumptions. move is that of a guest that is started on another host
+	Assumptions []string `json:"assumptions"`
+
 	// Minutes What all steps take after each other
 	Minutes int `json:"minutes"`
 
@@ -16520,8 +16556,11 @@ type DrpStep struct {
 	After int `json:"after"`
 
 	// Apps The apps the step brings back or looks at, in order
-	Apps  []DrpAppRef  `json:"apps"`
-	Basis DrpStepBasis `json:"basis"`
+	Apps []DrpAppRef `json:"apps"`
+
+	// Assumption The key of the assumption the duration of the step is, as in DrpAssumption; empty for a step that was measured or has no duration of its own
+	Assumption string       `json:"assumption"`
+	Basis      DrpStepBasis `json:"basis"`
 
 	// Changes The step changes something
 	Changes bool `json:"changes"`
@@ -29726,6 +29765,9 @@ type TestDocsTargetJSONRequestBody = DocsTargetInput
 // SetDrpAppJSONRequestBody defines body for SetDrpApp for application/json ContentType.
 type SetDrpAppJSONRequestBody = DrpAppInput
 
+// SetDrpAssumptionJSONRequestBody defines body for SetDrpAssumption for application/json ContentType.
+type SetDrpAssumptionJSONRequestBody = DrpAssumptionInput
+
 // SetDrpStorageJSONRequestBody defines body for SetDrpStorage for application/json ContentType.
 type SetDrpStorageJSONRequestBody = DrpStorageInput
 
@@ -31429,6 +31471,15 @@ type ServerInterface interface {
 	// SetDrpApp Choose the importance and the targets of an app (admin)
 	// (PUT /drp/apps/{kind}/{id})
 	SetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID)
+	// ListDrpAssumptions The durations the plan assumes for work nobody can time (plugin rampenplan)
+	// (GET /drp/assumptions)
+	ListDrpAssumptions(w http.ResponseWriter, r *http.Request)
+	// ResetDrpAssumption Set an assumption back to what the plan proposes (admin)
+	// (DELETE /drp/assumptions/{key})
+	ResetDrpAssumption(w http.ResponseWriter, r *http.Request, key string)
+	// SetDrpAssumption Choose how long a kind of work takes in the plan (admin)
+	// (PUT /drp/assumptions/{key})
+	SetDrpAssumption(w http.ResponseWriter, r *http.Request, key string)
 	// GetDrpGaps What is missing for every app of the disaster recovery plan (plugin rampenplan)
 	// (GET /drp/gaps)
 	GetDrpGaps(w http.ResponseWriter, r *http.Request)
@@ -35233,6 +35284,24 @@ func (_ Unimplemented) ResetDrpApp(w http.ResponseWriter, r *http.Request, kind 
 // SetDrpApp Choose the importance and the targets of an app (admin)
 // (PUT /drp/apps/{kind}/{id})
 func (_ Unimplemented) SetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDrpAssumptions The durations the plan assumes for work nobody can time (plugin rampenplan)
+// (GET /drp/assumptions)
+func (_ Unimplemented) ListDrpAssumptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetDrpAssumption Set an assumption back to what the plan proposes (admin)
+// (DELETE /drp/assumptions/{key})
+func (_ Unimplemented) ResetDrpAssumption(w http.ResponseWriter, r *http.Request, key string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetDrpAssumption Choose how long a kind of work takes in the plan (admin)
+// (PUT /drp/assumptions/{key})
+func (_ Unimplemented) SetDrpAssumption(w http.ResponseWriter, r *http.Request, key string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -47386,6 +47455,72 @@ func (siw *ServerInterfaceWrapper) SetDrpApp(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetDrpApp(w, r, kind, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDrpAssumptions operation middleware
+func (siw *ServerInterfaceWrapper) ListDrpAssumptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDrpAssumptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetDrpAssumption operation middleware
+func (siw *ServerInterfaceWrapper) ResetDrpAssumption(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetDrpAssumption(w, r, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDrpAssumption operation middleware
+func (siw *ServerInterfaceWrapper) SetDrpAssumption(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDrpAssumption(w, r, key)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -63391,6 +63526,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/drp/storages/{connection}/{storage}", wrapper.SetDrpStorage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/drp/assumptions", wrapper.ListDrpAssumptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/drp/assumptions/{key}", wrapper.ResetDrpAssumption)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/drp/assumptions/{key}", wrapper.SetDrpAssumption)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/test-runs", wrapper.ListTestRuns)

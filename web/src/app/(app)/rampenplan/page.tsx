@@ -6,6 +6,7 @@ import { Suspense, useState } from "react";
 import { askConfirm } from "@/components/Confirm";
 import { Gaps } from "@/components/drp/Gaps";
 import { Scenarios } from "@/components/drp/Scenarios";
+import { SpanInput } from "@/components/drp/SpanInput";
 import { Storages } from "@/components/drp/Storages";
 import { Empty, EnvBadge, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Tabs } from "@/components/Tabs";
@@ -22,7 +23,6 @@ import {
   systemLabel,
   tierLabel,
   tierTone,
-  unitLabel,
   useAcceptDrpProposals,
   useDrpApps,
   useResetDrpApp,
@@ -97,46 +97,6 @@ function TierBadge({ tier }: { tier: DrpTierKey }) {
 // Proposed marks a value nobody confirmed yet.
 function Proposed() {
   return <span className="ml-1.5 text-xs text-slate-500">{tr("p.rampenplan.voorstel")}</span>;
-}
-
-function SpanInput({
-  label,
-  unitLabelText,
-  text,
-  unit,
-  units,
-  invalid,
-  onText,
-  onUnit,
-}: {
-  label: string;
-  unitLabelText: string;
-  text: string;
-  unit: SpanUnit;
-  units: SpanUnit[];
-  invalid: boolean;
-  onText: (v: string) => void;
-  onUnit: (u: SpanUnit) => void;
-}) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <Input
-        aria-label={label}
-        aria-invalid={invalid}
-        inputMode="numeric"
-        className={`w-20 ${invalid ? "border-red-500 dark:border-red-500" : ""}`}
-        value={text}
-        onChange={(e) => onText(e.target.value)}
-      />
-      <Select aria-label={unitLabelText} className="w-28" value={unit} onChange={(e) => onUnit(e.target.value as SpanUnit)}>
-        {units.map((u) => (
-          <option key={u} value={u}>
-            {unitLabel(u)}
-          </option>
-        ))}
-      </Select>
-    </div>
-  );
 }
 
 function AppRow({ a, plan, admin }: { a: DrpApp; plan: DrpApps; admin: boolean }) {
@@ -609,7 +569,7 @@ function PlanPage() {
         onChange={go}
       />
       {tab === "apps" && <Apps admin={admin} />}
-      {tab === "scenarios" && <Scenarios scenario={scenario} target={target} onChoose={(s, t) => open({ scenario: s, target: t })} />}
+      {tab === "scenarios" && <Scenarios scenario={scenario} target={target} admin={admin} onChoose={(s, t) => open({ scenario: s, target: t })} />}
       {tab === "gaps" && <Gaps kind={params.get("soort") ?? ""} onKind={narrow} />}
       {tab === "offsite" && <Storages admin={admin} />}
     </div>

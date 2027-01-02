@@ -169,26 +169,28 @@ Waar een app niet zonder werkt, komt altijd vlak vóór die app, hoe weinig het 
 Bij elke stap met een duur staat waar het getal vandaan komt:
 
 - **Gemeten**: een terugzetting van een back-up van de node slaagde en werd gemeten. Dat is een back-upcontrole, die de node in de sandbox terugzet en het terugzetten en het opstarten meet, of een terugzettest onder *Back-ups → Proxmox*, waar de tijd loopt van het begin van het terugzetten tot ClusterForge de gast ziet draaien. Het plan neemt de nieuwste daarvan, en toont hoe lang die geleden is. Een container kan niet in de sandbox, dus voor een container is de terugzettest degene die een getal geeft.
-- **Aanname**: een vaste schatting voor werk buiten ClusterForge, in de tabel hieronder.
+- **Aanname**: een schatting voor werk dat niemand vooraf kan meten, in de tabel hieronder. Het plan stelt het getal voor, en als beheerder zet je er je eigen getal voor in de plaats.
 - **Duur onbekend**: niemand mat het terugzetten van de node, of niemand kan het weten: een node opnieuw opbouwen, uitzoeken wanneer een besmetting begon, hoe lang de stroom wegblijft. Het plan verzint geen getal. Elke tijd na zo'n stap leest als *minstens*.
 - **Minstens**: de stap duurt langer dan wat bekend is. Dat is zo als een deel ervan geen duur heeft, en als het terugzetten dat gemeten is niet het terugzetten van de stap is: terugzetten van buitenshuis terwijl de gemeten terugzetting een back-up hier las, want de kopie moet eerst over de lijn, of terugzetten uit een back-up die het plan niet kan noemen. Een back-upcontrole of een terugzettest die de back-up van de opslag buitenshuis terugzette, geeft de echte tijd.
 
-| Stap | Aanname |
+| Werk | Wat het plan voorstelt |
 | --- | --- |
 | Proxmox HA merkt de uitval en herstart zijn gasten | 5 minuten |
 | Een gast met schijven op gedeelde opslag op een andere host starten | 10 minuten |
 | Een host herstellen of vervangen als geen andere host zijn gasten kan overnemen | 4 uur |
+| Een app stilleggen waarvan de data beschadigd is | 5 minuten |
 | Het netwerk herstellen | 1 uur |
 | Een bridge op een host herstellen | 30 minuten |
 | De hosts en de opslag starten na een stroompanne | 15 minuten |
-| Een app stilleggen waarvan de data beschadigd is | 5 minuten |
 | Alles loskoppelen na ransomware | 15 minuten |
-| De hosts opnieuw installeren | 2 uur |
 | Voor nieuwe hardware zorgen | 3 dagen |
+| De hosts installeren | 2 uur |
 | De kopie buitenshuis van de back-ups koppelen | 30 minuten |
 | ClusterForge opnieuw installeren en de dump van zijn database terugzetten | 1 uur |
 
-Deze aannames zijn nog niet aan te passen.
+Deze getallen zijn de gok van het plan, niet die van jou: hoe lang nieuwe hardware op zich laat wachten, hangt af van wie ze waar bestelt. Dezelfde lijst staat onder de scenario's, in de kaart *Aannames voor de duur* op het tabblad *Scenario's*. Als beheerder kies je daar *Aanpassen* en typ je wat bij jou klopt, van 1 minuut tot 365 dagen. Elk scenario rekent meteen met het nieuwe getal, en de kaart toont ernaast wat het plan voorstelde. *Terug naar voorstel* in dezelfde rij gaat terug naar het getal van het plan. De kaart duidt ook de aannames aan waarmee het scenario op de pagina rekent, zodat je ziet op welke getallen zijn tijden leunen.
+
+Een aanname wijzigen verandert wat het plan zegt, en verder niets. Een duur die je zelf typte, blijft een aanname: de stap houdt dat label, en alleen een test maakt van een tijd een gemeten tijd.
 
 De tijden tellen de stappen na elkaar op: één persoon, één stap tegelijk. Een controle kost in het plan geen tijd.
 
@@ -253,7 +255,7 @@ Onder de lijst zegt het tabblad per soort wat je eraan doet, met een link naar w
 
 ## Wat het plan niet doet
 
-Het plan leest alleen. Het start geen herstel, wijzigt geen back-up en geen back-upjob, en raakt geen node of opslag aan. Een scenario en zijn herstel worden uitgerekend uit wat ClusterForge weet: er wordt niets gestopt of teruggezet om te zien wat er gebeurt. Het enige wat het plan schrijft, zijn zijn eigen keuzes, wat over een opslag gezegd is en, voor een cluster, de twee doelen.
+Het plan leest alleen. Het start geen herstel, wijzigt geen back-up en geen back-upjob, en raakt geen node of opslag aan. Een scenario en zijn herstel worden uitgerekend uit wat ClusterForge weet: er wordt niets gestopt of teruggezet om te zien wat er gebeurt. Het enige wat het plan schrijft, zijn zijn eigen keuzes, de aannames voor de duur, wat over een opslag gezegd is en, voor een cluster, de twee doelen.
 
 ## De plugin uitzetten
 
@@ -273,8 +275,11 @@ Onder `/api/v1`, met de plugin aan:
 | `GET /drp/storages` | De opslag met back-ups, per Proxmox-koppeling, met wat over elke opslag gezegd is (`offsite`, `immutable`), het aantal back-ups en nodes, en hoeveel apps van elke node een back-up buitenshuis hebben, of een die van hieruit niet te wissen is. Voor elke aangemelde gebruiker |
 | `PUT /drp/storages/{connection}/{storage}` | Zegt of een opslag buitenshuis staat en of een server hier erop kan wissen (beheerders): `offsite` en `immutable`, allebei verplicht. `connection` is het id van de Proxmox-koppeling, `storage` de naam van de opslag in Proxmox. Antwoordt 404 voor een opslag die niet in de lijst staat. Het wijzigt niets aan de opslag |
 | `GET /drp/gaps` | Wat er per app ontbreekt: elk gat met zijn soort (`rpo`, `test`, `offsite` of `host`), wat er precies ontbreekt (`code`), de nodes en de hosts waarvoor het geldt en het getal waar het over gaat, in uren. Ook het aantal apps per soort, na hoeveel dagen een hersteltest niet meer telt, of er een opslag aangevinkt is, en wat de lijst niet kon bekijken. Het wijzigt niets. Voor elke aangemelde gebruiker |
-| `GET /drp/scenarios/{scenario}` | Rekent een scenario uit: wat er met elke app gebeurt, de VM's en containers buiten het plan die mee uitvallen, wat je verder kwijt bent en wat er met ClusterForge zelf gebeurt. Ook het herstel: de stappen in volgorde met hun duur en de back-up waaruit elke node terugkomt, en voor elke geraakte app wanneer ze terug is en hoeveel data er weg is, tegenover haar doelen. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` of `self`; de eerste vijf vragen `?target=` met de sleutel van een onderdeel uit de lijst. Antwoordt 404 voor een onderdeel dat er niet meer is en 503 als de infrastructuur niet te lezen was. Het wijzigt niets. Voor elke aangemelde gebruiker |
+| `GET /drp/scenarios/{scenario}` | Rekent een scenario uit: wat er met elke app gebeurt, de VM's en containers buiten het plan die mee uitvallen, wat je verder kwijt bent en wat er met ClusterForge zelf gebeurt. Ook het herstel: de stappen in volgorde met hun duur, de aanname die die duur is (`assumption`) en de back-up waaruit elke node terugkomt, de aannames waarmee het herstel rekent (`assumptions`), en voor elke geraakte app wanneer ze terug is en hoeveel data er weg is, tegenover haar doelen. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` of `self`; de eerste vijf vragen `?target=` met de sleutel van een onderdeel uit de lijst. Antwoordt 404 voor een onderdeel dat er niet meer is en 503 als de infrastructuur niet te lezen was. Het wijzigt niets. Voor elke aangemelde gebruiker |
+| `GET /drp/assumptions` | Hoe lang het werk in het plan duurt dat niemand kan meten: per soort werk de duur die nu telt (`minutes`), wat het plan voorstelt (`default_minutes`) en of een beheerder ze koos (`changed`). Voor elke aangemelde gebruiker |
+| `PUT /drp/assumptions/{key}` | Kiest hoe lang een soort werk duurt (beheerders): `minutes`, 1 tot 525600. `key` is `ha`, `move`, `repair`, `stop`, `network`, `bridge`, `boot`, `isolate`, `hardware`, `install`, `offsite` of `self`. Het getal dat het plan zelf voorstelt, zet de aanname terug op het voorstel. Antwoordt 404 voor een sleutel die niet bestaat |
+| `DELETE /drp/assumptions/{key}` | Zet een aanname terug op wat het plan voorstelt (beheerders) |
 
 ## In het logboek
 
-Het logboek krijgt een regel als het belang of de doelen van een app wijzigen, als een app terug naar haar voorstel gaat, als de voorstellen overgenomen worden en als iemand wijzigt wat over een opslag met back-ups gezegd is, met wie het deed.
+Het logboek krijgt een regel als het belang of de doelen van een app wijzigen, als een app terug naar haar voorstel gaat, als de voorstellen overgenomen worden, als iemand wijzigt wat over een opslag met back-ups gezegd is en als iemand een aanname voor de duur wijzigt of terug op het voorstel zet, met wie het deed.

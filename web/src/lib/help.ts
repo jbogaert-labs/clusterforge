@@ -157,6 +157,7 @@ export const pageHelp: Record<string, PageHelp> = {
       tr("l.help.rampenplan_doen_nakijken"),
       tr("l.help.rampenplan_doen_afhankelijkheden"),
       tr("l.help.rampenplan_doen_scenario"),
+      tr("l.help.rampenplan_doen_aannames"),
       tr("l.help.rampenplan_doen_gaten"),
       tr("l.help.rampenplan_doen_buitenshuis"),
     ],

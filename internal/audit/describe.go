@@ -499,6 +499,12 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			return fmt.Sprintf("Rampenplan: opslag %s van %s staat hier en is van hieruit niet te wissen", str(p, "storage"), name)
 		}
 		return fmt.Sprintf("Rampenplan: opslag %s van %s staat hier en is van hieruit te wissen", str(p, "storage"), name)
+	case "drp.assumption_updated":
+		if proposed, _ := p["proposed"].(bool); proposed {
+			return fmt.Sprintf("Rampenplan: aanname voor '%s' volgt weer het voorstel van %s (was %s)", str(p, "label"),
+				drpSpan(p["minutes"], 1), drpSpan(p["previous"], 1))
+		}
+		return fmt.Sprintf("Rampenplan: aanname voor '%s' is nu %s (was %s)", str(p, "label"), drpSpan(p["minutes"], 1), drpSpan(p["previous"], 1))
 	case "audit.archived":
 		return fmt.Sprintf("Logboek van %s gearchiveerd (%s regels)", str(p, "month"), num(p["rows"]))
 	case "audit.archive_changed":

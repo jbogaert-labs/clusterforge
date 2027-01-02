@@ -37,6 +37,7 @@ var knownColumns = map[string]string{
 	"docker_stacks.files_enc":              "sealed (secrets.Box)",
 	"docs_targets.token_enc":               "sealed (secrets.Box)",
 	"drift_ignores.key":                    "not a secret",
+	"drp_assumptions.key":                  "not a secret",
 	"enrollment_tokens.token_hash":         "hash",
 	"git_repos.token_enc":                  "sealed (secrets.Box)",
 	"home_app_doubts.service_key":          "not a secret",

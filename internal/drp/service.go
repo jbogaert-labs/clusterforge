@@ -118,7 +118,11 @@ func (s *Service) Scenario(ctx context.Context, scenario, target string) (Outcom
 	if w == nil {
 		out.Notes = append(out.Notes, noteNoWorldOutcome)
 	}
-	Recover(apps, w, &out, s.facts(ctx), s.Now())
+	as, err := readAssumptions(ctx, s.pool)
+	if err != nil {
+		return Outcome{}, err
+	}
+	Recover(apps, w, &out, s.facts(ctx), as, s.Now())
 	return out, nil
 }
 

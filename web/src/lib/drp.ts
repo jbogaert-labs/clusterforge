@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, unwrap } from "@/lib/api/client";
+import { api, apiFetch, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { speedDigits, splitAge, splitDuration, splitSpan, type SpanUnit } from "@/lib/drpSpan";
 import { usePluginOn } from "@/lib/plugins";
@@ -43,6 +43,11 @@ export type DrpStorageInput = components["schemas"]["DrpStorageInput"];
 export type DrpOffsite = components["schemas"]["DrpOffsite"];
 export type DrpOffsiteApp = components["schemas"]["DrpOffsiteApp"];
 export type DrpOffsiteNode = components["schemas"]["DrpOffsiteNode"];
+// The backup server elsewhere: per storage here how a Proxmox Backup Server
+// on another site fetches its backups.
+export type DrpOffsiteCopy = components["schemas"]["DrpOffsiteCopy"];
+export type DrpOffsiteSource = components["schemas"]["DrpOffsiteSource"];
+export type DrpOffsiteCopies = components["schemas"]["DrpOffsiteCopies"];
 // The gaps: per app what is missing before anything goes wrong.
 export type DrpGap = components["schemas"]["DrpGap"];
 export type DrpAppGaps = components["schemas"]["DrpAppGaps"];
@@ -69,12 +74,18 @@ const gapsKey = ["drp", "gaps"];
 // too: a storage that is off-site already has nothing left to send.
 const offsiteKey = ["drp", "offsite"];
 
+// How a backup server elsewhere fetches follows them as well: a storage
+// that is off-site has no copy to set up, and the script names the guests
+// of the apps. The script of a storage is kept under the same key.
+const copiesKey = ["drp", "copies"];
+
 // derived reads again what is worked out from the apps and the storages.
 function derived(qc: QueryClient) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: outcomeKey }),
     qc.invalidateQueries({ queryKey: gapsKey }),
     qc.invalidateQueries({ queryKey: offsiteKey }),
+    qc.invalidateQueries({ queryKey: copiesKey }),
   ]);
 }
 
@@ -188,11 +199,16 @@ export function useDrpOffsite() {
 }
 
 // An app that is left out no longer misses its copy, and the tab counts the
-// apps that go along: the gaps and the storages are read again. A scenario
+// apps that go along: the gaps and the storages are read again. So is the
+// script for the server elsewhere, which names who goes along. A scenario
 // does not follow the choice.
 function chosen(qc: QueryClient, data: DrpOffsite) {
   qc.setQueryData(offsiteKey, data);
-  return Promise.all([qc.invalidateQueries({ queryKey: gapsKey }), qc.invalidateQueries({ queryKey: storagesKey })]);
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: gapsKey }),
+    qc.invalidateQueries({ queryKey: storagesKey }),
+    qc.invalidateQueries({ queryKey: copiesKey }),
+  ]);
 }
 
 // useSetDrpOffsiteApp keeps whether an app goes along to the copy off-site.
@@ -206,12 +222,81 @@ export function useSetDrpOffsiteApp() {
 }
 
 // useSetDrpOffsiteSettings keeps the upload speed and whether the guests
-// outside the plan go along. Nothing else follows those two.
+// outside the plan go along. Only the script for the server elsewhere
+// follows that: it names the guests that go along or stay.
 export function useSetDrpOffsiteSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: { upload_kbit: number; others: boolean }) => unwrap(await api.PUT("/drp/offsite/settings", { body })),
-    onSuccess: (data) => qc.setQueryData(offsiteKey, data),
+    onSuccess: (data) => {
+      qc.setQueryData(offsiteKey, data);
+      return qc.invalidateQueries({ queryKey: copiesKey });
+    },
+  });
+}
+
+type CopyRef = { connection: string; storage: string };
+
+// useDrpOffsiteCopies reads, per storage on a backup server here, how a
+// backup server elsewhere fetches its backups, and what the plan proposes.
+export function useDrpOffsiteCopies() {
+  const on = usePluginOn(drpPlugin);
+  return useQuery({
+    queryKey: copiesKey,
+    queryFn: async () => unwrap(await api.GET("/drp/offsite/copies")),
+    enabled: on,
+  });
+}
+
+// A script that was fetched is written from the settings, so it is read
+// again when those change. The list itself is the answer.
+function copied(qc: QueryClient, data: DrpOffsiteCopies) {
+  qc.setQueryData(copiesKey, data);
+  return qc.invalidateQueries({ queryKey: [...copiesKey, "script"] });
+}
+
+// useSetDrpOffsiteCopy keeps how the server elsewhere fetches the backups
+// of a storage. It changes nothing on a backup server.
+export function useSetDrpOffsiteCopy() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ connection, storage, body }: CopyRef & { body: DrpOffsiteCopy }) =>
+      unwrap(await api.PUT("/drp/offsite/copies/{connection}/{storage}", { params: { path: { connection, storage } }, body })),
+    onSuccess: (data) => copied(qc, data),
+  });
+}
+
+export function useRemoveDrpOffsiteCopy() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ connection, storage }: CopyRef) =>
+      unwrap(await api.DELETE("/drp/offsite/copies/{connection}/{storage}", { params: { path: { connection, storage } } })),
+    onSuccess: (data) => copied(qc, data),
+  });
+}
+
+export type DrpCopyScript = { file: string; text: string };
+
+// useDrpOffsiteCopyScript reads the script an administrator runs on the
+// backup server elsewhere. It is text, not JSON, so it goes around the
+// client. ask is false while nobody looks at it.
+export function useDrpOffsiteCopyScript({ connection, storage }: CopyRef, ask: boolean) {
+  const on = usePluginOn(drpPlugin);
+  return useQuery({
+    queryKey: [...copiesKey, "script", connection, storage],
+    queryFn: async (): Promise<DrpCopyScript> => {
+      const res = await apiFetch(`/api/v1/drp/offsite/copies/${encodeURIComponent(connection)}/${encodeURIComponent(storage)}/script`, {
+        credentials: "same-origin",
+      });
+      if (!res.ok) {
+        const e = (await res.json().catch(() => null)) as { message?: string } | null;
+        throw new Error(e?.message ?? tr("p.rampenplan.elders_script_mislukt", { status: res.status }));
+      }
+      const file = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "cf-offsite.sh";
+      return { file, text: await res.text() };
+    },
+    enabled: on && ask,
+    retry: false,
   });
 }
 

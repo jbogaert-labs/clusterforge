@@ -8656,6 +8656,88 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /drp/offsite/copies:
+    get:
+      operationId: listDrpOffsiteCopies
+      summary: The storages on a backup server here, with how a backup server elsewhere fetches from each (plugin rampenplan)
+      description: >-
+        The copy off-site is made by a Proxmox Backup Server elsewhere that fetches the backups itself: it reads
+        the backup server here with a token that can only read, and no server here gets a way in there, so nothing
+        here can delete the copy. ClusterForge does not manage that server. Per storage on a backup server here
+        that does not stand off-site itself, how many backups go along from it and the settings of the copy, once
+        an administrator gave them. With it the values the plan proposes.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpOffsiteCopies" }
+        "401": { $ref: "#/components/responses/Error" }
+  /drp/offsite/copies/{connection}/{storage}:
+    parameters:
+      - { name: connection, in: path, required: true, schema: { type: string, format: uuid }, description: The Proxmox connection }
+      - { name: storage, in: path, required: true, schema: { type: string, maxLength: 100 }, description: The name of the storage in Proxmox }
+    put:
+      operationId: setDrpOffsiteCopy
+      summary: Keep how a backup server elsewhere fetches the backups of a storage (admin)
+      description: >-
+        Only keeps the settings the script is written from: it changes nothing on a backup server, a storage or a
+        job. Nothing in it is a secret; the secret of the token is never sent here. Answers 404 for a storage the
+        list does not hold, and 400 for a value that cannot go into a script or a namespace another copy uses.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DrpOffsiteCopy" }
+      responses:
+        "200":
+          description: The copies as they are now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpOffsiteCopies" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: removeDrpOffsiteCopy
+      summary: Forget how a backup server elsewhere fetches the backups of a storage (admin)
+      description: >-
+        Removes the settings here. It changes nothing on the server elsewhere: the remote and the jobs the script
+        made there stay until an administrator removes them there.
+      responses:
+        "200":
+          description: The copies as they are now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrpOffsiteCopies" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /drp/offsite/copies/{connection}/{storage}/script:
+    parameters:
+      - { name: connection, in: path, required: true, schema: { type: string, format: uuid }, description: The Proxmox connection }
+      - { name: storage, in: path, required: true, schema: { type: string, maxLength: 100 }, description: The name of the storage in Proxmox }
+    get:
+      operationId: getDrpOffsiteCopyScript
+      summary: The script that sets up the copy of a storage on the backup server elsewhere (admin)
+      description: >-
+        A shell script for the Proxmox Backup Server elsewhere, written from the settings that were kept and from
+        the choice of what goes along as it is now. Run as root there, it makes or updates one remote and a sync,
+        a prune and a verify job: fetch every day, encrypted backups only, keep what is deleted here, and prune
+        the copy by its own rules in a namespace of its own. It holds no secret: it asks for the secret of the
+        token when it runs. Asking for it changes nothing. Answers 404 while the copy is not set up, and 400 when
+        nothing would go along.
+      responses:
+        "200":
+          description: The script
+          content:
+            text/x-shellscript:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /drp/assumptions:
     get:
       operationId: listDrpAssumptions
@@ -22801,6 +22883,56 @@ components:
       properties:
         upload_kbit: { type: integer, minimum: 0, maximum: 100000000, description: "How fast backups leave this site, in kbit/s: 100 (0.1 Mbit/s) to 100000000 (100 Gbit/s). 0 is not given" }
         others: { type: boolean, description: The backups of guests that are no node of an app go along }
+    DrpOffsiteCopy:
+      type: object
+      description: >-
+        How a Proxmox Backup Server elsewhere fetches the backups of one storage here. Nothing in it is a secret:
+        the token is named, its secret is never kept
+      required: [host, port, fingerprint, datastore, namespace, auth_id, target_datastore, target_namespace, sync_at, keep_daily, keep_weekly, keep_monthly, rate_kbit]
+      properties:
+        host: { type: string, maxLength: 253, description: "The address on which the server elsewhere reaches the backup server here: a name or an IP address, without a scheme and without a port" }
+        port: { type: integer, minimum: 0, maximum: 65535, description: "Its port. 0 is the usual one, 8007" }
+        fingerprint: { type: string, maxLength: 95, description: "The SHA-256 fingerprint of the certificate of the backup server here, as 32 pairs with colons. Empty when a public authority signed the certificate" }
+        datastore: { type: string, maxLength: 32, description: The datastore on the backup server here that the storage keeps its backups in }
+        namespace: { type: string, maxLength: 230, description: "The namespace in that datastore. Empty is the root" }
+        auth_id: { type: string, maxLength: 162, description: "The token the server elsewhere reads with, such as cf-offsite@pbs!pull. It needs the role DatastoreReader on the datastore here and nothing more" }
+        target_datastore: { type: string, maxLength: 32, description: The datastore on the backup server elsewhere that keeps the copy }
+        target_namespace: { type: string, maxLength: 32, description: "The namespace of the copy there: one name. It is the copy's own, so that pruning the copy never touches another backup in that datastore" }
+        sync_at: { type: string, maxLength: 5, description: "When the server elsewhere fetches, every day: HH:MM by its own clock" }
+        keep_daily: { type: integer, minimum: 0, maximum: 999, description: "How many backups of a guest the copy keeps, one per day. 0 leaves this rule out; at least one of the three is above 0" }
+        keep_weekly: { type: integer, minimum: 0, maximum: 999, description: One per week }
+        keep_monthly: { type: integer, minimum: 0, maximum: 999, description: One per month }
+        rate_kbit: { type: integer, minimum: 0, maximum: 100000000, description: "How fast the server elsewhere fetches at most, in kbit/s: 100 (0.1 Mbit/s) to 100000000 (100 Gbit/s). 0 is no limit" }
+    DrpOffsiteSource:
+      type: object
+      description: A storage on a backup server here, with how a backup server elsewhere fetches its backups
+      required: [connection_id, connection, storage, backups, name, copy]
+      properties:
+        connection_id: { type: string, format: uuid }
+        connection: { type: string, description: The name of the Proxmox connection }
+        storage: { type: string, description: The name of the storage in Proxmox }
+        backups:
+          type: integer
+          description: >-
+            How many backups go along from it: the newest one of every node of an app that goes along, and of
+            every guest outside the plan when those go along
+        name: { type: string, description: "What the script calls the remote on the server elsewhere; its jobs carry that name with -sync, -prune and -verify" }
+        copy:
+          nullable: true
+          description: The settings of the copy; null while nobody set it up
+          allOf: [{ $ref: "#/components/schemas/DrpOffsiteCopy" }]
+    DrpOffsiteCopies:
+      type: object
+      required: [sources, proposal, max_keep, min_rate_kbit, max_rate_kbit]
+      properties:
+        sources:
+          type: array
+          description: The storages on a backup server here that do not stand off-site themselves, and every copy that was set up
+          items: { $ref: "#/components/schemas/DrpOffsiteSource" }
+        proposal: { $ref: "#/components/schemas/DrpOffsiteCopy" }
+        max_keep: { type: integer, description: The most backups a rule of the copy can keep }
+        min_rate_kbit: { type: integer, description: The lowest limit that can be given }
+        max_rate_kbit: { type: integer, description: The highest limit that can be given }
     DrpAssumption:
       type: object
       description: The duration the plan assumes for one kind of work nobody can time

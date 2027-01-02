@@ -254,6 +254,60 @@ Leaving an app out changes what the plan asks, not what a disaster does. The tab
 
 Choosing copies nothing. It changes no backup, no storage and no job: it says what the copy is to hold. Every signed-in user can read the card, only an administrator chooses, and every change is a line in the event log.
 
+### The backup server elsewhere
+
+Under *What goes off-site* the tab has the card *Backup server elsewhere*. It sets up the copy itself: a Proxmox Backup Server at another site that fetches the backups from a backup server here.
+
+- **The server elsewhere fetches.** It signs in on the backup server here with a token that can only read. No server here holds a key to the server elsewhere, so whoever takes over a host, the backup server or ClusterForge here cannot delete the copy.
+- **ClusterForge does not manage the server elsewhere.** It has no agent there and keeps no key to it, for the same reason. You fill in per storage how that server fetches, and ClusterForge writes a script that you run there yourself.
+- **The script holds no secret.** It asks for the secret of the read token when it runs, and gives it to that server only. ClusterForge never sees it.
+
+What you need before you start:
+
+- A Proxmox Backup Server at another site, version 3.4 or newer, with a datastore for the copy. Older versions cannot fetch encrypted backups only.
+- A way for that server to reach the backup server here on port 8007, for example a VPN. The servers here do not have to reach the server elsewhere.
+- A token on the backup server here that can only read the datastore of the storage. Make it there as root:
+
+```
+proxmox-backup-manager user create cf-offsite@pbs
+proxmox-backup-manager user generate-token cf-offsite@pbs pull
+proxmox-backup-manager acl update /datastore/<datastore> DatastoreReader --auth-id cf-offsite@pbs
+proxmox-backup-manager acl update /datastore/<datastore> DatastoreReader --auth-id 'cf-offsite@pbs!pull'
+```
+
+The second command shows the secret of the token once: keep it for the script. The user and the token both get the role, because a token can never do more than its user. *DatastoreReader* reads backups and cannot make, change or delete one.
+
+An administrator then chooses *Set up* next to the storage and fills in two halves:
+
+- **The backup server here**: the address on which the server elsewhere reaches it, the port when it is not 8007, the fingerprint of its certificate (on its dashboard, under *Show Fingerprint*; empty when a public authority signed the certificate), the datastore and the namespace of the storage (with the storage in Proxmox, under *Datacenter → Storage*), and the name of the read token.
+- **The backup server elsewhere**: the datastore that keeps the copy, a namespace for this copy alone, the time at which it fetches every day, how many daily, weekly and monthly backups of a guest it retains, and a speed limit when you want one. The plan proposes the namespace `clusterforge`, 05:00 and 7 daily, 4 weekly and 6 monthly backups. Retain longer elsewhere than here: the copy then outlives what you only notice late.
+
+Saving changes nothing on a backup server, a storage or a job. It is what the script is written from. *Show script* shows it, to copy or to download. Put it on the server elsewhere and run it there as root, in a terminal: `bash cf-offsite-<storage>.sh`. This is what it does:
+
+1. It checks that it runs as root on a Proxmox Backup Server of version 3.4 or newer and that the datastore for the copy exists. If not, it stops before it changes anything.
+2. It looks whether the namespace for the copy already holds backups that this copy did not put there. If so, it says so and stops before it changes anything, unless you tell it to go on: the prune job would prune those backups too.
+3. It makes a *remote* that points at the backup server here, and asks for the secret of the read token.
+4. It asks the backup server here which datastores the token may read. When that fails, or the datastore of the storage is not among them, it says so and makes no job unless you tell it to go on.
+5. It makes the namespace of the copy and a *sync job* that fetches every day at the time you chose. The job takes encrypted backups only, takes the namespace of the storage and nothing under it, takes the guests that go along according to the card *What goes off-site*, and does not delete a backup there when it disappears here.
+6. It makes a *prune job* that retains what you chose. That job only looks at the namespace of the copy, so it never touches another backup in that datastore. It is the only thing that removes backups from the copy.
+7. It makes a *verify job* that checks every new backup of the copy, and every backup again after 30 days.
+
+The remote is called `cf-`, the name of the storage (its first 14 characters) and six characters that differ per Proxmox connection, such as `cf-pbs-1a2b3c`. The three jobs carry that name with `-sync`, `-prune` and `-verify`. The script touches nothing else on that server and nothing on the backup server here. Run it again and it updates what it made; press Enter at the question and the remote keeps the secret it has. The first copy starts at the time you chose, or at once with the command the script prints at the end.
+
+Things to know:
+
+- **The script follows the choice at the moment you fetch it.** When you change what goes along, or an app gets another node, fetch the script again and run it again. The server elsewhere does not hear it otherwise.
+- **When the guests outside the plan go along, everything in the namespace goes along except the guests of the apps you left out.** That includes backups ClusterForge does not know, such as those of a host. When they stay behind, the job only takes the guests of the apps that go along.
+- **A backup that is not encrypted stays behind**, also the ones that were made before the storage got a key.
+- **ClusterForge does not see the copy.** The card says *Script ready* once the settings are saved, not that the copy runs: check the sync job on the server elsewhere. The plan counts the copy once its datastore is a storage in Proxmox, with a token that can only read, and is ticked on this tab as *Is off-site* and *Cannot be deleted from here*. Proxmox keeps the encryption key per storage, so that storage needs the same key before it can restore.
+- **Whoever can make backups here can still send bad ones.** The server elsewhere fetches what it is offered, so a backup with a later date that is worthless pushes a good one out once the prune job has had enough newer ones. A long retention elsewhere gives you the time to notice, and only a restore test proves that a backup can be put back.
+- **The secret is on the command line of the server elsewhere for a moment**, where another user of that server could read it while the command runs. Proxmox Backup Server offers no other way to give it.
+- **The time is that of the clock of the server elsewhere**, and the space of pruned backups only comes free at the next garbage collection of that datastore: give it a schedule.
+- **A backup that is protected here is not protected there**: Proxmox Backup Server does not copy that mark.
+- **Another namespace later starts a new copy.** When you change the namespace of the copy and run the script again, the jobs move to the new namespace. What stands in the old one stays there, and nothing prunes it any more.
+
+Every signed-in user can read how a copy is set up. Only an administrator sets it up and gets the script, and setting up, changing and removing are each a line in the event log. *Remove settings* makes ClusterForge forget them: the jobs on the server elsewhere keep running and the copy stays.
+
 ## The gaps
 
 A scenario says what a disaster does. A gap says what is missing today, so you can fix it before anything goes wrong. The tab *Gaps* of the page lists per app what is missing, the most important app first, and counts the apps per kind of gap. Pressing a counter narrows the list to that kind.
@@ -279,7 +333,7 @@ Under the list the tab says per kind what to do about it, with a link to where y
 
 ## What the plan does not do
 
-The plan only reads. It starts no restore, changes no backup and no backup job, and touches no node or storage. A scenario and its recovery are worked out from what ClusterForge knows: nothing is stopped or restored to see what happens. The only things the plan writes are its own choices, the assumed durations, what was said about a storage, what goes along to the copy off-site and, for a cluster, the two targets.
+The plan only reads. It starts no restore, changes no backup and no backup job, and touches no node or storage. A scenario and its recovery are worked out from what ClusterForge knows: nothing is stopped or restored to see what happens. The only things the plan writes are its own choices, the assumed durations, what was said about a storage, what goes along to the copy off-site, how a backup server elsewhere fetches it and, for a cluster, the two targets. The script for the backup server elsewhere is run by you, on that server: ClusterForge sends nothing there.
 
 ## Turning the plugin off
 
@@ -301,6 +355,10 @@ Under `/api/v1`, with the plugin on:
 | `GET /drp/offsite` | What goes along to the copy off-site: per app whether it goes along (`included`), per node the newest backup on a backup server here (`storage`, `backup_at`, `bytes`), whether it is encrypted (`encrypted`; `null` while Proxmox was not asked yet) or why there is none (`source`: `ok`, `none`, `files`, `offsite` or `unread`), and the size and the estimated upload time per app and in total (`bytes`, `minutes`). Also how many backups go along, how many of those are not encrypted and of how many that is not known yet (`backups`, `plain`, `encryption_unknown`). Also the guests outside the plan (`others`) and the upload speed the times are worked out with (`upload_kbit`; 0 while nobody entered one, and then every time is 0). It changes nothing. For every signed-in user |
 | `PUT /drp/offsite/apps/{kind}/{id}` | Says whether an app goes along to the copy off-site (administrators): `included`, required. `kind` is `cluster` or `node`. It copies nothing and changes no backup |
 | `PUT /drp/offsite/settings` | Keeps the upload speed and whether the guests outside the plan go along (administrators): `upload_kbit` in kbit/s, 0 for no speed or 100 to 100000000, and `others`, both required |
+| `GET /drp/offsite/copies` | How a backup server elsewhere fetches: per storage on a backup server here that is not off-site itself the settings of its copy (`copy`, `null` while nobody set it up), how many backups go along from it (`backups`) and the name of the remote and the jobs on the server elsewhere (`name`). Also what the plan proposes (`proposal`) and the bounds (`max_keep`, `min_rate_kbit`, `max_rate_kbit`). For every signed-in user |
+| `PUT /drp/offsite/copies/{connection}/{storage}` | Keeps how the server elsewhere fetches the backups of a storage (administrators): `host`, `port` (0 for 8007), `fingerprint`, `datastore`, `namespace`, `auth_id` (`user@realm!token`), `target_datastore`, `target_namespace`, `sync_at` (`HH:MM`), `keep_daily`, `keep_weekly`, `keep_monthly` (0 to 999, at least one above 0) and `rate_kbit` (0 for no limit, or 100 to 100000000). There is no field for a secret. It changes nothing on a backup server, a storage or a job |
+| `DELETE /drp/offsite/copies/{connection}/{storage}` | Forgets the settings of the copy of a storage (administrators). Nothing changes on the server elsewhere |
+| `GET /drp/offsite/copies/{connection}/{storage}/script` | The script for the backup server elsewhere (administrators), as `text/x-shellscript`, written from the settings and from what goes along at that moment. It holds no secret. Answers 404 while the copy is not set up, and 400 when nothing goes along |
 | `GET /drp/gaps` | What is missing per app: every gap with its kind (`rpo`, `test`, `offsite` or `host`), what exactly is missing (`code`), the nodes and the hosts it holds for and the number it is about, in hours, and whether the app was left out of the copy off-site (`left_out`). Also the number of apps per kind, after how many days a restore test no longer counts, whether a storage was ticked, and what the list could not look at. It changes nothing. For every signed-in user |
 | `GET /drp/scenarios/{scenario}` | Works a scenario out: what happens to every app, the VMs and containers outside the plan that fail too, what else is lost and what happens to ClusterForge itself. Also the recovery: the steps in order with their duration, the assumption that duration is (`assumption`) and the backup each node comes back from, the assumptions the recovery counts with (`assumptions`), and for every app that is hit when it is back and how much data is gone, against its targets. `scenario` is `node`, `host`, `storage`, `database`, `network`, `power`, `ransomware`, `site` or `self`; the first five ask `?target=` with the key of a part from the list. Answers 404 for a part that is no longer there and 503 when the infrastructure could not be read. It changes nothing. For every signed-in user |
 | `GET /drp/assumptions` | How long the plan takes the work to last that nobody can time: per kind of work the duration that counts now (`minutes`), what the plan proposes (`default_minutes`) and whether an administrator chose it (`changed`). For every signed-in user |
@@ -309,4 +367,4 @@ Under `/api/v1`, with the plugin on:
 
 ## In the event log
 
-The event log gets a line when the importance or the targets of an app change, when an app goes back to its proposal, when the proposals are accepted, when someone changes what is said about a storage with backups, when someone changes whether an app or the guests outside the plan go along to the copy off-site, when someone changes the upload speed and when someone changes an assumed duration or sets it back to the proposal, with who did it.
+The event log gets a line when the importance or the targets of an app change, when an app goes back to its proposal, when the proposals are accepted, when someone changes what is said about a storage with backups, when someone changes whether an app or the guests outside the plan go along to the copy off-site, when someone changes the upload speed, when someone sets up, changes or removes the settings of the copy off-site of a storage and when someone changes an assumed duration or sets it back to the proposal, with who did it.

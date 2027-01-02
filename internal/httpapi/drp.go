@@ -21,7 +21,7 @@ func (s *Server) drpError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &fe):
 		writeError(w, http.StatusBadRequest, "invalid", fe.Msg)
 	case errors.Is(err, drp.ErrNotFound), errors.Is(err, drp.ErrNoScenario), errors.Is(err, drp.ErrNoTarget), errors.Is(err, drp.ErrNoStorage),
-		errors.Is(err, drp.ErrNoAssumption):
+		errors.Is(err, drp.ErrNoAssumption), errors.Is(err, drp.ErrNoCopy):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, drp.ErrUnavailable), errors.Is(err, drp.ErrNoWorld):
 		writeError(w, http.StatusServiceUnavailable, "unavailable", err.Error())
@@ -257,6 +257,73 @@ func (s *Server) SetDrpOffsiteSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, v)
+}
+
+// ListDrpOffsiteCopies is for every signed-in user: it names the storages
+// the tab names already, and how the copy of each is set up holds no secret.
+func (s *Server) ListDrpOffsiteCopies(w http.ResponseWriter, r *http.Request) {
+	if !s.drpReady(w) {
+		return
+	}
+	v, err := s.drp.Copies(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// SetDrpOffsiteCopy keeps how a backup server elsewhere fetches the backups
+// of a storage. Nothing changes on a backup server, a storage or a job.
+func (s *Server) SetDrpOffsiteCopy(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.drpReady(w) {
+		return
+	}
+	// A field that is left out is empty or zero, and the check says which
+	// of those a copy cannot do without.
+	var in drp.Copy
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.drp.SetCopy(r.Context(), events.User(p.User.ID), connection, storage, in)
+	if err != nil {
+		s.drpError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+func (s *Server) RemoveDrpOffsiteCopy(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.drpReady(w) {
+		return
+	}
+	v, err := s.drp.RemoveCopy(r.Context(), events.User(p.User.ID), connection, storage)
+	if err != nil {
+		s.drpError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// GetDrpOffsiteCopyScript gives the script for the backup server elsewhere.
+// It is for an administrator: only they can run it there. It is text, not
+// JSON, so that nothing on the way translates or rewrites a command.
+func (s *Server) GetDrpOffsiteCopyScript(w http.ResponseWriter, r *http.Request, connection openapi_types.UUID, storage string) {
+	if _, ok := requireAdmin(w, r); !ok || !s.drpReady(w) {
+		return
+	}
+	script, err := s.drp.CopyScript(r.Context(), connection, storage)
+	if err != nil {
+		s.drpError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+script.File+`"`)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write([]byte(script.Text))
 }
 
 // ListDrpAssumptions is for every signed-in user: the durations are part of

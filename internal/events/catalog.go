@@ -261,6 +261,8 @@ var Known = map[string]Spec{
 	"drp.offsite_app_updated":        {CategoryBackups, "Rampenplan: keuze of een app meegaat naar de kopie buitenshuis gewijzigd"},
 	"drp.offsite_speed_updated":      {CategoryBackups, "Rampenplan: uploadsnelheid voor de kopie buitenshuis gewijzigd"},
 	"drp.offsite_others_updated":     {CategoryBackups, "Rampenplan: keuze of gasten buiten het plan meegaan naar de kopie buitenshuis gewijzigd"},
+	"drp.offsite_copy_updated":       {CategoryBackups, "Rampenplan: instellingen van de kopie buitenshuis van een opslag gewijzigd"},
+	"drp.offsite_copy_removed":       {CategoryBackups, "Rampenplan: instellingen van de kopie buitenshuis van een opslag gewist"},
 	"firewall.rolled_back":           {CategorySecurity, "Firewallregels teruggedraaid"},
 	"firewall.disabled":              {CategorySecurity, "ufw uitgeschakeld op node"},
 	"firewall.rule_added":            {CategorySecurity, "Eigen firewallregel toegevoegd"},

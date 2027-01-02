@@ -152,7 +152,7 @@ De stappen volgen uit wat het scenario stukmaakt:
 
 Een stap over één app verwijst naar die app en, voor een cluster, naar zijn draaiboek. Een stap die terugzet, verwijst naar *Back-ups*, en een stap die de instellingen van een host of van de firewall nodig heeft, naar de config-back-up.
 
-De back-ups en de hersteltijden zijn die van *Back-ups*: de lijst die ClusterForge uit Proxmox leest, en de back-upcontroles die een node in de sandbox terugzetten. Mislukte de laatste lezing van die lijst, wat kan als er iets stuk is, dan rekent het plan met wat het daarvoor las en zegt het dat. Is de lijst nooit gelezen, dan zegt het plan dat het niet weet welke back-up er terug te zetten valt, in plaats van de node er een zonder back-up te noemen.
+De back-ups zijn die van *Back-ups*: de lijst die ClusterForge uit Proxmox leest. De hersteltijden komen van de terugzettingen die gemeten zijn: een back-upcontrole die een node in de sandbox terugzette, of een terugzettest van een van zijn back-ups onder *Back-ups → Proxmox*. Mislukte de laatste lezing van die lijst, wat kan als er iets stuk is, dan rekent het plan met wat het daarvoor las en zegt het dat. Is de lijst nooit gelezen, dan zegt het plan dat het niet weet welke back-up er terug te zetten valt, in plaats van de node er een zonder back-up te noemen.
 
 ### De volgorde
 
@@ -168,10 +168,10 @@ Waar een app niet zonder werkt, komt altijd vlak vóór die app, hoe weinig het 
 
 Bij elke stap met een duur staat waar het getal vandaan komt:
 
-- **Gemeten**: een back-upcontrole zette de node in de sandbox terug en mat het terugzetten en het opstarten. Het plan neemt de laatste geslaagde controle van de node, en toont hoe lang die geleden is.
+- **Gemeten**: een terugzetting van een back-up van de node slaagde en werd gemeten. Dat is een back-upcontrole, die de node in de sandbox terugzet en het terugzetten en het opstarten meet, of een terugzettest onder *Back-ups → Proxmox*, waar de tijd loopt van het begin van het terugzetten tot ClusterForge de gast ziet draaien. Het plan neemt de nieuwste daarvan, en toont hoe lang die geleden is. Een container kan niet in de sandbox, dus voor een container is de terugzettest degene die een getal geeft.
 - **Aanname**: een vaste schatting voor werk buiten ClusterForge, in de tabel hieronder.
 - **Duur onbekend**: niemand mat het terugzetten van de node, of niemand kan het weten: een node opnieuw opbouwen, uitzoeken wanneer een besmetting begon, hoe lang de stroom wegblijft. Het plan verzint geen getal. Elke tijd na zo'n stap leest als *minstens*.
-- **Minstens**: de stap duurt langer dan wat bekend is. Dat is zo als een deel ervan geen duur heeft, en als het terugzetten dat gemeten is niet het terugzetten van de stap is: terugzetten van buitenshuis terwijl de back-upcontrole een back-up hier las, want de kopie moet eerst over de lijn, of terugzetten uit een back-up die het plan niet kan noemen. Een back-upcontrole die de back-up van de opslag buitenshuis terugzette, geeft de echte tijd.
+- **Minstens**: de stap duurt langer dan wat bekend is. Dat is zo als een deel ervan geen duur heeft, en als het terugzetten dat gemeten is niet het terugzetten van de stap is: terugzetten van buitenshuis terwijl de gemeten terugzetting een back-up hier las, want de kopie moet eerst over de lijn, of terugzetten uit een back-up die het plan niet kan noemen. Een back-upcontrole of een terugzettest die de back-up van de opslag buitenshuis terugzette, geeft de echte tijd.
 
 | Stap | Aanname |
 | --- | --- |
@@ -204,7 +204,8 @@ Na ransomware telt het verlies vanaf de nieuwste back-up die overblijft. Begon d
 ### Wat het plan nog niet weet
 
 - **Of klopt wat over een opslag gezegd is.** Het plan gelooft wat op het tabblad *Buitenshuis* aangevinkt staat, en kent een kopie elders alleen als Proxmox ze toont.
-- **Hoe lang terugzetten duurt als niemand het mat.** Het plan schat niets uit de grootte van een back-up. Laat een back-upcontrole op de node lopen en het plan heeft een getal.
+- **Hoe lang terugzetten duurt als niemand het mat.** Het plan schat niets uit de grootte van een back-up. Laat een back-upcontrole op de node lopen, of voor een container een terugzettest van zijn back-up, en het plan heeft een getal.
+- **Wat een DR-repetitie mat.** Een repetitie zet de nodes van een cluster tegelijk terug en meet ze samen. Het plan telt ze als een geslaagde hersteltest, en gebruikt haar tijden nog niet.
 - **Hoe echt terugzetten verschilt van de sandbox.** De gemeten tijd is het terugzetten en het opstarten van één node. Bijbenen met een cluster, of een grote database inladen, komt daarbovenop.
 - **Of er plaats is.** Het plan rekent erop dat er op een andere host of opslag plaats is om terug te zetten.
 - **Bij welke back-upserver een opslag hoort.** Proxmox zegt dat een opslag van een back-upserver is, niet van welke. Valt de back-upserver zelf uit, dan waarschuwt het plan dat back-ups op zo'n opslag niet terug te zetten zijn tot hij terug is, en de gaten noemen de apps die samen met hem uitvallen. Met meer dan één back-upserver kan dat over de andere gaan.

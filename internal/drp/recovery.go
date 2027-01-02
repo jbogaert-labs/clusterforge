@@ -198,8 +198,8 @@ const (
 	noteStale        = "De laatste lezing van de back-ups mislukte: het plan rekent met wat het daarvoor las."
 	noteOutside      = "Wat buiten het plan draait, staat niet in deze stappen."
 	noteBackupServer = "De back-upserver valt zelf uit: staan de back-ups op hem, dan valt er niets terug te zetten tot hij terug is. Zijn eigen back-up hoort dus ergens anders te staan."
-	noteUntimedOne   = "Van 1 node is de hersteltijd nooit gemeten: een back-upcontrole meet hem."
-	noteUntimedMany  = "Van %d nodes is de hersteltijd nooit gemeten: een back-upcontrole meet hem."
+	noteUntimedOne   = "Van 1 node is de hersteltijd nooit gemeten: een back-upcontrole meet hem, en bij een container een terugzettest in Proxmox."
+	noteUntimedMany  = "Van %d nodes is de hersteltijd nooit gemeten: een back-upcontrole meet hem, en bij een container een terugzettest in Proxmox."
 )
 
 // Backup is the newest backup of a node in one place.
@@ -221,14 +221,15 @@ type Backup struct {
 	Immutable bool
 }
 
-// Timing is a backup check that passed: it put the node back in the sandbox
-// and timed that.
+// Timing is a restore of a backup of the node that passed and was timed: a
+// backup check that put the node back in the sandbox, or a restore test
+// from the Proxmox page.
 type Timing struct {
 	At time.Time
 	// Seconds is the restore and the boot together.
 	Seconds float64
-	// Storage is the storage the check read the backup from; empty when
-	// the check did not say.
+	// Storage is the storage the backup was read from; empty when the run
+	// did not say.
 	Storage string
 }
 
@@ -236,7 +237,7 @@ type Timing struct {
 type NodeFacts struct {
 	// Backups holds the newest backup per place, the newest first.
 	Backups []Backup
-	// Check is the last backup check of the node that passed.
+	// Check is the last restore of the node that passed and was timed.
 	Check *Timing
 	// Times are when the newest backups of the node were made, the newest
 	// first and each moment once, wherever the backup stands. They say what

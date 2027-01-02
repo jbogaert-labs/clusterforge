@@ -916,7 +916,7 @@ func TestScenarioTextsInEnglish(t *testing.T) {
 		fmt.Sprintf(stepOtherHost, "pve1"):        "On another host: pve1 is broken.",
 		fmt.Sprintf(stepOtherStore, "ceph"):       "On other storage: ceph is broken.",
 		fmt.Sprintf(stepBridge, "vmbr0", "pve4"):  "Repair bridge vmbr0 on pve4",
-		fmt.Sprintf(noteUntimedMany, 12):          "The recovery time of 12 nodes was never measured: a backup check measures it.",
+		fmt.Sprintf(noteUntimedMany, 12):          "The recovery time of 12 nodes was never measured: a backup check measures it, and for a container a restore test in Proxmox.",
 		stepRepairAlone:                           "There is no other host in this Proxmox cluster to start the guests on: the host has to come back first.",
 		reasonNoFirewall:                          "keeps running, but cannot be reached from outside or from other networks while the firewall is gone",
 		fmt.Sprintf(noteOtherFW, "fw2"):           "There is another firewall (fw2): if it takes over, the network keeps working.",

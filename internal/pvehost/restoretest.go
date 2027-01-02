@@ -43,6 +43,15 @@ type RestoreTest struct {
 // met die markering ruimt ClusterForge weer op.
 const restoreMarker = "clusterforge-terugzettest"
 
+// StepRestore en StepCheck zijn de eerste en de laatste stap van het
+// terugzetten en opstarten in een terugzettest. Van het begin van de ene tot
+// het einde van de andere is de hersteltijd die het rampenplan uit een
+// geslaagde test leest.
+const (
+	StepRestore = "Terugzetten"
+	StepCheck   = "Controleren"
+)
+
 var (
 	archiveRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]*:[^\s,;]{1,400}$`)
 	storageRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`)
@@ -166,7 +175,7 @@ func (s *Service) runRestoreTest(ctx context.Context, j *jobs.Job, p params) err
 	started := time.Now()
 
 	restored := false
-	_ = j.Step(ctx, "Terugzetten", func(ctx context.Context, st *jobs.Step) error {
+	_ = j.Step(ctx, StepRestore, func(ctx context.Context, st *jobs.Step) error {
 		if failed != nil {
 			st.Logf("Overgeslagen: %v", failed)
 			return nil
@@ -232,7 +241,7 @@ func (s *Service) runRestoreTest(ctx context.Context, j *jobs.Job, p params) err
 		return nil
 	})
 
-	_ = j.Step(ctx, "Controleren", func(ctx context.Context, st *jobs.Step) error {
+	_ = j.Step(ctx, StepCheck, func(ctx context.Context, st *jobs.Step) error {
 		if failed != nil {
 			st.Logf("Overgeslagen.")
 			return nil

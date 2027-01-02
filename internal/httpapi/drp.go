@@ -8,19 +8,21 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/drp"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 )
 
 // The disaster recovery plan (plugin rampenplan): how important every app
-// is, how long it may be down and how much data it may lose.
+// is, how long it may be down and how much data it may lose, and for every
+// kind of disaster what fails and what keeps working.
 
 func (s *Server) drpError(w http.ResponseWriter, r *http.Request, err error) {
 	var fe *drp.FieldError
 	switch {
 	case errors.As(err, &fe):
 		writeError(w, http.StatusBadRequest, "invalid", fe.Msg)
-	case errors.Is(err, drp.ErrNotFound):
+	case errors.Is(err, drp.ErrNotFound), errors.Is(err, drp.ErrNoScenario), errors.Is(err, drp.ErrNoTarget):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
-	case errors.Is(err, drp.ErrUnavailable):
+	case errors.Is(err, drp.ErrUnavailable), errors.Is(err, drp.ErrNoWorld):
 		writeError(w, http.StatusServiceUnavailable, "unavailable", err.Error())
 	default:
 		s.internalError(w, r, err)
@@ -100,4 +102,35 @@ func (s *Server) ResetDrpApp(w http.ResponseWriter, r *http.Request, kind string
 		return
 	}
 	writeJSON(w, http.StatusOK, a)
+}
+
+// ListDrpScenarios is for every signed-in user, like the plan itself.
+func (s *Server) ListDrpScenarios(w http.ResponseWriter, r *http.Request) {
+	if !s.drpReady(w) {
+		return
+	}
+	v, err := s.drp.Scenarios(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// GetDrpScenario works a scenario out. It only reads, so every signed-in
+// user may ask.
+func (s *Server) GetDrpScenario(w http.ResponseWriter, r *http.Request, scenario string, params gen.GetDrpScenarioParams) {
+	if !s.drpReady(w) {
+		return
+	}
+	target := ""
+	if params.Target != nil {
+		target = *params.Target
+	}
+	out, err := s.drp.Scenario(r.Context(), scenario, target)
+	if err != nil {
+		s.drpError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }

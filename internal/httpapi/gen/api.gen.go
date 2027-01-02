@@ -2967,6 +2967,93 @@ func (e DrpAppSystem) Valid() bool {
 	}
 }
 
+// Defines values for DrpAppOutcomeAfter.
+const (
+	DrpAppOutcomeAfterDegraded DrpAppOutcomeAfter = "degraded"
+	DrpAppOutcomeAfterEmpty    DrpAppOutcomeAfter = ""
+	DrpAppOutcomeAfterWorking  DrpAppOutcomeAfter = "working"
+)
+
+// Valid indicates whether the value is a known member of the DrpAppOutcomeAfter enum.
+func (e DrpAppOutcomeAfter) Valid() bool {
+	switch e {
+	case DrpAppOutcomeAfterDegraded:
+		return true
+	case DrpAppOutcomeAfterEmpty:
+		return true
+	case DrpAppOutcomeAfterWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpAppOutcomeKind.
+const (
+	DrpAppOutcomeKindCluster DrpAppOutcomeKind = "cluster"
+	DrpAppOutcomeKindNode    DrpAppOutcomeKind = "node"
+)
+
+// Valid indicates whether the value is a known member of the DrpAppOutcomeKind enum.
+func (e DrpAppOutcomeKind) Valid() bool {
+	switch e {
+	case DrpAppOutcomeKindCluster:
+		return true
+	case DrpAppOutcomeKindNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpAppOutcomeReturns.
+const (
+	DrpAppOutcomeReturnsEmpty   DrpAppOutcomeReturns = ""
+	DrpAppOutcomeReturnsFollows DrpAppOutcomeReturns = "follows"
+	DrpAppOutcomeReturnsHa      DrpAppOutcomeReturns = "ha"
+)
+
+// Valid indicates whether the value is a known member of the DrpAppOutcomeReturns enum.
+func (e DrpAppOutcomeReturns) Valid() bool {
+	switch e {
+	case DrpAppOutcomeReturnsEmpty:
+		return true
+	case DrpAppOutcomeReturnsFollows:
+		return true
+	case DrpAppOutcomeReturnsHa:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpAppOutcomeSystem.
+const (
+	DrpAppOutcomeSystemBackup       DrpAppOutcomeSystem = "backup"
+	DrpAppOutcomeSystemClusterforge DrpAppOutcomeSystem = "clusterforge"
+	DrpAppOutcomeSystemEmpty        DrpAppOutcomeSystem = ""
+	DrpAppOutcomeSystemFirewall     DrpAppOutcomeSystem = "firewall"
+	DrpAppOutcomeSystemStorage      DrpAppOutcomeSystem = "storage"
+)
+
+// Valid indicates whether the value is a known member of the DrpAppOutcomeSystem enum.
+func (e DrpAppOutcomeSystem) Valid() bool {
+	switch e {
+	case DrpAppOutcomeSystemBackup:
+		return true
+	case DrpAppOutcomeSystemClusterforge:
+		return true
+	case DrpAppOutcomeSystemEmpty:
+		return true
+	case DrpAppOutcomeSystemFirewall:
+		return true
+	case DrpAppOutcomeSystemStorage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrpGuestType.
 const (
 	DrpGuestTypeLxc  DrpGuestType = "lxc"
@@ -2979,6 +3066,162 @@ func (e DrpGuestType) Valid() bool {
 	case DrpGuestTypeLxc:
 		return true
 	case DrpGuestTypeQemu:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpGuestDownType.
+const (
+	DrpGuestDownTypeLxc  DrpGuestDownType = "lxc"
+	DrpGuestDownTypeQemu DrpGuestDownType = "qemu"
+)
+
+// Valid indicates whether the value is a known member of the DrpGuestDownType enum.
+func (e DrpGuestDownType) Valid() bool {
+	switch e {
+	case DrpGuestDownTypeLxc:
+		return true
+	case DrpGuestDownTypeQemu:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpOutcomeSelf.
+const (
+	DrpOutcomeSelfDegraded DrpOutcomeSelf = "degraded"
+	DrpOutcomeSelfDown     DrpOutcomeSelf = "down"
+	DrpOutcomeSelfEmpty    DrpOutcomeSelf = ""
+	DrpOutcomeSelfWorking  DrpOutcomeSelf = "working"
+)
+
+// Valid indicates whether the value is a known member of the DrpOutcomeSelf enum.
+func (e DrpOutcomeSelf) Valid() bool {
+	switch e {
+	case DrpOutcomeSelfDegraded:
+		return true
+	case DrpOutcomeSelfDown:
+		return true
+	case DrpOutcomeSelfEmpty:
+		return true
+	case DrpOutcomeSelfWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpScenarioKey.
+const (
+	DrpScenarioKeyDatabase   DrpScenarioKey = "database"
+	DrpScenarioKeyHost       DrpScenarioKey = "host"
+	DrpScenarioKeyNetwork    DrpScenarioKey = "network"
+	DrpScenarioKeyNode       DrpScenarioKey = "node"
+	DrpScenarioKeyPower      DrpScenarioKey = "power"
+	DrpScenarioKeyRansomware DrpScenarioKey = "ransomware"
+	DrpScenarioKeySelf       DrpScenarioKey = "self"
+	DrpScenarioKeySite       DrpScenarioKey = "site"
+	DrpScenarioKeyStorage    DrpScenarioKey = "storage"
+)
+
+// Valid indicates whether the value is a known member of the DrpScenarioKey enum.
+func (e DrpScenarioKey) Valid() bool {
+	switch e {
+	case DrpScenarioKeyDatabase:
+		return true
+	case DrpScenarioKeyHost:
+		return true
+	case DrpScenarioKeyNetwork:
+		return true
+	case DrpScenarioKeyNode:
+		return true
+	case DrpScenarioKeyPower:
+		return true
+	case DrpScenarioKeyRansomware:
+		return true
+	case DrpScenarioKeySelf:
+		return true
+	case DrpScenarioKeySite:
+		return true
+	case DrpScenarioKeyStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpServiceHitState.
+const (
+	DrpServiceHitStateDegraded DrpServiceHitState = "degraded"
+	DrpServiceHitStateDown     DrpServiceHitState = "down"
+)
+
+// Valid indicates whether the value is a known member of the DrpServiceHitState enum.
+func (e DrpServiceHitState) Valid() bool {
+	switch e {
+	case DrpServiceHitStateDegraded:
+		return true
+	case DrpServiceHitStateDown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpState.
+const (
+	DrpStateDegraded DrpState = "degraded"
+	DrpStateDown     DrpState = "down"
+	DrpStateWorking  DrpState = "working"
+)
+
+// Valid indicates whether the value is a known member of the DrpState enum.
+func (e DrpState) Valid() bool {
+	switch e {
+	case DrpStateDegraded:
+		return true
+	case DrpStateDown:
+		return true
+	case DrpStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrpTargetKind.
+const (
+	DrpTargetKindApp      DrpTargetKind = "app"
+	DrpTargetKindBridge   DrpTargetKind = "bridge"
+	DrpTargetKindDatabase DrpTargetKind = "database"
+	DrpTargetKindFirewall DrpTargetKind = "firewall"
+	DrpTargetKindHost     DrpTargetKind = "host"
+	DrpTargetKindNetwork  DrpTargetKind = "network"
+	DrpTargetKindNode     DrpTargetKind = "node"
+	DrpTargetKindStorage  DrpTargetKind = "storage"
+)
+
+// Valid indicates whether the value is a known member of the DrpTargetKind enum.
+func (e DrpTargetKind) Valid() bool {
+	switch e {
+	case DrpTargetKindApp:
+		return true
+	case DrpTargetKindBridge:
+		return true
+	case DrpTargetKindDatabase:
+		return true
+	case DrpTargetKindFirewall:
+		return true
+	case DrpTargetKindHost:
+		return true
+	case DrpTargetKindNetwork:
+		return true
+	case DrpTargetKindNode:
+		return true
+	case DrpTargetKindStorage:
 		return true
 	default:
 		return false
@@ -15602,6 +15845,55 @@ type DrpAppNode struct {
 	Id       openapi_types.UUID `json:"id"`
 }
 
+// DrpAppOutcome What happens to an app in a scenario
+type DrpAppOutcome struct {
+	// After The state the app gets to by itself: once Proxmox HA restarted what it can (returns ha), or once what the app needs is back (returns follows). degraded with follows says that a part of the app itself is broken too. Empty without returns
+	After       DrpAppOutcomeAfter `json:"after"`
+	Environment string             `json:"environment"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Key cluster:<id> or node:<id>
+	Key  string            `json:"key"`
+	Kind DrpAppOutcomeKind `json:"kind"`
+	Name string            `json:"name"`
+
+	// Nodes How many nodes the app has
+	Nodes     int           `json:"nodes"`
+	NodesDown []DrpNodeDown `json:"nodes_down"`
+
+	// Reason What the nodes and services do not say: the scenario itself, or why a cluster stops while some of its nodes still run
+	Reason string `json:"reason"`
+
+	// Returns How the app gets better by itself. ha: Proxmox HA starts guests on another host; follows: the app waits for what it needs. Empty when someone has to recover it, and for an app that keeps working
+	Returns DrpAppOutcomeReturns `json:"returns"`
+
+	// RpoHours How much data the app may lose. 0 is no target
+	RpoHours int `json:"rpo_hours"`
+
+	// RtoMinutes How long the app may be down. 0 is no target
+	RtoMinutes int `json:"rto_minutes"`
+
+	// Services The services of the app that are hit
+	Services []DrpServiceHit `json:"services"`
+
+	// State down: does not work; degraded: works with less; working: keeps working
+	State  DrpState            `json:"state"`
+	System DrpAppOutcomeSystem `json:"system"`
+	Tier   DrpTierKey          `json:"tier"`
+}
+
+// DrpAppOutcomeAfter The state the app gets to by itself: once Proxmox HA restarted what it can (returns ha), or once what the app needs is back (returns follows). degraded with follows says that a part of the app itself is broken too. Empty without returns
+type DrpAppOutcomeAfter string
+
+// DrpAppOutcomeKind defines model for DrpAppOutcome.Kind.
+type DrpAppOutcomeKind string
+
+// DrpAppOutcomeReturns How the app gets better by itself. ha: Proxmox HA starts guests on another host; follows: the app waits for what it needs. Empty when someone has to recover it, and for an app that keeps working
+type DrpAppOutcomeReturns string
+
+// DrpAppOutcomeSystem defines model for DrpAppOutcome.System.
+type DrpAppOutcomeSystem string
+
 // DrpAppRef defines model for DrpAppRef.
 type DrpAppRef struct {
 	Key  string `json:"key"`
@@ -15644,6 +15936,120 @@ type DrpGuest struct {
 
 // DrpGuestType qemu is a VM, lxc a container
 type DrpGuestType string
+
+// DrpGuestDown A guest outside the plan that fails too
+type DrpGuestDown struct {
+	// Connection The name of the Proxmox connection
+	Connection string `json:"connection"`
+
+	// Host The Proxmox host it is on
+	Host   string `json:"host"`
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+
+	// RestartHost The host Proxmox HA starts it on; empty when it stays down
+	RestartHost string `json:"restart_host"`
+	Running     bool   `json:"running"`
+
+	// Type qemu is a VM, lxc a container
+	Type DrpGuestDownType `json:"type"`
+	Vmid int              `json:"vmid"`
+}
+
+// DrpGuestDownType qemu is a VM, lxc a container
+type DrpGuestDownType string
+
+// DrpNodeDown A node of an app that fails
+type DrpNodeDown struct {
+	Hostname string `json:"hostname"`
+
+	// Reason Why it fails; empty for a node that is what fails in the scenario
+	Reason string `json:"reason"`
+
+	// RestartHost The host Proxmox HA starts its VM on; empty when it stays down
+	RestartHost string `json:"restart_host"`
+}
+
+// DrpOutcome A scenario worked out
+type DrpOutcome struct {
+	// Apps Every app of the plan: what is down first, then what works with less, then what keeps working. Within those an app with something broken itself comes before one that only waits for what it needs (returns follows, after working), and the most important first
+	Apps     []DrpAppOutcome `json:"apps"`
+	Degraded int             `json:"degraded"`
+	Down     int             `json:"down"`
+
+	// Guests The running guests outside the plan that fail too
+	Guests []DrpGuestDown `json:"guests"`
+
+	// Lost What is gone besides the apps that are down
+	Lost []string `json:"lost"`
+
+	// Notes What makes the outcome uncertain
+	Notes    []string       `json:"notes"`
+	Scenario DrpScenarioKey `json:"scenario"`
+
+	// Self What happens to ClusterForge itself; empty when the plan does not know where it runs
+	Self DrpOutcomeSelf `json:"self"`
+
+	// Target The part that fails; null for a scenario that asks none
+	Target  nullable.Nullable[DrpTarget] `json:"target"`
+	Working int                          `json:"working"`
+}
+
+// DrpOutcomeSelf What happens to ClusterForge itself; empty when the plan does not know where it runs
+type DrpOutcomeSelf string
+
+// DrpScenario defines model for DrpScenario.
+type DrpScenario struct {
+	Key DrpScenarioKey `json:"key"`
+
+	// NeedsTarget Whether the scenario asks which part fails
+	NeedsTarget bool        `json:"needs_target"`
+	Targets     []DrpTarget `json:"targets"`
+}
+
+// DrpScenarioKey defines model for DrpScenarioKey.
+type DrpScenarioKey string
+
+// DrpScenarios defines model for DrpScenarios.
+type DrpScenarios struct {
+	// Notes Why there is less to choose than expected
+	Notes []string `json:"notes"`
+
+	// Scenarios From one node to everything, and ClusterForge itself last
+	Scenarios []DrpScenario `json:"scenarios"`
+}
+
+// DrpServiceHit A service of an app that stops or runs with less
+type DrpServiceHit struct {
+	Name   string             `json:"name"`
+	Reason string             `json:"reason"`
+	State  DrpServiceHitState `json:"state"`
+}
+
+// DrpServiceHitState defines model for DrpServiceHit.State.
+type DrpServiceHitState string
+
+// DrpState down: does not work; degraded: works with less; working: keeps working
+type DrpState string
+
+// DrpTarget A part that can fail in a scenario
+type DrpTarget struct {
+	// Group What the part belongs to: the app of a node, the Proxmox connection of a host, a storage or a bridge
+	Group string `json:"group"`
+
+	// Host The Proxmox host of a bridge or of a storage that is not shared; empty otherwise
+	Host string `json:"host"`
+	Key  string `json:"key"`
+
+	// Kind database is an app with a database ClusterForge knows, app any other app; network is the whole network
+	Kind DrpTargetKind `json:"kind"`
+
+	// Name Empty for the whole network
+	Name string `json:"name"`
+}
+
+// DrpTargetKind database is an app with a database ClusterForge knows, app any other app; network is the whole network
+type DrpTargetKind string
 
 // DrpTier A level of importance with the targets the plan proposes for it.
 type DrpTier struct {
@@ -27310,6 +27716,12 @@ type GetDocHistoryParams struct {
 	Cluster *DocClusterParam `form:"cluster,omitempty" json:"cluster,omitempty"`
 }
 
+// GetDrpScenarioParams defines parameters for GetDrpScenario.
+type GetDrpScenarioParams struct {
+	// Target The key of the part that fails
+	Target *string `form:"target,omitempty" json:"target,omitempty"`
+}
+
 // ListEventsParams defines parameters for ListEvents.
 type ListEventsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -30423,6 +30835,12 @@ type ServerInterface interface {
 	// SetDrpApp Choose the importance and the targets of an app (admin)
 	// (PUT /drp/apps/{kind}/{id})
 	SetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID)
+	// ListDrpScenarios The disaster scenarios of the plan, each with the parts that can fail in it (plugin rampenplan)
+	// (GET /drp/scenarios)
+	ListDrpScenarios(w http.ResponseWriter, r *http.Request)
+	// GetDrpScenario What fails and what keeps working in a disaster scenario (plugin rampenplan)
+	// (GET /drp/scenarios/{scenario})
+	GetDrpScenario(w http.ResponseWriter, r *http.Request, scenario string, params GetDrpScenarioParams)
 	// ListEnrollmentTokens Usable enrollment tokens (admin)
 	// (GET /enrollment-tokens)
 	ListEnrollmentTokens(w http.ResponseWriter, r *http.Request)
@@ -34212,6 +34630,18 @@ func (_ Unimplemented) ResetDrpApp(w http.ResponseWriter, r *http.Request, kind 
 // SetDrpApp Choose the importance and the targets of an app (admin)
 // (PUT /drp/apps/{kind}/{id})
 func (_ Unimplemented) SetDrpApp(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDrpScenarios The disaster scenarios of the plan, each with the parts that can fail in it (plugin rampenplan)
+// (GET /drp/scenarios)
+func (_ Unimplemented) ListDrpScenarios(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDrpScenario What fails and what keeps working in a disaster scenario (plugin rampenplan)
+// (GET /drp/scenarios/{scenario})
+func (_ Unimplemented) GetDrpScenario(w http.ResponseWriter, r *http.Request, scenario string, params GetDrpScenarioParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46335,6 +46765,62 @@ func (siw *ServerInterfaceWrapper) SetDrpApp(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetDrpApp(w, r, kind, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDrpScenarios operation middleware
+func (siw *ServerInterfaceWrapper) ListDrpScenarios(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDrpScenarios(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDrpScenario operation middleware
+func (siw *ServerInterfaceWrapper) GetDrpScenario(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scenario" -------------
+	var scenario string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scenario", chi.URLParam(r, "scenario"), &scenario, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scenario", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDrpScenarioParams
+
+	// ------------- Optional query parameter "target" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "target", r.URL.Query(), &params.Target, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "target"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "target", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDrpScenario(w, r, scenario, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -62206,6 +62692,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/drp/apps/{kind}/{id}", wrapper.SetDrpApp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/drp/scenarios", wrapper.ListDrpScenarios)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/drp/scenarios/{scenario}", wrapper.GetDrpScenario)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/test-runs", wrapper.ListTestRuns)

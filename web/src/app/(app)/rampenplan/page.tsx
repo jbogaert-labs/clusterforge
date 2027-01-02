@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { askConfirm } from "@/components/Confirm";
+import { Scenarios } from "@/components/drp/Scenarios";
 import { Empty, EnvBadge, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
+import { Tabs } from "@/components/Tabs";
 import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card, Input, PageHeader, Select } from "@/components/ui";
 import { useMe } from "@/lib/auth";
@@ -14,6 +17,7 @@ import {
   type DrpTier,
   type DrpTierKey,
   spanText,
+  systemLabel,
   tierLabel,
   tierTone,
   unitLabel,
@@ -26,10 +30,12 @@ import { follow, parseSpan, rpoUnits, rtoUnits, splitSpan, type SpanUnit } from 
 import { fold } from "@/lib/pluginList";
 import { tr } from "@/lib/tr";
 
-// The disaster recovery plan (plugin rampenplan). This page is where the
+// The disaster recovery plan (plugin rampenplan). The first tab is where the
 // plan starts: how important every app is, how long it may be down (RTO)
 // and how much data it may lose (RPO). ClusterForge proposes the values and
-// says why; an administrator confirms or changes them.
+// says why; an administrator confirms or changes them. The second tab works
+// out the scenarios: for every kind of disaster what fails and what keeps
+// working.
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : tr("common.bewaren_mislukte");
@@ -39,21 +45,6 @@ const linkClass = "font-medium text-brand-700 hover:underline dark:text-sky-300"
 
 const chosenAll = (a: DrpApp) => a.chosen.tier && a.chosen.rto && a.chosen.rpo;
 const chosenAny = (a: DrpApp) => a.chosen.tier || a.chosen.rto || a.chosen.rpo;
-
-function systemLabel(system: DrpApp["system"]): string {
-  switch (system) {
-    case "clusterforge":
-      return tr("p.rampenplan.systeem_clusterforge");
-    case "firewall":
-      return tr("p.rampenplan.systeem_firewall");
-    case "backup":
-      return tr("p.rampenplan.systeem_backup");
-    case "storage":
-      return tr("p.rampenplan.systeem_storage");
-    default:
-      return "";
-  }
-}
 
 // where says on which Proxmox hosts the nodes of an app run.
 function where(a: DrpApp): string {
@@ -556,13 +547,63 @@ function Plan({ plan, admin }: { plan: DrpApps; admin: boolean }) {
   );
 }
 
-export default function DisasterRecoveryPlanPage() {
-  const admin = useMe().data?.user.role === "admin";
+function Apps({ admin }: { admin: boolean }) {
   const q = useDrpApps();
+  return <QueryState q={q}>{q.data && <Plan plan={q.data} admin={admin} />}</QueryState>;
+}
+
+type Tab = "apps" | "scenarios";
+
+export default function DisasterRecoveryPlanPage() {
+  return (
+    <Suspense>
+      <PlanPage />
+    </Suspense>
+  );
+}
+
+// The tab, the scenario and the part that fails are in the address, so a
+// scenario that was worked out can be opened again or passed on.
+function PlanPage() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const admin = useMe().data?.user.role === "admin";
+  const tab: Tab = params.get("tab") === "scenarios" ? "scenarios" : "apps";
+  const scenario = params.get("scenario") ?? "";
+  const target = params.get("onderdeel") ?? "";
+  // The scenario that was open comes back after a look at the apps.
+  const [kept, setKept] = useState({ scenario: "", target: "" });
+
+  const open = (choice: { scenario: string; target: string }) => {
+    const next = new URLSearchParams({ tab: "scenarios" });
+    if (choice.scenario) next.set("scenario", choice.scenario);
+    if (choice.scenario && choice.target) next.set("onderdeel", choice.target);
+    router.replace(`${pathname}?${next}`, { scroll: false });
+  };
+  const go = (t: Tab) => {
+    if (t === tab) return;
+    if (t === "scenarios") return open(kept);
+    setKept({ scenario, target });
+    router.replace(pathname, { scroll: false });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader title={tr("p.rampenplan.titel")} description={tr("p.rampenplan.beschrijving")} />
-      <QueryState q={q}>{q.data && <Plan plan={q.data} admin={admin} />}</QueryState>
+      <Tabs
+        tabs={[
+          { key: "apps", label: tr("p.rampenplan.tab_apps") },
+          { key: "scenarios", label: tr("p.rampenplan.tab_scenarios") },
+        ]}
+        value={tab}
+        onChange={go}
+      />
+      {tab === "apps" ? (
+        <Apps admin={admin} />
+      ) : (
+        <Scenarios scenario={scenario} target={target} onChoose={(s, t) => open({ scenario: s, target: t })} />
+      )}
     </div>
   );
 }

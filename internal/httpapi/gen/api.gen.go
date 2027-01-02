@@ -16522,8 +16522,14 @@ type DrpOffsite struct {
 	// Apps The apps of the plan that have nodes, the most important first
 	Apps []DrpOffsiteApp `json:"apps"`
 
+	// Backups The number of backups that go along: one per node of an app that goes along that has a backup to send, and one per guest outside the plan when those go along
+	Backups int `json:"backups"`
+
 	// Bytes The total of what goes along: the apps that go along, and the guests outside the plan when they do
 	Bytes int64 `json:"bytes"`
+
+	// EncryptionUnknown How many of those backups Proxmox was not asked about yet
+	EncryptionUnknown int `json:"encryption_unknown"`
 
 	// Included The number of apps that go along
 	Included int `json:"included"`
@@ -16539,6 +16545,9 @@ type DrpOffsite struct {
 
 	// Others The backups on a backup server here of guests that are no node of an app: guests nobody added to ClusterForge, and guests that are gone while their backups are still there
 	Others DrpOffsiteOthers `json:"others"`
+
+	// Plain How many of those backups are not encrypted. A copy off-site only takes encrypted backups, so these stay behind
+	Plain int `json:"plain"`
 
 	// UploadKbit How fast backups leave this site, in kbit/s. 0 while nobody gave a speed: every time is then 0 too
 	UploadKbit int `json:"upload_kbit"`
@@ -16562,6 +16571,9 @@ type DrpOffsiteApp struct {
 	Minutes int              `json:"minutes"`
 	Name    string           `json:"name"`
 	Nodes   []DrpOffsiteNode `json:"nodes"`
+
+	// Plain How many of its nodes have a backup to send that is not encrypted
+	Plain int `json:"plain"`
 
 	// RpoHours How much data the app may lose. 0 is no target
 	RpoHours int `json:"rpo_hours"`
@@ -16590,9 +16602,12 @@ type DrpOffsiteNode struct {
 	BackupAt nullable.Nullable[time.Time] `json:"backup_at"`
 
 	// Bytes The size of that backup as Proxmox lists it: for a VM that of its disks, used or not. 0 without one
-	Bytes    int64              `json:"bytes"`
-	Hostname string             `json:"hostname"`
-	Id       openapi_types.UUID `json:"id"`
+	Bytes int64 `json:"bytes"`
+
+	// Encrypted Whether that backup was encrypted before it left the Proxmox host, as Proxmox says. Only an encrypted backup goes off-site. null without a backup, and for a backup that was read before ClusterForge kept this: the next read of the backups fills it in
+	Encrypted nullable.Nullable[bool] `json:"encrypted"`
+	Hostname  string                  `json:"hostname"`
+	Id        openapi_types.UUID      `json:"id"`
 
 	// Source Whether the node has a backup that a backup server elsewhere can fetch. ok: its newest backup on a Proxmox Backup Server on this site. none: the node has no backup. files: its backups are files on a storage that is no backup server. offsite: no backup of it stands on a backup server here, and one stands off-site already. unread: the backups of its Proxmox connection were never read
 	Source string `json:"source"`
@@ -16606,6 +16621,9 @@ type DrpOffsiteOthers struct {
 	// Bytes The newest backup of each of them
 	Bytes int64 `json:"bytes"`
 
+	// EncryptionUnknown How many of them have one of which Proxmox was not asked yet whether it is encrypted
+	EncryptionUnknown int `json:"encryption_unknown"`
+
 	// Guests How many such guests have a backup there
 	Guests int `json:"guests"`
 
@@ -16614,6 +16632,9 @@ type DrpOffsiteOthers struct {
 
 	// Minutes How long sending that takes at upload_kbit. 0 while no speed was given
 	Minutes int `json:"minutes"`
+
+	// Plain How many of those guests have a newest backup there that is not encrypted
+	Plain int `json:"plain"`
 }
 
 // DrpOffsiteSettingsInput defines model for DrpOffsiteSettingsInput.

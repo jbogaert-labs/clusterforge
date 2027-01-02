@@ -25,8 +25,13 @@ import { fmtDec, tr } from "@/lib/tr";
 // administrator chooses which apps go along and sees how large the copy is
 // and how long the first time takes. Everything goes along until an app is
 // left out. Choosing copies nothing and changes no backup, storage or job.
+//
+// Only an encrypted backup goes off-site. Proxmox encrypts a backup on the
+// host when the storage has a key, and says per backup whether it did. The
+// card names what is not encrypted, because that would stay behind.
 
 const linkClass = "font-medium text-brand-700 hover:underline dark:text-sky-300";
+const plainClass = "text-amber-700 dark:text-amber-300";
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : tr("common.bewaren_mislukte");
@@ -65,8 +70,10 @@ function Choice({ on, label, admin, busy, onChange }: { on: boolean; label: stri
 }
 
 // AppRow is one app. Its nodes that have nothing to send are named with the
-// reason: a copy that goes along without them is not the whole app.
-function AppRow({ a, admin }: { a: DrpOffsiteApp; admin: boolean }) {
+// reason: a copy that goes along without them is not the whole app. So are
+// the nodes whose backup is not encrypted, unless nothing is: then the card
+// says it once, above the list (quiet).
+function AppRow({ a, admin, quiet }: { a: DrpOffsiteApp; admin: boolean; quiet: boolean }) {
   const set = useSetDrpOffsiteApp();
   const system = systemLabel(a.system);
   const choose = (included: boolean) =>
@@ -77,6 +84,9 @@ function AppRow({ a, admin }: { a: DrpOffsiteApp; admin: boolean }) {
   const missing = ["unread", "none", "files", "offsite"]
     .map((source) => ({ source, nodes: a.nodes.filter((n) => n.source === source).map((n) => n.hostname) }))
     .filter((m) => m.nodes.length > 0);
+  // The nodes whose backup would go along and is not encrypted. null is a
+  // backup Proxmox was not asked about yet: that is not called plain.
+  const plain = quiet ? [] : a.nodes.filter((n) => n.encrypted === false).map((n) => n.hostname);
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
       <div className="flex min-w-0 flex-1 basis-64 items-start gap-2.5">
@@ -96,6 +106,12 @@ function AppRow({ a, admin }: { a: DrpOffsiteApp; admin: boolean }) {
               {a.kind === "cluster" && `: ${m.nodes.join(", ")}`}
             </p>
           ))}
+          {plain.length > 0 && (
+            <p className={cx("mt-0.5 break-words text-xs", plainClass)}>
+              {tr("p.rampenplan.mee_plain")}
+              {a.kind === "cluster" && `: ${plain.join(", ")}`}
+            </p>
+          )}
           {set.error && <p className="mt-0.5 text-xs text-red-700 dark:text-red-300">{errorText(set.error)}</p>}
         </div>
       </div>
@@ -185,9 +201,41 @@ function Speed({ v, admin }: { v: DrpOffsite; admin: boolean }) {
   );
 }
 
+// Encryption says how many of the backups that go along are not encrypted.
+// Those stay behind, so the card says it before anything else. It also
+// says when Proxmox was not asked yet, and when every backup is encrypted.
+function Encryption({ v }: { v: DrpOffsite }) {
+  if (v.backups === 0) return null;
+  if (v.plain > 0) {
+    return (
+      <div role="status" className="space-y-1 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p className="font-medium">
+          {v.backups === 1
+            ? tr("p.rampenplan.mee_plain_enige")
+            : v.plain === v.backups
+              ? tr("p.rampenplan.mee_plain_alle", { total: v.backups })
+              : v.plain === 1
+                ? tr("p.rampenplan.mee_plain_een", { total: v.backups })
+                : tr("p.rampenplan.mee_plain_aantal", { count: v.plain, total: v.backups })}
+        </p>
+        <p>{tr("p.rampenplan.mee_plain_uitleg")}</p>
+        <p>{tr("p.rampenplan.mee_plain_doen")}</p>
+      </div>
+    );
+  }
+  if (v.encryption_unknown > 0) {
+    return <p className="text-sm text-slate-500">{tr("p.rampenplan.mee_versleuteling_onbekend")}</p>;
+  }
+  return (
+    <p className="text-sm text-emerald-700 dark:text-emerald-300">
+      {v.backups === 1 ? tr("p.rampenplan.mee_versleuteld_enige") : tr("p.rampenplan.mee_versleuteld_alle", { total: v.backups })}
+    </p>
+  );
+}
+
 // Others are the backups of guests that are no node of an app. They go
 // along or stay as one.
-function OthersRow({ v, admin }: { v: DrpOffsite; admin: boolean }) {
+function OthersRow({ v, admin, quiet }: { v: DrpOffsite; admin: boolean; quiet: boolean }) {
   const set = useSetDrpOffsiteSettings();
   const o = v.others;
   const choose = (included: boolean) =>
@@ -204,6 +252,11 @@ function OthersRow({ v, admin }: { v: DrpOffsite; admin: boolean }) {
           <p className="mt-0.5 text-xs text-slate-500">
             {o.guests === 1 ? tr("p.rampenplan.mee_anderen_een") : tr("p.rampenplan.mee_anderen_aantal", { count: o.guests })}
           </p>
+          {o.plain > 0 && !quiet && (
+            <p className={cx("mt-0.5 text-xs", plainClass)}>
+              {o.plain === o.guests ? tr("p.rampenplan.mee_plain") : tr("p.rampenplan.mee_plain_van", { count: o.plain, total: o.guests })}
+            </p>
+          )}
           {set.error && <p className="mt-0.5 text-xs text-red-700 dark:text-red-300">{errorText(set.error)}</p>}
         </div>
       </div>
@@ -214,14 +267,17 @@ function OthersRow({ v, admin }: { v: DrpOffsite; admin: boolean }) {
 
 function View({ v, admin }: { v: DrpOffsite; admin: boolean }) {
   if (v.apps.length === 0 && v.others.guests === 0) return <Empty>{tr("p.rampenplan.geen_apps")}</Empty>;
+  // When nothing that goes along is encrypted, the rows do not repeat it.
+  const quiet = v.backups > 0 && v.plain === v.backups;
   return (
     <div className="space-y-3">
+      <Encryption v={v} />
       <Speed v={v} admin={admin} />
       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
         {v.apps.map((a) => (
-          <AppRow key={a.key} a={a} admin={admin} />
+          <AppRow key={a.key} a={a} admin={admin} quiet={quiet} />
         ))}
-        {v.others.guests > 0 && <OthersRow v={v} admin={admin} />}
+        {v.others.guests > 0 && <OthersRow v={v} admin={admin} quiet={quiet} />}
       </ul>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-slate-200 pt-3 text-sm dark:border-slate-800">
         <div className="min-w-0 flex-1 basis-64">

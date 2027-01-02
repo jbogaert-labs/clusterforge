@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/drp"
+	"github.com/Jonasz1996/clusterforge/internal/proxmox/pvefake"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -31,15 +33,20 @@ type drpOffsiteView struct {
 			Storage  string     `json:"storage"`
 			BackupAt *time.Time `json:"backup_at"`
 			Bytes    int64      `json:"bytes"`
+			// Encrypted is read as raw JSON: null, true or false.
+			Encrypted *bool `json:"encrypted"`
 		} `json:"nodes"`
 		Bytes   int64 `json:"bytes"`
 		Minutes int   `json:"minutes"`
+		Plain   int   `json:"plain"`
 	} `json:"apps"`
 	Others struct {
 		Guests   int   `json:"guests"`
 		Bytes    int64 `json:"bytes"`
 		Minutes  int   `json:"minutes"`
 		Included bool  `json:"included"`
+		Plain    int   `json:"plain"`
+		Unknown  int   `json:"encryption_unknown"`
 	} `json:"others"`
 	UploadKbit    int   `json:"upload_kbit"`
 	MinUploadKbit int   `json:"min_upload_kbit"`
@@ -47,6 +54,36 @@ type drpOffsiteView struct {
 	Included      int   `json:"included"`
 	Bytes         int64 `json:"bytes"`
 	Minutes       int   `json:"minutes"`
+	Backups       int   `json:"backups"`
+	Plain         int   `json:"plain"`
+	Unknown       int   `json:"encryption_unknown"`
+}
+
+// encryption says per node whether the backup that would go along is
+// encrypted, and then the totals.
+func (v drpOffsiteView) encryption() string {
+	var out []string
+	for _, a := range v.Apps {
+		l := fmt.Sprintf("%s (%d plain)", a.Name, a.Plain)
+		for _, n := range a.Nodes {
+			state := "none"
+			switch {
+			case n.Source == drp.SourceOK && n.Encrypted == nil:
+				state = "unknown"
+			case n.Source == drp.SourceOK && *n.Encrypted:
+				state = "encrypted"
+			case n.Source == drp.SourceOK:
+				state = "plain"
+			case n.Encrypted != nil:
+				state = "encrypted without a backup"
+			}
+			l += " " + n.Hostname + ":" + state
+		}
+		out = append(out, l)
+	}
+	out = append(out, fmt.Sprintf("others: %d guests, %d plain, %d unknown", v.Others.Guests, v.Others.Plain, v.Others.Unknown))
+	out = append(out, fmt.Sprintf("total: %d backups, %d plain, %d unknown", v.Backups, v.Plain, v.Unknown))
+	return strings.Join(out, "\n")
 }
 
 // lines says what goes along in one line per app: a minus before an app that
@@ -349,5 +386,107 @@ total: 1 apps 3G 22m at 20000 kbit/s`; got != want {
 	}
 	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM drp_offsite_excluded WHERE cluster_id = $1`, web.ID).Scan(&rows); err != nil || rows != 1 {
 		t.Fatalf("after the plugin went off: %d rows, %v", rows, err)
+	}
+}
+
+// TestDisasterRecoveryOffsiteEncrypted: only an encrypted backup goes
+// off-site, so the plan has to know which ones are. Proxmox says it per
+// backup on a Proxmox Backup Server; ClusterForge reads it with the backups
+// and the plan shows it per node.
+func TestDisasterRecoveryOffsiteEncrypted(t *testing.T) {
+	e, c := adminClient(t)
+	ctx := context.Background()
+	pve, srv, fp := newPVE(t)
+	now := time.Now().Truncate(time.Second)
+	const key = "44:9c:0a:7f:1e:d2:5b:90:3c:e1:77:08:aa:12:f4:6d:21:c3:be:59:0d:84:e6:3a:fb:70:15:9e:c8:42:b7:06"
+	pve.AddStorage(pvefake.Storage{Name: "pbs", Node: "pve1", Shared: true, Content: "backup"})
+	pve.AddStorage(pvefake.Storage{Name: "dump2", Node: "pve2", Content: "backup"})
+	// web01 (101): the storage got a key after its first backup, so the
+	// newest one is encrypted and the older one is not. web02 (102): not
+	// encrypted. dns01 (200) is no node of the plan: encrypted, and
+	// Proxmox names no fingerprint. A file on another storage never says.
+	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 101, Time: now.Add(-50 * time.Hour), Size: 1 << 30})
+	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 101, Time: now.Add(-2 * time.Hour), Size: 2 << 30, Encrypted: key})
+	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 102, Time: now.Add(-3 * time.Hour), Size: 3 << 30})
+	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 200, Type: "lxc", Time: now.Add(-3 * time.Hour), Size: 1 << 30, Encrypted: "1"})
+	pve.AddBackup(pvefake.Backup{Storage: "dump2", VMID: 102, Time: now.Add(-1 * time.Hour), Size: 4 << 30, Encrypted: key})
+	pve.SetBackupJobs(101, 102, 200)
+
+	var conn pveConn
+	if s := c.do("POST", "/api/v1/proxmox", map[string]any{
+		"name": "home", "api_url": srv.URL, "token_id": "clusterforge@pve!cf", "token_secret": "geheim-secret",
+		"tls_fingerprint": fp,
+	}, &conn); s != http.StatusCreated {
+		t.Fatalf("connect: %d", s)
+	}
+	var web cluster
+	c.do("POST", "/api/v1/clusters", map[string]any{"slug": "web", "name": "web", "type": "nginx", "environment": "prod"}, &web)
+	var web01, web02 pveNode
+	c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "web01", "cluster_id": web.ID, "proxmox": map[string]any{"connection_id": conn.ID, "vmid": 101}}, &web01)
+	c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "web02", "cluster_id": web.ID, "proxmox": map[string]any{"connection_id": conn.ID, "vmid": 102}}, &web02)
+	if _, err := e.pool.Exec(ctx, `UPDATE nodes SET lifecycle = 'active' WHERE id = ANY($1::uuid[])`, []string{web01.ID, web02.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/"+drp.Plugin, map[string]any{"enabled": true}, nil); s != http.StatusOK {
+		t.Fatalf("plugin on: %d", s)
+	}
+	sync := func() {
+		t.Helper()
+		if s := c.do("POST", "/api/v1/proxmox/"+conn.ID+"/sync", nil, nil); s != http.StatusOK {
+			t.Fatalf("sync: %d", s)
+		}
+	}
+	sync()
+
+	var v drpOffsiteView
+	if s := c.do("GET", "/api/v1/drp/offsite", nil, &v); s != http.StatusOK {
+		t.Fatalf("offsite: %d", s)
+	}
+	if got, want := v.encryption(), `web (1 plain) web01:encrypted web02:plain
+others: 1 guests, 0 plain, 0 unknown
+total: 3 backups, 1 plain, 0 unknown`; got != want {
+		t.Fatalf("read from Proxmox:\n got %s\nwant %s", got, want)
+	}
+	// What ClusterForge keeps is what Proxmox said: the fingerprint of the
+	// key, a bare 1, or nothing. A file is not on a backup server and has
+	// no such field, whatever a storage claims.
+	rows, err := e.pool.Query(ctx, `SELECT storage || '/' || vmid || '/' || coalesce(encrypted, 'null') FROM proxmox_backups ORDER BY storage, vmid, ctime`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(kept, " "), "dump2/102/ pbs/101/ pbs/101/"+key+" pbs/102/ pbs/200/1"; got != want {
+		t.Fatalf("kept:\n got %s\nwant %s", got, want)
+	}
+
+	// A backup that was read before ClusterForge kept this is unknown, not
+	// plain, until the next read fills it in.
+	if _, err := e.pool.Exec(ctx, `UPDATE proxmox_backups SET encrypted = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	c.do("GET", "/api/v1/drp/offsite", nil, &v)
+	if got, want := v.encryption(), `web (0 plain) web01:unknown web02:unknown
+others: 1 guests, 0 plain, 1 unknown
+total: 3 backups, 0 plain, 3 unknown`; got != want {
+		t.Fatalf("before the first read:\n got %s\nwant %s", got, want)
+	}
+	sync()
+	c.do("GET", "/api/v1/drp/offsite", nil, &v)
+	if got := v.encryption(); !strings.HasSuffix(got, "total: 3 backups, 1 plain, 0 unknown") {
+		t.Fatalf("after the next read:\n%s", got)
+	}
+
+	// A viewer reads the same.
+	e.createUser("kijker", "een-lang-wachtwoord", store.UserRoleViewer)
+	viewer := e.client()
+	if s, _, _ := viewer.login("kijker", "een-lang-wachtwoord", ""); s != http.StatusOK {
+		t.Fatalf("viewer login: %d", s)
+	}
+	var seen drpOffsiteView
+	if s := viewer.do("GET", "/api/v1/drp/offsite", nil, &seen); s != http.StatusOK || seen.encryption() != v.encryption() {
+		t.Fatalf("viewer: %d\n%s", s, seen.encryption())
 	}
 }

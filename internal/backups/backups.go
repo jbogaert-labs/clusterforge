@@ -332,10 +332,12 @@ func (s *Service) readBackups(ctx context.Context, api proxmox.API, id uuid.UUID
 			if v.Verification != nil {
 				verify = v.Verification.State
 			}
+			// Read now, so known: empty is a backup that is not encrypted.
+			encrypted := string(v.Encrypted)
 			out = append(out, store.UpsertProxmoxBackupParams{
 				ConnectionID: id, Volid: v.Volid, Storage: r.storage, PveNode: r.node, Vmid: int32(v.VMID),
 				GuestType: v.Subtype, Ctime: time.Unix(v.Ctime, 0), SizeBytes: v.Size, Format: v.Format,
-				Notes: v.Notes, Protected: bool(v.Protected), VerifyState: verify,
+				Notes: v.Notes, Protected: bool(v.Protected), VerifyState: verify, Encrypted: &encrypted,
 			})
 		}
 	}

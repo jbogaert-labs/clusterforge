@@ -56,10 +56,10 @@ func readFacts(ctx context.Context, q querier) (Facts, error) {
 
 	// The newest backup of every node per place: a storage, and for a
 	// storage that is not shared the host it stands on. With it what an
-	// administrator said about that storage, and whether it is a backup on
-	// a backup server.
+	// administrator said about that storage, whether it is a backup on a
+	// backup server, and whether it is encrypted (NULL while not read yet).
 	rows, err = q.Query(ctx, `SELECT DISTINCT ON (n.id, b.storage, b.pve_node) n.id, b.connection_id, b.storage, b.pve_node, b.ctime, b.size_bytes, b.verify_state,
-			coalesce(s.offsite, false), coalesce(s.immutable, false), b.volid ~ $1
+			coalesce(s.offsite, false), coalesce(s.immutable, false), b.volid ~ $1, b.encrypted <> ''
 		FROM nodes n JOIN proxmox_backups b ON b.connection_id = n.proxmox_id AND b.vmid = n.pve_vmid
 		LEFT JOIN drp_storages s ON s.connection_id = b.connection_id AND s.storage = b.storage
 		WHERE n.lifecycle <> 'decommissioned'
@@ -68,7 +68,7 @@ func readFacts(ctx context.Context, q querier) (Facts, error) {
 		return Facts{}, err
 	}
 	var b Backup
-	if _, err := pgx.ForEachRow(rows, []any{&id, &b.Conn, &b.Storage, &b.Host, &b.Time, &b.Size, &b.Verify, &b.Offsite, &b.Immutable, &b.Server}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&id, &b.Conn, &b.Storage, &b.Host, &b.Time, &b.Size, &b.Verify, &b.Offsite, &b.Immutable, &b.Server, &b.Encrypted}, func() error {
 		nf := f.Nodes[id]
 		nf.Backups = append(nf.Backups, b)
 		f.Nodes[id] = nf

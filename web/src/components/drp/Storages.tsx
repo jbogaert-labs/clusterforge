@@ -209,6 +209,7 @@ function View({ v, admin }: { v: DrpStorages; admin: boolean }) {
           <li>{tr("p.rampenplan.bh_zo_mee")}</li>
           <li>{tr("p.rampenplan.bh_zo_grootte")}</li>
           <li>{tr("p.rampenplan.bh_zo_tijd")}</li>
+          <li>{tr("p.rampenplan.bh_zo_versleuteld")}</li>
         </ul>
       </Card>
     </>

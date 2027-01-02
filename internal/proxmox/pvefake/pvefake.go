@@ -88,6 +88,10 @@ type Backup struct {
 	Protected bool
 	// Verify is de verificatie van Proxmox Backup Server: "", ok of failed.
 	Verify string
+	// Encrypted is what Proxmox says about the encryption of a backup on
+	// Proxmox Backup Server: the fingerprint of the key, or "1". Empty is
+	// not encrypted.
+	Encrypted string
 	// Config is de VM-configuratie in de back-up; nil neemt die van de VM
 	// met hetzelfde VMID, of een eenvoudige.
 	Config map[string]string
@@ -113,6 +117,9 @@ func (b Backup) volume() map[string]any {
 		v["format"] = "pbs-" + kind
 		if b.Verify != "" {
 			v["verification"] = map[string]any{"state": b.Verify, "upid": "UPID:pbs:verify"}
+		}
+		if b.Encrypted != "" {
+			v["encrypted"] = b.Encrypted
 		}
 		return v
 	}

@@ -499,7 +499,7 @@ func (q *Queries) ListDueBackupVerifies(ctx context.Context, now *time.Time) ([]
 }
 
 const listGuestBackups = `-- name: ListGuestBackups :many
-SELECT connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, format, notes, protected, verify_state, synced_at FROM proxmox_backups
+SELECT connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, format, notes, protected, verify_state, synced_at, encrypted FROM proxmox_backups
 WHERE connection_id = $1 AND vmid = $2
 ORDER BY ctime DESC
 `
@@ -532,6 +532,7 @@ func (q *Queries) ListGuestBackups(ctx context.Context, arg ListGuestBackupsPara
 			&i.Protected,
 			&i.VerifyState,
 			&i.SyncedAt,
+			&i.Encrypted,
 		); err != nil {
 			return nil, err
 		}
@@ -544,7 +545,7 @@ func (q *Queries) ListGuestBackups(ctx context.Context, arg ListGuestBackupsPara
 }
 
 const listLatestBackups = `-- name: ListLatestBackups :many
-SELECT DISTINCT ON (connection_id, vmid) connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, format, notes, protected, verify_state, synced_at
+SELECT DISTINCT ON (connection_id, vmid) connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, format, notes, protected, verify_state, synced_at, encrypted
 FROM proxmox_backups
 ORDER BY connection_id, vmid, ctime DESC
 `
@@ -573,6 +574,7 @@ func (q *Queries) ListLatestBackups(ctx context.Context) ([]ProxmoxBackup, error
 			&i.Protected,
 			&i.VerifyState,
 			&i.SyncedAt,
+			&i.Encrypted,
 		); err != nil {
 			return nil, err
 		}

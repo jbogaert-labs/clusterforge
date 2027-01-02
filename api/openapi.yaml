@@ -22711,7 +22711,7 @@ components:
     DrpOffsiteNode:
       type: object
       description: A node of an app with the backup that would go along to the copy off-site
-      required: [id, hostname, source, storage, backup_at, bytes]
+      required: [id, hostname, source, storage, backup_at, bytes, encrypted]
       properties:
         id: { type: string, format: uuid }
         hostname: { type: string }
@@ -22725,10 +22725,17 @@ components:
         storage: { type: string, description: "The storage that holds that backup; empty without one" }
         backup_at: { type: string, format: date-time, nullable: true, description: "When that backup was made; null without one" }
         bytes: { type: integer, format: int64, description: "The size of that backup as Proxmox lists it: for a VM that of its disks, used or not. 0 without one" }
+        encrypted:
+          type: boolean
+          nullable: true
+          description: >-
+            Whether that backup was encrypted before it left the Proxmox host, as Proxmox says. Only an encrypted
+            backup goes off-site. null without a backup, and for a backup that was read before ClusterForge kept
+            this: the next read of the backups fills it in
     DrpOffsiteApp:
       type: object
       description: An app with whether it goes along to the copy off-site and how much that is
-      required: [key, kind, id, name, slug, environment, system, tier, rpo_hours, included, nodes, bytes, minutes]
+      required: [key, kind, id, name, slug, environment, system, tier, rpo_hours, included, nodes, bytes, minutes, plain]
       properties:
         key: { type: string, description: "cluster:<id> or node:<id>" }
         kind: { type: string, enum: [cluster, node] }
@@ -22745,20 +22752,23 @@ components:
           items: { $ref: "#/components/schemas/DrpOffsiteNode" }
         bytes: { type: integer, format: int64, description: The newest backup of every node on a backup server here, added up }
         minutes: { type: integer, description: "How long sending that takes at upload_kbit, rounded up to a minute. 0 while no speed was given" }
+        plain: { type: integer, description: How many of its nodes have a backup to send that is not encrypted }
     DrpOffsiteOthers:
       type: object
       description: >-
         The backups on a backup server here of guests that are no node of an app: guests nobody added to
         ClusterForge, and guests that are gone while their backups are still there
-      required: [guests, bytes, minutes, included]
+      required: [guests, bytes, minutes, included, plain, encryption_unknown]
       properties:
         guests: { type: integer, description: How many such guests have a backup there }
         bytes: { type: integer, format: int64, description: The newest backup of each of them, added up }
         minutes: { type: integer, description: "How long sending that takes at upload_kbit. 0 while no speed was given" }
         included: { type: boolean, description: They go along to the copy off-site }
+        plain: { type: integer, description: How many of those guests have a newest backup there that is not encrypted }
+        encryption_unknown: { type: integer, description: How many of them have one of which Proxmox was not asked yet whether it is encrypted }
     DrpOffsite:
       type: object
-      required: [apps, others, upload_kbit, min_upload_kbit, max_upload_kbit, included, bytes, minutes]
+      required: [apps, others, upload_kbit, min_upload_kbit, max_upload_kbit, included, bytes, minutes, backups, plain, encryption_unknown]
       properties:
         apps:
           type: array
@@ -22771,6 +22781,15 @@ components:
         included: { type: integer, description: The number of apps that go along }
         bytes: { type: integer, format: int64, description: "The total of what goes along: the apps that go along, and the guests outside the plan when they do" }
         minutes: { type: integer, description: "How long sending the total takes at upload_kbit. 0 while no speed was given" }
+        backups:
+          type: integer
+          description: >-
+            The number of backups that go along: one per node of an app that goes along that has a backup to send,
+            and one per guest outside the plan when those go along
+        plain:
+          type: integer
+          description: How many of those backups are not encrypted. A copy off-site only takes encrypted backups, so these stay behind
+        encryption_unknown: { type: integer, description: How many of those backups Proxmox was not asked about yet }
     DrpOffsiteAppInput:
       type: object
       required: [included]

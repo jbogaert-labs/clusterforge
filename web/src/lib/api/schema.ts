@@ -21128,6 +21128,8 @@ export interface components {
              * @description The size of that backup as Proxmox lists it: for a VM that of its disks, used or not. 0 without one
              */
             bytes: number;
+            /** @description Whether that backup was encrypted before it left the Proxmox host, as Proxmox says. Only an encrypted backup goes off-site. null without a backup, and for a backup that was read before ClusterForge kept this: the next read of the backups fills it in */
+            encrypted: boolean | null;
         };
         /** @description An app with whether it goes along to the copy off-site and how much that is */
         DrpOffsiteApp: {
@@ -21156,6 +21158,8 @@ export interface components {
             bytes: number;
             /** @description How long sending that takes at upload_kbit, rounded up to a minute. 0 while no speed was given */
             minutes: number;
+            /** @description How many of its nodes have a backup to send that is not encrypted */
+            plain: number;
         };
         /** @description The backups on a backup server here of guests that are no node of an app: guests nobody added to ClusterForge, and guests that are gone while their backups are still there */
         DrpOffsiteOthers: {
@@ -21170,6 +21174,10 @@ export interface components {
             minutes: number;
             /** @description They go along to the copy off-site */
             included: boolean;
+            /** @description How many of those guests have a newest backup there that is not encrypted */
+            plain: number;
+            /** @description How many of them have one of which Proxmox was not asked yet whether it is encrypted */
+            encryption_unknown: number;
         };
         DrpOffsite: {
             /** @description The apps of the plan that have nodes, the most important first */
@@ -21190,6 +21198,12 @@ export interface components {
             bytes: number;
             /** @description How long sending the total takes at upload_kbit. 0 while no speed was given */
             minutes: number;
+            /** @description The number of backups that go along: one per node of an app that goes along that has a backup to send, and one per guest outside the plan when those go along */
+            backups: number;
+            /** @description How many of those backups are not encrypted. A copy off-site only takes encrypted backups, so these stay behind */
+            plain: number;
+            /** @description How many of those backups Proxmox was not asked about yet */
+            encryption_unknown: number;
         };
         DrpOffsiteAppInput: {
             /** @description The app goes along to the copy off-site */

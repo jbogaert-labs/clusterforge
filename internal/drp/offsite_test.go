@@ -129,6 +129,90 @@ total: 9 apps 40G 716m at 8000 kbit/s`)
 	}
 }
 
+// Only an encrypted backup leaves the site, so the view says which ones are
+// not: per node, per app and over what goes along. A backup Proxmox was not
+// asked about yet is neither.
+func TestOffsiteCopyEncrypted(t *testing.T) {
+	s := newSite()
+	f := s.facts()
+	served(&f, "pbs")
+	yes, no := true, false
+	// Every backup on the backup server is encrypted, but the ones of
+	// shop-02 and the three of the database are not, and of wiki-01
+	// nobody knows yet. The file of shop-01 on its own host never says.
+	for id, nf := range f.Nodes {
+		for i := range nf.Backups {
+			if nf.Backups[i].Server {
+				nf.Backups[i].Encrypted = &yes
+			}
+		}
+		f.Nodes[id] = nf
+	}
+	mark := func(node string, to *bool) {
+		nf := f.Nodes[s.id(node)]
+		for i := range nf.Backups {
+			if nf.Backups[i].Server {
+				nf.Backups[i].Encrypted = to
+			}
+		}
+	}
+	for _, n := range []string{"shop-02", "db-01", "db-02", "db-03"} {
+		mark(n, &no)
+	}
+	mark("wiki-01", nil)
+
+	plain := func(v OffsiteView) string {
+		var l []string
+		for _, a := range v.Apps {
+			t := fmt.Sprintf("%s %d", a.Name, a.Plain)
+			for _, n := range a.Nodes {
+				switch {
+				case n.Encrypted == nil && n.Source == SourceOK:
+					t += " " + n.Hostname + ":?"
+				case n.Encrypted != nil && !*n.Encrypted:
+					t += " " + n.Hostname + ":plain"
+				case n.Encrypted != nil && n.Source != SourceOK:
+					t += " " + n.Hostname + ":encrypted without a backup"
+				}
+			}
+			l = append(l, t)
+		}
+		l = append(l, fmt.Sprintf("total: %d backups, %d plain, %d unknown", v.Backups, v.Plain, v.Unknown))
+		return strings.Join(l, "\n")
+	}
+	others := OffsiteOthers{Guests: 3, Bytes: 6 * gib, Plain: 2, Unknown: 1}
+	same(t, "everything goes along", plain(OffsiteCopy(s.apps(), f, others, OffsiteSettings{Others: true})), `clusterforge 0
+fw1 0
+login 0
+pbs1 0
+shared-db 3 db-01:plain db-02:plain db-03:plain
+nas1 0
+shop 1 shop-02:plain
+wiki 0 wiki-01:?
+printer 0
+staging 0
+total: 15 backups, 6 plain, 2 unknown`)
+
+	// What stays behind does not count in the total, and still says what
+	// it is: the database and the guests outside the plan are left out.
+	f.LeftOut = map[string]bool{Key(KindCluster, s.id("shared-db")): true}
+	v := OffsiteCopy(s.apps(), f, others, OffsiteSettings{})
+	same(t, "left out", plain(v), `clusterforge 0
+fw1 0
+login 0
+pbs1 0
+shared-db 3 db-01:plain db-02:plain db-03:plain
+nas1 0
+shop 1 shop-02:plain
+wiki 0 wiki-01:?
+printer 0
+staging 0
+total: 9 backups, 1 plain, 1 unknown`)
+	if v.Others.Plain != 2 || v.Others.Unknown != 1 {
+		t.Fatalf("others: %+v", v.Others)
+	}
+}
+
 // What a backup server elsewhere can fetch: the newest backup on a backup
 // server on this site, and nothing else.
 func TestOffsiteCopySource(t *testing.T) {
@@ -329,6 +413,36 @@ total: 7 apps 53G 0m at 0 kbit/s`)
 			t.Fatalf("shop: %+v", a)
 		}
 	}
+	// Whether a backup is encrypted. These were read before ClusterForge
+	// kept that, so nobody knows: five backups go along, none is called
+	// plain.
+	if v.Backups != 5 || v.Plain != 0 || v.Unknown != 5 || v.Others.Unknown != 3 {
+		t.Fatalf("not asked yet: %d backups, %d plain, %d unknown, others %+v", v.Backups, v.Plain, v.Unknown, v.Others)
+	}
+	// The next read says that none is encrypted.
+	f.exec(`UPDATE proxmox_backups SET encrypted = ''`)
+	if v = offsite(); v.Backups != 5 || v.Plain != 5 || v.Unknown != 0 || v.Others.Plain != 3 {
+		t.Fatalf("none encrypted: %d backups, %d plain, %d unknown, others %+v", v.Backups, v.Plain, v.Unknown, v.Others)
+	}
+	// Then the storage gets a key. The newest backup of shop-01 and of the
+	// VM nobody added are encrypted; their older ones are not, and only the
+	// newest counts. A fingerprint and a bare "1" both say encrypted.
+	f.exec(`UPDATE proxmox_backups SET encrypted = 'aa:bb:cc' WHERE volid = 'pbs:backup/ct/102/a'`)
+	f.exec(`UPDATE proxmox_backups SET encrypted = '1' WHERE volid = 'pbs:backup/vm/140/a'`)
+	if v = offsite(); v.Backups != 5 || v.Plain != 3 || v.Unknown != 0 || v.Others.Plain != 2 {
+		t.Fatalf("a key: %d backups, %d plain, %d unknown, others %+v", v.Backups, v.Plain, v.Unknown, v.Others)
+	}
+	for _, a := range v.Apps {
+		for _, n := range a.Nodes {
+			switch {
+			case n.Hostname == "shop-01" && (n.Encrypted == nil || !*n.Encrypted || a.Plain != 0),
+				n.Hostname == "db-01" && (n.Encrypted == nil || *n.Encrypted || a.Plain != 1),
+				n.Source != SourceOK && n.Encrypted != nil:
+				t.Fatalf("%s: encrypted %v, %d plain in %s", n.Hostname, n.Encrypted, a.Plain, a.Name)
+			}
+		}
+	}
+
 	rows, logged := f.rows(), len(f.events())
 	if rows != 1 {
 		t.Fatalf("reading kept %d rows", rows)

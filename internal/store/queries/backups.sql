@@ -12,12 +12,13 @@ ORDER BY s.name, s.pve_node;
 
 -- name: UpsertProxmoxBackup :batchexec
 INSERT INTO proxmox_backups (connection_id, volid, storage, pve_node, vmid, guest_type, ctime, size_bytes, format,
-                             notes, protected, verify_state, synced_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                             notes, protected, verify_state, synced_at, encrypted)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 ON CONFLICT (connection_id, volid) DO UPDATE
 SET storage = EXCLUDED.storage, pve_node = EXCLUDED.pve_node, vmid = EXCLUDED.vmid, guest_type = EXCLUDED.guest_type,
     ctime = EXCLUDED.ctime, size_bytes = EXCLUDED.size_bytes, format = EXCLUDED.format, notes = EXCLUDED.notes,
-    protected = EXCLUDED.protected, verify_state = EXCLUDED.verify_state, synced_at = EXCLUDED.synced_at;
+    protected = EXCLUDED.protected, verify_state = EXCLUDED.verify_state, synced_at = EXCLUDED.synced_at,
+    encrypted = EXCLUDED.encrypted;
 
 -- name: DeleteStaleProxmoxBackups :exec
 -- Verwijdert back-ups die niet meer in de lijst stonden, behalve op storages

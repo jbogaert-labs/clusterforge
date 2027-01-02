@@ -2,6 +2,7 @@ package proxmox
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"slices"
@@ -239,5 +240,38 @@ func TestAgentVerify(t *testing.T) {
 	var pe *Error
 	if _, err := c.AgentRunVerify(ctx, web, request); !errors.As(err, &pe) || pe.Code != 403 {
 		t.Errorf("zonder recht: %v", err)
+	}
+}
+
+// Proxmox says whether a backup on Proxmox Backup Server is encrypted with
+// the fingerprint of the key or with a bare "1", and leaves the field out
+// for a backup that is not. Whatever the shape, it ends up as text.
+func TestBackupVolumeEncrypted(t *testing.T) {
+	long := strings.Repeat("ab:", 60)
+	for in, want := range map[string]string{
+		`{}`:                                  "",
+		`{"encrypted":null}`:                  "",
+		`{"encrypted":""}`:                    "",
+		`{"encrypted":"0"}`:                   "",
+		`{"encrypted":0}`:                     "",
+		`{"encrypted":false}`:                 "",
+		`{"encrypted":"1"}`:                   "1",
+		`{"encrypted":1}`:                     "1",
+		`{"encrypted":true}`:                  "1",
+		`{"encrypted":" 1 "}`:                 "1",
+		`{"encrypted":"44:9c:0a:7f:1e:d2"}`:   "44:9c:0a:7f:1e:d2",
+		`{"encrypted":"` + long + `"}`:        "1",
+		`{"encrypted":"44:9c\n44:9d"}`:        "1",
+		`{"encrypted":{"fingerprint":"x"}}`:   "1",
+		`{"encrypted":["44:9c:0a:7f:1e:d2"]}`: "1",
+	} {
+		var v BackupVolume
+		if err := json.Unmarshal([]byte(in), &v); err != nil {
+			t.Errorf("%s: %v", in, err)
+			continue
+		}
+		if string(v.Encrypted) != want {
+			t.Errorf("%s: %q, want %q", in, v.Encrypted, want)
+		}
 	}
 }
